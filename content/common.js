@@ -1,0 +1,430 @@
+// Content script — shared utilities, namespace, message handling, CSV download
+// Loaded first on ALL bank sites
+'use strict';
+
+// ============================================================
+// Namespace setup
+// ============================================================
+
+globalThis.BankExtract = {
+  VERSION: '1.0.0',
+
+  // Wealthsimple: activity feed has complete coverage from this date onward.
+  WS_RECONCILE_CUTOFF_DATE: '2023-04-01',
+
+  CSV_HEADERS: [
+    'canonical_id', 'date', 'account_id', 'activity_type', 'sub_type',
+    'amount', 'currency', 'status', 'description', 'e_transfer_name',
+    'institution_name', 'source',
+  ],
+
+  banks: {},
+
+  registerBank(id, client) {
+    this.banks[id] = client;
+  },
+
+  // Resolve relative URL against the page origin (content scripts in Firefox
+  // resolve relative URLs against the extension origin, not the page).
+  pageUrl(path) {
+    if (path.startsWith('http://') || path.startsWith('https://')) return path;
+    return window.location.origin + path;
+  },
+
+  // ============================================================
+  // Page-context fetch bridge
+  // ============================================================
+  // Injects a script into the page that listens for postMessage requests,
+  // performs fetch() in the page's JS context (with full cookies/session),
+  // and posts results back. This is identical to how Tampermonkey works.
+
+  _bridgeReadyPromise: null,
+  _bridgeAvailable: false,
+
+  _ensureBridge() {
+    if (this._bridgeReadyPromise) return this._bridgeReadyPromise;
+
+    this._bridgeReadyPromise = new Promise((resolve) => {
+      const readyHandler = (event) => {
+        if (event.data?.type === 'be-fetch-bridge-ready') {
+          window.removeEventListener('message', readyHandler);
+          clearTimeout(timeout);
+          this._bridgeAvailable = true;
+          console.log('[BankExtract] Page fetch bridge ready');
+          resolve();
+        }
+      };
+      window.addEventListener('message', readyHandler);
+
+      // Inject bridge script from web_accessible_resource
+      const s = document.createElement('script');
+      s.src = chrome.runtime.getURL('content/page-fetch-bridge.js');
+      s.onload = () => s.remove();
+      s.onerror = () => {
+        s.remove();
+        console.log('[BankExtract] page-fetch-bridge.js injection blocked (CSP?), using fallback');
+        window.removeEventListener('message', readyHandler);
+        clearTimeout(timeout);
+        resolve(); // _bridgeAvailable stays false → falls through to wrappedJSObject
+      };
+      (document.head || document.documentElement).appendChild(s);
+
+      const timeout = setTimeout(() => {
+        window.removeEventListener('message', readyHandler);
+        console.log('[BankExtract] Bridge ready signal timed out, using fallback');
+        resolve(); // _bridgeAvailable stays false
+      }, 3000);
+    });
+
+    return this._bridgeReadyPromise;
+  },
+
+  // Fetch in the page's JS context so cookies are included and Origin
+  // matches the page. Three strategies tried in order:
+  // 1. Injected page-context bridge (postMessage, identical to Tampermonkey)
+  // 2. wrappedJSObject.fetch (Firefox Xray wrapper)
+  // 3. Regular fetch (Chrome with host permissions)
+  async pageFetch(url, options) {
+    const fullUrl = this.pageUrl(url);
+
+    // Strategy 1: Page-context bridge (most reliable, works like Tampermonkey)
+    await this._ensureBridge();
+    if (this._bridgeAvailable) {
+      const callId = 'bf-' + Math.random().toString(36).substr(2, 12);
+
+      return new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          window.removeEventListener('message', handler);
+          console.log('[BankExtract] Bridge fetch timeout for', fullUrl);
+          reject(new Error('pageFetch bridge timeout'));
+        }, 30000);
+
+        const handler = (event) => {
+          if (!event.data || event.data.type !== 'be-fetch-response') return;
+          if (event.data.callId !== callId) return;
+          window.removeEventListener('message', handler);
+          clearTimeout(timeout);
+
+          if (event.data.error) {
+            reject(new Error(event.data.error));
+            return;
+          }
+
+          const bodyText = event.data.body || '';
+          resolve({
+            ok: event.data.ok,
+            status: event.data.status,
+            text() { return Promise.resolve(bodyText); },
+            json() { return Promise.resolve(JSON.parse(bodyText)); },
+          });
+        };
+        window.addEventListener('message', handler);
+
+        window.postMessage({
+          type: 'be-fetch-request',
+          callId,
+          url: fullUrl,
+          options: {
+            method: options?.method || 'GET',
+            credentials: options?.credentials || 'include',
+            headers: options?.headers || {},
+            body: options?.body,
+          }
+        }, '*');
+      });
+    }
+
+    // Strategy 2: wrappedJSObject.fetch (Firefox fallback)
+    if (window.wrappedJSObject && window.wrappedJSObject.fetch) {
+      console.log('[BankExtract] Using wrappedJSObject.fetch fallback for', fullUrl);
+      const optsJson = JSON.stringify({
+        method: options?.method || 'GET',
+        credentials: options?.credentials || 'include',
+        headers: options?.headers || {},
+        body: options?.body || undefined,
+      });
+      const pageOpts = window.wrappedJSObject.JSON.parse(optsJson);
+      const resp = await window.wrappedJSObject.fetch(fullUrl, pageOpts);
+      const ok = resp.ok;
+      const status = resp.status;
+      const bodyText = String(await resp.text());
+      return {
+        ok,
+        status,
+        text() { return Promise.resolve(bodyText); },
+        json() { return Promise.resolve(JSON.parse(bodyText)); },
+      };
+    }
+
+    // Strategy 3: Chrome regular fetch (host permissions grant cookie access)
+    return fetch(fullUrl, options);
+  },
+
+  // ============================================================
+  // Utilities
+  // ============================================================
+
+  normalizeDate(raw) {
+    if (!raw) return '';
+
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/.test(raw)) {
+      return raw;
+    }
+
+    if (raw.includes('.')) {
+      const dotPos = raw.indexOf('.');
+      const before = raw.substring(0, dotPos);
+      const afterDot = raw.substring(dotPos + 1);
+
+      let tz = '+00:00';
+      const plusIdx = afterDot.indexOf('+');
+      const minusIdx = afterDot.indexOf('-');
+      if (plusIdx !== -1) {
+        tz = afterDot.substring(plusIdx);
+      } else if (minusIdx !== -1) {
+        tz = afterDot.substring(minusIdx);
+      } else if (afterDot.endsWith('Z')) {
+        tz = '+00:00';
+      }
+      return before + tz;
+    }
+
+    if (raw.endsWith('Z')) {
+      return raw.replace('Z', '+00:00');
+    }
+
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+      return raw + 'T00:00:00+00:00';
+    }
+
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(raw)) {
+      return raw + '+00:00';
+    }
+
+    return raw;
+  },
+
+  generateUUID() {
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+      const r = (Math.random() * 16) | 0;
+      const v = c === 'x' ? r : (r & 0x3) | 0x8;
+      return v.toString(16);
+    });
+  },
+
+  getCookie(name) {
+    const match = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+    return match ? decodeURIComponent(match[1]) : null;
+  },
+
+  sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  },
+
+  formatAmount(n) {
+    return n.toFixed(2);
+  },
+
+  todayStr() {
+    return new Date().toISOString().substring(0, 10);
+  },
+
+  daysAgo(days) {
+    const d = new Date();
+    d.setDate(d.getDate() - days);
+    return d.toISOString().substring(0, 10);
+  },
+
+  isoTimestamp() {
+    return new Date().toISOString();
+  },
+
+  datesWithinOneDay(dateA, dateB) {
+    const parseDay = (s) => {
+      const d = s && s.length >= 10 ? s.substring(0, 10) : s;
+      const ms = Date.parse(d + 'T00:00:00Z');
+      return isNaN(ms) ? null : ms;
+    };
+    const a = parseDay(dateA);
+    const b = parseDay(dateB);
+    if (a === null || b === null) return false;
+    return Math.abs(a - b) <= 86400000;
+  },
+
+  // ============================================================
+  // TransactionRecord + CSV
+  // ============================================================
+
+  makeRecord(fields) {
+    return {
+      canonical_id: fields.canonical_id || '',
+      date: fields.date || '',
+      account_id: fields.account_id || '',
+      activity_type: fields.activity_type || '',
+      sub_type: fields.sub_type || '',
+      amount: fields.amount || '0.00',
+      currency: fields.currency || 'CAD',
+      status: fields.status || '',
+      description: fields.description || '',
+      e_transfer_name: fields.e_transfer_name || '',
+      institution_name: fields.institution_name || '',
+      source: fields.source || '',
+    };
+  },
+
+  csvEscape(val) {
+    const s = String(val);
+    if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+    return s;
+  },
+
+  recordsToCsv(records) {
+    const headers = this.CSV_HEADERS;
+    const lines = [headers.join(',')];
+    for (const rec of records) {
+      const row = headers.map(h => this.csvEscape(rec[h]));
+      lines.push(row.join(','));
+    }
+    return lines.join('\n');
+  },
+
+  // ============================================================
+  // Bank detection
+  // ============================================================
+
+  detectBank() {
+    const host = window.location.hostname;
+    if (host.includes('wealthsimple.com')) return 'wealthsimple';
+    if (host.includes('easyweb.td.com')) return 'td';
+    if (host.includes('bmo.com')) return 'bmo';
+    if (host.includes('tangerine.ca')) return 'tangerine';
+    if (host.includes('ctfs.com')) return 'ctfs';
+    return null;
+  },
+
+  // ============================================================
+  // CSV download (runs in content script context with document access)
+  // ============================================================
+
+  downloadCsv(csvContent, filename) {
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  },
+};
+
+// ============================================================
+// Message listener — one-shot messages from side panel via background
+// ============================================================
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  const BE = globalThis.BankExtract;
+
+  if (message.action === 'detect-bank') {
+    const bankId = BE.detectBank();
+    const client = bankId ? BE.banks[bankId] : null;
+    const hint = client && client.getHint ? client.getHint() : null;
+    sendResponse({ bank: bankId, name: client ? client.name : null, hint });
+    return;
+  }
+
+  if (message.action === 'fetch-accounts') {
+    const bankId = BE.detectBank();
+    const client = bankId ? BE.banks[bankId] : null;
+    if (!client) {
+      sendResponse({ error: 'No bank detected on this page' });
+      return;
+    }
+
+    const log = (msg) => console.log('[BankExtract]', msg);
+
+    (async () => {
+      try {
+        let accounts;
+        if (client.fetchAccounts.length >= 2) {
+          // Wealthsimple: needs auth first (getAuth returns a Promise)
+          const auth = await client.getAuth();
+          accounts = await client.fetchAccounts(auth, log);
+        } else {
+          accounts = await client.fetchAccounts(log);
+        }
+        const currentAccountId = client.detectCurrentAccount
+          ? client.detectCurrentAccount(accounts)
+          : null;
+        sendResponse({ accounts, currentAccountId });
+      } catch (e) {
+        sendResponse({ error: e.message });
+      }
+    })();
+    return true; // async response
+  }
+
+  if (message.action === 'download-csv') {
+    try {
+      const csv = BE.recordsToCsv(message.records);
+      const filename = `${message.bankId || 'bank'}_transactions_${BE.todayStr()}.csv`;
+      BE.downloadCsv(csv, filename);
+      sendResponse({ success: true, filename });
+    } catch (e) {
+      sendResponse({ error: e.message });
+    }
+    return;
+  }
+});
+
+// ============================================================
+// Port listener — streaming fetch-transactions
+// ============================================================
+
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== 'fetch-transactions') return;
+
+  port.onMessage.addListener(async (message) => {
+    if (message.action !== 'start') return;
+
+    const BE = globalThis.BankExtract;
+    const bankId = BE.detectBank();
+    const client = bankId ? BE.banks[bankId] : null;
+
+    if (!client) {
+      port.postMessage({ type: 'error', message: 'No bank detected on this page' });
+      return;
+    }
+
+    const accountIds = message.accountIds || [];
+    const accounts = message.accounts || [];
+
+    const log = (msg) => {
+      console.log('[BankExtract]', msg);
+      try { port.postMessage({ type: 'log', message: msg }); } catch (e) { /* port closed */ }
+    };
+    const setProgress = (msg) => {
+      try { port.postMessage({ type: 'progress', message: msg }); } catch (e) { /* port closed */ }
+    };
+
+    try {
+      let records;
+
+      if (bankId === 'wealthsimple') {
+        const auth = await client.getAuth();
+        records = await client.fetchTransactions(auth, accountIds, log, setProgress);
+      } else {
+        // TD, BMO, Tangerine, CTFS: pass full account objects
+        const selectedAccounts = accounts.filter(a => accountIds.includes(a.id));
+        records = await client.fetchTransactions(selectedAccounts, log, setProgress);
+      }
+
+      port.postMessage({ type: 'done', records: records || [] });
+    } catch (e) {
+      port.postMessage({ type: 'error', message: e.message });
+    }
+  });
+});

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bank Extract</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <div class="be-header" id="be-header">
+    <h2 id="be-title">Bank Extract v1.0.0</h2>
+  </div>
+
+  <div class="be-body">
+    <div class="be-status" id="be-status"></div>
+
+    <div class="be-hint" id="be-hint"></div>
+
+    <div class="be-section">
+      <div class="be-section-title">
+        Accounts
+        <span class="be-select-all" id="be-select-all">(select all)</span>
+      </div>
+      <ul class="be-account-list" id="be-account-list"></ul>
+      <button class="be-action-btn primary" id="be-fetch-accounts">Fetch Accounts</button>
+    </div>
+
+    <div class="be-section">
+      <div class="be-section-title">Transactions</div>
+      <div class="be-progress" id="be-progress">
+        <span class="be-progress-spinner"></span>
+        <span class="be-progress-text" id="be-progress-text"></span>
+        <span class="be-progress-elapsed" id="be-progress-elapsed"></span>
+      </div>
+      <button class="be-action-btn primary" id="be-fetch-txns" disabled>Fetch Transactions</button>
+      <button class="be-action-btn secondary" id="be-download-csv" disabled>Download CSV</button>
+    </div>
+
+    <div class="be-section">
+      <div class="be-section-title">Log <span class="be-copy-log" id="be-copy-log">(copy)</span></div>
+      <div class="be-log" id="be-log"></div>
+    </div>
+  </div>
+
+  <script src="panel.js"></script>
+</body>
+</html>

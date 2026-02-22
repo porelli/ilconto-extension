@@ -1,0 +1,229 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+@keyframes be-spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes be-header-pulse {
+  0%, 100% { background: #1a73e8; }
+  50% { background: #1557b0; }
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 13px;
+  color: #222;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.be-header {
+  padding: 16px;
+  background: #1a73e8;
+  color: #fff;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+}
+.be-header.busy {
+  animation: be-header-pulse 1.5s ease-in-out infinite;
+}
+.be-header h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.be-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.be-section {
+  margin-bottom: 16px;
+}
+.be-section-title {
+  font-weight: 600;
+  font-size: 12px;
+  text-transform: uppercase;
+  color: #666;
+  margin-bottom: 8px;
+  letter-spacing: 0.5px;
+}
+
+.be-action-btn {
+  display: inline-block;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  transition: background 0.15s;
+  margin-right: 8px;
+  margin-bottom: 8px;
+}
+.be-action-btn.primary {
+  background: #1a73e8;
+  color: #fff;
+}
+.be-action-btn.primary:hover {
+  background: #1557b0;
+}
+.be-action-btn.primary:disabled {
+  background: #93b7e8;
+  cursor: not-allowed;
+}
+.be-action-btn.secondary {
+  background: #e8eaed;
+  color: #222;
+}
+.be-action-btn.secondary:hover {
+  background: #d2d5da;
+}
+.be-action-btn.secondary:disabled {
+  background: #f0f0f0;
+  color: #999;
+  cursor: not-allowed;
+}
+
+.be-account-list {
+  list-style: none;
+}
+.be-account-item {
+  padding: 8px 12px;
+  background: #f8f9fa;
+  border-radius: 4px;
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.be-account-item input[type="checkbox"] {
+  flex-shrink: 0;
+}
+.be-account-name {
+  font-weight: 500;
+}
+.be-account-type {
+  color: #888;
+  font-size: 11px;
+  margin-left: auto;
+}
+
+.be-progress {
+  padding: 8px 12px;
+  background: #e8f0fe;
+  border-radius: 4px;
+  color: #1a73e8;
+  font-size: 12px;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.be-progress.active {
+  display: flex;
+}
+.be-progress-spinner {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(26, 115, 232, 0.25);
+  border-top-color: #1a73e8;
+  border-radius: 50%;
+  animation: be-spin 0.8s linear infinite;
+}
+.be-progress-text {
+  flex: 1;
+}
+.be-progress-elapsed {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  color: #5f6368;
+  font-size: 11px;
+}
+
+.be-log {
+  max-height: 200px;
+  overflow-y: auto;
+  background: #1e1e1e;
+  color: #d4d4d4;
+  font-family: 'Menlo', 'Monaco', 'Courier New', monospace;
+  font-size: 11px;
+  padding: 8px;
+  border-radius: 4px;
+  white-space: pre-wrap;
+  word-break: break-all;
+  min-height: 60px;
+}
+
+.be-status {
+  padding: 8px 12px;
+  border-radius: 4px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  display: none;
+}
+.be-status.success {
+  display: block;
+  background: #e6f4ea;
+  color: #137333;
+}
+.be-status.error {
+  display: block;
+  background: #fce8e6;
+  color: #c5221f;
+}
+
+.be-select-all,
+.be-copy-log {
+  font-size: 12px;
+  color: #1a73e8;
+  cursor: pointer;
+  margin-left: 8px;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.be-copy-log.copied {
+  color: #137333;
+}
+
+.be-hint {
+  padding: 10px 12px;
+  background: #fef7e0;
+  border-left: 3px solid #f9ab00;
+  border-radius: 4px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: #3c4043;
+  line-height: 1.5;
+  display: none;
+}
+.be-hint.active {
+  display: block;
+}
+
+.be-no-bank {
+  text-align: center;
+  padding: 40px 20px;
+  color: #666;
+}
+.be-no-bank p {
+  margin-bottom: 12px;
+}
+.be-no-bank .be-supported {
+  font-size: 11px;
+  color: #999;
+  line-height: 1.6;
+}
