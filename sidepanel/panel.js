@@ -187,7 +187,7 @@
       <p>Navigate to a supported bank website and this panel will update automatically.</p>
       <div class="be-supported">
         Supported banks:<br>
-        Wealthsimple &middot; TD &middot; TD WebBroker &middot; BMO &middot; Tangerine &middot; CTFS &middot; ubank
+        Wealthsimple &middot; TD &middot; TD WebBroker &middot; BMO &middot; Tangerine &middot; CTFS &middot; ubank &middot; CommBank
       </div>
     `;
     body.insertBefore(div, body.firstChild);
