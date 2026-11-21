@@ -56,7 +56,8 @@ export function loadBank(files, {
     vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), context, { filename: f });
   }
   const BE = context.BankExtract;
-  BE.pageFetch = async (url, opts = {}) => {
+  // Panel-only scripts (no common.js) have no BankExtract to stub.
+  if (BE) BE.pageFetch = async (url, opts = {}) => {
     calls.push({ url, opts });
     const { status = 200, body = {} } = (await responses(url, opts)) || {};
     const text = typeof body === 'string' ? body : JSON.stringify(body);
