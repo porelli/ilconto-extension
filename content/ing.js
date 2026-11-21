@@ -14,7 +14,6 @@
   const SESSION_ERROR = 'ING: not logged in or session expired. Reload ING, log in, then try again.';
   const NETWORK_ERROR = 'ING: request failed (network error or the session ended). Reload ING, log in, then try again.';
   const isFatal = (e) => e && (e.message === SESSION_ERROR || e.message === NETWORK_ERROR || /ING changed/.test(e.message));
-  const addDays = (ymd, n) => { const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const toCents = (s) => Math.round(parseFloat(String(s).replace(/[,$\s]/g, '')) * 100);
   const last4 = (n) => String(n || '').replace(/\D/g, '').slice(-4);
 
@@ -145,16 +144,18 @@
         }));
     },
 
-    // The export filter is widened by a day each side; BE.filterRange trims.
-    async fetchCsvRows(acct, range) {
+    // Always the whole export: ING's server fails (WCF "Request Error", HTTP
+    // 400) on a date filter that matches no transactions, so the range is
+    // applied locally with BE.filterRange. Returns null for that error page.
+    async fetchCsvRows(acct) {
       const r = await this.call({
         kind: 'form',
         path: EXPORT,
         fields: {
           AccountNumber: acct.id,
           Format: 'csv',
-          FilterStartDate: range && range.from ? addDays(range.from, -1) : '',
-          FilterEndDate: range && range.to ? addDays(range.to, 1) : '',
+          FilterStartDate: '',
+          FilterEndDate: '',
           FilterMinValue: '',
           FilterMaxValue: '',
           FilterProductTransactionTypeId: '',
@@ -164,6 +165,7 @@
           IsSpecific: 'false',
         },
       });
+      if (/The server encountered an error processing the request/.test(r.body)) return null;
       if (/^\s*</.test(r.body)) throw new Error(SESSION_ERROR);
       if (r.status !== 200) throw new Error(`export failed (HTTP ${r.status})`);
       return parseCsv(r.body);
@@ -197,7 +199,7 @@
         setProgress(`ING: ${acct.name}`);
         let rows;
         try {
-          rows = await this.fetchCsvRows(acct, range);
+          rows = await this.fetchCsvRows(acct);
         } catch (e) {
           if (isFatal(e)) throw e;
           log(`ING: skipped ${acct.name}: ${e.message}`);
@@ -205,6 +207,14 @@
           continue;
         }
         status[acct.id] = 'complete';
+        if (rows === null) {
+          // ING answers with an error page when there's nothing to export:
+          // only trust that for an account whose balance is zero.
+          const empty = acct.balance === 0;
+          log(`ING: ${acct.name}: ING returned no transactions${empty ? '' : ' (but the balance isn\'t zero)'}`);
+          if (!empty) status[acct.id] = 'partial';
+          continue;
+        }
         let breaks = 0;
         for (let i = 1; i < rows.length; i++) {
           const p = rows[i - 1], r = rows[i];

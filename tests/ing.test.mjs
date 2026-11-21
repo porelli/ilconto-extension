@@ -40,7 +40,8 @@ function ing(over = {}) {
       ] } }) };
     }
     if (msg.kind === 'form' && msg.path === EXPORT) {
-      if (over.htmlExport) return { status: 400, body: '<?xml version="1.0"?><!DOCTYPE html><html>Error</html>' };
+      if (over.htmlExport) return { status: 200, body: '<!DOCTYPE html><html>Log on to ING</html>' };
+      if (over.requestError) return { status: 400, body: '<?xml version="1.0" encoding="utf-8"?><!DOCTYPE html><html><head><title>Request Error</title></head><body><div id="content"><p class="heading1">Request Error</p><p>The server encountered an error processing the request. See server logs for more details.</p></div></body></html>' };
       const f = msg.fields;
       const toIso = (d) => d.split('/').reverse().join('-');
       const rows = (over.rows || ROWS)[f.AccountNumber].filter(r => (!f.FilterStartDate || toIso(r[0]) >= f.FilterStartDate) && (!f.FilterEndDate || toIso(r[0]) <= f.FilterEndDate));
@@ -113,7 +114,7 @@ test('ing: balance chain break marks partial', async () => {
   assert.equal(status[EVERYDAY], 'partial');
 });
 
-test('ing: range widens filter dates and trims rows', async () => {
+test('ing: range is trimmed locally, not sent to ING', async () => {
   const { c, calls } = ing({ rows: { ...ROWS, [EVERYDAY]: [
     ['03/06/2021', 'After', '1.00', '', '91.00'], ['02/06/2021', 'In', '', '-10.00', '90.00'], ['01/06/2021', 'Before', '1.00', '', '100.00'],
   ] } });
@@ -121,8 +122,9 @@ test('ing: range widens filter dates and trims rows', async () => {
   const lg = collect();
   const { records, status } = await c.fetchTransactions([accts[0]], lg, () => {}, { [EVERYDAY]: { from: '2021-06-02', to: '2021-06-02' } });
   const exp = calls.find(m => m.kind === 'form');
-  assert.equal(exp.fields.FilterStartDate, '2021-06-01');
-  assert.equal(exp.fields.FilterEndDate, '2021-06-03');
+  // ING's export fails on ranges without transactions: always ask for all of it
+  assert.equal(exp.fields.FilterStartDate, '');
+  assert.equal(exp.fields.FilterEndDate, '');
   assert.equal(exp.fields.Format, 'csv');
   assert.deepEqual(plain(records.map(r => r.date.slice(0, 10))), ['2021-06-02']);
   assert.equal(status[EVERYDAY], 'complete');
@@ -176,4 +178,18 @@ test('ing-page prefers the live token from ing-globals', async () => {
   assert.equal(fetched[0].headers['X-AuthToken'], 'LIVE');
   assert.equal(fetched[0].headers['X-MessageSignature'], 'sig(X-AuthToken:LIVE)');
   assert.ok(!JSON.stringify(sent).includes('LIVE'));
+});
+
+test('ing: export error page with a zero balance is an empty account', async () => {
+  const { c } = ing({ requestError: true });
+  const accts = await c.fetchAccounts(() => {});
+  const lg = collect();
+  const { records, status } = await c.fetchTransactions([accts[1]], lg, () => {}, {});
+  assert.equal(records.length, 0);
+  assert.equal(status[SAVER], 'partial'); // balance 0.12 is not zero
+  const zero = { ...accts[1], balance: 0 };
+  const r2 = await c.fetchTransactions([zero], lg, () => {}, {});
+  assert.equal(r2.status[SAVER], 'complete');
+  assert.equal(r2.records.length, 0);
+  assert.ok(lg.lines.some(l => /no transactions/.test(l)));
 });
