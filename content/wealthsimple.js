@@ -270,13 +270,15 @@
         .filter(a => a.status === 'open')
         .map(a => ({
           id: a.id,
+          exportKey: a.id,
           type: a.unifiedAccountType || '',
           name: a.nickname || a.unifiedAccountType || a.id,
           currency: a.currency,
         }));
     },
 
-    async fetchActivities(auth, accountIds, log, setProgress) {
+    // span: { from, to } covering every account's range (null = unbounded).
+    async fetchActivities(auth, accountIds, log, setProgress, span) {
       log('Fetching Wealthsimple activities...');
       const query = `query FetchActivityFeedItems($first: Int, $cursor: Cursor, $condition: ActivityCondition, $orderBy: [ActivitiesOrderBy!] = OCCURRED_AT_DESC) {
   activityFeedItems(first: $first, after: $cursor, condition: $condition, orderBy: $orderBy) {
@@ -296,9 +298,18 @@
   }
 }`;
 
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      const endDate = tomorrow.toISOString().replace(/\.\d{3}Z$/, '.999Z');
+      const dayAfter = (ymd) => { const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+      // One day past the range end (occurredAt is a timestamp); filterRange trims.
+      let endDate;
+      if (span && span.to) {
+        endDate = dayAfter(span.to) + 'T23:59:59.999Z';
+      } else {
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        endDate = tomorrow.toISOString().replace(/\.\d{3}Z$/, '.999Z');
+      }
+      const condition = { accountIds, endDate };
+      if (span && span.from) condition.startDate = span.from + 'T00:00:00.000Z';
 
       let allActivities = [];
       let cursor = null;
@@ -308,7 +319,7 @@
         const variables = {
           orderBy: 'OCCURRED_AT_DESC',
           first: 50,
-          condition: { accountIds, endDate },
+          condition,
         };
         if (cursor) variables.cursor = cursor;
 
@@ -405,9 +416,17 @@
       return allTxns;
     },
 
-    async fetchTransactions(auth, accountIds, log, setProgress) {
+    async fetchTransactions(auth, accountIds, log, setProgress, ranges) {
+      // Union of the accounts' ranges for the feed query (unbounded if any is)
+      const rs = accountIds.map(id => BE.rangeFor(ranges, id));
+      const span = {
+        from: rs.some(r => !r.from) ? null : rs.map(r => r.from).sort()[0],
+        to: rs.some(r => !r.to) ? null : rs.map(r => r.to).sort().slice(-1)[0],
+      };
+      const status = Object.fromEntries(accountIds.map(id => [id, 'complete']));
+
       // 1) Fetch activity feed (primary source)
-      const activities = await this.fetchActivities(auth, accountIds, log, setProgress);
+      const activities = await this.fetchActivities(auth, accountIds, log, setProgress, span);
 
       // 2) Fetch card (spend) transactions for each cash account: merchant names + cash cashback
       const cashAccountIds = accountIds.filter(id => id.startsWith('ca-cash-'));
@@ -420,6 +439,7 @@
           allSpendTxns = allSpendTxns.concat(spend.map(t => ({ ...t, _accountId: accountId })));
         } catch (e) {
           log(`Warning: failed to fetch spend transactions for ${accountId}: ${e.message}`);
+          status[accountId] = 'partial';
         }
       }
 
@@ -478,10 +498,19 @@
         log(`Cashback: added ${synthCashbackCount} entries ($${synthCashbackSum.toFixed(2)})`);
       }
 
+      // Keep only rows inside each account's range
+      const inRange = BE.filterRange(allRecords, ranges);
+      allRecords.length = 0;
+      allRecords.push(...inRange);
+
       // 4c) Reconcile cash accounts against the server balance. Investment
       //     accounts are skipped: their balance includes holdings' market value.
       let adjustmentCount = 0;
       for (const accountId of cashAccountIds) {
+        if (!BE.isFullRange(BE.rangeFor(ranges, accountId))) {
+          log(`${wsFriendlyAccountLabel(accountId)} (${accountId}): balance check skipped (partial export)`);
+          continue;
+        }
         let balance;
         try {
           balance = await this.fetchCashBalance(auth, accountId);
@@ -517,8 +546,8 @@
       // Sort by date descending
       allRecords.sort((a, b) => b.date.localeCompare(a.date));
 
-      log(`Total: ${feedCount} feed + ${synthCashbackCount} cashback + ${adjustmentCount} balance adjustment = ${allRecords.length} records`);
-      return allRecords;
+      log(`Total: ${feedCount} feed + ${synthCashbackCount} cashback + ${adjustmentCount} balance adjustment = ${allRecords.length} records in range`);
+      return { records: allRecords, status };
     },
   });
 })();
