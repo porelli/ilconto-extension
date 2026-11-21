@@ -348,6 +348,8 @@
           const last4 = (card.maskedCardNbr || '').slice(-4);
           accounts.push({
             id: transientRef,
+            // transientReference is issued per session: remember exports by card
+            exportKey: last4 || transientRef,
             type: 'Credit Card',
             name: `Mastercard (****${last4})`,
             currency: 'CAD',
@@ -357,6 +359,7 @@
           log(`CTFS: Failed to get account for card: ${e.message}`);
           accounts.push({
             id: transientRef,
+            exportKey: (card.maskedCardNbr || '').slice(-4) || transientRef,
             type: 'Credit Card',
             name: transientRef.substring(0, 8),
             currency: 'CAD',
@@ -368,10 +371,21 @@
       return accounts;
     },
 
-    async fetchTransactions(accounts, log, setProgress) {
+    async fetchTransactions(accounts, log, setProgress, ranges) {
       let allRecords = [];
+      const status = {};
+      // A billing/statement date D covers roughly D-35 days..D
+      const overlaps = (date, range) => {
+        if (BE.isFullRange(range)) return true;
+        const d = String(date || '').slice(0, 10);
+        if (!d) return true;
+        const s = new Date(d + 'T00:00:00Z'); s.setUTCDate(s.getUTCDate() - 35);
+        return (!range.to || s.toISOString().slice(0, 10) <= range.to) && (!range.from || d >= range.from);
+      };
 
       for (const acct of accounts) {
+        const range = BE.rangeFor(ranges, acct.id);
+        let partial = false;
         const cardSuffix = (acct._maskedCardNbr || '').slice(-4) || acct.id.substring(0, 8);
         log(`CTFS: Fetching transactions for card ****${cardSuffix}`);
 
@@ -385,6 +399,7 @@
           allTxns = allTxns.concat(posted.transactions || []);
         } catch (e) {
           log(`CTFS: Warning: failed to fetch posted: ${e.message}`);
+          partial = true;
         }
 
         // AUTHORIZED (pending)
@@ -395,13 +410,14 @@
           allTxns = allTxns.concat(auth.transactions || []);
         } catch (e) {
           log(`CTFS: Warning: failed to fetch authorized: ${e.message}`);
+          partial = true;
         }
 
         // STATEMENTED (historical)
         try {
           setProgress(`CTFS: ****${cardSuffix} - fetching billing dates`);
           const datesResp = await this.fetchBillingDates(acct.id);
-          const dates = datesResp.dates || [];
+          const dates = (datesResp.dates || []).filter(d => overlaps(d, range));
           log(`CTFS: ${dates.length} billing periods available`);
 
           for (let i = 0; i < dates.length; i++) {
@@ -413,10 +429,12 @@
               allTxns = allTxns.concat(stmtResp.transactions || []);
             } catch (e) {
               log(`CTFS: Warning: failed to fetch statement ${date}: ${e.message}`);
+              partial = true;
             }
           }
         } catch (e) {
           log(`CTFS: Warning: failed to fetch billing dates: ${e.message}`);
+          partial = true;
         }
 
         // Deduplicate API transactions by referenceNumber
@@ -433,7 +451,7 @@
         {
           try {
             setProgress(`CTFS: ****${cardSuffix} - probing eStatement dates...`);
-            const stmtDates = await this.fetchStatementDates(acct.id, log);
+            const stmtDates = (await this.fetchStatementDates(acct.id, log)).filter(d => overlaps(d, range));
 
             // Build dedup keys from API transactions (postedDate + amount in cents)
             const apiDedupKeys = new Set();
@@ -459,23 +477,27 @@
                 }
               } catch (e) {
                 log(`CTFS: Warning: failed to parse statement ${stmtDate}: ${e.message}`);
+                partial = true;
               }
             }
 
             log(`CTFS: ${apiCount} API + ${pdfAdded} PDF = ${allTxns.length} total unique transactions`);
           } catch (e) {
+            partial = true;
             log(`CTFS: Warning: PDF extraction skipped: ${e.message}`);
             log(`CTFS: Proceeding with ${apiCount} API transactions only`);
           }
         }
 
-        const records = allTxns.map(t => ctfsTxnToRecord(t, cardSuffix));
+        // Records carry the card suffix as account_id: range by the panel id
+        const records = BE.filterRange(allTxns.map(t => ({ ...ctfsTxnToRecord(t, cardSuffix), _rangeKey: acct.id })), ranges);
         log(`CTFS: ${records.length} records for ****${cardSuffix}`);
         allRecords = allRecords.concat(records);
+        status[acct.id] = partial ? 'partial' : 'complete';
       }
 
       allRecords.sort((a, b) => b.date.localeCompare(a.date));
-      return allRecords;
+      return { records: allRecords, status };
     },
   });
 })();

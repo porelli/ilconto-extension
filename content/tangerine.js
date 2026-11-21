@@ -108,21 +108,23 @@
       return resp.json();
     },
 
-    async fetchTransactions(accounts, log, setProgress) {
+    async fetchTransactions(accounts, log, setProgress, ranges) {
       let allRecords = [];
-
-      const periodFrom = '2018-01-01T00:00:00.000';
-      const periodTo = new Date().toISOString().substring(0, 10) + 'T23:59:59.999';
+      const status = {};
 
       for (const acct of accounts) {
+        const range = BE.rangeFor(ranges, acct.id);
+        const periodFrom = (range.from || '2018-01-01') + 'T00:00:00.000';
+        const periodTo = (range.to || BE.localToday()) + 'T23:59:59.999';
         log(`Tangerine: Fetching transactions for ${acct.name || acct.id}`);
+        try {
 
         // First get total count
         const firstPage = await this.fetchTransactionsPage(acct.id, periodFrom, periodTo, 0, 1);
         const total = (firstPage.meta && firstPage.meta.totalCount) || 0;
         log(`Tangerine: Account ${acct.id.substring(0, 16)} has ${total} total transactions`);
 
-        if (total === 0) continue;
+        if (total === 0) { status[acct.id] = 'complete'; continue; }
 
         let allTxns = [];
         let skip = 0;
@@ -140,13 +142,18 @@
           skip += pageSize;
         }
 
-        const records = allTxns.map(t => tangerineTxnToRecord(t, acct.id));
+        const records = BE.filterRange(allTxns.map(t => tangerineTxnToRecord(t, acct.id)), { [acct.id]: range });
         log(`Tangerine: ${records.length} records for ${acct.id.substring(0, 16)}`);
         allRecords = allRecords.concat(records);
+        status[acct.id] = 'complete';
+        } catch (e) {
+          log(`Tangerine: skipped ${acct.name || acct.id}: ${e.message}`);
+          status[acct.id] = 'failed';
+        }
       }
 
       allRecords.sort((a, b) => b.date.localeCompare(a.date));
-      return allRecords;
+      return { records: allRecords, status };
     },
   });
 })();
