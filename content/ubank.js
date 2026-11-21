@@ -128,5 +128,47 @@
         source: 'ubank',
       });
     },
+
+    async fetchTransactions(accounts, log, setProgress) {
+      let all = [];
+      for (const acct of accounts) {
+        let records;
+        try {
+          const rows = await this.fetchAccountTransactions(acct, log, setProgress);
+          records = rows.map(r => this.rowToRecord(r, acct));
+        } catch (e) {
+          log(`ubank: skipped ${acct.name}: ${e.message}`);
+          continue;
+        }
+
+        // Reconcile in cents against ubank's balance. Pending rows stay in the
+        // export but aren't part of the current balance.
+        if (typeof acct.balance === 'number') {
+          const sum = records.filter(r => r.status === 'posted')
+            .reduce((t, r) => t + Math.round(parseFloat(r.amount) * 100), 0);
+          const diff = Math.round(acct.balance * 100) - sum;
+          if (diff === 0) {
+            log(`ubank: ${acct.name} reconciles with its balance (${acct.currency} ${acct.balance.toFixed(2)})`);
+          } else {
+            const oldest = records.map(r => r.date).filter(Boolean).sort()[0] || BE.normalizeDate(BE.todayStr());
+            records.push(BE.makeRecord({
+              canonical_id: `ubank_balance_adjustment_${acct.id}`,
+              date: oldest,
+              account_id: acct.id,
+              activity_type: 'BALANCE_ADJUSTMENT',
+              amount: BE.formatAmount(diff / 100),
+              currency: acct.currency || 'AUD',
+              status: 'posted',
+              description: 'Difference between ubank balance and transaction history',
+              source: 'reconciliation',
+            }));
+            log(`ubank: ${acct.name}: transactions ${(sum / 100).toFixed(2)}, balance ${acct.balance.toFixed(2)}, adjustment ${diff > 0 ? '+' : ''}${(diff / 100).toFixed(2)}`);
+          }
+        }
+        all = all.concat(records);
+      }
+      all.sort((a, b) => b.date.localeCompare(a.date));
+      return all;
+    },
   });
 })();

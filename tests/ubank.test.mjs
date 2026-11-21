@@ -116,3 +116,61 @@ test('api-version rejection is reported explicitly', async () => {
   const { BE } = loadBank(FILES, { ...LOGGED_IN, responses: () => ({ status: 426, body: { error: 'unsupported api version' } }) });
   await assert.rejects(BE.banks.ubank.api('/app/v1/accounts', 'app'), /x-api-version/);
 });
+
+const acct = (id, balance) => ({ id, name: id, type: 'SAVINGS', currency: 'AUD', balance, openDate: '2019-04-23' });
+const serve = (byAccount) => (url) => {
+  const id = (url.match(/\/accounts\/([^/]+)\/transactions/) || [])[1];
+  const v = byAccount[id];
+  return typeof v === 'number' ? { status: v, body: { error: 'boom' } } : { status: 200, body: { transactions: v || [], nextPageId: '' } };
+};
+const run = async (accounts, byAccount) => {
+  const logs = [];
+  const { BE } = loadBank(FILES, { ...LOGGED_IN, responses: serve(byAccount) });
+  const recs = await BE.banks.ubank.fetchTransactions(accounts, m => logs.push(m), noLog);
+  return { recs: plain(recs), logs };
+};
+
+test('reconciled account gets no adjustment', async () => {
+  const { recs, logs } = await run([acct('A', 0)], { A: [row('t1', 100), row('t2', -100)] });
+  assert.equal(recs.length, 2);
+  assert.ok(recs.every(r => r.activity_type !== 'BALANCE_ADJUSTMENT'));
+  assert.ok(logs.some(l => /reconciles/.test(l)));
+});
+
+test('mismatch adds one adjustment row', async () => {
+  const { recs } = await run([acct('A', 100)], {
+    A: [row('t1', 50, { posted: '2020-01-02T00:00:00.000Z' }), row('t2', 40, { posted: '2019-05-01T00:00:00.000Z' })],
+  });
+  const adj = recs.filter(r => r.activity_type === 'BALANCE_ADJUSTMENT');
+  assert.equal(adj.length, 1);
+  assert.equal(adj[0].amount, '10.00');
+  assert.equal(adj[0].source, 'reconciliation');
+  assert.equal(adj[0].account_id, 'A');
+  assert.equal(adj[0].date, '2019-05-01T00:00:00+00:00');
+});
+
+test('pending rows are excluded from reconciliation', async () => {
+  const { recs } = await run([acct('A', 100)], { A: [row('t1', 100), row('t2', -40, { completed: null })] });
+  assert.equal(recs.filter(r => r.activity_type === 'BALANCE_ADJUSTMENT').length, 0);
+  const pending = recs.find(r => r.canonical_id === 'ubank_t2');
+  assert.equal(pending.status, 'pending');
+});
+
+test('empty account with zero balance reconciles', async () => {
+  const { recs, logs } = await run([acct('A', 0)], { A: [] });
+  assert.equal(recs.length, 0);
+  assert.ok(logs.some(l => /reconciles/.test(l)));
+});
+
+test('one failing account does not abort the export', async () => {
+  const { recs, logs } = await run([acct('A', 0), acct('B', 5)], { A: 500, B: [row('t9', 5)] });
+  assert.deepEqual(recs.map(r => r.canonical_id), ['ubank_t9']);
+  assert.ok(logs.some(l => /skipped A/.test(l)));
+});
+
+test('records are sorted newest first', async () => {
+  const { recs } = await run([acct('A', 3)], {
+    A: [row('old', 1, { posted: '2020-01-01T00:00:00.000Z' }), row('new', 2, { posted: '2026-01-01T00:00:00.000Z' })],
+  });
+  assert.deepEqual(recs.map(r => r.canonical_id), ['ubank_new', 'ubank_old']);
+});
