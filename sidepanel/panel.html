@@ -27,6 +27,15 @@
 
     <div class="be-section">
       <div class="be-section-title">Transactions</div>
+      <div class="be-timeframe" id="be-timeframe">
+        <label><input type="radio" name="be-timeframe" value="since"> Since last export</label>
+        <label><input type="radio" name="be-timeframe" value="full"> Full history</label>
+        <label><input type="radio" name="be-timeframe" value="custom"> Custom</label>
+        <div class="be-timeframe-custom" id="be-timeframe-custom" hidden>
+          <label>From <input type="date" id="be-range-from"></label>
+          <label>To <input type="date" id="be-range-to"></label>
+        </div>
+      </div>
       <div class="be-progress" id="be-progress">
         <span class="be-progress-spinner"></span>
         <span class="be-progress-text" id="be-progress-text"></span>
@@ -42,6 +51,8 @@
     </div>
   </div>
 
+  <script src="timeframe.js"></script>
+  <script src="panel-storage.js"></script>
   <script src="panel.js"></script>
 </body>
 </html>

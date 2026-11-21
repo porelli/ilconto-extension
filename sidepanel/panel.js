@@ -22,6 +22,9 @@
     copyLog: document.getElementById('be-copy-log'),
     clearLog: document.getElementById('be-clear-log'),
     hint: document.getElementById('be-hint'),
+    timeframeCustom: document.getElementById('be-timeframe-custom'),
+    rangeFrom: document.getElementById('be-range-from'),
+    rangeTo: document.getElementById('be-range-to'),
   };
 
   // ============================================================
@@ -32,6 +35,9 @@
   let records = [];
   let currentBankId = null;
   let fetchBankId = null; // bank ID captured at fetch start, stable across tab switches
+  // Export timeframe state (see timeframe.js / panel-storage.js)
+  let stored = {};          // { [exportKey]: { date, at } } for the listed accounts
+  let lastExport = null;    // context of the last fetch, for afterDownload()
   let busyTimer = null;
   let busyStart = 0;
 
@@ -118,6 +124,48 @@
   function getSelectedAccountIds() {
     const checkboxes = els.accountList.querySelectorAll('input[type="checkbox"]:checked');
     return Array.from(checkboxes).map(cb => cb.dataset.id);
+  }
+
+  // -- Export timeframe --
+
+  function getChoice() {
+    const el = document.querySelector('input[name="be-timeframe"]:checked');
+    return el ? el.value : 'full';
+  }
+
+  function setChoice(choice) {
+    const el = document.querySelector(`input[name="be-timeframe"][value="${choice}"]`);
+    if (el) el.checked = true;
+    els.timeframeCustom.hidden = choice !== 'custom';
+  }
+
+  document.querySelectorAll('input[name="be-timeframe"]').forEach((el) => {
+    el.addEventListener('change', () => {
+      const choice = getChoice();
+      els.timeframeCustom.hidden = choice !== 'custom';
+      if (currentBankId) PanelStorage.saveChoice(currentBankId, choice);
+    });
+  });
+
+  // Load last-export dates for the listed accounts, show them, and pick the
+  // default timeframe (saved choice, else "since" when any date exists).
+  async function refreshStored() {
+    if (!currentBankId || !accounts.length) return;
+    stored = await PanelStorage.loadStored(currentBankId, accounts);
+    for (const li of els.accountList.querySelectorAll('.be-account-item')) {
+      const acct = accounts.find(a => String(a.id) === li.querySelector('input').dataset.id);
+      if (!acct) continue;
+      let line = li.querySelector('.be-account-last');
+      if (!line) {
+        line = document.createElement('div');
+        line.className = 'be-account-last';
+        li.appendChild(line);
+      }
+      const s = stored[acct.exportKey || acct.id];
+      line.textContent = s ? `last export ${s.date}` : 'never exported — full history';
+    }
+    const saved = await PanelStorage.loadChoice(currentBankId);
+    setChoice(saved || (Object.keys(stored).length ? 'since' : 'full'));
   }
 
   function showNoBank() {
@@ -243,6 +291,7 @@
     } else {
       const accts = resp.accounts || [];
       renderAccounts(accts, resp.currentAccountId);
+      await refreshStored();
       setStatus(`Found ${accts.length} account(s)`, 'success');
       log(`Found ${accts.length} accounts`);
     }
@@ -258,6 +307,21 @@
     if (selectedIds.length === 0) {
       setStatus('No accounts selected', 'error');
       return;
+    }
+
+    const choice = getChoice();
+    if (choice === 'custom' && els.rangeFrom.value && els.rangeTo.value && els.rangeFrom.value > els.rangeTo.value) {
+      setStatus('Custom range: "From" is after "To"', 'error');
+      return;
+    }
+    const selectedAccounts = accounts.filter(a => selectedIds.includes(String(a.id)));
+    const today = new Date().toLocaleDateString('en-CA');
+    const ranges = Timeframe.computeRanges(selectedAccounts, choice, stored, today,
+      { from: els.rangeFrom.value || null, to: els.rangeTo.value || null });
+    lastExport = { bankId: currentBankId, accounts: selectedAccounts, choice, ranges, status: {}, stored: { ...stored }, today };
+    for (const a of selectedAccounts) {
+      const r = ranges[a.id];
+      log(`${a.name || a.id}: ${r.from || r.to ? `${r.from || 'start'} → ${r.to || 'today'}` : 'full history'}`);
     }
 
     fetchBankId = currentBankId;
@@ -279,6 +343,13 @@
           break;
         case 'done':
           records = msg.records || [];
+          if (lastExport) {
+            lastExport.status = msg.status || {};
+            for (const a of lastExport.accounts) {
+              const st = lastExport.status[a.id];
+              if (st !== 'complete') log(`${a.name || a.id}: ${st || 'no status'} — last export date not updated`);
+            }
+          }
           setStatus(`Fetched ${records.length} transaction(s)`, 'success');
           log(`Total: ${records.length} transaction records`);
           els.downloadCsvBtn.disabled = records.length === 0;
@@ -316,6 +387,7 @@
       action: 'start',
       accountIds: selectedIds,
       accounts: accounts,
+      ranges: ranges,
     });
   });
 
@@ -330,7 +402,17 @@
       action: 'download-csv',
       records: records,
       bankId: fetchBankId || currentBankId,
+      filenameSuffix: lastExport ? Timeframe.filenameSuffix(lastExport.ranges, lastExport.today) : undefined,
     });
+
+    // Remember the export (complete accounts only; never on a failed download)
+    if (lastExport) {
+      const updates = await PanelStorage.afterDownload(resp, lastExport);
+      if (Object.keys(updates).length) {
+        log(`Saved last-export date for ${Object.keys(updates).length} account(s)`);
+        await refreshStored();
+      }
+    }
 
     if (resp.error) {
       setStatus('Error: ' + resp.error, 'error');

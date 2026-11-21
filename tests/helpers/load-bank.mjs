@@ -24,6 +24,7 @@ export function loadBank(files, {
   hostname = 'www.ubank.com.au',
   pathname = '/welcome/my/accounts',
   responses = () => ({ status: 404, body: {} }),
+  chromeStorage = null, // object backing chrome.storage.local (callback API)
 } = {}) {
   const calls = [];
   const listeners = { message: [], connect: [] };
@@ -46,6 +47,17 @@ export function loadBank(files, {
         getURL: (p) => p,
         sendMessage() {},
         lastError: null,
+      },
+      storage: chromeStorage && {
+        local: {
+          get(keys, cb) {
+            const list = keys == null ? Object.keys(chromeStorage) : (Array.isArray(keys) ? keys : [keys]);
+            const out = {};
+            for (const k of list) if (k in chromeStorage) out[k] = JSON.parse(JSON.stringify(chromeStorage[k]));
+            cb(out);
+          },
+          set(items, cb) { Object.assign(chromeStorage, JSON.parse(JSON.stringify(items))); cb && cb(); },
+        },
       },
     },
   };
