@@ -448,6 +448,32 @@
 
   const TD_CC_TYPES = ['VSA', 'MCA', 'ACA'];
 
+  // Statement period from the document name; null when it can't be read
+  // (such documents are always downloaded).
+  //   bank: ..._Nov_29-Dec_31_2024        card: ..._Dec_08-2025 (end date only)
+  const DOC_MON = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
+  const ymdOf = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  function tdDocPeriod(name) {
+    let m = String(name || '').match(/_([A-Z][a-z]{2})_(\d{1,2})-([A-Z][a-z]{2})_(\d{1,2})_(\d{4})$/);
+    if (m && DOC_MON[m[1]] !== undefined && DOC_MON[m[3]] !== undefined) {
+      const endY = parseInt(m[5], 10), sm = DOC_MON[m[1]], em = DOC_MON[m[3]];
+      return { start: ymdOf(sm > em ? endY - 1 : endY, sm, parseInt(m[2], 10)), end: ymdOf(endY, em, parseInt(m[4], 10)) };
+    }
+    m = String(name || '').match(/_([A-Z][a-z]{2})_(\d{1,2})-(\d{4})$/);
+    if (m && DOC_MON[m[1]] !== undefined) {
+      const end = ymdOf(parseInt(m[3], 10), DOC_MON[m[1]], parseInt(m[2], 10));
+      const s = new Date(end + 'T00:00:00Z'); s.setUTCDate(s.getUTCDate() - 40);
+      return { start: s.toISOString().slice(0, 10), end };
+    }
+    return null;
+  }
+  function tdDocOverlaps(name, range) {
+    if (BE.isFullRange(range)) return true;
+    const p = tdDocPeriod(name);
+    if (!p) return true;
+    return (!range.to || p.start <= range.to) && (!range.from || p.end >= range.from);
+  }
+
   // -- Client --
 
   BE.registerBank('td', {
@@ -534,10 +560,14 @@
       return accounts;
     },
 
-    async fetchBankingTransactions(accountKey, log) {
+    // Returns { txns, reachedFrom }: reachedFrom = the windows got back to
+    // range.from before TD's online horizon (so no statements are needed).
+    async fetchBankingTransactions(accountKey, log, range) {
       const today = BE.todayStr();
+      const from = range && range.from;
       let allTxns = [];
-      let endDt = today;
+      let endDt = (range && range.to) || today;
+      let reachedFrom = false;
 
       const query = async (startDt, endDt) => {
         const headers = this.bankingHeaders();
@@ -586,20 +616,26 @@
         log(`TD banking: got ${res.txns.length} transactions in window ${window}`);
         // No early stop on an empty window: quiet months are common.
         allTxns = allTxns.concat(res.txns);
+        if (from && startDt <= from) { reachedFrom = true; break; }
         endDt = addDays(startDt, -1);
       }
 
       // Deduplicate
       const seen = new Set();
-      return allTxns.filter(t => {
+      const txns = allTxns.filter(t => {
         const id = t.transactionId;
         if (!id || seen.has(id)) return false;
         seen.add(id);
         return true;
       });
+      return { txns, reachedFrom };
     },
 
-    async fetchCcTransactions(accountKey, log) {
+    // Returns { authorized, posted, reachedFrom } (reachedFrom: a cycle older
+    // than range.from was seen, so earlier cycles/statements aren't needed).
+    async fetchCcTransactions(accountKey, log, range) {
+      const from = range && range.from;
+      let reachedFrom = false;
       let allAuthorized = [];
       let allPosted = [];
 
@@ -642,6 +678,10 @@
         if (authCount === 0 && postedCount === 0 && cycleId > 0) break;
         allAuthorized = allAuthorized.concat(txns.authorized || []);
         allPosted = allPosted.concat(txns.posted || []);
+        if (from) {
+          const oldest = (txns.posted || []).map(t => String(t.postedDt || t.transactionDt || '').slice(0, 10)).filter(Boolean).sort()[0];
+          if (oldest && oldest < from) { reachedFrom = true; break; }
+        }
       }
 
       // Deduplicate
@@ -657,7 +697,7 @@
         return true;
       });
 
-      return { authorized: allAuthorized, posted: allPosted };
+      return { authorized: allAuthorized, posted: allPosted, reachedFrom };
     },
 
     // -- eStatement (eDelivery) API methods --
@@ -780,8 +820,10 @@
       return txns;
     },
 
-    async fetchEstatementTransactions(accounts, log, setProgress) {
+    // ranges: per account id; returns { records, partial: Set<accountId> }.
+    async fetchEstatementTransactions(accounts, log, setProgress, ranges) {
       let estmtRecords = [];
+      const partial = new Set();
 
       try {
         const estmtAccounts = await this.fetchEstatementAccounts(log);
@@ -798,12 +840,15 @@
             continue;
           }
 
+          const range = BE.rangeFor(ranges, matchedAcct.id);
           setProgress(`TD eStatements: ${displayName} - fetching filters...`);
           const filters = await this.fetchEstatementFilters(estmtAcct.accountKey, log);
           log(`TD eStatements: periods: ${filters.period.join(', ')}`);
 
-          // Fetch documents for year-based periods (skip Last_12_Months to avoid overlap)
-          const yearPeriods = filters.period.filter(p => /^\d{4}$/.test(p));
+          // Year-based periods (skip Last_12_Months to avoid overlap), only
+          // those that can overlap the export range
+          const yearPeriods = filters.period.filter(p => /^\d{4}$/.test(p))
+            .filter(y => (!range.from || y >= range.from.slice(0, 4)) && (!range.to || y <= range.to.slice(0, 4)));
           const docType = filters.documentType.includes('ESTMT') ? 'ESTMT' : filters.documentType[0];
 
           if (!docType) {
@@ -824,8 +869,10 @@
               log(`TD eStatements: ${docs.length} docs for ${displayName} / ${period}`);
             } catch (e) {
               log(`TD eStatements: failed to list ${period}: ${e.message}`);
+              partial.add(matchedAcct.id);
               continue;
             }
+            docs = docs.filter(d => tdDocOverlaps(d.name, range));
 
             // Download PDFs for this period immediately (before next doclist call)
             for (let di = 0; di < docs.length; di++) {
@@ -838,6 +885,7 @@
                 estmtRecords = estmtRecords.concat(records);
               } catch (e) {
                 log(`TD eStatements: failed to parse ${doc.name}: ${e.message}`);
+                partial.add(matchedAcct.id);
               }
             }
           }
@@ -845,16 +893,17 @@
           log(`TD eStatements: ${totalDocs} total documents processed for ${displayName}`);
         }
       } catch (e) {
+        accounts.forEach(a => partial.add(a.id));
         log(`TD eStatements: skipped (${e.message})`);
         if (e.message.includes('403')) {
           log('TD eStatements: statement access needs the EasyWeb statements session. Open "Statements & Documents" (or the Visa) in EasyWeb once, then fetch again.');
         }
       }
 
-      return estmtRecords;
+      return { records: estmtRecords, partial };
     },
 
-    async fetchTransactions(accounts, log, setProgress) {
+    async fetchTransactions(accounts, log, setProgress, ranges) {
       let allRecords = [];
 
       // Log fetch strategy and account details
@@ -864,20 +913,24 @@
       }
 
       const failed = [];
+      const reached = new Set(); // accounts whose API history covers range.from
       for (const acct of accounts) {
         const acctType = acct.type;
+        const range = BE.rangeFor(ranges, acct.id);
         try {
           if (acctType === 'PDA' || acctType === 'SDA' || acctType === 'SMA') {
             log(`TD: Fetching banking transactions for ${acct.name || acct.id} (type=${acctType})`);
             setProgress(`Fetching banking: ${acct.name || acct.id}`);
-            const txns = await this.fetchBankingTransactions(acct.id, log);
+            const { txns, reachedFrom } = await this.fetchBankingTransactions(acct.id, log, range);
+            if (reachedFrom) reached.add(acct.id);
             const records = txns.map(t => tdBankingTxnToRecord(t, acct.id));
             log(`TD: ${records.length} banking records for ${acct.id}`);
             allRecords = allRecords.concat(records);
           } else if (TD_CC_TYPES.includes(acctType)) {
             log(`TD: Fetching credit card transactions for ${acct.name || acct.id} (type=${acctType})`);
             setProgress(`Fetching CC: ${acct.name || acct.id}`);
-            const { authorized, posted } = await this.fetchCcTransactions(acct.id, log);
+            const { authorized, posted, reachedFrom } = await this.fetchCcTransactions(acct.id, log, range);
+            if (reachedFrom) reached.add(acct.id);
             const authRecords = authorized.map(t => tdCcTxnToRecord(t, acct.id, true));
             const postedRecords = posted.map(t => tdCcTxnToRecord(t, acct.id, false));
             log(`TD: ${authRecords.length} authorized + ${postedRecords.length} posted CC records for ${acct.id}`);
@@ -895,13 +948,23 @@
       const apiCount = allRecords.length;
       log(`TD: ${apiCount} records from API`);
 
-      // Fetch eStatement PDFs for extended history (needs the WAW session)
+      // Fetch eStatement PDFs only for accounts whose API history doesn't
+      // reach the range start (needs the WAW session)
       let estmtRecords = [];
-      if (await this.wawSessionActive()) {
-        setProgress('TD eStatements: fetching historical statements...');
-        estmtRecords = await this.fetchEstatementTransactions(accounts.filter(a => !failed.includes(a)), log, setProgress);
+      const partial = new Set();
+      const needStatements = accounts.filter(a => !failed.includes(a) && !reached.has(a.id));
+      if (needStatements.length) {
+        if (await this.wawSessionActive()) {
+          setProgress('TD eStatements: fetching historical statements...');
+          const res = await this.fetchEstatementTransactions(needStatements, log, setProgress, ranges);
+          estmtRecords = res.records;
+          res.partial.forEach(id => partial.add(id));
+        } else {
+          needStatements.forEach(a => partial.add(a.id));
+          log('TD eStatements: skipped — open "Statements & Documents" (or the Visa) in EasyWeb once, then fetch again to include statement history.');
+        }
       } else {
-        log('TD eStatements: skipped — open "Statements & Documents" (or the Visa) in EasyWeb once, then fetch again to include statement history.');
+        log('TD eStatements: not needed — online history covers the export range');
       }
 
       if (estmtRecords.length > 0) {
@@ -936,10 +999,17 @@
         log(`TD: ${apiCount} API + ${added} eStatement (${duplicates} already in API) = ${allRecords.length} records`);
       }
 
-      // Reconcile bank accounts against TD's balance. Credit cards are left out:
-      // their balance excludes pending charges and is verified separately.
+      // Keep only rows inside each account's range
+      allRecords = BE.filterRange(allRecords, ranges);
+
+      // Reconcile bank accounts against TD's balance (full history only).
+      // Credit cards are left out: their balance excludes pending charges.
       for (const acct of accounts) {
         if (failed.includes(acct) || TD_CC_TYPES.includes(acct.type) || typeof acct.balance !== 'number') continue;
+        if (!BE.isFullRange(BE.rangeFor(ranges, acct.id))) {
+          log(`TD: ${acct.name}: balance check skipped (partial export)`);
+          continue;
+        }
         const own = allRecords.filter(r => r.account_id === acct.id && r.status === 'posted');
         const sum = own.reduce((t, r) => t + Math.round(parseFloat(r.amount) * 100), 0);
         const diff = Math.round(acct.balance * 100) - sum;
@@ -969,7 +1039,11 @@
       }
 
       allRecords.sort((a, b) => b.date.localeCompare(a.date));
-      return allRecords;
+      const status = {};
+      for (const acct of accounts) {
+        status[acct.id] = failed.includes(acct) ? 'failed' : partial.has(acct.id) ? 'partial' : 'complete';
+      }
+      return { records: allRecords, status };
     },
   });
 })();

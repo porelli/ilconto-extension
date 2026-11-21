@@ -94,11 +94,18 @@
       return accounts;
     },
 
-    async fetchActivity(account, log, setProgress) {
-      const end = new Date();
-      const start = new Date(end);
-      start.setMonth(start.getMonth() - HISTORY_MONTHS);
-      start.setDate(start.getDate() + 1); // stay safely inside the 24-month limit
+    async fetchActivity(account, log, setProgress, range) {
+      const now = new Date();
+      const limit = new Date(now);
+      limit.setMonth(limit.getMonth() - HISTORY_MONTHS);
+      limit.setDate(limit.getDate() + 1); // stay safely inside the 24-month limit
+      // Export range, clamped to what WebBroker serves (local dates)
+      const end = range && range.to ? new Date(range.to + 'T23:59:59') : now;
+      const wanted = range && range.from ? new Date(range.from + 'T00:00:00') : limit;
+      const start = wanted > limit ? wanted : limit;
+      if (range && range.from && wanted < limit) {
+        log(`TD WebBroker: ${account.name}: activity before ${wbDate(limit).slice(0, 10)} isn't available (24-month limit)`);
+      }
 
       let token = '';
       let page = 0;
@@ -125,10 +132,19 @@
       return records;
     },
 
-    async fetchTransactions(accounts, log, setProgress) {
+    async fetchTransactions(accounts, log, setProgress, ranges) {
       let allRecords = [];
+      const status = {};
       for (const acct of accounts) {
-        const activity = await this.fetchActivity(acct, log, setProgress);
+        let activity;
+        try {
+          activity = await this.fetchActivity(acct, log, setProgress, BE.rangeFor(ranges, acct.id));
+        } catch (e) {
+          log(`TD WebBroker: skipped ${acct.name}: ${e.message}`);
+          status[acct.id] = 'failed';
+          continue;
+        }
+        status[acct.id] = 'complete';
         const seen = {};
         for (const r of activity) {
           const cents = Math.round((r.netAmount || 0) * 100);
@@ -152,8 +168,9 @@
           }));
         }
       }
+      allRecords = BE.filterRange(allRecords, ranges);
       allRecords.sort((a, b) => b.date.localeCompare(a.date));
-      return allRecords;
+      return { records: allRecords, status };
     },
   });
 })();
