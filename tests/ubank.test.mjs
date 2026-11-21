@@ -8,6 +8,9 @@ const LOGGED_IN = {
   localStorage: { 'device-id': 'D', 'tmp-hardware-id': 'H' },
 };
 const noLog = () => {};
+// Values built inside the vm sandbox use its own Array/Object; copy them into
+// this realm before strict deep comparison.
+const plain = (v) => JSON.parse(JSON.stringify(v));
 
 const ACCOUNTS_FIXTURE = {
   linkedBanks: [{
@@ -41,10 +44,10 @@ test('fetchAccounts returns internal accounts only', async () => {
   const { BE } = loadBank(FILES, { ...LOGGED_IN, responses: () => ({ status: 200, body: ACCOUNTS_FIXTURE }) });
   const accts = await BE.banks.ubank.fetchAccounts(noLog);
   assert.equal(accts.length, 2);
-  assert.deepEqual(accts.map(a => a.id), ['acc-normal', 'acc-savings']);
-  assert.deepEqual(accts.map(a => a.balance), [0, 5225.32]);
-  assert.deepEqual(accts.map(a => a.currency), ['AUD', 'AUD']);
-  assert.deepEqual(accts.map(a => a.type), ['TRANSACTION', 'SAVINGS']);
+  assert.deepEqual(plain(accts.map(a => a.id)), ['acc-normal', 'acc-savings']);
+  assert.deepEqual(plain(accts.map(a => a.balance)), [0, 5225.32]);
+  assert.deepEqual(plain(accts.map(a => a.currency)), ['AUD', 'AUD']);
+  assert.deepEqual(plain(accts.map(a => a.type)), ['TRANSACTION', 'SAVINGS']);
   assert.equal(accts[0].openDate, '2019-04-30');
   assert.match(accts[0].name, /^Normal account .*1314$/);
 });
@@ -60,4 +63,56 @@ test('fetchAccounts sends xsrf headers', async () => {
   assert.equal(h['x-device-id'], 'D');
   assert.equal(h['x-hardware-id'], 'H');
   assert.equal(h['Authorization'], undefined);
+});
+
+const NORMAL = { id: 'acc-normal', name: 'Normal account …1314', type: 'TRANSACTION', currency: 'AUD', balance: 0, openDate: '2019-04-30' };
+const row = (id, amount, extra = {}) => ({ id, posted: '2026-01-01T00:00:00.000Z', completed: '2026-01-01T00:00:01Z', value: { amount: String(amount), currency: 'AUD' }, type: 'IncomingTransfer', debitOrCredit: amount < 0 ? 'DR' : 'CR', shortDescription: 'x', ...extra });
+
+test('fetches all pages with paginationToken and nextPageRunningBalance', async () => {
+  const { BE, calls } = loadBank(FILES, {
+    ...LOGGED_IN,
+    responses: (url) => url.includes('paginationToken=P2')
+      ? { status: 200, body: { transactions: [row('t3', 5)], nextPageId: '' } }
+      : { status: 200, body: { transactions: [row('t1', 1), row('t2', 2)], nextPageId: 'P2', nextPageRunningBalance: '100' } },
+  });
+  const rows = await BE.banks.ubank.fetchAccountTransactions(NORMAL, noLog, noLog);
+  assert.deepEqual(plain(rows.map(r => r.id)), ['t1', 't2', 't3']);
+  assert.equal(calls.length, 2);
+  assert.match(calls[0].url, /^\/api\/transactions\/accounts\/acc-normal\/transactions\?/);
+  assert.match(calls[0].url, /fromDate=2019-04-30/);
+  assert.match(calls[0].url, /limit=500/);
+  assert.equal(calls[0].opts.headers['Authorization'], 'Bearer K');
+  assert.match(calls[1].url, /paginationToken=P2/);
+  assert.match(calls[1].url, /nextPageRunningBalance=100/);
+});
+
+test('stops when nextPageId repeats', async () => {
+  const { BE, calls } = loadBank(FILES, { ...LOGGED_IN, responses: () => ({ status: 200, body: { transactions: [row('t1', 1)], nextPageId: 'SAME' } }) });
+  await BE.banks.ubank.fetchAccountTransactions(NORMAL, noLog, noLog);
+  assert.equal(calls.length, 2);
+});
+
+test('rowToRecord maps a debit', () => {
+  const { BE } = loadBank(FILES, LOGGED_IN);
+  const r = BE.banks.ubank.rowToRecord({ id: 't1', posted: '2026-11-16T22:32:00.563Z', completed: '2026-11-16T22:32:01Z', value: { amount: '-2000', currency: 'AUD' }, type: 'OutgoingTransfer', debitOrCredit: 'DR', shortDescription: 'Transfer' }, NORMAL);
+  assert.equal(r.amount, '-2000.00');
+  assert.equal(r.status, 'posted');
+  assert.equal(r.canonical_id, 'ubank_t1');
+  assert.equal(r.description, 'Transfer');
+  assert.equal(r.date, '2026-11-16T22:32:00+00:00');
+  assert.equal(r.account_id, 'acc-normal');
+  assert.equal(r.activity_type, 'OutgoingTransfer');
+  assert.equal(r.sub_type, 'DR');
+  assert.equal(r.currency, 'AUD');
+  assert.equal(r.source, 'ubank');
+});
+
+test('401 maps to the session-expired message', async () => {
+  const { BE } = loadBank(FILES, { ...LOGGED_IN, responses: () => ({ status: 401, body: { error: 'unauthorized' } }) });
+  await assert.rejects(BE.banks.ubank.api('/api/transactions/accounts/x/transactions', 'api'), /not logged in or session expired/);
+});
+
+test('api-version rejection is reported explicitly', async () => {
+  const { BE } = loadBank(FILES, { ...LOGGED_IN, responses: () => ({ status: 426, body: { error: 'unsupported api version' } }) });
+  await assert.rejects(BE.banks.ubank.api('/app/v1/accounts', 'app'), /x-api-version/);
 });
