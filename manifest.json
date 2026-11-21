@@ -6,11 +6,13 @@
   "permissions": [
     "activeTab",
     "tabs",
+    "storage",
     "webRequest",
     "webRequestBlocking",
     "cookies",
     "https://my.wealthsimple.com/*",
     "https://easyweb.td.com/*",
+    "https://webbroker.td.com/*",
     "https://www1.bmo.com/*",
     "https://secure.tangerine.ca/*",
     "https://www.tangerine.ca/*",
@@ -22,7 +24,10 @@
     "128": "icons/icon128.png"
   },
   "background": {
-    "scripts": ["lib/pdf.min.js", "background/background.js"]
+    "scripts": [
+      "lib/pdf.min.js",
+      "background/background.js"
+    ]
   },
   "sidebar_action": {
     "default_panel": "sidepanel/panel.html",
@@ -37,27 +42,51 @@
       "matches": [
         "https://my.wealthsimple.com/*",
         "https://easyweb.td.com/*",
+        "https://webbroker.td.com/*",
         "https://www1.bmo.com/*",
         "https://secure.tangerine.ca/*",
         "https://www.tangerine.ca/*",
         "https://www.ctfs.com/*"
       ],
-      "js": ["content/common.js"],
+      "js": [
+        "content/common.js"
+      ],
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://my.wealthsimple.com/*"],
-      "js": ["content/wealthsimple.js"],
+      "matches": [
+        "https://my.wealthsimple.com/*"
+      ],
+      "js": [
+        "content/wealthsimple.js"
+      ],
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://easyweb.td.com/*"],
-      "js": ["content/td.js"],
+      "matches": [
+        "https://easyweb.td.com/*"
+      ],
+      "js": [
+        "content/td.js"
+      ],
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://www1.bmo.com/*"],
-      "js": ["content/bmo.js"],
+      "matches": [
+        "https://webbroker.td.com/*"
+      ],
+      "js": [
+        "content/td-webbroker.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www1.bmo.com/*"
+      ],
+      "js": [
+        "content/bmo.js"
+      ],
       "run_at": "document_idle"
     },
     {
@@ -65,14 +94,24 @@
         "https://secure.tangerine.ca/*",
         "https://www.tangerine.ca/*"
       ],
-      "js": ["content/tangerine.js"],
+      "js": [
+        "content/tangerine.js"
+      ],
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://www.ctfs.com/*"],
-      "js": ["content/ctfs.js"],
+      "matches": [
+        "https://www.ctfs.com/*"
+      ],
+      "js": [
+        "content/ctfs.js"
+      ],
       "run_at": "document_idle"
     }
   ],
-  "web_accessible_resources": ["lib/pdf.worker.min.js", "content/ws-page-auth.js", "content/page-fetch-bridge.js"]
+  "web_accessible_resources": [
+    "lib/pdf.worker.min.js",
+    "content/ws-page-auth.js",
+    "content/page-fetch-bridge.js"
+  ]
 }

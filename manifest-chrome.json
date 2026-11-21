@@ -3,7 +3,23 @@
   "name": "Bank Transaction Extractor",
   "version": "1.0.0",
   "description": "Extract transactions from Canadian bank websites and export as CSV",
-  "permissions": ["sidePanel", "activeTab"],
+  "permissions": [
+    "sidePanel",
+    "activeTab",
+    "tabs",
+    "storage",
+    "webRequest",
+    "cookies"
+  ],
+  "host_permissions": [
+    "https://my.wealthsimple.com/*",
+    "https://easyweb.td.com/*",
+    "https://webbroker.td.com/*",
+    "https://www1.bmo.com/*",
+    "https://secure.tangerine.ca/*",
+    "https://www.tangerine.ca/*",
+    "https://www.ctfs.com/*"
+  ],
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -23,43 +39,89 @@
       "matches": [
         "https://my.wealthsimple.com/*",
         "https://easyweb.td.com/*",
+        "https://webbroker.td.com/*",
         "https://www1.bmo.com/*",
         "https://secure.tangerine.ca/*",
+        "https://www.tangerine.ca/*",
         "https://www.ctfs.com/*"
       ],
-      "js": ["content/common.js"],
+      "js": [
+        "content/common.js"
+      ],
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://my.wealthsimple.com/*"],
-      "js": ["content/wealthsimple.js"],
+      "matches": [
+        "https://my.wealthsimple.com/*"
+      ],
+      "js": [
+        "content/wealthsimple.js"
+      ],
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://easyweb.td.com/*"],
-      "js": ["content/td.js"],
+      "matches": [
+        "https://easyweb.td.com/*"
+      ],
+      "js": [
+        "content/td.js"
+      ],
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://www1.bmo.com/*"],
-      "js": ["content/bmo.js"],
+      "matches": [
+        "https://webbroker.td.com/*"
+      ],
+      "js": [
+        "content/td-webbroker.js"
+      ],
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://secure.tangerine.ca/*"],
-      "js": ["content/tangerine.js"],
+      "matches": [
+        "https://www1.bmo.com/*"
+      ],
+      "js": [
+        "content/bmo.js"
+      ],
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://www.ctfs.com/*"],
-      "js": ["lib/pdf.min.js", "content/ctfs.js"],
+      "matches": [
+        "https://secure.tangerine.ca/*",
+        "https://www.tangerine.ca/*"
+      ],
+      "js": [
+        "content/tangerine.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.ctfs.com/*"
+      ],
+      "js": [
+        "content/ctfs.js"
+      ],
       "run_at": "document_idle"
     }
   ],
   "web_accessible_resources": [
     {
-      "resources": ["lib/pdf.worker.min.js"],
-      "matches": ["https://www.ctfs.com/*"]
+      "resources": [
+        "lib/pdf.worker.min.js",
+        "content/ws-page-auth.js",
+        "content/page-fetch-bridge.js"
+      ],
+      "matches": [
+        "https://my.wealthsimple.com/*",
+        "https://easyweb.td.com/*",
+        "https://webbroker.td.com/*",
+        "https://www1.bmo.com/*",
+        "https://secure.tangerine.ca/*",
+        "https://www.tangerine.ca/*",
+        "https://www.ctfs.com/*"
+      ]
     }
   ]
 }

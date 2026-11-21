@@ -212,7 +212,12 @@
 
       const json = await resp.json();
       if (json.errors && json.errors.length > 0) {
-        throw new Error('Wealthsimple GraphQL: ' + json.errors.map(e => e.message).join(', '));
+        throw new Error('Wealthsimple GraphQL: ' + json.errors.map(e => {
+          const extra = [];
+          if (e.path) extra.push('path=' + JSON.stringify(e.path));
+          if (e.extensions) extra.push('extensions=' + JSON.stringify(e.extensions));
+          return e.message + (extra.length ? ' (' + extra.join(' ') + ')' : '');
+        }).join(', '));
       }
       if (!json.data) {
         throw new Error('Wealthsimple GraphQL: No data in response');
@@ -327,70 +332,23 @@
       return allActivities;
     },
 
-    async fetchLegacyActivities(auth, accountId, log, setProgress) {
-      log(`Fetching Wealthsimple legacy activities for ${accountId}...`);
-      const query = `query ListActivitiesForAccount($accountId: ID!, $offset: Int, $limit: Int, $types: [String!], $futureDateString: String!) {
-  account(id: $accountId) {
+    // Server-side balance of a cash account. Used to reconcile the export:
+    // the legacy ListActivitiesForAccount API (paginatedActivities) now returns
+    // UNPROCESSABLE_ENTITY for every account, so some pre-2026 items that never
+    // made it into the activity feed (early interest, some card rewards) can no
+    // longer be fetched individually.
+    async fetchCashBalance(auth, accountId) {
+      const query = `query FetchCashBalance($id: ID!) {
+  account(id: $id) {
     id
-    paginatedActivities(
-      offset: $offset
-      limit: $limit
-      types: $types
-      process_date_start: "2014-01-01"
-      effective_date_start: "2014-01-01"
-      process_date_end: $futureDateString
-      effective_date_end: $futureDateString
-    ) {
-      offset
-      total_count
-      results {
-        id
-        type
-        sub_type
-        effective_date
-        process_date
-        net_cash { amount currency __typename }
-        description
-        __typename
-      }
-      __typename
-    }
-    __typename
+    financials { currentCombined { netLiquidationValue { amount currency } } }
   }
 }`;
-
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      const futureDateString = tomorrow.toISOString().substring(0, 10);
-
-      let allLegacy = [];
-      let offset = 0;
-      const limit = 100;
-
-      while (true) {
-        const variables = {
-          accountId,
-          offset,
-          limit,
-          types: ['INT', 'DEP', 'WDL', 'TRFIN', 'TRFOUT', 'REFUND', 'REIMB'],
-          futureDateString,
-        };
-
-        const data = await this.graphql(auth, 'ListActivitiesForAccount', variables, query);
-        const page = data.account.paginatedActivities;
-        const results = page.results || [];
-        const total = page.total_count;
-
-        allLegacy = allLegacy.concat(results);
-        setProgress(`Legacy activities: ${allLegacy.length}/${total}`);
-        log(`Legacy activities: fetched ${results.length} (total so far: ${allLegacy.length}, server total: ${total})`);
-
-        if (allLegacy.length >= total || results.length === 0) break;
-        offset += limit;
-      }
-
-      log(`Fetched ${allLegacy.length} legacy activities for ${accountId}`);
-      return allLegacy;
+      const data = await this.graphql(auth, 'FetchCashBalance', { id: accountId }, query);
+      const nlv = data.account && data.account.financials && data.account.financials.currentCombined
+        && data.account.financials.currentCombined.netLiquidationValue;
+      if (!nlv || nlv.amount == null) throw new Error('no balance in response');
+      return { amount: parseFloat(nlv.amount), currency: nlv.currency || 'CAD' };
     },
 
     async fetchSpendTransactions(auth, accountId, log, setProgress) {
@@ -451,21 +409,15 @@
       // 1) Fetch activity feed (primary source)
       const activities = await this.fetchActivities(auth, accountIds, log, setProgress);
 
-      // 2) Fetch legacy + spend for each account (for reconciliation)
-      let allLegacy = [];
+      // 2) Fetch card (spend) transactions for each cash account: merchant names + cash cashback
+      const cashAccountIds = accountIds.filter(id => id.startsWith('ca-cash-'));
       let allSpendTxns = [];
-      for (const accountId of accountIds) {
-        try {
-          setProgress(`Legacy + Spend for ${wsFriendlyAccountLabel(accountId)}...`);
-          const legacy = await this.fetchLegacyActivities(auth, accountId, log, setProgress);
-          allLegacy = allLegacy.concat(legacy);
-        } catch (e) {
-          log(`Warning: failed to fetch legacy activities for ${accountId}: ${e.message}`);
-        }
-
+      // Savings (ca-cash-owz…) has no card: spendTransactions returns FORBIDDEN
+      for (const accountId of cashAccountIds.filter(id => !id.startsWith('ca-cash-owz'))) {
+        setProgress(`Card transactions for ${wsFriendlyAccountLabel(accountId)}...`);
         try {
           const spend = await this.fetchSpendTransactions(auth, accountId, log, setProgress);
-          allSpendTxns = allSpendTxns.concat(spend);
+          allSpendTxns = allSpendTxns.concat(spend.map(t => ({ ...t, _accountId: accountId })));
         } catch (e) {
           log(`Warning: failed to fetch spend transactions for ${accountId}: ${e.message}`);
         }
@@ -496,47 +448,7 @@
       }
       log(`Feed: ${feedCount} completed records (${feedExcluded} excluded)`);
 
-      // 4b) Legacy REIMB entries not matched in feed
-      const feedReimb = activities
-        .filter(a => a.type === 'REIMBURSEMENT' && wsIsCompletedStatus(a))
-        .map(a => ({
-          amount: Math.abs(wsSignedAmount(a)),
-          date: a.occurredAt || '',
-        }));
-
-      let synthReimbCount = 0;
-      for (const lt of allLegacy) {
-        if (lt.type !== 'REIMB') continue;
-
-        const ltAmt = lt.net_cash ? Math.abs(parseFloat(lt.net_cash.amount) || 0) : 0;
-        const ltDate = lt.effective_date || '';
-
-        const isMatched = feedReimb.some(fr =>
-          Math.abs(ltAmt - fr.amount) < 0.01 && BE.datesWithinOneDay(ltDate, fr.date)
-        );
-
-        if (!isMatched) {
-          const amt = lt.net_cash ? parseFloat(lt.net_cash.amount) || 0 : 0;
-          allRecords.push(BE.makeRecord({
-            canonical_id: lt.id,
-            date: BE.normalizeDate(lt.effective_date || ''),
-            account_id: accountIds[0] || '',
-            activity_type: 'REIMBURSEMENT',
-            sub_type: 'REIMB_LEGACY',
-            amount: BE.formatAmount(amt),
-            currency: lt.net_cash ? lt.net_cash.currency : 'CAD',
-            status: 'completed',
-            description: lt.description || '',
-            source: 'legacy',
-          }));
-          synthReimbCount++;
-        }
-      }
-      if (synthReimbCount > 0) {
-        log(`Legacy: added ${synthReimbCount} REIMB entries not in feed`);
-      }
-
-      // 4c) Cashback from SpendTransactions
+      // 4b) Cashback from SpendTransactions
       let synthCashbackCount = 0;
       let synthCashbackSum = 0;
       for (const t of allSpendTxns) {
@@ -550,7 +462,7 @@
           allRecords.push(BE.makeRecord({
             canonical_id: 'cashback_' + t.id,
             date: BE.normalizeDate(t.postedAt || ''),
-            account_id: accountIds[0] || '',
+            account_id: t._accountId,
             activity_type: 'CASHBACK',
             amount: BE.formatAmount(rewardDollars),
             currency: 'CAD',
@@ -566,10 +478,46 @@
         log(`Cashback: added ${synthCashbackCount} entries ($${synthCashbackSum.toFixed(2)})`);
       }
 
+      // 4c) Reconcile cash accounts against the server balance. Investment
+      //     accounts are skipped: their balance includes holdings' market value.
+      let adjustmentCount = 0;
+      for (const accountId of cashAccountIds) {
+        let balance;
+        try {
+          balance = await this.fetchCashBalance(auth, accountId);
+        } catch (e) {
+          log(`Warning: could not fetch balance for ${accountId}, skipping reconciliation: ${e.message}`);
+          continue;
+        }
+        const own = allRecords.filter(r => r.account_id === accountId);
+        const sumCents = own.reduce((s, r) => s + Math.round(parseFloat(r.amount) * 100), 0);
+        const diffCents = Math.round(balance.amount * 100) - sumCents;
+        const label = wsFriendlyAccountLabel(accountId);
+        if (diffCents === 0) {
+          log(`Reconciled ${label} (${accountId}): $${(sumCents / 100).toFixed(2)} matches server balance`);
+          continue;
+        }
+        // Date it before the first transaction so running balances stay right
+        const earliest = own.reduce((m, r) => (r.date && (!m || r.date < m) ? r.date : m), '');
+        allRecords.push(BE.makeRecord({
+          canonical_id: 'balance_adjustment_' + accountId,
+          date: earliest,
+          account_id: accountId,
+          activity_type: 'BALANCE_ADJUSTMENT',
+          amount: BE.formatAmount(diffCents / 100),
+          currency: balance.currency,
+          status: 'completed',
+          description: 'Historical items not available from Wealthsimple API',
+          source: 'reconciliation',
+        }));
+        adjustmentCount++;
+        log(`Reconciled ${label} (${accountId}): transactions $${(sumCents / 100).toFixed(2)}, server $${balance.amount.toFixed(2)}, adjustment ${diffCents > 0 ? '+' : ''}$${(diffCents / 100).toFixed(2)}`);
+      }
+
       // Sort by date descending
       allRecords.sort((a, b) => b.date.localeCompare(a.date));
 
-      log(`Reconciled total: ${feedCount} feed + ${synthReimbCount} legacy REIMB + ${synthCashbackCount} cashback = ${allRecords.length} records`);
+      log(`Total: ${feedCount} feed + ${synthCashbackCount} cashback + ${adjustmentCount} balance adjustment = ${allRecords.length} records`);
       return allRecords;
     },
   });

@@ -7,6 +7,16 @@
 // Used by CTFS content script to parse statement PDFs without
 // hitting Firefox Xray wrapper issues in content script context.
 // ============================================================
+// Chrome MV3 service worker: manifest can't list background scripts, so load
+// pdf.js here. Loading the worker script too sets globalThis.pdfjsWorker, which
+// pdf.js uses as an in-thread "fake worker" (service workers can't spawn Workers).
+if (typeof pdfjsLib === 'undefined' && typeof importScripts === 'function') {
+  try {
+    importScripts('/lib/pdf.min.js', '/lib/pdf.worker.min.js');
+  } catch (e) {
+    console.error('[BankExtract] Failed to load pdf.js in service worker:', e);
+  }
+}
 if (typeof pdfjsLib !== 'undefined') {
   pdfjsLib.GlobalWorkerOptions.workerSrc = chrome.runtime.getURL('lib/pdf.worker.min.js');
 }
@@ -42,6 +52,36 @@ const BANK_URLS = [
   'https://www.tangerine.ca/*',
   'https://www.ctfs.com/*',
 ];
+
+// BMO: the /api/cdb/ endpoints need the app's in-memory DPoP access token
+// plus session headers computed by BMO's scripts (device fingerprint, MFA
+// device token, session IDs). Record them from the app's own requests; the
+// content script signs a fresh DPoP proof per request with the page's key.
+// Kept in storage.session when available so it survives MV3 worker restarts.
+const BMO_SKIP_HEADERS = /^(dpop|x-request-id|x-original-request-time|content-type|content-length|accept|accept-language|accept-encoding|user-agent|referer|origin|cookie|host|connection|sec-.*|priority)$/i;
+const bmoAuth = {}; // tabId -> { headers, at }
+
+if (chrome.webRequest && chrome.webRequest.onSendHeaders) {
+  const isMv3 = chrome.runtime.getManifest().manifest_version >= 3;
+  chrome.webRequest.onSendHeaders.addListener(
+    (details) => {
+      if (details.tabId < 0 || !details.requestHeaders) return;
+      const auth = details.requestHeaders.find(h => h.name.toLowerCase() === 'authorization');
+      if (!auth || !/^dpop\s/i.test(auth.value || '')) return; // only the app's authenticated calls
+      const headers = {};
+      for (const h of details.requestHeaders) {
+        if (!BMO_SKIP_HEADERS.test(h.name)) headers[h.name] = h.value;
+      }
+      const entry = { headers, at: Date.now() };
+      bmoAuth[details.tabId] = entry;
+      if (chrome.storage && chrome.storage.session) {
+        chrome.storage.session.set({ ['bmoAuth_' + details.tabId]: entry }).catch(() => {});
+      }
+    },
+    { urls: ['https://www1.bmo.com/api/cdb/*'] },
+    isMv3 ? ['requestHeaders', 'extraHeaders'] : ['requestHeaders']
+  );
+}
 
 if (chrome.webRequest && chrome.webRequest.onBeforeSendHeaders) {
   chrome.webRequest.onBeforeSendHeaders.addListener(
@@ -106,7 +146,12 @@ if (chrome.webRequest && chrome.webRequest.onBeforeSendHeaders) {
       }
     },
     { urls: BANK_URLS },
-    ['blocking', 'requestHeaders']
+    // Chrome MV3 forbids blocking webRequest: listen read-only there (token
+    // capture still works; header rewrites are ignored, and Chrome sends the
+    // cookies itself for host-permitted fetches).
+    chrome.runtime.getManifest().manifest_version >= 3
+      ? ['requestHeaders', 'extraHeaders']
+      : ['blocking', 'requestHeaders']
   );
 }
 
@@ -114,11 +159,27 @@ if (chrome.webRequest && chrome.webRequest.onBeforeSendHeaders) {
 if (chrome.tabs && chrome.tabs.onRemoved) {
   chrome.tabs.onRemoved.addListener((tabId) => {
     delete interceptedAuth[tabId];
+    delete bmoAuth[tabId];
+    if (chrome.storage && chrome.storage.session) chrome.storage.session.remove('bmoAuth_' + tabId).catch(() => {});
   });
 }
 
 // One-shot message relay: side panel → content script → response
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  // BMO content script asking for the app's captured session headers
+  if (message.action === 'get-bmo-auth' && sender.tab) {
+    const tabId = sender.tab.id;
+    if (bmoAuth[tabId]) { sendResponse(bmoAuth[tabId]); return; }
+    if (chrome.storage && chrome.storage.session) {
+      chrome.storage.session.get('bmoAuth_' + tabId)
+        .then(v => sendResponse(v['bmoAuth_' + tabId] || null))
+        .catch(() => sendResponse(null));
+      return true; // async
+    }
+    sendResponse(null);
+    return;
+  }
+
   // Content script asking for intercepted auth token
   if (message.action === 'get-intercepted-auth' && sender.tab) {
     const auth = interceptedAuth[sender.tab.id];
@@ -215,6 +276,47 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           if (currentLine) lines.push(currentLine);
         }
 
+        if (message.layout === 'cells') {
+          // Positioned cells per line, for column-based parsers (TD bank
+          // statements). Those PDFs letter-space text with near-zero-width
+          // space glyphs: drop them, and split cells only on real gaps.
+          const cellLines = [];
+          for (let p = 1; p <= pdf.numPages; p++) {
+            const page = await pdf.getPage(p);
+            const content = await page.getTextContent();
+            const rows = new Map();
+            for (const item of content.items) {
+              if (typeof item.str !== 'string' || item.str === '') continue;
+              const y = Math.round(item.transform[5]);
+              let key = null;
+              for (const k of rows.keys()) if (Math.abs(k - y) < 3) { key = k; break; }
+              if (key === null) { key = y; rows.set(key, []); }
+              rows.get(key).push({ x: item.transform[4], w: item.width || 0, s: item.str });
+            }
+            const ys = [...rows.keys()].sort((a, b) => b - a);
+            for (const y of ys) {
+              const items = rows.get(y).sort((a, b) => a.x - b.x);
+              const cells = [];
+              let cur = null;
+              for (const it of items) {
+                const isSpace = it.s.trim() === '';
+                if (isSpace) {
+                  if (it.w >= 1.5 && cur) { cells.push(cur); cur = null; } // real gap
+                  continue;                                              // tiny letter-spacing glyph
+                }
+                if (cur && it.x - cur.end > 1.5) { cells.push(cur); cur = null; }
+                if (!cur) cur = { x: it.x, end: it.x + it.w, text: '' };
+                cur.text += it.s.replace(/\s+/g, ' ');
+                cur.end = Math.max(cur.end, it.x + it.w);
+              }
+              if (cur) cells.push(cur);
+              if (cells.length) cellLines.push({ page: p, y, cells: cells.map(c => ({ x: Math.round(c.x * 10) / 10, end: Math.round(c.end * 10) / 10, text: c.text.trim() })) });
+            }
+          }
+          sendResponse({ text: lines.join('\n'), cells: cellLines });
+          return;
+        }
+
         sendResponse({ text: lines.join('\n') });
       } catch (e) {
         sendResponse({ error: e.message });
@@ -245,29 +347,43 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 // Port-based streaming relay: side panel ↔ content script
 chrome.runtime.onConnect.addListener((panelPort) => {
   if (panelPort.name === 'fetch-transactions') {
+    // Listen right away: the panel posts 'start' immediately after connecting,
+    // and port messages that arrive before a listener exists are dropped.
+    // Queue them until the content-script port is ready.
+    let contentPort = null;
+    let panelClosed = false;
+    const pending = [];
+    panelPort.onMessage.addListener((msg) => {
+      if (!contentPort) { pending.push(msg); return; }
+      try { contentPort.postMessage(msg); } catch (e) { /* port closed */ }
+    });
+    panelPort.onDisconnect.addListener(() => {
+      panelClosed = true;
+      if (contentPort) {
+        try { contentPort.disconnect(); } catch (e) { /* already closed */ }
+      }
+    });
+
     getActiveTabId().then((tabId) => {
+      if (panelClosed) return;
       if (!tabId) {
         panelPort.postMessage({ type: 'error', message: 'No active tab found' });
         panelPort.disconnect();
         return;
       }
 
-      const contentPort = chrome.tabs.connect(tabId, { name: 'fetch-transactions' });
-
-      // Relay panel → content
-      panelPort.onMessage.addListener((msg) => {
-        try { contentPort.postMessage(msg); } catch (e) { /* port closed */ }
-      });
+      contentPort = chrome.tabs.connect(tabId, { name: 'fetch-transactions' });
 
       // Relay content → panel
       contentPort.onMessage.addListener((msg) => {
         try { panelPort.postMessage(msg); } catch (e) { /* port closed */ }
       });
 
-      // Handle disconnects
-      panelPort.onDisconnect.addListener(() => {
-        try { contentPort.disconnect(); } catch (e) { /* already closed */ }
-      });
+      // Flush panel → content messages that arrived while looking up the tab
+      for (const msg of pending.splice(0)) {
+        try { contentPort.postMessage(msg); } catch (e) { /* port closed */ }
+      }
+
       contentPort.onDisconnect.addListener(() => {
         try {
           panelPort.postMessage({ type: 'error', message: 'Content script disconnected' });

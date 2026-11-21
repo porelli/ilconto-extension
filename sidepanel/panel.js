@@ -20,6 +20,7 @@
     progressElapsed: document.getElementById('be-progress-elapsed'),
     log: document.getElementById('be-log'),
     copyLog: document.getElementById('be-copy-log'),
+    clearLog: document.getElementById('be-clear-log'),
     hint: document.getElementById('be-hint'),
   };
 
@@ -82,16 +83,33 @@
     accounts = accts;
     els.accountList.innerHTML = '';
     for (const acct of accts) {
-      const checked = currentAccountId
+      // Accounts the bank can't serve from this page (e.g. a TD card before its
+      // EasyWeb session exists) are shown but can't be selected.
+      const checked = !acct.unavailable && (currentAccountId
         ? String(acct.id) === String(currentAccountId)
-        : true;
+        : true);
       const li = document.createElement('li');
       li.className = 'be-account-item';
-      li.innerHTML = `
-        <input type="checkbox" ${checked ? 'checked' : ''} data-id="${acct.id}">
-        <span class="be-account-name">${acct.name || acct.id}</span>
-        <span class="be-account-type">${acct.type}</span>
-      `;
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = checked;
+      cb.disabled = !!acct.unavailable;
+      cb.dataset.id = acct.id;
+      const name = document.createElement('span');
+      name.className = 'be-account-name';
+      name.textContent = acct.name || acct.id;
+      const type = document.createElement('span');
+      type.className = 'be-account-type';
+      type.textContent = acct.type;
+      li.append(cb, name, type);
+      if (acct.note) {
+        const note = document.createElement('div');
+        note.className = 'be-account-note';
+        note.textContent = acct.note;
+        note.style.cssText = 'font-size: 11px; opacity: 0.75; margin-left: 22px;';
+        li.appendChild(note);
+        li.title = acct.note;
+      }
       els.accountList.appendChild(li);
     }
     els.fetchTxnsBtn.disabled = accts.length === 0;
@@ -143,6 +161,11 @@
         els.copyLog.classList.remove('copied');
       }, 2000);
     });
+  });
+
+  // Clear log
+  els.clearLog.addEventListener('click', () => {
+    els.log.innerHTML = '';
   });
 
   // ============================================================
@@ -200,7 +223,7 @@
 
   // Select all toggle
   els.selectAll.addEventListener('click', () => {
-    const checkboxes = els.accountList.querySelectorAll('input[type="checkbox"]');
+    const checkboxes = els.accountList.querySelectorAll('input[type="checkbox"]:not(:disabled)');
     const allChecked = Array.from(checkboxes).every(cb => cb.checked);
     checkboxes.forEach(cb => { cb.checked = !allChecked; });
   });

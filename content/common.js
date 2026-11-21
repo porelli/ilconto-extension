@@ -160,6 +160,47 @@ globalThis.BankExtract = {
     return fetch(fullUrl, options);
   },
 
+  // Fetch via background script proxy. The background reads cookies via
+  // the cookies API and injects them with webRequest. Useful for endpoints
+  // that require session cookies from a different sub-app (e.g. WAW).
+  async bgFetch(url, options) {
+    const fullUrl = this.pageUrl(url);
+    return new Promise((resolve, reject) => {
+      chrome.runtime.sendMessage(
+        {
+          action: 'proxy-fetch',
+          url: fullUrl,
+          options: {
+            method: options?.method || 'GET',
+            headers: options?.headers || {},
+            body: options?.body || undefined,
+          },
+        },
+        (response) => {
+          if (chrome.runtime.lastError) {
+            reject(new Error(chrome.runtime.lastError.message));
+            return;
+          }
+          if (!response) {
+            reject(new Error('No response from background proxy-fetch'));
+            return;
+          }
+          if (response.error) {
+            reject(new Error(response.error));
+            return;
+          }
+          const bodyText = response.body || '';
+          resolve({
+            ok: response.ok,
+            status: response.status,
+            text() { return Promise.resolve(bodyText); },
+            json() { return Promise.resolve(JSON.parse(bodyText)); },
+          });
+        }
+      );
+    });
+  },
+
   // ============================================================
   // Utilities
   // ============================================================
@@ -298,6 +339,7 @@ globalThis.BankExtract = {
     const host = window.location.hostname;
     if (host.includes('wealthsimple.com')) return 'wealthsimple';
     if (host.includes('easyweb.td.com')) return 'td';
+    if (host.includes('webbroker.td.com')) return 'td_webbroker';
     if (host.includes('bmo.com')) return 'bmo';
     if (host.includes('tangerine.ca')) return 'tangerine';
     if (host.includes('ctfs.com')) return 'ctfs';
