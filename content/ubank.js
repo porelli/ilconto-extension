@@ -12,6 +12,11 @@
   // 2022 platform-migration date there, while the API serves older history.
   const HISTORY_START = '2008-01-01';
   const SESSION_ERROR = 'ubank: not logged in or session expired. Reload the ubank page, log in, then try again.';
+  // End of the history window: tomorrow in UTC. ubank works in Australian time,
+  // which is ahead of UTC, so 'today in UTC' would drop this morning's rows.
+  const tomorrowUtc = () => { const d = new Date(); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+  // Errors that affect every account: stop the export rather than skip accounts.
+  const isFatal = (e) => e && (e.message === SESSION_ERROR || /x-api-version/.test(e.message));
 
   BE.registerBank('ubank', {
     name: 'ubank',
@@ -92,9 +97,10 @@
     async fetchAccountTransactions(account, log, setProgress) {
       const from = HISTORY_START;
       const base = `/api/transactions/accounts/${encodeURIComponent(account.id)}/transactions` +
-        `?fromDate=${from}&toDate=${BE.todayStr()}&limit=500`;
+        `?fromDate=${from}&toDate=${tomorrowUtc()}&limit=500`;
       const rows = [];
       const seen = new Set();
+      const seenIds = new Set();
       let token = '', runningBalance = '', page = 0;
       do {
         page++;
@@ -103,7 +109,11 @@
           ? `&paginationToken=${encodeURIComponent(token)}&nextPageRunningBalance=${encodeURIComponent(runningBalance)}`
           : '');
         const data = await this.api(url, 'api');
-        rows.push(...(data.transactions || []));
+        for (const t of data.transactions || []) {
+          if (seenIds.has(t.id)) continue;
+          seenIds.add(t.id);
+          rows.push(t);
+        }
         if (token) seen.add(token);
         token = data.nextPageId || '';
         runningBalance = data.nextPageRunningBalance != null ? String(data.nextPageRunningBalance) : '';
@@ -140,6 +150,7 @@
           const rows = await this.fetchAccountTransactions(acct, log, setProgress);
           records = rows.map(r => this.rowToRecord(r, acct));
         } catch (e) {
+          if (isFatal(e)) throw e;
           log(`ubank: skipped ${acct.name}: ${e.message}`);
           continue;
         }

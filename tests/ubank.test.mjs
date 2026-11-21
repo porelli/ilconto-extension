@@ -183,3 +183,26 @@ test('history starts before the reported openDate', async () => {
   await BE.banks.ubank.fetchAccountTransactions(migrated, noLog, noLog);
   assert.match(calls[0].url, /fromDate=2008-01-01&/);
 });
+
+test('session expiry during export fails the export', async () => {
+  const { BE } = loadBank(FILES, { ...LOGGED_IN, responses: () => ({ status: 401, body: { error: 'unauthorized' } }) });
+  await assert.rejects(BE.banks.ubank.fetchTransactions([acct('A', 0), acct('B', 0)], noLog, noLog), /not logged in or session expired/);
+});
+
+test('api-version rejection during export fails the export', async () => {
+  const { BE } = loadBank(FILES, { ...LOGGED_IN, responses: () => ({ status: 400, body: { error: 'invalid api version' } }) });
+  await assert.rejects(BE.banks.ubank.fetchTransactions([acct('A', 0)], noLog, noLog), /x-api-version/);
+});
+
+test('toDate is tomorrow (UTC) so local-time today is never cut off', async () => {
+  const { BE, calls } = loadBank(FILES, { ...LOGGED_IN, responses: () => ({ status: 200, body: { transactions: [], nextPageId: '' } }) });
+  await BE.banks.ubank.fetchAccountTransactions(NORMAL, noLog, noLog);
+  const d = new Date(); d.setUTCDate(d.getUTCDate() + 1);
+  assert.match(calls[0].url, new RegExp(`toDate=${d.toISOString().slice(0, 10)}&`));
+});
+
+test('a repeated page does not duplicate rows', async () => {
+  const { BE } = loadBank(FILES, { ...LOGGED_IN, responses: () => ({ status: 200, body: { transactions: [row('t1', 1), row('t2', 2)], nextPageId: 'SAME' } }) });
+  const rows = await BE.banks.ubank.fetchAccountTransactions(NORMAL, noLog, noLog);
+  assert.deepEqual(plain(rows.map(r => r.id)), ['t1', 't2']);
+});
