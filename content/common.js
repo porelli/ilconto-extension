@@ -340,6 +340,7 @@ globalThis.BankExtract = {
     if (host.includes('wealthsimple.com')) return 'wealthsimple';
     if (host.includes('easyweb.td.com')) return 'td';
     if (host.includes('webbroker.td.com')) return 'td_webbroker';
+    if (host.includes('ubank.com.au')) return 'ubank';
     if (host.includes('bmo.com')) return 'bmo';
     if (host.includes('tangerine.ca')) return 'tangerine';
     if (host.includes('ctfs.com')) return 'ctfs';

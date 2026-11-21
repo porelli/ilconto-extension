@@ -16,7 +16,8 @@
     "https://www1.bmo.com/*",
     "https://secure.tangerine.ca/*",
     "https://www.tangerine.ca/*",
-    "https://www.ctfs.com/*"
+    "https://www.ctfs.com/*",
+    "https://www.ubank.com.au/*"
   ],
   "icons": {
     "16": "icons/icon16.png",
@@ -46,7 +47,8 @@
         "https://www1.bmo.com/*",
         "https://secure.tangerine.ca/*",
         "https://www.tangerine.ca/*",
-        "https://www.ctfs.com/*"
+        "https://www.ctfs.com/*",
+        "https://www.ubank.com.au/*"
       ],
       "js": [
         "content/common.js"
@@ -105,6 +107,15 @@
       ],
       "js": [
         "content/ctfs.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.ubank.com.au/*"
+      ],
+      "js": [
+        "content/ubank.js"
       ],
       "run_at": "document_idle"
     }
