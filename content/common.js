@@ -262,6 +262,40 @@ globalThis.BankExtract = {
     return new Promise(resolve => setTimeout(resolve, ms));
   },
 
+  // ============================================================
+  // Export ranges: { from: 'YYYY-MM-DD'|null, to: 'YYYY-MM-DD'|null }, inclusive.
+  // Dates compare as the bank printed them (first 10 chars), never converted
+  // between time zones: date-only rows are stored as T00:00:00+00:00.
+  // ============================================================
+
+  rangeFor(ranges, accountId) {
+    const r = ranges && ranges[accountId];
+    return { from: (r && r.from) || null, to: (r && r.to) || null };
+  },
+
+  isFullRange(range) {
+    return !range || (!range.from && !range.to);
+  },
+
+  inRange(isoDate, range) {
+    if (this.isFullRange(range)) return true;
+    const d = String(isoDate || '').slice(0, 10);
+    if (!d) return false;
+    if (range.from && d < range.from) return false;
+    if (range.to && d > range.to) return false;
+    return true;
+  },
+
+  // Keep records inside their account's range. Modules whose record
+  // account_id differs from the panel's account id set _rangeKey.
+  filterRange(records, ranges) {
+    return records.filter(r => this.inRange(r.date, this.rangeFor(ranges, r._rangeKey !== undefined ? r._rangeKey : r.account_id)));
+  },
+
+  localToday() {
+    return new Date().toLocaleDateString('en-CA');
+  },
+
   formatAmount(n) {
     return n.toFixed(2);
   },
@@ -413,7 +447,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'download-csv') {
     try {
       const csv = BE.recordsToCsv(message.records);
-      const filename = `${message.bankId || 'bank'}_transactions_${BE.todayStr()}.csv`;
+      const filename = `${message.bankId || 'bank'}_transactions_${message.filenameSuffix || BE.todayStr()}.csv`;
       BE.downloadCsv(csv, filename);
       sendResponse({ success: true, filename });
     } catch (e) {
@@ -444,6 +478,7 @@ chrome.runtime.onConnect.addListener((port) => {
 
     const accountIds = message.accountIds || [];
     const accounts = message.accounts || [];
+    const ranges = message.ranges || {};
 
     const log = (msg) => {
       console.log('[BankExtract]', msg);
@@ -454,18 +489,22 @@ chrome.runtime.onConnect.addListener((port) => {
     };
 
     try {
-      let records;
+      let result;
 
       if (bankId === 'wealthsimple') {
         const auth = await client.getAuth();
-        records = await client.fetchTransactions(auth, accountIds, log, setProgress);
+        result = await client.fetchTransactions(auth, accountIds, log, setProgress, ranges);
       } else {
-        // TD, BMO, Tangerine, CTFS: pass full account objects
+        // TD, BMO, Tangerine, CTFS, ubank: pass full account objects
         const selectedAccounts = accounts.filter(a => accountIds.includes(a.id));
-        records = await client.fetchTransactions(selectedAccounts, log, setProgress);
+        result = await client.fetchTransactions(selectedAccounts, log, setProgress, ranges);
       }
 
-      port.postMessage({ type: 'done', records: records || [] });
+      // Modules return { records, status } (status per account id); a bare
+      // array is the older contract and carries no status.
+      const records = Array.isArray(result) ? result : ((result && result.records) || []);
+      const status = Array.isArray(result) ? {} : ((result && result.status) || {});
+      port.postMessage({ type: 'done', records, status });
     } catch (e) {
       port.postMessage({ type: 'error', message: e.message });
     }

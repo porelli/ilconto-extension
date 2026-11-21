@@ -26,6 +26,7 @@ export function loadBank(files, {
   responses = () => ({ status: 404, body: {} }),
 } = {}) {
   const calls = [];
+  const listeners = { message: [], connect: [] };
   const context = {
     console,
     URL,
@@ -40,8 +41,8 @@ export function loadBank(files, {
     document: { cookie: '', createElement: () => ({}), head: { appendChild() {} } },
     chrome: {
       runtime: {
-        onMessage: { addListener() {} },
-        onConnect: { addListener() {} },
+        onMessage: { addListener(fn) { listeners.message.push(fn); } },
+        onConnect: { addListener(fn) { listeners.connect.push(fn); } },
         getURL: (p) => p,
         sendMessage() {},
         lastError: null,
@@ -66,5 +67,5 @@ export function loadBank(files, {
       text: async () => text,
     };
   };
-  return { BE, calls };
+  return { BE, calls, listeners, context };
 }
