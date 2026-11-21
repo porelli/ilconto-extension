@@ -48,7 +48,7 @@ test('fetchAccounts returns internal accounts only', async () => {
   assert.deepEqual(plain(accts.map(a => a.balance)), [0, 5225.32]);
   assert.deepEqual(plain(accts.map(a => a.currency)), ['AUD', 'AUD']);
   assert.deepEqual(plain(accts.map(a => a.type)), ['TRANSACTION', 'SAVINGS']);
-  assert.equal(accts[0].openDate, '2019-04-30');
+  assert.equal(accts[0].openDate, undefined);
   assert.match(accts[0].name, /^Normal account .*1314$/);
 });
 
@@ -205,4 +205,29 @@ test('a repeated page does not duplicate rows', async () => {
   const { BE } = loadBank(FILES, { ...LOGGED_IN, responses: () => ({ status: 200, body: { transactions: [row('t1', 1), row('t2', 2)], nextPageId: 'SAME' } }) });
   const rows = await BE.banks.ubank.fetchAccountTransactions(NORMAL, noLog, noLog);
   assert.deepEqual(plain(rows.map(r => r.id)), ['t1', 't2']);
+});
+
+test('page cap is logged when reached', async () => {
+  let n = 0;
+  const logs = [];
+  const { BE } = loadBank(FILES, { ...LOGGED_IN, responses: () => ({ status: 200, body: { transactions: [row('p' + n, 1)], nextPageId: 'T' + (n++) } }) });
+  await BE.banks.ubank.fetchAccountTransactions(NORMAL, m => logs.push(m), noLog);
+  assert.ok(logs.some(l => /page limit/.test(l)));
+});
+
+test('missing balance is logged as a skipped check', async () => {
+  const { recs, logs } = await run([acct('A', null)], { A: [row('t1', 5)] });
+  assert.equal(recs.filter(r => r.activity_type === 'BALANCE_ADJUSTMENT').length, 0);
+  assert.ok(logs.some(l => /balance check skipped/.test(l)));
+});
+
+test('an HTML page instead of JSON reports the session message', async () => {
+  const { BE } = loadBank(FILES, { ...LOGGED_IN, responses: () => ({ status: 200, body: '<!doctype html><html>login</html>' }) });
+  await assert.rejects(BE.banks.ubank.api('/app/v1/accounts', 'app'), /not logged in or session expired/);
+});
+
+test('a row without an amount is skipped and logged, not exported as 0.00', async () => {
+  const { recs, logs } = await run([acct('A', 5)], { A: [row('t1', 5), { ...row('t2', 0), value: {} }] });
+  assert.deepEqual(recs.map(r => r.canonical_id), ['ubank_t1']);
+  assert.ok(logs.some(l => /t2.*no amount/.test(l)));
 });

@@ -11,6 +11,7 @@
   // History start for every account. Not account.openDate: ubank reports the
   // 2022 platform-migration date there, while the API serves older history.
   const HISTORY_START = '2008-01-01';
+  const MAX_PAGES = 200; // × 500 rows: far beyond any real account
   const SESSION_ERROR = 'ubank: not logged in or session expired. Reload the ubank page, log in, then try again.';
   // End of the history window: tomorrow in UTC. ubank works in Australian time,
   // which is ahead of UTC, so 'today in UTC' would drop this morning's rows.
@@ -72,6 +73,7 @@
         }
         throw new Error(`ubank ${path.split('?')[0]} failed (HTTP ${resp.status})`);
       }
+      if (/^\s*</.test(text)) throw new Error(SESSION_ERROR); // HTML login page, not JSON
       return JSON.parse(text);
     },
 
@@ -89,7 +91,6 @@
           name: `${a.nickname || a.type || 'Account'} …${String(a.number || '').slice(-4)}`,
           currency: (a.balance && a.balance.currency) || 'AUD',
           balance: a.balance && typeof a.balance.current === 'number' ? a.balance.current : null,
-          openDate: a.openDate || null,
         }));
     },
 
@@ -121,7 +122,10 @@
           log(`ubank: ${account.name}: pagination repeated a page token, stopping`);
           break;
         }
-      } while (token && page < 200);
+      } while (token && page < MAX_PAGES);
+      if (token && page >= MAX_PAGES) {
+        log(`ubank: ${account.name}: stopped at the ${MAX_PAGES}-page limit (${rows.length} rows); older history not fetched`);
+      }
       log(`ubank: ${rows.length} transactions for ${account.name} since ${from}`);
       return rows;
     },
@@ -148,7 +152,15 @@
         let records;
         try {
           const rows = await this.fetchAccountTransactions(acct, log, setProgress);
-          records = rows.map(r => this.rowToRecord(r, acct));
+          records = [];
+          for (const r of rows) {
+            const amount = r.value && r.value.amount;
+            if (amount === undefined || amount === null || amount === '' || isNaN(parseFloat(amount))) {
+              log(`ubank: ${acct.name}: transaction ${r.id} has no amount, skipped`);
+              continue;
+            }
+            records.push(this.rowToRecord(r, acct));
+          }
         } catch (e) {
           if (isFatal(e)) throw e;
           log(`ubank: skipped ${acct.name}: ${e.message}`);
@@ -157,7 +169,9 @@
 
         // Reconcile in cents against ubank's balance. Pending rows stay in the
         // export but aren't part of the current balance.
-        if (typeof acct.balance === 'number') {
+        if (typeof acct.balance !== 'number') {
+          log(`ubank: ${acct.name}: balance check skipped (ubank returned no balance)`);
+        } else {
           const sum = records.filter(r => r.status === 'posted')
             .reduce((t, r) => t + Math.round(parseFloat(r.amount) * 100), 0);
           const diff = Math.round(acct.balance * 100) - sum;
