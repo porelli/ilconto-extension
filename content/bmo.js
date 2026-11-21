@@ -305,14 +305,22 @@
       return btoa(bin);
     },
 
-    // Statement rows for one account dated before `beforeDate` (YYYY-MM-DD).
-    async fetchStatementRows(acct, beforeDate, log, setProgress) {
+    // Statement rows for one account dated before `beforeDate` (YYYY-MM-DD),
+    // limited to statements that can overlap `range`. Returns { rows, failed }.
+    async fetchStatementRows(acct, beforeDate, log, setProgress, range) {
       const docs = await this.fetchStatementList(acct._index, log);
       // a statement dated on/after beforeDate can still hold earlier rows: keep one past it
       const needed = [];
-      for (const d of docs) { needed.push(d); if (beforeDate && d.date >= beforeDate) break; }
+      for (const d of docs) {
+        // monthly statements: a document dated D covers roughly D-35 days..D
+        const start = (() => { const x = new Date(d.date + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() - 35); return x.toISOString().slice(0, 10); })();
+        const overlaps = !range || ((!range.to || start <= range.to) && (!range.from || d.date >= range.from));
+        if (overlaps) needed.push(d);
+        if (beforeDate && d.date >= beforeDate) break;
+      }
       log(`BMO statements: ${docs.length} available for ${acct.id} (${docs.length ? docs[0].date : '-'}..), reading ${needed.length}`);
       const rows = [];
+      let failed = 0;
       for (let i = 0; i < needed.length; i++) {
         const d = needed[i];
         setProgress(`BMO statements: ${acct.name} ${d.date} (${i + 1}/${needed.length})`);
@@ -323,9 +331,10 @@
           rows.push(...parsed);
         } catch (e) {
           log(`BMO statements: ${d.date} skipped (${e.message})`);
+          failed++;
         }
       }
-      return rows;
+      return { rows, failed };
     },
 
     async fetchAccounts(log) {
@@ -361,13 +370,17 @@
       return accounts;
     },
 
-    async fetchTransactions(accounts, log, setProgress) {
+    async fetchTransactions(accounts, log, setProgress, ranges) {
       let allRecords = [];
+      const status = {};
 
       for (const acct of accounts) {
+        const range = BE.rangeFor(ranges, acct.id);
+        let partial = false;
+        let reachedFrom = false;
         log(`BMO: Fetching transactions for ${acct.name || acct.id}`);
         let allTxns = [];
-        let endDate = new Date();
+        let endDate = range.to ? new Date(range.to + 'T00:00:00Z') : new Date();
 
         for (let window = 0; window < 8; window++) {
           const startDate = new Date(endDate);
@@ -401,11 +414,13 @@
           } catch (e) {
             if (window > 0) {
               log(`BMO: window ${window} failed, stopping: ${e.message}`);
+              partial = true;
               break;
             }
             throw e;
           }
 
+          if (range.from && fromStr <= range.from) { reachedFrom = true; break; }
           endDate = new Date(startDate);
           endDate.setDate(endDate.getDate() - 1);
         }
@@ -414,10 +429,17 @@
         const apiDates = allTxns.map(t => String(t.txnDate || '').slice(0, 10)).filter(Boolean).sort();
         const earliestApi = apiDates[0] || null;
         let stmtRows = [];
-        try {
-          stmtRows = await this.fetchStatementRows(acct, earliestApi, log, setProgress);
-        } catch (e) {
-          log(`BMO statements: unavailable for ${acct.id} (${e.message})`);
+        if (reachedFrom) {
+          log(`BMO statements: not needed for ${acct.id} — online history covers the export range`);
+        } else {
+          try {
+            const res = await this.fetchStatementRows(acct, earliestApi, log, setProgress, range);
+            stmtRows = res.rows;
+            if (res.failed) partial = true;
+          } catch (e) {
+            log(`BMO statements: unavailable for ${acct.id} (${e.message})`);
+            partial = true;
+          }
         }
         if (stmtRows.length) {
           log(`BMO statements: added ${stmtRows.length} rows before ${earliestApi || 'API history'} for ${acct.id}`);
@@ -451,12 +473,14 @@
           rec.canonical_id = id;
           records.push(rec);
         }
-        log(`BMO: ${records.length} records for ${acct.id}`);
-        allRecords = allRecords.concat(records);
+        const inRange = BE.filterRange(records, { [acct.id]: range });
+        log(`BMO: ${inRange.length} records for ${acct.id}`);
+        allRecords = allRecords.concat(inRange);
+        status[acct.id] = partial ? 'partial' : 'complete';
       }
 
       allRecords.sort((a, b) => b.date.localeCompare(a.date));
-      return allRecords;
+      return { records: allRecords, status };
     },
   });
 })();
