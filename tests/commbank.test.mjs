@@ -328,3 +328,54 @@ test('commbank: repeated rows get distinct ids', async () => {
   assert.equal(new Set(ids).size, 2);
   assert.ok(ids.some(i => i.endsWith('_2')));
 });
+
+// ---------- Real-layout quirks (synthetic values) ----------
+
+test('parser reads $-prefixed amounts, split CR and Nil balances', () => {
+  const cells = [
+    HEADER(1, 442),
+    line(1, 424, cell(58, '01 Jul', 25), cell(89, '2019 OPENING BALANCE', 80), cell(529, 'Nil', 10)),
+    line(1, 400, cell(58, '01 Jul', 25), cell(89, 'Credit Interest', 50), cell(419, '$0.12', 21), cell(491, '$0.12 CR', 47)),
+    line(1, 390, cell(58, '02 Jul', 25), cell(89, 'Deposit', 30), cell(402, '$1,000.00', 38), cell(490, '$1,000.12', 33), cell(526, 'CR', 12)),
+    line(1, 300, cell(58, '30 Dec', 25), cell(89, '2019 CLOSING BALANCE', 80), cell(490, '$1,000.12 CR', 48)),
+  ];
+  const r = plain(client().parseStatementCells(cells, { startDate: '2019-07-01', endDate: '2019-12-30' }));
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.opening, 0);
+  assert.deepEqual(r.rows.map(x => [x.date, x.amountCents, x.balanceCents]), [['2019-07-01', 12, 12], ['2019-07-02', 100000, 100012]]);
+});
+
+test('parser strips the margin barcode merged into a row', () => {
+  const cells = [
+    HEADER(1, 442),
+    line(1, 424, cell(58, '01 Jul', 25), cell(89, '2019 OPENING BALANCE', 80), BAL('$100.00 CR')),
+    line(1, 410, cell(58, '03 Jul', 25), cell(89, 'Shop one', 40)),
+    line(1, 400, cell(20, '0123.45678.9.1 ZZ123R4 0001 SL.R1.S123.D456.O V01.02.03Value Date: 02/07/2019', 160), DEBIT('10.00'), cell(396, '(', 2), BAL('$90.00 CR')),
+    line(1, 390, cell(20, '*#*', 9), cell(58, '04 Jul', 25), cell(89, 'Shop two', 40), DEBIT('5.00'), DOLLAR_IN_CREDIT, BAL('$85.00 CR')),
+    line(1, 380, cell(20, '0123.45678.9.1 ZZ123R4 0001 SL.R1.S123.D456.O V01.02.0305 Jul Shop three', 190)),
+    line(1, 370, cell(89, 'Card xx1234', 40), DEBIT('1.00'), DOLLAR_IN_CREDIT, BAL('$84.00 CR')),
+    line(1, 300, cell(58, '30 Dec', 25), cell(89, '2019 CLOSING BALANCE', 80), BAL('$84.00 CR')),
+  ];
+  const r = plain(client().parseStatementCells(cells, { startDate: '2019-07-01', endDate: '2019-12-30' }));
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.rows.map(x => [x.date, x.description, x.amountCents]), [
+    ['2019-07-03', 'Shop one Value Date: 02/07/2019', -1000],
+    ['2019-07-04', 'Shop two', -500],
+    ['2019-07-05', 'Shop three Card xx1234', -100],
+  ]);
+});
+
+test('commbank: statement listed under the next financial year still fills the gap', async () => {
+  const { c } = netbank({
+    accounts: [{ id: ACCT, name: 'Shared account', last4: '1397', balance: 1075.25 }],
+    statements: {
+      s1: { startDate: '2020-11-01', date: '2021-04-30', cells: stmtCells({ opening: 0, open: '01 Nov', close: '30 Apr', rows: [] }) },
+      s2: { startDate: '2021-05-01', date: '2021-10-31', cells: stmtCells({ opening: 0, open: '01 May', close: '31 Oct', rows: [['10 May', 'Deposit', 10000], ['02 Jun', 'Coffee', -1000]] }) },
+    },
+  });
+  const accts = await c.fetchAccounts(() => {});
+  const { records, status } = await c.fetchTransactions(accts, () => {}, () => {}, {});
+  assert.equal(status[ACCT], 'complete');
+  assert.ok(records.some(r => r.date.startsWith('2021-05-10')));
+  assert.equal(records.filter(r => r.activity_type === 'BALANCE_ADJUSTMENT').length, 0);
+});

@@ -109,8 +109,12 @@
   // ---------- Statement PDF cells ----------
 
   const DATE_RE = /^(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b\s*/;
-  const MONEY_RE = /^[\d,]+\.\d{2}$/;
-  const BAL_RE = /^\$([\d,]+\.\d{2}) (CR|DR)$/;
+  const AMOUNT_RE = /^\$?[\d,]+\.\d{2}$/;
+  const BALANCE_RE = /^\$?([\d,]+\.\d{2})\s*(CR|DR)?$/;
+  // Left-margin print-control text ("0123.45678.9.1 ZZ… V01.02.03", "*#*"),
+  // which pdf.js sometimes merges into the row's first cell.
+  const MARGIN_X = 50;
+  const stripMargin = (t) => t.replace(/^.*?V\d{2}\.\d{2}\.\d{2}/, '').replace(/^\*#\*/, '').trim();
 
   // Year for "DD Mon" so the date falls inside the statement period.
   function dateInPeriod(day, mon, startDate, endDate) {
@@ -124,42 +128,58 @@
     return best;
   }
 
+  // "$1,234.56 CR" / "$1,234.56" + "CR" / "Nil" → cents (DR negative)
+  function parseBalance(texts) {
+    const t = texts.join(' ').trim();
+    if (/^Nil$/i.test(t)) return 0;
+    const m = t.match(BALANCE_RE);
+    return m ? toCents(m[1]) * (m[2] === 'DR' ? -1 : 1) : null;
+  }
+
   // cellLines: background parse-pdf layout 'cells' ({page, y, cells:[{x,end,text}]}).
+  // Columns come from each page's header line; amounts are right-aligned, so a
+  // debit ends under "Debit" and a credit under "Credit".
   function parseStatementCells(cellLines, period) {
     const out = { opening: null, closing: null, rows: [], errors: [] };
-    let cols = null;      // column bounds from the page's header line
+    let cols = null;
     let cur = null;       // row being collected
     let prev = null;      // running balance (cents)
     for (const ln of cellLines || []) {
-      const texts = ln.cells.map(c => c.text);
-      const debitH = ln.cells.find(c => c.text === 'Debit');
-      const creditH = ln.cells.find(c => c.text === 'Credit');
-      const transH = ln.cells.find(c => c.text === 'Transaction');
-      if (debitH && creditH && transH && texts.includes('Balance')) {
-        // Amounts are right-aligned: a debit ends under "Debit", a credit under "Credit".
-        cols = { dateMaxX: transH.x, amountMinX: debitH.x - 40, split: (debitH.end + creditH.end) / 2 };
+      const find = (t) => ln.cells.find(c => c.text === t);
+      const debitH = find('Debit'), creditH = find('Credit'), transH = find('Transaction'), balH = find('Balance');
+      if (debitH && creditH && transH && balH) {
+        cols = {
+          dateMaxX: transH.x,
+          amountMinX: debitH.x - 40,
+          split: (debitH.end + creditH.end) / 2,
+          balanceMinX: (creditH.end + balH.x) / 2,
+        };
         cur = null;
         continue;
       }
       if (!cols) continue;
-      const first = ln.cells[0];
+
+      const cells = ln.cells
+        .map(c => (c.x < MARGIN_X ? { ...c, text: stripMargin(c.text) } : c))
+        .filter(c => c.text);
+      const first = cells[0];
       const dm = first && first.x < cols.dateMaxX ? first.text.match(DATE_RE) : null;
       if (dm) cur = { date: dateInPeriod(+dm[1], dm[2], period.startDate, period.endDate), desc: [] };
       if (!cur) continue;
 
-      let balance = null, amount = null;
-      for (const [k, c] of ln.cells.entries()) {
-        let t = c.text;
-        if (k === 0 && dm) t = t.replace(DATE_RE, '');
-        const bm = t.match(BAL_RE);
-        if (bm) { balance = toCents(bm[1]) * (bm[2] === 'DR' ? -1 : 1); continue; }
-        if (MONEY_RE.test(t) && c.x >= cols.amountMinX) {
-          amount = toCents(t) * (c.end <= cols.split ? -1 : 1);
-          continue;
+      const balTexts = [];
+      let amount = null;
+      for (const [k, c] of cells.entries()) {
+        const t = k === 0 && dm ? c.text.replace(DATE_RE, '') : c.text;
+        if (!t) continue;
+        if (c.x >= cols.balanceMinX) { balTexts.push(t); continue; }
+        if (c.x >= cols.amountMinX) {
+          if (AMOUNT_RE.test(t)) amount = toCents(t) * (c.end <= cols.split ? -1 : 1);
+          continue; // lone "$" / "(" fillers in the empty column
         }
-        if (t === '$') continue;
-        if (t) cur.desc.push(t);
+        cur.desc.push(t);
       }
+      const balance = balTexts.length ? parseBalance(balTexts) : null;
       if (balance === null && amount === null) continue; // description line
 
       const desc = cur.desc.join(' ').replace(/\s+/g, ' ').trim();
@@ -169,16 +189,17 @@
       if (/CLOSING BALANCE/i.test(desc)) {
         out.closing = balance; break;
       }
-      if (amount === null) {
+      let amt = amount, bal = balance;
+      if (amt === null) {
         if (prev === null) { out.errors.push(`${cur.date}: row without an amount`); cur = null; continue; }
-        amount = balance - prev;
+        amt = bal - prev;
       }
-      if (balance === null) balance = prev === null ? null : prev + amount;
-      if (prev !== null && balance !== null && prev + amount !== balance) {
+      if (bal === null) bal = prev === null ? null : prev + amt;
+      if (prev !== null && bal !== null && prev + amt !== bal) {
         out.errors.push(`${cur.date}: balance does not follow from the previous row`);
       }
-      out.rows.push({ date: cur.date, description: desc, amountCents: amount, balanceCents: balance });
-      prev = balance;
+      out.rows.push({ date: cur.date, description: desc, amountCents: amt, balanceCents: bal });
+      prev = bal;
       cur = null;
     }
     if (out.closing !== null && prev !== null && out.closing !== prev) {
@@ -186,7 +207,6 @@
     }
     return out;
   }
-
 
   // ---------- Client ----------
 
@@ -348,8 +368,10 @@
     async fetchStatementRows(acct, from, beforeDate, log, setProgress) {
       const lastDay = addDays(beforeDate, -1);
       const base = `${STATEMENTS_PATH}?accountId=${encodeURIComponent(acct.id)}`;
+      // A statement is listed under the financial year it ends in, so the one
+      // covering lastDay can sit in the following year.
       const years = collectObjects(await this.rscGet(base), o => typeof o.label === 'string' && o.value && o.value.dateFrom && o.value.dateTo)
-        .filter(fy => fy.value.dateFrom <= lastDay && (!from || fy.value.dateTo >= from));
+        .filter(fy => fy.value.dateFrom <= addDays(lastDay, 366) && (!from || fy.value.dateTo >= from));
       const byId = {};
       for (const fy of [...new Map(years.map(y => [y.label, y])).values()]) {
         const rows = await this.rscGet(`${base}&financialYear=${encodeURIComponent(fy.label)}`);
