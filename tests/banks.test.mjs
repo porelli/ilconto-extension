@@ -46,11 +46,11 @@ test('summarize ignores non-export keys', () => {
 
 test('relative dates and due flag', () => {
   const r = Banks().relative;
-  assert.deepEqual(plain(r(null, '2026-11-21')), { text: 'Never exported', due: false });
-  assert.deepEqual(plain(r('2026-11-21', '2026-11-21')), { text: 'Last export today', due: false });
-  assert.deepEqual(plain(r('2026-11-20', '2026-11-21')), { text: 'Last export yesterday', due: false });
-  assert.deepEqual(plain(r('2026-10-22', '2026-11-21')), { text: 'Last export 30 days ago', due: false });
-  assert.deepEqual(plain(r('2026-10-21', '2026-11-21')), { text: 'Last export 31 days ago', due: true });
+  assert.deepEqual(plain(r(null, '2026-11-21')), { text: 'Never downloaded/checked', due: false });
+  assert.deepEqual(plain(r('2026-11-21', '2026-11-21')), { text: 'Last download/check today', due: false });
+  assert.deepEqual(plain(r('2026-11-20', '2026-11-21')), { text: 'Last download/check yesterday', due: false });
+  assert.deepEqual(plain(r('2026-10-22', '2026-11-21')), { text: 'Last download/check 30 days ago', due: false });
+  assert.deepEqual(plain(r('2026-10-21', '2026-11-21')), { text: 'Last download/check 31 days ago', due: true });
 });
 
 test('logFilename formats local date and time', () => {

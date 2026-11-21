@@ -72,3 +72,16 @@ test('loadAll returns every stored item', async () => {
   const PS = load({ 'lastExport:td:a': { date: '2026-11-01' }, theme: 'light' });
   assert.deepEqual(plain(await PS.loadAll()), { 'lastExport:td:a': { date: '2026-11-01' }, theme: 'light' });
 });
+
+test('afterCheck stores dates for complete accounts when nothing new was found', async () => {
+  const store = {};
+  const PS = load(store);
+  const saved = await PS.afterCheck({
+    bankId: 'ing', accounts: ACCTS, choice: 'since',
+    ranges: { a: { from: '2026-11-01', to: null }, b: { from: '2026-11-01', to: null } },
+    status: { a: 'complete', b: 'failed' }, stored: {}, today: '2026-11-21',
+  });
+  assert.deepEqual(Object.keys(store), ['lastExport:ing:ka']);
+  assert.equal(store['lastExport:ing:ka'].date, '2026-11-21');
+  assert.deepEqual(plain(Object.keys(saved)), ['ka']);
+});

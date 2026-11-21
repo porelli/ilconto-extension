@@ -53,6 +53,12 @@
       await set({ theme });
     },
 
+    // An export that found nothing new has nothing to download: the
+    // complete accounts were still checked up to today.
+    async afterCheck(ctx) {
+      return this.afterDownload({ success: true }, ctx);
+    },
+
     // Called with the download-csv response. Only a successful download
     // advances last-export dates, and only for complete accounts.
     async afterDownload(resp, ctx) {

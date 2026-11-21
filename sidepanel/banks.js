@@ -56,9 +56,9 @@
     },
 
     relative(date, today) {
-      if (!date) return { text: 'Never exported', due: false };
+      if (!date) return { text: 'Never downloaded/checked', due: false };
       const n = dayNumber(today) - dayNumber(date);
-      const text = n <= 0 ? 'Last export today' : n === 1 ? 'Last export yesterday' : `Last export ${n} days ago`;
+      const text = n <= 0 ? 'Last download/check today' : n === 1 ? 'Last download/check yesterday' : `Last download/check ${n} days ago`;
       return { text, due: n > 30 };
     },
 

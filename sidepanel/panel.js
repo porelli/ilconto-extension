@@ -176,7 +176,7 @@
         li.appendChild(line);
       }
       const s = stored[acct.exportKey || acct.id];
-      line.textContent = s ? `last export ${s.date}` : 'never exported — full history';
+      line.textContent = s ? `last download/check ${s.date}` : 'never downloaded/checked — full history';
     }
     const saved = await PanelStorage.loadChoice(currentBankId);
     setChoice(saved || (Object.keys(stored).length ? 'since' : 'full'));
@@ -493,7 +493,7 @@
             lastExport.status = msg.status || {};
             for (const a of lastExport.accounts) {
               const st = lastExport.status[a.id];
-              if (st !== 'complete') log(`${a.name || a.id}: ${st || 'no status'} — last export date not updated`);
+              if (st !== 'complete') log(`${a.name || a.id}: ${st || 'no status'} — last download/check date not updated`);
             }
           }
           setStatus(`Fetched ${records.length} transaction(s)`, 'success');
@@ -506,6 +506,13 @@
           // Auto-download CSV
           if (records.length > 0) {
             els.downloadCsvBtn.click();
+          } else if (lastExport) {
+            // Nothing new: remember the check for the complete accounts
+            PanelStorage.afterCheck(lastExport).then(async (updates) => {
+              const n = Object.keys(updates).length;
+              log(n ? `No new transactions — saved last download/check date for ${n} account(s)` : 'No new transactions');
+              if (n) { await refreshStored(); renderDirectory(); }
+            });
           }
           break;
         case 'error':
@@ -555,7 +562,7 @@
     if (lastExport) {
       const updates = await PanelStorage.afterDownload(resp, lastExport);
       if (Object.keys(updates).length) {
-        log(`Saved last-export date for ${Object.keys(updates).length} account(s)`);
+        log(`Saved last download/check date for ${Object.keys(updates).length} account(s)`);
         await refreshStored();
         renderDirectory();
       }
