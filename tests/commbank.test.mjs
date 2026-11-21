@@ -125,3 +125,206 @@ test('parser reads DR balances as negative', () => {
   assert.equal(r.closing, -200);
   assert.deepEqual(r.rows.map(x => [x.date, x.amountCents, x.balanceCents]), [['2019-07-02', -700, -200]]);
 });
+
+// ---------- Client against a fake NetBank ----------
+
+const ID_CSV = 'a'.repeat(42);
+const ID_PDF = 'b'.repeat(42);
+const ACCT = '4a8b2c3d-0000-4000-8000-000000000001';
+const SAVER = '4a8b2c3d-0000-4000-8000-000000000002';
+const CLOSED = '4a8b2c3d-0000-4000-8000-000000000003';
+
+const homeRsc = (accounts) => '0:{"a":"$@1"}\n1:' + JSON.stringify(['$', 'div', null, { children: accounts.map(a => ({
+  id: a.id, number: '06 2000 1234' + a.last4, numberHash: 'h-' + a.id, bsb: '062-000', accountName: a.name,
+  productName: 'Smart Access', balances: [{ amount: a.balance, currency: 'AUD' }], isClosed: !!a.closed,
+})) }]) + '\n';
+
+const FYS = [2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026].map(y => ({ label: `${y} - ${y + 1}`, value: { dateFrom: `${y}-07-01`, dateTo: `${y + 1}-06-30` } }));
+
+// statement cells: rows [[ 'DD Mon', desc, cents ]], opening/closing cents
+function stmtCells({ opening, rows, closing, open = '01 Jul', close = '30 Dec' }) {
+  const fmt = (c) => `$${(Math.abs(c) / 100).toFixed(2)} ${c < 0 ? 'DR' : 'CR'}`;
+  const amt = (c) => (Math.abs(c) / 100).toFixed(2);
+  const lines = [HEADER(1, 437), line(1, 418, cell(58, open, 25), cell(89, 'OPENING BALANCE', 60), BAL(fmt(opening)))];
+  let bal = opening, y = 400;
+  for (const [d, desc, c] of rows) {
+    bal += c;
+    lines.push(line(1, y--, cell(58, d, 25), cell(89, desc, 40), c < 0 ? DEBIT(amt(c)) : CREDIT(amt(c)), BAL(fmt(bal))));
+  }
+  lines.push(line(1, 100, cell(58, close, 25), cell(89, 'CLOSING BALANCE', 60), BAL(fmt(closing === undefined ? bal : closing))));
+  return lines;
+}
+
+function netbank(over = {}) {
+  const csvRows = over.csvRows || [ // newest first, like NetBank
+    ['18/11/2026', 'Salary', '+985.25', '+1,075.25'],
+    ['02/06/2021', 'Coffee', '-10.00', '+90.00'],
+  ];
+  const statements = over.statements || {
+    s1: { startDate: '2019-07-01', date: '2019-12-30', cells: stmtCells({ opening: 5000, rows: [['01 Aug', 'Deposit', 5000]] }) },
+    s2: { startDate: '2019-12-31', date: '2020-06-30', cells: stmtCells({ opening: 10000, open: '31 Dec', close: '30 Jun', rows: [['04 Jan', 'Shop', -2025]] }) },
+    s3: { startDate: '2020-07-01', date: '2020-12-30', cells: stmtCells({ opening: 7975, rows: [] }) },
+    s4: { startDate: '2020-12-31', date: '2021-06-30', cells: stmtCells({ opening: 7975, open: '31 Dec', close: '30 Jun', rows: [['20 May', 'Refund', 2025], ['02 Jun', 'Coffee', -1000]] }) },
+  };
+  const accounts = over.accounts || [
+    { id: ACCT, name: 'Personal account', last4: '5678', balance: 1075.25 },
+    { id: CLOSED, name: 'Old account', last4: '9999', balance: 0, closed: true },
+  ];
+  const chunk = over.chunk !== undefined ? over.chunk :
+    `let a=(0,t.createServerReference)("${ID_CSV}",t.callServer,void 0,t.findSourceMapURL,"downloadTransactionReport");` +
+    `let b=(0,t.createServerReference)("${ID_PDF}",t.callServer,void 0,t.findSourceMapURL,"downloadStatementPDFBase64");`;
+  const log = { csv: [], stmtLists: [], pdfs: [] };
+  const rscRow = (obj) => '0:{"a":"$@1"}\n1:' + JSON.stringify(obj) + '\n';
+  const textResult = (b64, extra) => `2:T${b64.length.toString(16)},${b64}0:{"a":"$@1"}\n1:` + JSON.stringify({ success: true, data: { content: '$2', ...extra } }) + '\n';
+  const responses = (url, opts) => {
+    const u = new URL(url, 'https://netbank.web.commbank.com.au');
+    const h = opts.headers || {};
+    if (over.loggedOut) return { status: 200, body: '<!DOCTYPE html><html>Log on to NetBank</html>' };
+    if (opts.method === 'POST') {
+      const [args] = JSON.parse(opts.body);
+      if (h['next-action'] === ID_CSV) {
+        log.csv.push({ from: args.fromDate, to: args.toDate, acct: args.arrangementId });
+        const rows = csvRows.filter(r => { const iso = r[0].split('/').reverse().join('-'); return iso >= args.fromDate && iso <= args.toDate; });
+        const csv = '"Transaction Date","Description","Amount","Balance"\r\n' + rows.map(r => r.map(x => `"${x}"`).join(',')).join('\r\n');
+        return { body: textResult(btoa(csv), { filename: 'x.csv' }) };
+      }
+      if (h['next-action'] === ID_PDF) {
+        log.pdfs.push(args.statement.id);
+        if (over.failPdf === args.statement.id) return { body: rscRow({ success: false, error: 'Failed' }) };
+        return { body: textResult(btoa('PDF:' + args.statement.id), { filename: 's.pdf' }) };
+      }
+      return { body: 'Invalid Server Action request.' };
+    }
+    if (u.pathname.startsWith('/banking/_next/static/chunks/')) return { body: chunk };
+    if (u.pathname === '/banking/accounts/statements' && h.RSC !== '1') return { body: '<html><script src="/banking/_next/static/chunks/x1.js"></script></html>' };
+    if (u.pathname === '/banking/accounts/statements') {
+      const fy = u.searchParams.get('financialYear');
+      log.stmtLists.push(fy || 'list');
+      const yr = FYS.find(f => f.label === fy);
+      const list = yr ? Object.entries(statements).filter(([, s]) => s.date >= yr.value.dateFrom && s.date <= yr.value.dateTo)
+        .map(([id, s]) => ({ id, date: s.date, startDate: s.startDate, monthYear: 'x', name: 'x' })) : [];
+      return { body: rscRow({ financialYears: FYS, statements: list }) };
+    }
+    if (u.pathname === '/banking') return { body: homeRsc(accounts) };
+    return { status: 404, body: '' };
+  };
+  const env = loadBank(FILES, { ...HOST, responses });
+  env.context.chrome.runtime.sendMessage = (msg, cb) => {
+    if (msg.action !== 'parse-pdf') return cb(null);
+    const id = atob(msg.base64Data).slice(4);
+    cb({ text: '', cells: statements[id].cells });
+  };
+  return { c: env.BE.banks.commbank, BE: env.BE, log };
+}
+const collect = () => { const lines = []; const fn = (m) => lines.push(m); fn.lines = lines; return fn; };
+
+test('detectBank returns commbank', () => {
+  assert.equal(loadBank(FILES, HOST).BE.detectBank(), 'commbank');
+});
+
+test('commbank: accounts from the home payload', async () => {
+  const { c } = netbank();
+  const accts = plain(await c.fetchAccounts(() => {}));
+  assert.equal(accts.length, 1);
+  assert.deepEqual(accts[0], { id: ACCT, exportKey: ACCT, type: 'Smart Access', name: 'Personal account …5678', currency: 'AUD', balance: 1075.25 });
+});
+
+test('commbank: csv windows step back 5 years and stop on empty', async () => {
+  const { c, BE, log } = netbank();
+  const accts = await c.fetchAccounts(() => {});
+  await c.fetchTransactions(accts, () => {}, () => {}, {});
+  const today = BE.localToday();
+  assert.equal(log.csv[0].to, today);
+  assert.equal(log.csv.length, 3);
+  for (let i = 0; i < log.csv.length; i++) {
+    const w = log.csv[i];
+    const to = new Date(w.to + 'T00:00:00Z');
+    const from = new Date(Date.UTC(to.getUTCFullYear() - 5, to.getUTCMonth(), to.getUTCDate() + 1));
+    assert.equal(w.from, from.toISOString().slice(0, 10));
+    if (i) {
+      const prevFrom = new Date(log.csv[i - 1].from + 'T00:00:00Z');
+      prevFrom.setUTCDate(prevFrom.getUTCDate() - 1);
+      assert.equal(w.to, prevFrom.toISOString().slice(0, 10));
+    }
+  }
+});
+
+test('commbank: range limits csv windows and skips statements', async () => {
+  const { c, log } = netbank();
+  const accts = await c.fetchAccounts(() => {});
+  const lg = collect();
+  const { records, status } = await c.fetchTransactions(accts, lg, () => {}, { [ACCT]: { from: '2026-10-01', to: null } });
+  assert.deepEqual(log.csv.map(w => w.from), ['2026-10-01']);
+  assert.equal(log.stmtLists.length, 0);
+  assert.deepEqual(plain(records.map(r => r.date.slice(0, 10))), ['2026-11-18']);
+  assert.equal(status[ACCT], 'complete');
+  assert.ok(lg.lines.some(l => /balance check skipped \(partial export\)/.test(l)));
+});
+
+test('commbank: statements only fill before the CSV', async () => {
+  const { c } = netbank();
+  const accts = await c.fetchAccounts(() => {});
+  const { records, status } = await c.fetchTransactions(accts, () => {}, () => {}, {});
+  const tx = records.filter(r => r.activity_type !== 'BALANCE_ADJUSTMENT');
+  assert.deepEqual(plain(tx.map(r => [r.date.slice(0, 10), r.amount]).sort()), [
+    ['2019-08-01', '50.00'], ['2020-01-04', '-20.25'], ['2021-05-20', '20.25'], ['2021-06-02', '-10.00'], ['2026-11-18', '985.25'],
+  ]);
+  assert.equal(status[ACCT], 'complete');
+  assert.ok(tx.every(r => r.source === 'commbank' && r.currency === 'AUD' && /^cba_4a8b2c3d_\d{8}_-?\d+_-?\d+$/.test(r.canonical_id)));
+});
+
+test('commbank: full range adds labelled adjustment', async () => {
+  const { c } = netbank();
+  const accts = await c.fetchAccounts(() => {});
+  const { records } = await c.fetchTransactions(accts, () => {}, () => {}, {});
+  const adj = records.filter(r => r.activity_type === 'BALANCE_ADJUSTMENT');
+  assert.equal(adj.length, 1);
+  assert.equal(adj[0].amount, '50.00');
+  assert.equal(adj[0].date.slice(0, 10), '2019-08-01');
+  assert.equal(adj[0].source, 'reconciliation');
+  assert.equal(adj[0].description, 'Opening balance before the earliest statement CommBank publishes online');
+});
+
+test('commbank: seam mismatch marks partial', async () => {
+  const base = { startDate: '2020-12-31', date: '2021-06-30' };
+  const { c } = netbank({ statements: {
+    s4: { ...base, cells: stmtCells({ opening: 8075, open: '31 Dec', close: '30 Jun', rows: [['20 May', 'Refund', 2025], ['02 Jun', 'Coffee', -1000]] }) },
+  } });
+  const accts = await c.fetchAccounts(() => {});
+  const { status } = await c.fetchTransactions(accts, () => {}, () => {}, {});
+  assert.equal(status[ACCT], 'partial');
+});
+
+test('commbank: failed statement marks partial', async () => {
+  const { c } = netbank({ failPdf: 's2' });
+  const accts = await c.fetchAccounts(() => {});
+  const { status, records } = await c.fetchTransactions(accts, () => {}, () => {}, {});
+  assert.equal(status[ACCT], 'partial');
+  assert.ok(records.some(r => r.date.startsWith('2026-11-18')));
+});
+
+test('commbank: session error is fatal', async () => {
+  const { c } = netbank({ loggedOut: true });
+  await assert.rejects(c.fetchAccounts(() => {}), /not logged in or session expired/);
+  await assert.rejects(c.fetchTransactions([{ id: ACCT, name: 'x', currency: 'AUD', balance: 1 }], () => {}, () => {}, {}), /not logged in or session expired/);
+});
+
+test('commbank: missing action id is fatal', async () => {
+  const { c } = netbank({ chunk: `let a=(0,t.createServerReference)("${ID_CSV}",t.callServer,void 0,t.findSourceMapURL,"downloadTransactionReport");` });
+  const accts = await c.fetchAccounts(() => {});
+  await assert.rejects(c.fetchTransactions(accts, () => {}, () => {}, {}), /NetBank changed \(server action downloadStatementPDFBase64 not found\)/);
+});
+
+test('commbank: repeated rows get distinct ids', async () => {
+  const { c } = netbank({ csvRows: [
+    ['18/11/2026', 'Fee reversal', '0.00', '+90.00'],
+    ['18/11/2026', 'Fee reversal', '0.00', '+90.00'],
+    ['02/06/2021', 'Coffee', '-10.00', '+90.00'],
+  ], accounts: [{ id: ACCT, name: 'Personal account', last4: '5678', balance: 90 }] });
+  const accts = await c.fetchAccounts(() => {});
+  const { records } = await c.fetchTransactions(accts, () => {}, () => {}, { [ACCT]: { from: '2026-11-01', to: null } });
+  const ids = records.map(r => r.canonical_id);
+  assert.equal(ids.length, 2);
+  assert.equal(new Set(ids).size, 2);
+  assert.ok(ids.some(i => i.endsWith('_2')));
+});

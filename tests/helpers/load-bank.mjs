@@ -33,6 +33,8 @@ export function loadBank(files, {
     URL,
     URLSearchParams,
     TextEncoder,
+    atob,
+    btoa,
     setTimeout,
     clearTimeout,
     crypto: webcrypto,

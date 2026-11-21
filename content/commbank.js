@@ -187,6 +187,45 @@
     return out;
   }
 
+
+  // ---------- Client ----------
+
+  const SESSION_ERROR = 'CommBank: not logged in or session expired. Reload NetBank, log in, then try again.';
+  const STATEMENTS_PATH = '/banking/accounts/statements';
+  const ACTIONS = ['downloadTransactionReport', 'downloadStatementPDFBase64'];
+  const MAX_CSV_WINDOWS = 6;
+  const isFatal = (e) => e && (e.message === SESSION_ERROR || /NetBank changed/.test(e.message));
+  const addDays = (ymd, n) => { const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  // Earliest start NetBank accepts for an export ending on `to` (5 calendar years).
+  const fiveYearsBefore = (to) => {
+    const d = new Date(to + 'T00:00:00Z');
+    return new Date(Date.UTC(d.getUTCFullYear() - 5, d.getUTCMonth(), d.getUTCDate() + 1)).toISOString().slice(0, 10);
+  };
+  const looksLikeHtml = (text) => /^\s*</.test(text);
+
+  // Every object in parsed RSC rows (React trees, props, plain data).
+  function walk(value, fn, depth = 0) {
+    if (depth > 60 || value === null || typeof value !== 'object') return;
+    if (!Array.isArray(value)) fn(value);
+    for (const v of Array.isArray(value) ? value : Object.values(value)) walk(v, fn, depth + 1);
+  }
+  const collectObjects = (rows, pred) => {
+    const out = [];
+    for (const r of Object.values(rows)) walk(r, (o) => { if (pred(o)) out.push(o); });
+    return out;
+  };
+
+  function parsePdfCells(base64Data) {
+    return new Promise((resolve, reject) => {
+      chrome.runtime.sendMessage({ action: 'parse-pdf', base64Data, layout: 'cells' }, (resp) => {
+        if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+        else if (resp && resp.error) reject(new Error(resp.error));
+        else if (resp && resp.cells) resolve(resp.cells);
+        else reject(new Error('no cell layout from the PDF parser'));
+      });
+    });
+  }
+
   BE.registerBank('commbank', {
     name: 'CommBank',
 
@@ -202,5 +241,241 @@
     rscResult,
     parseCsv,
     parseStatementCells,
+
+    async getText(path, headers) {
+      const resp = await BE.pageFetch(path, { method: 'GET', credentials: 'include', headers: headers || {} });
+      if (resp.status === 401 || resp.status === 403) throw new Error(SESSION_ERROR);
+      const text = await resp.text();
+      if (!resp.ok) throw new Error(`CommBank ${path.split('?')[0]} failed (HTTP ${resp.status})`);
+      return text;
+    },
+
+    // RSC payload of a page (header RSC: 1). A login page comes back as HTML.
+    async rscGet(path) {
+      const text = await this.getText(path, { RSC: '1' });
+      if (looksLikeHtml(text)) throw new Error(SESSION_ERROR);
+      return parseRsc(text);
+    },
+
+    // Server-action ids change with every NetBank release: read them from the
+    // statements page's JS chunks.
+    async discoverActions() {
+      if (this._actions) return this._actions;
+      const html = await this.getText(STATEMENTS_PATH);
+      const srcs = [...new Set([...html.matchAll(/["'](\/banking\/_next\/static\/chunks\/[^"']+\.js)["']/g)].map(m => m[1]))];
+      if (!srcs.length) throw new Error(SESSION_ERROR);
+      const ids = {};
+      for (const src of srcs) {
+        if (ACTIONS.every(n => ids[n])) break;
+        const js = await this.getText(src);
+        for (const m of js.matchAll(/createServerReference\)?\(\s*["']([0-9a-f]{40,})["'][^)]{0,200}?["']([A-Za-z0-9_]+)["']\s*\)/g)) {
+          if (ACTIONS.includes(m[2])) ids[m[2]] = m[1];
+        }
+      }
+      for (const n of ACTIONS) {
+        if (!ids[n]) throw new Error(`CommBank: NetBank changed (server action ${n} not found); the extension needs updating.`);
+      }
+      this._actions = ids;
+      return ids;
+    },
+
+    async action(name, args) {
+      const ids = await this.discoverActions();
+      const resp = await BE.pageFetch(STATEMENTS_PATH, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'next-action': ids[name], 'Accept': 'text/x-component', 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: JSON.stringify([args]),
+      });
+      if (resp.status === 401 || resp.status === 403) throw new Error(SESSION_ERROR);
+      const text = await resp.text();
+      if (/Invalid Server Action/i.test(text)) {
+        this._actions = null;
+        throw new Error(`CommBank: NetBank changed (server action ${name} rejected); the extension needs updating.`);
+      }
+      if (looksLikeHtml(text)) throw new Error(SESSION_ERROR);
+      if (!resp.ok) throw new Error(`CommBank ${name} failed (HTTP ${resp.status})`);
+      const result = rscResult(text);
+      if (!result || typeof result !== 'object') throw new Error(`CommBank ${name}: unexpected response`);
+      return result;
+    },
+
+    async fetchAccounts(log) {
+      log('Fetching CommBank accounts...');
+      const rows = await this.rscGet('/banking');
+      const seen = new Set();
+      return collectObjects(rows, o => typeof o.id === 'string' && 'accountName' in o && 'numberHash' in o)
+        .filter(a => !a.isClosed && !seen.has(a.id) && seen.add(a.id))
+        .map(a => {
+          const bal = Array.isArray(a.balances) && a.balances[0];
+          return {
+            id: a.id,
+            exportKey: a.id,
+            type: a.productName || '',
+            name: `${a.accountName || a.productName || 'Account'} …${String(a.number || '').replace(/\D/g, '').slice(-4)}`,
+            currency: (bal && bal.currency) || 'AUD',
+            balance: bal && typeof bal.amount === 'number' ? bal.amount : null,
+          };
+        });
+    },
+
+    // CSV export in ≤ 5-year windows, newest first, until the range start or
+    // an empty window. Rows oldest first; reachedFrom = the CSV covers range.from.
+    async fetchCsvRows(acct, range, log, setProgress) {
+      let to = (range && range.to) || BE.localToday();
+      let rows = [], partial = false, reachedFrom = false;
+      for (let w = 0; w < MAX_CSV_WINDOWS; w++) {
+        const earliest = fiveYearsBefore(to);
+        const from = range && range.from && range.from > earliest ? range.from : earliest;
+        setProgress(`CommBank: ${acct.name} (${from.slice(0, 4)}–${to.slice(0, 4)})`);
+        const res = await this.action('downloadTransactionReport', { arrangementId: acct.id, fromDate: from, toDate: to, fileFormat: 'CSV' });
+        if (!res.success || !res.data || typeof res.data.content !== 'string') {
+          if (w === 0) throw new Error(`export failed: ${res.error || 'no data'}`);
+          log(`CommBank: ${acct.name}: export ${from}…${to} failed (${res.error || 'no data'}); older history skipped`);
+          partial = true;
+          break;
+        }
+        const chunk = parseCsv(atob(res.data.content));
+        rows = chunk.concat(rows);
+        if (range && range.from && from <= range.from) { reachedFrom = true; break; }
+        if (!chunk.length) break;
+        to = addDays(from, -1);
+      }
+      return { rows, partial, reachedFrom };
+    },
+
+    // Statement rows dated before `beforeDate` (and from `from`), oldest first.
+    async fetchStatementRows(acct, from, beforeDate, log, setProgress) {
+      const lastDay = addDays(beforeDate, -1);
+      const base = `${STATEMENTS_PATH}?accountId=${encodeURIComponent(acct.id)}`;
+      const years = collectObjects(await this.rscGet(base), o => typeof o.label === 'string' && o.value && o.value.dateFrom && o.value.dateTo)
+        .filter(fy => fy.value.dateFrom <= lastDay && (!from || fy.value.dateTo >= from));
+      const byId = {};
+      for (const fy of [...new Map(years.map(y => [y.label, y])).values()]) {
+        const rows = await this.rscGet(`${base}&financialYear=${encodeURIComponent(fy.label)}`);
+        for (const s of collectObjects(rows, o => typeof o.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.date || '') && /^\d{4}-\d{2}-\d{2}$/.test(o.startDate || ''))) {
+          if (s.startDate <= lastDay && (!from || s.date >= from)) byId[s.id] = s;
+        }
+      }
+      const list = Object.values(byId).sort((a, b) => a.startDate.localeCompare(b.startDate));
+      let rows = [], failed = false, prevClosing = null;
+      for (const [i, s] of list.entries()) {
+        setProgress(`CommBank: ${acct.name} statement ${i + 1}/${list.length}`);
+        let parsed;
+        try {
+          const res = await this.action('downloadStatementPDFBase64', { accountId: acct.id, statement: { id: s.id, date: s.date } });
+          if (!res.success || !res.data || typeof res.data.content !== 'string') throw new Error(res.error || 'no data');
+          parsed = parseStatementCells(await parsePdfCells(res.data.content), { startDate: s.startDate, endDate: s.date });
+        } catch (e) {
+          if (isFatal(e)) throw e;
+          log(`CommBank: ${acct.name}: statement ending ${s.date} skipped (${e.message})`);
+          failed = true; prevClosing = null;
+          continue;
+        }
+        if (parsed.errors.length) {
+          log(`CommBank: ${acct.name}: statement ending ${s.date}: ${parsed.errors.length} row(s) failed the balance check`);
+          failed = true;
+        }
+        if (prevClosing !== null && parsed.opening !== null && parsed.opening !== prevClosing) {
+          log(`CommBank: ${acct.name}: statement ending ${s.date} doesn't open at the previous closing balance`);
+          failed = true;
+        }
+        prevClosing = parsed.closing;
+        rows = rows.concat(parsed.rows.filter(r => r.date < beforeDate && (!from || r.date >= from)));
+      }
+      log(`CommBank: ${acct.name}: ${rows.length} rows from ${list.length} statement(s) before ${beforeDate}`);
+      return { rows, failed };
+    },
+
+    toRecords(acct, rows) {
+      const seen = {};
+      return rows.map(r => {
+        let id = `cba_${acct.id.slice(0, 8)}_${r.date.replace(/-/g, '')}_${r.amountCents}_${r.balanceCents === null ? 'x' : r.balanceCents}`;
+        seen[id] = (seen[id] || 0) + 1;
+        if (seen[id] > 1) id += `_${seen[id]}`;
+        return BE.makeRecord({
+          canonical_id: id,
+          date: BE.normalizeDate(r.date),
+          account_id: acct.id,
+          activity_type: r.amountCents < 0 ? 'DEBIT' : 'CREDIT',
+          amount: BE.formatAmount(r.amountCents / 100),
+          currency: acct.currency || 'AUD',
+          status: 'posted',
+          description: r.description,
+          source: 'commbank',
+        });
+      });
+    },
+
+    async fetchAccountRecords(acct, range, log, setProgress) {
+      const csv = await this.fetchCsvRows(acct, range, log, setProgress);
+      let partial = csv.partial;
+      let rows = csv.rows;
+      const csvOldest = rows.length ? rows[0].date : null;
+      const beforeDate = csvOldest || addDays((range && range.to) || BE.localToday(), 1);
+      if (!csv.partial && !csv.reachedFrom) {
+        const st = await this.fetchStatementRows(acct, range && range.from, beforeDate, log, setProgress);
+        if (st.failed) partial = true;
+        // seam: the last statement row must lead into the first CSV row
+        const last = st.rows[st.rows.length - 1];
+        const first = rows[0];
+        if (last && first && first.balanceCents !== null && last.balanceCents !== first.balanceCents - first.amountCents) {
+          log(`CommBank: ${acct.name}: statements don't join the CSV history on ${first.date}`);
+          partial = true;
+        }
+        rows = st.rows.concat(rows);
+      }
+      log(`CommBank: ${rows.length} transactions for ${acct.name}`);
+      return { records: this.toRecords(acct, rows), partial };
+    },
+
+    async fetchTransactions(accounts, log, setProgress, ranges) {
+      this._actions = null;
+      let all = [];
+      const status = {};
+      for (const acct of accounts) {
+        const range = BE.rangeFor(ranges, acct.id);
+        let records;
+        try {
+          const r = await this.fetchAccountRecords(acct, range, log, setProgress);
+          records = BE.filterRange(r.records, { [acct.id]: range });
+          status[acct.id] = r.partial ? 'partial' : 'complete';
+        } catch (e) {
+          if (isFatal(e)) throw e;
+          log(`CommBank: skipped ${acct.name}: ${e.message}`);
+          status[acct.id] = 'failed';
+          continue;
+        }
+
+        if (!BE.isFullRange(range)) {
+          log(`CommBank: ${acct.name}: balance check skipped (partial export)`);
+        } else if (typeof acct.balance !== 'number') {
+          log(`CommBank: ${acct.name}: balance check skipped (NetBank returned no balance)`);
+        } else {
+          const sum = records.reduce((t, r) => t + Math.round(parseFloat(r.amount) * 100), 0);
+          const diff = Math.round(acct.balance * 100) - sum;
+          if (diff === 0) {
+            log(`CommBank: ${acct.name} reconciles with its balance`);
+          } else {
+            const oldest = records.map(r => r.date).filter(Boolean).sort()[0] || BE.normalizeDate(BE.localToday());
+            records.push(BE.makeRecord({
+              canonical_id: `cba_balance_adjustment_${acct.id}`,
+              date: oldest,
+              account_id: acct.id,
+              activity_type: 'BALANCE_ADJUSTMENT',
+              amount: BE.formatAmount(diff / 100),
+              currency: acct.currency || 'AUD',
+              status: 'posted',
+              description: 'Opening balance before the earliest statement CommBank publishes online',
+              source: 'reconciliation',
+            }));
+            log(`CommBank: ${acct.name}: adjustment ${diff > 0 ? '+' : ''}${(diff / 100).toFixed(2)} for history CommBank doesn't publish online`);
+          }
+        }
+        all = all.concat(records);
+      }
+      all.sort((a, b) => b.date.localeCompare(a.date));
+      return { records: all, status };
+    },
   });
 })();
