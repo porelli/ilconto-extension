@@ -79,7 +79,7 @@ test('fetches all pages with paginationToken and nextPageRunningBalance', async 
   assert.deepEqual(plain(rows.map(r => r.id)), ['t1', 't2', 't3']);
   assert.equal(calls.length, 2);
   assert.match(calls[0].url, /^\/api\/transactions\/accounts\/acc-normal\/transactions\?/);
-  assert.match(calls[0].url, /fromDate=2019-04-30/);
+  assert.match(calls[0].url, /fromDate=2008-01-01/);
   assert.match(calls[0].url, /limit=500/);
   assert.equal(calls[0].opts.headers['Authorization'], 'Bearer K');
   assert.match(calls[1].url, /paginationToken=P2/);
@@ -173,4 +173,13 @@ test('records are sorted newest first', async () => {
     A: [row('old', 1, { posted: '2020-01-01T00:00:00.000Z' }), row('new', 2, { posted: '2026-01-01T00:00:00.000Z' })],
   });
   assert.deepEqual(recs.map(r => r.canonical_id), ['ubank_new', 'ubank_old']);
+});
+
+test('history starts before the reported openDate', async () => {
+  // ubank reports the 2022 platform-migration date as openDate, but the API
+  // serves history from before it (back to 2019 in the live account).
+  const migrated = { ...NORMAL, openDate: '2022-10-30T19:21:00.000Z' };
+  const { BE, calls } = loadBank(FILES, { ...LOGGED_IN, responses: () => ({ status: 200, body: { transactions: [], nextPageId: '' } }) });
+  await BE.banks.ubank.fetchAccountTransactions(migrated, noLog, noLog);
+  assert.match(calls[0].url, /fromDate=2008-01-01&/);
 });

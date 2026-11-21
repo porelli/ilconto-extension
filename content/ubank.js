@@ -8,6 +8,9 @@
   const BE = globalThis.BankExtract;
 
   const API_VERSION = '37';
+  // History start for every account. Not account.openDate: ubank reports the
+  // 2022 platform-migration date there, while the API serves older history.
+  const HISTORY_START = '2008-01-01';
   const SESSION_ERROR = 'ubank: not logged in or session expired. Reload the ubank page, log in, then try again.';
 
   BE.registerBank('ubank', {
@@ -85,9 +88,9 @@
         }));
     },
 
-    // Full history: from the account's open date to today, 500 rows a page.
+    // Full history: HISTORY_START to today, 500 rows a page.
     async fetchAccountTransactions(account, log, setProgress) {
-      const from = String(account.openDate || '2015-01-01').slice(0, 10);
+      const from = HISTORY_START;
       const base = `/api/transactions/accounts/${encodeURIComponent(account.id)}/transactions` +
         `?fromDate=${from}&toDate=${BE.todayStr()}&limit=500`;
       const rows = [];
