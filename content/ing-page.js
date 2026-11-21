@@ -1,0 +1,54 @@
+// Runs in the PAGE context on www.ing.com.au (injected by content/ing.js).
+// ING's JSON API needs every request signed with the RSA key the web app
+// generates in memory at login (ing-key-store); only page scripts can reach
+// it. This answers 'be-ing-request' messages for /api/ paths: 'signed' calls
+// get X-AuthToken + X-MessageSignature headers, 'form' calls get the token as
+// a form field. The token itself is never posted back.
+(function () {
+  'use strict';
+  if (window.__beIngPage) return;
+  window.__beIngPage = true;
+
+  const token = () => {
+    const el = document.querySelector('input[name="X-AuthToken"]');
+    return el && el.value ? el.value : null;
+  };
+
+  window.addEventListener('message', async (event) => {
+    if (event.source !== window || !event.data || event.data.type !== 'be-ing-request') return;
+    const { callId, kind, path, body, fields } = event.data;
+    const reply = (msg) => window.postMessage({ type: 'be-ing-response', callId, ...msg }, '*');
+    try {
+      if (typeof path !== 'string' || !path.startsWith('/api/')) return reply({ error: 'bad-path' });
+      const t = token();
+      const keyStore = document.querySelector('ing-key-store');
+      if (!t || (kind === 'signed' && (!keyStore || typeof keyStore.signMessage !== 'function'))) return reply({ error: 'no-session' });
+      let resp;
+      if (kind === 'signed') {
+        const b = body || '';
+        resp = await fetch(path, {
+          method: 'POST',
+          credentials: 'include',
+          headers: {
+            'X-AuthToken': t,
+            'X-MessageSignature': keyStore.signMessage('X-AuthToken:' + t + b),
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+          body: b,
+        });
+      } else if (kind === 'form') {
+        const form = new URLSearchParams({ 'X-AuthToken': t });
+        for (const [k, v] of Object.entries(fields || {})) form.append(k, v == null ? '' : String(v));
+        resp = await fetch(path, { method: 'POST', credentials: 'include', body: form });
+      } else {
+        return reply({ error: 'bad-kind' });
+      }
+      reply({ status: resp.status, body: await resp.text() });
+    } catch (e) {
+      reply({ error: 'network', message: String(e && e.message) });
+    }
+  });
+
+  window.postMessage({ type: 'be-ing-page-ready' }, '*');
+})();
