@@ -15,6 +15,7 @@
   const SESSION_ERROR = 'ubank: not logged in or session expired. Reload the ubank page, log in, then try again.';
   // End of the history window: tomorrow in UTC. ubank works in Australian time,
   // which is ahead of UTC, so 'today in UTC' would drop this morning's rows.
+  const dayAfter = (ymd) => { const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
   const tomorrowUtc = () => { const d = new Date(); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
   // Errors that affect every account: stop the export rather than skip accounts.
   const isFatal = (e) => e && (e.message === SESSION_ERROR || /x-api-version/.test(e.message));
@@ -87,6 +88,7 @@
         .flatMap(b => b.accounts || [])
         .map(a => ({
           id: a.id,
+          exportKey: a.id,
           type: a.type || '',
           name: `${a.nickname || a.type || 'Account'} …${String(a.number || '').slice(-4)}`,
           currency: (a.balance && a.balance.currency) || 'AUD',
@@ -94,11 +96,13 @@
         }));
     },
 
-    // Full history: HISTORY_START to today, 500 rows a page.
-    async fetchAccountTransactions(account, log, setProgress) {
-      const from = HISTORY_START;
+    // History for the export range (default: HISTORY_START → today), 500 rows
+    // a page. The end date is one day past range.to; BE.filterRange trims.
+    async fetchAccountTransactions(account, log, setProgress, range) {
+      const from = (range && range.from) || HISTORY_START;
+      const to = range && range.to ? dayAfter(range.to) : tomorrowUtc();
       const base = `/api/transactions/accounts/${encodeURIComponent(account.id)}/transactions` +
-        `?fromDate=${from}&toDate=${tomorrowUtc()}&limit=500`;
+        `?fromDate=${from}&toDate=${to}&limit=500`;
       const rows = [];
       const seen = new Set();
       const seenIds = new Set();
@@ -146,12 +150,14 @@
       });
     },
 
-    async fetchTransactions(accounts, log, setProgress) {
+    async fetchTransactions(accounts, log, setProgress, ranges) {
       let all = [];
+      const status = {};
       for (const acct of accounts) {
+        const range = BE.rangeFor(ranges, acct.id);
         let records;
         try {
-          const rows = await this.fetchAccountTransactions(acct, log, setProgress);
+          const rows = await this.fetchAccountTransactions(acct, log, setProgress, range);
           records = [];
           for (const r of rows) {
             const amount = r.value && r.value.amount;
@@ -164,12 +170,17 @@
         } catch (e) {
           if (isFatal(e)) throw e;
           log(`ubank: skipped ${acct.name}: ${e.message}`);
+          status[acct.id] = 'failed';
           continue;
         }
+        records = BE.filterRange(records, { [acct.id]: range });
+        status[acct.id] = 'complete';
 
         // Reconcile in cents against ubank's balance. Pending rows stay in the
         // export but aren't part of the current balance.
-        if (typeof acct.balance !== 'number') {
+        if (!BE.isFullRange(range)) {
+          log(`ubank: ${acct.name}: balance check skipped (partial export)`);
+        } else if (typeof acct.balance !== 'number') {
           log(`ubank: ${acct.name}: balance check skipped (ubank returned no balance)`);
         } else {
           const sum = records.filter(r => r.status === 'posted')
@@ -196,7 +207,7 @@
         all = all.concat(records);
       }
       all.sort((a, b) => b.date.localeCompare(a.date));
-      return all;
+      return { records: all, status };
     },
   });
 })();

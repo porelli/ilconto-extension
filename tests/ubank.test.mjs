@@ -123,11 +123,11 @@ const serve = (byAccount) => (url) => {
   const v = byAccount[id];
   return typeof v === 'number' ? { status: v, body: { error: 'boom' } } : { status: 200, body: { transactions: v || [], nextPageId: '' } };
 };
-const run = async (accounts, byAccount) => {
+const run = async (accounts, byAccount, ranges) => {
   const logs = [];
-  const { BE } = loadBank(FILES, { ...LOGGED_IN, responses: serve(byAccount) });
-  const recs = await BE.banks.ubank.fetchTransactions(accounts, m => logs.push(m), noLog);
-  return { recs: plain(recs), logs };
+  const { BE, calls } = loadBank(FILES, { ...LOGGED_IN, responses: serve(byAccount) });
+  const out = await BE.banks.ubank.fetchTransactions(accounts, m => logs.push(m), noLog, ranges);
+  return { recs: plain(out.records), status: plain(out.status), logs, calls };
 };
 
 test('reconciled account gets no adjustment', async () => {
@@ -230,4 +230,33 @@ test('a row without an amount is skipped and logged, not exported as 0.00', asyn
   const { recs, logs } = await run([acct('A', 5)], { A: [row('t1', 5), { ...row('t2', 0), value: {} }] });
   assert.deepEqual(recs.map(r => r.canonical_id), ['ubank_t1']);
   assert.ok(logs.some(l => /t2.*no amount/.test(l)));
+});
+
+test('ubank: range sets fromDate and toDate', async () => {
+  const { calls } = await run([acct('A', 0)], { A: [] }, { A: { from: '2026-01-01', to: '2026-03-31' } });
+  assert.match(calls[0].url, /fromDate=2026-01-01&toDate=2026-04-01&/);
+});
+
+test('ubank: rows outside the range are dropped', async () => {
+  const { recs } = await run([acct('A', 0)], {
+    A: [row('in', 1, { posted: '2026-02-01T10:00:00.000Z' }), row('before', 2, { posted: '2025-12-31T10:00:00.000Z' }), row('after', 3, { posted: '2026-04-01T10:00:00.000Z' })],
+  }, { A: { from: '2026-01-01', to: '2026-03-31' } });
+  assert.deepEqual(recs.map(r => r.canonical_id), ['ubank_in']);
+});
+
+test('ubank: partial range skips reconciliation', async () => {
+  const { recs, logs } = await run([acct('A', 100)], { A: [row('t1', 5, { posted: '2026-02-01T00:00:00.000Z' })] }, { A: { from: '2026-01-01', to: null } });
+  assert.equal(recs.filter(r => r.activity_type === 'BALANCE_ADJUSTMENT').length, 0);
+  assert.ok(logs.some(l => /balance check skipped \(partial export\)/.test(l)));
+});
+
+test('ubank: status complete / failed per account', async () => {
+  const { status } = await run([acct('A', 0), acct('B', 5)], { A: 500, B: [row('t9', 5)] });
+  assert.deepEqual(status, { A: 'failed', B: 'complete' });
+});
+
+test('ubank: accounts carry exportKey = id', async () => {
+  const { BE } = loadBank(FILES, { ...LOGGED_IN, responses: () => ({ status: 200, body: ACCOUNTS_FIXTURE }) });
+  const accts = await BE.banks.ubank.fetchAccounts(noLog);
+  assert.deepEqual(plain(accts.map(a => a.exportKey)), ['acc-normal', 'acc-savings']);
 });
