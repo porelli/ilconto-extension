@@ -17,25 +17,29 @@
   // ---------- RSC ----------
 
   // Rows are "<id>:<json>\n"; text rows are "<id>:T<hexlen>,<raw>" with no
-  // newline after the payload. Lengths count bytes; the payloads we read
-  // (base64) are ASCII, so bytes == chars.
+  // newline after the payload. The length counts UTF-8 bytes, so parse bytes.
   function parseRsc(text) {
+    const bytes = new TextEncoder().encode(text);
+    const dec = new TextDecoder();
+    const str = (a, b) => dec.decode(bytes.subarray(a, b));
+    const indexOf = (byte, from) => { for (let k = from; k < bytes.length; k++) if (bytes[k] === byte) return k; return -1; };
+    const COLON = 58, COMMA = 44, NL = 10, T = 84;
     const rows = {};
     let i = 0;
-    while (i < text.length) {
-      const colon = text.indexOf(':', i);
+    while (i < bytes.length) {
+      const colon = indexOf(COLON, i);
       if (colon < 0) break;
-      const id = text.slice(i, colon).trim();
-      if (text[colon + 1] === 'T' && /^T[0-9a-f]+,/.test(text.slice(colon + 1, colon + 12))) {
-        const comma = text.indexOf(',', colon);
-        const len = parseInt(text.slice(colon + 2, comma), 16);
-        rows[id] = text.slice(comma + 1, comma + 1 + len);
+      const id = str(i, colon).trim();
+      if (bytes[colon + 1] === T && /^T[0-9a-f]+,/.test(str(colon + 1, colon + 12))) {
+        const comma = indexOf(COMMA, colon);
+        const len = parseInt(str(colon + 2, comma), 16);
+        rows[id] = str(comma + 1, comma + 1 + len);
         i = comma + 1 + len;
         continue;
       }
-      const nl = text.indexOf('\n', colon);
-      const end = nl < 0 ? text.length : nl;
-      const raw = text.slice(colon + 1, end);
+      const nl = indexOf(NL, colon);
+      const end = nl < 0 ? bytes.length : nl;
+      const raw = str(colon + 1, end);
       try { rows[id] = JSON.parse(raw); } catch (e) { rows[id] = raw; }
       i = end + 1;
     }
@@ -202,6 +206,9 @@
       prev = bal;
       cur = null;
     }
+    if (!cols) out.errors.push('no transaction table found');
+    else if (out.opening === null) out.errors.push('no opening balance found');
+    if (cols && out.closing === null) out.errors.push('no closing balance found (statement cut short?)');
     if (out.closing !== null && prev !== null && out.closing !== prev) {
       out.errors.push('closing balance does not match the last row');
     }
@@ -214,7 +221,13 @@
   const STATEMENTS_PATH = '/banking/accounts/statements';
   const ACTIONS = ['downloadTransactionReport', 'downloadStatementPDFBase64'];
   const MAX_CSV_WINDOWS = 6;
-  const isFatal = (e) => e && (e.message === SESSION_ERROR || /NetBank changed/.test(e.message));
+  const NETWORK_ERROR = 'CommBank: NetBank request failed (network error or the session ended). Reload NetBank, log in, then try again.';
+  const isFatal = (e) => e && (e.message === SESSION_ERROR || e.message === NETWORK_ERROR || /NetBank changed/.test(e.message));
+  // A request that doesn't complete at all (redirect to the logon host,
+  // network down) affects every account: stop the export.
+  async function request(path, options) {
+    try { return await BE.pageFetch(path, options); } catch (e) { throw new Error(NETWORK_ERROR); }
+  }
   const addDays = (ymd, n) => { const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   // Earliest start NetBank accepts for an export ending on `to` (5 calendar years).
   const fiveYearsBefore = (to) => {
@@ -263,7 +276,7 @@
     parseStatementCells,
 
     async getText(path, headers) {
-      const resp = await BE.pageFetch(path, { method: 'GET', credentials: 'include', headers: headers || {} });
+      const resp = await request(path, { method: 'GET', credentials: 'include', headers: headers || {} });
       if (resp.status === 401 || resp.status === 403) throw new Error(SESSION_ERROR);
       const text = await resp.text();
       if (!resp.ok) throw new Error(`CommBank ${path.split('?')[0]} failed (HTTP ${resp.status})`);
@@ -281,7 +294,11 @@
     // statements page's JS chunks.
     async discoverActions() {
       if (this._actions) return this._actions;
-      const html = await this.getText(STATEMENTS_PATH);
+      let html;
+      try { html = await this.getText(STATEMENTS_PATH); } catch (e) {
+        if (isFatal(e)) throw e;
+        throw new Error(`CommBank: NetBank changed (statements page unavailable: ${e.message}); the extension needs updating.`);
+      }
       const srcs = [...new Set([...html.matchAll(/["'](\/banking\/_next\/static\/chunks\/[^"']+\.js)["']/g)].map(m => m[1]))];
       if (!srcs.length) throw new Error(SESSION_ERROR);
       const ids = {};
@@ -301,7 +318,7 @@
 
     async action(name, args) {
       const ids = await this.discoverActions();
-      const resp = await BE.pageFetch(STATEMENTS_PATH, {
+      const resp = await request(STATEMENTS_PATH, {
         method: 'POST',
         credentials: 'include',
         headers: { 'next-action': ids[name], 'Accept': 'text/x-component', 'Content-Type': 'text/plain;charset=UTF-8' },
@@ -340,10 +357,10 @@
     },
 
     // CSV export in ≤ 5-year windows, newest first, until the range start or
-    // an empty window. Rows oldest first; reachedFrom = the CSV covers range.from.
+    // an empty window. Rows oldest first.
     async fetchCsvRows(acct, range, log, setProgress) {
       let to = (range && range.to) || BE.localToday();
-      let rows = [], partial = false, reachedFrom = false;
+      let rows = [], partial = false;
       for (let w = 0; w < MAX_CSV_WINDOWS; w++) {
         const earliest = fiveYearsBefore(to);
         const from = range && range.from && range.from > earliest ? range.from : earliest;
@@ -357,11 +374,11 @@
         }
         const chunk = parseCsv(atob(res.data.content));
         rows = chunk.concat(rows);
-        if (range && range.from && from <= range.from) { reachedFrom = true; break; }
+        if (range && range.from && from <= range.from) break;
         if (!chunk.length) break;
         to = addDays(from, -1);
       }
-      return { rows, partial, reachedFrom };
+      return { rows, partial };
     },
 
     // Statement rows dated before `beforeDate` (and from `from`), oldest first.
@@ -380,7 +397,8 @@
         }
       }
       const list = Object.values(byId).sort((a, b) => a.startDate.localeCompare(b.startDate));
-      let rows = [], failed = false, prevClosing = null;
+      // seamBalance: balance at the end of beforeDate-1, from the statements
+      let rows = [], failed = false, prevClosing = null, seamBalance = null;
       for (const [i, s] of list.entries()) {
         setProgress(`CommBank: ${acct.name} statement ${i + 1}/${list.length}`);
         let parsed;
@@ -403,10 +421,12 @@
           failed = true;
         }
         prevClosing = parsed.closing;
-        rows = rows.concat(parsed.rows.filter(r => r.date < beforeDate && (!from || r.date >= from)));
+        const before = parsed.rows.filter(r => r.date < beforeDate);
+        seamBalance = before.length ? before[before.length - 1].balanceCents : parsed.opening;
+        rows = rows.concat(before.filter(r => !from || r.date >= from));
       }
       log(`CommBank: ${acct.name}: ${rows.length} rows from ${list.length} statement(s) before ${beforeDate}`);
-      return { rows, failed };
+      return { rows, failed, listed: list.length, seamBalance };
     },
 
     toRecords(acct, rows) {
@@ -435,20 +455,29 @@
       let rows = csv.rows;
       const csvOldest = rows.length ? rows[0].date : null;
       const beforeDate = csvOldest || addDays((range && range.to) || BE.localToday(), 1);
-      if (!csv.partial && !csv.reachedFrom) {
-        const st = await this.fetchStatementRows(acct, range && range.from, beforeDate, log, setProgress);
+      // Statements fill whatever the CSV doesn't cover: everything before its
+      // oldest row, when the range starts earlier (or is unbounded).
+      const from = range && range.from;
+      if (!csv.partial && (!from || !csvOldest || from < csvOldest)) {
+        const st = await this.fetchStatementRows(acct, from, beforeDate, log, setProgress);
         if (st.failed) partial = true;
-        // seam: the last statement row must lead into the first CSV row
-        const last = st.rows[st.rows.length - 1];
+        if (!st.listed && !from) {
+          log(`CommBank: ${acct.name}: no statements listed before ${beforeDate}`);
+          partial = true;
+        }
+        // seam: the statements must end at the balance the first CSV row starts from
         const first = rows[0];
-        if (last && first && first.balanceCents !== null && last.balanceCents !== first.balanceCents - first.amountCents) {
+        if (st.seamBalance !== null && first && first.balanceCents !== null && st.seamBalance !== first.balanceCents - first.amountCents) {
           log(`CommBank: ${acct.name}: statements don't join the CSV history on ${first.date}`);
           partial = true;
         }
         rows = st.rows.concat(rows);
       }
       log(`CommBank: ${rows.length} transactions for ${acct.name}`);
-      return { records: this.toRecords(acct, rows), partial };
+      // balance before the oldest row: what the adjustment row should equal
+      const o = rows[0];
+      const openingCents = o && o.balanceCents !== null ? o.balanceCents - o.amountCents : null;
+      return { records: this.toRecords(acct, rows), partial, openingCents };
     },
 
     async fetchTransactions(accounts, log, setProgress, ranges) {
@@ -457,9 +486,9 @@
       const status = {};
       for (const acct of accounts) {
         const range = BE.rangeFor(ranges, acct.id);
-        let records;
+        let records, r;
         try {
-          const r = await this.fetchAccountRecords(acct, range, log, setProgress);
+          r = await this.fetchAccountRecords(acct, range, log, setProgress);
           records = BE.filterRange(r.records, { [acct.id]: range });
           status[acct.id] = r.partial ? 'partial' : 'complete';
         } catch (e) {
@@ -476,6 +505,12 @@
         } else {
           const sum = records.reduce((t, r) => t + Math.round(parseFloat(r.amount) * 100), 0);
           const diff = Math.round(acct.balance * 100) - sum;
+          // The only legitimate difference is the balance before the oldest
+          // published row; anything else means rows are missing in between.
+          if (r.openingCents !== null && diff !== r.openingCents) {
+            log(`CommBank: ${acct.name}: transactions don't add up to the balance; some history is missing`);
+            status[acct.id] = 'partial';
+          }
           if (diff === 0) {
             log(`CommBank: ${acct.name} reconciles with its balance`);
           } else {

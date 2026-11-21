@@ -33,6 +33,7 @@ export function loadBank(files, {
     URL,
     URLSearchParams,
     TextEncoder,
+    TextDecoder,
     atob,
     btoa,
     setTimeout,

@@ -255,7 +255,7 @@ test('commbank: range limits csv windows and skips statements', async () => {
   const lg = collect();
   const { records, status } = await c.fetchTransactions(accts, lg, () => {}, { [ACCT]: { from: '2026-10-01', to: null } });
   assert.deepEqual(log.csv.map(w => w.from), ['2026-10-01']);
-  assert.equal(log.stmtLists.length, 0);
+  assert.equal(log.pdfs.length, 0);
   assert.deepEqual(plain(records.map(r => r.date.slice(0, 10))), ['2026-11-18']);
   assert.equal(status[ACCT], 'complete');
   assert.ok(lg.lines.some(l => /balance check skipped \(partial export\)/.test(l)));
@@ -378,4 +378,64 @@ test('commbank: statement listed under the next financial year still fills the g
   assert.equal(status[ACCT], 'complete');
   assert.ok(records.some(r => r.date.startsWith('2021-05-10')));
   assert.equal(records.filter(r => r.activity_type === 'BALANCE_ADJUSTMENT').length, 0);
+});
+
+// ---------- Final-review fixes ----------
+
+test('commbank: a range starting before the CSV fetches statements', async () => {
+  const { c } = netbank();
+  const accts = await c.fetchAccounts(() => {});
+  const r1 = await c.fetchTransactions(accts, () => {}, () => {}, { [ACCT]: { from: '2021-01-01', to: null } });
+  assert.ok(r1.records.some(r => r.date.startsWith('2021-05-20')));
+  assert.equal(r1.status[ACCT], 'complete');
+  const r2 = await c.fetchTransactions(accts, () => {}, () => {}, { [ACCT]: { from: '2020-01-01', to: '2020-12-31' } });
+  assert.deepEqual(plain(r2.records.map(r => r.date.slice(0, 10))), ['2020-01-04']);
+});
+
+test('commbank: full export with no statements listed is partial', async () => {
+  const { c } = netbank({ statements: {} });
+  const accts = await c.fetchAccounts(() => {});
+  const { status } = await c.fetchTransactions(accts, () => {}, () => {}, {});
+  assert.equal(status[ACCT], 'partial');
+});
+
+test('parser reports a statement without header, opening or closing', () => {
+  const c = client();
+  assert.ok(c.parseStatementCells([line(1, 400, cell(58, '01 Jul', 25))], PERIOD).errors.length);
+  const noClose = statement().slice(0, 7);
+  assert.ok(c.parseStatementCells(noClose, PERIOD).errors.some(e => /closing/i.test(e)));
+  const noOpen = statement().filter((_, i) => i !== 2);
+  assert.ok(c.parseStatementCells(noOpen, PERIOD).errors.some(e => /opening/i.test(e)));
+});
+
+test('commbank: unreadable statement makes the account partial', async () => {
+  const s = { startDate: '2020-12-31', date: '2021-06-30', cells: [line(1, 400, cell(58, '01 Jul', 25))] };
+  const { c } = netbank({ statements: { s4: s } });
+  const accts = await c.fetchAccounts(() => {});
+  const { status } = await c.fetchTransactions(accts, () => {}, () => {}, {});
+  assert.equal(status[ACCT], 'partial');
+});
+
+test('commbank: adjustment that is not the opening balance marks partial', async () => {
+  // CSV balance jumps by 100.00 without a row: a gap inside the covered span
+  const { c } = netbank({
+    csvRows: [['18/11/2026', 'Salary', '+985.25', '+1,175.25'], ['02/06/2021', 'Coffee', '-10.00', '+90.00']],
+    accounts: [{ id: ACCT, name: 'Personal account', last4: '5678', balance: 1175.25 }],
+  });
+  const accts = await c.fetchAccounts(() => {});
+  const { status } = await c.fetchTransactions(accts, () => {}, () => {}, {});
+  assert.equal(status[ACCT], 'partial');
+});
+
+test('commbank: network failure stops the export', async () => {
+  const env = loadBank(FILES, { ...HOST });
+  env.BE.pageFetch = async () => { throw new TypeError('Failed to fetch'); };
+  const c = env.BE.banks.commbank;
+  await assert.rejects(c.fetchTransactions([{ id: ACCT, name: 'x', currency: 'AUD', balance: 1 }], () => {}, () => {}, {}), /request failed/);
+});
+
+test('parseRsc counts text-row lengths in bytes', () => {
+  const text = '2:T6,héllo0:{"a":"$@1"}\n1:{"success":true,"data":{"content":"$2"}}\n';
+  const r = client().rscResult(text);
+  assert.equal(r.data.content, 'héllo');
 });
