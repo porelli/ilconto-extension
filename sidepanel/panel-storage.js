@@ -38,6 +38,21 @@
       await set({ [`timeframe:${bankId}`]: choice });
     },
 
+    // Every stored item (the bank directory summarises lastExport keys).
+    async loadAll() {
+      return get(null);
+    },
+
+    // 'system' | 'light' | 'dark'
+    async loadTheme() {
+      const raw = await get(['theme']);
+      return ['light', 'dark'].includes(raw.theme) ? raw.theme : 'system';
+    },
+
+    async saveTheme(theme) {
+      await set({ theme });
+    },
+
     // Called with the download-csv response. Only a successful download
     // advances last-export dates, and only for complete accounts.
     async afterDownload(resp, ctx) {

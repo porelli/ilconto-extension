@@ -25,6 +25,18 @@
     timeframeCustom: document.getElementById('be-timeframe-custom'),
     rangeFrom: document.getElementById('be-range-from'),
     rangeTo: document.getElementById('be-range-to'),
+    tabBanks: document.getElementById('be-tab-banks'),
+    tabExport: document.getElementById('be-tab-export'),
+    theme: document.getElementById('be-theme'),
+    viewBanks: document.getElementById('be-view-banks'),
+    viewExport: document.getElementById('be-view-export'),
+    exportEmpty: document.getElementById('be-export-empty'),
+    exportMain: document.getElementById('be-export-main'),
+    gotoBanks: document.getElementById('be-goto-banks'),
+    bankSearch: document.getElementById('be-bank-search'),
+    bankGroups: document.getElementById('be-bank-groups'),
+    saveLog: document.getElementById('be-save-log'),
+    expandLog: document.getElementById('be-expand-log'),
   };
 
   // ============================================================
@@ -40,6 +52,9 @@
   let lastExport = null;    // context of the last fetch, for afterDownload()
   let busyTimer = null;
   let busyStart = 0;
+  let view = 'banks';
+  let userPickedView = false; // a tab click since the last bank detection
+  let theme = 'system';
 
   // ============================================================
   // Helpers
@@ -112,7 +127,6 @@
         const note = document.createElement('div');
         note.className = 'be-account-note';
         note.textContent = acct.note;
-        note.style.cssText = 'font-size: 11px; opacity: 0.75; margin-left: 22px;';
         li.appendChild(note);
         li.title = acct.note;
       }
@@ -173,39 +187,158 @@
     els.fetchAccountsBtn.disabled = true;
     els.fetchTxnsBtn.disabled = true;
     els.downloadCsvBtn.disabled = true;
-    els.title.textContent = 'Bank Extract v1.0.0';
-
-    const body = document.querySelector('.be-body');
-    // Remove existing no-bank message if present
-    const existing = body.querySelector('.be-no-bank');
-    if (existing) existing.remove();
-
-    const div = document.createElement('div');
-    div.className = 'be-no-bank';
-    div.innerHTML = `
-      <p>No supported bank detected on the active tab.</p>
-      <p>Navigate to a supported bank website and this panel will update automatically.</p>
-      <div class="be-supported">
-        Supported banks:<br>
-        Wealthsimple &middot; TD &middot; TD WebBroker &middot; BMO &middot; Tangerine &middot; CTFS &middot; ubank &middot; CommBank
-      </div>
-    `;
-    body.insertBefore(div, body.firstChild);
+    els.title.textContent = 'Bank Extract';
+    els.exportEmpty.hidden = false;
+    els.exportMain.hidden = true;
   }
 
   function hideNoBank() {
-    const existing = document.querySelector('.be-no-bank');
-    if (existing) existing.remove();
+    els.exportEmpty.hidden = true;
+    els.exportMain.hidden = false;
     els.fetchAccountsBtn.disabled = false;
   }
+
+  // ============================================================
+  // Views: Banks directory / Export
+  // ============================================================
+
+  function showView(name) {
+    view = name;
+    els.viewBanks.hidden = name !== 'banks';
+    els.viewExport.hidden = name !== 'export';
+    els.tabBanks.classList.toggle('on', name === 'banks');
+    els.tabExport.classList.toggle('on', name === 'export');
+    els.tabBanks.setAttribute('aria-selected', String(name === 'banks'));
+    els.tabExport.setAttribute('aria-selected', String(name === 'export'));
+    if (name === 'banks') renderDirectory();
+  }
+
+  els.tabBanks.addEventListener('click', () => { userPickedView = true; showView('banks'); });
+  els.tabExport.addEventListener('click', () => { userPickedView = true; showView('export'); });
+  els.gotoBanks.addEventListener('click', () => { userPickedView = true; showView('banks'); });
+
+  async function renderDirectory() {
+    const items = await PanelStorage.loadAll();
+    const last = Banks.summarize(items);
+    const today = new Date().toLocaleDateString('en-CA');
+    const groups = Banks.group(Banks.LIST, els.bankSearch.value);
+    els.bankGroups.innerHTML = '';
+    if (!groups.length) {
+      const none = document.createElement('div');
+      none.className = 'be-no-match';
+      none.textContent = 'No banks match';
+      els.bankGroups.appendChild(none);
+      return;
+    }
+    for (const g of groups) {
+      const head = document.createElement('div');
+      head.className = 'be-country';
+      const label = document.createElement('span');
+      label.textContent = `${g.country.flag} ${g.country.name}`;
+      const count = document.createElement('span');
+      count.className = 'be-country-count';
+      count.textContent = String(g.banks.length);
+      head.append(label, count);
+      els.bankGroups.appendChild(head);
+      for (const b of g.banks) els.bankGroups.appendChild(bankCard(b, last[b.id], today));
+    }
+  }
+
+  function bankCard(b, lastDate, today) {
+    const card = document.createElement('div');
+    card.className = 'be-bank' + (b.id === currentBankId ? ' current' : '');
+    const badge = document.createElement('div');
+    badge.className = 'be-badge';
+    badge.style.background = b.color;
+    if (b.ink) badge.style.color = b.ink;
+    badge.textContent = b.badge;
+    const info = document.createElement('div');
+    info.className = 'be-bank-info';
+    const name = document.createElement('div');
+    name.className = 'be-bank-name';
+    name.textContent = b.name;
+    if (b.id === currentBankId) name.appendChild(tag('Current', ''));
+    if (b.status === 'soon') name.appendChild(tag('Soon', 'soon'));
+    const meta = document.createElement('div');
+    meta.className = 'be-bank-meta';
+    if (b.status === 'soon') {
+      meta.textContent = 'Not supported yet';
+    } else {
+      const r = Banks.relative(lastDate || null, today);
+      meta.textContent = r.text;
+      if (r.due) meta.classList.add('due');
+    }
+    info.append(name, meta);
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'be-open';
+    open.textContent = 'Open ↗';
+    open.title = `Open ${b.name} in a new tab`;
+    open.addEventListener('click', () => chrome.tabs.create({ url: b.url, active: true }));
+    card.append(badge, info, open);
+    return card;
+  }
+
+  function tag(text, cls) {
+    const t = document.createElement('span');
+    t.className = 'be-tag' + (cls ? ' ' + cls : '');
+    t.textContent = text;
+    return t;
+  }
+
+  els.bankSearch.addEventListener('input', () => renderDirectory());
+
+  // ============================================================
+  // Theme: system → light → dark
+  // ============================================================
+
+  const THEME_ICON = { system: '◐', light: '☀', dark: '☾' };
+
+  function applyTheme(t) {
+    theme = t;
+    if (t === 'system') delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = t;
+    els.theme.textContent = THEME_ICON[t];
+    els.theme.title = `Theme: ${t}`;
+    els.theme.setAttribute('aria-label', `Theme: ${t}`);
+  }
+
+  els.theme.addEventListener('click', () => {
+    const next = { system: 'light', light: 'dark', dark: 'system' }[theme];
+    applyTheme(next);
+    PanelStorage.saveTheme(next);
+  });
+
+  // ============================================================
+  // Log: save / expand
+  // ============================================================
+
+  els.saveLog.addEventListener('click', () => {
+    const blob = new Blob([els.log.textContent], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = Banks.logFilename(new Date());
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  });
+
+  els.expandLog.addEventListener('click', () => {
+    const on = !document.body.classList.contains('log-expanded');
+    document.body.classList.toggle('log-expanded', on);
+    els.expandLog.textContent = on ? 'Collapse' : 'Expand';
+    els.log.scrollTop = els.log.scrollHeight;
+  });
 
   // Copy log to clipboard
   els.copyLog.addEventListener('click', () => {
     navigator.clipboard.writeText(els.log.textContent).then(() => {
-      els.copyLog.textContent = '(copied!)';
+      els.copyLog.textContent = 'Copied!';
       els.copyLog.classList.add('copied');
       setTimeout(() => {
-        els.copyLog.textContent = '(copy)';
+        els.copyLog.textContent = 'Copy';
         els.copyLog.classList.remove('copied');
       }, 2000);
     });
@@ -240,6 +373,15 @@
   // ============================================================
 
   async function detectBank() {
+    await detectBankInner();
+    // Banks when there's nothing to export, Export when there is — unless the
+    // user picked a tab since the last detection.
+    if (!userPickedView) showView(currentBankId ? 'export' : 'banks');
+    else if (view === 'banks') renderDirectory();
+    userPickedView = false;
+  }
+
+  async function detectBankInner() {
     const resp = await sendToContent({ action: 'detect-bank' });
     if (resp.error) {
       currentBankId = null;
@@ -249,7 +391,7 @@
     }
     if (resp.bank) {
       currentBankId = resp.bank;
-      els.title.textContent = `Bank Extract v1.0.0 - ${resp.name}`;
+      els.title.textContent = resp.name;
       hideNoBank();
       if (resp.hint) {
         els.hint.textContent = resp.hint;
@@ -415,6 +557,7 @@
       if (Object.keys(updates).length) {
         log(`Saved last-export date for ${Object.keys(updates).length} account(s)`);
         await refreshStored();
+        renderDirectory();
       }
     }
 
@@ -464,5 +607,7 @@
   // ============================================================
 
   log('Bank Extract v1.0.0 loaded');
+  PanelStorage.loadTheme().then(applyTheme);
+  showView('banks');
   detectBank();
 })();

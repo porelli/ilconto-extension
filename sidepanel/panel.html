@@ -7,52 +7,91 @@
   <link rel="stylesheet" href="panel.css">
 </head>
 <body>
-  <div class="be-header" id="be-header">
-    <h2 id="be-title">Bank Extract v1.0.0</h2>
-  </div>
-
-  <div class="be-body">
-    <div class="be-status" id="be-status"></div>
-
-    <div class="be-hint" id="be-hint"></div>
-
-    <div class="be-section">
-      <div class="be-section-title">
-        Accounts
-        <span class="be-select-all" id="be-select-all">(select all)</span>
-      </div>
-      <ul class="be-account-list" id="be-account-list"></ul>
-      <button class="be-action-btn primary" id="be-fetch-accounts">Fetch Accounts</button>
+  <header class="be-header" id="be-header">
+    <div class="be-brand">
+      <div class="be-logo" aria-hidden="true"></div>
+      <h2 id="be-title" title="Bank Extract v1.0.0">Bank Extract</h2>
     </div>
+    <nav class="be-tabs" role="tablist">
+      <button class="be-tab" id="be-tab-banks" role="tab" type="button">Banks</button>
+      <button class="be-tab" id="be-tab-export" role="tab" type="button">Export</button>
+    </nav>
+    <button class="be-icon-btn" id="be-theme" type="button" title="Theme: system" aria-label="Theme: system">◐</button>
+    <div class="be-busy-bar" aria-hidden="true"></div>
+  </header>
 
-    <div class="be-section">
-      <div class="be-section-title">Transactions</div>
-      <div class="be-timeframe" id="be-timeframe">
-        <label><input type="radio" name="be-timeframe" value="since"> Since last export</label>
-        <label><input type="radio" name="be-timeframe" value="full"> Full history</label>
-        <label><input type="radio" name="be-timeframe" value="custom"> Custom</label>
-        <div class="be-timeframe-custom" id="be-timeframe-custom" hidden>
-          <label>From <input type="date" id="be-range-from"></label>
-          <label>To <input type="date" id="be-range-to"></label>
+  <main class="be-body">
+    <!-- Bank directory -->
+    <section class="be-view" id="be-view-banks">
+      <div class="be-search">
+        <span class="be-search-icon" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+        <input type="search" id="be-bank-search" placeholder="Search banks…" autocomplete="off" aria-label="Search banks">
+      </div>
+      <div id="be-bank-groups"></div>
+    </section>
+
+    <!-- Export for the bank on the active tab -->
+    <section class="be-view" id="be-view-export" hidden>
+      <div class="be-empty" id="be-export-empty" hidden>
+        <p class="be-empty-title">No supported bank on this tab</p>
+        <p>Open a bank from the directory, log in, and this panel picks it up.</p>
+        <button class="be-action-btn primary" id="be-goto-banks" type="button">Choose a bank</button>
+      </div>
+
+      <div id="be-export-main">
+        <div class="be-status" id="be-status"></div>
+        <div class="be-hint" id="be-hint"></div>
+
+        <div class="be-panel be-section">
+          <div class="be-section-title">
+            <span>Accounts</span>
+            <button class="be-link" id="be-select-all" type="button">Select all</button>
+          </div>
+          <ul class="be-account-list" id="be-account-list"></ul>
+          <button class="be-action-btn secondary" id="be-fetch-accounts" type="button">Fetch accounts</button>
+        </div>
+
+        <div class="be-panel be-section">
+          <div class="be-section-title"><span>Timeframe</span></div>
+          <div class="be-timeframe" id="be-timeframe">
+            <div class="be-seg" role="radiogroup">
+              <label><input type="radio" name="be-timeframe" value="since"><span>Since last</span></label>
+              <label><input type="radio" name="be-timeframe" value="full"><span>Full</span></label>
+              <label><input type="radio" name="be-timeframe" value="custom"><span>Custom</span></label>
+            </div>
+            <div class="be-timeframe-custom" id="be-timeframe-custom" hidden>
+              <label>From <input type="date" id="be-range-from"></label>
+              <label>To <input type="date" id="be-range-to"></label>
+            </div>
+          </div>
+          <div class="be-progress" id="be-progress">
+            <span class="be-progress-spinner"></span>
+            <span class="be-progress-text" id="be-progress-text"></span>
+            <span class="be-progress-elapsed" id="be-progress-elapsed"></span>
+          </div>
+          <button class="be-action-btn primary" id="be-fetch-txns" type="button" disabled>Fetch transactions</button>
+          <button class="be-action-btn secondary" id="be-download-csv" type="button" disabled>Download CSV</button>
         </div>
       </div>
-      <div class="be-progress" id="be-progress">
-        <span class="be-progress-spinner"></span>
-        <span class="be-progress-text" id="be-progress-text"></span>
-        <span class="be-progress-elapsed" id="be-progress-elapsed"></span>
-      </div>
-      <button class="be-action-btn primary" id="be-fetch-txns" disabled>Fetch Transactions</button>
-      <button class="be-action-btn secondary" id="be-download-csv" disabled>Download CSV</button>
-    </div>
 
-    <div class="be-section">
-      <div class="be-section-title">Log <span class="be-copy-log" id="be-copy-log">(copy)</span> <span class="be-copy-log" id="be-clear-log">(clear)</span></div>
-      <div class="be-log" id="be-log"></div>
-    </div>
-  </div>
+      <div class="be-panel be-section be-log-panel" id="be-log-panel">
+        <div class="be-section-title">
+          <span>Log</span>
+          <span class="be-log-actions">
+            <button class="be-link" id="be-expand-log" type="button">Expand</button>
+            <button class="be-link be-copy-log" id="be-copy-log" type="button">Copy</button>
+            <button class="be-link" id="be-save-log" type="button">Save</button>
+            <button class="be-link" id="be-clear-log" type="button">Clear</button>
+          </span>
+        </div>
+        <div class="be-log" id="be-log"></div>
+      </div>
+    </section>
+  </main>
 
   <script src="timeframe.js"></script>
   <script src="panel-storage.js"></script>
+  <script src="banks.js"></script>
   <script src="panel.js"></script>
 </body>
 </html>

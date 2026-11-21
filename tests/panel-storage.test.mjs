@@ -58,3 +58,17 @@ test('a missing or unsuccessful download response stores nothing', async () => {
   await PS.afterDownload({}, ctx);
   assert.deepEqual(store, {});
 });
+
+test('theme defaults to system and is remembered', async () => {
+  const store = {};
+  const PS = load(store);
+  assert.equal(await PS.loadTheme(), 'system');
+  await PS.saveTheme('dark');
+  assert.equal(await PS.loadTheme(), 'dark');
+  assert.equal(store.theme, 'dark');
+});
+
+test('loadAll returns every stored item', async () => {
+  const PS = load({ 'lastExport:td:a': { date: '2026-11-01' }, theme: 'light' });
+  assert.deepEqual(plain(await PS.loadAll()), { 'lastExport:td:a': { date: '2026-11-01' }, theme: 'light' });
+});
