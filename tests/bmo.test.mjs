@@ -70,3 +70,28 @@ test('bmo: full range unchanged', async () => {
   assert.equal(calls.list, 1);
   assert.deepEqual(status, { [ACCT.id]: 'complete' });
 });
+
+test('bmo: a range older than the API uses statements instead of aborting', async () => {
+  const { BE, context } = loadBank(['content/common.js', 'content/bmo.js'], { hostname: 'www1.bmo.com' });
+  const bmo = BE.banks.bmo;
+  let listed = 0;
+  // the API rejects windows older than its ~3-year horizon
+  bmo.api = async (path) => {
+    if (path.endsWith('getBankAccountDetails')) throw new Error('BMO error: date out of range');
+    if (path.endsWith('getEDocumentsJSONList')) { listed++; return { eDocuments: [{ date: '2023-02-17', dummyParams: 'a', token: 't' }] }; }
+    return { ecryptedData: 'E' };
+  };
+  bmo.fetchStatementPdf = async () => 'AAAA';
+  context.chrome.runtime.sendMessage = (msg, cb) => cb({ text: '' });
+  const out = await bmo.fetchTransactions([ACCT], () => {}, () => {}, { [ACCT.id]: { from: '2023-01-01', to: '2023-02-28' } });
+  assert.deepEqual(plain(out.status), { [ACCT.id]: 'complete' });
+  assert.equal(listed, 1);
+});
+
+test('bmo: a full-history window-0 failure fails that account without aborting the export', async () => {
+  const { BE } = loadBank(['content/common.js', 'content/bmo.js'], { hostname: 'www1.bmo.com' });
+  const bmo = BE.banks.bmo;
+  bmo.api = async () => { throw new Error('BMO account details failed (HTTP 500)'); };
+  const out = await bmo.fetchTransactions([ACCT], () => {}, () => {}, {});
+  assert.deepEqual(plain(out.status), { [ACCT.id]: 'failed' });
+});

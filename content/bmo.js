@@ -378,6 +378,7 @@
         const range = BE.rangeFor(ranges, acct.id);
         let partial = false;
         let reachedFrom = false;
+        let apiFailed = false;
         log(`BMO: Fetching transactions for ${acct.name || acct.id}`);
         let allTxns = [];
         let endDate = range.to ? new Date(range.to + 'T00:00:00Z') : new Date();
@@ -417,13 +418,23 @@
               partial = true;
               break;
             }
-            throw e;
+            if (/session|expired|not logged in/i.test(e.message)) throw e; // affects every account
+            if (!BE.isFullRange(range)) {
+              // A range older than the API's ~3 years: statements cover it
+              log(`BMO: ${acct.id}: ${fromStr}..${toStr} not available from the API (${e.message}); using statements`);
+              break;
+            }
+            apiFailed = true;
+            log(`BMO: skipped ${acct.id}: ${e.message}`);
+            break;
           }
 
           if (range.from && fromStr <= range.from) { reachedFrom = true; break; }
           endDate = new Date(startDate);
           endDate.setDate(endDate.getDate() - 1);
         }
+
+        if (apiFailed) { status[acct.id] = 'failed'; continue; }
 
         // Older history from eStatements (the API only serves ~3 years)
         const apiDates = allTxns.map(t => String(t.txnDate || '').slice(0, 10)).filter(Boolean).sort();

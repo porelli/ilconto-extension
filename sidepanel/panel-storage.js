@@ -41,7 +41,7 @@
     // Called with the download-csv response. Only a successful download
     // advances last-export dates, and only for complete accounts.
     async afterDownload(resp, ctx) {
-      if (!resp || resp.error) return {};
+      if (!resp || resp.error || resp.success !== true) return {};
       const updates = Timeframe.nextStored(ctx.accounts, ctx.choice, ctx.ranges, ctx.status, ctx.stored, ctx.today);
       await this.saveStored(ctx.bankId, updates);
       return updates;

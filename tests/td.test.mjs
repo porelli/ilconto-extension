@@ -106,3 +106,22 @@ test('webbroker: range clamps to 24 months', async () => {
   assert.equal(bodies[0].endDate.slice(0, 10), '2026-03-31');
   assert.deepEqual(plain(out.status), { W1: 'complete' });
 });
+
+test('td: a range older than the online horizon uses statements instead of failing', async () => {
+  const { run, calls } = setupTd({
+    txns: [], horizon: daysAgo(200),
+    docs: { 2024: ['TD_EPREMIUM_SAVINGS_ACCOUNT_1015-1_Oct_31-Nov_29_2024'] },
+  });
+  const { status } = await run([SAV], { K1: { from: '2024-11-01', to: '2024-11-30' } });
+  assert.deepEqual(status, { K1: 'complete' });
+  assert.equal(calls.detail.length, 1);
+});
+
+test('td: a statement filed under the next year is still read', async () => {
+  const { run, calls } = setupTd({
+    txns: [], horizon: daysAgo(200),
+    docs: { 2025: ['TD_EPREMIUM_SAVINGS_ACCOUNT_1015-1_Dec_30-Jan_31_2025'] },
+  });
+  await run([SAV], { K1: { from: '2024-12-01', to: '2024-12-31' } });
+  assert.equal(calls.detail.length, 1);
+});

@@ -567,6 +567,7 @@
       const from = range && range.from;
       let allTxns = [];
       let endDt = (range && range.to) || today;
+      const to0 = !!(range && range.to);
       let reachedFrom = false;
 
       const query = async (startDt, endDt) => {
@@ -594,7 +595,15 @@
         let res = await query(startDt, endDt);
 
         if (!res.ok) {
-          if (window === 0) throw new Error(`TD banking transactions failed (HTTP ${res.status})`);
+          if (window === 0) {
+            // A range that ends before TD's online horizon: no API rows, the
+            // caller reads statements instead.
+            if (to0 && res.status === 400) {
+              log(`TD banking: ${startDt}..${endDt} is older than TD's online history; using statements`);
+              break;
+            }
+            throw new Error(`TD banking transactions failed (HTTP ${res.status})`);
+          }
           // The horizon falls inside this window: find the earliest start TD
           // still accepts (binary search on days) and fetch that part.
           let lo = startDt, hi = endDt, best = null;
@@ -848,7 +857,9 @@
           // Year-based periods (skip Last_12_Months to avoid overlap), only
           // those that can overlap the export range
           const yearPeriods = filters.period.filter(p => /^\d{4}$/.test(p))
-            .filter(y => (!range.from || y >= range.from.slice(0, 4)) && (!range.to || y <= range.to.slice(0, 4)));
+            // statements are filed by issue year: one issued in January can
+            // cover December, so allow the year after range.to
+            .filter(y => (!range.from || y >= range.from.slice(0, 4)) && (!range.to || parseInt(y, 10) <= parseInt(range.to.slice(0, 4), 10) + 1));
           const docType = filters.documentType.includes('ESTMT') ? 'ESTMT' : filters.documentType[0];
 
           if (!docType) {

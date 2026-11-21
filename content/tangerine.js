@@ -115,7 +115,7 @@
       for (const acct of accounts) {
         const range = BE.rangeFor(ranges, acct.id);
         const periodFrom = (range.from || '2018-01-01') + 'T00:00:00.000';
-        const periodTo = (range.to || BE.localToday()) + 'T23:59:59.999';
+        const periodTo = (range.to || new Date().toISOString().substring(0, 10)) + 'T23:59:59.999';
         log(`Tangerine: Fetching transactions for ${acct.name || acct.id}`);
         try {
 

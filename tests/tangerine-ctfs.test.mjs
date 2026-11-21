@@ -75,3 +75,9 @@ test('ctfs: sub-failure marks the account partial', async () => {
   const out = await ctfs.fetchTransactions([CARD], () => {}, () => {}, {});
   assert.deepEqual(plain(out.status), { 'TR-xyz': 'partial' });
 });
+
+test('tangerine: full history ends on the UTC date, as before', async () => {
+  const { tg, urls } = setupTangerine([]);
+  await tg.fetchTransactions([{ id: 'T1', name: 'Chq' }], () => {}, () => {}, {});
+  assert.match(urls[0], new RegExp(`periodFrom=2018-01-01T00:00:00\\.000&periodTo=${new Date().toISOString().slice(0, 10)}T23:59:59\\.999`));
+});

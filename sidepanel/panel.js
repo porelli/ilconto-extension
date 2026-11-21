@@ -314,8 +314,12 @@
       setStatus('Custom range: "From" is after "To"', 'error');
       return;
     }
-    const selectedAccounts = accounts.filter(a => selectedIds.includes(String(a.id)));
     const today = new Date().toLocaleDateString('en-CA');
+    if (choice === 'custom' && els.rangeTo.value && els.rangeTo.value > today) {
+      setStatus('Custom range: "To" can\'t be in the future', 'error');
+      return;
+    }
+    const selectedAccounts = accounts.filter(a => selectedIds.includes(String(a.id)));
     const ranges = Timeframe.computeRanges(selectedAccounts, choice, stored, today,
       { from: els.rangeFrom.value || null, to: els.rangeTo.value || null });
     lastExport = { bankId: currentBankId, accounts: selectedAccounts, choice, ranges, status: {}, stored: { ...stored }, today };

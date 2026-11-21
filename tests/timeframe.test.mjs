@@ -66,3 +66,13 @@ test('filenameSuffix', () => {
   assert.equal(t.filenameSuffix({ a: { from: '2026-11-14', to: null }, b: { from: '2026-11-20', to: null } }, TODAY), '2026-11-14_to_2026-11-21');
   assert.equal(t.filenameSuffix({ a: { from: null, to: '2020-06-30' } }, TODAY), 'start_to_2020-06-30');
 });
+
+test('nextStored never stores a future date', () => {
+  const n = T().nextStored([A], 'custom', { a: { from: '2026-11-01', to: '2026-12-31' } }, { a: 'complete' }, { ka: { date: '2026-11-10' } }, TODAY);
+  assert.equal(n.ka.date, TODAY);
+});
+
+test('nextStored: a first-ever custom export with a start date stores nothing', () => {
+  const n = T().nextStored([A], 'custom', { a: { from: '2026-10-22', to: null } }, { a: 'complete' }, {}, TODAY);
+  assert.deepEqual(plain(n), {});
+});

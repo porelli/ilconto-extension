@@ -45,7 +45,11 @@
         if (!status || status[acct.id] !== 'complete') continue;
         const range = (ranges && ranges[acct.id]) || full();
         const existing = stored && stored[keyOf(acct)];
-        const date = range.to || today;
+        // never a future date: rows after today haven't been exported yet
+        const date = range.to && range.to < today ? range.to : today;
+        // a first custom export that starts later than the account's history
+        // would hide everything before it from "since last export"
+        if (choice === 'custom' && range.from && !(existing && existing.date)) continue;
         if (choice !== 'full' && existing && existing.date) {
           if (date <= existing.date) continue;
           if (choice === 'custom' && range.from && range.from > existing.date) continue;

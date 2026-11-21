@@ -30,7 +30,7 @@ test('timeframe choice is remembered per bank', async () => {
 test('afterDownload stores dates for complete accounts only', async () => {
   const store = {};
   const PS = load(store);
-  const saved = await PS.afterDownload({ filename: 'x.csv' }, {
+  const saved = await PS.afterDownload({ success: true, filename: 'x.csv' }, {
     bankId: 'td', accounts: ACCTS, choice: 'full',
     ranges: { a: { from: null, to: null }, b: { from: null, to: null } },
     status: { a: 'complete', b: 'partial' }, stored: {}, today: '2026-11-21',
@@ -47,5 +47,14 @@ test('lastExport is not written when the download fails', async () => {
     bankId: 'td', accounts: ACCTS, choice: 'full',
     ranges: { a: { from: null, to: null } }, status: { a: 'complete' }, stored: {}, today: '2026-11-21',
   });
+  assert.deepEqual(store, {});
+});
+
+test('a missing or unsuccessful download response stores nothing', async () => {
+  const store = {};
+  const PS = load(store);
+  const ctx = { bankId: 'td', accounts: ACCTS, choice: 'full', ranges: { a: { from: null, to: null } }, status: { a: 'complete' }, stored: {}, today: '2026-11-21' };
+  await PS.afterDownload(undefined, ctx);
+  await PS.afterDownload({}, ctx);
   assert.deepEqual(store, {});
 });
