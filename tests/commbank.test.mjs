@@ -191,6 +191,7 @@ function netbank(over = {}) {
       if (h['next-action'] === ID_PDF) {
         log.pdfs.push(args.statement.id);
         if (over.failPdf === args.statement.id) return { body: rscRow({ success: false, error: 'Failed' }) };
+        if (over.htmlPdf === args.statement.id) return { body: '<!DOCTYPE html><html>Log on to NetBank</html>' };
         return { body: textResult(btoa('PDF:' + args.statement.id), { filename: 's.pdf' }) };
       }
       return { body: 'Invalid Server Action request.' };
@@ -438,4 +439,95 @@ test('parseRsc counts text-row lengths in bytes', () => {
   const text = '2:T6,héllo0:{"a":"$@1"}\n1:{"success":true,"data":{"content":"$2"}}\n';
   const r = client().rscResult(text);
   assert.equal(r.data.content, 'héllo');
+});
+
+// ---------- Deferred review minors ----------
+
+test('parser picks the year closest to the period for a date outside it', () => {
+  const cells = [
+    HEADER(1, 437),
+    line(1, 418, cell(58, '01 Jan', 25), cell(89, '2021 OPENING BALANCE', 80), BAL('$100.00 CR')),
+    line(1, 401, cell(58, '31 Dec', 25), cell(89, 'Late posting', 50), DEBIT('10.00'), DOLLAR_IN_CREDIT, BAL('$90.00 CR')),
+    line(1, 300, cell(58, '30 Jun', 25), cell(89, '2021 CLOSING BALANCE', 80), BAL('$90.00 CR')),
+  ];
+  const r = client().parseStatementCells(cells, { startDate: '2021-01-01', endDate: '2021-06-30' });
+  assert.equal(r.rows[0].date, '2020-12-31');
+});
+
+const NO_AMOUNT = () => [
+  HEADER(1, 437),
+  line(1, 418, cell(58, '01 Jul', 25), cell(89, '2019 OPENING BALANCE', 80), BAL('$100.00 CR')),
+  line(1, 401, cell(58, '05 Jul', 25), cell(89, 'Credit Interest', 50), BAL('$105.00 CR')),
+  line(1, 300, cell(58, '30 Dec', 25), cell(89, '2019 CLOSING BALANCE', 80), BAL('$105.00 CR')),
+];
+
+test('parser warns when an amount is taken from the balance change', () => {
+  const r = plain(client().parseStatementCells(NO_AMOUNT(), { startDate: '2019-07-01', endDate: '2019-12-30' }));
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.warnings.length, 1);
+  assert.deepEqual(r.rows.map(x => [x.date, x.amountCents, x.balanceCents]), [['2019-07-05', 500, 10500]]);
+});
+
+test('commbank: statement warnings are logged as a count', async () => {
+  const { c } = netbank({ statements: {
+    s1: { startDate: '2019-07-01', date: '2019-12-30', cells: NO_AMOUNT() },
+  }, csvRows: [['02/06/2021', 'Coffee', '-10.00', '+95.00']], accounts: [{ id: ACCT, name: 'Personal account', last4: '5678', balance: 95 }] });
+  const accts = await c.fetchAccounts(() => {});
+  const lg = collect();
+  await c.fetchTransactions(accts, lg, () => {}, {});
+  const w = lg.lines.filter(l => /statement ending 2019-12-30: 1 warning/.test(l));
+  assert.equal(w.length, 1);
+  assert.ok(!/Credit Interest|105|5\.00/.test(w[0]));
+});
+
+test('parser carries a row split across a page break', () => {
+  const cells = [
+    HEADER(1, 437),
+    line(1, 418, cell(58, '01 Jul', 25), cell(89, '2019 OPENING BALANCE', 80), BAL('$100.00 CR')),
+    line(1, 60, cell(58, '05 Jul', 25), cell(89, 'Transfer From Savings', 70)),
+    line(2, 790, cell(400, 'Statement 2 (Page 2 of 6)', 80)),
+    line(2, 770, cell(58, 'Account Number 06 2000 12345678', 120)),
+    HEADER(2, 723),
+    line(2, 707, cell(89, 'Rent share', 40), DOLLAR_IN_DEBIT, CREDIT('5.00'), BAL('$105.00 CR')),
+    line(2, 300, cell(58, '30 Dec', 25), cell(89, '2019 CLOSING BALANCE', 80), BAL('$105.00 CR')),
+  ];
+  const r = plain(client().parseStatementCells(cells, { startDate: '2019-07-01', endDate: '2019-12-30' }));
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.rows, [{ date: '2019-07-05', description: 'Transfer From Savings Rent share', amountCents: 500, balanceCents: 10500 }]);
+});
+
+test('parseCsv rejects an empty or non-numeric amount', () => {
+  const h = '"Transaction Date","Description","Amount","Balance"\r\n';
+  assert.throws(() => client().parseCsv(h + '"01/06/2021","x","","+1.00"\r\n'), /unexpected amount in CSV export \(NetBank changed its export format\)/);
+  assert.throws(() => client().parseCsv(h + '"01/06/2021","x","abc","+1.00"\r\n'), /unexpected amount in CSV export/);
+});
+
+test('parseCsv keeps a newline inside a quoted description', () => {
+  const csv = '"Transaction Date","Description","Amount","Balance"\r\n"02/07/2021","Coffee\r\nshop","-10.00","+90.00"\r\n"01/07/2021","Tea\nhouse","+100.00","+100.00"\r\n';
+  assert.deepEqual(plain(client().parseCsv(csv)), [
+    { date: '2021-07-01', description: 'Tea house', amountCents: 10000, balanceCents: 10000 },
+    { date: '2021-07-02', description: 'Coffee shop', amountCents: -1000, balanceCents: 9000 },
+  ]);
+});
+
+test('parser joins a description wrapped over three lines', () => {
+  const cells = [
+    HEADER(1, 437),
+    line(1, 418, cell(58, '01 Jul', 25), cell(89, '2019 OPENING BALANCE', 80), BAL('$100.00 CR')),
+    line(1, 401, cell(58, '03 Jul', 25), cell(89, 'Transfer To', 40)),
+    line(1, 391, cell(89, 'J Citizen', 40)),
+    line(1, 381, cell(89, 'Reference rent', 50)),
+    line(1, 371, cell(89, 'Value Date: 02/07/2019', 80), DEBIT('10.00'), DOLLAR_IN_CREDIT, BAL('$90.00 CR')),
+    line(1, 300, cell(58, '30 Dec', 25), cell(89, '2019 CLOSING BALANCE', 80), BAL('$90.00 CR')),
+  ];
+  const r = client().parseStatementCells(cells, { startDate: '2019-07-01', endDate: '2019-12-30' });
+  assert.deepEqual(plain(r.errors), []);
+  assert.equal(r.rows[0].description, 'Transfer To J Citizen Reference rent Value Date: 02/07/2019');
+});
+
+test('commbank: session page from the statement action stops the export', async () => {
+  const { c, log } = netbank({ htmlPdf: 's2' });
+  const accts = await c.fetchAccounts(() => {});
+  await assert.rejects(c.fetchTransactions(accts, () => {}, () => {}, {}), /not logged in or session expired/);
+  assert.ok(!log.pdfs.includes('s3'));
 });

@@ -70,40 +70,49 @@
 
   // ---------- CSV ----------
 
-  function splitCsvLine(line) {
-    const out = [];
-    let cur = '', q = false;
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
+  // Records of fields; newlines inside quotes stay in the field. Blank
+  // records are dropped.
+  function splitCsv(text) {
+    const records = [];
+    let rec = [], cur = '', q = false;
+    const endRecord = () => {
+      rec.push(cur); cur = '';
+      if (rec.some(f => f.trim() !== '')) records.push(rec);
+      rec = [];
+    };
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
       if (q) {
-        if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+        if (ch === '"' && text[i + 1] === '"') { cur += '"'; i++; }
         else if (ch === '"') q = false;
         else cur += ch;
       } else if (ch === '"') q = true;
-      else if (ch === ',') { out.push(cur); cur = ''; }
-      else cur += ch;
+      else if (ch === ',') { rec.push(cur); cur = ''; }
+      else if (ch === '\n') endRecord();
+      else if (ch !== '\r') cur += ch;
     }
-    out.push(cur);
-    return out;
+    endRecord();
+    return records;
   }
 
   // NetBank CSV (newest first) → rows oldest first.
   function parseCsv(csvText) {
-    const lines = String(csvText).split(/\r?\n/).filter(l => l.trim() !== '');
-    if (!lines.length) return [];
-    const header = splitCsvLine(lines[0]).map(s => s.trim());
+    const records = splitCsv(String(csvText));
+    if (!records.length) return [];
+    const header = records[0].map(s => s.trim());
     if (header.join('|') !== CSV_HEADER.join('|')) {
       throw new Error('CommBank: unexpected CSV header (NetBank changed its export format)');
     }
     const rows = [];
-    for (const l of lines.slice(1)) {
-      const [d, description, amount, balance] = splitCsvLine(l);
+    for (const [d, description, amount, balance] of records.slice(1)) {
       const m = String(d).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
       if (!m) throw new Error('CommBank: unexpected date in CSV export');
+      const amountCents = toCents(amount);
+      if (!Number.isFinite(amountCents)) throw new Error('CommBank: unexpected amount in CSV export (NetBank changed its export format)');
       rows.push({
         date: `${m[3]}-${m[2]}-${m[1]}`,
-        description: (description || '').trim(),
-        amountCents: toCents(amount),
+        description: (description || '').replace(/\s*\r?\n\s*/g, ' ').trim(),
+        amountCents,
         balanceCents: balance === '' || balance === undefined ? null : toCents(balance),
       });
     }
@@ -120,14 +129,16 @@
   const MARGIN_X = 50;
   const stripMargin = (t) => t.replace(/^.*?V\d{2}\.\d{2}\.\d{2}/, '').replace(/^\*#\*/, '').trim();
 
-  // Year for "DD Mon" so the date falls inside the statement period.
+  // Year for "DD Mon" so the date falls inside the statement period, or
+  // else lies closest to it.
   function dateInPeriod(day, mon, startDate, endDate) {
-    const years = [...new Set([+startDate.slice(0, 4), +endDate.slice(0, 4)])];
+    const y0 = +startDate.slice(0, 4), y1 = +endDate.slice(0, 4);
+    const ms = (ymd) => Date.parse(ymd + 'T00:00:00Z');
+    const dist = (iso) => (iso < startDate ? ms(startDate) - ms(iso) : iso > endDate ? ms(iso) - ms(endDate) : 0);
     let best = null;
-    for (const y of years) {
+    for (let y = y0 - 1; y <= y1 + 1; y++) {
       const iso = `${y}-${pad2(MON[mon])}-${pad2(day)}`;
-      if (iso >= startDate && iso <= endDate) return iso;
-      best = iso;
+      if (best === null || dist(iso) < dist(best)) best = iso;
     }
     return best;
   }
@@ -142,13 +153,16 @@
 
   // cellLines: background parse-pdf layout 'cells' ({page, y, cells:[{x,end,text}]}).
   // Columns come from each page's header line; amounts are right-aligned, so a
-  // debit ends under "Debit" and a credit under "Credit".
+  // debit ends under "Debit" and a credit under "Credit". A row in progress
+  // carries over a page break; lines between the break and the next page's
+  // header (page numbers, account details) are skipped.
   function parseStatementCells(cellLines, period) {
-    const out = { opening: null, closing: null, rows: [], errors: [] };
+    const out = { opening: null, closing: null, rows: [], errors: [], warnings: [] };
     let cols = null;
     let cur = null;       // row being collected
     let prev = null;      // running balance (cents)
     for (const ln of cellLines || []) {
+      if (cols && ln.page !== cols.page) cols.waiting = true;
       const find = (t) => ln.cells.find(c => c.text === t);
       const debitH = find('Debit'), creditH = find('Credit'), transH = find('Transaction'), balH = find('Balance');
       if (debitH && creditH && transH && balH) {
@@ -157,11 +171,11 @@
           amountMinX: debitH.x - 40,
           split: (debitH.end + creditH.end) / 2,
           balanceMinX: (creditH.end + balH.x) / 2,
+          page: ln.page,
         };
-        cur = null;
         continue;
       }
-      if (!cols) continue;
+      if (!cols || cols.waiting) continue;
 
       const cells = ln.cells
         .map(c => (c.x < MARGIN_X ? { ...c, text: stripMargin(c.text) } : c))
@@ -197,6 +211,7 @@
       if (amt === null) {
         if (prev === null) { out.errors.push(`${cur.date}: row without an amount`); cur = null; continue; }
         amt = bal - prev;
+        out.warnings.push(`${cur.date}: amount taken from the balance change`);
       }
       if (bal === null) bal = prev === null ? null : prev + amt;
       if (prev !== null && bal !== null && prev + amt !== bal) {
@@ -415,6 +430,9 @@
         if (parsed.errors.length) {
           log(`CommBank: ${acct.name}: statement ending ${s.date}: ${parsed.errors.length} row(s) failed the balance check`);
           failed = true;
+        }
+        if (parsed.warnings.length) {
+          log(`CommBank: ${acct.name}: statement ending ${s.date}: ${parsed.warnings.length} warning(s) (row amount taken from the balance change)`);
         }
         if (prevClosing !== null && parsed.opening !== null && parsed.opening !== prevClosing) {
           log(`CommBank: ${acct.name}: statement ending ${s.date} doesn't open at the previous closing balance`);
