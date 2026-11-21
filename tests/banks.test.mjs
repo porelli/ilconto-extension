@@ -1,0 +1,58 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { loadBank } from './helpers/load-bank.mjs';
+
+const plain = (v) => JSON.parse(JSON.stringify(v));
+const Banks = () => loadBank(['sidepanel/banks.js']).context.Banks;
+const names = (groups) => plain(groups.map(g => [g.country.code, g.banks.map(b => b.id)]));
+
+test('registry has every supported bank id', () => {
+  const ids = Banks().LIST.filter(b => b.status === 'supported').map(b => b.id).sort();
+  assert.deepEqual(plain(ids), ['bmo', 'commbank', 'ctfs', 'tangerine', 'td', 'td_webbroker', 'ubank', 'wealthsimple']);
+  for (const b of Banks().LIST) assert.match(b.url, /^https:\/\//);
+});
+
+test('group filters by name, alias and country', () => {
+  const B = Banks();
+  assert.deepEqual(names(B.group(B.LIST, 'ub')), [['AU', ['ubank']]]);
+  assert.deepEqual(names(B.group(B.LIST, 'netbank')), [['AU', ['commbank']]]);
+  const ca = B.group(B.LIST, 'canada');
+  assert.equal(ca.length, 1);
+  assert.equal(ca[0].country.code, 'CA');
+  assert.ok(ca[0].banks.length >= 6);
+  const all = B.group(B.LIST, '');
+  assert.deepEqual(plain(all.map(g => g.country.code)), ['CA', 'AU']);
+});
+
+test('filter hides empty groups', () => {
+  const B = Banks();
+  assert.deepEqual(plain(B.group(B.LIST, 'zzz')), []);
+  assert.deepEqual(names(B.group(B.LIST, '  TANGERINE ')), [['CA', ['tangerine']]]);
+});
+
+test('summarize keeps the latest date per bank', () => {
+  const s = Banks().summarize({
+    'lastExport:td:a': { date: '2026-10-01' },
+    'lastExport:td:b': { date: '2026-11-15' },
+    'lastExport:bmo:x': { date: '2026-01-01' },
+  });
+  assert.deepEqual(plain(s), { td: '2026-11-15', bmo: '2026-01-01' });
+});
+
+test('summarize ignores non-export keys', () => {
+  const s = Banks().summarize({ 'timeframe:td': 'since', theme: 'dark', 'lastExport:ubank:a': { at: 'x' } });
+  assert.deepEqual(plain(s), {});
+});
+
+test('relative dates and due flag', () => {
+  const r = Banks().relative;
+  assert.deepEqual(plain(r(null, '2026-11-21')), { text: 'Never exported', due: false });
+  assert.deepEqual(plain(r('2026-11-21', '2026-11-21')), { text: 'Last export today', due: false });
+  assert.deepEqual(plain(r('2026-11-20', '2026-11-21')), { text: 'Last export yesterday', due: false });
+  assert.deepEqual(plain(r('2026-10-22', '2026-11-21')), { text: 'Last export 30 days ago', due: false });
+  assert.deepEqual(plain(r('2026-10-21', '2026-11-21')), { text: 'Last export 31 days ago', due: true });
+});
+
+test('logFilename formats local date and time', () => {
+  assert.equal(Banks().logFilename(new Date(2026, 10, 21, 9, 5, 7)), 'bank-extract-log-2026-11-21_090507.txt');
+});
