@@ -9,7 +9,11 @@
   if (window.__beIngPage) return;
   window.__beIngPage = true;
 
+  // The app keeps the live token on <ing-globals> (refreshed every few
+  // minutes); form fields hold a copy that can lag behind a refresh.
   const token = () => {
+    const g = document.querySelector('ing-globals');
+    if (g && g.client && g.client.token) return g.client.token;
     const el = document.querySelector('input[name="X-AuthToken"]');
     return el && el.value ? el.value : null;
   };

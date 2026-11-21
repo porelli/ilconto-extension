@@ -20,7 +20,8 @@
     "https://www.tangerine.ca/*",
     "https://www.ctfs.com/*",
     "https://www.ubank.com.au/*",
-    "https://netbank.web.commbank.com.au/*"
+    "https://netbank.web.commbank.com.au/*",
+    "https://www.ing.com.au/*"
   ],
   "icons": {
     "16": "icons/icon16.png",
@@ -47,7 +48,8 @@
         "https://www.tangerine.ca/*",
         "https://www.ctfs.com/*",
         "https://www.ubank.com.au/*",
-        "https://netbank.web.commbank.com.au/*"
+        "https://netbank.web.commbank.com.au/*",
+        "https://www.ing.com.au/*"
       ],
       "js": [
         "content/common.js"
@@ -126,6 +128,15 @@
         "content/commbank.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.ing.com.au/*"
+      ],
+      "js": [
+        "content/ing.js"
+      ],
+      "run_at": "document_idle"
     }
   ],
   "web_accessible_resources": [
@@ -133,6 +144,7 @@
       "resources": [
         "lib/pdf.worker.min.js",
         "content/ws-page-auth.js",
+        "content/ing-page.js",
         "content/page-fetch-bridge.js"
       ],
       "matches": [
@@ -144,7 +156,8 @@
         "https://www.tangerine.ca/*",
         "https://www.ctfs.com/*",
         "https://www.ubank.com.au/*",
-        "https://netbank.web.commbank.com.au/*"
+        "https://netbank.web.commbank.com.au/*",
+        "https://www.ing.com.au/*"
       ]
     }
   ]

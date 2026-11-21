@@ -150,3 +150,30 @@ test('ing: repeated rows get distinct ids', async () => {
   assert.equal(new Set(ids).size, 2);
   assert.ok(ids.some(i => i.endsWith('_2')));
 });
+
+test('ing-page prefers the live token from ing-globals', async () => {
+  const sent = [];
+  const listeners = [];
+  const win = {
+    __beIngPage: false,
+    addEventListener: (t, fn) => { if (t === 'message') listeners.push(fn); },
+    postMessage: (data) => sent.push(data),
+  };
+  const fetched = [];
+  const doc = {
+    querySelector: (sel) => ({
+      'input[name="X-AuthToken"]': { value: 'STALE' },
+      'ing-globals': { client: { token: 'LIVE' } },
+      'ing-key-store': { signMessage: (m) => 'sig(' + m.slice(0, 16) + ')' },
+    })[sel] || null,
+  };
+  const fs = await import('node:fs');
+  const vm = await import('node:vm');
+  const context = { window: win, document: doc, URLSearchParams, fetch: async (path, opts) => { fetched.push(opts); return { status: 200, text: async () => '{}' }; } };
+  vm.createContext(context);
+  vm.runInContext(fs.readFileSync(new URL('../content/ing-page.js', import.meta.url), 'utf8'), context);
+  await listeners[0]({ source: win, data: { type: 'be-ing-request', callId: 'c1', kind: 'signed', path: '/api/x', body: '{}' } });
+  assert.equal(fetched[0].headers['X-AuthToken'], 'LIVE');
+  assert.equal(fetched[0].headers['X-MessageSignature'], 'sig(X-AuthToken:LIVE)');
+  assert.ok(!JSON.stringify(sent).includes('LIVE'));
+});

@@ -110,6 +110,7 @@
 
     async call(msg) {
       const r = await this.pageCall(msg);
+      if (r.error || r.status !== 200) console.log('[BankExtract] ING call', msg.kind, 'returned', r.error || `HTTP ${r.status}`);
       if (r.error === 'no-session') throw new Error(SESSION_ERROR);
       if (r.error) throw new Error(NETWORK_ERROR);
       if (r.status === 401 || r.status === 403) throw new Error(SESSION_ERROR);
@@ -120,7 +121,10 @@
       const r = await this.call({ kind: 'signed', path, body: JSON.stringify(obj) });
       let json = null;
       try { json = JSON.parse(r.body); } catch (e) { /* XML / HTML error page */ }
-      if (!json) throw new Error(SESSION_ERROR);
+      if (!json) {
+        console.log('[BankExtract] ING signed call returned a non-JSON body', `HTTP ${r.status}`);
+        throw new Error(SESSION_ERROR);
+      }
       if (json.Result !== true) throw new Error(`ING ${path.split('/')[2]} failed`);
       return json;
     },
