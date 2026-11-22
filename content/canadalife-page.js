@@ -11,17 +11,19 @@
 
   let auraContext = null;
   let auraToken = null;
-  const send = XMLHttpRequest.prototype.send;
-  XMLHttpRequest.prototype.send = function (body) {
+  const remember = (body) => {
     try {
-      if (typeof body === 'string' && body.indexOf('aura.context=') !== -1) {
-        const p = new URLSearchParams(body);
-        if (p.get('aura.context')) auraContext = p.get('aura.context');
-        if (p.get('aura.token')) auraToken = p.get('aura.token');
-      }
+      const text = typeof body === 'string' ? body : (body instanceof URLSearchParams ? body.toString() : null);
+      if (!text || text.indexOf('aura.context=') === -1) return;
+      const p = new URLSearchParams(text);
+      if (p.get('aura.context')) auraContext = p.get('aura.context');
+      if (p.get('aura.token')) auraToken = p.get('aura.token');
     } catch (e) { /* not ours */ }
-    return send.apply(this, arguments);
   };
+  const send = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.send = function (body) { remember(body); return send.apply(this, arguments); };
+  const pageFetch = window.fetch;
+  window.fetch = function (input, init) { if (init && init.body) remember(init.body); return pageFetch.apply(this, arguments); };
 
   // Only the read-only controllers the extension needs.
   const ALLOWED = /^(MclawGrsaActivityPlansController|MclawCompliantEStatementsController)$/;
@@ -41,7 +43,7 @@
       const message = { actions: [{ id: `${900 + seq};a`, descriptor: 'aura://ApexActionController/ACTION$execute', callingDescriptor: 'UNKNOWN',
         params: { namespace: '', classname, method, params: params || {}, cacheable: false, isContinuation: false } }] };
       const body = new URLSearchParams({ message: JSON.stringify(message), 'aura.context': auraContext, 'aura.pageURI': location.pathname, 'aura.token': auraToken });
-      const resp = await fetch(`/s/sfsites/aura?r=${900 + seq}&aura.ApexAction.execute=1`, { method: 'POST', body, credentials: 'include' });
+      const resp = await pageFetch.call(window, `/s/sfsites/aura?r=${900 + seq}&aura.ApexAction.execute=1`, { method: 'POST', body, credentials: 'include' });
       const text = await resp.text();
       let json = null;
       try { json = JSON.parse(text.replace(/^\s*while\(1\);\s*/, '').replace(/^\/\*[\s\S]*?\*\/\s*/, '')); } catch (e) { /* login page */ }

@@ -16,7 +16,7 @@
     { id: 'bmo', name: 'BMO', country: 'CA', url: 'https://www1.bmo.com/banking/digital/ciam-mfe/login?lang=en', badge: 'BMO', color: '#0079c1', status: 'supported', aliases: ['bank of montreal'] },
     { id: 'tangerine', name: 'Tangerine', country: 'CA', url: 'https://www.tangerine.ca/app/', badge: 'T', color: '#f28c00', status: 'supported', aliases: [] },
     { id: 'ctfs', name: 'Canadian Tire Bank', country: 'CA', url: 'https://www.ctfs.com/', badge: 'CT', color: '#d6001c', status: 'supported', aliases: ['ctfs', 'triangle', 'mastercard'] },
-    { id: 'canadalife', name: 'Canada Life', country: 'CA', url: 'https://my.canadalife.com/s/savings/your-portfolio', badge: 'CL', color: '#c8102e', status: 'soon', aliases: ['pension', 'group savings'] },
+    { id: 'canadalife', name: 'Canada Life', country: 'CA', url: 'https://my.canadalife.com/s/savings/your-portfolio', badge: 'CL', color: '#c8102e', status: 'supported', aliases: ['pension', 'group savings'] },
     { id: 'ubank', name: 'ubank', country: 'AU', url: 'https://www.ubank.com.au/welcome', badge: 'ub', color: '#7a3cff', status: 'supported', aliases: [] },
     { id: 'commbank', name: 'CommBank', country: 'AU', url: 'https://netbank.web.commbank.com.au/banking', badge: 'CBA', color: '#ffcc00', ink: '#111', status: 'supported', aliases: ['commonwealth bank', 'netbank', 'cba'] },
     { id: 'ing', name: 'ING', country: 'AU', url: 'https://www.ing.com.au/securebanking/', badge: 'ING', color: '#ff6200', status: 'supported', aliases: ['orange everyday', 'savings maximiser'] },

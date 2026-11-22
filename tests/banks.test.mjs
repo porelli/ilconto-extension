@@ -8,7 +8,7 @@ const names = (groups) => plain(groups.map(g => [g.country.code, g.banks.map(b =
 
 test('registry has every supported bank id', () => {
   const ids = Banks().LIST.filter(b => b.status === 'supported').map(b => b.id).sort();
-  assert.deepEqual(plain(ids), ['bmo', 'commbank', 'ctfs', 'ing', 'tangerine', 'td', 'td_webbroker', 'ubank', 'wealthsimple']);
+  assert.deepEqual(plain(ids), ['bmo', 'canadalife', 'commbank', 'ctfs', 'ing', 'tangerine', 'td', 'td_webbroker', 'ubank', 'wealthsimple']);
   for (const b of Banks().LIST) assert.match(b.url, /^https:\/\//);
 });
 
