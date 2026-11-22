@@ -180,16 +180,15 @@ test('ing-page prefers the live token from ing-globals', async () => {
   assert.ok(!JSON.stringify(sent).includes('LIVE'));
 });
 
-test('ing: export error page with a zero balance is an empty account', async () => {
+test('ing: export error page is never trusted as an empty account', async () => {
   const { c } = ing({ requestError: true });
   const accts = await c.fetchAccounts(() => {});
   const lg = collect();
-  const { records, status } = await c.fetchTransactions([accts[1]], lg, () => {}, {});
-  assert.equal(records.length, 0);
-  assert.equal(status[SAVER], 'partial'); // balance 0.12 is not zero
   const zero = { ...accts[1], balance: 0 };
-  const r2 = await c.fetchTransactions([zero], lg, () => {}, {});
-  assert.equal(r2.status[SAVER], 'complete');
-  assert.equal(r2.records.length, 0);
-  assert.ok(lg.lines.some(l => /no transactions/.test(l)));
+  for (const acct of [accts[1], zero]) {
+    const { records, status } = await c.fetchTransactions([acct], lg, () => {}, {});
+    assert.equal(records.length, 0);
+    assert.equal(status[SAVER], 'partial');
+  }
+  assert.ok(lg.lines.some(l => /error page/.test(l)));
 });

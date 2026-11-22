@@ -146,7 +146,8 @@
 
     // Always the whole export: ING's server fails (WCF "Request Error", HTTP
     // 400) on a date filter that matches no transactions, so the range is
-    // applied locally with BE.filterRange. Returns null for that error page.
+    // applied locally with BE.filterRange. Returns null for that error page
+    // (the caller marks the account partial).
     async fetchCsvRows(acct) {
       const r = await this.call({
         kind: 'form',
@@ -208,11 +209,11 @@
         }
         status[acct.id] = 'complete';
         if (rows === null) {
-          // ING answers with an error page when there's nothing to export:
-          // only trust that for an account whose balance is zero.
-          const empty = acct.balance === 0;
-          log(`ING: ${acct.name}: ING returned no transactions${empty ? '' : ' (but the balance isn\'t zero)'}`);
-          if (!empty) status[acct.id] = 'partial';
+          // ING's generic error page: what it sends for a range without
+          // transactions, but also for server faults. Never trust it as "empty"
+          // (a complete status would move the last download/check date).
+          log(`ING: ${acct.name}: ING returned its error page instead of transactions; try again later`);
+          status[acct.id] = 'partial';
           continue;
         }
         let breaks = 0;
