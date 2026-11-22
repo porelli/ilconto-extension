@@ -20,7 +20,7 @@
     { id: 'ubank', name: 'ubank', country: 'AU', url: 'https://www.ubank.com.au/welcome', badge: 'ub', color: '#7a3cff', status: 'supported', aliases: [] },
     { id: 'commbank', name: 'CommBank', country: 'AU', url: 'https://netbank.web.commbank.com.au/banking', badge: 'CBA', color: '#ffcc00', ink: '#111', status: 'supported', aliases: ['commonwealth bank', 'netbank', 'cba'] },
     { id: 'ing', name: 'ING', country: 'AU', url: 'https://www.ing.com.au/securebanking/', badge: 'ING', color: '#ff6200', status: 'supported', aliases: ['orange everyday', 'savings maximiser'] },
-    { id: 'vanguard', name: 'Vanguard', country: 'AU', url: 'https://www.vanguard.com.au/personal/vanguardonline/client-dashboard', badge: 'V', color: '#96151d', status: 'soon', aliases: ['etf', 'investments'] },
+    { id: 'vanguard', name: 'Vanguard', country: 'AU', url: 'https://www.vanguard.com.au/personal/vanguardonline/client-dashboard', badge: 'V', color: '#96151d', status: 'supported', aliases: ['etf', 'investments'] },
     { id: 'australiansuper', name: 'AustralianSuper', country: 'AU', url: 'https://portal.australiansuper.com/', badge: 'AS', color: '#004b8d', status: 'soon', aliases: ['super', 'superannuation'] },
   ];
 

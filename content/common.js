@@ -403,6 +403,7 @@ globalThis.BankExtract = {
     if (host.includes('netbank.web.commbank.com.au')) return 'commbank';
     if (host === 'www.ing.com.au') return 'ing';
     if (host === 'my.canadalife.com') return 'canadalife';
+    if (host === 'www.vanguard.com.au') return 'vanguard';
     if (host.includes('bmo.com')) return 'bmo';
     if (host.includes('tangerine.ca')) return 'tangerine';
     if (host.includes('ctfs.com')) return 'ctfs';
