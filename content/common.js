@@ -26,7 +26,7 @@ globalThis.BankExtract = {
   INVESTMENT_CSV_HEADERS: [
     'canonical_id', 'date', 'account_id', 'institution_name', 'activity_type',
     'security_name', 'symbol', 'isin', 'quantity', 'price', 'amount', 'fee',
-    'currency', 'memo',
+    'withholding', 'currency', 'memo',
   ],
 
   banks: {},

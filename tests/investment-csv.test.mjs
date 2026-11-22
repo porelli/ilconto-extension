@@ -13,9 +13,9 @@ test('recordsToCsv investment header and rows', () => {
   const { BE } = load();
   const csv = BE.recordsToCsv([ROW, { ...ROW, canonical_id: '', activity_type: 'holding', amount: '30.00', memo: '' }], 'investment');
   const lines = csv.split('\n');
-  assert.equal(lines[0], 'canonical_id,date,account_id,institution_name,activity_type,security_name,symbol,isin,quantity,price,amount,fee,currency,memo');
-  assert.equal(lines[1], 'cl_RRSP_1,2026-11-14,agr1,Canada Life,buy,"BlackRock LifePath 2055, Index",,,1.2345,20.5000,-25.31,,CAD,Member');
-  assert.equal(lines[2], ',2026-11-14,agr1,Canada Life,holding,"BlackRock LifePath 2055, Index",,,1.2345,20.5000,30.00,,CAD,');
+  assert.equal(lines[0], 'canonical_id,date,account_id,institution_name,activity_type,security_name,symbol,isin,quantity,price,amount,fee,withholding,currency,memo');
+  assert.equal(lines[1], 'cl_RRSP_1,2026-11-14,agr1,Canada Life,buy,"BlackRock LifePath 2055, Index",,,1.2345,20.5000,-25.31,,,CAD,Member');
+  assert.equal(lines[2], ',2026-11-14,agr1,Canada Life,holding,"BlackRock LifePath 2055, Index",,,1.2345,20.5000,30.00,,,CAD,');
 });
 
 test('download writes all accounts into one investment file', () => {
