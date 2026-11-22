@@ -199,3 +199,11 @@ test('vanguard: a failed debit filed as a deposit keeps its negative sign', asyn
   assert.equal(status[111], 'complete');
   assert.deepEqual(plain(records.filter(r => r.activity_type === 'cash_deposit').map(r => r.amount).sort()), ['-1000.00', '1000.00']);
 });
+
+test('vanguard: export is oldest first', async () => {
+  const { c } = vanguard();
+  const accts = await c.fetchAccounts(() => {});
+  const { records } = await c.fetchTransactions(accts, () => {}, () => {}, {});
+  const dates = records.map(r => day(r.date));
+  assert.deepEqual(plain(dates), plain([...dates].sort()));
+});

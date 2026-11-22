@@ -239,7 +239,8 @@
         status[acct.id] = res.partial ? 'partial' : 'complete';
         all = all.concat(BE.filterRange(res.records, { [acct.id]: range }));
       }
-      all.sort((a, b) => b.date.localeCompare(a.date));
+      // oldest first: Il Conto reads running balances in file order (stable sort by date)
+      all.sort((a, b) => a.date.localeCompare(b.date));
       return { records: all, status };
     },
   });

@@ -207,3 +207,11 @@ test('canadalife: rows carry the plan tax type', async () => {
   for (const r of records) (types[r.account_id] = types[r.account_id] || new Set()).add(r.registered_type);
   assert.deepEqual(Object.fromEntries(Object.entries(types).map(([k, v]) => [k, [...v]])), { agrRRSP: ['ca.rrsp'], agrDPSP: ['ca.dpsp'] });
 });
+
+test('canadalife: export is oldest first', async () => {
+  const { c } = canadalife();
+  const accts = await c.fetchAccounts(() => {});
+  const { records } = await c.fetchTransactions(accts, () => {}, () => {}, {});
+  const dates = records.map(r => day(r.date));
+  assert.deepEqual(plain(dates), plain([...dates].sort()));
+});

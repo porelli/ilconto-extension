@@ -262,7 +262,8 @@
         log(`Canada Life: ${acct.name}: ${res.rows.length} activities${res.holdings.length ? `, ${res.holdings.length} holding(s)` : ''}`);
         all = all.concat(records);
       }
-      all.sort((a, b) => b.date.localeCompare(a.date));
+      // oldest first: Il Conto reads running balances in file order (stable sort by date)
+      all.sort((a, b) => a.date.localeCompare(b.date));
       return { records: all, status };
     },
   });
