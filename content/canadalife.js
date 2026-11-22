@@ -210,7 +210,8 @@
       const base = { account_id: acct.id, institution_name: 'Canada Life', registered_type: TAX_TYPES[String(plan).toUpperCase()] || '', symbol: '', isin: '', fee: '', currency: acct.currency || 'CAD' };
       // cash as the plan saw it: a buy takes cash (negative), a sell returns it
       const signed = (type, amt) => (type === 'buy' ? -1 : type === 'sell' ? 1 : Math.sign(Number(amt)) || 1) * Math.abs(Number(amt) || 0);
-      const out = rows.map(r => ({
+      const out = [];
+      for (const row of rows.map(r => ({
         ...base,
         // settled values only (date, type, cash, units), counted over whole
         // days before range trimming: stable across overlapping exports
@@ -222,7 +223,23 @@
         price: fix(r.price, 4),
         amount: signed(r.type, r.amount).toFixed(2),
         memo: r.sub,
-      }));
+      }))) {
+        out.push(row);
+        // The employer/payroll pays Canada Life directly: the contribution
+        // comes INTO the plan (and a reversal goes back out) so the plan's
+        // cash nets to zero once Il Conto books the buy's cash.
+        if (row.activity_type === 'buy' || row.activity_type === 'sell') {
+          out.push({
+            ...base,
+            canonical_id: `${row.canonical_id}_cash`,
+            date: row.date,
+            activity_type: row.activity_type === 'buy' ? 'cash_contribution' : 'cash_withdrawal',
+            security_name: '', symbol: '', isin: '', quantity: '', price: '',
+            amount: (-Number(row.amount)).toFixed(2),
+            memo: row.memo,
+          });
+        }
+      }
       for (const h of holdings) {
         out.push({
           ...base,

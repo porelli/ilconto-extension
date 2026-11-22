@@ -2,9 +2,9 @@
 // Loaded only on www.vanguard.com.au. Accounts, the cash ledger, fund
 // transactions and holdings come from the app's JSON endpoints, called
 // through content/vanguard-page.js with the app's own sign-in. Output is the
-// investment CSV format: the cash ledger mirrored as cash_* rows (with the
-// running balance) and the fund activity as buys, sells, distributions and
-// transfers, plus a holdings snapshot. Nothing here writes to Vanguard.
+// investment CSV format: cash that isn't an activity as cash_* rows (with the
+// day's closing balance) and the fund activity as buys, sells, distributions
+// and transfers (Il Conto books their cash), plus a holdings snapshot. Nothing here writes to Vanguard.
 'use strict';
 
 (function () {
@@ -122,25 +122,37 @@
       const records = [];
       const base = { account_id: acct.id, institution_name: 'Vanguard', registered_type: 'none', symbol: '', isin: '', fee: '', withholding: '', memo: '' };
 
-      // cash ledger, mirrored row for row; the day's closing balance (rebuilt
-      // from zero) goes on the day's last row and must be one of the balances
-      // Vanguard printed that day
+      // cash ledger: money that isn't an activity (deposits, withdrawals,
+      // interest, account fees). Fund settlements and distributions paid to
+      // cash are left out: Il Conto books an activity's cash itself. Each
+      // day's closing cash (rebuilt from zero over the whole ledger) goes on
+      // the day's last remaining row and must be one of the balances Vanguard
+      // printed that day.
+      const MIRRORS = /^(BUY|SELL|DISTRIBUTION)$/i;
+      const closing = new Map();
       let running = 0, badDays = 0;
       for (let i = 0; i < cash.length; i++) {
-        const t = cash[i];
+        running += cents(cash[i].amount);
+        const d = day(cash[i].transactionDate);
+        if (i === cash.length - 1 || day(cash[i + 1].transactionDate) !== d) {
+          closing.set(d, running);
+          if (!cash.filter(x => day(x.transactionDate) === d).map(x => cents(x.balance)).includes(running)) badDays++;
+        }
+      }
+      if (badDays) {
+        log(`Vanguard: ${acct.name}: the cash balance doesn't match Vanguard's on ${badDays} day(s); some history may be missing`);
+        partial = true;
+      }
+      const kept = cash.filter(t => !MIRRORS.test(String(t.cashTransactionType)));
+      for (let i = 0; i < kept.length; i++) {
+        const t = kept[i];
         const type = CASH_TYPES[String(t.cashTransactionType).toUpperCase()];
         if (!type) {
           log(`Vanguard: ${acct.name}: unknown cash type "${t.cashTransactionType}" kept as is`);
           partial = true;
         }
-        const signed = cents(t.amount);
-        running += signed;
         const d = day(t.transactionDate);
-        const lastOfDay = i === cash.length - 1 || day(cash[i + 1].transactionDate) !== d;
-        if (lastOfDay) {
-          const printed = cash.filter(x => day(x.transactionDate) === d).map(x => cents(x.balance));
-          if (!printed.includes(running)) badDays++;
-        }
+        const lastOfDay = i === kept.length - 1 || day(kept[i + 1].transactionDate) !== d;
         records.push({
           ...base,
           canonical_id: `vg_${acct.id}_cash_${t.referenceNumber || t.transactionId}`,
@@ -148,14 +160,10 @@
           activity_type: type || `cash_${String(t.cashTransactionType || 'other').toLowerCase()}`,
           security_name: '',
           quantity: '', price: '',
-          amount: money(signed),
-          balance: lastOfDay ? money(running) : '',
+          amount: money(cents(t.amount)),
+          balance: lastOfDay ? money(closing.get(d)) : '',
           currency: t.currency || 'AUD',
         });
-      }
-      if (badDays) {
-        log(`Vanguard: ${acct.name}: the cash balance doesn't match Vanguard's on ${badDays} day(s); some history may be missing`);
-        partial = true;
       }
 
       // fund activity

@@ -94,9 +94,9 @@ test('vanguard: cash ledger mirrored as cash_ rows with balance', async () => {
   const { records, status } = await c.fetchTransactions(accts, () => {}, () => {}, {});
   assert.deepEqual(plain(status), { 111: 'complete', 222: 'complete' });
   const cash = rowsOf(records, '111').filter(r => r.activity_type.startsWith('cash_')).sort((a, b) => a.date.localeCompare(b.date));
+  // fund settlements (cash_buy) are left out: Il Conto books an activity's cash itself
   assert.deepEqual(plain(cash.map(r => [day(r.date), r.activity_type, r.amount, r.balance, r.canonical_id, r.security_name])), [
     ['2020-11-24', 'cash_deposit', '1000.00', '1000.00', 'vg_111_cash_1', ''],
-    ['2020-11-25', 'cash_buy', '-600.00', '400.00', 'vg_111_cash_2', ''],
     ['2020-12-31', 'cash_interest', '0.50', '400.50', 'vg_111_cash_3', ''],
     ['2021-01-31', 'cash_fee', '-0.25', '400.25', 'vg_111_cash_4', ''],
   ]);
@@ -206,4 +206,20 @@ test('vanguard: export is oldest first', async () => {
   const { records } = await c.fetchTransactions(accts, () => {}, () => {}, {});
   const dates = records.map(r => day(r.date));
   assert.deepEqual(plain(dates), plain([...dates].sort()));
+});
+
+test('vanguard: no cash mirrors of activities, balance on the remaining cash row', async () => {
+  const cash = { ...CASH, 111: [
+    [1, '2020-11-24', 'DEPOSIT', 1000, 1000],
+    [2, '2020-11-24', 'BUY', -600, 400],
+    [3, '2020-11-30', 'BUY', -100, 300],
+    [4, '2020-12-15', 'DISTRIBUTION', 5, 305],
+    [5, '2020-12-20', 'SELL', 50, 355],
+  ] };
+  const { c } = vanguard({ cash, orders: { 111: [], 222: [] }, portfolio: { 111: { holdings: {} }, 222: { holdings: {} } } });
+  const accts = await c.fetchAccounts(() => {});
+  const { records, status } = await c.fetchTransactions([accts[0]], () => {}, () => {}, {});
+  assert.equal(status[111], 'complete');
+  // only the deposit remains; it carries the day's closing cash (after that day's buy)
+  assert.deepEqual(plain(records.map(r => [day(r.date), r.activity_type, r.amount, r.balance])), [['2020-11-24', 'cash_deposit', '1000.00', '400.00']]);
 });

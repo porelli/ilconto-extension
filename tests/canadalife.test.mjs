@@ -121,7 +121,7 @@ test('canadalife: holdings only for ranges ending today', async () => {
     { id: '', d: BE.localToday(), name: 'LifePath 2055', q: '7.8000', p: '27.1000', a: '211.38', acct: 'agrRRSP' });
   const past = await c.fetchTransactions([accts[0]], () => {}, () => {}, { agrRRSP: { from: '2024-09-01', to: '2025-02-01' } });
   assert.equal(past.records.filter(r => r.activity_type === 'holding').length, 0);
-  assert.deepEqual(plain(past.records.map(r => day(r.date)).sort()), ['2024-09-15', '2024-09-15', '2025-01-15']);
+  assert.deepEqual(plain(past.records.filter(r => !r.activity_type.startsWith('cash_')).map(r => day(r.date)).sort()), ['2024-09-15', '2024-09-15', '2025-01-15']);
 });
 
 test('canadalife: activity/summary mismatch marks partial', async () => {
@@ -214,4 +214,21 @@ test('canadalife: export is oldest first', async () => {
   const { records } = await c.fetchTransactions(accts, () => {}, () => {}, {});
   const dates = records.map(r => day(r.date));
   assert.deepEqual(plain(dates), plain([...dates].sort()));
+});
+
+test('canadalife: each buy brings its contribution in, each reversal takes it out', async () => {
+  const { c } = canadalife();
+  const accts = await c.fetchAccounts(() => {});
+  const { records } = await c.fetchTransactions([accts[0]], () => {}, () => {}, {});
+  const buy = records.find(r => r.activity_type === 'buy' && day(r.date) === '2024-09-15' && r.memo === 'Member');
+  const inflow = records.find(r => r.canonical_id === buy.canonical_id + '_cash');
+  assert.deepEqual(plain({ t: inflow.activity_type, d: day(inflow.date), a: inflow.amount, m: inflow.memo, name: inflow.security_name, q: inflow.quantity, acct: inflow.account_id, rt: inflow.registered_type }),
+    { t: 'cash_contribution', d: '2024-09-15', a: '100.00', m: 'Member', name: '', q: '', acct: 'agrRRSP', rt: 'ca.rrsp' });
+  const sell = records.find(r => r.activity_type === 'sell');
+  const out = records.find(r => r.canonical_id === sell.canonical_id + '_cash');
+  assert.equal(out.activity_type, 'cash_withdrawal');
+  assert.equal(out.amount, '-50.00');
+  // cash nets to zero: every activity's cash is matched by its cash_ row
+  const net = records.filter(r => r.activity_type !== 'holding').reduce((t, r) => t + Math.round(Number(r.amount) * 100), 0);
+  assert.equal(net, 0);
 });
