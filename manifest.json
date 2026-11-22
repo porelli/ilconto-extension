@@ -21,7 +21,9 @@
     "https://netbank.web.commbank.com.au/*",
     "https://www.ing.com.au/*",
     "https://my.canadalife.com/*",
-    "https://www.vanguard.com.au/*"
+    "https://www.vanguard.com.au/*",
+    "https://portal.australiansuper.com/*",
+    "https://apis-v5.australiansuper.com/*"
   ],
   "icons": {
     "16": "icons/icon16.png",
@@ -56,7 +58,8 @@
         "https://netbank.web.commbank.com.au/*",
         "https://www.ing.com.au/*",
         "https://my.canadalife.com/*",
-        "https://www.vanguard.com.au/*"
+        "https://www.vanguard.com.au/*",
+        "https://portal.australiansuper.com/*"
       ],
       "js": [
         "content/common.js"
@@ -180,6 +183,15 @@
         "content/vanguard-boot.js"
       ],
       "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://portal.australiansuper.com/*"
+      ],
+      "js": [
+        "content/australiansuper.js"
+      ],
+      "run_at": "document_idle"
     }
   ],
   "web_accessible_resources": [

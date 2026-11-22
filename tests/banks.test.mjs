@@ -8,7 +8,7 @@ const names = (groups) => plain(groups.map(g => [g.country.code, g.banks.map(b =
 
 test('registry has every supported bank id', () => {
   const ids = Banks().LIST.filter(b => b.status === 'supported').map(b => b.id).sort();
-  assert.deepEqual(plain(ids), ['bmo', 'canadalife', 'commbank', 'ctfs', 'ing', 'tangerine', 'td', 'td_webbroker', 'ubank', 'vanguard', 'wealthsimple']);
+  assert.deepEqual(plain(ids), ['australiansuper', 'bmo', 'canadalife', 'commbank', 'ctfs', 'ing', 'tangerine', 'td', 'td_webbroker', 'ubank', 'vanguard', 'wealthsimple']);
   for (const b of Banks().LIST) assert.match(b.url, /^https:\/\//);
 });
 
@@ -55,8 +55,8 @@ test('relative dates and due flag', () => {
 
 test('meta line: unsupported banks say Coming soon, supported ones their last export', () => {
   const B = Banks();
-  const soon = B.LIST.find(b => b.status === 'soon');
   const ing = B.LIST.find(b => b.id === 'ing');
+  const soon = { ...ing, status: 'soon' }; // every listed bank is supported now
   assert.deepEqual(plain(B.meta(soon, '2026-01-01', '2026-11-21')), { text: 'Coming soon', due: false });
   assert.deepEqual(plain(B.meta(ing, null, '2026-11-21')), { text: 'Never downloaded/checked', due: false });
   assert.deepEqual(plain(B.meta(ing, '2026-10-21', '2026-11-21')), { text: 'Last download/check 31 days ago', due: true });
