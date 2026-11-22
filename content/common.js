@@ -22,9 +22,11 @@ globalThis.BankExtract = {
   // with investment columns (ADR-0857), all of an institution's accounts in
   // one file. A client opts in with csvFormat: 'investment'. `amount` is
   // signed as the account's cash moved (a buy is negative); holding rows
-  // (positions at a date) have no canonical_id.
+  // (positions at a date) have no canonical_id. `account_type` is the
+  // account's tax wrapper as an Il Conto type ref (ca.rrsp, au.super, ...),
+  // blank when not registered or unknown.
   INVESTMENT_CSV_HEADERS: [
-    'canonical_id', 'date', 'account_id', 'institution_name', 'activity_type',
+    'canonical_id', 'date', 'account_id', 'institution_name', 'account_type', 'activity_type',
     'security_name', 'symbol', 'isin', 'quantity', 'price', 'amount', 'fee',
     'withholding', 'currency', 'memo',
   ],

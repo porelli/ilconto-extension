@@ -198,3 +198,12 @@ test('canadalife: ids carry the agreement, fund and sub-account', async () => {
   const buy = records.find(r => r.activity_type === 'buy' && r.memo === 'Member Voluntary');
   assert.match(buy.canonical_id, /^cl_RRSP_[A-Za-z0-9]{1,6}_20240915_buy_LifePath-2055_Member-Voluntary_5000_20000$/);
 });
+
+test('canadalife: rows carry the plan tax type', async () => {
+  const { c } = canadalife();
+  const accts = await c.fetchAccounts(() => {});
+  const { records } = await c.fetchTransactions(accts, () => {}, () => {}, {});
+  const types = {};
+  for (const r of records) (types[r.account_id] = types[r.account_id] || new Set()).add(r.account_type);
+  assert.deepEqual(Object.fromEntries(Object.entries(types).map(([k, v]) => [k, [...v]])), { agrRRSP: ['ca.rrsp'], agrDPSP: ['ca.dpsp'] });
+});

@@ -30,6 +30,9 @@
     return i > 0 ? [t.slice(0, i), t.slice(i + 1)] : [t, ''];
   }
 
+  // Plan short name → Il Conto account tax type (blank when not a known wrapper)
+  const TAX_TYPES = { RRSP: 'ca.rrsp', DPSP: 'ca.dpsp', TFSA: 'ca.tfsa', FHSA: 'ca.fhsa', RESP: 'ca.resp', RDSP: 'ca.rdsp' };
+
   function activityType(text) {
     if (/^new contribution$/i.test(text)) return 'buy';
     if (/^new contribution \(reversed\)$/i.test(text)) return 'sell';
@@ -204,7 +207,7 @@
       const agr = String(acct.id).replace(/[^A-Za-z0-9]/g, '').slice(-6);
       const slug = (t) => String(t || '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
       const once = (id) => { seen[id] = (seen[id] || 0) + 1; return seen[id] > 1 ? `${id}_${seen[id]}` : id; };
-      const base = { account_id: acct.id, institution_name: 'Canada Life', symbol: '', isin: '', fee: '', currency: acct.currency || 'CAD' };
+      const base = { account_id: acct.id, institution_name: 'Canada Life', account_type: TAX_TYPES[String(plan).toUpperCase()] || '', symbol: '', isin: '', fee: '', currency: acct.currency || 'CAD' };
       // cash as the plan saw it: a buy takes cash (negative), a sell returns it
       const signed = (type, amt) => (type === 'buy' ? -1 : type === 'sell' ? 1 : Math.sign(Number(amt)) || 1) * Math.abs(Number(amt) || 0);
       const out = rows.map(r => ({

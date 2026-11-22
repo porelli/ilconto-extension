@@ -6,16 +6,16 @@ const load = () => loadBank(['content/common.js'], { hostname: 'my.canadalife.co
 
 const ROW = {
   canonical_id: 'cl_RRSP_1', date: '2026-11-14T00:00:00+00:00', account_id: 'agr1', institution_name: 'Canada Life', activity_type: 'buy',
-  security_name: 'BlackRock LifePath 2055, Index', symbol: '', isin: '', quantity: '1.2345', price: '20.5000', amount: '-25.31', fee: '', currency: 'CAD', memo: 'Member',
+  security_name: 'BlackRock LifePath 2055, Index', symbol: '', isin: '', quantity: '1.2345', price: '20.5000', amount: '-25.31', fee: '', currency: 'CAD', memo: 'Member', account_type: 'ca.rrsp',
 };
 
 test('recordsToCsv investment header and rows', () => {
   const { BE } = load();
   const csv = BE.recordsToCsv([ROW, { ...ROW, canonical_id: '', activity_type: 'holding', amount: '30.00', memo: '' }], 'investment');
   const lines = csv.split('\n');
-  assert.equal(lines[0], 'canonical_id,date,account_id,institution_name,activity_type,security_name,symbol,isin,quantity,price,amount,fee,withholding,currency,memo');
-  assert.equal(lines[1], 'cl_RRSP_1,2026-11-14,agr1,Canada Life,buy,"BlackRock LifePath 2055, Index",,,1.2345,20.5000,-25.31,,,CAD,Member');
-  assert.equal(lines[2], ',2026-11-14,agr1,Canada Life,holding,"BlackRock LifePath 2055, Index",,,1.2345,20.5000,30.00,,,CAD,');
+  assert.equal(lines[0], 'canonical_id,date,account_id,institution_name,account_type,activity_type,security_name,symbol,isin,quantity,price,amount,fee,withholding,currency,memo');
+  assert.equal(lines[1], 'cl_RRSP_1,2026-11-14,agr1,Canada Life,ca.rrsp,buy,"BlackRock LifePath 2055, Index",,,1.2345,20.5000,-25.31,,,CAD,Member');
+  assert.equal(lines[2], ',2026-11-14,agr1,Canada Life,ca.rrsp,holding,"BlackRock LifePath 2055, Index",,,1.2345,20.5000,30.00,,,CAD,');
 });
 
 test('download writes all accounts into one investment file', () => {
