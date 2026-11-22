@@ -19,13 +19,14 @@ globalThis.BankExtract = {
   ],
 
   // Investment accounts (fund managers, brokers): IlConto's investment
-  // activities CSV. [header, record key]; a client opts in with
-  // csvFormat: 'investment'. Records keep `date` (ISO) and `account_id` for
-  // range filtering and status, written only as these columns.
+  // activities CSV, one file per account (IlConto imports it into one
+  // investment account). [header, record key]; a client opts in with
+  // csvFormat: 'investment'. Records also keep `date` (ISO) and `account_id`
+  // for range filtering and status, and `fileKey` naming the account's file.
   INVESTMENT_CSV_COLUMNS: [
     ['Date', 'date'], ['Type', 'type'], ['Symbol', 'symbol'], ['ISIN', 'isin'],
     ['Name', 'name'], ['Quantity', 'quantity'], ['Price', 'price'], ['Amount', 'amount'],
-    ['Fee', 'fee'], ['Currency', 'currency'], ['External ID', 'externalId'], ['Account', 'account'],
+    ['Fee', 'fee'], ['Currency', 'currency'], ['External ID', 'externalId'], ['Memo', 'memo'],
   ],
 
   banks: {},
@@ -398,6 +399,7 @@ globalThis.BankExtract = {
     if (host.includes('ubank.com.au')) return 'ubank';
     if (host.includes('netbank.web.commbank.com.au')) return 'commbank';
     if (host === 'www.ing.com.au') return 'ing';
+    if (host === 'my.canadalife.com') return 'canadalife';
     if (host.includes('bmo.com')) return 'bmo';
     if (host.includes('tangerine.ca')) return 'tangerine';
     if (host.includes('ctfs.com')) return 'ctfs';
@@ -470,11 +472,28 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'download-csv') {
     try {
       const client = BE.banks[message.bankId] || BE.banks[BE.detectBank()];
-      const format = client && client.csvFormat === 'investment' ? 'investment' : 'bank';
-      const csv = BE.recordsToCsv(message.records, format);
-      const kind = format === 'investment' ? 'investments' : 'transactions';
-      const filename = `${message.bankId || 'bank'}_${kind}_${message.filenameSuffix || BE.todayStr()}.csv`;
-      BE.downloadCsv(csv, filename);
+      const suffix = message.filenameSuffix || BE.todayStr();
+      let filename;
+      if (client && client.csvFormat === 'investment') {
+        // one file per account
+        const groups = new Map();
+        for (const r of message.records) {
+          const k = r.fileKey || r.account_id || 'account';
+          if (!groups.has(k)) groups.set(k, []);
+          groups.get(k).push(r);
+        }
+        const names = [];
+        for (const [k, rows] of groups) {
+          const slug = String(k).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'account';
+          const name = `${message.bankId || 'bank'}_investments_${slug}_${suffix}.csv`;
+          BE.downloadCsv(BE.recordsToCsv(rows, 'investment'), name);
+          names.push(name);
+        }
+        filename = names.join(', ');
+      } else {
+        filename = `${message.bankId || 'bank'}_transactions_${suffix}.csv`;
+        BE.downloadCsv(BE.recordsToCsv(message.records), filename);
+      }
       sendResponse({ success: true, filename });
     } catch (e) {
       sendResponse({ error: e.message });

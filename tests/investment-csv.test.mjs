@@ -6,27 +6,31 @@ const load = () => loadBank(['content/common.js'], { hostname: 'my.canadalife.co
 
 const ROW = {
   date: '2026-11-14T00:00:00+00:00', type: 'buy', symbol: '', isin: '', name: 'BlackRock LifePath 2055, Index',
-  quantity: '1.2345', price: '20.5000', amount: '25.31', fee: '', currency: 'CAD', externalId: 'cl_RRSP_1', account: 'RRSP — Member', account_id: 'agr1',
+  quantity: '1.2345', price: '20.5000', amount: '25.31', fee: '', currency: 'CAD', externalId: 'cl_RRSP_1', memo: 'Member', fileKey: 'RRSP', account_id: 'agr1',
 };
 
 test('recordsToCsv investment header and rows', () => {
   const { BE } = load();
-  const csv = BE.recordsToCsv([ROW, { ...ROW, type: 'holding', amount: '', externalId: 'cl_RRSP_2' }], 'investment');
+  const csv = BE.recordsToCsv([ROW, { ...ROW, type: 'holding', amount: '', externalId: 'cl_RRSP_2', memo: '' }], 'investment');
   const lines = csv.split('\n');
-  assert.equal(lines[0], 'Date,Type,Symbol,ISIN,Name,Quantity,Price,Amount,Fee,Currency,External ID,Account');
-  assert.equal(lines[1], '2026-11-14,buy,,,"BlackRock LifePath 2055, Index",1.2345,20.5000,25.31,,CAD,cl_RRSP_1,RRSP — Member');
-  assert.equal(lines[2], '2026-11-14,holding,,,"BlackRock LifePath 2055, Index",1.2345,20.5000,,,CAD,cl_RRSP_2,RRSP — Member');
+  assert.equal(lines[0], 'Date,Type,Symbol,ISIN,Name,Quantity,Price,Amount,Fee,Currency,External ID,Memo');
+  assert.equal(lines[1], '2026-11-14,buy,,,"BlackRock LifePath 2055, Index",1.2345,20.5000,25.31,,CAD,cl_RRSP_1,Member');
+  assert.equal(lines[2], '2026-11-14,holding,,,"BlackRock LifePath 2055, Index",1.2345,20.5000,,,CAD,cl_RRSP_2,');
 });
 
-test('download uses the investment format and file name', () => {
+test('download writes one investment file per account', () => {
   const { BE, listeners } = load();
   BE.registerBank('inv', { name: 'Inv', csvFormat: 'investment', fetchAccounts() {}, fetchTransactions() {} });
-  let got = null;
-  BE.downloadCsv = (csv, filename) => { got = { csv, filename }; };
+  const got = [];
+  BE.downloadCsv = (csv, filename) => { got.push({ csv, filename }); };
   let resp = null;
-  listeners.message.forEach(fn => fn({ action: 'download-csv', records: [ROW], bankId: 'inv', filenameSuffix: '2026-11-21' }, {}, r => { resp = r; }));
-  assert.equal(got.filename, 'inv_investments_2026-11-21.csv');
-  assert.ok(got.csv.startsWith('Date,Type,Symbol'));
+  const dpsp = { ...ROW, fileKey: 'DPSP', account_id: 'agr2', externalId: 'cl_DPSP_1' };
+  listeners.message.forEach(fn => fn({ action: 'download-csv', records: [ROW, dpsp, ROW], bankId: 'inv', filenameSuffix: '2026-11-21' }, {}, r => { resp = r; }));
+  // one file per account
+  assert.deepEqual(got.map(g => g.filename), ['inv_investments_RRSP_2026-11-21.csv', 'inv_investments_DPSP_2026-11-21.csv']);
+  assert.equal(got[0].csv.split('\n').length, 3);
+  assert.equal(got[1].csv.split('\n').length, 2);
+  assert.ok(got[0].csv.startsWith('Date,Type,Symbol'));
   assert.equal(resp.success, true);
 });
 
