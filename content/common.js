@@ -15,18 +15,18 @@ globalThis.BankExtract = {
   CSV_HEADERS: [
     'canonical_id', 'date', 'account_id', 'activity_type', 'sub_type',
     'amount', 'currency', 'status', 'description', 'e_transfer_name',
-    'institution_name', 'source',
+    'institution_name', 'source', 'registered_type',
   ],
 
   // Investment accounts (fund managers, brokers): Il Conto's bank-CSV path
   // with investment columns (ADR-0857), all of an institution's accounts in
   // one file. A client opts in with csvFormat: 'investment'. `amount` is
   // signed as the account's cash moved (a buy is negative); holding rows
-  // (positions at a date) have no canonical_id. `account_type` is the
+  // (positions at a date) have no canonical_id. `registered_type` is the
   // account's tax wrapper as an Il Conto type ref (ca.rrsp, au.super, ...),
-  // blank when not registered or unknown.
+  // `none` when the provider says non-registered, blank when it doesn't say.
   INVESTMENT_CSV_HEADERS: [
-    'canonical_id', 'date', 'account_id', 'institution_name', 'account_type', 'activity_type',
+    'canonical_id', 'date', 'account_id', 'institution_name', 'registered_type', 'activity_type',
     'security_name', 'symbol', 'isin', 'quantity', 'price', 'amount', 'fee',
     'withholding', 'currency', 'memo',
   ],
@@ -357,6 +357,7 @@ globalThis.BankExtract = {
       e_transfer_name: fields.e_transfer_name || '',
       institution_name: fields.institution_name || '',
       source: fields.source || '',
+      registered_type: fields.registered_type || '',
     };
   },
 

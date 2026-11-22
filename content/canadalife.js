@@ -207,7 +207,7 @@
       const agr = String(acct.id).replace(/[^A-Za-z0-9]/g, '').slice(-6);
       const slug = (t) => String(t || '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
       const once = (id) => { seen[id] = (seen[id] || 0) + 1; return seen[id] > 1 ? `${id}_${seen[id]}` : id; };
-      const base = { account_id: acct.id, institution_name: 'Canada Life', account_type: TAX_TYPES[String(plan).toUpperCase()] || '', symbol: '', isin: '', fee: '', currency: acct.currency || 'CAD' };
+      const base = { account_id: acct.id, institution_name: 'Canada Life', registered_type: TAX_TYPES[String(plan).toUpperCase()] || '', symbol: '', isin: '', fee: '', currency: acct.currency || 'CAD' };
       // cash as the plan saw it: a buy takes cash (negative), a sell returns it
       const signed = (type, amt) => (type === 'buy' ? -1 : type === 'sell' ? 1 : Math.sign(Number(amt)) || 1) * Math.abs(Number(amt) || 0);
       const out = rows.map(r => ({
