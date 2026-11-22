@@ -18,15 +18,15 @@ globalThis.BankExtract = {
     'institution_name', 'source',
   ],
 
-  // Investment accounts (fund managers, brokers): IlConto's investment
-  // activities CSV, one file per account (IlConto imports it into one
-  // investment account). [header, record key]; a client opts in with
-  // csvFormat: 'investment'. Records also keep `date` (ISO) and `account_id`
-  // for range filtering and status, and `fileKey` naming the account's file.
-  INVESTMENT_CSV_COLUMNS: [
-    ['Date', 'date'], ['Type', 'type'], ['Symbol', 'symbol'], ['ISIN', 'isin'],
-    ['Name', 'name'], ['Quantity', 'quantity'], ['Price', 'price'], ['Amount', 'amount'],
-    ['Fee', 'fee'], ['Currency', 'currency'], ['External ID', 'externalId'], ['Memo', 'memo'],
+  // Investment accounts (fund managers, brokers): Il Conto's bank-CSV path
+  // with investment columns (ADR-0857), all of an institution's accounts in
+  // one file. A client opts in with csvFormat: 'investment'. `amount` is
+  // signed as the account's cash moved (a buy is negative); holding rows
+  // (positions at a date) have no canonical_id.
+  INVESTMENT_CSV_HEADERS: [
+    'canonical_id', 'date', 'account_id', 'institution_name', 'activity_type',
+    'security_name', 'symbol', 'isin', 'quantity', 'price', 'amount', 'fee',
+    'currency', 'memo',
   ],
 
   banks: {},
@@ -368,10 +368,10 @@ globalThis.BankExtract = {
 
   recordsToCsv(records, format) {
     if (format === 'investment') {
-      const cols = this.INVESTMENT_CSV_COLUMNS;
-      const out = [cols.map(c => c[0]).join(',')];
+      const cols = this.INVESTMENT_CSV_HEADERS;
+      const out = [cols.join(',')];
       for (const rec of records) {
-        out.push(cols.map(([, k]) => {
+        out.push(cols.map(k => {
           const v = rec[k] == null ? '' : rec[k];
           return this.csvEscape(k === 'date' ? String(v).slice(0, 10) : v);
         }).join(','));
@@ -473,27 +473,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     try {
       const client = BE.banks[message.bankId] || BE.banks[BE.detectBank()];
       const suffix = message.filenameSuffix || BE.todayStr();
-      let filename;
-      if (client && client.csvFormat === 'investment') {
-        // one file per account
-        const groups = new Map();
-        for (const r of message.records) {
-          const k = r.fileKey || r.account_id || 'account';
-          if (!groups.has(k)) groups.set(k, []);
-          groups.get(k).push(r);
-        }
-        const names = [];
-        for (const [k, rows] of groups) {
-          const slug = String(k).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'account';
-          const name = `${message.bankId || 'bank'}_investments_${slug}_${suffix}.csv`;
-          BE.downloadCsv(BE.recordsToCsv(rows, 'investment'), name);
-          names.push(name);
-        }
-        filename = names.join(', ');
-      } else {
-        filename = `${message.bankId || 'bank'}_transactions_${suffix}.csv`;
-        BE.downloadCsv(BE.recordsToCsv(message.records), filename);
-      }
+      const investment = client && client.csvFormat === 'investment';
+      const filename = `${message.bankId || 'bank'}_${investment ? 'investments' : 'transactions'}_${suffix}.csv`;
+      BE.downloadCsv(BE.recordsToCsv(message.records, investment ? 'investment' : 'bank'), filename);
       sendResponse({ success: true, filename });
     } catch (e) {
       sendResponse({ error: e.message });

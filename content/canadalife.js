@@ -41,7 +41,7 @@
     csvFormat: 'investment',
 
     getHint() {
-      return 'Group retirement plans export as investment CSVs (one per plan) for Il Conto investment accounts.';
+      return 'Group retirement plans export as one investment CSV (all plans) for Il Conto investment accounts.';
     },
 
     detectCurrentAccount() {
@@ -167,38 +167,66 @@
       if (last && last.end === today && !(range.to && range.to < today)) {
         const held = new Map();
         for (const ac of (last.breakdown && last.breakdown.AssetClasses) || []) {
-          for (const v of ac.InvestmentVehicles || []) held.set(v.InvestmentVehicleLongName, v);
+          for (const v of ac.InvestmentVehicles || []) {
+            const prev = held.get(v.InvestmentVehicleLongName);
+            held.set(v.InvestmentVehicleLongName, prev
+              ? { ...v, Units: prev.Units + v.Units, CurrentValue: prev.CurrentValue + v.CurrentValue }
+              : v);
+          }
         }
-        for (const [name, v] of held) holdings.push({ date: today, name, units: v.Units, price: v.CurrentPrice, value: v.CurrentValue });
-        // a fund bought earlier but no longer held: an explicit zero position
-        for (const f of funds) if (!held.has(f)) holdings.push({ date: today, name: f, units: 0, price: null, value: 0 });
+        if (!held.size && funds.size) {
+          // no breakdown: never report every fund as sold out
+          log(`Canada Life: ${plan}: the report has no fund breakdown; holdings not exported`);
+          partial = true;
+        } else {
+          for (const [name, v] of held) holdings.push({ date: today, name, units: v.Units, price: v.CurrentPrice, value: v.CurrentValue });
+          // a fund bought earlier but no longer held: an explicit zero position
+          for (const f of funds) if (!held.has(f)) holdings.push({ date: today, name: f, units: 0, price: null, value: 0 });
+          // on a full export, units bought minus sold must be what's held
+          if (start === enrolled) {
+            const net = new Map();
+            for (const r of rows) net.set(r.fund, (net.get(r.fund) || 0) + Math.sign(Number(r.amount) || 0) * Math.abs(Number(r.units) || 0));
+            for (const h of holdings) {
+              if (Math.abs((net.get(h.name) || 0) - Number(h.units)) > 0.0005) {
+                log(`Canada Life: ${plan}: units held in a fund don't match the units bought and sold; check its name and history`);
+                partial = true;
+                break;
+              }
+            }
+          }
+        }
       }
       return { rows, holdings, partial, plan };
     },
 
     toRecords(acct, plan, rows, holdings) {
       const seen = {};
+      const agr = String(acct.id).replace(/[^A-Za-z0-9]/g, '').slice(-6);
+      const slug = (t) => String(t || '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
       const once = (id) => { seen[id] = (seen[id] || 0) + 1; return seen[id] > 1 ? `${id}_${seen[id]}` : id; };
-      const base = { symbol: '', isin: '', fee: '', currency: acct.currency || 'CAD', account_id: acct.id, fileKey: plan };
+      const base = { account_id: acct.id, institution_name: 'Canada Life', symbol: '', isin: '', fee: '', currency: acct.currency || 'CAD' };
+      // cash as the plan saw it: a buy takes cash (negative), a sell returns it
+      const signed = (type, amt) => (type === 'buy' ? -1 : type === 'sell' ? 1 : Math.sign(Number(amt)) || 1) * Math.abs(Number(amt) || 0);
       const out = rows.map(r => ({
         ...base,
-        // settled values only (date, type, cash, units): stable across exports
-        externalId: once(`cl_${plan}_${r.date.replace(/-/g, '')}_${r.type.replace(/\W+/g, '')}_${Math.abs(cents(r.amount))}_${Math.abs(Math.round(Number(r.units) * 10000))}`),
+        // settled values only (date, type, cash, units), counted over whole
+        // days before range trimming: stable across overlapping exports
+        canonical_id: once(`cl_${plan}_${agr}_${r.date.replace(/-/g, '')}_${r.type.replace(/\W+/g, '')}_${slug(r.fund)}_${slug(r.sub)}_${Math.abs(cents(r.amount))}_${Math.abs(Math.round(Number(r.units) * 10000))}`),
         date: BE.normalizeDate(r.date),
-        type: r.type,
-        name: r.fund,
+        activity_type: r.type,
+        security_name: r.fund,
         quantity: fix(r.units, 4),
         price: fix(r.price, 4),
-        amount: fix(r.amount, 2),
+        amount: signed(r.type, r.amount).toFixed(2),
         memo: r.sub,
       }));
       for (const h of holdings) {
         out.push({
           ...base,
-          externalId: `cl_${plan}_holding_${h.date.replace(/-/g, '')}_${h.name.replace(/[^A-Za-z0-9]+/g, '-')}`,
+          canonical_id: '',
           date: BE.normalizeDate(h.date),
-          type: 'holding',
-          name: h.name,
+          activity_type: 'holding',
+          security_name: h.name,
           quantity: fix(h.units, 4),
           price: h.price == null ? '' : fix(h.price, 4),
           amount: fix(h.value, 2),

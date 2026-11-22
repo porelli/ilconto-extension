@@ -51,7 +51,7 @@ function canadalife(over = {}) {
           { Description: 'Change in the market value of your investments', Value: 0 },
         ], Total: { Description: `Value of this plan on ${endDate}`, Value: opening + contrib } },
         Activities: inWin.map(([d, act, amt, units, price, veh]) => ({ Date: d + 'T00:00:00', Activity: act, Amount: amt, Units: units, InterestRateOrUnitPrice: price, InvestmentVehicleAndAccountLongName: veh, IsStockFund: false })),
-        Breakdown: { AssetClasses: [{ Name: 'Target date', InvestmentVehicles: [{ InvestmentVehicleLongName: 'LifePath 2055', Units: 7.8, CurrentPrice: 27.1, CurrentValue: 211.38, IsStockFund: false }] }], Total: 211.38 },
+        Breakdown: over.noBreakdown ? undefined : { AssetClasses: [{ Name: 'Target date', InvestmentVehicles: [{ InvestmentVehicleLongName: 'LifePath 2055', Units: over.heldUnits ?? Math.round(all.filter(x => x[0] <= endDate && x[5].startsWith('LifePath 2055')).reduce((t, x) => t + x[3], 0) * 10000) / 10000, CurrentPrice: 27.1, CurrentValue: 211.38, IsStockFund: false }] }], Total: 211.38 },
       } } } };
     }
     return { status: 404, body: '' };
@@ -95,19 +95,19 @@ test('canadalife: contributions become buys with fund, units and price', async (
   const accts = await c.fetchAccounts(() => {});
   const { records, status } = await c.fetchTransactions(accts, () => {}, () => {}, {});
   assert.deepEqual(plain(status), { agrRRSP: 'complete', agrDPSP: 'complete' });
-  const buy = records.find(r => r.type === 'buy' && day(r.date) === '2024-09-15' && r.memo === 'Member');
-  assert.deepEqual(plain({ name: buy.name, quantity: buy.quantity, price: buy.price, amount: buy.amount, currency: buy.currency, memo: buy.memo, fileKey: buy.fileKey, account_id: buy.account_id }),
-    { name: 'LifePath 2055', quantity: '4.0000', price: '25.0000', amount: '100.00', currency: 'CAD', memo: 'Member', fileKey: 'RRSP', account_id: 'agrRRSP' });
+  const buy = records.find(r => r.activity_type === 'buy' && day(r.date) === '2024-09-15' && r.memo === 'Member');
+  assert.deepEqual(plain({ name: buy.security_name, quantity: buy.quantity, price: buy.price, amount: buy.amount, currency: buy.currency, memo: buy.memo, inst: buy.institution_name, account_id: buy.account_id }),
+    { name: 'LifePath 2055', quantity: '4.0000', price: '25.0000', amount: '-100.00', currency: 'CAD', memo: 'Member', inst: 'Canada Life', account_id: 'agrRRSP' });
 });
 
 test('canadalife: reversals become sells', async () => {
   const { c } = canadalife();
   const accts = await c.fetchAccounts(() => {});
   const { records } = await c.fetchTransactions([accts[0]], () => {}, () => {}, {});
-  const sell = records.find(r => r.type === 'sell');
+  const sell = records.find(r => r.activity_type === 'sell');
   assert.equal(day(sell.date), '2025-01-15');
   assert.equal(sell.quantity, '2.0000');
-  assert.equal(sell.amount, '50.00');
+  assert.equal(sell.amount, '50.00'); // cash back into the plan: positive
   assert.equal(sell.memo, 'Member Voluntary');
 });
 
@@ -115,12 +115,12 @@ test('canadalife: holdings only for ranges ending today', async () => {
   const { c, BE } = canadalife();
   const accts = await c.fetchAccounts(() => {});
   const full = await c.fetchTransactions([accts[0]], () => {}, () => {}, {});
-  const h = full.records.filter(r => r.type === 'holding');
+  const h = full.records.filter(r => r.activity_type === 'holding');
   assert.equal(h.length, 1);
-  assert.deepEqual(plain({ d: day(h[0].date), name: h[0].name, q: h[0].quantity, p: h[0].price, a: h[0].amount, fk: h[0].fileKey }),
-    { d: BE.localToday(), name: 'LifePath 2055', q: '7.8000', p: '27.1000', a: '211.38', fk: 'RRSP' });
+  assert.deepEqual(plain({ id: h[0].canonical_id, d: day(h[0].date), name: h[0].security_name, q: h[0].quantity, p: h[0].price, a: h[0].amount, acct: h[0].account_id }),
+    { id: '', d: BE.localToday(), name: 'LifePath 2055', q: '7.8000', p: '27.1000', a: '211.38', acct: 'agrRRSP' });
   const past = await c.fetchTransactions([accts[0]], () => {}, () => {}, { agrRRSP: { from: '2024-09-01', to: '2025-02-01' } });
-  assert.equal(past.records.filter(r => r.type === 'holding').length, 0);
+  assert.equal(past.records.filter(r => r.activity_type === 'holding').length, 0);
   assert.deepEqual(plain(past.records.map(r => day(r.date)).sort()), ['2024-09-15', '2024-09-15', '2025-01-15']);
 });
 
@@ -147,7 +147,7 @@ test('canadalife: unknown activity is kept and marks partial', async () => {
   const lg = collect();
   const { records, status } = await c.fetchTransactions([accts[0]], lg, () => {}, {});
   assert.equal(status.agrRRSP, 'partial');
-  assert.ok(records.some(r => r.type === 'Fund transfer in'));
+  assert.ok(records.some(r => r.activity_type === 'Fund transfer in'));
   assert.ok(lg.lines.some(l => /unknown activity/.test(l)));
 });
 
@@ -158,7 +158,7 @@ test('canadalife: no session context is fatal', async () => {
 
 test('canadalife: external ids are stable and unique', async () => {
   const a = canadalife(), b = canadalife();
-  const run = async (x) => { const accts = await x.c.fetchAccounts(() => {}); return (await x.c.fetchTransactions(accts, () => {}, () => {}, {})).records.map(r => r.externalId); };
+  const run = async (x) => { const accts = await x.c.fetchAccounts(() => {}); return (await x.c.fetchTransactions(accts, () => {}, () => {}, {})).records.filter(r => r.activity_type !== 'holding').map(r => r.canonical_id); };
   const ids1 = await run(a), ids2 = await run(b);
   assert.deepEqual(plain(ids1), plain(ids2));
   assert.equal(new Set(ids1).size, ids1.length);
@@ -170,6 +170,31 @@ test('canadalife: holdings list funds no longer held at zero', async () => {
   const { c, BE } = canadalife({ acts });
   const accts = await c.fetchAccounts(() => {});
   const { records } = await c.fetchTransactions([accts[0]], () => {}, () => {}, {});
-  const h = records.filter(r => r.type === 'holding').map(r => [r.name, r.quantity, day(r.date)]).sort();
+  const h = records.filter(r => r.activity_type === 'holding').map(r => [r.security_name, r.quantity, day(r.date)]).sort();
   assert.deepEqual(plain(h), [['LifePath 2055', '7.8000', BE.localToday()], ['Old Bond Fund', '0.0000', BE.localToday()]]);
+});
+
+test('canadalife: a missing fund breakdown writes no holdings and marks partial', async () => {
+  const { c } = canadalife({ noBreakdown: true });
+  const accts = await c.fetchAccounts(() => {});
+  const { records, status } = await c.fetchTransactions([accts[0]], () => {}, () => {}, {});
+  assert.equal(records.filter(r => r.activity_type === 'holding').length, 0);
+  assert.equal(status.agrRRSP, 'partial');
+});
+
+test('canadalife: holdings must match units bought minus sold on a full export', async () => {
+  const { c } = canadalife({ heldUnits: 9.9 });
+  const accts = await c.fetchAccounts(() => {});
+  const lg = collect();
+  const { status } = await c.fetchTransactions([accts[0]], lg, () => {}, {});
+  assert.equal(status.agrRRSP, 'partial');
+  assert.ok(lg.lines.some(l => /units/.test(l)));
+});
+
+test('canadalife: ids carry the agreement, fund and sub-account', async () => {
+  const { c } = canadalife();
+  const accts = await c.fetchAccounts(() => {});
+  const { records } = await c.fetchTransactions([accts[0]], () => {}, () => {}, {});
+  const buy = records.find(r => r.activity_type === 'buy' && r.memo === 'Member Voluntary');
+  assert.match(buy.canonical_id, /^cl_RRSP_[A-Za-z0-9]{1,6}_20240915_buy_LifePath-2055_Member-Voluntary_5000_20000$/);
 });
