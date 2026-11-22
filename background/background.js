@@ -326,8 +326,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.target === 'background') {
-    // Messages intended for background relay to active tab's content script
-    getActiveTabId().then((tabId) => {
+    // Messages intended for background relay to a content script: the tab
+    // given in message.tabId (e.g. the tab an export ran on), else the active tab
+    const tabIdP = typeof message.tabId === 'number' ? Promise.resolve(message.tabId) : getActiveTabId();
+    tabIdP.then((tabId) => {
       if (!tabId) {
         sendResponse({ error: 'No active tab found' });
         return;
@@ -373,6 +375,8 @@ chrome.runtime.onConnect.addListener((panelPort) => {
       }
 
       contentPort = chrome.tabs.connect(tabId, { name: 'fetch-transactions' });
+      // The panel sends this export's CSV download to the same tab
+      try { panelPort.postMessage({ type: 'tab', tabId }); } catch (e) { /* port closed */ }
 
       // Relay content → panel
       contentPort.onMessage.addListener((msg) => {

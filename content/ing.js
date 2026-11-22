@@ -13,7 +13,8 @@
   const CSV_HEADER = 'Date,Description,Credit,Debit,Balance';
   const SESSION_ERROR = 'ING: not logged in or session expired. Reload ING, log in, then try again.';
   const NETWORK_ERROR = 'ING: request failed (network error or the session ended). Reload ING, log in, then try again.';
-  const isFatal = (e) => e && (e.message === SESSION_ERROR || e.message === NETWORK_ERROR || /ING changed/.test(e.message));
+  const PAGE_ERROR = "ING: couldn't reach the ING page. Reload the ING tab, then try again.";
+  const isFatal = (e) => e && (e.message === SESSION_ERROR || e.message === NETWORK_ERROR || e.message === PAGE_ERROR || /ING changed/.test(e.message));
   const toCents = (s) => Math.round(parseFloat(String(s).replace(/[,$\s]/g, '')) * 100);
   const last4 = (n) => String(n || '').replace(/\D/g, '').slice(-4);
 
@@ -75,24 +76,33 @@
 
     parseCsv,
 
+    _readyTimeoutMs: 3000,
+
+    // Injects content/ing-page.js and resolves true once it signals ready,
+    // false if it doesn't within _readyTimeoutMs (blocked, or the page is
+    // gone). A miss isn't cached: the next call injects again, and an already
+    // running page script answers with a fresh ready signal.
     _injectPage() {
       if (this._pageReady) return this._pageReady;
-      this._pageReady = new Promise((resolve) => {
-        const done = () => { window.removeEventListener('message', onReady); clearTimeout(timer); resolve(); };
-        const onReady = (e) => { if (e.source === window && e.data && e.data.type === 'be-ing-page-ready') done(); };
+      const p = new Promise((resolve) => {
+        const done = (ok) => { window.removeEventListener('message', onReady); clearTimeout(timer); resolve(ok); };
+        const onReady = (e) => { if (e.source === window && e.data && e.data.type === 'be-ing-page-ready') done(true); };
         window.addEventListener('message', onReady);
-        const timer = setTimeout(done, 3000);
+        const timer = setTimeout(() => done(false), this._readyTimeoutMs);
         const s = document.createElement('script');
         s.src = chrome.runtime.getURL('content/ing-page.js');
         s.onload = () => s.remove();
+        s.onerror = () => { s.remove(); done(false); };
         (document.head || document.documentElement).appendChild(s);
       });
-      return this._pageReady;
+      this._pageReady = p;
+      p.then((ok) => { if (!ok && this._pageReady === p) this._pageReady = null; });
+      return p;
     },
 
     // One request through the page script → { status, body } or { error }.
     async pageCall(msg) {
-      await this._injectPage();
+      if (!(await this._injectPage())) return { error: 'page-unreachable' };
       const callId = 'ing-' + Math.random().toString(36).slice(2, 12);
       return new Promise((resolve) => {
         const timer = setTimeout(() => { window.removeEventListener('message', onMsg); resolve({ error: 'timeout' }); }, 120000);
@@ -110,6 +120,7 @@
     async call(msg) {
       const r = await this.pageCall(msg);
       if (r.error || r.status !== 200) console.log('[BankExtract] ING call', msg.kind, 'returned', r.error || `HTTP ${r.status}`);
+      if (r.error === 'page-unreachable') throw new Error(PAGE_ERROR);
       if (r.error === 'no-session') throw new Error(SESSION_ERROR);
       if (r.error) throw new Error(NETWORK_ERROR);
       if (r.status === 401 || r.status === 403) throw new Error(SESSION_ERROR);
@@ -175,6 +186,7 @@
     toRecords(acct, rows) {
       const seen = {};
       return rows.map(r => {
+        // Id format is frozen: the ledger dedups on canonical_id, so changing it (e.g. full account number) would duplicate imported rows.
         let id = `ing_${last4(acct.id)}_${r.date.replace(/-/g, '')}_${r.amountCents}_${r.balanceCents === null ? 'x' : r.balanceCents}`;
         seen[id] = (seen[id] || 0) + 1;
         if (seen[id] > 1) id += `_${seen[id]}`;

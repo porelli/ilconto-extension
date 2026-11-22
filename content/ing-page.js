@@ -6,8 +6,20 @@
 // a form field. The token itself is never posted back.
 (function () {
   'use strict';
-  if (window.__beIngPage) return;
+  const ready = () => window.postMessage({ type: 'be-ing-page-ready' }, '*');
+  // Injected again (the content script retries after a missed ready signal):
+  // keep the one listener, just answer the new readiness wait.
+  if (window.__beIngPage) return ready();
   window.__beIngPage = true;
+
+  // Only same-origin /api/ URLs, judged after normalisation (dot segments,
+  // %2e, backslashes): returns the URL to request, or null.
+  const apiUrl = (path) => {
+    if (typeof path !== 'string') return null;
+    let u;
+    try { u = new URL(path, location.origin); } catch (e) { return null; }
+    return u.origin === location.origin && u.pathname.startsWith('/api/') ? u.href : null;
+  };
 
   // The app keeps the live token on <ing-globals> (refreshed every few
   // minutes); form fields hold a copy that can lag behind a refresh.
@@ -23,14 +35,15 @@
     const { callId, kind, path, body, fields } = event.data;
     const reply = (msg) => window.postMessage({ type: 'be-ing-response', callId, ...msg }, '*');
     try {
-      if (typeof path !== 'string' || !path.startsWith('/api/')) return reply({ error: 'bad-path' });
+      const url = apiUrl(path);
+      if (!url) return reply({ error: 'bad-path' });
       const t = token();
       const keyStore = document.querySelector('ing-key-store');
       if (!t || (kind === 'signed' && (!keyStore || typeof keyStore.signMessage !== 'function'))) return reply({ error: 'no-session' });
       let resp;
       if (kind === 'signed') {
         const b = body || '';
-        resp = await fetch(path, {
+        resp = await fetch(url, {
           method: 'POST',
           credentials: 'include',
           headers: {
@@ -44,7 +57,7 @@
       } else if (kind === 'form') {
         const form = new URLSearchParams({ 'X-AuthToken': t });
         for (const [k, v] of Object.entries(fields || {})) form.append(k, v == null ? '' : String(v));
-        resp = await fetch(path, { method: 'POST', credentials: 'include', body: form });
+        resp = await fetch(url, { method: 'POST', credentials: 'include', body: form });
       } else {
         return reply({ error: 'bad-kind' });
       }
@@ -54,5 +67,5 @@
     }
   });
 
-  window.postMessage({ type: 'be-ing-page-ready' }, '*');
+  ready();
 })();

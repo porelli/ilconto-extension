@@ -53,6 +53,15 @@ test('relative dates and due flag', () => {
   assert.deepEqual(plain(r('2026-10-21', '2026-11-21')), { text: 'Last download/check 31 days ago', due: true });
 });
 
+test('meta line: unsupported banks say Coming soon, supported ones their last export', () => {
+  const B = Banks();
+  const soon = B.LIST.find(b => b.status === 'soon');
+  const ing = B.LIST.find(b => b.id === 'ing');
+  assert.deepEqual(plain(B.meta(soon, '2026-01-01', '2026-11-21')), { text: 'Coming soon', due: false });
+  assert.deepEqual(plain(B.meta(ing, null, '2026-11-21')), { text: 'Never downloaded/checked', due: false });
+  assert.deepEqual(plain(B.meta(ing, '2026-10-21', '2026-11-21')), { text: 'Last download/check 31 days ago', due: true });
+});
+
 test('logFilename formats local date and time', () => {
   assert.equal(Banks().logFilename(new Date(2026, 10, 21, 9, 5, 7)), 'bank-extract-log-2026-11-21_090507.txt');
 });

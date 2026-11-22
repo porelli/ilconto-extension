@@ -1,6 +1,7 @@
 /* Bank Extract side panel — light / dark ("soft" cards style).
-   Theme: system by default (prefers-color-scheme); <html data-theme="light|dark">
-   set by the theme toggle overrides it. */
+   One dark palette, selected by <html data-theme="dark">. theme.js always
+   sets data-theme to the resolved theme ("system" follows
+   prefers-color-scheme via matchMedia), so there is no media-query copy. */
 
 :root {
   --bg: #f5f6f8;
@@ -54,35 +55,6 @@
   --seg-on: #2f3441;
   --shadow: 0 1px 2px rgba(0, 0, 0, .4);
   color-scheme: dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #101217;
-    --surface: #191c23;
-    --surface-2: #22262f;
-    --border: #2a2f3a;
-    --border-soft: #232731;
-    --text: #e6e8ee;
-    --muted: #9aa3b2;
-    --accent: #818cf8;
-    --accent-hover: #a5b4fc;
-    --accent-soft: #272b47;
-    --accent-ink: #c7d2fe;
-    --on-accent: #0f1022;
-    --due: #f59e0b;
-    --success: #34d399;
-    --success-bg: #0f2a22;
-    --error: #f87171;
-    --error-bg: #2d1416;
-    --hint: #fbbf24;
-    --hint-bg: #2a2110;
-    --log-bg: #0d0f13;
-    --log-text: #b5bccb;
-    --seg-on: #2f3441;
-    --shadow: 0 1px 2px rgba(0, 0, 0, .4);
-    color-scheme: dark;
-  }
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -219,7 +191,6 @@ button:disabled { cursor: not-allowed; }
   font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
   background: var(--accent-soft); color: var(--accent-ink);
 }
-.be-tag.soon { background: var(--surface-2); color: var(--muted); }
 .be-bank-meta { font-size: 11px; color: var(--muted); margin-top: 1px; }
 .be-bank-meta.due { color: var(--due); font-weight: 600; }
 .be-open {

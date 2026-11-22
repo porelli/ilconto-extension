@@ -62,6 +62,12 @@
       return { text, due: n > 30 };
     },
 
+    // Directory card meta line: { text, due }.
+    meta(bank, date, today) {
+      if (bank.status === 'soon') return { text: 'Coming soon', due: false };
+      return this.relative(date || null, today);
+    },
+
     logFilename(d) {
       return `bank-extract-log-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
         `_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.txt`;

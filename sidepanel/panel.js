@@ -47,6 +47,10 @@
   let records = [];
   let currentBankId = null;
   let fetchBankId = null; // bank ID captured at fetch start, stable across tab switches
+  let fetchTabId = null;  // browser tab the fetch runs on (from the background relay)
+  let exporting = 0;      // id of the running fetch + its automatic download (0: none)
+  let exportSeq = 0;
+  let pendingDetect = false; // a tab switch/load arrived while exporting
   // Export timeframe state (see timeframe.js / panel-storage.js)
   let stored = {};          // { [exportKey]: { date, at } } for the listed accounts
   let lastExport = null;    // context of the last fetch, for afterDownload()
@@ -257,17 +261,12 @@
     const name = document.createElement('div');
     name.className = 'be-bank-name';
     name.textContent = b.name;
-    if (b.id === currentBankId) name.appendChild(tag('Current', ''));
-    if (b.status === 'soon') name.appendChild(tag('Soon', 'soon'));
+    if (b.id === currentBankId) name.appendChild(tag('Current'));
     const meta = document.createElement('div');
     meta.className = 'be-bank-meta';
-    if (b.status === 'soon') {
-      meta.textContent = 'Not supported yet';
-    } else {
-      const r = Banks.relative(lastDate || null, today);
-      meta.textContent = r.text;
-      if (r.due) meta.classList.add('due');
-    }
+    const m = Banks.meta(b, lastDate, today);
+    meta.textContent = m.text;
+    if (m.due) meta.classList.add('due');
     info.append(name, meta);
     const open = document.createElement('button');
     open.type = 'button';
@@ -279,9 +278,9 @@
     return card;
   }
 
-  function tag(text, cls) {
+  function tag(text) {
     const t = document.createElement('span');
-    t.className = 'be-tag' + (cls ? ' ' + cls : '');
+    t.className = 'be-tag';
     t.textContent = text;
     return t;
   }
@@ -294,10 +293,12 @@
 
   const THEME_ICON = { system: '◐', light: '☀', dark: '☾' };
 
+  // theme.js already applied the cached choice before first paint; this
+  // re-applies (and re-caches) whatever chrome.storage holds.
   function applyTheme(t) {
     theme = t;
-    if (t === 'system') delete document.documentElement.dataset.theme;
-    else document.documentElement.dataset.theme = t;
+    PanelTheme.apply(t);
+    PanelTheme.writeCache(t);
     els.theme.textContent = THEME_ICON[t];
     els.theme.title = `Theme: ${t}`;
     els.theme.setAttribute('aria-label', `Theme: ${t}`);
@@ -308,6 +309,8 @@
     applyTheme(next);
     PanelStorage.saveTheme(next);
   });
+
+  PanelTheme.onSystemChange(() => { if (theme === 'system') PanelTheme.apply('system'); });
 
   // ============================================================
   // Log: save / expand
@@ -471,6 +474,8 @@
     }
 
     fetchBankId = currentBankId;
+    fetchTabId = null;
+    const exportId = exporting = ++exportSeq;
     els.fetchTxnsBtn.disabled = true;
     els.downloadCsvBtn.disabled = true;
     clearStatus();
@@ -481,6 +486,9 @@
 
     port.onMessage.addListener((msg) => {
       switch (msg.type) {
+        case 'tab':
+          fetchTabId = msg.tabId;
+          break;
         case 'progress':
           setProgress(msg.message);
           break;
@@ -505,14 +513,16 @@
           port.disconnect();
           // Auto-download CSV
           if (records.length > 0) {
-            els.downloadCsvBtn.click();
+            downloadCsv().finally(() => endExport(exportId));
           } else if (lastExport) {
             // Nothing new: remember the check for the complete accounts
             PanelStorage.afterCheck(lastExport).then(async (updates) => {
               const n = Object.keys(updates).length;
               log(n ? `No new transactions — saved last download/check date for ${n} account(s)` : 'No new transactions');
               if (n) { await refreshStored(); renderDirectory(); }
-            });
+            }).finally(() => endExport(exportId));
+          } else {
+            endExport(exportId);
           }
           break;
         case 'error':
@@ -522,6 +532,7 @@
           setBusy(false);
           setProgress('');
           port.disconnect();
+          endExport(exportId);
           break;
       }
     });
@@ -532,6 +543,7 @@
         els.fetchTxnsBtn.disabled = false;
         setBusy(false);
         setProgress('');
+        endExport(exportId);
       }
     });
 
@@ -544,8 +556,12 @@
     });
   });
 
-  // Download CSV — send to content script which has document access
-  els.downloadCsvBtn.addEventListener('click', async () => {
+  // Download CSV — send to the content script of the tab the fetch ran on
+  // (records are cleared whenever the panel re-detects, so they always
+  // belong to that tab), which has document access.
+  els.downloadCsvBtn.addEventListener('click', () => downloadCsv());
+
+  async function downloadCsv() {
     if (records.length === 0) {
       setStatus('No transactions to download', 'error');
       return;
@@ -553,6 +569,7 @@
 
     const resp = await sendToContent({
       action: 'download-csv',
+      tabId: fetchTabId == null ? undefined : fetchTabId,
       records: records,
       bankId: fetchBankId || currentBankId,
       filenameSuffix: lastExport ? Timeframe.filenameSuffix(lastExport.ranges, lastExport.today) : undefined,
@@ -575,14 +592,17 @@
       setStatus(`Downloaded ${resp.filename}`, 'success');
       log(`Downloaded ${resp.filename} (${records.length} records)`);
     }
-  });
+  }
 
   // ============================================================
   // Tab change detection — re-detect bank
   // ============================================================
 
-  chrome.tabs.onActivated.addListener(() => {
-    // Reset state on tab switch
+  // Reset state and re-detect — but never mid-export: that would hide the
+  // export's status/progress. The export finishes on its own tab, then
+  // endExport() catches up.
+  function onTabChange() {
+    if (exporting) { pendingDetect = true; return; }
     accounts = [];
     records = [];
     els.accountList.innerHTML = '';
@@ -590,21 +610,21 @@
     els.downloadCsvBtn.disabled = true;
     clearStatus();
     detectBank();
-  });
+  }
+
+  function endExport(id) {
+    if (exporting !== id) return; // already ended, or a newer export is running
+    exporting = 0;
+    if (pendingDetect) { pendingDetect = false; onTabChange(); }
+  }
+
+  chrome.tabs.onActivated.addListener(onTabChange);
 
   chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
     if (changeInfo.status === 'complete') {
       // Re-detect when the active tab finishes loading
       chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-        if (tabs[0] && tabs[0].id === tabId) {
-          accounts = [];
-          records = [];
-          els.accountList.innerHTML = '';
-          els.fetchTxnsBtn.disabled = true;
-          els.downloadCsvBtn.disabled = true;
-          clearStatus();
-          detectBank();
-        }
+        if (tabs[0] && tabs[0].id === tabId) onTabChange();
       });
     }
   });
@@ -614,6 +634,7 @@
   // ============================================================
 
   log('Bank Extract v1.0.0 loaded');
+  applyTheme(PanelTheme.readCache());
   PanelStorage.loadTheme().then(applyTheme);
   showView('banks');
   detectBank();

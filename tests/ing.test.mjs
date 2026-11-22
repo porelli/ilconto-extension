@@ -171,7 +171,7 @@ test('ing-page prefers the live token from ing-globals', async () => {
   };
   const fs = await import('node:fs');
   const vm = await import('node:vm');
-  const context = { window: win, document: doc, URLSearchParams, fetch: async (path, opts) => { fetched.push(opts); return { status: 200, text: async () => '{}' }; } };
+  const context = { window: win, document: doc, URL, URLSearchParams, location: { origin: 'https://www.ing.com.au' }, fetch: async (path, opts) => { fetched.push(opts); return { status: 200, text: async () => '{}' }; } };
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(new URL('../content/ing-page.js', import.meta.url), 'utf8'), context);
   await listeners[0]({ source: win, data: { type: 'be-ing-request', callId: 'c1', kind: 'signed', path: '/api/x', body: '{}' } });
@@ -191,4 +191,93 @@ test('ing: export error page is never trusted as an empty account', async () => 
     assert.equal(status[SAVER], 'partial');
   }
   assert.ok(lg.lines.some(l => /error page/.test(l)));
+});
+
+// ing-page.js in a bare page-like context; run() executes the script (again).
+async function ingPage() {
+  const fs = await import('node:fs');
+  const vm = await import('node:vm');
+  const sent = [];
+  const listeners = [];
+  const fetched = [];
+  const win = {
+    addEventListener: (t, fn) => { if (t === 'message') listeners.push(fn); },
+    postMessage: (data) => sent.push(data),
+  };
+  const doc = {
+    querySelector: (sel) => ({
+      'ing-globals': { client: { token: 'LIVE' } },
+      'ing-key-store': { signMessage: () => 'sig' },
+    })[sel] || null,
+  };
+  const context = {
+    window: win, document: doc, URL, URLSearchParams, location: { origin: 'https://www.ing.com.au' },
+    fetch: async (url) => { fetched.push(String(url)); return { status: 200, text: async () => '{}' }; },
+  };
+  vm.createContext(context);
+  const src = fs.readFileSync(new URL('../content/ing-page.js', import.meta.url), 'utf8');
+  const run = () => vm.runInContext(src, context);
+  run();
+  const request = async (path, kind = 'signed') => {
+    const callId = 'c' + sent.length;
+    await listeners[0]({ source: win, data: { type: 'be-ing-request', callId, kind, path, body: '{}' } });
+    return sent.find(m => m.callId === callId);
+  };
+  return { request, fetched, sent, listeners, run };
+}
+
+test('ing-page rejects paths that leave /api/ or the ING origin', async () => {
+  const { request, fetched } = await ingPage();
+  const bad = ['/api/../securebanking/x', '/api/%2e%2e/securebanking/x', '/api/..\\securebanking', '//evil.example/api/x',
+    'https://evil.example/api/x', '/securebanking/api/x', '/apix', 42];
+  for (const p of bad) assert.equal((await request(p)).error, 'bad-path', String(p));
+  assert.deepEqual(fetched, []);
+});
+
+test('ing-page sends the request to the normalized same-origin URL', async () => {
+  const { request, fetched } = await ingPage();
+  assert.equal((await request('/api/a/./b/../c?x=1', 'form')).status, 200);
+  assert.equal((await request('/api/d', 'signed')).status, 200);
+  assert.deepEqual(fetched, ['https://www.ing.com.au/api/a/c?x=1', 'https://www.ing.com.au/api/d']);
+});
+
+test('ing-page re-announces readiness when injected again', async () => {
+  const { sent, listeners, run } = await ingPage();
+  run();
+  assert.equal(sent.filter(m => m.type === 'be-ing-page-ready').length, 2);
+  assert.equal(listeners.length, 1);
+});
+
+test('ing: page script that never signals ready fails fast and is fatal', async () => {
+  const env = loadBank(FILES, HOST);
+  const c = env.BE.banks.ing;
+  env.context.addEventListener = () => {};
+  env.context.removeEventListener = () => {};
+  env.context.postMessage = () => {};
+  c._readyTimeoutMs = 5;
+  const t0 = Date.now();
+  await assert.rejects(c.fetchAccounts(() => {}), (e) => e.message === "ING: couldn't reach the ING page. Reload the ING tab, then try again.");
+  await assert.rejects(c.fetchTransactions([{ id: EVERYDAY, name: 'x', balance: 1 }], () => {}, () => {}, {}), /couldn't reach the ING page/);
+  assert.ok(Date.now() - t0 < 2000);
+});
+
+test('ing: requests go out once the page script signals ready', async () => {
+  const env = loadBank(FILES, HOST);
+  const c = env.BE.banks.ing;
+  const ctx = env.context;
+  const ls = [];
+  const posted = [];
+  ctx.addEventListener = (t, fn) => { if (t === 'message') ls.push(fn); };
+  ctx.removeEventListener = (t, fn) => { const i = ls.indexOf(fn); if (i >= 0) ls.splice(i, 1); };
+  const win = (await import('node:vm')).runInContext('window', ctx); // the vm global proxy, as the script sees it
+  const dispatch = (data) => { for (const fn of [...ls]) fn({ source: win, data }); };
+  ctx.postMessage = (data) => {
+    posted.push(data);
+    if (data.type === 'be-ing-request') {
+      setTimeout(() => dispatch({ type: 'be-ing-response', callId: data.callId, status: 200, body: JSON.stringify({ Result: true, Response: { Categories: [] } }) }), 0);
+    }
+  };
+  ctx.document.head.appendChild = () => setTimeout(() => dispatch({ type: 'be-ing-page-ready' }), 0);
+  assert.deepEqual(plain(await c.fetchAccounts(() => {})), []);
+  assert.equal(posted.filter(m => m.type === 'be-ing-request').length, 1);
 });

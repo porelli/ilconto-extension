@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Bank Extract</title>
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="panel.css">
 </head>
 <body>
@@ -13,8 +14,8 @@
       <h2 id="be-title" title="Bank Extract v1.0.0">Bank Extract</h2>
     </div>
     <nav class="be-tabs" role="tablist">
-      <button class="be-tab" id="be-tab-banks" role="tab" type="button">Banks</button>
-      <button class="be-tab" id="be-tab-export" role="tab" type="button">Export</button>
+      <button class="be-tab" id="be-tab-banks" role="tab" type="button" aria-controls="be-view-banks">Banks</button>
+      <button class="be-tab" id="be-tab-export" role="tab" type="button" aria-controls="be-view-export">Export</button>
     </nav>
     <button class="be-icon-btn" id="be-theme" type="button" title="Theme: system" aria-label="Theme: system">◐</button>
     <div class="be-busy-bar" aria-hidden="true"></div>
@@ -22,7 +23,7 @@
 
   <main class="be-body">
     <!-- Bank directory -->
-    <section class="be-view" id="be-view-banks">
+    <section class="be-view" id="be-view-banks" role="tabpanel" aria-labelledby="be-tab-banks">
       <div class="be-search">
         <span class="be-search-icon" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
         <input type="search" id="be-bank-search" placeholder="Search banks…" autocomplete="off" aria-label="Search banks">
@@ -31,7 +32,7 @@
     </section>
 
     <!-- Export for the bank on the active tab -->
-    <section class="be-view" id="be-view-export" hidden>
+    <section class="be-view" id="be-view-export" role="tabpanel" aria-labelledby="be-tab-export" hidden>
       <div class="be-empty" id="be-export-empty" hidden>
         <p class="be-empty-title">No supported bank on this tab</p>
         <p>Open a bank from the directory, log in, and this panel picks it up.</p>
