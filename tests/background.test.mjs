@@ -10,7 +10,9 @@ function background() {
   const listeners = { message: [], connect: [] };
   const sent = [];
   const connected = [];
+  const sendHeaders = [];
   const chrome = {
+    webRequest: { onSendHeaders: { addListener: (fn, filter) => sendHeaders.push({ fn, filter }) } },
     runtime: {
       onMessage: { addListener: (fn) => listeners.message.push(fn) },
       onConnect: { addListener: (fn) => listeners.connect.push(fn) },
@@ -32,16 +34,25 @@ function background() {
   const context = { chrome, console, URL, setTimeout, clearTimeout };
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(new URL('../background/background.js', import.meta.url), 'utf8'), context);
-  const send = (message) => new Promise((resolve) => {
-    for (const fn of listeners.message) fn(message, {}, resolve);
+  const send = (message, sender = {}) => new Promise((resolve) => {
+    const t = setTimeout(() => resolve('no-response'), 200); // nothing answered
+    for (const fn of listeners.message) fn(message, sender, (v) => { clearTimeout(t); resolve(v); });
   });
+  // fire a captured request at every onSendHeaders listener whose filter matches
+  const request = (url, tabId, headers) => {
+    for (const { fn, filter } of sendHeaders) {
+      if (filter.urls.some(u => new RegExp('^' + u.replace(/[.]/g, '\\.').replace(/\*/g, '.*') + '$').test(url))) {
+        fn({ url, tabId, requestHeaders: Object.entries(headers).map(([name, value]) => ({ name, value })) });
+      }
+    }
+  };
   const connect = () => {
     const panel = { name: 'fetch-transactions', posted: [], postMessage(m) { this.posted.push(m); },
       onMessage: { addListener() {} }, onDisconnect: { addListener() {} }, disconnect() {} };
     for (const fn of listeners.connect) fn(panel);
     return panel;
   };
-  return { send, connect, sent, connected };
+  return { send, connect, sent, connected, request };
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -64,4 +75,14 @@ test('fetch port tells the panel which tab it is bound to', async () => {
   await tick();
   assert.equal(bg.connected[0].tabId, ACTIVE);
   assert.deepEqual(JSON.parse(JSON.stringify(panel.posted[0])), { type: 'tab', tabId: ACTIVE });
+});
+
+test('AustralianSuper API headers are captured per tab, auth headers only', async () => {
+  const bg = background();
+  bg.request('https://apis-v5.australiansuper.com/account/v1/accounts', 9, {
+    Authorization: 'Bearer abc', 'x-api-key': 'K', 'x-correlation-app': 'APP', 'x-correlation-id': 'one-off', Cookie: 'c=1', Accept: 'application/json',
+  });
+  const got = await bg.send({ action: 'get-aus-auth' }, { tab: { id: 9 } });
+  assert.deepEqual(JSON.parse(JSON.stringify(got.headers)), { Authorization: 'Bearer abc', 'x-api-key': 'K', 'x-correlation-app': 'APP' });
+  assert.equal(await bg.send({ action: 'get-aus-auth' }, { tab: { id: 10 } }), null);
 });

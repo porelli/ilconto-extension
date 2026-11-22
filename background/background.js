@@ -83,6 +83,32 @@ if (chrome.webRequest && chrome.webRequest.onSendHeaders) {
   );
 }
 
+// AustralianSuper: the portal calls apis-v5.australiansuper.com with a Bearer
+// token and API key that live only in the app's memory. Keep the headers of
+// its own requests (per tab, never logged) for the content script.
+const AUS_KEEP_HEADERS = /^(authorization|x-api-key|x-correlation-app)$/i;
+const ausAuth = {}; // tabId -> { headers, at }
+
+if (chrome.webRequest && chrome.webRequest.onSendHeaders) {
+  const isMv3 = chrome.runtime.getManifest().manifest_version >= 3;
+  chrome.webRequest.onSendHeaders.addListener(
+    (details) => {
+      if (details.tabId < 0 || !details.requestHeaders) return;
+      const auth = details.requestHeaders.find(h => h.name.toLowerCase() === 'authorization');
+      if (!auth || !/^bearer\s/i.test(auth.value || '')) return;
+      const headers = {};
+      for (const h of details.requestHeaders) if (AUS_KEEP_HEADERS.test(h.name)) headers[h.name] = h.value;
+      const entry = { headers, at: Date.now() };
+      ausAuth[details.tabId] = entry;
+      if (chrome.storage && chrome.storage.session) {
+        chrome.storage.session.set({ ['ausAuth_' + details.tabId]: entry }).catch(() => {});
+      }
+    },
+    { urls: ['https://apis-v5.australiansuper.com/*'] },
+    isMv3 ? ['requestHeaders', 'extraHeaders'] : ['requestHeaders']
+  );
+}
+
 if (chrome.webRequest && chrome.webRequest.onBeforeSendHeaders) {
   chrome.webRequest.onBeforeSendHeaders.addListener(
     (details) => {
@@ -160,12 +186,28 @@ if (chrome.tabs && chrome.tabs.onRemoved) {
   chrome.tabs.onRemoved.addListener((tabId) => {
     delete interceptedAuth[tabId];
     delete bmoAuth[tabId];
+    delete ausAuth[tabId];
+    if (chrome.storage && chrome.storage.session) chrome.storage.session.remove('ausAuth_' + tabId).catch(() => {});
     if (chrome.storage && chrome.storage.session) chrome.storage.session.remove('bmoAuth_' + tabId).catch(() => {});
   });
 }
 
 // One-shot message relay: side panel → content script → response
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  // AustralianSuper content script asking for the app's captured API headers
+  if (message.action === 'get-aus-auth' && sender.tab) {
+    const tabId = sender.tab.id;
+    if (ausAuth[tabId]) { sendResponse(ausAuth[tabId]); return; }
+    if (chrome.storage && chrome.storage.session) {
+      chrome.storage.session.get('ausAuth_' + tabId)
+        .then(v => sendResponse(v['ausAuth_' + tabId] || null))
+        .catch(() => sendResponse(null));
+      return true; // async
+    }
+    sendResponse(null);
+    return;
+  }
+
   // BMO content script asking for the app's captured session headers
   if (message.action === 'get-bmo-auth' && sender.tab) {
     const tabId = sender.tab.id;
