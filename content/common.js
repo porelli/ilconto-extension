@@ -18,6 +18,16 @@ globalThis.BankExtract = {
     'institution_name', 'source',
   ],
 
+  // Investment accounts (fund managers, brokers): IlConto's investment
+  // activities CSV. [header, record key]; a client opts in with
+  // csvFormat: 'investment'. Records keep `date` (ISO) and `account_id` for
+  // range filtering and status, written only as these columns.
+  INVESTMENT_CSV_COLUMNS: [
+    ['Date', 'date'], ['Type', 'type'], ['Symbol', 'symbol'], ['ISIN', 'isin'],
+    ['Name', 'name'], ['Quantity', 'quantity'], ['Price', 'price'], ['Amount', 'amount'],
+    ['Fee', 'fee'], ['Currency', 'currency'], ['External ID', 'externalId'], ['Account', 'account'],
+  ],
+
   banks: {},
 
   registerBank(id, client) {
@@ -355,7 +365,18 @@ globalThis.BankExtract = {
     return s;
   },
 
-  recordsToCsv(records) {
+  recordsToCsv(records, format) {
+    if (format === 'investment') {
+      const cols = this.INVESTMENT_CSV_COLUMNS;
+      const out = [cols.map(c => c[0]).join(',')];
+      for (const rec of records) {
+        out.push(cols.map(([, k]) => {
+          const v = rec[k] == null ? '' : rec[k];
+          return this.csvEscape(k === 'date' ? String(v).slice(0, 10) : v);
+        }).join(','));
+      }
+      return out.join('\n');
+    }
     const headers = this.CSV_HEADERS;
     const lines = [headers.join(',')];
     for (const rec of records) {
@@ -448,8 +469,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message.action === 'download-csv') {
     try {
-      const csv = BE.recordsToCsv(message.records);
-      const filename = `${message.bankId || 'bank'}_transactions_${message.filenameSuffix || BE.todayStr()}.csv`;
+      const client = BE.banks[message.bankId] || BE.banks[BE.detectBank()];
+      const format = client && client.csvFormat === 'investment' ? 'investment' : 'bank';
+      const csv = BE.recordsToCsv(message.records, format);
+      const kind = format === 'investment' ? 'investments' : 'transactions';
+      const filename = `${message.bankId || 'bank'}_${kind}_${message.filenameSuffix || BE.todayStr()}.csv`;
       BE.downloadCsv(csv, filename);
       sendResponse({ success: true, filename });
     } catch (e) {
