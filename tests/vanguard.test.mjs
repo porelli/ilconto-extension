@@ -223,3 +223,40 @@ test('vanguard: no cash mirrors of activities, balance on the remaining cash row
   // only the deposit remains; it carries the day's closing cash (after that day's buy)
   assert.deepEqual(plain(records.map(r => [day(r.date), r.activity_type, r.amount, r.balance])), [['2020-11-24', 'cash_deposit', '1000.00', '400.00']]);
 });
+
+test('vanguard: a buy paid straight into the fund gets a funding cash_deposit', async () => {
+  // LEGACY bought before it had a cash account: no cash settlement for that buy
+  const cash = { ...CASH, 222: [[9, '2020-10-27', 'DEPOSIT', 100, 100], [10, '2020-10-29', 'BUY', -100, 0]] };
+  const orders = { ...ORDERS, 222: [
+    [30, '2020-01-24', 'MANAGED_FUND_TRANSACTION', 400, 800, 'VAN0002AU', 'Vanguard Balanced Index Fund'],
+    [31, '2020-10-27', 'MANAGED_FUND_TRANSACTION', 50, 100, 'VAN0002AU', 'Vanguard Balanced Index Fund'], // settles 2 days later
+    [32, '2020-12-01', 'DIFFERENT_OWNER', -450, 900, 'VAN0002AU', 'Vanguard Balanced Index Fund'],
+  ] };
+  const { c } = vanguard({ cash, orders });
+  const accts = await c.fetchAccounts(() => {});
+  const { records, status } = await c.fetchTransactions([accts[1]], () => {}, () => {}, {});
+  assert.equal(status[222], 'complete');
+  const funding = records.filter(r => r.canonical_id.endsWith('_cash') && !r.canonical_id.includes('_cash_'));
+  assert.deepEqual(plain(funding.map(r => [day(r.date), r.activity_type, r.amount, r.canonical_id, r.security_name])), [['2020-01-24', 'cash_deposit', '800.00', 'vg_222_30_cash', '']]);
+  // cash nets to the ledger's closing (0): deposits + funding − buys' own cash
+  const net = records.filter(r => r.activity_type !== 'holding' && !/^transfer_/.test(r.activity_type)).reduce((t, r) => t + Math.round(Number(r.amount) * 100), 0);
+  assert.equal(net, 0);
+});
+
+test('vanguard: a settlement delayed by holidays does not shift later matches', async () => {
+  // weekly $24 buys; the Christmas one settles 7 days later; later ones on the day
+  const buys = [['2021-12-17', 30], ['2021-12-27', 31], ['2022-01-03', 32], ['2022-01-10', 33]];
+  const cash = { ...CASH, 222: [
+    [1, '2021-12-01', 'DEPOSIT', 96, 96],
+    [2, '2021-12-24', 'BUY', -24, 72],
+    [3, '2021-12-27', 'BUY', -24, 48],
+    [4, '2022-01-03', 'BUY', -24, 24],
+    [5, '2022-01-10', 'BUY', -24, 0],
+  ] };
+  const orders = { ...ORDERS, 222: buys.map(([d, id]) => [id, d, 'MANAGED_FUND_TRANSACTION', 10, 24, 'VAN0002AU', 'Vanguard Balanced Index Fund']) };
+  const portfolio = { ...PORTFOLIO, 222: { holdings: { 1: { ...PORTFOLIO[111].holdings[5079], quantity: 40 } } } };
+  const { c } = vanguard({ cash, orders, portfolio });
+  const accts = await c.fetchAccounts(() => {});
+  const { records } = await c.fetchTransactions([accts[1]], () => {}, () => {}, {});
+  assert.equal(records.filter(r => r.memo === 'Paid directly into the fund').length, 0);
+});

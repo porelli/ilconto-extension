@@ -175,6 +175,32 @@
         names.set(symbol, o.productName || symbol);
         return { ...base, symbol, security_name: o.productName || symbol, date: BE.normalizeDate(day(o.transactionDate)), balance: '', currency: (o.value && o.value.currency) || 'AUD', quantity: qty.toFixed(4), price: qty ? (value / 100 / qty).toFixed(4) : '', ...extra(value) };
       };
+      // Buys paid straight into a fund (e.g. before the account had a cash
+      // account) have no settlement in the cash ledger. Il Conto books every
+      // buy's cash, so such a buy gets a funding cash_deposit of its amount.
+      // Pair buys and settlements of the same amount in date order (first with
+      // first): settlement lags vary (holidays), and nearest-date matching
+      // lets one late settlement shift every later match.
+      const dayNum = (ymd) => Date.parse(ymd + 'T00:00:00Z') / 864e5;
+      const byAmount = (list, key) => {
+        const m = new Map();
+        for (const x of list) { const k = key(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); }
+        return m;
+      };
+      const buyOrders = orders.filter(o => String(o.productTransactionType).toUpperCase() === 'MANAGED_FUND_TRANSACTION' && (Number(o.quantity) || 0) >= 0);
+      const settledBuys = new Set();
+      const sets = byAmount(cash.filter(t => /^BUY$/i.test(String(t.cashTransactionType))), t => Math.abs(cents(t.amount)));
+      for (const [v, bs] of byAmount(buyOrders, o => Math.abs(cents(o.value && o.value.value)))) {
+        const ss = sets.get(v) || [];
+        let i = 0, j = 0;
+        while (i < bs.length && j < ss.length) {
+          const gap = dayNum(day(ss[j].transactionDate)) - dayNum(day(bs[i].transactionDate));
+          if (Math.abs(gap) <= 15) { settledBuys.add(bs[i]); i++; j++; }
+          else if (gap < -15) j++; // a settlement with no buy near it
+          else i++;                // a buy with no settlement: paid straight into the fund
+        }
+      }
+      let funded = 0;
       for (const o of orders) {
         const symbol = apirOf(o.apir || o.ticker);
         const qty = Number(o.quantity) || 0;
@@ -185,6 +211,13 @@
           records.push(fund(o, v => qty >= 0
             ? { canonical_id: id, activity_type: 'buy', amount: money(-v) }
             : { canonical_id: id, activity_type: 'sell', amount: money(v) }));
+          const v = Math.abs(cents(o.value && o.value.value));
+          if (qty >= 0 && !settledBuys.has(o)) {
+            funded++;
+            records.push({ ...base, canonical_id: `${id}_cash`, date: BE.normalizeDate(day(o.transactionDate)), activity_type: 'cash_deposit',
+              security_name: '', quantity: '', price: '', amount: money(v), balance: '', currency: (o.value && o.value.currency) || 'AUD',
+              memo: 'Paid directly into the fund' });
+          }
         } else if (ptt === 'DRP') {
           // a reinvested distribution: the income and the units it bought; no cash moves
           records.push(fund(o, v => ({ canonical_id: `${id}_dist`, activity_type: 'distribution', amount: money(v), quantity: '', price: '' })));
@@ -226,6 +259,7 @@
           }
         }
       }
+      if (funded) log(`Vanguard: ${acct.name}: ${funded} buy(s) paid directly into a fund (no cash account settlement); added as deposits`);
       log(`Vanguard: ${acct.name}: ${cash.length} cash rows, ${orders.length} fund transactions`);
       return { records, partial };
     },
