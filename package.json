@@ -1,0 +1,14 @@
+{
+  "name": "ilconto-extension",
+  "version": "1.0.0",
+  "description": "Il Conto browser extension: export your banks, investments and receipts to Il Conto",
+  "license": "AGPL-3.0-or-later",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\"",
+    "build": "bash scripts/build.sh"
+  }
+}

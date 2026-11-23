@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Bank Transaction Extractor",
+  "name": "Il Conto",
   "version": "1.0.0",
-  "description": "Extract transactions from Canadian bank websites and export as CSV",
+  "description": "Il Conto browser extension: export your banks, investments and receipts to Il Conto",
   "permissions": [
     "sidePanel",
     "activeTab",
@@ -56,7 +56,7 @@
     "default_path": "sidepanel/panel.html"
   },
   "action": {
-    "default_title": "Bank Extract"
+    "default_title": "Il Conto extension"
   },
   "content_scripts": [
     {

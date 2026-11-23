@@ -1,4 +1,5 @@
 // Side panel — UI logic + messaging to background/content script
+// SPDX-License-Identifier: AGPL-3.0-or-later
 'use strict';
 
 (function () {
@@ -191,7 +192,7 @@
     els.fetchAccountsBtn.disabled = true;
     els.fetchTxnsBtn.disabled = true;
     els.downloadCsvBtn.disabled = true;
-    els.title.textContent = 'Bank Extract';
+    els.title.textContent = 'Il Conto extension';
     els.exportEmpty.hidden = false;
     els.exportMain.hidden = true;
   }
@@ -639,7 +640,7 @@
   // Init
   // ============================================================
 
-  log('Bank Extract v1.0.0 loaded');
+  log('Il Conto extension v1.0.0 loaded');
   applyTheme(PanelTheme.readCache());
   PanelStorage.loadTheme().then(applyTheme);
   showView('banks');

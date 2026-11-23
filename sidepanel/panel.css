@@ -1,4 +1,5 @@
-/* Bank Extract side panel — light / dark ("soft" cards style).
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Il Conto extension side panel — light / dark ("soft" cards style).
    One dark palette, selected by <html data-theme="dark">. theme.js always
    sets data-theme to the resolved theme ("system" follows
    prefers-color-scheme via matchMedia), so there is no media-query copy. */
@@ -92,7 +93,7 @@ button:disabled { cursor: not-allowed; }
 .be-brand { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
 .be-logo {
   width: 24px; height: 24px; border-radius: 7px; flex: none;
-  background: linear-gradient(135deg, #3b82f6, #6366f1);
+  background: url(../icons/icon.svg) center / contain no-repeat;
 }
 .be-header h2 {
   font-size: 14px; font-weight: 650;
