@@ -420,6 +420,7 @@ globalThis.BankExtract = {
     if (host === 'my.canadalife.com') return 'canadalife';
     if (host === 'www.vanguard.com.au') return 'vanguard';
     if (host === 'portal.australiansuper.com') return 'australiansuper';
+    if (host === 'atwork.morganstanley.com') return 'morganstanley';
     if (host.includes('bmo.com')) return 'bmo';
     if (host.includes('tangerine.ca')) return 'tangerine';
     if (host.includes('ctfs.com')) return 'ctfs';
