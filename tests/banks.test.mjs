@@ -8,7 +8,7 @@ const names = (groups) => plain(groups.map(g => [g.country.code, g.banks.map(b =
 
 test('registry has every supported bank id', () => {
   const ids = Banks().LIST.filter(b => b.status === 'supported').map(b => b.id).sort();
-  assert.deepEqual(plain(ids), ['australiansuper', 'bmo', 'canadalife', 'commbank', 'ctfs', 'fidelity', 'ing', 'morganstanley', 'tangerine', 'td', 'td_webbroker', 'ubank', 'vanguard', 'wealthsimple']);
+  assert.deepEqual(plain(ids), ['australiansuper', 'bmo', 'canadalife', 'commbank', 'costco', 'ctfs', 'fidelity', 'ing', 'loblaw', 'morganstanley', 'tangerine', 'td', 'td_webbroker', 'ubank', 'vanguard', 'wealthsimple']);
   for (const b of Banks().LIST) assert.match(b.url, /^https:\/\//);
 });
 
@@ -64,4 +64,21 @@ test('meta line: unsupported banks say Coming soon, supported ones their last ex
 
 test('logFilename formats local date and time', () => {
   assert.equal(Banks().logFilename(new Date(2026, 10, 21, 9, 5, 7)), 'bank-extract-log-2026-11-21_090507.txt');
+});
+
+test('stores are searchable by "receipts" and their banner names', () => {
+  const B = Banks();
+  assert.deepEqual(names(B.group(B.LIST, 'no frills')), [['CA', ['loblaw']]]);
+  assert.deepEqual(names(B.group(B.LIST, 'receipts')), [['CA', ['costco', 'loblaw']]]);
+});
+
+test('sections split banks from supermarkets, each grouped by country', () => {
+  const B = Banks();
+  const s = B.sections(B.LIST, '');
+  assert.deepEqual(plain(s.map(x => [x.kind, x.title])), [['bank', 'Banks & investments'], ['store', 'Supermarkets']]);
+  assert.deepEqual(names(s[1].groups), [['CA', ['costco', 'loblaw']]]);
+  assert.ok(!s[0].groups.some(g => g.banks.some(b => ['costco', 'loblaw'].includes(b.id))));
+  assert.deepEqual(plain(B.sections(B.LIST, 'supermarket').map(x => x.kind)), ['store']);
+  assert.deepEqual(plain(B.sections(B.LIST, 'tangerine').map(x => x.kind)), ['bank']);
+  assert.deepEqual(plain(B.sections(B.LIST, 'zzz')), []);
 });

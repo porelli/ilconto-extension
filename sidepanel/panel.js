@@ -225,26 +225,32 @@
     const items = await PanelStorage.loadAll();
     const last = Banks.summarize(items);
     const today = new Date().toLocaleDateString('en-CA');
-    const groups = Banks.group(Banks.LIST, els.bankSearch.value);
+    const sections = Banks.sections(Banks.LIST, els.bankSearch.value);
     els.bankGroups.innerHTML = '';
-    if (!groups.length) {
+    if (!sections.length) {
       const none = document.createElement('div');
       none.className = 'be-no-match';
-      none.textContent = 'No banks match';
+      none.textContent = 'Nothing matches';
       els.bankGroups.appendChild(none);
       return;
     }
-    for (const g of groups) {
-      const head = document.createElement('div');
-      head.className = 'be-country';
-      const label = document.createElement('span');
-      label.textContent = `${g.country.flag} ${g.country.name}`;
-      const count = document.createElement('span');
-      count.className = 'be-country-count';
-      count.textContent = String(g.banks.length);
-      head.append(label, count);
-      els.bankGroups.appendChild(head);
-      for (const b of g.banks) els.bankGroups.appendChild(bankCard(b, last[b.id], today));
+    for (const sec of sections) {
+      const title = document.createElement('div');
+      title.className = 'be-section';
+      title.textContent = sec.title;
+      els.bankGroups.appendChild(title);
+      for (const g of sec.groups) {
+        const head = document.createElement('div');
+        head.className = 'be-country';
+        const label = document.createElement('span');
+        label.textContent = `${g.country.flag} ${g.country.name}`;
+        const count = document.createElement('span');
+        count.className = 'be-country-count';
+        count.textContent = String(g.banks.length);
+        head.append(label, count);
+        els.bankGroups.appendChild(head);
+        for (const b of g.banks) els.bankGroups.appendChild(bankCard(b, last[b.id], today));
+      }
     }
   }
 
