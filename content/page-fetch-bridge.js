@@ -11,7 +11,8 @@
 //     other frame or window can make it fetch;
 //   - https URLs on the hosts the page's adapter declares, passed by the
 //     content script in the script element's data-hosts attribute;
-// and replies only to this page's own origin, never to '*'.
+// it never follows a redirect (one could lead to an undeclared host), and it
+// replies only to this page's own origin, never to '*'.
 (function () {
   'use strict';
   var script = document.currentScript;
@@ -51,7 +52,12 @@
         credentials: opts.credentials || 'include',
         headers: opts.headers || {},
         body: opts.body || undefined,
+        redirect: 'manual',
       });
+      if (resp.type === 'opaqueredirect') {
+        refuse(callId, 'Refused: ' + new URL(event.data.url, origin).host + ' answered with a redirect, which is not followed');
+        return;
+      }
       var body = await resp.text();
       reply({ type: 'be-fetch-response', callId: callId, ok: resp.ok, status: resp.status, body: body });
     } catch (e) {

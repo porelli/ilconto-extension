@@ -83,6 +83,16 @@ globalThis.BankExtract = {
     return [];
   },
 
+  // Page fetches never follow a redirect: the URL is checked against the
+  // declared hosts once, and a redirect could lead anywhere. A redirect
+  // answers as an 'opaqueredirect' response, which is refused.
+  refuseRedirect(resp, fullUrl) {
+    if (resp.type === 'opaqueredirect') {
+      throw new Error(`Refused: ${new URL(fullUrl).host} answered with a redirect, which is not followed`);
+    }
+    return resp;
+  },
+
   // Throws unless the URL is https on one of the page's declared hosts.
   assertDeclared(fullUrl) {
     const url = new URL(fullUrl);
@@ -219,9 +229,10 @@ globalThis.BankExtract = {
         credentials: options?.credentials || 'include',
         headers: options?.headers || {},
         body: options?.body || undefined,
+        redirect: 'manual',
       });
       const pageOpts = window.wrappedJSObject.JSON.parse(optsJson);
-      const resp = await window.wrappedJSObject.fetch(fullUrl, pageOpts);
+      const resp = this.refuseRedirect(await window.wrappedJSObject.fetch(fullUrl, pageOpts), fullUrl);
       const ok = resp.ok;
       const status = resp.status;
       const bodyText = String(await resp.text());
@@ -234,7 +245,7 @@ globalThis.BankExtract = {
     }
 
     // Strategy 3: Chrome regular fetch (host permissions grant cookie access)
-    return fetch(fullUrl, options);
+    return this.refuseRedirect(await fetch(fullUrl, { ...options, redirect: 'manual' }), fullUrl);
   },
 
   // Fetch via background script proxy. The background reads cookies via

@@ -11,7 +11,8 @@ const COMMON = read('content/common.js');
 const MANIFESTS = ['manifest.json', 'manifest-chrome.json'];
 
 // common.js in a page on `hostname`, with a DOM just big enough for the bridge.
-function page(hostname = 'www.costco.ca') {
+// `fetch` and `wrappedJSObject` stand in for strategies 3 and 2.
+function page(hostname = 'www.costco.ca', { fetch, wrappedJSObject } = {}) {
   const listeners = new Set();
   const posted = [];
   const injected = [];
@@ -22,6 +23,7 @@ function page(hostname = 'www.costco.ca') {
     removeEventListener: (type, fn) => listeners.delete(fn),
     // postMessage clones, as the browser does (and out of the vm realm).
     postMessage: (message, targetOrigin) => posted.push(structuredClone({ message, targetOrigin })),
+    wrappedJSObject,
   };
   const element = () => {
     const attrs = {};
@@ -33,7 +35,7 @@ function page(hostname = 'www.costco.ca') {
     URL,
     setTimeout,
     clearTimeout,
-    fetch: () => { throw new Error('no network in tests'); },
+    fetch: fetch || (() => { throw new Error('no network in tests'); }),
     document: { createElement: element, head: { appendChild: (el) => injected.push(el) } },
     chrome: {
       runtime: {
@@ -116,4 +118,47 @@ test('pageFetch posts to the page origin and ignores answers from other frames',
   p.deliver(answer('{"real":true}'));
   const resp = await pending;
   assert.equal(await resp.text(), '{"real":true}');
+});
+
+// A page whose bridge is unavailable (CSP blocked it), so pageFetch falls back.
+function withoutBridge(p) {
+  p.BE._bridgeReadyPromise = Promise.resolve();
+  p.BE._bridgeAvailable = false;
+  return p;
+}
+
+// A stub fetch: a redirect (redirect: 'manual') answers as an opaque response.
+function stubFetch(calls) {
+  return async (url, opts) => {
+    calls.push({ url, opts: { ...opts } });
+    if (url.includes('/redirects')) return { type: 'opaqueredirect', ok: false, status: 0, text: async () => '' };
+    return { type: 'basic', ok: true, status: 200, text: async () => 'synthetic body' };
+  };
+}
+
+const REDIRECT = /^Error: Refused: www\.costco\.ca answered with a redirect, which is not followed$/;
+
+test('the Firefox wrappedJSObject fetch follows no redirect, and refuses one', async () => {
+  const calls = [];
+  const wrapped = { fetch: stubFetch(calls), JSON };
+  const p = withoutBridge(page('www.costco.ca', { wrappedJSObject: wrapped }));
+  const resp = await p.BE.pageFetch('/orders');
+  assert.equal(await resp.text(), 'synthetic body');
+  await assert.rejects(p.BE.pageFetch('/redirects'), REDIRECT);
+  assert.deepEqual(calls.map((c) => [c.url, c.opts.redirect]), [
+    ['https://www.costco.ca/orders', 'manual'],
+    ['https://www.costco.ca/redirects', 'manual'],
+  ]);
+});
+
+test('the plain fetch follows no redirect, even when asked to, and refuses one', async () => {
+  const calls = [];
+  const p = withoutBridge(page('www.costco.ca', { fetch: stubFetch(calls) }));
+  const resp = await p.BE.pageFetch('/orders', { method: 'POST', redirect: 'follow' });
+  assert.equal(await resp.text(), 'synthetic body');
+  await assert.rejects(p.BE.pageFetch('/redirects', { redirect: 'follow' }), REDIRECT);
+  assert.deepEqual(calls.map((c) => [c.url, c.opts.method, c.opts.redirect]), [
+    ['https://www.costco.ca/orders', 'POST', 'manual'],
+    ['https://www.costco.ca/redirects', undefined, 'manual'],
+  ]);
 });

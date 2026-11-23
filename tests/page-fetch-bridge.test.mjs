@@ -26,7 +26,9 @@ function page({ hosts = 'www.costco.ca ecom-api.costco.com', withScript = true }
     fetch: async (url, opts) => {
       fetched.push({ url, opts });
       if (url.includes('/fails')) throw new Error('Failed to fetch');
-      return { ok: true, status: 200, text: async () => 'synthetic body' };
+      // With redirect: 'manual', a redirect answers as an opaque response.
+      if (url.includes('/redirects')) return { type: 'opaqueredirect', ok: false, status: 0, text: async () => '' };
+      return { type: 'basic', ok: true, status: 200, text: async () => 'synthetic body' };
     },
   };
   vm.createContext(context);
@@ -52,6 +54,7 @@ test('fetches a declared host and replies to the page origin, not *', async () =
   assert.equal(p.fetched[0].url, 'https://ecom-api.costco.com/orders/graphql');
   assert.equal(p.fetched[0].opts.method, 'POST');
   assert.equal(p.fetched[0].opts.credentials, 'include');
+  assert.equal(p.fetched[0].opts.redirect, 'manual');
   assert.deepEqual(p.replies(), [{
     message: { type: 'be-fetch-response', callId: 'c1', ok: true, status: 200, body: 'synthetic body' },
     targetOrigin: PAGE,
@@ -69,6 +72,20 @@ test('a failed fetch replies with the error, to the page origin', async () => {
   await p.deliver(p.request('https://www.costco.ca/fails'));
   assert.equal(p.replies()[0].message.error, 'Failed to fetch');
   assert.equal(p.replies()[0].targetOrigin, PAGE);
+});
+
+test('refuses a redirect, which could lead to an undeclared host, without reading it', async () => {
+  const p = page();
+  await p.deliver(p.request('https://www.costco.ca/redirects'));
+  assert.equal(p.fetched.length, 1);
+  assert.equal(p.fetched[0].opts.redirect, 'manual');
+  assert.deepEqual(p.replies(), [{
+    message: {
+      type: 'be-fetch-response', callId: 'c1', ok: false, status: 0, body: '',
+      error: 'Refused: www.costco.ca answered with a redirect, which is not followed',
+    },
+    targetOrigin: PAGE,
+  }]);
 });
 
 test('refuses a message from another window or frame, without replying', async () => {
