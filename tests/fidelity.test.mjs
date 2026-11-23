@@ -1,0 +1,174 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { loadBank } from './helpers/load-bank.mjs';
+
+const FILES = ['content/common.js', 'content/fidelity.js'];
+const HOST = { hostname: 'netbenefitsww.fidelity.com', pathname: '/mybenefitsww/spsnav/navigation/PlanSummary' };
+const plain = (v) => JSON.parse(JSON.stringify(v));
+const day = (s) => String(s).slice(0, 10);
+const CLIENT = '123456789';
+const ACCT = 'Z12345678';
+
+// activity rows: [date, type, symbol, quantity, netAmount, price, fee]
+const ACTIVITY = [
+  ['2022-11-10', 'DIVIDEND RECEIVED', 'FDRXX', 0, 1.20],
+  ['2022-11-10', 'NON-RESIDENT TAX DIVIDEND RECEIVED', 'FDRXX', 0, -0.36],
+  ['2022-11-10', 'ADJ NON-RESIDENT TAX KKR WITH-HOLDING PR', 'FDRXX', 0, 0.06],
+  ['2022-11-10', 'REINVESTMENT REINVEST @ $1.000', 'FDRXX', 0.9, -0.9, 1],
+  ['2022-11-22', 'YOU BOUGHT RSU1234', 'AMZN', 20, 0],
+  ['2022-11-22', 'YOU SOLD VSP12345', 'AMZN', -10, 940, 95, 2.5],
+  ['2022-11-22', 'JOURNALED RSU Local 1 Tax', null, 0, -700],
+  ['2022-11-22', 'JOURNALED RSU CA Federal Tax', null, 0, -200],
+  ['2023-02-01', 'WIRE TRANS FROM BANK WR123', null, 0, 500],
+  ['2023-05-23', 'YOU BOUGHT RSU1234 AS OF 05-22-23', 'AMZN', 8, 0],
+  ['2023-06-01', 'TRANSFERRED FROM FDRXX TO FYIXX', 'FDRXX', -0.9, 0],
+  ['2023-06-01', 'TRANSFERRED TO FYIXX IS LIQUID', 'FYIXX', 0.9, 0],
+  ['2023-06-01', 'EXCHANGED TO FYIXX', 'FYIXX', 0, 0],
+  ['2024-03-01', 'YOU SOLD AGENCY CROSS EXEC ON MULT EXCHG', 'AMZN', -5, 899, 180, 1],
+  ['2024-03-02', 'DIVIDEND RECEIVED', 'FYIXX', 0, 0.5],
+  ['2024-03-02', 'ADJ NON-RESIDENT TAX KKR WITH-HOLDING PR', 'FDRXX', 0, 0.02],
+];
+// RSU history (vest economics): [date, grantId, distributionId, originalQuantity, netQuantity, fmv]
+const RSU = [['2022-11-22', 'RS7000001', 'D-2022-11', 20, 10, 94]];
+const POS = { AMZN: { q: 13, price: 200, value: 2600, cost: 2080 }, FYIXX: { q: 0.9, price: 1, value: 0.9 } };
+const CORE = 1500;
+
+const GRANTS = [{
+  grantId: 'RSU_AMZNU_RS7000001_04_01_2022_RSU_1', employerGrantId: 'RS7000001', originalGrantId: 'opaque', grantType: 'RSU', grantDate: '2022-04-01T00:00:00', grantPrice: 0,
+  distributions: [
+    { distributionId: 'D-2022-05', vestingDate: '2022-05-21T00:00:00', vestingQuantity: 5, status: 'DISTRIBUTED', marketValue: 900 }, // vested at MS before the move
+    { distributionId: 'D-2022-11', vestingDate: '2022-11-21T00:00:00', vestingQuantity: 20, status: 'DISTRIBUTED', marketValue: 3600 },
+    { distributionId: 'D-2023-05', vestingDate: '2023-05-21T00:00:00', vestingQuantity: 8, status: 'DISTRIBUTED', marketValue: 1500 },
+    { distributionId: 'D-2027-02', vestingDate: '2027-02-15T00:00:00', vestingQuantity: 12, status: 'PENDING', marketValue: 2400 },
+  ],
+}];
+
+function fidelity(over = {}) {
+  const activity = over.activity || ACTIVITY;
+  const responses = (url, opts) => {
+    const u = new URL(url, 'https://netbenefitsww.fidelity.com');
+    if (over.expired) return { status: 200, body: '<!DOCTYPE html><html>Log In to Fidelity NetBenefits</html>' };
+    const p = u.pathname;
+    if (p === `/mybenefitsww/spsplanservices/stockplans/relationships/clients/${CLIENT}/grant-summary`) return { body: { accounts: [{ accountNumber: ACCT }], fvaPlanIdTypes: [{ planIds: ['AMZNU'], planType: 'RSU' }], participantType: 'OUS', stockQuote: { symbol: 'AMZN', price: 200 } } };
+    if (p === `/mybenefitsww/spsplanservices/stockplans/relationships/clients/${CLIENT}/plans`) {
+      const b = JSON.parse(opts.body);
+      if (b.userDetails.brokerageAccount.authorizedAccount !== false) return { body: { errors: [{ code: 'F-NBSPS' }] } };
+      return { body: { plans: [{ grants: over.grants || GRANTS }] } };
+    }
+    if (p === '/mybenefitsww/spshistoryservices/activities/transactions') {
+      const f = u.searchParams.get('fromDate'), t = u.searchParams.get('toDate');
+      return { body: { transactionList: activity.filter(r => r[0] >= f && r[0] <= t).map(([d, type, sym, q, net, price, fee]) => ({ transactionDate: d + 'T05:00:00Z', transactionType: type, description: type, symbol: sym ? { symbol: sym } : null, quantity: String(q), netAmount: net, currency: 'USD', transactionDetail: { pricePerShare: price == null ? null : String(price), fees: fee == null ? null : String(fee) } })) } };
+    }
+    if (p === '/mybenefitsww/stockplans/api/txntoken') return { body: { txnTokenValue: 'TOK', success: true } };
+    if (p === `/mybenefitsww/stockplans/api/account/${ACCT}/transactions/view`) {
+      if ((opts.headers || {}).txntoken !== 'TOK') return { body: { data: { description: 'error' } } };
+      const f = u.searchParams.get('fromDate'), t = u.searchParams.get('toDate');
+      const rows = RSU.filter(r => (!f || r[0] >= f) && (!t || r[0] <= t));
+      return { body: { data: { transactions: rows.map(([d, g, dist, orig, net, fmv]) => ({ transactionDate: Date.parse(d + 'T05:00:00Z') / 1000, transactionType: 'AWDDST', grantId: g, distributionId: dist, originalQuantity: orig, netQuantity: net, fmvPrice: String(fmv) })) } } };
+    }
+    if (p === '/mybenefitsww/spsaccounts/api/position') return { body: { position: Object.entries(over.pos || POS).map(([sym, v]) => ({ symbolValue: sym, secDesc: sym === 'AMZN' ? 'AMAZON.COM INC' : 'FID TREASURY ONLY MMKT FUND', quantity: String(v.q), assetPositionBalance: { closingPrice: { value: v.price }, closingMktValue: { value: v.value }, totalCostBasis: { value: v.cost || 0 } } })) } };
+    if (p === '/mybenefitsww/spsaccounts/api/account-balance') return { body: { accountNumber: ACCT, assetCurrencyBalance: { currency: 'USD', coreBalance: { value: over.core ?? CORE } } } };
+    return { status: 404, body: {} };
+  };
+  const env = loadBank(FILES, { ...HOST, responses });
+  env.context.document.documentElement = { outerHTML: `<a href="/x?client=${CLIENT}">` };
+  return { c: env.BE.banks.fidelity, BE: env.BE, calls: env.calls };
+}
+const collect = () => { const lines = []; const fn = (m) => lines.push(m); fn.lines = lines; return fn; };
+const inv = (records) => records.filter(r => r._file !== 'grants');
+const grants = (records) => records.filter(r => r._file === 'grants');
+const run = async (over, ranges = {}) => { const f = fidelity(over); const accts = await f.c.fetchAccounts(() => {}); const lg = collect(); const res = await f.c.fetchTransactions(accts, lg, () => {}, ranges); return { ...res, lg, f }; };
+
+test('detectBank returns fidelity', () => {
+  assert.equal(loadBank(FILES, HOST).BE.detectBank(), 'fidelity');
+});
+
+test('fidelity: account from grant-summary', async () => {
+  const { c } = fidelity();
+  assert.equal(c.csvFormat, 'investment');
+  assert.deepEqual(plain((await c.fetchAccounts(() => {})).map(a => [a.id, a.exportKey, a.name, a.currency])), [[ACCT, ACCT, 'Fidelity Stock Plan …5678', 'USD']]);
+});
+
+test('fidelity: vests are transfer_in at FMV with their tranche; unmatched vests say so', async () => {
+  const { records } = await run();
+  const vests = inv(records).filter(r => r.activity_type === 'transfer_in');
+  assert.deepEqual(plain(vests.map(r => [day(r.date), r.symbol, r.quantity, r.price, r.amount, r.tranche_id])), [
+    ['2022-11-22', 'AMZN', '20.0000', '94.0000', '1880.00', 'D-2022-11'],
+    ['2023-05-23', 'AMZN', '8.0000', '', '', ''],
+  ]);
+  assert.match(vests[0].memo, /RSU vest, grant RS7000001/);
+  assert.match(vests[1].memo, /FMV not available/);
+});
+
+test('fidelity: sell to cover, tax journals, sales and the wire', async () => {
+  const { records } = await run();
+  const rows = inv(records).filter(r => !['transfer_in', 'holding'].includes(r.activity_type) && !/X{2}$/.test(r.symbol));
+  const pick = (t) => rows.filter(r => r.activity_type === t).map(r => [day(r.date), r.symbol, r.quantity, r.price, r.fee, r.amount, r.memo]);
+  assert.deepEqual(plain(pick('sell').filter(r => r[1] === 'AMZN')), [
+    ['2022-11-22', 'AMZN', '10.0000', '95.0000', '2.50', '940.00', 'sold at vest to cover tax'],
+    ['2024-03-01', 'AMZN', '5.0000', '180.0000', '1.00', '899.00', ''],
+  ]);
+  assert.deepEqual(plain(pick('cash_withdrawal')), [
+    ['2022-11-22', '', '', '', '', '-700.00', 'tax withheld at vest (local)'],
+    ['2022-11-22', '', '', '', '', '-200.00', 'tax withheld at vest (CA federal)'],
+  ]);
+  assert.deepEqual(plain(pick('cash_deposit').map(r => [r[0], r[5]])), [['2023-02-01', '500.00']]);
+});
+
+test('fidelity: money-market dividends fold the US withholding; switch is sell + buy', async () => {
+  const { records } = await run();
+  const mm = inv(records).filter(r => /^(FDRXX|FYIXX)$/.test(r.symbol) && r.activity_type !== 'holding');
+  assert.deepEqual(plain(mm.map(r => [day(r.date), r.activity_type, r.symbol, r.quantity, r.price, r.amount, r.withholding])), [
+    ['2022-11-10', 'dividend', 'FDRXX', '', '', '0.90', '0.30'],
+    ['2022-11-10', 'buy', 'FDRXX', '0.9000', '1.0000', '-0.90', ''],
+    ['2023-06-01', 'sell', 'FDRXX', '0.9000', '1.0000', '0.90', ''],
+    ['2023-06-01', 'buy', 'FYIXX', '0.9000', '1.0000', '-0.90', ''],
+    ['2024-03-02', 'dividend', 'FYIXX', '', '', '0.50', ''],
+  ]);
+  // an adjustment with no dividend on that date and fund is a cash refund
+  const refund = inv(records).filter(r => r.activity_type === 'cash_tax_refund');
+  assert.deepEqual(plain(refund.map(r => [day(r.date), r.amount, r.memo])), [['2024-03-02', '0.02', 'US withholding adjustment']]);
+});
+
+test('fidelity: holdings, units check and the core cash balance on the last cash row', async () => {
+  const { records, status, lg, f } = await run();
+  const h = inv(records).filter(r => r.activity_type === 'holding');
+  assert.deepEqual(plain(h.map(r => [r.symbol, r.quantity, r.price, r.amount])).sort(), [['AMZN', '13.0000', '200.0000', '2600.00'], ['FDRXX', '0.0000', '', '0.00'], ['FYIXX', '0.9000', '1.0000', '0.90']]);
+  const cashRows = inv(records).filter(r => r.activity_type.startsWith('cash_'));
+  assert.equal(cashRows[cashRows.length - 1].balance, '1500.00');
+  assert.ok(cashRows.slice(0, -1).every(r => r.balance === ''));
+  // the activity cash doesn't reach the core balance in this fixture: partial, with the reason
+  assert.equal(status[ACCT], 'partial');
+  assert.ok(lg.lines.some(l => /cash/.test(l) && /core/.test(l)));
+  assert.ok(lg.lines.some(l => /cost basis/.test(l)));
+  assert.equal(f.BE.localToday(), day(h[0].date));
+});
+
+test('fidelity: units that do not match the position mark partial', async () => {
+  const { status, lg } = await run({ pos: { ...POS, AMZN: { ...POS.AMZN, q: 99 } } });
+  assert.equal(status[ACCT], 'partial');
+  assert.ok(lg.lines.some(l => /units/.test(l)));
+});
+
+test('fidelity: grants file — released and future tranches, pre-move tranche left out', async () => {
+  const { records } = await run({}, { [ACCT]: { from: '2024-01-01', to: null } });
+  const g = grants(records);
+  assert.deepEqual(plain(g.map(r => [r.grant_id, r.tranche_id, r.plan_type, r.grant_date, r.vest_date, r.units, r.status, r.vested_units, r.symbol, r.currency])), [
+    ['RS7000001', 'D-2022-11', 'rsu', '2022-04-01', '2022-11-21', '20', 'released', '20', 'AMZN', 'USD'],
+    ['RS7000001', 'D-2023-05', 'rsu', '2022-04-01', '2023-05-21', '8', 'released', '8', 'AMZN', 'USD'],
+    ['RS7000001', 'D-2027-02', 'rsu', '2022-04-01', '2027-02-15', '12', 'unvested', '', 'AMZN', 'USD'],
+  ]);
+  assert.match(g[2].memo, /current value 2400/);
+  assert.match(g[0].memo, /Fidelity grant RSU_AMZNU_RS7000001/);
+});
+
+test('fidelity: ids are stable and unique', async () => {
+  const a = (await run()).records.filter(r => r._file !== 'grants' && r.canonical_id).map(r => r.canonical_id);
+  const b = (await run()).records.filter(r => r._file !== 'grants' && r.canonical_id).map(r => r.canonical_id);
+  assert.deepEqual(plain(a), plain(b));
+  assert.equal(new Set(a).size, a.length);
+});
+
+test('fidelity: an expired session is fatal', async () => {
+  await assert.rejects(fidelity({ expired: true }).c.fetchAccounts(() => {}), /Fidelity: not logged in or session expired/);
+});

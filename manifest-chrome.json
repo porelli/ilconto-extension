@@ -25,7 +25,9 @@
     "https://my.canadalife.com/*",
     "https://www.vanguard.com.au/*",
     "https://portal.australiansuper.com/*",
-    "https://apis-v5.australiansuper.com/*"
+    "https://apis-v5.australiansuper.com/*",
+    "https://atwork.morganstanley.com/*",
+    "https://netbenefitsww.fidelity.com/*"
   ],
   "icons": {
     "16": "icons/icon16.png",
@@ -56,7 +58,9 @@
         "https://www.ing.com.au/*",
         "https://my.canadalife.com/*",
         "https://www.vanguard.com.au/*",
-        "https://portal.australiansuper.com/*"
+        "https://portal.australiansuper.com/*",
+        "https://atwork.morganstanley.com/*",
+        "https://netbenefitsww.fidelity.com/*"
       ],
       "js": [
         "content/common.js"
@@ -187,6 +191,24 @@
       ],
       "js": [
         "content/australiansuper.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://atwork.morganstanley.com/*"
+      ],
+      "js": [
+        "content/morganstanley.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://netbenefitsww.fidelity.com/*"
+      ],
+      "js": [
+        "content/fidelity.js"
       ],
       "run_at": "document_idle"
     }
