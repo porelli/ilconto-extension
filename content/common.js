@@ -1,5 +1,6 @@
-// Content script — shared utilities, namespace, message handling, CSV download
-// Loaded first on ALL bank sites
+// Il Conto extension: shared utilities, namespace, message handling, CSV download.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Content script, loaded first on ALL bank sites.
 'use strict';
 
 // ============================================================
@@ -42,6 +43,54 @@ globalThis.BankExtract = {
     'strike', 'currency', 'grant_fmv', 'memo',
   ],
 
+  // The hosts each adapter declares: the pages it runs on (its content
+  // scripts' matches in both manifests) and the API hosts it calls. Page
+  // fetches go only to the page's own host and its adapter's APIs; the bridge
+  // (content/page-fetch-bridge.js) refuses anything else.
+  ADAPTER_HOSTS: {
+    wealthsimple: { pages: ['my.wealthsimple.com'], apis: [] },
+    td: { pages: ['easyweb.td.com'], apis: [] },
+    td_webbroker: { pages: ['webbroker.td.com'], apis: [] },
+    bmo: { pages: ['www1.bmo.com'], apis: [] },
+    tangerine: { pages: ['secure.tangerine.ca', 'www.tangerine.ca'], apis: ['secure.tangerine.ca'] },
+    ctfs: { pages: ['www.ctfs.com'], apis: [] },
+    ubank: { pages: ['www.ubank.com.au'], apis: [] },
+    commbank: { pages: ['netbank.web.commbank.com.au'], apis: [] },
+    ing: { pages: ['www.ing.com.au'], apis: [] },
+    canadalife: { pages: ['my.canadalife.com'], apis: [] },
+    vanguard: { pages: ['www.vanguard.com.au'], apis: [] },
+    australiansuper: { pages: ['portal.australiansuper.com'], apis: ['apis-v5.australiansuper.com'] },
+    morganstanley: { pages: ['atwork.morganstanley.com'], apis: [] },
+    fidelity: { pages: ['netbenefitsww.fidelity.com'], apis: [] },
+    costco: { pages: ['www.costco.ca'], apis: ['ecom-api.costco.com'] },
+    loblaw: {
+      pages: [
+        'www.loblaws.ca', 'www.nofrills.ca', 'www.yourindependentgrocer.ca', 'www.provigo.ca',
+        'www.realcanadiansuperstore.ca', 'www.zehrs.ca', 'www.valumart.ca', 'www.fortinos.ca',
+        'www.maxi.ca', 'www.wholesaleclub.ca', 'www.independentcitymarket.ca',
+        'www.atlanticsuperstore.ca', 'www.dominionstores.ca',
+      ],
+      apis: ['api.pcexpress.ca'],
+    },
+  },
+
+  // The hosts a page may fetch: its own host and its adapter's APIs, or none
+  // when no adapter declares the page.
+  declaredHosts(pageHost) {
+    for (const { pages, apis } of Object.values(this.ADAPTER_HOSTS)) {
+      if (pages.includes(pageHost)) return [...new Set([pageHost, ...apis])];
+    }
+    return [];
+  },
+
+  // Throws unless the URL is https on one of the page's declared hosts.
+  assertDeclared(fullUrl) {
+    const url = new URL(fullUrl);
+    const ok = url.protocol === 'https:' && url.port === '' && !url.username && !url.password
+      && this.declaredHosts(window.location.hostname).includes(url.hostname);
+    if (!ok) throw new Error(`Refused: ${url.host} is not a declared host`);
+  },
+
   banks: {},
 
   registerBank(id, client) {
@@ -70,6 +119,7 @@ globalThis.BankExtract = {
 
     this._bridgeReadyPromise = new Promise((resolve) => {
       const readyHandler = (event) => {
+        if (event.source !== window || event.origin !== window.location.origin) return;
         if (event.data?.type === 'be-fetch-bridge-ready') {
           window.removeEventListener('message', readyHandler);
           clearTimeout(timeout);
@@ -83,6 +133,7 @@ globalThis.BankExtract = {
       // Inject bridge script from web_accessible_resource
       const s = document.createElement('script');
       s.src = chrome.runtime.getURL('content/page-fetch-bridge.js');
+      s.setAttribute('data-hosts', this.declaredHosts(window.location.hostname).join(' '));
       s.onload = () => s.remove();
       s.onerror = () => {
         s.remove();
@@ -110,6 +161,7 @@ globalThis.BankExtract = {
   // 3. Regular fetch (Chrome with host permissions)
   async pageFetch(url, options) {
     const fullUrl = this.pageUrl(url);
+    this.assertDeclared(fullUrl);
 
     // Strategy 1: Page-context bridge (most reliable, works like Tampermonkey)
     await this._ensureBridge();
@@ -124,6 +176,7 @@ globalThis.BankExtract = {
         }, 30000);
 
         const handler = (event) => {
+          if (event.source !== window || event.origin !== window.location.origin) return;
           if (!event.data || event.data.type !== 'be-fetch-response') return;
           if (event.data.callId !== callId) return;
           window.removeEventListener('message', handler);
@@ -154,7 +207,7 @@ globalThis.BankExtract = {
             headers: options?.headers || {},
             body: options?.body,
           }
-        }, '*');
+        }, window.location.origin);
       });
     }
 

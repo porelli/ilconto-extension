@@ -1,0 +1,119 @@
+// Il Conto extension: page fetches go only to the hosts the page's adapter
+// declares (content/common.js), and only to this window's bridge.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+const COMMON = read('content/common.js');
+const MANIFESTS = ['manifest.json', 'manifest-chrome.json'];
+
+// common.js in a page on `hostname`, with a DOM just big enough for the bridge.
+function page(hostname = 'www.costco.ca') {
+  const listeners = new Set();
+  const posted = [];
+  const injected = [];
+  const origin = `https://${hostname}`;
+  const window = {
+    location: { hostname, origin, pathname: '/', search: '' },
+    addEventListener: (type, fn) => { if (type === 'message') listeners.add(fn); },
+    removeEventListener: (type, fn) => listeners.delete(fn),
+    // postMessage clones, as the browser does (and out of the vm realm).
+    postMessage: (message, targetOrigin) => posted.push(structuredClone({ message, targetOrigin })),
+  };
+  const element = () => {
+    const attrs = {};
+    return { attrs, setAttribute: (n, v) => { attrs[n] = v; }, remove() {} };
+  };
+  const context = {
+    window,
+    console: { log() {} },
+    URL,
+    setTimeout,
+    clearTimeout,
+    fetch: () => { throw new Error('no network in tests'); },
+    document: { createElement: element, head: { appendChild: (el) => injected.push(el) } },
+    chrome: {
+      runtime: {
+        getURL: (p) => `chrome-extension://test/${p}`,
+        onMessage: { addListener() {} },
+        onConnect: { addListener() {} },
+      },
+    },
+  };
+  context.globalThis = context;
+  vm.createContext(context);
+  vm.runInContext(COMMON, context);
+  const deliver = (data, { source = window, from = origin } = {}) => {
+    for (const fn of [...listeners]) fn({ data, source, origin: from });
+  };
+  return { BE: context.BankExtract, window, posted, injected, deliver, origin };
+}
+
+const hostOf = (pattern) => new URL(pattern.replace('/*', '/')).hostname;
+const declaredPages = (BE) => Object.values(BE.ADAPTER_HOSTS).flatMap((a) => a.pages);
+
+for (const file of MANIFESTS) {
+  test(`every page ${file} runs content scripts on is declared by one adapter`, () => {
+    const { BE } = page();
+    const manifest = JSON.parse(read(file));
+    const matched = new Set(manifest.content_scripts.flatMap((c) => c.matches).map(hostOf));
+    const pages = declaredPages(BE);
+    assert.equal(new Set(pages).size, pages.length, 'a page declared twice');
+    assert.deepEqual([...matched].sort(), [...pages].sort());
+    for (const host of matched) assert.ok(BE.declaredHosts(host).includes(host), host);
+  });
+}
+
+test('a page may fetch itself and its adapter APIs, nothing else', () => {
+  const { BE } = page();
+  assert.deepEqual([...BE.declaredHosts('www.costco.ca')], ['www.costco.ca', 'ecom-api.costco.com']);
+  assert.deepEqual([...BE.declaredHosts('www.tangerine.ca')], ['www.tangerine.ca', 'secure.tangerine.ca']);
+  assert.deepEqual([...BE.declaredHosts('secure.tangerine.ca')], ['secure.tangerine.ca']);
+  assert.deepEqual([...BE.declaredHosts('unknown.example.test')], []);
+});
+
+test('pageFetch refuses an undeclared host before any strategy runs', async () => {
+  const p = page();
+  for (const url of ['https://attacker.example.test/x', 'http://www.costco.ca/x', 'https://www.costco.ca:8443/x']) {
+    await assert.rejects(p.BE.pageFetch(url), /^Error: Refused: .* is not a declared host$/);
+  }
+  assert.equal(p.injected.length, 0, 'the bridge was injected');
+  assert.equal(p.posted.length, 0, 'a request was posted');
+});
+
+test('the bridge gets the page\'s declared hosts and is trusted only from this window', async () => {
+  const p = page();
+  const ready = p.BE._ensureBridge();
+  assert.equal(p.injected.length, 1);
+  assert.equal(p.injected[0].src, 'chrome-extension://test/content/page-fetch-bridge.js');
+  assert.equal(p.injected[0].attrs['data-hosts'], 'www.costco.ca ecom-api.costco.com');
+  p.deliver({ type: 'be-fetch-bridge-ready' }, { source: { other: 'frame' } });
+  p.deliver({ type: 'be-fetch-bridge-ready' }, { from: 'https://ads.example.test' });
+  assert.equal(p.BE._bridgeAvailable, false);
+  p.deliver({ type: 'be-fetch-bridge-ready' });
+  await ready;
+  assert.equal(p.BE._bridgeAvailable, true);
+});
+
+test('pageFetch posts to the page origin and ignores answers from other frames', async () => {
+  const p = page();
+  const ready = p.BE._ensureBridge();
+  p.deliver({ type: 'be-fetch-bridge-ready' });
+  await ready;
+  const pending = p.BE.pageFetch('/orders', { method: 'POST', body: '{}' });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(p.posted.length, 1);
+  const { message, targetOrigin } = p.posted[0];
+  assert.equal(targetOrigin, p.origin);
+  assert.equal(message.type, 'be-fetch-request');
+  assert.equal(message.url, 'https://www.costco.ca/orders');
+  const answer = (body) => ({ type: 'be-fetch-response', callId: message.callId, ok: true, status: 200, body });
+  p.deliver(answer('forged'), { source: { other: 'frame' } });
+  p.deliver(answer('forged'), { from: 'https://ads.example.test' });
+  p.deliver(answer('{"real":true}'));
+  const resp = await pending;
+  assert.equal(await resp.text(), '{"real":true}');
+});
