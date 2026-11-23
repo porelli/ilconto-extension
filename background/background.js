@@ -109,6 +109,31 @@ if (chrome.webRequest && chrome.webRequest.onSendHeaders) {
   );
 }
 
+// Morgan Stanley at Work: GraphQL, sw-ptpapi and the REST API each use their
+// own token; keep the auth headers of the app's own requests per kind.
+const MS_KEEP_HEADERS = /^(authorization|employeeid|rsafootprint|accept-language)$/i;
+const msAuth = {}; // tabId -> { graphql, sw, rest, at }
+
+if (chrome.webRequest && chrome.webRequest.onSendHeaders) {
+  const isMv3 = chrome.runtime.getManifest().manifest_version >= 3;
+  chrome.webRequest.onSendHeaders.addListener(
+    (details) => {
+      if (details.tabId < 0 || !details.requestHeaders) return;
+      const path = new URL(details.url).pathname;
+      const kind = path === '/graphql' ? 'graphql' : path.startsWith('/sw-ptpapi/') ? 'sw' : path.startsWith('/rest/participant/') ? 'rest' : null;
+      if (!kind) return;
+      const headers = {};
+      for (const h of details.requestHeaders) if (MS_KEEP_HEADERS.test(h.name)) headers[h.name] = h.value;
+      if (!headers.Authorization && !headers.authorization) return;
+      const entry = { ...(msAuth[details.tabId] || {}), [kind]: headers, at: Date.now() };
+      msAuth[details.tabId] = entry;
+      if (chrome.storage && chrome.storage.session) chrome.storage.session.set({ ['msAuth_' + details.tabId]: entry }).catch(() => {});
+    },
+    { urls: ['https://atwork.morganstanley.com/graphql', 'https://atwork.morganstanley.com/sw-ptpapi/*', 'https://atwork.morganstanley.com/rest/participant/*'] },
+    isMv3 ? ['requestHeaders', 'extraHeaders'] : ['requestHeaders']
+  );
+}
+
 if (chrome.webRequest && chrome.webRequest.onBeforeSendHeaders) {
   chrome.webRequest.onBeforeSendHeaders.addListener(
     (details) => {
@@ -187,6 +212,8 @@ if (chrome.tabs && chrome.tabs.onRemoved) {
     delete interceptedAuth[tabId];
     delete bmoAuth[tabId];
     delete ausAuth[tabId];
+    delete msAuth[tabId];
+    if (chrome.storage && chrome.storage.session) chrome.storage.session.remove('msAuth_' + tabId).catch(() => {});
     if (chrome.storage && chrome.storage.session) chrome.storage.session.remove('ausAuth_' + tabId).catch(() => {});
     if (chrome.storage && chrome.storage.session) chrome.storage.session.remove('bmoAuth_' + tabId).catch(() => {});
   });
@@ -194,6 +221,18 @@ if (chrome.tabs && chrome.tabs.onRemoved) {
 
 // One-shot message relay: side panel → content script → response
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  // Morgan Stanley content script asking for the app's captured headers
+  if (message.action === 'get-ms-auth' && sender.tab) {
+    const tabId = sender.tab.id;
+    if (msAuth[tabId]) { sendResponse(msAuth[tabId]); return; }
+    if (chrome.storage && chrome.storage.session) {
+      chrome.storage.session.get('msAuth_' + tabId).then(v => sendResponse(v['msAuth_' + tabId] || null)).catch(() => sendResponse(null));
+      return true;
+    }
+    sendResponse(null);
+    return;
+  }
+
   // AustralianSuper content script asking for the app's captured API headers
   if (message.action === 'get-aus-auth' && sender.tab) {
     const tabId = sender.tab.id;

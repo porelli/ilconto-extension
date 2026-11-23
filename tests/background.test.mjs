@@ -86,3 +86,14 @@ test('AustralianSuper API headers are captured per tab, auth headers only', asyn
   assert.deepEqual(JSON.parse(JSON.stringify(got.headers)), { Authorization: 'Bearer abc', 'x-api-key': 'K', 'x-correlation-app': 'APP' });
   assert.equal(await bg.send({ action: 'get-aus-auth' }, { tab: { id: 10 } }), null);
 });
+
+test('Morgan Stanley headers are captured per kind (graphql, sw-ptpapi, rest)', async () => {
+  const bg = background();
+  bg.request('https://atwork.morganstanley.com/graphql', 5, { Authorization: 'Bearer G', employeeid: 'E', 'Accept-Language': 'en-US', Cookie: 'x' });
+  bg.request('https://atwork.morganstanley.com/sw-ptpapi/v1/bsots/1', 5, { Authorization: 'Bearer S', 'If-Modified-Since': 'x' });
+  bg.request('https://atwork.morganstanley.com/rest/participant/v2/grants', 5, { Authorization: 'Bearer R', rsafootprint: 'F' });
+  const got = JSON.parse(JSON.stringify(await bg.send({ action: 'get-ms-auth' }, { tab: { id: 5 } })));
+  assert.deepEqual(got.graphql, { Authorization: 'Bearer G', employeeid: 'E', 'Accept-Language': 'en-US' });
+  assert.deepEqual(got.sw, { Authorization: 'Bearer S' });
+  assert.deepEqual(got.rest, { Authorization: 'Bearer R', rsafootprint: 'F' });
+});
