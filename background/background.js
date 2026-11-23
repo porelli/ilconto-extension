@@ -109,6 +109,29 @@ if (chrome.webRequest && chrome.webRequest.onSendHeaders) {
   );
 }
 
+// Loblaw (PC Express): the app calls api.pcexpress.ca with a bearer token
+// plus banner/tenant/API-key headers; keep those (never cookies).
+const LOBLAW_KEEP_HEADERS = /^(authorization|x-apikey|site-banner|business-user-agent|x-application-type|x-loblaw-tenant-id|accept-language)$/i;
+const loblawAuth = {}; // tabId -> { headers, at }
+
+if (chrome.webRequest && chrome.webRequest.onSendHeaders) {
+  const isMv3 = chrome.runtime.getManifest().manifest_version >= 3;
+  chrome.webRequest.onSendHeaders.addListener(
+    (details) => {
+      if (details.tabId < 0 || !details.requestHeaders) return;
+      const auth = details.requestHeaders.find(h => h.name.toLowerCase() === 'authorization');
+      if (!auth || !/^bearer\s/i.test(auth.value || '')) return;
+      const headers = {};
+      for (const h of details.requestHeaders) if (LOBLAW_KEEP_HEADERS.test(h.name)) headers[h.name] = h.value;
+      const entry = { headers, at: Date.now() };
+      loblawAuth[details.tabId] = entry;
+      if (chrome.storage && chrome.storage.session) chrome.storage.session.set({ ['loblawAuth_' + details.tabId]: entry }).catch(() => {});
+    },
+    { urls: ['https://api.pcexpress.ca/*'] },
+    isMv3 ? ['requestHeaders', 'extraHeaders'] : ['requestHeaders']
+  );
+}
+
 // Morgan Stanley at Work: GraphQL, sw-ptpapi and the REST API each use their
 // own token; keep the auth headers of the app's own requests per kind.
 const MS_KEEP_HEADERS = /^(authorization|employeeid|rsafootprint|accept-language)$/i;
@@ -213,6 +236,8 @@ if (chrome.tabs && chrome.tabs.onRemoved) {
     delete bmoAuth[tabId];
     delete ausAuth[tabId];
     delete msAuth[tabId];
+    delete loblawAuth[tabId];
+    if (chrome.storage && chrome.storage.session) chrome.storage.session.remove('loblawAuth_' + tabId).catch(() => {});
     if (chrome.storage && chrome.storage.session) chrome.storage.session.remove('msAuth_' + tabId).catch(() => {});
     if (chrome.storage && chrome.storage.session) chrome.storage.session.remove('ausAuth_' + tabId).catch(() => {});
     if (chrome.storage && chrome.storage.session) chrome.storage.session.remove('bmoAuth_' + tabId).catch(() => {});
@@ -227,6 +252,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (msAuth[tabId]) { sendResponse(msAuth[tabId]); return; }
     if (chrome.storage && chrome.storage.session) {
       chrome.storage.session.get('msAuth_' + tabId).then(v => sendResponse(v['msAuth_' + tabId] || null)).catch(() => sendResponse(null));
+      return true;
+    }
+    sendResponse(null);
+    return;
+  }
+
+  // Loblaw content script asking for the app's captured API headers
+  if (message.action === 'get-loblaw-auth' && sender.tab) {
+    const tabId = sender.tab.id;
+    if (loblawAuth[tabId]) { sendResponse(loblawAuth[tabId]); return; }
+    if (chrome.storage && chrome.storage.session) {
+      chrome.storage.session.get('loblawAuth_' + tabId).then(v => sendResponse(v['loblawAuth_' + tabId] || null)).catch(() => sendResponse(null));
       return true;
     }
     sendResponse(null);

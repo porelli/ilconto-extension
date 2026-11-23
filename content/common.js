@@ -380,6 +380,15 @@ globalThis.BankExtract = {
     return s;
   },
 
+  // Receipts (Costco, Loblaw): one ilconto.receipts v1 JSON file per export,
+  // oldest first. Keys starting with _ are internal (range keys) and dropped.
+  receiptsJson(records, source, exportedAt) {
+    const receipts = records
+      .map(r => Object.fromEntries(Object.entries(r).filter(([k]) => !k.startsWith('_'))))
+      .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')) || String(a.id).localeCompare(String(b.id)));
+    return JSON.stringify({ format: 'ilconto.receipts', version: 1, source, exported_at: exportedAt || new Date().toISOString(), receipts }, null, 1);
+  },
+
   recordsToCsv(records, format) {
     if (format === 'grants') {
       const cols = this.GRANTS_CSV_HEADERS;
@@ -422,6 +431,8 @@ globalThis.BankExtract = {
     if (host === 'portal.australiansuper.com') return 'australiansuper';
     if (host === 'atwork.morganstanley.com') return 'morganstanley';
     if (host === 'netbenefitsww.fidelity.com') return 'fidelity';
+    if (host === 'www.costco.ca') return 'costco';
+    if (/(^|\.)(loblaws|nofrills|yourindependentgrocer|provigo|realcanadiansuperstore|zehrs|valumart|fortinos|maxi|wholesaleclub|independentcitymarket|atlanticsuperstore|dominionstores)\.ca$/.test(host)) return 'loblaw';
     if (host.includes('bmo.com')) return 'bmo';
     if (host.includes('tangerine.ca')) return 'tangerine';
     if (host.includes('ctfs.com')) return 'ctfs';
@@ -432,8 +443,8 @@ globalThis.BankExtract = {
   // CSV download (runs in content script context with document access)
   // ============================================================
 
-  downloadCsv(csvContent, filename) {
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  downloadCsv(csvContent, filename, type) {
+    const blob = new Blob([csvContent], { type: type || 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -495,6 +506,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     try {
       const client = BE.banks[message.bankId] || BE.banks[BE.detectBank()];
       const suffix = message.filenameSuffix || BE.todayStr();
+      if (client && client.csvFormat === 'receipts') {
+        const name = `${message.bankId || 'store'}_receipts_${suffix}.json`;
+        BE.downloadCsv(BE.receiptsJson(message.records, client.receiptSource || message.bankId), name, 'application/json;charset=utf-8;');
+        sendResponse({ success: true, filename: name });
+        return;
+      }
       const investment = client && client.csvFormat === 'investment';
       const grants = message.records.filter(r => r._file === 'grants');
       const rows = message.records.filter(r => r._file !== 'grants');

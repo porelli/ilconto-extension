@@ -25,7 +25,22 @@
     "https://portal.australiansuper.com/*",
     "https://apis-v5.australiansuper.com/*",
     "https://atwork.morganstanley.com/*",
-    "https://netbenefitsww.fidelity.com/*"
+    "https://netbenefitsww.fidelity.com/*",
+    "https://www.costco.ca/*",
+    "https://www.loblaws.ca/*",
+    "https://www.nofrills.ca/*",
+    "https://www.yourindependentgrocer.ca/*",
+    "https://www.provigo.ca/*",
+    "https://www.realcanadiansuperstore.ca/*",
+    "https://www.zehrs.ca/*",
+    "https://www.valumart.ca/*",
+    "https://www.fortinos.ca/*",
+    "https://www.maxi.ca/*",
+    "https://www.wholesaleclub.ca/*",
+    "https://www.independentcitymarket.ca/*",
+    "https://www.atlanticsuperstore.ca/*",
+    "https://www.dominionstores.ca/*",
+    "https://api.pcexpress.ca/*"
   ],
   "icons": {
     "16": "icons/icon16.png",
@@ -63,7 +78,21 @@
         "https://www.vanguard.com.au/*",
         "https://portal.australiansuper.com/*",
         "https://atwork.morganstanley.com/*",
-        "https://netbenefitsww.fidelity.com/*"
+        "https://netbenefitsww.fidelity.com/*",
+        "https://www.costco.ca/*",
+        "https://www.loblaws.ca/*",
+        "https://www.nofrills.ca/*",
+        "https://www.yourindependentgrocer.ca/*",
+        "https://www.provigo.ca/*",
+        "https://www.realcanadiansuperstore.ca/*",
+        "https://www.zehrs.ca/*",
+        "https://www.valumart.ca/*",
+        "https://www.fortinos.ca/*",
+        "https://www.maxi.ca/*",
+        "https://www.wholesaleclub.ca/*",
+        "https://www.independentcitymarket.ca/*",
+        "https://www.atlanticsuperstore.ca/*",
+        "https://www.dominionstores.ca/*"
       ],
       "js": [
         "content/common.js"
@@ -212,6 +241,36 @@
       ],
       "js": [
         "content/fidelity.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.costco.ca/*"
+      ],
+      "js": [
+        "content/costco.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.loblaws.ca/*",
+        "https://www.nofrills.ca/*",
+        "https://www.yourindependentgrocer.ca/*",
+        "https://www.provigo.ca/*",
+        "https://www.realcanadiansuperstore.ca/*",
+        "https://www.zehrs.ca/*",
+        "https://www.valumart.ca/*",
+        "https://www.fortinos.ca/*",
+        "https://www.maxi.ca/*",
+        "https://www.wholesaleclub.ca/*",
+        "https://www.independentcitymarket.ca/*",
+        "https://www.atlanticsuperstore.ca/*",
+        "https://www.dominionstores.ca/*"
+      ],
+      "js": [
+        "content/loblaw.js"
       ],
       "run_at": "document_idle"
     }

@@ -97,3 +97,13 @@ test('Morgan Stanley headers are captured per kind (graphql, sw-ptpapi, rest)', 
   assert.deepEqual(got.sw, { Authorization: 'Bearer S' });
   assert.deepEqual(got.rest, { Authorization: 'Bearer R', rsafootprint: 'F' });
 });
+
+test('Loblaw (PC Express) API headers are captured per tab, cookies left out', async () => {
+  const bg = background();
+  bg.request('https://api.pcexpress.ca/pcx-bff/api/v1/ecommerce/v2/loblaw/customers/historical-orders', 4, {
+    Authorization: 'Bearer L', 'x-apikey': 'K', 'Site-Banner': 'loblaw', 'Business-User-Agent': 'PCXWEB', 'x-application-type': 'Web', 'x-loblaw-tenant-id': 'ONLINE_GROCERIES', 'Accept-Language': 'en', Cookie: 'c=1', 'x-request-id': 'once',
+  });
+  const got = await bg.send({ action: 'get-loblaw-auth' }, { tab: { id: 4 } });
+  assert.deepEqual(JSON.parse(JSON.stringify(got.headers)), { Authorization: 'Bearer L', 'x-apikey': 'K', 'Site-Banner': 'loblaw', 'Business-User-Agent': 'PCXWEB', 'x-application-type': 'Web', 'x-loblaw-tenant-id': 'ONLINE_GROCERIES', 'Accept-Language': 'en' });
+  assert.equal(await bg.send({ action: 'get-loblaw-auth' }, { tab: { id: 3 } }), null);
+});
