@@ -1,0 +1,82 @@
+# Architecture: the file map
+
+What each part of the Il Conto extension does today, before the port to Il Conto's adapter
+package format (the equity-adapters plan's X streams, in the Il Conto repository:
+`docs/superpowers/plans/2026-11-23-equity-adapters.md`, design
+`docs/superpowers/specs/2026-11-23-bank-adapters-design.md`). Written for X-1 (2026-11-23).
+
+## How it runs
+
+```
+side panel (sidepanel/)  --runtime message / port-->  background (background/background.js)
+                                                          |  tabs.sendMessage / tabs.connect
+                                                          v
+                                  content scripts on the bank page (content/common.js + content/<bank>.js)
+                                                          |  postMessage (same window only)
+                                                          v
+                                  page-context scripts (content/*-page.js, page-fetch-bridge.js)
+```
+
+1. The panel asks the active tab which bank it is on (`detect-bank`), then for its accounts
+   (`fetch-accounts`), then streams transactions over a `fetch-transactions` port, all relayed
+   by the background to the tab's content scripts.
+2. `content/common.js` (loaded first on every supported page) holds the `BankExtract`
+   namespace: the adapter registry (`registerBank`), `detectBank()` by host, the fetch
+   strategies, date and range helpers, the record and CSV/JSON writers, the downloads, and
+   the panel's message handlers.
+3. Each `content/<bank>.js` registers one client (`BE.registerBank(id, {...})`) with
+   `fetchAccounts`, `fetchTransactions` and optional hooks (`getHint`, `getAuth`,
+   `detectCurrentAccount`, `csvFormat`). They read the site's own JSON APIs with the page's
+   session; nothing is typed or clicked on the user's behalf.
+4. The panel writes the result with the downloads in `common.js`: bank CSV, investment CSV
+   (`INVESTMENT_CSV_HEADERS`, ADR-0857), grants CSV (`GRANTS_CSV_HEADERS`), or
+   `ilconto.receipts` v1 JSON for stores.
+
+## Files
+
+| Path | What it does |
+|---|---|
+| `manifest.json` | Firefox, Manifest V2: host permissions, `sidebar_action`, background scripts (pdf.js first), content scripts per bank, web-accessible page scripts. |
+| `manifest-chrome.json` | Chrome, Manifest V3: the same with `host_permissions`, `side_panel`, a service worker. Content-script matches are the same in both (a test checks). |
+| `scripts/build.sh` | Copies the sources and one manifest into `dist/firefox` and `dist/chrome` (or `$OUT/...`). No bundler, no transpiling. |
+| `background/background.js` | Opens the panel; relays panel messages and the `fetch-transactions` port to the tab; captures the site apps' own request headers with `webRequest` (BMO DPoP, AustralianSuper, Loblaw, Morgan Stanley, generic Bearer) and hands them to that tab's content script (`get-*-auth`); `proxy-fetch` with cookies read by the `cookies` API (TD WAW); `parse-pdf` with pdf.js (CTFS statements). |
+| `content/common.js` | Shared namespace and utilities (above), `ADAPTER_HOSTS` (the pages and API hosts each adapter declares) and `pageFetch`: the page bridge, then Firefox's `wrappedJSObject.fetch`, then a plain fetch, every one only to a declared host. `bgFetch` goes through the background. |
+| `content/page-fetch-bridge.js` | Page-context fetch with the page's session. Answers only its own window and origin, fetches only https URLs on the hosts in its `data-hosts`, replies only to the page's origin. |
+| `content/wealthsimple.js`, `content/ws-page-auth.js` | Wealthsimple GraphQL; the page script reads the OAuth token from the page's storage. |
+| `content/td.js` | TD EasyWeb: deposit and credit-card accounts and history, eStatements, the WAW session. |
+| `content/td-webbroker.js` | TD WebBroker investment accounts (investment CSV). |
+| `content/bmo.js` | BMO accounts and history (DPoP headers from the background). |
+| `content/tangerine.js` | Tangerine, pages on www, API on secure.tangerine.ca. |
+| `content/ctfs.js` | Canadian Tire Bank: statements parsed from PDFs through the background. |
+| `content/ubank.js` | ubank (AU), session key from the page's storage. |
+| `content/commbank.js` | CommBank NetBank (AU): Next.js server actions, the site's CSV export. |
+| `content/ing.js`, `content/ing-page.js` | ING AU: signed JSON API through the page script (the key lives in the page), CSV export. |
+| `content/canadalife.js`, `-boot.js`, `-page.js` | Canada Life group plans: Aura Apex actions through a page script injected at `document_start`. |
+| `content/vanguard.js`, `-boot.js`, `-page.js` | Vanguard AU: the app's in-memory token reused by a page script injected at `document_start`. |
+| `content/australiansuper.js` | AustralianSuper: apis-v5 with headers captured by the background. |
+| `content/morganstanley.js` | Morgan Stanley at Work: RSU releases and grants (investment and grants CSV). |
+| `content/fidelity.js` | Fidelity NetBenefits: stock plan activity, RSU grants and tranches. |
+| `content/costco.js` | Costco Canada receipts (orders GraphQL on ecom-api.costco.com), `ilconto.receipts` v1. |
+| `content/loblaw.js` | Loblaw banners (PC Express) receipts from api.pcexpress.ca, `ilconto.receipts` v1. |
+| `sidepanel/panel.html`, `panel.css`, `panel.js` | The panel: directory of banks and stores, accounts, timeframe, export. |
+| `sidepanel/banks.js` | The directory's registry (ids match `detectBank()`), grouping and search. |
+| `sidepanel/timeframe.js` | Export ranges ("since last export", full, custom), pure. |
+| `sidepanel/panel-storage.js` | Last-export dates and the timeframe choice in `storage.local`. |
+| `sidepanel/theme.js` | Light/dark theme applied before first paint. |
+| `icons/` | `icon.svg` (Il Conto's icon, `web/public/favicon.svg`, with an extension mark) and its 16, 48 and 128 px PNGs. |
+| `lib/pdf.min.js`, `lib/pdf.worker.min.js` | pdf.js 3.11.174 (Mozilla, Apache-2.0, notice kept in the files and `lib/LICENSE-pdf.js.txt`). |
+| `tests/*.test.mjs` | `node:test` suites, one per adapter plus the panel helpers, the background, the bridge, the identity and the builds. Synthetic fixtures only. |
+| `tests/helpers/load-bank.mjs` | Loads content scripts into a `vm` context with browser stubs and serves `BE.pageFetch` from a fixture function. |
+| `docs/superpowers/` | The designs and plans each adapter was built from (history). |
+
+## Where the port will cut
+
+- **Per-adapter code** is one `content/<bank>.js` (plus its page scripts) against
+  `BankExtract`'s client interface: each becomes an adapter package with a manifest of hosts
+  and capabilities (design, the adapter package). `ADAPTER_HOSTS` in `common.js` is the
+  interim list of those hosts.
+- **Header capture** in `background.js` (per bank today) becomes the `capture-header`
+  capability, for named headers to named hosts.
+- **Page scripts** (`*-page.js`, `ws-page-auth.js`) become the `page-script` capability.
+- **The read-only guard** (hosts enforced with `declarativeNetRequest` and `webRequest`,
+  design Decisions 2) does not exist yet: today only the bridge and `pageFetch` check hosts.
