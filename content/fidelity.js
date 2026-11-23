@@ -124,6 +124,24 @@
       const act = await this.activity(s, setProgress);
       setProgress('Fidelity: RSU vests');
       const rsu = await this.rsuHistory(s);
+      const body = { planTypeIds: s.planTypes, exercisablePlanTypeIds: [], userDetails: { brokerageAccount: { accountNumber: s.account, authorizedAccount: false }, filActivated: false, participantType: s.participantType } };
+      const plans = await this.json(`/mybenefitsww/spsplanservices/stockplans/relationships/clients/${s.client}/plans`, { method: 'POST', body: JSON.stringify(body) });
+      if (!plans || !plans.plans) { log(`Fidelity: ${acct.name}: grants not available`); partial = true; }
+      const grantList = ((plans && plans.plans) || []).flatMap(p => p.grants || []);
+      const tranches = grantList.flatMap(g => (g.distributions || []).map(t => ({ g, t, date: day(t.vestingDate), qty: num(t.vestingQuantity), used: false })));
+      const bal = await this.json('/mybenefitsww/spsaccounts/api/account-balance');
+      const core = num(bal && bal.assetCurrencyBalance && bal.assetCurrencyBalance.coreBalance && bal.assetCurrencyBalance.coreBalance.value);
+      // FMV of each vest from the RSU history; a vest it misses takes the FMV
+      // of a vest on the same day (same stock, same price)
+      const vestFmv = new Map();
+      for (const x of act) {
+        if (!/^YOU BOUGHT RSU/i.test(String(x.transactionType || ''))) continue;
+        const d = day(x.transactionDate), q = num(x.quantity);
+        const m = rsu.filter(r => !r.used && Math.abs(r.qty - q) < 1e-6 && dayGap(r.date, d) <= 5).sort((a, b) => dayGap(a.date, d) - dayGap(b.date, d))[0];
+        if (m) m.used = true;
+        vestFmv.set(x, m || null);
+      }
+      const sameDayFmv = (d) => { for (const [x, m] of vestFmv) if (m && dayGap(day(x.transactionDate), d) <= 1) return m.fmv; return 0; };
       const rows = [];
       const seen = {};
       const id = (d, type, sym, q, amt) => {
@@ -154,14 +172,18 @@
         const row = (extra) => rows.push({ ...base, date: BE.normalizeDate(d), symbol: '', security_name: '', quantity: '', price: '', ...extra });
 
         if (/^YOU BOUGHT RSU/i.test(type)) {
-          // a vest: match it to the RSU history for FMV and tranche
-          const m = rsu.filter(r => !r.used && Math.abs(r.qty - q) < 1e-6 && dayGap(r.date, d) <= 5).sort((a, b) => dayGap(a.date, d) - dayGap(b.date, d))[0];
-          if (m) m.used = true;
-          const fmv = m ? m.fmv : 0;
-          if (!m) { log(`Fidelity: ${acct.name}: vest on ${d} has no FMV in the RSU history; its cost is missing`); partial = true; }
+          // a vest: FMV from the RSU history (or the same day's vest), tranche from the plan schedule
+          const m = vestFmv.get(x);
+          const near = m ? 0 : sameDayFmv(d);
+          const fmv = m ? m.fmv : near;
+          if (!fmv) { log(`Fidelity: ${acct.name}: vest on ${d} has no FMV in the RSU history; its cost is missing`); partial = true; }
+          const tr = tranches.filter(t => !t.used && Math.abs(t.qty - q) < 1e-6 && dayGap(t.date, d) <= 5).sort((a, b) => dayGap(a.date, d) - dayGap(b.date, d))[0];
+          if (tr) tr.used = true;
+          const grantNo = tr ? String(tr.g.employerGrantId || '') : m ? ((m.grant.match(/(R[A-Z]\d+)/) || [, m.grant])[1]) : '';
           row({ canonical_id: id(d, 'vest', sym, q, 0), activity_type: 'transfer_in', symbol: sym, security_name: nameOf(sym), quantity: units(q),
             price: fmv ? fmv.toFixed(4) : '', amount: fmv ? money(q * fmv) : '',
-            memo: m ? `RSU vest, grant ${(m.grant.match(/(R[A-Z]\d+)/) || [, m.grant])[1]}` : 'RSU vest; FMV not available', tranche_id: m ? m.tranche : '' });
+            memo: !fmv ? `RSU vest${grantNo ? ', grant ' + grantNo : ''}; FMV not available` : `RSU vest${grantNo ? ', grant ' + grantNo : ''}${m ? '' : "; FMV from the same day's vest"}`,
+            tranche_id: tr ? String(tr.t.distributionId) : (m ? m.tranche : '') });
           addUnits(sym, q);
           costIn += q * fmv; costHeld += q * fmv; sharesHeld += q;
         } else if (/^YOU SOLD/i.test(type)) {
@@ -178,6 +200,14 @@
           row({ canonical_id: id(d, 'deposit', '', 0, net), activity_type: 'cash_deposit', amount: money(Math.abs(net)) });
         } else if (/^WIRE TRANS TO|^DISBURSEMENT|^EFT TO|^WITHDRAWAL/i.test(type)) {
           row({ canonical_id: id(d, 'withdrawal', '', 0, net), activity_type: 'cash_withdrawal', amount: money(-Math.abs(net)) });
+        } else if (MMF.test(sym) && /^(REINVESTMENT|TRANSFERRED|EXCHANGED)/i.test(type)) {
+          // the core money-market fund is the account's cash: reinvested
+          // dividends and switches between sweep funds move no money
+        } else if (/^DIVIDEND RECEIVED/i.test(type) && MMF.test(sym)) {
+          const taxRows = nrTax.get(d + '|' + sym) || [];
+          const wh = -taxRows.reduce((t, r) => t + num(r.netAmount), 0);
+          row({ canonical_id: id(d, 'interest', sym, 0, net), activity_type: 'interest', amount: money(net - wh), withholding: cents(wh) ? money(wh) : '',
+            memo: `dividend of the core money market fund ${sym}` });
         } else if (/^DIVIDEND RECEIVED/i.test(type)) {
           const taxRows = nrTax.get(d + '|' + sym) || [];
           const wh = -taxRows.reduce((t, r) => t + num(r.netAmount), 0); // NR tax (−) less adjustments (+)
@@ -187,7 +217,7 @@
           if (!divKeys.has(d + '|' + sym)) {
             row({ canonical_id: id(d, 'taxadj', sym, 0, net), activity_type: net >= 0 ? 'cash_tax_refund' : 'cash_withdrawal', amount: money(net), memo: 'US withholding adjustment' });
           } // else folded into that dividend's withholding
-        } else if (/^REINVESTMENT/i.test(type)) {
+        } else if (/^REINVESTMENT/i.test(type)) { // a reinvested dividend of a non-cash security
           row({ canonical_id: id(d, 'reinvest', sym, q, net), activity_type: 'buy', symbol: sym, security_name: nameOf(sym), quantity: units(q),
             price: (price || 1).toFixed(4), amount: money(-Math.abs(net || q * (price || 1))) });
           addUnits(sym, q);
@@ -209,13 +239,13 @@
       const today = BE.localToday();
       if (!(range.to && range.to < today)) {
         const held = new Map(positions.map(p => [p.symbolValue, p]));
-        for (const p of positions) {
+        for (const p of positions.filter(p => !MMF.test(p.symbolValue))) {
           const b = p.assetPositionBalance || {};
           rows.push({ ...base, canonical_id: '', date: BE.normalizeDate(today), activity_type: 'holding', symbol: p.symbolValue, security_name: nameOf(p.symbolValue),
             quantity: units(num(p.quantity)), price: b.closingPrice ? num(b.closingPrice.value).toFixed(4) : '', amount: money(b.closingMktValue ? num(b.closingMktValue.value) : 0) });
         }
-        for (const sym of unitsBy.keys()) if (!held.has(sym)) rows.push({ ...base, canonical_id: '', date: BE.normalizeDate(today), activity_type: 'holding', symbol: sym, security_name: nameOf(sym), quantity: '0.0000', price: '', amount: '0.00' });
-        for (const sym of new Set([...unitsBy.keys(), ...held.keys()])) {
+        for (const sym of unitsBy.keys()) if (!held.has(sym) && !MMF.test(sym)) rows.push({ ...base, canonical_id: '', date: BE.normalizeDate(today), activity_type: 'holding', symbol: sym, security_name: nameOf(sym), quantity: '0.0000', price: '', amount: '0.00' });
+        for (const sym of new Set([...unitsBy.keys(), ...held.keys()].filter(x => !MMF.test(x)))) {
           if (Math.abs((unitsBy.get(sym) || 0) - (held.has(sym) ? num(held.get(sym).quantity) : 0)) > 0.0005) {
             log(`Fidelity: ${acct.name}: units of ${sym} don't match the position; some history may be missing`);
             partial = true;
@@ -227,8 +257,6 @@
       }
 
       // cash: the core balance on the last cash_ row (Il Conto shows any gap)
-      const bal = await this.json('/mybenefitsww/spsaccounts/api/account-balance');
-      const core = num(bal && bal.assetCurrencyBalance && bal.assetCurrencyBalance.coreBalance && bal.assetCurrencyBalance.coreBalance.value);
       const cashRows = rows.filter(r => r.activity_type.startsWith('cash_'));
       if (cashRows.length) cashRows[cashRows.length - 1].balance = money(core);
       else rows.push({ ...base, canonical_id: `fi_${last4(acct.id)}_balance_${today.replace(/-/g, '')}`, date: BE.normalizeDate(today), activity_type: 'cash_balance', symbol: '', security_name: '', quantity: '', price: '', amount: '0.00', balance: money(core) });
@@ -239,14 +267,11 @@
       }
 
       // grants file: tranches from the plans, minus ones vested before this account's history
-      const body = { planTypeIds: s.planTypes, exercisablePlanTypeIds: [], userDetails: { brokerageAccount: { accountNumber: s.account, authorizedAccount: false }, filActivated: false, participantType: s.participantType } };
-      const plans = await this.json(`/mybenefitsww/spsplanservices/stockplans/relationships/clients/${s.client}/plans`, { method: 'POST', body: JSON.stringify(body) });
-      if (!plans || !plans.plans) { log(`Fidelity: ${acct.name}: grants not available`); partial = true; }
       const first = act.length ? day(act[0].transactionDate) : today;
       const grantRows = [];
       const statusOf = (st) => ({ DISTRIBUTED: 'released', PENDING: 'unvested', VESTED: 'vested', FORFEITED: 'forfeited', CANCELLED: 'cancelled', CANCELED: 'cancelled', EXPIRED: 'expired' })[String(st).toUpperCase()] || String(st).toLowerCase();
       const symbol = s.quote.symbol || 'AMZN';
-      for (const g of ((plans && plans.plans) || []).flatMap(p => p.grants || [])) {
+      for (const g of grantList) {
         for (const t of g.distributions || []) {
           const status = statusOf(t.status);
           if (status === 'released' && day(t.vestingDate) < addDays(first, -15)) continue; // vested elsewhere before the move
