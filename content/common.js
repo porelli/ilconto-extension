@@ -29,6 +29,8 @@ globalThis.BankExtract = {
     'canonical_id', 'date', 'account_id', 'institution_name', 'registered_type', 'activity_type',
     'security_name', 'symbol', 'isin', 'quantity', 'price', 'amount', 'fee',
     'withholding', 'balance', 'currency', 'memo',
+    // RSU vests: the grant tranche the shares came from (Il Conto's grants file)
+    'tranche_id',
   ],
 
   banks: {},
