@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: CI
+
+# The extension's checks: its node:test suites (which also build both
+# manifests into a temporary folder and check the name, licence and the
+# tree), then both loadable builds with scripts/build.sh, kept as artifacts.
+# Actions are pinned to commits, as Il Conto's workflows pin them.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Tests (node:test)
+        run: npm test
+      - name: Build both manifests
+        run: scripts/build.sh
+      - name: Both builds have their manifest
+        run: |
+          test "$(jq -r .manifest_version dist/firefox/manifest.json)" = 2
+          test "$(jq -r .manifest_version dist/chrome/manifest.json)" = 3
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ilconto-extension-builds
+          path: dist/
+          retention-days: 14
