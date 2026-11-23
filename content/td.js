@@ -1,4 +1,5 @@
 // Content script — TD client + parser
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Loaded only on easyweb.td.com
 'use strict';
 

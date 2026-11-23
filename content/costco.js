@@ -1,4 +1,5 @@
 // Content script — Costco Canada (costco.ca) warehouse receipts
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Loaded only on www.costco.ca. Uses the orders GraphQL API the "Orders &
 // Purchases" page calls, with the page's own idToken (read fresh for every
 // call; it lives ~15 minutes). Output: ilconto.receipts v1 JSON. The

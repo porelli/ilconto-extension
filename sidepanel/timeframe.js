@@ -1,4 +1,5 @@
 // Export timeframe logic for the side panel (pure, no DOM).
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Ranges are { from: 'YYYY-MM-DD'|null, to: 'YYYY-MM-DD'|null }, inclusive,
 // keyed by the panel's account id. Stored last-export dates are keyed by the
 // account's exportKey (falls back to id).

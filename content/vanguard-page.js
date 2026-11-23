@@ -1,4 +1,5 @@
 // Runs in the PAGE context on www.vanguard.com.au (injected by
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // content/vanguard-boot.js). Vanguard Online keeps its Okta access token in
 // memory only, so this script remembers the Authorization and x-xsrf-token
 // headers of the app's own requests and makes the extension's read-only GETs

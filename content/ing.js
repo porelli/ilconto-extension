@@ -1,4 +1,5 @@
 // Content script — ING Australia client
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Loaded only on www.ing.com.au. Accounts come from ING's signed JSON API,
 // called through content/ing-page.js (the signing key lives in the page);
 // transactions come from the site's own CSV export (unsigned form POST),

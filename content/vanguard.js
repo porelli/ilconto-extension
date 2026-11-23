@@ -1,4 +1,5 @@
 // Content script — Vanguard AU (Vanguard Online / Personal Investor)
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Loaded only on www.vanguard.com.au. Accounts, the cash ledger, fund
 // transactions and holdings come from the app's JSON endpoints, called
 // through content/vanguard-page.js with the app's own sign-in. Output is the

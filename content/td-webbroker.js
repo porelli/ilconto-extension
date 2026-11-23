@@ -1,4 +1,5 @@
 // Content script — TD WebBroker (investment accounts) client
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Loaded only on webbroker.td.com. TD's EasyWeb banking API does not list
 // investment accounts (TFSA, FHSA, RRSP, ...); they are only reachable here,
 // after SSO from EasyWeb ("WebBroker" link), using the page's WebBroker session.

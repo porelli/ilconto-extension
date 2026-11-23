@@ -1,4 +1,5 @@
 // Content script — Tangerine client + parser
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Loaded on secure.tangerine.ca and www.tangerine.ca
 // API lives on secure.tangerine.ca; the web app is on www.tangerine.ca
 'use strict';

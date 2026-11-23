@@ -1,4 +1,5 @@
 // Content script — CommBank NetBank (Australia) client
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Loaded only on netbank.web.commbank.com.au. NetBank is a Next.js app: data
 // comes from server actions (POST with a `next-action` id) answering in React
 // Server Components (RSC) text. Recent history uses the site's own CSV export

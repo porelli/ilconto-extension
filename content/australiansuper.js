@@ -1,4 +1,5 @@
 // Content script — AustralianSuper (member portal)
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Loaded only on portal.australiansuper.com. The portal reads its data from
 // apis-v5.australiansuper.com with a Bearer token and API key that live in the
 // app's memory; the background keeps the headers of the app's own requests

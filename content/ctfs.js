@@ -1,4 +1,5 @@
 // Content script — CTFS client + parser + PDF parsing
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Loaded only on www.ctfs.com
 // pdf.min.js is loaded before this script in the manifest
 'use strict';

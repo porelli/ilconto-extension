@@ -1,4 +1,5 @@
 // Side panel theme. Loaded in <head> before the stylesheet so the cached
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // choice is applied before first paint (extension CSP forbids inline
 // scripts). chrome.storage.local `theme` stays the source of truth; this
 // page's localStorage only caches it for the synchronous first paint.

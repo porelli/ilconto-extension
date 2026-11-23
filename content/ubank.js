@@ -1,4 +1,5 @@
 // Content script — ubank (Australia) client
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Loaded only on www.ubank.com.au. The web app's API takes one session key,
 // read from the page's storage: sent as x-xsrf-token on /app/v1/* and as a
 // Bearer token on /api/*. Never logged or returned to the panel.

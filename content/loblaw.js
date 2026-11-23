@@ -1,4 +1,5 @@
 // Content script — Loblaw banners (PC Express: Loblaws, No Frills, Your
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Independent Grocer, Provigo, ...) in-store and online receipts.
 // Loaded on the banner sites; the API is api.pcexpress.ca, called with the
 // headers the background captured from the app's own requests

@@ -1,4 +1,5 @@
 // Side panel persistence: last-export dates and the timeframe choice, in
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // chrome.storage.local (stays on this machine). Uses the callback API so the
 // same code runs on Chrome MV3 and Firefox MV2.
 'use strict';

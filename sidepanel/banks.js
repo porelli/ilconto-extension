@@ -1,4 +1,5 @@
 // Bank directory for the side panel: registry + pure helpers (no DOM).
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Ids match BankExtract.detectBank(); last-export dates come from the
 // lastExport:<bankId>:<exportKey> storage keys written by panel-storage.js.
 'use strict';

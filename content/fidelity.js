@@ -1,4 +1,5 @@
 // Content script — Fidelity NetBenefits (worldwide stock plan services)
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Loaded only on netbenefitsww.fidelity.com. Every call uses the page's own
 // session cookies (BE.pageFetch); the client id is read from the page. The
 // complete brokerage "Activity & orders" history is the source of truth; the

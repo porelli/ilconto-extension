@@ -1,4 +1,5 @@
 // Runs in the PAGE context on my.canadalife.com (injected by
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // content/canadalife.js). The site is a Salesforce community: its data comes
 // from Aura Apex actions, which need the app's own `aura.context` and
 // `aura.token`. Those can't be read from the framework ($A.getToken is

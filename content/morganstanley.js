@@ -1,4 +1,5 @@
 // Content script — Morgan Stanley at Work (Shareworks / StockPlan Connect)
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Loaded only on atwork.morganstanley.com. The app's GraphQL, sw-ptpapi and
 // REST APIs each use their own token; the background keeps the headers of the
 // app's own requests (get-ms-auth). Output: the investment CSV (RSU releases

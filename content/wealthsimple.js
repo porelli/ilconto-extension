@@ -1,4 +1,5 @@
 // Content script — Wealthsimple client + parser
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Loaded only on my.wealthsimple.com
 'use strict';
 

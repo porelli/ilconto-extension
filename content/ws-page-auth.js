@@ -1,4 +1,5 @@
 // Runs in the PAGE context (not content script isolated world).
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Reads localStorage for Wealthsimple OAuth tokens and posts result back.
 (function () {
   let auth = null;

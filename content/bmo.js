@@ -1,4 +1,5 @@
 // Content script — BMO client + parser
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Loaded only on www1.bmo.com
 'use strict';
 

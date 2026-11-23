@@ -1,4 +1,5 @@
 // Background script — message relay + side panel opener
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Works as MV3 service worker (Chrome) or MV2 background page (Firefox)
 'use strict';
 

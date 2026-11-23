@@ -1,4 +1,5 @@
 // Runs in the PAGE context on www.ing.com.au (injected by content/ing.js).
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // ING's JSON API needs every request signed with the RSA key the web app
 // generates in memory at login (ing-key-store); only page scripts can reach
 // it. This answers 'be-ing-request' messages for /api/ paths: 'signed' calls

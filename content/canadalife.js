@@ -1,4 +1,5 @@
 // Content script — Canada Life (group retirement plans: RRSP, DPSP, ...)
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Loaded only on my.canadalife.com. Plans and their activity come from the
 // site's Aura Apex actions, called through content/canadalife-page.js with
 // the app's own session. Output is the investment CSV format (one file per
