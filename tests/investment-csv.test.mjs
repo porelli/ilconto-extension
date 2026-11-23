@@ -45,3 +45,20 @@ test('bank format carries registered_type last', () => {
   assert.equal(head, 'canonical_id,date,account_id,activity_type,sub_type,amount,currency,status,description,e_transfer_name,institution_name,source,registered_type');
   assert.ok(row.endsWith(',ca.tfsa'));
 });
+
+test('grant rows go to a separate grants file', () => {
+  const { BE, listeners } = load();
+  BE.registerBank('rsu', { name: 'RSU', csvFormat: 'investment', fetchAccounts() {}, fetchTransactions() {} });
+  const got = [];
+  BE.downloadCsv = (csv, filename) => { got.push({ csv, filename }); };
+  const grant = { _file: 'grants', grant_id: 'RS1', tranche_id: 'RS1_2027-02-15', account_id: 'a1', institution_name: 'Fidelity', plan_type: 'rsu', grant_date: '2025-04-01', security_name: 'AMAZON.COM INC', symbol: 'AMZN', isin: '', vest_date: '2027-02-15', units: '10', status: 'unvested', vested_units: '', strike: '', currency: 'USD', grant_fmv: '', memo: 'value 2300.00' };
+  let resp = null;
+  listeners.message.forEach(fn => fn({ action: 'download-csv', records: [ROW, grant], bankId: 'rsu', filenameSuffix: '2026-11-22' }, {}, r => { resp = r; }));
+  assert.deepEqual(got.map(g => g.filename), ['rsu_investments_2026-11-22.csv', 'rsu_grants_2026-11-22.csv']);
+  assert.equal(got[0].csv.split('\n').length, 2); // the grant row is not in the investment file
+  assert.deepEqual(got[1].csv.split('\n'), [
+    'grant_id,tranche_id,account_id,institution_name,plan_type,grant_date,security_name,symbol,isin,vest_date,units,status,vested_units,strike,currency,grant_fmv,memo',
+    'RS1,RS1_2027-02-15,a1,Fidelity,rsu,2025-04-01,AMAZON.COM INC,AMZN,,2027-02-15,10,unvested,,,USD,,value 2300.00',
+  ]);
+  assert.equal(resp.filename, 'rsu_investments_2026-11-22.csv, rsu_grants_2026-11-22.csv');
+});

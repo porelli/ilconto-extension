@@ -33,6 +33,15 @@ globalThis.BankExtract = {
     'tranche_id',
   ],
 
+  // Equity grants (RSU tranches, vested and future), one row per tranche.
+  // Never mixed with activity: future shares must not touch balances.
+  // Clients mark these records with _file: 'grants'.
+  GRANTS_CSV_HEADERS: [
+    'grant_id', 'tranche_id', 'account_id', 'institution_name', 'plan_type', 'grant_date',
+    'security_name', 'symbol', 'isin', 'vest_date', 'units', 'status', 'vested_units',
+    'strike', 'currency', 'grant_fmv', 'memo',
+  ],
+
   banks: {},
 
   registerBank(id, client) {
@@ -372,6 +381,10 @@ globalThis.BankExtract = {
   },
 
   recordsToCsv(records, format) {
+    if (format === 'grants') {
+      const cols = this.GRANTS_CSV_HEADERS;
+      return [cols.join(',')].concat(records.map(rec => cols.map(k => this.csvEscape(rec[k] == null ? '' : rec[k])).join(','))).join('\n');
+    }
     if (format === 'investment') {
       const cols = this.INVESTMENT_CSV_HEADERS;
       const out = [cols.join(',')];
@@ -481,8 +494,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const client = BE.banks[message.bankId] || BE.banks[BE.detectBank()];
       const suffix = message.filenameSuffix || BE.todayStr();
       const investment = client && client.csvFormat === 'investment';
-      const filename = `${message.bankId || 'bank'}_${investment ? 'investments' : 'transactions'}_${suffix}.csv`;
-      BE.downloadCsv(BE.recordsToCsv(message.records, investment ? 'investment' : 'bank'), filename);
+      const grants = message.records.filter(r => r._file === 'grants');
+      const rows = message.records.filter(r => r._file !== 'grants');
+      let filename = `${message.bankId || 'bank'}_${investment ? 'investments' : 'transactions'}_${suffix}.csv`;
+      BE.downloadCsv(BE.recordsToCsv(rows, investment ? 'investment' : 'bank'), filename);
+      if (grants.length) {
+        const gname = `${message.bankId || 'bank'}_grants_${suffix}.csv`;
+        BE.downloadCsv(BE.recordsToCsv(grants, 'grants'), gname);
+        filename += ', ' + gname;
+      }
       sendResponse({ success: true, filename });
     } catch (e) {
       sendResponse({ error: e.message });
