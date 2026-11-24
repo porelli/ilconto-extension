@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The Vanguard Australia adapter (adapters/ilconto.vanguard-au, ADR-1003)
+// The Vanguard Australia adapter (adapters/vanguard-au, ADR-1003)
 // beyond its synthetic run: the captured sign-in it sends, the cash and fund
 // rows' mapping, the checks against Vanguard's balances and holdings, and
 // how it ends without a session.
@@ -7,9 +7,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 
-import { ADAPTERS, json, runAdapter, text } from './helpers/adapter-harness.mjs';
+import { ADAPTERS, json, runAdapter, text } from './helpers/harness-x3b.mjs';
 
-const DIR = path.join(ADAPTERS, 'ilconto.vanguard-au');
+const DIR = path.join(ADAPTERS, 'vanguard-au');
 const ACCOUNTS = '/personal/vanguardonline/api/accounts';
 const TX = '/invest/product/api/account-transactions/9876501';
 const CASH = `${TX}/cash-transactions`;

@@ -85,7 +85,7 @@ page; Loblaw's PC Express REST API with a bearer and an API key the page's own c
    says how many, never an amount. Logs, progress and reasons hold no value of the pages
    (counts, years and HTTP statuses only). A receipt that can't be read (no detail, no date,
    no lines) is left out and the run ends `partial`, naming how many.
-6. **Tests.** `tests/helpers/adapter-harness.mjs` runs an adapter as Il Conto's harness does
+6. **Tests.** `tests/helpers/harness-x4.mjs` (ADR-1003, "One layout, a harness per stream") runs an adapter as Il Conto's harness does
    (`adapters/harness` there: its site, fake browser and canaries, read the same way, with a
    route's required `headers` for a token that isn't a bearer `Authorization`, and the run's
    clock `today`): `adapter.js` in a context of its own, its `ctx` the pinned runtime's, loaded

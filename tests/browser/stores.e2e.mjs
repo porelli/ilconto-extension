@@ -12,6 +12,7 @@ import { after, before, describe, test } from 'node:test';
 
 import { BROWSERS, expectedOf, readJson, runOn, Site, suite } from './harness.mjs';
 import { ROOT } from './extension.mjs';
+import { STREAMS } from '../helpers/bundled.mjs';
 
 const STORES = {
   costco: { clock: { now: Date.parse('2026-11-20T12:00:00Z') } },
@@ -31,6 +32,10 @@ for (const name of BROWSERS) {
       world = await suite(name);
     });
     after(() => world.close());
+
+    test('the store adapters are X-4\'s (tests/helpers/bundled.mjs)', () => {
+      assert.deepEqual(Object.keys(STORES).sort(), STREAMS.x4);
+    });
 
     for (const [id, { clock }] of Object.entries(STORES)) {
       test(`${id} gives what the harness gives, reaching only its declared reads`, async () => {

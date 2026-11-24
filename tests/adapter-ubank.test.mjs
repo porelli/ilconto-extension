@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The ubank adapter (adapters/ilconto.ubank, ADR-1003) beyond its synthetic
+// The ubank adapter (adapters/ubank, ADR-1003) beyond its synthetic
 // run: what it sends, and how it ends when the session or the site isn't
 // as it expects.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 
-import { ADAPTERS, json, runAdapter, text } from './helpers/adapter-harness.mjs';
+import { ADAPTERS, json, runAdapter, text } from './helpers/harness-x3b.mjs';
 
-const DIR = path.join(ADAPTERS, 'ilconto.ubank');
+const DIR = path.join(ADAPTERS, 'ubank');
 const ACCOUNTS = '/app/v1/accounts';
 const SPEND = '/api/transactions/accounts/ub-spend-0001/transactions';
 const on = (pathname, answer) => (method, url) => (url.pathname === pathname ? answer(url) : undefined);

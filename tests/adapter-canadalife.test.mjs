@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The Canada Life adapter (adapters/ilconto.canada-life, ADR-1003) beyond its
+// The Canada Life adapter (adapters/canada-life, ADR-1003) beyond its
 // synthetic run: the Aura session read from the app's own requests, the
 // Apex calls, the reports' checks, and how it ends without a session.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 
-import { ADAPTERS, runAdapter, text } from './helpers/adapter-harness.mjs';
+import { ADAPTERS, runAdapter, text } from './helpers/harness-x3b.mjs';
 
-const DIR = path.join(ADAPTERS, 'ilconto.canada-life');
+const DIR = path.join(ADAPTERS, 'canada-life');
 const CONTEXT = '{"mode":"PROD","fwuid":"cl.SYNTHETIC-fwuid-71c4e0"}';
 const TOKEN = 'cl.SYNTHETIC-aura-token-4b8e92';
 const aura = (value) => text(`while(1);\n${JSON.stringify({ actions: [{ state: 'SUCCESS', returnValue: { returnValue: value } }], events: [] })}`);

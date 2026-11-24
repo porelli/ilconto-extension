@@ -37,7 +37,7 @@ npm run check:pin         # Il Conto's pinned files are as vendor/ilconto/PIN.js
 Tests use synthetic fixtures only. Never commit real statements, exports, page captures or
 tokens: `.playwright-mcp/`, `.superpowers/` and `dist/` stay ignored, and a test fails if a
 data file is tracked (Il Conto's synthetic fixtures in `tests/fixtures/ilconto/` only as
-`PIN.json` pins them, a bundled adapter's in `adapters/<id>/fixtures/` only as pages its
+`PIN.json` pins them, a bundled adapter's in `adapters/<name>/pages/` only as pages its
 synthetic site serves, every token in them marked `SYNTHETIC`). CI (`.github/workflows/ci.yml`) runs all of these and builds both
 manifests.
 
@@ -65,14 +65,17 @@ can use a supported site without it. Il Conto's runtime is pinned in `vendor/ilc
 `ILCONTO_REPO=<Il Conto checkout> node scripts/pin-ilconto.mjs --rev <commit>` moves the pin,
 `--check` compares it with that commit.
 
-A bundled adapter is a folder `adapters/<id>/` (ADR-1003): `adapter.json` (its manifest),
-`adapter.js`, and `fixtures/` (synthetic pages in Il Conto's `site.json` format, the headers
-the page sends, `expected.json`). `tests/adapters.test.mjs` runs it on its pages with Il
-Conto's runtime and compares `expected.json`; `tests/browser/adapters.e2e.mjs` runs the same
-in both browsers, the pages served at the adapter's own hosts by the tests' proxy. Ported so
-far: Wealthsimple. Morgan Stanley at Work and Fidelity NetBenefits wait for a change to Il
-Conto's adapter manifest and a new pin (ADR-1003, "Not done here"). The existing content scripts keep the panel's CSV export until the
-runner's "Save files" writes an adapter's outputs (plan stream X-5).
+A bundled adapter is a folder `adapters/<name>/` (ADR-1003): `adapter.json` (its manifest,
+id `ilconto.<name>`), `adapter.js`, `harness.json` (the page a run starts on, what it holds,
+`since` and the clock), `expected.json` and `pages/` (synthetic pages in Il Conto's
+`site.json` format). `tests/helpers/bundled.mjs` names the stream that ported each; that
+stream's harness and suites (`tests/adapters-<stream>.test.mjs`, `tests/adapter-<name>.test.mjs`)
+run it on its pages with Il Conto's runtime and compare `expected.json`, and its browser suite
+(`tests/browser/bundled-<stream>.e2e.mjs`, `stores.e2e.mjs`) runs the same in both browsers, the
+pages served at the adapter's own hosts by the tests' proxy. Morgan Stanley at Work and
+Fidelity NetBenefits wait for a change to Il Conto's adapter manifest and a new pin (ADR-1003,
+"Not done here"). The existing content scripts keep the panel's CSV export until each ported
+adapter is checked on its live site.
 
 ## Export all and Export to Il Conto
 

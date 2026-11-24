@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Test helper: a bundled adapter (adapters/<id>/) run on its synthetic pages,
+// Test helper: an X-3b bundled adapter (adapters/<name>/) run on its synthetic pages,
 // as Il Conto's harness runs its examples (adapters/harness, ADR-0987) and the
 // realm page runs a bundled adapter (ADR-1002):
 //
@@ -28,6 +28,7 @@ import vm from 'node:vm';
 
 import { Site } from '../browser/sites.mjs';
 import { ROOT, load } from './runner.mjs';
+import { STREAMS } from './bundled.mjs';
 
 // The runtime in this process's own realm, which its loadAdapter locks (SES),
 // as the realm page's is: run a file of these tests in a process of its own.
@@ -41,9 +42,8 @@ export const ADAPTERS = path.join(ROOT, 'adapters');
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 
-/** Every bundled adapter's folder. */
-export const adapterDirs = () => fs.readdirSync(ADAPTERS, { withFileTypes: true })
-  .filter((e) => e.isDirectory()).map((e) => path.join(ADAPTERS, e.name)).sort();
+/** X-3b's bundled adapters' folders (tests/helpers/bundled.mjs). */
+export const adapterDirs = () => STREAMS.x3b.map((name) => path.join(ADAPTERS, name));
 
 export const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 

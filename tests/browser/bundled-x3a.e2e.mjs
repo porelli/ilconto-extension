@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The bundled adapters (adapters/<name>/, ADR-1003) in both browsers, as the
+// X-3a's bundled adapters (adapters/<name>/, ADR-1003, tests/helpers/bundled.mjs) in both browsers, as the
 // release build bundles them: each gives on its synthetic pages exactly
 // what its harness run in Node gives (its expected.json), and the guard
 // holds its run to its manifest. Page code sending to a host the adapter
@@ -10,17 +10,17 @@
 // request leaves the machine.
 
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
 import { BROWSERS, expectedOf, readJson, runOn, Site, suite } from './harness.mjs';
 import { ROOT } from './extension.mjs';
+import { STREAMS } from '../helpers/bundled.mjs';
 
 const ADAPTERS = path.join(ROOT, 'adapters');
 /** Hosts the page's code sends to that no adapter declares: one the test build may reach, one it may not. */
 const TRACKERS = 'https://tracker.example https://leak.test';
-const names = fs.readdirSync(ADAPTERS, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
+const names = STREAMS.x3a;
 
 function adapterPackage(name) {
   const dir = path.join(ADAPTERS, name);
@@ -68,7 +68,7 @@ function appScript(pkg, extra = '') {
 }
 
 for (const name of BROWSERS) {
-  describe(`the bundled adapters in ${name}`, { concurrency: false }, () => {
+  describe(`X-3a's bundled adapters in ${name}`, { concurrency: false }, () => {
     let world;
     before(async () => {
       world = await suite(name);

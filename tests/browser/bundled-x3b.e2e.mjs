@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The bundled adapters (adapters/<id>/, ADR-1003) in both browsers: each,
+// X-3b's bundled adapters (adapters/<name>/, ADR-1003, tests/helpers/bundled.mjs) in both browsers: each,
 // run by the extension on its synthetic pages (served for its own hosts by
 // the local proxy, never reached), gives exactly what its harness run gives
-// (its expected.json, tests/adapters.test.mjs); and during its run the
+// (its expected.json, tests/adapters-x3b.test.mjs); and during its run the
 // guard holds the page to its manifest: page code sending to a host it
 // doesn't declare, or a POST it doesn't declare, reaches nothing, is in the
 // run's notice, and the blocked write fails the run.
@@ -14,13 +14,14 @@ import { after, before, describe, test } from 'node:test';
 
 import { BROWSERS, expectedOf, runOn, Site, suite } from './harness.mjs';
 import { ROOT } from './extension.mjs';
+import { STREAMS } from '../helpers/bundled.mjs';
 
 const ADAPTERS = path.join(ROOT, 'adapters');
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const js = (source) => ({ status: 200, type: 'text/javascript', body: Buffer.from(source) });
 
-const bundled = fs.readdirSync(ADAPTERS, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => {
-  const dir = path.join(ADAPTERS, e.name);
+const bundled = STREAMS.x3b.map((name) => {
+  const dir = path.join(ADAPTERS, name);
   const setup = readJson(path.join(dir, 'harness.json'));
   return { dir, manifest: readJson(path.join(dir, 'adapter.json')), setup, expected: readJson(path.join(dir, 'expected.json')), site: new Site(path.resolve(dir, setup.pages)) };
 }).sort((a, b) => a.manifest.id.localeCompare(b.manifest.id));
@@ -29,7 +30,7 @@ const bundled = fs.readdirSync(ADAPTERS, { withFileTypes: true }).filter((e) => 
 const strict = (hosts) => `default-src 'self' ${hosts.map((h) => `https://${h}`).join(' ')}; script-src 'self'; object-src 'none'`;
 
 for (const name of BROWSERS) {
-  describe(`the bundled adapters in ${name}`, { concurrency: false }, () => {
+  describe(`X-3b's bundled adapters in ${name}`, { concurrency: false }, () => {
     let world;
     before(async () => {
       world = await suite(name);

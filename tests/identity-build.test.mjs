@@ -8,6 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
+import { ALL, STREAMS } from './helpers/bundled.mjs';
+
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const read = (p, root = ROOT) => fs.readFileSync(path.join(root, p), 'utf8');
 const NAME = 'Il Conto';
@@ -146,7 +148,6 @@ test('the tree holds no private data: no capture folders, no statement or export
     'vendor/ilconto/PIN.json', 'content/scripts.json', 'tests/fixtures/catalogue/rsign/index.json'].includes(f)
     || /^(adapters|tests\/browser\/adapters)\/[^/]+\/adapter\.json$/.test(f)
     || /^adapters\/[^/]+\/(harness|expected)\.json$/.test(f) || /^adapters\/[^/]+\/pages\//.test(f)
-    || /^adapters\/[^/]+\/fixtures\//.test(f)
     || f.startsWith('tests/fixtures/ilconto/');
   const forbidden = files.filter((f) =>
     /(^|\/)(\.playwright-mcp|\.superpowers|dist|node_modules)\//.test(f)
@@ -159,9 +160,10 @@ test('the tree holds no private data: no capture folders, no statement or export
 // authorization codes of the synthetic Costco pages.
 const MADE_UP = ['111122223333', 'APPR99', 'AUTH77'];
 
-test("the bundled adapters' pages are synthetic sites: every file served by a route, or a changed one", () => {
-  const files = treeFiles().filter((f) => /^adapters\/[^/]+\/pages\//.test(f));
-  const sites = [...new Set(files.map((f) => f.split('/').slice(0, 3).join('/')))];
+test("X-4's adapters' pages are synthetic sites: every file served by a route, or a changed one", () => {
+  // The other streams' suites check their own pages (tests/adapters-<stream>.test.mjs).
+  const sites = STREAMS.x4.map((name) => `adapters/${name}/pages`);
+  const files = treeFiles().filter((f) => sites.some((dir) => f.startsWith(`${dir}/`)));
   assert.ok(sites.length >= 2);
   for (const dir of sites) {
     const site = JSON.parse(read(`${dir}/site.json`));
@@ -189,19 +191,31 @@ test('the coverage gate holds every runner script, its scripts and the bundled a
   // A file no test loads isn't in the coverage report at all: each is named by one.
   const gate = JSON.parse(read('package.json')).scripts.coverage;
   assert.match(gate, /--test-coverage-include="runner\/\*\.js" --test-coverage-include="scripts\/\*\.mjs" --test-coverage-include="adapters\/\*\/adapter\.js" --test-coverage-lines=100/);
-  // Each bundled adapter is run by one harness's tests (tests/helpers/bundled.mjs), its whole-adapter
-  // suite beside its own cases.
   const tests = treeFiles().filter((f) => /^tests\/[^/]+\.test\.mjs$/.test(f)).map((f) => read(f)).join('\n');
-  // Each bundled adapter runs in a test through the harness (tests/helpers/adapter-harness.mjs).
-  for (const f of treeFiles().filter((g) => /^adapters\/[^/]+\/adapter\.js$/.test(g))) {
-    assert.ok(tests.includes(`adapter('${f.split('/')[1]}')`), `${f} is run by no test`);
-  }
   for (const f of treeFiles().filter((f) => /^runner\/[^/]+\.js$/.test(f) || /^scripts\/[^/]+\.mjs$/.test(f))) {
     const named = f.startsWith('runner/') ? `'${f}'` : `../${f}'`;
     assert.ok(tests.includes(named) || tests.includes(`'${f}'`), `${f} is loaded by no test`);
   }
-  // Every bundled adapter runs in tests/adapters.test.mjs (each folder of adapters/), with its own tests.
-  for (const dir of new Set(treeFiles().filter((f) => /^adapters\/[^/]+\/adapter\.js$/.test(f)).map((f) => f.split('/')[1]))) {
-    assert.ok(tests.includes(`'${dir}'`), `adapters/${dir} has no tests of its own`);
+});
+
+test('every bundled adapter is one stream\'s, run by its harness, in the one layout', () => {
+  // tests/helpers/bundled.mjs names each folder of adapters/ once, so each
+  // runs in its stream's whole-adapter suite and browser suite.
+  const folders = [...new Set(treeFiles().filter((f) => f.startsWith('adapters/')).map((f) => f.split('/')[1]))].sort();
+  assert.deepEqual(ALL, folders);
+  assert.equal(new Set(ALL).size, ALL.length, 'no adapter is two streams\'');
+  for (const stream of ['x3a', 'x3b', 'x3c']) {
+    assert.match(read(`tests/adapters-${stream}.test.mjs`), new RegExp(`from './helpers/harness-${stream}\\.mjs'`));
+    assert.match(read(`tests/browser/bundled-${stream}.e2e.mjs`), new RegExp(`STREAMS\\.${stream}\\b`));
+  }
+  // X-4's adapters have their whole-adapter cases in their own tests.
+  for (const name of STREAMS.x4) assert.match(read(`tests/adapter-${name}.test.mjs`), new RegExp(`adapter\\('${name}'\\)`));
+  assert.match(read('tests/browser/stores.e2e.mjs'), /STREAMS\.x4/);
+  // One layout: the manifest and code the build takes, and the tests' setup,
+  // expectation and synthetic pages beside them (ADR-1003).
+  for (const name of ALL) {
+    const own = [...new Set(treeFiles().filter((f) => f.startsWith(`adapters/${name}/`)).map((f) => f.split('/')[2]))].sort();
+    assert.deepEqual(own, ['adapter.js', 'adapter.json', 'expected.json', 'harness.json', 'pages'], `adapters/${name}`);
+    assert.equal(JSON.parse(read(`adapters/${name}/adapter.json`)).id, `ilconto.${name}`);
   }
 });

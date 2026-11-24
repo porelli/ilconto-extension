@@ -2,7 +2,7 @@
 // harness run: its 24-month window, the app's date format, and how it ends
 // when the session expires, the site changes or one account fails.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { adapterPackage, runPackage } from './helpers/harness.mjs';
+import { adapterPackage, runPackage } from './helpers/harness-x3a.mjs';
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

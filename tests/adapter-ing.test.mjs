@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The ING Australia adapter (adapters/ilconto.ing-au, ADR-1003) beyond its
+// The ING Australia adapter (adapters/ing-au, ADR-1003) beyond its
 // synthetic run: the signature made in the page, the export's form, its CSV,
 // and how it ends when the session or the site isn't as it expects.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 
-import { ADAPTERS, json, runAdapter, text } from './helpers/adapter-harness.mjs';
+import { ADAPTERS, json, runAdapter, text } from './helpers/harness-x3b.mjs';
 
-const DIR = path.join(ADAPTERS, 'ilconto.ing-au');
+const DIR = path.join(ADAPTERS, 'ing-au');
 const DASHBOARD = '/api/Dashboard/Service/DashboardService.svc/json/Dashboard/loaddashboard';
 const EXPORT = '/api/ExportTransactions/Service/ExportTransactionsService.svc/json/ExportTransactions/ExportTransactions';
 const TOKEN = 'ing.SYNTHETIC-token-2b7e41f09c3d';

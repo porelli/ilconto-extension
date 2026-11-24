@@ -11,6 +11,7 @@ import vm from 'node:vm';
 import { createRequire } from 'node:module';
 
 import { Site } from '../browser/sites.mjs';
+import { STREAMS } from './bundled.mjs';
 
 export const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..');
 export const ADAPTERS = path.join(ROOT, 'adapters');
@@ -21,23 +22,21 @@ const scopes = createRequire(import.meta.url)(path.join(ROOT, 'runner/scope.js')
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 
-/** The bundled adapters' ids (their folders). */
-export const bundled = () => fs.readdirSync(ADAPTERS, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
+/** X-3c's bundled adapters' folders (tests/helpers/bundled.mjs). */
+export const bundled = () => [...STREAMS.x3c];
 
 /** One adapter's folder: its manifest, code, fixtures and expectation. */
 export function adapter(name) {
   const dir = path.join(ADAPTERS, name);
-  const fixtures = path.join(dir, 'fixtures');
-  const setup = readJson(path.join(fixtures, 'harness.json'));
+  const setup = readJson(path.join(dir, 'harness.json'));
   return {
     dir,
-    fixtures,
     file: path.join(dir, 'adapter.js'),
     manifest: readJson(path.join(dir, 'adapter.json')),
     setup,
-    site: new Site(path.join(fixtures, setup.pages)),
-    expected: readJson(path.join(fixtures, 'expected.json')),
-    canaries: readJson(path.join(fixtures, 'canaries.json')),
+    site: new Site(path.join(dir, setup.pages)),
+    expected: readJson(path.join(dir, 'expected.json')),
+    canaries: readJson(path.join(dir, setup.pages, 'canaries.json')),
   };
 }
 
@@ -118,7 +117,7 @@ export async function run(name, options = {}) {
 /** A copy of `name`'s pages with `file` answering `replace(json)` instead. */
 export function changed(name, file, replace) {
   const a = adapter(name);
-  const site = new Site(path.join(a.fixtures, a.setup.pages));
+  const site = new Site(path.join(a.dir, a.setup.pages));
   const original = site.serve.bind(site);
   site.serve = (status, served) => {
     const answer = original(status, served);

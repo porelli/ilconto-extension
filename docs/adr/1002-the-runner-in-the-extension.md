@@ -270,7 +270,7 @@ Two requirements the user added to X-2 on 2026-11-24, in their words:
   only because PIN.json pins them to Il Conto's blobs.
 - Building the extension now needs Node and its dev dependencies (`npm ci`): the bundled
   adapters are wrapped at build time.
-- X-3's ports go into `adapters/<id>/` (adapter.json, adapter.js), one file per adapter in the
+- X-3's ports go into `adapters/<name>/` (adapter.json, adapter.js; ADR-1003), one file per adapter in the
   build; the existing content scripts stay until their adapter is ported, and never share a
   world with the runner.
 

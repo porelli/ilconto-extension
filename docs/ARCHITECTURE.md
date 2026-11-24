@@ -109,8 +109,8 @@ starts there.
 | `content/australiansuper.js` | AustralianSuper: apis-v5 with headers captured by the background. |
 | `content/morganstanley.js` | Morgan Stanley at Work: RSU releases and grants (investment and grants CSV). |
 | `content/fidelity.js` | Fidelity NetBenefits: stock plan activity, RSU grants and tranches. |
-| `content/costco.js` | Costco Canada receipts (orders GraphQL on ecom-api.costco.com), `ilconto.receipts` v1; ported to `adapters/costco` (ADR-1004), kept until the panel runs adapters (X-5). |
-| `content/loblaw.js` | Loblaw banners (PC Express) receipts from api.pcexpress.ca, `ilconto.receipts` v1; ported to `adapters/loblaw` (ADR-1004), kept until the panel runs adapters (X-5). |
+| `content/costco.js` | Costco Canada receipts (orders GraphQL on ecom-api.costco.com), `ilconto.receipts` v1; ported to `adapters/costco` (ADR-1004), kept until the adapter is checked on its live site. |
+| `content/loblaw.js` | Loblaw banners (PC Express) receipts from api.pcexpress.ca, `ilconto.receipts` v1; ported to `adapters/loblaw` (ADR-1004), kept until the adapter is checked on its live site. |
 | `sidepanel/panel.html`, `panel.css`, `panel.js` | The panel: directory of banks and stores, accounts, timeframe, export. |
 | `sidepanel/banks.js` | The directory's registry (ids match `detectBank()`), grouping and search. |
 | `sidepanel/timeframe.js` | Export ranges ("since last export", full, custom), pure. |
@@ -132,8 +132,8 @@ starts there.
 | `runner/formats.js` | A run's outputs as files (bank, investment and grants CSVs, `ilconto.receipts`, its downloads) and as the import API's bodies (review batches with provenance, under Il Conto's run source). |
 | `runner/export.html`, `export-page.js`, `export.css` | The export page: connect to Il Conto, the sources, "Export all" with "Export to Il Conto" and "Save files", each source's end. |
 | `runner/community.js`, `runner/adapters.html`, `adapters.js`, `adapters.css` | Local adapters in `storage.local`, added once the person approved their domains (again when an update adds one); the adapters page and the user-scripts guide. |
-| `adapters/<name>/` | Bundled adapters (ADR-1003): `adapter.json`, `adapter.js`, and their tests' `harness.json`, `expected.json` and synthetic `pages/`. Ported so far: Tangerine, TD EasyWeb, TD WebBroker, BMO (X-3a); ubank, ING, CommBank, Vanguard, AustralianSuper, Canada Life (X-3b); Wealthsimple (X-3c); Costco, Loblaw (X-4, ADR-1004). Their content scripts stay for the panel until X-5. |
-| `tests/helpers/harness-<stream>.mjs`, `tests/helpers/pages.mjs` | A bundled adapter's run in Node on its pages (Il Conto's harness in JavaScript), one per stream that ported adapters (ADR-1003), and what a site's own scripts give page code. |
+| `adapters/<name>/` | Bundled adapters (ADR-1003): `adapter.json`, `adapter.js`, and their tests' `harness.json`, `expected.json` and synthetic `pages/`. Ported so far: Tangerine, TD EasyWeb, TD WebBroker, BMO (X-3a); ubank, ING, CommBank, Vanguard, AustralianSuper, Canada Life (X-3b); Wealthsimple (X-3c); Costco, Loblaw (X-4, ADR-1004). Their content scripts stay for the panel until each is checked on its live site. |
+| `tests/helpers/bundled.mjs`, `tests/helpers/harness-<stream>.mjs`, `tests/helpers/pages.mjs` | Which stream ported each bundled adapter; a bundled adapter's run in Node on its pages (Il Conto's harness in JavaScript), one per stream (ADR-1003, "One layout, a harness per stream"); what a site's own scripts give page code. |
 | `tests/adapters-<stream>.test.mjs`, `tests/adapter-<name>.test.mjs` | Every bundled adapter's manifest, read-only rules, harness run and pages; each adapter's own cases (the coverage gate: 100% of every `adapter.js`). |
 | `adapters/costco/`, `adapters/loblaw/` | Costco and the Loblaw banners' receipts as `ilconto.receipts` v1 (ADR-1004): Costco's orders GraphQL with the page's stored token and its declared refresh; PC Express with the headers the page sends its API. |
 | `runner/catalogue.js`, `runner/minisign.js`, `runner/catalogue.html`, `catalogue-page.js` | The catalogue: the person's signed repositories, their entries (code adapters and recipes), adding once approved, updates that ask for more waiting for approval, "Copy as a new adapter"; minisign's signatures (Ed25519 by Web Crypto, BLAKE2b for prehashed ones); its page. |
@@ -153,8 +153,8 @@ starts there.
 - **Per-adapter code** is one `content/<bank>.js` (plus its page scripts) against
   `BankExtract`'s client interface: each becomes an adapter package with a manifest of hosts
   and capabilities (design, the adapter package; ADR-1003). `ADAPTER_HOSTS` in `common.js` is the
-  interim list of those hosts. A ported site's content script stays until X-5 exports
-  through runs (the panel uses it, and it still reads statement PDFs); CTFS isn't ported
+  interim list of those hosts. A ported site's content script stays until its adapter
+  is checked on the live site (the panel uses it, and it still reads statement PDFs); CTFS isn't ported
   (ADR-1003: the read-only rules refuse its profile call).
 - **Header capture** in `background.js` (per bank today) becomes the `capture-header`
   capability, for named headers to named hosts.

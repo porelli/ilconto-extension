@@ -78,12 +78,12 @@ for (const name of bundled()) {
     });
 
     test('its fixtures are synthetic: every page served, every token marked', () => {
-      const files = filesOf(a.fixtures);
-      const pages = path.relative(a.fixtures, path.join(a.fixtures, a.setup.pages));
-      const site = JSON.parse(fs.readFileSync(path.join(a.fixtures, pages, 'site.json'), 'utf8'));
-      const served = new Set([site.not_found, ...site.routes.map((r) => r.file), 'site.json'].map((f) => path.join(pages, f)));
+      const files = filesOf(a.dir);
+      const pages = a.setup.pages;
+      const site = JSON.parse(fs.readFileSync(path.join(a.dir, pages, 'site.json'), 'utf8'));
+      const served = new Set([site.not_found, ...site.routes.map((r) => r.file), 'site.json', 'canaries.json'].map((f) => path.join(pages, f)));
       for (const f of files) {
-        assert.ok(['harness.json', 'expected.json', 'canaries.json'].includes(f) || served.has(f), `${f} is a page the site serves`);
+        assert.ok(['adapter.js', 'adapter.json', 'harness.json', 'expected.json'].includes(f) || served.has(f), `${f} is a page the site serves`);
       }
       for (const token of a.canaries.tokens) assert.match(token, /SYNTHETIC/);
       for (const h of a.setup.page.sent_headers || []) assert.match(h.value, /SYNTHETIC/);

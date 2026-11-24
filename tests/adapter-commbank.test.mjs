@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The CommBank adapter (adapters/ilconto.commbank, ADR-1003) beyond its
+// The CommBank adapter (adapters/commbank, ADR-1003) beyond its
 // synthetic run: the server action it finds and calls, the export's windows,
 // and how it ends when the session or NetBank isn't as it expects.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 
-import { ADAPTERS, runAdapter, text } from './helpers/adapter-harness.mjs';
+import { ADAPTERS, runAdapter, text } from './helpers/harness-x3b.mjs';
 
-const DIR = path.join(ADAPTERS, 'ilconto.commbank');
+const DIR = path.join(ADAPTERS, 'commbank');
 const BANKING = '/banking';
 const STATEMENTS = '/banking/accounts/statements';
 const CHUNK = '/banking/_next/static/chunks/app/statements-synthetic.js';

@@ -1,6 +1,6 @@
 // Test helper: what a synthetic site's own scripts give page code in Node
-// (tests/helpers/harness.mjs's page.run), per bundled adapter. The browser
-// tests give the same from a page script (tests/browser/bundled.e2e.mjs).
+// (tests/helpers/harness-x3a.mjs's page.run), per bundled adapter. The browser
+// tests give the same from a page script (tests/browser/bundled-x3a.e2e.mjs).
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { webcrypto } from 'node:crypto';
 

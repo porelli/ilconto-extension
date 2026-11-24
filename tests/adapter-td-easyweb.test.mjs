@@ -2,7 +2,7 @@
 // run: the app's headers, the cards' billing cycles, and how it ends when
 // the site signs out, changes or has no card session.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { adapterPackage, runPackage } from './helpers/harness.mjs';
+import { adapterPackage, runPackage } from './helpers/harness-x3a.mjs';
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

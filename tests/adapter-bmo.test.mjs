@@ -3,7 +3,7 @@
 // session read from the app's own requests, its windows and statements, and
 // how it ends when the site signs out, changes or fails.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { adapterPackage, answering, runPackage } from './helpers/harness.mjs';
+import { adapterPackage, answering, runPackage } from './helpers/harness-x3a.mjs';
 import { bmoKey, bmoPage } from './helpers/pages.mjs';
 
 import { test } from 'node:test';

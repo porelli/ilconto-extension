@@ -1,7 +1,7 @@
 // Tangerine's adapter (adapters/tangerine, ADR-1003) beyond its harness run:
 // how it ends when the site signs out, changes or fails one account.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { adapterPackage, runPackage } from './helpers/harness.mjs';
+import { adapterPackage, runPackage } from './helpers/harness-x3a.mjs';
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

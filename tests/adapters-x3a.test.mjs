@@ -1,10 +1,10 @@
-// Every bundled adapter (adapters/<name>/, ADR-1003): its manifest as Il
+// Every X-3a bundled adapter (adapters/<name>/, ADR-1003, tests/helpers/bundled.mjs): its manifest as Il
 // Conto's runtime and read-only rules hold it, its harness run on its
 // synthetic pages giving its expected.json, the ctx guard refusing what its
 // manifest doesn't declare, and its pages holding only what its site serves.
 // ILCONTO_BLESS=1 rewrites each expected.json from its run.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { adapterNames, adapterPackage, canariesIn, expectedOf, readOnlyRefusal, runPackage, runtime } from './helpers/harness.mjs';
+import { adapterNames, adapterPackage, canariesIn, expectedOf, readOnlyRefusal, runPackage, runtime } from './helpers/harness-x3a.mjs';
 import { pageGlobals } from './helpers/pages.mjs';
 
 import { test } from 'node:test';

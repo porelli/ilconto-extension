@@ -17,6 +17,7 @@ import vm from 'node:vm';
 
 import { Site } from '../browser/sites.mjs';
 import { ROOT, load } from './runner.mjs';
+import { STREAMS } from './bundled.mjs';
 
 // The browser tests' time zone, so local dates are the same everywhere.
 process.env.TZ = 'UTC';
@@ -56,9 +57,9 @@ export function adapterPackage(name) {
   };
 }
 
-/** The bundled adapters' folder names. */
+/** X-3a's bundled adapters' folder names (tests/helpers/bundled.mjs). */
 export function adapterNames() {
-  return fs.readdirSync(ADAPTERS, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort();
+  return [...STREAMS.x3a];
 }
 
 /**

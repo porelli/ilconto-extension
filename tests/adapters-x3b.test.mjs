@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Every bundled adapter (adapters/<id>/, ADR-1003): its manifest, its run on
+// Every X-3b bundled adapter (adapters/<name>/, ADR-1003, tests/helpers/bundled.mjs): its manifest, its run on
 // its synthetic pages giving its expected.json (ILCONTO_BLESS=1 writes it;
 // the browser tests hold both browsers to the same file), no token it read
 // in anything it reports, the guard refusing what its manifest doesn't
@@ -9,14 +9,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { adapterAt, adapterDirs, expectedOf, runAdapter, runtime } from './helpers/adapter-harness.mjs';
+import { adapterAt, adapterDirs, expectedOf, runAdapter, runtime } from './helpers/harness-x3b.mjs';
 
 const BLESS = process.env.ILCONTO_BLESS === '1';
 const dirs = adapterDirs();
 
 test('there are bundled adapters, each in a folder named by its id', () => {
   assert.ok(dirs.length >= 6);
-  for (const dir of dirs) assert.equal(adapterAt(dir).raw.id, path.basename(dir));
+  for (const dir of dirs) assert.equal(adapterAt(dir).raw.id, `ilconto.${path.basename(dir)}`);
 });
 
 /** The token-like values the page holds: storage, captured headers, the page script's. */

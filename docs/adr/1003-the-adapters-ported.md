@@ -6,6 +6,31 @@
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 - One record, one part per stream, each as the stream decided it: X-3a (Tangerine, TD EasyWeb, TD WebBroker, BMO; CTFS not ported), X-3b (ubank, ING Australia, CommBank, Vanguard Australia, AustralianSuper, Canada Life), X-3c (Wealthsimple; Morgan Stanley at Work and Fidelity NetBenefits wait, so X-3c and call 7 stay open)
 
+
+## One layout, a harness per stream (the streams merged, 2026-11-24)
+
+The three streams, and X-4 (ADR-1004), ran at the same time and each chose its own folder
+layout and wrote its own harness. When they were merged into the extension's `main`:
+
+- **One layout**: every bundled adapter is `adapters/<name>/` holding `adapter.json`,
+  `adapter.js` (all a build takes), `harness.json`, `expected.json` and `pages/` (its
+  `site.json` and synthetic pages, and `canaries.json` where its stream's suite reads one); its
+  id is `ilconto.<name>`. X-3b's folders were named by the id and X-3c's tests' files sat in a
+  `fixtures/` folder; both were moved, their contents unchanged. The tree check allows an
+  adapter's `harness.json`, `expected.json` and `pages/` only.
+- **A harness per stream, for now**: the four harnesses differ (X-3a's page globals and
+  read-only rules, X-3b's page context and form routes, X-3c's leak check, X-4's routes by
+  header and card-number scan), and each stream's adapter tests are written against its own. So
+  each keeps its harness (`tests/helpers/harness-<stream>.mjs`), its whole-adapter suite
+  (`tests/adapters-<stream>.test.mjs`; X-4's are its `tests/adapter-<name>.test.mjs`) and its
+  browser suite (`tests/browser/bundled-<stream>.e2e.mjs`; X-4's `stores.e2e.mjs`), each over
+  the adapters `tests/helpers/bundled.mjs` lists for it, and the tree check holds every folder
+  of `adapters/` to exactly one stream. One harness for every adapter, Il Conto's in
+  JavaScript with the four streams' checks, is left to a later change: it rewrites the
+  adapters' tests, not the adapters.
+- **One wait for a captured header**: X-3b's (decision 8 of its part); X-5 had added its own
+  3 s poll for the same race (ADR-1005), folded into X-3b's.
+
 ## X-3a: Tangerine, TD EasyWeb, TD WebBroker, BMO
 
 ### Context
@@ -39,11 +64,11 @@ first.
    `partial` with the accounts that failed and why). Logs and progress name no account,
    person, payee or amount (the canaries test).
 3. **Tests** (the plan's "ext" kind):
-   - every adapter's harness run in Node (`tests/helpers/harness.mjs`, Il Conto's harness
+   - every adapter's harness run in Node (`tests/helpers/harness-x3a.mjs`, Il Conto's harness
      in JavaScript: `adapter.js` on the pinned runtime, a fake browser whose network layer
      blocks what the guard blocks) gives its `expected.json` (`ILCONTO_BLESS=1` rewrites
      it), with no refusal, nothing blocked and no canary in its logs
-     (`tests/adapters-bundled.test.mjs`);
+     (`tests/adapters-x3a.test.mjs`);
    - its manifest passes the runtime and **Il Conto's read-only rules** (the safe-action
      rules the pinned recipe adapter holds a recipe's writes to, as
      `crates/adapter-manifest` holds an adapter's), and `ctx` refuses an undeclared host,
@@ -57,7 +82,7 @@ first.
    - ESLint holds `adapters/**` to an adapter's scope (JavaScript's globals,
      `DOMParser`, `URL`, `URLSearchParams`, the text codecs, `defineAdapter`); page
      functions reach the page through `globalThis`;
-   - in both browsers (`tests/browser/bundled.e2e.mjs`), each adapter as the build bundles
+   - in both browsers (`tests/browser/bundled-x3a.e2e.mjs`), each adapter as the build bundles
      it gives its `expected.json` on its pages, served at the institution's own hosts by
      the test proxy only (nothing is forwarded, so no request reaches the real site),
      under a strict page policy; page code sending to hosts the adapter doesn't declare
@@ -143,9 +168,8 @@ stream doesn't change them. Each is the user's or Il Conto's to decide.
   CTFS, TD EasyWeb's bank-account history and TD's and CTFS's statements wait for it.
   These are Il Conto's changes (A-2's `crates/adapter-manifest` and `adapters/runtime`),
   never made from this repository.
-- Moving an adapter's expectations is `ILCONTO_BLESS=1 node --test tests/adapters-bundled.test.mjs`
+- Moving an adapter's expectations is `ILCONTO_BLESS=1 node --test tests/adapters-x3a.test.mjs`
   and reading the diff.
-
 
 ## X-3b: ubank, ING Australia, CommBank, Vanguard Australia, AustralianSuper, Canada Life
 
@@ -162,7 +186,8 @@ blocking anything outside its manifest.
 
 ### Decision
 
-1. **One folder per adapter, `adapters/<id>/`**, named by its id: `adapter.json`,
+1. **One folder per adapter, `adapters/<name>/`** (merged: first named by its id, now by its
+   name as the other streams' are, the id `ilconto.<name>`): `adapter.json`,
    `adapter.js`, `harness.json` (its synthetic pages, the page a run starts on with what the
    page holds: storage, the headers its own code sends, its own script; the run's `since` and
    `today`), `expected.json` (what the run gives) and `pages/` (a `site.json`, read as Il
@@ -170,16 +195,16 @@ blocking anything outside its manifest.
    build (`scripts/build-adapters.mjs`); the rest is the adapter's tests, and what "Copy as a
    new adapter" (Il Conto's call 27) zips with it. Ids are `ilconto.<name>`, the licence the
    extension's (`AGPL-3.0-or-later`), the maintainer "Il Conto contributors".
-2. **The harness is the extension's** (`tests/helpers/adapter-harness.mjs`): Il Conto's
+2. **The harness is the extension's** (`tests/helpers/harness-x3b.mjs`): Il Conto's
    `adapters/harness` isn't pinned (it is TypeScript with linkedom), so the extension runs
    its adapters as that harness does, on Il Conto's pinned runtime: `adapter.js` in a context
    with only what the realm's scope gives (JavaScript's globals, URL, URLSearchParams, the
    text codecs, `defineAdapter`: no timers, `fetch`, `crypto` or `atob`), a fixed clock, a
    network layer blocking what the guard blocks (hosts outside the manifest, non-reads that
    aren't declared writes) underneath `ctx`, and page code (`ctx.page.run`) in a page context
-   of its own where the page's script runs first. `tests/adapters.test.mjs` runs every
+   of its own where the page's script runs first. `tests/adapters-x3b.test.mjs` runs every
    adapter's fixtures and compares `expected.json` (`ILCONTO_BLESS=1` writes it); `tests/
-   browser/bundled.e2e.mjs` holds both browsers to the same file, the proxy answering each
+   browser/bundled-x3b.e2e.mjs` holds both browsers to the same file, the proxy answering each
    adapter's own hosts locally for the run (they are never reached; `state.hosts` in
    `tests/browser/sites.mjs`), and a route may match a form's field (`/AccountNumber`) as it
    matches a JSON body's. Each adapter has its own unit tests besides (`tests/adapter-<name>.test.mjs`),
@@ -341,22 +366,23 @@ decision 1).
 
 ### Decision
 
-1. **A bundled adapter is a folder `adapters/<id>/`**: `adapter.json` (its manifest, checked by
+1. **A bundled adapter is a folder `adapters/<name>/`**: `adapter.json` (its manifest, checked by
    the pinned runtime at build time, `scripts/build-adapters.mjs`), `adapter.js`, and
-   `fixtures/`: synthetic pages in Il Conto's `site.json` format (the format of Il Conto's
+   (merged: first in a `fixtures/` folder, now beside them as the other streams' are)
+   `pages/`: synthetic pages in Il Conto's `site.json` format (the format of Il Conto's
    example site, `adapters/harness/src/site.ts`: routes by method, URL and JSON-pointer
    matches on the body, a bearer the route needs), `harness.json` (the start page, the
    headers the page's own code sends, `since`, the clock), `expected.json` and
-   `canaries.json` (the synthetic names and tokens). Ids are `ilconto.<site>`, licence
+   `pages/canaries.json` (the synthetic names and tokens). Ids are `ilconto.<site>`, licence
    AGPL-3.0-or-later (real banks' adapters are the extension's, never Il Conto's, ADR-0980).
-2. **Tested twice, on the same fixtures.** `tests/adapters.test.mjs` runs each adapter with the
-   pinned runtime in Node (`tests/helpers/adapter-harness.mjs`: the runtime's guards and
+2. **Tested twice, on the same fixtures.** `tests/adapters-x3c.test.mjs` runs each adapter with the
+   pinned runtime in Node (`tests/helpers/harness-x3c.mjs`: the runtime's guards and
    lockdown, the adapter compiled as the build wraps it, in the realm's scope,
    `runner/scope.js`), compares `expected.json`, checks every request against the manifest,
    that no token reaches an output, a log or the progress, and that every fixture file is a
    page the site serves with every token marked `SYNTHETIC`; then each adapter's own cases
    (signed out, the site changed, an account failing alone, errors). The coverage gate holds
-   `adapters/*/adapter.js` at 100% of lines, as the runner's. `tests/browser/adapters.e2e.mjs`
+   `adapters/*/adapter.js` at 100% of lines, as the runner's. `tests/browser/bundled-x3c.e2e.mjs`
    runs each in Chromium and Firefox on the same pages, served at the adapter's own hosts by
    the tests' proxy (`state.hosts`: only for the suite, nothing leaves the machine), and
    expects the same `expected.json`; page code that reaches an undeclared host and POSTs to
