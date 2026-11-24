@@ -2,7 +2,8 @@
 // The synthetic sites the browser tests load (ADR-1002): Il Conto's saved
 // pages (tests/fixtures/ilconto, a site.json per site, read as Il Conto's
 // harness reads them, adapters/harness/src/site.ts), served over HTTPS
-// behind a local proxy that answers only *.example hosts. Each browser runs
+// behind a local proxy that answers only *.example hosts (and *.test, and
+// the current site's own hosts, which a bundled adapter's site has). Each browser runs
 // with this proxy and accepts its throwaway certificate; nothing leaves the
 // machine. Every request that reaches a site is logged, so a test can tell a
 // request the guard blocked (never logged) from one the site answered.
@@ -160,7 +161,11 @@ export async function startSites() {
     sockets.add(socket);
     socket.on('close', () => sockets.delete(socket));
     log.push({ connect: host });
-    if (!host.endsWith('.example') && !host.endsWith('.test')) {
+    // A bundled adapter's synthetic site answers at its institution's own
+    // hosts (tests/browser/bundled.e2e.mjs), here only: nothing is ever
+    // forwarded, so no request reaches the real site.
+    const served = state.site !== null && state.site.hosts().includes(host);
+    if (!host.endsWith('.example') && !host.endsWith('.test') && !served) {
       log.push({ refused: req.url });
       socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
       return;

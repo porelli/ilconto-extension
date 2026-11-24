@@ -1,0 +1,108 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "accounts": 3,
+      "transactions": 5
+    }
+  },
+  "outputs": {
+    "accounts": [
+      {
+        "account_id": "tgr-acct-71f3",
+        "institution_name": "Tangerine",
+        "source": "tangerine",
+        "name": "Juniper Chequing",
+        "currency": "CAD",
+        "kind": "chequing"
+      },
+      {
+        "account_id": "tgr-acct-82c9",
+        "institution_name": "Tangerine",
+        "source": "tangerine",
+        "name": "Bramble Savings",
+        "currency": "CAD",
+        "kind": "savings"
+      },
+      {
+        "account_id": "tgr-acct-93d0",
+        "institution_name": "Tangerine",
+        "source": "tangerine",
+        "name": "Thistle RSP",
+        "currency": "CAD",
+        "kind": "investment"
+      }
+    ],
+    "transactions": [
+      {
+        "canonical_id": "tangerine_50112",
+        "date": "2026-11-14",
+        "account_id": "tgr-acct-71f3",
+        "activity_type": "WITHDRAWAL",
+        "sub_type": "WITHDRAWAL",
+        "amount": "-63.18",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Quillfeather Market",
+        "institution_name": "Tangerine",
+        "source": "tangerine"
+      },
+      {
+        "canonical_id": "tangerine_50108",
+        "date": "2026-11-06",
+        "account_id": "tgr-acct-71f3",
+        "activity_type": "DEPOSIT",
+        "sub_type": "DEPOSIT",
+        "amount": "1875.40",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Larchmont Payroll",
+        "institution_name": "Tangerine",
+        "source": "tangerine"
+      },
+      {
+        "canonical_id": "tangerine_50103",
+        "date": "2026-10-02",
+        "account_id": "tgr-acct-71f3",
+        "activity_type": "EMT",
+        "sub_type": "EMT",
+        "amount": "120.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "INTERAC e-Transfer From: Wren Halloway",
+        "institution_name": "Tangerine",
+        "source": "tangerine",
+        "e_transfer_name": "Wren Halloway"
+      },
+      {
+        "canonical_id": "tangerine_50099",
+        "date": "2026-11-19",
+        "account_id": "tgr-acct-71f3",
+        "activity_type": "WITHDRAWAL",
+        "sub_type": "WITHDRAWAL",
+        "amount": "-9.99",
+        "currency": "CAD",
+        "status": "pending",
+        "description": "Saffron Streaming",
+        "institution_name": "Tangerine",
+        "source": "tangerine"
+      },
+      {
+        "canonical_id": "tangerine_60201",
+        "date": "2026-10-31",
+        "account_id": "tgr-acct-82c9",
+        "activity_type": "INTEREST",
+        "sub_type": "INTEREST",
+        "amount": "14.07",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Interest Paid",
+        "institution_name": "Tangerine",
+        "source": "tangerine"
+      }
+    ]
+  },
+  "files": []
+}

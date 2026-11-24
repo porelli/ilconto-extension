@@ -1,0 +1,9 @@
+{
+  "meta": { "totalCount": 4 },
+  "transactions": [
+    { "id": 50112, "posted_date": "2026-11-14T00:00:00", "transaction_date": "2026-11-13T00:00:00", "type": "WITHDRAWAL", "amount": -63.18, "description": "Quillfeather Market", "status": "POSTED" },
+    { "id": 50108, "posted_date": "2026-11-06T00:00:00", "type": "DEPOSIT", "amount": 1875.4, "description": "Larchmont Payroll", "status": "POSTED" },
+    { "id": 50103, "posted_date": "2026-10-02T00:00:00", "type": "EMT", "amount": 120, "description": "INTERAC e-Transfer From: Wren Halloway", "status": "POSTED" },
+    { "id": 50099, "transaction_date": "2026-11-19T00:00:00", "type": "WITHDRAWAL", "amount": -9.99, "description": "Saffron Streaming", "status": "PENDING" }
+  ]
+}
