@@ -32,15 +32,33 @@ side panel (sidepanel/)  --runtime message / port-->  background (background/bac
    (`INVESTMENT_CSV_HEADERS`, ADR-0857), grants CSV (`GRANTS_CSV_HEADERS`), or
    `ilconto.receipts` v1 JSON for stores.
 
+## The adapter runner (ADR-1002)
+
+Il Conto's adapters (code adapters and recipes, the X streams' format) run beside the clients
+above, on the tab the person is on, under a network guard:
+
+```
+panel / adapters page --adapter-run--> background (runner/background.js, runner/runs.js)
+                                          |  guard: DNR session rules for the tab (+ Firefox webRequest)
+                                          |  capture: webRequest headers to named hosts
+          realm page (runner/realm.html)  <--port, JSON text-->  background  --tabs.sendMessage-->  agent (runner/agent.js)
+          runtime + adapter, in its scope                                                      |  page-world bridge
+          (offscreen doc / background frame)                                                   v  (runner/page-world.js)
+                                                                                         the bank's page
+```
+
+A local (community) adapter's code runs instead as a user script in the tab
+(`runner/user-world.js`), its `ctx` still in the realm.
+
 ## Files
 
 | Path | What it does |
 |---|---|
 | `manifest.json` | Firefox, Manifest V2: host permissions, `sidebar_action`, background scripts (pdf.js first), content scripts per bank, web-accessible page scripts. |
 | `manifest-chrome.json` | Chrome, Manifest V3: the same with `host_permissions`, `side_panel`, a service worker. Content-script matches are the same in both (a test checks). |
-| `scripts/build.sh` | Copies the sources and one manifest into `dist/firefox` and `dist/chrome` (or `$OUT/...`). No bundler, no transpiling. |
-| `background/background.js` | Opens the panel; relays panel messages and the `fetch-transactions` port to the tab; captures the site apps' own request headers with `webRequest` (BMO DPoP, AustralianSuper, Loblaw, Morgan Stanley, generic Bearer) and hands them to that tab's content script (`get-*-auth`); `proxy-fetch` with cookies read by the `cookies` API (TD WAW); `parse-pdf` with pdf.js (CTFS statements). |
-| `content/common.js` | Shared namespace and utilities (above), `ADAPTER_HOSTS` (the pages and API hosts each adapter declares) and `pageFetch`: the page bridge, then Firefox's `wrappedJSObject.fetch`, then a plain fetch, every one only to a declared host and none following a redirect. `bgFetch` goes through the background. |
+| `scripts/build.sh` | Copies the sources and one manifest into `dist/firefox` and `dist/chrome` (or `$OUT/...`), then wraps the bundled adapters (`scripts/build-adapters.mjs`). No bundler, no transpiling. |
+| `background/background.js` | Opens the panel; loads the runner (Chrome); relays panel messages and the `fetch-transactions` port to the tab; captures the site apps' own request headers with `webRequest` (BMO DPoP, AustralianSuper, Loblaw, Morgan Stanley, generic Bearer) and hands them to that tab's content script (`get-*-auth`); `parse-pdf` with pdf.js (CTFS statements). |
+| `content/common.js` | Shared namespace and utilities (above), `ADAPTER_HOSTS` (the pages and API hosts each adapter declares) and `pageFetch`: the page bridge, then Firefox's `wrappedJSObject.fetch`, then a plain fetch, every one only to a declared host and none following a redirect. |
 | `content/page-fetch-bridge.js` | Page-context fetch with the page's session. Answers only its own window and origin, fetches only https URLs on the hosts in its `data-hosts`, follows no redirect, replies only to the page's origin. |
 | `content/wealthsimple.js`, `content/ws-page-auth.js` | Wealthsimple GraphQL; the page script reads the OAuth token from the page's storage. |
 | `content/td.js` | TD EasyWeb: deposit and credit-card accounts and history, eStatements, the WAW session. |
@@ -67,6 +85,20 @@ side panel (sidepanel/)  --runtime message / port-->  background (background/bac
 | `lib/pdf.min.js`, `lib/pdf.worker.min.js` | pdf.js 3.11.174 (Mozilla, Apache-2.0, notice kept in the files and `lib/LICENSE-pdf.js.txt`). |
 | `tests/*.test.mjs` | `node:test` suites, one per adapter plus the panel helpers, the background, the bridge, the identity and the builds. Synthetic fixtures only. |
 | `tests/helpers/load-bank.mjs` | Loads content scripts into a `vm` context with browser stubs and serves `BE.pageFetch` from a fixture function. |
+| `runner/background.js`, `runner/runs.js` | The runner's side of the background: one run at a time, its guard, capture, agent, realm and teardown; `adapter-run` and the adapters page's messages. |
+| `runner/guard.js`, `runner/capture.js` | The network guard (DNR session rules for the tab; Firefox's webRequest body and header checks) and header capture for `capture_header`. |
+| `runner/realm.html`, `realm.js`, `scope.js`, `host.js` | The realm a bundled adapter or a recipe runs in: Il Conto's runtime, the adapter's wrapped file called with its scope, the runtime's `Host` over messages; a local adapter's `ctx`. |
+| `runner/agent.js`, `runner/page-world.js` | In the tab, per run: requests with the page's session, downloads, storage reads, page code through the main-world bridge (a bundled adapter's functions first). |
+| `runner/user-world.js`, `runner/user-script-api.js` | A local adapter's code as a user script (Chrome's userScripts world, Firefox's user script and its API script). |
+| `runner/community.js`, `runner/adapters.html`, `adapters.js`, `adapters.css` | Local adapters in `storage.local`; the adapters page and the user-scripts guide. |
+| `adapters/<id>/` | Bundled adapters (`adapter.json`, `adapter.js`): none yet, the X-3 streams port them. |
+| `vendor/ilconto/` | Il Conto's runtime, recipe adapter and recipe runner, built from one commit (`PIN.json`). |
+| `scripts/build-adapters.mjs` | At build time: each bundled adapter and the recipe runner wrapped for the realm, page functions for the bridge, `runner/adapters/bundled.json`. |
+| `scripts/pin-ilconto.mjs`, `scripts/check-pin.mjs` | Pins Il Conto's files (and `--check`, the sync check); holds the tree to `PIN.json`. |
+| `tests/runner-*.test.mjs`, `tests/scripts-*.test.mjs` | The runner's and its scripts' unit tests (the coverage gate: 100% of their lines). |
+| `tests/browser/` | Browser tests: Chromium (Playwright) and Firefox (WebDriver BiDi) with a test build, synthetic `*.example` sites over a local proxy; Il Conto's examples and recipe conformance cases, the guard, local adapters. |
+| `tests/fixtures/ilconto/` | Il Conto's synthetic pages, examples and conformance cases, pinned with the runtime. |
+| `docs/adr/` | The extension's decisions (Il Conto's sequence). |
 | `docs/superpowers/` | The designs and plans each adapter was built from (history). |
 
 ## Where the port will cut
@@ -78,5 +110,5 @@ side panel (sidepanel/)  --runtime message / port-->  background (background/bac
 - **Header capture** in `background.js` (per bank today) becomes the `capture-header`
   capability, for named headers to named hosts.
 - **Page scripts** (`*-page.js`, `ws-page-auth.js`) become the `page-script` capability.
-- **The read-only guard** (hosts enforced with `declarativeNetRequest` and `webRequest`,
-  design Decisions 2) does not exist yet: today only the bridge and `pageFetch` check hosts.
+- **The read-only guard** (design Decision 2) holds adapters' runs (ADR-1002); the clients
+  above still rely on the bridge and `pageFetch`'s host checks until they are ported.

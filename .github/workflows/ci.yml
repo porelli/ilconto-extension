@@ -1,9 +1,18 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 name: CI
 
-# The extension's checks: its node:test suites (which also build both
-# manifests into a temporary folder and check the name, licence and the
-# tree), then both loadable builds with scripts/build.sh, kept as artifacts.
+# The extension's checks (ADR-1002):
+# - checks: lint (ESLint on the runner and its tooling), Il Conto's pinned
+#   files held to vendor/ilconto/PIN.json, the node:test suites with the
+#   coverage gate (100% of lines of the runner and its scripts; the suites
+#   also build both manifests into a temporary folder and check the name,
+#   licence and tree), then both loadable builds, kept as artifacts;
+# - browsers: the runner in Chromium (Playwright's) and Firefox (the
+#   runner's, over WebDriver BiDi) against the synthetic sites, served
+#   locally: Il Conto's examples and recipe conformance cases, the guard,
+#   local adapters as user scripts.
+# The pin's sync check (scripts/pin-ilconto.mjs --check) needs an Il Conto
+# checkout and its wasm toolchain, so it runs where Il Conto is.
 # Actions are pinned to commits, as Il Conto's workflows pin them.
 on:
   push:
@@ -19,7 +28,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test-and-build:
+  checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -27,8 +36,14 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-      - name: Tests (node:test)
-        run: npm test
+          cache: npm
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Il Conto's pinned files
+        run: npm run check:pin
+      - name: Tests (node:test) with the coverage gate
+        run: npm run coverage
       - name: Build both manifests
         run: scripts/build.sh
       - name: Both builds have their manifest
@@ -40,3 +55,20 @@ jobs:
           name: ilconto-extension-builds
           path: dist/
           retention-days: 14
+
+  browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Chromium (Playwright's build, the version playwright-core pins)
+        run: npx playwright-core install --with-deps chromium
+      - name: Firefox
+        run: firefox --version
+      - name: Browser tests (Chromium and Firefox)
+        run: npm run test:browser

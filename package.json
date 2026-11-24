@@ -9,10 +9,17 @@
   },
   "scripts": {
     "test": "node --test \"tests/*.test.mjs\"",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include=\"runner/*.js\" --test-coverage-include=\"scripts/*.mjs\" --test-coverage-lines=100 \"tests/*.test.mjs\"",
+    "test:browser": "node --test --test-concurrency=1 \"tests/browser/*.e2e.mjs\"",
+    "lint": "eslint .",
+    "check:pin": "node scripts/check-pin.mjs",
     "build": "bash scripts/build.sh"
   },
   "devDependencies": {
+    "@eslint/js": "9.39.5",
     "acorn": "8.19.0",
+    "eslint": "9.39.5",
+    "globals": "16.5.0",
     "playwright-core": "1.58.2"
   }
 }

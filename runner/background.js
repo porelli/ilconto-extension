@@ -214,7 +214,7 @@
 
     const answer = (promise, sendResponse) => {
       promise.then(
-        (value) => sendResponse({ ok: true, value }),
+        (value) => sendResponse({ ok: true, value: value === undefined ? null : value }),
         (error) => sendResponse({ ok: false, error: { code: error.code || 'failed', message: error.message } }),
       );
       return true;

@@ -1,0 +1,289 @@
+// The worlds an adapter's code runs in: the realm page (runner/realm.js) and,
+// for a local adapter, the user-script world (runner/user-world.js) and
+// Firefox's user-script API script (runner/user-script-api.js). This file's
+// process locks its realm (SES), as the realm page does.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+
+import { event, inBrowser, load, plain, port, ROOT, tick } from './helpers/runner.mjs';
+import { wrap } from '../scripts/build-adapters.mjs';
+
+vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'vendor/ilconto/adapter-runtime.js'), 'utf8'));
+const realm = load('runner/realm.js');
+const userWorld = load('runner/user-world.js');
+const scopes = load('runner/scope.js');
+const hosts = load('runner/host.js');
+
+const MANIFEST = {
+  manifest_version: 1,
+  id: 'test.realm',
+  name: 'Test',
+  version: '1.0.0',
+  license: 'MIT',
+  maintainer: { name: 'Il Conto contributors' },
+  institutions: [{ name: 'Example Bank', domain: 'bank.example' }],
+  hosts: ['bank.example'],
+  outputs: ['accounts'],
+  capabilities: { page_script: true, read_storage: { keys: ['k'] }, capture_header: { headers: ['authorization'], hosts: ['bank.example'] }, download: true },
+};
+
+// The realm's global: this process's, with the realm page's few things.
+const files = new Map();
+Object.assign(globalThis, {
+  IlContoScope: scopes,
+  IlContoHost: hosts,
+  document: {
+    head: {
+      appendChild(script) {
+        setTimeout(() => {
+          const code = files.get(script.src);
+          if (code === undefined) {
+            script.onerror();
+            return;
+          }
+          vm.runInThisContext(code);
+          script.onload();
+        });
+      },
+    },
+    createElement: () => ({}),
+  },
+});
+const file = (name, source, raw = false) => {
+  files.set(`../runner/adapters/${name}.js`, raw ? source : wrap(source, name));
+  return `runner/adapters/${name}.js`;
+};
+
+/** A Host that answers from `answers` (op -> value) and keeps what it was told. */
+function fakeHost(answers = {}) {
+  const told = [];
+  return {
+    told,
+    host: {
+      network: { fetch: async () => answers.fetch, captured: async () => 'Bearer t', download: async () => ({ name: 'a.pdf', mediaType: 'application/pdf', bytes: new Uint8Array([1]) }) },
+      page: { run: async () => 'from the page' },
+      storage: { get: async () => 'v' },
+      sink: { output: async (kind, items) => told.push(['output', kind, items]), file: async () => {}, progress: (p) => told.push(['progress', p]), log: (l) => told.push(['log', l]) },
+    },
+  };
+}
+
+test('the realm runs a wrapped adapter with the runtime, in its scope only', async () => {
+  const source = `defineAdapter(async (ctx) => {
+    ctx.log([typeof document, typeof chrome, typeof fetch, typeof URL, new Date().toISOString().slice(0, 4)].join(' '));
+    await ctx.output.accounts([{ account_id: 'a', institution_name: 'B', source: 's', name: 'n', currency: 'CAD', kind: 'chequing' }]);
+  });`;
+  const { host, told } = fakeHost();
+  const result = await realm.start(globalThis, { manifest: MANIFEST, file: file('ok', source), options: { since: '2026-01-01' }, clock: { now: Date.parse('2001-05-05T00:00:00Z') } }, host);
+  assert.equal(result.outcome, 'complete', JSON.stringify(result));
+  assert.deepEqual(plain(told[0]), ['log', 'undefined undefined undefined function 2001']);
+  assert.equal(told[1][1], 'accounts');
+});
+
+test('the realm runs the recipe runner with its recipe', async () => {
+  const runner = `defineAdapter((ctx) => { ctx.log(ILCONTO_RECIPE + ' ' + typeof WebAssembly + ' ' + typeof setTimeout); });`;
+  const { host, told } = fakeHost();
+  const result = await realm.start(globalThis, { manifest: MANIFEST, file: file('recipe-runner', runner), recipe: '{"r":1}' }, host);
+  assert.equal(result.outcome, 'complete');
+  assert.deepEqual(plain(told), [['log', '{"r":1} object function']]);
+});
+
+test('the realm refuses what isn\'t a wrapped adapter of the extension', async () => {
+  const { host } = fakeHost();
+  const fails = async (message) => (await realm.start(globalThis, { manifest: MANIFEST, ...message }, host)).reason;
+  assert.match(await fails({ file: '../background/background.js' }), /isn't an adapter file of the extension/);
+  assert.match(await fails({ file: 'runner/adapters/missing.js' }), /didn't load/);
+  assert.match(await fails({ file: file('twice', '__ilcontoAdapterFile(() => {}); __ilcontoAdapterFile(() => {});', true) }), /isn't a wrapped adapter/);
+  assert.match(await fails({ file: file('throws', 'throw new Error("at load")') }), /adapter.js stopped as it loaded: at load/);
+  assert.match(await fails({ file: file('none', '1;') }), /stopped as it loaded: adapter.js must call defineAdapter once/);
+  assert.match((await realm.start(globalThis, { manifest: { id: 'x' }, file: 'runner/adapters/ok.js' }, host)).reason, /invalid adapter.json/);
+});
+
+test("a local adapter's run: the realm holds ctx and answers the world's calls", async () => {
+  const posted = [];
+  const relayed = realm.relay((m) => posted.push(m), hosts.toBase64);
+  const fetched = new TextEncoder().encode('{"ok":true}');
+  const { host, told } = fakeHost({ fetch: { status: 200, url: 'https://bank.example/a', headers: {}, body: fetched } });
+  const ran = realm.start(globalThis, { manifest: MANIFEST, relay: true }, host, relayed);
+  await tick();
+  assert.deepEqual(posted, [{ id: 0, op: 'ready' }]);
+  const call = async (id, method, args) => {
+    await relayed.call({ op: 'call', id, method, args });
+    return posted.at(-1);
+  };
+  const r = await call(1, 'fetch', ['https://bank.example/a', null]);
+  assert.deepEqual(plain(r), { op: 'called', id: 1, ok: true, value: { status: 200, ok: true, url: 'https://bank.example/a', headers: {}, body: hosts.toBase64(fetched) } });
+  assert.equal((await call(2, 'page', ['() => 1'])).value, 'from the page');
+  assert.equal((await call(3, 'storage.get', ['k'])).value, 'v');
+  assert.equal((await call(4, 'headers.captured', ['authorization'])).value, 'Bearer t');
+  assert.equal((await call(5, 'download', ['https://bank.example/a.pdf', null])).value.name, 'a.pdf');
+  const refused = await call(6, 'storage.get', ['other']);
+  assert.deepEqual(plain(refused.error), { name: 'Refused', code: 'storage_key_not_declared', message: 'storage key other isn\'t declared' });
+  assert.equal((await call(7, 'output', ['grants', []])).error.message, "grants isn't one of the manifest's outputs");
+  assert.equal((await call(8, 'output', ['toString', []])).error.message, "toString isn't an output");
+  assert.equal((await call(9, 'nonsense', [])).error.message, "nonsense isn't on ctx");
+  assert.equal((await call(10, 'output', ['accounts', [{ account_id: 'a', institution_name: 'B', source: 's', name: 'n', currency: 'CAD', kind: 'chequing' }]])).value, null);
+  const before = posted.length;
+  await relayed.call({ op: 'call', id: 0, method: 'log', args: ['told'] });
+  await relayed.call({ op: 'call', id: 0, method: 'progress', args: [{ done: 1 }] });
+  await relayed.call({ op: 'call', id: 0, method: 'accountFailed', args: ['a', 'gone'] });
+  await relayed.call({ op: 'call', id: 0, method: 'status', args: ['partial', { reason: 'some' }] });
+  assert.equal(posted.length, before);
+  relayed.end({ op: 'end' });
+  const result = await ran;
+  assert.equal(result.outcome, 'failed');
+  assert.equal(result.reason, 'storage_key_not_declared');
+  assert.deepEqual(plain(told.filter((t) => t[0] !== 'output')), [['log', 'told'], ['progress', { done: 1 }]]);
+});
+
+test("a local adapter's code that throws ends its run as the runtime ends an adapter that throws", async () => {
+  const relayed = realm.relay(() => {}, hosts.toBase64);
+  const ran = realm.start(globalThis, { manifest: MANIFEST, relay: true }, fakeHost().host, relayed);
+  await tick();
+  relayed.end({ op: 'end', error: 'it broke' });
+  assert.equal((await ran).reason, 'the adapter stopped: it broke');
+});
+
+test('the realm page connects to the background and runs the one start it sends', async () => {
+  const p = port('ilconto-realm');
+  const ctx = inBrowser(['runner/scope.js', 'runner/host.js', 'runner/realm.js'], {
+    chrome: { runtime: { connect: () => p } },
+    IlContoAdapterRuntime: { readManifest: (m) => m, runAdapter: async () => ({ outcome: 'complete' }) },
+  });
+  assert.equal(typeof ctx.IlContoHost.createHost, 'function');
+  p.onMessage.fire(JSON.stringify({ op: 'start', manifest: MANIFEST, relay: true }));
+  await tick();
+  p.onMessage.fire(JSON.stringify({ op: 'start', manifest: MANIFEST, relay: true }));
+  p.onMessage.fire(JSON.stringify({ op: 'call', id: 0, method: 'log', args: ['x'] }));
+  p.onMessage.fire(JSON.stringify({ op: 'end' }));
+  p.onMessage.fire(JSON.stringify({ id: 5, ok: true, value: null }));
+  await tick();
+  assert.deepEqual(p.posted.map((t) => JSON.parse(t)), [{ result: { outcome: 'complete' }, id: 0, op: 'done' }]);
+});
+
+// The user-script world: this realm is locked already; a world locks itself once.
+const worldRoot = Object.assign(Object.create(globalThis), { lockdown: () => {} });
+
+function channel() {
+  const sent = [];
+  let listener = null;
+  return {
+    sent,
+    channel: { post: (text) => sent.push(JSON.parse(text)), listen: (fn) => { listener = fn; } },
+    receive: (message) => listener(JSON.stringify(message)),
+  };
+}
+
+test("a local adapter's code runs in a compartment, its every ctx call sent as a call", async () => {
+  const c = channel();
+  userWorld.serve(worldRoot, c.channel);
+  c.receive({ op: 'called', id: 1, ok: true, value: null }); // before any call: dropped
+  const source = `defineAdapter(async (ctx) => {
+    ctx.log([typeof document, typeof window, typeof fetch, typeof localStorage, typeof chrome, typeof URL, typeof Date.now()].join(' '));
+    const r = await ctx.fetch('https://bank.example/a');
+    ctx.log(r.status + ' ' + r.ok + ' ' + r.text() + ' ' + r.json().n + ' ' + r.bytes().length + ' ' + ctx.manifest.id + ' ' + ctx.since);
+    await ctx.fetch('https://bank.example/b', { method: 'POST', body: { q: 1 } });
+    ctx.log(await ctx.page.run(() => 1, 2));
+    ctx.log(await ctx.storage.get('k'));
+    ctx.log(await ctx.headers.captured('authorization'));
+    ctx.log(await ctx.headers.captured('authorization', 'bank.example'));
+    await ctx.download('https://bank.example/s.pdf');
+    await ctx.download('https://bank.example/s.pdf', { name: 'x.pdf' });
+    await ctx.output.accounts([{ a: 1 }]);
+    ctx.progress({ done: 1 });
+    ctx.status('complete');
+    ctx.status('partial', { reason: 'r' });
+    ctx.accountFailed('a', 'gone');
+    try { await ctx.storage.get('nope'); } catch (e) { ctx.log(e.name + ' ' + e.code + ' ' + e.message); }
+    try { await ctx.storage.get('plain'); } catch (e) { ctx.log(e.name + ' ' + String(e.code)); }
+  });`;
+  c.receive({ op: 'start', manifest: MANIFEST, source, since: '2026-01-01' });
+  c.receive({ op: 'start', manifest: MANIFEST, source: 'defineAdapter(() => {})' }); // once
+  const answers = [
+    { status: 200, ok: true, url: 'https://bank.example/a', headers: {}, body: Buffer.from('{"n":7}').toString('base64') },
+    { status: 200, ok: true, url: 'https://bank.example/b', headers: {}, body: '' },
+    'paged', 'stored', 'Bearer a', 'Bearer b', { id: 'file-1' }, { id: 'file-2' }, null,
+  ];
+  for (let i = 0; i < 40 && c.sent.at(-1).op !== 'end'; i += 1) {
+    await tick();
+    const asked = c.sent.filter((m) => m.op === 'call' && m.id > 0 && !m.answered);
+    for (const m of asked) {
+      m.answered = true;
+      if (m.method === 'storage.get' && m.args[0] === 'nope') c.receive({ op: 'called', id: m.id, ok: false, error: { name: 'Refused', code: 'storage_key_not_declared', message: 'no' } });
+      else if (m.method === 'storage.get' && m.args[0] === 'plain') c.receive({ op: 'called', id: m.id, ok: false, error: { message: 'plain' } });
+      else c.receive({ op: 'called', id: m.id, ok: true, value: answers.shift() });
+    }
+  }
+  const calls = c.sent.filter((m) => m.op === 'call').map((m) => [m.method, m.args]);
+  assert.deepEqual(calls[0], ['log', ['undefined undefined undefined undefined undefined function number']]);
+  assert.deepEqual(calls[1], ['fetch', ['https://bank.example/a', null]]);
+  assert.deepEqual(calls[2], ['log', ['200 true {"n":7} 7 7 test.realm 2026-01-01']]);
+  assert.deepEqual(calls[3], ['fetch', ['https://bank.example/b', { method: 'POST', body: { q: 1 } }]]);
+  assert.deepEqual(calls[4], ['page', ['() => 1', 2]]);
+  assert.deepEqual(calls.map((x) => x[0]).slice(5), ['log', 'storage.get', 'log', 'headers.captured', 'log', 'headers.captured', 'log', 'download', 'download', 'output', 'progress', 'status', 'status', 'accountFailed', 'storage.get', 'log', 'storage.get', 'log']);
+  assert.deepEqual(calls.find((x) => x[0] === 'headers.captured' && x[1].length === 2), ['headers.captured', ['authorization', 'bank.example']]);
+  assert.deepEqual(calls.filter((x) => x[0] === 'status'), [['status', ['complete']], ['status', ['partial', { reason: 'r' }]]]);
+  assert.deepEqual(calls.at(-3), ['log', ['Refused storage_key_not_declared no']]);
+  assert.deepEqual(calls.at(-1), ['log', ['Error undefined']]);
+  assert.deepEqual(c.sent.at(-1), { op: 'end' });
+});
+
+test("a local adapter's code that throws, or defines no adapter, tells its end with why", async () => {
+  for (const [source, why] of [
+    ['defineAdapter(() => { throw new Error("broke"); })', 'broke'],
+    ['1;', 'adapter.js must call defineAdapter once, with a function'],
+    ['defineAdapter(() => { throw { get message() { throw 1; } }; })', "(its message couldn't be read)"],
+  ]) {
+    const c = channel();
+    userWorld.serve(worldRoot, c.channel);
+    c.receive({ op: 'start', manifest: MANIFEST, source });
+    await tick();
+    assert.deepEqual(c.sent.at(-1), { op: 'end', error: why });
+  }
+});
+
+test("a world's globals are hardened where they can be, as they are where they can't", () => {
+  const frozen = userWorld.endowments({ harden: (v) => Object.freeze(v), URL: class {}, Date }, () => {});
+  assert.ok(Object.isFrozen(frozen.URL));
+  const xray = userWorld.endowments({ harden: () => { throw new TypeError("can't prevent extensions"); }, URL: 5 }, () => {});
+  assert.equal(xray.URL, 5);
+  assert.equal(xray.DOMParser, undefined);
+  assert.equal(userWorld.copy(undefined), undefined);
+});
+
+test("Chrome's user-script world connects with its run's name", () => {
+  const p = port('x');
+  let named = null;
+  const root = { ...worldRoot, chrome: { runtime: { connect: ({ name }) => { named = name; return p; } } } };
+  userWorld.connect(root, 'run-1');
+  assert.equal(named, 'ilconto-user-world:run-1');
+  p.onMessage.fire(JSON.stringify({ op: 'nonsense' }));
+  assert.deepEqual(p.posted, []);
+  // In a browser the file names the world's API on its global.
+  assert.equal(typeof inBrowser(['runner/user-world.js']).IlContoUserWorld.serve, 'function');
+});
+
+test("Firefox's user-script API opens the run's port and gives the script its two functions", () => {
+  const onBeforeScript = event();
+  const ports = [];
+  const ctx = inBrowser(['runner/user-script-api.js'], {
+    browser: { userScripts: { onBeforeScript }, runtime: { connect: ({ name }) => { const p = port(name); ports.push(p); return p; } } },
+  });
+  assert.equal(ctx.IlContoUserScriptApi, undefined);
+  let globals = null;
+  onBeforeScript.fire({ metadata: {}, defineGlobals: () => assert.fail('not a run') });
+  onBeforeScript.fire({ defineGlobals: () => assert.fail('not a run') });
+  onBeforeScript.fire({ metadata: { ilcontoRun: 'run-2' }, defineGlobals: (g) => { globals = g; } });
+  assert.equal(ports[0].name, 'ilconto-user-world:run-2');
+  ports[0].onMessage.fire('early');
+  const got = [];
+  globals.__ilcontoListen((text) => got.push(text));
+  ports[0].onMessage.fire('late');
+  globals.__ilcontoPost('out');
+  assert.deepEqual(got, ['early', 'late']);
+  assert.deepEqual(ports[0].posted, ['out']);
+});

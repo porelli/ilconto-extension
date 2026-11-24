@@ -109,3 +109,25 @@ test('Loblaw (PC Express) API headers are captured per tab, cookies left out', a
   assert.deepEqual(JSON.parse(JSON.stringify(got.headers)), { Authorization: 'Bearer L', 'x-apikey': 'K', 'Site-Banner': 'loblaw', 'Business-User-Agent': 'PCXWEB', 'x-application-type': 'Web', 'x-loblaw-tenant-id': 'ONLINE_GROCERIES', 'Accept-Language': 'en' });
   assert.equal(await bg.send({ action: 'get-loblaw-auth' }, { tab: { id: 3 } }), null);
 });
+
+test("Wealthsimple's token and identity are read from the app's own requests, per tab", async () => {
+  const bg = background();
+  bg.request('https://my.wealthsimple.com/graphql', 6, { Authorization: 'Bearer W1', 'x-ws-identity-id': 'identity-1' });
+  bg.request('https://my.wealthsimple.com/graphql', 6, { Authorization: 'Bearer W2' });
+  bg.request('https://my.wealthsimple.com/graphql', 6, { Accept: '*/*' });
+  bg.request('https://my.wealthsimple.com/graphql', -1, { Authorization: 'Bearer not-a-tab' });
+  const got = JSON.parse(JSON.stringify(await bg.send({ action: 'get-intercepted-auth' }, { tab: { id: 6 } })));
+  assert.equal(got.token, 'W2');
+  assert.equal(got.identityId, 'identity-1');
+  assert.equal(await bg.send({ action: 'get-intercepted-auth' }, { tab: { id: 7 } }), null);
+});
+
+test('the background fetches nothing for a page: no proxy-fetch (removed, X-2)', async () => {
+  const bg = background();
+  assert.equal(await bg.send({ action: 'proxy-fetch', url: 'https://evil.example/', options: {} }, { tab: { id: 1 } }), 'no-response');
+  assert.doesNotMatch(fs.readFileSync(new URL('../background/background.js', import.meta.url), 'utf8'), /proxy-fetch|cookies\.getAll|pendingCookies/);
+  assert.doesNotMatch(fs.readFileSync(new URL('../content/common.js', import.meta.url), 'utf8'), /bgFetch|proxy-fetch/);
+  for (const m of ['manifest.json', 'manifest-chrome.json']) {
+    assert.ok(!JSON.parse(fs.readFileSync(new URL(`../${m}`, import.meta.url), 'utf8')).permissions.includes('cookies'), m);
+  }
+});

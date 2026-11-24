@@ -1,0 +1,191 @@
+// What a run puts in the bank's tab: the agent (runner/agent.js) and the
+// page-world bridge (runner/page-world.js), on a fake page.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import vm from 'node:vm';
+
+import { event, inBrowser, plain, tick } from './helpers/runner.mjs';
+
+/**
+ * A page window, the global of the scripts the test runs in it (the agent's
+ * world shares it here): its messages (delivered to its listeners, from
+ * itself), its storage, its fetch.
+ */
+function page({ fetch, storage = {}, cloneInto, content } = {}) {
+  const listeners = [];
+  const scripts = [];
+  const element = () => ({ dataset: {}, remove() { this.removed = true; } });
+  const onMessage = event();
+  const win = {
+    location: { origin: 'https://bank.example' },
+    addEventListener: (type, fn) => listeners.push(fn),
+    removeEventListener: (type, fn) => listeners.splice(listeners.indexOf(fn), 1),
+    postMessage(data, origin) {
+      assert.equal(origin, 'https://bank.example');
+      const copy = JSON.parse(JSON.stringify(data));
+      setTimeout(() => [...listeners].forEach((fn) => fn({ source: win.window, origin: 'https://bank.example', data: copy })));
+    },
+    listeners,
+    scripts,
+    fetch,
+    content,
+    cloneInto,
+    localStorage: storage.local,
+    sessionStorage: storage.session,
+    chrome: { runtime: { id: 'ext', onMessage, getURL: (f) => `chrome-extension://ext/${f}` } },
+  };
+  win.document = {
+    createElement: element,
+    head: { appendChild: (s) => scripts.push(s) },
+    documentElement: { appendChild: (s) => scripts.push(s) },
+  };
+  inBrowser([], win);
+  // The window as its own scripts see it.
+  win.window = vm.runInContext('globalThis', win);
+  return { root: win, win, onMessage };
+}
+
+function response(status, body, headers = {}, url = 'https://bank.example/x') {
+  const bytes = new TextEncoder().encode(body);
+  return { status, url, headers: new Headers(headers), arrayBuffer: async () => bytes.buffer };
+}
+
+/** Sends `message` to the agent as the background would; answers its reply. */
+function ask(onMessage, message, sender = { id: 'ext' }) {
+  return new Promise((resolve) => {
+    const answers = onMessage.fire(message, sender, resolve);
+    if (answers.every((a) => a !== true)) resolve('no answer');
+  });
+}
+
+test('the agent fetches as the page, downloads, reads storage, for its run only', async () => {
+  const sent = [];
+  const { root, onMessage } = page({
+    fetch: async (url, init) => {
+      sent.push([url, init]);
+      if (url.endsWith('.pdf')) return response(200, '%PDF', { 'Content-Type': 'application/pdf; q=1' }, url);
+      if (url.endsWith('/named')) return response(200, 'a,b', { 'content-disposition': 'attachment; filename="2026-08.csv"' }, url);
+      if (url.endsWith('/gone')) return response(404, 'no', {}, url);
+      if (url.endsWith('/bare')) return response(200, '', {}, 'https://bank.example/');
+      return response(200, 'hello', { 'X-A': 'b' }, url);
+    },
+    storage: {
+      local: { getItem: (k) => (k === 'l' ? 'from local' : null) },
+      session: { getItem: (k) => { if (k === 'boom') throw new Error('closed'); return k === 's' ? 'from session' : null; } },
+    },
+  });
+  const ctx = inBrowser(['runner/agent.js'], root);
+  assert.ok(ctx.__ilcontoAgent);
+  const agent = ctx.__ilcontoAgent;
+  inBrowser(['runner/agent.js'], root); // a second injection keeps the one agent
+  assert.deepEqual(await ask(onMessage, { ilcontoAgent: 'fetch', run: 'r1' }).then(plain), { ok: false, error: { code: 'not_running', message: 'no run of this id in the tab' } });
+  assert.equal(await ask(onMessage, { ilcontoAgent: 'hello', run: 'r1' }, { id: 'other' }), 'no answer');
+  assert.equal(await ask(onMessage, { ilcontoAgent: 'hello', run: 'r1' }, { id: 'ext', tab: { id: 1 } }), 'no answer');
+  assert.equal(await ask(onMessage, { nothing: 1 }), 'no answer');
+  assert.equal(await ask(onMessage, { ilcontoAgent: 'unknown', run: 'r1' }), 'no answer');
+  assert.deepEqual(plain(await ask(onMessage, { ilcontoAgent: 'hello', run: 'r1', nonce: 'n', page: null })), { ok: true, value: { origin: 'https://bank.example' } });
+
+  const got = plain(await ask(onMessage, { ilcontoAgent: 'fetch', run: 'r1', request: { method: 'POST', url: 'https://bank.example/g', headers: { a: '1' }, body: btoa('{"q":1}') } }));
+  assert.deepEqual([got.ok, got.value.status, got.value.url, got.value.body], [true, 200, 'https://bank.example/g', btoa('hello')]);
+  assert.equal(got.value.headers['x-a'], 'b');
+  assert.deepEqual(plain(sent[0]), ['https://bank.example/g', { method: 'POST', headers: { a: '1' }, credentials: 'include', redirect: 'follow', body: '{"q":1}' }]);
+  await ask(onMessage, { ilcontoAgent: 'fetch', run: 'r1', request: { method: 'GET', url: 'https://bank.example/r', headers: {}, body: null } });
+  assert.equal('body' in sent[1][1], false);
+
+  assert.deepEqual(plain(await ask(onMessage, { ilcontoAgent: 'download', run: 'r1', request: { method: 'GET', url: 'https://bank.example/s/2026-10.pdf', headers: {}, body: null } })).value,
+    { name: '2026-10.pdf', media_type: 'application/pdf', bytes: btoa('%PDF') });
+  assert.equal(plain(await ask(onMessage, { ilcontoAgent: 'download', run: 'r1', request: { method: 'GET', url: 'https://bank.example/named', headers: {}, body: null } })).value.name, '2026-08.csv');
+  const bare = plain(await ask(onMessage, { ilcontoAgent: 'download', run: 'r1', request: { method: 'GET', url: 'https://bank.example/bare', headers: {}, body: null } })).value;
+  assert.deepEqual([bare.name, bare.media_type], ['download', 'application/octet-stream']);
+  assert.deepEqual(plain(await ask(onMessage, { ilcontoAgent: 'download', run: 'r1', request: { method: 'GET', url: 'https://bank.example/gone', headers: {}, body: null } })), { ok: false, error: { code: 'page', message: 'the download answered 404' } });
+
+  for (const [key, value] of [['l', 'from local'], ['s', 'from session'], ['boom', null], ['none', null]]) {
+    assert.equal(plain(await ask(onMessage, { ilcontoAgent: 'storage', run: 'r1', key })).value, value);
+  }
+  assert.equal(agent.fileName('https://x/a/b.ofx', 'attachment; filename*=UTF-8\'\'na%20me.ofx'), 'na me.ofx');
+  assert.deepEqual(plain(await ask(onMessage, { ilcontoAgent: 'end', run: 'r1' })), { ok: true, value: null });
+  assert.equal(plain(await ask(onMessage, { ilcontoAgent: 'end', run: 'r1' })).error.code, 'not_running');
+});
+
+test("Firefox: the agent sends with the page's fetch, the init copied into the page", async () => {
+  const sent = [];
+  const content = () => root.content;
+  const { root, onMessage } = page({
+    fetch: () => assert.fail('the extension\'s own fetch'),
+    content: { fetch(url, init) { sent.push([this === content(), url, init]); return Promise.resolve(response(200, 'x')); } },
+    cloneInto: (value, target) => ({ cloned: value, into: target !== undefined }),
+  });
+  inBrowser(['runner/agent.js'], root);
+  await ask(onMessage, { ilcontoAgent: 'hello', run: 'r', nonce: 'n' });
+  await ask(onMessage, { ilcontoAgent: 'fetch', run: 'r', request: { method: 'GET', url: 'https://bank.example/', headers: {}, body: null } });
+  assert.deepEqual(plain(sent), [[true, 'https://bank.example/', { cloned: { method: 'GET', headers: {}, credentials: 'include', redirect: 'follow' }, into: true }]]);
+});
+
+test('page code runs through the page-world bridge, its functions first, and answers only its run', async () => {
+  const { root, win, onMessage } = page({ fetch: async () => response(200, '') });
+  win.Function = Function;
+  inBrowser(['runner/agent.js'], root);
+  const hello = ask(onMessage, { ilcontoAgent: 'hello', run: 'r', nonce: 'n1', page: ['runner/adapters/test.page.js'] });
+  await tick();
+  assert.deepEqual(win.scripts.map((s) => [s.src, s.dataset.nonce, s.async]), [
+    ['chrome-extension://ext/runner/adapters/test.page.js', 'n1', false],
+    ['chrome-extension://ext/runner/page-world.js', 'n1', false],
+  ]);
+  win.scripts[0].onload();
+  assert.equal(win.scripts[0].removed, true);
+  // The registry file, then the bridge, as the page runs them.
+  win.__ilcontoPageFunctions = [() => document.title, async (a, b) => a + b];
+  win.document.title = 'Accounts';
+  win.document.currentScript = win.scripts[1];
+  globalThis.document = win.document;
+  const bridge = inBrowser(['runner/page-world.js'], win);
+  assert.equal(win.__ilcontoPageFunctions, undefined);
+  win.postMessage({ type: 'ilconto-page-ready', nonce: 'other' }, 'https://bank.example');
+  assert.deepEqual(plain(await hello), { ok: true, value: { origin: 'https://bank.example' } });
+  void bridge;
+
+  const run = (source, args = []) => ask(onMessage, { ilcontoAgent: 'page', run: 'r', source, args }).then(plain);
+  assert.deepEqual(await run('(() => document.title)'), { ok: true, value: 'Accounts' });
+  assert.deepEqual(await run('(async (a, b) => a + b)', [2, 3]), { ok: true, value: 5 });
+  // Not one of its functions: compiled here, where the page allows it.
+  assert.deepEqual(await run('(() => ({ n: 1, skip: undefined }))'), { ok: true, value: { n: 1 } });
+  assert.deepEqual(await run('(() => undefined)'), { ok: true, value: null });
+  assert.deepEqual(await run('(() => { throw new Error("page broke"); })'), { ok: false, error: { code: 'page', message: 'page broke' } });
+  win.Function = () => { throw new EvalError("call to Function() blocked by CSP"); };
+  assert.deepEqual(await run('(() => 7)'), { ok: false, error: { code: 'page', message: "the page's security policy doesn't let this code run: call to Function() blocked by CSP" } });
+  // Messages of other runs, frames or origins are not answered.
+  const stray = [];
+  win.listeners.push((e) => e.data && e.data.type === 'ilconto-page-done' && stray.push(e.data));
+  for (const event of [{ source: {}, origin: 'https://bank.example' }, { source: win, origin: 'https://evil.example' }]) {
+    win.listeners.forEach((fn) => fn({ ...event, data: { type: 'ilconto-page-run', nonce: 'n1', id: 99, source: '(() => 1)', args: [] } }));
+  }
+  win.postMessage({ type: 'ilconto-page-run', nonce: 'n2', id: 98, source: '(() => 1)', args: [] }, 'https://bank.example');
+  win.postMessage({ type: 'other', nonce: 'n1' }, 'https://bank.example');
+  win.postMessage(null, 'https://bank.example');
+  await tick(5);
+  assert.deepEqual(stray, []);
+  const listening = win.listeners.length;
+  await ask(onMessage, { ilcontoAgent: 'end', run: 'r' });
+  await tick(5);
+  assert.ok(win.listeners.length < listening, 'the bridge stops listening');
+});
+
+test("the agent gives up on a bridge that doesn't start, or page code that doesn't answer", async () => {
+  const { root, onMessage } = page({ fetch: async () => response(200, '') });
+  const timers = [];
+  root.setTimeout = (fn, ms) => { timers.push([fn, ms]); return timers.length; };
+  root.clearTimeout = () => {};
+  inBrowser(['runner/agent.js'], root);
+  const hello = ask(onMessage, { ilcontoAgent: 'hello', run: 'r', nonce: 'n', page: [] });
+  await tick();
+  timers.shift()[0]();
+  assert.deepEqual(plain(await hello), { ok: false, error: { code: 'page', message: "the page's bridge didn't start" } });
+  const asked = ask(onMessage, { ilcontoAgent: 'page', run: 'r', source: '(() => 1)', args: [] });
+  await tick();
+  const [fire, ms] = timers.shift();
+  assert.equal(ms, 60_000);
+  fire();
+  assert.deepEqual(plain(await asked), { ok: false, error: { code: 'page', message: "the page's code didn't answer" } });
+});

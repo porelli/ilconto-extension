@@ -140,3 +140,14 @@ test("Il Conto's pinned files are as PIN.json pins them", async () => {
   const { problems } = await import('../scripts/check-pin.mjs');
   assert.deepEqual(problems(ROOT), []);
 });
+
+test('the coverage gate holds every runner script and its scripts, each loaded by a test', () => {
+  // A file no test loads isn't in the coverage report at all: each is named by one.
+  const gate = JSON.parse(read('package.json')).scripts.coverage;
+  assert.match(gate, /--test-coverage-include="runner\/\*\.js" --test-coverage-include="scripts\/\*\.mjs" --test-coverage-lines=100/);
+  const tests = treeFiles().filter((f) => /^tests\/[^/]+\.test\.mjs$/.test(f)).map((f) => read(f)).join('\n');
+  for (const f of treeFiles().filter((f) => /^runner\/[^/]+\.js$/.test(f) || /^scripts\/[^/]+\.mjs$/.test(f))) {
+    const named = f.startsWith('runner/') ? `'${f}'` : `../${f}'`;
+    assert.ok(tests.includes(named) || tests.includes(`'${f}'`), `${f} is loaded by no test`);
+  }
+});

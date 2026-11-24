@@ -16,6 +16,7 @@ banners (receipts).
 ## Build and load
 
 ```sh
+npm ci                    # the dev dependencies the build and tests use
 scripts/build.sh          # dist/firefox and dist/chrome
 ```
 
@@ -25,12 +26,28 @@ scripts/build.sh          # dist/firefox and dist/chrome
 ## Tests
 
 ```sh
-npm test                  # node --test, Node 22 or later; no dependencies
+npm test                  # node --test, Node 22 or later
+npm run coverage          # the same, with the gate: 100% of the runner's and its scripts' lines
+npm run lint              # ESLint on the runner and its tooling
+npm run test:browser      # Chromium (npx playwright-core install chromium) and Firefox
+npm run check:pin         # Il Conto's pinned files are as vendor/ilconto/PIN.json pins them
 ```
 
 Tests use synthetic fixtures only. Never commit real statements, exports, page captures or
 tokens: `.playwright-mcp/`, `.superpowers/` and `dist/` stay ignored, and a test fails if a
-data file is tracked. CI (`.github/workflows/ci.yml`) runs the tests and builds both manifests.
+data file is tracked (Il Conto's synthetic fixtures in `tests/fixtures/ilconto/` only as
+`PIN.json` pins them). CI (`.github/workflows/ci.yml`) runs all of these and builds both
+manifests.
+
+## Adapters
+
+Il Conto's adapters run in the extension under the guard its design asks for
+([docs/adr/1002-the-runner-in-the-extension.md](docs/adr/1002-the-runner-in-the-extension.md)):
+bundled ones from `adapters/`, recipes from Il Conto's catalogue, and local adapters you add
+on the adapters page (the ⚙ in the panel), which run as user scripts once you allow them
+(Chrome asks once; the page shows how). Il Conto's runtime is pinned in `vendor/ilconto/`:
+`ILCONTO_REPO=<Il Conto checkout> node scripts/pin-ilconto.mjs --rev <commit>` moves the pin,
+`--check` compares it with that commit.
 
 ## Design
 
