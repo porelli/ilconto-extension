@@ -1,24 +1,37 @@
 // Il Conto extension: adapter runs, as the background drives them (ADR-1002).
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// One run at a time, on the tab the person is on:
+// One run at a time, in a tab the runner owns (a copy of the person's tab,
+// with its session; or a new one at the adapter's page, for a scheduled
+// run):
 //
 // 1. the adapter is resolved and its manifest checked (Il Conto's runtime);
-//    the tab must be on one of its hosts, and the extension may reach them;
-// 2. the network guard goes on the tab (runner/guard.js), and header capture
-//    for an adapter declaring capture_header, whose page is then loaded again
-//    under the guard so the page's own calls send the headers;
+//    a run where the person paused the extension doesn't start (a scheduled
+//    one is reported as skipped); the page must be on one of its hosts, and
+//    the extension may reach them;
+// 2. the network guard goes on (runner/guard.js) before the run's tab
+//    exists, WebRTC and the browser's preconnects go off (runner/privacy.js),
+//    then the tab opens under the guard; header capture for an adapter
+//    declaring capture_header, whose page is then loaded again so the page's
+//    own calls send the headers;
 // 3. the agent goes into the tab (runner/agent.js), with the page-world
 //    bridge for an adapter declaring page_script;
 // 4. the adapter runs in a realm of its own (runner/realm.html), and every
 //    operation it asks for comes here, is checked again against the manifest
 //    and is done by the agent, the capture or kept as the run's outputs;
-// 5. the run ends before the guard does: the realm closes, a page that ran
-//    the adapter's page code is loaded again (which ends anything that code
-//    left behind), the agent stops, then the capture and the guard go.
+// 5. the run ends before the guard does: everything it took is given back in
+//    the reverse order, the realm, the agent, the capture, then its tab and
+//    the tabs opened from it close (so code planted in the page sends
+//    nothing after the run), the browser's settings come back, and only
+//    then the guard goes. A run that ends while it starts (a closed tab, the
+//    timeout, a pause) gives back what it took so far, and whatever it was
+//    waiting for as soon as that comes.
 //
-// What it read is the run's report (the outputs, the files, the outcome):
-// the extension's only way out for it is the person's Il Conto or files.
+// What it read is the run's report (the outputs, the files, the outcome),
+// with the run's notice of what the guard blocked: the extension's only way
+// out for it is the person's Il Conto or files. A blocked write, or a
+// blocked request of the adapter's own, fails the run; requests of the
+// page's to other hosts are listed only.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -42,7 +55,41 @@
     }
   }
 
+  /** A run that ended while it was starting: what it took is already given back. */
+  class Ended extends Error {
+    constructor() {
+      super('the run ended');
+      this.name = 'Ended';
+    }
+  }
+
   const failedRun = (reason) => ({ outcome: 'failed', reason, accounts: [], refusals: [], counts: {} });
+
+  /** What a run skipped for the person's pause reports. */
+  const SKIPPED = 'paused by you in the extension';
+
+  /**
+   * The run's notice of what the guard blocked, or null: hosts, methods and
+   * times only (no query, no body), never saying who sent them.
+   */
+  function noticeOf(manifest, guarded, page, hostAllowed) {
+    const seen = new Set();
+    const hosts = [];
+    for (const r of [...guarded, ...page.map((p) => ({ host: p.host, method: null, at: p.at, write: false }))]) {
+      const key = `${r.host} ${r.method}`;
+      if (seen.has(key) || (r.method === null && (hostAllowed(manifest.hosts, r.host) || guarded.some((g) => g.host === r.host)))) continue;
+      seen.add(key);
+      hosts.push(r);
+    }
+    if (hosts.length === 0) return null;
+    const names = [...new Set(hosts.map((h) => h.host))];
+    return {
+      text: `During this run, something on the page tried to reach ${names.join(', ')}. It was blocked. ${manifest.name} may reach only ${manifest.hosts.join(', ')}.`,
+      allowed: manifest.hosts,
+      blocked: hosts.map(({ host, method, at }) => ({ host, method, at })),
+      write: hosts.some((h) => h.write),
+    };
+  }
 
   /** `text` (base64) decoded as UTF-8, or undefined for null. */
   function bodyOf(text) {
@@ -109,15 +156,28 @@
       }
     }
 
+    /** The agent's request for the adapter: one the guard blocked fails the run. */
+    async function guarded(run, op, request) {
+      const since = env.ms();
+      try {
+        return await agent(run, op, { request });
+      } catch (error) {
+        if (run.guard.blockedIn(run.tabId, since)) {
+          throw new Refusal('request_blocked', `the guard blocked the request to ${new URL(request.url).hostname} (a redirect to a host the manifest doesn't declare)`);
+        }
+        throw error;
+      }
+    }
+
     const OPS = {
       async fetch(run, m) {
         checked(run, m.request, false);
-        return agent(run, 'fetch', { request: m.request });
+        return guarded(run, 'fetch', m.request);
       },
       async download(run, m) {
         if (!capabilities(run).download) throw new Refusal('capability_missing', 'a download needs the download capability');
         checked(run, m.request, true);
-        return agent(run, 'download', { request: m.request });
+        return guarded(run, 'download', m.request);
       },
       async page(run, m) {
         if (!capabilities(run).page_script) throw new Refusal('capability_missing', 'page code needs the page_script capability');
@@ -193,32 +253,42 @@
       if (!run.ended) run.port.postMessage(JSON.stringify(reply));
     }
 
-    /** Ends `run` with `result`: tears it down, in order, then answers its report. */
+    /** Ends `run` with `result`: gives back what it took, in order, then answers its report. */
     async function finish(run, result) {
       if (run.ended) return;
       run.ended = true;
       env.clearTimeout(run.timer);
-      const outcome = run.refusal === null
-        ? result
-        : { ...result, outcome: 'failed', reason: run.refusal.code, refusals: [...(result.refusals || []), run.refusal] };
-      const steps = [
-        () => run.realm && run.realm.close(),
-        () => run.world && run.world.close(),
-        () => run.pageRan && env.reloadTab(run.tabId),
-        () => run.agentIn && agent(run, 'end', {}),
-        () => run.capture && run.capture.stop(),
-        () => run.removeGuard && run.removeGuard(),
-      ];
-      for (const step of steps) {
+      // What the page's own document saw blocked, before the agent goes.
+      let page = [];
+      if (run.agentIn) {
         try {
-          await step();
+          page = await agent(run, 'blocked', {});
         } catch {
-          // Each step on its own: a closed tab can't end its agent.
+          // A tab that closed has nothing to say.
+        }
+      }
+      while (run.releases.length > 0) {
+        try {
+          await run.releases.pop()();
+        } catch {
+          // Each on its own: a closed tab can't end its agent.
         }
       }
       current = null;
+      const notice = run.guard ? noticeOf(run.manifest, run.guard.blocked(), Array.isArray(page) ? page : [], runtime.hostAllowed) : null;
+      let refusal = run.refusal;
+      if (refusal === null && notice !== null && notice.write) {
+        refusal = { code: 'write_blocked', message: 'a write the manifest doesn\'t declare was sent during the run, and blocked' };
+      }
+      const outcome = refusal === null
+        ? result
+        : { ...result, outcome: 'failed', reason: refusal.code, refusals: [...(result.refusals || []), refusal] };
       const { outputs, files, progress, logs } = run;
-      run.resolve({ adapter: run.about, result: outcome, outputs, files, progress, logs });
+      const report = run.paused
+        ? { adapter: run.about, skipped: { reason: 'paused', message: SKIPPED }, result: null, outputs: {}, files: [], progress, logs, notice }
+        : { adapter: run.about, result: outcome, outputs, files, progress, logs, notice };
+      if (notice !== null && env.onNotice) env.onNotice(notice, run.about);
+      run.resolve(report);
     }
 
     /** The adapter's start message, once the run is ready and its world connected. */
@@ -247,9 +317,45 @@
       if (message.op === 'call' || message.op === 'end') run.port.postMessage(JSON.stringify(message));
     }
 
+    /** Whether a pause holds where `run` would go: the page's host, or one of its hosts. */
+    function pausedFor(manifest, host) {
+      for (const h of [host, ...manifest.hosts.map((x) => x.replace(/^\*\./, ''))]) {
+        const paused = env.pause.paused(h);
+        if (paused !== null) return paused;
+      }
+      return null;
+    }
+
+    /**
+     * Holds what `acquire` answers until the run ends (`release` it then),
+     * or releases it at once if the run ended meanwhile (a closed tab, the
+     * timeout, a pause): a run that ended keeps nothing.
+     */
+    async function hold(run, acquire, release) {
+      const value = await acquire();
+      if (run.ended) {
+        await release(value);
+        throw new Ended();
+      }
+      run.releases.push(() => release(value));
+      return value;
+    }
+
+    const alive = (run) => {
+      if (run.ended) throw new Ended();
+    };
+
     async function prepare(run) {
-      const tab = await env.tab(run.tabId);
-      const host = new URL(tab.url).hostname;
+      const url = run.from === undefined ? run.url : (await env.tab(run.from)).url;
+      alive(run);
+      let host;
+      try {
+        const parsed = new URL(url);
+        if (parsed.protocol !== 'https:') throw new Error('not https');
+        host = parsed.hostname;
+      } catch {
+        throw new Refusal('url_invalid', `a run starts on an https page of ${run.manifest.name}'s hosts`);
+      }
       if (!runtime.hostAllowed(run.manifest.hosts, host)) {
         throw new Refusal('tab_not_on_hosts', `the tab is on ${host}, not on one of ${run.manifest.name}'s hosts`);
       }
@@ -257,39 +363,91 @@
       if (!(await env.permitted(origins))) {
         throw new Refusal('permission_missing', `the extension may not reach ${run.manifest.hosts.join(', ')}: allow it on the adapter's page`);
       }
-      run.removeGuard = await guard.install({ ...env.guardEnv, first: guard.FIRST_ID + (run.seq % 1000) * guard.RUN_IDS }, run.manifest, run.tabId);
+      alive(run);
+      // The guard first, before the run's tab exists: what the institution's
+      // pages start anywhere but the tabs open now is held from the start.
+      const open = await env.tabIds();
+      alive(run);
+      const first = guard.FIRST_ID + (run.seq % 1000) * guard.RUN_IDS;
+      run.guard = await hold(run, () => guard.install({ ...env.guardEnv, first }, run.manifest, open), (g) => g.remove());
+      await hold(run, () => env.quiet(), (restore) => restore());
+      // The run's own tab (a copy of the person's, with its session, or a new
+      // one at `url`), guarded before it loads anything of the run's; it and
+      // the tabs opened from it close when the run ends.
+      await env.ownTab(run.from === undefined ? { url } : { from: run.from }, async (tabId) => {
+        run.tabId = tabId;
+        run.releases.push(() => Promise.all([tabId, ...run.opened].map((id) => env.closeTab(id).catch(() => {}))));
+        alive(run);
+        await run.guard.addTab(tabId);
+      });
+      alive(run);
       const caps = capabilities(run);
-      if (caps.capture_header) run.capture = capture.start(env.captureEnv, caps.capture_header, run.tabId);
+      if (caps.capture_header) run.capture = await hold(run, () => capture.start(env.captureEnv, caps.capture_header, run.tabId), (c) => c.stop());
       // A local adapter's world (Firefox loads the page again for it), or a
-      // fresh load of the page under the guard for captured headers.
-      const reloaded = run.kind === 'community' && (run.world = await env.userWorld.before(run, tab)).reloaded;
+      // fresh load of the page under the capture for captured headers.
+      let reloaded = false;
+      if (run.kind === 'community') {
+        run.world = await hold(run, () => env.userWorld.before(run, { url }), (w) => w.close());
+        reloaded = run.world.reloaded;
+      }
       if (caps.capture_header && !reloaded) await env.reloadTab(run.tabId);
-      await env.injectAgent(run.tabId);
+      alive(run);
+      await hold(run, () => env.injectAgent(run.tabId), () => agent(run, 'end', {}));
       run.agentIn = true;
       // The page-world bridge, with a bundled adapter's functions first; none
       // for a local adapter where Chrome runs its page code as a user script.
       const bridged = caps.page_script && !(run.kind === 'community' && env.runInPage);
       const page = bridged ? (run.page ? [run.page] : []) : null;
       await agent(run, 'hello', { nonce: env.nonce(), page });
-      // Page code (and a local adapter's world) may leave things behind in the
-      // page: the page loads again before the guard goes.
-      run.pageRan = caps.page_script === true || run.kind === 'community';
-      run.realm = await env.openRealm(run.id);
-      if (run.kind === 'community') run.world = await env.userWorld.open(run, run.world);
+      alive(run);
+      run.realm = await hold(run, () => env.openRealm(run.id), (realm) => realm.close());
+      if (run.kind === 'community') {
+        await env.userWorld.open(run, run.world);
+        alive(run);
+      }
       run.ready = true;
       begin(run);
     }
 
     return {
-      /** Runs `request` ({tabId, adapter, since, clock}): answers its report. */
+      /**
+       * Runs `request` ({tabId or url, adapter, since, clock, trigger}):
+       * answers its report. `tabId` is the person's tab, which the run copies;
+       * `url` a page the run opens (a scheduled run). Where the person paused
+       * the extension a run by hand is refused; a scheduled one, or one of
+       * "Update all" (`trigger`), is reported as skipped.
+       */
       async start(request, onProgress) {
         if (current !== null) throw new Refusal('busy', 'another adapter is running: wait for it to end');
         const resolved = await resolve(request.adapter);
+        const about = { kind: resolved.kind, id: resolved.manifest.id, version: resolved.manifest.version };
+        await env.pause.ready;
+        const where = request.url !== undefined ? String(request.url) : (await env.tab(request.tabId)).url;
+        let host = '';
+        try {
+          host = new URL(where).hostname;
+        } catch {
+          // Refused below, as a page off the adapter's hosts.
+        }
+        const paused = pausedFor(resolved.manifest, host);
+        if (paused !== null) {
+          if ((request.trigger || 'person') === 'person') {
+            const there = paused.scope === 'everywhere' ? 'everywhere' : `on ${paused.label}`;
+            throw new Refusal('paused', `you paused the extension ${there}: resume it from the extension's toolbar button to run ${resolved.manifest.name}`);
+          }
+          return { adapter: about, skipped: { reason: 'paused', message: SKIPPED }, result: null, outputs: {}, files: [], progress: [], logs: [], notice: null };
+        }
+        if (current !== null) throw new Refusal('busy', 'another adapter is running: wait for it to end');
         seq += 1;
         const run = {
           id: `run-${seq}-${env.nonce()}`,
           seq,
-          tabId: request.tabId,
+          from: request.url === undefined ? request.tabId : undefined,
+          url: request.url === undefined ? undefined : String(request.url),
+          host,
+          tabId: undefined,
+          opened: [],
+          releases: [],
           manifest: resolved.manifest,
           checks: { hosts: resolved.manifest.hosts, writes: runtime.writeRules(resolved.manifest) },
           kind: resolved.kind,
@@ -297,7 +455,7 @@
           source: resolved.source,
           page: resolved.page,
           recipe: resolved.recipe,
-          about: { kind: resolved.kind, id: resolved.manifest.id, version: resolved.manifest.version },
+          about,
           options: request.since === undefined ? {} : { since: request.since },
           clock: request.clock,
           outputs: {},
@@ -307,6 +465,7 @@
           logs: [],
           refusal: null,
           ended: false,
+          paused: false,
           onProgress,
         };
         current = run;
@@ -314,12 +473,13 @@
           run.resolve = done;
         });
         run.timer = env.setTimeout(() => finish(run, failedRun('timeout')), RUN_MS);
-        try {
-          await prepare(run);
-        } catch (error) {
-          if (error instanceof Refusal) run.refusal = { code: error.code, message: error.message };
-          await finish(run, failedRun(error.message));
-        }
+        // The report comes when the run ends, even one that ends while it
+        // starts and is still waiting for a step.
+        prepare(run).catch((error) => {
+          if (error instanceof Ended) return undefined;
+          if (error instanceof Refusal || error.code === 'privacy_locked') run.refusal = { code: error.code, message: error.message };
+          return finish(run, failedRun(error.message));
+        });
         return report;
       },
 
@@ -356,6 +516,9 @@
           return;
         }
         run.worldPort = port;
+        // Firefox's script was registered for the page's origin: it goes as
+        // soon as the run's tab has it, so no other tab gets it.
+        if (run.world && run.world.connected) run.world.connected().catch(() => {});
         port.onMessage.addListener(receive((message) => fromWorld(run, message)));
         port.onDisconnect.addListener(() => {
           if (!run.ended && run.port) run.port.postMessage(JSON.stringify({ op: 'end', error: "the adapter's user script stopped" }));
@@ -363,9 +526,26 @@
         beginWorld(run);
       },
 
-      /** The run's tab closed: the run ends. */
+      /** A tab closed: the run's own ends the run. */
       tabClosed(tabId) {
         if (current !== null && current.tabId === tabId && !current.ended) finish(current, failedRun('the tab closed'));
+      },
+
+      /**
+       * A tab opened: one opened from the run's tab closes with it (the
+       * guard's initiator rules hold it meanwhile).
+       */
+      tabOpened(tab) {
+        const run = current;
+        if (run !== null && !run.ended && run.tabId !== undefined && tab.openerTabId === run.tabId) run.opened.push(tab.id);
+      },
+
+      /** The person paused or resumed: a run where a pause now holds stops at once. */
+      pauseChanged() {
+        const run = current;
+        if (run === null || run.ended || pausedFor(run.manifest, run.host) === null) return;
+        run.paused = true;
+        finish(run, failedRun('paused'));
       },
 
       get current() {
@@ -374,5 +554,5 @@
     };
   }
 
-  return { RUN_MS, FILES_BYTES, RECIPE_FILE, Refusal, failedRun, bodyOf, createRunner };
+  return { RUN_MS, FILES_BYTES, RECIPE_FILE, SKIPPED, Refusal, Ended, failedRun, noticeOf, bodyOf, createRunner };
 });

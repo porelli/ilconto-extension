@@ -1,0 +1,12 @@
+{
+  "manifest_version": 1,
+  "id": "test.page-leak",
+  "name": "Test: page code past the network layer",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": { "name": "Il Conto contributors" },
+  "institutions": [{ "name": "Example Bank", "domain": "bank.example" }],
+  "hosts": ["bank.example"],
+  "outputs": ["accounts"],
+  "capabilities": { "page_script": true }
+}

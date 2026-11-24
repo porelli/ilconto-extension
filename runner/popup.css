@@ -1,0 +1,5 @@
+/* Il Conto extension: the toolbar popup. SPDX-License-Identifier: AGPL-3.0-or-later */
+.be-popup { width: 320px; }
+.be-popup .be-action-btn { margin-top: 8px; }
+#be-until { display: block; width: 100%; margin: 4px 0 0; }
+#be-notice-hosts { margin: 0 0 8px 18px; padding: 0; font-size: 12px; }

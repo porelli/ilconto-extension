@@ -3,9 +3,16 @@
 //
 // Builds the runner (runner/runs.js) over this browser's APIs (Chrome's
 // service worker or Firefox's background page) and listens for:
-// - `adapter-run` from the extension's own pages (the panel): one run on a tab;
+// - `adapter-run` from the extension's own pages (the panel): one run, from
+//   the person's tab; the adapters page's and the toolbar popup's actions
+//   (adding a local adapter once the person approved what it may reach;
+//   pausing and resuming, runner/pause.js);
 // - the realm page's port, for the run that opened it;
-// - a closed tab, which ends its run.
+// - tabs: one closed ends its run, one opened from the run's tab closes with
+//   it.
+// It keeps the existing content scripts registered as the pause asks
+// (runner/injection.js), the toolbar badge saying where the extension is
+// paused (or that a run's notice is waiting), and the run's last notice.
 // Loaded after Il Conto's runtime (vendor/ilconto) and the runner's scripts.
 (function (root, factory) {
   const api = factory();
@@ -16,6 +23,9 @@
 
   const REALM = 'runner/realm.html';
   const RELOAD_MS = 30_000;
+  /** The last run's notice of what the guard blocked, for the popup. */
+  const NOTICE = 'ilconto.notice';
+  const ALARM = 'ilconto-pause';
   /** A local adapter's user-script world: Il Conto's runtime, then the runner's. */
   const WORLD_FILES = ['vendor/ilconto/adapter-runtime.js', 'runner/scope.js', 'runner/host.js', 'runner/user-world.js'];
   /** The user-script worlds' policy: a local adapter's source is evaluated in a compartment. */
@@ -51,6 +61,41 @@
         api.tabs.onUpdated.addListener(updated);
         api.tabs.reload(tabId);
       });
+    }
+
+    /** Resolves once tab `tabId` has loaded a page (not about:blank). */
+    function waitLoaded(tabId) {
+      return new Promise((resolve, reject) => {
+        const ready = (tab) => tab.status === 'complete' && Boolean(tab.url) && tab.url !== 'about:blank';
+        let timer;
+        const updated = (id, info, tab) => {
+          if (id === tabId && ready(tab)) done(resolve);
+        };
+        const done = (fn, value) => {
+          api.tabs.onUpdated.removeListener(updated);
+          root.clearTimeout(timer);
+          fn(value);
+        };
+        timer = root.setTimeout(() => done(reject, new Error("the run's page didn't load")), RELOAD_MS);
+        api.tabs.onUpdated.addListener(updated);
+        api.tabs.get(tabId).then((tab) => ready(tab) && done(resolve), (error) => done(reject, error));
+      });
+    }
+
+    /**
+     * The run's own tab: a copy of the person's tab `from` (its history and
+     * session storage), or a new background tab loading `url`; `onCreated`
+     * (its id) guards it before it loads anything of the run's.
+     */
+    async function ownTab(where, onCreated) {
+      const tab = where.from !== undefined
+        ? await api.tabs.duplicate(where.from)
+        : await api.tabs.create({ url: 'about:blank', active: false });
+      await onCreated(tab.id);
+      const loaded = waitLoaded(tab.id);
+      if (where.from === undefined) await api.tabs.update(tab.id, { url: where.url });
+      await loaded;
+      return tab.id;
     }
 
     async function openRealm(runId) {
@@ -94,7 +139,9 @@
             await close();
             throw error;
           }
-          return { close, reloaded: true };
+          // It goes once the run's tab connected (`connected`), so another
+          // tab of the origin that loads meanwhile gets it for that time only.
+          return { close, connected: close, reloaded: true };
         },
         // Its script ran as the page loaded again; it isn't run again elsewhere.
         open: async (run, world) => {
@@ -151,6 +198,17 @@
         return registry;
       },
       tab: (tabId) => api.tabs.get(tabId),
+      tabIds: async () => (await api.tabs.query({})).map((t) => t.id),
+      ownTab,
+      closeTab: (tabId) => api.tabs.remove(tabId),
+      quiet: () => root.IlContoPrivacy.quiet(api, firefox),
+      scripts: async () => {
+        if (env.scriptList === undefined) {
+          const response = await root.fetch(api.runtime.getURL(root.IlContoInjection.FILE));
+          env.scriptList = (await response.json()).scripts;
+        }
+        return env.scriptList;
+      },
       permitted: (origins) => api.permissions.contains({ origins }),
       injectAgent: (tabId) => (mv3
         ? api.scripting.executeScript({ target: { tabId, frameIds: [0] }, files: ['runner/agent.js'] })
@@ -162,6 +220,7 @@
       runInPage: firefox ? undefined : runInPage,
       userScripts: () => root.IlContoCommunity.userScripts(api, firefox),
       now: () => new Date().toISOString(),
+      ms: () => Date.now(),
       nonce: () => root.crypto.randomUUID(),
       sha256: async (bytes) => hex(await root.crypto.subtle.digest('SHA-256', bytes)),
       setTimeout: (fn, ms) => root.setTimeout(fn, ms),
@@ -177,13 +236,104 @@
     return sender.id === api.runtime.id && String(sender.url).startsWith(api.runtime.getURL(''));
   }
 
+  /** The sites the extension supports, for the pause: each adapter's institution, each content script's site. */
+  async function siteGroups(env) {
+    const { injection } = env;
+    const bundled = Object.values(await env.bundled()).map((a) => a.manifest);
+    const local = Object.values(await env.community.all()).map((a) => a.manifest);
+    // A manifest names one institution at least (the runtime's schema).
+    const adapters = [...bundled, ...local].map((m) => ({
+      label: m.institutions[0].name,
+      domains: [...new Set([...m.institutions.map((i) => i.domain), ...m.hosts])],
+    }));
+    return [...adapters, ...injection.groups(await env.scripts())];
+  }
+
   /** The runner over `root`, with its listeners. */
   function install(root) {
     const env = environment(root);
     const { api } = env;
+    const { IlContoPause: Pause } = root;
+    const action = api.action || api.browserAction;
     env.community = root.IlContoCommunity.createCommunity(env);
+    env.pause = Pause.createPause({ api, now: env.ms });
+    env.injection = { ...root.IlContoInjection, ...root.IlContoInjection.createInjection(env) };
+    env.onNotice = (notice, adapter) => {
+      api.storage.local.set({ [NOTICE]: { notice, adapter, at: env.now(), seen: false } }).then(() => badges(), () => {});
+    };
+    /** Runs `fn` for a request unless a pause holds where it goes or comes from (the existing header captures). */
+    env.whenNotPaused = (details, fn) => env.pause.ready.then(() => {
+      if (!env.pause.pausedRequest(details)) fn();
+    });
     const runner = root.IlContoRuns.createRunner(env);
     env.guard.clear(api).catch(() => {});
+    root.IlContoPrivacy.clear(api, env.firefox).catch(() => {});
+
+    async function notice() {
+      return (await api.storage.local.get(NOTICE))[NOTICE] || null;
+    }
+
+    /** The toolbar badge, per tab: "off" where a pause holds, "!" for a notice not seen yet. */
+    async function badges() {
+      const seen = await notice();
+      const waiting = seen !== null && !seen.seen;
+      const { everywhere } = env.pause.view();
+      const text = everywhere ? 'off' : waiting ? '!' : '';
+      const title = everywhere ? 'Il Conto extension: paused everywhere' : 'Il Conto extension';
+      await action.setBadgeText({ text });
+      await action.setTitle({ title });
+      for (const tab of await api.tabs.query({})) {
+        const host = Pause.hostOf(tab.url);
+        const paused = host === null ? null : env.pause.paused(host);
+        const there = paused !== null && paused.scope === 'site';
+        // A tab may close meanwhile.
+        await Promise.all([
+          action.setBadgeText({ tabId: tab.id, text: there ? 'off' : text }),
+          action.setTitle({ tabId: tab.id, title: there ? `Il Conto extension: paused on ${paused.label}` : title }),
+        ]).catch(() => {});
+      }
+    }
+
+    /** What the pause asks for, applied: the registrations, a run going on, the badge, the next timed end. */
+    async function applied() {
+      const { everywhere, sites } = env.pause.view();
+      await env.injection.sync(sites.flatMap((s) => s.domains), everywhere !== null);
+      runner.pauseChanged();
+      await badges();
+      const end = env.pause.nextEnd();
+      if (end === null) await api.alarms.clear(ALARM);
+      else api.alarms.create(ALARM, { when: end });
+    }
+
+    /**
+     * Loads again the tabs on `domains` (every supported site's, for null):
+     * what the extension put in a page that is now paused stands down, and a
+     * page that is resumed gets it back.
+     */
+    async function reloadOn(domains) {
+      const all = domains === null ? (await siteGroups(env)).flatMap((g) => g.domains) : domains;
+      for (const tab of await api.tabs.query({})) {
+        const host = Pause.hostOf(tab.url);
+        // A tab may close meanwhile (a run's, as the pause stops it).
+        if (host !== null && all.some((d) => Pause.matches(d, host))) await api.tabs.reload(tab.id).catch(() => {});
+      }
+    }
+
+    async function siteOfTab(tabId) {
+      const tab = await api.tabs.get(tabId);
+      const host = Pause.hostOf(tab.url);
+      return { host, site: host === null ? null : Pause.siteFor(host, await siteGroups(env)) };
+    }
+
+    env.ready = env.pause.ready.then(() => env.pause.prune()).then(() => applied());
+    env.ready.catch(() => {});
+    api.alarms.onAlarm.addListener((alarm) => {
+      if (alarm.name !== ALARM) return;
+      env.pause.prune().then(async (ended) => {
+        await applied();
+        for (const pause of ended) await reloadOn(pause.domains);
+      }).catch(() => {});
+    });
 
     const from = (sender) => ({ url: sender.url, tabId: sender.tab && sender.tab.id, frameId: sender.frameId });
     // The realm page, and Firefox's user-script API script for a local adapter.
@@ -233,20 +383,63 @@
           ],
         };
       },
-      'adapter-install': async (m) => env.community.install(m.manifest, m.source, await env.bundled()),
+      'adapter-review': async (m) => env.community.review(m.manifest, await env.bundled()),
+      'adapter-install': async (m) => env.community.install(m.manifest, m.source, await env.bundled(), m.approved),
       'adapter-remove': (m) => env.community.remove(m.id),
       'user-scripts-state': () => env.userScripts(),
+      /** What the popup shows for tab `tabId`: its site, the pause holding there, the last notice. */
+      async 'pause-state'(m) {
+        await env.ready;
+        const { host, site } = await siteOfTab(m.tabId);
+        return { host, site, paused: host === null ? env.pause.paused('') : env.pause.paused(host), notice: await notice() };
+      },
+      /** Pauses on tab `tabId`'s site, or everywhere (`scope`), for `until`. */
+      async pause(m) {
+        await env.ready;
+        if (m.scope === 'everywhere') {
+          await env.pause.pauseEverywhere(m.until);
+          await applied();
+          await reloadOn(null);
+          return null;
+        }
+        const { host, site } = await siteOfTab(m.tabId);
+        if (site === null) throw new Error(`the extension doesn't run on ${host || 'this page'}`);
+        await env.pause.pauseSite({ label: site.label, domains: site.domains }, m.until);
+        await applied();
+        await reloadOn(site.domains);
+        return null;
+      },
+      /** Ends the pause `id` (a site's, or 'everywhere'). */
+      async resume(m) {
+        await env.ready;
+        const ended = m.id === 'everywhere' ? null : (env.pause.view().sites.find((s) => s.id === m.id) || { domains: [] }).domains;
+        await env.pause.resume(m.id);
+        await applied();
+        await reloadOn(ended);
+        return null;
+      },
+      async 'notice-seen'() {
+        const seen = await notice();
+        if (seen !== null) await api.storage.local.set({ [NOTICE]: { ...seen, seen: true } });
+        await badges();
+        return null;
+      },
     };
-    api.runtime.onMessage.addListener((message, sender, sendResponse) => {
-      const action = message && typeof message.action === 'string' && Object.prototype.hasOwnProperty.call(ACTIONS, message.action)
+    const actions = (message, sender, sendResponse) => {
+      const act = message && typeof message.action === 'string' && Object.prototype.hasOwnProperty.call(ACTIONS, message.action)
         ? ACTIONS[message.action] : undefined;
-      if (action === undefined || !ownPage(api, sender)) return undefined;
-      return answer(Promise.resolve().then(() => action(message)), sendResponse);
-    });
+      if (act === undefined || !ownPage(api, sender)) return undefined;
+      return answer(Promise.resolve().then(() => act(message)), sendResponse);
+    };
+    api.runtime.onMessage.addListener(actions);
 
     api.tabs.onRemoved.addListener((tabId) => runner.tabClosed(tabId));
-    return { env, runner };
+    api.tabs.onCreated.addListener((tab) => runner.tabOpened(tab));
+    api.tabs.onUpdated.addListener((tabId, info) => {
+      if (info.url !== undefined || info.status === 'complete') badges().catch(() => {});
+    });
+    return { env, runner, actions, badges, applied, reloadOn };
   }
 
-  return { REALM, WORLD_FILES, WORLD_CSP, environment, ownPage, install };
+  return { REALM, NOTICE, ALARM, WORLD_FILES, WORLD_CSP, environment, ownPage, siteGroups, install };
 });

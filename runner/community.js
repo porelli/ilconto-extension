@@ -7,6 +7,12 @@
 // local storage, local and unreviewed. It runs only as a user script, so
 // only once the person allowed user scripts for the extension (the guide on
 // the adapters page says how, per browser).
+//
+// The person approves what it may reach before it is added: the adapters
+// page shows its domains in plain text, its writes and the capabilities that
+// need trust (`review`), and the install names the domains the person saw
+// (`approved`); an update that adds a domain is refused until the person
+// approved the added ones (the user's addition of 2026-11-24).
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -23,7 +29,8 @@
     const us = api.userScripts;
     if (firefox) return us && typeof us.register === 'function' ? 'on' : 'unsupported';
     // Chrome hides the API (or has it throw) until the person allows user
-    // scripts; one before 135 can't run a script in a tab on demand.
+    // scripts (from 138 the extension's Allow User Scripts switch, before it
+    // Developer mode); one before 135 can't run a script in a tab on demand.
     if (!us) return 'off';
     try {
       await us.getScripts();
@@ -43,14 +50,38 @@
         const kept = await all();
         return Object.prototype.hasOwnProperty.call(kept, id) ? kept[id] : undefined;
       },
-      /** Keeps `manifest` and `source` as a local adapter; answers its id. */
-      async install(manifest, source, bundled) {
+      /**
+       * What the person approves before `manifest` is added: what it may
+       * reach and do, and for an update of a local adapter, the version it
+       * replaces and the domains it adds.
+       */
+      async review(manifest, bundled) {
+        const checked = runtime.readManifest(manifest);
+        if (Object.prototype.hasOwnProperty.call(bundled, checked.id)) throw new Error(`${checked.id} is an adapter the extension ships`);
+        const kept = await all();
+        const before = Object.prototype.hasOwnProperty.call(kept, checked.id) ? kept[checked.id] : undefined;
+        return {
+          ...summary(checked.id, checked, 'local'),
+          update: before === undefined ? null : { version: before.manifest.version, added: added(before, checked) },
+        };
+      },
+      /**
+       * Keeps `manifest` and `source` as a local adapter, once the person
+       * approved its domains (`approved`, the hosts they were shown): answers
+       * its id.
+       */
+      async install(manifest, source, bundled, approved) {
         const checked = runtime.readManifest(manifest);
         if (typeof source !== 'string' || source.length === 0) throw new Error('adapter.js is empty');
         if (new TextEncoder().encode(source).length > SOURCE_BYTES) throw new Error('adapter.js is larger than 1 MiB');
         if (Object.prototype.hasOwnProperty.call(bundled, checked.id)) throw new Error(`${checked.id} is an adapter the extension ships`);
+        const seen = Array.isArray(approved) ? approved : [];
+        const unapproved = checked.hosts.filter((h) => !seen.includes(h));
+        if (unapproved.length > 0) {
+          throw Object.assign(new Error(`approve the domains ${checked.id} may reach first: ${unapproved.join(', ')}`), { code: 'approval_missing' });
+        }
         const kept = await all();
-        kept[checked.id] = { manifest, source, review: 'local', added: env.now() };
+        kept[checked.id] = { manifest, source, review: 'local', added: env.now(), approved: { hosts: [...checked.hosts], at: env.now() } };
         await api.storage.local.set({ [KEY]: kept });
         return checked.id;
       },
@@ -60,6 +91,11 @@
         await api.storage.local.set({ [KEY]: kept });
       },
     };
+  }
+
+  /** The domains `manifest` reaches that the person didn't approve for the kept adapter `before`. */
+  function added(before, manifest) {
+    return manifest.hosts.filter((h) => !before.approved.hosts.includes(h));
   }
 
   /** What the adapters page lists of one adapter. */
@@ -77,9 +113,10 @@
       // The strongest capabilities, flagged "needs trust" (design, "The guards").
       trust: [caps.page_script && 'page_script', caps.capture_header && 'capture_header'].filter(Boolean),
       reads: [caps.read_storage && 'read_storage', caps.download && 'download'].filter(Boolean),
-      writes: (manifest.writes || []).map((w) => w.url),
+      writes: (manifest.writes || []).map((w) => ({ method: w.method, url: w.url, graphql: w.graphql === true })),
+      storage: caps.read_storage ? caps.read_storage.keys : [],
     };
   }
 
-  return { KEY, SOURCE_BYTES, userScripts, createCommunity, summary };
+  return { KEY, SOURCE_BYTES, userScripts, createCommunity, added, summary };
 });

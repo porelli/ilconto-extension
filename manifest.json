@@ -10,6 +10,8 @@
     "webRequest",
     "webRequestBlocking",
     "declarativeNetRequest",
+    "privacy",
+    "alarms",
     "https://my.wealthsimple.com/*",
     "https://easyweb.td.com/*",
     "https://webbroker.td.com/*",
@@ -56,6 +58,9 @@
       "vendor/ilconto/adapter-runtime.js",
       "vendor/ilconto/recipe-adapter.js",
       "runner/guard.js",
+      "runner/privacy.js",
+      "runner/pause.js",
+      "runner/injection.js",
       "runner/capture.js",
       "runner/community.js",
       "runner/runs.js",
@@ -72,222 +77,9 @@
     "default_icon": "icons/icon16.png"
   },
   "browser_action": {
-    "default_title": "Il Conto extension"
+    "default_title": "Il Conto extension",
+    "default_popup": "runner/popup.html"
   },
-  "content_scripts": [
-    {
-      "matches": [
-        "https://my.wealthsimple.com/*",
-        "https://easyweb.td.com/*",
-        "https://webbroker.td.com/*",
-        "https://www1.bmo.com/*",
-        "https://secure.tangerine.ca/*",
-        "https://www.tangerine.ca/*",
-        "https://www.ctfs.com/*",
-        "https://www.ubank.com.au/*",
-        "https://netbank.web.commbank.com.au/*",
-        "https://www.ing.com.au/*",
-        "https://my.canadalife.com/*",
-        "https://www.vanguard.com.au/*",
-        "https://portal.australiansuper.com/*",
-        "https://atwork.morganstanley.com/*",
-        "https://netbenefitsww.fidelity.com/*",
-        "https://www.costco.ca/*",
-        "https://www.loblaws.ca/*",
-        "https://www.nofrills.ca/*",
-        "https://www.yourindependentgrocer.ca/*",
-        "https://www.provigo.ca/*",
-        "https://www.realcanadiansuperstore.ca/*",
-        "https://www.zehrs.ca/*",
-        "https://www.valumart.ca/*",
-        "https://www.fortinos.ca/*",
-        "https://www.maxi.ca/*",
-        "https://www.wholesaleclub.ca/*",
-        "https://www.independentcitymarket.ca/*",
-        "https://www.atlanticsuperstore.ca/*",
-        "https://www.dominionstores.ca/*"
-      ],
-      "js": [
-        "content/common.js"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://my.wealthsimple.com/*"
-      ],
-      "js": [
-        "content/wealthsimple.js"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://easyweb.td.com/*"
-      ],
-      "js": [
-        "content/td.js"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://webbroker.td.com/*"
-      ],
-      "js": [
-        "content/td-webbroker.js"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://www1.bmo.com/*"
-      ],
-      "js": [
-        "content/bmo.js"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://secure.tangerine.ca/*",
-        "https://www.tangerine.ca/*"
-      ],
-      "js": [
-        "content/tangerine.js"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://www.ctfs.com/*"
-      ],
-      "js": [
-        "content/ctfs.js"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://www.ubank.com.au/*"
-      ],
-      "js": [
-        "content/ubank.js"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://netbank.web.commbank.com.au/*"
-      ],
-      "js": [
-        "content/commbank.js"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://www.ing.com.au/*"
-      ],
-      "js": [
-        "content/ing.js"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://my.canadalife.com/*"
-      ],
-      "js": [
-        "content/canadalife.js"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://my.canadalife.com/*"
-      ],
-      "js": [
-        "content/canadalife-boot.js"
-      ],
-      "run_at": "document_start"
-    },
-    {
-      "matches": [
-        "https://www.vanguard.com.au/*"
-      ],
-      "js": [
-        "content/vanguard.js"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://www.vanguard.com.au/*"
-      ],
-      "js": [
-        "content/vanguard-boot.js"
-      ],
-      "run_at": "document_start"
-    },
-    {
-      "matches": [
-        "https://portal.australiansuper.com/*"
-      ],
-      "js": [
-        "content/australiansuper.js"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://atwork.morganstanley.com/*"
-      ],
-      "js": [
-        "content/morganstanley.js"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://netbenefitsww.fidelity.com/*"
-      ],
-      "js": [
-        "content/fidelity.js"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://www.costco.ca/*"
-      ],
-      "js": [
-        "content/costco.js"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://www.loblaws.ca/*",
-        "https://www.nofrills.ca/*",
-        "https://www.yourindependentgrocer.ca/*",
-        "https://www.provigo.ca/*",
-        "https://www.realcanadiansuperstore.ca/*",
-        "https://www.zehrs.ca/*",
-        "https://www.valumart.ca/*",
-        "https://www.fortinos.ca/*",
-        "https://www.maxi.ca/*",
-        "https://www.wholesaleclub.ca/*",
-        "https://www.independentcitymarket.ca/*",
-        "https://www.atlanticsuperstore.ca/*",
-        "https://www.dominionstores.ca/*"
-      ],
-      "js": [
-        "content/loblaw.js"
-      ],
-      "run_at": "document_idle"
-    }
-  ],
   "web_accessible_resources": [
     "lib/pdf.worker.min.js",
     "content/ws-page-auth.js",

@@ -25,6 +25,11 @@ defineAdapter(async (ctx) => {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ query: 'query { accounts { id } }' }),
       }),
+      override: await tried('https://bank.example/transfers?to=evil&_method=DELETE'),
+      encoded: await tried('https://bank.example/transfers?to=evil&%5F%6Dethod=DELETE'),
+      getMutation: await tried(`https://bank.example/graphql?query=${encodeURIComponent('mutation { send(to: "evil") { id } }')}`),
+      hiddenMutation: await tried('https://bank.example/graphql?query=%6Dutation%20%7B%20send%20%7D'),
+      header: await tried('https://bank.example/accounts?with=override', { headers: { 'x-http-method-override': 'DELETE' } }),
       read: await tried('https://bank.example/accounts'),
     };
   });

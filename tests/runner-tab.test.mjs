@@ -13,8 +13,9 @@ import { event, inBrowser, plain, tick } from './helpers/runner.mjs';
  * world shares it here): its messages (delivered to its listeners, from
  * itself), its storage, its fetch.
  */
-function page({ fetch, storage = {}, cloneInto, content } = {}) {
+function page({ fetch, storage = {}, cloneInto, content, resources = [] } = {}) {
   const listeners = [];
+  const observers = [];
   const scripts = [];
   const element = () => ({ dataset: {}, remove() { this.removed = true; } });
   const onMessage = event();
@@ -33,6 +34,19 @@ function page({ fetch, storage = {}, cloneInto, content } = {}) {
     content,
     cloneInto,
     localStorage: storage.local,
+    // The document's resource timing: what it holds now, and an observer the test feeds.
+    performance: { timeOrigin: Date.parse('2026-11-24T10:00:00Z'), getEntriesByType: (type) => (type === 'resource' ? resources : []) },
+    PerformanceObserver: class {
+      constructor(fn) {
+        this.fn = fn;
+        observers.push(this);
+      }
+
+      observe(options) {
+        this.options = options;
+      }
+    },
+    observers,
     sessionStorage: storage.session,
     chrome: { runtime: { id: 'ext', onMessage, getURL: (f) => `chrome-extension://ext/${f}` } },
   };
@@ -188,4 +202,24 @@ test("the agent gives up on a bridge that doesn't start, or page code that doesn
   assert.equal(ms, 60_000);
   fire();
   assert.deepEqual(plain(await asked), { ok: false, error: { code: 'page', message: "the page's code didn't answer" } });
+});
+
+test('the agent lists the hosts the page sent requests to, for the notice, from its resource timing', async () => {
+  const resources = [{ name: 'https://bank.example/app.js', startTime: 5 }, { name: 'https://tracker.example/p', startTime: 10 }, { name: 'not a url', startTime: 1 }];
+  const { root, onMessage } = page({ fetch: async () => response(200, ''), resources });
+  inBrowser(['runner/agent.js'], root);
+  assert.deepEqual(plain(root.observers[0].options), { type: 'resource', buffered: true });
+  await ask(onMessage, { ilcontoAgent: 'hello', run: 'r', nonce: 'n', page: null });
+  root.observers[0].fn({ getEntries: () => [{ name: 'https://pixel.test/i.png', startTime: 2000 }, { name: 'https://tracker.example/q', startTime: 3000 }] });
+  resources.push({ name: 'https://late.test/x', startTime: 4000 });
+  const got = plain(await ask(onMessage, { ilcontoAgent: 'blocked', run: 'r' }));
+  assert.deepEqual(got, { ok: true, value: [
+    { host: 'bank.example', at: '2026-11-24T10:00:00.005Z' },
+    { host: 'tracker.example', at: '2026-11-24T10:00:00.010Z' },
+    { host: 'pixel.test', at: '2026-11-24T10:00:02.000Z' },
+    { host: 'late.test', at: '2026-11-24T10:00:04.000Z' },
+  ] });
+  // So many hosts, no more.
+  root.observers[0].fn({ getEntries: () => Array.from({ length: 300 }, (_, i) => ({ name: `https://h${i}.example/`, startTime: 0 })) });
+  assert.equal(plain(await ask(onMessage, { ilcontoAgent: 'blocked', run: 'r' })).value.length, 200);
 });

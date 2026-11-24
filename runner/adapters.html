@@ -23,7 +23,7 @@
       <p id="be-us-state" role="status"></p>
       <ol id="be-us-steps" hidden></ol>
       <div class="be-row">
-        <button class="be-action-btn secondary" id="be-us-open" type="button" hidden>Open Il Conto's details</button>
+        <button class="be-action-btn secondary" id="be-us-open" type="button" hidden></button>
         <button class="be-action-btn secondary" id="be-us-check" type="button">Check again</button>
       </div>
     </section>
@@ -38,9 +38,14 @@
       <div class="be-section-title"><span id="be-add-title">Add a local adapter</span></div>
       <p class="be-note">Choose its <code>adapter.json</code> and <code>adapter.js</code>. A local adapter is
         unreviewed: it runs as a user script, held to the hosts its manifest declares.</p>
+      <label class="be-note" for="be-add-files">The adapter's files (adapter.json and adapter.js)</label>
       <input type="file" id="be-add-files" accept=".json,.js,application/json,text/javascript" multiple>
+      <div id="be-approve" hidden>
+        <p class="be-note" id="be-approve-title">Before you add it, read what it may do:</p>
+        <ul id="be-approve-lines" aria-labelledby="be-approve-title"></ul>
+      </div>
       <button class="be-action-btn primary" id="be-add" type="button" disabled>Add</button>
-      <div class="be-status" id="be-add-status" role="status"></div>
+      <div class="be-status" id="be-add-status" role="status" aria-live="polite"></div>
     </section>
   </main>
   <script src="adapters.js"></script>

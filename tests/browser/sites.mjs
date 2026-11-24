@@ -138,6 +138,7 @@ export async function startSites() {
       else if (state.site) answer = state.site.respond(req.method, url, body, req.headers.authorization);
       else answer = { status: 404, type: 'text/plain', body: Buffer.from('no site') };
       headers['content-type'] = answer.type;
+      Object.assign(headers, answer.headers || {});
       if (state.csp && answer.type === 'text/html') headers['content-security-policy'] = state.csp;
       let out = answer.body;
       const inject = state.inject && answer.type === 'text/html' && state.inject(url);
@@ -158,7 +159,8 @@ export async function startSites() {
     const host = req.url.split(':')[0];
     sockets.add(socket);
     socket.on('close', () => sockets.delete(socket));
-    if (!host.endsWith('.example')) {
+    log.push({ connect: host });
+    if (!host.endsWith('.example') && !host.endsWith('.test')) {
       log.push({ refused: req.url });
       socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
       return;

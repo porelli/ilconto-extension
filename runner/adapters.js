@@ -2,11 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Lists the adapters (shipped with the extension, and the person's local
-// ones, local and unreviewed, with the capabilities that need trust
-// flagged), adds a local adapter from its adapter.json and adapter.js (after
-// asking the browser for its hosts), and guides the person, the first time,
-// through allowing user scripts, which local adapters run as (design,
-// Decision 1): Chrome asks for it once per extension; Firefox needs nothing.
+// ones, local and unreviewed, with what each may reach and send and the
+// capabilities that need trust flagged), adds a local adapter from its
+// adapter.json and adapter.js once the person approved, in plain text, the
+// domains it may reach, its writes and its capabilities (an update shows
+// the domains it adds; the user's addition of 2026-11-24), then asks the
+// browser for its hosts, and guides the person, the first time, through
+// allowing user scripts, which local adapters run as (design, Decision 1):
+// Chrome asks for it once per extension (from Chrome 138 a switch on its
+// details page, before that Developer mode); Firefox needs nothing.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -14,8 +18,17 @@
 })(globalThis, () => {
   'use strict';
 
+  /** The first Chrome with a switch of its own for an extension's user scripts. */
+  const SWITCH_CHROME = 138;
+
+  /** Chrome's major version from its user agent, or null. */
+  function chromeVersion(userAgent) {
+    const found = /Chrome\/(\d+)/.exec(String(userAgent));
+    return found ? Number(found[1]) : null;
+  }
+
   /** What the page says of the user-script state, and the steps to change it. */
-  function guide(state, firefox, extensionId) {
+  function guide(state, firefox, extensionId, chrome) {
     if (state === 'on') {
       return {
         text: firefox
@@ -34,6 +47,18 @@
         open: false,
       };
     }
+    if (chrome !== null && chrome !== undefined && chrome < SWITCH_CHROME) {
+      return {
+        text: `Local adapters run as user scripts, which Chrome ${chrome} allows only in Developer mode.`,
+        steps: [
+          'Press Open the extensions page (or open chrome://extensions).',
+          'Switch on Developer mode, at the top right.',
+          'Come back here and press Check again.',
+        ],
+        open: 'Open the extensions page',
+        url: 'chrome://extensions/',
+      };
+    }
     return {
       text: 'Local adapters run as user scripts, which Chrome asks you to allow once for the extension.',
       steps: [
@@ -41,7 +66,7 @@
         'Switch on Allow User Scripts.',
         'Come back here and press Check again.',
       ],
-      open: true,
+      open: "Open Il Conto's details",
       url: `chrome://extensions/?id=${extensionId}`,
     };
   }
@@ -63,6 +88,32 @@
 
   const origins = (hosts) => hosts.map((h) => `https://${h}/*`);
 
+  const TRUST = { page_script: 'runs code in the page', capture_header: 'reads headers the page sends' };
+
+  /** A declared write, in plain words. */
+  const writeText = (w) => `${w.method} ${w.url}${w.graphql ? ' (GraphQL queries only)' : ''}`;
+
+  /**
+   * What the person approves before adding an adapter (the background's
+   * `adapter-review`), as plain lines: what it may reach, send and do, and
+   * for an update the domains it adds.
+   */
+  function approval(review) {
+    const lines = [];
+    if (review.update !== null) {
+      lines.push(`This updates ${review.name} ${review.update.version} to ${review.version}.`);
+      lines.push(review.update.added.length > 0
+        ? `It adds domains, which need your approval: ${review.update.added.join(', ')}.`
+        : 'It adds no domain.');
+    }
+    lines.push(`${review.name} may reach only: ${review.hosts.join(', ')}.`);
+    lines.push(review.writes.length > 0 ? `It may send: ${review.writes.map(writeText).join('; ')}.` : 'It sends nothing: it only reads.');
+    for (const cap of review.trust) lines.push(`It ${TRUST[cap]}: this needs your trust.`);
+    if (review.storage.length > 0) lines.push(`It reads the page's storage: ${review.storage.join(', ')}.`);
+    if (review.reads.includes('download')) lines.push('It downloads files from those domains.');
+    return { lines, button: review.update !== null ? 'Approve and update' : 'Approve and add' };
+  }
+
   /** One adapter's entry in the list. */
   function entry(doc, adapter, onRemove) {
     const li = doc.createElement('li');
@@ -74,27 +125,31 @@
     for (const cap of adapter.trust) {
       const flag = doc.createElement('span');
       flag.className = 'be-trust';
-      flag.textContent = `${cap === 'page_script' ? 'runs code in the page' : 'reads headers the page sends'}: needs trust`;
+      flag.textContent = `${TRUST[cap]}: needs trust`;
       name.appendChild(flag);
     }
     const meta = doc.createElement('div');
     meta.className = 'be-adapter-meta';
     const review = adapter.review === 'shipped' ? 'Shipped with the extension' : 'Local, unreviewed';
-    meta.textContent = `${review} · by ${adapter.maintainer} · reaches ${adapter.hosts.join(', ')}`;
-    li.append(name, meta);
+    meta.textContent = `${review} · by ${adapter.maintainer} · reaches only ${adapter.hosts.join(', ')}`;
+    const sends = doc.createElement('div');
+    sends.className = 'be-adapter-meta';
+    sends.textContent = adapter.writes.length > 0 ? `Sends ${adapter.writes.map(writeText).join('; ')}` : 'Only reads';
+    li.append(name, meta, sends);
     if (adapter.origin === 'local') {
       const remove = doc.createElement('button');
       remove.type = 'button';
       remove.className = 'be-link';
       remove.textContent = 'Remove';
+      remove.setAttribute('aria-label', `Remove ${adapter.name}`);
       remove.addEventListener('click', () => onRemove(adapter.id));
       li.appendChild(remove);
     }
     return li;
   }
 
-  /** The page over `doc`, talking to the background through `api`. */
-  function createPage(doc, api, firefox) {
+  /** The page over `doc`, talking to the background through `api`; `chrome` is Chrome's version. */
+  function createPage(doc, api, firefox, chrome) {
     const $ = (id) => doc.getElementById(id);
     const ask = async (message) => {
       const answer = await api.runtime.sendMessage(message);
@@ -107,16 +162,32 @@
       const el = $('be-add-status');
       el.textContent = text;
       el.className = `be-status ${kind}`;
+      // An error is said at once; the rest when the reader is ready.
+      el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+    }
+
+    /** Shows what the person approves, or hides it. */
+    function showApproval(review) {
+      const box = $('be-approve');
+      box.hidden = review === null;
+      if (review === null) {
+        $('be-add').textContent = 'Add';
+        return;
+      }
+      const said = approval(review);
+      $('be-approve-lines').replaceChildren(...said.lines.map((l) => Object.assign(doc.createElement('li'), { textContent: l })));
+      $('be-add').textContent = said.button;
     }
 
     async function refresh() {
       const listed = await ask({ action: 'adapters-list' });
-      const said = guide(listed.userScripts, firefox, api.runtime.id);
+      const said = guide(listed.userScripts, firefox, api.runtime.id, chrome);
       $('be-us-state').textContent = said.text;
       const steps = $('be-us-steps');
       steps.replaceChildren(...said.steps.map((s) => Object.assign(doc.createElement('li'), { textContent: s })));
       steps.hidden = said.steps.length === 0;
       $('be-us-open').hidden = !said.open;
+      $('be-us-open').textContent = said.open || '';
       $('be-us-open').dataset.url = said.url || '';
       const list = $('be-list');
       list.replaceChildren(...listed.adapters.map((a) => entry(doc, a, remove)));
@@ -132,7 +203,15 @@
     async function pick(fileList) {
       const files = await Promise.all([...fileList].map(async (f) => ({ name: f.name, text: await f.text() })));
       picked = chosen(files);
+      if (!picked.error) {
+        try {
+          picked.review = await ask({ action: 'adapter-review', manifest: picked.manifest });
+        } catch (error) {
+          picked = { error: `Not added: ${error.message}` };
+        }
+      }
       $('be-add').disabled = picked.error !== undefined;
+      showApproval(picked.error ? null : picked.review);
       if (picked.error) status(picked.error, 'error');
       else status('', '');
       return picked;
@@ -140,15 +219,16 @@
 
     async function add() {
       if (!picked || picked.error) return false;
-      const wanted = { origins: origins(picked.manifest.hosts) };
+      const wanted = { origins: origins(picked.review.hosts) };
       const granted = (await api.permissions.contains(wanted)) || (await api.permissions.request(wanted));
       if (!granted) {
         status(`The adapter needs to reach ${picked.manifest.hosts.join(', ')}: allow it to add the adapter.`, 'error');
         return false;
       }
       try {
-        const id = await ask({ action: 'adapter-install', manifest: picked.manifest, source: picked.source });
-        status(`Added ${id}.`, 'success');
+        const id = await ask({ action: 'adapter-install', manifest: picked.manifest, source: picked.source, approved: picked.review.hosts });
+        status(`${picked.review.update !== null ? 'Updated' : 'Added'} ${id}.`, 'success');
+        showApproval(null);
       } catch (error) {
         status(`Not added: ${error.message}`, 'error');
         return false;
@@ -169,10 +249,11 @@
 
   function start(root) {
     const firefox = isFirefox(root);
-    const page = createPage(root.document, root.browser || root.chrome, firefox);
+    const chrome = firefox ? null : chromeVersion(root.navigator.userAgent);
+    const page = createPage(root.document, root.browser || root.chrome, firefox, chrome);
     root.IlContoAdaptersPage = page;
     page.refresh();
   }
 
-  return { guide, chosen, origins, entry, createPage, isFirefox, start };
+  return { SWITCH_CHROME, chromeVersion, guide, chosen, origins, writeText, approval, entry, createPage, isFirefox, start };
 });

@@ -32,16 +32,34 @@ const PLAIN = { ...rest, id: 'test.plain' };
 
 const b64 = (text) => Buffer.from(text).toString('base64');
 
+/** The owned tab a run gets (the person's is 9). */
+const OWN = 50;
+
 function fakes(over = {}) {
   const calls = [];
   const log = (name) => (...args) => {
     calls.push([name, ...args]);
   };
   const timers = [];
+  const blocked = [];
+  const paused = new Map();
   const env = {
     runtime,
     recipes: runtime.recipes,
-    guard: { FIRST_ID: 1_000_000, RUN_IDS: 1000, install: async (e, m, tabId) => { calls.push(['guard', tabId, e.first]); return async () => calls.push(['unguard']); } },
+    blocked,
+    guard: {
+      FIRST_ID: 1_000_000,
+      RUN_IDS: 1000,
+      install: async (e, m, open) => {
+        calls.push(['guard', open, e.first]);
+        return {
+          addTab: async (tabId) => calls.push(['guard-tab', tabId]),
+          blocked: () => blocked,
+          blockedIn: (tabId, since) => blocked.some((b) => b.tabId === tabId && b.ms >= since),
+          remove: async () => calls.push(['unguard']),
+        };
+      },
+    },
     capture: { start: (e, c, tabId) => { calls.push(['capture', tabId]); return { captured: (name, hosts) => `Bearer for ${name} on ${hosts.join()}`, stop: log('uncapture') }; } },
     guardEnv: {},
     captureEnv: {},
@@ -51,30 +69,48 @@ function fakes(over = {}) {
     }),
     community: { get: async (id) => (id === 'local.bank' ? { manifest: { ...PLAIN, id: 'local.bank', capabilities: { page_script: true } }, source: 'defineAdapter(() => {})' } : undefined) },
     userScripts: async () => 'on',
+    pause: { ready: Promise.resolve(), paused: (host) => paused.get(host) || null, set: paused },
     tab: async () => ({ url: 'https://bank.example/accounts' }),
+    tabIds: async () => [1, 9],
+    ownTab: async (where, onCreated) => {
+      calls.push(['own', where]);
+      await onCreated(OWN);
+      return OWN;
+    },
+    closeTab: async (tabId) => calls.push(['close', tabId]),
+    quiet: async () => {
+      calls.push(['quiet']);
+      return async () => calls.push(['unquiet']);
+    },
     permitted: async () => true,
     injectAgent: async (tabId) => calls.push(['inject', tabId]),
     sendAgent: async (tabId, m) => {
-      calls.push(['agent', m.ilcontoAgent, m]);
+      calls.push(['agent', m.ilcontoAgent, m, tabId]);
       if (m.ilcontoAgent === 'fetch') return { ok: true, value: { status: 200, url: m.request.url, headers: {}, body: b64('ok') } };
       if (m.ilcontoAgent === 'storage') return { ok: true, value: 'stored' };
       if (m.ilcontoAgent === 'page') return { ok: false, error: { code: 'page', message: 'the page said no' } };
+      if (m.ilcontoAgent === 'blocked') return { ok: true, value: [] };
       return { ok: true, value: null };
     },
     reloadTab: async (tabId) => calls.push(['reload', tabId]),
     openRealm: async (id) => { calls.push(['realm', id]); return { close: async () => calls.push(['unrealm']) }; },
     userWorld: {
-      before: async () => { calls.push(['world-before']); return { reloaded: true, close: async () => calls.push(['unworld']) }; },
+      before: async () => { calls.push(['world-before']); return { reloaded: true, close: async () => calls.push(['unworld']), connected: async () => calls.push(['world-connected']) }; },
       open: async (run, world) => { calls.push(['world-open']); return world; },
     },
     nonce: () => 'nonce',
+    ms: () => 1000,
     sha256: async () => 'f'.repeat(64),
     setTimeout: (fn) => { timers.push(fn); return timers.length; },
     clearTimeout: () => {},
+    onNotice: (notice, about) => calls.push(['notice', notice, about]),
     ...over,
   };
   return { env, calls, timers, runner: runs.createRunner(env) };
 }
+
+/** A call's name, with the agent's operation. */
+const named = (c) => (c[0] === 'agent' ? `agent:${c[1]}` : c[0]);
 
 /** Starts a run and connects its realm: answers the run, its port, and the report to come. */
 async function started(world, request) {
@@ -95,9 +131,13 @@ test('a bundled adapter runs: guard, capture, agent, realm, its operations, its 
   const { run, realm, say, report, replies } = await started(world, { adapter: { kind: 'bundled', id: 'test.bank' }, since: '2026-01-01' });
   const start = JSON.parse(realm.posted[0]);
   assert.deepEqual(start, { op: 'start', manifest: MANIFEST, options: { since: '2026-01-01' }, file: 'runner/adapters/test.bank.js' });
-  assert.deepEqual(world.calls.slice(0, 5).map((c) => c[0]), ['guard', 'capture', 'reload', 'inject', 'agent']);
-  assert.deepEqual(world.calls[4][2].page, ['runner/adapters/test.bank.page.js']);
-  assert.equal(world.calls[0][2], 1_000_000 + 1000);
+  // The guard before the run's tab (the tabs open now kept out), then the
+  // tab, a copy of the person's, guarded as it opens.
+  assert.deepEqual(world.calls.slice(0, 8).map(named), ['guard', 'quiet', 'own', 'guard-tab', 'capture', 'reload', 'inject', 'agent:hello']);
+  assert.deepEqual(world.calls[0].slice(1), [[1, 9], 1_000_000 + 1000]);
+  assert.deepEqual(world.calls[2][1], { from: 9 });
+  assert.deepEqual([world.calls[3][1], world.calls[4][1], world.calls[5][1], world.calls[6][1], world.calls[7][3]], [OWN, OWN, OWN, OWN, OWN]);
+  assert.deepEqual(world.calls[7][2].page, ['runner/adapters/test.bank.page.js']);
 
   await say({ id: 1, op: 'fetch', request: { method: 'GET', url: 'https://bank.example/a', headers: {}, body: null } });
   await say({ id: 2, op: 'storage', key: 'eb_session' });
@@ -124,7 +164,10 @@ test('a bundled adapter runs: guard, capture, agent, realm, its operations, its 
   assert.deepEqual(got.files, [{ id: 'file-1', name: 's.pdf', media_type: 'application/pdf', size: 4, sha256: 'f'.repeat(64), bytes: b64('%PDF') }]);
   assert.deepEqual(got.progress, [{ done: 1 }]);
   assert.deepEqual(got.logs, ['read 2']);
-  assert.deepEqual(world.calls.slice(-5).map((c) => (c[0] === 'agent' ? `agent:${c[1]}` : c[0])), ['unrealm', 'reload', 'agent:end', 'uncapture', 'unguard']);
+  // Given back in the reverse order: the guard last, once the tab is closed.
+  assert.deepEqual(world.calls.slice(-7).map(named), ['agent:blocked', 'unrealm', 'agent:end', 'uncapture', 'close', 'unquiet', 'unguard']);
+  assert.deepEqual(world.calls.at(-3), ['close', OWN]);
+  assert.equal(got.notice, null);
   assert.equal(world.runner.current, null);
   // A message after the end changes nothing.
   await say({ id: 9, op: 'log', line: 'late' });
@@ -195,7 +238,7 @@ test('a recipe runs as an adapter of its domain, with its recipe and the run\'s 
   assert.equal(start.manifest.id, 'recipe.bank.example');
   await say({ id: 0, op: 'done', result: { outcome: 'complete', refusals: [] } });
   assert.equal((await report).adapter.kind, 'recipe');
-  // No page code, no capture: no reload at either end.
+  // No capture: no reload.
   assert.ok(!world.calls.some((c) => c[0] === 'reload'));
 });
 
@@ -227,6 +270,17 @@ test('a run on a tab that isn\'t on its hosts, or that the extension may not rea
     assert.deepEqual(got.result.refusals.map((r) => r.code), [code]);
     assert.ok(!world.calls.some((c) => c[0] === 'guard'));
   }
+  // A scheduled run names a page: an https one of the adapter's hosts.
+  for (const url of ['http://bank.example/', 'not a url']) {
+    const world = fakes();
+    const got = await world.runner.start({ url, adapter: { kind: 'bundled', id: 'test.plain' }, trigger: 'scheduled' });
+    assert.deepEqual(got.result.refusals.map((r) => r.code), ['url_invalid'], url);
+  }
+  // Browser settings another extension holds: the run doesn't start.
+  const locked = fakes({ quiet: async () => { throw Object.assign(new Error('another extension holds it'), { code: 'privacy_locked' }); } });
+  const refused = await locked.runner.start({ tabId: 1, adapter: { kind: 'bundled', id: 'test.plain' } });
+  assert.deepEqual(refused.result.refusals.map((r) => r.code), ['privacy_locked']);
+  assert.deepEqual(locked.calls.at(-1), ['unguard']);
   // Any other failure while it starts: the run ends with what failed, its guard gone.
   const world = fakes({ injectAgent: async () => { throw new Error('no access to this tab'); } });
   const got = await world.runner.start({ tabId: 1, adapter: { kind: 'bundled', id: 'test.plain' } });
@@ -239,10 +293,11 @@ test('one run at a time; a closed tab, a closed realm and the time limit each en
   const first = await started(world, { adapter: { kind: 'bundled', id: 'test.plain' } });
   await assert.rejects(world.runner.start({ tabId: 2, adapter: { kind: 'bundled', id: 'test.plain' } }), (e) => e.code === 'busy');
   world.runner.tabClosed(1234);
-  assert.equal(first.run.ended, false);
   world.runner.tabClosed(9);
+  assert.equal(first.run.ended, false, "the person's tab isn't the run's");
+  world.runner.tabClosed(OWN);
   assert.equal((await first.report).result.reason, 'the tab closed');
-  world.runner.tabClosed(9);
+  world.runner.tabClosed(OWN);
 
   const second = await started(world, { adapter: { kind: 'bundled', id: 'test.plain' } });
   second.realm.onDisconnect.fire();
@@ -262,7 +317,7 @@ test('a world connects only for its own run, once', async () => {
   for (const [name, from] of [
     ['ilconto-realm', { url: `chrome-extension://x/runner/realm.html?run=${run.id}` }],
     ['ilconto-realm', { url: 'chrome-extension://x/runner/realm.html?run=other' }],
-    [`ilconto-user-world:${run.id}`, { tabId: 9, frameId: 0 }],
+    [`ilconto-user-world:${run.id}`, { tabId: OWN, frameId: 0 }],
   ]) {
     const late = port(name);
     world.runner.connect(late, from);
@@ -286,14 +341,16 @@ test('a local adapter: its code in the user-script world, its ctx in the realm, 
   // Firefox's user script loaded the page again: no second load for it.
   assert.equal(world.calls.filter((c) => c[0] === 'reload').length, 0);
   // Only the run's tab, top frame, under the run's name.
-  for (const from of [{ tabId: 8, frameId: 0 }, { tabId: 9, frameId: 1 }]) {
+  for (const from of [{ tabId: 9, frameId: 0 }, { tabId: OWN, frameId: 1 }]) {
     const wrong = port(`ilconto-user-world:${run.id}`);
     world.runner.connect(wrong, from);
     assert.equal(wrong.disconnected, true);
   }
   const user = port(`ilconto-user-world:${run.id}`);
-  world.runner.connect(user, { tabId: 9, frameId: 0 });
+  world.runner.connect(user, { tabId: OWN, frameId: 0 });
   assert.deepEqual(user.posted, []);
+  // Firefox's registration goes as soon as the run's tab has it.
+  assert.ok(world.calls.some((c) => c[0] === 'world-connected'));
   await say({ id: 0, op: 'ready' });
   assert.deepEqual(JSON.parse(user.posted[0]), { op: 'start', manifest: run.manifest, source: 'defineAdapter(() => {})' });
   user.onMessage.fire(JSON.stringify({ op: 'call', id: 1, method: 'log', args: ['x'] }));
@@ -310,8 +367,8 @@ test('a local adapter: its code in the user-script world, its ctx in the realm, 
   await say({ id: 0, op: 'done', result: { outcome: 'failed', reason: 'the adapter stopped', refusals: [] } });
   const got = await report;
   assert.equal(got.adapter.kind, 'community');
-  // Its page reloads before the guard goes: the user script and anything it left end with it.
-  assert.deepEqual(world.calls.slice(-5).map((c) => (c[0] === 'agent' ? `agent:${c[1]}` : c[0])), ['unrealm', 'unworld', 'reload', 'agent:end', 'unguard']);
+  // Its tab closes before the guard goes: the user script and anything it left end with it.
+  assert.deepEqual(world.calls.slice(-7).map(named), ['agent:blocked', 'unrealm', 'agent:end', 'unworld', 'close', 'unquiet', 'unguard']);
   user.onDisconnect.fire();
 });
 
@@ -325,13 +382,204 @@ test("Chrome runs a local adapter's page code as a user script in the page's wor
   // No bridge for its page code: hello has none.
   assert.equal(world.calls.find((c) => c[0] === 'agent' && c[1] === 'hello')[2].page, null);
   await say({ id: 1, op: 'page', source: '(() => 42)', args: [1] });
-  assert.deepEqual(pageRuns, [[9, '(() => 42)', [1]]]);
+  assert.deepEqual(pageRuns, [[OWN, '(() => 42)', [1]]]);
   assert.equal(replies()[0].value, 42);
   // The world connects after the realm said ready: its start goes then.
   await say({ id: 0, op: 'ready' });
   const user = port(`ilconto-user-world:${run.id}`);
-  world.runner.connect(user, { tabId: 9, frameId: 0 });
+  world.runner.connect(user, { tabId: OWN, frameId: 0 });
   assert.equal(JSON.parse(user.posted[0]).op, 'start');
   await say({ id: 0, op: 'done', result: { outcome: 'complete', refusals: [] } });
   await report;
+});
+
+/** A promise and its resolve, to hold a fake's answer. */
+function held() {
+  let resolve;
+  const promise = new Promise((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+
+test('a run that ends while it starts gives back what it took, and what it was waiting for as soon as that comes', async () => {
+  // The tab closes (here: the time limit) while each step is still waiting.
+  for (const step of ['permitted', 'tabIds', 'install', 'quiet', 'ownTab', 'created', 'capture', 'world', 'inject', 'hello', 'realm']) {
+    const gate = held();
+    const over = {
+      permitted: async () => (step === 'permitted' ? gate.promise.then(() => true) : true),
+      tabIds: async () => (step === 'tabIds' ? gate.promise.then(() => [1]) : [1]),
+    };
+    const world = fakes(over);
+    const { env, calls } = world;
+    const { install } = env.guard;
+    env.guard.install = async (...args) => {
+      const got = await install(...args);
+      if (step === 'install') await gate.promise;
+      return got;
+    };
+    const { quiet } = env;
+    env.quiet = async () => {
+      const restore = await quiet();
+      if (step === 'quiet') await gate.promise;
+      return restore;
+    };
+    env.ownTab = async (where, onCreated) => {
+      calls.push(['own', where]);
+      if (step === 'ownTab') await gate.promise;
+      await onCreated(OWN);
+      if (step === 'created') await gate.promise;
+      return OWN;
+    };
+    const { start } = env.capture;
+    env.capture.start = (...args) => (step === 'capture' ? gate.promise.then(() => start(...args)) : start(...args));
+    const { before } = env.userWorld;
+    env.userWorld.before = (...args) => (step === 'world' ? gate.promise.then(() => before(...args)) : before(...args));
+    const { injectAgent, sendAgent, openRealm } = env;
+    env.injectAgent = async (tabId) => {
+      if (step === 'inject') await gate.promise;
+      return injectAgent(tabId);
+    };
+    env.sendAgent = async (tabId, m) => {
+      if (step === 'hello' && m.ilcontoAgent === 'hello') await gate.promise;
+      return sendAgent(tabId, m);
+    };
+    env.openRealm = async (id) => {
+      if (step === 'realm') await gate.promise;
+      return openRealm(id);
+    };
+    const adapter = step === 'world' ? { kind: 'community', id: 'local.bank' } : { kind: 'bundled', id: 'test.bank' };
+    const report = world.runner.start({ tabId: 9, adapter });
+    await tick(5);
+    world.timers.at(-1)();
+    const got = await report;
+    assert.equal(got.result.reason, 'timeout', step);
+    assert.equal(world.runner.current, null, step);
+    gate.resolve();
+    await tick(5);
+    const count = (name) => calls.filter((c) => c[0] === name).length;
+    // Whatever it took, it gave back once; nothing more started.
+    assert.equal(count('guard'), count('unguard'), `${step}: the guard`);
+    assert.equal(count('quiet'), count('unquiet'), `${step}: the settings`);
+    assert.equal(count('guard-tab') > 0, count('close') > 0, `${step}: its tab`);
+    assert.equal(count('capture'), count('uncapture'), `${step}: the capture`);
+    assert.equal(count('world-before'), count('unworld'), `${step}: the world`);
+    assert.equal(count('realm'), count('unrealm'), `${step}: the realm`);
+    if (step === 'tabIds' || step === 'permitted') assert.equal(count('guard'), 0, step);
+    if (step === 'ownTab') assert.equal(count('guard-tab'), 0, step);
+  }
+});
+
+test('where the person paused the extension, a run by hand is refused, a scheduled one skipped', async () => {
+  const world = fakes();
+  world.env.pause.set.set('bank.example', { scope: 'site', id: 'bank.example', label: 'Example Bank' });
+  await assert.rejects(world.runner.start({ tabId: 9, adapter: { kind: 'bundled', id: 'test.plain' } }),
+    (e) => e.code === 'paused' && /you paused the extension on Example Bank/.test(e.message));
+  for (const trigger of ['scheduled', 'update-all']) {
+    const got = await world.runner.start({ url: 'https://bank.example/accounts', adapter: { kind: 'bundled', id: 'test.plain' }, trigger });
+    assert.deepEqual(got, { adapter: { kind: 'bundled', id: 'test.plain', version: '1.0.0' }, skipped: { reason: 'paused', message: runs.SKIPPED }, result: null, outputs: {}, files: [], progress: [], logs: [], notice: null });
+  }
+  // Paused everywhere, or on one of the adapter's other hosts: the same.
+  const everywhere = fakes();
+  everywhere.env.pause.paused = () => ({ scope: 'everywhere' });
+  await assert.rejects(everywhere.runner.start({ tabId: 9, adapter: { kind: 'bundled', id: 'test.plain' } }), /paused the extension everywhere/);
+  const other = fakes({ tab: async () => ({ url: 'not a url' }) });
+  other.env.pause.set.set('bank.example', { scope: 'site', label: 'B' });
+  await assert.rejects(other.runner.start({ tabId: 9, adapter: { kind: 'bundled', id: 'test.plain' } }), (e) => e.code === 'paused');
+  assert.deepEqual(world.calls, []);
+});
+
+test('a pause stops the run going on there at once; elsewhere it goes on', async () => {
+  const world = fakes();
+  world.runner.pauseChanged();
+  const { run, report } = await started(world, { adapter: { kind: 'bundled', id: 'test.plain' } });
+  world.env.pause.set.set('store.example', { scope: 'site' });
+  world.runner.pauseChanged();
+  assert.equal(run.ended, false);
+  world.env.pause.set.set('bank.example', { scope: 'site' });
+  world.runner.pauseChanged();
+  const got = await report;
+  assert.deepEqual(got.skipped, { reason: 'paused', message: runs.SKIPPED });
+  assert.deepEqual([got.result, got.outputs], [null, {}]);
+  assert.deepEqual(world.calls.slice(-3).map(named), ['close', 'unquiet', 'unguard']);
+  world.runner.pauseChanged();
+});
+
+test("the run's notice: what the guard and the page saw blocked; a blocked write fails the run, trackers don't", async () => {
+  const world = fakes({
+    sendAgent: async (tabId, m) => (m.ilcontoAgent === 'blocked'
+      ? { ok: true, value: [{ host: 'bank.example', at: 't0' }, { host: 'pixel.test', at: 't1' }, { host: 'tracker.example', at: 't2' }] }
+      : { ok: true, value: null }),
+  });
+  world.env.blocked.push({ host: 'tracker.example', method: 'GET', at: 't3', write: false });
+  const { say, report } = await started(world, { adapter: { kind: 'bundled', id: 'test.plain' } });
+  await say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+  const got = await report;
+  assert.equal(got.result.outcome, 'complete', 'trackers are listed only');
+  assert.deepEqual(got.notice, {
+    text: 'During this run, something on the page tried to reach tracker.example, pixel.test. It was blocked. Test Bank may reach only bank.example.',
+    allowed: ['bank.example'],
+    blocked: [{ host: 'tracker.example', method: 'GET', at: 't3' }, { host: 'pixel.test', method: null, at: 't1' }],
+    write: false,
+  });
+  assert.deepEqual(world.calls.find((c) => c[0] === 'notice').slice(1), [got.notice, got.adapter]);
+
+  const writes = fakes();
+  writes.env.blocked.push({ host: 'bank.example', method: 'POST', at: 't', write: true });
+  const second = await started(writes, { adapter: { kind: 'bundled', id: 'test.plain' } });
+  await second.say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+  const failed = await second.report;
+  assert.deepEqual([failed.result.outcome, failed.result.reason], ['failed', 'write_blocked']);
+  assert.equal(failed.notice.write, true);
+
+  // A tab that went away has no page to tell of.
+  const gone = fakes({ sendAgent: async (tabId, m) => (m.ilcontoAgent === 'blocked' ? undefined : { ok: true, value: null }) });
+  const third = await started(gone, { adapter: { kind: 'bundled', id: 'test.plain' } });
+  await third.say({ id: 0, op: 'done', result: { outcome: 'complete', refusals: [] } });
+  assert.equal((await third.report).notice, null);
+  assert.equal(runs.noticeOf(PLAIN, [], [{ host: 'bank.example', at: 'x' }], runtime.hostAllowed), null);
+});
+
+test("the adapter's own request the guard blocked fails the run; one that failed otherwise is the adapter's to handle", async () => {
+  const world = fakes({ sendAgent: async (tabId, m) => (m.ilcontoAgent === 'fetch' || m.ilcontoAgent === 'download' ? { ok: false, error: { code: 'page', message: 'Failed to fetch' } } : { ok: true, value: null }) });
+  const { say, report, replies } = await started(world, { adapter: { kind: 'bundled', id: 'test.bank' } });
+  await say({ id: 1, op: 'fetch', request: { method: 'GET', url: 'https://bank.example/a', headers: {}, body: null } });
+  assert.deepEqual(replies()[0].error, { code: 'page', message: 'Failed to fetch' });
+  world.env.blocked.push({ host: 'evil.example', method: 'GET', at: 't', tabId: OWN, ms: 1000 });
+  await say({ id: 2, op: 'download', request: { method: 'GET', url: 'https://bank.example/s.pdf', headers: {}, body: null } });
+  assert.equal(replies()[1].error.code, 'request_blocked');
+  assert.match(replies()[1].error.message, /blocked the request to bank\.example/);
+  await say({ id: 0, op: 'done', result: { outcome: 'complete', refusals: [] } });
+  assert.equal((await report).result.reason, 'request_blocked');
+});
+
+test('tabs opened from the run\'s tab close with it; others are left alone', async () => {
+  const world = fakes();
+  world.runner.tabOpened({ id: 70, openerTabId: OWN });
+  const { say, report } = await started(world, { adapter: { kind: 'bundled', id: 'test.plain' } });
+  world.runner.tabOpened({ id: 71, openerTabId: OWN });
+  world.runner.tabOpened({ id: 72, openerTabId: 9 });
+  world.runner.tabOpened({ id: 73 });
+  await say({ id: 0, op: 'done', result: { outcome: 'complete', refusals: [] } });
+  await report;
+  assert.deepEqual(world.calls.filter((c) => c[0] === 'close').map((c) => c[1]).sort(), [OWN, 71]);
+  world.runner.tabOpened({ id: 74, openerTabId: OWN });
+});
+
+test('a scheduled run opens its own tab at its page', async () => {
+  const world = fakes();
+  const report = world.runner.start({ url: 'https://bank.example/accounts', adapter: { kind: 'bundled', id: 'test.plain' }, trigger: 'scheduled' });
+  await tick();
+  assert.deepEqual(world.calls.find((c) => c[0] === 'own')[1], { url: 'https://bank.example/accounts' });
+  world.timers.at(-1)();
+  assert.equal((await report).result.reason, 'timeout');
+});
+
+test('two runs asked for at once: the second is refused', async () => {
+  const world = fakes();
+  const first = world.runner.start({ tabId: 9, adapter: { kind: 'bundled', id: 'test.plain' } });
+  await assert.rejects(world.runner.start({ tabId: 9, adapter: { kind: 'bundled', id: 'test.plain' } }), (e) => e.code === 'busy');
+  await tick();
+  world.timers.at(-1)();
+  await first;
 });

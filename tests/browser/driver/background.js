@@ -1,11 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Tests only (never in a release build): the background's side of the test
 // driver. It answers https://driver.example/'s content script only, and
-// gives the tests the runner (with a fixed clock for the conformance cases),
-// the session rules and the tabs.
+// gives the tests the runner (with a fixed clock for the conformance cases;
+// a run can be started and awaited apart), the session rules, the tabs, the
+// browser's privacy settings and the pause (as the popup asks for it).
 (function () {
   'use strict';
   const api = globalThis.browser || globalThis.chrome;
+  const started = new Map();
+  let last = 0;
+  const own = () => globalThis.IlContoRunner;
+  /** One of the background's actions, as the extension's own pages send it. */
+  const action = (message) => new Promise((resolve, reject) => {
+    const sender = { id: api.runtime.id, url: api.runtime.getURL('runner/popup.html') };
+    const listeners = own().actions;
+    listeners(message, sender, (answer) => (answer.ok ? resolve(answer.value) : reject(new Error(answer.error.message))));
+  });
+  const runOf = (message) => ({ tabId: message.tabId, url: message.url, adapter: message.adapter, since: message.since, clock: message.clock, trigger: message.trigger });
   api.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!message || typeof message.ilcontoTest !== 'string') return undefined;
     if (!sender.tab || !String(sender.url).startsWith('https://driver.example/')) return undefined;
@@ -17,13 +28,46 @@
           return found ? found.id : null;
         }
         case 'run':
-          return globalThis.IlContoRunner.runner.start({ tabId: message.tabId, adapter: message.adapter, since: message.since, clock: message.clock });
+          return own().runner.start(runOf(message));
+        case 'run-start': {
+          last += 1;
+          started.set(last, own().runner.start(runOf(message)).then((report) => ({ report }), (error) => ({ error: String(error && error.message) })));
+          return last;
+        }
+        case 'run-wait':
+          return started.get(message.id);
+        case 'running':
+          return own().runner.current === null ? null : own().runner.current.tabId === undefined ? 'starting' : own().runner.current.tabId;
+        case 'tabs':
+          return (await api.tabs.query({})).map((t) => ({ id: t.id, url: t.url, openerTabId: t.openerTabId }));
+        case 'privacy': {
+          const out = {};
+          for (const name of ['webRTCIPHandlingPolicy', 'peerConnectionEnabled', 'networkPredictionEnabled']) {
+            if (api.privacy.network[name]) out[name] = (await api.privacy.network[name].get({})).value;
+          }
+          return out;
+        }
+        case 'resume-all': {
+          const { everywhere, sites } = own().env.pause.view();
+          for (const site of sites) await action({ action: 'resume', id: site.id });
+          if (everywhere) await action({ action: 'resume', id: 'everywhere' });
+          return true;
+        }
+        case 'ready':
+          await own().env.ready;
+          return true;
+        case 'badge':
+          return (api.action || api.browserAction).getBadgeText({ tabId: message.tabId });
+        case 'action':
+          return action(message.message);
+        case 'registered':
+          return api.scripting ? (await api.scripting.getRegisteredContentScripts()).map((s) => ({ id: s.id, excludeMatches: s.excludeMatches || [] })) : null;
         case 'rules':
           return api.declarativeNetRequest.getSessionRules();
         case 'open-page':
           return (await api.tabs.create({ url: api.runtime.getURL(message.path) })).id;
         case 'install':
-          return globalThis.IlContoRunner.env.community.install(message.manifest, message.source, await globalThis.IlContoRunner.env.bundled());
+          return globalThis.IlContoRunner.env.community.install(message.manifest, message.source, await globalThis.IlContoRunner.env.bundled(), message.approved === undefined ? message.manifest.hosts : message.approved);
         case 'user-scripts':
           return globalThis.IlContoRunner.env.userScripts();
         default:

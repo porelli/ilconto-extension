@@ -12,3 +12,4 @@
 .be-trust { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: 11px; background: var(--error-bg); color: var(--error); }
 .be-adapter .be-link { margin-top: 4px; }
 #be-add-files { display: block; margin: 0 0 10px; font-size: 12px; }
+#be-approve-lines { margin: 0 0 10px 18px; padding: 0; font-size: 13px; }

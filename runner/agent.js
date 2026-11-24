@@ -8,6 +8,11 @@
 // the main-world bridge (runner/page-world.js). The background has checked
 // each request before it comes here; the network guard underneath checks
 // them again. It holds nothing the adapter reads.
+//
+// For the run's notice it tells the background the hosts the page's
+// document sent requests to (the page's resource timing: a request the guard
+// blocked is listed too), with when each was first tried; the background
+// keeps those the manifest doesn't declare, which the guard blocked.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -17,6 +22,8 @@
 
   const CHUNK = 0x8000;
   const PAGE_MS = 60_000;
+  /** The most hosts the agent lists for the notice. */
+  const HOSTS = 200;
 
   /** The agent in `root` (a content script's global). */
   function install(root) {
@@ -99,6 +106,24 @@
       });
     }
 
+    // The hosts of the document's requests, from its resource timing (all of
+    // it, past the timing buffer's size, once the observer runs).
+    const hosts = new Map();
+    const perf = root.performance;
+    const note = (entries) => {
+      for (const entry of entries) {
+        let host;
+        try {
+          host = new URL(entry.name).hostname;
+        } catch {
+          continue;
+        }
+        if (!hosts.has(host) && hosts.size < HOSTS) hosts.set(host, new Date(perf.timeOrigin + entry.startTime).toISOString());
+      }
+    };
+    note(perf.getEntriesByType('resource'));
+    new root.PerformanceObserver((list) => note(list.getEntries())).observe({ type: 'resource', buffered: true });
+
     function pageRun(source, args) {
       const nonce = run.nonce;
       run.calls += 1;
@@ -139,6 +164,10 @@
       },
       storage: async (message) => storage(message.key),
       page: (message) => pageRun(message.source, message.args),
+      async blocked() {
+        note(perf.getEntriesByType('resource'));
+        return [...hosts].map(([host, at]) => ({ host, at }));
+      },
       async end() {
         if (run) win.postMessage(own({ type: 'ilconto-page-end', nonce: run.nonce }), win.location.origin);
         run = null;

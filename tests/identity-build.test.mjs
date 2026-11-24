@@ -21,10 +21,12 @@ function pngSize(file) {
   return [b.readUInt32BE(16), b.readUInt32BE(20)];
 }
 
-// Every file a manifest points at, relative to its folder.
-function referenced(m) {
+// Every file a manifest points at, relative to its folder, with the content
+// scripts the background registers (content/scripts.json, ADR-1002).
+function referenced(m, root) {
   const files = new Set(Object.values(m.icons));
-  for (const c of m.content_scripts) for (const js of c.js) files.add(js);
+  files.add('content/scripts.json');
+  for (const c of JSON.parse(read('content/scripts.json', root)).scripts) for (const js of c.js) files.add(js);
   for (const w of m.web_accessible_resources) {
     // A pattern (runner/adapters/*.page.js) names files a build may not have.
     for (const r of (typeof w === 'string' ? [w] : w.resources)) if (!r.includes('*')) files.add(r);
@@ -34,6 +36,7 @@ function referenced(m) {
   files.add(panel);
   if (m.sidebar_action) files.add(m.sidebar_action.default_icon);
   if (m.user_scripts) files.add(m.user_scripts.api_script);
+  files.add((m.action || m.browser_action).default_popup);
   return [...files];
 }
 
@@ -82,7 +85,7 @@ for (const [file, target, version] of [['manifest.json', 'firefox', 2], ['manife
   test(`the ${target} build has its manifest and every file it names`, () => {
     const dir = builds()[target];
     assert.deepEqual(JSON.parse(read('manifest.json', dir)), JSON.parse(read(file)));
-    for (const f of referenced(JSON.parse(read(file)))) assert.ok(fs.existsSync(path.join(dir, f)), `${target}: ${f}`);
+    for (const f of referenced(JSON.parse(read(file)), dir)) assert.ok(fs.existsSync(path.join(dir, f)), `${target}: ${f}`);
     assert.ok(fs.existsSync(path.join(dir, 'LICENSE')), `${target}: LICENSE`);
     assert.ok(fs.existsSync(path.join(dir, 'lib/LICENSE-pdf.js.txt')), `${target}: pdf.js licence`);
     for (const [size, f] of Object.entries(JSON.parse(read(file)).icons)) {

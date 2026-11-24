@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { event, load } from './helpers/runner.mjs';
 
 const guard = load('runner/guard.js');
+const privacy = load('runner/privacy.js');
 const capture = load('runner/capture.js');
 const runtime = load('tests/helpers/ilconto-runtime.cjs');
 
@@ -25,24 +26,69 @@ test('hosts and writes become the patterns DNR matches', () => {
   assert.ok(!matches(guard.readFilter('bank.example'), 'https://evilbank.example/'));
   assert.ok(matches(guard.readFilter('*.cdn.example'), 'https://a.b.cdn.example/x'));
   assert.ok(!matches(guard.readFilter('*.cdn.example'), 'https://cdn.example/x'));
+  assert.ok(matches(guard.hostFilter('bank.example'), 'http://bank.example:8080/x'));
+  assert.ok(!matches(guard.hostFilter('bank.example'), 'https://evil.example/bank.example/'));
   const write = guard.writeFilter('https://bank.example/graphql');
   assert.ok(matches(write, 'https://bank.example/graphql'));
   assert.ok(matches(write, 'https://bank.example/graphql?op=Accounts'));
   assert.ok(!matches(write, 'https://bank.example/graphql/x'));
   assert.ok(!matches(write, 'https://bank.example/graphqlx'));
+  assert.deepEqual(guard.domains(MANIFEST), ['bank.example', 'cdn.example']);
+  assert.equal(guard.under('a.bank.example', 'bank.example'), true);
+  assert.equal(guard.under('evilbank.example', 'bank.example'), false);
 });
 
-test('a run\'s rules block the tab and the extension\'s own requests, then allow its reads and writes', () => {
-  const rules = guard.rules(MANIFEST, 7, 1000, 'ext-id');
-  assert.deepEqual(rules.map((r) => r.id), [1000, 1001, 1002, 1003, 1004]);
-  assert.deepEqual(rules[0], { id: 1000, priority: 1, action: { type: 'block' }, condition: { tabIds: [7], excludedResourceTypes: [] } });
-  assert.deepEqual(rules[1].condition, { tabIds: [-1], initiatorDomains: ['ext-id'], excludedResourceTypes: [] });
-  assert.deepEqual(rules[2].condition.requestMethods, ['get', 'head', 'options']);
-  assert.equal(rules[4].condition.requestMethods[0], 'post');
-  assert.ok(rules.slice(2).every((r) => r.priority === 2 && r.action.type === 'allow'));
-  assert.equal(guard.rules({ hosts: ['a.example'] }, 1, 0, 'e').length, 3);
-  const many = { hosts: Array.from({ length: guard.RUN_IDS }, (_, i) => `h${i}.example`) };
-  assert.throws(() => guard.rules(many, 1, 0, 'e'), /more than 998 hosts and writes/);
+test('a method override or a mutation in the URL is matched however it is written', () => {
+  const override = (url) => new RegExp(guard.OVERRIDE_PARAMETER, 'i').test(url);
+  const write = (url) => new RegExp(guard.QUERY_WRITE, 'i').test(url);
+  for (const url of ['https://b/x?_method=DELETE', 'https://b/x?a=1&_METHOD=put', 'https://b/x?%5Fmethod=DELETE', 'https://b/x?_%6D%65thod=x', 'https://b/x?_method', 'https://b/x?_method&a', 'https://b/x?_method#f']) assert.ok(override(url), url);
+  for (const url of ['https://b/x?my_method=1', 'https://b/x?_methods=1', 'https://b/x']) assert.ok(!override(url), url);
+  for (const url of ['https://b/g?query=mutation%20%7B', 'https://b/g?a=1&query=subscription{', 'https://b/g?QUERY=Mutation', 'https://b/g?query=%6Dutation', 'https://b/g?%71uery=mutation']) assert.ok(write(url), url);
+  for (const url of ['https://b/g?query=%7B%20accounts%20%7D', 'https://b/g?query=query%20A%7Bx%7D', 'https://b/g?q=mutation', 'https://b/g?query=a&op=mutation']) assert.ok(!write(url), url);
+});
+
+test("a run's rules: the extension's own requests, then what the institution's pages start outside the person's tabs, then the run's tab", () => {
+  const types = ['main_frame', 'script'];
+  const first = guard.rules(MANIFEST, [1, 2], 1000, 'ext-id', types);
+  assert.deepEqual(first.map((r) => r.id), Array.from({ length: 1 + 4 + 2 * 2 + 1 }, (_, i) => 1000 + i));
+  assert.deepEqual(first[0], { id: 1000, priority: 1, action: { type: 'block' }, condition: { tabIds: [-1], initiatorDomains: ['ext-id'], resourceTypes: types } });
+  const scope = { initiatorDomains: ['bank.example', 'cdn.example'], excludedTabIds: [1, 2], resourceTypes: types };
+  assert.deepEqual(first[1], { id: 1001, priority: 1, action: { type: 'block' }, condition: scope });
+  assert.deepEqual(first[2].condition, { ...scope, regexFilter: guard.hostFilter('bank.example'), excludedRequestMethods: ['get', 'head', 'options'] });
+  assert.equal(first[2].priority, 2);
+  assert.deepEqual([first[3].priority, first[3].action, first[3].condition.requestMethods], [3, { type: 'allow' }, ['get', 'head', 'options']]);
+  assert.deepEqual([first[6].condition.regexFilter, first[6].condition.requestMethods], [guard.writeFilter('https://bank.example/graphql'), ['post']]);
+  assert.deepEqual(first.slice(7, 9).map((r) => [r.priority, r.action.type, r.condition.isUrlFilterCaseSensitive]), [[4, 'block', false], [4, 'block', false]]);
+  assert.deepEqual(first[9].action.requestHeaders.map((h) => [h.header, h.operation]), [['x-http-method', 'remove'], ['x-http-method-override', 'remove'], ['x-method-override', 'remove']]);
+  assert.deepEqual(first[9].condition.requestDomains, ['bank.example', 'cdn.example']);
+  // No tab open: nothing to exclude.
+  assert.equal(guard.rules({ hosts: ['a.example'] }, [], 0, 'e', types)[1].condition.excludedTabIds, undefined);
+  // The run's tab: the same rules, numbered after the first ones.
+  const tab = guard.tabRules(MANIFEST, 7, 1000, types);
+  assert.deepEqual(tab.map((r) => r.id), Array.from({ length: 9 }, (_, i) => 1010 + i));
+  assert.ok(tab.every((r) => r.condition.tabIds[0] === 7 && r.condition.initiatorDomains === undefined));
+  const many = { hosts: Array.from({ length: guard.RUN_IDS / 4 }, (_, i) => `h${i}.example`) };
+  assert.throws(() => guard.rules(many, [], 0, 'e', types), /more hosts and writes than a run's 1000 rules hold/);
+});
+
+test("the resource types are the browser's own, every one of them", () => {
+  assert.deepEqual(guard.resourceTypes({ declarativeNetRequest: { ResourceType: { MAIN_FRAME: 'main_frame', BEACON: 'beacon' } } }), ['main_frame', 'beacon']);
+  assert.deepEqual(guard.resourceTypes({ declarativeNetRequest: {} }), guard.RESOURCE_TYPES);
+  assert.ok(guard.RESOURCE_TYPES.includes('main_frame'));
+});
+
+test('a blocked request is a write when it would change something at a declared host', () => {
+  const w = (method, url) => guard.isWrite(runtime, MANIFEST, method, url);
+  assert.equal(w('POST', 'https://bank.example/transfers'), true);
+  assert.equal(w('GET', 'https://bank.example/x?_method=DELETE'), true);
+  assert.equal(w('GET', 'https://bank.example/graphql?query=mutation%7B'), true);
+  assert.equal(w('GET', 'https://bank.example/x'), false);
+  assert.equal(w('POST', 'https://tracker.example/beacon'), false, 'trackers are listed only');
+  assert.equal(w('GET', 'not a url'), false);
+  assert.equal(guard.initiatorHost({ initiator: 'https://bank.example' }), 'bank.example');
+  assert.equal(guard.initiatorHost({ documentUrl: 'https://a.bank.example/p', originUrl: 'https://x.example/' }), 'a.bank.example');
+  assert.equal(guard.initiatorHost({ originUrl: 'https://x.example/' }), 'x.example');
+  assert.equal(guard.initiatorHost({}), null);
 });
 
 test('Firefox reads a request body as the runtime checks it', () => {
@@ -78,22 +124,63 @@ function dnr() {
   };
 }
 
-test('the guard goes on and off a tab: DNR in Chrome, DNR and webRequest in Firefox', async () => {
+const webRequest = () => ({ onBeforeRequest: event(), onBeforeSendHeaders: event(), onErrorOccurred: event() });
+const TYPES = { declarativeNetRequest: { ResourceType: { MAIN_FRAME: 'main_frame' } } };
+
+test("the guard goes on before the run's tab, then on it, and off: DNR in both, webRequest's checks in Firefox", async () => {
   for (const firefox of [false, true]) {
-    const api = { declarativeNetRequest: dnr(), webRequest: { onBeforeRequest: event(), onBeforeSendHeaders: event() } };
-    const remove = await guard.install({ api, runtime, firefox, extension: 'e', first: 5000 }, MANIFEST, 3);
-    assert.equal(api.declarativeNetRequest.session.size, 5);
+    const api = { declarativeNetRequest: { ...dnr(), ...TYPES.declarativeNetRequest }, webRequest: webRequest() };
+    const g = await guard.install({ api, runtime, firefox, extension: 'e', first: 5000 }, MANIFEST, [1, 2]);
+    assert.equal(api.declarativeNetRequest.session.size, 10);
+    assert.ok([...api.declarativeNetRequest.session.values()].every((r) => r.condition.resourceTypes[0] === 'main_frame'));
+    await g.addTab(7);
+    assert.equal(api.declarativeNetRequest.session.size, 19);
     assert.equal(api.webRequest.onBeforeRequest.listeners.length, firefox ? 1 : 0);
+    assert.equal(api.webRequest.onErrorOccurred.listeners.length, 1);
+    const [onError] = api.webRequest.onErrorOccurred.listeners;
+    const failed = (over) => onError({ requestId: String(Math.random()), error: firefox ? 'NS_ERROR_ABORT' : 'net::ERR_BLOCKED_BY_CLIENT', method: 'get', url: 'https://evil.example/x?secret=1', timeStamp: Date.parse('2026-11-24T10:00:00Z'), tabId: 7, ...over });
+    failed({});
+    failed({ requestId: 'same', tabId: -1, initiator: 'https://bank.example', method: 'POST', url: 'https://bank.example/transfers' });
+    failed({ requestId: 'same', tabId: -1, initiator: 'https://bank.example', method: 'POST', url: 'https://bank.example/transfers' });
+    failed({ tabId: 1, initiator: 'https://bank.example' }); // the person's tab
+    failed({ tabId: 9, initiator: 'https://elsewhere.example' }); // not the institution's
+    failed({ tabId: 9, initiator: 'not a url' });
+    failed({ error: 'net::ERR_CONNECTION_REFUSED' }); // not the guard's
     if (firefox) {
       const [onRequest] = api.webRequest.onBeforeRequest.listeners;
-      assert.deepEqual(onRequest({ method: 'GET', url: 'https://evil.example/' }), { cancel: true });
+      assert.deepEqual(onRequest({ method: 'GET', url: 'https://evil.example/', tabId: 7 }), { cancel: true });
+      assert.deepEqual(onRequest({ method: 'GET', url: 'https://evil.example/', tabId: 1, originUrl: 'https://bank.example/' }), {}, "the person's tab");
       const [onHeaders] = api.webRequest.onBeforeSendHeaders.listeners;
-      assert.deepEqual(onHeaders({ requestHeaders: [] }), {});
+      assert.deepEqual(onHeaders({ requestId: 'h', tabId: 7, requestHeaders: [] }), {});
+      assert.deepEqual(onHeaders({ requestId: 'o', tabId: 7, requestHeaders: [{ name: 'X-Method-Override', value: 'PUT' }] }), { cancel: true });
+      assert.deepEqual(onHeaders({ requestId: 'p', tabId: 1, requestHeaders: [{ name: 'X-Method-Override', value: 'PUT' }] }), {});
+      failed({ requestId: 'o', url: 'https://bank.example/accounts' });
     }
-    await remove();
+    const blocked = g.blocked();
+    assert.deepEqual(blocked.slice(0, 2), [
+      { host: 'evil.example', method: 'GET', at: '2026-11-24T10:00:00.000Z', write: false },
+      { host: 'bank.example', method: 'POST', at: '2026-11-24T10:00:00.000Z', write: true },
+    ]);
+    assert.equal(blocked.length, firefox ? 3 : 2);
+    if (firefox) assert.deepEqual(blocked[2], { host: 'bank.example', method: 'GET', at: '2026-11-24T10:00:00.000Z', write: true }, 'an override header is a write');
+    assert.equal(g.blockedIn(7, Date.parse('2026-11-24T10:00:00Z')), true);
+    assert.equal(g.blockedIn(7, Date.parse('2026-11-24T10:00:01Z')), false);
+    assert.equal(g.blockedIn(8, 0), false);
+    await g.remove();
     assert.equal(api.declarativeNetRequest.session.size, 0);
     assert.equal(api.webRequest.onBeforeRequest.listeners.length, 0);
+    assert.equal(api.webRequest.onErrorOccurred.listeners.length, 0);
   }
+});
+
+test('a run keeps so many blocked requests for its notice, no more', async () => {
+  const api = { declarativeNetRequest: dnr(), webRequest: webRequest() };
+  const g = await guard.install({ api, runtime, firefox: false, extension: 'e', first: 0 }, MANIFEST, []);
+  await g.addTab(3);
+  for (let i = 0; i <= guard.RECORDS; i += 1) {
+    api.webRequest.onErrorOccurred.fire({ requestId: String(i), error: 'net::ERR_BLOCKED_BY_CLIENT', method: 'GET', url: `https://h${i}.example/`, timeStamp: 0, tabId: 3 });
+  }
+  assert.equal(g.blocked().length, guard.RECORDS);
 });
 
 test('a background that stopped mid-run has its rules cleared, and no one else\'s', async () => {
@@ -132,4 +219,53 @@ test('capture keeps the last value of each named header the page sends to the na
   }
   assert.equal(capture.matches('*.x.example', 'a.x.example'), true);
   assert.equal(capture.matches('*.x.example', 'x.example'), false);
+});
+
+/** One of the browser's privacy settings, faked: its value and who holds it. */
+function setting(value, levelOfControl = 'controllable_by_this_extension') {
+  const s = {
+    value,
+    levelOfControl,
+    original: value,
+    get: async () => ({ value: s.value, levelOfControl: s.levelOfControl }),
+    set: async ({ value: v }) => { s.value = v; s.levelOfControl = 'controlled_by_this_extension'; },
+    clear: async () => { s.value = s.original; s.levelOfControl = levelOfControl; },
+  };
+  return s;
+}
+
+test("during a run WebRTC and the browser's preconnects are off, and come back after", async () => {
+  for (const firefox of [false, true]) {
+    const network = firefox
+      ? { peerConnectionEnabled: setting(true), networkPredictionEnabled: setting(true) }
+      : { webRTCIPHandlingPolicy: setting('default'), networkPredictionEnabled: setting(true) };
+    const api = { privacy: { network } };
+    const restore = await privacy.quiet(api, firefox);
+    if (firefox) assert.equal(network.peerConnectionEnabled.value, false);
+    else assert.equal(network.webRTCIPHandlingPolicy.value, 'disable_non_proxied_udp');
+    assert.equal(network.networkPredictionEnabled.value, false);
+    await restore();
+    if (firefox) assert.equal(network.peerConnectionEnabled.value, true);
+    else assert.equal(network.webRTCIPHandlingPolicy.value, 'default');
+    assert.equal(network.networkPredictionEnabled.value, true);
+  }
+});
+
+test('a setting already as safe is left alone; one another extension holds stops the run, giving back the rest', async () => {
+  const already = { webRTCIPHandlingPolicy: setting('disable_non_proxied_udp', 'controlled_by_other_extensions'), networkPredictionEnabled: setting(false) };
+  const restore = await privacy.quiet({ privacy: { network: already } }, false);
+  assert.equal(already.networkPredictionEnabled.levelOfControl, 'controllable_by_this_extension', 'never set');
+  await restore();
+  const held = { peerConnectionEnabled: setting(true), networkPredictionEnabled: setting(true, 'controlled_by_other_extensions') };
+  await assert.rejects(privacy.quiet({ privacy: { network: held } }, true), (e) => e.code === 'privacy_locked' && /networkPredictionEnabled/.test(e.message));
+  assert.equal(held.peerConnectionEnabled.value, true, 'what it had set is back');
+});
+
+test('a background that stopped mid-run clears what it had set, and nothing else', async () => {
+  const network = { webRTCIPHandlingPolicy: setting('default'), networkPredictionEnabled: setting(true, 'controlled_by_other_extensions') };
+  await network.webRTCIPHandlingPolicy.set({ value: 'disable_non_proxied_udp' });
+  network.networkPredictionEnabled.value = false;
+  await privacy.clear({ privacy: { network } }, false);
+  assert.equal(network.webRTCIPHandlingPolicy.value, 'default');
+  assert.equal(network.networkPredictionEnabled.value, false);
 });

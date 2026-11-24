@@ -1,21 +1,40 @@
 // Il Conto extension: the network guard under an adapter's run (ADR-1002).
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// While a run goes on, every request of the run's tab, the page's own and the
+// While a run goes on, every request of the run, the page's own and the
 // adapter's, is held to the adapter's manifest at the network layer (design,
-// Decision 2), under the runtime's own checks in ctx.fetch:
+// Decision 2), under the runtime's own checks in ctx.fetch. The whole run is
+// guarded, never one script's requests: nothing tells the page's code from
+// the adapter's (the user's requirement of 2026-11-24, ADR-1002).
 //
-// - declarativeNetRequest session rules for the tab, in both browsers: the
-//   manifest's hosts (https only) for GET, HEAD and OPTIONS, each declared
-//   write's URL for POST, nothing else; and nothing at all from the
-//   extension's own pages outside a tab (the realm the adapter runs in).
-//   Chrome checks no more than method and URL there.
-// - Firefox also checks bodies and headers (webRequest, blocking): GraphQL
-//   mutations, method overrides, a GraphQL-only write taking anything else:
-//   the runtime's checkRequest, for the hosts the extension may see.
+// Two scopes get the same rules:
+// - the run's tab (`tabIds`), a tab the runner owns and closes;
+// - what the institution's pages start outside it (`initiatorDomains`, every
+//   tab but those open before the run): their workers (no tab), and popups
+//   and tabs opened from the run's tab.
+// And nothing at all goes from the extension's own pages outside a tab (the
+// realm the adapter runs in).
 //
-// The rules go when the run ends. A session rule outlives a crashed
-// background, so the runner clears the guard's rule ids when it starts.
+// The rules, in declarativeNetRequest session rules in both browsers (they
+// block without host permissions, so a host the extension may not reach is
+// blocked too):
+//   1 block everything (every resource type, the top frame's included);
+//   2 block any method but GET, HEAD and OPTIONS to a declared host (a write);
+//   3 allow GET, HEAD and OPTIONS to each declared host (https), and POST to
+//     each declared write's URL;
+//   4 block a method override in the URL (`_method`) and a GraphQL mutation
+//     or subscription in a `query` parameter, and remove method-override
+//     headers from requests to the declared hosts.
+// Firefox also checks bodies (webRequest, blocking: GraphQL mutations, a
+// GraphQL-only write taking anything else), the runtime's checkRequest, for
+// the hosts the extension may see. Chrome sees no bodies (Decision 2).
+//
+// What the guard blocked, for the run's notice: host, method and time, never
+// the query or the body, from webRequest (for the hosts the extension may
+// see) and from the agent in the tab (runner/agent.js).
+//
+// A session rule outlives a crashed background, so the runner clears the
+// guard's rule ids when it starts.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -28,8 +47,36 @@
   const RUN_IDS = 1_000;
   const READS = ['get', 'head', 'options'];
   const OVERRIDES = ['x-http-method', 'x-http-method-override', 'x-method-override'];
+  /** What the browsers name a request they blocked for an extension. */
+  const BLOCKED_ERRORS = ['net::ERR_BLOCKED_BY_CLIENT', 'NS_ERROR_ABORT'];
+  /** The most blocked requests a run keeps for its notice. */
+  const RECORDS = 200;
+  /** The resource types every browser has (the rest come from its own list). */
+  const RESOURCE_TYPES = ['main_frame', 'sub_frame', 'stylesheet', 'script', 'image', 'font', 'object', 'xmlhttprequest', 'ping', 'csp_report', 'media', 'websocket', 'other'];
+
+  /**
+   * Every resource type the browser knows, named: a rule naming none leaves
+   * the top frame out in Chrome (a page could navigate its tab anywhere), and
+   * Firefox has types of its own (beacon, speculative, ...).
+   */
+  function resourceTypes(api) {
+    const known = api.declarativeNetRequest.ResourceType;
+    return known ? Object.values(known) : RESOURCE_TYPES;
+  }
 
   const escape = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+  /** One character of a name, written or percent-encoded. */
+  const letter = (c) => `(?:${escape(c)}|%${c.charCodeAt(0).toString(16)})`;
+  const named = (name) => name.split('').map(letter).join('');
+
+  /** A URL parameter `_method`, however it is encoded. */
+  const OVERRIDE_PARAMETER = `[?&]${named('_method')}(?:[=&#]|$)`;
+  /**
+   * A `query` parameter naming a mutation or a subscription, or with a
+   * letter percent-encoded (which no real query needs, and which would hide
+   * the keyword from the pattern).
+   */
+  const QUERY_WRITE = `[?&]${named('query')}=[^&#]*(?:mutation|subscription|%(?:[46][1-9a-f]|[57][0-9a]))`;
 
   /** A manifest host (`bank.example`, `*.bank.example`) as RE2 for a URL's host. */
   function hostPattern(host) {
@@ -41,46 +88,80 @@
     return `^https://${hostPattern(host)}(?::443)?/`;
   }
 
+  /** Any URL of a host, for its writes. */
+  function hostFilter(host) {
+    return `^[a-z]+://${hostPattern(host)}(?::\\d+)?/`;
+  }
+
   /** The URLs one declared write may go to: its URL, any query. */
   function writeFilter(url) {
     const parsed = new URL(url);
     return `^https://${escape(parsed.hostname)}(?::443)?${escape(parsed.pathname)}(?:[?#].*)?$`;
   }
 
+  /** The domains whose pages start the requests of a run: the manifest's hosts. */
+  function domains(manifest) {
+    return [...new Set(manifest.hosts.map((h) => (h.startsWith('*.') ? h.slice(2) : h)))];
+  }
+
+  /** Whether `host` is `domain` or under it. */
+  const under = (host, domain) => host === domain || host.endsWith(`.${domain}`);
+
   /**
-   * The session rules for a run of `manifest` on tab `tabId`, numbered from
-   * `first`; `extension` is the extension's own host (its id, or Firefox's
-   * internal UUID).
+   * The rules for one scope (`{tabIds}` or `{initiatorDomains,
+   * excludedTabIds}`) of a run of `manifest`; `next()` numbers them.
    */
-  function rules(manifest, tabId, first, extension) {
-    const all = { excludedResourceTypes: [] };
+  function scopeRules(manifest, scope, next, resource) {
+    const types = { resourceTypes: resource };
+    const rule = (priority, action, condition) => ({ id: next(), priority, action, condition: { ...scope, ...types, ...condition } });
+    const list = [rule(1, { type: 'block' }, {})];
+    for (const host of manifest.hosts) {
+      list.push(rule(2, { type: 'block' }, { regexFilter: hostFilter(host), excludedRequestMethods: READS }));
+      list.push(rule(3, { type: 'allow' }, { regexFilter: readFilter(host), requestMethods: READS }));
+    }
+    for (const write of manifest.writes || []) {
+      list.push(rule(3, { type: 'allow' }, { regexFilter: writeFilter(write.url), requestMethods: ['post'] }));
+    }
+    list.push(rule(4, { type: 'block' }, { regexFilter: OVERRIDE_PARAMETER, isUrlFilterCaseSensitive: false }));
+    list.push(rule(4, { type: 'block' }, { regexFilter: QUERY_WRITE, isUrlFilterCaseSensitive: false }));
+    list.push(rule(4, {
+      type: 'modifyHeaders',
+      requestHeaders: OVERRIDES.map((header) => ({ header, operation: 'remove' })),
+    }, { requestDomains: domains(manifest) }));
+    return list;
+  }
+
+  /** How many rules one scope takes. */
+  const perScope = (manifest) => 4 + 2 * manifest.hosts.length + (manifest.writes || []).length;
+
+  /**
+   * The rules a run starts with, numbered from `first`: what the
+   * institution's pages start outside the tabs in `excludedTabIds`, and
+   * nothing from the extension's own pages outside a tab (`extension` is its
+   * host: its id, or Firefox's internal UUID).
+   */
+  function rules(manifest, excludedTabIds, first, extension, resource) {
+    if (2 * perScope(manifest) + 1 > RUN_IDS) throw new Error(`a manifest with more hosts and writes than a run's ${RUN_IDS} rules hold`);
     let id = first;
     const next = () => {
       id += 1;
       return id - 1;
     };
-    const list = [
-      { id: next(), priority: 1, action: { type: 'block' }, condition: { tabIds: [tabId], ...all } },
-      { id: next(), priority: 1, action: { type: 'block' }, condition: { tabIds: [-1], initiatorDomains: [extension], ...all } },
+    const scope = { initiatorDomains: domains(manifest) };
+    if (excludedTabIds.length > 0) scope.excludedTabIds = excludedTabIds;
+    return [
+      { id: next(), priority: 1, action: { type: 'block' }, condition: { tabIds: [-1], initiatorDomains: [extension], resourceTypes: resource } },
+      ...scopeRules(manifest, scope, next, resource),
     ];
-    for (const host of manifest.hosts) {
-      list.push({
-        id: next(),
-        priority: 2,
-        action: { type: 'allow' },
-        condition: { tabIds: [tabId], regexFilter: readFilter(host), requestMethods: READS, ...all },
-      });
-    }
-    for (const write of manifest.writes || []) {
-      list.push({
-        id: next(),
-        priority: 2,
-        action: { type: 'allow' },
-        condition: { tabIds: [tabId], regexFilter: writeFilter(write.url), requestMethods: ['post'], ...all },
-      });
-    }
-    if (list.length > RUN_IDS) throw new Error(`a manifest with more than ${RUN_IDS - 2} hosts and writes`);
-    return list;
+  }
+
+  /** The rules for the run's tab, numbered after the run's first ones. */
+  function tabRules(manifest, tabId, first, resource) {
+    let id = first + 1 + perScope(manifest);
+    return scopeRules(manifest, { tabIds: [tabId] }, () => {
+      id += 1;
+      return id - 1;
+    }, resource);
   }
 
   /** A webRequest body as the text the runtime checks (raw bytes, or a form). */
@@ -99,7 +180,7 @@
   }
 
   /**
-   * Firefox's verdict on one request of the run's tab (webRequest's
+   * Firefox's verdict on one request of the run (webRequest's
    * onBeforeRequest details): `{cancel: true}` when the runtime's checks
    * refuse it.
    */
@@ -116,31 +197,103 @@
 
   /** The request's headers name a method override: never a read. */
   function overrides(details) {
-    const named = (details.requestHeaders || []).some((h) => OVERRIDES.includes(h.name.toLowerCase()));
-    return named ? { cancel: true } : {};
+    const found = (details.requestHeaders || []).some((h) => OVERRIDES.includes(h.name.toLowerCase()));
+    return found ? { cancel: true } : {};
+  }
+
+  /** The host a request came from (Chrome's initiator, Firefox's document or origin), or null. */
+  function initiatorHost(details) {
+    const from = details.initiator || details.documentUrl || details.originUrl;
+    try {
+      return new URL(from).hostname;
+    } catch {
+      return null;
+    }
   }
 
   /**
-   * Puts the guard on tab `tabId` for `manifest`: answers `remove()`.
-   * `env` is { api, runtime, firefox, extension, first }.
+   * Whether a blocked request was a write: anything but a read to a
+   * declared host, or a read carrying a method override or a mutation.
    */
-  async function install(env, manifest, tabId) {
+  function isWrite(runtime, manifest, method, url) {
+    let parsed;
+    try {
+      parsed = new URL(url);
+    } catch {
+      return false;
+    }
+    if (!runtime.hostAllowed(manifest.hosts, parsed.hostname)) return false;
+    if (!READS.includes(method.toLowerCase())) return true;
+    return new RegExp(OVERRIDE_PARAMETER, 'i').test(url) || new RegExp(QUERY_WRITE, 'i').test(url);
+  }
+
+  /**
+   * Puts the guard on for a run of `manifest`, before its tab exists: what
+   * the institution's pages start in any tab but `excludedTabIds` (the
+   * person's) is held to the manifest at once. Answers the guard:
+   * `addTab(tabId)` adds the run's tab, `blocked()` what it blocked (and
+   * `blockedIn(tabId, since)`), `remove()` takes it all off.
+   * `env` is { api, runtime, firefox, extension, first, now }.
+   */
+  async function install(env, manifest, excludedTabIds) {
     const { api, runtime, firefox, extension, first } = env;
-    const added = rules(manifest, tabId, first, extension);
-    const ids = added.map((r) => r.id);
+    const excluded = new Set(excludedTabIds);
+    const tabs = new Set();
+    const wanted = domains(manifest);
+    const records = [];
+    const seen = new Set();
+    // Firefox: requests cancelled for a method-override header, writes whatever their method.
+    const overridden = new Set();
+    let ids = [];
+
+    const covered = (details) => {
+      if (tabs.has(details.tabId)) return true;
+      if (excluded.has(details.tabId)) return false;
+      const from = initiatorHost(details);
+      return from !== null && wanted.some((d) => under(from, d));
+    };
+    const onError = (details) => {
+      if (!BLOCKED_ERRORS.includes(details.error) || !covered(details) || seen.has(details.requestId)) return;
+      seen.add(details.requestId);
+      if (records.length >= RECORDS) return;
+      const host = new URL(details.url).hostname;
+      const method = details.method.toUpperCase();
+      const write = overridden.has(details.requestId) || isWrite(runtime, manifest, method, details.url);
+      records.push({ host, method, at: new Date(details.timeStamp).toISOString(), tabId: details.tabId, write });
+    };
+
+    const resource = resourceTypes(api);
+    const added = rules(manifest, excludedTabIds, first, extension, resource);
+    ids = added.map((r) => r.id);
     await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: ids, addRules: added });
-    const listeners = [];
+    const listeners = [[api.webRequest.onErrorOccurred, onError]];
+    api.webRequest.onErrorOccurred.addListener(onError, { urls: ['<all_urls>'] });
     if (firefox) {
       const checks = { hosts: manifest.hosts, writes: runtime.writeRules(manifest) };
-      const onRequest = (details) => verdict(runtime, checks, details);
-      const onHeaders = (details) => overrides(details);
-      api.webRequest.onBeforeRequest.addListener(onRequest, { urls: ['<all_urls>'], tabId }, ['blocking', 'requestBody']);
-      api.webRequest.onBeforeSendHeaders.addListener(onHeaders, { urls: ['<all_urls>'], tabId }, ['blocking', 'requestHeaders']);
+      const onRequest = (details) => (covered(details) ? verdict(runtime, checks, details) : {});
+      const onHeaders = (details) => {
+        const said = covered(details) ? overrides(details) : {};
+        if (said.cancel) overridden.add(details.requestId);
+        return said;
+      };
+      api.webRequest.onBeforeRequest.addListener(onRequest, { urls: ['<all_urls>'] }, ['blocking', 'requestBody']);
+      api.webRequest.onBeforeSendHeaders.addListener(onHeaders, { urls: ['<all_urls>'] }, ['blocking', 'requestHeaders']);
       listeners.push([api.webRequest.onBeforeRequest, onRequest], [api.webRequest.onBeforeSendHeaders, onHeaders]);
     }
-    return async function remove() {
-      for (const [event, fn] of listeners) event.removeListener(fn);
-      await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: ids });
+    return {
+      async addTab(tabId) {
+        tabs.add(tabId);
+        const more = tabRules(manifest, tabId, first, resource);
+        ids = [...ids, ...more.map((r) => r.id)];
+        await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: more.map((r) => r.id), addRules: more });
+      },
+      blocked: () => records.map(({ host, method, at, write }) => ({ host, method, at, write })),
+      /** Whether anything in tab `tabId` was blocked at or after `since` (ms). */
+      blockedIn: (tabId, since) => records.some((r) => r.tabId === tabId && Date.parse(r.at) >= since),
+      async remove() {
+        for (const [event, fn] of listeners) event.removeListener(fn);
+        await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: ids });
+      },
     };
   }
 
@@ -151,5 +304,9 @@
     if (ids.length > 0) await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: ids });
   }
 
-  return { FIRST_ID, RUN_IDS, hostPattern, readFilter, writeFilter, rules, bodyText, verdict, overrides, install, clear };
+  return {
+    FIRST_ID, RUN_IDS, READS, RESOURCE_TYPES, BLOCKED_ERRORS, RECORDS, OVERRIDE_PARAMETER, QUERY_WRITE,
+    resourceTypes, hostPattern, readFilter, hostFilter, writeFilter, domains, under, scopeRules, rules, tabRules,
+    bodyText, verdict, overrides, initiatorHost, isWrite, install, clear,
+  };
 });

@@ -2,7 +2,10 @@
 // A test build of the extension (never a release one): both builds made by
 // scripts/build.sh with Il Conto's examples and the tests' own adapters
 // bundled, then given the test driver (tests/browser/driver), host access to
-// the synthetic *.example sites, and a fixed Firefox add-on id.
+// the synthetic *.example sites (never to *.test, the hosts the extension
+// may not reach), a content script of its own on the examples' sites (which
+// marks the pages it went into, as the existing content scripts would go
+// in), and a fixed Firefox add-on id.
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -17,6 +20,9 @@ export const TEST_ADAPTERS = path.join(ROOT, 'tests', 'browser', 'adapters');
 export const FIREFOX_ID = 'ilconto-extension-tests@ilconto.test';
 
 const DRIVER = { matches: ['https://driver.example/*'], js: ['tests-driver/content.js'], run_at: 'document_idle' };
+/** The test's content script, one per example site, as content/scripts.json lists the existing ones. */
+export const MARKED = ['bank.example', 'broker.example', 'www.store.example'];
+const MARKERS = MARKED.map((h) => ({ site: `${h} (tests)`, matches: [`https://${h}/*`], js: ['tests-driver/marker.js'], run_at: 'document_idle' }));
 
 export function buildTestExtension() {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'ilconto-ext-e2e-'));
@@ -30,7 +36,11 @@ export function buildTestExtension() {
     fs.cpSync(path.join(ROOT, 'tests', 'browser', 'driver'), path.join(dir, 'tests-driver'), { recursive: true });
     const file = path.join(dir, 'manifest.json');
     const m = JSON.parse(fs.readFileSync(file, 'utf8'));
-    m.content_scripts.push(DRIVER);
+    m.content_scripts = [...(m.content_scripts || []), DRIVER];
+    const scripts = path.join(dir, 'content', 'scripts.json');
+    const listed = JSON.parse(fs.readFileSync(scripts, 'utf8'));
+    listed.scripts.push(...MARKERS);
+    fs.writeFileSync(scripts, JSON.stringify(listed, null, 2));
     if (target === 'chrome') {
       m.host_permissions.push('https://*.example/*');
       m.background.service_worker = 'tests-driver/sw.js';

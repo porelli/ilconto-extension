@@ -4,7 +4,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { event, inBrowser, load, plain, port, tick } from './helpers/runner.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { event, inBrowser, load, plain, port, ROOT, tick } from './helpers/runner.mjs';
 
 const background = load('runner/background.js');
 const community = load('runner/community.js');
@@ -24,13 +27,22 @@ const MANIFEST = {
   writes: [{ method: 'POST', url: 'https://bank.example/graphql' }],
 };
 
+const SCRIPTS = [{ site: 'Old Bank', matches: ['https://old.example/*'], js: ['content/common.js', 'content/old.js'], run_at: 'document_idle' }];
+
 /** One browser's APIs, faked: `firefox` gives Firefox's (MV2, getBrowserInfo), else Chrome's (MV3). */
 function browserApis(firefox, over = {}) {
   const calls = [];
   const store = {};
+  const session = {};
   const tabsUpdated = event();
+  const open = [{ id: 1, url: 'https://bank.example/accounts' }, { id: 2, url: 'https://elsewhere.example/' }, { id: 3, url: 'about:blank' }];
+  const setting = (value) => ({ get: async () => ({ value, levelOfControl: 'controllable_by_this_extension' }), set: async () => {}, clear: async () => {} });
+  const badge = [];
+  const action = { badge, setBadgeText: async (d) => badge.push(['text', d]), setTitle: async (d) => badge.push(['title', d]) };
   const api = {
     calls,
+    open,
+    store,
     runtime: {
       id: 'ext',
       getManifest: () => ({ manifest_version: firefox ? 2 : 3 }),
@@ -42,8 +54,18 @@ function browserApis(firefox, over = {}) {
     tabs: {
       onUpdated: tabsUpdated,
       onRemoved: event(),
-      get: async (tabId) => ({ id: tabId, url: 'https://bank.example/accounts' }),
-      reload: (tabId) => {
+      onCreated: event(),
+      onActivated: event(),
+      get: async (tabId) => ({ id: tabId, status: 'complete', url: (open.find((t) => t.id === tabId) || { url: 'https://bank.example/accounts' }).url }),
+      query: async () => open.map((t) => ({ ...t })),
+      duplicate: async (tabId) => { calls.push(['duplicate', tabId]); open.push({ id: 60, url: 'https://bank.example/accounts' }); return { id: 60 }; },
+      update: async (tabId, details) => {
+        calls.push(['update', tabId, details]);
+        open.find((t) => t.id === tabId).url = details.url;
+        setTimeout(() => tabsUpdated.fire(tabId, { status: 'complete' }, { id: tabId, status: 'complete', url: details.url }));
+      },
+      remove: async (tabId) => { calls.push(['remove', tabId]); open.splice(open.findIndex((t) => t.id === tabId), 1); },
+      reload: async (tabId) => {
         calls.push(['reload', tabId]);
         setTimeout(() => {
           tabsUpdated.fire(tabId + 1, { status: 'loading' });
@@ -54,11 +76,25 @@ function browserApis(firefox, over = {}) {
       },
       sendMessage: async (tabId, m, options) => { calls.push(['send', tabId, m, options]); return { ok: true }; },
       executeScript: async (tabId, details) => calls.push(['executeScript', tabId, details]),
-      create: async (details) => calls.push(['create', details]),
+      create: async (details) => { calls.push(['create', details]); open.push({ id: 61, url: details.url }); return { id: 61 }; },
     },
-    scripting: { executeScript: async (details) => calls.push(['scripting', details]) },
+    scripting: {
+      executeScript: async (details) => calls.push(['scripting', details]),
+      registered: [],
+      getRegisteredContentScripts: async () => api.scripting.registered,
+      registerContentScripts: async (list) => { api.scripting.registered.push(...list); },
+      unregisterContentScripts: async ({ ids }) => { api.scripting.registered = api.scripting.registered.filter((r) => !ids.includes(r.id)); },
+    },
+    contentScripts: { register: async (d) => { calls.push(['contentScripts', d]); return { unregister: async () => {} }; } },
+    alarms: { onAlarm: event(), create: (name, d) => calls.push(['alarm', name, d]), clear: async (name) => calls.push(['alarm-clear', name]) },
+    privacy: { network: { webRTCIPHandlingPolicy: setting('default'), peerConnectionEnabled: setting(true), networkPredictionEnabled: setting(true) } },
+    webRequest: { onErrorOccurred: event(), onBeforeRequest: event(), onBeforeSendHeaders: event() },
+    ...(firefox ? { browserAction: action } : { action }),
     permissions: { contains: async ({ origins }) => origins.every((o) => o.includes('.example')) },
-    storage: { local: { get: async (key) => ({ [key]: store[key] }), set: async (values) => Object.assign(store, values) } },
+    storage: {
+      local: { get: async (key) => ({ [key]: store[key] }), set: async (values) => Object.assign(store, structuredClone(values)) },
+      session: { get: async (key) => ({ [key]: session[key] }), set: async (values) => Object.assign(session, structuredClone(values)) },
+    },
     declarativeNetRequest: { getSessionRules: async () => [], updateSessionRules: async () => {} },
     offscreen: {
       open: false,
@@ -89,11 +125,15 @@ function rootFor(firefox, over = {}) {
     IlContoCapture: load('runner/capture.js'),
     IlContoRuns: load('runner/runs.js'),
     IlContoCommunity: community,
+    IlContoPause: load('runner/pause.js'),
+    IlContoInjection: load('runner/injection.js'),
+    IlContoPrivacy: load('runner/privacy.js'),
     setTimeout,
     clearTimeout,
     crypto: globalThis.crypto,
     fetch: async (url) => {
       api.calls.push(['fetch', url]);
+      if (url.endsWith('content/scripts.json')) return { json: async () => ({ scripts: SCRIPTS }) };
       return { json: async () => ({ adapters: { 'test.bundled': { manifest: { ...MANIFEST, id: 'test.bundled' }, file: 'runner/adapters/test.bundled.js', page: null } } }) };
     },
     document: { createElement: () => ({ remove() { this.removed = true; } }), body: { appendChild: (f) => frames.push(f) } },
@@ -111,7 +151,7 @@ test("the environment over Chrome's APIs", async () => {
   assert.equal(Object.keys(await env.bundled())[0], 'test.bundled');
   await env.bundled();
   assert.equal(api.calls.filter((c) => c[0] === 'fetch').length, 1, 'read once');
-  assert.equal((await env.tab(3)).url, 'https://bank.example/accounts');
+  assert.equal((await env.tab(1)).url, 'https://bank.example/accounts');
   assert.equal(await env.permitted(['https://bank.example/*']), true);
   await env.injectAgent(3);
   assert.deepEqual(api.calls.at(-1), ['scripting', { target: { tabId: 3, frameIds: [0] }, files: ['runner/agent.js'] }]);
@@ -195,8 +235,21 @@ test('local adapters are kept in local storage, checked, never in place of a shi
   const { api } = rootFor(false);
   const store = community.createCommunity({ api, runtime, now: () => '2026-11-24T00:00:00Z' });
   assert.deepEqual(await store.all(), {});
-  assert.equal(await store.install(MANIFEST, 'defineAdapter(() => {})', {}), 'local.bank');
-  assert.deepEqual(await store.get('local.bank'), { manifest: MANIFEST, source: 'defineAdapter(() => {})', review: 'local', added: '2026-11-24T00:00:00Z' });
+  await assert.rejects(store.install(MANIFEST, 'defineAdapter(() => {})', {}), (e) => e.code === 'approval_missing' && /may reach first: bank\.example/.test(e.message));
+  await assert.rejects(store.install(MANIFEST, 'defineAdapter(() => {})', {}, ['other.example']), /bank\.example/);
+  assert.equal((await store.review(MANIFEST, {})).update, null);
+  assert.equal(await store.install(MANIFEST, 'defineAdapter(() => {})', {}, ['bank.example']), 'local.bank');
+  assert.deepEqual(await store.get('local.bank'), { manifest: MANIFEST, source: 'defineAdapter(() => {})', review: 'local', added: '2026-11-24T00:00:00Z', approved: { hosts: ['bank.example'], at: '2026-11-24T00:00:00Z' } });
+  // An update that adds a domain: shown, and refused until approved.
+  const wider = { ...MANIFEST, version: '1.1.0', hosts: ['bank.example', 'api.bank.example'] };
+  const review = await store.review(wider, {});
+  assert.deepEqual(review.update, { version: '1.0.0', added: ['api.bank.example'] });
+  assert.deepEqual(review.hosts, wider.hosts);
+  await assert.rejects(store.install(wider, 'x', {}, ['bank.example']), /may reach first: api\.bank\.example/);
+  assert.equal(await store.install(wider, 'x', {}, wider.hosts), 'local.bank');
+  assert.deepEqual((await store.review(wider, {})).update, { version: '1.1.0', added: [] });
+  await assert.rejects(store.review(MANIFEST, { 'local.bank': {} }), /an adapter the extension ships/);
+  await assert.rejects(store.review({ id: 'x' }, {}), /invalid adapter.json/);
   assert.equal(await store.get('toString'), undefined);
   await assert.rejects(store.install({ id: 'x' }, 'x', {}), /invalid adapter.json/);
   await assert.rejects(store.install(MANIFEST, '', {}), /adapter.js is empty/);
@@ -208,7 +261,8 @@ test('local adapters are kept in local storage, checked, never in place of a shi
   const summary = community.summary('local.bank', MANIFEST, 'local');
   assert.deepEqual(summary.trust, ['page_script', 'capture_header']);
   assert.deepEqual(summary.reads, ['read_storage', 'download']);
-  assert.deepEqual(summary.writes, ['https://bank.example/graphql']);
+  assert.deepEqual(summary.writes, [{ method: 'POST', url: 'https://bank.example/graphql', graphql: false }]);
+  assert.deepEqual(summary.storage, ['k']);
   assert.equal(summary.review, 'local');
   const plainManifest = { ...MANIFEST, capabilities: undefined, writes: undefined };
   assert.deepEqual([community.summary('b', plainManifest, 'bundled').review, community.summary('b', plainManifest, 'bundled').trust], ['shipped', []]);
@@ -228,7 +282,9 @@ test('the background listens for runs and the adapters page, from its own pages 
     assert.equal(await ask({ action: 'adapters-list' }, { id: 'other', url: own.url }), 'no answer');
     assert.equal(await ask({ action: 'toString' }, own), 'no answer');
     assert.equal(await ask(null, own), 'no answer');
-    assert.deepEqual(plain(await ask({ action: 'adapter-install', manifest: MANIFEST, source: 'defineAdapter(() => {})' }, own)), { ok: true, value: 'local.bank' });
+    assert.equal(plain(await ask({ action: 'adapter-review', manifest: MANIFEST }, own)).value.update, null);
+    assert.equal(plain(await ask({ action: 'adapter-install', manifest: MANIFEST, source: 'defineAdapter(() => {})' }, own)).error.code, 'approval_missing');
+    assert.deepEqual(plain(await ask({ action: 'adapter-install', manifest: MANIFEST, source: 'defineAdapter(() => {})', approved: MANIFEST.hosts }, own)), { ok: true, value: 'local.bank' });
     const listed = plain(await ask({ action: 'adapters-list' }, own));
     assert.equal(listed.value.userScripts, 'on');
     assert.deepEqual(listed.value.adapters.map((a) => [a.id, a.origin]), [['test.bundled', 'bundled'], ['local.bank', 'local']]);
@@ -271,6 +327,7 @@ test('the background listens for runs and the adapters page, from its own pages 
     assert.equal(world.disconnected, true, 'no run of that id');
     assert.equal(noTab.disconnected, true);
     api.tabs.onRemoved.fire(1);
+    api.tabs.onCreated.fire({ id: 5, openerTabId: 1 });
     assert.equal(installed.runner.current, null);
   }
 });
@@ -288,10 +345,168 @@ test('in the background the file builds the runner only once the runtime is ther
   const { root } = rootFor(false);
   const without = inBrowser(['runner/background.js'], { chrome: root.chrome });
   assert.equal(without.IlContoRunner, undefined);
-  const withIt = inBrowser(['runner/scope.js', 'runner/host.js', 'runner/guard.js', 'runner/capture.js', 'runner/community.js', 'runner/runs.js', 'runner/background.js'], {
-    ...root, IlContoGuard: undefined, IlContoCapture: undefined, IlContoRuns: undefined, IlContoCommunity: undefined,
+  const files = ['scope', 'host', 'guard', 'privacy', 'pause', 'injection', 'capture', 'community', 'runs', 'background'].map((f) => `runner/${f}.js`);
+  const withIt = inBrowser(files, {
+    ...root, IlContoGuard: undefined, IlContoCapture: undefined, IlContoRuns: undefined, IlContoCommunity: undefined, IlContoPause: undefined, IlContoInjection: undefined, IlContoPrivacy: undefined,
   });
   assert.equal(typeof withIt.IlContoRunner.runner.start, 'function');
   assert.equal(typeof withIt.IlContoScope.adapterScope, 'function');
   assert.equal(typeof withIt.IlContoHost.createHost, 'function');
+});
+
+test("the run's own tab: a copy of the person's, or a new one at a page, guarded before it loads", async () => {
+  for (const firefox of [false, true]) {
+    const { root, api } = rootFor(firefox);
+    const env = background.environment(root);
+    assert.deepEqual(await env.tabIds(), [1, 2, 3]);
+    const guarded = [];
+    assert.equal(await env.ownTab({ from: 1 }, async (id) => guarded.push([id, api.calls.at(-1)[0]])), 60);
+    assert.deepEqual(guarded, [[60, 'duplicate']], 'guarded once it exists');
+    assert.equal(await env.ownTab({ url: 'https://bank.example/x' }, async (id) => guarded.push([id, api.calls.at(-1)[0]])), 61);
+    assert.deepEqual(guarded[1], [61, 'create'], 'guarded before it goes to the page');
+    assert.deepEqual(api.calls.find((c) => c[0] === 'create')[1], { url: 'about:blank', active: false });
+    assert.deepEqual(api.calls.at(-1), ['update', 61, { url: 'https://bank.example/x' }]);
+    await env.closeTab(61);
+    assert.deepEqual(api.calls.at(-1), ['remove', 61]);
+    // A page that never loads, or a tab gone: the run fails.
+    const timers = [];
+    root.setTimeout = (fn) => {
+      timers.push(fn);
+      return timers.length;
+    };
+    api.tabs.update = async () => {};
+    const stuck = env.ownTab({ url: 'https://bank.example/y' }, async () => {});
+    await tick();
+    tick().then(() => api.tabs.onUpdated.fire(61, { status: 'loading' }, { id: 61, status: 'loading', url: 'https://bank.example/y' }));
+    await tick(5);
+    timers.at(-1)();
+    await assert.rejects(stuck, /the run's page didn't load/);
+    api.tabs.get = async () => { throw new Error('No tab with id: 61'); };
+    await assert.rejects(env.ownTab({ url: 'https://bank.example/z' }, async () => {}), /No tab with id/);
+    // The settings, through the privacy file; the content scripts' list, read once.
+    const restore = await env.quiet();
+    await restore();
+    assert.equal((await env.scripts())[0].site, 'Old Bank');
+    await env.scripts();
+    assert.equal(api.calls.filter((c) => c[0] === 'fetch' && c[1].endsWith('content/scripts.json')).length, 1);
+    assert.equal(typeof env.ms(), 'number');
+  }
+});
+
+test("Firefox: a local adapter's user script goes as soon as the run's tab connected", async () => {
+  const { root, api } = rootFor(true);
+  const env = background.environment(root);
+  const world = await env.userWorld.before({ id: 'run-1', tabId: 4 }, { url: 'https://bank.example/accounts' });
+  await world.connected();
+  await world.close();
+  assert.equal(api.calls.filter((c) => c[0] === 'unregister').length, 1);
+});
+
+/** The background over one browser's fakes, its start done; `ask` sends as one of its own pages. */
+async function installed(firefox, over) {
+  const { root, api } = rootFor(firefox, over);
+  const bg = background.install(root);
+  await bg.env.ready;
+  const ask = (message) => new Promise((resolve) => {
+    api.runtime.onMessage.fire(message, { id: 'ext', url: api.runtime.getURL('runner/popup.html') }, resolve);
+  }).then((a) => plain(a));
+  return { root, api, bg, ask };
+}
+
+test('the pause from the popup: a site, everywhere, resumed; the content scripts, the badge and the open pages follow', async () => {
+  for (const firefox of [false, true]) {
+    const { api, bg, ask } = await installed(firefox);
+    const action = firefox ? api.browserAction : api.action;
+    if (!firefox) assert.deepEqual(api.scripting.registered.map((r) => r.id), ['ilconto-content-0'], 'registered at start');
+    else assert.equal(api.calls.filter((c) => c[0] === 'contentScripts').length, 1);
+    // A page on a site the extension supports, one it doesn't, one with no host.
+    const state = await ask({ action: 'pause-state', tabId: 1 });
+    assert.deepEqual(state.value, { host: 'bank.example', site: { label: 'Example Bank', domains: ['bank.example'] }, paused: null, notice: null });
+    assert.equal((await ask({ action: 'pause-state', tabId: 2 })).value.site, null);
+    assert.deepEqual((await ask({ action: 'pause-state', tabId: 3 })).value, { host: '', site: null, paused: null, notice: null });
+    assert.deepEqual((await ask({ action: 'pause', scope: 'site', tabId: 2, until: 'resume' })).error.message, "the extension doesn't run on elsewhere.example");
+    // Paused on the bank: excluded from the content scripts, its tab loaded again, the badge says so.
+    api.calls.length = 0;
+    assert.deepEqual(await ask({ action: 'pause', scope: 'site', tabId: 1, until: 'hour' }), { ok: true, value: null });
+    if (!firefox) assert.deepEqual(api.scripting.registered[0].excludeMatches, ['https://bank.example/*']);
+    else assert.deepEqual(api.calls.find((c) => c[0] === 'contentScripts')[1].excludeMatches, ['https://bank.example/*']);
+    assert.deepEqual(api.calls.filter((c) => c[0] === 'reload').map((c) => c[1]), [1]);
+    assert.equal(api.calls.find((c) => c[0] === 'alarm')[1], background.ALARM);
+    assert.deepEqual(action.badge.filter((b) => b[0] === 'text' && b[1].tabId === 1).at(-1)[1].text, 'off');
+    assert.match(action.badge.filter((b) => b[0] === 'title' && b[1].tabId === 1).at(-1)[1].title, /paused on Example Bank/);
+    const paused = (await ask({ action: 'pause-state', tabId: 1 })).value.paused;
+    assert.equal(paused.label, 'Example Bank');
+    // Resumed: back, and loaded again.
+    api.calls.length = 0;
+    await ask({ action: 'resume', id: paused.id });
+    assert.deepEqual(api.calls.filter((c) => c[0] === 'reload').map((c) => c[1]), [1]);
+    assert.ok(api.calls.some((c) => c[0] === 'alarm-clear'));
+    // Everywhere: nothing registered, every supported page loaded again, the badge everywhere.
+    api.calls.length = 0;
+    await ask({ action: 'pause', scope: 'everywhere', until: 'restart' });
+    if (!firefox) assert.deepEqual(api.scripting.registered, []);
+    assert.deepEqual(api.calls.filter((c) => c[0] === 'reload').map((c) => c[1]), [1]);
+    assert.deepEqual(action.badge.filter((b) => b[0] === 'text' && b[1].tabId === undefined).at(-1)[1].text, 'off');
+    assert.equal((await ask({ action: 'pause-state', tabId: 3 })).value.paused.scope, 'everywhere');
+    await ask({ action: 'resume', id: 'everywhere' });
+    await ask({ action: 'resume', id: 'nothing' });
+    // The header captures of the existing adapters skip what a pause holds.
+    await ask({ action: 'pause', scope: 'site', tabId: 1, until: 'resume' });
+    const ran = [];
+    await bg.env.whenNotPaused({ url: 'https://api.example/', initiator: 'https://bank.example' }, () => ran.push('paused'));
+    await bg.env.whenNotPaused({ url: 'https://api.example/' }, () => ran.push('not paused'));
+    assert.deepEqual(ran, ['not paused']);
+    // A tab that loads or changes its page gets its badge.
+    api.tabs.onUpdated.fire(1, { url: 'https://bank.example/x' });
+    api.tabs.onUpdated.fire(1, { status: 'loading' });
+  }
+});
+
+test('a timed pause ends by itself: the alarm gives the pages their content scripts back', async () => {
+  const { api, ask } = await installed(false);
+  await ask({ action: 'pause', scope: 'site', tabId: 1, until: 'hour' });
+  await ask({ action: 'pause', scope: 'everywhere', until: 'hour' });
+  api.alarms.onAlarm.fire({ name: 'other' });
+  api.calls.length = 0;
+  const clock = Date.now;
+  Date.now = () => clock() + 2 * 60 * 60_000;
+  try {
+    api.alarms.onAlarm.fire({ name: background.ALARM });
+    await tick(20);
+  } finally {
+    Date.now = clock;
+  }
+  assert.deepEqual(api.calls.filter((c) => c[0] === 'reload').map((c) => c[1]), [1, 1]);
+  assert.equal(api.scripting.registered[0].excludeMatches, undefined);
+});
+
+test("the last run's notice: kept for the popup with a badge, until it is seen", async () => {
+  const { api, bg, ask } = await installed(false);
+  await ask({ action: 'notice-seen' });
+  const notice = { text: 'During this run, something on the page tried to reach evil.example. It was blocked.', blocked: [], allowed: [], write: false };
+  bg.env.onNotice(notice, { kind: 'bundled', id: 'x', version: '1' });
+  await tick(5);
+  assert.equal(api.store[background.NOTICE].seen, false);
+  assert.equal(api.action.badge.filter((b) => b[0] === 'text' && b[1].tabId === undefined).at(-1)[1].text, '!');
+  assert.equal((await ask({ action: 'pause-state', tabId: 1 })).value.notice.notice.text, notice.text);
+  await ask({ action: 'notice-seen' });
+  assert.equal(api.store[background.NOTICE].seen, true);
+  assert.equal(api.action.badge.filter((b) => b[0] === 'text' && b[1].tabId === undefined).at(-1)[1].text, '');
+});
+
+test('the sites the pause knows: the adapters\' institutions and the content scripts\' sites', async () => {
+  const { bg } = await installed(false);
+  await bg.env.community.install({ ...MANIFEST, id: 'local.x', institutions: [{ name: 'X Bank', domain: 'x.example' }], hosts: ['api.x.example'] }, 'x', {}, ['api.x.example']);
+  assert.deepEqual(await background.siteGroups(bg.env), [
+    { label: 'Example Bank', domains: ['bank.example'] },
+    { label: 'X Bank', domains: ['x.example', 'api.x.example'] },
+    { label: 'Old Bank', domains: ['old.example'] },
+  ]);
+});
+
+test("every runner script is loaded by a test, so the coverage gate holds it (node's coverage skips files no test loads)", () => {
+  const tests = fs.readdirSync(path.join(ROOT, 'tests')).filter((f) => f.endsWith('.test.mjs')).map((f) => fs.readFileSync(path.join(ROOT, 'tests', f), 'utf8')).join('\n');
+  for (const file of fs.readdirSync(path.join(ROOT, 'runner')).filter((f) => f.endsWith('.js'))) {
+    assert.ok(tests.includes(`runner/${file}`) || tests.includes(`'${file.replace(/\.js$/, '')}'`), file);
+  }
 });

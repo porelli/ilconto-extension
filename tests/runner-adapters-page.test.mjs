@@ -19,6 +19,8 @@ function dom(ids) {
       appendChild: (kid) => el.children.push(kid),
       replaceChildren: (...kids) => { el.children = kids; },
       addEventListener: (type, fn) => { (el.listeners[type] ||= []).push(fn); },
+      attributes: {},
+      setAttribute: (name, value) => { el.attributes[name] = String(value); },
       click: () => (el.listeners.click || []).map((fn) => fn()),
     };
     return el;
@@ -26,13 +28,13 @@ function dom(ids) {
   const byId = Object.fromEntries(ids.map((id) => [id, make('div')]));
   return { byId, doc: { getElementById: (id) => byId[id], createElement: make } };
 }
-const IDS = ['be-us-state', 'be-us-steps', 'be-us-open', 'be-us-check', 'be-list', 'be-list-empty', 'be-add-files', 'be-add', 'be-add-status'];
+const IDS = ['be-us-state', 'be-us-steps', 'be-us-open', 'be-us-check', 'be-list', 'be-list-empty', 'be-add-files', 'be-add', 'be-add-status', 'be-approve', 'be-approve-lines'];
 
 const LISTED = (state) => ({
   userScripts: state,
   adapters: [
-    { id: 'shipped.bank', name: 'Shipped', version: '1.0', maintainer: 'Il Conto', hosts: ['bank.example'], outputs: [], origin: 'bundled', review: 'shipped', trust: [], reads: [], writes: [] },
-    { id: 'local.broker', name: 'Broker', version: '2.0', maintainer: 'Me', hosts: ['broker.example', 'api.broker.example'], outputs: [], origin: 'local', review: 'local', trust: ['page_script', 'capture_header'], reads: [], writes: [] },
+    { id: 'shipped.bank', name: 'Shipped', version: '1.0', maintainer: 'Il Conto', hosts: ['bank.example'], outputs: [], origin: 'bundled', review: 'shipped', trust: [], reads: [], writes: [], storage: [] },
+    { id: 'local.broker', name: 'Broker', version: '2.0', maintainer: 'Me', hosts: ['broker.example', 'api.broker.example'], outputs: [], origin: 'local', review: 'local', trust: ['page_script', 'capture_header'], reads: [], writes: [{ method: 'POST', url: 'https://broker.example/graphql', graphql: true }], storage: [] },
   ],
 });
 
@@ -48,6 +50,11 @@ function fakeApi(state, over = {}) {
         sent.push(m);
         if (m.action === 'adapters-list') return { ok: true, value: listed };
         if (m.action === 'adapter-install') return m.manifest.id === 'bad' ? { ok: false, error: { message: 'invalid adapter.json' } } : { ok: true, value: m.manifest.id };
+        if (m.action === 'adapter-review') {
+          if (m.manifest.id === 'unreadable') return { ok: false, error: { message: 'invalid adapter.json: hosts' } };
+          const update = m.manifest.id === 'local.update' ? { version: '0.9', added: ['new.example'] } : null;
+          return { ok: true, value: { id: m.manifest.id, name: 'X', version: '1.0', hosts: m.manifest.hosts, writes: [], trust: [], reads: [], storage: [], update } };
+        }
         if (m.action === 'adapter-remove') return { ok: true, value: null };
         return undefined;
       },
@@ -62,10 +69,18 @@ test('the guide says what each browser needs, and how', () => {
   assert.equal(page.guide('on', false).text, 'User scripts are allowed: local adapters can run.');
   assert.match(page.guide('unsupported', true).text, /update Firefox/);
   assert.match(page.guide('unsupported', false).text, /update Chrome \(135 or later\)/);
-  const off = page.guide('off', false, 'ext');
-  assert.equal(off.open, true);
+  const off = page.guide('off', false, 'ext', 145);
+  assert.equal(off.open, "Open Il Conto's details");
   assert.equal(off.url, 'chrome://extensions/?id=ext');
   assert.equal(off.steps[1], 'Switch on Allow User Scripts.');
+  assert.equal(page.guide('off', false, 'ext', null).steps[1], 'Switch on Allow User Scripts.');
+  // Before Chrome 138 there is no switch of the extension's: Developer mode allows them.
+  const old = page.guide('off', false, 'ext', 137);
+  assert.equal(old.text, 'Local adapters run as user scripts, which Chrome 137 allows only in Developer mode.');
+  assert.equal(old.steps[1], 'Switch on Developer mode, at the top right.');
+  assert.deepEqual([old.open, old.url], ['Open the extensions page', 'chrome://extensions/']);
+  assert.equal(page.chromeVersion('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36'), 137);
+  assert.equal(page.chromeVersion('Mozilla/5.0 Firefox/153.0'), null);
   assert.deepEqual(page.origins(['a.example']), ['https://a.example/*']);
 });
 
@@ -79,20 +94,23 @@ test('the two files are an adapter.json and an adapter.js, or the page says what
 test('the page lists the adapters, flags what needs trust, removes a local one, and guides through allowing user scripts', async () => {
   const { byId, doc } = dom(IDS);
   const api = fakeApi('off');
-  const p = page.createPage(doc, api, false);
+  const p = page.createPage(doc, api, false, 145);
   await p.refresh();
   assert.equal(byId['be-us-state'].textContent, 'Local adapters run as user scripts, which Chrome asks you to allow once for the extension.');
+  assert.equal(byId['be-us-open'].textContent, "Open Il Conto's details");
   assert.equal(byId['be-us-steps'].hidden, false);
   assert.equal(byId['be-us-steps'].children.length, 3);
   assert.equal(byId['be-us-open'].hidden, false);
   byId['be-us-open'].click();
   assert.deepEqual(api.sent.at(-1), ['create', { url: 'chrome://extensions/?id=ext' }]);
   const [shipped, local] = byId['be-list'].children;
-  assert.match(shipped.textContent, /Shipped 1\.0Shipped with the extension · by Il Conto · reaches bank\.example/);
-  assert.equal(shipped.children.length, 2, 'no remove button');
+  assert.match(shipped.textContent, /Shipped 1\.0Shipped with the extension · by Il Conto · reaches only bank\.exampleOnly reads/);
+  assert.equal(shipped.children.length, 3, 'no remove button');
+  assert.match(local.textContent, /Sends POST https:\/\/broker\.example\/graphql \(GraphQL queries only\)/);
+  assert.equal(local.children[3].attributes['aria-label'], 'Remove Broker', 'each Remove names its adapter');
   assert.match(local.textContent, /runs code in the page: needs trust/);
   assert.match(local.textContent, /reads headers the page sends: needs trust/);
-  assert.match(local.textContent, /Local, unreviewed · by Me · reaches broker\.example, api\.broker\.example/);
+  assert.match(local.textContent, /Local, unreviewed · by Me · reaches only broker\.example, api\.broker\.example/);
   assert.equal(byId['be-list-empty'].hidden, true);
   // Allowed now: Check again says so.
   api.listed = { userScripts: 'on', adapters: [] };
@@ -103,9 +121,32 @@ test('the page lists the adapters, flags what needs trust, removes a local one, 
   assert.equal(byId['be-list-empty'].hidden, false);
   api.listed = LISTED('on');
   await p.refresh();
-  byId['be-list'].children[1].children[2].click();
+  byId['be-list'].children[1].children[3].click();
   await tick();
   assert.deepEqual(api.sent.find((m) => m.action === 'adapter-remove'), { action: 'adapter-remove', id: 'local.broker' });
+});
+
+test('what the person approves: the domains, the writes, the capabilities; an update, the domains it adds', () => {
+  const review = {
+    name: 'Broker', version: '1.1', hosts: ['broker.example'], trust: ['page_script'], reads: ['read_storage', 'download'], storage: ['session'],
+    writes: [{ method: 'POST', url: 'https://broker.example/graphql', graphql: true }, { method: 'POST', url: 'https://broker.example/login', graphql: false }],
+    update: null,
+  };
+  assert.deepEqual(page.approval(review), {
+    lines: [
+      'Broker may reach only: broker.example.',
+      'It may send: POST https://broker.example/graphql (GraphQL queries only); POST https://broker.example/login.',
+      'It runs code in the page: this needs your trust.',
+      "It reads the page's storage: session.",
+      'It downloads files from those domains.',
+    ],
+    button: 'Approve and add',
+  });
+  const update = page.approval({ ...review, writes: [], trust: [], reads: [], storage: [], update: { version: '1.0', added: ['api.broker.example'] } });
+  assert.deepEqual(update.lines.slice(0, 2), ['This updates Broker 1.0 to 1.1.', 'It adds domains, which need your approval: api.broker.example.']);
+  assert.equal(update.lines[3], 'It sends nothing: it only reads.');
+  assert.equal(update.button, 'Approve and update');
+  assert.equal(page.approval({ ...review, update: { version: '1.0', added: [] } }).lines[1], 'It adds no domain.');
 });
 
 test('adding a local adapter asks for its hosts first, then keeps it', async () => {
@@ -122,11 +163,29 @@ test('adding a local adapter asks for its hosts first, then keeps it', async () 
   await tick();
   assert.equal(byId['be-add'].disabled, false);
   assert.equal(byId['be-add-status'].textContent, '');
+  assert.equal(byId['be-add-status'].attributes.role, 'status');
+  // What it may do, shown before it is added.
+  assert.equal(byId['be-approve'].hidden, false);
+  assert.equal(byId['be-approve-lines'].children[0].textContent, 'X may reach only: x.example.');
+  assert.equal(byId['be-add'].textContent, 'Approve and add');
   byId['be-add'].click();
   await tick();
   assert.equal(byId['be-add-status'].textContent, 'Added local.x.');
   assert.equal(byId['be-add-status'].className, 'be-status success');
-  assert.deepEqual(api.sent.find((m) => m.action === 'adapter-install'), { action: 'adapter-install', manifest, source: 'defineAdapter(() => {})' });
+  assert.equal(byId['be-approve'].hidden, true);
+  assert.equal(byId['be-add'].textContent, 'Add');
+  assert.deepEqual(api.sent.find((m) => m.action === 'adapter-install'), { action: 'adapter-install', manifest, source: 'defineAdapter(() => {})', approved: ['x.example'] });
+  // An update, approved with its new domain.
+  await p.pick([file('adapter.json', JSON.stringify({ id: 'local.update', hosts: ['x.example', 'new.example'] })), file('adapter.js', 'x')]);
+  assert.match(byId['be-approve-lines'].textContent, /It adds domains, which need your approval: new\.example\./);
+  assert.equal(await p.add(), true);
+  assert.equal(byId['be-add-status'].textContent, 'Updated local.update.');
+  // One the runtime can't read: said at once, nothing to approve.
+  await p.pick([file('adapter.json', JSON.stringify({ id: 'unreadable', hosts: [] })), file('adapter.js', 'x')]);
+  assert.equal(byId['be-add-status'].textContent, 'Not added: invalid adapter.json: hosts');
+  assert.equal(byId['be-add-status'].attributes.role, 'alert');
+  assert.equal(byId['be-approve'].hidden, true);
+  assert.equal(byId['be-add'].disabled, true);
 
   const refusing = fakeApi('on', { permissions: { contains: async () => false, request: async () => false } });
   const q = page.createPage(doc, refusing, true);
@@ -148,7 +207,7 @@ test('adding a local adapter asks for its hosts first, then keeps it', async () 
 test('in its page the file starts the page, and tells Firefox from Chrome', async () => {
   const { byId, doc } = dom(IDS);
   const api = fakeApi('on');
-  const ctx = inBrowser(['runner/adapters.js'], { document: doc, chrome: api });
+  const ctx = inBrowser(['runner/adapters.js'], { document: doc, chrome: api, navigator: { userAgent: 'Chrome/145.0' } });
   await tick();
   assert.equal(byId['be-us-state'].textContent, 'User scripts are allowed: local adapters can run.');
   assert.equal(typeof ctx.IlContoAdaptersPage.add, 'function');

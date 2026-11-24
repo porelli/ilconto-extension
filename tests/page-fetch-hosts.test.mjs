@@ -8,7 +8,6 @@ import vm from 'node:vm';
 
 const read = (p) => fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const COMMON = read('content/common.js');
-const MANIFESTS = ['manifest.json', 'manifest-chrome.json'];
 
 // common.js in a page on `hostname`, with a DOM just big enough for the bridge.
 // `fetch` and `wrappedJSObject` stand in for strategies 3 and 2.
@@ -57,17 +56,21 @@ function page(hostname = 'www.costco.ca', { fetch, wrappedJSObject } = {}) {
 const hostOf = (pattern) => new URL(pattern.replace('/*', '/')).hostname;
 const declaredPages = (BE) => Object.values(BE.ADAPTER_HOSTS).flatMap((a) => a.pages);
 
-for (const file of MANIFESTS) {
-  test(`every page ${file} runs content scripts on is declared by one adapter`, () => {
-    const { BE } = page();
-    const manifest = JSON.parse(read(file));
-    const matched = new Set(manifest.content_scripts.flatMap((c) => c.matches).map(hostOf));
-    const pages = declaredPages(BE);
-    assert.equal(new Set(pages).size, pages.length, 'a page declared twice');
-    assert.deepEqual([...matched].sort(), [...pages].sort());
-    for (const host of matched) assert.ok(BE.declaredHosts(host).includes(host), host);
-  });
-}
+test('every page the content scripts run on (content/scripts.json) is declared by one adapter', () => {
+  const { BE } = page();
+  const listed = JSON.parse(read('content/scripts.json')).scripts;
+  const matched = new Set(listed.flatMap((c) => c.matches).map(hostOf));
+  const pages = declaredPages(BE);
+  assert.equal(new Set(pages).size, pages.length, 'a page declared twice');
+  assert.deepEqual([...matched].sort(), [...pages].sort());
+  for (const host of matched) assert.ok(BE.declaredHosts(host).includes(host), host);
+  // Each site's scripts run content/common.js first, as the manifests' order had it.
+  for (const c of listed) assert.ok(c.run_at === 'document_start' || c.js[0] === 'content/common.js', c.site);
+});
+
+test('no manifest runs content scripts of its own: the background registers them, so a paused site gets none', () => {
+  for (const file of ['manifest.json', 'manifest-chrome.json']) assert.equal(JSON.parse(read(file)).content_scripts, undefined, file);
+});
 
 test('a page may fetch itself and its adapter APIs, nothing else', () => {
   const { BE } = page();

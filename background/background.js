@@ -30,6 +30,9 @@ if (typeof IlContoAdapterRuntime === 'undefined' && typeof importScripts === 'fu
     '/vendor/ilconto/adapter-runtime.js',
     '/vendor/ilconto/recipe-adapter.js',
     '/runner/guard.js',
+    '/runner/privacy.js',
+    '/runner/pause.js',
+    '/runner/injection.js',
     '/runner/capture.js',
     '/runner/community.js',
     '/runner/runs.js',
@@ -37,17 +40,17 @@ if (typeof IlContoAdapterRuntime === 'undefined' && typeof importScripts === 'fu
   );
 }
 
-// Chrome MV3: open side panel on action click
-if (chrome.sidePanel) {
-  chrome.action.onClicked.addListener(async (tab) => {
-    await chrome.sidePanel.open({ tabId: tab.id });
-  });
-} else if (chrome.browserAction) {
-  // Firefox MV2: toggle sidebar on browser action click
-  chrome.browserAction.onClicked.addListener(() => {
-    chrome.sidebarAction.toggle();
-  });
-}
+// The toolbar button opens the popup (runner/popup.html): the panel, and
+// pausing the extension on a site or everywhere (ADR-1002).
+
+// Where the person paused the extension, nothing here reads a page's
+// requests (runner/pause.js): each capture below runs only for requests of
+// sites that aren't paused.
+const unlessPaused = (fn) => (details) => {
+  const runner = globalThis.IlContoRunner;
+  if (runner) runner.env.whenNotPaused(details, () => fn(details));
+  else fn(details);
+};
 
 // ============================================================
 // Auth token interception via webRequest
@@ -77,7 +80,7 @@ const bmoAuth = {}; // tabId -> { headers, at }
 if (chrome.webRequest && chrome.webRequest.onSendHeaders) {
   const isMv3 = chrome.runtime.getManifest().manifest_version >= 3;
   chrome.webRequest.onSendHeaders.addListener(
-    (details) => {
+    unlessPaused((details) => {
       if (details.tabId < 0 || !details.requestHeaders) return;
       const auth = details.requestHeaders.find(h => h.name.toLowerCase() === 'authorization');
       if (!auth || !/^dpop\s/i.test(auth.value || '')) return; // only the app's authenticated calls
@@ -90,7 +93,7 @@ if (chrome.webRequest && chrome.webRequest.onSendHeaders) {
       if (chrome.storage && chrome.storage.session) {
         chrome.storage.session.set({ ['bmoAuth_' + details.tabId]: entry }).catch(() => {});
       }
-    },
+    }),
     { urls: ['https://www1.bmo.com/api/cdb/*'] },
     isMv3 ? ['requestHeaders', 'extraHeaders'] : ['requestHeaders']
   );
@@ -105,7 +108,7 @@ const ausAuth = {}; // tabId -> { headers, at }
 if (chrome.webRequest && chrome.webRequest.onSendHeaders) {
   const isMv3 = chrome.runtime.getManifest().manifest_version >= 3;
   chrome.webRequest.onSendHeaders.addListener(
-    (details) => {
+    unlessPaused((details) => {
       if (details.tabId < 0 || !details.requestHeaders) return;
       const auth = details.requestHeaders.find(h => h.name.toLowerCase() === 'authorization');
       if (!auth || !/^bearer\s/i.test(auth.value || '')) return;
@@ -116,7 +119,7 @@ if (chrome.webRequest && chrome.webRequest.onSendHeaders) {
       if (chrome.storage && chrome.storage.session) {
         chrome.storage.session.set({ ['ausAuth_' + details.tabId]: entry }).catch(() => {});
       }
-    },
+    }),
     { urls: ['https://apis-v5.australiansuper.com/*'] },
     isMv3 ? ['requestHeaders', 'extraHeaders'] : ['requestHeaders']
   );
@@ -130,7 +133,7 @@ const loblawAuth = {}; // tabId -> { headers, at }
 if (chrome.webRequest && chrome.webRequest.onSendHeaders) {
   const isMv3 = chrome.runtime.getManifest().manifest_version >= 3;
   chrome.webRequest.onSendHeaders.addListener(
-    (details) => {
+    unlessPaused((details) => {
       if (details.tabId < 0 || !details.requestHeaders) return;
       const auth = details.requestHeaders.find(h => h.name.toLowerCase() === 'authorization');
       if (!auth || !/^bearer\s/i.test(auth.value || '')) return;
@@ -139,7 +142,7 @@ if (chrome.webRequest && chrome.webRequest.onSendHeaders) {
       const entry = { headers, at: Date.now() };
       loblawAuth[details.tabId] = entry;
       if (chrome.storage && chrome.storage.session) chrome.storage.session.set({ ['loblawAuth_' + details.tabId]: entry }).catch(() => {});
-    },
+    }),
     { urls: ['https://api.pcexpress.ca/*'] },
     isMv3 ? ['requestHeaders', 'extraHeaders'] : ['requestHeaders']
   );
@@ -153,7 +156,7 @@ const msAuth = {}; // tabId -> { graphql, sw, rest, at }
 if (chrome.webRequest && chrome.webRequest.onSendHeaders) {
   const isMv3 = chrome.runtime.getManifest().manifest_version >= 3;
   chrome.webRequest.onSendHeaders.addListener(
-    (details) => {
+    unlessPaused((details) => {
       if (details.tabId < 0 || !details.requestHeaders) return;
       const path = new URL(details.url).pathname;
       const kind = path === '/graphql' ? 'graphql' : path.startsWith('/sw-ptpapi/') ? 'sw' : path.startsWith('/rest/participant/') ? 'rest' : null;
@@ -164,7 +167,7 @@ if (chrome.webRequest && chrome.webRequest.onSendHeaders) {
       const entry = { ...(msAuth[details.tabId] || {}), [kind]: headers, at: Date.now() };
       msAuth[details.tabId] = entry;
       if (chrome.storage && chrome.storage.session) chrome.storage.session.set({ ['msAuth_' + details.tabId]: entry }).catch(() => {});
-    },
+    }),
     { urls: ['https://atwork.morganstanley.com/graphql', 'https://atwork.morganstanley.com/sw-ptpapi/*', 'https://atwork.morganstanley.com/rest/participant/*'] },
     isMv3 ? ['requestHeaders', 'extraHeaders'] : ['requestHeaders']
   );
@@ -174,7 +177,7 @@ if (chrome.webRequest && chrome.webRequest.onSendHeaders) {
 // from its own requests, for its content script.
 if (chrome.webRequest && chrome.webRequest.onSendHeaders) {
   chrome.webRequest.onSendHeaders.addListener(
-    (details) => {
+    unlessPaused((details) => {
       if (!details.requestHeaders || details.tabId < 0) return;
       let token = null;
       let identityId = null;
@@ -190,7 +193,7 @@ if (chrome.webRequest && chrome.webRequest.onSendHeaders) {
           timestamp: Date.now(),
         };
       }
-    },
+    }),
     { urls: BANK_URLS },
     chrome.runtime.getManifest().manifest_version >= 3 ? ['requestHeaders', 'extraHeaders'] : ['requestHeaders']
   );
