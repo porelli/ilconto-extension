@@ -81,6 +81,27 @@ test('signed out: no token in the page, no request', async () => {
   assert.deepEqual(report.requests, []);
 });
 
+test('a token already expired when the run starts ends it signed out, asking to open costco.ca; one that says nothing, or not yet, runs', async () => {
+  // A JWT's payload, base64url (no padding), and the run's clock (harness.json's today, noon UTC).
+  const jwt = (payload) => `eyJhbGciOiJSUzI1NiJ9.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.SYNTHETIC-sig`;
+  const now = Date.parse(`${costco.setup.today}T12:00:00Z`) / 1000;
+  const storage = (idToken) => ({ local_storage: { ...costco.setup.page.local_storage, idToken } });
+
+  const expired = await run(costco, { page: storage(jwt({ sub: 'SYNTHETIC', exp: now - 60 })) });
+  assert.deepEqual([expired.result.outcome, expired.result.reason], ['signed_out', 'Costco: your sign-in has expired: open or reload costco.ca so it renews your sign-in, then run it again']);
+  assert.deepEqual(expired.requests, []);
+  const atNow = await run(costco, { page: storage(jwt({ exp: now })) });
+  assert.equal(atNow.result.outcome, 'signed_out');
+
+  // Not yet expired, no `exp`, an `exp` that isn't a number, a payload that isn't JSON, no payload at all.
+  const answer = (request) => (sent(request).variables.startDate ? json(receipts([])) : undefined);
+  for (const token of [jwt({ exp: now + 600 }), jwt({ sub: 'SYNTHETIC' }), jwt({ exp: 'soon' }), jwt('SYNTHETIC'), 'SYNTHETIC.@@.x', 'SYNTHETIC-opaque']) {
+    const report = await run(costco, { page: storage(token), answer });
+    assert.deepEqual([report.result.outcome, report.requests.length], ['complete', 1], token);
+  }
+  // The fixture's own token (its payload isn't base64url JSON) runs: expected.json's test.
+});
+
 test('a refused call is sent again once the page renewed its token, else ends signed out', async () => {
   const renewed = 'eyJhbGciOiJSUzI1NiJ9.SYNTHETIC-costco-renewed-0a9b8c7d.c2ln';
   let refusals = 1;

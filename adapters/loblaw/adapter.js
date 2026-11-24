@@ -81,12 +81,24 @@ function productUrl(link, site) {
   return `https://${site}${link.startsWith("/") ? "" : "/"}${link}`;
 }
 
+/**
+ * A weighed line's quantity and unit for weight `w` in Loblaw's `baseUnit`:
+ * kilograms and pounds as they are; grams as kilograms, without the unit
+ * price (whether Loblaw's is then per gram or per 100 g isn't known); any
+ * other unit neither quantity, unit nor unit price.
+ */
+function weighed(w, baseUnit) {
+  const unit = String(baseUnit ?? "").toLowerCase().trim();
+  if (unit === "kg" || unit === "lb") return { quantity: w, unit, perUnit: true };
+  if (unit === "g") return { quantity: Number((w / 1000).toFixed(6)), unit: "kg", perUnit: false };
+  return { quantity: null, unit: null, perUnit: false };
+}
+
 /** The lines of one entry: the item, then its discount, deposit and environmental fee. */
 function entryLines(e, lines, site) {
   const p = e.product ?? {};
   const weighted = Boolean(p.isWeighted || p.weighted);
-  const weight = weighted && Number(e.weight) ? Number(e.weight) : null;
-  const unit = String(p.baseUnit ?? "").toLowerCase();
+  const weight = weighted && Number(e.weight) ? weighed(Number(e.weight), p.baseUnit) : null;
   const full = e.totalPriceWithoutDiscount ?? e.totalPrice;
   const gtins = Array.isArray(p.upcs) ? p.upcs.map(String).filter((g) => GTIN.test(g)).slice(0, 20) : [];
   const name = words(p.productName);
@@ -106,9 +118,9 @@ function entryLines(e, lines, site) {
     item_code: words(p.articleNumber),
     gtin: gtins[0] ?? null,
     description: name ?? "item",
-    quantity: decimal(weight ?? e.quantity),
-    unit: weight !== null ? (unit === "lb" ? "lb" : "kg") : null,
-    unit_price: e.unitPrice === null || e.unitPrice === undefined ? null : money(e.unitPrice),
+    quantity: weight ? decimal(weight.quantity) : decimal(e.quantity),
+    unit: weight?.unit ?? null,
+    unit_price: e.unitPrice === null || e.unitPrice === undefined || weight?.perUnit === false ? null : money(e.unitPrice),
     amount: money(full),
     tax_codes: [],
     product: {

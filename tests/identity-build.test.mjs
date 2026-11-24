@@ -152,6 +152,10 @@ test('the tree holds no private data: no capture folders, no statement or export
   assert.deepEqual(forbidden, []);
 });
 
+// The made-up membership number (a repeating pattern) and approval and
+// authorization codes of the synthetic Costco pages.
+const MADE_UP = ['111122223333', 'APPR99', 'AUTH77'];
+
 test("the bundled adapters' pages are synthetic sites: every file served by a route, or a changed one", () => {
   const files = treeFiles().filter((f) => /^adapters\/[^/]+\/pages\//.test(f));
   const sites = [...new Set(files.map((f) => f.split('/').slice(0, 3).join('/')))];
@@ -160,7 +164,11 @@ test("the bundled adapters' pages are synthetic sites: every file served by a ro
     const site = JSON.parse(read(`${dir}/site.json`));
     assert.match(site['//'], /^Synthetic: /, `${dir}/site.json says it is synthetic`);
     const canaries = JSON.parse(read(`${dir}/canaries.json`));
-    for (const secret of canaries.secrets) assert.match(secret, /SYNTHETIC|synthetic|^\d+$|^[A-Z0-9]{6}$/, `${dir}: a made-up secret`);
+    // Marked synthetic, or one of the few made-up numbers and codes a page's
+    // field can't hold a marker in: never any number or code.
+    for (const secret of canaries.secrets) {
+      assert.ok(/SYNTHETIC|synthetic/.test(secret) || MADE_UP.includes(secret), `${dir}: a made-up secret`);
+    }
     const served = new Set([site.not_found, ...site.routes.map((r) => r.file)]);
     for (const f of files.filter((g) => g.startsWith(`${dir}/`)).map((g) => g.slice(dir.length + 1))) {
       const changed = /^changed\/(.+)\.[^.]+\.([^.]+)$/.exec(f);

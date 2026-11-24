@@ -8,7 +8,8 @@
 // (`costco-x-authorization`), with the static headers the page sends. The
 // token lives about 15 minutes and the page renews it through Costco's
 // token endpoint (the declared refresh), so it is read again for every
-// call, and a call refused once is tried again with a renewed token.
+// call, and a call refused once is tried again with a renewed token. A
+// token already expired when the run starts ends it at once (ADR-1004).
 //
 // The membership number, card numbers, approval and authorization codes
 // are never asked for nor read into a receipt; a card is named by its last
@@ -19,6 +20,7 @@ const GQL = "https://ecom-api.costco.com/ebusiness/order/v1/orders/graphql";
 const CLIENT_IDENTIFIER = "481b1aec-aa3b-454b-b81b-48187e28f205";
 const FIRST_YEAR = 2015;
 const SIGN_IN = "sign in to costco.ca and open Orders & Purchases, then run it again";
+const RENEW = "open or reload costco.ca so it renews your sign-in, then run it again";
 
 const LIST_QUERY =
   "query receiptsWithCounts($startDate: String!, $endDate: String!,$documentType:String!,$documentSubType:String!) { receiptsWithCounts(startDate: $startDate, endDate: $endDate,documentType:$documentType,documentSubType:$documentSubType) { inWarehouse gasStation carWash gasAndCarWash receipts{ warehouseName receiptType documentType transactionDateTime transactionBarcode transactionType total totalItemCount } } }";
@@ -103,6 +105,36 @@ function line(it, lines, fuel) {
     amount: money(it.amount),
     tax_codes: taxCodes(it.taxFlag),
   };
+}
+
+const BASE64URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+/**
+ * When the sign-in token `token` (a JWT) expires, in milliseconds, or null
+ * when it doesn't say. Its payload is decoded here (not with `atob`, which
+ * not every runner has); nothing of it but `exp` is kept.
+ */
+function expiresAt(token) {
+  const payload = String(token).split(".")[1] ?? "";
+  if (!/^[A-Za-z0-9_-]+$/.test(payload)) return null;
+  let bits = 0;
+  let value = 0;
+  let text = "";
+  for (const c of payload) {
+    value = ((value << 6) | BASE64URL.indexOf(c)) & 0xffff;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      text += String.fromCharCode((value >> bits) & 0xff);
+    }
+  }
+  let exp;
+  try {
+    exp = JSON.parse(text)?.exp;
+  } catch {
+    return null;
+  }
+  return typeof exp === "number" && Number.isFinite(exp) ? exp * 1000 : null;
 }
 
 /** The receipt of Costco's detail `r`, with its barcode `id`; or null when it has no date or lines. */
@@ -197,8 +229,16 @@ defineAdapter(async (ctx) => {
     }
   }
 
-  if ((await headers()) === null) {
+  const token = await ctx.storage.get("idToken");
+  if (!token) {
     ctx.status("signed_out", { reason: `Costco: ${SIGN_IN}` });
+    return;
+  }
+  // A token already past its life (the page's storage keeps the last visit's
+  // until the page renews it) would be refused, and read again unchanged.
+  const expires = expiresAt(token);
+  if (expires !== null && expires <= Date.now()) {
+    ctx.status("signed_out", { reason: `Costco: your sign-in has expired: ${RENEW}` });
     return;
   }
   const today = new Date().toISOString().slice(0, 10);

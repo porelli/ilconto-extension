@@ -38,6 +38,13 @@ page; Loblaw's PC Express REST API with a bearer and an API key the page's own c
      only if the page renewed the token in the meantime (the person's own costco.ca tab shares
      the storage), else the run ends `signed_out`. With a kept session (A-8's `ctx.refresh`)
      the page's own renewal when it loads does it.
+   - A token **already expired when the run starts** (the page's storage keeps the last
+     visit's until the page renews it) ends the run `signed_out` before any call, asking the
+     person to open or reload costco.ca so it renews their sign-in: the adapter reads the
+     token's `exp` (the JWT's payload, decoded in the adapter, nothing else of it kept). Sent,
+     it would be refused and read again unchanged, ending the run `signed_out` with a reason
+     that doesn't say the person only has to reload the page. A token whose `exp` can't be
+     read is sent.
    - The list a year at a time from `since` (else 2015) to today, each barcode once, then each
      receipt's details with `documentType: warehouse`, as the content script did. The detail
      query never asks for the membership number, approval or authorization codes.
@@ -59,16 +66,26 @@ page; Loblaw's PC Express REST API with a bearer and an API key the page's own c
      against the store's day), each receipt dated in its store's time zone (else the browser's),
      its merchant the banner's name, product links on the banner's own site, a line's discount,
      deposit and environmental fee as lines of their own with `applies_to` on the discount,
-     weighed produce's weight with `kg` or `lb`. Loblaw gives no payment details: no tenders,
-     `amount_charged` empty. The order's `user` block and the store's owner and contact are
-     never read into a receipt.
-4. **What the format can't hold isn't written.** The content scripts' `source_notes` (a
+     weighed produce's weight with `kg` or `lb` as Loblaw's `baseUnit` says; a weight in grams
+     as kilograms, without the unit price (whether Loblaw's is then per gram or per 100 g isn't
+     known); a weight in any other unit has neither quantity, unit nor unit price. Loblaw
+     gives no payment details: no tenders, `amount_charged` empty. The order's `user` block
+     and the store's owner and contact are never read into a receipt.
+4. **A receipt's `id` is the format's**: Costco's bare transaction barcode, Loblaw's bare
+   order id, as `ilconto.receipts` v1 and its design's example have them. The content
+   scripts' files prefix them (`costco_<barcode>`, `loblaw_<id>`), and Il Conto keys a
+   receipt by (`source`, `id`) with the same sources, so a receipt imported from a content
+   script's file and again from an adapter's would be two receipts. Il Conto's receipts
+   import (W1-6) isn't on Il Conto's main yet, so no released Il Conto holds the prefixed
+   ids. To confirm with the user before X-5 switches the panel's export to these adapters
+   (else the adapters take the prefixes).
+5. **What the format can't hold isn't written.** The content scripts' `source_notes` (a
    receipt that doesn't add up as printed) isn't a field of `ilconto.receipts` v1: the
    receipts are kept as the store gives them, for Il Conto's import to flag, and the run's log
    says how many, never an amount. Logs, progress and reasons hold no value of the pages
    (counts, years and HTTP statuses only). A receipt that can't be read (no detail, no date,
    no lines) is left out and the run ends `partial`, naming how many.
-5. **Tests.** `tests/helpers/adapter-harness.mjs` runs an adapter as Il Conto's harness does
+6. **Tests.** `tests/helpers/adapter-harness.mjs` runs an adapter as Il Conto's harness does
    (`adapters/harness` there: its site, fake browser and canaries, read the same way, with a
    route's required `headers` for a token that isn't a bearer `Authorization`, and the run's
    clock `today`): `adapter.js` in a context of its own, its `ctx` the pinned runtime's, loaded
@@ -82,9 +99,9 @@ page; Loblaw's PC Express REST API with a bearer and an API key the page's own c
    runs both bundled adapters in Chromium and Firefox under the guard and compares them with
    the same `expected.json`: the test sites serve the adapters' own hosts from their synthetic
    pages while a test names them, and reach nothing outside the machine.
-6. **Permissions added**: `https://ecom-api.costco.com/*` and `https://signin.costco.com/*`
+7. **Permissions added**: `https://ecom-api.costco.com/*` and `https://signin.costco.com/*`
    (a run needs the extension to reach every host of its adapter, ADR-1002 decision 2).
-7. **The content scripts stay for now.** `content/costco.js`, `content/loblaw.js` and the
+8. **The content scripts stay for now.** `content/costco.js`, `content/loblaw.js` and the
    background's Loblaw header capture keep the panel's receipts export working until the panel
    runs bundled adapters and saves their receipts (X-5's "Save files"); that stream deletes
    them.
@@ -98,6 +115,8 @@ page; Loblaw's PC Express REST API with a bearer and an API key the page's own c
   strongest capability for a store that needs none otherwise, reading a credential the page
   renews by itself anyway.
 - **Capturing `site-banner`**: fails the run on the banners named above (decision 3).
+- **The content scripts' prefixed ids** (decision 4): files from both exporters would key a
+  receipt the same, at the cost of ids the format and its design don't give.
 
 ## Known limits (to confirm on the live sites)
 
@@ -108,5 +127,14 @@ page; Loblaw's PC Express REST API with a bearer and an API key the page's own c
 - **Costco's sign-in policy** is in the refresh URL: if Costco moves to another policy, the
   page's renewal is blocked during a run and a run past the token's life ends `signed_out`.
 - **Costco's online orders** (`getOnlineOrders`) aren't read, as the content script didn't.
-- **Loblaw's `site-banner`** is sent as `loblaw` on every banner's site, and the five captured
-  headers are the content script's list; both as the live sites had them before the port.
+- **Loblaw's headers changed in the port, unverified.** The content script's exporter
+  captured seven headers from the page's calls to `api.pcexpress.ca`
+  (`background/background.js`) and sent only those: these five, `site-banner` with the page's
+  own value and `accept-language`. The adapter captures the five and sends a fixed
+  `site-banner: loblaw` and `accept-language: en` on every banner's site, values the old
+  exporter never sent as such; on No Frills, Superstore and the other banners the page's own
+  `site-banner` differs. To confirm on the live sites, a banner other than Loblaws first, that
+  the API answers the same (else the adapter has to name each banner's own value, kept out of
+  the captured headers for decision 3's reason).
+- **The receipt ids** (decision 4) differ from the content scripts' files: to decide with the
+  user before X-5.

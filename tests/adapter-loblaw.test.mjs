@@ -160,6 +160,23 @@ test('every banner, place, time and line shape Loblaw gives', async () => {
   runtime.receiptsFile('pcexpress.ca', report.outputs.receipts, '2026-11-20T12:00:00Z');
 });
 
+test('a weighed line in kilograms or pounds as Loblaw gives it, grams as kilograms, another unit without a quantity', async () => {
+  const base = page('detail-50001.json').orderDetails;
+  const list = page('list.json').orderHistory[0];
+  const weighedIn = (baseUnit, weight) => ({ product: { productName: 'Produce', isWeighted: true, baseUnit }, quantity: 1, unitPrice: 4.4, totalPrice: 2, weight });
+  const entries = [weighedIn('KG', 0.455), weighedIn('lb', 1.5), weighedIn('G', 455), weighedIn(' g ', 1180), weighedIn('EA', 2), weighedIn(undefined, 2), weighedIn('KG', 0)];
+  const answer = (request) => (request.url === BASE
+    ? json({ orderHistory: [{ ...list, id: 'w1', placed: '2026-06-01T12:00:00.000Z' }] })
+    : json({ orderDetails: { ...base, entries } }));
+  const report = await run(loblaw, { since: null, answer });
+  assert.equal(report.result.outcome, 'complete');
+  assert.deepEqual(report.outputs.receipts[0].lines.map((l) => [l.quantity, l.unit, l.unit_price]), [
+    ['0.455', 'kg', '4.40'], ['1.5', 'lb', '4.40'], ['0.455', 'kg', null], ['1.18', 'kg', null],
+    [null, null, null], [null, null, null], ['1', null, '4.40'],
+  ]);
+  runtime.receiptsFile('pcexpress.ca', report.outputs.receipts, '2026-11-20T12:00:00Z');
+});
+
 test('the manifest: its banners\' sites and the API, GETs only, headers read from the page\'s calls to the API', () => {
   const m = loblaw.manifest;
   assert.equal(m.hosts.length, 14);
