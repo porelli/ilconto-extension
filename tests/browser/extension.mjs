@@ -3,9 +3,12 @@
 // scripts/build.sh with Il Conto's examples and the tests' own adapters
 // bundled, then given the test driver (tests/browser/driver), host access to
 // the synthetic *.example sites (never to *.test, the hosts the extension
-// may not reach), a content script of its own on the examples' sites (which
-// marks the pages it went into, as the existing content scripts would go
-// in), and a fixed Firefox add-on id.
+// may not reach) and to the export tests' Il Conto on 127.0.0.1 (unless
+// `loopback` is false: then the export page asks the browser for it, as for
+// a person's instance, ADR-1005), a content
+// script of its own on the examples' sites (which marks the pages it went
+// into, as the existing content scripts would go in), and a fixed Firefox
+// add-on id.
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -24,7 +27,7 @@ const DRIVER = { matches: ['https://driver.example/*'], js: ['tests-driver/conte
 export const MARKED = ['bank.example', 'broker.example', 'www.store.example'];
 const MARKERS = MARKED.map((h) => ({ site: `${h} (tests)`, matches: [`https://${h}/*`], js: ['tests-driver/marker.js'], run_at: 'document_idle' }));
 
-export function buildTestExtension() {
+export function buildTestExtension({ loopback = true } = {}) {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'ilconto-ext-e2e-'));
   const own = fs.readdirSync(TEST_ADAPTERS).map((d) => path.join(TEST_ADAPTERS, d));
   execFileSync('bash', [path.join(ROOT, 'scripts/build.sh')], {
@@ -42,10 +45,11 @@ export function buildTestExtension() {
     listed.scripts.push(...MARKERS);
     fs.writeFileSync(scripts, JSON.stringify(listed, null, 2));
     if (target === 'chrome') {
-      m.host_permissions.push('https://*.example/*');
+      // And the export tests' Il Conto, on this computer.
+      m.host_permissions.push('https://*.example/*', ...(loopback ? ['http://127.0.0.1/*'] : []));
       m.background.service_worker = 'tests-driver/sw.js';
     } else {
-      m.permissions.push('https://*.example/*');
+      m.permissions.push('https://*.example/*', ...(loopback ? ['http://127.0.0.1/*'] : []));
       m.background.scripts.push('tests-driver/background.js');
       m.browser_specific_settings = { gecko: { id: FIREFOX_ID } };
     }

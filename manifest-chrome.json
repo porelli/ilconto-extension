@@ -52,7 +52,10 @@
     "https://api.pcexpress.ca/*"
   ],
   "optional_host_permissions": [
-    "https://*/*"
+    "https://*/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*",
+    "http://[::1]/*"
   ],
   "icons": {
     "16": "icons/icon16.png",

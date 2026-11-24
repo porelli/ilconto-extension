@@ -105,6 +105,25 @@ export class Site {
   }
 }
 
+/**
+ * Several sites at once, each answering its own hosts (Export all runs one
+ * after the other, each on its own site).
+ */
+export class Sites {
+  constructor(sites) {
+    this.sites = sites;
+  }
+
+  hosts() {
+    return this.sites.flatMap((s) => s.hosts());
+  }
+
+  respond(method, url, body, authorization) {
+    const site = this.sites.find((s) => s.hosts().includes(url.hostname));
+    return site ? site.respond(method, url, body, authorization) : { status: 404, type: 'text/plain', body: Buffer.from('no site') };
+  }
+}
+
 function certificate() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ilconto-ext-tls-'));
   fs.writeFileSync(path.join(dir, 'openssl.cnf'), '[req]\ndistinguished_name=dn\nprompt=no\n[dn]\nCN=example\n');
@@ -121,7 +140,7 @@ function certificate() {
  */
 export async function startSites() {
   const log = [];
-  const state = { site: null, pages: new Map(), csp: null, cors: true, hosts: new Set() };
+  const state = { site: null, pages: new Map(), csp: null, cors: true, hosts: new Set(), loopback: new Set() };
   const server = https.createServer(certificate(), (req, res) => {
     const chunks = [];
     req.on('data', (c) => chunks.push(c));
@@ -160,6 +179,19 @@ export async function startSites() {
   const port = server.address().port;
   const proxy = http.createServer((req, res) => {
     log.push({ method: req.method, url: req.url, proxied: true });
+    // A test's Il Conto on this computer (state.loopback: its ports, on
+    // 127.0.0.1, also asked for as [::1]), which Firefox sends through the
+    // proxy too; nothing else.
+    const to = /^http:\/\/(?:127\.0\.0\.1|\[::1\]):(\d+)\//.exec(req.url);
+    if (to && state.loopback.has(Number(to[1]))) {
+      const upstream = http.request({ host: '127.0.0.1', port: Number(to[1]), method: req.method, path: req.url.slice(to[0].length - 1), headers: req.headers }, (answer) => {
+        res.writeHead(answer.statusCode, answer.headers);
+        answer.pipe(res);
+      });
+      upstream.on('error', () => res.destroy());
+      req.pipe(upstream);
+      return;
+    }
     res.writeHead(403);
     res.end();
   });

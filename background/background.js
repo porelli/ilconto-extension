@@ -36,6 +36,9 @@ if (typeof IlContoAdapterRuntime === 'undefined' && typeof importScripts === 'fu
     '/runner/capture.js',
     '/runner/community.js',
     '/runner/runs.js',
+    '/runner/formats.js',
+    '/runner/ilconto.js',
+    '/runner/export-all.js',
     '/runner/background.js',
   );
 }

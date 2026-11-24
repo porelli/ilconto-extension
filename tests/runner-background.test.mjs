@@ -128,6 +128,9 @@ function rootFor(firefox, over = {}) {
     IlContoPause: load('runner/pause.js'),
     IlContoInjection: load('runner/injection.js'),
     IlContoPrivacy: load('runner/privacy.js'),
+    IlContoFormats: load('runner/formats.js'),
+    IlContoServer: load('runner/ilconto.js'),
+    IlContoExport: load('runner/export-all.js'),
     setTimeout,
     clearTimeout,
     crypto: globalThis.crypto,
@@ -332,6 +335,60 @@ test('the background listens for runs and the adapters page, from its own pages 
   }
 });
 
+test("the export page's actions: the person's Il Conto, their sources, Export all; no run by hand meanwhile", async () => {
+  for (const firefox of [false, true]) {
+    const { root, api } = rootFor(firefox);
+    const opened = [];
+    api.tabs.create = async (d) => { opened.push(d); return { id: 62 }; };
+    root.fetch = async (url, init) => {
+      api.calls.push(['fetch', url, init && init.method]);
+      if (url.endsWith('runner/adapters/bundled.json')) return { json: async () => ({ adapters: { 'test.bundled': { manifest: { ...MANIFEST, id: 'test.bundled' }, file: 'runner/adapters/test.bundled.js', page: null } } }) };
+      if (url.endsWith('/oauth/device_authorization')) {
+        return { ok: true, status: 200, json: async () => ({ device_code: 'd', user_code: 'BCDF-GHJK', verification_uri: 'https://money.example/oauth/device', verification_uri_complete: 'https://money.example/oauth/device?user_code=BCDF-GHJK', expires_in: 600, interval: 5 }) };
+      }
+      if (url.endsWith('/oauth/token')) return { ok: false, status: 400, json: async () => ({ error: 'authorization_pending' }) };
+      return { ok: true, status: 200, json: async () => ({}) };
+    };
+    api.storage.local.remove = async () => {};
+    api.storage.session.remove = async () => {};
+    const installed = background.install(root);
+    const ask = (message) => new Promise((resolve) => {
+      api.runtime.onMessage.fire(message, { id: 'ext', url: api.runtime.getURL('runner/export.html') }, (a) => resolve(plain(a)));
+    });
+    assert.deepEqual((await ask({ action: 'ilconto-state' })).value.connected, false);
+    assert.deepEqual((await ask({ action: 'ilconto-connect', url: 'https://money.example' })).value.user_code, 'BCDF-GHJK');
+    assert.deepEqual((await ask({ action: 'ilconto-poll' })).value, { status: 'pending', interval: 5 });
+    // While an adapter runs, the connection asks nothing of the instance (the guard would block it).
+    const fetched = api.calls.filter((c) => c[0] === 'fetch').length;
+    const idle = Object.getOwnPropertyDescriptor(installed.runner, 'current');
+    Object.defineProperty(installed.runner, 'current', { value: {}, configurable: true });
+    assert.deepEqual((await ask({ action: 'ilconto-poll' })).value, { status: 'pending', interval: 5 });
+    assert.equal((await ask({ action: 'ilconto-connect', url: 'https://money.example' })).error.code, 'busy');
+    assert.equal(api.calls.filter((c) => c[0] === 'fetch').length, fetched);
+    Object.defineProperty(installed.runner, 'current', idle);
+    assert.equal(installed.runner.current, null);
+    assert.deepEqual(await ask({ action: 'ilconto-disconnect' }), { ok: true, value: null });
+    assert.deepEqual((await ask({ action: 'export-choices' })).value.map((c) => c.id), ['test.bundled']);
+    const added = await ask({ action: 'export-source-add', adapter: { kind: 'bundled', id: 'test.bundled' }, url: 'https://bank.example/accounts' });
+    assert.equal(added.value.key, 'bundled:test.bundled');
+    assert.equal((await ask({ action: 'export-sources' })).value.length, 1);
+    assert.equal((await ask({ action: 'export-state' })).value.running, false);
+    assert.equal((await ask({ action: 'export-files', key: 'bundled:test.bundled' })).error.code, 'no_files');
+    assert.equal((await ask({ action: 'export-file-part', key: 'bundled:test.bundled', index: 0, part: 0 })).error.code, 'no_files');
+    assert.deepEqual(await ask({ action: 'export-files-saved', key: 'bundled:test.bundled', started_at: null }), { ok: true, value: null });
+    assert.deepEqual(await ask({ action: 'export-sign-in', key: 'bundled:test.bundled' }), { ok: true, value: null });
+    assert.deepEqual(opened, [{ url: 'https://bank.example/accounts', active: true }]);
+    // While "Export all" goes on, a run by hand is refused.
+    installed.env.exporter.start = async () => ({ running: true });
+    Object.defineProperty(installed.env.exporter, 'running', { value: true });
+    assert.deepEqual((await ask({ action: 'export-all', files: true })).value, { running: true });
+    assert.deepEqual((await ask({ action: 'adapter-run', tabId: 1, adapter: { kind: 'bundled', id: 'test.bundled' } })).error, { code: 'busy', message: 'an export is going on: wait for it to end' });
+    assert.deepEqual(await ask({ action: 'export-source-remove', key: 'bundled:test.bundled' }), { ok: true, value: null });
+    // The connection's requests go through the browser's fetch.
+    assert.ok(api.calls.some((c) => c[0] === 'fetch' && c[1] === 'https://money.example/oauth/token' && c[2] === 'POST'));
+  }
+});
+
 test("Chrome's user-script event, once the person allows user scripts after the background started", () => {
   const { root, api } = rootFor(false);
   const installed = background.install(root);
@@ -345,13 +402,16 @@ test('in the background the file builds the runner only once the runtime is ther
   const { root } = rootFor(false);
   const without = inBrowser(['runner/background.js'], { chrome: root.chrome });
   assert.equal(without.IlContoRunner, undefined);
-  const files = ['scope', 'host', 'guard', 'privacy', 'pause', 'injection', 'capture', 'community', 'runs', 'background'].map((f) => `runner/${f}.js`);
+  const files = ['scope', 'host', 'guard', 'privacy', 'pause', 'injection', 'capture', 'community', 'runs', 'formats', 'ilconto', 'export-all', 'background'].map((f) => `runner/${f}.js`);
   const withIt = inBrowser(files, {
     ...root, IlContoGuard: undefined, IlContoCapture: undefined, IlContoRuns: undefined, IlContoCommunity: undefined, IlContoPause: undefined, IlContoInjection: undefined, IlContoPrivacy: undefined,
+    IlContoFormats: undefined, IlContoServer: undefined, IlContoExport: undefined,
   });
   assert.equal(typeof withIt.IlContoRunner.runner.start, 'function');
   assert.equal(typeof withIt.IlContoScope.adapterScope, 'function');
   assert.equal(typeof withIt.IlContoHost.createHost, 'function');
+  assert.equal(typeof withIt.IlContoRunner.env.exporter.start, 'function');
+  assert.equal(typeof withIt.IlContoFormats.files, 'function');
 });
 
 test("the run's own tab: a copy of the person's, or a new one at a page, guarded before it loads", async () => {

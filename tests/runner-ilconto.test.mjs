@@ -1,0 +1,268 @@
+// The person's Il Conto (runner/ilconto.js): the instance's address, the
+// device grant, tokens refreshed and forgotten, the import API's routes and
+// its refusals, over a fake Il Conto (synthetic only).
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { load } from './helpers/runner.mjs';
+
+const server = load('runner/ilconto.js');
+
+const BASE = 'https://money.example';
+
+/** A storage area of the extension's, faked. */
+function area() {
+  const kept = {};
+  return {
+    kept,
+    get: async (key) => ({ [key]: kept[key] }),
+    set: async (values) => Object.assign(kept, structuredClone(values)),
+    remove: async (key) => {
+      delete kept[key];
+    },
+  };
+}
+
+/** A response of the fake instance's. */
+const answer = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => (body === undefined ? Promise.reject(new Error('no json')) : body) });
+
+/**
+ * The connection over a fake Il Conto: `routes` maps "METHOD path" to a
+ * function of the request answering [status, body].
+ */
+function world(routes = {}, over = {}) {
+  const requests = [];
+  let clock = 1_000_000;
+  const env = {
+    local: area(),
+    session: area(),
+    permitted: async (origins) => origins.every((o) => o.startsWith(BASE) || o.startsWith('http://127.0.0.1')),
+    now: () => clock,
+    busy: () => false,
+    fetch: async (url, init) => {
+      const u = new URL(url);
+      const request = { url, path: u.pathname, init, form: init.headers['content-type'] === 'application/x-www-form-urlencoded' ? Object.fromEntries(new URLSearchParams(init.body)) : null };
+      requests.push(request);
+      const route = routes[`${init.method} ${u.pathname}`];
+      if (route === undefined) return answer(404, { error: 'not_found' });
+      const [status, body] = route(request);
+      return answer(status, body);
+    },
+    ...over,
+  };
+  return { env, requests, conn: server.createServer(env), tick: (ms) => { clock += ms; } };
+}
+
+const DEVICE = () => [200, {
+  device_code: 'dc-1', user_code: 'BCDF-GHJK', verification_uri: `${BASE}/oauth/device`,
+  verification_uri_complete: `${BASE}/oauth/device?user_code=BCDF-GHJK`, expires_in: 600, interval: 5,
+}];
+const TOKENS = (n) => [200, { access_token: `ilca_${n}`, refresh_token: `ilcr_${n}`, token_type: 'Bearer', expires_in: 3600, scope: 'import:write' }];
+
+/** A world connected with tokens `ilca_1`/`ilcr_1`. */
+async function connected(routes = {}) {
+  const w = world({ 'POST /oauth/device_authorization': DEVICE, 'POST /oauth/token': () => TOKENS(1), ...routes });
+  await w.conn.connect(BASE);
+  assert.deepEqual(await w.conn.poll(), { status: 'connected' });
+  return w;
+}
+
+test("the instance's address: https, or http on this computer, nothing else", () => {
+  assert.equal(server.baseUrl(' https://money.example/ '), 'https://money.example');
+  assert.equal(server.baseUrl('https://example.org/ilconto//'), 'https://example.org/ilconto');
+  assert.equal(server.baseUrl('http://127.0.0.1:8080'), 'http://127.0.0.1:8080');
+  assert.equal(server.baseUrl('http://localhost:3000/'), 'http://localhost:3000');
+  assert.equal(server.baseUrl('http://[::1]:9/'), 'http://[::1]:9');
+  for (const bad of ['money.example', 'http://money.example', 'ftp://money.example', 'https://u:p@money.example', 'https://money.example/?x=1', 'https://money.example/#a']) {
+    assert.throws(() => server.baseUrl(bad), (e) => e.code === 'url_invalid', bad);
+  }
+  assert.equal(server.originPattern('https://example.org/ilconto'), 'https://example.org/*');
+  assert.equal(server.originPattern('http://127.0.0.1:8080'), 'http://127.0.0.1/*');
+  assert.equal(server.said(500, null), 'Il Conto answered 500');
+  assert.equal(server.said(400, { error: 'invalid_grant', error_description: 'gone' }), 'Il Conto answered 400: gone');
+  assert.equal(server.said(400, { error: 'invalid_request' }), 'Il Conto answered 400: invalid_request');
+});
+
+test('the device grant: the code, the approval page, waiting, slowing down, connected', async () => {
+  let polls = 0;
+  const w = world({
+    'POST /oauth/device_authorization': DEVICE,
+    'POST /oauth/token': () => {
+      polls += 1;
+      if (polls === 1) return [400, { error: 'authorization_pending' }];
+      if (polls === 2) return [400, { error: 'slow_down' }];
+      return TOKENS(1);
+    },
+  });
+  assert.deepEqual(await w.conn.state(), { connected: false, url: null, connected_at: null, pending: null });
+  const started = await w.conn.connect(`${BASE}/`);
+  assert.deepEqual(started, { user_code: 'BCDF-GHJK', verification_uri: `${BASE}/oauth/device`, verification_uri_complete: `${BASE}/oauth/device?user_code=BCDF-GHJK`, interval: 5 });
+  const [device] = w.requests;
+  assert.deepEqual(device.form, { client_id: 'ilconto-extension', scope: 'import:write' });
+  assert.deepEqual({ credentials: device.init.credentials, redirect: device.init.redirect }, { credentials: 'omit', redirect: 'error' });
+  assert.equal((await w.conn.state()).pending.user_code, 'BCDF-GHJK');
+  assert.equal((await w.conn.state()).url, BASE);
+  // The device code is this session's only, never in local storage.
+  assert.deepEqual(Object.keys(w.env.local.kept), []);
+  assert.deepEqual(await w.conn.poll(), { status: 'pending', interval: 5 });
+  assert.deepEqual(w.requests[1].form, { grant_type: 'urn:ietf:params:oauth:grant-type:device_code', device_code: 'dc-1', client_id: 'ilconto-extension' });
+  assert.deepEqual(await w.conn.poll(), { status: 'pending', interval: 10 });
+  assert.deepEqual(await w.conn.poll(), { status: 'connected' });
+  const state = await w.conn.state();
+  assert.deepEqual({ connected: state.connected, url: state.url, pending: state.pending }, { connected: true, url: BASE, pending: null });
+  assert.equal(w.env.local.kept[server.KEY].refresh_token, 'ilcr_1');
+  await assert.rejects(w.conn.poll(), (e) => e.code === 'not_connecting');
+});
+
+test('a sign-in refused, expired, or failing ends there', async () => {
+  for (const [said, code] of [[[400, { error: 'access_denied' }], 'access_denied'], [[400, { error: 'expired_token' }], 'expired'], [[500, undefined], 'failed']]) {
+    const w = world({ 'POST /oauth/device_authorization': DEVICE, 'POST /oauth/token': () => said });
+    await w.conn.connect(BASE);
+    await assert.rejects(w.conn.poll(), (e) => e.code === code);
+    assert.equal((await w.conn.state()).pending, null);
+  }
+  // Waited too long: no request at all.
+  const late = world({ 'POST /oauth/device_authorization': DEVICE });
+  await late.conn.connect(BASE);
+  late.tick(601_000);
+  assert.equal((await late.conn.state()).pending, null);
+  await assert.rejects(late.conn.poll(), (e) => e.code === 'expired');
+  assert.equal(late.requests.length, 1);
+});
+
+test('connecting needs the browser\'s permission and an answer that names pages of the instance', async () => {
+  const w = world({ 'POST /oauth/device_authorization': DEVICE });
+  await assert.rejects(w.conn.connect('https://elsewhere.example'), (e) => e.code === 'permission_missing');
+  await assert.rejects(w.conn.connect('nonsense'), (e) => e.code === 'url_invalid');
+  const off = world({ 'POST /oauth/device_authorization': () => [200, { ...DEVICE()[1], verification_uri_complete: 'https://evil.example/x' }] });
+  await assert.rejects(off.conn.connect(BASE), /a page off https:\/\/money\.example/);
+  const junk = world({ 'POST /oauth/device_authorization': () => [200, { ...DEVICE()[1], verification_uri: 'not a url' }] });
+  await assert.rejects(junk.conn.connect(BASE), /a page off/);
+  const refused = world({ 'POST /oauth/device_authorization': () => [400, { error: 'invalid_client' }] });
+  await assert.rejects(refused.conn.connect(BASE), /Il Conto answered 400: invalid_client/);
+  const unreachable = world({}, { fetch: async () => { throw new Error('connection refused'); } });
+  await assert.rejects(unreachable.conn.connect(BASE), (e) => e.code === 'unreachable' && /didn't answer \(connection refused\)/.test(e.message));
+  // Defaults when the instance leaves the interval and lifetime out.
+  const plain = world({ 'POST /oauth/device_authorization': () => [200, { ...DEVICE()[1], interval: undefined, expires_in: undefined }] });
+  assert.equal((await plain.conn.connect(BASE)).interval, 5);
+});
+
+test('while an adapter runs (the guard blocks the extension meanwhile): a connect refused, a waiting sign-in not asked about', async () => {
+  let running = true;
+  const w = world({ 'POST /oauth/device_authorization': DEVICE, 'POST /oauth/token': () => TOKENS(1) }, { busy: () => running });
+  await assert.rejects(w.conn.connect(BASE), (e) => e.code === 'busy' && /connect once it ends/.test(e.message));
+  assert.deepEqual(w.requests, [], 'nothing sent');
+  running = false;
+  await w.conn.connect(BASE);
+  running = true;
+  const before = w.requests.length;
+  // Still pending, at its interval, and still followed: nothing asked of the instance.
+  assert.deepEqual(await w.conn.poll(), { status: 'pending', interval: 5 });
+  assert.deepEqual(await w.conn.poll(), { status: 'pending', interval: 5 });
+  assert.equal(w.requests.length, before);
+  assert.notEqual((await w.conn.state()).pending, null);
+  // The run ended: asked, and approved.
+  running = false;
+  assert.deepEqual(await w.conn.poll(), { status: 'connected' });
+});
+
+test("the import API's routes, with the access token; refreshed when it is near its end or refused", async () => {
+  const sent = [];
+  let tokens = 1;
+  const w = await connected({
+    'POST /oauth/token': (r) => {
+      if (r.form.grant_type === 'refresh_token') {
+        sent.push(['refresh', r.form.refresh_token]);
+        tokens += 1;
+        // The second refresh keeps the refresh token (the instance may).
+        return tokens === 3 ? [200, { access_token: 'ilca_3', expires_in: 3600 }] : TOKENS(tokens);
+      }
+      return TOKENS(1);
+    },
+    'POST /api/v1/import/review-batches': (r) => {
+      sent.push(['batch', r.init.headers.authorization, JSON.parse(r.init.body)]);
+      return r.init.headers.authorization === 'Bearer ilca_stale' ? [401, { error: 'unauthorized' }] : [200, { summary: {}, results: [], balances: { kept: 0, results: [] } }];
+    },
+    'POST /api/v1/import/grants': (r) => {
+      sent.push(['grants', JSON.parse(r.init.body)]);
+      return [200, { grants_added: 1 }];
+    },
+    'POST /api/v1/import/receipts': (r) => {
+      sent.push(['receipts', r.init.body, r.init.headers['content-type']]);
+      return [200, { added: 1 }];
+    },
+  });
+  assert.deepEqual(await w.conn.reviewBatch({ records: [] }), { summary: {}, results: [], balances: { kept: 0, results: [] } });
+  assert.deepEqual(sent.at(-1), ['batch', 'Bearer ilca_1', { records: [] }]);
+  assert.deepEqual(await w.conn.grants([{ grant_id: 'G' }]), { grants_added: 1 });
+  assert.deepEqual(sent.at(-1), ['grants', { rows: [{ grant_id: 'G' }] }]);
+  assert.deepEqual(await w.conn.receipts('{"format":"ilconto.receipts"}'), { added: 1 });
+  assert.deepEqual(sent.at(-1), ['receipts', '{"format":"ilconto.receipts"}', 'application/json']);
+  const request = w.requests.at(-1);
+  assert.deepEqual({ credentials: request.init.credentials, redirect: request.init.redirect, url: request.url }, { credentials: 'omit', redirect: 'error', url: `${BASE}/api/v1/import/receipts` });
+  // Near its end: refreshed first, and the new refresh token kept.
+  w.tick(3_600_000 - server.EARLY_MS + 1);
+  await w.conn.reviewBatch({ records: [] });
+  assert.deepEqual(sent.slice(-2).map((s) => s.slice(0, 2)), [['refresh', 'ilcr_1'], ['batch', 'Bearer ilca_2']]);
+  // Refused by the instance: refreshed once and sent again; a refresh without a new refresh token keeps the old one.
+  w.env.local.kept[server.KEY].access_token = 'ilca_stale';
+  await w.conn.reviewBatch({ records: [] });
+  assert.deepEqual(sent.slice(-3).map((s) => s.slice(0, 2)), [['batch', 'Bearer ilca_stale'], ['refresh', 'ilcr_2'], ['batch', 'Bearer ilca_3']]);
+  assert.equal(w.env.local.kept[server.KEY].refresh_token, 'ilcr_2');
+});
+
+test('signed out by the instance: the connection is forgotten and the person is told to connect again', async () => {
+  // The refresh token no longer works.
+  const gone = await connected({ 'POST /oauth/token': (r) => (r.form.grant_type === 'refresh_token' ? [400, { error: 'invalid_grant' }] : TOKENS(1)) });
+  gone.tick(3_600_000);
+  await assert.rejects(gone.conn.grants([]), (e) => e.code === 'signed_out');
+  assert.equal((await gone.conn.state()).connected, false);
+  await assert.rejects(gone.conn.grants([]), (e) => e.code === 'not_connected');
+  // The instance is down while refreshing.
+  const down = await connected({ 'POST /oauth/token': (r) => (r.form.grant_type === 'refresh_token' ? [503, { message: 'starting' }] : TOKENS(1)) });
+  down.tick(3_600_000);
+  await assert.rejects(down.conn.grants([]), /Il Conto answered 503: starting/);
+  assert.equal((await down.conn.state()).connected, true);
+  // A fresh token still refused.
+  const refused = await connected({ 'POST /api/v1/import/grants': () => [401, { error: 'unauthorized' }] });
+  await assert.rejects(refused.conn.grants([]), (e) => e.code === 'signed_out');
+  assert.equal((await refused.conn.state()).connected, false);
+});
+
+test("the import API's refusals, plainly", async () => {
+  const w = await connected({
+    'POST /api/v1/import/review-batches': () => [403, { error: 'forbidden', code: 'unreviewed_source', message: 'refused' }],
+    'POST /api/v1/import/grants': () => [400, { error: 'invalid', code: 'too_many', message: 'more than 5,000 rows' }],
+    'POST /api/v1/import/receipts': () => [500, undefined],
+  });
+  await assert.rejects(w.conn.reviewBatch({}), (e) => e.code === 'unreviewed_source' && /refuses data from adapters nobody reviewed/.test(e.message));
+  await assert.rejects(w.conn.grants([]), (e) => e.code === 'too_many' && e.message === 'Il Conto answered 400: more than 5,000 rows');
+  await assert.rejects(w.conn.receipts('{}'), (e) => e.code === 'failed' && e.message === 'Il Conto answered 500');
+  // The person took the extension's permission for the instance back.
+  w.env.permitted = async () => false;
+  await assert.rejects(w.conn.grants([]), (e) => e.code === 'permission_missing');
+});
+
+test('disconnect: the refresh token revoked at the instance, both forgotten', async () => {
+  const w = await connected({ 'POST /oauth/revoke': () => [200, {}] });
+  await w.conn.disconnect();
+  assert.deepEqual(w.requests.at(-1).form, { token: 'ilcr_1', token_type_hint: 'refresh_token', client_id: 'ilconto-extension' });
+  assert.equal((await w.conn.state()).connected, false);
+  // Nothing to forget; an instance that doesn't answer, or that the extension may no longer reach.
+  await w.conn.disconnect();
+  const down = await connected();
+  down.env.fetch = async () => { throw new Error('down'); };
+  await down.conn.disconnect();
+  assert.equal((await down.conn.state()).connected, false);
+  const taken = await connected();
+  taken.env.permitted = async () => false;
+  const before = taken.requests.length;
+  await taken.conn.disconnect();
+  assert.equal(taken.requests.length, before);
+  // Cancelling a sign-in waiting for approval.
+  const waiting = world({ 'POST /oauth/device_authorization': DEVICE });
+  await waiting.conn.connect(BASE);
+  await waiting.conn.disconnect();
+  assert.equal((await waiting.conn.state()).pending, null);
+});

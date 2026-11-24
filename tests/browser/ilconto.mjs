@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The Il Conto the export tests send to, on this computer (loopback only):
+// - `fakeIlConto()`: a small stand-in speaking Il Conto's device grant and
+//   import API as Il Conto's OpenAPI document has them, which records every
+//   request (so a test sees exactly what the extension sent, and that no
+//   cookie went with it);
+// - `realIlConto(bin)`: Il Conto's own release binary (ILCONTO_BIN), on a
+//   fresh data directory (SQLite), set up through its first-run API, the
+//   way Il Conto's own end-to-end tests start it (web/e2e/support/server.ts).
+// Both answer { url, approve(userCode), close() }; synthetic data only.
+
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+
+const read = (req) => new Promise((resolve) => {
+  const chunks = [];
+  req.on('data', (c) => chunks.push(c));
+  req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+});
+
+/** The stand-in: device grant, token refresh and revocation, review batches, grants, receipts. */
+export async function fakeIlConto() {
+  const requests = [];
+  const devices = new Map();
+  const tokens = { access: new Set(), refresh: new Set() };
+  let n = 0;
+  let base = '';
+  const json = (res, status, body) => {
+    res.writeHead(status, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(body));
+  };
+  const issue = () => {
+    n += 1;
+    const pair = { access_token: `ilca_fake${n}`, refresh_token: `ilcr_fake${n}`, token_type: 'Bearer', expires_in: 3600, scope: 'import:write' };
+    tokens.access.add(pair.access_token);
+    tokens.refresh.add(pair.refresh_token);
+    return pair;
+  };
+  const server = http.createServer(async (req, res) => {
+    const body = await read(req);
+    const url = new URL(req.url, base);
+    const form = req.headers['content-type'] === 'application/x-www-form-urlencoded' ? Object.fromEntries(new URLSearchParams(body)) : null;
+    const entry = { method: req.method, path: url.pathname, headers: req.headers, body, form };
+    requests.push(entry);
+    if (req.method === 'POST' && url.pathname === '/oauth/device_authorization') {
+      if (form.client_id !== 'ilconto-extension' || form.scope !== 'import:write') return json(res, 400, { error: 'invalid_request' });
+      const device = { device_code: `dc-${devices.size + 1}`, user_code: `BCDF-GH${devices.size + 10}`, approved: false };
+      devices.set(device.device_code, device);
+      // Its pages at the address it was asked at (127.0.0.1, or [::1] through the proxy).
+      const at = `http://${req.headers.host}`;
+      return json(res, 200, {
+        device_code: device.device_code, user_code: device.user_code, verification_uri: `${at}/oauth/device`,
+        verification_uri_complete: `${at}/oauth/device?user_code=${device.user_code}`, expires_in: 600, interval: 1,
+      });
+    }
+    if (req.method === 'GET' && url.pathname === '/oauth/device') {
+      res.writeHead(200, { 'content-type': 'text/html' });
+      return res.end('<!doctype html><title>Approve a device</title>');
+    }
+    if (req.method === 'POST' && url.pathname === '/oauth/token') {
+      if (form.grant_type === 'urn:ietf:params:oauth:grant-type:device_code') {
+        const device = devices.get(form.device_code);
+        if (!device) return json(res, 400, { error: 'invalid_grant' });
+        if (!device.approved) return json(res, 400, { error: 'authorization_pending' });
+        devices.delete(form.device_code);
+        return json(res, 200, issue());
+      }
+      if (form.grant_type === 'refresh_token' && tokens.refresh.delete(form.refresh_token)) return json(res, 200, issue());
+      return json(res, 400, { error: 'invalid_grant' });
+    }
+    if (req.method === 'POST' && url.pathname === '/oauth/revoke') {
+      tokens.refresh.delete(form.token);
+      return json(res, 200, {});
+    }
+    if (url.pathname.startsWith('/api/v1/import/')) {
+      const bearer = (req.headers.authorization || '').replace(/^Bearer /, '');
+      if (!tokens.access.has(bearer)) return json(res, 401, { error: 'unauthorized', message: 'sign in' });
+      const value = JSON.parse(body);
+      entry.json = value;
+      if (url.pathname === '/api/v1/import/review-batches') {
+        const held = value.records.length;
+        return json(res, 200, {
+          accepted: false,
+          summary: { inserted: 0, duplicates: 0, attached: 0, replaced: 0, held, invalid: 0, forbidden: 0, review: 0 },
+          results: value.records.map((_, index) => ({ index, status: 'held' })),
+          balances: { kept: value.balances.length, results: value.balances.map((_, index) => ({ index, status: 'kept' })) },
+          review_run_id: null,
+          run_id: null,
+        });
+      }
+      if (url.pathname === '/api/v1/import/grants') {
+        return json(res, 200, { grants_added: new Set(value.rows.map((r) => r.grant_id)).size, grants_updated: 0, tranches_added: value.rows.length, tranches_updated: 0, tranches_unchanged: 0, tranches_missing: 0, invalid: 0, issues: [], unmapped_accounts: 0 });
+      }
+      if (url.pathname === '/api/v1/import/receipts') {
+        return json(res, 200, { source: value.source, added: value.receipts.length, updated: 0, unchanged: 0, edited_here: 0, not_yours: 0, receipts: [] });
+      }
+    }
+    return json(res, 404, { error: 'not_found' });
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  base = `http://127.0.0.1:${server.address().port}`;
+  return {
+    url: base,
+    port: server.address().port,
+    requests,
+    async approve(userCode) {
+      const device = [...devices.values()].find((d) => d.user_code === userCode);
+      if (!device) throw new Error(`no device waits with ${userCode}`);
+      device.approved = true;
+    },
+    /** What the extension sent to `path`, parsed. */
+    sent: (p) => requests.filter((r) => r.path === p && r.json !== undefined).map((r) => r.json),
+    close: () => new Promise((resolve) => {
+      server.closeAllConnections();
+      server.close(resolve);
+    }),
+  };
+}
+
+async function freePort() {
+  const probe = net.createServer();
+  probe.listen(0, '127.0.0.1');
+  await once(probe, 'listening');
+  const { port } = probe.address();
+  probe.close();
+  await once(probe, 'close');
+  return port;
+}
+
+/** The synthetic first user, as Il Conto's end-to-end tests make it. */
+const USER = { email: 'ann@example.com', display_name: 'Ann Example', household_name: 'Example household', password: 'correct horse battery staple' };
+const CSRF = { 'x-requested-with': 'ilconto' };
+
+/** Il Conto's release binary on a fresh data directory, with its first user signed in (`api`). */
+export async function realIlConto(bin) {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ilconto-ext-e2e-data-'));
+  const port = await freePort();
+  const base = `http://127.0.0.1:${port}`;
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('ILCONTO_')));
+  Object.assign(env, {
+    ILCONTO_DATA_DIR: dataDir,
+    ILCONTO_LISTEN_ADDR: `127.0.0.1:${port}`,
+    ILCONTO_PUBLIC_URL: base,
+    ILCONTO_LOG_LEVEL: 'warn',
+    // No test reaches a real market data provider or the ECB.
+    ILCONTO_MARKET_DATA__ENABLED: 'false',
+    ILCONTO_FX_FEED_MIRROR: 'http://127.0.0.1:9/',
+  });
+  const child = spawn(bin, ['serve'], { env, stdio: ['ignore', 'ignore', 'pipe'] });
+  let log = '';
+  child.stderr.on('data', (c) => { log += c; });
+  const deadline = Date.now() + 60_000;
+  for (;;) {
+    if (child.exitCode !== null) throw new Error(`ilconto exited with ${child.exitCode}: ${log.slice(-2000)}`);
+    try {
+      if ((await fetch(`${base}/health/ready`)).ok) break;
+    } catch {
+      // Not serving yet.
+    }
+    if (Date.now() > deadline) throw new Error(`ilconto did not become ready: ${log.slice(-2000)}`);
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  const setup = await fetch(`${base}/api/v1/setup`, { method: 'POST', headers: { ...CSRF, 'content-type': 'application/json' }, body: JSON.stringify(USER) });
+  if (setup.status !== 201) throw new Error(`first-run setup failed: HTTP ${setup.status}`);
+  const cookie = setup.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+  /** The first user's request, with their session. */
+  async function api(method, p, body) {
+    const response = await fetch(`${base}${p}`, {
+      method,
+      headers: { ...CSRF, cookie, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await response.text();
+    return { status: response.status, body: text ? JSON.parse(text) : null };
+  }
+  return {
+    url: base,
+    port,
+    api,
+    async approve(userCode) {
+      const decided = await api('POST', '/api/v1/oauth/device/decision', { user_code: userCode, approve: true });
+      if (decided.status !== 204) throw new Error(`the device wasn't approved: HTTP ${decided.status} ${JSON.stringify(decided.body)}`);
+    },
+    async close() {
+      child.kill();
+      if (child.exitCode === null) await once(child, 'exit');
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    },
+  };
+}

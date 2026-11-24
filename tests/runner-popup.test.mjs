@@ -24,7 +24,7 @@ function dom(ids) {
   const byId = Object.fromEntries(ids.map((id) => [id, make()]));
   return { byId, doc: { getElementById: (id) => byId[id], createElement: make } };
 }
-const IDS = ['be-pause-state', 'be-pause-choose', 'be-until', 'be-pause-site', 'be-pause-all', 'be-resume', 'be-notice', 'be-notice-text', 'be-notice-hosts', 'be-notice-seen', 'be-open-panel', 'be-popup-status'];
+const IDS = ['be-pause-state', 'be-pause-choose', 'be-until', 'be-pause-site', 'be-pause-all', 'be-resume', 'be-notice', 'be-notice-text', 'be-notice-hosts', 'be-notice-seen', 'be-open-panel', 'be-open-export', 'be-popup-status'];
 
 const SITE = { label: 'Example Bank', domains: ['bank.example'] };
 const NOTICE = {
@@ -40,6 +40,7 @@ function fakeApi(over = {}) {
     sent,
     set state(v) { state = v; },
     runtime: {
+      getURL: (f) => `chrome-extension://ext/${f}`,
       sendMessage: async (m) => {
         sent.push(m);
         if (m.action === 'pause-state') return { ok: true, value: state };
@@ -61,7 +62,7 @@ function fakeApi(over = {}) {
     },
     sidePanel: { open: async (d) => sent.push(['sidePanel', d]) },
     sidebarAction: { open: async () => sent.push(['sidebar']) },
-    tabs: { query: async () => [{ id: 7, windowId: 3 }] },
+    tabs: { query: async () => [{ id: 7, windowId: 3 }], create: async (d) => sent.push(['tab', d]) },
     ...over,
   };
   return api;
@@ -137,6 +138,14 @@ test('the panel: Chrome\'s side panel for the window, Firefox\'s sidebar', async
     await byId['be-open-panel'].click();
     assert.deepEqual(api.sent.at(-1), firefox ? ['sidebar'] : ['sidePanel', { windowId: 3 }]);
   }
+});
+
+test('the export page opens in a tab of its own', async () => {
+  const { byId, doc } = dom(IDS);
+  const api = fakeApi();
+  await popup.createPopup(doc, api, false).show({ id: 7, windowId: 3 });
+  await byId['be-open-export'].click();
+  assert.deepEqual(api.sent.at(-1), ['tab', { url: 'chrome-extension://ext/runner/export.html' }]);
 });
 
 test('in its page the file shows the active tab, and tells Firefox from Chrome', async () => {

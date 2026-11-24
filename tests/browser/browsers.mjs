@@ -9,6 +9,7 @@
 //   const tab = await browser.open('https://bank.example/accounts');
 //   await browser.evaluate(tab, 'document.title');   // the page's own world
 //   await browser.send({ ilcontoTest: 'run', ... }); // the test driver
+//   await browser.click(tab, '#id');               // a person's click (trusted input)
 //   await browser.close();
 
 import { spawn } from 'node:child_process';
@@ -62,6 +63,7 @@ async function chromium({ extension, proxyPort }) {
       return page;
     },
     navigate: (page, url) => page.goto(url),
+    click: (page, selector) => page.click(selector),
     reload: (page) => page.reload(),
     evaluate: (page, expression) => page.evaluate(expression),
     closeTab: (page) => page.close(),
@@ -87,7 +89,7 @@ async function chromium({ extension, proxyPort }) {
 }
 
 /** A WebDriver BiDi session with Firefox (no driver binary: Firefox speaks BiDi itself). */
-async function firefox({ extension, proxyPort }) {
+async function firefox({ extension, proxyPort, prefs: extra = {} }) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ilconto-ext-firefox-'));
   const prefs = {
     'network.proxy.type': 1,
@@ -108,6 +110,7 @@ async function firefox({ extension, proxyPort }) {
     'network.captive-portal-service.enabled': false,
     'network.connectivity-service.enabled': false,
     'browser.newtabpage.enabled': false,
+    ...extra,
   };
   fs.writeFileSync(path.join(profile, 'user.js'), Object.entries(prefs).map(([k, v]) => `user_pref(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join('\n'));
   const proc = spawn(process.env.FIREFOX || 'firefox', ['--headless', '--no-remote', '--profile', profile, '--remote-debugging-port', '0'], {
@@ -175,6 +178,17 @@ async function firefox({ extension, proxyPort }) {
       throw new Error(`${file} didn't open`);
     },
     allowUserScripts: async () => {},
+    /** A person's click on `selector`: the pointer's input, as a user's (handling user input). */
+    async click(context, selector) {
+      const found = await bidi('script.evaluate', { expression: `document.querySelector(${JSON.stringify(selector)})`, target: { context }, awaitPromise: false, resultOwnership: 'root' });
+      if (found.type === 'exception' || found.result.type !== 'node') throw new Error(`no ${selector} to click`);
+      const element = { sharedId: found.result.sharedId };
+      await bidi('input.performActions', {
+        context,
+        actions: [{ type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' }, actions: [{ type: 'pointerMove', x: 0, y: 0, origin: { type: 'element', element } }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }] }],
+      });
+      await bidi('input.releaseActions', { context });
+    },
     open,
     navigate,
     reload: (context) => bidi('browsingContext.reload', { context, wait: 'complete' }),

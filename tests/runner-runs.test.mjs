@@ -60,7 +60,7 @@ function fakes(over = {}) {
         };
       },
     },
-    capture: { start: (e, c, tabId) => { calls.push(['capture', tabId]); return { captured: (name, hosts) => `Bearer for ${name} on ${hosts.join()}`, stop: log('uncapture') }; } },
+    capture: { start: (e, c, tabId) => { calls.push(['capture', tabId]); return { captured: async (name, hosts) => `Bearer for ${name} on ${hosts.join()}`, stop: log('uncapture') }; } },
     guardEnv: {},
     captureEnv: {},
     bundled: async () => ({
