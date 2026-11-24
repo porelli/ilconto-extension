@@ -46,15 +46,26 @@ for (const name of BROWSERS) {
       }
       return got;
     };
-    /** A page of `url`, and whether a content script went into it. */
-    async function visit(url) {
+    const mark = (tab) => world.browser.evaluate(tab, 'document.documentElement.dataset.ilcontoInjected || null');
+    /**
+     * A page of `url`, and whether a content script went into it: waited
+     * for where one is expected (`want`), a while where none is.
+     */
+    async function visit(url, want = true) {
       const tab = await world.browser.open(url);
-      await wait(300);
-      const marked = await world.browser.evaluate(tab, 'document.documentElement.dataset.ilcontoInjected || null');
+      let marked = await mark(tab);
+      for (let i = 0; want && marked === null && i < 50; i += 1) {
+        await wait(100);
+        marked = await mark(tab);
+      }
+      if (!want) {
+        await wait(500);
+        marked = await mark(tab);
+      }
       return { tab, marked, id: (await tabOf(url)).id };
     }
-    const injected = async (url) => {
-      const page = await visit(url);
+    const injected = async (url, want) => {
+      const page = await visit(url, want);
       await world.browser.closeTab(page.tab);
       return page.marked !== null;
     };
@@ -62,7 +73,7 @@ for (const name of BROWSERS) {
 
     test('the examples\' sites get the content script when nothing is paused', async () => {
       assert.equal(await send({ ilcontoTest: 'ready' }), true);
-      for (const host of MARKED) assert.equal(await injected(`https://${host}/`), true, host);
+      for (const host of MARKED) assert.equal(await injected(`https://${host}/`, true), true, host);
     });
 
     test('a paused site gets nothing of the extension, and Resume gives it back', async () => {
@@ -80,14 +91,14 @@ for (const name of BROWSERS) {
       } finally {
         await world.browser.closeTab(page.tab);
       }
-      assert.equal(await injected(URL_), false, 'paused: no content script');
-      assert.equal(await injected('https://broker.example/'), true, 'another site is not paused');
+      assert.equal(await injected(URL_, false), false, 'paused: no content script');
+      assert.equal(await injected('https://broker.example/', true), true, 'another site is not paused');
       if (name === 'chromium') {
         const registered = await send({ ilcontoTest: 'registered' });
         assert.ok(registered.every((r) => r.excludeMatches.includes('https://bank.example/*')));
       }
       // No run starts there; no rule applies; the page's requests pass untouched.
-      const paused = await visit(URL_);
+      const paused = await visit(URL_, false);
       try {
         const refused = await world.browser.send({ ilcontoTest: 'run', tabId: paused.id, adapter: { kind: 'bundled', id: 'example.example-bank' } });
         assert.equal(refused.ok, false);
@@ -103,7 +114,7 @@ for (const name of BROWSERS) {
         await world.browser.closeTab(paused.tab);
       }
       // Resumed: the content script, and the runs with their guard.
-      assert.equal(await injected(URL_), true);
+      assert.equal(await injected(URL_, true), true);
       const ex = example('example-bank');
       try {
         const report = await runOn(world, { site: ex.site, url: ex.setup.page.url, setup: ex.setup.page, adapter: { kind: 'bundled', id: 'example.example-bank' }, since: ex.setup.since });
@@ -166,7 +177,7 @@ for (const name of BROWSERS) {
       const page = await visit(URL_);
       try {
         await act({ action: 'pause', scope: 'everywhere', until: 'resume' });
-        for (const host of MARKED) assert.equal(await injected(`https://${host}/`), false, host);
+        for (const host of MARKED) assert.equal(await injected(`https://${host}/`, false), false, host);
         for (const which of ['example-bank', 'example-broker', 'example-store']) {
           const ex = example(which);
           const report = await send({ ilcontoTest: 'run', url: ex.setup.page.url, adapter: { kind: 'bundled', id: `example.${which}` }, trigger: 'scheduled' });
@@ -180,7 +191,7 @@ for (const name of BROWSERS) {
       } finally {
         await world.browser.closeTab(page.tab);
       }
-      for (const host of MARKED) assert.equal(await injected(`https://${host}/`), true, host);
+      for (const host of MARKED) assert.equal(await injected(`https://${host}/`, true), true, host);
     });
 
     test('the toolbar popup pauses this site and says so, with Resume', async () => {

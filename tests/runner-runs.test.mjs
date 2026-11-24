@@ -100,6 +100,11 @@ function fakes(over = {}) {
     },
     nonce: () => 'nonce',
     ms: () => 1000,
+    slept: [],
+    sleep: async (ms) => {
+      env.slept.push(ms);
+      if (env.onSleep) env.onSleep();
+    },
     sha256: async () => 'f'.repeat(64),
     setTimeout: (fn) => { timers.push(fn); return timers.length; },
     clearTimeout: () => {},
@@ -545,7 +550,9 @@ test("the adapter's own request the guard blocked fails the run; one that failed
   const { say, report, replies } = await started(world, { adapter: { kind: 'bundled', id: 'test.bank' } });
   await say({ id: 1, op: 'fetch', request: { method: 'GET', url: 'https://bank.example/a', headers: {}, body: null } });
   assert.deepEqual(replies()[0].error, { code: 'page', message: 'Failed to fetch' });
-  world.env.blocked.push({ host: 'evil.example', method: 'GET', at: 't', tabId: OWN, ms: 1000 });
+  assert.equal(world.env.slept.length, runs.BLOCK_WAIT_MS / 50, 'it waited for the guard to say');
+  // The guard says so a little after the page did.
+  world.env.onSleep = () => world.env.blocked.push({ host: 'evil.example', method: 'GET', at: 't', tabId: OWN, ms: 1000 });
   await say({ id: 2, op: 'download', request: { method: 'GET', url: 'https://bank.example/s.pdf', headers: {}, body: null } });
   assert.equal(replies()[1].error.code, 'request_blocked');
   assert.match(replies()[1].error.message, /blocked the request to bank\.example/);

@@ -43,6 +43,11 @@
   const RUN_MS = 10 * 60_000;
   /** The most a run's files may hold together. */
   const FILES_BYTES = 64 * 1024 * 1024;
+  /**
+   * How long a failed request of the adapter's waits for the guard to say it
+   * blocked it: the browser tells the extension a little after the page.
+   */
+  const BLOCK_WAIT_MS = 1000;
   /** The recipe runner, wrapped as bundled adapters are (scripts/build-adapters.mjs). */
   const RECIPE_FILE = 'runner/adapters/recipe-runner.js';
 
@@ -162,10 +167,13 @@
       try {
         return await agent(run, op, { request });
       } catch (error) {
-        if (run.guard.blockedIn(run.tabId, since)) {
-          throw new Refusal('request_blocked', `the guard blocked the request to ${new URL(request.url).hostname} (a redirect to a host the manifest doesn't declare)`);
+        let waited = 0;
+        while (!run.guard.blockedIn(run.tabId, since)) {
+          if (waited >= BLOCK_WAIT_MS) throw error;
+          await env.sleep(50);
+          waited += 50;
         }
-        throw error;
+        throw new Refusal('request_blocked', `the guard blocked the request to ${new URL(request.url).hostname} (a redirect to a host the manifest doesn't declare)`);
       }
     }
 
@@ -554,5 +562,5 @@
     };
   }
 
-  return { RUN_MS, FILES_BYTES, RECIPE_FILE, SKIPPED, Refusal, Ended, failedRun, noticeOf, bodyOf, createRunner };
+  return { RUN_MS, FILES_BYTES, BLOCK_WAIT_MS, RECIPE_FILE, SKIPPED, Refusal, Ended, failedRun, noticeOf, bodyOf, createRunner };
 });

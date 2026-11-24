@@ -390,6 +390,8 @@ test("the run's own tab: a copy of the person's, or a new one at a page, guarded
     await env.scripts();
     assert.equal(api.calls.filter((c) => c[0] === 'fetch' && c[1].endsWith('content/scripts.json')).length, 1);
     assert.equal(typeof env.ms(), 'number');
+    root.setTimeout = setTimeout;
+    await env.sleep(1);
   }
 });
 

@@ -130,7 +130,7 @@ const TYPES = { declarativeNetRequest: { ResourceType: { MAIN_FRAME: 'main_frame
 test("the guard goes on before the run's tab, then on it, and off: DNR in both, webRequest's checks in Firefox", async () => {
   for (const firefox of [false, true]) {
     const api = { declarativeNetRequest: { ...dnr(), ...TYPES.declarativeNetRequest }, webRequest: webRequest() };
-    const g = await guard.install({ api, runtime, firefox, extension: 'e', first: 5000 }, MANIFEST, [1, 2]);
+    const g = await guard.install({ api, runtime, firefox, extension: 'e', first: 5000, sleep: async () => {} }, MANIFEST, [1, 2]);
     assert.equal(api.declarativeNetRequest.session.size, 10);
     assert.ok([...api.declarativeNetRequest.session.values()].every((r) => r.condition.resourceTypes[0] === 'main_frame'));
     await g.addTab(7);
@@ -166,8 +166,11 @@ test("the guard goes on before the run's tab, then on it, and off: DNR in both, 
     assert.equal(g.blockedIn(7, Date.parse('2026-11-24T10:00:00Z')), true);
     assert.equal(g.blockedIn(7, Date.parse('2026-11-24T10:00:01Z')), false);
     assert.equal(g.blockedIn(8, 0), false);
-    await g.remove();
+    // The rules go at once; it still hears, for a moment, what it blocked.
+    const removed = g.remove();
+    await Promise.resolve();
     assert.equal(api.declarativeNetRequest.session.size, 0);
+    await removed;
     assert.equal(api.webRequest.onBeforeRequest.listeners.length, 0);
     assert.equal(api.webRequest.onErrorOccurred.listeners.length, 0);
   }
@@ -175,7 +178,7 @@ test("the guard goes on before the run's tab, then on it, and off: DNR in both, 
 
 test('a run keeps so many blocked requests for its notice, no more', async () => {
   const api = { declarativeNetRequest: dnr(), webRequest: webRequest() };
-  const g = await guard.install({ api, runtime, firefox: false, extension: 'e', first: 0 }, MANIFEST, []);
+  const g = await guard.install({ api, runtime, firefox: false, extension: 'e', first: 0, sleep: async () => {} }, MANIFEST, []);
   await g.addTab(3);
   for (let i = 0; i <= guard.RECORDS; i += 1) {
     api.webRequest.onErrorOccurred.fire({ requestId: String(i), error: 'net::ERR_BLOCKED_BY_CLIENT', method: 'GET', url: `https://h${i}.example/`, timeStamp: 0, tabId: 3 });

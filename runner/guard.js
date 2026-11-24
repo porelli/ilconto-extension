@@ -51,6 +51,11 @@
   const BLOCKED_ERRORS = ['net::ERR_BLOCKED_BY_CLIENT', 'NS_ERROR_ABORT'];
   /** The most blocked requests a run keeps for its notice. */
   const RECORDS = 200;
+  /**
+   * How long the guard still listens after its run ended, for what it
+   * blocked: the browser tells the extension a little after the page.
+   */
+  const SETTLE_MS = 250;
   /** The resource types every browser has (the rest come from its own list). */
   const RESOURCE_TYPES = ['main_frame', 'sub_frame', 'stylesheet', 'script', 'image', 'font', 'object', 'xmlhttprequest', 'ping', 'csp_report', 'media', 'websocket', 'other'];
 
@@ -233,7 +238,7 @@
    * person's) is held to the manifest at once. Answers the guard:
    * `addTab(tabId)` adds the run's tab, `blocked()` what it blocked (and
    * `blockedIn(tabId, since)`), `remove()` takes it all off.
-   * `env` is { api, runtime, firefox, extension, first, now }.
+   * `env` is { api, runtime, firefox, extension, first, sleep(ms) }.
    */
   async function install(env, manifest, excludedTabIds) {
     const { api, runtime, firefox, extension, first } = env;
@@ -291,8 +296,9 @@
       /** Whether anything in tab `tabId` was blocked at or after `since` (ms). */
       blockedIn: (tabId, since) => records.some((r) => r.tabId === tabId && Date.parse(r.at) >= since),
       async remove() {
-        for (const [event, fn] of listeners) event.removeListener(fn);
         await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: ids });
+        await env.sleep(SETTLE_MS);
+        for (const [event, fn] of listeners) event.removeListener(fn);
       },
     };
   }
@@ -305,7 +311,7 @@
   }
 
   return {
-    FIRST_ID, RUN_IDS, READS, RESOURCE_TYPES, BLOCKED_ERRORS, RECORDS, OVERRIDE_PARAMETER, QUERY_WRITE,
+    FIRST_ID, RUN_IDS, READS, RESOURCE_TYPES, BLOCKED_ERRORS, RECORDS, SETTLE_MS, OVERRIDE_PARAMETER, QUERY_WRITE,
     resourceTypes, hostPattern, readFilter, hostFilter, writeFilter, domains, under, scopeRules, rules, tabRules,
     bodyText, verdict, overrides, initiatorHost, isWrite, install, clear,
   };

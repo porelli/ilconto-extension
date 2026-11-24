@@ -195,7 +195,8 @@ Two requirements the user added to X-2 on 2026-11-24, in their words:
    others (no method there). **A blocked write** (anything but a read to a declared host, a
    method override, a mutation) **fails the run** (`write_blocked`), and so does **a request
    of the adapter's own** (`ctx.fetch`, a download) the guard blocked, a redirect off its hosts
-   (`request_blocked`); requests to other hosts in a read-only run (the page's trackers) are
+   (`request_blocked`: a failed request waits up to a second for the browser's block event,
+   which comes a little after the page's error); requests to other hosts in a read-only run (the page's trackers) are
    listed only.
 11. **What the network layer never sees is off during a run** (`runner/privacy.js`): WebRTC
    (Chrome `privacy.network.webRTCIPHandlingPolicy` `disable_non_proxied_udp`: no UDP that

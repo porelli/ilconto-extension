@@ -180,6 +180,10 @@
       return ran.result === undefined ? null : ran.result;
     }
 
+    const sleep = (ms) => new Promise((resolve) => {
+      root.setTimeout(resolve, ms);
+    });
+
     return Object.assign(env, {
       api,
       mv3,
@@ -188,7 +192,7 @@
       recipes: root.IlContoRecipeAdapter,
       guard: root.IlContoGuard,
       capture: root.IlContoCapture,
-      guardEnv: { api, runtime: root.IlContoAdapterRuntime, firefox, extension },
+      guardEnv: { api, runtime: root.IlContoAdapterRuntime, firefox, extension, sleep },
       captureEnv: { api, mv3 },
       async bundled() {
         if (registry === null) {
@@ -221,6 +225,7 @@
       userScripts: () => root.IlContoCommunity.userScripts(api, firefox),
       now: () => new Date().toISOString(),
       ms: () => Date.now(),
+      sleep,
       nonce: () => root.crypto.randomUUID(),
       sha256: async (bytes) => hex(await root.crypto.subtle.digest('SHA-256', bytes)),
       setTimeout: (fn, ms) => root.setTimeout(fn, ms),
