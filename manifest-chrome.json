@@ -11,7 +11,8 @@
     "webRequest",
     "scripting",
     "offscreen",
-    "declarativeNetRequest"
+    "declarativeNetRequest",
+    "userScripts"
   ],
   "host_permissions": [
     "https://my.wealthsimple.com/*",

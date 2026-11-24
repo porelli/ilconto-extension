@@ -31,6 +31,7 @@ if (typeof IlContoAdapterRuntime === 'undefined' && typeof importScripts === 'fu
     '/vendor/ilconto/recipe-adapter.js',
     '/runner/guard.js',
     '/runner/capture.js',
+    '/runner/community.js',
     '/runner/runs.js',
     '/runner/background.js',
   );

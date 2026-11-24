@@ -20,8 +20,12 @@
           return globalThis.IlContoRunner.runner.start({ tabId: message.tabId, adapter: message.adapter, since: message.since, clock: message.clock });
         case 'rules':
           return api.declarativeNetRequest.getSessionRules();
-        case 'eval-background':
-          return null;
+        case 'open-page':
+          return (await api.tabs.create({ url: api.runtime.getURL(message.path) })).id;
+        case 'install':
+          return globalThis.IlContoRunner.env.community.install(message.manifest, message.source, await globalThis.IlContoRunner.env.bundled());
+        case 'user-scripts':
+          return globalThis.IlContoRunner.env.userScripts();
         default:
           throw new Error(`no test command ${message.ilcontoTest}`);
       }

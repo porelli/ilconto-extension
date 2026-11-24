@@ -66,6 +66,19 @@ async function chromium({ extension, proxyPort }) {
     evaluate: (page, expression) => page.evaluate(expression),
     closeTab: (page) => page.close(),
     send: (message) => driver.evaluate((m) => window.__send(m), message),
+    /** An extension page in a tab of its own. */
+    async page(file) {
+      const page = await context.newPage();
+      await page.goto(`chrome-extension://${id}/${file}`);
+      return page;
+    },
+    /** Switches on Allow User Scripts on the extension's details page, as a person does. */
+    async allowUserScripts() {
+      const page = await context.newPage();
+      await page.goto(`chrome://extensions/?id=${id}`);
+      await page.locator('#allow-user-scripts').click();
+      await page.close();
+    },
     async close() {
       await context.close();
       fs.rmSync(profile, { recursive: true, force: true });
@@ -147,14 +160,27 @@ async function firefox({ extension, proxyPort }) {
   };
   const driver = await open(DRIVER);
   await evaluate(driver, `${SEND}; 1`);
+  const send = (message) => evaluate(driver, `window.__send(${JSON.stringify(message)}).then((a) => JSON.stringify(a))`).then((t) => JSON.parse(t));
   return {
     name: 'firefox',
+    /** An extension page, opened by the extension (BiDi navigates no moz-extension URL). */
+    async page(file) {
+      await send({ ilcontoTest: 'open-page', path: file });
+      for (let i = 0; i < 50; i += 1) {
+        const tree = await bidi('browsingContext.getTree', {});
+        const found = tree.contexts.find((c) => c.url.startsWith('moz-extension://') && c.url.endsWith(file));
+        if (found) return found.context;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      throw new Error(`${file} didn't open`);
+    },
+    allowUserScripts: async () => {},
     open,
     navigate,
     reload: (context) => bidi('browsingContext.reload', { context, wait: 'complete' }),
     evaluate: (context, expression) => evaluate(context, typeof expression === 'function' ? `(${expression})()` : expression),
     closeTab: (context) => bidi('browsingContext.close', { context }),
-    send: (message) => evaluate(driver, `window.__send(${JSON.stringify(message)}).then((a) => JSON.stringify(a))`).then((t) => JSON.parse(t)),
+    send,
     async close() {
       try {
         await bidi('browser.close');

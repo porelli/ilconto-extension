@@ -28,17 +28,75 @@
     });
   }
 
+  /**
+   * A local adapter's run (runner/user-world.js): its code runs in the tab's
+   * user-script world, its ctx here, the runtime's. `post` tells the
+   * background; `call` and `end` take the world's messages.
+   */
+  function relay(post, toBase64) {
+    let ctx = null;
+    let settle = null;
+    const ended = new Promise((resolve, reject) => {
+      settle = { resolve, reject };
+    });
+    // JSON has no undefined: an option the code left out comes as null.
+    const given = (value) => (value === null ? undefined : value);
+    const calls = {
+      async fetch(url, init) {
+        const r = await ctx.fetch(url, given(init));
+        return { status: r.status, ok: r.ok, url: r.url, headers: r.headers, body: toBase64(r.bytes()) };
+      },
+      page: (source, ...args) => ctx.page.run(source, ...args),
+      'storage.get': (key) => ctx.storage.get(key),
+      'headers.captured': (...args) => ctx.headers.captured(...args),
+      download: (url, init) => ctx.download(url, given(init)),
+      async output(kind, items) {
+        if (!Object.prototype.hasOwnProperty.call(ctx.output, kind)) throw new Error(`${kind} isn't an output`);
+        await ctx.output[kind](items);
+        return null;
+      },
+      progress: (progress) => ctx.progress(progress),
+      log: (line) => ctx.log(line),
+      status: (...args) => ctx.status(...args),
+      accountFailed: (...args) => ctx.accountFailed(...args),
+    };
+    return {
+      async run(given) {
+        ctx = given;
+        post({ id: 0, op: 'ready' });
+        await ended;
+      },
+      async call(message) {
+        let reply;
+        try {
+          if (!Object.prototype.hasOwnProperty.call(calls, message.method)) throw new Error(`${message.method} isn't on ctx`);
+          const value = await calls[message.method](...message.args);
+          reply = { op: 'called', id: message.id, ok: true, value: value === undefined ? null : value };
+        } catch (error) {
+          reply = { op: 'called', id: message.id, ok: false, error: { name: error.name, code: error.code, message: error.message } };
+        }
+        if (message.id !== 0) post(reply);
+      },
+      end(message) {
+        if (message.error === undefined) settle.resolve();
+        else settle.reject(new Error(String(message.error)));
+      },
+    };
+  }
+
   /** Runs one start message in `root` (the realm's global): answers the result. */
-  async function start(root, message, host) {
+  async function start(root, message, host, relayed) {
     const { IlContoAdapterRuntime: runtime, IlContoScope: scopes, IlContoHost: hosts } = root;
     const { manifest, file, recipe, options = {}, clock } = message;
-    if (!FILE.test(String(file))) return hosts.failedRun(`${String(file)} isn't an adapter file of the extension`);
     let checked;
     try {
       checked = runtime.readManifest(manifest);
     } catch (error) {
       return hosts.failedRun(error.message);
     }
+    const runOptions = options.since === undefined ? {} : { since: options.since };
+    if (message.relay === true) return runtime.runAdapter(checked, relayed.run, host, runOptions);
+    if (!FILE.test(String(file))) return hosts.failedRun(`${String(file)} isn't an adapter file of the extension`);
     const wrapped = [];
     root.__ilcontoAdapterFile = (fn) => {
       wrapped.push(fn);
@@ -62,7 +120,7 @@
     } catch (error) {
       return hosts.failedRun(`adapter.js stopped as it loaded: ${error && error.message}`);
     }
-    return runtime.runAdapter(checked, run, host, options.since === undefined ? {} : { since: options.since });
+    return runtime.runAdapter(checked, run, host, runOptions);
   }
 
   /** Connects the realm in `root` to the background and runs what it sends. */
@@ -71,20 +129,22 @@
     const port = api.runtime.connect({ name: 'ilconto-realm' });
     // Messages travel as JSON text: no object of this (locked) realm crosses
     // into the background's, nor one of the background's into this.
-    const { host, done, answer } = root.IlContoHost.createHost((m) => port.postMessage(JSON.stringify(m)));
+    const post = (m) => port.postMessage(JSON.stringify(m));
+    const { host, done, answer } = root.IlContoHost.createHost(post);
+    const relayed = relay(post, root.IlContoHost.toBase64);
     let started = false;
     port.onMessage.addListener((text) => {
       const message = JSON.parse(text);
-      if (message.op !== 'start') {
-        answer(message);
-        return;
+      if (message.op === 'call') relayed.call(message);
+      else if (message.op === 'end') relayed.end(message);
+      else if (message.op !== 'start') answer(message);
+      else if (!started) {
+        started = true;
+        start(root, message, host, relayed).then(done);
       }
-      if (started) return;
-      started = true;
-      start(root, message, host).then(done);
     });
     return port;
   }
 
-  return { FILE, load, start, connect };
+  return { FILE, load, relay, start, connect };
 });

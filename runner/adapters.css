@@ -1,0 +1,14 @@
+/* Il Conto extension: the adapters page. SPDX-License-Identifier: AGPL-3.0-or-later */
+.be-page { max-width: 720px; margin: 0 auto; }
+.be-row { display: flex; gap: 8px; }
+.be-row .be-action-btn { width: auto; padding: 8px 14px; }
+.be-note { color: var(--text-2, inherit); font-size: 12px; margin: 0 0 10px; }
+#be-us-steps { margin: 0 0 10px 18px; padding: 0; font-size: 13px; }
+.be-adapter-list { list-style: none; margin: 0; padding: 0; }
+.be-adapter { padding: 10px 0; border-top: 1px solid var(--border); }
+.be-adapter:first-child { border-top: 0; }
+.be-adapter-name { font-weight: 650; }
+.be-adapter-meta { font-size: 12px; margin-top: 2px; }
+.be-trust { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: 11px; background: var(--error-bg); color: var(--error); }
+.be-adapter .be-link { margin-top: 4px; }
+#be-add-files { display: block; margin: 0 0 10px; font-size: 12px; }

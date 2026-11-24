@@ -75,7 +75,15 @@
         }
         return { manifest, file: RECIPE_FILE, page: null, recipe: adapter.entry.recipe, kind: 'recipe' };
       }
-      throw new Refusal('adapter_unknown', 'a run names a bundled adapter or a recipe');
+      if (adapter && adapter.kind === 'community') {
+        const kept = await env.community.get(adapter.id);
+        if (kept === undefined) throw new Refusal('adapter_unknown', `no local adapter ${adapter.id}`);
+        if ((await env.userScripts()) !== 'on') {
+          throw new Refusal('user_scripts_off', 'a local adapter runs as a user script: allow user scripts on the adapters page first');
+        }
+        return { manifest: runtime.readManifest(kept.manifest), source: kept.source, page: null, kind: 'community' };
+      }
+      throw new Refusal('adapter_unknown', 'a run names a bundled adapter, a recipe or a local adapter');
     }
 
     async function agent(run, op, fields) {
@@ -113,6 +121,9 @@
       },
       async page(run, m) {
         if (!capabilities(run).page_script) throw new Refusal('capability_missing', 'page code needs the page_script capability');
+        // A local adapter's page code isn't the extension's: Chrome runs it as
+        // a user script in the page's world, past the page's policy.
+        if (run.kind === 'community' && env.runInPage) return env.runInPage(run.tabId, String(m.source), m.args);
         return agent(run, 'page', { source: String(m.source), args: m.args });
       },
       async storage(run, m) {
@@ -160,6 +171,16 @@
         await finish(run, message.result);
         return;
       }
+      // A local adapter's run: the realm holds ctx, the user-script world the code.
+      if (message.op === 'ready' && run.kind === 'community') {
+        run.relayReady = true;
+        beginWorld(run);
+        return;
+      }
+      if (message.op === 'called' && run.worldPort) {
+        run.worldPort.postMessage(JSON.stringify(message));
+        return;
+      }
       const op = Object.prototype.hasOwnProperty.call(OPS, message.op) ? OPS[message.op] : undefined;
       let reply;
       try {
@@ -182,6 +203,7 @@
         : { ...result, outcome: 'failed', reason: run.refusal.code, refusals: [...(result.refusals || []), run.refusal] };
       const steps = [
         () => run.realm && run.realm.close(),
+        () => run.world && run.world.close(),
         () => run.pageRan && env.reloadTab(run.tabId),
         () => run.agentIn && agent(run, 'end', {}),
         () => run.capture && run.capture.stop(),
@@ -199,6 +221,32 @@
       run.resolve({ adapter: run.about, result: outcome, outputs, files, progress, logs });
     }
 
+    /** The adapter's start message, once the run is ready and its world connected. */
+    function begin(run) {
+      if (!run.ready || !run.port || run.begun || run.ended) return;
+      run.begun = true;
+      const start = { op: 'start', manifest: run.manifest, options: run.options };
+      if (run.kind === 'community') start.relay = true;
+      else start.file = run.file;
+      if (run.recipe !== undefined) start.recipe = run.recipe;
+      if (run.clock !== undefined) start.clock = run.clock;
+      run.port.postMessage(JSON.stringify(start));
+    }
+
+    /** A local adapter's code, to its user-script world, once the realm holds ctx. */
+    function beginWorld(run) {
+      if (!run.relayReady || !run.worldPort || run.worldBegun || run.ended) return;
+      run.worldBegun = true;
+      const since = run.options.since;
+      run.worldPort.postMessage(JSON.stringify({ op: 'start', manifest: run.manifest, source: run.source, since }));
+    }
+
+    /** One message of a local adapter's user-script world: its calls on ctx, its end. */
+    function fromWorld(run, message) {
+      if (run.ended || !run.port) return;
+      if (message.op === 'call' || message.op === 'end') run.port.postMessage(JSON.stringify(message));
+    }
+
     async function prepare(run) {
       const tab = await env.tab(run.tabId);
       const host = new URL(tab.url).hostname;
@@ -211,16 +259,25 @@
       }
       run.removeGuard = await guard.install({ ...env.guardEnv, first: guard.FIRST_ID + (run.seq % 1000) * guard.RUN_IDS }, run.manifest, run.tabId);
       const caps = capabilities(run);
-      if (caps.capture_header) {
-        run.capture = capture.start(env.captureEnv, caps.capture_header, run.tabId);
-        await env.reloadTab(run.tabId);
-      }
+      if (caps.capture_header) run.capture = capture.start(env.captureEnv, caps.capture_header, run.tabId);
+      // A local adapter's world (Firefox loads the page again for it), or a
+      // fresh load of the page under the guard for captured headers.
+      const reloaded = run.kind === 'community' && (run.world = await env.userWorld.before(run, tab)).reloaded;
+      if (caps.capture_header && !reloaded) await env.reloadTab(run.tabId);
       await env.injectAgent(run.tabId);
       run.agentIn = true;
-      const page = caps.page_script ? [...(run.page ? [run.page] : [])] : null;
+      // The page-world bridge, with a bundled adapter's functions first; none
+      // for a local adapter where Chrome runs its page code as a user script.
+      const bridged = caps.page_script && !(run.kind === 'community' && env.runInPage);
+      const page = bridged ? (run.page ? [run.page] : []) : null;
       await agent(run, 'hello', { nonce: env.nonce(), page });
-      run.pageRan = caps.page_script === true;
+      // Page code (and a local adapter's world) may leave things behind in the
+      // page: the page loads again before the guard goes.
+      run.pageRan = caps.page_script === true || run.kind === 'community';
       run.realm = await env.openRealm(run.id);
+      if (run.kind === 'community') run.world = await env.userWorld.open(run, run.world);
+      run.ready = true;
+      begin(run);
     }
 
     return {
@@ -235,7 +292,9 @@
           tabId: request.tabId,
           manifest: resolved.manifest,
           checks: { hosts: resolved.manifest.hosts, writes: runtime.writeRules(resolved.manifest) },
+          kind: resolved.kind,
           file: resolved.file,
+          source: resolved.source,
           page: resolved.page,
           recipe: resolved.recipe,
           about: { kind: resolved.kind, id: resolved.manifest.id, version: resolved.manifest.version },
@@ -264,29 +323,44 @@
         return report;
       },
 
-      /** The realm of the current run connected: send it the run. */
-      connect(port, url) {
+      /**
+       * A world connected: the realm page (`realm.html?run=<id>`) that runs
+       * the adapter (a local adapter's ctx), or a local adapter's user-script
+       * world (`ilconto-user-world:<id>`, from the run's tab), where its code
+       * runs. Each once; JSON text both ways (runner/realm.js).
+       */
+      connect(port, from) {
         const run = current;
-        if (run === null || run.ended || run.port || !String(url).endsWith(`realm.html?run=${run.id}`)) {
+        const realm = run !== null && !run.ended && !run.port && port.name === 'ilconto-realm'
+          && String(from.url).endsWith(`realm.html?run=${run.id}`);
+        const world = run !== null && !run.ended && !run.worldPort && run.kind === 'community'
+          && port.name === `ilconto-user-world:${run.id}` && from.tabId === run.tabId && from.frameId === 0;
+        if (!realm && !world) {
           port.disconnect();
           return;
         }
-        run.port = port;
-        // JSON text both ways (runner/realm.js).
-        port.onMessage.addListener((text) => {
+        const receive = (deliver) => (text) => {
           let message;
           try {
             message = JSON.parse(text);
           } catch {
             return;
           }
-          handle(run, message);
+          deliver(message);
+        };
+        if (realm) {
+          run.port = port;
+          port.onMessage.addListener(receive((message) => handle(run, message)));
+          port.onDisconnect.addListener(() => finish(run, failedRun('the adapter\'s realm closed')));
+          begin(run);
+          return;
+        }
+        run.worldPort = port;
+        port.onMessage.addListener(receive((message) => fromWorld(run, message)));
+        port.onDisconnect.addListener(() => {
+          if (!run.ended && run.port) run.port.postMessage(JSON.stringify({ op: 'end', error: "the adapter's user script stopped" }));
         });
-        port.onDisconnect.addListener(() => finish(run, failedRun('the adapter\'s realm closed')));
-        const start = { op: 'start', manifest: run.manifest, file: run.file, options: run.options };
-        if (run.recipe !== undefined) start.recipe = run.recipe;
-        if (run.clock !== undefined) start.clock = run.clock;
-        port.postMessage(JSON.stringify(start));
+        beginWorld(run);
       },
 
       /** The run's tab closed: the run ends. */

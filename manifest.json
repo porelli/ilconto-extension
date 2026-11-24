@@ -57,10 +57,14 @@
       "vendor/ilconto/recipe-adapter.js",
       "runner/guard.js",
       "runner/capture.js",
+      "runner/community.js",
       "runner/runs.js",
       "runner/background.js",
       "background/background.js"
     ]
+  },
+  "user_scripts": {
+    "api_script": "runner/user-script-api.js"
   },
   "sidebar_action": {
     "default_panel": "sidepanel/panel.html",
