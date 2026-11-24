@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The catalogue in both browsers (stream X-6, Il Conto's ADR-0996): a local
+// repository signed as Il Conto's CI signs one, added on the catalogue page;
+// its code adapter added once the person approved what it may do, then run
+// as a user script under the guard, reviewed as the signed index says, giving
+// what Il Conto's harness gives; its recipe added and run by its id, ending
+// as Il Conto's runner ends it; an update that widens what the adapter may do
+// waits, the approved version still running, until the person approves it;
+// an index the repository's key didn't sign changes nothing; and "Copy as a
+// new adapter" adds a local, unreviewed copy. Synthetic sites and packs only.
+
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { after, before, describe, test } from 'node:test';
+
+import { BROWSERS, CASES, example, expectedOf, readJson, rustRecords, runOn, Site, suite, FIXTURES } from './harness.mjs';
+import { adapterPack, minisignKeys, recipePack, repositoryFiles } from '../helpers/catalogue.mjs';
+
+const BASE = 'https://catalogue.example/adapters/';
+/** Il Conto's Example Bank, as the catalogue offers it (an id of its own: the test build bundles the example). */
+const ID = 'catalogue.example-bank';
+const bankPack = (manifest = {}) => adapterPack('example-bank', { manifest: { id: ID, ...manifest } });
+const text = (browser, page, id) => browser.evaluate(page, `document.getElementById(${JSON.stringify(id)}).textContent`);
+const until = async (check, what = 'the page never got there') => {
+  for (let i = 0; i < 150; i += 1) {
+    if (await check()) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(what);
+};
+/** An entry's text on the catalogue page. */
+const entryText = (browser, page, id) => browser.evaluate(page, `(document.querySelector('#be-entries [data-id="${id}"]') || { textContent: '' }).textContent`);
+
+for (const name of BROWSERS) {
+  describe(`the catalogue in ${name}`, { concurrency: false }, () => {
+    let world;
+    let keys;
+    /** Serves `packs` as the repository, signed by `keys` (or by `signer`). */
+    const publish = (packs, signer = keys) => {
+      for (const [url, body] of repositoryFiles(BASE, signer, packs).files) world.sites.state.pages.set(url, { status: 200, type: 'application/json', body });
+    };
+    before(async () => {
+      world = await suite(name);
+      keys = minisignKeys();
+      await world.browser.allowUserScripts();
+    });
+    after(() => world.close());
+
+    test('a signed repository is added and listed; its adapter and recipe are added once approved, and run', async () => {
+      publish([bankPack(), recipePack()]);
+      const page = await world.browser.page('runner/catalogue.html');
+      try {
+        await until(async () => (await world.browser.evaluate(page, "document.getElementById('be-repos-empty').hidden === false")));
+        await world.browser.evaluate(page, `(async () => {
+          document.getElementById('be-repo-name').value = 'Example adapters';
+          document.getElementById('be-repo-url').value = ${JSON.stringify(BASE)};
+          document.getElementById('be-repo-key').value = ${JSON.stringify(keys.publicKey)};
+          return IlContoCataloguePage.addRepository();
+        })()`);
+        assert.equal(await text(world.browser, page, 'be-repo-status'), 'Example adapters: 2 entries, the signature checked.');
+        const bank = await entryText(world.browser, page, 'catalogue.example-bank');
+        assert.match(bank, /Example Bank 1\.0\.0/);
+        assert.match(bank, /Code adapter for Example Bank \(CA\)/);
+        assert.match(bank, /Reviewed by a-reviewer/);
+        assert.match(bank, /Maintained by a-maintainer · from Example adapters/);
+        assert.match(bank, /Reaches only bank\.example, cdn\.bank\.example/);
+        assert.match(bank, /Changes per version/);
+        assert.match(await entryText(world.browser, page, 'recipe.bank.example'), /Recipe for Example Bank \(CA\).*A recipe: data only/);
+        // The logo, as an image from its data: URL.
+        assert.equal(await world.browser.evaluate(page, `document.querySelector('[data-id="catalogue.example-bank"] img').src.startsWith('data:image/svg+xml;base64,')`), true);
+
+        // Add the adapter: what it may do, then approve.
+        await world.browser.evaluate(page, `IlContoCataloguePage.review({ repository: { id: document.querySelector('[data-id="catalogue.example-bank"]').dataset.repository }, id: 'catalogue.example-bank' }).then(() => true)`);
+        const lines = await text(world.browser, page, 'be-approve-lines');
+        assert.match(lines, /Example Bank 1\.0\.0, from Example adapters\. Reviewed by a-reviewer\./);
+        assert.match(lines, /It may reach only: bank\.example, cdn\.bank\.example\./);
+        assert.match(lines, /It may send: POST https:\/\/bank\.example\/graphql \(GraphQL queries only\)\./);
+        assert.match(lines, /It runs as a user script, held to those domains\./);
+        await world.browser.evaluate(page, 'IlContoCataloguePage.approve()');
+        assert.equal(await text(world.browser, page, 'be-approve-status'), 'Added Example Bank 1.0.0. Sign in to Example Bank to use it.');
+        assert.equal(await text(world.browser, page, 'be-signin'), 'Sign in to Example Bank');
+        assert.match(await entryText(world.browser, page, 'catalogue.example-bank'), /Added, version 1\.0\.0/);
+
+        // And the recipe.
+        await world.browser.evaluate(page, `IlContoCataloguePage.review({ repository: { id: document.querySelector('[data-id="recipe.bank.example"]').dataset.repository }, id: 'recipe.bank.example' }).then(() => IlContoCataloguePage.approve())`);
+        assert.match(await text(world.browser, page, 'be-approve-status'), /^Added Example Bank 2026\.11\.0\./);
+      } finally {
+        await world.browser.closeTab(page);
+      }
+
+      // The adapter runs as a user script, reviewed as the signed index says.
+      const ex = example('example-bank');
+      const report = await runOn(world, { site: ex.site, url: ex.setup.page.url, setup: ex.setup.page, adapter: { kind: 'community', id: 'catalogue.example-bank' }, since: ex.setup.since });
+      assert.deepEqual(expectedOf(report), ex.expected);
+      assert.equal(report.result.outcome, 'complete');
+      assert.deepEqual(report.adapter, { kind: 'community', id: 'catalogue.example-bank', version: '1.0.0', review: 'reviewed' });
+
+      // The recipe, by its id, ends as Il Conto's runner ends it.
+      const folder = readJson(path.join(CASES, 'cases.json')).folders.find((f) => f.name === 'template-bank');
+      const want = readJson(path.join(CASES, `${folder.name}.json`)).run;
+      const ran = await runOn(world, {
+        site: new Site(path.join(FIXTURES, folder.pages)),
+        url: 'https://bank.example/',
+        adapter: { kind: 'recipe', id: 'recipe.bank.example' },
+        since: folder.since,
+        clock: { now: Date.parse(`${folder.today}T12:00:00Z`) },
+      });
+      const { transactions = [], investments = [], balances = [] } = ran.outputs;
+      assert.deepEqual({ transactions, investments, balances }, rustRecords(want));
+      assert.deepEqual(ran.adapter, { kind: 'recipe', id: 'recipe.bank.example', version: '2026.11.0' });
+
+      // The adapters page lists both, from the catalogue.
+      const adapters = await world.browser.page('runner/adapters.html');
+      try {
+        await until(async () => (await world.browser.evaluate(adapters, `!!document.querySelector('[data-id="recipe.bank.example"]')`)));
+        assert.match(await world.browser.evaluate(adapters, `document.querySelector('[data-id="catalogue.example-bank"]').textContent`), /From Example adapters, reviewed by a-reviewer/);
+        assert.match(await world.browser.evaluate(adapters, `document.querySelector('[data-id="recipe.bank.example"]').textContent`), /Recipe from Example adapters/);
+      } finally {
+        await world.browser.closeTab(adapters);
+      }
+    });
+
+    test('an update that widens what the adapter may do waits, the approved version still running, until the person approves it', async () => {
+      const base = bankPack().manifest;
+      publish([bankPack({ version: '1.1.0', hosts: [...base.hosts, 'api.bank.example'] }), recipePack()]);
+      const page = await world.browser.page('runner/catalogue.html');
+      try {
+        await until(async () => (await world.browser.evaluate(page, "document.getElementById('be-repos').children.length")) > 0);
+        await world.browser.evaluate(page, `(async () => { document.querySelector('#be-repos li').children[2].click(); return true; })()`);
+        await until(async () => /waits for your approval/.test(await entryText(world.browser, page, 'catalogue.example-bank')), 'no update waiting');
+        assert.match(await entryText(world.browser, page, 'catalogue.example-bank'), /Added, version 1\.0\.0\. Version 1\.1\.0 waits for your approval: It adds domains: api\.bank\.example\./);
+        // Still the approved version, with its domains.
+        const kept = await world.browser.send({ ilcontoTest: 'catalogue-kept', id: 'catalogue.example-bank' });
+        assert.deepEqual(kept.value, { version: '1.0.0', hosts: base.hosts });
+        await world.browser.evaluate(page, `IlContoCataloguePage.review({ repository: { id: document.querySelector('[data-id="catalogue.example-bank"]').dataset.repository }, id: 'catalogue.example-bank' }).then(() => true)`);
+        const lines = await text(world.browser, page, 'be-approve-lines');
+        assert.match(lines, /This updates Example Bank 1\.0\.0 to 1\.1\.0\./);
+        assert.match(lines, /It asks for more, which needs your approval:/);
+        assert.match(lines, /It adds domains: api\.bank\.example\./);
+        assert.equal(await text(world.browser, page, 'be-approve-ok'), 'Approve and update');
+        await world.browser.evaluate(page, 'IlContoCataloguePage.approve()');
+        assert.match(await text(world.browser, page, 'be-approve-status'), /^Updated Example Bank 1\.1\.0\./);
+        assert.deepEqual((await world.browser.send({ ilcontoTest: 'catalogue-kept', id: 'catalogue.example-bank' })).value, { version: '1.1.0', hosts: [...base.hosts, 'api.bank.example'] });
+      } finally {
+        await world.browser.closeTab(page);
+      }
+    });
+
+    test("an index the repository's key didn't sign changes nothing, and the page says so", async () => {
+      publish([bankPack({ version: '2.0.0' })], minisignKeys());
+      const page = await world.browser.page('runner/catalogue.html');
+      try {
+        await until(async () => (await world.browser.evaluate(page, "document.getElementById('be-repos').children.length")) > 0);
+        await world.browser.evaluate(page, `(async () => { document.querySelector('#be-repos li').children[2].click(); return true; })()`);
+        await until(async () => /wasn't refreshed/.test(await text(world.browser, page, 'be-repo-status')));
+        assert.match(await text(world.browser, page, 'be-repo-status'), /Example adapters wasn't refreshed: the index's signature doesn't verify with this repository's key: signed with key/);
+        assert.match(await entryText(world.browser, page, 'catalogue.example-bank'), /Example Bank 1\.1\.0/);
+      } finally {
+        await world.browser.closeTab(page);
+      }
+    });
+
+    test('"Copy as a new adapter" adds a local, unreviewed copy once approved', async () => {
+      publish([bankPack({ version: '1.1.0', hosts: [...bankPack().manifest.hosts, 'api.bank.example'] }), recipePack()]);
+      const page = await world.browser.page('runner/catalogue.html');
+      try {
+        await until(async () => (await entryText(world.browser, page, 'catalogue.example-bank')) !== '');
+        await world.browser.evaluate(page, `IlContoCataloguePage.copy({ repository: { id: document.querySelector('[data-id="catalogue.example-bank"]').dataset.repository }, id: 'catalogue.example-bank', name: 'Example Bank', version: '1.1.0' }).then(() => true)`);
+        assert.equal(await world.browser.evaluate(page, "document.getElementById('be-copy').hidden"), false);
+        assert.match(await text(world.browser, page, 'be-copy-lines'), /Example Bank \(copy\) 0\.1\.0, id copy\.catalogue\.example-bank: a local, unreviewed adapter of yours/);
+        await world.browser.evaluate(page, 'IlContoCataloguePage.addCopy()');
+        assert.equal(await text(world.browser, page, 'be-approve-status'), 'Added copy.catalogue.example-bank, local and unreviewed: find it on the Adapters page.');
+      } finally {
+        await world.browser.closeTab(page);
+      }
+      const adapters = await world.browser.page('runner/adapters.html');
+      try {
+        await until(async () => (await world.browser.evaluate(adapters, `!!document.querySelector('[data-id="copy.catalogue.example-bank"]')`)));
+        assert.match(await world.browser.evaluate(adapters, `document.querySelector('[data-id="copy.catalogue.example-bank"]').textContent`), /Example Bank \(copy\) 0\.1\.0.*Local, unreviewed/);
+      } finally {
+        await world.browser.closeTab(adapters);
+      }
+    });
+  });
+}
