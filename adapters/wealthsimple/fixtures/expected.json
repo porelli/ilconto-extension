@@ -1,0 +1,270 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "accounts": 3,
+      "transactions": 15,
+      "balances": 2
+    }
+  },
+  "outputs": {
+    "accounts": [
+      {
+        "account_id": "ca-cash-msb-SYNTH01",
+        "institution_name": "Wealthsimple",
+        "source": "ilconto.wealthsimple",
+        "name": "Everyday",
+        "currency": "CAD",
+        "kind": "chequing"
+      },
+      {
+        "account_id": "ca-cash-owz-SYNTH02",
+        "institution_name": "Wealthsimple",
+        "source": "ilconto.wealthsimple",
+        "name": "Savings",
+        "currency": "CAD",
+        "kind": "savings"
+      },
+      {
+        "account_id": "tfsa-SYNTH03",
+        "institution_name": "Wealthsimple",
+        "source": "ilconto.wealthsimple",
+        "name": "TFSA",
+        "currency": "CAD",
+        "kind": "investment"
+      }
+    ],
+    "transactions": [
+      {
+        "canonical_id": "ws-SYNTH-0101",
+        "date": "2026-11-20",
+        "account_id": "ca-cash-msb-SYNTH01",
+        "activity_type": "DEPOSIT",
+        "sub_type": "PAYROLL",
+        "amount": "1500.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Sylvan Utilities Payroll",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "ilconto.wealthsimple"
+      },
+      {
+        "canonical_id": "ws-SYNTH-0102",
+        "date": "2026-11-18",
+        "account_id": "ca-cash-msb-SYNTH01",
+        "activity_type": "SPEND",
+        "sub_type": "PREPAID",
+        "amount": "-23.45",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Maple Grocer",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "ilconto.wealthsimple"
+      },
+      {
+        "canonical_id": "ws-SYNTH-0104",
+        "date": "2026-11-15",
+        "account_id": "ca-cash-msb-SYNTH01",
+        "activity_type": "INTERNAL_TRANSFER",
+        "sub_type": "SOURCE",
+        "amount": "-100.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Transfer to Savings",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "ilconto.wealthsimple"
+      },
+      {
+        "canonical_id": "ws-SYNTH-0105",
+        "date": "2026-11-15",
+        "account_id": "ca-cash-owz-SYNTH02",
+        "activity_type": "INTERNAL_TRANSFER",
+        "sub_type": "DESTINATION",
+        "amount": "100.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Transfer from Cash",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "ilconto.wealthsimple"
+      },
+      {
+        "canonical_id": "ws-SYNTH-0106",
+        "date": "2026-11-01",
+        "account_id": "ca-cash-owz-SYNTH02",
+        "activity_type": "INTEREST",
+        "sub_type": null,
+        "amount": "1.23",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "INTEREST",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "ilconto.wealthsimple"
+      },
+      {
+        "canonical_id": "ws-SYNTH-0107",
+        "date": "2026-10-28",
+        "account_id": "tfsa-SYNTH03",
+        "activity_type": "DIY_BUY",
+        "sub_type": "MARKET_ORDER",
+        "amount": "-500.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "SYLVU",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "ilconto.wealthsimple"
+      },
+      {
+        "canonical_id": "ws-SYNTH-0108",
+        "date": "2026-10-20",
+        "account_id": "ca-cash-msb-SYNTH01",
+        "activity_type": "P2P_PAYMENT",
+        "sub_type": "SEND_MONEY",
+        "amount": "-12.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "P2P send money",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "ilconto.wealthsimple"
+      },
+      {
+        "canonical_id": "ws-SYNTH-0109",
+        "date": "2026-10-12",
+        "account_id": "ca-cash-msb-SYNTH01",
+        "activity_type": "DEPOSIT",
+        "sub_type": "E_TRANSFER",
+        "amount": "250.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Juniper Oakhart",
+        "e_transfer_name": "Juniper Oakhart",
+        "institution_name": "Wealthsimple",
+        "source": "ilconto.wealthsimple"
+      },
+      {
+        "canonical_id": "ws-SYNTH-0110",
+        "date": "2026-10-10",
+        "account_id": "ca-cash-msb-SYNTH01",
+        "activity_type": "WITHDRAWAL",
+        "sub_type": "E_TRANSFER",
+        "amount": "-40.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "WITHDRAWAL - E_TRANSFER",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "ilconto.wealthsimple"
+      },
+      {
+        "canonical_id": "ws-SYNTH-0111",
+        "date": "2026-10-08",
+        "account_id": "ca-cash-msb-SYNTH01",
+        "activity_type": "REIMBURSEMENT",
+        "sub_type": "ATM",
+        "amount": "5.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "REIMBURSEMENT - ATM",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "ilconto.wealthsimple"
+      },
+      {
+        "canonical_id": "ws-SYNTH-0112",
+        "date": "2026-10-05",
+        "account_id": "tfsa-SYNTH03",
+        "activity_type": "INTERNAL_TRANSFER",
+        "sub_type": "SOURCE",
+        "amount": "-50.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "INTERNAL_TRANSFER - SOURCE",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "ilconto.wealthsimple"
+      },
+      {
+        "canonical_id": "ws-SYNTH-0113",
+        "date": "2026-10-04",
+        "account_id": "ca-cash-msb-SYNTH01",
+        "activity_type": "FEE",
+        "sub_type": null,
+        "amount": "-2.50",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "FEE",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "ilconto.wealthsimple"
+      },
+      {
+        "canonical_id": "ws-SYNTH-0114",
+        "date": "2026-10-03",
+        "account_id": "ca-cash-msb-SYNTH01",
+        "activity_type": "P2P_PAYMENT",
+        "sub_type": null,
+        "amount": "0.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "P2P payment",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "ilconto.wealthsimple"
+      },
+      {
+        "canonical_id": "ws-SYNTH-0115",
+        "date": "2026-10-01",
+        "account_id": "ca-cash-msb-SYNTH01",
+        "activity_type": "DEPOSIT",
+        "sub_type": "BILL_PAY",
+        "amount": "75.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Example Hydro",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "ilconto.wealthsimple"
+      },
+      {
+        "canonical_id": "cashback_spend-SYNTH-1",
+        "date": "2026-11-18",
+        "account_id": "ca-cash-msb-SYNTH01",
+        "activity_type": "CASHBACK",
+        "sub_type": null,
+        "amount": "0.47",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Maple Grocer",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "ilconto.wealthsimple"
+      }
+    ],
+    "balances": [
+      {
+        "institution_name": "Wealthsimple",
+        "account_id": "ca-cash-msb-SYNTH01",
+        "source": "ilconto.wealthsimple",
+        "date": "2026-11-24",
+        "amount": "1234.56",
+        "currency": "CAD"
+      },
+      {
+        "institution_name": "Wealthsimple",
+        "account_id": "ca-cash-owz-SYNTH02",
+        "source": "ilconto.wealthsimple",
+        "date": "2026-11-24",
+        "amount": "5001.23",
+        "currency": "CAD"
+      }
+    ]
+  }
+}

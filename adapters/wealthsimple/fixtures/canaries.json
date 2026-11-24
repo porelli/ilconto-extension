@@ -1,0 +1,22 @@
+{
+  "holder": [
+    "Juniper Oakhart"
+  ],
+  "tokens": [
+    "ws.SYNTHETIC-token-5d2c9e0b7a4f4e11",
+    "identity-SYNTHETIC0001"
+  ],
+  "account_ids": [
+    "ca-cash-msb-SYNTH01",
+    "ca-cash-owz-SYNTH02",
+    "tfsa-SYNTH03",
+    "rrsp-SYNTH04"
+  ],
+  "payees": [
+    "Sylvan Utilities Payroll",
+    "Maple Grocer",
+    "Cedar Hardware",
+    "Birch Cafe",
+    "Example Hydro"
+  ]
+}

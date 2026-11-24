@@ -36,7 +36,8 @@ npm run check:pin         # Il Conto's pinned files are as vendor/ilconto/PIN.js
 Tests use synthetic fixtures only. Never commit real statements, exports, page captures or
 tokens: `.playwright-mcp/`, `.superpowers/` and `dist/` stay ignored, and a test fails if a
 data file is tracked (Il Conto's synthetic fixtures in `tests/fixtures/ilconto/` only as
-`PIN.json` pins them). CI (`.github/workflows/ci.yml`) runs all of these and builds both
+`PIN.json` pins them, a bundled adapter's in `adapters/<id>/fixtures/` only as pages its
+synthetic site serves, every token in them marked `SYNTHETIC`). CI (`.github/workflows/ci.yml`) runs all of these and builds both
 manifests.
 
 ## Adapters
@@ -55,6 +56,15 @@ The toolbar button opens the panel and pauses the extension on a site or everywh
 can use a supported site without it. Il Conto's runtime is pinned in `vendor/ilconto/`:
 `ILCONTO_REPO=<Il Conto checkout> node scripts/pin-ilconto.mjs --rev <commit>` moves the pin,
 `--check` compares it with that commit.
+
+A bundled adapter is a folder `adapters/<id>/` (ADR-1003): `adapter.json` (its manifest),
+`adapter.js`, and `fixtures/` (synthetic pages in Il Conto's `site.json` format, the headers
+the page sends, `expected.json`). `tests/adapters.test.mjs` runs it on its pages with Il
+Conto's runtime and compares `expected.json`; `tests/browser/adapters.e2e.mjs` runs the same
+in both browsers, the pages served at the adapter's own hosts by the tests' proxy. Ported so
+far: Wealthsimple. Morgan Stanley at Work and Fidelity NetBenefits wait for a change to Il
+Conto's adapter manifest and a new pin (ADR-1003, "Not done here"). The existing content scripts keep the panel's CSV export until the
+runner's "Save files" writes an adapter's outputs (plan stream X-5).
 
 ## Design
 

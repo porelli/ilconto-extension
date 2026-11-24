@@ -1,0 +1,48 @@
+{
+  "data": {
+    "identity": {
+      "id": "identity-SYNTHETIC0001",
+      "accounts": {
+        "pageInfo": {
+          "hasNextPage": false,
+          "endCursor": null,
+          "__typename": "PageInfo"
+        },
+        "edges": [
+          {
+            "cursor": "tfsa-SYNTH03",
+            "node": {
+              "id": "tfsa-SYNTH03",
+              "unifiedAccountType": "SELF_DIRECTED_TFSA",
+              "nickname": null,
+              "currency": "CAD",
+              "status": "open",
+              "createdAt": "2024-01-15T12:00:00.000Z",
+              "branch": "WS",
+              "type": "self_directed_tfsa",
+              "__typename": "Account"
+            },
+            "__typename": "AccountEdge"
+          },
+          {
+            "cursor": "rrsp-SYNTH04",
+            "node": {
+              "id": "rrsp-SYNTH04",
+              "unifiedAccountType": "SELF_DIRECTED_RRSP",
+              "nickname": "Old RRSP",
+              "currency": "CAD",
+              "status": "closed",
+              "createdAt": "2024-01-15T12:00:00.000Z",
+              "branch": "WS",
+              "type": "self_directed_rrsp",
+              "__typename": "Account"
+            },
+            "__typename": "AccountEdge"
+          }
+        ],
+        "__typename": "AccountConnection"
+      },
+      "__typename": "Identity"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "pages": "pages",
+  "page": {
+    "url": "https://my.wealthsimple.com/app/home",
+    "sent_headers": [
+      {
+        "host": "my.wealthsimple.com",
+        "name": "authorization",
+        "value": "Bearer ws.SYNTHETIC-token-5d2c9e0b7a4f4e11"
+      },
+      {
+        "host": "my.wealthsimple.com",
+        "name": "x-ws-identity-id",
+        "value": "identity-SYNTHETIC0001"
+      }
+    ]
+  },
+  "since": "2026-10-01",
+  "now": "2026-11-24T12:00:00Z"
+}

@@ -136,6 +136,7 @@ test('the tree holds no private data: no capture folders, no statement or export
     'vendor/ilconto/PIN.json', 'content/scripts.json'].includes(f)
     || /^(adapters|tests\/browser\/adapters)\/[^/]+\/adapter\.json$/.test(f)
     || /^adapters\/[^/]+\/(harness|expected)\.json$/.test(f) || /^adapters\/[^/]+\/pages\//.test(f)
+    || /^adapters\/[^/]+\/fixtures\//.test(f)
     || f.startsWith('tests/fixtures/ilconto/');
   const forbidden = files.filter((f) =>
     /(^|\/)(\.playwright-mcp|\.superpowers|dist|node_modules)\//.test(f)

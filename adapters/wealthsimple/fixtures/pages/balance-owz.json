@@ -1,0 +1,15 @@
+{
+  "data": {
+    "account": {
+      "id": "ca-cash-owz-SYNTH02",
+      "financials": {
+        "currentCombined": {
+          "netLiquidationValue": {
+            "amount": "5001.23",
+            "currency": "CAD"
+          }
+        }
+      }
+    }
+  }
+}
