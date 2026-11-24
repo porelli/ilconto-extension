@@ -61,6 +61,13 @@ test("an adapter's page functions, each as its source, in a page-world file", ()
   assert.deepEqual(Array.from(page.window.__ilcontoPageFunctions, (fn) => String(fn)), found);
 });
 
+test("a class's or an object's methods aren't page functions (their source isn't an expression)", () => {
+  const source = 'class E extends Error { constructor(m) { super(m); } get x() { return 1; } } const o = { a() { return 1; }, set b(v) {}, c: function () { return 2; }, d: () => 3 };';
+  const found = build.pageFunctions(source, 'a');
+  assert.deepEqual(found, ['function () { return 2; }', '() => 3']);
+  assert.doesNotThrow(() => build.pageFile(found, 'a/adapter.js'));
+});
+
 test('a build bundles adapters/* and the extra folders, the recipe runner, and their registry', () => {
   const root = temp();
   fs.cpSync(path.join(pin.ROOT, 'vendor/ilconto/adapter-runtime.js'), path.join(root, 'vendor/ilconto/adapter-runtime.js'), { recursive: true });

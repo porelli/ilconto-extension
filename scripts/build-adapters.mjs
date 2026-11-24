@@ -83,20 +83,25 @@ export function wrap(source, file) {
   return text;
 }
 
-/** The source of every function in `source`, in order, each once. */
+/**
+ * The source of every function in `source`, in order, each once. A method
+ * (of a class or an object, a getter or setter) isn't one: its source
+ * (`name() {...}`) isn't an expression, and page code is a function.
+ */
 export function pageFunctions(source, file) {
   const found = [];
-  const visit = (node) => {
+  const method = (parent) => parent.type === 'MethodDefinition' || (parent.type === 'Property' && (parent.method || parent.kind !== 'init'));
+  const visit = (node, parent) => {
     if (!node || typeof node.type !== 'string') return;
-    if (['FunctionExpression', 'ArrowFunctionExpression', 'FunctionDeclaration'].includes(node.type)) {
+    if (['FunctionExpression', 'ArrowFunctionExpression', 'FunctionDeclaration'].includes(node.type) && !method(parent)) {
       found.push(source.slice(node.start, node.end));
     }
     for (const value of Object.values(node)) {
-      if (Array.isArray(value)) value.forEach(visit);
-      else if (value && typeof value === 'object') visit(value);
+      if (Array.isArray(value)) value.forEach((child) => visit(child, node));
+      else if (value && typeof value === 'object') visit(value, node);
     }
   };
-  visit(parse(source, file));
+  visit(parse(source, file), {});
   return [...new Set(found)];
 }
 
