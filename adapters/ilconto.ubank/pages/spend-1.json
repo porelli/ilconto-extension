@@ -1,0 +1,9 @@
+{
+  "transactions": [
+    { "id": "tx-s-0105", "posted": "2026-11-19T09:12:00+11:00", "completed": null, "value": { "amount": "-23.50", "currency": "AUD" }, "type": "CardPurchase", "debitOrCredit": "DR", "shortDescription": "Synthetic Cafe", "longDescription": "SYNTHETIC CAFE SURRY HILLS" },
+    { "id": "tx-s-0104", "posted": "2026-11-15T00:00:00+11:00", "completed": "2026-11-15T00:00:01+11:00", "value": { "amount": "1500.00", "currency": "AUD" }, "type": "IncomingTransfer", "debitOrCredit": "CR", "description": "Salary Synthetic Employer" },
+    { "id": "tx-s-0103", "posted": "2026-11-02T00:00:00+11:00", "completed": "2026-11-02T00:00:01+11:00", "value": { "amount": "-212.10", "currency": "AUD" }, "type": "DirectDebit", "debitOrCredit": "DR", "shortDescription": "Synthetic Energy" }
+  ],
+  "nextPageId": "SYNTHETIC-PAGE-2",
+  "nextPageRunningBalance": 1250.4
+}

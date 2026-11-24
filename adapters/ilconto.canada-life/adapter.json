@@ -1,0 +1,16 @@
+{
+  "manifest_version": 1,
+  "id": "ilconto.canada-life",
+  "name": "Canada Life",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": { "name": "Il Conto contributors" },
+  "institutions": [{ "name": "Canada Life", "domain": "canadalife.com" }],
+  "countries": ["CA"],
+  "hosts": ["my.canadalife.com"],
+  "outputs": ["accounts", "transactions", "investments", "balances"],
+  "capabilities": { "page_script": true },
+  "writes": [
+    { "method": "POST", "url": "https://my.canadalife.com/s/sfsites/aura" }
+  ]
+}

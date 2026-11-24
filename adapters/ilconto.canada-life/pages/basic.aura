@@ -1,0 +1,17 @@
+while(1);
+{
+ "actions": [
+  {
+   "id": "901;a",
+   "state": "SUCCESS",
+   "returnValue": {
+    "returnValue": {
+     "targetAgreementMap": {
+      "adminSystemId": "SYNTH-ADMIN-01"
+     }
+    }
+   }
+  }
+ ],
+ "events": []
+}

@@ -1,0 +1,62 @@
+while(1);
+{
+ "actions": [
+  {
+   "id": "904;a",
+   "state": "SUCCESS",
+   "returnValue": {
+    "returnValue": {
+     "activityReportMap": {
+      "success": true,
+      "data": {
+       "Summary": {
+        "Details": [
+         {
+          "Description": "Value of this plan on October 1, 2026",
+          "Value": 300.0
+         },
+         {
+          "Description": "Employer contributions",
+          "Value": 150.0
+         },
+         {
+          "Description": "Change in market value",
+          "Value": 20.0
+         }
+        ],
+        "Total": {
+         "Value": 470.0
+        }
+       },
+       "Activities": [
+        {
+         "Date": "2026-10-31",
+         "Activity": "New Contribution",
+         "InvestmentVehicleAndAccountLongName": "Synthetic Index Fund-Employer",
+         "Units": 5.0,
+         "InterestRateOrUnitPrice": 30.0,
+         "Amount": 150.0
+        }
+       ],
+       "Breakdown": {
+        "AssetClasses": [
+         {
+          "InvestmentVehicles": [
+           {
+            "InvestmentVehicleLongName": "Synthetic Index Fund",
+            "Units": 15.0,
+            "CurrentValue": 470.0,
+            "CurrentPrice": 31.3333
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    }
+   }
+  }
+ ],
+ "events": []
+}

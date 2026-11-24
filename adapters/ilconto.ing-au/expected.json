@@ -1,0 +1,113 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "accounts": 2,
+      "balances": 2,
+      "transactions": 5
+    }
+  },
+  "outputs": {
+    "accounts": [
+      {
+        "account_id": "1111-d6326329",
+        "institution_name": "ING",
+        "source": "ing",
+        "name": "Orange Everyday 1111",
+        "currency": "AUD",
+        "kind": "chequing"
+      },
+      {
+        "account_id": "2222-f8565c15",
+        "institution_name": "ING",
+        "source": "ing",
+        "name": "Savings Maximiser 2222",
+        "currency": "AUD",
+        "kind": "savings"
+      }
+    ],
+    "balances": [
+      {
+        "institution_name": "ING",
+        "account_id": "1111-d6326329",
+        "source": "ing",
+        "date": "2026-11-20",
+        "amount": "2412.55",
+        "currency": "AUD"
+      },
+      {
+        "institution_name": "ING",
+        "account_id": "2222-f8565c15",
+        "source": "ing",
+        "date": "2026-11-20",
+        "amount": "10045.10",
+        "currency": "AUD"
+      }
+    ],
+    "transactions": [
+      {
+        "canonical_id": "ing_1111_20261101_-120000_46675",
+        "date": "2026-11-01",
+        "account_id": "1111-d6326329",
+        "activity_type": "DEBIT",
+        "amount": "-1200.00",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Synthetic Rent",
+        "institution_name": "ING",
+        "source": "ing"
+      },
+      {
+        "canonical_id": "ing_1111_20261110_200000_246675",
+        "date": "2026-11-10",
+        "account_id": "1111-d6326329",
+        "activity_type": "CREDIT",
+        "amount": "2000.00",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Salary Synthetic Employer",
+        "institution_name": "ING",
+        "source": "ing"
+      },
+      {
+        "canonical_id": "ing_1111_20261118_-5420_241255",
+        "date": "2026-11-18",
+        "account_id": "1111-d6326329",
+        "activity_type": "DEBIT",
+        "amount": "-54.20",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Synthetic Grocer, Newtown",
+        "institution_name": "ING",
+        "source": "ing"
+      },
+      {
+        "canonical_id": "ing_2222_20261015_1000000_1000000",
+        "date": "2026-10-15",
+        "account_id": "2222-f8565c15",
+        "activity_type": "CREDIT",
+        "amount": "10000.00",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Transfer from Orange Everyday",
+        "institution_name": "ING",
+        "source": "ing"
+      },
+      {
+        "canonical_id": "ing_2222_20261031_4510_1004510",
+        "date": "2026-10-31",
+        "account_id": "2222-f8565c15",
+        "activity_type": "CREDIT",
+        "amount": "45.10",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Interest Credit",
+        "institution_name": "ING",
+        "source": "ing"
+      }
+    ]
+  },
+  "files": []
+}

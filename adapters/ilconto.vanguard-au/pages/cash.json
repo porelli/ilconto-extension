@@ -1,0 +1,58 @@
+[
+ {
+  "transactionDate": "2026-07-01T00:00:00",
+  "cashTransactionType": "DEPOSIT",
+  "amount": 5000.0,
+  "balance": 5000.0,
+  "referenceNumber": "1001",
+  "currency": "AUD"
+ },
+ {
+  "transactionDate": "2026-07-03T00:00:00",
+  "cashTransactionType": "BUY",
+  "amount": -3000.0,
+  "balance": 2000.0,
+  "referenceNumber": "1002",
+  "currency": "AUD"
+ },
+ {
+  "transactionDate": "2026-09-30T00:00:00",
+  "cashTransactionType": "DISTRIBUTION",
+  "amount": 45.2,
+  "balance": 2045.2,
+  "referenceNumber": "1003",
+  "currency": "AUD"
+ },
+ {
+  "transactionDate": "2026-10-15T00:00:00",
+  "cashTransactionType": "INTEREST",
+  "amount": 3.1,
+  "balance": 2048.3,
+  "referenceNumber": "1004",
+  "currency": "AUD"
+ },
+ {
+  "transactionDate": "2026-10-31T00:00:00",
+  "cashTransactionType": "FEE",
+  "amount": -2.5,
+  "balance": 2045.8,
+  "referenceNumber": "1005",
+  "currency": "AUD"
+ },
+ {
+  "transactionDate": "2026-11-05T00:00:00",
+  "cashTransactionType": "WITHDRAWAL",
+  "amount": -500.0,
+  "balance": 1545.8,
+  "referenceNumber": "1006",
+  "currency": "AUD"
+ },
+ {
+  "transactionDate": "2026-11-10T00:00:00",
+  "cashTransactionType": "SELL",
+  "amount": 1100.0,
+  "balance": 2645.8,
+  "referenceNumber": "1007",
+  "currency": "AUD"
+ }
+]

@@ -1,0 +1,50 @@
+{
+  "not_found": "not-found.html",
+  "routes": [
+    {
+      "method": "GET",
+      "url": "https://netbank.web.commbank.com.au/banking/home",
+      "file": "home.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://netbank.web.commbank.com.au/banking",
+      "file": "banking.rsc"
+    },
+    {
+      "method": "GET",
+      "url": "https://netbank.web.commbank.com.au/banking/accounts/statements",
+      "file": "statements.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://netbank.web.commbank.com.au/banking/_next/static/chunks/webpack-synthetic.js",
+      "file": "webpack-synthetic.js"
+    },
+    {
+      "method": "GET",
+      "url": "https://netbank.web.commbank.com.au/banking/_next/static/chunks/app/statements-synthetic.js",
+      "file": "statements-synthetic.js"
+    },
+    {
+      "method": "POST",
+      "url": "https://netbank.web.commbank.com.au/banking/accounts/statements",
+      "match": {
+        "/0/arrangementId": "arr-0001-synth",
+        "/0/fromDate": "2026-10-01",
+        "/0/toDate": "2026-11-20"
+      },
+      "file": "export-smart.rsc"
+    },
+    {
+      "method": "POST",
+      "url": "https://netbank.web.commbank.com.au/banking/accounts/statements",
+      "match": {
+        "/0/arrangementId": "arr-0002-synth",
+        "/0/fromDate": "2026-10-01",
+        "/0/toDate": "2026-11-20"
+      },
+      "file": "export-saver.rsc"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "manifest_version": 1,
+  "id": "ilconto.ing-au",
+  "name": "ING Australia",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": { "name": "Il Conto contributors" },
+  "institutions": [{ "name": "ING", "domain": "ing.com.au" }],
+  "countries": ["AU"],
+  "hosts": ["www.ing.com.au"],
+  "outputs": ["accounts", "transactions", "balances"],
+  "capabilities": { "page_script": true },
+  "writes": [
+    { "method": "POST", "url": "https://www.ing.com.au/api/Dashboard/Service/DashboardService.svc/json/Dashboard/loaddashboard" },
+    { "method": "POST", "url": "https://www.ing.com.au/api/ExportTransactions/Service/ExportTransactionsService.svc/json/ExportTransactions/ExportTransactions" }
+  ]
+}

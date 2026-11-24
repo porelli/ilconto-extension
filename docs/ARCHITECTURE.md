@@ -102,12 +102,13 @@ starts there.
 | `runner/agent.js`, `runner/page-world.js` | In the tab, per run: requests with the page's session, downloads, storage reads, page code through the main-world bridge (a bundled adapter's functions first). |
 | `runner/user-world.js`, `runner/user-script-api.js` | A local adapter's code as a user script (Chrome's userScripts world, Firefox's user script and its API script). |
 | `runner/community.js`, `runner/adapters.html`, `adapters.js`, `adapters.css` | Local adapters in `storage.local`, added once the person approved their domains (again when an update adds one); the adapters page and the user-scripts guide. |
-| `adapters/<id>/` | Bundled adapters (`adapter.json`, `adapter.js`): none yet, the X-3 streams port them. |
+| `adapters/<id>/` | Bundled adapters (ADR-1003): `adapter.json`, `adapter.js`, and their tests' `harness.json`, `expected.json` and synthetic `pages/`. Ported so far: ubank, ING, CommBank, Vanguard, AustralianSuper, Canada Life (their content scripts stay for the panel until X-5). |
 | `vendor/ilconto/` | Il Conto's runtime, recipe adapter and recipe runner, built from one commit (`PIN.json`). |
 | `scripts/build-adapters.mjs` | At build time: each bundled adapter and the recipe runner wrapped for the realm, page functions for the bridge, `runner/adapters/bundled.json`. |
 | `scripts/pin-ilconto.mjs`, `scripts/check-pin.mjs` | Pins Il Conto's files (and `--check`, the sync check); holds the tree to `PIN.json`. |
 | `tests/runner-*.test.mjs`, `tests/scripts-*.test.mjs` | The runner's and its scripts' unit tests (the coverage gate: 100% of their lines). |
-| `tests/browser/` | Browser tests: Chromium (Playwright) and Firefox (WebDriver BiDi) with a test build, synthetic `*.example` sites over a local proxy; Il Conto's examples and recipe conformance cases, the guard, local adapters, the pause; `*.test` hosts the test build may not reach. |
+| `tests/adapters.test.mjs`, `tests/adapter-*.test.mjs`, `tests/helpers/adapter-harness.mjs` | Every bundled adapter on its synthetic pages (its `expected.json`, no token in what it reports, the guard against what its manifest doesn't declare), each adapter's own tests, and the harness they run in (the realm's scope, a network layer, a page context). The coverage gate holds each `adapter.js` to 100% of its lines. |
+| `tests/browser/` | Browser tests: Chromium (Playwright) and Firefox (WebDriver BiDi) with a test build, synthetic `*.example` sites over a local proxy; Il Conto's examples and recipe conformance cases, the bundled adapters on their synthetic pages (the proxy answering their own hosts locally) and the guard during their runs, the guard, local adapters, the pause; `*.test` hosts the test build may not reach. |
 | `tests/fixtures/ilconto/` | Il Conto's synthetic pages, examples and conformance cases, pinned with the runtime. |
 | `docs/adr/` | The extension's decisions (Il Conto's sequence). |
 | `docs/superpowers/` | The designs and plans each adapter was built from (history). |
@@ -116,8 +117,8 @@ starts there.
 
 - **Per-adapter code** is one `content/<bank>.js` (plus its page scripts) against
   `BankExtract`'s client interface: each becomes an adapter package with a manifest of hosts
-  and capabilities (design, the adapter package). `ADAPTER_HOSTS` in `common.js` is the
-  interim list of those hosts.
+  and capabilities (design, the adapter package; ADR-1003 for those ported). `ADAPTER_HOSTS` in
+  `common.js` is the interim list of those hosts.
 - **Header capture** in `background.js` (per bank today) becomes the `capture-header`
   capability, for named headers to named hosts.
 - **Page scripts** (`*-page.js`, `ws-page-auth.js`) become the `page-script` capability.

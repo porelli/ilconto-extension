@@ -1,0 +1,35 @@
+{
+  "not_found": "not-found.html",
+  "routes": [
+    {
+      "method": "GET",
+      "url": "https://my.canadalife.com/s/",
+      "file": "home.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://my.canadalife.com/__synthetic/app.js",
+      "file": "app.js"
+    },
+    {
+      "method": "POST",
+      "url": "https://my.canadalife.com/s/sfsites/aura?r=901&aura.ApexAction.execute=1",
+      "file": "basic.aura"
+    },
+    {
+      "method": "POST",
+      "url": "https://my.canadalife.com/s/sfsites/aura?r=902&aura.ApexAction.execute=1",
+      "file": "plans.aura"
+    },
+    {
+      "method": "POST",
+      "url": "https://my.canadalife.com/s/sfsites/aura?r=903&aura.ApexAction.execute=1",
+      "file": "rrsp-2026.aura"
+    },
+    {
+      "method": "POST",
+      "url": "https://my.canadalife.com/s/sfsites/aura?r=904&aura.ApexAction.execute=1",
+      "file": "dpsp-2026.aura"
+    }
+  ]
+}
