@@ -1,0 +1,7 @@
+{
+  "records": [
+    { "tradeDate": "2026-11-03T00:00:00-0500", "settlementDate": "2026-11-05T00:00:00-0500", "action": "Buy", "description": "BIRCHWOOD GLOBAL EQUITY ETF", "netAmount": -2504.95 },
+    { "tradeDate": "2026-10-01T00:00:00-0400", "action": "CONT", "description": "CONTRIBUTION", "netAmount": 2500 }
+  ],
+  "pagination": { "restartToken": "page-2-of-tfsa" }
+}

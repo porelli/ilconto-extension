@@ -1,0 +1,11 @@
+{
+  "not_found": "not-found.json",
+  "routes": [
+    { "method": "GET", "url": "https://webbroker.td.com/waw/brk/wb/webbroker/home", "file": "home.html" },
+    { "method": "GET", "url": "https://webbroker.td.com/waw/brk/wb/services/rest/v2/portfolio/aggregated-balances?aggregationType=ACCOUNT_DATA_GROUPED_BY_NUMBER_TYPE&AJAXREQUEST=1", "file": "aggregated-balances.json" },
+    { "method": "POST", "url": "https://webbroker.td.com/waw/brk/wb/services/rest/v2/accountsV2/activity/search-requests?AJAXREQUEST=1", "match": { "/accountId": "wb-7Hk2Lm9Q", "/restartToken": "" }, "file": "tfsa-activity-1.json" },
+    { "method": "POST", "url": "https://webbroker.td.com/waw/brk/wb/services/rest/v2/accountsV2/activity/search-requests?AJAXREQUEST=1", "match": { "/accountId": "wb-7Hk2Lm9Q", "/restartToken": "page-2-of-tfsa" }, "file": "tfsa-activity-2.json" },
+    { "method": "POST", "url": "https://webbroker.td.com/waw/brk/wb/services/rest/v2/accountsV2/activity/search-requests?AJAXREQUEST=1", "match": { "/accountId": "wb-3Pq8Rt1Z", "/restartToken": "" }, "file": "rrsp-activity.json" },
+    { "method": "POST", "url": "https://webbroker.td.com/waw/brk/wb/services/rest/v2/accountsV2/activity/search-requests?AJAXREQUEST=1", "match": { "/accountId": "wb-5Vx4Nc6W", "/restartToken": "" }, "file": "empty-activity.json" }
+  ]
+}

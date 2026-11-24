@@ -1,0 +1,13 @@
+{
+  "ACCOUNT_DATA_GROUPED_BY_NUMBER_TYPE": {
+    "result": {
+      "40001": {
+        "TFSA": { "accounts": [{ "id": "wb-7Hk2Lm9Q", "number": "40001A7", "currency": "CAD", "nickName": "Alder TFSA", "type": { "name": "TFSA" } }] },
+        "CASH": { "accounts": [{ "id": "wb-5Vx4Nc6W", "number": "40001C9", "currency": "USD", "description": "Cash" }] }
+      },
+      "40002": {
+        "RRSP": { "accounts": [{ "id": "wb-3Pq8Rt1Z", "number": "40002R4", "type": { "name": "RRSP" } }] }
+      }
+    }
+  }
+}

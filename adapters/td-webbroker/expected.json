@@ -1,0 +1,107 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "accounts": 3,
+      "transactions": 5
+    }
+  },
+  "outputs": {
+    "accounts": [
+      {
+        "account_id": "wb-7Hk2Lm9Q",
+        "institution_name": "TD",
+        "source": "td_webbroker",
+        "name": "Alder TFSA CAD (…1A7)",
+        "currency": "CAD",
+        "kind": "investment"
+      },
+      {
+        "account_id": "wb-5Vx4Nc6W",
+        "institution_name": "TD",
+        "source": "td_webbroker",
+        "name": "Cash USD (…1C9)",
+        "currency": "USD",
+        "kind": "investment"
+      },
+      {
+        "account_id": "wb-3Pq8Rt1Z",
+        "institution_name": "TD",
+        "source": "td_webbroker",
+        "name": "RRSP (…2R4)",
+        "currency": "CAD",
+        "kind": "investment"
+      }
+    ],
+    "transactions": [
+      {
+        "canonical_id": "td_wb_7Hk2Lm9Q_20261103_Buy_-250495",
+        "date": "2026-11-03",
+        "account_id": "wb-7Hk2Lm9Q",
+        "activity_type": "Buy",
+        "sub_type": "Buy",
+        "amount": "-2504.95",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "BIRCHWOOD GLOBAL EQUITY ETF",
+        "institution_name": "TD",
+        "source": "td_webbroker"
+      },
+      {
+        "canonical_id": "td_wb_7Hk2Lm9Q_20261001_CONT_250000",
+        "date": "2026-10-01",
+        "account_id": "wb-7Hk2Lm9Q",
+        "activity_type": "CONTRIBUTION",
+        "sub_type": "CONT",
+        "amount": "2500.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "CONTRIBUTION",
+        "institution_name": "TD",
+        "source": "td_webbroker"
+      },
+      {
+        "canonical_id": "td_wb_7Hk2Lm9Q_20260715_DIV_1842",
+        "date": "2026-07-15",
+        "account_id": "wb-7Hk2Lm9Q",
+        "activity_type": "DIV",
+        "sub_type": "DIV",
+        "amount": "18.42",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "BIRCHWOOD GLOBAL EQUITY ETF DIST",
+        "institution_name": "TD",
+        "source": "td_webbroker"
+      },
+      {
+        "canonical_id": "td_wb_7Hk2Lm9Q_20260715_DIV_1842_2",
+        "date": "2026-07-15",
+        "account_id": "wb-7Hk2Lm9Q",
+        "activity_type": "DIV",
+        "sub_type": "DIV",
+        "amount": "18.42",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "BIRCHWOOD GLOBAL EQUITY ETF DIST",
+        "institution_name": "TD",
+        "source": "td_webbroker"
+      },
+      {
+        "canonical_id": "td_wb_3Pq8Rt1Z_20260930_INT_371",
+        "date": "2026-09-30",
+        "account_id": "wb-3Pq8Rt1Z",
+        "activity_type": "INT",
+        "sub_type": "INT",
+        "amount": "3.71",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "INTEREST ON CREDIT BALANCE",
+        "institution_name": "TD",
+        "source": "td_webbroker"
+      }
+    ]
+  },
+  "files": []
+}
