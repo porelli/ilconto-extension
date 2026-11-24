@@ -126,12 +126,12 @@ test('licensed AGPL-3.0-or-later, pdf.js keeping its Apache-2.0 notice', () => {
 test('the tree holds no private data: no capture folders, no statement or export files', () => {
   const files = treeFiles();
   assert.ok(files.includes('manifest.json'));
-  // Allowed data files: the manifests and lock, the icons, adapters' manifests,
-  // and Il Conto's synthetic fixtures, pinned file by file to its commit
+  // Allowed data files: the manifests and lock, the content scripts' list,
+  // the icons, adapters' manifests, and Il Conto's synthetic fixtures, pinned file by file to its commit
   // (vendor/ilconto/PIN.json, scripts/check-pin.mjs).
   const allowed = (f) => ['manifest.json', 'manifest-chrome.json', 'package.json', 'package-lock.json',
     'lib/LICENSE-pdf.js.txt', 'icons/icon16.png', 'icons/icon48.png', 'icons/icon128.png',
-    'vendor/ilconto/PIN.json'].includes(f)
+    'vendor/ilconto/PIN.json', 'content/scripts.json'].includes(f)
     || /^(adapters|tests\/browser\/adapters)\/[^/]+\/adapter\.json$/.test(f)
     || f.startsWith('tests/fixtures/ilconto/');
   const forbidden = files.filter((f) =>
