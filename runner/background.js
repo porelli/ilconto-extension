@@ -6,7 +6,9 @@
 // - `adapter-run` from the extension's own pages (the panel): one run, from
 //   the person's tab; the adapters page's and the toolbar popup's actions
 //   (adding a local adapter once the person approved what it may reach;
-//   pausing and resuming, runner/pause.js);
+//   pausing and resuming, runner/pause.js); the export page's (ADR-1005:
+//   the person's Il Conto, runner/ilconto.js; their sources and "Export
+//   all", runner/export-all.js);
 // - the realm page's port, for the run that opened it;
 // - tabs: one closed ends its run, one opened from the run's tab closes with
 //   it.
@@ -271,6 +273,25 @@
       if (!env.pause.pausedRequest(details)) fn();
     });
     const runner = root.IlContoRuns.createRunner(env);
+    env.server = root.IlContoServer.createServer({
+      fetch: (url, init) => root.fetch(url, init),
+      local: api.storage.local,
+      session: api.storage.session,
+      permitted: env.permitted,
+      now: env.ms,
+    });
+    env.exporter = root.IlContoExport.createExporter({
+      runner,
+      server: env.server,
+      formats: root.IlContoFormats,
+      runtime: env.runtime,
+      recipes: env.recipes,
+      bundled: env.bundled,
+      community: env.community,
+      local: api.storage.local,
+      now: env.ms,
+      openTab: (url) => api.tabs.create({ url, active: true }),
+    });
     env.guard.clear(api).catch(() => {});
     root.IlContoPrivacy.clear(api, env.firefox).catch(() => {});
 
@@ -375,7 +396,24 @@
       return true;
     };
     const ACTIONS = {
-      'adapter-run': (m) => runner.start({ tabId: m.tabId, adapter: m.adapter, since: m.since }),
+      'adapter-run': (m) => {
+        if (env.exporter.running) throw new root.IlContoRuns.Refusal('busy', 'an export is going on: wait for it to end');
+        return runner.start({ tabId: m.tabId, adapter: m.adapter, since: m.since });
+      },
+      // The person's Il Conto (ADR-1005).
+      'ilconto-state': () => env.server.state(),
+      'ilconto-connect': (m) => env.server.connect(m.url),
+      'ilconto-poll': () => env.server.poll(),
+      'ilconto-disconnect': () => env.server.disconnect(),
+      // Their sources and "Export all".
+      'export-sources': () => env.exporter.sources(),
+      'export-choices': () => env.exporter.choices(),
+      'export-source-add': (m) => env.exporter.add(m.adapter, m.url, m.from),
+      'export-source-remove': (m) => env.exporter.remove(m.key),
+      'export-state': () => env.exporter.state(),
+      'export-all': (m) => env.exporter.start({ keys: m.keys, ilconto: m.ilconto, files: m.files }),
+      'export-files': (m) => env.exporter.files(m.key),
+      'export-sign-in': (m) => env.exporter.signIn(m.key),
       async 'adapters-list'() {
         const bundled = await env.bundled();
         const local = await env.community.all();

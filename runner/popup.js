@@ -1,7 +1,7 @@
 // Il Conto extension: the toolbar popup (ADR-1002).
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Opens the panel, and is the kill switch (the user's addition of
+// Opens the panel and the export page, and is the kill switch (the user's addition of
 // 2026-11-24): "Pause on <site>" (the institution's domains) and "Pause
 // everywhere", until the person resumes, for an hour or until the browser
 // restarts; while paused it says so ("Paused on <site>") with Resume. It
@@ -106,8 +106,12 @@
     $('be-pause-all').addEventListener('click', () => pause('everywhere'));
     $('be-resume').addEventListener('click', () => resume());
     $('be-notice-seen').addEventListener('click', () => seen());
+    /** The export page: "Export all", "Export to Il Conto", "Save files" (ADR-1005). */
+    const openExport = () => api.tabs.create({ url: api.runtime.getURL('runner/export.html') });
+
     $('be-open-panel').addEventListener('click', () => openPanel());
-    return { show, render, pause, resume, seen, openPanel };
+    $('be-open-export').addEventListener('click', () => openExport());
+    return { show, render, pause, resume, seen, openPanel, openExport };
   }
 
   /** Firefox (Chrome has a `browser` namespace too, without getBrowserInfo). */

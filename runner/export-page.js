@@ -1,0 +1,288 @@
+// Il Conto extension: the export page (ADR-1005).
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// Connects the extension to the person's Il Conto (the device grant: a code
+// to approve on the instance's own page, runner/ilconto.js), keeps the
+// person's sources (the adapters "Export all" runs, each with the page it
+// starts on), runs "Export all" or one source, and shows each source's end:
+// what it read, what Il Conto did with it, "Sign in" and "Export again" where
+// the site signed the person out, and "Save files". The files are saved from
+// this page (the background has no downloads of its own).
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else api.start(root);
+})(globalThis, () => {
+  'use strict';
+
+  /** How often the page asks how the export goes. */
+  const FOLLOW_MS = 700;
+
+  /** When a source was last exported, said plainly. */
+  function lastText(iso) {
+    return iso ? `Last exported ${iso.slice(0, 10)}` : 'Not exported yet';
+  }
+
+  /** A file of the background's as bytes. */
+  function bytesOf(file) {
+    if (file.text !== undefined) return new TextEncoder().encode(file.text);
+    return Uint8Array.from(atob(file.base64), (c) => c.charCodeAt(0));
+  }
+
+  /**
+   * The page over `doc`, talking to the background through `api`; `env` is
+   * { setTimeout, Blob, createObjectURL, revokeObjectURL, baseUrl, originPattern }.
+   */
+  function createPage(doc, api, env) {
+    const $ = (id) => doc.getElementById(id);
+    const ask = async (message) => {
+      const answer = await api.runtime.sendMessage(message);
+      if (answer && answer.ok) return answer.value;
+      throw new Error((answer && answer.error && answer.error.message) || "the extension didn't answer");
+    };
+    const el = (tag, props = {}, ...kids) => {
+      const node = Object.assign(doc.createElement(tag), props);
+      if (kids.length > 0) node.replaceChildren(...kids);
+      return node;
+    };
+    const button = (text, onClick, className = 'be-link') => {
+      const b = el('button', { type: 'button', className, textContent: text });
+      b.addEventListener('click', onClick);
+      return b;
+    };
+    let server = { connected: false, url: null, pending: null };
+    let choices = [];
+    let saved = new Set();
+    let following = false;
+
+    function said(text) {
+      $('be-ex-status').textContent = text;
+      $('be-ex-status').className = text ? 'be-status error' : 'be-status';
+    }
+
+    /** Runs `fn`, saying its error instead of throwing. */
+    const guarded = (fn) => async (...args) => {
+      try {
+        said('');
+        return await fn(...args);
+      } catch (error) {
+        said(error.message);
+        return undefined;
+      }
+    };
+
+    function renderServer() {
+      const { connected, url, pending } = server;
+      $('be-ic-state').textContent = connected
+        ? `Connected to ${url}. "Export to Il Conto" sends what each source read there, for you to review.`
+        : 'Not connected. Connect the extension to send what it reads to your Il Conto.';
+      $('be-ic-connect').hidden = connected || pending !== null;
+      $('be-ic-pending').hidden = pending === null;
+      $('be-ic-code').textContent = pending === null ? '' : pending.user_code;
+      $('be-ic-disconnect').hidden = !connected;
+      if (url && !$('be-ic-url').value) $('be-ic-url').value = url;
+      const box = $('be-to-ilconto');
+      box.disabled = !connected;
+      if (!connected) box.checked = false;
+    }
+
+    async function loadServer() {
+      server = await ask({ action: 'ilconto-state' });
+      renderServer();
+      return server;
+    }
+
+    /** Whether a sign-in waits for the person's approval, followed here. */
+    let connecting = false;
+
+    /** Asks the background whether the person approved; again after the interval it says while not. */
+    async function follow() {
+      if (!connecting) return 'stopped';
+      let answer;
+      try {
+        answer = await ask({ action: 'ilconto-poll' });
+      } catch (error) {
+        connecting = false;
+        await loadServer();
+        throw error;
+      }
+      if (answer.status === 'connected') {
+        connecting = false;
+        await loadServer();
+        $('be-to-ilconto').checked = true;
+        return 'connected';
+      }
+      env.setTimeout(guarded(follow), answer.interval * 1000);
+      return 'pending';
+    }
+
+    /** Connect: the browser's permission for the instance first (it needs this click), then the code. */
+    async function connect() {
+      const base = env.baseUrl($('be-ic-url').value);
+      const granted = await api.permissions.request({ origins: [env.originPattern(base)] });
+      if (!granted) throw new Error(`the extension needs your permission to reach ${new URL(base).origin}`);
+      const pending = await ask({ action: 'ilconto-connect', url: base });
+      server = { ...server, url: base, pending };
+      renderServer();
+      await openApproval();
+      connecting = true;
+      env.setTimeout(guarded(follow), pending.interval * 1000);
+    }
+
+    /** The instance's approval page, with the code filled in. */
+    async function openApproval() {
+      if (server.pending) await api.tabs.create({ url: server.pending.verification_uri_complete });
+    }
+
+    async function disconnect() {
+      connecting = false;
+      await ask({ action: 'ilconto-disconnect' });
+      await loadServer();
+    }
+
+    function renderSources(sources) {
+      $('be-src-empty').hidden = sources.length > 0;
+      $('be-src-list').replaceChildren(...sources.map((s) => el('li', { className: 'be-adapter' },
+        el('div', { className: 'be-adapter-name', textContent: s.name }),
+        el('div', { className: 'be-adapter-meta', textContent: `${s.url} · ${lastText(s.last_export)}` }),
+        button(`Export ${s.name}`, guarded(() => exportThese([s.key]))),
+        button(`Remove ${s.name}`, guarded(() => remove(s.key))))));
+      $('be-src-choice').replaceChildren(...choices.map((c, i) => el('option', { value: String(i), textContent: c.name })));
+      $('be-src-add').disabled = choices.length === 0;
+      chose();
+    }
+
+    /** The page a chosen adapter starts on, offered. */
+    function chose() {
+      const choice = choices[Number($('be-src-choice').value)];
+      $('be-src-url').value = choice ? choice.url : '';
+    }
+
+    async function loadSources() {
+      choices = await ask({ action: 'export-choices' });
+      const sources = await ask({ action: 'export-sources' });
+      renderSources(sources);
+      return sources;
+    }
+
+    async function addSource() {
+      const choice = choices[Number($('be-src-choice').value)];
+      await ask({ action: 'export-source-add', adapter: { kind: choice.kind, id: choice.id }, url: $('be-src-url').value, from: $('be-src-from').value });
+      $('be-src-from').value = '';
+      await loadSources();
+    }
+
+    async function remove(key) {
+      await ask({ action: 'export-source-remove', key });
+      await loadSources();
+    }
+
+    /** One result's line: its end, what Il Conto did, and what the person may do next. */
+    function resultItem(r) {
+      const lines = [el('div', { className: 'be-adapter-name', textContent: `${r.name}: ${r.status.replace('_', ' ')}` })];
+      if (r.message) lines.push(el('div', { className: 'be-adapter-meta', textContent: r.message }));
+      if (r.sent_line) lines.push(el('div', { className: 'be-adapter-meta', textContent: r.sent_line }));
+      if (r.send_error) lines.push(el('div', { className: 'be-adapter-meta be-error', textContent: `Not sent to Il Conto: ${r.send_error}` }));
+      if (r.notice) lines.push(el('div', { className: 'be-adapter-meta', textContent: r.notice }));
+      if (r.status === 'signed_out') lines.push(button(`Sign in to ${r.name}`, guarded(() => ask({ action: 'export-sign-in', key: r.key }))));
+      if (['signed_out', 'failed', 'site_changed', 'partial'].includes(r.status) || r.send_error) {
+        lines.push(button(`Export ${r.name} again`, guarded(() => exportThese([r.key]))));
+      }
+      if (r.files > 0) lines.push(button(`Save ${r.name}'s files`, guarded(() => saveFiles(r.key))));
+      return el('li', { className: 'be-adapter' }, ...lines);
+    }
+
+    async function renderState(state) {
+      const done = state.results.filter((r) => !['waiting', 'running'].includes(r.status)).length;
+      $('be-ex-state').textContent = state.running
+        ? `Exporting: ${done} of ${state.results.length} done.`
+        : state.results.length === 0 ? '' : `Done: ${state.results.length} source${state.results.length === 1 ? '' : 's'}.`;
+      $('be-export-all').disabled = state.running;
+      $('be-results').replaceChildren(...state.results.map(resultItem));
+      // Files saved as each source ends, when the person chose them.
+      if (state.destinations && state.destinations.files) {
+        for (const r of state.results) {
+          const id = `${state.started_at} ${r.key}`;
+          if (r.files > 0 && !saved.has(id)) {
+            saved.add(id);
+            await guarded(saveFiles)(r.key);
+          }
+        }
+      }
+    }
+
+    /** Follows the export until it ends. */
+    async function track() {
+      const state = await ask({ action: 'export-state' });
+      await renderState(state);
+      if (state.running) {
+        following = true;
+        env.setTimeout(guarded(track), FOLLOW_MS);
+      } else {
+        following = false;
+        await loadSources();
+      }
+      return state;
+    }
+
+    async function exportThese(keys) {
+      const message = { action: 'export-all', ilconto: $('be-to-ilconto').checked, files: $('be-to-files').checked };
+      if (keys !== undefined) message.keys = keys;
+      await ask(message);
+      if (!following) await track();
+    }
+
+    /** Saves source `key`'s files, one download each. */
+    async function saveFiles(key) {
+      const files = await ask({ action: 'export-files', key });
+      for (const file of files) {
+        const url = env.createObjectURL(new env.Blob([bytesOf(file)], { type: file.type }));
+        const a = el('a', { href: url, download: file.name });
+        doc.body.appendChild(a);
+        a.click();
+        a.remove();
+        env.revokeObjectURL(url);
+      }
+      return files.length;
+    }
+
+    $('be-ic-go').addEventListener('click', guarded(connect));
+    $('be-ic-open').addEventListener('click', guarded(openApproval));
+    $('be-ic-cancel').addEventListener('click', guarded(disconnect));
+    $('be-ic-disconnect').addEventListener('click', guarded(disconnect));
+    $('be-src-choice').addEventListener('change', chose);
+    $('be-src-add').addEventListener('click', guarded(addSource));
+    $('be-export-all').addEventListener('click', guarded(() => exportThese(undefined)));
+    $('be-to-files').checked = true;
+
+    return {
+      loadServer, loadSources, connect, follow, disconnect, addSource, remove, exportThese, track, saveFiles, renderState,
+      /** Everything, as the page opens; an export going on is followed. */
+      async show() {
+        await loadServer();
+        if (server.pending) {
+          connecting = true;
+          env.setTimeout(guarded(follow), server.pending.interval * 1000);
+        }
+        await loadSources();
+        return track();
+      },
+    };
+  }
+
+  function start(root) {
+    const api = root.browser || root.chrome;
+    const page = createPage(root.document, api, {
+      setTimeout: (fn, ms) => root.setTimeout(fn, ms),
+      Blob: root.Blob,
+      createObjectURL: (blob) => root.URL.createObjectURL(blob),
+      revokeObjectURL: (url) => root.setTimeout(() => root.URL.revokeObjectURL(url), 10_000),
+      baseUrl: root.IlContoServer.baseUrl,
+      originPattern: root.IlContoServer.originPattern,
+    });
+    root.IlContoExportPage = page;
+    return page.show();
+  }
+
+  return { FOLLOW_MS, lastText, bytesOf, createPage, start };
+});

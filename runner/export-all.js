@@ -1,0 +1,353 @@
+// Il Conto extension: "Export all", "Export to Il Conto" and "Save files"
+// (ADR-1005).
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// The bank-adapters design's goals 4 and 5, over the runner (runner/runs.js):
+// - the person's sources: adapters (bundled or local, or a recipe from the
+//   catalogue) they chose for "Export all", each with the page a run starts
+//   on and the day it was last exported;
+// - "Export all" runs every source, one after the other, each in a tab the
+//   runner opens and closes, from a week before its last export (Il Conto
+//   drops what it already has); a source whose site signed the person out
+//   says so, with "Sign in" (the site in a tab of the person's own) and
+//   "Export again": nobody is asked to sign in anywhere else. Each source
+//   ends complete, partial (with each account's reason), signed out, site
+//   changed, failed, or skipped (paused by the person);
+// - "Export to Il Conto" sends what each run read to the person's Il Conto
+//   (runner/ilconto.js) as soon as its run ended (the run's guard is gone by
+//   then), with the adapter's provenance; "Save files" keeps the run's files
+//   (runner/formats.js) for the export page to save. Both may be chosen.
+// One export at a time, and no run by hand while it goes on.
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.IlContoExport = api;
+})(globalThis, () => {
+  'use strict';
+
+  const SOURCES = 'ilconto.sources';
+  /** How far before its last export a source's next export starts. */
+  const OVERLAP_DAYS = 7;
+  const DAY_MS = 86_400_000;
+  /** Outcomes after which what the run read goes out. */
+  const READ = new Set(['complete', 'partial']);
+  /** What a stopped connection to Il Conto says for every source after it. */
+  const STOPS = new Set(['signed_out', 'not_connected', 'permission_missing']);
+
+  class ExportError extends Error {
+    constructor(code, message) {
+      super(message);
+      this.name = 'ExportError';
+      this.code = code;
+    }
+  }
+
+  /**
+   * The day `since` a source's run starts from: a week before its last
+   * export; the first time, the day the person chose (else the adapter's own
+   * default).
+   */
+  function sinceOf(lastExport, from) {
+    if (!lastExport) return from || undefined;
+    return new Date(Date.parse(lastExport) - OVERLAP_DAYS * DAY_MS).toISOString().slice(0, 10);
+  }
+
+  /** The page a source starts on by default: its first host, at its root. */
+  const startPage = (manifest) => `https://${manifest.hosts[0].replace(/^\*\./, '')}/`;
+
+  /** What a run's report says of its source, plainly. */
+  function ended(report) {
+    if (report.skipped) return { status: 'skipped', message: report.skipped.message };
+    const { outcome, reason } = report.result;
+    const counts = report.result.counts || {};
+    const read = Object.entries(counts).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k}`).join(', ');
+    switch (outcome) {
+      case 'complete':
+        return { status: 'complete', message: read ? `Read ${read}.` : 'Nothing new.' };
+      case 'partial': {
+        const accounts = report.result.accounts || [];
+        const why = accounts.map((a) => `${a.account_id}: ${a.reason}`).join('; ');
+        return { status: 'partial', message: `Read ${read || 'nothing'}; ${accounts.length} account${accounts.length === 1 ? '' : 's'} not read${why ? ` (${why})` : ''}.` };
+      }
+      case 'signed_out':
+        return { status: 'signed_out', message: 'Signed out of the site: sign in there, then export it again.' };
+      case 'site_changed':
+        return { status: 'site_changed', message: `The site changed${reason ? ` (${reason})` : ''}: the adapter needs an update.` };
+      default:
+        return { status: 'failed', message: `Failed${reason ? `: ${reason}` : ''}.` };
+    }
+  }
+
+  const add = (into, from, keys) => {
+    for (const k of keys) into[k] = (into[k] || 0) + (from[k] || 0);
+  };
+  const RECORD_KEYS = ['inserted', 'duplicates', 'attached', 'replaced', 'held', 'invalid', 'forbidden', 'review'];
+  const GRANT_KEYS = ['grants_added', 'grants_updated', 'tranches_added', 'tranches_updated', 'tranches_unchanged', 'tranches_missing', 'invalid', 'unmapped_accounts'];
+  const RECEIPT_KEYS = ['added', 'updated', 'unchanged', 'edited_here', 'not_yours'];
+
+  /** What Il Conto did with a source's data, in one line. */
+  function sentLine(sent) {
+    const parts = [];
+    const r = sent.records;
+    if (r) {
+      const n = RECORD_KEYS.reduce((sum, k) => sum + r[k], 0);
+      if (n > 0) parts.push(`${n} rows: ${r.review} to review, ${r.held} waiting for their account to be mapped, ${r.inserted} added, ${r.duplicates} already there${r.invalid ? `, ${r.invalid} refused` : ''}`);
+    }
+    if (sent.balances) parts.push(`${sent.balances} balances kept`);
+    if (sent.grants) parts.push(`grants: ${sent.grants.grants_added} added, ${sent.grants.grants_updated} updated${sent.grants.unmapped_accounts ? `, ${sent.grants.unmapped_accounts} accounts to map` : ''}`);
+    if (sent.receipts) parts.push(`receipts: ${sent.receipts.added} added, ${sent.receipts.updated} updated, ${sent.receipts.unchanged} unchanged`);
+    return parts.length === 0 ? 'Nothing to send.' : `Sent to Il Conto: ${parts.join('; ')}.`;
+  }
+
+  /**
+   * The exporter over `env`: { runner, server (runner/ilconto.js), formats,
+   * runtime, recipes, bundled(), community, local (get/set), now() (ms),
+   * openTab(url) }.
+   */
+  function createExporter(env) {
+    const { formats } = env;
+    let state = { running: false, destinations: null, started_at: null, results: [] };
+    let done = Promise.resolve();
+    /** Each source's last report, for "Save files". */
+    const reports = new Map();
+
+    async function kept() {
+      return (await env.local.get(SOURCES))[SOURCES] || [];
+    }
+    const keep = (list) => env.local.set({ [SOURCES]: list });
+
+    /** A source's adapter: its checked manifest (null if it is gone). */
+    async function manifestOf(adapter) {
+      try {
+        if (adapter.kind === 'bundled') {
+          const registry = await env.bundled();
+          return Object.prototype.hasOwnProperty.call(registry, adapter.id) ? env.runtime.readManifest(registry[adapter.id].manifest) : null;
+        }
+        if (adapter.kind === 'community') {
+          const local = await env.community.get(adapter.id);
+          return local === undefined ? null : env.runtime.readManifest(local.manifest);
+        }
+        if (adapter.kind === 'recipe') return env.recipes.recipeManifest(adapter.entry);
+      } catch {
+        // A manifest that no longer reads is a source that is gone.
+      }
+      return null;
+    }
+
+    const keyOf = (kind, id) => `${kind}:${id}`;
+
+    async function view(source) {
+      const manifest = await manifestOf(source.adapter);
+      return {
+        key: source.key,
+        kind: source.adapter.kind,
+        name: manifest === null ? `${source.name} (no longer installed)` : manifest.name,
+        url: source.url,
+        from: source.from || null,
+        last_export: source.last_export || null,
+        gone: manifest === null,
+      };
+    }
+
+    /** One source's run, then its data out: its result line. */
+    async function exportSource(source, destinations, stop) {
+      const result = state.results.find((r) => r.key === source.key);
+      result.status = 'running';
+      const manifest = await manifestOf(source.adapter);
+      if (manifest === null) {
+        Object.assign(result, { status: 'failed', message: 'Its adapter is no longer installed: remove the source, or add the adapter again.' });
+        return;
+      }
+      let report;
+      try {
+        report = await env.runner.start({ url: source.url, adapter: source.adapter, since: sinceOf(source.last_export, source.from), trigger: 'all' }, (p) => {
+          result.progress = p;
+        });
+      } catch (error) {
+        Object.assign(result, { status: 'failed', message: `Failed: ${error.message}.` });
+        return;
+      }
+      const at = new Date(env.now()).toISOString();
+      Object.assign(result, ended(report), { counts: (report.result && report.result.counts) || {}, notice: report.notice ? report.notice.text : null });
+      if (!READ.has(result.status)) return;
+      reports.set(source.key, { report, manifest, at });
+      result.files = formats.files(report, manifest, at).length;
+      let sentOk = true;
+      if (destinations.ilconto) {
+        if (stop.error !== null) {
+          result.send_error = stop.error;
+          sentOk = false;
+        } else {
+          try {
+            result.sent = await send(report, manifest, source, at);
+            result.sent_line = sentLine(result.sent);
+          } catch (error) {
+            result.send_error = error.message;
+            if (STOPS.has(error.code)) stop.error = error.message;
+            sentOk = false;
+          }
+        }
+      }
+      if (result.status === 'complete' && sentOk) {
+        const list = await kept();
+        const found = list.find((s) => s.key === source.key);
+        if (found) {
+          found.last_export = at;
+          await keep(list);
+        }
+      }
+    }
+
+    /** What a run read, to the person's Il Conto: rows and balances, grants, receipts. */
+    async function send(report, manifest, source, at) {
+      const about = report.adapter;
+      const provenance = {
+        adapter_id: about.id,
+        adapter_name: manifest.name,
+        adapter_version: about.version,
+        review: formats.review(about.kind, source.adapter.entry),
+      };
+      const sent = { records: null, balances: 0, review_run_ids: [], run_ids: [], grants: null, receipts: null };
+      for (const batch of formats.reviewBatches(report, provenance)) {
+        const answer = await env.server.reviewBatch(batch);
+        sent.records ||= {};
+        add(sent.records, answer.summary, RECORD_KEYS);
+        // Balances of mapped accounts ride the run; the others are kept at once.
+        sent.balances += batch.balances.length - answer.balances.results.filter((b) => b.status !== 'kept').length;
+        if (answer.review_run_id) sent.review_run_ids.push(answer.review_run_id);
+        if (answer.run_id) sent.run_ids.push(answer.run_id);
+      }
+      const { grants = [], receipts = [] } = report.outputs;
+      if (grants.length > formats.LIMITS.grants) {
+        throw new ExportError('too_many_grants', `${grants.length} grant tranches are more than Il Conto takes at once (${formats.LIMITS.grants})`);
+      }
+      if (grants.length > 0) {
+        const imported = await env.server.grants(grants);
+        sent.grants = {};
+        add(sent.grants, imported, GRANT_KEYS);
+      }
+      for (const file of formats.receiptFiles(receipts, formats.receiptSource(manifest), at)) {
+        const imported = await env.server.receipts(file);
+        sent.receipts ||= {};
+        add(sent.receipts, imported, RECEIPT_KEYS);
+      }
+      return sent;
+    }
+
+    const snapshot = () => JSON.parse(JSON.stringify(state));
+
+    async function exportThese(list, destinations) {
+      const stop = { error: null };
+      try {
+        for (const source of list) await exportSource(source, destinations, stop);
+      } finally {
+        state.running = false;
+        state.ended_at = new Date(env.now()).toISOString();
+      }
+    }
+
+    return {
+      SOURCES,
+      get running() {
+        return state.running;
+      },
+
+      /** The person's sources, as the export page lists them. */
+      async sources() {
+        return Promise.all((await kept()).map(view));
+      },
+
+      /** The adapters a source may be added for: bundled and local ones, with their default page. */
+      async choices() {
+        const taken = new Set((await kept()).map((s) => s.key));
+        const out = [];
+        for (const [id, a] of Object.entries(await env.bundled())) {
+          if (!taken.has(keyOf('bundled', id))) out.push({ kind: 'bundled', id, name: a.manifest.name, url: startPage(a.manifest) });
+        }
+        for (const [id, a] of Object.entries(await env.community.all())) {
+          if (!taken.has(keyOf('community', id))) out.push({ kind: 'community', id, name: `${a.manifest.name} (local)`, url: startPage(a.manifest) });
+        }
+        return out;
+      },
+
+      /**
+       * Adds a source: `adapter` ({kind, id}, or a recipe {kind, entry})
+       * starting on `url`, on its hosts; its first export from the day
+       * `from` (YYYY-MM-DD), if given.
+       */
+      async add(adapter, url, from) {
+        const manifest = adapter && typeof adapter === 'object' ? await manifestOf(adapter) : null;
+        if (manifest === null) throw new ExportError('adapter_unknown', 'no such adapter');
+        let page;
+        try {
+          page = new URL(String(url));
+        } catch {
+          page = null;
+        }
+        if (page === null || page.protocol !== 'https:' || !env.runtime.hostAllowed(manifest.hosts, page.hostname)) {
+          throw new ExportError('url_invalid', `the page a run starts on is an https page of ${manifest.hosts.join(', ')}`);
+        }
+        if (from !== undefined && from !== null && from !== '' && !(/^\d{4}-\d{2}-\d{2}$/.test(from) && !Number.isNaN(Date.parse(from)))) {
+          throw new ExportError('date_invalid', 'the first export starts on a day: YYYY-MM-DD');
+        }
+        const key = keyOf(adapter.kind, manifest.id);
+        const list = (await kept()).filter((s) => s.key !== key);
+        const stored = adapter.kind === 'recipe' ? { kind: 'recipe', entry: adapter.entry } : { kind: adapter.kind, id: manifest.id };
+        list.push({ key, adapter: stored, url: page.href, name: manifest.name, from: from || null, last_export: null });
+        await keep(list);
+        return view(list[list.length - 1]);
+      },
+
+      async remove(key) {
+        await keep((await kept()).filter((s) => s.key !== key));
+        reports.delete(key);
+      },
+
+      /** The export going on, or the last one: each source's result. */
+      state: snapshot,
+
+      /**
+       * Exports every source (or those `keys` name) to the destinations
+       * chosen: Il Conto (`ilconto`, once connected), files (`files`).
+       * Answers at once; `state()` follows it.
+       */
+      async start({ keys, ilconto, files }) {
+        if (state.running) throw new ExportError('busy', 'an export is going on: wait for it to end');
+        if (env.runner.current !== null) throw new ExportError('busy', 'an adapter is running: wait for it to end');
+        if (!ilconto && !files) throw new ExportError('no_destination', 'choose where it goes: your Il Conto, files, or both');
+        if (ilconto && !(await env.server.state()).connected) throw new ExportError('not_connected', 'connect the extension to your Il Conto first');
+        const all = await kept();
+        const list = keys === undefined ? all : all.filter((s) => keys.includes(s.key));
+        if (list.length === 0) throw new ExportError('no_sources', 'add a source first');
+        const names = await Promise.all(list.map(view));
+        state = {
+          running: true,
+          destinations: { ilconto: Boolean(ilconto), files: Boolean(files) },
+          started_at: new Date(env.now()).toISOString(),
+          results: names.map((v) => ({ key: v.key, name: v.name, status: 'waiting', message: '', counts: {}, files: 0, sent: null, sent_line: null, send_error: null, notice: null })),
+        };
+        done = exportThese(list, state.destinations);
+        return snapshot();
+      },
+
+      /** The files of source `key`'s last run that read something, for "Save files". */
+      files(key) {
+        const last = reports.get(key);
+        if (last === undefined) throw new ExportError('no_files', 'export it first: the files are kept until the extension restarts');
+        return formats.files(last.report, last.manifest, last.at);
+      },
+
+      /** Opens source `key`'s page in a tab of the person's own, to sign in there. */
+      async signIn(key) {
+        const source = (await kept()).find((s) => s.key === key);
+        if (source === undefined) throw new ExportError('no_source', 'no such source');
+        await env.openTab(source.url);
+      },
+
+      /** Resolves once the export going on has ended (tests). */
+      settled: () => done,
+    };
+  }
+
+  return { SOURCES, OVERLAP_DAYS, ExportError, sinceOf, startPage, ended, sentLine, createExporter };
+});
