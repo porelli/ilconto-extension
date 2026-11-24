@@ -1,0 +1,13 @@
+{
+  "pages": "pages",
+  "page": {
+    "url": "https://www1.bmo.com/banking/digital/accounts",
+    "local_storage": { "dpopUserId": "user-synthetic-1" },
+    "sent_headers": [
+      { "host": "www1.bmo.com", "name": "authorization", "value": "DPoP at-synthetic-Rk8sQ2vLm4Xn7Tp1Wc9Za3" },
+      { "host": "www1.bmo.com", "name": "x-bmo-mfa-device-token", "value": "mfa-synthetic-Hd6Jq0Vb5Ns2" }
+    ]
+  },
+  "since": "2026-01-01",
+  "now": "2026-11-20T12:00:00Z"
+}

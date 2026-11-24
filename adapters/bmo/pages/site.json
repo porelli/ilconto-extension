@@ -1,0 +1,16 @@
+{
+  "not_found": "not-found.json",
+  "routes": [
+    { "method": "GET", "url": "https://www1.bmo.com/banking/digital/accounts", "file": "accounts.html" },
+    { "method": "POST", "url": "https://www1.bmo.com/api/cdb/customer-access-entitlement/accounts/entitlements", "file": "entitlements.json" },
+    { "method": "POST", "url": "https://www1.bmo.com/api/cdb/current-account/accountdetails/getBankAccountDetails", "match": { "/GetBankAccountDetailsRq/BodyRq/accountIndex": "0", "/GetBankAccountDetailsRq/BodyRq/filterFromDate": "2026-11-19" }, "file": "details-0.json" },
+    { "method": "POST", "url": "https://www1.bmo.com/api/cdb/current-account/accountdetails/getBankAccountDetails", "match": { "/GetBankAccountDetailsRq/BodyRq/accountIndex": "0", "/GetBankAccountDetailsRq/BodyRq/filterFromDate": "2026-05-24" }, "file": "details-0-recent.json" },
+    { "method": "POST", "url": "https://www1.bmo.com/api/cdb/current-account/accountdetails/getBankAccountDetails", "match": { "/GetBankAccountDetailsRq/BodyRq/accountIndex": "0", "/GetBankAccountDetailsRq/BodyRq/filterFromDate": "2025-11-24" }, "file": "details-0-older.json" },
+    { "method": "POST", "url": "https://www1.bmo.com/api/cdb/current-account/accountdetails/getBankAccountDetails", "match": { "/GetBankAccountDetailsRq/BodyRq/accountIndex": "1" }, "file": "details-closed.json" },
+    { "method": "POST", "url": "https://www1.bmo.com/api/cdb/document-services/estatements/initStatementOption", "file": "init-statement-option.json" },
+    { "method": "POST", "url": "https://www1.bmo.com/api/cdb/document-services/estatements/getEStatementsEncryptedData", "file": "estatements-access.json" },
+    { "method": "GET", "url": "https://www1.bmo.com/api/cdb/document-services/WebContentManager/getEDocumentsJSONList?encrypted_data=enc-synthetic-5k2", "file": "edocuments.json" },
+    { "method": "GET", "url": "https://www1.bmo.com/api/cdb/document-services/WebContentManager/DownloadEStatementInPDFBOSServlet?dummyParams=st-2026-01&token=dl-2026-01&econfirmation=false", "file": "statement-2026-01.pdf" },
+    { "method": "GET", "url": "https://www1.bmo.com/api/cdb/document-services/WebContentManager/DownloadEStatementInPDFBOSServlet?dummyParams=st-2026-02&token=dl-2026-02&econfirmation=true", "file": "statement-2026-02.pdf" }
+  ]
+}

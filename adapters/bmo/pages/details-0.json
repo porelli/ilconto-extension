@@ -1,0 +1,6 @@
+{
+  "GetBankAccountDetailsRs": {
+    "HdrRs": { "callStatus": "Success" },
+    "BodyRs": { "bankAccountDetails": { "bankPlan": "Willow Plan", "accountNumber": "7720-118", "currency": "CAD", "moreTxns": "N" }, "bankAccountTransactions": [] }
+  }
+}

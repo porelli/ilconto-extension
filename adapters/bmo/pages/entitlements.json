@@ -1,0 +1,6 @@
+{
+  "EntitlementsRs": {
+    "HdrRs": { "callStatus": "Success" },
+    "BodyRs": { "bankAccounts": [{ "accountNumber": "0451 7720-118" }, { "accountNumber": "0451 9903-604" }] }
+  }
+}

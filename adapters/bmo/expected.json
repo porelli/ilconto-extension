@@ -1,0 +1,145 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "accounts": 2,
+      "transactions": 6,
+      "statements": 2
+    }
+  },
+  "outputs": {
+    "accounts": [
+      {
+        "account_id": "0451 7720-118",
+        "institution_name": "BMO",
+        "source": "bmo_banking",
+        "name": "Willow Plan (7720-118)",
+        "currency": "CAD"
+      },
+      {
+        "account_id": "0451 9903-604",
+        "institution_name": "BMO",
+        "source": "bmo_banking",
+        "name": "0451 9903-604",
+        "currency": "CAD"
+      }
+    ],
+    "transactions": [
+      {
+        "canonical_id": "bmo_2026-11-16_-48.20_POS PURCHASE  OSPREY",
+        "date": "2026-11-16",
+        "account_id": "0451 7720-118",
+        "activity_type": "PURCHASE",
+        "sub_type": "PR",
+        "amount": "-48.20",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "POS PURCHASE  OSPREY BAKERY",
+        "institution_name": "BMO",
+        "source": "bmo_banking"
+      },
+      {
+        "canonical_id": "bmo_2026-11-16_-48.20_POS PURCHASE  OSPREY_2",
+        "date": "2026-11-16",
+        "account_id": "0451 7720-118",
+        "activity_type": "PURCHASE",
+        "sub_type": "PR",
+        "amount": "-48.20",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "POS PURCHASE  OSPREY BAKERY",
+        "institution_name": "BMO",
+        "source": "bmo_banking"
+      },
+      {
+        "canonical_id": "bmo_2026-11-09_650.00_INTERAC ETRNSFR AD 7",
+        "date": "2026-11-09",
+        "account_id": "0451 7720-118",
+        "activity_type": "DEPOSIT",
+        "sub_type": "CW",
+        "amount": "650.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "INTERAC ETRNSFR AD 7318 Marlo Fenwick CA7Hq2Lz9PwX",
+        "institution_name": "BMO",
+        "source": "bmo_banking",
+        "e_transfer_name": "Marlo Fenwick"
+      },
+      {
+        "canonical_id": "bmo_2026-10-30_-92.35_BILL PAYMENT HARBOUR",
+        "date": "2026-10-30",
+        "account_id": "0451 7720-118",
+        "activity_type": "BILL_PAYMENT",
+        "sub_type": "DS",
+        "amount": "-92.35",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "BILL PAYMENT HARBOURLIGHT HYDRO",
+        "institution_name": "BMO",
+        "source": "bmo_banking"
+      },
+      {
+        "canonical_id": "bmo_2026-06-30_0.84_INTEREST",
+        "date": "2026-06-30",
+        "account_id": "0451 7720-118",
+        "activity_type": "INTEREST",
+        "sub_type": "IN",
+        "amount": "0.84",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "INTEREST",
+        "institution_name": "BMO",
+        "source": "bmo_banking"
+      },
+      {
+        "canonical_id": "bmo_2026-03-02_-4.00_MONTHLY PLAN FEE",
+        "date": "2026-03-02",
+        "account_id": "0451 7720-118",
+        "activity_type": "FEE",
+        "sub_type": "SC",
+        "amount": "-4.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "MONTHLY PLAN FEE",
+        "institution_name": "BMO",
+        "source": "bmo_banking"
+      }
+    ],
+    "statements": [
+      {
+        "account_id": "0451 9903-604",
+        "institution_name": "BMO",
+        "source": "bmo_estatement",
+        "file": "file-1",
+        "period_start": "2025-12-11",
+        "period_end": "2026-01-15"
+      },
+      {
+        "account_id": "0451 9903-604",
+        "institution_name": "BMO",
+        "source": "bmo_estatement",
+        "file": "file-2",
+        "period_start": "2026-01-11",
+        "period_end": "2026-02-15"
+      }
+    ]
+  },
+  "files": [
+    {
+      "id": "file-1",
+      "name": "bmo-statement-2026-01-15.pdf",
+      "media_type": "application/pdf",
+      "size": 105,
+      "sha256": "a9ccf31dcd18d5820ed4a1f50be523971de790b4a996eafa48b2d7e04a161fc1"
+    },
+    {
+      "id": "file-2",
+      "name": "bmo-statement-2026-02-15.pdf",
+      "media_type": "application/pdf",
+      "size": 105,
+      "sha256": "71f16acd2b4ddac8521d5f3fe4da08fabc046dd024912a87e8e9af210793575d"
+    }
+  ]
+}

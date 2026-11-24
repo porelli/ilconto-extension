@@ -1,0 +1,12 @@
+{
+  "GetBankAccountDetailsRs": {
+    "HdrRs": { "callStatus": "Success" },
+    "BodyRs": {
+      "bankAccountDetails": { "bankPlan": "Willow Plan", "accountNumber": "7720-118", "currency": "CAD", "moreTxns": "N" },
+      "bankAccountTransactions": [
+        { "txnDate": "2026-03-02", "code": "SC", "txnAmount": "-4.00", "descr": "MONTHLY PLAN FEE" },
+        { "txnDate": "2025-12-12", "code": "MB", "txnAmount": "-200.00", "descr": "ABM WITHDRAWAL" }
+      ]
+    }
+  }
+}

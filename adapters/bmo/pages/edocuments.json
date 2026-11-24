@@ -1,0 +1,7 @@
+{
+  "eDocuments": [
+    { "date": "2026-02-15", "dummyParams": "st-2026-02", "token": "dl-2026-02", "econfirmation": "true" },
+    { "date": "2025-12-15", "dummyParams": "st-2025-12", "token": "dl-2025-12" },
+    { "date": "2026-01-15", "dummyParams": "st-2026-01", "token": "dl-2026-01" }
+  ]
+}

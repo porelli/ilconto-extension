@@ -1,0 +1,15 @@
+{
+  "GetBankAccountDetailsRs": {
+    "HdrRs": { "callStatus": "Success" },
+    "BodyRs": {
+      "bankAccountDetails": { "bankPlan": "Willow Plan", "accountNumber": "7720-118", "currency": "CAD", "moreTxns": "N" },
+      "bankAccountTransactions": [
+        { "txnDate": "2026-11-16", "code": "PR", "txnAmount": "-48.20", "descr": "POS PURCHASE  OSPREY BAKERY " },
+        { "txnDate": "2026-11-16", "code": "PR", "txnAmount": "-48.20", "descr": "POS PURCHASE  OSPREY BAKERY " },
+        { "txnDate": "2026-11-09", "code": "CW", "txnAmount": "650.00", "descr": "INTERAC ETRNSFR AD 7318 Marlo Fenwick CA7Hq2Lz9PwX" },
+        { "txnDate": "2026-10-30", "code": "DS", "txnAmount": "-92.35", "descr": "BILL PAYMENT HARBOURLIGHT HYDRO" },
+        { "txnDate": "2026-06-30", "code": "IN", "txnAmount": "0.84", "descr": "INTEREST" }
+      ]
+    }
+  }
+}
