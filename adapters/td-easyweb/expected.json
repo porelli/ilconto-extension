@@ -1,0 +1,126 @@
+{
+  "result": {
+    "outcome": "partial",
+    "accounts": [
+      {
+        "account_id": "tdk-a1",
+        "reason": "TD answers its history only to a POST naming the account, which an adapter's manifest can't declare yet"
+      },
+      {
+        "account_id": "tdk-b2",
+        "reason": "TD answers its history only to a POST naming the account, which an adapter's manifest can't declare yet"
+      }
+    ],
+    "refusals": [],
+    "counts": {
+      "accounts": 4,
+      "balances": 2,
+      "transactions": 4
+    }
+  },
+  "outputs": {
+    "accounts": [
+      {
+        "account_id": "tdk-a1",
+        "institution_name": "TD",
+        "source": "td_banking",
+        "name": "Everyday Hemlock Chequing",
+        "currency": "CAD",
+        "kind": "chequing"
+      },
+      {
+        "account_id": "tdk-b2",
+        "institution_name": "TD",
+        "source": "td_banking",
+        "name": "Rainy Day Savings",
+        "currency": "CAD",
+        "kind": "savings"
+      },
+      {
+        "account_id": "tdk-c4",
+        "institution_name": "TD",
+        "source": "td_creditcard",
+        "name": "Aster Visa Card",
+        "currency": "CAD",
+        "kind": "credit_card"
+      },
+      {
+        "account_id": "tdk-d5",
+        "institution_name": "TD",
+        "source": "td_banking",
+        "name": "Personal Line",
+        "currency": "CAD",
+        "kind": "other"
+      }
+    ],
+    "balances": [
+      {
+        "institution_name": "TD",
+        "account_id": "tdk-a1",
+        "source": "td_banking",
+        "date": "2026-11-20",
+        "amount": "2318.60",
+        "currency": "CAD"
+      },
+      {
+        "institution_name": "TD",
+        "account_id": "tdk-b2",
+        "source": "td_banking",
+        "date": "2026-11-20",
+        "amount": "9050.00",
+        "currency": "CAD"
+      }
+    ],
+    "transactions": [
+      {
+        "canonical_id": "tdcc-9021",
+        "date": "2026-11-18",
+        "account_id": "tdk-c4",
+        "activity_type": "PURCHASE",
+        "amount": "-42.10",
+        "currency": "CAD",
+        "status": "pending",
+        "description": "Cobalt Cafe",
+        "institution_name": "TD",
+        "source": "td_creditcard"
+      },
+      {
+        "canonical_id": "tdcc-9014",
+        "date": "2026-11-12",
+        "account_id": "tdk-c4",
+        "activity_type": "PURCHASE",
+        "amount": "-129.99",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Fernbrook Outfitters",
+        "institution_name": "TD",
+        "source": "td_creditcard"
+      },
+      {
+        "canonical_id": "tdcc-9008",
+        "date": "2026-11-02",
+        "account_id": "tdk-c4",
+        "activity_type": "PAYMENT",
+        "amount": "350.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "PAYMENT - THANK YOU",
+        "institution_name": "TD",
+        "source": "td_creditcard"
+      },
+      {
+        "canonical_id": "tdcc-8977",
+        "date": "2026-09-14",
+        "account_id": "tdk-c4",
+        "activity_type": "PURCHASE",
+        "amount": "-61.45",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Lumen Pharmacy",
+        "institution_name": "TD",
+        "source": "td_creditcard"
+      }
+    ]
+  },
+  "files": []
+}

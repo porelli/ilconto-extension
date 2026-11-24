@@ -1,0 +1,11 @@
+{
+  "transactions": {
+    "authorized": [
+      { "transactionId": "tdcc-9021", "transactionDt": "2026-11-18", "debit": { "amt": 42.1 }, "merchant": { "name": "Cobalt Cafe" } }
+    ],
+    "posted": [
+      { "transactionId": "tdcc-9014", "postedDt": "2026-11-12", "transactionDt": "2026-11-10", "debit": { "amt": 129.99 }, "merchant": { "name": "Fernbrook Outfitters" } },
+      { "transactionId": "tdcc-9008", "postedDt": "2026-11-02", "credit": { "amt": 350 }, "transactionDesc": "PAYMENT - THANK YOU" }
+    ]
+  }
+}

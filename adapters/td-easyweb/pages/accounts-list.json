@@ -1,0 +1,8 @@
+{
+  "accountList": [
+    { "accountKey": "tdk-a1", "accountType": "PDA", "accountDisplayName": "Everyday Hemlock Chequing", "accountBalance": { "amt": 2318.6, "ccy": "CAD" } },
+    { "accountKey": "tdk-b2", "accountType": "SDA", "accountNickName": "Rainy Day Savings", "accountBalance": { "amt": 9050, "ccy": "CAD" } },
+    { "accountKey": "tdk-c4", "accountType": "VSA", "accountName": "Aster Visa Card", "accountBalance": { "amt": 411.27, "ccy": "CAD" } },
+    { "accountKey": "tdk-d5", "accountType": "LOC", "accountDisplayName": "Personal Line" }
+  ]
+}

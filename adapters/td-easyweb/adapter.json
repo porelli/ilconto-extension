@@ -1,0 +1,12 @@
+{
+  "manifest_version": 1,
+  "id": "ilconto.td-easyweb",
+  "name": "TD EasyWeb",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": { "name": "Il Conto contributors" },
+  "institutions": [{ "name": "TD", "domain": "td.com" }],
+  "countries": ["CA"],
+  "hosts": ["easyweb.td.com"],
+  "outputs": ["accounts", "transactions", "balances"]
+}

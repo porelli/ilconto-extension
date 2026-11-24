@@ -1,0 +1,10 @@
+{
+  "transactions": {
+    "authorized": [],
+    "posted": [
+      { "transactionId": "tdcc-9008", "postedDt": "2026-11-02", "credit": { "amt": 350 }, "transactionDesc": "PAYMENT - THANK YOU" },
+      { "transactionId": "tdcc-8977", "postedDt": "2026-09-14", "debit": { "amt": 61.45 }, "merchant": { "name": "Lumen Pharmacy" } },
+      { "transactionId": "tdcc-8950", "postedDt": "2026-08-28", "debit": { "amt": 17.3 }, "merchant": { "name": "Cobalt Cafe" } }
+    ]
+  }
+}
