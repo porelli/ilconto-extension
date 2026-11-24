@@ -33,6 +33,10 @@ test('hosts and writes become the patterns DNR matches', () => {
   assert.ok(matches(write, 'https://bank.example/graphql?op=Accounts'));
   assert.ok(!matches(write, 'https://bank.example/graphql/x'));
   assert.ok(!matches(write, 'https://bank.example/graphqlx'));
+  // As DNR url filters: the URL alone and with a query; a path with a
+  // filter's own characters keeps the regex.
+  assert.deepEqual(guard.writeConditions('https://bank.example/graphql').map((c) => c.urlFilter), ['|https://bank.example/graphql|', '|https://bank.example/graphql?']);
+  assert.deepEqual(guard.writeConditions('https://bank.example/a*b'), [{ regexFilter: guard.writeFilter('https://bank.example/a*b'), isUrlFilterCaseSensitive: true }]);
   assert.deepEqual(guard.domains(MANIFEST), ['bank.example', 'cdn.example']);
   assert.equal(guard.under('a.bank.example', 'bank.example'), true);
   assert.equal(guard.under('evilbank.example', 'bank.example'), false);
@@ -50,22 +54,25 @@ test('a method override or a mutation in the URL is matched however it is writte
 test("a run's rules: the extension's own requests, then what the institution's pages start outside the person's tabs, then the run's tab", () => {
   const types = ['main_frame', 'script'];
   const first = guard.rules(MANIFEST, [1, 2], 1000, 'ext-id', types);
-  assert.deepEqual(first.map((r) => r.id), Array.from({ length: 1 + 4 + 2 * 2 + 1 }, (_, i) => 1000 + i));
+  assert.deepEqual(first.map((r) => r.id), Array.from({ length: 1 + 4 + 2 * 2 + 2 }, (_, i) => 1000 + i));
   assert.deepEqual(first[0], { id: 1000, priority: 1, action: { type: 'block' }, condition: { tabIds: [-1], initiatorDomains: ['ext-id'], resourceTypes: types } });
   const scope = { initiatorDomains: ['bank.example', 'cdn.example'], excludedTabIds: [1, 2], resourceTypes: types };
   assert.deepEqual(first[1], { id: 1001, priority: 1, action: { type: 'block' }, condition: scope });
   assert.deepEqual(first[2].condition, { ...scope, regexFilter: guard.hostFilter('bank.example'), excludedRequestMethods: ['get', 'head', 'options'] });
   assert.equal(first[2].priority, 2);
   assert.deepEqual([first[3].priority, first[3].action, first[3].condition.requestMethods], [3, { type: 'allow' }, ['get', 'head', 'options']]);
-  assert.deepEqual([first[6].condition.regexFilter, first[6].condition.requestMethods], [guard.writeFilter('https://bank.example/graphql'), ['post']]);
-  assert.deepEqual(first.slice(7, 9).map((r) => [r.priority, r.action.type, r.condition.isUrlFilterCaseSensitive]), [[4, 'block', false], [4, 'block', false]]);
-  assert.deepEqual(first[9].action.requestHeaders.map((h) => [h.header, h.operation]), [['x-http-method', 'remove'], ['x-http-method-override', 'remove'], ['x-method-override', 'remove']]);
-  assert.deepEqual(first[9].condition.requestDomains, ['bank.example', 'cdn.example']);
+  assert.deepEqual(first.slice(6, 8).map((r) => [r.priority, r.action.type, r.condition.urlFilter, r.condition.requestMethods, r.condition.isUrlFilterCaseSensitive]), [
+    [3, 'allow', '|https://bank.example/graphql|', ['post'], true],
+    [3, 'allow', '|https://bank.example/graphql?', ['post'], true],
+  ]);
+  assert.deepEqual(first.slice(8, 10).map((r) => [r.priority, r.action.type, r.condition.isUrlFilterCaseSensitive]), [[4, 'block', false], [4, 'block', false]]);
+  assert.deepEqual(first[10].action.requestHeaders.map((h) => [h.header, h.operation]), [['x-http-method', 'remove'], ['x-http-method-override', 'remove'], ['x-method-override', 'remove']]);
+  assert.deepEqual(first[10].condition.requestDomains, ['bank.example', 'cdn.example']);
   // No tab open: nothing to exclude.
   assert.equal(guard.rules({ hosts: ['a.example'] }, [], 0, 'e', types)[1].condition.excludedTabIds, undefined);
   // The run's tab: the same rules, numbered after the first ones.
   const tab = guard.tabRules(MANIFEST, 7, 1000, types);
-  assert.deepEqual(tab.map((r) => r.id), Array.from({ length: 9 }, (_, i) => 1010 + i));
+  assert.deepEqual(tab.map((r) => r.id), Array.from({ length: 10 }, (_, i) => 1011 + i));
   assert.ok(tab.every((r) => r.condition.tabIds[0] === 7 && r.condition.initiatorDomains === undefined));
   const many = { hosts: Array.from({ length: guard.RUN_IDS / 4 }, (_, i) => `h${i}.example`) };
   assert.throws(() => guard.rules(many, [], 0, 'e', types), /more hosts and writes than a run's 1000 rules hold/);
@@ -131,10 +138,10 @@ test("the guard goes on before the run's tab, then on it, and off: DNR in both, 
   for (const firefox of [false, true]) {
     const api = { declarativeNetRequest: { ...dnr(), ...TYPES.declarativeNetRequest }, webRequest: webRequest() };
     const g = await guard.install({ api, runtime, firefox, extension: 'e', first: 5000, sleep: async () => {} }, MANIFEST, [1, 2]);
-    assert.equal(api.declarativeNetRequest.session.size, 10);
+    assert.equal(api.declarativeNetRequest.session.size, 11);
     assert.ok([...api.declarativeNetRequest.session.values()].every((r) => r.condition.resourceTypes[0] === 'main_frame'));
     await g.addTab(7);
-    assert.equal(api.declarativeNetRequest.session.size, 19);
+    assert.equal(api.declarativeNetRequest.session.size, 21);
     assert.equal(api.webRequest.onBeforeRequest.listeners.length, firefox ? 1 : 0);
     assert.equal(api.webRequest.onErrorOccurred.listeners.length, 1);
     const [onError] = api.webRequest.onErrorOccurred.listeners;

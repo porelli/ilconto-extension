@@ -93,7 +93,7 @@ Two requirements the user added to X-2 on 2026-11-24, in their words:
    own pages outside a tab (the realm). In each scope, by priority: (1) everything blocked;
    (2) any method but GET, HEAD and OPTIONS to a declared host blocked, as a write; (3) GET,
    HEAD and OPTIONS allowed to each host (https, the host exactly, `*.x` for hosts under x),
-   and POST to each declared write's URL (any query); (4) a method override in the URL
+   and POST to each declared write's URL (any query; as url filters, ADR-1003); (4) a method override in the URL
    (`_method`, however percent-encoded) and a GraphQL mutation or subscription in a `query`
    parameter (or one with a letter percent-encoded, which would hide the keyword) blocked, and
    the method-override headers removed from requests to the declared hosts (a `modifyHeaders`

@@ -104,6 +104,19 @@
     return `^https://${escape(parsed.hostname)}(?::443)?${escape(parsed.pathname)}(?:[?#].*)?$`;
   }
 
+  /**
+   * The same as DNR url filters, matched as written: the URL alone (`|` at
+   * both ends), and with a query. A regex of a long path (ING's) compiles
+   * past the 2 KB DNR allows one; a filter has no such limit. A path with a
+   * filter's own characters (`*`, `^`, `|`) keeps the regex.
+   */
+  function writeConditions(url) {
+    const parsed = new URL(url);
+    if (/[*^|]/.test(parsed.pathname)) return [{ regexFilter: writeFilter(url), isUrlFilterCaseSensitive: true }];
+    const base = `|https://${parsed.hostname}${parsed.pathname}`;
+    return [{ urlFilter: `${base}|`, isUrlFilterCaseSensitive: true }, { urlFilter: `${base}?`, isUrlFilterCaseSensitive: true }];
+  }
+
   /** The domains whose pages start the requests of a run: the manifest's hosts. */
   function domains(manifest) {
     return [...new Set(manifest.hosts.map((h) => (h.startsWith('*.') ? h.slice(2) : h)))];
@@ -125,7 +138,7 @@
       list.push(rule(3, { type: 'allow' }, { regexFilter: readFilter(host), requestMethods: READS }));
     }
     for (const write of manifest.writes || []) {
-      list.push(rule(3, { type: 'allow' }, { regexFilter: writeFilter(write.url), requestMethods: ['post'] }));
+      for (const condition of writeConditions(write.url)) list.push(rule(3, { type: 'allow' }, { ...condition, requestMethods: ['post'] }));
     }
     list.push(rule(4, { type: 'block' }, { regexFilter: OVERRIDE_PARAMETER, isUrlFilterCaseSensitive: false }));
     list.push(rule(4, { type: 'block' }, { regexFilter: QUERY_WRITE, isUrlFilterCaseSensitive: false }));
@@ -137,7 +150,8 @@
   }
 
   /** How many rules one scope takes. */
-  const perScope = (manifest) => 4 + 2 * manifest.hosts.length + (manifest.writes || []).length;
+  const perScope = (manifest) => 4 + 2 * manifest.hosts.length
+    + (manifest.writes || []).reduce((n, write) => n + writeConditions(write.url).length, 0);
 
   /**
    * The rules a run starts with, numbered from `first`: what the
@@ -312,7 +326,7 @@
 
   return {
     FIRST_ID, RUN_IDS, READS, RESOURCE_TYPES, BLOCKED_ERRORS, RECORDS, SETTLE_MS, OVERRIDE_PARAMETER, QUERY_WRITE,
-    resourceTypes, hostPattern, readFilter, hostFilter, writeFilter, domains, under, scopeRules, rules, tabRules,
+    resourceTypes, hostPattern, readFilter, hostFilter, writeFilter, writeConditions, domains, under, scopeRules, rules, tabRules,
     bodyText, verdict, overrides, initiatorHost, isWrite, install, clear,
   };
 });
