@@ -2,7 +2,7 @@
 
 - Status: Proposed
 - Date: 2026-11-24
-- Builds on Il Conto's ADR-0987 (the adapter package, manifest and runtime), ADR-0988 (recipes on the runtime through jco) and ADR-0989 (the remote browser's runner); stream X-2 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md`, calls 13, 17 and 18, design Decisions 1, 2 and 5
+- Builds on Il Conto's ADR-0987 (the adapter package, manifest and runtime), ADR-0988 (recipes on the runtime through jco) and ADR-0989 (the remote browser's runner); stream X-2 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md`, calls 13, 17 and 18, design Decisions 1, 2 and 5, and the user's two additions to X-2 of 2026-11-24 (below)
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 
 ## Context
@@ -29,6 +29,19 @@ or, in Chrome, a user script; `declarativeNetRequest` session rules with `tabIds
 `webRequest` sees only hosts the extension may reach; SES locks an extension page and Chrome's
 user-script world, but not Firefox's user script, whose DOM constructors are the page's.
 
+### The user's additions of 2026-11-24
+
+Two requirements the user added to X-2 on 2026-11-24, in their words:
+
+- The allowed domains (15:32): "each bank or supermarket provider plugins should have a
+  plaintext list of domains that are allowed... If the script attempts to contact other
+  domains, we block and notify the user". They doubted that the extension can tell the
+  script's requests from the bank page's own. It can't, so it doesn't try: **the whole run is
+  guarded**, and the notice never says who sent what (decisions 2, 3 and 10 to 12).
+- The kill switch (15:43): "if the user has the extension but wants to navigate a 'supported'
+  bank website without interference, we should offer a kill switch for the extension so they
+  can do it without turning off the extension" (decision 13).
+
 ## Decision
 
 1. **Il Conto's runtime is pinned, built, into `vendor/ilconto/`.** `scripts/pin-ilconto.mjs`
@@ -46,29 +59,59 @@ user-script world, but not Firefox's user script, whose DOM constructors are the
    run where Il Conto is checked out). The build is the same on every machine: one work folder,
    source paths remapped for cargo. Pinned now: `eq/a-3` at `5a54ff58c` (the runtime of A-2 to
    A-5 and A-11, and A-3's last commit for the recipes).
-2. **A run, on the tab the person is on, one at a time** (`runner/runs.js`): the adapter is
+2. **A run, one at a time, in a tab the runner owns** (`runner/runs.js`): the adapter is
    resolved (bundled, a recipe entry, or a local adapter) and its manifest read by the runtime;
-   the tab must be on one of its hosts and the extension must be allowed to reach them; the
-   guard goes on (3), header capture too for `capture_header`, whose page is loaded again under
-   the guard so the page's own calls send them; the agent goes into the tab (5); the adapter
-   runs in a realm (4); every operation the runtime's `Host` asks for comes to the background,
-   which checks it again against the manifest (requests with the runtime's `checkRequest`,
-   storage keys, captured headers and hosts, outputs, capabilities, a 64 MiB limit on files)
-   before the agent, the capture or the run's outputs do it; any refusal of the background's
-   ends the run `failed` with its code, whatever the runtime reports. **The run ends before the
-   guard does**: the realm closes, a page that ran page code (or a local adapter's user script)
-   is loaded again, which ends whatever that code left, the agent stops, then the capture and
-   the guard go. The report (the outcome, outputs, files, progress, logs, and the adapter's
-   kind, id and version for provenance) is the extension's to send to the person's Il Conto or
-   save as files (X-5); a run lasts at most ten minutes.
+   where the person paused the extension (13) a run by hand is refused and a scheduled one, or
+   one of "Update all", is reported as skipped; the page must be on one of its hosts and the
+   extension must be allowed to reach them. The guard goes on (3) **before the run's tab
+   exists**, WebRTC and the browser's preconnects go off (11), then the run's tab opens: a copy
+   of the person's tab (`tabs.duplicate`, which keeps its history and session storage, so the
+   person's session goes with it), or for a scheduled run a new background tab, guarded on
+   `about:blank` before it goes to the adapter's page. The person's own tabs are never the
+   run's. Header capture follows for `capture_header`, whose page is loaded again so the page's
+   own calls send the headers; the agent goes into the tab (5); the adapter runs in a realm
+   (4); every operation the runtime's `Host` asks for comes to the background, which checks it
+   again against the manifest (requests with the runtime's `checkRequest`, storage keys,
+   captured headers and hosts, outputs, capabilities, a 64 MiB limit on files) before the
+   agent, the capture or the run's outputs do it; any refusal of the background's ends the run
+   `failed` with its code, whatever the runtime reports. **The run ends before the guard
+   does**: everything a run takes is kept on a stack and given back in the reverse order, the
+   realm, the agent, a local adapter's world, the capture, then **the run's tab and every tab
+   opened from it close** (so code page code planted sends nothing after the run), the
+   browser's settings come back, and only then the guard goes. A run that ends while it starts
+   (its tab closed, the ten-minute limit, a pause) answers its report at once, gives back what
+   it took so far, and gives back whatever it was still waiting for (the guard's rules, a tab,
+   an offscreen document) as soon as that comes: nothing outlives a run. The report (the
+   outcome, outputs, files, progress, logs, the run's notice (10), and the adapter's kind, id
+   and version for provenance) is the extension's to send to the person's Il Conto or save as
+   files (X-5).
 3. **The guard** (`runner/guard.js`): `declarativeNetRequest` session rules in both browsers,
-   for the run's tab: everything blocked, then GET, HEAD and OPTIONS allowed to each host
-   (https, the host exactly, `*.x` for hosts under x), and POST to each declared write's URL
-   (any query); plus nothing at all from the extension's own pages outside a tab (the realm).
-   Firefox adds blocking `webRequest` listeners on the tab running the runtime's `checkRequest`
-   on every request it may see (bodies: GraphQL mutations, a GraphQL-only write taking anything
-   else; `_method`; the `query` parameter) and refusing method-override headers. Rules use ids
-   from 1,000,000, cleared when the background starts.
+   the same rules in two scopes: **the run's tab** (`tabIds`), and **what the institution's
+   pages start outside it** (`initiatorDomains`: the manifest's hosts, in every tab but those
+   open when the run started), which holds their shared and service workers (no tab), and the
+   popups, frames and tabs opened from the run's tab. Plus nothing at all from the extension's
+   own pages outside a tab (the realm). In each scope, by priority: (1) everything blocked;
+   (2) any method but GET, HEAD and OPTIONS to a declared host blocked, as a write; (3) GET,
+   HEAD and OPTIONS allowed to each host (https, the host exactly, `*.x` for hosts under x),
+   and POST to each declared write's URL (any query); (4) a method override in the URL
+   (`_method`, however percent-encoded) and a GraphQL mutation or subscription in a `query`
+   parameter (or one with a letter percent-encoded, which would hide the keyword) blocked, and
+   the method-override headers removed from requests to the declared hosts (a `modifyHeaders`
+   rule; DNR has no condition on request headers, so it can't block them). Every rule names
+   every resource type the browser lists (`declarativeNetRequest.ResourceType`): one naming
+   none leaves the top frame out in Chrome, which would let page code navigate the run's tab
+   anywhere, and Firefox has types of its own (beacon, speculative). Firefox adds blocking
+   `webRequest` listeners on the same two scopes running the runtime's `checkRequest` on every
+   request it may see (bodies: GraphQL mutations, a GraphQL-only write taking anything else)
+   and refusing method-override headers. Rules use ids from 1,000,000, cleared when the
+   background starts. **Hosts the extension has no host permission for** (anything but the
+   adapters' hosts, unless the person granted the optional `https://*/*`): DNR's `block` and
+   `allow` need no host permission in either browser, so the catch-all block (1) covers them,
+   in the run's tab and from the institution's workers and popups; `webRequest` sees only
+   hosts the extension may reach, so Firefox's body checks and the notice's methods (10) are
+   for those hosts only; the `modifyHeaders` rule needs host permission, and has it, since
+   it applies to the declared hosts only. The browser tests send to `*.test` hosts, which the
+   test build may not reach, and check that the proxy never sees a connection to them.
 4. **Bundled adapters and recipes run in a realm page of their own** (`runner/realm.html`): an
    offscreen document in Chrome (reason `DOM_PARSER`), a frame of the background page in
    Firefox; one per run, closed when it ends. It isn't the content script's isolated world
@@ -109,24 +152,80 @@ user-script world, but not Firefox's user script, whose DOM constructors are the
    realm, which runs it on the runtime's `ctx` and answers, so every check, the secret checks
    included, is made out of the code's reach, Firefox's unlockable runtime notwithstanding.
    Chrome runs its page code as a user script in the page's world (past the page's policy);
-   Firefox through the page bridge. Local adapters are kept in `storage.local` with their
+   Firefox through the page bridge. Firefox's script is registered for the page's origin (its
+   MV2 `userScripts` has no tab condition), the run's tab loaded again for it, and it is
+   unregistered as soon as the run's tab connects, so another tab of that origin gets it only
+   for that moment (and is refused the run's port: the adapter's code never reaches it). Local adapters are kept in `storage.local` with their
    manifest checked by the runtime, never under a bundled adapter's id, up to 1 MiB, review
    state `local`.
 7. **The adapters page** (`runner/adapters.html`, linked from the panel) lists the bundled and
-   local adapters (maintainer, hosts, "shipped with the extension" or "local, unreviewed",
-   `page_script` and `capture_header` flagged "needs trust"), adds a local adapter from its
-   `adapter.json` and `adapter.js` after asking the browser for its hosts (optional host
-   permissions `https://*/*`), removes one, and is the **first-time guide** to user scripts:
-   Chrome asks the person to switch on Allow User Scripts on the extension's details page once
-   (the page opens it, lists the steps, and Check again confirms); Firefox needs nothing; a
-   browser that can't run them says to update it.
+   local adapters (maintainer, the domains each may reach, what each may send,
+   "shipped with the extension" or "local, unreviewed", `page_script` and `capture_header`
+   flagged "needs trust"), and adds a local adapter from its `adapter.json` and `adapter.js`
+   **once the person approved, in plain text, what it may do**: the domains it may reach, its
+   writes, the capabilities that need trust, the storage keys it reads and whether it
+   downloads (`adapter-review`), with "Approve and add". **An update** (a local adapter of the
+   same id) shows the version it replaces and the domains it adds, with "Approve and update";
+   the background keeps the domains the person approved with the adapter and refuses an
+   install naming a domain the person wasn't shown (`approval_missing`). Then it asks the
+   browser for its hosts (optional host permissions `https://*/*`). It removes one (each
+   Remove button named for its adapter), and is the **first-time guide** to user scripts:
+   from Chrome 138 the person switches on Allow User Scripts on the extension's details page
+   once (the page opens it, lists the steps, and Check again confirms); Chrome 135 to 137 have
+   no such switch, and allow user scripts only in Developer mode, which the guide says instead
+   (the version from the user agent); Firefox needs nothing; a browser that can't run them says
+   to update it.
 8. **What goes**: the background's `proxy-fetch` (and `bgFetch`, which nothing used) with its
    cookie injection and Origin rewrite, and the `cookies` permission; Wealthsimple's token is
    read from its requests without the blocking listener.
 9. **Permissions added**: Chrome `scripting`, `offscreen`, `declarativeNetRequest`,
-   `userScripts`; Firefox `declarativeNetRequest` and `user_scripts`; both the optional
-   `https://*/*` host permission, the extension pages' `wasm-unsafe-eval`, and the bridge files
-   as web-accessible resources (Chrome: dynamic URLs).
+   `userScripts`; Firefox `declarativeNetRequest` and `user_scripts`; both `privacy` (11),
+   `alarms` (13), the optional `https://*/*` host permission, the extension pages'
+   `wasm-unsafe-eval`, and the bridge files as web-accessible resources (Chrome: dynamic
+   URLs). The toolbar button opens a popup (`runner/popup.html`: the panel, the pause, the
+   last notice) instead of the panel.
+10. **One notice per run** of what the guard blocked: "During this run, something on the page
+   tried to reach <hosts>. It was blocked. <Adapter> may reach only <its domains>.", with each
+   blocked host's method and time, never its query or body, and never saying the adapter sent
+   it. It is in the run's report, and the last one is kept (`storage.local`) for the toolbar
+   popup, with a "!" on the badge until the person dismisses it. The hosts come from
+   `webRequest.onErrorOccurred` (`net::ERR_BLOCKED_BY_CLIENT`, Firefox `NS_ERROR_ABORT`) for
+   the run's two scopes, with the method, for the hosts the extension may see, and from the
+   page's own resource timing, which lists a blocked request too (`runner/agent.js`), for the
+   others (no method there). **A blocked write** (anything but a read to a declared host, a
+   method override, a mutation) **fails the run** (`write_blocked`), and so does **a request
+   of the adapter's own** (`ctx.fetch`, a download) the guard blocked, a redirect off its hosts
+   (`request_blocked`); requests to other hosts in a read-only run (the page's trackers) are
+   listed only.
+11. **What the network layer never sees is off during a run** (`runner/privacy.js`): WebRTC
+   (Chrome `privacy.network.webRTCIPHandlingPolicy` `disable_non_proxied_udp`: no UDP that
+   doesn't go through a proxy, so no STUN, no TURN over UDP, no direct peers; Firefox
+   `peerConnectionEnabled` off: no `RTCPeerConnection` at all) and the browser's network
+   predictions (`networkPredictionEnabled` off in both: no preconnects, no DNS prefetching for
+   `<link rel=preconnect|dns-prefetch>`; a `prefetch` is a request, which the rules block).
+   Each setting is cleared after the run, which gives back the person's (or another
+   extension's) value; a setting another extension holds that isn't already as safe stops the
+   run (`privacy_locked`); a background that stopped mid-run clears them when it starts.
+12. **The existing content scripts are registered by the background** (`runner/injection.js`,
+   listed in `content/scripts.json`, each site's `content/common.js` first as the manifests'
+   order had it): the manifests' `content_scripts` can't be held back for a paused site.
+   Chrome `scripting.registerContentScripts` (kept across sessions, changed only where the
+   pause changed them), Firefox `contentScripts.register` (each time its background starts).
+13. **The kill switch** (`runner/pause.js`, the toolbar popup): "Pause on <site>" (every
+   adapter's and content script's domains for the site the tab is on) and "Pause everywhere",
+   until the person resumes, for an hour (an alarm ends it) or until the browser restarts.
+   While a site is paused nothing of the extension runs on its pages: the content scripts are
+   registered with its domains as `excludeMatches` (none at all while paused everywhere), and
+   its open pages load again without them (so what was already in them stands down); no run
+   starts there, so no guard rule, no user script and no header capture applies; the existing
+   adapters' header captures skip its requests; a run going on there stops at once, its guard
+   gone and its tab closed. Resume gives it all back (the pages load again with the content
+   scripts). A scheduled or "Update all" run on a paused site reports `skipped`, "paused by you
+   in the extension", which X-5 sends to Il Conto (A-10's run list and reminders show it, not as
+   a failure, and link to resuming). The popup and the badge ("off", per tab or everywhere)
+   say it plainly: "Paused on <site>, until ...", with Resume. The pauses are kept in the
+   extension's local storage only (`storage.local`, and `storage.session` for "until the
+   browser restarts"), never synced.
 
 ## Alternatives considered
 
@@ -150,9 +249,20 @@ user-script world, but not Firefox's user script, whose DOM constructors are the
   Conto's three examples (bundled, and as local adapters) and its 63 recipe conformance runs in
   Chromium and Firefox and compare them with Il Conto's expectations, on pages served with a
   strict policy (`script-src 'self'`).
-- The guard is tested at the network layer: page code sending an undeclared host or POST past
-  `ctx` reaches no site in either browser, a GraphQL mutation to a declared write none in
-  Firefox; once the run ends the rules are gone.
+- The guard is tested at the network layer in both browsers (`tests/browser/guard.e2e.mjs`):
+  page code sending an undeclared host or POST past `ctx`, a `_method` or a mutation in the
+  URL (however encoded) reaches no site, an override header arrives without the header, a
+  GraphQL mutation to a declared write reaches none in Firefox; a shared worker's requests, a
+  popup, a frame and the tab's own navigation off the bank are blocked; hosts the extension
+  may not reach are blocked and named; the run's tab and its popup close, and what page code
+  left behind sends nothing after; the person's own tab is never guarded; no STUN packet and
+  no preconnect leave during a run, and the settings come back. The same for a local
+  adapter's page code (`tests/browser/community.e2e.mjs`), and its own code has no network in
+  its world.
+- The kill switch is tested in both browsers (`tests/browser/pause.e2e.mjs`): a paused site
+  gets no content script and no rule (its page's requests pass untouched), Resume gives both
+  back, a scheduled run there is skipped and reported, a run going on stops at once, "Pause
+  everywhere" covers every adapter, and the popup and badge say so.
 - Moving the pin is rerunning `scripts/pin-ilconto.mjs` with the new commit and committing
   `vendor/ilconto` and `tests/fixtures/ilconto`; the fixtures' tree checks allow those paths
   only because PIN.json pins them to Il Conto's blobs.
@@ -167,7 +277,26 @@ user-script world, but not Firefox's user script, whose DOM constructors are the
 - **Firefox, a local adapter's page code on a strict page**: Firefox's MV2 build compiles it in
   the page, which a policy without `unsafe-eval` refuses; the run fails saying so. Chrome runs
   it. Bundled adapters' page code runs everywhere (5). Revisit with Firefox's MV3 build.
-- **Requests of the page's service workers** carry no tab and pass the tab's rules; the
-  network layer holds the page's own and the adapter's requests.
-- **Recipes' pages built by their scripts** read as ADR-0988 says (a fetch of the served page).
+- **A service worker page code registers during a run** outlives the run's tab: the guard
+  holds its requests while the run goes on (the initiator scope), not after. Unregistering it
+  would need `browsingData`, which would remove the bank's own workers too.
+- **The person's own new tabs on the institution's site during a run** are held to the
+  manifest while it goes on (they aren't among the tabs excluded when it started); the tabs
+  they had open are never touched.
+- **What the notice can't name**: a blocked request to a host the extension may not reach,
+  sent from outside the page's document (a worker, a popup, a frame), is blocked but not
+  listed: `webRequest` doesn't see it and the page's timing doesn't hold it. Chrome's
+  `getMatchedRules` would only count it (no host), and Firefox has no such call.
+- **A request of the adapter's own redirected to a host the extension may not reach** is
+  blocked, but `webRequest` can't see the block, so the run doesn't fail for it: the adapter
+  gets the network error.
 - **Chrome's network layer** checks methods and URLs only (Decision 2); bodies only in `ctx`.
+  A method-override header is removed, not blocked.
+- **Chrome's WebRTC setting** leaves TURN over TCP or TLS: with no proxy it connects
+  directly. DNR doesn't see it either. Firefox turns WebRTC off.
+- **Firefox makes no preconnect through the test proxy** even outside a run, so its test can
+  only check the setting and that nothing connects; Chrome's test sees a preconnect without
+  the guard and none with it.
+- **Recipes' pages built by their scripts** read as ADR-0988 says (a fetch of the served page).
+- **The existing content scripts start a little later at a browser's start** in Firefox, where
+  they are registered when its background starts.

@@ -44,8 +44,11 @@ manifests.
 Il Conto's adapters run in the extension under the guard its design asks for
 ([docs/adr/1002-the-runner-in-the-extension.md](docs/adr/1002-the-runner-in-the-extension.md)):
 bundled ones from `adapters/`, recipes from Il Conto's catalogue, and local adapters you add
-on the adapters page (the ⚙ in the panel), which run as user scripts once you allow them
-(Chrome asks once; the page shows how). Il Conto's runtime is pinned in `vendor/ilconto/`:
+on the adapters page (the ⚙ in the panel), once you approved the domains each may reach,
+which run as user scripts once you allow them (Chrome asks once; the page shows how). A run
+works in a tab of its own, closed when it ends, and its notice lists what the guard blocked.
+The toolbar button opens the panel and pauses the extension on a site or everywhere, so you
+can use a supported site without it. Il Conto's runtime is pinned in `vendor/ilconto/`:
 `ILCONTO_REPO=<Il Conto checkout> node scripts/pin-ilconto.mjs --rev <commit>` moves the pin,
 `--check` compares it with that commit.
 
