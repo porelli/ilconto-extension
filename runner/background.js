@@ -6,7 +6,7 @@
 // - `adapter-run` from the extension's own pages (the panel): one run, from
 //   the person's tab; the adapters page's and the toolbar popup's actions
 //   (adding a local adapter once the person approved what it may reach;
-//   pausing and resuming, runner/pause.js);
+//   pausing and resuming, runner/pause.js; the catalogue's, runner/catalogue.js);
 // - the realm page's port, for the run that opened it;
 // - tabs: one closed ends its run, one opened from the run's tab closes with
 //   it.
@@ -228,6 +228,10 @@
       sleep,
       nonce: () => root.crypto.randomUUID(),
       sha256: async (bytes) => hex(await root.crypto.subtle.digest('SHA-256', bytes)),
+      // The catalogue (runner/catalogue.js): its repositories' files, and their signatures.
+      fetch: (url, init) => root.fetch(url, init),
+      minisign: root.IlContoMinisign,
+      crypto: { subtle: root.crypto.subtle, blake2b: (bytes) => root.IlContoLibs.blake2b(bytes) },
       setTimeout: (fn, ms) => root.setTimeout(fn, ms),
       clearTimeout: (timer) => root.clearTimeout(timer),
     });
@@ -246,8 +250,9 @@
     const { injection } = env;
     const bundled = Object.values(await env.bundled()).map((a) => a.manifest);
     const local = Object.values(await env.community.all()).map((a) => a.manifest);
+    const recipes = Object.values(await env.catalogue.allRecipes()).map((r) => r.manifest);
     // A manifest names one institution at least (the runtime's schema).
-    const adapters = [...bundled, ...local].map((m) => ({
+    const adapters = [...bundled, ...local, ...recipes].map((m) => ({
       label: m.institutions[0].name,
       domains: [...new Set([...m.institutions.map((i) => i.domain), ...m.hosts])],
     }));
@@ -261,6 +266,7 @@
     const { IlContoPause: Pause } = root;
     const action = api.action || api.browserAction;
     env.community = root.IlContoCommunity.createCommunity(env);
+    env.catalogue = root.IlContoCatalogue.createCatalogue(env);
     env.pause = Pause.createPause({ api, now: env.ms });
     env.injection = { ...root.IlContoInjection, ...root.IlContoInjection.createInjection(env) };
     env.onNotice = (notice, adapter) => {
@@ -379,18 +385,33 @@
       async 'adapters-list'() {
         const bundled = await env.bundled();
         const local = await env.community.all();
+        const recipes = await env.catalogue.allRecipes();
         const { summary } = root.IlContoCommunity;
         return {
           userScripts: await env.userScripts(),
           adapters: [
             ...Object.entries(bundled).map(([id, a]) => summary(id, a.manifest, 'bundled')),
-            ...Object.entries(local).map(([id, a]) => summary(id, a.manifest, 'local')),
+            ...Object.entries(local).map(([id, a]) => summary(id, a.manifest, a.origin === 'catalogue' ? 'catalogue' : 'local', a)),
+            ...Object.entries(recipes).map(([id, r]) => summary(id, r.manifest, 'recipe', r)),
           ],
         };
       },
       'adapter-review': async (m) => env.community.review(m.manifest, await env.bundled()),
       'adapter-install': async (m) => env.community.install(m.manifest, m.source, await env.bundled(), m.approved),
-      'adapter-remove': (m) => env.community.remove(m.id),
+      async 'adapter-remove'(m) {
+        await env.community.remove(m.id);
+        await env.catalogue.remove(m.id);
+        return null;
+      },
+      // The catalogue (runner/catalogue.js, its page runner/catalogue.html).
+      'catalogue-repositories': () => env.catalogue.repositories(),
+      'catalogue-repository-add': (m) => env.catalogue.addRepository(m.name, m.url, m.publicKey),
+      'catalogue-repository-remove': (m) => env.catalogue.removeRepository(m.id),
+      'catalogue-refresh': (m) => env.catalogue.refresh(m.id),
+      'catalogue-entries': () => env.catalogue.entries(),
+      'catalogue-review': async (m) => env.catalogue.review(m.repository, m.id, await env.bundled()),
+      'catalogue-install': async (m) => env.catalogue.install(m.repository, m.id, m.approved, await env.bundled(), m.replace === true),
+      'catalogue-copy': (m) => env.catalogue.copy(m.repository, m.id),
       'user-scripts-state': () => env.userScripts(),
       /** What the popup shows for tab `tabId`: its site, the pause holding there, the last notice. */
       async 'pause-state'(m) {

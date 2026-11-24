@@ -119,13 +119,20 @@
         return { manifest: runtime.readManifest(found.manifest), file: found.file, page: found.page, kind: 'bundled' };
       }
       if (adapter && adapter.kind === 'recipe') {
+        // A recipe added from the catalogue, by its id; or one given whole.
+        let entry = adapter.entry;
+        if (adapter.id !== undefined) {
+          const kept = await env.catalogue.recipe(adapter.id);
+          if (kept === undefined) throw new Refusal('adapter_unknown', `no recipe ${adapter.id}: add it from the catalogue`);
+          entry = kept.entry;
+        }
         let manifest;
         try {
-          manifest = recipes.recipeManifest(adapter.entry);
+          manifest = recipes.recipeManifest(entry);
         } catch (error) {
           throw new Refusal('recipe_invalid', error.message);
         }
-        return { manifest, file: RECIPE_FILE, page: null, recipe: adapter.entry.recipe, kind: 'recipe' };
+        return { manifest, file: RECIPE_FILE, page: null, recipe: entry.recipe, kind: 'recipe' };
       }
       if (adapter && adapter.kind === 'community') {
         const kept = await env.community.get(adapter.id);
@@ -133,7 +140,8 @@
         if ((await env.userScripts()) !== 'on') {
           throw new Refusal('user_scripts_off', 'a local adapter runs as a user script: allow user scripts on the adapters page first');
         }
-        return { manifest: runtime.readManifest(kept.manifest), source: kept.source, page: null, kind: 'community' };
+        // Its review state goes with the report, for provenance: local, or the catalogue's.
+        return { manifest: runtime.readManifest(kept.manifest), source: kept.source, page: null, kind: 'community', review: kept.review };
       }
       throw new Refusal('adapter_unknown', 'a run names a bundled adapter, a recipe or a local adapter');
     }
@@ -429,6 +437,7 @@
         if (current !== null) throw new Refusal('busy', 'another adapter is running: wait for it to end');
         const resolved = await resolve(request.adapter);
         const about = { kind: resolved.kind, id: resolved.manifest.id, version: resolved.manifest.version };
+        if (resolved.review !== undefined) about.review = resolved.review;
         await env.pause.ready;
         const where = request.url !== undefined ? String(request.url) : (await env.tab(request.tabId)).url;
         let host = '';

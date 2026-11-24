@@ -127,17 +127,20 @@ test('the tree holds no private data: no capture folders, no statement or export
   const files = treeFiles();
   assert.ok(files.includes('manifest.json'));
   // Allowed data files: the manifests and lock, the content scripts' list,
-  // the icons, adapters' manifests, and Il Conto's synthetic fixtures, pinned file by file to its commit
+  // the icons, adapters' manifests, the catalogue's empty synthetic index
+  // signed by Il Conto's minisign crate (its content checked below), and Il
+  // Conto's synthetic fixtures, pinned file by file to its commit
   // (vendor/ilconto/PIN.json, scripts/check-pin.mjs).
   const allowed = (f) => ['manifest.json', 'manifest-chrome.json', 'package.json', 'package-lock.json',
     'lib/LICENSE-pdf.js.txt', 'icons/icon16.png', 'icons/icon48.png', 'icons/icon128.png',
-    'vendor/ilconto/PIN.json', 'content/scripts.json'].includes(f)
+    'vendor/ilconto/PIN.json', 'content/scripts.json', 'tests/fixtures/catalogue/rsign/index.json'].includes(f)
     || /^(adapters|tests\/browser\/adapters)\/[^/]+\/adapter\.json$/.test(f)
     || f.startsWith('tests/fixtures/ilconto/');
   const forbidden = files.filter((f) =>
     /(^|\/)(\.playwright-mcp|\.superpowers|dist|node_modules)\//.test(f)
     || /\.(har|csv|ofx|qfx|qif|pdf|xlsx?|png|jpe?g|json|txt|log|zip)$/i.test(f) && !allowed(f));
   assert.deepEqual(forbidden, []);
+  assert.equal(read('tests/fixtures/catalogue/rsign/index.json'), '{"schema_version":1,"packs":[]}\n');
 });
 
 test("Il Conto's pinned files are as PIN.json pins them", async () => {

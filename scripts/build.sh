@@ -21,6 +21,7 @@ build() {
   rm -f "$out/vendor/ilconto/PIN.json"
   cp "$manifest" "$out/manifest.json"
   node scripts/build-adapters.mjs "$out"
+  node scripts/build-libs.mjs "$out"
   echo "Built $out"
 }
 

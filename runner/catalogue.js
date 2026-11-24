@@ -1,0 +1,619 @@
+// Il Conto extension: the catalogue, as Il Conto's (its ADR-0996; stream X-6).
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// The same entries as the app's catalogue, from the same signed repositories:
+// each repository is an https address and its minisign public key, which the
+// person adds; its index.json must verify with that key alone
+// (index.json.minisig, runner/minisign.js), and each pack it lists must have
+// the size and SHA-256 the index gives. Two pack types are read, one kind of
+// entry:
+//
+// - `adapters`: a code adapter (adapter.json and adapter.js, the code's
+//   digest checked again), with the repository's review state, its changes
+//   per version, maintainers, logo and synthetic fixtures. Added, it runs as
+//   a user script (design Decision 1), as a local adapter does, under its
+//   manifest; it is kept with the review state the signed index gave it.
+// - `site-recipes`: a bank's recipe, data only, run on Il Conto's recipe
+//   engine (ADR-0988) as the runner runs any recipe.
+//
+// Adding asks the person to approve, in plain text, what the entry may reach
+// and do: the install names the version and digest they saw (an entry that
+// changed meanwhile is refused) and the domains they were shown. **An update
+// is a new version**: one that asks for nothing new (no host, capability,
+// storage key, captured header or write the approved version lacks) replaces
+// the approved one when the repository is refreshed; one that widens any of
+// them waits, the approved version still in use, until the person approves
+// what it adds (the anti-goal "silent updates"). A version only goes up.
+// "Copy as a new adapter" makes the files of a local, unreviewed copy.
+//
+// The repositories and what they listed are kept in the extension's local
+// storage only; the packs' code is fetched again, and checked against the
+// verified index, when it is added or copied.
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.IlContoCatalogue = api;
+})(globalThis, () => {
+  'use strict';
+
+  const REPOSITORIES = 'ilconto.catalogue.repositories';
+  const LISTED = 'ilconto.catalogue.listed';
+  const RECIPES = 'ilconto.recipes';
+
+  /** The largest index.json read. */
+  const INDEX_BYTES = 1024 * 1024;
+  /** The largest pack file read (Il Conto's MAX_PACK_BYTES). */
+  const PACK_BYTES = 4 * 1024 * 1024;
+  /** An adapter's code, its logo, its fixtures (Il Conto's limits, ADR-0996). */
+  const CODE_BYTES = 2 * 1024 * 1024;
+  const LOGO_BYTES = 64 * 1024;
+  const FIXTURE_FILES = 64;
+  const FIXTURE_BYTES = 256 * 1024;
+  const FIXTURES_BYTES = 1024 * 1024;
+  const LOGO_TYPES = ['image/png', 'image/webp', 'image/svg+xml'];
+  /** The files a copy writes itself, which no fixture may be. */
+  const OWN_FILES = ['adapter.json', 'adapter.js', 'README.md', 'SHA256SUMS'];
+  const FIXTURE_NAME = /^[A-Za-z0-9_-][A-Za-z0-9._-]*(\/[A-Za-z0-9_-][A-Za-z0-9._-]*){0,7}$/;
+  const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/;
+  const ADAPTER_ID = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+  const DOMAIN = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+  /** The pack types read, and their entries' source. */
+  const TYPES = { adapters: 'adapter', 'site-recipes': 'recipe' };
+
+  /** A problem with a repository, an index or a pack, said plainly. */
+  class CatalogueError extends Error {
+    constructor(code, message) {
+      super(message);
+      this.name = 'CatalogueError';
+      this.code = code;
+    }
+  }
+
+  const own = (object, key) => object !== null && typeof object === 'object' && Object.prototype.hasOwnProperty.call(object, key);
+  const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const texts = (v) => Array.isArray(v) && v.length > 0 && v.every((s) => typeof s === 'string' && /^\S{1,64}$/.test(s));
+  const localText = (v) => isObject(v) && typeof v.en === 'string' && /\S/.test(v.en)
+    && Object.values(v).every((s) => typeof s === 'string');
+  const utf8 = (text) => new TextEncoder().encode(text);
+
+  /** -1, 0 or 1 as semantic version `a` is before, the same as or after `b` (build metadata aside). */
+  function compareVersions(a, b) {
+    const pa = SEMVER.exec(a);
+    const pb = SEMVER.exec(b);
+    for (let i = 1; i <= 3; i += 1) {
+      const d = Number(pa[i]) - Number(pb[i]);
+      if (d !== 0) return Math.sign(d);
+    }
+    if (pa[4] === pb[4]) return 0;
+    // A pre-release comes before its release.
+    if (pa[4] === undefined) return 1;
+    if (pb[4] === undefined) return -1;
+    return pa[4] < pb[4] ? -1 : 1;
+  }
+
+  /** The repository's base address: https, no user, password, query or fragment, ending in a slash. */
+  function baseUrl(text) {
+    let url;
+    try {
+      url = new URL(String(text).trim());
+    } catch {
+      throw new CatalogueError('repository_invalid', 'the address is not a URL');
+    }
+    if (url.protocol !== 'https:' || url.username !== '' || url.password !== '' || url.search !== '' || url.hash !== '') {
+      throw new CatalogueError('repository_invalid', 'the address must be https, without a user, password, query or fragment');
+    }
+    if (!url.pathname.endsWith('/')) url.pathname += '/';
+    return url.href;
+  }
+
+  /** What `after` asks for that the approved `before` doesn't: domains, capabilities, storage keys, headers, writes. */
+  function widened(before, after) {
+    const caps = (m) => m.capabilities || {};
+    const missing = (now, was) => now.filter((x) => !was.includes(x));
+    // A host the approved hosts already cover (a.x under *.x, *.a.x under *.x) is nothing new.
+    const covered = (host, was) => was.some((p) => p === host || (p.startsWith('*.') && host.replace(/^\*/, '').endsWith(p.slice(1))));
+    const capture = (m) => caps(m).capture_header || { headers: [], hosts: [] };
+    const flags = (m) => ['page_script', 'capture_header', 'read_storage', 'download'].filter((c) => Boolean(caps(m)[c]));
+    const writes = (m) => (m.writes || []).map((w) => `${w.method} ${w.url}${w.graphql ? ' (GraphQL queries only)' : ''}${w.refresh ? ' (token refresh)' : ''}`);
+    const storage = (m) => (caps(m).read_storage ? caps(m).read_storage.keys : []);
+    return {
+      hosts: after.hosts.filter((h) => !covered(h, before.hosts)),
+      capabilities: missing(flags(after), flags(before)),
+      storage: missing(storage(after), storage(before)),
+      headers: missing(capture(after).headers, capture(before).headers),
+      captureHosts: missing(capture(after).hosts, capture(before).hosts),
+      writes: missing(writes(after), writes(before)),
+    };
+  }
+
+  const isWider = (w) => Object.values(w).some((list) => list.length > 0);
+
+  /** A copy's id: `copy.` and the original's, cut to 64 characters and still an id. */
+  function copyId(id) {
+    return `copy.${id}`.slice(0, 64).replace(/[.-]+$/, '');
+  }
+
+  /** The README a copy carries, in English and French. */
+  function copyReadme(id, name, from) {
+    return `# ${name}
+
+A copy of ${from}, made by the Il Conto extension's catalogue: a local,
+unreviewed adapter of your own, id \`${id}\`, version 0.1.0.
+
+- **In the extension:** open the extension's Adapters page, choose this
+  folder's \`adapter.json\` and \`adapter.js\`, read what it may do and
+  approve it. It runs as a user script, held to the domains in
+  \`adapter.json\`.
+- **In Il Conto:** after a change, raise the version in \`adapter.json\`,
+  rewrite \`SHA256SUMS\` with \`sha256sum adapter.json adapter.js > SHA256SUMS\`,
+  package it with \`tar -cf ${id}.ilconto-adapter adapter.json adapter.js SHA256SUMS\`
+  and have an instance admin upload it (it waits for their approval).
+- The other files are the original's synthetic test pages. **Never add a
+  real page, statement, header value or token.**
+
+---
+
+Une copie de ${from}, faite par le catalogue de l'extension Il Conto : un
+adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
+
+- **Dans l'extension :** ouvrez la page Adaptateurs de l'extension, choisissez
+  \`adapter.json\` et \`adapter.js\` de ce dossier, lisez ce qu'il peut faire et
+  approuvez-le. Il s'exécute comme script utilisateur, limité aux domaines
+  d'\`adapter.json\`.
+- **Dans Il Conto :** après une modification, augmentez la version dans
+  \`adapter.json\`, réécrivez \`SHA256SUMS\` avec
+  \`sha256sum adapter.json adapter.js > SHA256SUMS\`, faites le paquet avec
+  \`tar -cf ${id}.ilconto-adapter adapter.json adapter.js SHA256SUMS\` et
+  faites-le téléverser par un administrateur de l'instance (il attend son
+  approbation).
+- Les autres fichiers sont les pages de test synthétiques de l'original.
+  **N'ajoutez jamais une vraie page, un relevé, une valeur d'en-tête ou un jeton.**
+`;
+  }
+
+  /** The problems of an `adapters` pack's own fields (its manifest and digest are checked apart). */
+  function adapterPackProblems(pack) {
+    const problems = [];
+    if (typeof pack.code !== 'string' || pack.code.length === 0) problems.push('code: adapter.js is missing');
+    else if (utf8(pack.code).length > CODE_BYTES) problems.push('code: adapter.js is larger than 2 MiB');
+    if (typeof pack.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(pack.sha256)) problems.push('sha256: not a SHA-256');
+    if (!localText(pack.description)) problems.push('description: no English text');
+    const review = pack.review;
+    if (!isObject(review) || !['reviewed', 'unreviewed'].includes(review.state)) problems.push('review: neither reviewed nor unreviewed');
+    else if (review.state === 'reviewed' && !texts(review.reviewers)) problems.push('review: a reviewed version names its reviewers');
+    else if (review.state === 'unreviewed' && review.reviewers !== undefined && review.reviewers.length > 0) problems.push('review: an unreviewed version names no reviewer');
+    if (!Array.isArray(pack.changes) || pack.changes.length === 0
+      || !pack.changes.every((c) => isObject(c) && typeof c.version === 'string' && SEMVER.test(c.version) && localText(c.summary))) {
+      problems.push('changes: each version with its summary');
+    } else if (!pack.changes.some((c) => c.version === pack.version)) problems.push(`changes: none for ${pack.version}`);
+    else if (pack.changes.some((c) => compareVersions(c.version, pack.version) > 0)) problems.push(`changes: one newer than ${pack.version}`);
+    if (!texts(pack.maintainers)) problems.push('maintainers: none');
+    if (pack.source_repository !== undefined && !/^https:\/\/\S+$/.test(String(pack.source_repository))) problems.push('source_repository: not an https URL');
+    if (pack.logo !== undefined) {
+      if (!isObject(pack.logo) || !LOGO_TYPES.includes(pack.logo.media_type) || typeof pack.logo.data !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(pack.logo.data)) {
+        problems.push('logo: a PNG, WebP or SVG in base64');
+      } else if (Math.floor((pack.logo.data.length * 3) / 4) > LOGO_BYTES + 2) problems.push('logo: larger than 64 KiB');
+    }
+    if (pack.fixtures !== undefined) {
+      const files = isObject(pack.fixtures) ? Object.entries(pack.fixtures) : null;
+      if (files === null || files.length > FIXTURE_FILES) problems.push('fixtures: at most 64 files');
+      else {
+        let total = 0;
+        for (const [name, text] of files) {
+          if (!FIXTURE_NAME.test(name) || OWN_FILES.includes(name) || name.endsWith('.ilconto-adapter')) problems.push(`fixtures: ${name} isn't a name a copy may hold`);
+          else if (typeof text !== 'string' || utf8(text).length > FIXTURE_BYTES) problems.push(`fixtures: ${name} isn't text of 256 KiB at most`);
+          else total += utf8(text).length;
+        }
+        if (total > FIXTURES_BYTES) problems.push('fixtures: more than 1 MiB together');
+      }
+    }
+    return problems;
+  }
+
+  /** A `site-recipes` pack as the recipe entry the runner runs. */
+  function recipeEntry(pack) {
+    return {
+      domain: pack.id,
+      bank: { name: pack.bank, version: pack.version, licence: pack.licence, ...(typeof pack.country === 'string' ? { country: pack.country } : {}) },
+      maintainer: { name: pack.maintainers.join(', ').slice(0, 100) },
+      recipe: JSON.stringify(pack.recipe),
+    };
+  }
+
+  function recipePackProblems(pack) {
+    const problems = [];
+    if (typeof pack.bank !== 'string' || !/\S/.test(pack.bank)) problems.push("bank: the bank's name");
+    if (!localText(pack.description)) problems.push('description: no English text');
+    if (!texts(pack.maintainers)) problems.push('maintainers: none');
+    if (!isObject(pack.recipe)) problems.push('recipe: missing');
+    return problems;
+  }
+
+  /** What the catalogue lists of one entry, from its checked pack. */
+  function entryOf(repository, item, pack, manifest, logo) {
+    const caps = manifest.capabilities || {};
+    const adapter = item.type === 'adapters';
+    return {
+      repository: { id: repository.id, name: repository.name },
+      source: TYPES[item.type],
+      id: manifest.id,
+      pack: { type: item.type, id: item.id, path: item.path, sha256: item.sha256, size: item.size },
+      name: manifest.name,
+      version: manifest.version,
+      licence: pack.licence,
+      description: pack.description,
+      institutions: manifest.institutions,
+      countries: manifest.countries || [],
+      outputs: manifest.outputs,
+      maintainers: pack.maintainers,
+      review: adapter ? { state: pack.review.state, reviewers: pack.review.reviewers || [] } : null,
+      changes: adapter ? pack.changes : [],
+      hosts: manifest.hosts,
+      third_parties: manifest.third_parties || [],
+      trust: [caps.page_script && 'page_script', caps.capture_header && 'capture_header'].filter(Boolean),
+      reads: [caps.read_storage && 'read_storage', caps.download && 'download'].filter(Boolean),
+      storage: caps.read_storage ? caps.read_storage.keys : [],
+      capture: caps.capture_header || null,
+      writes: (manifest.writes || []).map((w) => ({ method: w.method, url: w.url, graphql: w.graphql === true })),
+      logo,
+      source_repository: typeof pack.source_repository === 'string' ? pack.source_repository : null,
+      manifest,
+    };
+  }
+
+  function createCatalogue(env) {
+    const { api, runtime, recipes } = env;
+    const read = async (key) => (await api.storage.local.get(key))[key] || {};
+    const write = (key, value) => api.storage.local.set({ [key]: value });
+
+    async function repository(id) {
+      const kept = await read(REPOSITORIES);
+      if (!own(kept, id)) throw new CatalogueError('repository_unknown', 'no such repository: add it again');
+      return kept[id];
+    }
+
+    /** The bytes at `url`, at most `limit` of them, fetched without cookies or redirects. */
+    async function fetchBytes(url, limit, what) {
+      let response;
+      try {
+        response = await env.fetch(url, { credentials: 'omit', redirect: 'error', cache: 'no-store' });
+      } catch (error) {
+        throw new CatalogueError('repository_unreachable', `${what} couldn't be fetched (${error.message})`);
+      }
+      if (!response.ok) throw new CatalogueError('repository_unreachable', `${what} answered ${response.status}`);
+      const declared = Number(response.headers.get('content-length'));
+      if (declared > limit) throw new CatalogueError('too_large', `${what} is larger than ${limit} bytes`);
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.length > limit) throw new CatalogueError('too_large', `${what} is larger than ${limit} bytes`);
+      return bytes;
+    }
+
+    /** The repository's index, verified with its key alone: its packs of the types read. */
+    async function verifiedIndex(repo) {
+      const base = repo.url;
+      const bytes = await fetchBytes(new URL('index.json', base).href, INDEX_BYTES, 'index.json');
+      const signature = new TextDecoder().decode(await fetchBytes(new URL('index.json.minisig', base).href, 4096, 'index.json.minisig'));
+      const key = env.minisign.readPublicKey(repo.publicKey);
+      let trusted;
+      try {
+        trusted = await env.minisign.verify(key, bytes, signature, env.crypto);
+      } catch (error) {
+        throw new CatalogueError('signature_invalid', `the index's signature doesn't verify with this repository's key: ${error.message}`);
+      }
+      let index;
+      try {
+        index = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+      } catch {
+        throw new CatalogueError('index_invalid', "index.json isn't JSON");
+      }
+      if (!isObject(index) || index.schema_version !== 1 || !Array.isArray(index.packs)) {
+        throw new CatalogueError('index_invalid', "index.json isn't an index this extension reads (schema_version 1, packs)");
+      }
+      return { trusted, packs: index.packs.filter((p) => isObject(p) && own(TYPES, p.type)) };
+    }
+
+    /** One pack of a verified index, fetched and checked: its pack, manifest and, for a recipe, its entry. */
+    async function checkedPack(repo, item) {
+      const label = `${item.type}/${item.id}`;
+      const bad = (what) => new CatalogueError('pack_invalid', `${label}: ${what}`);
+      if (typeof item.id !== 'string' || typeof item.version !== 'string' || !SEMVER.test(item.version)) throw bad('no id or version');
+      if (item.schema_version !== 1) throw bad(`schema_version ${item.schema_version} isn't one this extension reads`);
+      if (item.path !== `${item.type}/${item.id}.json`) throw bad(`its path isn't ${item.type}/${item.id}.json`);
+      if (!(item.type === 'adapters' ? ADAPTER_ID : DOMAIN).test(item.id)) throw bad('its id names no adapter or bank');
+      if (typeof item.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(item.sha256)) throw bad('the index gives no SHA-256');
+      if (!Number.isInteger(item.size) || item.size < 0 || item.size > PACK_BYTES) throw bad('larger than 4 MiB');
+      const bytes = await fetchBytes(new URL(item.path, repo.url).href, Math.min(item.size, PACK_BYTES), label);
+      if (bytes.length !== item.size) throw bad("its size isn't the index's");
+      if ((await env.sha256(bytes)) !== item.sha256) throw bad("its SHA-256 isn't the index's");
+      let pack;
+      try {
+        pack = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+      } catch {
+        throw bad("it isn't JSON");
+      }
+      if (!isObject(pack) || pack.schema_version !== 1 || pack.type !== item.type || pack.id !== item.id || pack.version !== item.version) {
+        throw bad("its manifest isn't the index's (type, id, version)");
+      }
+      if (typeof pack.licence !== 'string' || pack.licence === '') throw bad('no licence');
+      if (item.type === 'adapters') {
+        const problems = adapterPackProblems(pack);
+        if (problems.length > 0) throw bad(problems.join('; '));
+        let manifest;
+        try {
+          manifest = runtime.readManifest(pack.manifest);
+        } catch (error) {
+          throw bad(`adapter.json: ${error.message}`);
+        }
+        if (manifest.id !== pack.id || manifest.version !== pack.version) throw bad("adapter.json's id and version aren't the pack's");
+        if ((await env.sha256(utf8(pack.code))) !== pack.sha256) throw bad("adapter.js's SHA-256 isn't the pack's");
+        return { pack, manifest };
+      }
+      const problems = recipePackProblems(pack);
+      if (problems.length > 0) throw bad(problems.join('; '));
+      const entry = recipeEntry(pack);
+      let manifest;
+      try {
+        manifest = recipes.recipeManifest(entry);
+      } catch (error) {
+        throw bad(error.message);
+      }
+      return { pack, manifest, entry };
+    }
+
+    /** What is installed, by entry id: adapters (from the catalogue, kept as local ones are, or local) and recipes. */
+    async function installed() {
+      const out = {};
+      // A local adapter of an entry's id too: adding the entry replaces it.
+      for (const [id, kept] of Object.entries(await env.community.all())) out[id] = { ...kept, source: 'adapter' };
+      for (const [id, kept] of Object.entries(await read(RECIPES))) out[id] = { ...kept, source: 'recipe' };
+      return out;
+    }
+
+    /** Keeps `checked` (checkedPack's, from `repo`) as the installed entry, approved as `manifest` asks. */
+    async function keep(repo, item, checked) {
+      const from = { repository: repo.id, name: repo.name, url: repo.url, version: checked.manifest.version, sha256: item.sha256 };
+      const approved = { manifest: checked.manifest, at: env.now() };
+      if (item.type === 'adapters') {
+        await env.community.keep(checked.manifest.id, {
+          manifest: checked.pack.manifest,
+          source: checked.pack.code,
+          review: checked.pack.review.state,
+          reviewers: checked.pack.review.reviewers || [],
+          origin: 'catalogue',
+          catalogue: from,
+          added: env.now(),
+          approved: { hosts: [...checked.manifest.hosts], at: approved.at, manifest: checked.manifest },
+        });
+      } else {
+        const kept = await read(RECIPES);
+        kept[checked.manifest.id] = { entry: checked.entry, manifest: checked.manifest, review: null, origin: 'catalogue', catalogue: from, added: env.now(), approved };
+        await write(RECIPES, kept);
+      }
+    }
+
+    /** The approved manifest of an installed entry. */
+    const approvedOf = (kept) => kept.approved.manifest || kept.manifest;
+
+    /** A listed entry, by repository and id, or a refusal. */
+    async function listedEntry(repoId, id) {
+      const listed = await read(LISTED);
+      const there = own(listed, repoId) ? listed[repoId].entries : {};
+      if (!own(there, id)) throw new CatalogueError('entry_unknown', `the repository lists no ${id}: refresh it`);
+      return there[id];
+    }
+
+    /** The entry fetched again and checked against the verified index, as the person reviewed it (`version`, `sha256`). */
+    async function fetchEntry(repoId, id, seen) {
+      const repo = await repository(repoId);
+      const entry = await listedEntry(repoId, id);
+      const { packs } = await verifiedIndex(repo);
+      const item = packs.find((p) => p.type === entry.pack.type && p.id === entry.pack.id);
+      if (item === undefined) throw new CatalogueError('entry_unknown', `the repository no longer lists ${id}: refresh it`);
+      const checked = await checkedPack(repo, item);
+      if (seen !== undefined && (checked.manifest.version !== seen.version || item.sha256 !== seen.sha256)) {
+        throw new CatalogueError('entry_changed', `${entry.name} changed since you reviewed it: refresh and review it again`);
+      }
+      return { repo, item, checked };
+    }
+
+    const catalogue = {
+      async repositories() {
+        return Object.values(await read(REPOSITORIES)).map((r) => ({ id: r.id, name: r.name, url: r.url, keyId: r.keyId, added: r.added }));
+      },
+      /** Adds a repository (its address and minisign public key): answers it. */
+      async addRepository(name, url, publicKey) {
+        const label = String(name || '').trim();
+        if (label === '' || label.length > 80) throw new CatalogueError('repository_invalid', 'give the repository a name of 80 characters at most');
+        const base = baseUrl(url);
+        let key;
+        try {
+          key = env.minisign.readPublicKey(publicKey);
+        } catch (error) {
+          throw new CatalogueError('repository_invalid', error.message);
+        }
+        const kept = await read(REPOSITORIES);
+        if (Object.values(kept).some((r) => r.url === base)) throw new CatalogueError('repository_invalid', `${base} is already a repository`);
+        const repo = { id: env.nonce(), name: label, url: base, publicKey: String(publicKey).trim(), keyId: key.keyId, added: env.now() };
+        kept[repo.id] = repo;
+        await write(REPOSITORIES, kept);
+        return { id: repo.id, name: repo.name, url: repo.url, keyId: repo.keyId, added: repo.added };
+      },
+      /** Removes a repository and what it listed; what was added from it stays, at its approved version. */
+      async removeRepository(id) {
+        const kept = await read(REPOSITORIES);
+        delete kept[id];
+        await write(REPOSITORIES, kept);
+        const listed = await read(LISTED);
+        delete listed[id];
+        await write(LISTED, listed);
+      },
+      /**
+       * Fetches and verifies repository `id`'s index and packs: answers what
+       * it lists, the packs refused (each with why) and the installed entries
+       * updated (an update asking for nothing new). An index that doesn't
+       * verify changes nothing.
+       */
+      async refresh(id) {
+        const repo = await repository(id);
+        const { trusted, packs } = await verifiedIndex(repo);
+        const entries = {};
+        const problems = [];
+        const updated = [];
+        const have = await installed();
+        for (const item of packs) {
+          let checked;
+          try {
+            checked = await checkedPack(repo, item);
+          } catch (error) {
+            problems.push(error.message);
+            continue;
+          }
+          const entryId = checked.manifest.id;
+          if (own(entries, entryId)) {
+            problems.push(`${item.type}/${item.id}: a second entry ${entryId}`);
+            continue;
+          }
+          const logo = checked.pack.logo === undefined ? null : `data:${checked.pack.logo.media_type};base64,${checked.pack.logo.data}`;
+          entries[entryId] = entryOf(repo, item, checked.pack, checked.manifest, logo);
+          const kept = own(have, entryId) ? have[entryId] : undefined;
+          if (kept !== undefined && kept.catalogue.repository === repo.id
+            && compareVersions(checked.manifest.version, kept.catalogue.version) > 0
+            && !isWider(widened(approvedOf(kept), checked.manifest))) {
+            await keep(repo, item, checked);
+            updated.push({ id: entryId, from: kept.catalogue.version, to: checked.manifest.version });
+          }
+        }
+        const listed = await read(LISTED);
+        listed[repo.id] = { checked: env.now(), trusted, entries, problems };
+        await write(LISTED, listed);
+        return { entries: Object.keys(entries).length, problems, updated };
+      },
+      /** Every repository's entries, with what is installed of each and an update waiting for approval. */
+      async entries() {
+        const listed = await read(LISTED);
+        const repos = await read(REPOSITORIES);
+        const have = await installed();
+        const out = [];
+        for (const [repoId, got] of Object.entries(listed)) {
+          if (!own(repos, repoId)) continue;
+          for (const entry of Object.values(got.entries)) {
+            const kept = own(have, entry.id) ? have[entry.id] : undefined;
+            const installedHere = kept !== undefined && kept.catalogue !== undefined ? kept.catalogue : null;
+            const view = { ...entry, installed: null, waiting: null, elsewhere: null };
+            delete view.manifest;
+            if (kept !== undefined) {
+              if (installedHere === null || installedHere.repository !== repoId) {
+                view.elsewhere = installedHere === null ? 'a local adapter' : installedHere.name;
+              } else {
+                view.installed = { version: installedHere.version };
+                if (compareVersions(entry.version, installedHere.version) > 0) {
+                  view.waiting = { version: entry.version, added: widened(approvedOf(kept), entry.manifest) };
+                }
+              }
+            }
+            out.push(view);
+          }
+        }
+        return out.sort((a, b) => a.name.localeCompare(b.name) || a.repository.name.localeCompare(b.repository.name));
+      },
+      /**
+       * What the person approves before entry `id` of repository `repoId` is
+       * added or updated: everything it may reach and do, the version and
+       * digest they approve, and for an update what it adds.
+       */
+      async review(repoId, id, bundled) {
+        const entry = await listedEntry(repoId, id);
+        if (own(bundled, id)) throw new CatalogueError('entry_bundled', `${id} is an adapter the extension ships`);
+        const have = await installed();
+        const kept = own(have, id) ? have[id] : undefined;
+        let update = null;
+        let replaces = null;
+        if (kept !== undefined) {
+          if (kept.catalogue === undefined || kept.catalogue.repository !== repoId) {
+            replaces = kept.catalogue === undefined ? 'your local adapter of that id' : `the one from ${kept.catalogue.name}`;
+          } else {
+            const order = compareVersions(entry.version, kept.catalogue.version);
+            if (order <= 0) throw new CatalogueError('entry_installed', `${entry.name} ${kept.catalogue.version} is already added`);
+            update = { version: kept.catalogue.version, added: widened(approvedOf(kept), entry.manifest) };
+          }
+        }
+        const view = { ...entry, update, replaces, approve: { version: entry.version, sha256: entry.pack.sha256 } };
+        delete view.manifest;
+        return view;
+      },
+      /**
+       * Adds (or updates) entry `id` of repository `repoId` once the person
+       * approved it: `approved` is { version, sha256, hosts } as review
+       * answered and showed them; `replace` confirms replacing an entry of
+       * that id from elsewhere. Answers the id.
+       */
+      async install(repoId, id, approved, bundled, replace) {
+        if (own(bundled, id)) throw new CatalogueError('entry_bundled', `${id} is an adapter the extension ships`);
+        if (!isObject(approved)) throw new CatalogueError('approval_missing', 'approve what it may do first');
+        const { repo, item, checked } = await fetchEntry(repoId, id, approved);
+        const seen = Array.isArray(approved.hosts) ? approved.hosts : [];
+        const unapproved = checked.manifest.hosts.filter((h) => !seen.includes(h));
+        if (unapproved.length > 0) {
+          throw new CatalogueError('approval_missing', `approve the domains ${id} may reach first: ${unapproved.join(', ')}`);
+        }
+        const have = await installed();
+        const kept = own(have, id) ? have[id] : undefined;
+        if (kept !== undefined) {
+          if (kept.catalogue === undefined || kept.catalogue.repository !== repoId) {
+            if (replace !== true) throw new CatalogueError('entry_elsewhere', `${id} is already added from elsewhere: confirm replacing it`);
+            if (kept.source === 'recipe') await catalogue.remove(id);
+            else await env.community.remove(id);
+          } else if (compareVersions(checked.manifest.version, kept.catalogue.version) <= 0) {
+            throw new CatalogueError('entry_installed', `${checked.manifest.name} ${kept.catalogue.version} is already added`);
+          }
+        }
+        await keep(repo, item, checked);
+        return id;
+      },
+      /** The recipe entry of installed recipe `id`, for a run, or undefined. */
+      async recipe(id) {
+        const kept = await read(RECIPES);
+        return own(kept, id) ? kept[id] : undefined;
+      },
+      async allRecipes() {
+        return read(RECIPES);
+      },
+      async remove(id) {
+        const kept = await read(RECIPES);
+        delete kept[id];
+        await write(RECIPES, kept);
+      },
+      /**
+       * "Copy as a new adapter": the files of a local, unreviewed copy of
+       * code adapter `id` (its folder's name, adapter.json under the copy's
+       * id, named "... (copy)", at 0.1.0, adapter.js, SHA256SUMS, a README and
+       * the pack's synthetic fixtures), and the copy's manifest and source.
+       */
+      async copy(repoId, id) {
+        const { checked } = await fetchEntry(repoId, id);
+        if (checked.pack.type !== 'adapters') throw new CatalogueError('not_an_adapter', 'only a code adapter can be copied as a new adapter');
+        const copied = copyId(id);
+        const manifest = { ...checked.pack.manifest, id: copied, name: `${checked.manifest.name.slice(0, 73)} (copy)`, version: '0.1.0' };
+        runtime.readManifest(manifest);
+        const json = `${JSON.stringify(manifest, null, 2)}\n`;
+        const source = checked.pack.code;
+        const sums = `${await env.sha256(utf8(json))}  adapter.json\n${await env.sha256(utf8(source))}  adapter.js\n`;
+        const files = {
+          ...(checked.pack.fixtures || {}),
+          'adapter.json': json,
+          'adapter.js': source,
+          SHA256SUMS: sums,
+          'README.md': copyReadme(copied, manifest.name, `${checked.manifest.name} ${checked.manifest.version}`),
+        };
+        return { id: copied, folder: copied, manifest, source, files };
+      },
+    };
+    return catalogue;
+  }
+
+  return {
+    REPOSITORIES, LISTED, RECIPES, INDEX_BYTES, PACK_BYTES, CODE_BYTES, TYPES,
+    CatalogueError, compareVersions, baseUrl, widened, isWider, copyId, copyReadme,
+    adapterPackProblems, recipeEntry, recipePackProblems, entryOf, createCatalogue,
+  };
+});
