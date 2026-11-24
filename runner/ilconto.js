@@ -65,8 +65,14 @@
     return `${url.origin}${url.pathname.replace(/\/+$/, '')}`;
   }
 
-  /** The browser's match pattern for an instance's origin. */
-  const originPattern = (base) => `${new URL(base).origin}/*`;
+  /**
+   * The browser's match pattern for an instance's host: no port (a pattern
+   * matches every port of its host; Firefox takes none with a port).
+   */
+  const originPattern = (base) => {
+    const url = new URL(base);
+    return `${url.protocol}//${url.hostname}/*`;
+  };
 
   /** An answer's JSON, or null. */
   async function json(response) {

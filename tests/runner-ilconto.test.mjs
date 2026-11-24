@@ -77,6 +77,7 @@ test("the instance's address: https, or http on this computer, nothing else", ()
     assert.throws(() => server.baseUrl(bad), (e) => e.code === 'url_invalid', bad);
   }
   assert.equal(server.originPattern('https://example.org/ilconto'), 'https://example.org/*');
+  assert.equal(server.originPattern('http://127.0.0.1:8080'), 'http://127.0.0.1/*');
   assert.equal(server.said(500, null), 'Il Conto answered 500');
   assert.equal(server.said(400, { error: 'invalid_grant', error_description: 'gone' }), 'Il Conto answered 400: gone');
   assert.equal(server.said(400, { error: 'invalid_request' }), 'Il Conto answered 400: invalid_request');

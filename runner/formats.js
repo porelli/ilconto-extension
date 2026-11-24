@@ -38,6 +38,25 @@
   /** The import API's limits (Il Conto's review batches, grants import, receipts import). */
   const LIMITS = { records: 20_000, balances: 1_000, grants: 5_000, receiptsBytes: 30 * 1024 * 1024 };
 
+  /** The longest import source Il Conto takes (its import API's MAX_SOURCE). */
+  const MAX_SOURCE = 50;
+
+  /**
+   * The import source of every row and balance of adapter `id`'s runs, as
+   * Il Conto's own runners name it (`ilconto_plugins::source::run_source`):
+   * `plugin_<id with dots as underscores>`, or `plugin_` and the first 32
+   * hex digits of the id's SHA-256 (`sha256`, hex) when that would pass 50
+   * characters. So rows read here and in Il Conto's browsers are one
+   * source's, and Il Conto finds those it already has.
+   */
+  function runSource(id, sha256) {
+    const readable = `plugin_${id.replaceAll('.', '_')}`;
+    return readable.length <= MAX_SOURCE ? readable : `plugin_${sha256.slice(0, 32)}`;
+  }
+
+  /** `items` with their `source` set to `source`. */
+  const sourced = (items, source) => items.map((item) => ({ ...item, source }));
+
   /** One CSV field: quoted when it holds a comma, a quote or a line break. */
   function field(value) {
     const s = value === null || value === undefined ? '' : String(value);
@@ -89,14 +108,15 @@
 
   /**
    * The files "Save files" writes for a run's `report` of `manifest`, at
-   * `exportedAt` (ISO): each `{name, type, text}` or `{name, type, base64}`.
+   * `exportedAt` (ISO), its rows under the import `source` (runSource):
+   * each `{name, type, text}` or `{name, type, base64}`.
    */
-  function files(report, manifest, exportedAt) {
+  function files(report, manifest, exportedAt, source) {
     const out = [];
     const base = stem(manifest, exportedAt.slice(0, 10));
     const { transactions = [], investments = [], grants = [], receipts = [] } = report.outputs || {};
-    if (transactions.length > 0) out.push({ name: `${base}-transactions.csv`, type: 'text/csv', text: bankCsv(transactions) });
-    if (investments.length > 0) out.push({ name: `${base}-investments.csv`, type: 'text/csv', text: investmentCsv(investments) });
+    if (transactions.length > 0) out.push({ name: `${base}-transactions.csv`, type: 'text/csv', text: bankCsv(sourced(transactions, source)) });
+    if (investments.length > 0) out.push({ name: `${base}-investments.csv`, type: 'text/csv', text: investmentCsv(sourced(investments, source)) });
     if (grants.length > 0) out.push({ name: `${base}-grants.csv`, type: 'text/csv', text: grantsCsv(grants) });
     if (receipts.length > 0) out.push({ name: `${base}-receipts.json`, type: 'application/json', text: receiptsFile(receipts, receiptSource(manifest), exportedAt) });
     for (const file of report.files || []) out.push({ name: `${base}-${safeName(file.name)}`, type: file.media_type, base64: file.bytes });
@@ -111,27 +131,16 @@
   }
 
   /**
-   * The review batches for a run's records and balances: one source each
-   * (the import API takes one per batch), within its limits, each with
-   * `provenance`.
+   * The review batches for a run's records and balances, all under the
+   * import `source` (runSource: the import API takes one per batch), within
+   * its limits, each with `provenance`.
    */
-  function reviewBatches(report, provenance) {
+  function reviewBatches(report, provenance, source) {
     const { transactions = [], investments = [], balances = [] } = report.outputs || {};
-    const sources = new Map();
-    const of = (source) => {
-      if (!sources.has(source)) sources.set(source, { records: [], balances: [] });
-      return sources.get(source);
-    };
-    for (const r of [...transactions, ...investments]) of(r.source).records.push(r);
-    for (const b of balances) of(b.source).balances.push(b);
+    const r = chunks(sourced([...transactions, ...investments], source), LIMITS.records);
+    const b = chunks(sourced(balances, source), LIMITS.balances);
     const out = [];
-    for (const { records, balances: kept } of sources.values()) {
-      const r = chunks(records, LIMITS.records);
-      const b = chunks(kept, LIMITS.balances);
-      for (let i = 0; i < Math.max(r.length, b.length); i += 1) {
-        out.push({ records: r[i] || [], balances: b[i] || [], provenance });
-      }
-    }
+    for (let i = 0; i < Math.max(r.length, b.length); i += 1) out.push({ records: r[i] || [], balances: b[i] || [], provenance });
     return out;
   }
 
@@ -164,5 +173,5 @@
     return 'local';
   }
 
-  return { BANK_COLUMNS, INVESTMENT_COLUMNS, GRANT_COLUMNS, LIMITS, field, bankCsv, investmentCsv, grantsCsv, receiptsFile, receiptSource, stem, safeName, files, chunks, reviewBatches, receiptFiles, review };
+  return { MAX_SOURCE, runSource, sourced, BANK_COLUMNS, INVESTMENT_COLUMNS, GRANT_COLUMNS, LIMITS, field, bankCsv, investmentCsv, grantsCsv, receiptsFile, receiptSource, stem, safeName, files, chunks, reviewBatches, receiptFiles, review };
 });

@@ -70,7 +70,7 @@
         return { status: 'partial', message: `Read ${read || 'nothing'}; ${accounts.length} account${accounts.length === 1 ? '' : 's'} not read${why ? ` (${why})` : ''}.` };
       }
       case 'signed_out':
-        return { status: 'signed_out', message: 'Signed out of the site: sign in there, then export it again.' };
+        return { status: 'signed_out', message: `Signed out of the site${reason ? ` (${reason})` : ''}: sign in there, then export it again.` };
       case 'site_changed':
         return { status: 'site_changed', message: `The site changed${reason ? ` (${reason})` : ''}: the adapter needs an update.` };
       default:
@@ -91,7 +91,8 @@
     const r = sent.records;
     if (r) {
       const n = RECORD_KEYS.reduce((sum, k) => sum + r[k], 0);
-      if (n > 0) parts.push(`${n} rows: ${r.review} to review, ${r.held} waiting for their account to be mapped, ${r.inserted} added, ${r.duplicates} already there${r.invalid ? `, ${r.invalid} refused` : ''}`);
+      const why = sent.refused && sent.refused.length > 0 ? ` (${sent.refused.join(', ')})` : '';
+      if (n > 0) parts.push(`${n} rows: ${r.review} to review, ${r.held} waiting for their account to be mapped, ${r.inserted} added, ${r.duplicates} already there${r.invalid ? `, ${r.invalid} refused${why}` : ''}`);
     }
     if (sent.balances) parts.push(`${sent.balances} balances kept`);
     if (sent.grants) parts.push(`grants: ${sent.grants.grants_added} added, ${sent.grants.grants_updated} updated${sent.grants.unmapped_accounts ? `, ${sent.grants.unmapped_accounts} accounts to map` : ''}`);
@@ -102,7 +103,7 @@
   /**
    * The exporter over `env`: { runner, server (runner/ilconto.js), formats,
    * runtime, recipes, bundled(), community, local (get/set), now() (ms),
-   * openTab(url) }.
+   * openTab(url), sha256(text) (hex) }.
    */
   function createExporter(env) {
     const { formats } = env;
@@ -170,8 +171,9 @@
       const at = new Date(env.now()).toISOString();
       Object.assign(result, ended(report), { counts: (report.result && report.result.counts) || {}, notice: report.notice ? report.notice.text : null });
       if (!READ.has(result.status)) return;
-      reports.set(source.key, { report, manifest, at });
-      result.files = formats.files(report, manifest, at).length;
+      const runSource = formats.runSource(manifest.id, await env.sha256(manifest.id));
+      reports.set(source.key, { report, manifest, at, runSource });
+      result.files = formats.files(report, manifest, at, runSource).length;
       let sentOk = true;
       if (destinations.ilconto) {
         if (stop.error !== null) {
@@ -179,7 +181,7 @@
           sentOk = false;
         } else {
           try {
-            result.sent = await send(report, manifest, source, at);
+            result.sent = await send(report, manifest, source, at, runSource);
             result.sent_line = sentLine(result.sent);
           } catch (error) {
             result.send_error = error.message;
@@ -199,7 +201,7 @@
     }
 
     /** What a run read, to the person's Il Conto: rows and balances, grants, receipts. */
-    async function send(report, manifest, source, at) {
+    async function send(report, manifest, source, at, runSource) {
       const about = report.adapter;
       const provenance = {
         adapter_id: about.id,
@@ -207,13 +209,21 @@
         adapter_version: about.version,
         review: formats.review(about.kind, source.adapter.entry),
       };
-      const sent = { records: null, balances: 0, review_run_ids: [], run_ids: [], grants: null, receipts: null };
-      for (const batch of formats.reviewBatches(report, provenance)) {
+      const sent = { records: null, balances: 0, refused: [], review_run_ids: [], run_ids: [], grants: null, receipts: null };
+      /** Il Conto's codes for what it refused (`bad_date`, `currency_mismatch`, ...), each once. */
+      const refused = (results) => {
+        for (const r of results) {
+          if ((r.status === 'invalid' || r.status === 'forbidden') && !sent.refused.includes(r.code || r.status)) sent.refused.push(r.code || r.status);
+        }
+      };
+      for (const batch of formats.reviewBatches(report, provenance, runSource)) {
         const answer = await env.server.reviewBatch(batch);
         sent.records ||= {};
         add(sent.records, answer.summary, RECORD_KEYS);
         // Balances of mapped accounts ride the run; the others are kept at once.
         sent.balances += batch.balances.length - answer.balances.results.filter((b) => b.status !== 'kept').length;
+        refused(answer.results);
+        refused(answer.balances.results);
         if (answer.review_run_id) sent.review_run_ids.push(answer.review_run_id);
         if (answer.run_id) sent.run_ids.push(answer.run_id);
       }
@@ -334,7 +344,7 @@
       files(key) {
         const last = reports.get(key);
         if (last === undefined) throw new ExportError('no_files', 'export it first: the files are kept until the extension restarts');
-        return formats.files(last.report, last.manifest, last.at);
+        return formats.files(last.report, last.manifest, last.at, last.runSource);
       },
 
       /** Opens source `key`'s page in a tab of the person's own, to sign in there. */

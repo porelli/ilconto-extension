@@ -291,6 +291,7 @@
       local: api.storage.local,
       now: env.ms,
       openTab: (url) => api.tabs.create({ url, active: true }),
+      sha256: (text) => env.sha256(new TextEncoder().encode(text)),
     });
     env.guard.clear(api).catch(() => {});
     root.IlContoPrivacy.clear(api, env.firefox).catch(() => {});

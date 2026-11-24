@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -92,6 +93,7 @@ function world({ ends = {}, connected = true, server = {} } = {}) {
     local: { get: async (key) => ({ [key]: kept[key] }), set: async (values) => Object.assign(kept, structuredClone(values)) },
     now: () => clock,
     openTab: async (url) => opened.push(url),
+    sha256: async (text) => createHash('sha256').update(text).digest('hex'),
   };
   return { env, kept, runs, sent, opened, exporter: exporter.createExporter(env), tick: (ms) => { clock += ms; } };
 }
@@ -112,7 +114,8 @@ test('the day a run starts from, the default page, what a report says', () => {
   assert.deepEqual(r({ outcome: 'partial', counts: { transactions: 3 }, accounts: [{ account_id: 'chq-1', reason: 'site_changed' }] }), { status: 'partial', message: 'Read 3 transactions; 1 account not read (chq-1: site_changed).' });
   assert.deepEqual(r({ outcome: 'partial', counts: {}, accounts: [] }), { status: 'partial', message: 'Read nothing; 0 accounts not read.' });
   assert.deepEqual(r({ outcome: 'partial', counts: {} }), { status: 'partial', message: 'Read nothing; 0 accounts not read.' });
-  assert.equal(r({ outcome: 'signed_out' }).status, 'signed_out');
+  assert.deepEqual(r({ outcome: 'signed_out' }), { status: 'signed_out', message: 'Signed out of the site: sign in there, then export it again.' });
+  assert.equal(r({ outcome: 'signed_out', reason: 'no session' }).message, 'Signed out of the site (no session): sign in there, then export it again.');
   assert.deepEqual(r({ outcome: 'site_changed', reason: 'step 2: accounts' }), { status: 'site_changed', message: 'The site changed (step 2: accounts): the adapter needs an update.' });
   assert.deepEqual(r({ outcome: 'site_changed' }), { status: 'site_changed', message: 'The site changed: the adapter needs an update.' });
   assert.deepEqual(r({ outcome: 'failed', reason: 'timeout' }), { status: 'failed', message: 'Failed: timeout.' });
@@ -124,6 +127,10 @@ test('the day a run starts from, the default page, what a report says', () => {
     'Sent to Il Conto: 11 rows: 4 to review, 3 waiting for their account to be mapped, 1 added, 2 already there, 1 refused; 2 balances kept; grants: 1 added, 2 updated; receipts: 1 added, 0 updated, 3 unchanged.',
   );
   assert.equal(exporter.sentLine({ records: { inserted: 0, duplicates: 0, attached: 0, replaced: 0, held: 0, invalid: 0, forbidden: 0, review: 0 }, balances: 0 }), 'Nothing to send.');
+  assert.equal(
+    exporter.sentLine({ records: { inserted: 0, duplicates: 0, attached: 0, replaced: 0, held: 0, invalid: 2, forbidden: 0, review: 0 }, refused: ['bad_date', 'bad_amount'], balances: 0 }),
+    'Sent to Il Conto: 2 rows: 0 to review, 0 waiting for their account to be mapped, 0 added, 0 already there, 2 refused (bad_date, bad_amount).',
+  );
 });
 
 test('sources: added for bundled, local and recipe adapters on their own pages, listed, removed', async () => {
@@ -199,8 +206,11 @@ test('Export all to Il Conto and files: every source in turn, its data sent with
   assert.deepEqual(batches[0].provenance, { adapter_id: 'example.example-bank', adapter_name: 'Example Bank', adapter_version: '1.0.0', review: 'reviewed' });
   assert.equal(batches[0].records.length, 14);
   assert.equal(batches[0].balances.length, 4);
+  // Under the source Il Conto's own runners give the adapter's rows.
+  assert.ok([...batches[0].records, ...batches[0].balances].every((r) => r.source === 'plugin_example_example-bank'));
   assert.deepEqual(broker.sent.review_run_ids, []);
   assert.equal(broker.sent.balances, 2, 'one of three balances refused');
+  assert.deepEqual(broker.sent.refused, ['invalid'], 'what Il Conto refused, by its code');
   // Grants, then receipts.
   const grants = w.sent.find((s) => s[0] === 'grants')[1];
   assert.equal(grants.length, 4);
