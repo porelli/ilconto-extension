@@ -1,0 +1,109 @@
+{
+  "//": "Synthetic: Costco's orders API as the adapter reads it, with made-up receipts, tokens and numbers (ADR-1004). SPDX-License-Identifier: AGPL-3.0-or-later",
+  "not_found": "not-found.html",
+  "routes": [
+    {
+      "method": "GET",
+      "url": "https://www.costco.ca/OrderStatusCmd",
+      "file": "orders.html"
+    },
+    {
+      "method": "POST",
+      "url": "https://ecom-api.costco.com/ebusiness/order/v1/orders/graphql",
+      "match": {
+        "/variables/startDate": "8/01/2026",
+        "/variables/endDate": "11/20/2026",
+        "/variables/documentType": "all",
+        "/variables/documentSubType": "all"
+      },
+      "file": "list-2026.json",
+      "headers": {
+        "costco-x-authorization": "Bearer eyJhbGciOiJSUzI1NiJ9.SYNTHETIC-costco-idtoken-5f3a9c2e7b.c2lnbmF0dXJl",
+        "costco-x-wcs-clientid": "synthetic-client-7d41e2b8-0c55",
+        "client-identifier": "481b1aec-aa3b-454b-b81b-48187e28f205",
+        "costco.service": "restOrders",
+        "costco.env": "ecom"
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://ecom-api.costco.com/ebusiness/order/v1/orders/graphql",
+      "match": {
+        "/variables/barcode": "21134300501122607311200",
+        "/variables/documentType": "warehouse"
+      },
+      "file": "detail-21134300501122607311200.json",
+      "headers": {
+        "costco-x-authorization": "Bearer eyJhbGciOiJSUzI1NiJ9.SYNTHETIC-costco-idtoken-5f3a9c2e7b.c2lnbmF0dXJl",
+        "costco-x-wcs-clientid": "synthetic-client-7d41e2b8-0c55",
+        "client-identifier": "481b1aec-aa3b-454b-b81b-48187e28f205",
+        "costco.service": "restOrders",
+        "costco.env": "ecom"
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://ecom-api.costco.com/ebusiness/order/v1/orders/graphql",
+      "match": {
+        "/variables/barcode": "21134300501122608181839",
+        "/variables/documentType": "warehouse"
+      },
+      "file": "detail-21134300501122608181839.json",
+      "headers": {
+        "costco-x-authorization": "Bearer eyJhbGciOiJSUzI1NiJ9.SYNTHETIC-costco-idtoken-5f3a9c2e7b.c2lnbmF0dXJl",
+        "costco-x-wcs-clientid": "synthetic-client-7d41e2b8-0c55",
+        "client-identifier": "481b1aec-aa3b-454b-b81b-48187e28f205",
+        "costco.service": "restOrders",
+        "costco.env": "ecom"
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://ecom-api.costco.com/ebusiness/order/v1/orders/graphql",
+      "match": {
+        "/variables/barcode": "21134300501122609201000",
+        "/variables/documentType": "warehouse"
+      },
+      "file": "detail-21134300501122609201000.json",
+      "headers": {
+        "costco-x-authorization": "Bearer eyJhbGciOiJSUzI1NiJ9.SYNTHETIC-costco-idtoken-5f3a9c2e7b.c2lnbmF0dXJl",
+        "costco-x-wcs-clientid": "synthetic-client-7d41e2b8-0c55",
+        "client-identifier": "481b1aec-aa3b-454b-b81b-48187e28f205",
+        "costco.service": "restOrders",
+        "costco.env": "ecom"
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://ecom-api.costco.com/ebusiness/order/v1/orders/graphql",
+      "match": {
+        "/variables/barcode": "21134300501122610030745",
+        "/variables/documentType": "warehouse"
+      },
+      "file": "detail-21134300501122610030745.json",
+      "headers": {
+        "costco-x-authorization": "Bearer eyJhbGciOiJSUzI1NiJ9.SYNTHETIC-costco-idtoken-5f3a9c2e7b.c2lnbmF0dXJl",
+        "costco-x-wcs-clientid": "synthetic-client-7d41e2b8-0c55",
+        "client-identifier": "481b1aec-aa3b-454b-b81b-48187e28f205",
+        "costco.service": "restOrders",
+        "costco.env": "ecom"
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://ecom-api.costco.com/ebusiness/order/v1/orders/graphql",
+      "match": {
+        "/variables/barcode": "21134300501122611151109",
+        "/variables/documentType": "warehouse"
+      },
+      "file": "detail-21134300501122611151109.json",
+      "headers": {
+        "costco-x-authorization": "Bearer eyJhbGciOiJSUzI1NiJ9.SYNTHETIC-costco-idtoken-5f3a9c2e7b.c2lnbmF0dXJl",
+        "costco-x-wcs-clientid": "synthetic-client-7d41e2b8-0c55",
+        "client-identifier": "481b1aec-aa3b-454b-b81b-48187e28f205",
+        "costco.service": "restOrders",
+        "costco.env": "ecom"
+      }
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "manifest_version": 1,
+  "id": "ilconto.loblaw",
+  "name": "Loblaw (PC Express)",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": { "name": "Il Conto contributors" },
+  "institutions": [
+    { "name": "PC Express", "domain": "pcexpress.ca" },
+    { "name": "Loblaws", "domain": "loblaws.ca" },
+    { "name": "No Frills", "domain": "nofrills.ca" },
+    { "name": "Your Independent Grocer", "domain": "yourindependentgrocer.ca" },
+    { "name": "Provigo", "domain": "provigo.ca" },
+    { "name": "Real Canadian Superstore", "domain": "realcanadiansuperstore.ca" },
+    { "name": "Zehrs", "domain": "zehrs.ca" },
+    { "name": "Valu-mart", "domain": "valumart.ca" },
+    { "name": "Fortinos", "domain": "fortinos.ca" },
+    { "name": "Maxi", "domain": "maxi.ca" },
+    { "name": "Wholesale Club", "domain": "wholesaleclub.ca" },
+    { "name": "Independent City Market", "domain": "independentcitymarket.ca" },
+    { "name": "Atlantic Superstore", "domain": "atlanticsuperstore.ca" },
+    { "name": "Dominion", "domain": "dominionstores.ca" }
+  ],
+  "countries": ["CA"],
+  "hosts": [
+    "www.loblaws.ca",
+    "www.nofrills.ca",
+    "www.yourindependentgrocer.ca",
+    "www.provigo.ca",
+    "www.realcanadiansuperstore.ca",
+    "www.zehrs.ca",
+    "www.valumart.ca",
+    "www.fortinos.ca",
+    "www.maxi.ca",
+    "www.wholesaleclub.ca",
+    "www.independentcitymarket.ca",
+    "www.atlanticsuperstore.ca",
+    "www.dominionstores.ca",
+    "api.pcexpress.ca"
+  ],
+  "outputs": ["receipts"],
+  "capabilities": {
+    "capture_header": {
+      "headers": ["authorization", "x-apikey", "business-user-agent", "x-application-type", "x-loblaw-tenant-id"],
+      "hosts": ["api.pcexpress.ca"]
+    }
+  }
+}

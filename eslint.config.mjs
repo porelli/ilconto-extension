@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// ESLint for the runner and its tooling and tests (ADR-1002): the code the
-// coverage gate holds to 100%. The adapters' content scripts and the panel
+// ESLint for the runner, the bundled adapters and their tooling and tests
+// (ADR-1002, ADR-1004): the code the coverage gate holds to 100%. The adapters' content scripts and the panel
 // predate it and are ported to the adapter format in the X-3 streams.
 import js from '@eslint/js';
 import globals from 'globals';
@@ -22,12 +22,12 @@ export default [
     languageOptions: { globals: globals.serviceworker },
   },
   {
-    files: ['runner/**/*.js', 'tests/browser/driver/**/*.js', 'tests/browser/adapters/**/*.js'],
+    files: ['runner/**/*.js', 'adapters/*/adapter.js', 'tests/browser/driver/**/*.js', 'tests/browser/adapters/**/*.js'],
     ...js.configs.recommended,
     languageOptions: { ecmaVersion: 2023, sourceType: 'script', globals: { ...shared, defineAdapter: 'readonly' } },
   },
   {
-    files: ['scripts/**/*.mjs', 'tests/browser/**/*.mjs', 'tests/runner-*.test.mjs', 'tests/scripts-*.test.mjs', 'tests/helpers/runner.mjs', 'eslint.config.mjs'],
+    files: ['scripts/**/*.mjs', 'tests/browser/**/*.mjs', 'tests/runner-*.test.mjs', 'tests/scripts-*.test.mjs', 'tests/adapter-*.test.mjs', 'tests/helpers/runner.mjs', 'tests/helpers/adapter-harness.mjs', 'eslint.config.mjs'],
     ...js.configs.recommended,
     languageOptions: { ecmaVersion: 2023, sourceType: 'module', globals: { ...globals.node, ...shared } },
   },
@@ -37,7 +37,7 @@ export default [
     languageOptions: { ecmaVersion: 2023, sourceType: 'commonjs', globals: globals.node },
   },
   {
-    files: ['runner/**/*.js', 'scripts/**/*.mjs', 'tests/browser/**', 'tests/runner-*.test.mjs', 'tests/scripts-*.test.mjs', 'tests/helpers/runner.mjs', 'tests/helpers/*.cjs'],
+    files: ['runner/**/*.js', 'adapters/*/adapter.js', 'scripts/**/*.mjs', 'tests/browser/**', 'tests/runner-*.test.mjs', 'tests/scripts-*.test.mjs', 'tests/adapter-*.test.mjs', 'tests/helpers/runner.mjs', 'tests/helpers/adapter-harness.mjs', 'tests/helpers/*.cjs'],
     rules: {
       'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' }],
     },

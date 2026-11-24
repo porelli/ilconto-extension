@@ -1,0 +1,239 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The Loblaw banners (PC Express: Loblaws, No Frills, Your Independent
+// Grocer, Provigo, Real Canadian Superstore, ...): in-store and online
+// receipts, as `ilconto.receipts` version 1 receipts, one source for every
+// banner (`pcexpress.ca`; ADR-1004).
+//
+// It reads the PC Express API (api.pcexpress.ca) with the headers the
+// banner's own page sends it (capture_header: its bearer token and API key,
+// and the app's own headers), GETs only. Receipts are kept exactly as Loblaw
+// gives them: Il Conto flags those that don't add up. The order's `user`
+// block and the store's contact and owner are never read into a receipt;
+// Loblaw gives no payment details. Nothing here writes to Loblaw.
+
+const API = "api.pcexpress.ca";
+const BASE = `https://${API}/pcx-bff/api/v1/ecommerce/v2/loblaw/customers/historical-orders`;
+// What the page sends the API, read from its own requests. Not `site-banner`:
+// its value is the banner's name, which every receipt's merchant holds, and
+// the runtime keeps every captured value out of outputs. The orders of all
+// banners come in one list, so the adapter names the group's own.
+const CAPTURED = ["authorization", "x-apikey", "business-user-agent", "x-application-type", "x-loblaw-tenant-id"];
+const SIGN_IN = "sign in on your banner's site and open your orders page, then run it again";
+
+// Each banner's name and site, by the name Loblaw gives the order (lower case).
+const LOBLAWS = ["Loblaws", "www.loblaws.ca"];
+const NO_FRILLS = ["No Frills", "www.nofrills.ca"];
+const YIG = ["Your Independent Grocer", "www.yourindependentgrocer.ca"];
+const RCSS = ["Real Canadian Superstore", "www.realcanadiansuperstore.ca"];
+const BANNERS = {
+  loblaw: LOBLAWS,
+  loblaws: LOBLAWS,
+  "no frills": NO_FRILLS,
+  nofrills: NO_FRILLS,
+  "your independent grocer": YIG,
+  independent: YIG,
+  provigo: ["Provigo", "www.provigo.ca"],
+  "real canadian superstore": RCSS,
+  superstore: RCSS,
+  rcss: RCSS,
+  zehrs: ["Zehrs", "www.zehrs.ca"],
+  valumart: ["Valu-mart", "www.valumart.ca"],
+  fortinos: ["Fortinos", "www.fortinos.ca"],
+  maxi: ["Maxi", "www.maxi.ca"],
+  "wholesale club": ["Wholesale Club", "www.wholesaleclub.ca"],
+  wholesaleclub: ["Wholesale Club", "www.wholesaleclub.ca"],
+  "independent city market": ["Independent City Market", "www.independentcitymarket.ca"],
+  "atlantic superstore": ["Atlantic Superstore", "www.atlanticsuperstore.ca"],
+  dominion: ["Dominion", "www.dominionstores.ca"],
+};
+
+const cents = (n) => Math.round(Number(n || 0) * 100);
+const money = (n) => (cents(n) / 100).toFixed(2);
+const decimal = (n) => (n !== null && n !== undefined && n !== "" && Number.isFinite(Number(n)) ? String(Number(n)) : null);
+const words = (v) => (v === null || v === undefined || String(v).trim() === "" ? null : String(v).replace(/\s+/g, " ").trim());
+const https = (v) => (typeof v === "string" && /^https:\/\//.test(v) ? v : null);
+const GTIN = /^(\d{8}|\d{12,14})$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function banner(name) {
+  const key = String(name ?? "").toLowerCase().trim();
+  return BANNERS[key] ?? [words(name)?.replace(/\b\w/g, (c) => c.toUpperCase()) ?? "Loblaw", null];
+}
+
+/** The date and time of instant `iso` in `timeZone` (else the browser's own). */
+function localParts(iso, timeZone) {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return { date: String(iso ?? "").slice(0, 10), time: null };
+  const options = { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
+  let format;
+  try {
+    format = new Intl.DateTimeFormat("en-CA", { ...options, timeZone: timeZone ?? undefined });
+  } catch {
+    format = new Intl.DateTimeFormat("en-CA", options);
+  }
+  const p = Object.fromEntries(format.formatToParts(at).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+}
+
+function productUrl(link, site) {
+  if (https(link)) return link;
+  if (typeof link !== "string" || link === "" || site === null) return null;
+  return `https://${site}${link.startsWith("/") ? "" : "/"}${link}`;
+}
+
+/** The lines of one entry: the item, then its discount, deposit and environmental fee. */
+function entryLines(e, lines, site) {
+  const p = e.product ?? {};
+  const weighted = Boolean(p.isWeighted || p.weighted);
+  const weight = weighted && Number(e.weight) ? Number(e.weight) : null;
+  const unit = String(p.baseUnit ?? "").toLowerCase();
+  const full = e.totalPriceWithoutDiscount ?? e.totalPrice;
+  const gtins = Array.isArray(p.upcs) ? p.upcs.map(String).filter((g) => GTIN.test(g)).slice(0, 20) : [];
+  const name = words(p.productName);
+  const item = lines.length + 1;
+  const extra = (kind, amount, what) => ({
+    line_no: lines.length + 1,
+    kind,
+    item_code: kind === "discount" ? words(p.articleNumber) : null,
+    description: `${name ?? "item"} ${what}`,
+    amount: money(amount / 100),
+    tax_codes: [],
+    ...(kind === "discount" ? { applies_to: item } : {}),
+  });
+  lines.push({
+    line_no: item,
+    kind: cents(e.totalPrice) < 0 ? "return" : "item",
+    item_code: words(p.articleNumber),
+    gtin: gtins[0] ?? null,
+    description: name ?? "item",
+    quantity: decimal(weight ?? e.quantity),
+    unit: weight !== null ? (unit === "lb" ? "lb" : "kg") : null,
+    unit_price: e.unitPrice === null || e.unitPrice === undefined ? null : money(e.unitPrice),
+    amount: money(full),
+    tax_codes: [],
+    product: {
+      name,
+      brand: words(p.brand),
+      size: words(p.productTitleSizeDetail),
+      gtins,
+      image_url: https(p.primaryImage),
+      url: productUrl(p.link, site),
+      weighted,
+    },
+  });
+  const off = cents(e.totalPrice) - cents(full);
+  if (off) lines.push(extra("discount", off, "discount"));
+  const deposit = cents(e.depositFee1) + cents(e.depositFee2);
+  if (deposit) lines.push(extra("deposit", deposit, "deposit"));
+  const eco = cents(e.totalEcologyFee || e.ecologyFee);
+  if (eco) lines.push(extra("fee", eco, "environmental fee"));
+}
+
+/** The receipt of list item `item` and its details `d`; null without a date or lines. */
+function receiptOf(item, d) {
+  const loc = d.booking?.pickupLocation ?? {};
+  const { date, time } = localParts(item.placed, typeof loc.timeZone === "string" ? loc.timeZone : null);
+  const [merchant, site] = banner(d.bannerName ?? item.bannerName);
+  const lines = [];
+  for (const e of Array.isArray(d.entries) ? d.entries : []) entryLines(e, lines, site);
+  if (!DATE.test(date) || lines.length === 0) return null;
+  const total = d.totalPriceWithTax ?? item.total;
+  return {
+    id: String(item.id),
+    kind: /online/i.test(item.orderType || d.orderType || "") ? "online" : "in_store",
+    date,
+    time,
+    merchant,
+    store_id: words(loc.storeId),
+    store_name: words(loc.name) ?? words(item.store),
+    store_address: words(loc.address?.formattedAddress),
+    currency: "CAD",
+    lines,
+    subtotal: money(d.subTotal),
+    taxes: cents(d.totalTax) ? [{ code: null, label: "tax", rate: null, amount: money(d.totalTax) }] : [],
+    total: money(total),
+    amount_charged: null,
+    tenders: [],
+    return_of: null,
+    url: null,
+  };
+}
+
+/** Whether `receipt` adds up as the format says (kept as Loblaw gives it either way). */
+function addsUp(receipt) {
+  const lines = receipt.lines.reduce((sum, l) => sum + cents(l.amount), 0);
+  const taxes = receipt.taxes.reduce((sum, t) => sum + cents(t.amount), 0);
+  return lines === cents(receipt.subtotal) && cents(receipt.subtotal) + taxes === cents(receipt.total);
+}
+
+/** `ymd` moved by `days`. */
+function shifted(ymd, days) {
+  const at = new Date(`${ymd}T12:00:00Z`);
+  at.setUTCDate(at.getUTCDate() + days);
+  return at.toISOString().slice(0, 10);
+}
+
+defineAdapter(async (ctx) => {
+  const headers = { accept: "application/json, text/plain, */*", "accept-language": "en", "site-banner": "loblaw" };
+  for (const name of CAPTURED) {
+    const value = await ctx.headers.captured(name, API);
+    if (value !== null) headers[name] = value;
+  }
+  if (headers.authorization === undefined) {
+    ctx.status("signed_out", { reason: `Loblaw: the page hasn't called its API yet: ${SIGN_IN}` });
+    return;
+  }
+
+  /** A GET of the API: `{ json }` (undefined when not JSON), `{ status }` when refused or failed. */
+  async function get(url) {
+    const response = await ctx.fetch(url, { headers });
+    if (!response.ok) return { status: response.status };
+    try {
+      return { status: response.status, json: response.json() };
+    } catch {
+      return { status: response.status, json: undefined };
+    }
+  }
+  const refused = (status) => status === 401 || status === 403;
+
+  const list = await get(BASE);
+  if (refused(list.status)) {
+    ctx.status("signed_out", { reason: `Loblaw refused the session: ${SIGN_IN}` });
+    return;
+  }
+  const orders = list.json?.orderHistory;
+  if (!Array.isArray(orders)) {
+    ctx.status(list.status === 200 ? "site_changed" : "failed", { reason: `Loblaw's receipts list changed or failed (HTTP ${list.status})` });
+    return;
+  }
+  // The list's date is the instant, the receipt's the store's day: a day either side.
+  const after = ctx.since === undefined ? null : shifted(ctx.since, -1);
+  const wanted = orders.filter((o) => o && o.id !== undefined && o.id !== null && String(o.id).length <= 100
+    && (after === null || String(o.placed ?? "").slice(0, 10) >= after));
+
+  const receipts = [];
+  let missed = 0;
+  let uneven = 0;
+  for (const [i, order] of wanted.entries()) {
+    ctx.progress({ message: "Loblaw: receipts", done: i, total: wanted.length });
+    const detail = await get(`${BASE}/${encodeURIComponent(String(order.id))}`);
+    if (refused(detail.status)) {
+      ctx.status("signed_out", { reason: `Loblaw refused the session: ${SIGN_IN}` });
+      return;
+    }
+    const d = detail.json?.orderDetails;
+    const receipt = d ? receiptOf(order, d) : null;
+    if (receipt === null) {
+      missed++;
+      ctx.log(`Loblaw: receipt ${i + 1} of ${wanted.length} couldn't be read (HTTP ${detail.status}): left out`);
+      continue;
+    }
+    if (!addsUp(receipt)) uneven++;
+    if (ctx.since === undefined || receipt.date >= ctx.since) receipts.push(receipt);
+  }
+  ctx.progress({ message: "Loblaw: receipts", done: wanted.length, total: wanted.length });
+  if (uneven) ctx.log(`Loblaw: ${uneven} of ${wanted.length} receipts don't add up as printed; kept as Loblaw gives them, for Il Conto to flag`);
+  receipts.sort((a, b) => `${a.date} ${a.time ?? ""}`.localeCompare(`${b.date} ${b.time ?? ""}`));
+  if (receipts.length) await ctx.output.receipts(receipts);
+  if (missed) ctx.status("partial", { reason: `${missed} of ${wanted.length} Loblaw receipts couldn't be read` });
+});

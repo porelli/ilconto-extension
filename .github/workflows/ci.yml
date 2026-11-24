@@ -4,12 +4,14 @@ name: CI
 # The extension's checks (ADR-1002):
 # - checks: lint (ESLint on the runner and its tooling), Il Conto's pinned
 #   files held to vendor/ilconto/PIN.json, the node:test suites with the
-#   coverage gate (100% of lines of the runner and its scripts; the suites
+#   coverage gate (100% of lines of the runner, its scripts and the bundled
+#   adapters, ADR-1004, run on their synthetic pages; the suites
 #   also build both manifests into a temporary folder and check the name,
 #   licence and tree), then both loadable builds, kept as artifacts;
 # - browsers: the runner in Chromium (Playwright's) and Firefox (the
 #   runner's, over WebDriver BiDi) against the synthetic sites, served
-#   locally: Il Conto's examples and recipe conformance cases, the guard
+#   locally: Il Conto's examples and recipe conformance cases, the bundled
+#   store adapters (their own hosts' synthetic pages, served locally), the guard
 #   (workers, popups, hosts the extension may not reach, WebRTC and
 #   preconnects, the notice), local adapters as user scripts, the pause.
 # The pin's sync check (scripts/pin-ilconto.mjs --check) needs an Il Conto

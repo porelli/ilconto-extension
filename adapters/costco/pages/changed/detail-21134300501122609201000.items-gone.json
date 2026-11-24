@@ -1,0 +1,56 @@
+{
+  "data": {
+    "receiptsWithCounts": {
+      "receipts": [
+        {
+          "warehouseName": "RIVERSIDE BC",
+          "warehouseShortName": "RIVERSIDE",
+          "warehouseNumber": 552,
+          "warehouseAddress1": "100 EXAMPLE WAY",
+          "warehouseAddress2": null,
+          "warehouseCity": "RIVERSIDE",
+          "warehouseState": "BC",
+          "warehouseCountry": "CA",
+          "warehousePostalCode": "V0V 0V0",
+          "receiptType": "In-Warehouse",
+          "documentType": "WarehouseReceiptDetail",
+          "transactionType": "Refund",
+          "transactionDateTime": "2026-09-20T10:00:00",
+          "transactionDate": "2026-09-20",
+          "transactionBarcode": "21134300501122609201000",
+          "invoiceNumber": null,
+          "totalItemCount": 1,
+          "subTotal": -9.99,
+          "taxes": -1.2,
+          "total": -11.19,
+          "instantSavings": 0,
+          "membershipNumber": "111122223333",
+          "tenderArray": [
+            {
+              "tenderTypeCode": "011",
+              "tenderSubTypeCode": null,
+              "tenderDescription": "Debit Card",
+              "tenderTypeName": "Debit Card",
+              "amountTender": -11.19,
+              "displayAccountNumber": "************8765"
+            }
+          ],
+          "subTaxes": {
+            "aTaxPercent": 7,
+            "aTaxLegend": "PST",
+            "aTaxAmount": -0.7,
+            "bTaxPercent": 5,
+            "bTaxLegend": "GST",
+            "bTaxAmount": -0.5,
+            "cTaxPercent": null,
+            "cTaxLegend": null,
+            "cTaxAmount": null,
+            "dTaxPercent": null,
+            "dTaxLegend": null,
+            "dTaxAmount": null
+          }
+        }
+      ]
+    }
+  }
+}

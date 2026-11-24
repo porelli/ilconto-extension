@@ -1,0 +1,31 @@
+{
+  "//": "SPDX-License-Identifier: AGPL-3.0-or-later",
+  "pages": "pages",
+  "page": {
+    "url": "https://www.loblaws.ca/en/order-dashboard",
+    "sent_headers": [
+      {
+        "host": "api.pcexpress.ca",
+        "name": "authorization",
+        "value": "Bearer SYNTHETIC-pcx-access-4c1e9a7f2b6d"
+      },
+      {
+        "host": "api.pcexpress.ca",
+        "name": "x-apikey",
+        "value": "SYNTHETICpcxApiKey0042abcdef"
+      },
+      {
+        "host": "api.pcexpress.ca",
+        "name": "business-user-agent",
+        "value": "PCXWEB"
+      },
+      {
+        "host": "api.pcexpress.ca",
+        "name": "x-application-type",
+        "value": "Web"
+      }
+    ]
+  },
+  "since": "2024-01-01",
+  "today": "2026-11-20"
+}

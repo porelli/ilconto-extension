@@ -1,0 +1,13 @@
+{
+  "//": "SPDX-License-Identifier: AGPL-3.0-or-later",
+  "pages": "pages",
+  "page": {
+    "url": "https://www.costco.ca/OrderStatusCmd",
+    "local_storage": {
+      "idToken": "eyJhbGciOiJSUzI1NiJ9.SYNTHETIC-costco-idtoken-5f3a9c2e7b.c2lnbmF0dXJl",
+      "clientID": "synthetic-client-7d41e2b8-0c55"
+    }
+  },
+  "since": "2026-08-01",
+  "today": "2026-11-20"
+}

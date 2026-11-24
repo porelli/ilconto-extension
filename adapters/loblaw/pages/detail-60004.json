@@ -1,0 +1,85 @@
+{
+  "orderDetails": {
+    "bannerName": "superstore",
+    "orderType": "ONLINE",
+    "booking": {
+      "pickupLocation": {
+        "storeId": "2222",
+        "name": "Real Canadian Superstore Riverside",
+        "ownerName": "Rowan Ashdown",
+        "orderContactNumber": "4165550100",
+        "timeZone": "America/Toronto",
+        "address": {
+          "formattedAddress": "100 Example Way, Riverside, ON M0M 0M0",
+          "line1": "100 Example Way",
+          "town": "Riverside",
+          "region": "Ontario",
+          "postalCode": "M0M 0M0",
+          "country": "Canada"
+        }
+      }
+    },
+    "user": {
+      "firstName": "Juniper",
+      "lastName": "Oakhart",
+      "email": "juniper.oakhart@example.com",
+      "phone": "4165550199"
+    },
+    "entries": [
+      {
+        "product": {
+          "articleNumber": "20333444_LB",
+          "productName": "Gala Apples",
+          "brand": "PC",
+          "productTitleSizeDetail": "500 g",
+          "isWeighted": true,
+          "weighted": true,
+          "sellingUnit": "EA",
+          "baseUnit": "LB",
+          "primaryImage": "https://assets.pcexpress.example/20333444_LB.png",
+          "link": "/p/20333444_LB",
+          "upcs": [
+            "4133"
+          ]
+        },
+        "quantity": 1,
+        "unitPrice": 1.99,
+        "totalPrice": 2.99,
+        "totalPriceWithoutDiscount": 2.99,
+        "weight": 1.5025,
+        "depositFee1": null,
+        "depositFee2": null,
+        "ecologyFee": null,
+        "totalEcologyFee": null
+      },
+      {
+        "product": {
+          "articleNumber": "20444555_EA",
+          "productName": "Paper Towels 6 rolls",
+          "brand": "PC",
+          "productTitleSizeDetail": "500 g",
+          "isWeighted": false,
+          "weighted": false,
+          "sellingUnit": "EA",
+          "baseUnit": "EA",
+          "primaryImage": "https://assets.pcexpress.example/20444555_EA.png",
+          "link": null,
+          "upcs": null
+        },
+        "quantity": -1,
+        "unitPrice": 7.99,
+        "totalPrice": -7.99,
+        "totalPriceWithoutDiscount": -7.99,
+        "weight": 0,
+        "depositFee1": null,
+        "depositFee2": null,
+        "ecologyFee": null,
+        "totalEcologyFee": null
+      }
+    ],
+    "subTotal": -5.0,
+    "totalTax": 0.49,
+    "totalPriceWithTax": -4.51,
+    "totalPrice": -5.0
+  }
+}

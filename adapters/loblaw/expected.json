@@ -1,0 +1,305 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "receipts": 3
+    }
+  },
+  "outputs": {
+    "receipts": [
+      {
+        "id": "40002",
+        "kind": "in_store",
+        "date": "2024-03-02",
+        "time": "14:00",
+        "merchant": "No Frills",
+        "store_id": "7777",
+        "store_name": "No Frills Elm",
+        "store_address": "100 Example Way, Riverside, ON M0M 0M0",
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "1_EA",
+            "gtin": null,
+            "description": "Whole Wheat Bread",
+            "quantity": "2",
+            "unit": null,
+            "unit_price": "3.00",
+            "amount": "5.00",
+            "tax_codes": [],
+            "product": {
+              "name": "Whole Wheat Bread",
+              "brand": "PC",
+              "size": "500 g",
+              "gtins": [],
+              "image_url": "https://assets.pcexpress.example/1_EA.png",
+              "url": "https://www.nofrills.ca/p/1_EA",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 2,
+            "kind": "item",
+            "item_code": "2_EA",
+            "gtin": null,
+            "description": "Milk 2% 4 L",
+            "quantity": "1",
+            "unit": null,
+            "unit_price": "5.00",
+            "amount": "5.00",
+            "tax_codes": [],
+            "product": {
+              "name": "Milk 2% 4 L",
+              "brand": "PC",
+              "size": "500 g",
+              "gtins": [],
+              "image_url": "https://assets.pcexpress.example/2_EA.png",
+              "url": "https://www.nofrills.ca/p/2_EA",
+              "weighted": false
+            }
+          }
+        ],
+        "subtotal": "12.00",
+        "taxes": [],
+        "total": "12.00",
+        "amount_charged": null,
+        "tenders": [],
+        "return_of": null,
+        "url": null
+      },
+      {
+        "id": "60004",
+        "kind": "online",
+        "date": "2026-10-05",
+        "time": "19:30",
+        "merchant": "Real Canadian Superstore",
+        "store_id": "2222",
+        "store_name": "Real Canadian Superstore Riverside",
+        "store_address": "100 Example Way, Riverside, ON M0M 0M0",
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "20333444_LB",
+            "gtin": null,
+            "description": "Gala Apples",
+            "quantity": "1.5025",
+            "unit": "lb",
+            "unit_price": "1.99",
+            "amount": "2.99",
+            "tax_codes": [],
+            "product": {
+              "name": "Gala Apples",
+              "brand": "PC",
+              "size": "500 g",
+              "gtins": [],
+              "image_url": "https://assets.pcexpress.example/20333444_LB.png",
+              "url": "https://www.realcanadiansuperstore.ca/p/20333444_LB",
+              "weighted": true
+            }
+          },
+          {
+            "line_no": 2,
+            "kind": "return",
+            "item_code": "20444555_EA",
+            "gtin": null,
+            "description": "Paper Towels 6 rolls",
+            "quantity": "-1",
+            "unit": null,
+            "unit_price": "7.99",
+            "amount": "-7.99",
+            "tax_codes": [],
+            "product": {
+              "name": "Paper Towels 6 rolls",
+              "brand": "PC",
+              "size": "500 g",
+              "gtins": [],
+              "image_url": "https://assets.pcexpress.example/20444555_EA.png",
+              "url": null,
+              "weighted": false
+            }
+          }
+        ],
+        "subtotal": "-5.00",
+        "taxes": [
+          {
+            "code": null,
+            "label": "tax",
+            "rate": null,
+            "amount": "0.49"
+          }
+        ],
+        "total": "-4.51",
+        "amount_charged": null,
+        "tenders": [],
+        "return_of": null,
+        "url": null
+      },
+      {
+        "id": "50001",
+        "kind": "in_store",
+        "date": "2026-11-10",
+        "time": "13:34",
+        "merchant": "Loblaws",
+        "store_id": "1234",
+        "store_name": "Loblaws Riverside",
+        "store_address": "100 Example Way, Riverside, ON M0M 0M0",
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "21234567_EA",
+            "gtin": "0060383000000",
+            "description": "Greek Yogurt Plain",
+            "quantity": "2",
+            "unit": null,
+            "unit_price": "3.50",
+            "amount": "7.00",
+            "tax_codes": [],
+            "product": {
+              "name": "Greek Yogurt Plain",
+              "brand": "PC",
+              "size": "500 g",
+              "gtins": [
+                "0060383000000"
+              ],
+              "image_url": "https://assets.pcexpress.example/21234567_EA.png",
+              "url": "https://www.loblaws.ca/p/21234567_EA",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 2,
+            "kind": "item",
+            "item_code": "20112233_KG",
+            "gtin": null,
+            "description": "Bananas",
+            "quantity": "1.18",
+            "unit": "kg",
+            "unit_price": "1.72",
+            "amount": "2.03",
+            "tax_codes": [],
+            "product": {
+              "name": "Bananas",
+              "brand": "PC",
+              "size": null,
+              "gtins": [],
+              "image_url": "https://assets.pcexpress.example/20112233_KG.png",
+              "url": "https://www.loblaws.ca/p/20112233_KG",
+              "weighted": true
+            }
+          },
+          {
+            "line_no": 3,
+            "kind": "item",
+            "item_code": "20999888_EA",
+            "gtin": null,
+            "description": "Aged Cheddar",
+            "quantity": "1",
+            "unit": null,
+            "unit_price": "6.99",
+            "amount": "6.99",
+            "tax_codes": [],
+            "product": {
+              "name": "Aged Cheddar",
+              "brand": "PC",
+              "size": "500 g",
+              "gtins": [],
+              "image_url": "https://assets.pcexpress.example/20999888_EA.png",
+              "url": "https://www.loblaws.ca/p/20999888_EA",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 4,
+            "kind": "discount",
+            "item_code": "20999888_EA",
+            "description": "Aged Cheddar discount",
+            "amount": "-1.00",
+            "tax_codes": [],
+            "applies_to": 3
+          },
+          {
+            "line_no": 5,
+            "kind": "item",
+            "item_code": "20555111_EA",
+            "gtin": null,
+            "description": "Sparkling Water 12x355 ml",
+            "quantity": "1",
+            "unit": null,
+            "unit_price": "4.99",
+            "amount": "4.99",
+            "tax_codes": [],
+            "product": {
+              "name": "Sparkling Water 12x355 ml",
+              "brand": "PC",
+              "size": "500 g",
+              "gtins": [],
+              "image_url": "https://assets.pcexpress.example/20555111_EA.png",
+              "url": "https://www.loblaws.ca/p/20555111_EA",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 6,
+            "kind": "deposit",
+            "item_code": null,
+            "description": "Sparkling Water 12x355 ml deposit",
+            "amount": "0.40",
+            "tax_codes": []
+          },
+          {
+            "line_no": 7,
+            "kind": "item",
+            "item_code": "20777000_EA",
+            "gtin": null,
+            "description": "AA Batteries 8 pk",
+            "quantity": "1",
+            "unit": null,
+            "unit_price": "9.99",
+            "amount": "9.99",
+            "tax_codes": [],
+            "product": {
+              "name": "AA Batteries 8 pk",
+              "brand": "PC",
+              "size": "500 g",
+              "gtins": [],
+              "image_url": null,
+              "url": "https://www.loblaws.ca/p/20777000_EA",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 8,
+            "kind": "fee",
+            "item_code": null,
+            "description": "AA Batteries 8 pk environmental fee",
+            "amount": "0.10",
+            "tax_codes": []
+          }
+        ],
+        "subtotal": "30.50",
+        "taxes": [
+          {
+            "code": null,
+            "label": "tax",
+            "rate": null,
+            "amount": "1.95"
+          }
+        ],
+        "total": "32.45",
+        "amount_charged": null,
+        "tenders": [],
+        "return_of": null,
+        "url": null
+      }
+    ]
+  },
+  "files": []
+}

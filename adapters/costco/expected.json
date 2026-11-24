@@ -1,0 +1,244 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "receipts": 4
+    }
+  },
+  "outputs": {
+    "receipts": [
+      {
+        "id": "21134300501122608181839",
+        "kind": "in_store",
+        "date": "2026-08-18",
+        "time": "18:39",
+        "merchant": "Costco Wholesale",
+        "store_id": "552",
+        "store_name": "RIVERSIDE BC",
+        "store_address": "100 EXAMPLE WAY, RIVERSIDE, BC V0V 0V0",
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "item_code": "1265732",
+            "description": "OAT MILK 6PK",
+            "description_alt": "FR OAT MILK 6PK",
+            "department": "65",
+            "kind": "item",
+            "quantity": "1",
+            "unit_price": "2.89",
+            "amount": "2.89",
+            "tax_codes": [
+              "B"
+            ]
+          },
+          {
+            "line_no": 2,
+            "item_code": "1254041",
+            "description": "CEDAR PLANTER 2-PACK",
+            "description_alt": "FR CEDAR PLANTER",
+            "department": "65",
+            "kind": "item",
+            "quantity": "1",
+            "unit_price": "17.99",
+            "amount": "17.99",
+            "tax_codes": []
+          },
+          {
+            "line_no": 3,
+            "item_code": "366034",
+            "description": "/ 1254041",
+            "description_alt": null,
+            "department": "65",
+            "kind": "discount",
+            "amount": "-4.00",
+            "tax_codes": [],
+            "applies_to": 2
+          },
+          {
+            "line_no": 4,
+            "item_code": "1579298",
+            "description": "FIREWOOD BUNDLE",
+            "description_alt": "FR FIREWOOD BUNDLE",
+            "department": "65",
+            "kind": "item",
+            "quantity": "1",
+            "unit_price": "10.00",
+            "amount": "10.00",
+            "tax_codes": [
+              "A",
+              "B"
+            ]
+          }
+        ],
+        "subtotal": "26.88",
+        "taxes": [
+          {
+            "code": "A",
+            "label": "PST",
+            "rate": "7",
+            "amount": "0.70"
+          },
+          {
+            "code": "B",
+            "label": "GST",
+            "rate": "5",
+            "amount": "0.64"
+          }
+        ],
+        "total": "28.22",
+        "amount_charged": "28.22",
+        "tenders": [
+          {
+            "method": "card",
+            "card_brand": "MASTERCARD",
+            "card_last4": "4444",
+            "amount": "28.22"
+          }
+        ],
+        "return_of": null,
+        "url": null
+      },
+      {
+        "id": "21134300501122609201000",
+        "kind": "in_store",
+        "date": "2026-09-20",
+        "time": "10:00",
+        "merchant": "Costco Wholesale",
+        "store_id": "552",
+        "store_name": "RIVERSIDE BC",
+        "store_address": "100 EXAMPLE WAY, RIVERSIDE, BC V0V 0V0",
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "item_code": "9999",
+            "description": "KS BODYWASH P312 L78 =",
+            "description_alt": "FR KS BODYWASH",
+            "department": "65",
+            "kind": "return",
+            "quantity": "1",
+            "unit_price": "9.99",
+            "amount": "-9.99",
+            "tax_codes": [
+              "A",
+              "B"
+            ]
+          }
+        ],
+        "subtotal": "-9.99",
+        "taxes": [
+          {
+            "code": "A",
+            "label": "PST",
+            "rate": "7",
+            "amount": "-0.70"
+          },
+          {
+            "code": "B",
+            "label": "GST",
+            "rate": "5",
+            "amount": "-0.50"
+          }
+        ],
+        "total": "-11.19",
+        "amount_charged": "-11.19",
+        "tenders": [
+          {
+            "method": "card",
+            "card_brand": "INTERAC",
+            "card_last4": "8765",
+            "amount": "-11.19"
+          }
+        ],
+        "return_of": null,
+        "url": null
+      },
+      {
+        "id": "21134300501122610030745",
+        "kind": "fuel",
+        "date": "2026-10-03",
+        "time": "07:45",
+        "merchant": "Costco Wholesale",
+        "store_id": "552",
+        "store_name": "RIVERSIDE GAS",
+        "store_address": "100 EXAMPLE WAY, RIVERSIDE, BC V0V 0V0",
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "item_code": "800",
+            "description": "REGULAR 42.315 L",
+            "description_alt": "FR REGULAR",
+            "department": "65",
+            "kind": "item",
+            "amount": "70.20",
+            "tax_codes": []
+          }
+        ],
+        "subtotal": "70.20",
+        "taxes": [],
+        "total": "70.20",
+        "amount_charged": "70.20",
+        "tenders": [
+          {
+            "method": "card",
+            "card_brand": "VISA",
+            "card_last4": "1881",
+            "amount": "70.20"
+          }
+        ],
+        "return_of": null,
+        "url": null
+      },
+      {
+        "id": "21134300501122611151109",
+        "kind": "in_store",
+        "date": "2026-11-15",
+        "time": "11:09",
+        "merchant": "Costco Wholesale",
+        "store_id": "552",
+        "store_name": "RIVERSIDE BC",
+        "store_address": "100 EXAMPLE WAY, RIVERSIDE, BC V0V 0V0",
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "item_code": "27003",
+            "description": "STRAWBERRIES 908 G / 2 LB",
+            "description_alt": "FR STRAWBERRIES",
+            "department": "65",
+            "kind": "item",
+            "quantity": "2",
+            "unit_price": "9.99",
+            "amount": "19.98",
+            "tax_codes": []
+          }
+        ],
+        "subtotal": "19.98",
+        "taxes": [],
+        "total": "19.98",
+        "amount_charged": "19.98",
+        "tenders": [
+          {
+            "method": "cash",
+            "card_brand": null,
+            "card_last4": null,
+            "amount": "20.00"
+          },
+          {
+            "method": "cash",
+            "card_brand": null,
+            "card_last4": null,
+            "amount": "-0.02"
+          }
+        ],
+        "return_of": null,
+        "url": null
+      }
+    ]
+  },
+  "files": []
+}

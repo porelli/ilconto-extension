@@ -29,6 +29,8 @@
     "https://atwork.morganstanley.com/*",
     "https://netbenefitsww.fidelity.com/*",
     "https://www.costco.ca/*",
+    "https://ecom-api.costco.com/*",
+    "https://signin.costco.com/*",
     "https://www.loblaws.ca/*",
     "https://www.nofrills.ca/*",
     "https://www.yourindependentgrocer.ca/*",
