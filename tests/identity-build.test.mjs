@@ -127,12 +127,15 @@ test('the tree holds no private data: no capture folders, no statement or export
   const files = treeFiles();
   assert.ok(files.includes('manifest.json'));
   // Allowed data files: the manifests and lock, the content scripts' list,
-  // the icons, adapters' manifests, and Il Conto's synthetic fixtures, pinned file by file to its commit
+  // the icons, adapters' manifests, the bundled adapters' synthetic fixtures (each
+  // page served by its site and each token marked, tests/adapters.test.mjs), and
+  // Il Conto's synthetic fixtures, pinned file by file to its commit
   // (vendor/ilconto/PIN.json, scripts/check-pin.mjs).
   const allowed = (f) => ['manifest.json', 'manifest-chrome.json', 'package.json', 'package-lock.json',
     'lib/LICENSE-pdf.js.txt', 'icons/icon16.png', 'icons/icon48.png', 'icons/icon128.png',
     'vendor/ilconto/PIN.json', 'content/scripts.json'].includes(f)
     || /^(adapters|tests\/browser\/adapters)\/[^/]+\/adapter\.json$/.test(f)
+    || /^adapters\/[^/]+\/fixtures\//.test(f)
     || f.startsWith('tests/fixtures/ilconto/');
   const forbidden = files.filter((f) =>
     /(^|\/)(\.playwright-mcp|\.superpowers|dist|node_modules)\//.test(f)
@@ -145,10 +148,12 @@ test("Il Conto's pinned files are as PIN.json pins them", async () => {
   assert.deepEqual(problems(ROOT), []);
 });
 
-test('the coverage gate holds every runner script and its scripts, each loaded by a test', () => {
+test('the coverage gate holds every runner script, its scripts and the bundled adapters, each loaded by a test', () => {
   // A file no test loads isn't in the coverage report at all: each is named by one.
   const gate = JSON.parse(read('package.json')).scripts.coverage;
-  assert.match(gate, /--test-coverage-include="runner\/\*\.js" --test-coverage-include="scripts\/\*\.mjs" --test-coverage-lines=100/);
+  assert.match(gate, /--test-coverage-include="runner\/\*\.js" --test-coverage-include="scripts\/\*\.mjs" --test-coverage-include="adapters\/\*\/adapter\.js" --test-coverage-lines=100/);
+  // The bundled adapters run through the harness, which every adapters/<id> folder goes through.
+  assert.match(read('tests/adapters.test.mjs'), /for \(const name of bundled\(\)\)/);
   const tests = treeFiles().filter((f) => /^tests\/[^/]+\.test\.mjs$/.test(f)).map((f) => read(f)).join('\n');
   for (const f of treeFiles().filter((f) => /^runner\/[^/]+\.js$/.test(f) || /^scripts\/[^/]+\.mjs$/.test(f))) {
     const named = f.startsWith('runner/') ? `'${f}'` : `../${f}'`;

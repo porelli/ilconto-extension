@@ -1,0 +1,48 @@
+{
+  "data": {
+    "spendTransactions": {
+      "nodes": [
+        {
+          "id": "spend-SYNTH-1",
+          "postedAt": "2026-11-18T09:31:00.000000Z",
+          "merchantName": "Maple Grocer",
+          "status": "settled",
+          "amount": 1000,
+          "hasReward": true,
+          "rewardAmount": 47,
+          "rewardCanonicalId": null,
+          "rewardPayoutCustodianAccountId": null,
+          "rewardPayoutCustodianAccountType": "ca_cash_msb",
+          "rewardPayoutSecurityId": null,
+          "rewardPayoutType": null,
+          "roundupAmount": null,
+          "__typename": "SpendTransaction"
+        },
+        {
+          "id": "spend-SYNTH-2",
+          "postedAt": "2026-11-02T11:00:00.000000Z",
+          "merchantName": "Cedar Hardware",
+          "status": "settled",
+          "amount": 1000,
+          "hasReward": false,
+          "rewardAmount": null,
+          "rewardCanonicalId": null,
+          "rewardPayoutCustodianAccountId": null,
+          "rewardPayoutCustodianAccountType": null,
+          "rewardPayoutSecurityId": null,
+          "rewardPayoutType": null,
+          "roundupAmount": null,
+          "__typename": "SpendTransaction"
+        }
+      ],
+      "pageInfo": {
+        "startCursor": "s0",
+        "endCursor": "spend-c1",
+        "hasNextPage": true,
+        "hasPreviousPage": false,
+        "__typename": "PageInfo"
+      },
+      "__typename": "SpendConnection"
+    }
+  }
+}

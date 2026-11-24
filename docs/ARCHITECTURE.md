@@ -102,12 +102,13 @@ starts there.
 | `runner/agent.js`, `runner/page-world.js` | In the tab, per run: requests with the page's session, downloads, storage reads, page code through the main-world bridge (a bundled adapter's functions first). |
 | `runner/user-world.js`, `runner/user-script-api.js` | A local adapter's code as a user script (Chrome's userScripts world, Firefox's user script and its API script). |
 | `runner/community.js`, `runner/adapters.html`, `adapters.js`, `adapters.css` | Local adapters in `storage.local`, added once the person approved their domains (again when an update adds one); the adapters page and the user-scripts guide. |
-| `adapters/<id>/` | Bundled adapters (`adapter.json`, `adapter.js`): none yet, the X-3 streams port them. |
+| `adapters/<id>/` | Bundled adapters (`adapter.json`, `adapter.js`, synthetic `fixtures/`, ADR-1003): `wealthsimple` so far; the X-3 streams port the rest. |
 | `vendor/ilconto/` | Il Conto's runtime, recipe adapter and recipe runner, built from one commit (`PIN.json`). |
 | `scripts/build-adapters.mjs` | At build time: each bundled adapter and the recipe runner wrapped for the realm, page functions for the bridge, `runner/adapters/bundled.json`. |
 | `scripts/pin-ilconto.mjs`, `scripts/check-pin.mjs` | Pins Il Conto's files (and `--check`, the sync check); holds the tree to `PIN.json`. |
 | `tests/runner-*.test.mjs`, `tests/scripts-*.test.mjs` | The runner's and its scripts' unit tests (the coverage gate: 100% of their lines). |
-| `tests/browser/` | Browser tests: Chromium (Playwright) and Firefox (WebDriver BiDi) with a test build, synthetic `*.example` sites over a local proxy; Il Conto's examples and recipe conformance cases, the guard, local adapters, the pause; `*.test` hosts the test build may not reach. |
+| `tests/adapters.test.mjs`, `tests/helpers/adapter-harness.mjs` | The bundled adapters on their synthetic pages with Il Conto's runtime, as Il Conto's harness runs one (the coverage gate holds their lines too). |
+| `tests/browser/` | Browser tests: Chromium (Playwright) and Firefox (WebDriver BiDi) with a test build, synthetic `*.example` sites over a local proxy; Il Conto's examples and recipe conformance cases, the bundled adapters at their own hosts (served by the proxy from their fixtures), the guard, local adapters, the pause; `*.test` hosts the test build may not reach. |
 | `tests/fixtures/ilconto/` | Il Conto's synthetic pages, examples and conformance cases, pinned with the runtime. |
 | `docs/adr/` | The extension's decisions (Il Conto's sequence). |
 | `docs/superpowers/` | The designs and plans each adapter was built from (history). |

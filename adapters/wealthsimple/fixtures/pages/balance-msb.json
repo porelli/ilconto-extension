@@ -1,0 +1,15 @@
+{
+  "data": {
+    "account": {
+      "id": "ca-cash-msb-SYNTH01",
+      "financials": {
+        "currentCombined": {
+          "netLiquidationValue": {
+            "amount": "1234.56",
+            "currency": "CAD"
+          }
+        }
+      }
+    }
+  }
+}

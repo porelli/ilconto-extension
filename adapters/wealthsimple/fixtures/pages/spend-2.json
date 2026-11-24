@@ -1,0 +1,48 @@
+{
+  "data": {
+    "spendTransactions": {
+      "nodes": [
+        {
+          "id": "spend-SYNTH-3",
+          "postedAt": "2026-10-25T11:00:00.000000Z",
+          "merchantName": null,
+          "status": "settled",
+          "amount": 1000,
+          "hasReward": true,
+          "rewardAmount": 120,
+          "rewardCanonicalId": null,
+          "rewardPayoutCustodianAccountId": null,
+          "rewardPayoutCustodianAccountType": "tfsa",
+          "rewardPayoutSecurityId": null,
+          "rewardPayoutType": null,
+          "roundupAmount": null,
+          "__typename": "SpendTransaction"
+        },
+        {
+          "id": "spend-SYNTH-4",
+          "postedAt": "2026-09-20T11:00:00.000000Z",
+          "merchantName": "Birch Cafe",
+          "status": "settled",
+          "amount": 1000,
+          "hasReward": true,
+          "rewardAmount": 30,
+          "rewardCanonicalId": null,
+          "rewardPayoutCustodianAccountId": null,
+          "rewardPayoutCustodianAccountType": "ca_cash_msb",
+          "rewardPayoutSecurityId": null,
+          "rewardPayoutType": null,
+          "roundupAmount": null,
+          "__typename": "SpendTransaction"
+        }
+      ],
+      "pageInfo": {
+        "startCursor": "spend-c1",
+        "endCursor": null,
+        "hasNextPage": false,
+        "hasPreviousPage": true,
+        "__typename": "PageInfo"
+      },
+      "__typename": "SpendConnection"
+    }
+  }
+}
