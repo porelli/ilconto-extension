@@ -159,7 +159,7 @@ for (const name of BROWSERS) {
             since: ex.setup.since,
           });
           assert.deepEqual(expectedOf(report), ex.expected);
-          assert.deepEqual(report.adapter, { kind: 'community', id: manifest.id, version: manifest.version });
+          assert.deepEqual(report.adapter, { kind: 'community', id: manifest.id, version: manifest.version, review: 'local' });
         } finally {
           world.sites.state.inject = null;
           world.sites.state.csp = null;

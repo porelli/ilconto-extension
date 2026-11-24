@@ -67,7 +67,12 @@ function fakes(over = {}) {
       'test.bank': { manifest: MANIFEST, file: 'runner/adapters/test.bank.js', page: 'runner/adapters/test.bank.page.js' },
       'test.plain': { manifest: PLAIN, file: 'runner/adapters/test.plain.js', page: null },
     }),
-    community: { get: async (id) => (id === 'local.bank' ? { manifest: { ...PLAIN, id: 'local.bank', capabilities: { page_script: true } }, source: 'defineAdapter(() => {})' } : undefined) },
+    community: { get: async (id) => (id === 'local.bank' ? { manifest: { ...PLAIN, id: 'local.bank', capabilities: { page_script: true } }, source: 'defineAdapter(() => {})', review: 'local' } : undefined) },
+    catalogue: {
+      recipe: async (id) => (id === 'recipe.bank.example'
+        ? { entry: { domain: 'bank.example', bank: { name: 'Example Bank', version: '2.0.0', licence: 'CC0-1.0' }, recipe: JSON.stringify({ domains: ['bank.example'], kinds: {}, accounts: {} }), maintainer: { name: 'x' } } }
+        : undefined),
+    },
     userScripts: async () => 'on',
     pause: { ready: Promise.resolve(), paused: (host) => paused.get(host) || null, set: paused },
     tab: async () => ({ url: 'https://bank.example/accounts' }),
@@ -247,6 +252,18 @@ test('a recipe runs as an adapter of its domain, with its recipe and the run\'s 
   assert.ok(!world.calls.some((c) => c[0] === 'reload'));
 });
 
+test('a recipe added from the catalogue runs by its id', async () => {
+  const world = fakes();
+  const { realm, say, report } = await started(world, { adapter: { kind: 'recipe', id: 'recipe.bank.example' } });
+  const start = JSON.parse(realm.posted[0]);
+  assert.equal(start.manifest.id, 'recipe.bank.example');
+  assert.equal(start.manifest.version, '2.0.0');
+  assert.equal(start.recipe, JSON.stringify({ domains: ['bank.example'], kinds: {}, accounts: {} }));
+  await say({ id: 0, op: 'done', result: { outcome: 'complete', refusals: [] } });
+  assert.deepEqual((await report).adapter, { kind: 'recipe', id: 'recipe.bank.example', version: '2.0.0' });
+  await assert.rejects(world.runner.start({ tabId: 1, adapter: { kind: 'recipe', id: 'recipe.other.example' } }), (e) => e.code === 'adapter_unknown' && /add it from the catalogue/.test(e.message));
+});
+
 test('what a run names must be an adapter: refused before anything goes on the tab', async () => {
   const world = fakes({ userScripts: async () => 'off' });
   const bad = { domain: 'bank.example', bank: { name: 'B', version: '1', licence: 'x' }, recipe: JSON.stringify({ domains: ['bank.example'], bearer: {}, kinds: {} }), maintainer: { name: 'x' } };
@@ -371,7 +388,8 @@ test('a local adapter: its code in the user-script world, its ctx in the realm, 
   assert.deepEqual(JSON.parse(realm.posted.at(-1)), { op: 'end', error: "the adapter's user script stopped" });
   await say({ id: 0, op: 'done', result: { outcome: 'failed', reason: 'the adapter stopped', refusals: [] } });
   const got = await report;
-  assert.equal(got.adapter.kind, 'community');
+  // Its review state goes with the report, for provenance.
+  assert.deepEqual(got.adapter, { kind: 'community', id: 'local.bank', version: PLAIN.version, review: 'local' });
   // Its tab closes before the guard goes: the user script and anything it left end with it.
   assert.deepEqual(world.calls.slice(-7).map(named), ['agent:blocked', 'unrealm', 'agent:end', 'unworld', 'close', 'unquiet', 'unguard']);
   user.onDisconnect.fire();

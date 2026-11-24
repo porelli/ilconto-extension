@@ -7,7 +7,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { blake2b } from '@noble/hashes/blake2.js';
+
 import { event, inBrowser, load, plain, port, ROOT, tick } from './helpers/runner.mjs';
+import { adapterPack, minisignKeys, recipePack, repositoryFiles } from './helpers/catalogue.mjs';
 
 const background = load('runner/background.js');
 const community = load('runner/community.js');
@@ -125,6 +128,9 @@ function rootFor(firefox, over = {}) {
     IlContoCapture: load('runner/capture.js'),
     IlContoRuns: load('runner/runs.js'),
     IlContoCommunity: community,
+    IlContoCatalogue: load('runner/catalogue.js'),
+    IlContoMinisign: load('runner/minisign.js'),
+    IlContoLibs: { blake2b },
     IlContoPause: load('runner/pause.js'),
     IlContoInjection: load('runner/injection.js'),
     IlContoPrivacy: load('runner/privacy.js'),
@@ -264,7 +270,7 @@ test('local adapters are kept in local storage, checked, never in place of a shi
   const summary = community.summary('local.bank', MANIFEST, 'local');
   assert.deepEqual(summary.trust, ['page_script', 'capture_header']);
   assert.deepEqual(summary.reads, ['read_storage', 'download']);
-  assert.deepEqual(summary.writes, [{ method: 'POST', url: 'https://bank.example/graphql', graphql: false }]);
+  assert.deepEqual(summary.writes, [{ method: 'POST', url: 'https://bank.example/graphql', graphql: false, refresh: false }]);
   assert.deepEqual(summary.storage, ['k']);
   assert.equal(summary.review, 'local');
   const plainManifest = { ...MANIFEST, capabilities: undefined, writes: undefined };
@@ -402,11 +408,14 @@ test('in the background the file builds the runner only once the runtime is ther
   const { root } = rootFor(false);
   const without = inBrowser(['runner/background.js'], { chrome: root.chrome });
   assert.equal(without.IlContoRunner, undefined);
-  const files = ['scope', 'host', 'guard', 'privacy', 'pause', 'injection', 'capture', 'community', 'runs', 'formats', 'ilconto', 'export-all', 'background'].map((f) => `runner/${f}.js`);
+  const files = ['scope', 'host', 'guard', 'privacy', 'pause', 'injection', 'capture', 'community', 'minisign', 'catalogue', 'runs', 'formats', 'ilconto', 'export-all', 'background'].map((f) => `runner/${f}.js`);
   const withIt = inBrowser(files, {
     ...root, IlContoGuard: undefined, IlContoCapture: undefined, IlContoRuns: undefined, IlContoCommunity: undefined, IlContoPause: undefined, IlContoInjection: undefined, IlContoPrivacy: undefined,
     IlContoFormats: undefined, IlContoServer: undefined, IlContoExport: undefined,
+    IlContoCatalogue: undefined, IlContoMinisign: undefined,
   });
+  assert.equal(typeof withIt.IlContoCatalogue.createCatalogue, 'function');
+  assert.equal(typeof withIt.IlContoMinisign.verify, 'function');
   assert.equal(typeof withIt.IlContoRunner.runner.start, 'function');
   assert.equal(typeof withIt.IlContoScope.adapterScope, 'function');
   assert.equal(typeof withIt.IlContoHost.createHost, 'function');
@@ -564,6 +573,55 @@ test('the sites the pause knows: the adapters\' institutions and the content scr
     { label: 'X Bank', domains: ['x.example', 'api.x.example'] },
     { label: 'Old Bank', domains: ['old.example'] },
   ]);
+});
+
+test('the catalogue from the extension\'s pages: a signed repository, entries added once approved, listed as such', async () => {
+  for (const firefox of [false, true]) {
+    const { root, api } = rootFor(firefox);
+    const keys = minisignKeys();
+    const base = 'https://catalogue.example/';
+    const { files } = repositoryFiles(base, keys, [adapterPack('example-bank'), recipePack()]);
+    const bundled = root.fetch;
+    root.fetch = async (url, init) => {
+      if (!files.has(url)) return bundled(url, init);
+      const body = files.get(url);
+      return { ok: true, status: 200, headers: { get: () => String(body.length) }, body: new Response(body).body };
+    };
+    const installed = background.install(root);
+    const own = { id: 'ext', url: api.runtime.getURL('runner/catalogue.html'), tab: { id: 1 } };
+    const ask = async (message) => {
+      const answer = await new Promise((resolve) => api.runtime.onMessage.fire(message, own, resolve));
+      if (!answer.ok) throw Object.assign(new Error(answer.error.message), { code: answer.error.code });
+      return plain(answer.value);
+    };
+    const repo = await ask({ action: 'catalogue-repository-add', name: 'Example adapters', url: base, publicKey: keys.publicKey });
+    assert.deepEqual((await ask({ action: 'catalogue-repositories' })).map((r) => r.id), [repo.id]);
+    assert.deepEqual(await ask({ action: 'catalogue-refresh', id: repo.id }), { entries: 2, problems: [], updated: [] });
+    assert.deepEqual((await ask({ action: 'catalogue-entries' })).map((e) => e.id), ['example.example-bank', 'recipe.bank.example']);
+    for (const id of ['example.example-bank', 'recipe.bank.example']) {
+      const review = await ask({ action: 'catalogue-review', repository: repo.id, id });
+      await assert.rejects(ask({ action: 'catalogue-install', repository: repo.id, id, approved: { ...review.approve, hosts: [] } }), (e) => e.code === 'approval_missing');
+      assert.equal(await ask({ action: 'catalogue-install', repository: repo.id, id, approved: { ...review.approve, hosts: review.hosts } }), id);
+    }
+    const listed = await ask({ action: 'adapters-list' });
+    assert.deepEqual(listed.adapters.map((a) => [a.id, a.origin, a.review, a.repository]), [
+      ['test.bundled', 'bundled', 'shipped', null],
+      ['example.example-bank', 'catalogue', 'reviewed', 'Example adapters'],
+      ['recipe.bank.example', 'recipe', 'recipe', 'Example adapters'],
+    ]);
+    assert.deepEqual(listed.adapters[1].reviewers, ['a-reviewer']);
+    // The pause knows the recipe's bank.
+    assert.ok((await background.siteGroups(installed.env)).some((g) => g.domains.includes('*.bank.example')));
+    const copy = await ask({ action: 'catalogue-copy', repository: repo.id, id: 'example.example-bank' });
+    assert.equal(copy.manifest.id, 'copy.example.example-bank');
+    await ask({ action: 'adapter-remove', id: 'recipe.bank.example' });
+    assert.equal(await installed.env.catalogue.recipe('recipe.bank.example'), undefined);
+    // Nothing else reaches the repository's host: its permission is given back.
+    assert.deepEqual(await ask({ action: 'catalogue-repository-remove', id: repo.id }), { origins: ['https://catalogue.example/*'] });
+    assert.deepEqual(await ask({ action: 'catalogue-entries' }), []);
+    // The prehashed signature was checked with the bundled BLAKE2b.
+    assert.equal(typeof installed.env.crypto.blake2b(new Uint8Array(1)).length, 'number');
+  }
 });
 
 test("every runner script is loaded by a test, so the coverage gate holds it (node's coverage skips files no test loads)", () => {

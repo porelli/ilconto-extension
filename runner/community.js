@@ -85,6 +85,12 @@
         await api.storage.local.set({ [KEY]: kept });
         return checked.id;
       },
+      /** Keeps `record` (a catalogue adapter, runner/catalogue.js) under `id`. */
+      async keep(id, record) {
+        const kept = await all();
+        kept[id] = record;
+        await api.storage.local.set({ [KEY]: kept });
+      },
       async remove(id) {
         const kept = await all();
         delete kept[id];
@@ -98,9 +104,14 @@
     return manifest.hosts.filter((h) => !before.approved.hosts.includes(h));
   }
 
-  /** What the adapters page lists of one adapter. */
-  function summary(id, manifest, origin) {
+  /**
+   * What the adapters page lists of one adapter: `origin` is 'bundled',
+   * 'local', or 'catalogue' and 'recipe' for what was added from the
+   * catalogue (`kept`, with its repository and review state).
+   */
+  function summary(id, manifest, origin, kept) {
     const caps = manifest.capabilities || {};
+    const fromCatalogue = origin === 'catalogue' || origin === 'recipe';
     return {
       id,
       name: manifest.name,
@@ -109,11 +120,13 @@
       hosts: manifest.hosts,
       outputs: manifest.outputs,
       origin,
-      review: origin === 'bundled' ? 'shipped' : 'local',
+      review: origin === 'bundled' ? 'shipped' : origin === 'local' ? 'local' : origin === 'recipe' ? 'recipe' : kept.review,
+      reviewers: origin === 'catalogue' ? kept.reviewers : [],
+      repository: fromCatalogue ? kept.catalogue.name : null,
       // The strongest capabilities, flagged "needs trust" (design, "The guards").
       trust: [caps.page_script && 'page_script', caps.capture_header && 'capture_header'].filter(Boolean),
       reads: [caps.read_storage && 'read_storage', caps.download && 'download'].filter(Boolean),
-      writes: (manifest.writes || []).map((w) => ({ method: w.method, url: w.url, graphql: w.graphql === true })),
+      writes: (manifest.writes || []).map((w) => ({ method: w.method, url: w.url, graphql: w.graphql === true, refresh: w.refresh === true })),
       storage: caps.read_storage ? caps.read_storage.keys : [],
     };
   }

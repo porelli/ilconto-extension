@@ -91,7 +91,7 @@
   const TRUST = { page_script: 'runs code in the page', capture_header: 'reads headers the page sends' };
 
   /** A declared write, in plain words. */
-  const writeText = (w) => `${w.method} ${w.url}${w.graphql ? ' (GraphQL queries only)' : ''}`;
+  const writeText = (w) => `${w.method} ${w.url}${w.graphql ? ' (GraphQL queries only)' : ''}${w.refresh ? ' (token refresh)' : ''}`;
 
   /**
    * What the person approves before adding an adapter (the background's
@@ -114,6 +114,15 @@
     return { lines, button: review.update !== null ? 'Approve and update' : 'Approve and add' };
   }
 
+  /** Where an adapter comes from and how far it was reviewed, in words. */
+  function reviewText(adapter) {
+    if (adapter.review === 'shipped') return 'Shipped with the extension';
+    if (adapter.review === 'local') return 'Local, unreviewed';
+    if (adapter.review === 'recipe') return `Recipe from ${adapter.repository}`;
+    if (adapter.review === 'reviewed') return `From ${adapter.repository}, reviewed by ${adapter.reviewers.join(', ')}`;
+    return `From ${adapter.repository}, unreviewed`;
+  }
+
   /** One adapter's entry in the list. */
   function entry(doc, adapter, onRemove) {
     const li = doc.createElement('li');
@@ -130,13 +139,13 @@
     }
     const meta = doc.createElement('div');
     meta.className = 'be-adapter-meta';
-    const review = adapter.review === 'shipped' ? 'Shipped with the extension' : 'Local, unreviewed';
+    const review = reviewText(adapter);
     meta.textContent = `${review} · by ${adapter.maintainer} · reaches only ${adapter.hosts.join(', ')}`;
     const sends = doc.createElement('div');
     sends.className = 'be-adapter-meta';
     sends.textContent = adapter.writes.length > 0 ? `Sends ${adapter.writes.map(writeText).join('; ')}` : 'Only reads';
     li.append(name, meta, sends);
-    if (adapter.origin === 'local') {
+    if (adapter.origin !== 'bundled') {
       const remove = doc.createElement('button');
       remove.type = 'button';
       remove.className = 'be-link';
@@ -255,5 +264,5 @@
     page.refresh();
   }
 
-  return { SWITCH_CHROME, chromeVersion, guide, chosen, origins, writeText, approval, entry, createPage, isFirefox, start };
+  return { SWITCH_CHROME, chromeVersion, guide, chosen, origins, writeText, approval, reviewText, entry, createPage, isFirefox, start };
 });

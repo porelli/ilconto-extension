@@ -54,6 +54,12 @@ tests/adapter-*.test.mjs` to rewrite it), recipes from Il Conto's catalogue, and
 on the adapters page (the ⚙ in the panel), once you approved the domains each may reach,
 which run as user scripts once you allow them (Chrome asks once; the page shows how). A run
 works in a tab of its own, closed when it ends, and its notice lists what the guard blocked.
+The catalogue (the ☰ in the panel) lists what signed repositories offer, as Il Conto's
+catalogue does (Il Conto's ADR-0996): you add a repository by its https address and minisign
+public key, and nothing it lists is shown unless its index carries that key's signature. You
+add a code adapter or a recipe once you approved, in plain text, what it may reach and do; an
+update that asks for more waits for your approval again, and "Copy as a new adapter" makes a
+local, unreviewed copy (and saves its files as a zip).
 The toolbar button opens the panel and pauses the extension on a site or everywhere, so you
 can use a supported site without it. Il Conto's runtime is pinned in `vendor/ilconto/`:
 `ILCONTO_REPO=<Il Conto checkout> node scripts/pin-ilconto.mjs --rev <commit>` moves the pin,

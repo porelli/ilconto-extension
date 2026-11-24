@@ -66,6 +66,19 @@ export page --export-all--> background (runner/export-all.js) --start--> runner 
                         runner/ilconto.js --https, bearer, no cookie--> the person's Il Conto
 ```
 
+The catalogue (`runner/catalogue.html`, stream X-6, Il Conto's ADR-0996) reads the person's
+signed repositories in the background (`runner/catalogue.js`): `index.json` verified with the
+repository's minisign key (`runner/minisign.js`), each `adapters` and `site-recipes` pack held
+to the index's size and SHA-256, one kind of entry. A code adapter added from it is kept with
+the local adapters, with the review state the signed index gave it, and runs as a user script;
+a recipe is kept as data and runs by its id on Il Conto's recipe engine. An update that widens
+what an entry may do waits for the person's approval; one asking for nothing new replaces the
+approved version when the repository is refreshed (a version nobody reviewed is said so).
+Each file is read as it arrives, refused past its limit and given up after 30 seconds.
+"Copy as a new adapter" saves a zip of the copy's files with `<id>.ilconto-adapter`, the package
+an instance admin uploads as is. Removing a repository gives its host's browser permission back
+unless another repository or an adapter still reaches it.
+
 The toolbar popup (`runner/popup.html`) opens the panel and the export page, and pauses the
 extension on a site or everywhere (`runner/pause.js`): the content scripts above are registered by the background
 (`runner/injection.js`, from `content/scripts.json`) so a paused site gets none, and no run
@@ -123,11 +136,14 @@ starts there.
 | `tests/helpers/harness-<stream>.mjs`, `tests/helpers/pages.mjs` | A bundled adapter's run in Node on its pages (Il Conto's harness in JavaScript), one per stream that ported adapters (ADR-1003), and what a site's own scripts give page code. |
 | `tests/adapters-<stream>.test.mjs`, `tests/adapter-<name>.test.mjs` | Every bundled adapter's manifest, read-only rules, harness run and pages; each adapter's own cases (the coverage gate: 100% of every `adapter.js`). |
 | `adapters/costco/`, `adapters/loblaw/` | Costco and the Loblaw banners' receipts as `ilconto.receipts` v1 (ADR-1004): Costco's orders GraphQL with the page's stored token and its declared refresh; PC Express with the headers the page sends its API. |
+| `runner/catalogue.js`, `runner/minisign.js`, `runner/catalogue.html`, `catalogue-page.js` | The catalogue: the person's signed repositories, their entries (code adapters and recipes), adding once approved, updates that ask for more waiting for approval, "Copy as a new adapter"; minisign's signatures (Ed25519 by Web Crypto, BLAKE2b for prehashed ones); its page. |
+| `scripts/build-libs.mjs` | At build time: `vendor/libs/libs.js` (`IlContoLibs`), @noble/hashes' BLAKE2b, fflate's zip writer and nanotar's tar writer from the locked dev dependencies, with their licences. |
 | `vendor/ilconto/` | Il Conto's runtime, recipe adapter and recipe runner, built from one commit (`PIN.json`). |
 | `scripts/build-adapters.mjs` | At build time: each bundled adapter and the recipe runner wrapped for the realm, page functions for the bridge, `runner/adapters/bundled.json`. |
 | `scripts/pin-ilconto.mjs`, `scripts/check-pin.mjs` | Pins Il Conto's files (and `--check`, the sync check); holds the tree to `PIN.json`. |
 | `tests/runner-*.test.mjs`, `tests/scripts-*.test.mjs` | The runner's and its scripts' unit tests (the coverage gate: 100% of their lines). |
-| `tests/browser/` | Browser tests: Chromium (Playwright) and Firefox (WebDriver BiDi) with a test build, synthetic `*.example` sites over a local proxy; Il Conto's examples and recipe conformance cases, the bundled adapters on their synthetic pages (the proxy answering their own hosts locally) and the guard during their runs, the guard, local adapters, the pause, Export all (against a stand-in Il Conto on 127.0.0.1, `tests/browser/ilconto.mjs`, and Il Conto's release binary with `ILCONTO_BIN`); `*.test` hosts the test build may not reach. |
+| `tests/browser/` | Browser tests: Chromium (Playwright) and Firefox (WebDriver BiDi) with a test build, synthetic `*.example` sites over a local proxy; Il Conto's examples and recipe conformance cases, the bundled adapters on their synthetic pages (the proxy answering their own hosts locally) and the guard during their runs, the guard, local adapters, the pause, Export all (against a stand-in Il Conto on 127.0.0.1, `tests/browser/ilconto.mjs`, and Il Conto's release binary with `ILCONTO_BIN`), the catalogue (a local signed repository); `*.test` hosts the test build may not reach. |
+| `tests/fixtures/catalogue/rsign/` | An empty synthetic index signed by the minisign crate Il Conto signs with: the extension reads Il Conto's signatures. |
 | `tests/fixtures/ilconto/` | Il Conto's synthetic pages, examples and conformance cases, pinned with the runtime. |
 | `docs/adr/` | The extension's decisions (Il Conto's sequence). |
 | `docs/superpowers/` | The designs and plans each adapter was built from (history). |

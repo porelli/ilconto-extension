@@ -129,13 +129,13 @@ test('the page lists the adapters, flags what needs trust, removes a local one, 
 test('what the person approves: the domains, the writes, the capabilities; an update, the domains it adds', () => {
   const review = {
     name: 'Broker', version: '1.1', hosts: ['broker.example'], trust: ['page_script'], reads: ['read_storage', 'download'], storage: ['session'],
-    writes: [{ method: 'POST', url: 'https://broker.example/graphql', graphql: true }, { method: 'POST', url: 'https://broker.example/login', graphql: false }],
+    writes: [{ method: 'POST', url: 'https://broker.example/graphql', graphql: true }, { method: 'POST', url: 'https://broker.example/login', graphql: false, refresh: true }],
     update: null,
   };
   assert.deepEqual(page.approval(review), {
     lines: [
       'Broker may reach only: broker.example.',
-      'It may send: POST https://broker.example/graphql (GraphQL queries only); POST https://broker.example/login.',
+      'It may send: POST https://broker.example/graphql (GraphQL queries only); POST https://broker.example/login (token refresh).',
       'It runs code in the page: this needs your trust.',
       "It reads the page's storage: session.",
       'It downloads files from those domains.',
@@ -214,4 +214,18 @@ test('in its page the file starts the page, and tells Firefox from Chrome', asyn
   assert.equal(page.isFirefox({ browser: { runtime: { getBrowserInfo() {} } } }), true);
   assert.equal(page.isFirefox({ browser: { runtime: {} } }), false);
   assert.equal(page.isFirefox({}), false);
+});
+
+test('an adapter from the catalogue says where it comes from and how far it was reviewed, and can be removed', () => {
+  assert.equal(page.reviewText({ review: 'shipped' }), 'Shipped with the extension');
+  assert.equal(page.reviewText({ review: 'local' }), 'Local, unreviewed');
+  assert.equal(page.reviewText({ review: 'recipe', repository: 'Example adapters' }), 'Recipe from Example adapters');
+  assert.equal(page.reviewText({ review: 'reviewed', repository: 'Example adapters', reviewers: ['a', 'b'] }), 'From Example adapters, reviewed by a, b');
+  assert.equal(page.reviewText({ review: 'unreviewed', repository: 'Example adapters', reviewers: [] }), 'From Example adapters, unreviewed');
+  const { doc } = dom([]);
+  const removed = [];
+  const li = page.entry(doc, { ...LISTED('on').adapters[1], origin: 'catalogue', review: 'reviewed', repository: 'Example adapters', reviewers: ['a'] }, (id) => removed.push(id));
+  assert.match(li.children[1].textContent, /^From Example adapters, reviewed by a · by Me/);
+  li.children.at(-1).click();
+  assert.deepEqual(removed, ['local.broker']);
 });
