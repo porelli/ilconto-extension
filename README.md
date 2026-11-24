@@ -58,7 +58,8 @@ A bundled adapter is a folder `adapters/<id>/` (ADR-1003): `adapter.json` (its m
 the page sends, `expected.json`). `tests/adapters.test.mjs` runs it on its pages with Il
 Conto's runtime and compares `expected.json`; `tests/browser/adapters.e2e.mjs` runs the same
 in both browsers, the pages served at the adapter's own hosts by the tests' proxy. Ported so
-far: Wealthsimple. The existing content scripts keep the panel's CSV export until the
+far: Wealthsimple. Morgan Stanley at Work and Fidelity NetBenefits wait for a change to Il
+Conto's adapter manifest and a new pin (ADR-1003, "Not done here"). The existing content scripts keep the panel's CSV export until the
 runner's "Save files" writes an adapter's outputs (plan stream X-5).
 
 ## Design

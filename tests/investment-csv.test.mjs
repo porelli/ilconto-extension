@@ -65,8 +65,9 @@ test('grant rows go to a separate grants file', () => {
   assert.equal(resp.filename, 'rsu_investments_2026-11-22.csv, rsu_grants_2026-11-22.csv');
 });
 
-// Plan call 7 (ADR-1003): the headers the RSU providers' exports write are the
-// ones Il Conto reads. Il Conto's ilconto.extension.investments mapping
+// Plan call 7's precondition (ADR-1003, decision 5): the headers the content
+// scripts' RSU exports write are the ones Il Conto reads. This is not call 7's
+// confirmation, which needs the ported Fidelity and Morgan Stanley adapters. Il Conto's ilconto.extension.investments mapping
 // (crates/importers/data/bank-csv-mappings.json and the datapack's copy, on
 // eq/q-3 since dfaa4125c) is recognised by this signature: the header, lower
 // case, underscores as spaces. The grants file's header is Q-4's
@@ -74,7 +75,7 @@ test('grant rows go to a separate grants file', () => {
 const IL_CONTO_INVESTMENTS = 'canonical id|date|account id|institution name|registered type|activity type|security name|symbol|isin|quantity|price|amount|fee|withholding|balance|currency|memo|tranche id';
 const IL_CONTO_GRANTS = 'grant_id,tranche_id,account_id,institution_name,plan_type,grant_date,security_name,symbol,isin,vest_date,units,status,vested_units,strike,currency,grant_fmv,memo';
 
-test("the investment and grants headers are the ones Il Conto's importers read (call 7)", () => {
+test("the content scripts' investment and grants headers are the ones Il Conto's importers read", () => {
   const { BE } = load();
   const investment = BE.recordsToCsv([], 'investment').split('\n')[0];
   assert.equal(investment.split(',').map((c) => c.replaceAll('_', ' ')).join('|'), IL_CONTO_INVESTMENTS);
