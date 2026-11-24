@@ -54,6 +54,18 @@
         }
         return best === null ? null : best.value;
       },
+      /**
+       * The same, waiting up to `ms` for the page's own call when none came
+       * yet: the browser tells the background of a request a moment after
+       * the page sent it, which may be after the page has loaded.
+       */
+      async awaited(name, hosts, ms) {
+        for (let waited = 0; ; waited += 50) {
+          const value = this.captured(name, hosts);
+          if (value !== null || waited >= ms) return value;
+          await env.sleep(50);
+        }
+      },
       stop() {
         api.webRequest.onSendHeaders.removeListener(listener);
         seen.clear();

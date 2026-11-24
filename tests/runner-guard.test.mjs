@@ -224,6 +224,20 @@ test('capture keeps the last value of each named header the page sends to the na
   assert.equal(capture.matches('*.x.example', 'x.example'), false);
 });
 
+test("a header the page sends a moment after it loaded is waited for, a while", async () => {
+  const api = { webRequest: { onSendHeaders: event() } };
+  const slept = [];
+  const env = { api, mv3: true, sleep: async (ms) => { slept.push(ms); if (slept.length === 3) api.webRequest.onSendHeaders.fire({ tabId: 4, url: 'https://api.store.example/graphql', requestHeaders: [{ name: 'authorization', value: 'Bearer late' }] }); } };
+  const c = capture.start(env, { headers: ['authorization'], hosts: ['api.store.example'] }, 4);
+  assert.equal(await c.awaited('authorization', ['api.store.example'], 3000), 'Bearer late');
+  assert.deepEqual(slept, [50, 50, 50]);
+  // Already there: no wait; never sent: null once the time is up.
+  assert.equal(await c.awaited('authorization', ['api.store.example'], 3000), 'Bearer late');
+  assert.equal(slept.length, 3);
+  assert.equal(await c.awaited('cookie', ['api.store.example'], 100), null);
+  assert.equal(slept.length, 5);
+});
+
 /** One of the browser's privacy settings, faked: its value and who holds it. */
 function setting(value, levelOfControl = 'controllable_by_this_extension') {
   const s = {

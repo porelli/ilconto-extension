@@ -60,7 +60,7 @@ function fakes(over = {}) {
         };
       },
     },
-    capture: { start: (e, c, tabId) => { calls.push(['capture', tabId]); return { captured: (name, hosts) => `Bearer for ${name} on ${hosts.join()}`, stop: log('uncapture') }; } },
+    capture: { start: (e, c, tabId) => { calls.push(['capture', tabId]); return { awaited: async (name, hosts, ms) => `Bearer for ${name} on ${hosts.join()} within ${ms} ms`, stop: log('uncapture') }; } },
     guardEnv: {},
     captureEnv: {},
     bundled: async () => ({
@@ -158,7 +158,7 @@ test('a bundled adapter runs: guard, capture, agent, realm, its operations, its 
   assert.deepEqual(replies().map((r) => [r.id, r.ok]), [[1, true], [2, true], [3, true], [4, true], [5, true], [6, true], [7, true], [8, false]]);
   assert.equal(replies()[0].value.body, b64('ok'));
   assert.equal(replies()[1].value, 'stored');
-  assert.equal(replies()[2].value, 'Bearer for authorization on bank.example');
+  assert.equal(replies()[2].value, 'Bearer for authorization on bank.example within 3000 ms');
   assert.deepEqual(replies()[7].error, { code: 'page', message: 'the page said no' });
   await say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: { accounts: 2 } } });
   const got = await report;

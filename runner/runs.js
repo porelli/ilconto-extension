@@ -48,6 +48,8 @@
    * blocked it: the browser tells the extension a little after the page.
    */
   const BLOCK_WAIT_MS = 1000;
+  /** How long a captured header the page hasn't sent yet is waited for. */
+  const CAPTURE_WAIT_MS = 3000;
   /** The recipe runner, wrapped as bundled adapters are (scripts/build-adapters.mjs). */
   const RECIPE_FILE = 'runner/adapters/recipe-runner.js';
 
@@ -205,7 +207,7 @@
         if (!declared || !declared.headers.includes(m.name) || hosts.some((h) => !declared.hosts.includes(h))) {
           throw new Refusal('header_not_declared', `header ${String(m.name)} isn't declared for those hosts`);
         }
-        return run.capture.captured(m.name, hosts);
+        return run.capture.awaited(m.name, hosts, CAPTURE_WAIT_MS);
       },
       async output(run, m) {
         if (!run.manifest.outputs.includes(m.kind) || !Array.isArray(m.items)) {
@@ -562,5 +564,5 @@
     };
   }
 
-  return { RUN_MS, FILES_BYTES, BLOCK_WAIT_MS, RECIPE_FILE, SKIPPED, Refusal, Ended, failedRun, noticeOf, bodyOf, createRunner };
+  return { RUN_MS, FILES_BYTES, BLOCK_WAIT_MS, CAPTURE_WAIT_MS, RECIPE_FILE, SKIPPED, Refusal, Ended, failedRun, noticeOf, bodyOf, createRunner };
 });
