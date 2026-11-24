@@ -83,8 +83,8 @@ starts there.
 | `content/australiansuper.js` | AustralianSuper: apis-v5 with headers captured by the background. |
 | `content/morganstanley.js` | Morgan Stanley at Work: RSU releases and grants (investment and grants CSV). |
 | `content/fidelity.js` | Fidelity NetBenefits: stock plan activity, RSU grants and tranches. |
-| `content/costco.js` | Costco Canada receipts (orders GraphQL on ecom-api.costco.com), `ilconto.receipts` v1. |
-| `content/loblaw.js` | Loblaw banners (PC Express) receipts from api.pcexpress.ca, `ilconto.receipts` v1. |
+| `content/costco.js` | Costco Canada receipts (orders GraphQL on ecom-api.costco.com), `ilconto.receipts` v1; ported to `adapters/costco` (ADR-1004), kept until the panel runs adapters (X-5). |
+| `content/loblaw.js` | Loblaw banners (PC Express) receipts from api.pcexpress.ca, `ilconto.receipts` v1; ported to `adapters/loblaw` (ADR-1004), kept until the panel runs adapters (X-5). |
 | `sidepanel/panel.html`, `panel.css`, `panel.js` | The panel: directory of banks and stores, accounts, timeframe, export. |
 | `sidepanel/banks.js` | The directory's registry (ids match `detectBank()`), grouping and search. |
 | `sidepanel/timeframe.js` | Export ranges ("since last export", full, custom), pure. |
@@ -102,12 +102,14 @@ starts there.
 | `runner/agent.js`, `runner/page-world.js` | In the tab, per run: requests with the page's session, downloads, storage reads, page code through the main-world bridge (a bundled adapter's functions first). |
 | `runner/user-world.js`, `runner/user-script-api.js` | A local adapter's code as a user script (Chrome's userScripts world, Firefox's user script and its API script). |
 | `runner/community.js`, `runner/adapters.html`, `adapters.js`, `adapters.css` | Local adapters in `storage.local`, added once the person approved their domains (again when an update adds one); the adapters page and the user-scripts guide. |
-| `adapters/<id>/` | Bundled adapters (`adapter.json`, `adapter.js`): none yet, the X-3 streams port them. |
+| `adapters/<id>/` | Bundled adapters (`adapter.json`, `adapter.js`), each with its synthetic pages (`pages/`), `harness.json` and `expected.json`: the X-3 streams port the banks'. |
+| `adapters/costco/`, `adapters/loblaw/` | Costco and the Loblaw banners' receipts as `ilconto.receipts` v1 (ADR-1004): Costco's orders GraphQL with the page's stored token and its declared refresh; PC Express with the headers the page sends its API. |
 | `vendor/ilconto/` | Il Conto's runtime, recipe adapter and recipe runner, built from one commit (`PIN.json`). |
 | `scripts/build-adapters.mjs` | At build time: each bundled adapter and the recipe runner wrapped for the realm, page functions for the bridge, `runner/adapters/bundled.json`. |
 | `scripts/pin-ilconto.mjs`, `scripts/check-pin.mjs` | Pins Il Conto's files (and `--check`, the sync check); holds the tree to `PIN.json`. |
 | `tests/runner-*.test.mjs`, `tests/scripts-*.test.mjs` | The runner's and its scripts' unit tests (the coverage gate: 100% of their lines). |
-| `tests/browser/` | Browser tests: Chromium (Playwright) and Firefox (WebDriver BiDi) with a test build, synthetic `*.example` sites over a local proxy; Il Conto's examples and recipe conformance cases, the guard, local adapters, the pause; `*.test` hosts the test build may not reach. |
+| `tests/adapter-*.test.mjs`, `tests/helpers/adapter-harness.mjs` | The bundled adapters on their synthetic pages, as Il Conto's harness runs adapters (the coverage gate: 100% of their lines); canary checks of their outputs, logs and progress. |
+| `tests/browser/` | Browser tests: Chromium (Playwright) and Firefox (WebDriver BiDi) with a test build, synthetic `*.example` sites over a local proxy; Il Conto's examples and recipe conformance cases, the bundled store adapters on their own hosts' synthetic pages, the guard, local adapters, the pause; `*.test` hosts the test build may not reach. |
 | `tests/fixtures/ilconto/` | Il Conto's synthetic pages, examples and conformance cases, pinned with the runtime. |
 | `docs/adr/` | The extension's decisions (Il Conto's sequence). |
 | `docs/superpowers/` | The designs and plans each adapter was built from (history). |
