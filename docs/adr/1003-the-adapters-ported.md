@@ -90,9 +90,14 @@ first.
   request's proof is signed in the page with the app's own non-extractable key
   (`page_script`, flagged "needs trust"), so the key never leaves the page; the page also
   gives the XSRF cookie, fresh request ids and its user agent. Transactions come in eight
-  windows of 180 days back to `since`; history older than the API's, or a closed
-  account's, comes as its eStatements, saved as files (`statements`, with their periods)
-  for the person's Il Conto or their folder (X-5).
+  windows of 180 days back to `since`; history older than the API's comes as its
+  eStatements, saved as files (`statements`, with their periods) for the person's Il
+  Conto or their folder (X-5). When today's window fails (a closed account's included,
+  which BMO answers "history is not available") the account is reported failed, never
+  dropped: no window is older than the API serves, and the statements are files, not
+  rows. With a last import its statements since then are still saved, and said so.
+  Statements download one at a time; when one fails, those saved before it are still
+  output, and the account's reason names the one that failed and how many were saved.
 
 ## What X-3a couldn't port, and what would unblock it
 
@@ -129,5 +134,11 @@ stream doesn't change them. Each is the user's or Il Conto's to decide.
   10).
 - A TD EasyWeb run with bank accounts ends `partial` until the format can declare its
   history call.
+- **X-3a is not done** until Il Conto decides the limits above (a rule change or a
+  reviewed exception for CTFS's `retrieveProfile`, a write naming one path segment for
+  TD EasyWeb's history, and saving a file from bytes for TD's and CTFS's statements):
+  CTFS, TD EasyWeb's bank-account history and TD's and CTFS's statements wait for it.
+  These are Il Conto's changes (A-2's `crates/adapter-manifest` and `adapters/runtime`),
+  never made from this repository.
 - Moving an adapter's expectations is `ILCONTO_BLESS=1 node --test tests/adapters-bundled.test.mjs`
   and reading the diff.

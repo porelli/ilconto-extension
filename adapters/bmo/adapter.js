@@ -193,7 +193,8 @@ function record(txn, account) {
 /**
  * The account's transactions, window by window back to `since` (all eight
  * without one): {txns, reached (since was reached), stopped (a later window
- * failed), older (the first failed and statements may hold what it would)}.
+ * failed), failed (the first, today's, failed: no window older than the API
+ * serves, so a real failure, with or without a last import)}.
  */
 async function history(ctx, session, index, since, today) {
   const txns = [];
@@ -207,8 +208,7 @@ async function history(ctx, session, index, since, today) {
     } catch (error) {
       if (error instanceof Ended) throw error;
       if (window > 0) return { txns, stopped: `its history before ${to} didn't load (${error.message})` };
-      if (since !== undefined) return { txns, older: true };
-      return { failed: error.message };
+      return { txns, failed: error.message };
     }
     // Windows don't overlap, but a row a window already gave isn't taken
     // twice; repeats within one window (two equal purchases) are kept.
@@ -225,7 +225,11 @@ async function history(ctx, session, index, since, today) {
   return { txns };
 }
 
-/** The eStatements between `since` and the first transaction the API gave, saved as files. */
+/**
+ * The eStatements between `since` and the first transaction the API gave,
+ * saved as files, one at a time: {saved, failed (a download failed: the
+ * files saved before it are still in saved)}.
+ */
 async function statements(ctx, session, account, index, since, before) {
   await api(ctx, session, "/api/cdb/document-services/estatements/initStatementOption", "InitStatementOptionRq", {});
   const access = await api(ctx, session, "/api/cdb/document-services/estatements/getEStatementsEncryptedData", "EStatementsEncryptedDataRq", {
@@ -239,12 +243,17 @@ async function statements(ctx, session, account, index, since, before) {
   const saved = [];
   for (const doc of docs) {
     if (since === undefined || doc.date >= since) {
-      const file = await ctx.download(
-        `${ORIGIN}/api/cdb/document-services/WebContentManager/DownloadEStatementInPDFBOSServlet` +
-          `?dummyParams=${encodeURIComponent(doc.dummyParams)}&token=${encodeURIComponent(doc.token)}` +
-          `&econfirmation=${encodeURIComponent(doc.econfirmation || "false")}`,
-        { name: `bmo-statement-${doc.date}.pdf` },
-      );
+      let file;
+      try {
+        file = await ctx.download(
+          `${ORIGIN}/api/cdb/document-services/WebContentManager/DownloadEStatementInPDFBOSServlet` +
+            `?dummyParams=${encodeURIComponent(doc.dummyParams)}&token=${encodeURIComponent(doc.token)}` +
+            `&econfirmation=${encodeURIComponent(doc.econfirmation || "false")}`,
+          { name: `bmo-statement-${doc.date}.pdf` },
+        );
+      } catch (error) {
+        return { saved, failed: `its statement of ${doc.date} didn't load (${error.message})` };
+      }
       saved.push({
         account_id: account.account_id,
         institution_name: BANK,
@@ -257,7 +266,7 @@ async function statements(ctx, session, account, index, since, before) {
     // One statement dated on or after the first transaction can still hold earlier ones.
     if (before !== null && doc.date >= before) break;
   }
-  return saved;
+  return { saved };
 }
 
 /** In the page: a moment for the app's own requests to go out. */
@@ -307,10 +316,14 @@ defineAdapter(async (ctx) => {
     for (const [index, account] of accounts.entries()) {
       ctx.progress({ message: `Account ${index + 1} of ${accounts.length}`, done: index, total: accounts.length });
       const read = await history(ctx, session, index, ctx.since, today);
-      if (read.failed !== undefined) {
+      // Without a last import a failed history ends there; with one, its
+      // statements since then are still saved, and the failure reported.
+      if (read.failed !== undefined && ctx.since === undefined) {
         ctx.accountFailed(account.account_id, read.failed);
         continue;
       }
+      const reasons = [];
+      if (read.failed !== undefined) reasons.push(read.failed);
       // Equal rows get equal ids: told apart by a count.
       const used = new Set();
       const records = read.txns.map((t) => {
@@ -321,17 +334,22 @@ defineAdapter(async (ctx) => {
         return { ...r, canonical_id: id };
       }).filter((r) => ctx.since === undefined || r.date >= ctx.since);
       if (records.length > 0) await ctx.output.transactions(records);
-      if (read.stopped !== undefined) ctx.accountFailed(account.account_id, read.stopped);
-      if (read.reached) continue;
-      // Older history than the API serves (about three years) is in the eStatements.
-      const first = read.txns.map((t) => String(t.txnDate || "").slice(0, 10)).filter(Boolean).sort()[0];
-      try {
-        const saved = await statements(ctx, session, account, index, ctx.since, first === undefined ? null : first);
-        if (saved.length > 0) await ctx.output.statements(saved);
-      } catch (error) {
-        if (error instanceof Ended) throw error;
-        ctx.accountFailed(account.account_id, `its statements didn't load (${error.message})`);
+      if (read.stopped !== undefined) reasons.push(read.stopped);
+      if (!read.reached) {
+        // Older history than the API serves (about three years) is in the eStatements.
+        const first = read.txns.map((t) => String(t.txnDate || "").slice(0, 10)).filter(Boolean).sort()[0];
+        try {
+          const { saved, failed } = await statements(ctx, session, account, index, ctx.since, first === undefined ? null : first);
+          // Files already saved are output even when a later one failed.
+          if (saved.length > 0) await ctx.output.statements(saved);
+          if (failed !== undefined) reasons.push(saved.length > 0 ? `${failed}; statements saved before it: ${saved.length}` : failed);
+          else if (read.failed !== undefined && saved.length > 0) reasons.push("its statements were saved as files");
+        } catch (error) {
+          if (error instanceof Ended) throw error;
+          reasons.push(`its statements didn't load (${error.message})`);
+        }
       }
+      if (reasons.length > 0) ctx.accountFailed(account.account_id, reasons.join("; "));
     }
     ctx.progress({ done: accounts.length, total: accounts.length });
   } catch (error) {

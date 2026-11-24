@@ -1,7 +1,12 @@
 {
   "result": {
-    "outcome": "complete",
-    "accounts": [],
+    "outcome": "partial",
+    "accounts": [
+      {
+        "account_id": "0451 9903-604",
+        "reason": "BMO: Account history is not available; its statements were saved as files"
+      }
+    ],
     "refusals": [],
     "counts": {
       "accounts": 2,

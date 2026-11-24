@@ -21,6 +21,7 @@ const b64u = (bytes) => Buffer.from(bytes).toString('base64url');
 const unb64u = (text) => JSON.parse(Buffer.from(text, 'base64url').toString('utf8'));
 const ok = (name, body) => ({ status: 200, body: { [name]: { HdrRs: { callStatus: 'Success' }, BodyRs: body } } });
 const details = (body) => body && body.GetBankAccountDetailsRq && body.GetBankAccountDetailsRq.BodyRq;
+const CLOSED = { account_id: '0451 9903-604', reason: 'BMO: Account history is not available; its statements were saved as files' };
 const run = async (options = {}) => runPackage(pkg, { pageGlobals: await bmoPage(options.page), ...options });
 
 test('each request carries a DPoP proof the app\'s key signed, for its method, path and token', async () => {
@@ -143,8 +144,40 @@ test('a later window that fails keeps what came and reports the rest', async () 
   const site = answering(pkg, (m, url, body) => (url === DETAILS && details(body).filterFromDate === '2025-11-24' ? { status: 503 } : undefined));
   const report = await run({ site });
   assert.equal(report.result.outcome, 'partial');
-  assert.deepEqual(report.result.accounts, [{ account_id: '0451 7720-118', reason: "its history before 2026-05-23 didn't load (BMO getBankAccountDetails answered 503)" }]);
+  assert.deepEqual(report.result.accounts, [{ account_id: '0451 7720-118', reason: "its history before 2026-05-23 didn't load (BMO getBankAccountDetails answered 503)" }, CLOSED]);
   assert.equal(report.outputs.transactions.length, 5);
+});
+
+test('today\'s window that fails is reported, with a last import too, and its statements still saved', async () => {
+  const site = answering(pkg, (m, url, body) => (url === DETAILS && details(body).accountIndex === '0' && details(body).filterFromDate === '2026-05-24' ? { status: 503 } : undefined));
+  const report = await run({ site });
+  assert.equal(report.result.outcome, 'partial');
+  assert.deepEqual(report.result.accounts, [
+    { account_id: '0451 7720-118', reason: 'BMO getBankAccountDetails answered 503; its statements were saved as files' },
+    CLOSED,
+  ]);
+  assert.equal(report.outputs.transactions, undefined, 'no rows from either account');
+  // No transaction to stop at: every statement since the last import.
+  assert.deepEqual(report.outputs.statements.filter((s) => s.account_id === '0451 7720-118').map((s) => s.period_end), ['2026-01-15', '2026-02-15']);
+  const none = await run({ site: answering(pkg, (m, url, body) => {
+    if (url.includes('getEDocumentsJSONList')) return { status: 200, body: {} };
+    return url === DETAILS && details(body).accountIndex === '0' && details(body).filterFromDate === '2026-05-24' ? { status: 503 } : undefined;
+  }) });
+  assert.deepEqual(none.result.accounts, [
+    { account_id: '0451 7720-118', reason: 'BMO getBankAccountDetails answered 503' },
+    { account_id: '0451 9903-604', reason: 'BMO: Account history is not available' },
+  ]);
+});
+
+test('a statement that fails to download keeps the ones saved before it, as statements', async () => {
+  const site = answering(pkg, (m, url) => (url.includes('dummyParams=st-2026-02') ? { status: 500 } : undefined));
+  const report = await run({ site });
+  assert.equal(report.result.outcome, 'partial');
+  assert.deepEqual(report.result.accounts, [{ account_id: '0451 9903-604', reason: "BMO: Account history is not available; its statement of 2026-02-15 didn't load (download answered 500); statements saved before it: 1" }]);
+  assert.deepEqual(report.outputs.statements.map((s) => [s.account_id, s.period_end]), [['0451 9903-604', '2026-01-15']]);
+  const first = await run({ site: answering(pkg, (m, url) => (url.includes('dummyParams=st-2026-01') ? { status: 500 } : undefined)) });
+  assert.deepEqual(first.result.accounts, [{ account_id: '0451 9903-604', reason: "BMO: Account history is not available; its statement of 2026-01-15 didn't load (download answered 500)" }]);
+  assert.equal(first.outputs.statements, undefined);
 });
 
 test('an account whose history fails, without a last import to read statements for', async () => {
@@ -156,12 +189,13 @@ test('an account whose history fails, without a last import to read statements f
 test('statements that don\'t load are reported for their account', async () => {
   for (const answer of [ok('EStatementsEncryptedDataRs', {}), ok('EStatementsEncryptedDataRs', null)]) {
     const report = await run({ site: answering(pkg, (m, url) => (url === ACCESS ? answer : undefined)) });
-    assert.deepEqual(report.result.accounts, [{ account_id: '0451 9903-604', reason: "its statements didn't load (BMO gave no access to its statements)" }]);
+    assert.deepEqual(report.result.accounts, [{ account_id: '0451 9903-604', reason: "BMO: Account history is not available; its statements didn't load (BMO gave no access to its statements)" }]);
   }
   const report = await run({ site: answering(pkg, (m, url) => (url.includes('getEDocumentsJSONList') ? { status: 500 } : undefined)) });
-  assert.deepEqual(report.result.accounts, [{ account_id: '0451 9903-604', reason: "its statements didn't load (BMO getEDocumentsJSONList answered 500)" }]);
+  assert.deepEqual(report.result.accounts, [{ account_id: '0451 9903-604', reason: "BMO: Account history is not available; its statements didn't load (BMO getEDocumentsJSONList answered 500)" }]);
   const none = await run({ site: answering(pkg, (m, url) => (url.includes('getEDocumentsJSONList') ? { status: 200, body: {} } : undefined)) });
-  assert.deepEqual([none.result.outcome, none.outputs.statements], ['complete', undefined]);
+  assert.deepEqual([none.result.outcome, none.outputs.statements], ['partial', undefined]);
+  assert.deepEqual(none.result.accounts, [{ account_id: '0451 9903-604', reason: 'BMO: Account history is not available' }]);
 });
 
 test('without the MFA token or the XSRF cookie, neither is sent', async () => {
