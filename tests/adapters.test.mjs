@@ -12,6 +12,23 @@ import { adapter, bundled, changed, run, runtime } from './helpers/adapter-harne
 const json = (value, status = 200) => ({ status, type: 'application/json', body: Buffer.from(JSON.stringify(value)) });
 const op = (body) => (body ? JSON.parse(body).operationName : undefined);
 
+/**
+ * What a run gave that it must not have (as Il Conto's harness checks,
+ * adapters/harness/src/canaries.ts): any credential the adapter read (the
+ * canaries' tokens and every header value the page sent, with and without
+ * its scheme) anywhere in what the run gave, and any holder name, account id
+ * or payee in its logs, its progress or the reasons it gave (an account's id
+ * goes only in the account it names).
+ */
+function leaks(a, report, sentHeaders = a.setup.page.sent_headers || []) {
+  const secrets = [...new Set([...a.canaries.tokens, ...sentHeaders.flatMap((h) => [h.value, h.value.replace(/^\S+ /, '')])])];
+  const names = [...new Set([...a.canaries.holder, ...a.canaries.account_ids, ...a.canaries.payees])];
+  const reasons = [report.result.reason, ...report.result.accounts.map((f) => f.reason)];
+  const all = JSON.stringify([report.outputs, report.logs, report.progress, report.result]);
+  const told = JSON.stringify([report.logs, report.progress, reasons]);
+  return [...secrets.filter((s) => all.includes(s)), ...names.filter((n) => told.includes(n))];
+}
+
 /** Every file under `dir`, relative to it. */
 const filesOf = (dir) => fs.readdirSync(dir, { withFileTypes: true, recursive: true })
   .filter((e) => e.isFile()).map((e) => path.relative(dir, path.join(e.parentPath, e.name))).sort();
@@ -45,8 +62,19 @@ for (const name of bundled()) {
         assert.ok(hosts.includes(url.hostname), `${url.hostname} is declared`);
         if (r.method !== 'GET') assert.ok(writes.some((w) => w.url === `${url.origin}${url.pathname}`), `${r.method} ${r.url} is declared`);
       }
-      const left = JSON.stringify([report.outputs, report.logs, report.progress, report.result]);
-      for (const token of a.canaries.tokens) assert.equal(left.includes(token), false, 'a token in what the run gave');
+      assert.deepEqual(leaks(a, report), []);
+    });
+
+    test('the leak check sees every captured value and every name', () => {
+      const report = { outputs: {}, logs: [], progress: [], result: { outcome: 'complete', accounts: [] } };
+      for (const h of a.setup.page.sent_headers || []) {
+        const value = h.value.replace(/^\S+ /, '');
+        assert.deepEqual(leaks(a, { ...report, outputs: { echoed: [value] } }), [value], `${h.name} is checked`);
+      }
+      for (const name of [...a.canaries.holder, ...a.canaries.account_ids, ...a.canaries.payees]) {
+        assert.deepEqual(leaks(a, { ...report, logs: [name] }), [name]);
+        assert.deepEqual(leaks(a, { ...report, result: { ...report.result, accounts: [{ account_id: 'x', reason: name }] } }), [name]);
+      }
     });
 
     test('its fixtures are synthetic: every page served, every token marked', () => {
@@ -161,7 +189,7 @@ describe('wealthsimple', () => {
     assert.equal(report.outputs.balances.length, 2);
   });
 
-  test('a balance it can\'t read is left out and logged', async () => {
+  test('a balance it can\'t read fails its account, saying why: partial', async () => {
     const report = await run(NAME, {
       respond: (method, url, body) => {
         const sent = JSON.parse(body);
@@ -169,9 +197,32 @@ describe('wealthsimple', () => {
         return sent.variables.id === MSB ? json({}, 500) : json({ data: { account: null } });
       },
     });
-    assert.equal(report.result.outcome, 'complete');
+    assert.equal(report.result.outcome, 'partial');
+    assert.deepEqual(report.result.accounts, [
+      { account_id: MSB, reason: 'its balance couldn\'t be read (FetchCashBalance answered HTTP 500)' },
+      { account_id: 'ca-cash-owz-SYNTH02', reason: 'Wealthsimple gave no balance for it' },
+    ]);
     assert.equal(report.outputs.balances, undefined);
-    assert.deepEqual(report.logs.slice(1), ['Cash: no balance from Wealthsimple', 'Savings: no balance from Wealthsimple']);
+    assert.equal(report.outputs.transactions.length, adapter(NAME).expected.outputs.transactions.length);
+    assert.deepEqual(leaks(adapter(NAME), report), []);
+  });
+
+  test('a balance without an amount fails its account too', async () => {
+    const report = await run(NAME, {
+      respond: (method, url, body) => {
+        const sent = JSON.parse(body);
+        if (sent.operationName !== 'FetchCashBalance' || sent.variables.id !== MSB) return null;
+        return json({ data: { account: { id: MSB, financials: { currentCombined: { netLiquidationValue: { amount: null } } } } } });
+      },
+    });
+    assert.equal(report.result.outcome, 'partial');
+    assert.deepEqual(report.result.accounts, [{ account_id: MSB, reason: 'Wealthsimple gave no balance for it' }]);
+    assert.deepEqual(report.outputs.balances.map((b) => b.account_id), ['ca-cash-owz-SYNTH02']);
+  });
+
+  test('an account without a nickname is named by its kind', async () => {
+    const report = await run(NAME);
+    assert.deepEqual(report.outputs.accounts.map((x) => x.name), ['Everyday', 'Savings', 'TFSA']);
   });
 
   for (const [what, at] of [['the accounts', 'FetchAllAccounts'], ['the card', 'SpendTransactions'], ['a balance', 'FetchCashBalance']]) {

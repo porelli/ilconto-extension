@@ -23,7 +23,7 @@
         "account_id": "ca-cash-owz-SYNTH02",
         "institution_name": "Wealthsimple",
         "source": "ilconto.wealthsimple",
-        "name": "CASH_SAVINGS",
+        "name": "Savings",
         "currency": "CAD",
         "kind": "savings"
       },
@@ -31,7 +31,7 @@
         "account_id": "tfsa-SYNTH03",
         "institution_name": "Wealthsimple",
         "source": "ilconto.wealthsimple",
-        "name": "SELF_DIRECTED_TFSA",
+        "name": "TFSA",
         "currency": "CAD",
         "kind": "investment"
       }

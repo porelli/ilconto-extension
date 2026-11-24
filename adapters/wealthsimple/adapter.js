@@ -210,7 +210,7 @@ defineAdapter(async (ctx) => {
       account_id: a.id,
       institution_name: INSTITUTION,
       source: SOURCE,
-      name: a.nickname || a.unifiedAccountType || label(a.id),
+      name: a.nickname || label(a.id),
       currency: a.currency,
       kind: kind(a.id),
     })));
@@ -290,6 +290,8 @@ defineAdapter(async (ctx) => {
     // gap the feed leaves (investment accounts' value holds their holdings).
     const balances = [];
     for (const id of ids.filter(isCash)) {
+      // A balance it can't read fails its account (partial): without it,
+      // reconciliation can't show the gap, and the person should know.
       let nlv;
       try {
         const data = await graphql("FetchCashBalance", { id }, BALANCE);
@@ -297,9 +299,11 @@ defineAdapter(async (ctx) => {
           && data.account.financials.currentCombined.netLiquidationValue;
       } catch (error) {
         if (error instanceof SignedOut) throw error;
+        ctx.accountFailed(id, `its balance couldn't be read (${error.message})`);
+        continue;
       }
       if (!nlv || nlv.amount == null) {
-        ctx.log(`${label(id)}: no balance from Wealthsimple`);
+        ctx.accountFailed(id, "Wealthsimple gave no balance for it");
         continue;
       }
       balances.push({
