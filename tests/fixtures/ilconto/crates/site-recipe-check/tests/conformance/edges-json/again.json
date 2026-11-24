@@ -1,0 +1,11 @@
+{
+  "rows": [
+    {
+      "day": "2026-01-01",
+      "amount": -3,
+      "text": "PARKING",
+      "pending": false
+    }
+  ],
+  "next": "c1"
+}

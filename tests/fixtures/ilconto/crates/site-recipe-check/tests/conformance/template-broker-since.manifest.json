@@ -1,0 +1,28 @@
+{
+  "manifest_version": 1,
+  "id": "recipe.broker.example",
+  "name": "Example Broker",
+  "version": "2026.11.0",
+  "license": "CC0-1.0",
+  "maintainer": {
+    "name": "Il Conto contributors"
+  },
+  "institutions": [
+    {
+      "name": "Example Broker",
+      "domain": "broker.example"
+    }
+  ],
+  "countries": [
+    "CA"
+  ],
+  "hosts": [
+    "broker.example"
+  ],
+  "outputs": [
+    "accounts",
+    "transactions",
+    "balances",
+    "investments"
+  ]
+}

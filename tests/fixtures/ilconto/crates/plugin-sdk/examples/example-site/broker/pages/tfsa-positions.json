@@ -1,0 +1,9 @@
+{
+  "account": "tfsa-5150",
+  "asOf": "2026-11-15",
+  "cash": {"amount": 3155.44, "currency": "CAD"},
+  "positions": [
+    {"symbol": "EXQE", "isin": "ZZ000EXQE014", "name": "Example Equity ETF", "units": 40, "price": 33.1200, "marketValue": 1324.80},
+    {"symbol": "EXBF", "isin": "ZZ000EXBF021", "name": "Example Bond Fund", "units": 25, "price": 21.5100, "marketValue": 537.75}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "not_found": "not-found.html",
+  "routes": [
+    {
+      "method": "GET",
+      "url": "https://bank.example/activity",
+      "file": "activity.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/older",
+      "file": "older.html"
+    }
+  ]
+}

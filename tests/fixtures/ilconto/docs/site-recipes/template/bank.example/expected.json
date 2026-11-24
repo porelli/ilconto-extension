@@ -1,0 +1,37 @@
+{
+  "today": "2026-11-16",
+  "accounts": [
+    {"id": "chq-1001", "name": "Everyday Chequing", "currency": "CAD", "kind": "chequing", "read": true},
+    {"id": "cc-2002", "name": "Example Rewards Card", "currency": "CAD", "kind": "credit-card", "read": true},
+    {"id": "sav-3003", "name": "High Interest Savings", "currency": "CAD", "kind": "savings", "read": true},
+    {"id": "usd-4004", "name": "US Dollar Account", "currency": "USD", "kind": "chequing", "read": true}
+  ],
+  "transactions": [
+    {"account": "chq-1001", "date": "2026-11-12", "amount": "-84.27", "currency": "CAD", "description": "Larkspur Grocers", "bank_id": "chq-tx-5112"},
+    {"account": "chq-1001", "date": "2026-11-07", "amount": "2316.45", "currency": "CAD", "description": "Tamarack Payroll", "bank_id": "chq-tx-5107"},
+    {"account": "chq-1001", "date": "2026-11-03", "amount": "-112.06", "currency": "CAD", "description": "Fernhollow Hydro", "bank_id": "chq-tx-5103"},
+    {"account": "chq-1001", "date": "2026-10-28", "amount": "-6.85", "currency": "CAD", "description": "Cobblestone Cafe", "bank_id": "chq-tx-5028"},
+    {"account": "chq-1001", "date": "2026-10-15", "amount": "2316.45", "currency": "CAD", "description": "Tamarack Payroll", "bank_id": "chq-tx-5015"},
+    {"account": "chq-1001", "date": "2026-10-02", "amount": "-1450.00", "currency": "CAD", "description": "Juniper Rent Co", "bank_id": "chq-tx-5002"},
+    {"account": "cc-2002", "date": "2026-11-09", "posted_date": "2026-11-10", "amount": "-42.18", "currency": "CAD", "description": "Mossbank Books", "bank_id": "cc-tx-9001"},
+    {"account": "cc-2002", "date": "2026-11-04", "posted_date": "2026-11-04", "amount": "437.50", "currency": "CAD", "description": "Payment - Thank you", "bank_id": "cc-tx-9002"},
+    {"account": "cc-2002", "date": "2026-10-21", "posted_date": "2026-10-22", "amount": "-61.93", "currency": "CAD", "description": "Driftwood Fuel", "bank_id": "cc-tx-9003"},
+    {"account": "cc-2002", "date": "2026-10-08", "posted_date": "2026-10-09", "amount": "-18.40", "currency": "CAD", "description": "Pinecone Pharmacy", "bank_id": "cc-tx-9004"},
+    {"account": "sav-3003", "date": "2026-11-01", "amount": "21.36", "currency": "CAD", "description": "Monthly interest", "bank_id": "sav-tx-7111"},
+    {"account": "sav-3003", "date": "2026-10-15", "amount": "362.75", "currency": "CAD", "description": "Transfer from chequing", "bank_id": "sav-tx-7115"},
+    {"account": "sav-3003", "date": "2026-10-01", "amount": "20.94", "currency": "CAD", "description": "Monthly interest", "bank_id": "sav-tx-7101"},
+    {"account": "sav-3003", "date": "2026-09-01", "amount": "20.11", "currency": "CAD", "description": "Monthly interest", "bank_id": "sav-tx-7091"}
+  ],
+  "balances": [
+    {"account": "chq-1001", "date": "2026-11-16", "amount": "4843.17", "currency": "CAD"},
+    {"account": "cc-2002", "date": "2026-11-16", "amount": "-612.40", "currency": "CAD"},
+    {"account": "sav-3003", "date": "2026-11-16", "amount": "10250.88", "currency": "CAD"},
+    {"account": "usd-4004", "date": "2026-11-16", "amount": "135.62", "currency": "USD"}
+  ],
+  "statements": [
+    {"account": "chq-1001", "end": "2026-08-31", "file": "2026-08.csv"},
+    {"account": "chq-1001", "end": "2026-09-30", "file": "2026-09.ofx"},
+    {"account": "chq-1001", "end": "2026-10-31", "file": "2026-10.pdf"},
+    {"account": "cc-2002", "end": "2026-10-31", "file": "2026-10.pdf"}
+  ]
+}

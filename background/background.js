@@ -22,6 +22,20 @@ if (typeof pdfjsLib !== 'undefined') {
   pdfjsLib.GlobalWorkerOptions.workerSrc = chrome.runtime.getURL('lib/pdf.worker.min.js');
 }
 
+// The adapter runner (ADR-1002): Il Conto's runtime and the runner's scripts.
+// Firefox's background page lists them in its manifest; Chrome's service
+// worker loads them here.
+if (typeof IlContoAdapterRuntime === 'undefined' && typeof importScripts === 'function') {
+  importScripts(
+    '/vendor/ilconto/adapter-runtime.js',
+    '/vendor/ilconto/recipe-adapter.js',
+    '/runner/guard.js',
+    '/runner/capture.js',
+    '/runner/runs.js',
+    '/runner/background.js',
+  );
+}
+
 // Chrome MV3: open side panel on action click
 if (chrome.sidePanel) {
   chrome.action.onClicked.addListener(async (tab) => {
@@ -41,9 +55,6 @@ if (chrome.sidePanel) {
 // ============================================================
 
 const interceptedAuth = {}; // tabId -> { token, identityId, timestamp }
-
-// Pending cookies to inject via webRequest (fetch strips the Cookie header)
-const pendingCookies = {}; // requestId or url -> cookie string
 
 const BANK_URLS = [
   'https://my.wealthsimple.com/*',
@@ -158,75 +169,29 @@ if (chrome.webRequest && chrome.webRequest.onSendHeaders) {
   );
 }
 
-if (chrome.webRequest && chrome.webRequest.onBeforeSendHeaders) {
-  chrome.webRequest.onBeforeSendHeaders.addListener(
+// Wealthsimple: the app's Bearer token and identity, read (never changed)
+// from its own requests, for its content script.
+if (chrome.webRequest && chrome.webRequest.onSendHeaders) {
+  chrome.webRequest.onSendHeaders.addListener(
     (details) => {
-      if (!details.requestHeaders) return;
-
-      // 1) Capture Bearer tokens from the page's own requests
+      if (!details.requestHeaders || details.tabId < 0) return;
       let token = null;
       let identityId = null;
       for (const header of details.requestHeaders) {
         const name = header.name.toLowerCase();
-        if (name === 'authorization' && header.value.startsWith('Bearer ')) {
-          token = header.value.substring(7);
-        }
-        if (name === 'x-ws-identity-id') {
-          identityId = header.value;
-        }
+        if (name === 'authorization' && header.value.startsWith('Bearer ')) token = header.value.substring(7);
+        if (name === 'x-ws-identity-id') identityId = header.value;
       }
-      if (token && details.tabId >= 0) {
+      if (token) {
         interceptedAuth[details.tabId] = {
           token,
           identityId: identityId || (interceptedAuth[details.tabId] && interceptedAuth[details.tabId].identityId) || null,
           timestamp: Date.now(),
         };
       }
-
-      // 2) Inject cookies for proxy-fetch requests (fetch strips Cookie header)
-      //    and fix Origin header for extension-originated requests.
-      const targetOrigin = new URL(details.url).origin;
-      let modified = false;
-
-      // Fix Origin header — only for extension-originated requests (moz-extension://)
-      // Do NOT rewrite Origin on the page's own legitimate cross-origin requests
-      for (const header of details.requestHeaders) {
-        const name = header.name.toLowerCase();
-        if (name === 'origin' && header.value.startsWith('moz-extension://')) {
-          header.value = targetOrigin;
-          modified = true;
-        }
-      }
-
-      // Inject pending cookies if we have them for this URL's origin
-      const cookieStr = pendingCookies[targetOrigin];
-      if (cookieStr) {
-        // Replace or add Cookie header
-        let hasCookie = false;
-        for (const header of details.requestHeaders) {
-          if (header.name.toLowerCase() === 'cookie') {
-            header.value = cookieStr;
-            hasCookie = true;
-            modified = true;
-          }
-        }
-        if (!hasCookie) {
-          details.requestHeaders.push({ name: 'Cookie', value: cookieStr });
-          modified = true;
-        }
-      }
-
-      if (modified) {
-        return { requestHeaders: details.requestHeaders };
-      }
     },
     { urls: BANK_URLS },
-    // Chrome MV3 forbids blocking webRequest: listen read-only there (token
-    // capture still works; header rewrites are ignored, and Chrome sends the
-    // cookies itself for host-permitted fetches).
-    chrome.runtime.getManifest().manifest_version >= 3
-      ? ['requestHeaders', 'extraHeaders']
-      : ['blocking', 'requestHeaders']
+    chrome.runtime.getManifest().manifest_version >= 3 ? ['requestHeaders', 'extraHeaders'] : ['requestHeaders']
   );
 }
 
@@ -304,44 +269,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const auth = interceptedAuth[sender.tab.id];
     sendResponse(auth || null);
     return;
-  }
-
-  // Proxy fetch: content script requests routed through background.
-  // Explicitly reads cookies via the cookies API and attaches them,
-  // because neither content script nor background fetch automatically
-  // includes the page's cookies for cross-origin requests.
-  if (message.action === 'proxy-fetch') {
-    (async () => {
-      try {
-        const url = message.url;
-        const origin = new URL(url).origin;
-
-        // Read cookies and store for webRequest to inject
-        const getCookies = chrome.cookies.getAll
-          ? (u) => new Promise(r => chrome.cookies.getAll({ url: u }, r))
-          : (u) => browser.cookies.getAll({ url: u });
-        const cookies = await getCookies(url);
-        if (cookies && cookies.length > 0) {
-          pendingCookies[origin] = cookies.map(c => c.name + '=' + c.value).join('; ');
-        }
-
-        const resp = await fetch(url, {
-          method: message.options.method || 'GET',
-          headers: message.options.headers || {},
-          body: message.options.body || undefined,
-          credentials: 'include',
-        });
-        const body = await resp.text();
-
-        // Clean up (keep cookies available for subsequent requests)
-        // delete pendingCookies[origin];
-
-        sendResponse({ ok: resp.ok, status: resp.status, body });
-      } catch (e) {
-        sendResponse({ ok: false, status: 0, body: '', error: e.message });
-      }
-    })();
-    return true; // async
   }
 
   // PDF text extraction: content script sends base64 PDF data,

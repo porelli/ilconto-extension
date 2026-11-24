@@ -1,0 +1,23 @@
+{
+  "account": "cc-2002",
+  "balance": "612.40",
+  "transactions": [
+    {
+      "id": "cc-tx-9001",
+      "transactionDate": "2026-11-09",
+      "postedDate": "2026-11-10",
+      "description": "Mossbank Books",
+      "amount": "42.18",
+      "type": "PURCHASE"
+    },
+    {
+      "id": "cc-tx-9002",
+      "transactionDate": "2026-11-04",
+      "postedDate": "2026-11-04",
+      "description": "Payment - Thank you",
+      "amount": "-437.50",
+      "type": "PAYMENT"
+    }
+  ],
+  "nextCursor": "c-2"
+}

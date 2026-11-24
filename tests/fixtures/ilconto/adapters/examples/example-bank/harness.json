@@ -1,0 +1,5 @@
+{
+  "pages": "../../../crates/plugin-sdk/examples/example-site/pages",
+  "page": { "url": "https://bank.example/accounts" },
+  "since": "2026-09-01"
+}

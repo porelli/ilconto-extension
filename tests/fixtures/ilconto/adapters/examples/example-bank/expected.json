@@ -1,0 +1,302 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "accounts": 4,
+      "balances": 4,
+      "transactions": 14,
+      "statements": 3
+    }
+  },
+  "outputs": {
+    "accounts": [
+      {
+        "account_id": "chq-1001",
+        "institution_name": "Example Bank",
+        "source": "example.example-bank",
+        "name": "Everyday Chequing",
+        "currency": "CAD",
+        "kind": "chequing"
+      },
+      {
+        "account_id": "cc-2002",
+        "institution_name": "Example Bank",
+        "source": "example.example-bank",
+        "name": "Example Rewards Card",
+        "currency": "CAD",
+        "kind": "credit_card"
+      },
+      {
+        "account_id": "sav-3003",
+        "institution_name": "Example Bank",
+        "source": "example.example-bank",
+        "name": "High Interest Savings",
+        "currency": "CAD",
+        "kind": "savings"
+      },
+      {
+        "account_id": "usd-4004",
+        "institution_name": "Example Bank",
+        "source": "example.example-bank",
+        "name": "US Dollar Account",
+        "currency": "USD",
+        "kind": "chequing"
+      }
+    ],
+    "balances": [
+      {
+        "institution_name": "Example Bank",
+        "account_id": "chq-1001",
+        "source": "example.example-bank",
+        "date": "2026-11-15",
+        "amount": "4843.17",
+        "currency": "CAD"
+      },
+      {
+        "institution_name": "Example Bank",
+        "account_id": "cc-2002",
+        "source": "example.example-bank",
+        "date": "2026-11-15",
+        "amount": "-612.40",
+        "currency": "CAD"
+      },
+      {
+        "institution_name": "Example Bank",
+        "account_id": "sav-3003",
+        "source": "example.example-bank",
+        "date": "2026-11-15",
+        "amount": "10250.88",
+        "currency": "CAD"
+      },
+      {
+        "institution_name": "Example Bank",
+        "account_id": "usd-4004",
+        "source": "example.example-bank",
+        "date": "2026-11-15",
+        "amount": "135.62",
+        "currency": "USD"
+      }
+    ],
+    "transactions": [
+      {
+        "canonical_id": "chq-tx-5112",
+        "date": "2026-11-12",
+        "account_id": "chq-1001",
+        "activity_type": "pos",
+        "amount": "-84.27",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Larkspur Grocers",
+        "institution_name": "Example Bank",
+        "source": "example.example-bank"
+      },
+      {
+        "canonical_id": "chq-tx-5107",
+        "date": "2026-11-07",
+        "account_id": "chq-1001",
+        "activity_type": "deposit",
+        "amount": "2316.45",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Tamarack Payroll",
+        "institution_name": "Example Bank",
+        "source": "example.example-bank"
+      },
+      {
+        "canonical_id": "chq-tx-5103",
+        "date": "2026-11-03",
+        "account_id": "chq-1001",
+        "activity_type": "bill_payment",
+        "amount": "-112.06",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Fernhollow Hydro",
+        "institution_name": "Example Bank",
+        "source": "example.example-bank"
+      },
+      {
+        "canonical_id": "chq-tx-5028",
+        "date": "2026-10-28",
+        "account_id": "chq-1001",
+        "activity_type": "pos",
+        "amount": "-6.85",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Cobblestone Cafe",
+        "institution_name": "Example Bank",
+        "source": "example.example-bank"
+      },
+      {
+        "canonical_id": "chq-tx-5015",
+        "date": "2026-10-15",
+        "account_id": "chq-1001",
+        "activity_type": "deposit",
+        "amount": "2316.45",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Tamarack Payroll",
+        "institution_name": "Example Bank",
+        "source": "example.example-bank"
+      },
+      {
+        "canonical_id": "chq-tx-5002",
+        "date": "2026-10-02",
+        "account_id": "chq-1001",
+        "activity_type": "bill_payment",
+        "amount": "-1450.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Juniper Rent Co",
+        "institution_name": "Example Bank",
+        "source": "example.example-bank"
+      },
+      {
+        "canonical_id": "cc-tx-9001",
+        "date": "2026-11-10",
+        "account_id": "cc-2002",
+        "activity_type": "purchase",
+        "amount": "-42.18",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Mossbank Books",
+        "institution_name": "Example Bank",
+        "source": "example.example-bank"
+      },
+      {
+        "canonical_id": "cc-tx-9002",
+        "date": "2026-11-04",
+        "account_id": "cc-2002",
+        "activity_type": "payment",
+        "amount": "-437.50",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Payment - Thank you",
+        "institution_name": "Example Bank",
+        "source": "example.example-bank"
+      },
+      {
+        "canonical_id": "cc-tx-9003",
+        "date": "2026-10-22",
+        "account_id": "cc-2002",
+        "activity_type": "purchase",
+        "amount": "-61.93",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Driftwood Fuel",
+        "institution_name": "Example Bank",
+        "source": "example.example-bank"
+      },
+      {
+        "canonical_id": "cc-tx-9004",
+        "date": "2026-10-09",
+        "account_id": "cc-2002",
+        "activity_type": "purchase",
+        "amount": "-18.40",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Pinecone Pharmacy",
+        "institution_name": "Example Bank",
+        "source": "example.example-bank"
+      },
+      {
+        "canonical_id": "sav-tx-7091",
+        "date": "2026-09-01",
+        "account_id": "sav-3003",
+        "activity_type": "activity",
+        "amount": "20.11",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Monthly interest",
+        "institution_name": "Example Bank",
+        "source": "example.example-bank"
+      },
+      {
+        "canonical_id": "sav-tx-7115",
+        "date": "2026-10-15",
+        "account_id": "sav-3003",
+        "activity_type": "activity",
+        "amount": "362.75",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Transfer from chequing",
+        "institution_name": "Example Bank",
+        "source": "example.example-bank"
+      },
+      {
+        "canonical_id": "sav-tx-7101",
+        "date": "2026-10-01",
+        "account_id": "sav-3003",
+        "activity_type": "activity",
+        "amount": "20.94",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Monthly interest",
+        "institution_name": "Example Bank",
+        "source": "example.example-bank"
+      },
+      {
+        "canonical_id": "sav-tx-7111",
+        "date": "2026-11-01",
+        "account_id": "sav-3003",
+        "activity_type": "activity",
+        "amount": "21.36",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Monthly interest",
+        "institution_name": "Example Bank",
+        "source": "example.example-bank"
+      }
+    ],
+    "statements": [
+      {
+        "account_id": "chq-1001",
+        "institution_name": "Example Bank",
+        "source": "example.example-bank",
+        "file": "file-1",
+        "period_start": "2026-10-01",
+        "period_end": "2026-10-31"
+      },
+      {
+        "account_id": "chq-1001",
+        "institution_name": "Example Bank",
+        "source": "example.example-bank",
+        "file": "file-2",
+        "period_start": "2026-09-01",
+        "period_end": "2026-09-30"
+      },
+      {
+        "account_id": "chq-1001",
+        "institution_name": "Example Bank",
+        "source": "example.example-bank",
+        "file": "file-3",
+        "period_start": "2026-08-01",
+        "period_end": "2026-08-31"
+      }
+    ]
+  },
+  "files": [
+    {
+      "id": "file-1",
+      "name": "2026-10.pdf",
+      "media_type": "application/pdf",
+      "size": 1874,
+      "sha256": "f4430a9bb54ebdea3ac206a36f8f427b9e05bf987a6e024a93deae2cc449de6b"
+    },
+    {
+      "id": "file-2",
+      "name": "2026-09.ofx",
+      "media_type": "application/x-ofx",
+      "size": 1006,
+      "sha256": "b0799d8cc9c35b8322fc556130cb1ddeb57868084b648d54d770e9aead573d56"
+    },
+    {
+      "id": "file-3",
+      "name": "2026-08.csv",
+      "media_type": "text/csv",
+      "size": 250,
+      "sha256": "50eadf33548b8a9763f385d05a2314179c552b3e053a9b82b0fda84ec9d0531a"
+    }
+  ]
+}

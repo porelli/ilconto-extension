@@ -1,0 +1,15 @@
+{
+  "data": {
+    "account": {
+      "transactions": [
+        {
+          "id": "S-1",
+          "postedAt": "2026-02-01T09:00:00Z",
+          "memo": "INTEREST",
+          "value": "3.14",
+          "direction": "CREDIT"
+        }
+      ]
+    }
+  }
+}

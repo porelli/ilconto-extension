@@ -1,0 +1,157 @@
+{
+  "not_found": "not-found.html",
+  "page_token": {
+    "from": "local-storage",
+    "name": "eb_session",
+    "field": "access_token",
+    "value": "eb.SYNTHETIC-token-4f1c9a7e2b6d8035"
+  },
+  "routes": [
+    {
+      "method": "GET",
+      "url": "https://bank.example/",
+      "file": "sign-in.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/accounts",
+      "file": "accounts.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/accounts/chq-1001/activity",
+      "file": "chequing-activity-1.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/accounts/chq-1001/activity?page=2",
+      "file": "chequing-activity-2.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/accounts/chq-1001/statements",
+      "file": "chequing-statements.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/accounts/cc-2002/activity",
+      "file": "card-activity.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/api/cards/cc-2002/transactions",
+      "file": "card-transactions-1.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/api/cards/cc-2002/transactions?cursor=",
+      "file": "card-transactions-1.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/api/cards/cc-2002/transactions?cursor=c-2",
+      "file": "card-transactions-2.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/accounts/cc-2002/statements",
+      "file": "card-statements.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/accounts/sav-3003/activity",
+      "file": "savings-activity.html"
+    },
+    {
+      "method": "POST",
+      "url": "https://bank.example/graphql",
+      "match": {
+        "/variables/account": "sav-3003",
+        "/variables/from": "2026-11-01"
+      },
+      "file": "savings-2026-11.json"
+    },
+    {
+      "method": "POST",
+      "url": "https://bank.example/graphql",
+      "match": {
+        "/variables/account": "sav-3003",
+        "/variables/from": "2026-10-01"
+      },
+      "file": "savings-2026-10.json"
+    },
+    {
+      "method": "POST",
+      "url": "https://bank.example/graphql",
+      "match": {
+        "/variables/account": "sav-3003",
+        "/variables/from": "2026-09-01"
+      },
+      "file": "savings-2026-09.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/accounts/sav-3003/history",
+      "file": "savings-history.html"
+    },
+    {
+      "method": "POST",
+      "url": "https://bank.example/api/activity/search",
+      "match": {
+        "/account": "sav-3003"
+      },
+      "file": "activity-search.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/accounts/usd-4004/activity",
+      "file": "usd-activity.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/accounts/usd-4004/statements",
+      "file": "usd-statements.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://cdn.bank.example/statements/chq-1001/2026-08.csv",
+      "file": "chequing-2026-08.csv"
+    },
+    {
+      "method": "GET",
+      "url": "https://cdn.bank.example/statements/chq-1001/2026-09.ofx",
+      "file": "chequing-2026-09.ofx"
+    },
+    {
+      "method": "GET",
+      "url": "https://cdn.bank.example/statements/chq-1001/2026-10.pdf",
+      "file": "chequing-2026-10.pdf"
+    },
+    {
+      "method": "GET",
+      "url": "https://cdn.bank.example/statements/cc-2002/2026-10.pdf",
+      "file": "card-2026-10.pdf"
+    },
+    {
+      "method": "GET",
+      "url": "https://cdn.bank.example/site.css",
+      "file": "site.css"
+    },
+    {
+      "method": "GET",
+      "url": "https://cdn.bank.example/logo.svg",
+      "file": "logo.svg"
+    },
+    {
+      "method": "GET",
+      "url": "https://fraudcheck.example/fp.js",
+      "file": "fp.js"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/api/v2/accounts/chq-1001/transactions",
+      "file": "api-v2-chequing-transactions.json",
+      "bearer": true
+    }
+  ]
+}

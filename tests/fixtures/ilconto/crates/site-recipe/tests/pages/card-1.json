@@ -1,0 +1,9 @@
+{
+  "balance": { "current": "161.80" },
+  "transactions": [
+    { "id": "VX-1001", "date": "2026-02-14", "description": "COFFEE ROASTERS 0042", "merchant": "Coffee Roasters", "amount": "4.50", "currency": "CAD", "status": "PENDING" },
+    { "id": "VX-1002", "date": "2026-02-10", "description": "BOOKSHOP ONLINE", "merchant": "Bookshop", "amount": "37.25", "currency": "CAD", "status": "POSTED" },
+    { "id": "VX-1003", "date": "2026-02-02", "description": "PAYMENT THANK YOU", "merchant": "Example Bank", "amount": "-500.00", "currency": "CAD", "status": "POSTED" }
+  ],
+  "next_cursor": "c2"
+}

@@ -1,0 +1,23 @@
+{
+  "rows": [
+    {
+      "day": "2026-02-01",
+      "amount": 12.5,
+      "text": "CORNER BAKERY",
+      "pending": true
+    },
+    {
+      "day": "2026-02-01",
+      "amount": -4.2,
+      "text": "CORNER BAKERY",
+      "pending": false
+    },
+    {
+      "day": "2026-02-01",
+      "amount": -4.2,
+      "text": "CORNER BAKERY",
+      "pending": false
+    }
+  ],
+  "next": "c1"
+}

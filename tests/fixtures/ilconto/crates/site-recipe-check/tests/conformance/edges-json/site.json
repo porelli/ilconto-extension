@@ -1,0 +1,15 @@
+{
+  "not_found": "not-found.html",
+  "routes": [
+    {
+      "method": "GET",
+      "url": "https://bank.example/api?cursor=",
+      "file": "first.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/api?cursor=c1",
+      "file": "again.json"
+    }
+  ]
+}

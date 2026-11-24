@@ -1,0 +1,15 @@
+{
+  "data": {
+    "account": {
+      "transactions": [
+        {
+          "id": "S-2",
+          "postedAt": "2026-01-10T09:00:00Z",
+          "memo": "TRANSFER TO CHEQUING",
+          "value": "300.00",
+          "direction": "DEBIT"
+        }
+      ]
+    }
+  }
+}

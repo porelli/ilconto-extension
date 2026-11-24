@@ -1,0 +1,87 @@
+{
+  "changed": {},
+  "run": {
+    "read": {
+      "accounts": [
+        {
+          "currency": "EUR",
+          "id": null,
+          "kind": "chequing",
+          "name": null,
+          "read": true
+        }
+      ],
+      "balances": [],
+      "transactions": [
+        {
+          "account": null,
+          "amount": "-4.20",
+          "currency": "EUR",
+          "date": "2026-02-14",
+          "description": "CAFÉ CENTRAL"
+        },
+        {
+          "account": null,
+          "amount": "1234.56",
+          "currency": "EUR",
+          "date": "2026-02-13",
+          "description": "SALAIRE"
+        },
+        {
+          "account": null,
+          "amount": "-950.00",
+          "currency": "EUR",
+          "date": "2026-01-31",
+          "description": "LOYER"
+        }
+      ]
+    },
+    "records": {
+      "balances": [],
+      "records": [
+        {
+          "account_id": "",
+          "activity_type": "transaction",
+          "amount": "-4.20",
+          "canonical_id": "fp:2c6e312d182f0936682d31b129b336ec:1",
+          "currency": "EUR",
+          "date": "2026-02-14",
+          "description": "CAFÉ CENTRAL",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "",
+          "activity_type": "transaction",
+          "amount": "1234.56",
+          "canonical_id": "fp:ab618435d3a2795f6d218dfd140891ea:1",
+          "currency": "EUR",
+          "date": "2026-02-13",
+          "description": "SALAIRE",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "",
+          "activity_type": "transaction",
+          "amount": "-950.00",
+          "canonical_id": "fp:a2fd84ec031f93555706c8e179554136:1",
+          "currency": "EUR",
+          "date": "2026-01-31",
+          "description": "LOYER",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        }
+      ]
+    }
+  }
+}

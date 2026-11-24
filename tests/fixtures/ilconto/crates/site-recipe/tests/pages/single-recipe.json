@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "domains": ["bank.example"],
+  "accounts": { "single": { "kind": "chequing", "currency": "EUR" } },
+  "kinds": {
+    "chequing": {
+      "steps": [
+        {
+          "request": { "navigate": { "url": "https://bank.example/single/activity?page={page}&since={since:%d/%m/%Y}" } },
+          "expect": { "headers": { "cells": "table.releve th", "names": ["Date", "", "Montant"] } },
+          "paging": { "by": { "number": { "start": 1, "step": 1 } }, "max_pages": 5 }
+        }
+      ],
+      "rows": "table.releve tbody tr",
+      "fields": {
+        "date": { "at": "td:nth-child(1)" },
+        "date_format": { "pattern": "%d/%m/%Y" },
+        "amount": { "value": { "at": "td:nth-child(3)" } },
+        "amount_format": { "decimal": "comma", "negative": ["minus", "parentheses"] },
+        "description": { "at": "td:nth-child(2)" }
+      }
+    }
+  }
+}

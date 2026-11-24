@@ -25,7 +25,10 @@ function pngSize(file) {
 function referenced(m) {
   const files = new Set(Object.values(m.icons));
   for (const c of m.content_scripts) for (const js of c.js) files.add(js);
-  for (const w of m.web_accessible_resources) for (const r of (typeof w === 'string' ? [w] : w.resources)) files.add(r);
+  for (const w of m.web_accessible_resources) {
+    // A pattern (runner/adapters/*.page.js) names files a build may not have.
+    for (const r of (typeof w === 'string' ? [w] : w.resources)) if (!r.includes('*')) files.add(r);
+  }
   for (const s of m.background.scripts || [m.background.service_worker]) files.add(s);
   const panel = m.side_panel?.default_path || m.sidebar_action?.default_panel;
   files.add(panel);
@@ -104,18 +107,36 @@ test('licensed AGPL-3.0-or-later, pdf.js keeping its Apache-2.0 notice', () => {
   for (const f of ['lib/pdf.min.js', 'lib/pdf.worker.min.js']) {
     assert.match(read(f), /Copyright 2023 Mozilla Foundation[\s\S]*Licensed under the Apache License, Version 2\.0/, f);
   }
-  const sources = treeFiles().filter((f) => /\.(js|mjs|css|html|sh)$/.test(f) && !f.startsWith('lib/'));
+  // Il Conto's pinned files keep their own licences (vendor/ilconto: the
+  // runtime is MIT OR Apache-2.0) or none (tests/fixtures/ilconto: its
+  // synthetic pages); scripts/check-pin.mjs holds them to Il Conto's commit.
+  const pinned = (f) => f.startsWith('vendor/') || f.startsWith('tests/fixtures/ilconto/');
+  const sources = treeFiles().filter((f) => /\.(js|mjs|css|html|sh)$/.test(f) && !f.startsWith('lib/') && !pinned(f));
   assert.ok(sources.length > 50);
   for (const f of sources) assert.match(read(f), /SPDX-License-Identifier: AGPL-3\.0-or-later/, f);
+  for (const f of treeFiles().filter((f) => f.startsWith('vendor/') && f.endsWith('.js'))) {
+    assert.match(read(f), /^\/\/ SPDX-License-Identifier: /, f);
+  }
 });
 
 test('the tree holds no private data: no capture folders, no statement or export files', () => {
   const files = treeFiles();
   assert.ok(files.includes('manifest.json'));
+  // Allowed data files: the manifests and lock, the icons, adapters' manifests,
+  // and Il Conto's synthetic fixtures, pinned file by file to its commit
+  // (vendor/ilconto/PIN.json, scripts/check-pin.mjs).
+  const allowed = (f) => ['manifest.json', 'manifest-chrome.json', 'package.json', 'package-lock.json',
+    'lib/LICENSE-pdf.js.txt', 'icons/icon16.png', 'icons/icon48.png', 'icons/icon128.png',
+    'vendor/ilconto/PIN.json'].includes(f)
+    || /^(adapters|tests\/browser\/adapters)\/[^/]+\/adapter\.json$/.test(f)
+    || f.startsWith('tests/fixtures/ilconto/');
   const forbidden = files.filter((f) =>
-    /(^|\/)(\.playwright-mcp|\.superpowers|dist)\//.test(f)
-    || /\.(har|csv|ofx|qfx|qif|pdf|xlsx?|png|jpe?g|json|txt|log|zip)$/i.test(f)
-      && !['manifest.json', 'manifest-chrome.json', 'package.json', 'lib/LICENSE-pdf.js.txt',
-        'icons/icon16.png', 'icons/icon48.png', 'icons/icon128.png'].includes(f));
+    /(^|\/)(\.playwright-mcp|\.superpowers|dist|node_modules)\//.test(f)
+    || /\.(har|csv|ofx|qfx|qif|pdf|xlsx?|png|jpe?g|json|txt|log|zip)$/i.test(f) && !allowed(f));
   assert.deepEqual(forbidden, []);
+});
+
+test("Il Conto's pinned files are as PIN.json pins them", async () => {
+  const { problems } = await import('../scripts/check-pin.mjs');
+  assert.deepEqual(problems(ROOT), []);
 });

@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "name": "Example Broker",
+  "country": "CA",
+  "description": "Investment accounts' activity (trades, income, fees, splits, transfers in) and holdings, from the portfolio page, the activity pages and the broker's own JSON API.",
+  "version": "2026.11.0",
+  "licence": "CC0-1.0"
+}

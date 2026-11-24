@@ -1,0 +1,214 @@
+{
+  "about": "Safe actions Il Conto's recipe validator (Recipe::validate with the read-only rules, tests/conformance.rs) and the recipe adapter's manifest (adapters/recipes/src/rules.ts, test/conformance.test.ts) refuse, or take, alike, on a recipe of these domains. A prefix (https://host/path/*) isn't here: the validator takes one, an adapter's writes are exact URLs.",
+  "domains": [
+    "bank.example",
+    "*.bank.example"
+  ],
+  "cases": [
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://bank.example/api/activity/search"
+      },
+      "refused": false
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://api.bank.example/graphql",
+        "graphql": true
+      },
+      "refused": false
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://bank.example/address"
+      },
+      "refused": false
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://bank.example/accounts/paystubs"
+      },
+      "refused": false
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://deep.api.bank.example/v2/statements"
+      },
+      "refused": false
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://bank.example/Konto/Umsätze"
+      },
+      "refused": false
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://bank.example/api/%zz/search"
+      },
+      "refused": false
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://bank.example/api/%FF/search"
+      },
+      "refused": false
+    },
+    {
+      "action": {
+        "method": "GET",
+        "url": "https://bank.example/api/activity"
+      },
+      "refused": true
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://bank.example/transfers/send"
+      },
+      "refused": true
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://bank.example/billPayments/new"
+      },
+      "refused": true
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://bank.example/%70ay"
+      },
+      "refused": true
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://bank.example/%2570ay"
+      },
+      "refused": true
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://bank.example/sign-out"
+      },
+      "refused": true
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://bank.example/log_off"
+      },
+      "refused": true
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://bank.example/transferfunds"
+      },
+      "refused": true
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://bank.example/UPDATEProfile"
+      },
+      "refused": true
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://api.bank.example/e-transfer/graphql",
+        "graphql": true
+      },
+      "refused": true
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://bank.example/api/search?view=all"
+      },
+      "refused": true
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://bank.example/api/search#top"
+      },
+      "refused": true
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "http://bank.example/api/search"
+      },
+      "refused": true
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://bank.example:8443/api/search"
+      },
+      "refused": true
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://reader@bank.example/api/search"
+      },
+      "refused": true
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://other.example/api/search"
+      },
+      "refused": true
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://1.2.3.4/api/search"
+      },
+      "refused": true
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "not a url"
+      },
+      "refused": true
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://:secret@bank.example/api/search"
+      },
+      "refused": true
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://[::1]/api/search"
+      },
+      "refused": true
+    },
+    {
+      "action": {
+        "method": "POST",
+        "url": "https://evilbank.example/api/search"
+      },
+      "refused": true
+    }
+  ]
+}

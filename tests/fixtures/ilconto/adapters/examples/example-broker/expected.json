@@ -1,0 +1,482 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "accounts": 4,
+      "grants": 4,
+      "transactions": 3,
+      "investments": 11,
+      "balances": 3
+    }
+  },
+  "outputs": {
+    "accounts": [
+      {
+        "account_id": "tfsa-5150",
+        "institution_name": "Example Broker",
+        "source": "example.example-broker",
+        "name": "Tax-Free Savings",
+        "currency": "CAD",
+        "kind": "investment"
+      },
+      {
+        "account_id": "rrsp-6160",
+        "institution_name": "Example Broker",
+        "source": "example.example-broker",
+        "name": "Retirement Savings",
+        "currency": "USD",
+        "kind": "investment"
+      },
+      {
+        "account_id": "loan-7170",
+        "institution_name": "Example Broker",
+        "source": "example.example-broker",
+        "name": "Margin Loan",
+        "currency": "CAD",
+        "kind": "loan"
+      },
+      {
+        "account_id": "esop-8180",
+        "institution_name": "Example Broker",
+        "source": "example.example-broker",
+        "name": "Sylvan Share Plan",
+        "currency": "USD",
+        "kind": "investment"
+      }
+    ],
+    "grants": [
+      {
+        "grant_id": "SYLV-G-2025-0042",
+        "tranche_id": "SYLV-G-2025-0042-T1",
+        "account_id": "esop-8180",
+        "institution_name": "Example Broker",
+        "plan_type": "rsu",
+        "symbol": "SYLVU",
+        "isin": "ZZ000SYLV041",
+        "security_name": "Sylvan Utilities",
+        "grant_date": "2025-09-01",
+        "grant_fmv": "41.6000",
+        "vest_date": "2026-03-01",
+        "units": "40",
+        "vested_units": "40",
+        "status": "released",
+        "currency": "USD"
+      },
+      {
+        "grant_id": "SYLV-G-2025-0042",
+        "tranche_id": "SYLV-G-2025-0042-T2",
+        "account_id": "esop-8180",
+        "institution_name": "Example Broker",
+        "plan_type": "rsu",
+        "symbol": "SYLVU",
+        "isin": "ZZ000SYLV041",
+        "security_name": "Sylvan Utilities",
+        "grant_date": "2025-09-01",
+        "grant_fmv": "41.6000",
+        "vest_date": "2026-09-01",
+        "units": "40",
+        "vested_units": "40",
+        "status": "released",
+        "currency": "USD"
+      },
+      {
+        "grant_id": "SYLV-G-2025-0042",
+        "tranche_id": "SYLV-G-2025-0042-T3",
+        "account_id": "esop-8180",
+        "institution_name": "Example Broker",
+        "plan_type": "rsu",
+        "symbol": "SYLVU",
+        "isin": "ZZ000SYLV041",
+        "security_name": "Sylvan Utilities",
+        "grant_date": "2025-09-01",
+        "grant_fmv": "41.6000",
+        "vest_date": "2027-03-01",
+        "units": "40",
+        "vested_units": null,
+        "status": "unvested",
+        "currency": "USD"
+      },
+      {
+        "grant_id": "SYLV-G-2025-0042",
+        "tranche_id": "SYLV-G-2025-0042-T4",
+        "account_id": "esop-8180",
+        "institution_name": "Example Broker",
+        "plan_type": "rsu",
+        "symbol": "SYLVU",
+        "isin": "ZZ000SYLV041",
+        "security_name": "Sylvan Utilities",
+        "grant_date": "2025-09-01",
+        "grant_fmv": "41.6000",
+        "vest_date": "2027-09-01",
+        "units": "40",
+        "vested_units": null,
+        "status": "unvested",
+        "currency": "USD"
+      }
+    ],
+    "transactions": [
+      {
+        "canonical_id": "tfsa-e-308",
+        "date": "2026-10-15",
+        "account_id": "tfsa-5150",
+        "activity_type": "contribution",
+        "amount": "2000.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Contribution from chequing",
+        "institution_name": "Example Broker",
+        "source": "example.example-broker"
+      },
+      {
+        "canonical_id": "tfsa-e-301",
+        "date": "2026-09-01",
+        "account_id": "tfsa-5150",
+        "activity_type": "contribution",
+        "amount": "3000.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Opening contribution",
+        "institution_name": "Example Broker",
+        "source": "example.example-broker"
+      },
+      {
+        "canonical_id": "rrsp-e-401",
+        "date": "2026-10-20",
+        "account_id": "rrsp-6160",
+        "activity_type": "contribution",
+        "amount": "500.00",
+        "currency": "USD",
+        "status": "posted",
+        "description": "Contribution received",
+        "institution_name": "Example Broker",
+        "source": "example.example-broker"
+      }
+    ],
+    "investments": [
+      {
+        "canonical_id": "tfsa-e-311",
+        "date": "2026-11-10",
+        "account_id": "tfsa-5150",
+        "activity_type": "dividend",
+        "amount": "18.42",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Example Equity ETF distribution",
+        "institution_name": "Example Broker",
+        "source": "example.example-broker",
+        "investment": {
+          "kind": "dividend",
+          "security": {
+            "symbol": "EXQE",
+            "name": "Example Equity ETF"
+          },
+          "quantity": null,
+          "price": null,
+          "fee": null,
+          "withholding": null
+        }
+      },
+      {
+        "canonical_id": "tfsa-e-310",
+        "date": "2026-11-03",
+        "account_id": "tfsa-5150",
+        "activity_type": "bought",
+        "amount": "-541.45",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Bought Example Bond Fund",
+        "institution_name": "Example Broker",
+        "source": "example.example-broker",
+        "investment": {
+          "kind": "buy",
+          "security": {
+            "symbol": "EXBF",
+            "name": "Example Bond Fund"
+          },
+          "quantity": "25",
+          "price": "21.4600",
+          "fee": "4.95",
+          "withholding": null
+        }
+      },
+      {
+        "canonical_id": "tfsa-e-309",
+        "date": "2026-10-28",
+        "account_id": "tfsa-5150",
+        "activity_type": "sold",
+        "amount": "467.55",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Sold Maplewood Robotics",
+        "institution_name": "Example Broker",
+        "source": "example.example-broker",
+        "investment": {
+          "kind": "sell",
+          "security": {
+            "symbol": "MAPLR",
+            "name": "Maplewood Robotics"
+          },
+          "quantity": "10",
+          "price": "47.2500",
+          "fee": "4.95",
+          "withholding": null
+        }
+      },
+      {
+        "canonical_id": "tfsa-e-307",
+        "date": "2026-09-30",
+        "account_id": "tfsa-5150",
+        "activity_type": "interest",
+        "amount": "1.37",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Interest on cash",
+        "institution_name": "Example Broker",
+        "source": "example.example-broker",
+        "investment": {
+          "kind": "interest",
+          "security": null,
+          "quantity": null,
+          "price": null,
+          "fee": null,
+          "withholding": null
+        }
+      },
+      {
+        "canonical_id": "tfsa-e-306",
+        "date": "2026-09-22",
+        "account_id": "tfsa-5150",
+        "activity_type": "split",
+        "amount": "0",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Maplewood Robotics 2-for-1 split",
+        "institution_name": "Example Broker",
+        "source": "example.example-broker",
+        "investment": {
+          "kind": "split",
+          "security": {
+            "symbol": "MAPLR",
+            "name": "Maplewood Robotics"
+          },
+          "quantity": null,
+          "price": null,
+          "fee": null,
+          "withholding": null,
+          "split": {
+            "new_units": "2",
+            "old_units": "1"
+          }
+        }
+      },
+      {
+        "canonical_id": "tfsa-e-304",
+        "date": "2026-09-15",
+        "account_id": "tfsa-5150",
+        "activity_type": "bought",
+        "amount": "-455.45",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Bought Maplewood Robotics",
+        "institution_name": "Example Broker",
+        "source": "example.example-broker",
+        "investment": {
+          "kind": "buy",
+          "security": {
+            "symbol": "MAPLR",
+            "name": "Maplewood Robotics"
+          },
+          "quantity": "5",
+          "price": "90.1000",
+          "fee": "4.95",
+          "withholding": null
+        }
+      },
+      {
+        "canonical_id": "tfsa-e-303",
+        "date": "2026-09-10",
+        "account_id": "tfsa-5150",
+        "activity_type": "bought",
+        "amount": "-1310.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Bought Example Equity ETF",
+        "institution_name": "Example Broker",
+        "source": "example.example-broker",
+        "investment": {
+          "kind": "buy",
+          "security": {
+            "symbol": "EXQE",
+            "name": "Example Equity ETF"
+          },
+          "quantity": "40",
+          "price": "32.7500",
+          "fee": null,
+          "withholding": null
+        }
+      },
+      {
+        "canonical_id": "tfsa-e-302",
+        "date": "2026-09-02",
+        "account_id": "tfsa-5150",
+        "activity_type": "fee",
+        "amount": "-25.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Account administration fee",
+        "institution_name": "Example Broker",
+        "source": "example.example-broker",
+        "investment": {
+          "kind": "fee",
+          "security": null,
+          "quantity": null,
+          "price": null,
+          "fee": null,
+          "withholding": null
+        }
+      },
+      {
+        "canonical_id": "rrsp-e-404",
+        "date": "2026-11-12",
+        "account_id": "rrsp-6160",
+        "activity_type": "dividend",
+        "amount": "7.65",
+        "currency": "USD",
+        "status": "posted",
+        "description": "Sylvan Utilities dividend",
+        "institution_name": "Example Broker",
+        "source": "example.example-broker",
+        "investment": {
+          "kind": "dividend",
+          "security": {
+            "symbol": "SYLVU",
+            "name": "Sylvan Utilities"
+          },
+          "quantity": null,
+          "price": null,
+          "fee": null,
+          "withholding": "1.35"
+        }
+      },
+      {
+        "canonical_id": "rrsp-e-403",
+        "date": "2026-10-21",
+        "account_id": "rrsp-6160",
+        "activity_type": "bought",
+        "amount": "-458.20",
+        "currency": "USD",
+        "status": "posted",
+        "description": "Bought Quartzline Mining",
+        "institution_name": "Example Broker",
+        "source": "example.example-broker",
+        "investment": {
+          "kind": "buy",
+          "security": {
+            "symbol": "QRTZX",
+            "name": "Quartzline Mining"
+          },
+          "quantity": "12",
+          "price": "38.1000",
+          "fee": "1.00",
+          "withholding": null
+        }
+      },
+      {
+        "canonical_id": "rrsp-e-402",
+        "date": "2026-10-20",
+        "account_id": "rrsp-6160",
+        "activity_type": "transfer in",
+        "amount": "1245.60",
+        "currency": "USD",
+        "status": "posted",
+        "description": "Transfer in from another broker",
+        "institution_name": "Example Broker",
+        "source": "example.example-broker",
+        "investment": {
+          "kind": "transfer_in",
+          "security": {
+            "symbol": "SYLVU",
+            "name": "Sylvan Utilities"
+          },
+          "quantity": "30",
+          "price": null,
+          "fee": null,
+          "withholding": null
+        }
+      }
+    ],
+    "balances": [
+      {
+        "institution_name": "Example Broker",
+        "account_id": "tfsa-5150",
+        "source": "example.example-broker",
+        "date": "2026-11-15",
+        "amount": "3155.44",
+        "currency": "CAD",
+        "positions": [
+          {
+            "security": {
+              "symbol": "EXQE",
+              "isin": "ZZ000EXQE014",
+              "name": "Example Equity ETF"
+            },
+            "quantity": "40",
+            "price": "33.1200",
+            "value": "1324.80"
+          },
+          {
+            "security": {
+              "symbol": "EXBF",
+              "isin": "ZZ000EXBF021",
+              "name": "Example Bond Fund"
+            },
+            "quantity": "25",
+            "price": "21.5100",
+            "value": "537.75"
+          }
+        ]
+      },
+      {
+        "institution_name": "Example Broker",
+        "account_id": "rrsp-6160",
+        "source": "example.example-broker",
+        "date": "2026-11-15",
+        "amount": "49.45",
+        "currency": "USD",
+        "positions": [
+          {
+            "security": {
+              "symbol": "SYLVU",
+              "isin": "ZZ000SYLV041",
+              "name": "Sylvan Utilities"
+            },
+            "quantity": "30",
+            "price": "41.6000",
+            "value": "1248.00"
+          },
+          {
+            "security": {
+              "symbol": "QRTZX",
+              "isin": "ZZ000QRTZ050",
+              "name": "Quartzline Mining"
+            },
+            "quantity": "12",
+            "price": "39.0500",
+            "value": "468.60"
+          }
+        ]
+      },
+      {
+        "institution_name": "Example Broker",
+        "account_id": "loan-7170",
+        "source": "example.example-broker",
+        "date": "2026-11-15",
+        "amount": "-1200.00",
+        "currency": "CAD"
+      }
+    ]
+  },
+  "files": []
+}

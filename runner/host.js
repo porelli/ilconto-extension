@@ -1,0 +1,122 @@
+// Il Conto extension: the runtime's Host over messages to the background
+// (ADR-1002), for the realm page (bundled adapters and recipes) and the
+// user-script world (community adapters).
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// Everything that leaves the adapter (requests, page code, storage reads,
+// captured headers, outputs, files, progress, logs, the run's end) is a
+// message `{id, op, ...}` the background takes, checks again and answers
+// `{id, ok, value}` (or `{id, ok: false, error}`): the same operations as
+// Il Conto's bridge for its remote browser (adapters/bridge, ADR-0989). Bytes
+// travel as base64, so the messages are plain JSON in both browsers.
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.IlContoHost = api;
+})(globalThis, () => {
+  'use strict';
+
+  // Taken now, before any adapter code runs in this realm.
+  const { atob, btoa } = globalThis;
+  const CHUNK = 0x8000;
+
+  /** `bytes` as base64, in chunks (`String.fromCharCode` takes so many). */
+  function toBase64(bytes) {
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+    }
+    return btoa(binary);
+  }
+
+  function fromBase64(text) {
+    return Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+  }
+
+  function request(asked) {
+    return {
+      method: asked.method,
+      url: asked.url,
+      headers: asked.headers,
+      body: asked.body === undefined ? null : toBase64(asked.body),
+    };
+  }
+
+  /** A failure the background answered: its code and what it says. */
+  class RunnerRefused extends Error {
+    constructor(code, message) {
+      super(message);
+      this.name = 'RunnerRefused';
+      this.code = code;
+    }
+  }
+
+  /**
+   * The Host over `post` (sends one message to the background). Answers go
+   * to `answer(message)`; `done(result)` tells the run's end.
+   */
+  function createHost(post) {
+    const pending = new Map();
+    let last = 0;
+
+    const ask = (op, fields) => {
+      last += 1;
+      const id = last;
+      return new Promise((resolve, reject) => {
+        pending.set(id, { resolve, reject });
+        post({ ...fields, id, op });
+      });
+    };
+    const tell = (op, fields) => post({ ...fields, id: 0, op });
+
+    const host = {
+      network: {
+        async fetch(asked) {
+          const answer = await ask('fetch', { request: request(asked) });
+          return { status: answer.status, url: answer.url, headers: answer.headers, body: fromBase64(answer.body) };
+        },
+        captured: (name, hosts) => ask('captured', { name, hosts: [...hosts] }),
+        async download(asked) {
+          const answer = await ask('download', { request: request(asked) });
+          return { name: answer.name, mediaType: answer.media_type, bytes: fromBase64(answer.bytes) };
+        },
+      },
+      page: {
+        run: (source, args) => ask('page', { source, args }),
+      },
+      storage: {
+        get: (key) => ask('storage', { key }),
+      },
+      sink: {
+        async output(kind, items) {
+          await ask('output', { kind, items });
+        },
+        async file(file) {
+          const { bytes, ...rest } = file;
+          await ask('file', { file: { ...rest, bytes: toBase64(bytes) } });
+        },
+        progress: (progress) => tell('progress', { progress }),
+        log: (line) => tell('log', { line }),
+      },
+    };
+
+    return {
+      host,
+      done: (result) => tell('done', { result }),
+      answer(message) {
+        const asked = pending.get(message.id);
+        if (asked === undefined) return;
+        pending.delete(message.id);
+        if (message.ok) asked.resolve(message.value);
+        else asked.reject(new RunnerRefused(message.error.code, message.error.message));
+      },
+    };
+  }
+
+  /** A run that ended before the adapter could start. */
+  function failedRun(reason) {
+    return { outcome: 'failed', reason, accounts: [], refusals: [], counts: {} };
+  }
+
+  return { toBase64, fromBase64, createHost, failedRun, RunnerRefused };
+});

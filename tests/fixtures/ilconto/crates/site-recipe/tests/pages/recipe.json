@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "domains": ["bank.example", "*.bank.example"],
+  "signed_in": { "at": "header .signed-in", "text": "Signed in" },
+  "accounts": {
+    "list": {
+      "steps": [
+        {
+          "request": { "navigate": { "url": "https://bank.example/accounts" } },
+          "expect": {
+            "exists": ["table#accounts"],
+            "headers": { "cells": "table#accounts thead th", "names": ["Account", "Type", "Balance", "Currency"] }
+          }
+        }
+      ],
+      "rows": "table#accounts tbody tr.account",
+      "id": { "at": "", "attr": "data-id" },
+      "name": { "at": "td.name" },
+      "currency": { "at": "td.currency" },
+      "kind": {
+        "at": { "at": "td.type" },
+        "map": [
+          { "text": "credit card", "kind": "credit-card" },
+          { "text": "chequing", "kind": "chequing" },
+          { "text": "savings", "kind": "savings" },
+          { "text": "investment", "kind": "investment" }
+        ],
+        "skip": ["line of credit"]
+      },
+      "balance": { "at": "td.balance" }
+    }
+  },
+  "kinds": {
+    "chequing": {
+      "steps": [
+        {
+          "request": { "navigate": { "url": "https://bank.example/accounts/{account}/activity" } },
+          "expect": {
+            "exists": ["table.activity"],
+            "headers": { "cells": "table.activity thead th", "names": ["Date", "Description", "Withdrawals", "Deposits", "Balance"] },
+            "empty": [{ "at": "p.no-transactions", "text": "No transactions" }]
+          },
+          "paging": { "by": { "next": { "link": { "at": "a.next", "attr": "href" } } }, "max_pages": 12 }
+        }
+      ],
+      "rows": "table.activity tbody tr",
+      "fields": {
+        "date": { "at": "td:nth-child(1)" },
+        "date_format": { "pattern": "%b %d, %Y" },
+        "amount": { "columns": { "debit": { "at": "td:nth-child(3)" }, "credit": { "at": "td:nth-child(4)" } } },
+        "description": { "at": "td:nth-child(2)" }
+      }
+    },
+    "credit-card": {
+      "steps": [
+        {
+          "request": {
+            "fetch": {
+              "method": "GET",
+              "url": "https://api.bank.example/v1/cards/{account}/transactions?cursor={cursor}",
+              "headers": [{ "name": "Accept", "value": "application/json" }]
+            }
+          },
+          "expect": { "exists": ["$.transactions"], "empty": [{ "at": "$.transactions", "text": "[]" }, { "at": "$.next_cursor", "text": "null" }] },
+          "paging": { "by": { "cursor": { "cursor": { "at": "$.next_cursor" } } }, "max_pages": 10 }
+        }
+      ],
+      "rows": "$.transactions[*]",
+      "fields": {
+        "date": { "at": "$.date" },
+        "date_format": "iso",
+        "amount": { "value": { "at": "$.amount" } },
+        "amount_format": { "invert": true },
+        "description": { "at": "$.description" },
+        "currency": { "at": "$.currency" },
+        "payee": { "at": "$.merchant" },
+        "bank_id": { "at": "$.id" },
+        "status": { "at": { "at": "$.status" }, "pending": ["pending"] }
+      },
+      "balance": { "step": 0, "at": { "at": "$.balance.current" }, "format": { "invert": true } }
+    },
+    "savings": {
+      "steps": [
+        {
+          "request": {
+            "fetch": {
+              "method": "POST",
+              "url": "https://api.bank.example/graphql",
+              "body": {
+                "graphql": {
+                  "query": "query Activity($account: ID!, $from: Date!, $to: Date!) { account(id: $account) { transactions(from: $from, to: $to) { id postedAt memo value direction } } }",
+                  "variables": { "account": "{account}", "from": "{from}", "to": "{to}" }
+                }
+              }
+            }
+          },
+          "expect": { "exists": ["$.data.account.transactions"], "empty": [{ "at": "$.data.account.transactions", "text": "[]" }] },
+          "paging": { "by": { "window": { "days": 31 } }, "max_pages": 6 }
+        }
+      ],
+      "rows": "$.data.account.transactions[*]",
+      "fields": {
+        "date": { "at": "$.postedAt" },
+        "date_format": "iso",
+        "amount": { "sign": { "value": { "at": "$.value" }, "sign": { "at": "$.direction" }, "negative": ["DEBIT"], "positive": ["CREDIT"] } },
+        "description": { "at": "$.memo" },
+        "bank_id": { "at": "$.id" }
+      }
+    }
+  },
+  "safe_actions": [{ "method": "POST", "url": "https://api.bank.example/graphql", "graphql": true }]
+}

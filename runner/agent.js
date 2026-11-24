@@ -1,0 +1,168 @@
+// Il Conto extension: the run's agent in the bank's tab (ADR-1002).
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// Injected into the tab's top frame (the content scripts' isolated world)
+// when a run starts. It does, for the background only, what needs the page:
+// requests with the page's own session (Firefox: `content.fetch`, as the page
+// sends them), downloads, reads of the page's storage, and page code through
+// the main-world bridge (runner/page-world.js). The background has checked
+// each request before it comes here; the network guard underneath checks
+// them again. It holds nothing the adapter reads.
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else if (!root.__ilcontoAgent) root.__ilcontoAgent = api.install(root);
+})(globalThis, () => {
+  'use strict';
+
+  const CHUNK = 0x8000;
+  const PAGE_MS = 60_000;
+
+  /** The agent in `root` (a content script's global). */
+  function install(root) {
+    const api = root.browser || root.chrome;
+    const { atob, btoa } = root;
+    // As the page itself sends it: Firefox's content scripts fetch as the
+    // extension unless they use the page's own `fetch`.
+    const send = root.content && typeof root.content.fetch === 'function'
+      ? root.content.fetch.bind(root.content)
+      : root.fetch.bind(root);
+    const decoder = new root.TextDecoder();
+    // The page's window: Firefox's content scripts have a global of their own.
+    const win = root.window || root;
+    let run = null;
+
+    const toBase64 = (bytes) => {
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += CHUNK) binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+      return btoa(binary);
+    };
+    const body = (text) => (text === null ? undefined : decoder.decode(Uint8Array.from(atob(text), (c) => c.charCodeAt(0))));
+
+    // Firefox's page fetch takes the page's own objects: a copy of the init there.
+    const own = typeof root.cloneInto === 'function' ? (value) => root.cloneInto(value, root.window) : (value) => value;
+
+    async function fetchAs(request) {
+      const init = { method: request.method, headers: request.headers, credentials: 'include', redirect: 'follow' };
+      const text = body(request.body);
+      if (text !== undefined) init.body = text;
+      const response = await send(request.url, own(init));
+      const headers = {};
+      response.headers.forEach((value, name) => {
+        headers[name.toLowerCase()] = value;
+      });
+      // A copy in this world: Firefox's page buffer can't be sliced from here.
+      const view = new Uint8Array(await response.arrayBuffer());
+      const bytes = new Uint8Array(view.length);
+      bytes.set(view);
+      return { status: response.status, url: response.url, headers, bytes };
+    }
+
+    function fileName(url, disposition) {
+      const named = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition || '');
+      if (named) return decodeURIComponent(named[1]);
+      return new URL(url).pathname.split('/').pop() || 'download';
+    }
+
+    function storage(key) {
+      for (const area of ['localStorage', 'sessionStorage']) {
+        try {
+          const value = root[area].getItem(key);
+          if (value !== null) return value;
+        } catch {
+          // A storage the page's settings close: as if empty.
+        }
+      }
+      return null;
+    }
+
+    /** Injects the page-world bridge (and the adapter's page functions first). */
+    function bridge(files, nonce) {
+      const doc = root.document;
+      return new Promise((resolve, reject) => {
+        const timer = root.setTimeout(() => reject(new Error("the page's bridge didn't start")), 10_000);
+        const ready = (event) => {
+          if (event.source !== win || !event.data || event.data.type !== 'ilconto-page-ready' || event.data.nonce !== nonce) return;
+          win.removeEventListener('message', ready);
+          root.clearTimeout(timer);
+          resolve();
+        };
+        win.addEventListener('message', ready);
+        for (const file of [...files, 'runner/page-world.js']) {
+          const script = doc.createElement('script');
+          script.src = api.runtime.getURL(file);
+          script.dataset.nonce = nonce;
+          script.async = false;
+          script.onload = () => script.remove();
+          (doc.head || doc.documentElement).appendChild(script);
+        }
+      });
+    }
+
+    function pageRun(source, args) {
+      const nonce = run.nonce;
+      run.calls += 1;
+      const id = run.calls;
+      return new Promise((resolve, reject) => {
+        const timer = root.setTimeout(() => {
+          win.removeEventListener('message', answered);
+          reject(new Error("the page's code didn't answer"));
+        }, PAGE_MS);
+        const answered = (event) => {
+          const m = event.data;
+          if (event.source !== win || !m || m.type !== 'ilconto-page-done' || m.nonce !== nonce || m.id !== id) return;
+          win.removeEventListener('message', answered);
+          root.clearTimeout(timer);
+          if (m.ok) resolve(m.value);
+          else reject(new Error(m.error));
+        };
+        win.addEventListener('message', answered);
+        win.postMessage(own({ type: 'ilconto-page-run', nonce, id, source, args }), win.location.origin);
+      });
+    }
+
+    const ops = {
+      async hello(message) {
+        run = { id: message.run, nonce: message.nonce, calls: 0 };
+        if (message.page) await bridge(message.page, message.nonce);
+        return { origin: win.location.origin };
+      },
+      async fetch(message) {
+        const got = await fetchAs(message.request);
+        return { status: got.status, url: got.url, headers: got.headers, body: toBase64(got.bytes) };
+      },
+      async download(message) {
+        const got = await fetchAs(message.request);
+        if (got.status !== 200) throw new Error(`the download answered ${got.status}`);
+        const type = (got.headers['content-type'] || 'application/octet-stream').split(';')[0].trim();
+        return { name: fileName(got.url, got.headers['content-disposition']), media_type: type, bytes: toBase64(got.bytes) };
+      },
+      storage: async (message) => storage(message.key),
+      page: (message) => pageRun(message.source, message.args),
+      async end() {
+        if (run) win.postMessage(own({ type: 'ilconto-page-end', nonce: run.nonce }), win.location.origin);
+        run = null;
+        return null;
+      },
+    };
+
+    api.runtime.onMessage.addListener((message, sender, sendResponse) => {
+      // Only the background (no tab) of this extension, for this run.
+      if (!message || typeof message.ilcontoAgent !== 'string' || sender.id !== api.runtime.id || sender.tab) return undefined;
+      const op = ops[message.ilcontoAgent];
+      if (op === undefined) return undefined;
+      if (message.ilcontoAgent !== 'hello' && (run === null || message.run !== run.id)) {
+        sendResponse({ ok: false, error: { code: 'not_running', message: 'no run of this id in the tab' } });
+        return undefined;
+      }
+      op(message).then(
+        (value) => sendResponse({ ok: true, value }),
+        (error) => sendResponse({ ok: false, error: { code: 'page', message: String(error && error.message) } }),
+      );
+      return true;
+    });
+    return { ops, fileName, storage };
+  }
+
+  return { install };
+});

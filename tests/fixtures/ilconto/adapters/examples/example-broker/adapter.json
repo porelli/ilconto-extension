@@ -1,0 +1,22 @@
+{
+  "manifest_version": 1,
+  "id": "example.example-broker",
+  "name": "Example Broker",
+  "version": "1.0.0",
+  "license": "MIT OR Apache-2.0",
+  "maintainer": {
+    "name": "Il Conto contributors"
+  },
+  "institutions": [
+    {
+      "name": "Example Broker",
+      "domain": "broker.example"
+    }
+  ],
+  "countries": ["CA"],
+  "hosts": ["broker.example"],
+  "outputs": ["accounts", "transactions", "investments", "balances", "grants"],
+  "capabilities": {
+    "page_script": true
+  }
+}

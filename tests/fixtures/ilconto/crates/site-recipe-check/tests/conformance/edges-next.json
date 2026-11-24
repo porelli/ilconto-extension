@@ -1,0 +1,121 @@
+{
+  "changed": {
+    "activity.off-domain.html": {
+      "site_changed": {
+        "check": "paging",
+        "step": "chequing.0"
+      }
+    }
+  },
+  "run": {
+    "read": {
+      "accounts": [
+        {
+          "currency": "CAD",
+          "id": null,
+          "kind": "chequing",
+          "name": null,
+          "read": true
+        }
+      ],
+      "balances": [],
+      "transactions": [
+        {
+          "account": null,
+          "amount": "-23.10",
+          "currency": "CAD",
+          "date": "2026-02-03",
+          "description": "GROCER MARKET",
+          "payee": "MARKET",
+          "posted_date": "2026-02-04"
+        },
+        {
+          "account": null,
+          "amount": "1500.00",
+          "currency": "CAD",
+          "date": "2026-02-02",
+          "description": "PAYROLL ACME",
+          "payee": "ACME"
+        },
+        {
+          "account": null,
+          "amount": "-23.10",
+          "currency": "CAD",
+          "date": "2026-02-02",
+          "description": "GROCER MARKET",
+          "payee": "MARKET"
+        },
+        {
+          "account": null,
+          "amount": "-40.00",
+          "currency": "CAD",
+          "date": "2026-01-28",
+          "description": "FUEL STATION",
+          "payee": "STATION",
+          "posted_date": "2026-01-29"
+        }
+      ]
+    },
+    "records": {
+      "balances": [],
+      "records": [
+        {
+          "account_id": "",
+          "activity_type": "transaction",
+          "amount": "-23.10",
+          "canonical_id": "fp:6a1dfcb9a6313a47649569c98bbd6e39:1",
+          "currency": "CAD",
+          "date": "2026-02-03",
+          "description": "GROCER MARKET",
+          "e_transfer_name": "MARKET",
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "",
+          "activity_type": "transaction",
+          "amount": "1500.00",
+          "canonical_id": "fp:eb48264b85af71ee4fddc6bdd6a10475:1",
+          "currency": "CAD",
+          "date": "2026-02-02",
+          "description": "PAYROLL ACME",
+          "e_transfer_name": "ACME",
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "",
+          "activity_type": "transaction",
+          "amount": "-23.10",
+          "canonical_id": "fp:80652e952bef2f10511ba183a42c47eb:1",
+          "currency": "CAD",
+          "date": "2026-02-02",
+          "description": "GROCER MARKET",
+          "e_transfer_name": "MARKET",
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "",
+          "activity_type": "transaction",
+          "amount": "-40.00",
+          "canonical_id": "fp:4c8c1b8bbcc9601fa850a918fa4d22f4:1",
+          "currency": "CAD",
+          "date": "2026-01-28",
+          "description": "FUEL STATION",
+          "e_transfer_name": "STATION",
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        }
+      ]
+    }
+  }
+}

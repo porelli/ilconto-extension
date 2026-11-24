@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The two browsers the extension's browser tests run in, behind one small
+// interface: Chromium (Playwright's build, loading the unpacked Chrome build)
+// and Firefox (the system's, over WebDriver BiDi, with the Firefox build
+// installed as a temporary add-on). Both go through the synthetic sites'
+// proxy (tests/browser/sites.mjs) and accept its certificate, in UTC.
+//
+//   const browser = await launch('chromium' | 'firefox', { extension, proxyPort });
+//   const tab = await browser.open('https://bank.example/accounts');
+//   await browser.evaluate(tab, 'document.title');   // the page's own world
+//   await browser.send({ ilcontoTest: 'run', ... }); // the test driver
+//   await browser.close();
+
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const DRIVER = 'https://driver.example/';
+
+/** The driver's page script: `send(message)` to the extension, answered. */
+const SEND = `window.__send = (message) => new Promise((resolve) => {
+  const n = Math.random();
+  const answered = (event) => {
+    if (!event.data || event.data.fromExtension !== true || event.data.n !== n) return;
+    window.removeEventListener('message', answered);
+    resolve(event.data.answer);
+  };
+  window.addEventListener('message', answered);
+  window.postMessage({ toExtension: true, n, message }, window.location.origin);
+});`;
+
+async function chromium({ extension, proxyPort }) {
+  const { chromium: browserType } = await import('playwright-core');
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ilconto-ext-chromium-'));
+  const context = await browserType.launchPersistentContext(profile, {
+    channel: 'chromium',
+    headless: true,
+    timezoneId: 'UTC',
+    ignoreHTTPSErrors: true,
+    args: [
+      `--disable-extensions-except=${extension}`,
+      `--load-extension=${extension}`,
+      `--proxy-server=http://127.0.0.1:${proxyPort}`,
+      '--ignore-certificate-errors',
+    ],
+    env: { ...process.env, TZ: 'UTC' },
+  });
+  let [worker] = context.serviceWorkers();
+  if (!worker) worker = await context.waitForEvent('serviceworker');
+  const id = new URL(worker.url()).host;
+  const driver = await context.newPage();
+  await driver.goto(DRIVER);
+  await driver.evaluate(SEND);
+  return {
+    name: 'chromium',
+    id,
+    context,
+    async open(url) {
+      const page = await context.newPage();
+      await page.goto(url);
+      return page;
+    },
+    navigate: (page, url) => page.goto(url),
+    reload: (page) => page.reload(),
+    evaluate: (page, expression) => page.evaluate(expression),
+    closeTab: (page) => page.close(),
+    send: (message) => driver.evaluate((m) => window.__send(m), message),
+    async close() {
+      await context.close();
+      fs.rmSync(profile, { recursive: true, force: true });
+    },
+  };
+}
+
+/** A WebDriver BiDi session with Firefox (no driver binary: Firefox speaks BiDi itself). */
+async function firefox({ extension, proxyPort }) {
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ilconto-ext-firefox-'));
+  const prefs = {
+    'network.proxy.type': 1,
+    'network.proxy.ssl': '127.0.0.1',
+    'network.proxy.ssl_port': proxyPort,
+    'network.proxy.http': '127.0.0.1',
+    'network.proxy.http_port': proxyPort,
+    'network.proxy.no_proxies_on': '',
+    'network.proxy.allow_hijacking_localhost': true,
+    'browser.shell.checkDefaultBrowser': false,
+    'browser.startup.homepage_override.mstone': 'ignore',
+    'datareporting.policy.dataSubmissionEnabled': false,
+    'toolkit.telemetry.enabled': false,
+    'app.update.enabled': false,
+    'extensions.update.enabled': false,
+    'browser.safebrowsing.malware.enabled': false,
+    'browser.safebrowsing.phishing.enabled': false,
+    'network.captive-portal-service.enabled': false,
+    'network.connectivity-service.enabled': false,
+    'browser.newtabpage.enabled': false,
+  };
+  fs.writeFileSync(path.join(profile, 'user.js'), Object.entries(prefs).map(([k, v]) => `user_pref(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join('\n'));
+  const proc = spawn(process.env.FIREFOX || 'firefox', ['--headless', '--no-remote', '--profile', profile, '--remote-debugging-port', '0'], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, TZ: 'UTC', MOZ_CRASHREPORTER_DISABLE: '1' },
+  });
+  const endpoint = await new Promise((resolve, reject) => {
+    let seen = '';
+    const on = (chunk) => {
+      seen += chunk;
+      const found = /WebDriver BiDi listening on (ws:\/\/\S+)/.exec(seen);
+      if (found) resolve(found[1]);
+    };
+    proc.stdout.on('data', on);
+    proc.stderr.on('data', on);
+    proc.on('exit', (code) => reject(new Error(`firefox exited (${code}): ${seen.slice(-2000)}`)));
+  });
+  const socket = new WebSocket(`${endpoint}/session`);
+  await new Promise((resolve, reject) => {
+    socket.onopen = resolve;
+    socket.onerror = reject;
+  });
+  let n = 0;
+  const waiting = new Map();
+  socket.onmessage = (event) => {
+    const m = JSON.parse(event.data);
+    const w = m.id && waiting.get(m.id);
+    if (!w) return;
+    waiting.delete(m.id);
+    if (m.type === 'error') w.reject(new Error(`${m.error}: ${m.message}`));
+    else w.resolve(m.result);
+  };
+  const bidi = (method, params = {}) => new Promise((resolve, reject) => {
+    n += 1;
+    waiting.set(n, { resolve, reject });
+    socket.send(JSON.stringify({ id: n, method, params }));
+  });
+  await bidi('session.new', { capabilities: { alwaysMatch: { acceptInsecureCerts: true } } });
+  await bidi('webExtension.install', { extensionData: { type: 'path', path: extension } });
+  const evaluate = async (context, expression) => {
+    const r = await bidi('script.evaluate', { expression, target: { context }, awaitPromise: true, resultOwnership: 'none', serializationOptions: { maxObjectDepth: 64 } });
+    if (r.type === 'exception') throw new Error(r.exceptionDetails.text);
+    return deserialize(r.result);
+  };
+  const navigate = (context, url) => bidi('browsingContext.navigate', { context, url, wait: 'complete' });
+  const open = async (url) => {
+    const { context } = await bidi('browsingContext.create', { type: 'tab' });
+    await navigate(context, url);
+    return context;
+  };
+  const driver = await open(DRIVER);
+  await evaluate(driver, `${SEND}; 1`);
+  return {
+    name: 'firefox',
+    open,
+    navigate,
+    reload: (context) => bidi('browsingContext.reload', { context, wait: 'complete' }),
+    evaluate: (context, expression) => evaluate(context, typeof expression === 'function' ? `(${expression})()` : expression),
+    closeTab: (context) => bidi('browsingContext.close', { context }),
+    send: (message) => evaluate(driver, `window.__send(${JSON.stringify(message)}).then((a) => JSON.stringify(a))`).then((t) => JSON.parse(t)),
+    async close() {
+      try {
+        await bidi('browser.close');
+      } catch {
+        // Already gone.
+      }
+      socket.close();
+      proc.kill();
+      await new Promise((r) => (proc.exitCode !== null ? r() : proc.on('exit', r)));
+      fs.rmSync(profile, { recursive: true, force: true });
+    },
+  };
+}
+
+/** A BiDi remote value as plain JSON. */
+function deserialize(value) {
+  switch (value.type) {
+    case 'undefined':
+    case 'null':
+      return null;
+    case 'string':
+    case 'number':
+    case 'boolean':
+      return value.value;
+    case 'array':
+      return value.value.map(deserialize);
+    case 'object':
+      return Object.fromEntries(value.value.map(([k, v]) => [typeof k === 'string' ? k : deserialize(k), deserialize(v)]));
+    default:
+      return `[${value.type}]`;
+  }
+}
+
+export async function launch(name, options) {
+  return name === 'chromium' ? chromium(options) : firefox(options);
+}
+
+export const BROWSERS = (process.env.ILCONTO_BROWSERS || 'chromium,firefox').split(',').filter(Boolean);

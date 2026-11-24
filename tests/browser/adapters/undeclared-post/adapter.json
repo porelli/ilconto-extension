@@ -1,0 +1,12 @@
+{
+  "manifest_version": 1,
+  "id": "test.undeclared-post",
+  "name": "Test: an undeclared POST",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": { "name": "Il Conto contributors" },
+  "institutions": [{ "name": "Example Bank", "domain": "bank.example" }],
+  "hosts": ["bank.example"],
+  "outputs": ["accounts"],
+  "writes": [{ "method": "POST", "url": "https://bank.example/graphql", "graphql": true }]
+}

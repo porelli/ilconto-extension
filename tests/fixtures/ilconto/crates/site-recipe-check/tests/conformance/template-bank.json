@@ -1,0 +1,548 @@
+{
+  "changed": {
+    "accounts.link-gone.html": "same",
+    "accounts.renamed-class.html": {
+      "site_changed": {
+        "check": "empty",
+        "step": "accounts.0"
+      }
+    },
+    "accounts.renamed-kind.html": {
+      "site_changed": {
+        "check": "field:kind",
+        "step": "accounts.0"
+      }
+    },
+    "accounts.signed-out.html": {
+      "site_changed": {
+        "check": "exists:table.accounts",
+        "step": "accounts.0"
+      }
+    },
+    "activity-search.date-format.json": {
+      "site_changed": {
+        "check": "field:date",
+        "step": "savings.0"
+      }
+    },
+    "activity-search.path-gone.json": {
+      "site_changed": {
+        "check": "exists:$.rows",
+        "step": "savings.0"
+      }
+    },
+    "card-activity.renamed-class.html": "same",
+    "card-activity.swapped-columns.html": "same",
+    "card-statements.date-format.html": "same",
+    "card-statements.renamed-class.html": "same",
+    "card-transactions-1.date-format.json": {
+      "site_changed": {
+        "check": "field:date",
+        "step": "credit-card.0"
+      }
+    },
+    "card-transactions-1.path-gone.json": {
+      "site_changed": {
+        "check": "exists:$.transactions",
+        "step": "credit-card.0"
+      }
+    },
+    "card-transactions-2.date-format.json": {
+      "site_changed": {
+        "check": "field:date",
+        "step": "credit-card.0"
+      }
+    },
+    "card-transactions-2.paging-loop.json": "same",
+    "card-transactions-2.path-gone.json": {
+      "site_changed": {
+        "check": "exists:$.transactions",
+        "step": "credit-card.0"
+      }
+    },
+    "chequing-activity-1.date-format.html": {
+      "site_changed": {
+        "check": "field:date",
+        "step": "chequing.0"
+      }
+    },
+    "chequing-activity-1.empty-no-marker.html": {
+      "site_changed": {
+        "check": "empty",
+        "step": "chequing.0"
+      }
+    },
+    "chequing-activity-1.renamed-class.html": {
+      "site_changed": {
+        "check": "exists:table.activity",
+        "step": "chequing.0"
+      }
+    },
+    "chequing-activity-1.swapped-columns.html": {
+      "site_changed": {
+        "check": "headers",
+        "step": "chequing.0"
+      }
+    },
+    "chequing-activity-2.date-format.html": {
+      "site_changed": {
+        "check": "field:date",
+        "step": "chequing.0"
+      }
+    },
+    "chequing-activity-2.empty-no-marker.html": {
+      "site_changed": {
+        "check": "empty",
+        "step": "chequing.0"
+      }
+    },
+    "chequing-activity-2.paging-loop.html": "same",
+    "chequing-activity-2.renamed-class.html": {
+      "site_changed": {
+        "check": "exists:table.activity",
+        "step": "chequing.0"
+      }
+    },
+    "chequing-activity-2.swapped-columns.html": {
+      "site_changed": {
+        "check": "headers",
+        "step": "chequing.0"
+      }
+    },
+    "chequing-statements.date-format.html": "same",
+    "chequing-statements.link-gone.html": "same",
+    "chequing-statements.renamed-class.html": "same",
+    "savings-2026-09.date-format.json": "same",
+    "savings-2026-09.path-gone.json": "same",
+    "savings-2026-10.date-format.json": "same",
+    "savings-2026-10.path-gone.json": "same",
+    "savings-2026-11.date-format.json": "same",
+    "savings-2026-11.path-gone.json": "same",
+    "savings-activity.renamed-class.html": "same",
+    "savings-history.renamed-class.html": "same",
+    "savings-history.swapped-columns.html": "same",
+    "usd-activity.empty-no-marker.html": {
+      "site_changed": {
+        "check": "empty",
+        "step": "chequing.0"
+      }
+    },
+    "usd-activity.swapped-columns.html": "same"
+  },
+  "run": {
+    "read": {
+      "accounts": [
+        {
+          "currency": "CAD",
+          "id": "chq-1001",
+          "kind": "chequing",
+          "name": "Everyday Chequing",
+          "read": true
+        },
+        {
+          "currency": "CAD",
+          "id": "cc-2002",
+          "kind": "credit-card",
+          "name": "Example Rewards Card",
+          "read": true
+        },
+        {
+          "currency": "CAD",
+          "id": "sav-3003",
+          "kind": "savings",
+          "name": "High Interest Savings",
+          "read": true
+        },
+        {
+          "currency": "USD",
+          "id": "usd-4004",
+          "kind": "chequing",
+          "name": "US Dollar Account",
+          "read": true
+        }
+      ],
+      "balances": [
+        {
+          "account": "chq-1001",
+          "amount": "4843.17",
+          "currency": "CAD",
+          "date": "2026-11-16"
+        },
+        {
+          "account": "cc-2002",
+          "amount": "-612.40",
+          "currency": "CAD",
+          "date": "2026-11-16"
+        },
+        {
+          "account": "sav-3003",
+          "amount": "10250.88",
+          "currency": "CAD",
+          "date": "2026-11-16"
+        },
+        {
+          "account": "usd-4004",
+          "amount": "135.62",
+          "currency": "USD",
+          "date": "2026-11-16"
+        }
+      ],
+      "transactions": [
+        {
+          "account": "chq-1001",
+          "amount": "-84.27",
+          "bank_id": "chq-tx-5112",
+          "currency": "CAD",
+          "date": "2026-11-12",
+          "description": "Larkspur Grocers"
+        },
+        {
+          "account": "chq-1001",
+          "amount": "2316.45",
+          "bank_id": "chq-tx-5107",
+          "currency": "CAD",
+          "date": "2026-11-07",
+          "description": "Tamarack Payroll"
+        },
+        {
+          "account": "chq-1001",
+          "amount": "-112.06",
+          "bank_id": "chq-tx-5103",
+          "currency": "CAD",
+          "date": "2026-11-03",
+          "description": "Fernhollow Hydro"
+        },
+        {
+          "account": "chq-1001",
+          "amount": "-6.85",
+          "bank_id": "chq-tx-5028",
+          "currency": "CAD",
+          "date": "2026-10-28",
+          "description": "Cobblestone Cafe"
+        },
+        {
+          "account": "chq-1001",
+          "amount": "2316.45",
+          "bank_id": "chq-tx-5015",
+          "currency": "CAD",
+          "date": "2026-10-15",
+          "description": "Tamarack Payroll"
+        },
+        {
+          "account": "chq-1001",
+          "amount": "-1450.00",
+          "bank_id": "chq-tx-5002",
+          "currency": "CAD",
+          "date": "2026-10-02",
+          "description": "Juniper Rent Co"
+        },
+        {
+          "account": "cc-2002",
+          "amount": "-42.18",
+          "bank_id": "cc-tx-9001",
+          "currency": "CAD",
+          "date": "2026-11-09",
+          "description": "Mossbank Books",
+          "posted_date": "2026-11-10"
+        },
+        {
+          "account": "cc-2002",
+          "amount": "437.50",
+          "bank_id": "cc-tx-9002",
+          "currency": "CAD",
+          "date": "2026-11-04",
+          "description": "Payment - Thank you",
+          "posted_date": "2026-11-04"
+        },
+        {
+          "account": "cc-2002",
+          "amount": "-61.93",
+          "bank_id": "cc-tx-9003",
+          "currency": "CAD",
+          "date": "2026-10-21",
+          "description": "Driftwood Fuel",
+          "posted_date": "2026-10-22"
+        },
+        {
+          "account": "cc-2002",
+          "amount": "-18.40",
+          "bank_id": "cc-tx-9004",
+          "currency": "CAD",
+          "date": "2026-10-08",
+          "description": "Pinecone Pharmacy",
+          "posted_date": "2026-10-09"
+        },
+        {
+          "account": "sav-3003",
+          "amount": "21.36",
+          "bank_id": "sav-tx-7111",
+          "currency": "CAD",
+          "date": "2026-11-01",
+          "description": "Monthly interest"
+        },
+        {
+          "account": "sav-3003",
+          "amount": "362.75",
+          "bank_id": "sav-tx-7115",
+          "currency": "CAD",
+          "date": "2026-10-15",
+          "description": "Transfer from chequing"
+        },
+        {
+          "account": "sav-3003",
+          "amount": "20.94",
+          "bank_id": "sav-tx-7101",
+          "currency": "CAD",
+          "date": "2026-10-01",
+          "description": "Monthly interest"
+        },
+        {
+          "account": "sav-3003",
+          "amount": "20.11",
+          "bank_id": "sav-tx-7091",
+          "currency": "CAD",
+          "date": "2026-09-01",
+          "description": "Monthly interest"
+        }
+      ]
+    },
+    "records": {
+      "balances": [
+        {
+          "account_id": "chq-1001",
+          "amount": "4843.17",
+          "currency": "CAD",
+          "date": "2026-11-16",
+          "institution_name": "Example Bank",
+          "positions": [],
+          "source": "plugin_recipe_bank_example"
+        },
+        {
+          "account_id": "cc-2002",
+          "amount": "-612.40",
+          "currency": "CAD",
+          "date": "2026-11-16",
+          "institution_name": "Example Bank",
+          "positions": [],
+          "source": "plugin_recipe_bank_example"
+        },
+        {
+          "account_id": "sav-3003",
+          "amount": "10250.88",
+          "currency": "CAD",
+          "date": "2026-11-16",
+          "institution_name": "Example Bank",
+          "positions": [],
+          "source": "plugin_recipe_bank_example"
+        },
+        {
+          "account_id": "usd-4004",
+          "amount": "135.62",
+          "currency": "USD",
+          "date": "2026-11-16",
+          "institution_name": "Example Bank",
+          "positions": [],
+          "source": "plugin_recipe_bank_example"
+        }
+      ],
+      "records": [
+        {
+          "account_id": "chq-1001",
+          "activity_type": "transaction",
+          "amount": "-84.27",
+          "canonical_id": "chq-tx-5112",
+          "currency": "CAD",
+          "date": "2026-11-12",
+          "description": "Larkspur Grocers",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "chq-1001",
+          "activity_type": "transaction",
+          "amount": "2316.45",
+          "canonical_id": "chq-tx-5107",
+          "currency": "CAD",
+          "date": "2026-11-07",
+          "description": "Tamarack Payroll",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "chq-1001",
+          "activity_type": "transaction",
+          "amount": "-112.06",
+          "canonical_id": "chq-tx-5103",
+          "currency": "CAD",
+          "date": "2026-11-03",
+          "description": "Fernhollow Hydro",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "chq-1001",
+          "activity_type": "transaction",
+          "amount": "-6.85",
+          "canonical_id": "chq-tx-5028",
+          "currency": "CAD",
+          "date": "2026-10-28",
+          "description": "Cobblestone Cafe",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "chq-1001",
+          "activity_type": "transaction",
+          "amount": "2316.45",
+          "canonical_id": "chq-tx-5015",
+          "currency": "CAD",
+          "date": "2026-10-15",
+          "description": "Tamarack Payroll",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "chq-1001",
+          "activity_type": "transaction",
+          "amount": "-1450.00",
+          "canonical_id": "chq-tx-5002",
+          "currency": "CAD",
+          "date": "2026-10-02",
+          "description": "Juniper Rent Co",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "cc-2002",
+          "activity_type": "transaction",
+          "amount": "-42.18",
+          "canonical_id": "cc-tx-9001",
+          "currency": "CAD",
+          "date": "2026-11-09",
+          "description": "Mossbank Books",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "cc-2002",
+          "activity_type": "transaction",
+          "amount": "437.50",
+          "canonical_id": "cc-tx-9002",
+          "currency": "CAD",
+          "date": "2026-11-04",
+          "description": "Payment - Thank you",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "cc-2002",
+          "activity_type": "transaction",
+          "amount": "-61.93",
+          "canonical_id": "cc-tx-9003",
+          "currency": "CAD",
+          "date": "2026-10-21",
+          "description": "Driftwood Fuel",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "cc-2002",
+          "activity_type": "transaction",
+          "amount": "-18.40",
+          "canonical_id": "cc-tx-9004",
+          "currency": "CAD",
+          "date": "2026-10-08",
+          "description": "Pinecone Pharmacy",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "sav-3003",
+          "activity_type": "transaction",
+          "amount": "21.36",
+          "canonical_id": "sav-tx-7111",
+          "currency": "CAD",
+          "date": "2026-11-01",
+          "description": "Monthly interest",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "sav-3003",
+          "activity_type": "transaction",
+          "amount": "362.75",
+          "canonical_id": "sav-tx-7115",
+          "currency": "CAD",
+          "date": "2026-10-15",
+          "description": "Transfer from chequing",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "sav-3003",
+          "activity_type": "transaction",
+          "amount": "20.94",
+          "canonical_id": "sav-tx-7101",
+          "currency": "CAD",
+          "date": "2026-10-01",
+          "description": "Monthly interest",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "sav-3003",
+          "activity_type": "transaction",
+          "amount": "20.11",
+          "canonical_id": "sav-tx-7091",
+          "currency": "CAD",
+          "date": "2026-09-01",
+          "description": "Monthly interest",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        }
+      ]
+    }
+  }
+}

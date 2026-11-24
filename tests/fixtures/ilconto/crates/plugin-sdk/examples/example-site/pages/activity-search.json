@@ -1,0 +1,30 @@
+{
+  "account": "sav-3003",
+  "balance": "10250.88",
+  "rows": [
+    {
+      "ref": "sav-tx-7111",
+      "bookingDate": "2026-11-01",
+      "text": "Monthly interest",
+      "amount": "21.36"
+    },
+    {
+      "ref": "sav-tx-7115",
+      "bookingDate": "2026-10-15",
+      "text": "Transfer from chequing",
+      "amount": "362.75"
+    },
+    {
+      "ref": "sav-tx-7101",
+      "bookingDate": "2026-10-01",
+      "text": "Monthly interest",
+      "amount": "20.94"
+    },
+    {
+      "ref": "sav-tx-7091",
+      "bookingDate": "2026-09-01",
+      "text": "Monthly interest",
+      "amount": "20.11"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Example Bank | Example Rewards Card</title>
+<link rel="stylesheet" href="https://cdn.bank.example/site.css">
+<script src="https://fraudcheck.example/fp.js"></script>
+</head>
+<body>
+<header>
+<img src="https://cdn.bank.example/logo.svg" alt="Example Bank">
+<nav class="session"><span class="holder">Robin Quillfeather</span> <a href="/logout">Sign out</a></nav>
+</header>
+<main>
+<h1>Example Rewards Card</h1>
+<table class="txn-list" id="card-txns">
+<thead><tr><th>Date</th><th>Description</th><th>Amount</th></tr></thead>
+<tbody></tbody>
+</table>
+<script>
+fetch('/api/cards/cc-2002/transactions', { credentials: 'include' })
+  .then((response) => response.json())
+  .then((page) => {
+    const body = document.querySelector('#card-txns tbody');
+    for (const t of page.transactions) {
+      const row = body.insertRow();
+      for (const value of [t.postedDate, t.description, t.amount]) row.insertCell().textContent = value;
+    }
+  });
+</script>
+</main>
+</body>
+</html>

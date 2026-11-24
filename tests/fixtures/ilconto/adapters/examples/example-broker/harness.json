@@ -1,0 +1,4 @@
+{
+  "pages": "../../../crates/plugin-sdk/examples/example-site/broker/pages",
+  "page": { "url": "https://broker.example/portfolio" }
+}

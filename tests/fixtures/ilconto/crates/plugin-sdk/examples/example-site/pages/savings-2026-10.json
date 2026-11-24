@@ -1,0 +1,21 @@
+{
+  "data": {
+    "activity": {
+      "historyStart": "2026-09-01",
+      "items": [
+        {
+          "id": "sav-tx-7115",
+          "date": "2026-10-15",
+          "description": "Transfer from chequing",
+          "amount": "362.75"
+        },
+        {
+          "id": "sav-tx-7101",
+          "date": "2026-10-01",
+          "description": "Monthly interest",
+          "amount": "20.94"
+        }
+      ]
+    }
+  }
+}

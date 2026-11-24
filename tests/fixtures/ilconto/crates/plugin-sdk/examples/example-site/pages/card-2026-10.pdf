@@ -1,0 +1,55 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 997 >>
+stream
+BT /F1 12 Tf 50 800 Td (Example Bank) Tj ET
+BT /F1 10 Tf 50 784 Td (Example Rewards Card statement) Tj ET
+BT /F1 10 Tf 50 760 Td (Robin Quillfeather) Tj ET
+BT /F1 10 Tf 50 744 Td (Card 4520 \225\225\225\225 \225\225\225\225 7731) Tj ET
+BT /F1 10 Tf 50 728 Td (Statement period October 1, 2026 to October 31, 2026) Tj ET
+BT /F1 10 Tf 50 712 Td (Previous balance 927.39) Tj ET
+BT /F1 10 Tf 50 696 Td (Trans. date) Tj ET
+BT /F1 10 Tf 120 696 Td (Posted) Tj ET
+BT /F1 10 Tf 190 696 Td (Description) Tj ET
+BT /F1 10 Tf 400 696 Td (Amount) Tj ET
+BT /F1 10 Tf 50 680 Td (Oct 8) Tj ET
+BT /F1 10 Tf 120 680 Td (Oct 9) Tj ET
+BT /F1 10 Tf 190 680 Td (Pinecone Pharmacy) Tj ET
+BT /F1 10 Tf 400 680 Td (18.40) Tj ET
+BT /F1 10 Tf 50 664 Td (Oct 21) Tj ET
+BT /F1 10 Tf 120 664 Td (Oct 22) Tj ET
+BT /F1 10 Tf 190 664 Td (Driftwood Fuel) Tj ET
+BT /F1 10 Tf 400 664 Td (61.93) Tj ET
+BT /F1 10 Tf 50 648 Td (New balance 1,007.72) Tj ET
+BT /F1 8 Tf 50 60 Td (Example Bank, bank.example. A synthetic statement.) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Title (Example Bank statement) /Producer (Il Conto synthetic fixtures) >>
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000001288 00000 n 
+0000001385 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R /Info 6 0 R >>
+startxref
+1478
+%%EOF

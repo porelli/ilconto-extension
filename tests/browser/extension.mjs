@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// A test build of the extension (never a release one): both builds made by
+// scripts/build.sh with Il Conto's examples and the tests' own adapters
+// bundled, then given the test driver (tests/browser/driver), host access to
+// the synthetic *.example sites, and a fixed Firefox add-on id.
+
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+export const FIXTURES = path.join(ROOT, 'tests', 'fixtures', 'ilconto');
+export const EXAMPLES = ['example-bank', 'example-broker', 'example-store'].map((e) => path.join(FIXTURES, 'adapters', 'examples', e));
+export const TEST_ADAPTERS = path.join(ROOT, 'tests', 'browser', 'adapters');
+export const FIREFOX_ID = 'ilconto-extension-tests@ilconto.test';
+
+const DRIVER = { matches: ['https://driver.example/*'], js: ['tests-driver/content.js'], run_at: 'document_idle' };
+
+export function buildTestExtension() {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'ilconto-ext-e2e-'));
+  const own = fs.readdirSync(TEST_ADAPTERS).map((d) => path.join(TEST_ADAPTERS, d));
+  execFileSync('bash', [path.join(ROOT, 'scripts/build.sh')], {
+    env: { ...process.env, OUT: out, ILCONTO_EXTRA_ADAPTERS: [...EXAMPLES, ...own].join(':') },
+    stdio: 'ignore',
+  });
+  for (const target of ['chrome', 'firefox']) {
+    const dir = path.join(out, target);
+    fs.cpSync(path.join(ROOT, 'tests', 'browser', 'driver'), path.join(dir, 'tests-driver'), { recursive: true });
+    const file = path.join(dir, 'manifest.json');
+    const m = JSON.parse(fs.readFileSync(file, 'utf8'));
+    m.content_scripts.push(DRIVER);
+    if (target === 'chrome') {
+      m.host_permissions.push('https://*.example/*');
+      m.background.service_worker = 'tests-driver/sw.js';
+    } else {
+      m.permissions.push('https://*.example/*');
+      m.background.scripts.push('tests-driver/background.js');
+      m.browser_specific_settings = { gecko: { id: FIREFOX_ID } };
+    }
+    fs.writeFileSync(file, JSON.stringify(m, null, 2));
+  }
+  return { chrome: path.join(out, 'chrome'), firefox: path.join(out, 'firefox'), remove: () => fs.rmSync(out, { recursive: true, force: true }) };
+}

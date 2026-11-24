@@ -1,0 +1,29 @@
+{
+  "today": "2026-11-16",
+  "accounts": [
+    {"id": "tfsa-5150", "name": "Tax-Free Savings", "currency": "CAD", "kind": "investment", "read": true},
+    {"id": "rrsp-6160", "name": "Retirement Savings", "currency": "USD", "kind": "investment", "read": true},
+    {"id": "loan-7170", "name": "Margin Loan", "currency": "CAD", "kind": null, "read": false}
+  ],
+  "transactions": [
+    {"account": "tfsa-5150", "date": "2026-11-10", "amount": "18.42", "currency": "CAD", "description": "Example Equity ETF distribution", "bank_id": "tfsa-e-311", "investment": {"kind": "dividend", "security": {"symbol": "EXQE", "name": "Example Equity ETF"}}},
+    {"account": "tfsa-5150", "date": "2026-11-03", "amount": "-541.45", "currency": "CAD", "description": "Bought Example Bond Fund", "bank_id": "tfsa-e-310", "investment": {"kind": "buy", "security": {"symbol": "EXBF", "name": "Example Bond Fund"}, "quantity": "25", "price": "21.4600", "fee": "4.95"}},
+    {"account": "tfsa-5150", "date": "2026-10-28", "amount": "467.55", "currency": "CAD", "description": "Sold Maplewood Robotics", "bank_id": "tfsa-e-309", "investment": {"kind": "sell", "security": {"symbol": "MAPLR", "name": "Maplewood Robotics"}, "quantity": "10", "price": "47.2500", "fee": "4.95"}},
+    {"account": "tfsa-5150", "date": "2026-10-15", "amount": "2000.00", "currency": "CAD", "description": "Contribution from chequing", "bank_id": "tfsa-e-308"},
+    {"account": "tfsa-5150", "date": "2026-09-30", "amount": "1.37", "currency": "CAD", "description": "Interest on cash", "bank_id": "tfsa-e-307", "investment": {"kind": "interest"}},
+    {"account": "tfsa-5150", "date": "2026-09-22", "amount": "0", "currency": "CAD", "description": "Maplewood Robotics 2-for-1 split", "bank_id": "tfsa-e-306", "investment": {"kind": "split", "security": {"symbol": "MAPLR", "name": "Maplewood Robotics"}, "split": "2:1"}},
+    {"account": "tfsa-5150", "date": "2026-09-15", "amount": "-455.45", "currency": "CAD", "description": "Bought Maplewood Robotics", "bank_id": "tfsa-e-304", "investment": {"kind": "buy", "security": {"symbol": "MAPLR", "name": "Maplewood Robotics"}, "quantity": "5", "price": "90.1000", "fee": "4.95"}},
+    {"account": "tfsa-5150", "date": "2026-09-10", "amount": "-1310.00", "currency": "CAD", "description": "Bought Example Equity ETF", "bank_id": "tfsa-e-303", "investment": {"kind": "buy", "security": {"symbol": "EXQE", "name": "Example Equity ETF"}, "quantity": "40", "price": "32.7500"}},
+    {"account": "tfsa-5150", "date": "2026-09-02", "amount": "-25.00", "currency": "CAD", "description": "Account administration fee", "bank_id": "tfsa-e-302", "investment": {"kind": "fee"}},
+    {"account": "tfsa-5150", "date": "2026-09-01", "amount": "3000.00", "currency": "CAD", "description": "Opening contribution", "bank_id": "tfsa-e-301"},
+    {"account": "rrsp-6160", "date": "2026-11-12", "amount": "7.65", "currency": "USD", "description": "Sylvan Utilities dividend", "bank_id": "rrsp-e-404", "investment": {"kind": "dividend", "security": {"symbol": "SYLVU", "name": "Sylvan Utilities"}, "withholding": "1.35"}},
+    {"account": "rrsp-6160", "date": "2026-10-21", "amount": "-458.20", "currency": "USD", "description": "Bought Quartzline Mining", "bank_id": "rrsp-e-403", "investment": {"kind": "buy", "security": {"symbol": "QRTZX", "name": "Quartzline Mining"}, "quantity": "12", "price": "38.1000", "fee": "1.00"}},
+    {"account": "rrsp-6160", "date": "2026-10-20", "amount": "1245.60", "currency": "USD", "description": "Transfer in from another broker", "bank_id": "rrsp-e-402", "investment": {"kind": "transfer-in", "security": {"symbol": "SYLVU", "name": "Sylvan Utilities"}, "quantity": "30"}},
+    {"account": "rrsp-6160", "date": "2026-10-20", "amount": "500.00", "currency": "USD", "description": "Contribution received", "bank_id": "rrsp-e-401"}
+  ],
+  "balances": [
+    {"account": "loan-7170", "date": "2026-11-16", "amount": "1200.00", "currency": "CAD"},
+    {"account": "tfsa-5150", "date": "2026-11-16", "amount": "3155.44", "currency": "CAD", "positions": [{"security": {"symbol": "EXQE", "isin": "ZZ000EXQE014", "name": "Example Equity ETF"}, "quantity": "40", "price": "33.12", "value": "1324.8"}, {"security": {"symbol": "EXBF", "isin": "ZZ000EXBF021", "name": "Example Bond Fund"}, "quantity": "25", "price": "21.51", "value": "537.75"}]},
+    {"account": "rrsp-6160", "date": "2026-11-16", "amount": "49.45", "currency": "USD", "positions": [{"security": {"symbol": "SYLVU", "isin": "ZZ000SYLV041", "name": "Sylvan Utilities"}, "quantity": "30", "price": "41.6", "value": "1248.0"}, {"security": {"symbol": "QRTZX", "isin": "ZZ000QRTZ050", "name": "Quartzline Mining"}, "quantity": "12", "price": "39.05", "value": "468.6"}]}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "manifest_version": 1,
+  "id": "test.undeclared-host",
+  "name": "Test: an undeclared host",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": { "name": "Il Conto contributors" },
+  "institutions": [{ "name": "Example Bank", "domain": "bank.example" }],
+  "hosts": ["bank.example"],
+  "outputs": ["accounts"]
+}

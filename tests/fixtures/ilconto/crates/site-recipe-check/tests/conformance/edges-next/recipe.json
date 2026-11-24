@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "domains": [
+    "bank.example"
+  ],
+  "accounts": {
+    "single": {
+      "kind": "chequing",
+      "currency": "CAD"
+    }
+  },
+  "kinds": {
+    "chequing": {
+      "steps": [
+        {
+          "request": {
+            "navigate": {
+              "url": "https://bank.example/activity"
+            }
+          },
+          "expect": {},
+          "paging": {
+            "by": {
+              "next": {
+                "link": {
+                  "at": "a.next",
+                  "attr": "href"
+                }
+              }
+            },
+            "max_pages": 9
+          }
+        }
+      ],
+      "rows": "tr",
+      "fields": {
+        "date": {
+          "at": "td.d"
+        },
+        "date_format": "iso",
+        "amount": {
+          "columns": {
+            "debit": {
+              "at": "td.o"
+            },
+            "credit": {
+              "at": "td.i"
+            }
+          }
+        },
+        "description": {
+          "at": "td.t",
+          "regex": "^REF \\d+ (.*)$"
+        },
+        "payee": {
+          "at": "td.t",
+          "regex": "[A-Z]+$"
+        },
+        "posted_date": {
+          "at": "td.p"
+        }
+      }
+    }
+  }
+}

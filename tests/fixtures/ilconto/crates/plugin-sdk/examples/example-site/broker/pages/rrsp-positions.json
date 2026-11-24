@@ -1,0 +1,9 @@
+{
+  "account": "rrsp-6160",
+  "asOf": "2026-11-15",
+  "cash": {"amount": 49.45, "currency": "USD"},
+  "positions": [
+    {"symbol": "SYLVU", "isin": "ZZ000SYLV041", "name": "Sylvan Utilities", "units": 30, "price": 41.6000, "marketValue": 1248.00},
+    {"symbol": "QRTZX", "isin": "ZZ000QRTZ050", "name": "Quartzline Mining", "units": 12, "price": 39.0500, "marketValue": 468.60}
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "pages": "../../../crates/plugin-sdk/examples/example-site/store/pages",
+  "page": {
+    "url": "https://www.store.example/account/receipts",
+    "sent_headers": [
+      {
+        "host": "api.store.example",
+        "name": "authorization",
+        "value": "Bearer st.SYNTHETIC-token-9b3e5d1a7c2f4068"
+      }
+    ]
+  },
+  "since": "2026-10-01"
+}

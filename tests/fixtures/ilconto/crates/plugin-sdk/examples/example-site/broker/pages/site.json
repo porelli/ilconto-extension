@@ -1,0 +1,55 @@
+{
+  "not_found": "not-found.html",
+  "routes": [
+    {
+      "method": "GET",
+      "url": "https://broker.example/",
+      "file": "sign-in.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://broker.example/portfolio",
+      "file": "portfolio.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://broker.example/accounts/tfsa-5150/activity",
+      "file": "tfsa-activity-1.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://broker.example/accounts/tfsa-5150/activity?page=2",
+      "file": "tfsa-activity-2.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://broker.example/accounts/rrsp-6160/activity",
+      "file": "rrsp-activity.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://broker.example/api/accounts/tfsa-5150/positions",
+      "file": "tfsa-positions.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://broker.example/api/accounts/rrsp-6160/positions",
+      "file": "rrsp-positions.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://broker.example/accounts/tfsa-5150/holdings",
+      "file": "tfsa-holdings.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://broker.example/accounts/rrsp-6160/holdings",
+      "file": "rrsp-holdings.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://broker.example/api/equity/grants",
+      "file": "equity-grants.json"
+    }
+  ]
+}

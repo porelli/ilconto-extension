@@ -1,0 +1,372 @@
+{
+  "changed": {},
+  "run": {
+    "read": {
+      "accounts": [
+        {
+          "currency": "CAD",
+          "id": "CHQ-31415",
+          "kind": "chequing",
+          "name": "Everyday Chequing",
+          "read": true
+        },
+        {
+          "currency": "CAD",
+          "id": "VISA-27182",
+          "kind": "credit-card",
+          "name": "Example Visa",
+          "read": true
+        },
+        {
+          "currency": "CAD",
+          "id": "SAV-16180",
+          "kind": "savings",
+          "name": "High Interest Savings",
+          "read": true
+        },
+        {
+          "currency": "USD",
+          "id": "USD-14142",
+          "kind": "savings",
+          "name": "US Dollar Savings",
+          "read": true
+        },
+        {
+          "currency": "CAD",
+          "id": "INV-57721",
+          "kind": "investment",
+          "name": "Self-Directed Investing",
+          "read": false
+        },
+        {
+          "currency": "CAD",
+          "id": "LOC-66260",
+          "kind": null,
+          "name": "Home Line",
+          "read": false
+        }
+      ],
+      "balances": [
+        {
+          "account": "CHQ-31415",
+          "amount": "2718.28",
+          "currency": "CAD",
+          "date": "2026-02-15"
+        },
+        {
+          "account": "VISA-27182",
+          "amount": "161.80",
+          "currency": "CAD",
+          "date": "2026-02-15"
+        },
+        {
+          "account": "SAV-16180",
+          "amount": "5772.15",
+          "currency": "CAD",
+          "date": "2026-02-15"
+        },
+        {
+          "account": "USD-14142",
+          "amount": "0.00",
+          "currency": "USD",
+          "date": "2026-02-15"
+        },
+        {
+          "account": "LOC-66260",
+          "amount": "1000.00",
+          "currency": "CAD",
+          "date": "2026-02-15"
+        },
+        {
+          "account": "VISA-27182",
+          "amount": "-161.80",
+          "currency": "CAD",
+          "date": "2026-02-15"
+        }
+      ],
+      "transactions": [
+        {
+          "account": "CHQ-31415",
+          "amount": "2500.00",
+          "currency": "CAD",
+          "date": "2026-02-12",
+          "description": "PAYROLL EXAMPLE CORP"
+        },
+        {
+          "account": "CHQ-31415",
+          "amount": "-1200.00",
+          "currency": "CAD",
+          "date": "2026-02-03",
+          "description": "RENT FEBRUARY"
+        },
+        {
+          "account": "CHQ-31415",
+          "amount": "-82.17",
+          "currency": "CAD",
+          "date": "2026-01-28",
+          "description": "GROCERY MART #12"
+        },
+        {
+          "account": "CHQ-31415",
+          "amount": "-64.20",
+          "currency": "CAD",
+          "date": "2026-01-15",
+          "description": "ELECTRIC UTILITY"
+        },
+        {
+          "account": "VISA-27182",
+          "amount": "-4.50",
+          "bank_id": "VX-1001",
+          "currency": "CAD",
+          "date": "2026-02-14",
+          "description": "COFFEE ROASTERS 0042",
+          "payee": "Coffee Roasters",
+          "pending": true
+        },
+        {
+          "account": "VISA-27182",
+          "amount": "-37.25",
+          "bank_id": "VX-1002",
+          "currency": "CAD",
+          "date": "2026-02-10",
+          "description": "BOOKSHOP ONLINE",
+          "payee": "Bookshop"
+        },
+        {
+          "account": "VISA-27182",
+          "amount": "500.00",
+          "bank_id": "VX-1003",
+          "currency": "CAD",
+          "date": "2026-02-02",
+          "description": "PAYMENT THANK YOU",
+          "payee": "Example Bank"
+        },
+        {
+          "account": "VISA-27182",
+          "amount": "-120.00",
+          "bank_id": "VX-1004",
+          "currency": "CAD",
+          "date": "2026-01-20",
+          "description": "TRANSIT PASS",
+          "payee": "City Transit"
+        },
+        {
+          "account": "SAV-16180",
+          "amount": "3.14",
+          "bank_id": "S-1",
+          "currency": "CAD",
+          "date": "2026-02-01",
+          "description": "INTEREST"
+        },
+        {
+          "account": "SAV-16180",
+          "amount": "-300.00",
+          "bank_id": "S-2",
+          "currency": "CAD",
+          "date": "2026-01-10",
+          "description": "TRANSFER TO CHEQUING"
+        }
+      ]
+    },
+    "records": {
+      "balances": [
+        {
+          "account_id": "CHQ-31415",
+          "amount": "2718.28",
+          "currency": "CAD",
+          "date": "2026-02-15",
+          "institution_name": "Example Bank",
+          "positions": [],
+          "source": "plugin_recipe_bank_example"
+        },
+        {
+          "account_id": "VISA-27182",
+          "amount": "161.80",
+          "currency": "CAD",
+          "date": "2026-02-15",
+          "institution_name": "Example Bank",
+          "positions": [],
+          "source": "plugin_recipe_bank_example"
+        },
+        {
+          "account_id": "SAV-16180",
+          "amount": "5772.15",
+          "currency": "CAD",
+          "date": "2026-02-15",
+          "institution_name": "Example Bank",
+          "positions": [],
+          "source": "plugin_recipe_bank_example"
+        },
+        {
+          "account_id": "USD-14142",
+          "amount": "0.00",
+          "currency": "USD",
+          "date": "2026-02-15",
+          "institution_name": "Example Bank",
+          "positions": [],
+          "source": "plugin_recipe_bank_example"
+        },
+        {
+          "account_id": "LOC-66260",
+          "amount": "1000.00",
+          "currency": "CAD",
+          "date": "2026-02-15",
+          "institution_name": "Example Bank",
+          "positions": [],
+          "source": "plugin_recipe_bank_example"
+        },
+        {
+          "account_id": "VISA-27182",
+          "amount": "-161.80",
+          "currency": "CAD",
+          "date": "2026-02-15",
+          "institution_name": "Example Bank",
+          "positions": [],
+          "source": "plugin_recipe_bank_example"
+        }
+      ],
+      "records": [
+        {
+          "account_id": "CHQ-31415",
+          "activity_type": "transaction",
+          "amount": "2500.00",
+          "canonical_id": "fp:02ff25e0a76e664929a5bc66f81cd88c:1",
+          "currency": "CAD",
+          "date": "2026-02-12",
+          "description": "PAYROLL EXAMPLE CORP",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "CHQ-31415",
+          "activity_type": "transaction",
+          "amount": "-1200.00",
+          "canonical_id": "fp:b6d69e4a45761457bdf047dbcd238f1d:1",
+          "currency": "CAD",
+          "date": "2026-02-03",
+          "description": "RENT FEBRUARY",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "CHQ-31415",
+          "activity_type": "transaction",
+          "amount": "-82.17",
+          "canonical_id": "fp:3826526aee117a840c0f53eef589d79a:1",
+          "currency": "CAD",
+          "date": "2026-01-28",
+          "description": "GROCERY MART #12",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "CHQ-31415",
+          "activity_type": "transaction",
+          "amount": "-64.20",
+          "canonical_id": "fp:1a11ce7802e59701b08a4382bc3962d6:1",
+          "currency": "CAD",
+          "date": "2026-01-15",
+          "description": "ELECTRIC UTILITY",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "VISA-27182",
+          "activity_type": "transaction",
+          "amount": "-4.50",
+          "canonical_id": "VX-1001",
+          "currency": "CAD",
+          "date": "2026-02-14",
+          "description": "COFFEE ROASTERS 0042",
+          "e_transfer_name": "Coffee Roasters",
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "pending",
+          "sub_type": null
+        },
+        {
+          "account_id": "VISA-27182",
+          "activity_type": "transaction",
+          "amount": "-37.25",
+          "canonical_id": "VX-1002",
+          "currency": "CAD",
+          "date": "2026-02-10",
+          "description": "BOOKSHOP ONLINE",
+          "e_transfer_name": "Bookshop",
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "VISA-27182",
+          "activity_type": "transaction",
+          "amount": "500.00",
+          "canonical_id": "VX-1003",
+          "currency": "CAD",
+          "date": "2026-02-02",
+          "description": "PAYMENT THANK YOU",
+          "e_transfer_name": "Example Bank",
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "VISA-27182",
+          "activity_type": "transaction",
+          "amount": "-120.00",
+          "canonical_id": "VX-1004",
+          "currency": "CAD",
+          "date": "2026-01-20",
+          "description": "TRANSIT PASS",
+          "e_transfer_name": "City Transit",
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "SAV-16180",
+          "activity_type": "transaction",
+          "amount": "3.14",
+          "canonical_id": "S-1",
+          "currency": "CAD",
+          "date": "2026-02-01",
+          "description": "INTEREST",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "SAV-16180",
+          "activity_type": "transaction",
+          "amount": "-300.00",
+          "canonical_id": "S-2",
+          "currency": "CAD",
+          "date": "2026-01-10",
+          "description": "TRANSFER TO CHEQUING",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        }
+      ]
+    }
+  }
+}

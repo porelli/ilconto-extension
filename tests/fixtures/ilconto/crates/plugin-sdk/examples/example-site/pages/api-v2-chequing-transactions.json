@@ -1,0 +1,11 @@
+{
+  "account": "chq-1001",
+  "transactions": [
+    { "id": "chq-tx-5112", "date": "2026-11-12", "description": "Larkspur Grocers", "amount": "-84.27", "type": "POS" },
+    { "id": "chq-tx-5107", "date": "2026-11-07", "description": "Tamarack Payroll", "amount": "2316.45", "type": "DEPOSIT" },
+    { "id": "chq-tx-5103", "date": "2026-11-03", "description": "Fernhollow Hydro", "amount": "-112.06", "type": "BILL_PAYMENT" },
+    { "id": "chq-tx-5028", "date": "2026-10-28", "description": "Cobblestone Cafe", "amount": "-6.85", "type": "POS" },
+    { "id": "chq-tx-5015", "date": "2026-10-15", "description": "Tamarack Payroll", "amount": "2316.45", "type": "DEPOSIT" },
+    { "id": "chq-tx-5002", "date": "2026-10-02", "description": "Juniper Rent Co", "amount": "-1450.00", "type": "BILL_PAYMENT" }
+  ]
+}

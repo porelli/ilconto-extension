@@ -1,0 +1,18 @@
+{
+  "plan": { "account": "esop-8180", "name": "Sylvan Share Plan", "currency": "USD" },
+  "grants": [
+    {
+      "number": "SYLV-G-2025-0042",
+      "type": "RSU",
+      "granted": "2025-09-01",
+      "fmv": "41.6000",
+      "security": { "symbol": "SYLVU", "isin": "ZZ000SYLV041", "name": "Sylvan Utilities" },
+      "tranches": [
+        { "id": "SYLV-G-2025-0042-T1", "vests": "2026-03-01", "units": "40", "vested": "40", "status": "RELEASED" },
+        { "id": "SYLV-G-2025-0042-T2", "vests": "2026-09-01", "units": "40", "vested": "40", "status": "RELEASED" },
+        { "id": "SYLV-G-2025-0042-T3", "vests": "2027-03-01", "units": "40", "vested": null, "status": "UNVESTED" },
+        { "id": "SYLV-G-2025-0042-T4", "vests": "2027-09-01", "units": "40", "vested": null, "status": "UNVESTED" }
+      ]
+    }
+  ]
+}

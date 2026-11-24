@@ -1,0 +1,109 @@
+{
+  "changed": {},
+  "run": {
+    "read": {
+      "accounts": [
+        {
+          "currency": "CAD",
+          "id": null,
+          "kind": "chequing",
+          "name": null,
+          "read": true
+        }
+      ],
+      "balances": [],
+      "transactions": [
+        {
+          "account": null,
+          "amount": "12.5",
+          "currency": "CAD",
+          "date": "2026-02-01",
+          "description": "CORNER BAKERY",
+          "pending": true
+        },
+        {
+          "account": null,
+          "amount": "-4.2",
+          "currency": "CAD",
+          "date": "2026-02-01",
+          "description": "CORNER BAKERY"
+        },
+        {
+          "account": null,
+          "amount": "-4.2",
+          "currency": "CAD",
+          "date": "2026-02-01",
+          "description": "CORNER BAKERY"
+        },
+        {
+          "account": null,
+          "amount": "-3",
+          "currency": "CAD",
+          "date": "2026-01-01",
+          "description": "PARKING"
+        }
+      ]
+    },
+    "records": {
+      "balances": [],
+      "records": [
+        {
+          "account_id": "",
+          "activity_type": "transaction",
+          "amount": "12.5",
+          "canonical_id": "fp:26d1bbbc65763d7d38261ea719954143:1",
+          "currency": "CAD",
+          "date": "2026-02-01",
+          "description": "CORNER BAKERY",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "pending",
+          "sub_type": null
+        },
+        {
+          "account_id": "",
+          "activity_type": "transaction",
+          "amount": "-4.2",
+          "canonical_id": "fp:0dbe6569fcf3faf7775b3db262840274:1",
+          "currency": "CAD",
+          "date": "2026-02-01",
+          "description": "CORNER BAKERY",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "",
+          "activity_type": "transaction",
+          "amount": "-4.2",
+          "canonical_id": "fp:0dbe6569fcf3faf7775b3db262840274:2",
+          "currency": "CAD",
+          "date": "2026-02-01",
+          "description": "CORNER BAKERY",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        },
+        {
+          "account_id": "",
+          "activity_type": "transaction",
+          "amount": "-3",
+          "canonical_id": "fp:0a59838d466d94305f174b1a9fa09a1b:1",
+          "currency": "CAD",
+          "date": "2026-01-01",
+          "description": "PARKING",
+          "e_transfer_name": null,
+          "institution_name": "Example Bank",
+          "source": "plugin_recipe_bank_example",
+          "status": "posted",
+          "sub_type": null
+        }
+      ]
+    }
+  }
+}

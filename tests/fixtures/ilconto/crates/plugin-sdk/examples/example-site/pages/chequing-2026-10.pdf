@@ -1,0 +1,60 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 1176 >>
+stream
+BT /F1 12 Tf 50 800 Td (Example Bank) Tj ET
+BT /F1 10 Tf 50 784 Td (Everyday Chequing statement) Tj ET
+BT /F1 10 Tf 50 760 Td (Robin Quillfeather) Tj ET
+BT /F1 10 Tf 50 744 Td (Account 00417-2291830) Tj ET
+BT /F1 10 Tf 50 728 Td (Period October 1, 2026 to October 31, 2026) Tj ET
+BT /F1 10 Tf 50 712 Td (Opening balance 1,863.45) Tj ET
+BT /F1 10 Tf 50 696 Td (Date) Tj ET
+BT /F1 10 Tf 110 696 Td (Description) Tj ET
+BT /F1 10 Tf 300 696 Td (Withdrawals) Tj ET
+BT /F1 10 Tf 390 696 Td (Deposits) Tj ET
+BT /F1 10 Tf 480 696 Td (Balance) Tj ET
+BT /F1 10 Tf 50 680 Td (Oct 2) Tj ET
+BT /F1 10 Tf 110 680 Td (Juniper Rent Co) Tj ET
+BT /F1 10 Tf 300 680 Td (1,450.00) Tj ET
+BT /F1 10 Tf 480 680 Td (413.45) Tj ET
+BT /F1 10 Tf 50 664 Td (Oct 15) Tj ET
+BT /F1 10 Tf 110 664 Td (Tamarack Payroll) Tj ET
+BT /F1 10 Tf 390 664 Td (2,316.45) Tj ET
+BT /F1 10 Tf 480 664 Td (2,729.90) Tj ET
+BT /F1 10 Tf 50 648 Td (Oct 28) Tj ET
+BT /F1 10 Tf 110 648 Td (Cobblestone Cafe) Tj ET
+BT /F1 10 Tf 300 648 Td (6.85) Tj ET
+BT /F1 10 Tf 480 648 Td (2,723.05) Tj ET
+BT /F1 10 Tf 50 632 Td (Closing balance 2,723.05) Tj ET
+BT /F1 8 Tf 50 60 Td (Example Bank, bank.example. A synthetic statement.) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Title (Example Bank statement) /Producer (Il Conto synthetic fixtures) >>
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000001468 00000 n 
+0000001565 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R /Info 6 0 R >>
+startxref
+1658
+%%EOF

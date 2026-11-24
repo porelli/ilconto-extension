@@ -1,0 +1,8 @@
+{
+  "SAV-16180": [
+    { "id": "S-1", "postedAt": "2026-02-01T09:00:00Z", "memo": "INTEREST", "value": "3.14", "direction": "CREDIT" },
+    { "id": "S-2", "postedAt": "2026-01-10T09:00:00Z", "memo": "TRANSFER TO CHEQUING", "value": "300.00", "direction": "DEBIT" },
+    { "id": "S-3", "postedAt": "2025-12-01T09:00:00Z", "memo": "INTEREST", "value": "2.71", "direction": "CREDIT" }
+  ],
+  "USD-14142": []
+}

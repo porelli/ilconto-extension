@@ -1,0 +1,7 @@
+{
+  "balance": { "current": "161.80" },
+  "transactions": [
+    { "id": "VX-1004", "date": "2026-01-20", "description": "TRANSIT PASS", "merchant": "City Transit", "amount": "120.00", "currency": "CAD", "status": "POSTED" }
+  ],
+  "next_cursor": null
+}

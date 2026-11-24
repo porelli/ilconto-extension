@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The synthetic sites the browser tests load (ADR-1002): Il Conto's saved
+// pages (tests/fixtures/ilconto, a site.json per site, read as Il Conto's
+// harness reads them, adapters/harness/src/site.ts), served over HTTPS
+// behind a local proxy that answers only *.example hosts. Each browser runs
+// with this proxy and accepts its throwaway certificate; nothing leaves the
+// machine. Every request that reaches a site is logged, so a test can tell a
+// request the guard blocked (never logged) from one the site answered.
+
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+
+const MEDIA_TYPES = {
+  html: 'text/html', json: 'application/json', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml',
+  csv: 'text/csv', ofx: 'application/x-ofx', pdf: 'application/pdf',
+};
+
+export const mediaType = (file) => MEDIA_TYPES[file.split('.').pop().toLowerCase()] || 'application/octet-stream';
+
+function pointer(value, at) {
+  return at.split('/').slice(1).map((p) => p.replaceAll('~1', '/').replaceAll('~0', '~'))
+    .reduce((v, key) => (v !== null && typeof v === 'object' ? v[key] : undefined), value);
+}
+
+function parsed(body) {
+  try {
+    return JSON.parse(body);
+  } catch {
+    return undefined;
+  }
+}
+
+/** A site's saved pages (a folder with its site.json), as Il Conto's harness serves them. */
+export class Site {
+  constructor(dir, routes) {
+    const raw = JSON.parse(fs.readFileSync(path.join(dir, 'site.json'), 'utf8'));
+    this.dir = dir;
+    this.pageToken = raw.page_token;
+    this.notFound = raw.not_found;
+    this.routes = routes || raw.routes.map((r) => ({ method: r.method, url: new URL(r.url), match: r.match || {}, file: r.file, bearer: r.bearer === true }));
+  }
+
+  /** The names of the variants in `changed/`. */
+  changes() {
+    const dir = path.join(this.dir, 'changed');
+    return fs.existsSync(dir) ? fs.readdirSync(dir).sort() : [];
+  }
+
+  /** The site with `changed/<change>` served in place of its page. */
+  withChange(change) {
+    const parts = /^(.+)\.[^.]+\.([^.]+)$/.exec(change);
+    const base = parts && `${parts[1]}.${parts[2]}`;
+    if (!base || !this.routes.some((r) => r.file === base)) throw new Error(`no page has the variant ${change}`);
+    return new Site(this.dir, this.routes.map((r) => (r.file === base ? { ...r, file: `changed/${change}` } : r)));
+  }
+
+  hosts() {
+    return [...new Set(this.routes.map((r) => r.url.hostname))];
+  }
+
+  /** What the site answers `method url` with `body` and `authorization`. */
+  respond(method, url, body, authorization) {
+    const json = parsed(body);
+    const route = this.routes.find((r) => r.method === method && r.url.protocol === url.protocol
+      && r.url.hostname === url.hostname && r.url.pathname === url.pathname && r.url.search === url.search
+      && Object.entries(r.match).every(([at, want]) => pointer(json, at) === want));
+    if (!route) return this.serve(404, this.notFound);
+    if (route.bearer && authorization !== `Bearer ${this.pageToken && this.pageToken.value}`) {
+      return { status: 401, type: 'text/plain', body: Buffer.alloc(0) };
+    }
+    return this.serve(200, route.file);
+  }
+
+  serve(status, file) {
+    return { status, type: mediaType(file), body: fs.readFileSync(path.join(this.dir, file)) };
+  }
+
+  /** What the page holds in its storage, as the harness gives it. */
+  storage(setup = {}) {
+    const local = { ...(setup.local_storage || {}) };
+    const session = { ...(setup.session_storage || {}) };
+    const token = this.pageToken;
+    if (token) {
+      const value = token.field
+        ? JSON.stringify(token.field.split('.').reverse().reduce((inner, key) => ({ [key]: inner }), token.value))
+        : token.value;
+      if (token.from === 'local-storage') local[token.name] = value;
+      if (token.from === 'session-storage') session[token.name] = value;
+    }
+    return { local, session };
+  }
+}
+
+function certificate() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ilconto-ext-tls-'));
+  fs.writeFileSync(path.join(dir, 'openssl.cnf'), '[req]\ndistinguished_name=dn\nprompt=no\n[dn]\nCN=example\n');
+  execFileSync('openssl', ['req', '-config', path.join(dir, 'openssl.cnf'), '-x509', '-newkey', 'rsa:2048', '-nodes',
+    '-keyout', path.join(dir, 'key.pem'), '-out', path.join(dir, 'cert.pem'), '-days', '2', '-subj', '/CN=example'], { stdio: 'ignore' });
+  const pair = { key: fs.readFileSync(path.join(dir, 'key.pem')), cert: fs.readFileSync(path.join(dir, 'cert.pem')) };
+  fs.rmSync(dir, { recursive: true, force: true });
+  return pair;
+}
+
+/**
+ * Starts the sites: `serve` is the current Site (settable), `extra(req)`
+ * answers test-only pages first. Answers `{proxyPort, log, set(site), extra, close}`.
+ */
+export async function startSites() {
+  const log = [];
+  const state = { site: null, pages: new Map(), csp: null, cors: true };
+  const server = https.createServer(certificate(), (req, res) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      const body = Buffer.concat(chunks).toString('utf8');
+      const url = new URL(`https://${req.headers.host}${req.url}`);
+      log.push({ method: req.method, url: url.href, headers: req.headers, body });
+      const headers = {};
+      if (state.cors && req.headers.origin) {
+        headers['access-control-allow-origin'] = req.headers.origin;
+        headers['access-control-allow-credentials'] = 'true';
+        headers['access-control-allow-headers'] = req.headers['access-control-request-headers'] || '*';
+        headers['access-control-allow-methods'] = 'GET, POST, OPTIONS';
+      }
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204, headers);
+        res.end();
+        return;
+      }
+      const page = state.pages.get(url.href);
+      let answer;
+      if (page) answer = typeof page === 'function' ? page(req, body) : page;
+      else if (state.site) answer = state.site.respond(req.method, url, body, req.headers.authorization);
+      else answer = { status: 404, type: 'text/plain', body: Buffer.from('no site') };
+      headers['content-type'] = answer.type;
+      if (state.csp && answer.type === 'text/html') headers['content-security-policy'] = state.csp;
+      let out = answer.body;
+      const inject = state.inject && answer.type === 'text/html' && state.inject(url);
+      if (inject) out = Buffer.from(String(out).replace('<head>', `<head>${inject}`));
+      res.writeHead(answer.status, headers);
+      res.end(out);
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const port = server.address().port;
+  const proxy = http.createServer((req, res) => {
+    log.push({ method: req.method, url: req.url, proxied: true });
+    res.writeHead(403);
+    res.end();
+  });
+  const sockets = new Set();
+  proxy.on('connect', (req, socket, head) => {
+    const host = req.url.split(':')[0];
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket));
+    if (!host.endsWith('.example')) {
+      log.push({ refused: req.url });
+      socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
+      return;
+    }
+    const upstream = net.connect(port, '127.0.0.1', () => {
+      socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+      upstream.write(head);
+      upstream.pipe(socket);
+      socket.pipe(upstream);
+    });
+    sockets.add(upstream);
+    upstream.on('close', () => sockets.delete(upstream));
+    upstream.on('error', () => socket.destroy());
+    socket.on('error', () => upstream.destroy());
+  });
+  await new Promise((r) => proxy.listen(0, '127.0.0.1', r));
+  return {
+    proxyPort: proxy.address().port,
+    log,
+    state,
+    /** Requests that reached `host` since `from` (an index of the log). */
+    reached: (host, from = 0) => log.slice(from).filter((e) => e.url && !e.proxied && new URL(e.url).hostname === host),
+    close: async () => {
+      for (const s of sockets) s.destroy();
+      await Promise.all([new Promise((r) => server.close(r)), new Promise((r) => proxy.close(r))]);
+    },
+  };
+}

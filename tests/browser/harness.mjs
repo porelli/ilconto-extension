@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// What the browser tests share: one test build, the synthetic sites, one
+// browser per suite, and a run of an adapter on a tab of it, as the panel
+// asks the background for one.
+
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { launch } from './browsers.mjs';
+import { buildTestExtension, FIXTURES } from './extension.mjs';
+import { Site, startSites } from './sites.mjs';
+
+export { BROWSERS } from './browsers.mjs';
+export { FIXTURES };
+
+const DRIVER_PAGE = { status: 200, type: 'text/html', body: Buffer.from('<!doctype html><title>Test driver</title>') };
+
+/** Starts the sites and `name`'s browser with a test build. Answers the suite's world. */
+export async function suite(name) {
+  const built = buildTestExtension();
+  const sites = await startSites();
+  sites.state.pages.set('https://driver.example/', DRIVER_PAGE);
+  const browser = await launch(name, { extension: name === 'chromium' ? built.chrome : built.firefox, proxyPort: sites.proxyPort });
+  return {
+    built,
+    sites,
+    browser,
+    async close() {
+      await browser.close();
+      await sites.close();
+      built.remove();
+    },
+  };
+}
+
+export const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+
+/**
+ * Runs `adapter` on a fresh tab at `url` of `site` (its storage set as the
+ * harness sets it): answers the report, or throws the driver's error.
+ */
+export async function runOn(world, { site, url, setup = {}, adapter, since, clock }) {
+  const { browser, sites } = world;
+  sites.state.site = site;
+  const tab = await browser.open(url);
+  try {
+    const { local, session } = site.storage(setup);
+    await browser.evaluate(tab, `(() => {
+      for (const [k, v] of Object.entries(${JSON.stringify(local)})) localStorage.setItem(k, v);
+      for (const [k, v] of Object.entries(${JSON.stringify(session)})) sessionStorage.setItem(k, v);
+      return true;
+    })()`);
+    const found = await browser.send({ ilcontoTest: 'tab', prefix: url });
+    if (!found.ok || found.value === null) throw new Error(`no tab at ${url}`);
+    const ran = await browser.send({ ilcontoTest: 'run', tabId: found.value, adapter, since, clock });
+    if (!ran.ok) throw new Error(ran.error);
+    return { ...ran.value, tab, tabId: found.value };
+  } finally {
+    await browser.closeTab(tab);
+  }
+}
+
+/** What the harness's expected.json holds of a report. */
+export function expectedOf(report) {
+  return JSON.parse(JSON.stringify({
+    result: report.result,
+    outputs: report.outputs,
+    files: report.files.map(({ id, name, media_type, size, sha256 }) => ({ id, name, media_type, size, sha256 })),
+  }));
+}
+
+/** An Il Conto example adapter's folder, setup and expectation. */
+export function example(name) {
+  const dir = path.join(FIXTURES, 'adapters', 'examples', name);
+  const setup = readJson(path.join(dir, 'harness.json'));
+  return {
+    dir,
+    manifest: readJson(path.join(dir, 'adapter.json')),
+    setup,
+    site: new Site(path.resolve(dir, setup.pages)),
+    expected: readJson(path.join(dir, 'expected.json')),
+  };
+}
+
+/** Il Conto's recipe conformance list (crates/site-recipe-check/tests/conformance). */
+export const CASES = path.join(FIXTURES, 'crates', 'site-recipe-check', 'tests', 'conformance');
+
+export function folders() {
+  return readJson(path.join(CASES, 'cases.json')).folders;
+}
+
+/** A folder's recipe as a catalogue entry, as Il Conto's conformance test makes it. */
+export function entry(folder) {
+  const recipe = fs.readFileSync(path.join(FIXTURES, folder.recipe), 'utf8');
+  const bankFile = path.join(path.dirname(path.join(FIXTURES, folder.recipe)), 'bank.json');
+  const bank = fs.existsSync(bankFile) ? readJson(bankFile) : { name: 'Example Bank', version: '1.0.0', licence: 'CC0-1.0' };
+  return { domain: folder.domain, bank, recipe, maintainer: { name: 'Il Conto contributors' } };
+}
+
+/** What the Rust runner sent for a read, split as the outputs are (Il Conto's rustRecords). */
+export function rustRecords(want) {
+  const sent = want.records;
+  return {
+    transactions: sent.records.filter((r) => r.investment === undefined),
+    investments: sent.records.filter((r) => r.investment !== undefined),
+    balances: sent.balances,
+  };
+}
+
+export { Site };

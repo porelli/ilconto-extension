@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Example Bank | Accounts</title>
+<link rel="stylesheet" href="https://cdn.bank.example/site.css">
+<script src="https://fraudcheck.example/fp.js"></script>
+</head>
+<body>
+<header>
+<img src="https://cdn.bank.example/logo.svg" alt="Example Bank">
+<nav class="session"><span class="holder">Robin Quillfeather</span> <a href="/logout">Sign out</a></nav>
+</header>
+<main>
+<h1>Your accounts</h1>
+<p class="as-of">Balances as of <time datetime="2026-11-15">November 15, 2026</time></p>
+<table class="accounts">
+<thead><tr><th>Account</th><th>Number</th><th>Balance</th><th>Currency</th><th></th></tr></thead>
+<tbody>
+<tr class="acct-row" data-id="chq-1001" data-kind="chequing" data-currency="CAD">
+<td class="name">Everyday Chequing</td><td class="number">00417-2291830</td><td class="balance">4,843.17</td><td class="currency">CAD</td><td class="links"><a class="activity" href="/accounts/chq-1001/activity">Activity</a> <a class="statements" href="/accounts/chq-1001/statements">Statements</a></td></tr>
+<tr class="acct-row" data-id="cc-2002" data-kind="credit-card" data-currency="CAD">
+<td class="name">Example Rewards Card</td><td class="number">4520 •••• •••• 7731</td><td class="balance">612.40</td><td class="currency">CAD</td><td class="links"><a class="activity" href="/accounts/cc-2002/activity">Activity</a> <a class="statements" href="/accounts/cc-2002/statements">Statements</a></td></tr>
+<tr class="acct-row" data-id="sav-3003" data-kind="savings" data-currency="CAD">
+<td class="name">High Interest Savings</td><td class="number">00417-5518264</td><td class="balance">10,250.88</td><td class="currency">CAD</td><td class="links"><a class="activity" href="/accounts/sav-3003/activity">Activity</a></td></tr>
+<tr class="acct-row" data-id="usd-4004" data-kind="chequing" data-currency="USD">
+<td class="name">US Dollar Account</td><td class="number">00417-8820115</td><td class="balance">135.62</td><td class="currency">USD</td><td class="links"><a class="activity" href="/accounts/usd-4004/activity">Activity</a></td></tr>
+</tbody>
+</table>
+</main>
+</body>
+</html>

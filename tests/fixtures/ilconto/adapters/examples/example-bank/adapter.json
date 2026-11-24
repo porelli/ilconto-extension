@@ -1,0 +1,17 @@
+{
+  "manifest_version": 1,
+  "id": "example.example-bank",
+  "name": "Example Bank",
+  "version": "1.0.0",
+  "license": "MIT OR Apache-2.0",
+  "maintainer": { "name": "Il Conto contributors" },
+  "institutions": [{ "name": "Example Bank", "domain": "bank.example" }],
+  "countries": ["CA"],
+  "hosts": ["bank.example", "cdn.bank.example"],
+  "outputs": ["accounts", "transactions", "balances", "statements"],
+  "capabilities": {
+    "read_storage": { "keys": ["eb_session"] },
+    "download": true
+  },
+  "writes": [{ "method": "POST", "url": "https://bank.example/graphql", "graphql": true }]
+}

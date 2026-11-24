@@ -715,10 +715,6 @@
     // established by navigating to the CC page (/waw/webui/acct/).
     // We initialize it explicitly before making eStatement API calls.
 
-    // WAW fetch: the /waw/api/ endpoints require a WAW session that is only
-    // established by navigating to the CC page (/waw/webui/acct/) through
-    // the EasyWeb UI. If on the CC page, use pageFetch directly.
-    // If not, try bgFetch (background proxy with cookie injection) as a fallback.
     // /waw/api/ calls need the EasyWeb "WAW" session, which TD only creates
     // when the user opens the Visa or Statements & Documents through EasyWeb.
     // Once created it is cookie-based and works from any EasyWeb page.

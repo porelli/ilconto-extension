@@ -1,0 +1,62 @@
+{
+  "data": {
+    "receipts": {
+      "items": [
+        {
+          "barcode": "21134500720261012",
+          "channel": "WAREHOUSE",
+          "date": "2026-10-12",
+          "time": "14:32",
+          "warehouse": { "number": "0450", "name": "Example Store Riverside" },
+          "items": [
+            {
+              "itemNumber": "1160552",
+              "description": "OAT MILK 6PK",
+              "quantity": "1",
+              "unitPrice": "11.49",
+              "amount": "11.49"
+            },
+            {
+              "itemNumber": "990104",
+              "description": "FIREWOOD BUNDLE",
+              "quantity": "2",
+              "unitPrice": "7.99",
+              "amount": "15.98"
+            },
+            {
+              "itemNumber": "990104",
+              "description": "INSTANT SAVINGS",
+              "quantity": "1",
+              "unitPrice": "-3.00",
+              "amount": "-3.00"
+            }
+          ],
+          "subtotal": "24.47",
+          "taxes": [{ "code": "H", "amount": "3.18" }],
+          "total": "27.65",
+          "tenders": [{ "type": "VISA", "last4": "7790", "amount": "27.65" }]
+        },
+        {
+          "barcode": "ON-88120456",
+          "channel": "ONLINE",
+          "date": "2026-10-20",
+          "time": null,
+          "warehouse": null,
+          "items": [
+            {
+              "itemNumber": "1473301",
+              "description": "Cedar Planter Box, 2-pack",
+              "quantity": "1",
+              "unitPrice": "64.99",
+              "amount": "64.99"
+            }
+          ],
+          "subtotal": "64.99",
+          "taxes": [{ "code": "H", "amount": "8.45" }],
+          "total": "73.44",
+          "tenders": [{ "type": "MASTERCARD", "last4": "7790", "amount": "73.44" }]
+        }
+      ]
+    }
+  }
+}

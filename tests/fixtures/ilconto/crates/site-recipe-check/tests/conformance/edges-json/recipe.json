@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "domains": [
+    "bank.example"
+  ],
+  "accounts": {
+    "single": {
+      "kind": "chequing",
+      "currency": "CAD"
+    }
+  },
+  "kinds": {
+    "chequing": {
+      "steps": [
+        {
+          "request": {
+            "fetch": {
+              "method": "GET",
+              "url": "https://bank.example/api?cursor={cursor}"
+            }
+          },
+          "paging": {
+            "by": {
+              "cursor": {
+                "cursor": {
+                  "at": "$.next"
+                }
+              }
+            },
+            "max_pages": 9
+          }
+        }
+      ],
+      "rows": "$.rows[*]",
+      "fields": {
+        "date": {
+          "at": "$.day"
+        },
+        "date_format": "iso",
+        "amount": {
+          "value": {
+            "at": "$.amount"
+          }
+        },
+        "description": {
+          "at": "$.text"
+        },
+        "status": {
+          "at": {
+            "at": "$.pending"
+          },
+          "pending": [
+            "true"
+          ]
+        }
+      }
+    }
+  }
+}

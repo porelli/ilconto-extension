@@ -9,7 +9,9 @@
     "tabs",
     "storage",
     "webRequest",
-    "cookies"
+    "scripting",
+    "offscreen",
+    "declarativeNetRequest"
   ],
   "host_permissions": [
     "https://my.wealthsimple.com/*",
@@ -43,6 +45,9 @@
     "https://www.atlanticsuperstore.ca/*",
     "https://www.dominionstores.ca/*",
     "https://api.pcexpress.ca/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*"
   ],
   "icons": {
     "16": "icons/icon16.png",
@@ -311,6 +316,19 @@
         "https://www.atlanticsuperstore.ca/*",
         "https://www.dominionstores.ca/*"
       ]
+    },
+    {
+      "resources": [
+        "runner/page-world.js",
+        "runner/adapters/*.page.js"
+      ],
+      "matches": [
+        "https://*/*"
+      ],
+      "use_dynamic_url": true
     }
-  ]
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
 }

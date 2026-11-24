@@ -1,0 +1,24 @@
+{
+  "not_found": "not-found.html",
+  "page_token": {
+    "from": "local-storage",
+    "name": "st_auth",
+    "value": "st.SYNTHETIC-token-9b3e5d1a7c2f4068"
+  },
+  "routes": [
+    {
+      "method": "GET",
+      "url": "https://www.store.example/account/receipts",
+      "file": "receipts.html"
+    },
+    {
+      "method": "POST",
+      "url": "https://api.store.example/graphql",
+      "match": {
+        "/variables/from": "2026-10-01"
+      },
+      "file": "receipts-2026-10.json",
+      "bearer": true
+    }
+  ]
+}

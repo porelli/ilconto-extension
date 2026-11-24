@@ -1,0 +1,22 @@
+{
+  "account": "cc-2002",
+  "items": [
+    {
+      "id": "cc-tx-9003",
+      "transactionDate": "2026-10-21",
+      "postedDate": "2026-10-22",
+      "description": "Driftwood Fuel",
+      "amount": "61.93",
+      "type": "PURCHASE"
+    },
+    {
+      "id": "cc-tx-9004",
+      "transactionDate": "2026-10-08",
+      "postedDate": "2026-10-09",
+      "description": "Pinecone Pharmacy",
+      "amount": "18.40",
+      "type": "PURCHASE"
+    }
+  ],
+  "nextCursor": null
+}

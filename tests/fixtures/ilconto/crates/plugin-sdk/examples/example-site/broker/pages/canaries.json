@@ -1,0 +1,75 @@
+{
+  "holder": [
+    "Wren Ashcombe"
+  ],
+  "account_ids": [
+    "tfsa-5150",
+    "rrsp-6160",
+    "loan-7170",
+    "esop-8180"
+  ],
+  "account_numbers": [
+    "88231-0045127",
+    "88231-0067719",
+    "88231-0099042"
+  ],
+  "account_names": [
+    "Tax-Free Savings",
+    "Retirement Savings",
+    "Margin Loan",
+    "Sylvan Share Plan"
+  ],
+  "payees": [],
+  "securities": [
+    "EXBF",
+    "EXQE",
+    "MAPLR",
+    "QRTZX",
+    "SYLVU",
+    "Example Bond Fund",
+    "Example Equity ETF",
+    "Maplewood Robotics",
+    "Quartzline Mining",
+    "Sylvan Utilities",
+    "ZZ000EXQE014",
+    "ZZ000EXBF021",
+    "ZZ000SYLV041",
+    "ZZ000QRTZ050"
+  ],
+  "amounts": [
+    "1.00",
+    "1.35",
+    "1.37",
+    "4.95",
+    "7.65",
+    "18.42",
+    "21.4600",
+    "21.5100",
+    "25.00",
+    "32.7500",
+    "33.1200",
+    "38.1000",
+    "39.0500",
+    "41.6000",
+    "47.2500",
+    "49.45",
+    "90.1000",
+    "455.45",
+    "458.20",
+    "467.55",
+    "468.60",
+    "500.00",
+    "537.75",
+    "541.45",
+    "1200.00",
+    "1245.60",
+    "1248.00",
+    "1310.00",
+    "1324.80",
+    "1766.05",
+    "2000.00",
+    "3000.00",
+    "3155.44",
+    "5017.99"
+  ]
+}

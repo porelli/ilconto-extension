@@ -1,0 +1,16 @@
+{
+  "manifest_version": 1,
+  "id": "example.example-store",
+  "name": "Example Store",
+  "version": "1.0.0",
+  "license": "MIT OR Apache-2.0",
+  "maintainer": { "name": "Il Conto contributors" },
+  "institutions": [{ "name": "Example Store", "domain": "store.example" }],
+  "countries": ["CA"],
+  "hosts": ["www.store.example", "api.store.example"],
+  "outputs": ["receipts"],
+  "capabilities": {
+    "capture_header": { "headers": ["authorization"], "hosts": ["api.store.example"] }
+  },
+  "writes": [{ "method": "POST", "url": "https://api.store.example/graphql", "graphql": true }]
+}

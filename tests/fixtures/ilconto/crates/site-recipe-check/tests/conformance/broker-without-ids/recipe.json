@@ -1,0 +1,253 @@
+{
+  "version": 1,
+  "domains": [
+    "broker.example"
+  ],
+  "signed_in": {
+    "at": "nav.session a.sign-out",
+    "text": "Sign out"
+  },
+  "accounts": {
+    "list": {
+      "steps": [
+        {
+          "request": {
+            "navigate": {
+              "url": "https://broker.example/portfolio"
+            }
+          },
+          "expect": {
+            "exists": [
+              "table.portfolio"
+            ],
+            "headers": {
+              "cells": "table.portfolio thead th",
+              "names": [
+                "Account",
+                "Number",
+                "Market value",
+                "Currency"
+              ]
+            }
+          }
+        }
+      ],
+      "rows": "table.portfolio tbody tr.acct",
+      "id": {
+        "at": "",
+        "attr": "data-acct"
+      },
+      "name": {
+        "at": "td.name"
+      },
+      "currency": {
+        "at": "td.currency"
+      },
+      "kind": {
+        "at": {
+          "at": "",
+          "attr": "data-type"
+        },
+        "map": [
+          {
+            "text": "Tax-Free",
+            "kind": "investment"
+          },
+          {
+            "text": "Retirement",
+            "kind": "investment"
+          }
+        ],
+        "skip": [
+          "Loan"
+        ]
+      },
+      "balance": {
+        "at": "td.value"
+      }
+    }
+  },
+  "kinds": {
+    "investment": {
+      "steps": [
+        {
+          "request": {
+            "navigate": {
+              "url": "https://broker.example/accounts/{account}/activity"
+            }
+          },
+          "expect": {
+            "exists": [
+              "table.activity"
+            ],
+            "headers": {
+              "cells": "table.activity thead th",
+              "names": [
+                "Date",
+                "Activity",
+                "Symbol",
+                "Description",
+                "Quantity",
+                "Price",
+                "Commission",
+                "Withheld",
+                "Amount"
+              ]
+            },
+            "empty": [
+              {
+                "at": "p.no-activity",
+                "text": "No activity"
+              }
+            ]
+          },
+          "paging": {
+            "by": {
+              "next": {
+                "link": {
+                  "at": "a.next",
+                  "attr": "href"
+                }
+              }
+            },
+            "max_pages": 12
+          }
+        }
+      ],
+      "rows": "table.activity tbody tr.entry",
+      "fields": {
+        "date": {
+          "at": "td.date"
+        },
+        "date_format": "iso",
+        "amount": {
+          "value": {
+            "at": "td.amount"
+          }
+        },
+        "description": {
+          "at": "td.description"
+        },
+        "investment": {
+          "activity": {
+            "at": {
+              "at": "td.activity"
+            },
+            "map": [
+              {
+                "text": "Bought",
+                "activity": "buy"
+              },
+              {
+                "text": "Sold",
+                "activity": "sell"
+              },
+              {
+                "text": "Dividend",
+                "activity": "dividend"
+              },
+              {
+                "text": "Interest",
+                "activity": "interest"
+              },
+              {
+                "text": "Fee",
+                "activity": "fee"
+              },
+              {
+                "text": "Split",
+                "activity": "split"
+              },
+              {
+                "text": "Transfer in",
+                "activity": "transfer-in"
+              }
+            ],
+            "cash": [
+              "Contribution",
+              "Withdrawal"
+            ],
+            "skip": [
+              "Expired"
+            ]
+          },
+          "symbol": {
+            "at": "td.symbol"
+          },
+          "security_name": {
+            "at": "td.symbol",
+            "attr": "title"
+          },
+          "quantity": {
+            "at": "td.quantity"
+          },
+          "price": {
+            "at": "td.price"
+          },
+          "fee": {
+            "at": "td.commission"
+          },
+          "withholding": {
+            "at": "td.withheld"
+          },
+          "split": {
+            "at": "td.description",
+            "regex": "(\\d+-for-\\d+)"
+          }
+        }
+      },
+      "holdings": {
+        "steps": [
+          {
+            "request": {
+              "fetch": {
+                "method": "GET",
+                "url": "https://broker.example/api/accounts/{account}/positions",
+                "headers": [
+                  {
+                    "name": "Accept",
+                    "value": "application/json"
+                  }
+                ]
+              }
+            },
+            "expect": {
+              "exists": [
+                "$.positions",
+                "$.cash.amount"
+              ],
+              "empty": [
+                {
+                  "at": "$.positions",
+                  "text": "[]"
+                }
+              ]
+            }
+          }
+        ],
+        "rows": "$.positions[*]",
+        "symbol": {
+          "at": "$.symbol"
+        },
+        "isin": {
+          "at": "$.isin"
+        },
+        "security_name": {
+          "at": "$.name"
+        },
+        "quantity": {
+          "at": "$.units"
+        },
+        "price": {
+          "at": "$.price"
+        },
+        "value": {
+          "at": "$.marketValue"
+        },
+        "cash": {
+          "at": "$.cash.amount"
+        }
+      }
+    }
+  }
+}

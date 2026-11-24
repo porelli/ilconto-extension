@@ -1,0 +1,67 @@
+{
+  "holder": [
+    "Robin Quillfeather"
+  ],
+  "account_ids": [
+    "chq-1001",
+    "cc-2002",
+    "sav-3003",
+    "usd-4004"
+  ],
+  "account_numbers": [
+    "00417-2291830",
+    "4520 •••• •••• 7731",
+    "00417-5518264",
+    "00417-8820115",
+    "7731"
+  ],
+  "account_names": [
+    "Everyday Chequing",
+    "Example Rewards Card",
+    "High Interest Savings",
+    "US Dollar Account"
+  ],
+  "payees": [
+    "Larkspur Grocers",
+    "Tamarack Payroll",
+    "Fernhollow Hydro",
+    "Cobblestone Cafe",
+    "Juniper Rent Co",
+    "Mossbank Books",
+    "Driftwood Fuel",
+    "Pinecone Pharmacy"
+  ],
+  "amounts": [
+    "6.85",
+    "7.25",
+    "18.40",
+    "20.11",
+    "20.94",
+    "21.36",
+    "42.18",
+    "61.93",
+    "84.27",
+    "95.12",
+    "112.06",
+    "135.62",
+    "232.92",
+    "362.75",
+    "413.45",
+    "437.50",
+    "612.40",
+    "927.39",
+    "1007.72",
+    "1092.12",
+    "1099.37",
+    "1450.00",
+    "1863.45",
+    "2316.45",
+    "2549.37",
+    "2610.99",
+    "2723.05",
+    "2729.90",
+    "4843.17",
+    "4927.44",
+    "10250.88"
+  ]
+}

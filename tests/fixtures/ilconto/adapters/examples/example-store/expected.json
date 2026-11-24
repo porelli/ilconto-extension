@@ -1,0 +1,104 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "receipts": 2
+    }
+  },
+  "outputs": {
+    "receipts": [
+      {
+        "id": "21134500720261012",
+        "kind": "in_store",
+        "date": "2026-10-12",
+        "time": "14:32",
+        "merchant": "Example Store",
+        "store_id": "0450",
+        "store_name": "Example Store Riverside",
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "item_code": "1160552",
+            "description": "OAT MILK 6PK",
+            "quantity": "1",
+            "unit_price": "11.49",
+            "amount": "11.49"
+          },
+          {
+            "line_no": 2,
+            "item_code": "990104",
+            "description": "FIREWOOD BUNDLE",
+            "quantity": "2",
+            "unit_price": "7.99",
+            "amount": "15.98"
+          },
+          {
+            "line_no": 3,
+            "item_code": "990104",
+            "description": "INSTANT SAVINGS",
+            "quantity": "1",
+            "unit_price": "-3.00",
+            "amount": "-3.00",
+            "kind": "discount",
+            "applies_to": 2
+          }
+        ],
+        "subtotal": "24.47",
+        "taxes": [
+          {
+            "code": "H",
+            "amount": "3.18"
+          }
+        ],
+        "total": "27.65",
+        "tenders": [
+          {
+            "method": "card",
+            "card_brand": "VISA",
+            "card_last4": "7790",
+            "amount": "27.65"
+          }
+        ]
+      },
+      {
+        "id": "ON-88120456",
+        "kind": "online",
+        "date": "2026-10-20",
+        "merchant": "Example Store",
+        "store_id": null,
+        "store_name": null,
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "item_code": "1473301",
+            "description": "Cedar Planter Box, 2-pack",
+            "quantity": "1",
+            "unit_price": "64.99",
+            "amount": "64.99"
+          }
+        ],
+        "subtotal": "64.99",
+        "taxes": [
+          {
+            "code": "H",
+            "amount": "8.45"
+          }
+        ],
+        "total": "73.44",
+        "tenders": [
+          {
+            "method": "card",
+            "card_brand": "MASTERCARD",
+            "card_last4": "7790",
+            "amount": "73.44"
+          }
+        ]
+      }
+    ]
+  },
+  "files": []
+}

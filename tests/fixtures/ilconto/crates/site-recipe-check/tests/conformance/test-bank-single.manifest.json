@@ -1,0 +1,25 @@
+{
+  "manifest_version": 1,
+  "id": "recipe.bank.example",
+  "name": "Example Bank",
+  "version": "1.0.0",
+  "license": "CC0-1.0",
+  "maintainer": {
+    "name": "Il Conto contributors"
+  },
+  "institutions": [
+    {
+      "name": "Example Bank",
+      "domain": "bank.example"
+    }
+  ],
+  "countries": [],
+  "hosts": [
+    "bank.example"
+  ],
+  "outputs": [
+    "accounts",
+    "transactions",
+    "balances"
+  ]
+}

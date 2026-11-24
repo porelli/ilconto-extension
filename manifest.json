@@ -9,7 +9,7 @@
     "storage",
     "webRequest",
     "webRequestBlocking",
-    "cookies",
+    "declarativeNetRequest",
     "https://my.wealthsimple.com/*",
     "https://easyweb.td.com/*",
     "https://webbroker.td.com/*",
@@ -42,6 +42,9 @@
     "https://www.dominionstores.ca/*",
     "https://api.pcexpress.ca/*"
   ],
+  "optional_permissions": [
+    "https://*/*"
+  ],
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -50,6 +53,12 @@
   "background": {
     "scripts": [
       "lib/pdf.min.js",
+      "vendor/ilconto/adapter-runtime.js",
+      "vendor/ilconto/recipe-adapter.js",
+      "runner/guard.js",
+      "runner/capture.js",
+      "runner/runs.js",
+      "runner/background.js",
       "background/background.js"
     ]
   },
@@ -281,6 +290,9 @@
     "content/ing-page.js",
     "content/canadalife-page.js",
     "content/vanguard-page.js",
-    "content/page-fetch-bridge.js"
-  ]
+    "content/page-fetch-bridge.js",
+    "runner/page-world.js",
+    "runner/adapters/*.page.js"
+  ],
+  "content_security_policy": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
 }

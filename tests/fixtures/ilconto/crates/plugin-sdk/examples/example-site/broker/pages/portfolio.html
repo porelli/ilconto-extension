@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Example Broker | Portfolio</title>
+</head>
+<body>
+<header>
+<p class="brand">Example Broker</p>
+<nav class="session"><span class="holder">Wren Ashcombe</span> <a class="sign-out" href="/logout">Sign out</a></nav>
+</header>
+<main>
+<h1>Your portfolio</h1>
+<p class="as-of">Values as of <time datetime="2026-11-15">November 15, 2026</time></p>
+<table class="portfolio">
+<thead><tr><th>Account</th><th>Number</th><th>Market value</th><th>Currency</th><th></th></tr></thead>
+<tbody>
+<tr class="acct" data-acct="tfsa-5150" data-type="Tax-Free Savings Account">
+<td class="name">Tax-Free Savings</td><td class="number">88231-0045127</td><td class="value">5,017.99</td><td class="currency">CAD</td><td class="links"><a class="activity" href="/accounts/tfsa-5150/activity">Activity</a> <a class="holdings" href="/accounts/tfsa-5150/holdings">Holdings</a></td></tr>
+<tr class="acct" data-acct="rrsp-6160" data-type="Retirement Savings Plan">
+<td class="name">Retirement Savings</td><td class="number">88231-0067719</td><td class="value">1,766.05</td><td class="currency">USD</td><td class="links"><a class="activity" href="/accounts/rrsp-6160/activity">Activity</a> <a class="holdings" href="/accounts/rrsp-6160/holdings">Holdings</a></td></tr>
+<tr class="acct" data-acct="loan-7170" data-type="Margin Loan">
+<td class="name">Margin Loan</td><td class="number">88231-0099042</td><td class="value">1,200.00</td><td class="currency">CAD</td><td class="links"></td></tr>
+</tbody>
+</table>
+</main>
+</body>
+</html>

@@ -1,0 +1,98 @@
+{
+  "not_found": "../test-bank/not-found.html",
+  "routes": [
+    {
+      "method": "GET",
+      "url": "https://bank.example/accounts",
+      "file": "../../../../site-recipe/tests/pages/accounts.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/accounts/CHQ-31415/activity",
+      "file": "../../../../site-recipe/tests/pages/chequing-1.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/accounts/CHQ-31415/activity?page=2",
+      "file": "../../../../site-recipe/tests/pages/chequing-2.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/accounts/CHQ-31415/activity?page=3",
+      "file": "../../../../site-recipe/tests/pages/chequing-3.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://api.bank.example/v1/cards/VISA-27182/transactions?cursor=",
+      "file": "../../../../site-recipe/tests/pages/card-1.json",
+      "bearer": true
+    },
+    {
+      "method": "GET",
+      "url": "https://api.bank.example/v1/cards/VISA-27182/transactions?cursor=c2",
+      "file": "../../../../site-recipe/tests/pages/card-2.json",
+      "bearer": true
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/single/activity?page=1&since=01%2F01%2F2026",
+      "file": "../../../../site-recipe/tests/pages/single-1.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/single/activity?page=2&since=01%2F01%2F2026",
+      "file": "../../../../site-recipe/tests/pages/single-2.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/single/activity?page=3&since=01%2F01%2F2026",
+      "file": "../../../../site-recipe/tests/pages/single-3.html"
+    },
+    {
+      "method": "POST",
+      "url": "https://api.bank.example/graphql",
+      "match": {
+        "/variables/account": "SAV-16180",
+        "/variables/from": "2026-01-16",
+        "/variables/to": "2026-02-15"
+      },
+      "file": "../test-bank/graphql-sav-16180-2026-01-16.json"
+    },
+    {
+      "method": "POST",
+      "url": "https://api.bank.example/graphql",
+      "match": {
+        "/variables/account": "SAV-16180",
+        "/variables/from": "2025-12-16",
+        "/variables/to": "2026-01-15"
+      },
+      "file": "../test-bank/graphql-sav-16180-2025-12-16.json"
+    },
+    {
+      "method": "POST",
+      "url": "https://api.bank.example/graphql",
+      "match": {
+        "/variables/account": "USD-14142",
+        "/variables/from": "2026-01-16",
+        "/variables/to": "2026-02-15"
+      },
+      "file": "../test-bank/graphql-usd-14142-2026-01-16.json"
+    },
+    {
+      "method": "POST",
+      "url": "https://api.bank.example/graphql",
+      "match": {
+        "/variables/account": "USD-14142",
+        "/variables/from": "2025-12-16",
+        "/variables/to": "2026-01-15"
+      },
+      "file": "../test-bank/graphql-usd-14142-2025-12-16.json"
+    }
+  ],
+  "page_token": {
+    "from": "local-storage",
+    "name": "eb_session",
+    "field": "access_token",
+    "value": "synthetic-token-not-sent"
+  }
+}

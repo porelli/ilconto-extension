@@ -1,0 +1,55 @@
+{
+  "not_found": "../../../../../docs/site-recipes/template/broker.example/pages/not-found.html",
+  "routes": [
+    {
+      "method": "GET",
+      "url": "https://broker.example/",
+      "file": "../../../../../docs/site-recipes/template/broker.example/pages/sign-in.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://broker.example/portfolio",
+      "file": "../../../../../docs/site-recipes/template/broker.example/pages/portfolio.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://broker.example/accounts/tfsa-5150/activity",
+      "file": "tfsa-activity-1.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://broker.example/accounts/tfsa-5150/activity?page=2",
+      "file": "../../../../../docs/site-recipes/template/broker.example/pages/tfsa-activity-2.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://broker.example/accounts/rrsp-6160/activity",
+      "file": "../../../../../docs/site-recipes/template/broker.example/pages/rrsp-activity.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://broker.example/api/accounts/tfsa-5150/positions",
+      "file": "../../../../../docs/site-recipes/template/broker.example/pages/tfsa-positions.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://broker.example/api/accounts/rrsp-6160/positions",
+      "file": "../../../../../docs/site-recipes/template/broker.example/pages/rrsp-positions.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://broker.example/accounts/tfsa-5150/holdings",
+      "file": "../../../../../docs/site-recipes/template/broker.example/pages/tfsa-holdings.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://broker.example/accounts/rrsp-6160/holdings",
+      "file": "../../../../../docs/site-recipes/template/broker.example/pages/rrsp-holdings.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://broker.example/api/equity/grants",
+      "file": "../../../../../docs/site-recipes/template/broker.example/pages/equity-grants.json"
+    }
+  ]
+}
