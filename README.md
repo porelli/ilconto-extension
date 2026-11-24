@@ -3,10 +3,10 @@
 **Il Conto browser extension: export your banks, investments and receipts to Il Conto.**
 
 The extension reads your accounts, transactions, holdings, equity grants and store receipts
-from the sites you are signed in to, with your own session, and saves them as files Il Conto
-imports: bank CSV, investment CSV, grants CSV and `ilconto.receipts` v1 JSON. It reads the
-sites' own data and saves files on your machine; it never types, clicks or submits a form on a
-site for you.
+from the sites you are signed in to, with your own session, and sends them to your Il Conto or
+saves them as files Il Conto imports: bank CSV, investment CSV, grants CSV and
+`ilconto.receipts` v1 JSON. It reads the sites' own data; it never types, clicks or submits a
+form on a site for you.
 
 Supported today: Wealthsimple, TD EasyWeb, TD WebBroker, BMO, Tangerine, Canadian Tire Bank,
 Canada Life (Canada); ubank, CommBank, ING, Vanguard, AustralianSuper (Australia); Morgan
@@ -30,6 +30,7 @@ npm test                  # node --test, Node 22 or later
 npm run coverage          # the same, with the gate: 100% of the runner's and its scripts' lines
 npm run lint              # ESLint on the runner and its tooling
 npm run test:browser      # Chromium (npx playwright-core install chromium) and Firefox
+ILCONTO_BIN=<Il Conto's release binary> npm run test:browser   # also exports to a real Il Conto
 npm run check:pin         # Il Conto's pinned files are as vendor/ilconto/PIN.json pins them
 ```
 
@@ -51,6 +52,18 @@ The toolbar button opens the panel and pauses the extension on a site or everywh
 can use a supported site without it. Il Conto's runtime is pinned in `vendor/ilconto/`:
 `ILCONTO_REPO=<Il Conto checkout> node scripts/pin-ilconto.mjs --rev <commit>` moves the pin,
 `--check` compares it with that commit.
+
+## Export all and Export to Il Conto
+
+The export page (Export all, in the toolbar popup and the panel) keeps your sources: the
+adapters to export, each with the page its export starts on. Export all runs them one after
+the other, each in a tab of its own, and says per source what it read, or that the site signed
+you out (Sign in opens it for you; then Export again). Export to Il Conto sends what each read
+to your Il Conto, once you connected the extension there (Connect shows a code to approve on
+your Il Conto; it may only import, `import:write`): rows and balances wait for you in Il
+Conto's import review and account mapping, with the adapter that read them. Save files saves
+the files instead, or as well
+([docs/adr/1005-export-all-and-export-to-il-conto.md](docs/adr/1005-export-all-and-export-to-il-conto.md)).
 
 ## Design
 

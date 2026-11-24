@@ -1,0 +1,130 @@
+# ADR-1005: Export all, Export to Il Conto, Save files
+
+- Status: Proposed
+- Date: 2026-11-24
+- Builds on ADR-1002 (the runner in the extension), Il Conto's ADR-0050 (the OAuth server, the `ilconto-extension` client), ADR-0051 and ADR-0585 (the import API's batches and balances), ADR-0661 (review batches and per-source trust), ADR-0991 (provenance of pushed data), ADR-0952/0953 (`ilconto.receipts` and its import) and ADR-0984 (the grants import); stream X-5 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md`, the bank-adapters design's goals 4 and 5 and Decision 6
+- Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
+
+## Context
+
+The bank-adapters design asks the extension for "1-click" exports (goal 4: "Export all" runs
+every configured source, opening each site in a tab as needed, asking the person to sign in
+only where they're signed out, and shows per site what was fetched, partial or failed) and
+for results that reach Il Conto directly (goal 5: "Export to Il Conto", signed in with the
+first-party OAuth client `ilconto-extension` by the device or PKCE grant with `import:write`,
+pushing rows and balances to the import API and receipts as `ilconto.receipts`; "Save files"
+stays). Decision 6 has the extension send the adapter's id, version and review state with each
+batch. ADR-1002's runner gives one run at a time in a tab it owns, under a guard that blocks
+everything but the adapter's hosts, and a report (outcome, outputs, files, notice, the
+adapter's kind, id and version) that is the extension's to send or save.
+
+## Decision
+
+1. **Sources** (`runner/export-all.js`): the adapters the person chose for "Export all"
+   (bundled, local, or a recipe entry from the catalogue once X-6 brings it), each with the
+   https page its run starts on (on the adapter's hosts; the first host by default), the day
+   its first export starts from (optional) and the moment it was last exported, kept in
+   `storage.local`. A run starts a week before the last export (Il Conto drops what it already
+   has, by canonical id); only a complete run, sent without error where it was sent, moves it.
+2. **Export all** runs every source, or the ones named, one after the other, through the
+   runner with `trigger: 'all'`: each in a new background tab the runner owns at the source's
+   page (ADR-1002's scheduled-run path), so the person's session in the browser goes with it.
+   A source ends `complete`, `partial` (each account's reason), `signed_out` (with the
+   adapter's reason), `site_changed`, `failed`, or `skipped` (paused by the person, ADR-1002
+   decision 13). **Sign-in is asked only where the site signed the person out**: that source
+   says so with "Sign in", which opens its page in an ordinary tab of the person's (no guard,
+   nothing of the run), and "Export again". The extension never types or submits anything.
+   One export at a time; no run by hand while it goes on, and it doesn't start while one does.
+3. **Signing in to Il Conto: the device grant only** (RFC 8628, ADR-0050), client
+   `ilconto-extension`, scope `import:write` and nothing else (it reads nothing). The person
+   types their instance's address (https, or http on this computer: 127.0.0.1, localhost,
+   [::1]); the page asks the browser for that host (`permissions.request`, from the click;
+   optional host permissions `https://*/*` and the loopback ones, without a port, which
+   Firefox refuses in a pattern), the background asks for a code, the page shows it and opens
+   the instance's own approval page (refused if Il Conto names a page on another origin), and
+   polls at the interval Il Conto sets (`slow_down` adds 5 s). PKCE through
+   `identity.launchWebAuthFlow` was not taken: its redirect URI names the installed extension,
+   which an instance admin would first have to add to `oauth.extension_redirect_uris`, and the
+   device grant needs nothing on the instance.
+4. **The tokens** (access an hour, refresh rotated at each refresh) are kept in
+   `storage.local`; the device code only in `storage.session`. Every request to the instance
+   sends no cookie (`credentials: 'omit'`, so a session the person has there in the browser is
+   never used), follows no redirect and isn't cached. A token near its end is refreshed first;
+   a 401 refreshes once and retries; a refresh Il Conto refuses forgets the connection and
+   says "connect it again". "Disconnect" revokes the refresh token at the instance
+   (`/oauth/revoke`) and forgets both.
+5. **What goes to Il Conto, after each run's guard is gone** (the guard blocks the extension's
+   own requests outside a tab while a run goes on), and before the next run starts:
+   - transactions and investment activity with the balances as **review batches**
+     (`POST /api/v1/import/review-batches`, up to 20,000 records and 1,000 balances each), not
+     plain batches: a review batch is what Il Conto's own runners send for a site's run, so its
+     clean runs count towards the source's trust (ADR-0661), and records of accounts nobody
+     mapped wait in the account-mapping inbox as with batches;
+   - every row and balance under **the source Il Conto's own runners give the adapter's**:
+     `plugin_<id with dots as underscores>`, or `plugin_` and 32 hex digits of the id's
+     SHA-256 past 50 characters (`run_source`). The import API takes no dots in a source, and
+     one source for both places lets Il Conto find what it already has, whichever runner read
+     it;
+   - **provenance** on each batch: the adapter's id and version from the run's report, its
+     name from its manifest, and its review state: `reviewed` for a bundled adapter (it ships
+     reviewed with the release), a recipe entry's own state (`unreviewed` without one),
+     `local` for a local adapter;
+   - grants to `POST /api/v1/import/grants` (one request: a provider's rows are its whole list,
+     so more than Il Conto's 5,000 are refused, not split);
+   - receipts as `ilconto.receipts` files to `POST /api/v1/import/receipts`, the store's
+     domain (the manifest's first institution) as the file's source, oldest first, split under
+     the route's size limit.
+   Statements and other downloaded files aren't sent (no import route takes an adapter's
+   files yet); they are saved. What Il Conto did is said per source: rows to review, waiting
+   for their account to be mapped, added, already there, refused (with Il Conto's codes),
+   balances kept, grants and receipts added or updated. A connection that stopped (signed out,
+   not connected, no permission) stops sending for the sources after it, whose files stay.
+6. **Save files** (`runner/formats.js`, saved from the export page, which has the downloads):
+   the bank CSV (Il Conto's extension CSV) for transactions, the investment CSV (ADR-0857,
+   the activity's kind as `activity_type`) for investment activity, the grants CSV, the
+   `ilconto.receipts` file, and each downloaded file as it is, named
+   `<adapter id with dots as hyphens>-<day>-...`, the rows under the same source as in 5.
+   Each source's last report is kept in the background's memory for its files.
+7. **The export page** (`runner/export.html`, from the toolbar popup and the panel): the
+   connection, the sources (add with the page and the first day, export one, remove),
+   "Export all" with "Export to Il Conto" and "Save files" (both may be chosen), each
+   source's end with its next steps, and the run's notice (ADR-1002) where there was one.
+
+Also, a fix of ADR-1002's header capture found by these tests: the browser tells the
+background of the page's own request a moment after the page sent it, sometimes after the page
+loaded, so `ctx.headers.captured` waits up to 3 s for a header no request carried yet.
+
+## Alternatives considered
+
+- **Plain batches** (`/import/batches`, the design's words): they commit a reviewed adapter's
+  rows at once and don't count towards per-source trust; Il Conto's runners use review
+  batches for a run, and the import review is where provenance shows (ADR-0991).
+- **The adapter's own `source` in each row** (the examples write the adapter id): refused by
+  the import API, and a different source from Il Conto's runners for the same bank.
+- **A zip for Save files**: one download instead of several, but a zip writer (a library, or
+  in-house code needing its own ADR) for something the browsers do.
+- **The background downloading the files** (`downloads` permission): one more permission for
+  what the export page can do.
+
+## Consequences
+
+- Tested in both browsers (`tests/browser/export.e2e.mjs`) on Il Conto's three examples served
+  at once: against a stand-in Il Conto, exactly what is sent (provenance, sources, grants, the
+  receipts file, no cookie), the saved files, a signed-out site and its sign-in, the page; with
+  `ILCONTO_BIN`, against Il Conto's release binary: rows held for mapping, then in a run with
+  their provenance once mapped, and in review with it when exported again; receipts added.
+  CI has no Il Conto binary, so that part runs where Il Conto is built (as the pin's sync check).
+- A scheduled or "Update all" run the person paused is reported `skipped` here; Il Conto has no
+  route taking a run's outcome without data yet (A-10 and A-11 count runs by provenance), so
+  nothing of it is sent.
+- Il Conto's receipt and grant imports don't take provenance yet (ADR-0991 adds it to whichever
+  of them merges later); the extension sends it to them once they do.
+- The tokens sit in the browser profile's extension storage, unencrypted, as any extension's;
+  they are scoped to `import:write`, and the person sees and can revoke the grant in Il Conto.
+
+## Known limits
+
+- The files of a run are kept until the background stops (Chrome may stop its service worker
+  when idle): saved as each source ends when "Save files" was chosen, else "export it again".
+- The sign-in tab is the person's: "Export again" is pressed by them once they signed in; the
+  extension doesn't watch the tab.

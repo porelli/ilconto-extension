@@ -53,8 +53,21 @@ panel / adapters page --adapter-run--> background (runner/background.js, runner/
 A local (community) adapter's code runs instead as a user script in the tab
 (`runner/user-world.js`), its `ctx` still in the realm.
 
-The toolbar popup (`runner/popup.html`) opens the panel and pauses the extension on a site or
-everywhere (`runner/pause.js`): the content scripts above are registered by the background
+The export page (`runner/export.html`, ADR-1005) runs "Export all" over the person's sources,
+one run after the other through the runner above, and sends what each read to the person's Il
+Conto (device grant, then the import API with the adapter's provenance) or saves it as files:
+
+```
+export page --export-all--> background (runner/export-all.js) --start--> runner (each source)
+     |                              |  report: outputs, files, outcome
+     |  Save files (downloads)      v
+     +<-- export-files ---- runner/formats.js (CSVs, ilconto.receipts, review batches)
+                                    |
+                        runner/ilconto.js --https, bearer, no cookie--> the person's Il Conto
+```
+
+The toolbar popup (`runner/popup.html`) opens the panel and the export page, and pauses the
+extension on a site or everywhere (`runner/pause.js`): the content scripts above are registered by the background
 (`runner/injection.js`, from `content/scripts.json`) so a paused site gets none, and no run
 starts there.
 
@@ -101,13 +114,17 @@ starts there.
 | `runner/realm.html`, `realm.js`, `scope.js`, `host.js` | The realm a bundled adapter or a recipe runs in: Il Conto's runtime, the adapter's wrapped file called with its scope, the runtime's `Host` over messages; a local adapter's `ctx`. |
 | `runner/agent.js`, `runner/page-world.js` | In the tab, per run: requests with the page's session, downloads, storage reads, page code through the main-world bridge (a bundled adapter's functions first). |
 | `runner/user-world.js`, `runner/user-script-api.js` | A local adapter's code as a user script (Chrome's userScripts world, Firefox's user script and its API script). |
+| `runner/export-all.js` | The person's sources and "Export all" (ADR-1005): each source run in turn through the runner, its end said, its data sent to Il Conto after its run, its files kept; "Sign in" for a signed-out site. |
+| `runner/ilconto.js` | The person's Il Conto: its address, the device grant with `ilconto-extension` (`import:write`), tokens refreshed and revoked, the import API's review batches, grants and receipts. |
+| `runner/formats.js` | A run's outputs as files (bank, investment and grants CSVs, `ilconto.receipts`, its downloads) and as the import API's bodies (review batches with provenance, under Il Conto's run source). |
+| `runner/export.html`, `export-page.js`, `export.css` | The export page: connect to Il Conto, the sources, "Export all" with "Export to Il Conto" and "Save files", each source's end. |
 | `runner/community.js`, `runner/adapters.html`, `adapters.js`, `adapters.css` | Local adapters in `storage.local`, added once the person approved their domains (again when an update adds one); the adapters page and the user-scripts guide. |
 | `adapters/<id>/` | Bundled adapters (`adapter.json`, `adapter.js`): none yet, the X-3 streams port them. |
 | `vendor/ilconto/` | Il Conto's runtime, recipe adapter and recipe runner, built from one commit (`PIN.json`). |
 | `scripts/build-adapters.mjs` | At build time: each bundled adapter and the recipe runner wrapped for the realm, page functions for the bridge, `runner/adapters/bundled.json`. |
 | `scripts/pin-ilconto.mjs`, `scripts/check-pin.mjs` | Pins Il Conto's files (and `--check`, the sync check); holds the tree to `PIN.json`. |
 | `tests/runner-*.test.mjs`, `tests/scripts-*.test.mjs` | The runner's and its scripts' unit tests (the coverage gate: 100% of their lines). |
-| `tests/browser/` | Browser tests: Chromium (Playwright) and Firefox (WebDriver BiDi) with a test build, synthetic `*.example` sites over a local proxy; Il Conto's examples and recipe conformance cases, the guard, local adapters, the pause; `*.test` hosts the test build may not reach. |
+| `tests/browser/` | Browser tests: Chromium (Playwright) and Firefox (WebDriver BiDi) with a test build, synthetic `*.example` sites over a local proxy; Il Conto's examples and recipe conformance cases, the guard, local adapters, the pause, Export all (against a stand-in Il Conto on 127.0.0.1, `tests/browser/ilconto.mjs`, and Il Conto's release binary with `ILCONTO_BIN`); `*.test` hosts the test build may not reach. |
 | `tests/fixtures/ilconto/` | Il Conto's synthetic pages, examples and conformance cases, pinned with the runtime. |
 | `docs/adr/` | The extension's decisions (Il Conto's sequence). |
 | `docs/superpowers/` | The designs and plans each adapter was built from (history). |
