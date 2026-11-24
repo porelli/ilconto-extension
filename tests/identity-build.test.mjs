@@ -33,6 +33,7 @@ function referenced(m) {
   const panel = m.side_panel?.default_path || m.sidebar_action?.default_panel;
   files.add(panel);
   if (m.sidebar_action) files.add(m.sidebar_action.default_icon);
+  if (m.user_scripts) files.add(m.user_scripts.api_script);
   return [...files];
 }
 
