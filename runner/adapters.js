@@ -91,7 +91,7 @@
   const TRUST = { page_script: 'runs code in the page', capture_header: 'reads headers the page sends' };
 
   /** A declared write, in plain words. */
-  const writeText = (w) => `${w.method} ${w.url}${w.graphql ? ' (GraphQL queries only)' : ''}`;
+  const writeText = (w) => `${w.method} ${w.url}${w.graphql ? ' (GraphQL queries only)' : ''}${w.refresh ? ' (token refresh)' : ''}`;
 
   /**
    * What the person approves before adding an adapter (the background's

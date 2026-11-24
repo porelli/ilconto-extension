@@ -406,7 +406,7 @@
       // The catalogue (runner/catalogue.js, its page runner/catalogue.html).
       'catalogue-repositories': () => env.catalogue.repositories(),
       'catalogue-repository-add': (m) => env.catalogue.addRepository(m.name, m.url, m.publicKey),
-      'catalogue-repository-remove': (m) => env.catalogue.removeRepository(m.id),
+      'catalogue-repository-remove': async (m) => env.catalogue.removeRepository(m.id, await env.bundled()),
       'catalogue-refresh': (m) => env.catalogue.refresh(m.id),
       'catalogue-entries': () => env.catalogue.entries(),
       'catalogue-review': async (m) => env.catalogue.review(m.repository, m.id, await env.bundled()),

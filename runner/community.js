@@ -126,7 +126,7 @@
       // The strongest capabilities, flagged "needs trust" (design, "The guards").
       trust: [caps.page_script && 'page_script', caps.capture_header && 'capture_header'].filter(Boolean),
       reads: [caps.read_storage && 'read_storage', caps.download && 'download'].filter(Boolean),
-      writes: (manifest.writes || []).map((w) => ({ method: w.method, url: w.url, graphql: w.graphql === true })),
+      writes: (manifest.writes || []).map((w) => ({ method: w.method, url: w.url, graphql: w.graphql === true, refresh: w.refresh === true })),
       storage: caps.read_storage ? caps.read_storage.keys : [],
     };
   }

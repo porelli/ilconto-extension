@@ -7,11 +7,15 @@
 // as Il Conto's runner ends it; an update that widens what the adapter may do
 // waits, the approved version still running, until the person approves it;
 // an index the repository's key didn't sign changes nothing; and "Copy as a
-// new adapter" adds a local, unreviewed copy. Synthetic sites and packs only.
+// new adapter" adds a local, unreviewed copy and saves its files with the
+// package an admin uploads. Synthetic sites and packs only.
 
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
+
+import { unzipSync } from 'fflate';
+import { parseTar } from 'nanotar';
 
 import { BROWSERS, CASES, example, expectedOf, readJson, rustRecords, runOn, Site, suite, FIXTURES } from './harness.mjs';
 import { adapterPack, minisignKeys, recipePack, repositoryFiles } from '../helpers/catalogue.mjs';
@@ -170,6 +174,18 @@ for (const name of BROWSERS) {
         assert.match(await text(world.browser, page, 'be-copy-lines'), /Example Bank \(copy\) 0\.1\.0, id copy\.catalogue\.example-bank: a local, unreviewed adapter of yours/);
         await world.browser.evaluate(page, 'IlContoCataloguePage.addCopy()');
         assert.equal(await text(world.browser, page, 'be-approve-status'), 'Added copy.catalogue.example-bank, local and unreviewed: find it on the Adapters page.');
+        // Its folder as a zip, with the package an admin uploads as is (the download itself not followed).
+        const saved = await world.browser.evaluate(page, `(() => {
+          const click = HTMLAnchorElement.prototype.click;
+          HTMLAnchorElement.prototype.click = () => {};
+          try { return Array.from(IlContoCataloguePage.saveCopy()); } finally { HTMLAnchorElement.prototype.click = click; }
+        })()`);
+        const files = unzipSync(Uint8Array.from(saved));
+        const folder = 'copy.catalogue.example-bank';
+        const tar = parseTar(files[`${folder}/${folder}.ilconto-adapter`]);
+        assert.deepEqual(tar.map((f) => f.name), ['adapter.json', 'adapter.js', 'SHA256SUMS']);
+        for (const f of tar) assert.deepEqual(f.data, files[`${folder}/${f.name}`], f.name);
+        assert.equal(JSON.parse(tar[0].text).id, folder);
       } finally {
         await world.browser.closeTab(page);
       }

@@ -9,8 +9,9 @@
 // plain text what it may reach and do, allow the browser to reach its
 // domains, then sign in to the institution), approve an update that asks
 // for more, and "Copy as a new adapter" (a local, unreviewed copy: added to
-// the extension once approved, and its files saved as a zip). The checks are
-// the background's (runner/catalogue.js); this page shows and asks.
+// the extension once approved, and its files and package saved as a zip).
+// The checks are the background's (runner/catalogue.js); this page shows
+// and asks.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -31,7 +32,7 @@
   };
 
   const list = (items) => items.join(', ');
-  const writeText = (w) => `${w.method} ${w.url}${w.graphql ? ' (GraphQL queries only)' : ''}`;
+  const writeText = (w) => `${w.method} ${w.url}${w.graphql ? ' (GraphQL queries only)' : ''}${w.refresh ? ' (token refresh)' : ''}`;
   const origins = (hosts) => hosts.map((h) => `https://${h}/*`);
   /** The page's language, for an entry's description and changes. */
   const say = (text, lang) => (text && Object.prototype.hasOwnProperty.call(text, lang) ? text[lang] : text && text.en) || '';
@@ -97,6 +98,28 @@
       lines.push(`Added, version ${entry.installed.version}. Version ${entry.waiting.version} waits for your approval${added.length > 0 ? `: ${added.join(' ')}` : '.'}`);
     } else if (entry.installed !== null) lines.push(`Added, version ${entry.installed.version}`);
     return lines;
+  }
+
+  /** What a refresh says of an update it put in place: it asked for nothing new, and whether it is still reviewed. */
+  function updatedText(u) {
+    const line = `Updated ${u.name} from ${u.from} to ${u.to}: it asks for nothing new.`;
+    if (!u.unreviewed) return line;
+    return `${line} Nobody has reviewed ${u.to}${u.wasReviewed ? `, unlike ${u.from}` : ''}: it runs unreviewed now.`;
+  }
+
+  /**
+   * The package an instance admin uploads (Il Conto's ADR-0996), from a
+   * copy's files: an uncompressed tar of adapter.json, adapter.js and
+   * SHA256SUMS (nanotar's), in that order, with no owners or times, as Il
+   * Conto's package builder writes it, and its two closing blocks.
+   */
+  function packageOf(files, libs) {
+    const tar = libs.createTar(['adapter.json', 'adapter.js', 'SHA256SUMS'].map((name) => ({ name, data: libs.strToU8(files[name]) })), {
+      attrs: { mode: '644', uid: 0, gid: 0, mtime: 0 },
+    });
+    const out = new Uint8Array(tar.length + 1024);
+    out.set(tar);
+    return out;
   }
 
   /** The page over `doc`, talking to the background through `api`; `lang` is the page's language. */
@@ -209,7 +232,7 @@
       try {
         const got = await ask({ action: 'catalogue-refresh', id: repo.id });
         const parts = [`${repo.name}: ${got.entries} ${got.entries === 1 ? 'entry' : 'entries'}, the signature checked.`];
-        for (const u of got.updated) parts.push(`Updated ${u.id} from ${u.from} to ${u.to}: it asks for nothing new.`);
+        for (const u of got.updated) parts.push(updatedText(u));
         if (got.problems.length > 0) parts.push(`Left out: ${got.problems.join('; ')}.`);
         status('be-repo-status', parts.join(' '), got.problems.length > 0 ? 'error' : 'success');
       } catch (error) {
@@ -219,7 +242,9 @@
     }
 
     async function removeRepository(repo) {
-      await ask({ action: 'catalogue-repository-remove', id: repo.id });
+      const { origins: release } = await ask({ action: 'catalogue-repository-remove', id: repo.id });
+      // The browser's leave to reach its host goes back, unless the browser keeps it (a host the extension always reaches).
+      if (release.length > 0) await api.permissions.remove({ origins: release }).catch(() => false);
       status('be-repo-status', `Removed ${repo.name}. What you added from it stays, at the version you approved.`, 'success');
       await refresh();
     }
@@ -336,11 +361,12 @@
       return true;
     }
 
-    /** The copy's folder as a zip (fflate's), saved through a download link. */
+    /** The copy's folder as a zip (fflate's), with its package, saved through a download link. */
     function saveCopy() {
       if (copied === null) return null;
       const files = {};
       for (const [name, text] of Object.entries(copied.files)) files[`${copied.folder}/${name}`] = libs.strToU8(text);
+      files[`${copied.folder}/${copied.package}`] = packageOf(copied.files, libs);
       const zip = libs.zipSync(files, { level: 6 });
       const url = root.URL.createObjectURL(new root.Blob([zip], { type: 'application/zip' }));
       const link = make('a', { href: url, download: `${copied.folder}.zip` });
@@ -370,5 +396,5 @@
     page.refresh();
   }
 
-  return { TRUST, OUTPUTS, reviewText, addedLines, approval, entryLines, createPage, start, setRoot: (r) => { root = r; } };
+  return { TRUST, OUTPUTS, reviewText, addedLines, approval, entryLines, updatedText, packageOf, createPage, start, setRoot: (r) => { root = r; } };
 });

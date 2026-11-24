@@ -24,7 +24,8 @@
 // the approved one when the repository is refreshed; one that widens any of
 // them waits, the approved version still in use, until the person approves
 // what it adds (the anti-goal "silent updates"). A version only goes up.
-// "Copy as a new adapter" makes the files of a local, unreviewed copy.
+// "Copy as a new adapter" makes the files of a local, unreviewed copy, and
+// the package an instance admin uploads.
 //
 // The repositories and what they listed are kept in the extension's local
 // storage only; the packs' code is fetched again, and checked against the
@@ -50,6 +51,8 @@
   const FIXTURE_FILES = 64;
   const FIXTURE_BYTES = 256 * 1024;
   const FIXTURES_BYTES = 1024 * 1024;
+  /** How long one file of a repository may take to arrive. */
+  const FETCH_MS = 30 * 1000;
   const LOGO_TYPES = ['image/png', 'image/webp', 'image/svg+xml'];
   /** The files a copy writes itself, which no fixture may be. */
   const OWN_FILES = ['adapter.json', 'adapter.js', 'README.md', 'SHA256SUMS'];
@@ -106,12 +109,14 @@
     return url.href;
   }
 
+  /** Whether one of the hosts `was` covers `host` (a.x under *.x, *.a.x under *.x). */
+  const covered = (host, was) => was.some((p) => p === host || (p.startsWith('*.') && host.replace(/^\*/, '').endsWith(p.slice(1))));
+
   /** What `after` asks for that the approved `before` doesn't: domains, capabilities, storage keys, headers, writes. */
   function widened(before, after) {
     const caps = (m) => m.capabilities || {};
     const missing = (now, was) => now.filter((x) => !was.includes(x));
-    // A host the approved hosts already cover (a.x under *.x, *.a.x under *.x) is nothing new.
-    const covered = (host, was) => was.some((p) => p === host || (p.startsWith('*.') && host.replace(/^\*/, '').endsWith(p.slice(1))));
+    // A host the approved hosts already cover is nothing new.
     const capture = (m) => caps(m).capture_header || { headers: [], hosts: [] };
     const flags = (m) => ['page_script', 'capture_header', 'read_storage', 'download'].filter((c) => Boolean(caps(m)[c]));
     const writes = (m) => (m.writes || []).map((w) => `${w.method} ${w.url}${w.graphql ? ' (GraphQL queries only)' : ''}${w.refresh ? ' (token refresh)' : ''}`);
@@ -144,10 +149,11 @@ unreviewed adapter of your own, id \`${id}\`, version 0.1.0.
   folder's \`adapter.json\` and \`adapter.js\`, read what it may do and
   approve it. It runs as a user script, held to the domains in
   \`adapter.json\`.
-- **In Il Conto:** after a change, raise the version in \`adapter.json\`,
-  rewrite \`SHA256SUMS\` with \`sha256sum adapter.json adapter.js > SHA256SUMS\`,
-  package it with \`tar -cf ${id}.ilconto-adapter adapter.json adapter.js SHA256SUMS\`
-  and have an instance admin upload it (it waits for their approval).
+- **In Il Conto:** an instance admin uploads \`${id}.ilconto-adapter\`, this
+  folder's package, as is (it waits for their approval). After a change,
+  raise the version in \`adapter.json\`, rewrite \`SHA256SUMS\` with
+  \`sha256sum adapter.js adapter.json > SHA256SUMS\` and package it again
+  with \`tar -cf ${id}.ilconto-adapter adapter.json adapter.js SHA256SUMS\`.
 - The other files are the original's synthetic test pages. **Never add a
   real page, statement, header value or token.**
 
@@ -160,12 +166,12 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
   \`adapter.json\` et \`adapter.js\` de ce dossier, lisez ce qu'il peut faire et
   approuvez-le. Il s'exécute comme script utilisateur, limité aux domaines
   d'\`adapter.json\`.
-- **Dans Il Conto :** après une modification, augmentez la version dans
+- **Dans Il Conto :** un administrateur de l'instance téléverse
+  \`${id}.ilconto-adapter\`, le paquet de ce dossier, tel quel (il attend son
+  approbation). Après une modification, augmentez la version dans
   \`adapter.json\`, réécrivez \`SHA256SUMS\` avec
-  \`sha256sum adapter.json adapter.js > SHA256SUMS\`, faites le paquet avec
-  \`tar -cf ${id}.ilconto-adapter adapter.json adapter.js SHA256SUMS\` et
-  faites-le téléverser par un administrateur de l'instance (il attend son
-  approbation).
+  \`sha256sum adapter.js adapter.json > SHA256SUMS\` et refaites le paquet avec
+  \`tar -cf ${id}.ilconto-adapter adapter.json adapter.js SHA256SUMS\`.
 - Les autres fichiers sont les pages de test synthétiques de l'original.
   **N'ajoutez jamais une vraie page, un relevé, une valeur d'en-tête ou un jeton.**
 `;
@@ -254,7 +260,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
       reads: [caps.read_storage && 'read_storage', caps.download && 'download'].filter(Boolean),
       storage: caps.read_storage ? caps.read_storage.keys : [],
       capture: caps.capture_header || null,
-      writes: (manifest.writes || []).map((w) => ({ method: w.method, url: w.url, graphql: w.graphql === true })),
+      writes: (manifest.writes || []).map((w) => ({ method: w.method, url: w.url, graphql: w.graphql === true, refresh: w.refresh === true })),
       logo,
       source_repository: typeof pack.source_repository === 'string' ? pack.source_repository : null,
       manifest,
@@ -272,20 +278,49 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
       return kept[id];
     }
 
-    /** The bytes at `url`, at most `limit` of them, fetched without cookies or redirects. */
+    /**
+     * The bytes at `url`, fetched without cookies or redirects: refused once
+     * more than `limit` of them arrive (or are announced), and given up after
+     * FETCH_MS.
+     */
     async function fetchBytes(url, limit, what) {
-      let response;
+      const controller = new AbortController();
+      const timer = env.setTimeout(() => controller.abort(), FETCH_MS);
+      const unreachable = (error) => new CatalogueError('repository_unreachable', controller.signal.aborted
+        ? `${what} didn't arrive within ${FETCH_MS / 1000} seconds`
+        : `${what} couldn't be fetched (${error.message})`);
+      const tooLarge = () => new CatalogueError('too_large', `${what} is larger than ${limit} bytes`);
       try {
-        response = await env.fetch(url, { credentials: 'omit', redirect: 'error', cache: 'no-store' });
-      } catch (error) {
-        throw new CatalogueError('repository_unreachable', `${what} couldn't be fetched (${error.message})`);
+        let response;
+        try {
+          response = await env.fetch(url, { credentials: 'omit', redirect: 'error', cache: 'no-store', signal: controller.signal });
+        } catch (error) {
+          throw unreachable(error);
+        }
+        if (!response.ok) throw new CatalogueError('repository_unreachable', `${what} answered ${response.status}`);
+        if (Number(response.headers.get('content-length')) > limit) throw tooLarge();
+        if (response.body === null) return new Uint8Array(0);
+        // Read as it arrives, so a body larger than it said stops at the limit.
+        const reader = response.body.getReader();
+        const bytes = new Uint8Array(limit);
+        let length = 0;
+        for (;;) {
+          let chunk;
+          try {
+            chunk = await reader.read();
+          } catch (error) {
+            throw unreachable(error);
+          }
+          if (chunk.done) return bytes.slice(0, length);
+          if (length + chunk.value.length > limit) throw tooLarge();
+          bytes.set(chunk.value, length);
+          length += chunk.value.length;
+        }
+      } finally {
+        env.clearTimeout(timer);
+        // Whatever is left of the answer isn't read.
+        controller.abort();
       }
-      if (!response.ok) throw new CatalogueError('repository_unreachable', `${what} answered ${response.status}`);
-      const declared = Number(response.headers.get('content-length'));
-      if (declared > limit) throw new CatalogueError('too_large', `${what} is larger than ${limit} bytes`);
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      if (bytes.length > limit) throw new CatalogueError('too_large', `${what} is larger than ${limit} bytes`);
-      return bytes;
     }
 
     /** The repository's index, verified with its key alone: its packs of the types read. */
@@ -438,14 +473,28 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
         await write(REPOSITORIES, kept);
         return { id: repo.id, name: repo.name, url: repo.url, keyId: repo.keyId, added: repo.added };
       },
-      /** Removes a repository and what it listed; what was added from it stays, at its approved version. */
-      async removeRepository(id) {
+      /**
+       * Removes a repository and what it listed; what was added from it
+       * stays, at its approved version. Answers the browser permissions to
+       * give back: its host's, unless another repository or an adapter
+       * (`bundled`, local, from a catalogue, a recipe) still reaches it.
+       */
+      async removeRepository(id, bundled = {}) {
         const kept = await read(REPOSITORIES);
+        const host = own(kept, id) ? new URL(kept[id].url).host : null;
         delete kept[id];
         await write(REPOSITORIES, kept);
         const listed = await read(LISTED);
         delete listed[id];
         await write(LISTED, listed);
+        if (host === null) return { origins: [] };
+        const reached = [
+          ...Object.values(kept).map((r) => new URL(r.url).host),
+          ...Object.values(bundled).flatMap((a) => a.manifest.hosts),
+          ...Object.values(await env.community.all()).flatMap((a) => a.approved.hosts),
+          ...Object.values(await read(RECIPES)).flatMap((r) => r.manifest.hosts),
+        ];
+        return { origins: covered(host, reached) ? [] : [`https://${host}/*`] };
       },
       /**
        * Fetches and verifies repository `id`'s index and packs: answers what
@@ -476,11 +525,14 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
           const logo = checked.pack.logo === undefined ? null : `data:${checked.pack.logo.media_type};base64,${checked.pack.logo.data}`;
           entries[entryId] = entryOf(repo, item, checked.pack, checked.manifest, logo);
           const kept = own(have, entryId) ? have[entryId] : undefined;
-          if (kept !== undefined && kept.catalogue.repository === repo.id
+          // A local adapter of that id has no catalogue origin: no update of it.
+          if (kept !== undefined && kept.catalogue !== undefined && kept.catalogue.repository === repo.id
             && compareVersions(checked.manifest.version, kept.catalogue.version) > 0
             && !isWider(widened(approvedOf(kept), checked.manifest))) {
             await keep(repo, item, checked);
-            updated.push({ id: entryId, from: kept.catalogue.version, to: checked.manifest.version });
+            // A code adapter's new version may have lost its review: the person is told.
+            const unreviewed = item.type === 'adapters' && checked.pack.review.state === 'unreviewed';
+            updated.push({ id: entryId, name: checked.manifest.name, from: kept.catalogue.version, to: checked.manifest.version, unreviewed, wasReviewed: unreviewed && kept.review === 'reviewed' });
           }
         }
         const listed = await read(LISTED);
@@ -588,6 +640,8 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
        * code adapter `id` (its folder's name, adapter.json under the copy's
        * id, named "... (copy)", at 0.1.0, adapter.js, SHA256SUMS, a README and
        * the pack's synthetic fixtures), and the copy's manifest and source.
+       * The page adds `package`, the name of the package it makes of the
+       * three (`<id>.ilconto-adapter`, Il Conto's ADR-0996).
        */
       async copy(repoId, id) {
         const { checked } = await fetchEntry(repoId, id);
@@ -597,7 +651,8 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
         runtime.readManifest(manifest);
         const json = `${JSON.stringify(manifest, null, 2)}\n`;
         const source = checked.pack.code;
-        const sums = `${await env.sha256(utf8(json))}  adapter.json\n${await env.sha256(utf8(source))}  adapter.js\n`;
+        // sha256sum's lines, by name, as Il Conto's packages hold them.
+        const sums = `${await env.sha256(utf8(source))}  adapter.js\n${await env.sha256(utf8(json))}  adapter.json\n`;
         const files = {
           ...(checked.pack.fixtures || {}),
           'adapter.json': json,
@@ -605,14 +660,14 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
           SHA256SUMS: sums,
           'README.md': copyReadme(copied, manifest.name, `${checked.manifest.name} ${checked.manifest.version}`),
         };
-        return { id: copied, folder: copied, manifest, source, files };
+        return { id: copied, folder: copied, package: `${copied}.ilconto-adapter`, manifest, source, files };
       },
     };
     return catalogue;
   }
 
   return {
-    REPOSITORIES, LISTED, RECIPES, INDEX_BYTES, PACK_BYTES, CODE_BYTES, TYPES,
+    REPOSITORIES, LISTED, RECIPES, INDEX_BYTES, PACK_BYTES, CODE_BYTES, FETCH_MS, TYPES,
     CatalogueError, compareVersions, baseUrl, widened, isWider, copyId, copyReadme,
     adapterPackProblems, recipeEntry, recipePackProblems, entryOf, createCatalogue,
   };

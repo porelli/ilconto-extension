@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { strToU8, unzipSync, zipSync } from 'fflate';
+import { createTar, parseTar } from 'nanotar';
 
 import { load } from './helpers/runner.mjs';
 
@@ -56,7 +57,7 @@ const ENTRY = {
   reads: ['read_storage', 'download'],
   storage: ['eb_session'],
   capture: { headers: ['authorization'], hosts: ['bank.example'] },
-  writes: [{ method: 'POST', url: 'https://bank.example/graphql', graphql: true }, { method: 'POST', url: 'https://bank.example/search', graphql: false }],
+  writes: [{ method: 'POST', url: 'https://bank.example/graphql', graphql: true }, { method: 'POST', url: 'https://bank.example/search', graphql: false }, { method: 'POST', url: 'https://bank.example/token', refresh: true }],
   logo: 'data:image/svg+xml;base64,PHN2Zy8+',
   pack: { sha256: 'a'.repeat(64) },
   installed: null,
@@ -75,10 +76,10 @@ function fakeApi(over = {}) {
     'catalogue-entries': [ENTRY, RECIPE],
     'catalogue-repository-add': REPO,
     'catalogue-refresh': { entries: 2, problems: [], updated: [] },
-    'catalogue-repository-remove': null,
+    'catalogue-repository-remove': { origins: [] },
     'catalogue-review': { ...ENTRY, update: null, replaces: null, approve: { version: '1.1.0', sha256: 'a'.repeat(64) } },
     'catalogue-install': ENTRY.id,
-    'catalogue-copy': { id: 'copy.example.example-bank', folder: 'copy.example.example-bank', manifest: { id: 'copy.example.example-bank', hosts: ['bank.example'] }, source: 'code', files: { 'adapter.js': 'code', 'pages/a.html': '<p>' } },
+    'catalogue-copy': { id: 'copy.example.example-bank', folder: 'copy.example.example-bank', manifest: { id: 'copy.example.example-bank', hosts: ['bank.example'] }, source: 'code', package: 'copy.example.example-bank.ilconto-adapter', files: { 'adapter.json': '{}\n', 'adapter.js': 'code', SHA256SUMS: 'sums\n', 'pages/a.html': '<p>' } },
     'adapter-review': { id: 'copy.example.example-bank', name: 'Example Bank (copy)', version: '0.1.0', hosts: ['bank.example'], writes: [], trust: ['page_script'], update: null },
     'adapter-install': 'copy.example.example-bank',
     ...over,
@@ -95,7 +96,7 @@ function fakeApi(over = {}) {
         return { ok: true, value: typeof a === 'function' ? a(m) : structuredClone(a) };
       },
     },
-    permissions: { contains: async () => false, request: async () => true },
+    permissions: { contains: async () => false, request: async () => true, remove: async (p) => { sent.push(['remove', p]); return true; } },
     tabs: { create: async (d) => sent.push(['create', d]) },
   };
   return api;
@@ -125,7 +126,7 @@ test('the words the page uses: review states, what an update adds, what the pers
     'Example Bank 1.1.0, from Example adapters. Reviewed by a-reviewer, b-reviewer.',
     'It may reach only: bank.example, cdn.bank.example.',
     "cdn.example isn't Example Bank's: its documents.",
-    'It may send: POST https://bank.example/graphql (GraphQL queries only); POST https://bank.example/search.',
+    'It may send: POST https://bank.example/graphql (GraphQL queries only); POST https://bank.example/search; POST https://bank.example/token (token refresh).',
     'It runs code in the page: this needs your trust.',
     'It reads headers the page sends: this needs your trust.',
     'It reads the headers authorization sent to bank.example.',
@@ -143,6 +144,13 @@ test('the words the page uses: review states, what an update adds, what the pers
   ]);
   assert.equal(page.approval({ ...RECIPE, update: { version: '2026.10.0', added: NONE }, replaces: null }).lines[1], 'It asks for nothing new.');
   assert.ok(page.approval({ ...RECIPE, update: null, replaces: null }).lines.includes('It sends nothing: it only reads.'));
+  // What a refresh says of an update it put in place.
+  const u = { id: 'example.example-bank', name: 'Example Bank', from: '1.0.0', to: '1.0.1', unreviewed: false, wasReviewed: false };
+  assert.equal(page.updatedText(u), 'Updated Example Bank from 1.0.0 to 1.0.1: it asks for nothing new.');
+  assert.equal(page.updatedText({ ...u, unreviewed: true, wasReviewed: true }),
+    'Updated Example Bank from 1.0.0 to 1.0.1: it asks for nothing new. Nobody has reviewed 1.0.1, unlike 1.0.0: it runs unreviewed now.');
+  assert.equal(page.updatedText({ ...u, unreviewed: true }),
+    'Updated Example Bank from 1.0.0 to 1.0.1: it asks for nothing new. Nobody has reviewed 1.0.1: it runs unreviewed now.');
   // An entry's lines: in the page's language, and its state here.
   assert.deepEqual(page.entryLines(ENTRY, 'fr'), [
     'Comptes et relevés.',
@@ -160,6 +168,27 @@ test('the words the page uses: review states, what an update adds, what the pers
     'Added, version 1.0.0. Version 1.1.0 waits for your approval: It adds domains: x.example.');
   assert.equal(page.entryLines({ ...ENTRY, installed: { version: '1.0.0' }, waiting: { version: '1.1.0', added: NONE } }, 'en').at(-1),
     'Added, version 1.0.0. Version 1.1.0 waits for your approval.');
+});
+
+test("a copy's package is the tar Il Conto's package builder writes: three files, no owners or times, valid headers", () => {
+  const files = { 'adapter.json': '{"id":"copy.x.y"}\n', 'adapter.js': 'x'.repeat(700), SHA256SUMS: 'a  adapter.js\nb  adapter.json\n', 'README.md': 'not in it' };
+  const tar = page.packageOf(files, { createTar, strToU8 });
+  assert.equal(tar.length % 512, 0);
+  // Two zero blocks close it.
+  assert.ok(tar.subarray(-1024).every((b) => b === 0));
+  const entries = parseTar(tar);
+  assert.deepEqual(entries.map((f) => [f.name, f.type, f.text]), [['adapter.json', 'file', files['adapter.json']], ['adapter.js', 'file', files['adapter.js']], ['SHA256SUMS', 'file', files.SHA256SUMS]]);
+  for (const f of entries) assert.deepEqual([f.attrs.mode, f.attrs.uid, f.attrs.gid, f.attrs.mtime, f.attrs.user, f.attrs.group], ['0000644', 0, 0, 0, '', '']);
+  // Each header's checksum is the sum of its bytes, its own field as spaces (what tar readers check).
+  let at = 0;
+  for (const f of entries) {
+    const header = Buffer.from(tar.subarray(at, at + 512));
+    const said = parseInt(header.subarray(148, 156).toString('latin1').replace(/\0.*$/s, '').trim(), 8);
+    header.fill(0x20, 148, 156);
+    assert.equal(said, header.reduce((sum, b) => sum + b, 0), f.name);
+    assert.equal(header.subarray(257, 263).toString('latin1'), 'ustar\0');
+    at += 512 + Math.ceil(f.size / 512) * 512;
+  }
 });
 
 test('the page lists repositories and entries, logos as images only, changes per version, and its buttons', async () => {
@@ -215,11 +244,11 @@ test('adding a repository asks the browser for its host, then refreshes it and s
   assert.equal(await p.addRepository(), false);
   assert.equal(byId['be-repo-status'].textContent, 'Not added: https://catalogue.example/ is already a repository');
   api.answers['catalogue-repository-add'] = REPO;
-  api.answers['catalogue-refresh'] = { entries: 1, problems: [], updated: [{ id: 'example.example-bank', from: '1.0.0', to: '1.0.1' }] };
+  api.answers['catalogue-refresh'] = { entries: 1, problems: [], updated: [{ id: 'example.example-bank', name: 'Example Bank', from: '1.0.0', to: '1.0.1', unreviewed: false, wasReviewed: false }] };
   assert.equal(await p.addRepository(), true);
   assert.deepEqual(api.sent.find((m) => m[0] === 'request')[1], { origins: ['https://catalogue.example/*'] });
   assert.deepEqual(api.sent.find((m) => m.action === 'catalogue-repository-add'), { action: 'catalogue-repository-add', name: 'Example adapters', url: 'https://catalogue.example/', publicKey: 'RWQ...' });
-  assert.equal(byId['be-repo-status'].textContent, 'Example adapters: 1 entry, the signature checked. Updated example.example-bank from 1.0.0 to 1.0.1: it asks for nothing new.');
+  assert.equal(byId['be-repo-status'].textContent, 'Example adapters: 1 entry, the signature checked. Updated Example Bank from 1.0.0 to 1.0.1: it asks for nothing new.');
   assert.equal(byId['be-repo-status'].className, 'be-status success');
   // Its Refresh and Remove buttons.
   api.answers['catalogue-refresh'] = { entries: 2, problems: ['adapters/x: its SHA-256 isn\'t the index\'s'], updated: [] };
@@ -232,6 +261,14 @@ test('adding a repository asks the browser for its host, then refreshes it and s
   await Promise.all(byId['be-repos'].children[0].children[3].click());
   assert.equal(byId['be-repo-status'].textContent, 'Removed Example adapters. What you added from it stays, at the version you approved.');
   assert.deepEqual(api.sent.filter((m) => m.action === 'catalogue-repository-remove'), [{ action: 'catalogue-repository-remove', id: 'repo-1' }]);
+  assert.equal(api.sent.find((m) => m[0] === 'remove'), undefined, 'a host something else reaches keeps its permission');
+  // The host's permission goes back once nothing reaches it; one the browser keeps (a required host) is no failure.
+  api.answers['catalogue-repository-remove'] = { origins: ['https://catalogue.example/*'] };
+  await p.removeRepository(REPO);
+  assert.deepEqual(api.sent.filter((m) => m[0] === 'remove'), [['remove', { origins: ['https://catalogue.example/*'] }]]);
+  api.permissions.remove = async () => { throw new Error('You cannot remove required permissions.'); };
+  await p.removeRepository(REPO);
+  assert.equal(byId['be-repo-status'].textContent, 'Removed Example adapters. What you added from it stays, at the version you approved.');
   // The button calls it too, and an answer the background never gave is said.
   api.answers['catalogue-repository-add'] = 'silent';
   await Promise.all(byId['be-repo-add'].click());
@@ -296,7 +333,7 @@ test('"Copy as a new adapter": what the local copy may do, added once approved, 
     Blob: class { constructor(parts, options) { this.parts = parts; this.type = options.type; } },
     setTimeout: (fn) => { timer = fn; },
   });
-  const p = page.createPage(doc, api, 'en', { strToU8, zipSync });
+  const p = page.createPage(doc, api, 'en', { strToU8, zipSync, createTar });
   assert.equal(await p.addCopy(), false);
   assert.equal(p.saveCopy(), null);
   api.answers['catalogue-copy'] = new Error('only a code adapter can be copied as a new adapter');
@@ -331,8 +368,14 @@ test('"Copy as a new adapter": what the local copy may do, added once approved, 
   assert.equal(link.removed, true);
   assert.equal(urls[0].type, 'application/zip');
   const files = unzipSync(urls[0].parts[0]);
-  assert.deepEqual(Object.keys(files).sort(), ['copy.example.example-bank/adapter.js', 'copy.example.example-bank/pages/a.html']);
+  assert.deepEqual(Object.keys(files).sort(), [
+    'copy.example.example-bank/SHA256SUMS', 'copy.example.example-bank/adapter.js', 'copy.example.example-bank/adapter.json',
+    'copy.example.example-bank/copy.example.example-bank.ilconto-adapter', 'copy.example.example-bank/pages/a.html',
+  ]);
   assert.equal(new TextDecoder().decode(files['copy.example.example-bank/adapter.js']), 'code');
+  // The package an admin uploads as is: the three files, in a tar.
+  assert.deepEqual(parseTar(files['copy.example.example-bank/copy.example.example-bank.ilconto-adapter']).map((f) => [f.name, f.text]),
+    [['adapter.json', '{}\n'], ['adapter.js', 'code'], ['SHA256SUMS', 'sums\n']]);
   timer();
   assert.deepEqual(urls.at(-1), ['revoked', 'blob:copy']);
   // A second copy replaces the first, which it says.
@@ -348,7 +391,7 @@ test('"Copy as a new adapter": what the local copy may do, added once approved, 
 test('in the browser the page starts itself, in the browser\'s language', async () => {
   const { doc, byId } = dom(IDS);
   const api = fakeApi();
-  const at = { document: doc, navigator: { language: 'fr-CA' }, chrome: api, IlContoLibs: { strToU8, zipSync } };
+  const at = { document: doc, navigator: { language: 'fr-CA' }, chrome: api, IlContoLibs: { strToU8, zipSync, createTar } };
   page.start(at);
   assert.equal(typeof at.IlContoCataloguePage.refresh, 'function');
   await new Promise((r) => setTimeout(r, 10));

@@ -22,7 +22,7 @@ const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex'
 /** The catalogue over fakes: storage, the repository's files (settable), the runtime. */
 function world() {
   const store = {};
-  const served = { files: new Map(), fail: null, lengths: new Map() };
+  const served = { files: new Map(), fail: null, lengths: new Map(), hang: false, bodies: new Map() };
   const fetched = [];
   let n = 0;
   const env = {
@@ -34,12 +34,19 @@ function world() {
     sha256: async (bytes) => sha256(bytes),
     now: () => '2026-11-24T12:00:00.000Z',
     nonce: () => `repo-${(n += 1)}`,
+    setTimeout: (fn, ms) => setTimeout(fn, ms),
+    clearTimeout: (timer) => clearTimeout(timer),
     fetch: async (url, init) => {
       fetched.push([url, init]);
       if (served.fail) throw new Error(served.fail);
+      // A server that never answers, until the fetch is given up.
+      if (served.hang) return new Promise((resolve, reject) => init.signal.addEventListener('abort', () => reject(new Error('aborted'))));
       const body = served.files.get(url);
       if (body === undefined) return { ok: false, status: 404, headers: { get: () => null } };
-      return { ok: true, status: 200, headers: { get: (h) => (h === 'content-length' ? served.lengths.get(url) ?? String(body.length) : null) }, arrayBuffer: async () => body };
+      const length = served.lengths.has(url) ? served.lengths.get(url) : String(body.length);
+      // A body as it arrives: the file's, or one a test makes (`bodies`, given the fetch's signal).
+      const stream = served.bodies.has(url) ? served.bodies.get(url)(init.signal) : new Response(body).body;
+      return { ok: true, status: 200, headers: { get: (h) => (h === 'content-length' ? length : null) }, body: stream };
     },
   };
   env.community = community.createCommunity(env);
@@ -126,7 +133,9 @@ test('a refresh lists what a verified index offers: code adapters and recipes, o
   const got = await cat.refresh(repo.id);
   assert.deepEqual(plain(got), { entries: 3, problems: [], updated: [] });
   // Fetched without cookies or redirects.
-  assert.deepEqual(plain(fetched[0][1]), { credentials: 'omit', redirect: 'error', cache: 'no-store' });
+  const { signal, ...init } = fetched[0][1];
+  assert.deepEqual(plain(init), { credentials: 'omit', redirect: 'error', cache: 'no-store' });
+  assert.equal(signal.aborted, true, 'what is left of an answer is not read');
   const entries = plain(await cat.entries());
   assert.deepEqual(entries.map((e) => [e.source, e.id, e.version]), [
     ['adapter', 'example.example-bank', '1.0.0'],
@@ -343,7 +352,7 @@ test('an update that widens what it may do waits for approval; one asking for no
   // 1.2.0 asks for nothing new: the refresh puts it in place.
   w.publish([adapterPack('example-bank', { manifest: { ...wider.manifest, version: '1.2.0' } }), recipePack({ version: '2026.11.0' })]);
   const second = await w.cat.refresh(w.repo.id);
-  assert.deepEqual(plain(second.updated), [{ id: 'example.example-bank', from: '1.1.0', to: '1.2.0' }]);
+  assert.deepEqual(plain(second.updated), [{ id: 'example.example-bank', name: 'Example Bank', from: '1.1.0', to: '1.2.0', unreviewed: false, wasReviewed: false }]);
   assert.equal((await w.env.community.get('example.example-bank')).catalogue.version, '1.2.0');
   // A version only goes up: an older one in the index is no update.
   w.publish([adapterPack('example-bank', { manifest: { ...wider.manifest, version: '1.1.5' } })]);
@@ -395,9 +404,15 @@ test('"Copy as a new adapter": a local copy\'s files, its fixtures and a README;
   assert.equal(copy.source, adapterPack('example-bank').code);
   assert.deepEqual(Object.keys(copy.files).sort(), ['README.md', 'SHA256SUMS', 'adapter.js', 'adapter.json', 'harness.json', 'pages/accounts.html']);
   assert.deepEqual(JSON.parse(copy.files['adapter.json']), copy.manifest);
-  assert.equal(copy.files.SHA256SUMS, `${sha256(copy.files['adapter.json'])}  adapter.json\n${sha256(copy.files['adapter.js'])}  adapter.js\n`);
+  // sha256sum's format, by name, as Il Conto's packages hold it.
+  assert.equal(copy.files.SHA256SUMS, `${sha256(copy.files['adapter.js'])}  adapter.js\n${sha256(copy.files['adapter.json'])}  adapter.json\n`);
+  // The page makes the package an admin uploads, under this name.
+  assert.equal(copy.package, 'copy.example.example-bank.ilconto-adapter');
   assert.match(copy.files['README.md'], /A copy of Example Bank 1\.0\.0/);
+  assert.match(copy.files['README.md'], /uploads `copy\.example\.example-bank\.ilconto-adapter`, this\s+folder's package, as is/);
+  assert.match(copy.files['README.md'], /sha256sum adapter\.js adapter\.json > SHA256SUMS/);
   assert.match(copy.files['README.md'], /tar -cf copy\.example\.example-bank\.ilconto-adapter adapter\.json adapter\.js SHA256SUMS/);
+  assert.match(copy.files['README.md'], /le paquet de ce dossier, tel quel/);
   assert.match(copy.files['README.md'], /Never add a\s+real page/);
   assert.match(copy.files['README.md'], /N'ajoutez jamais/);
   // The copy is a local adapter the runtime reads.
@@ -407,6 +422,109 @@ test('"Copy as a new adapter": a local copy\'s files, its fixtures and a README;
   w.publish([adapterPack('example-bank', { fixtures: undefined })]);
   await w.cat.refresh(w.repo.id);
   assert.deepEqual(Object.keys(plain(await w.cat.copy(w.repo.id, 'example.example-bank')).files).sort(), ['README.md', 'SHA256SUMS', 'adapter.js', 'adapter.json']);
+});
+
+test('a file is read as it arrives: refused past its limit whatever its length says, given up when it takes too long', async () => {
+  const w = await published([adapterPack('example-bank')]);
+  const index = `${BASE}index.json`;
+  // No length, and an answer that never ends: read only up to the limit.
+  let sent = 0;
+  w.served.lengths.set(index, null);
+  w.served.bodies.set(index, () => new ReadableStream({
+    pull(controller) {
+      sent += 65536;
+      controller.enqueue(new Uint8Array(65536));
+    },
+  }));
+  await assert.rejects(w.cat.refresh(w.repo.id), (e) => e.code === 'too_large' && /index\.json is larger than 1048576 bytes/.test(e.message));
+  assert.ok(sent <= catalogue.INDEX_BYTES + 3 * 65536, `read ${sent} bytes`);
+  // A length that is false: the same.
+  w.served.lengths.set(index, '10');
+  await assert.rejects(w.cat.refresh(w.repo.id), (e) => e.code === 'too_large');
+  // An answer that stops coming, or never starts: given up after FETCH_MS.
+  const timers = [];
+  w.env.setTimeout = (fn, ms) => { timers.push(ms); return setTimeout(fn, 0); };
+  w.served.bodies.set(index, (signal) => new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(1));
+      signal.addEventListener('abort', () => controller.error(new Error('aborted')));
+    },
+  }));
+  await assert.rejects(w.cat.refresh(w.repo.id), (e) => e.code === 'repository_unreachable' && e.message === "index.json didn't arrive within 30 seconds");
+  w.served.hang = true;
+  await assert.rejects(w.cat.refresh(w.repo.id), (e) => e.code === 'repository_unreachable' && e.message === "index.json didn't arrive within 30 seconds");
+  assert.deepEqual(timers, [catalogue.FETCH_MS, catalogue.FETCH_MS]);
+  assert.equal(catalogue.FETCH_MS, 30000);
+  w.served.hang = false;
+  // A connection that breaks mid-answer, and an answer with no body at all.
+  w.served.bodies.set(index, () => new ReadableStream({ pull(controller) { controller.error(new Error('reset')); } }));
+  await assert.rejects(w.cat.refresh(w.repo.id), (e) => e.code === 'repository_unreachable' && e.message === "index.json couldn't be fetched (reset)");
+  w.served.bodies.set(index, () => null);
+  await assert.rejects(w.cat.refresh(w.repo.id), (e) => e.code === 'signature_invalid');
+  // Answered as it should be again: listed.
+  w.served.bodies.clear();
+  w.served.lengths.clear();
+  assert.equal((await w.cat.refresh(w.repo.id)).entries, 1);
+});
+
+test('a refresh leaves a local adapter of an entry\'s id alone', async () => {
+  const w = await published([adapterPack('example-bank')]);
+  const pack = adapterPack('example-bank');
+  await w.env.community.install(pack.manifest, pack.code, {}, pack.manifest.hosts);
+  // A newer version listed than the local adapter's: no update of it, and the listing is kept.
+  w.publish([adapterPack('example-bank', { manifest: { version: '1.0.1' } })]);
+  assert.deepEqual(plain(await w.cat.refresh(w.repo.id)), { entries: 1, problems: [], updated: [] });
+  const kept = await w.env.community.get('example.example-bank');
+  assert.equal(kept.review, 'local');
+  assert.equal(kept.catalogue, undefined);
+  assert.equal(plain(await w.cat.entries())[0].elsewhere, 'a local adapter');
+});
+
+test('an update asking for nothing new is put in place even unreviewed, and the refresh says so', async () => {
+  const w = await published([adapterPack('example-bank')]);
+  await w.cat.refresh(w.repo.id);
+  await w.cat.install(w.repo.id, 'example.example-bank', approvedOf(await w.cat.review(w.repo.id, 'example.example-bank', {})), {});
+  w.publish([adapterPack('example-bank', { manifest: { version: '1.0.1' }, code: `${adapterPack('example-bank').code}\n// 1.0.1\n`, review: { state: 'unreviewed' } })]);
+  const got = plain(await w.cat.refresh(w.repo.id));
+  assert.deepEqual(got.updated, [{ id: 'example.example-bank', name: 'Example Bank', from: '1.0.0', to: '1.0.1', unreviewed: true, wasReviewed: true }]);
+  const kept = await w.env.community.get('example.example-bank');
+  assert.equal(kept.review, 'unreviewed');
+  assert.match(kept.source, /\/\/ 1\.0\.1/);
+  // Unreviewed after an unreviewed one: said, without "unlike".
+  w.publish([adapterPack('example-bank', { manifest: { version: '1.0.2' }, review: { state: 'unreviewed' } })]);
+  assert.deepEqual(plain((await w.cat.refresh(w.repo.id)).updated)[0], { id: 'example.example-bank', name: 'Example Bank', from: '1.0.1', to: '1.0.2', unreviewed: true, wasReviewed: false });
+});
+
+test("removing a repository answers its host's permission to give back, unless something else still reaches it", async () => {
+  const w = await published([adapterPack('example-bank'), recipePack()]);
+  const origin = ['https://catalogue.example/*'];
+  // Nothing else reaches catalogue.example.
+  assert.deepEqual(plain(await w.cat.removeRepository(w.repo.id)), { origins: origin });
+  assert.deepEqual(plain(await w.cat.removeRepository('repo-unknown')), { origins: [] });
+  // Another repository on the same host.
+  const keys = minisignKeys();
+  const a = await w.cat.addRepository('A', BASE, keys.publicKey);
+  await w.cat.addRepository('B', 'https://catalogue.example/other/', keys.publicKey);
+  assert.deepEqual(plain(await w.cat.removeRepository(a.id)), { origins: [] });
+  // An adapter the extension ships, a local adapter or an added recipe reaching it.
+  const only = async () => {
+    for (const r of await w.cat.repositories()) await w.cat.removeRepository(r.id);
+    return w.cat.addRepository('Example adapters', BASE, w.keys.publicKey);
+  };
+  let repo = await only();
+  assert.deepEqual(plain(await w.cat.removeRepository(repo.id, { 'example.shipped': { manifest: { hosts: ['*.example'] } } })), { origins: [] });
+  repo = await only();
+  const pack = adapterPack('example-bank', { manifest: { hosts: [...adapterPack('example-bank').manifest.hosts] } });
+  await w.env.community.install(pack.manifest, pack.code, {}, pack.manifest.hosts);
+  w.store['ilconto.adapters']['example.example-bank'].approved.hosts.push('catalogue.example');
+  assert.deepEqual(plain(await w.cat.removeRepository(repo.id)), { origins: [] });
+  await w.env.community.remove('example.example-bank');
+  repo = await only();
+  w.store[catalogue.RECIPES] = { 'recipe.catalogue.example': { manifest: { hosts: ['catalogue.example'] } } };
+  assert.deepEqual(plain(await w.cat.removeRepository(repo.id)), { origins: [] });
+  w.store[catalogue.RECIPES] = {};
+  repo = await only();
+  assert.deepEqual(plain(await w.cat.removeRepository(repo.id, { 'example.shipped': { manifest: { hosts: ['bank.example'] } } })), { origins: origin });
 });
 
 test('in the browser the file sets IlContoCatalogue', () => {

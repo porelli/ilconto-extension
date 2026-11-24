@@ -129,13 +129,13 @@ test('the page lists the adapters, flags what needs trust, removes a local one, 
 test('what the person approves: the domains, the writes, the capabilities; an update, the domains it adds', () => {
   const review = {
     name: 'Broker', version: '1.1', hosts: ['broker.example'], trust: ['page_script'], reads: ['read_storage', 'download'], storage: ['session'],
-    writes: [{ method: 'POST', url: 'https://broker.example/graphql', graphql: true }, { method: 'POST', url: 'https://broker.example/login', graphql: false }],
+    writes: [{ method: 'POST', url: 'https://broker.example/graphql', graphql: true }, { method: 'POST', url: 'https://broker.example/login', graphql: false, refresh: true }],
     update: null,
   };
   assert.deepEqual(page.approval(review), {
     lines: [
       'Broker may reach only: broker.example.',
-      'It may send: POST https://broker.example/graphql (GraphQL queries only); POST https://broker.example/login.',
+      'It may send: POST https://broker.example/graphql (GraphQL queries only); POST https://broker.example/login (token refresh).',
       'It runs code in the page: this needs your trust.',
       "It reads the page's storage: session.",
       'It downloads files from those domains.',

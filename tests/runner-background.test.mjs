@@ -267,7 +267,7 @@ test('local adapters are kept in local storage, checked, never in place of a shi
   const summary = community.summary('local.bank', MANIFEST, 'local');
   assert.deepEqual(summary.trust, ['page_script', 'capture_header']);
   assert.deepEqual(summary.reads, ['read_storage', 'download']);
-  assert.deepEqual(summary.writes, [{ method: 'POST', url: 'https://bank.example/graphql', graphql: false }]);
+  assert.deepEqual(summary.writes, [{ method: 'POST', url: 'https://bank.example/graphql', graphql: false, refresh: false }]);
   assert.deepEqual(summary.storage, ['k']);
   assert.equal(summary.review, 'local');
   const plainManifest = { ...MANIFEST, capabilities: undefined, writes: undefined };
@@ -525,7 +525,7 @@ test('the catalogue from the extension\'s pages: a signed repository, entries ad
     root.fetch = async (url, init) => {
       if (!files.has(url)) return bundled(url, init);
       const body = files.get(url);
-      return { ok: true, status: 200, headers: { get: () => String(body.length) }, arrayBuffer: async () => body };
+      return { ok: true, status: 200, headers: { get: () => String(body.length) }, body: new Response(body).body };
     };
     const installed = background.install(root);
     const own = { id: 'ext', url: api.runtime.getURL('runner/catalogue.html'), tab: { id: 1 } };
@@ -556,7 +556,8 @@ test('the catalogue from the extension\'s pages: a signed repository, entries ad
     assert.equal(copy.manifest.id, 'copy.example.example-bank');
     await ask({ action: 'adapter-remove', id: 'recipe.bank.example' });
     assert.equal(await installed.env.catalogue.recipe('recipe.bank.example'), undefined);
-    await ask({ action: 'catalogue-repository-remove', id: repo.id });
+    // Nothing else reaches the repository's host: its permission is given back.
+    assert.deepEqual(await ask({ action: 'catalogue-repository-remove', id: repo.id }), { origins: ['https://catalogue.example/*'] });
     assert.deepEqual(await ask({ action: 'catalogue-entries' }), []);
     // The prehashed signature was checked with the bundled BLAKE2b.
     assert.equal(typeof installed.env.crypto.blake2b(new Uint8Array(1)).length, 'number');

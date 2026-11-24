@@ -60,7 +60,11 @@ to the index's size and SHA-256, one kind of entry. A code adapter added from it
 the local adapters, with the review state the signed index gave it, and runs as a user script;
 a recipe is kept as data and runs by its id on Il Conto's recipe engine. An update that widens
 what an entry may do waits for the person's approval; one asking for nothing new replaces the
-approved version when the repository is refreshed.
+approved version when the repository is refreshed (a version nobody reviewed is said so).
+Each file is read as it arrives, refused past its limit and given up after 30 seconds.
+"Copy as a new adapter" saves a zip of the copy's files with `<id>.ilconto-adapter`, the package
+an instance admin uploads as is. Removing a repository gives its host's browser permission back
+unless another repository or an adapter still reaches it.
 
 The toolbar popup (`runner/popup.html`) opens the panel and pauses the extension on a site or
 everywhere (`runner/pause.js`): the content scripts above are registered by the background
@@ -112,7 +116,7 @@ starts there.
 | `runner/user-world.js`, `runner/user-script-api.js` | A local adapter's code as a user script (Chrome's userScripts world, Firefox's user script and its API script). |
 | `runner/community.js`, `runner/adapters.html`, `adapters.js`, `adapters.css` | Local adapters in `storage.local`, added once the person approved their domains (again when an update adds one); the adapters page and the user-scripts guide. |
 | `runner/catalogue.js`, `runner/minisign.js`, `runner/catalogue.html`, `catalogue-page.js` | The catalogue: the person's signed repositories, their entries (code adapters and recipes), adding once approved, updates that ask for more waiting for approval, "Copy as a new adapter"; minisign's signatures (Ed25519 by Web Crypto, BLAKE2b for prehashed ones); its page. |
-| `scripts/build-libs.mjs` | At build time: `vendor/libs/libs.js` (`IlContoLibs`), @noble/hashes' BLAKE2b and fflate's zip writer from the locked dev dependencies, with their licences. |
+| `scripts/build-libs.mjs` | At build time: `vendor/libs/libs.js` (`IlContoLibs`), @noble/hashes' BLAKE2b, fflate's zip writer and nanotar's tar writer from the locked dev dependencies, with their licences. |
 | `adapters/<id>/` | Bundled adapters (`adapter.json`, `adapter.js`): none yet, the X-3 streams port them. |
 | `vendor/ilconto/` | Il Conto's runtime, recipe adapter and recipe runner, built from one commit (`PIN.json`). |
 | `scripts/build-adapters.mjs` | At build time: each bundled adapter and the recipe runner wrapped for the realm, page functions for the bridge, `runner/adapters/bundled.json`. |

@@ -7,7 +7,9 @@
 //
 // - `blake2b` (@noble/hashes, MIT): minisign's prehashed signatures
 //   (runner/minisign.js);
-// - `zipSync` and `strToU8` (fflate, MIT): "Copy as a new adapter" as a zip.
+// - `zipSync` and `strToU8` (fflate, MIT): "Copy as a new adapter" as a zip;
+// - `createTar` (nanotar, MIT): the package inside it, an uncompressed tar,
+//   as Il Conto's package builder writes one (its ADR-0996).
 //
 // Their licences are copied beside it.
 //
@@ -24,10 +26,11 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 /** What the bundle exposes, from which package. */
 export const ENTRY = `export { blake2b } from '@noble/hashes/blake2.js';
 export { zipSync, strToU8 } from 'fflate';
+export { createTar } from 'nanotar';
 `;
 
 /** The packages bundled, whose licences go with the bundle. */
-export const PACKAGES = ['@noble/hashes', 'fflate'];
+export const PACKAGES = ['@noble/hashes', 'fflate', 'nanotar'];
 
 /** Writes `out`/vendor/libs; answers the bundle's path. */
 export async function build(out, root = ROOT) {
