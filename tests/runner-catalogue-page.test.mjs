@@ -1,0 +1,364 @@
+// The catalogue page (runner/catalogue-page.js), on a small fake DOM: the
+// entries as the app shows them, adding once approved (then signing in), an
+// update that asks for more, the repositories, and "Copy as a new adapter".
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { strToU8, unzipSync, zipSync } from 'fflate';
+
+import { load } from './helpers/runner.mjs';
+
+const page = load('runner/catalogue-page.js');
+
+/** Just enough DOM for the page: elements by id, children, text, events, properties. */
+function dom(ids) {
+  const make = (tag) => {
+    const el = {
+      tag, children: [], dataset: {}, hidden: false, className: '', listeners: {}, attributes: {}, value: '',
+      get textContent() { return el.children.map((c) => (typeof c === 'string' ? c : c.textContent)).join(''); },
+      set textContent(v) { el.children = [String(v)]; },
+      append: (...kids) => el.children.push(...kids),
+      appendChild: (kid) => el.children.push(kid),
+      replaceChildren: (...kids) => { el.children = kids; },
+      addEventListener: (type, fn) => { (el.listeners[type] ||= []).push(fn); },
+      setAttribute: (name, value) => { el.attributes[name] = String(value); },
+      click: () => (el.listeners.click || []).map((fn) => fn()),
+      remove: () => { el.removed = true; },
+    };
+    return el;
+  };
+  const byId = Object.fromEntries(ids.map((id) => [id, make('div')]));
+  const body = make('body');
+  return { byId, body, make, doc: { getElementById: (id) => byId[id], createElement: make, body } };
+}
+const IDS = ['be-repos', 'be-repos-empty', 'be-entries', 'be-entries-empty', 'be-repo-name', 'be-repo-url', 'be-repo-key', 'be-repo-add', 'be-repo-status',
+  'be-approve', 'be-approve-lines', 'be-approve-ok', 'be-approve-cancel', 'be-approve-status', 'be-signin', 'be-copy', 'be-copy-lines', 'be-copy-add', 'be-copy-save'];
+
+const NONE = { hosts: [], capabilities: [], storage: [], headers: [], captureHosts: [], writes: [] };
+const REPO = { id: 'repo-1', name: 'Example adapters', url: 'https://catalogue.example/', keyId: 'ABCD', added: 'now' };
+const ENTRY = {
+  repository: { id: 'repo-1', name: 'Example adapters' },
+  source: 'adapter',
+  id: 'example.example-bank',
+  name: 'Example Bank',
+  version: '1.1.0',
+  description: { en: 'Accounts and statements.', fr: 'Comptes et relevés.' },
+  institutions: [{ name: 'Example Bank', domain: 'bank.example' }],
+  countries: ['CA'],
+  outputs: ['accounts', 'statements', 'grants', 'other'],
+  maintainers: ['a-maintainer'],
+  review: { state: 'reviewed', reviewers: ['a-reviewer', 'b-reviewer'] },
+  changes: [{ version: '1.1.0', summary: { en: 'More.', fr: 'Plus.' } }, { version: '1.0.0', summary: { en: 'First.' } }],
+  hosts: ['bank.example', 'cdn.bank.example'],
+  third_parties: [{ domain: 'cdn.example', purpose: 'its documents' }],
+  trust: ['page_script', 'capture_header'],
+  reads: ['read_storage', 'download'],
+  storage: ['eb_session'],
+  capture: { headers: ['authorization'], hosts: ['bank.example'] },
+  writes: [{ method: 'POST', url: 'https://bank.example/graphql', graphql: true }, { method: 'POST', url: 'https://bank.example/search', graphql: false }],
+  logo: 'data:image/svg+xml;base64,PHN2Zy8+',
+  pack: { sha256: 'a'.repeat(64) },
+  installed: null,
+  waiting: null,
+  elsewhere: null,
+};
+const RECIPE = {
+  ...ENTRY, source: 'recipe', id: 'recipe.bank.example', name: 'Example Bank', version: '2026.11.0', review: null, changes: [], countries: [], description: undefined,
+  trust: [], reads: [], storage: [], capture: null, writes: [], third_parties: [], logo: 'javascript:alert(1)', outputs: ['accounts'],
+};
+
+function fakeApi(over = {}) {
+  const sent = [];
+  const answers = {
+    'catalogue-repositories': [REPO],
+    'catalogue-entries': [ENTRY, RECIPE],
+    'catalogue-repository-add': REPO,
+    'catalogue-refresh': { entries: 2, problems: [], updated: [] },
+    'catalogue-repository-remove': null,
+    'catalogue-review': { ...ENTRY, update: null, replaces: null, approve: { version: '1.1.0', sha256: 'a'.repeat(64) } },
+    'catalogue-install': ENTRY.id,
+    'catalogue-copy': { id: 'copy.example.example-bank', folder: 'copy.example.example-bank', manifest: { id: 'copy.example.example-bank', hosts: ['bank.example'] }, source: 'code', files: { 'adapter.js': 'code', 'pages/a.html': '<p>' } },
+    'adapter-review': { id: 'copy.example.example-bank', name: 'Example Bank (copy)', version: '0.1.0', hosts: ['bank.example'], writes: [], trust: ['page_script'], update: null },
+    'adapter-install': 'copy.example.example-bank',
+    ...over,
+  };
+  const api = {
+    sent,
+    answers,
+    runtime: {
+      sendMessage: async (m) => {
+        sent.push(m);
+        const a = answers[m.action];
+        if (a instanceof Error) return { ok: false, error: { message: a.message } };
+        if (a === 'silent') return undefined;
+        return { ok: true, value: typeof a === 'function' ? a(m) : structuredClone(a) };
+      },
+    },
+    permissions: { contains: async () => false, request: async () => true },
+    tabs: { create: async (d) => sent.push(['create', d]) },
+  };
+  return api;
+}
+
+const texts = (el) => el.children.map((c) => c.textContent);
+
+test('the words the page uses: review states, what an update adds, what the person approves', () => {
+  assert.equal(page.reviewText(ENTRY), 'Reviewed by a-reviewer, b-reviewer');
+  assert.equal(page.reviewText({ ...ENTRY, review: { state: 'unreviewed', reviewers: [] } }), 'Unreviewed: nobody has reviewed this version');
+  assert.equal(page.reviewText(RECIPE), "A recipe: data only, run on Il Conto's recipe engine");
+  assert.deepEqual(page.addedLines(NONE), []);
+  assert.deepEqual(page.addedLines({
+    hosts: ['api.bank.example'], capabilities: ['page_script', 'download'], storage: ['k'], headers: ['x-auth'], captureHosts: ['api.bank.example'], writes: ['POST https://bank.example/q'],
+  }), [
+    'It adds domains: api.bank.example.',
+    'It now runs code in the page: this needs your trust.',
+    'It now downloads files.',
+    "It reads more of the page's storage: k.",
+    'It reads more headers: x-auth.',
+    'It reads headers sent to more hosts: api.bank.example.',
+    'It may send more: POST https://bank.example/q.',
+  ]);
+  const added = page.approval({ ...ENTRY, update: null, replaces: null });
+  assert.equal(added.button, 'Approve and add');
+  assert.deepEqual(added.lines, [
+    'Example Bank 1.1.0, from Example adapters. Reviewed by a-reviewer, b-reviewer.',
+    'It may reach only: bank.example, cdn.bank.example.',
+    "cdn.example isn't Example Bank's: its documents.",
+    'It may send: POST https://bank.example/graphql (GraphQL queries only); POST https://bank.example/search.',
+    'It runs code in the page: this needs your trust.',
+    'It reads headers the page sends: this needs your trust.',
+    'It reads the headers authorization sent to bank.example.',
+    "It reads the page's storage: eb_session.",
+    'It downloads files from those domains.',
+    'It runs as a user script, held to those domains.',
+  ]);
+  const update = page.approval({ ...ENTRY, update: { version: '1.0.0', added: { ...NONE, hosts: ['cdn.bank.example'] } }, replaces: 'your local adapter of that id' });
+  assert.equal(update.button, 'Approve and update');
+  assert.deepEqual(update.lines.slice(0, 4), [
+    'It replaces your local adapter of that id.',
+    'This updates Example Bank 1.0.0 to 1.1.0.',
+    'It asks for more, which needs your approval:',
+    'It adds domains: cdn.bank.example.',
+  ]);
+  assert.equal(page.approval({ ...RECIPE, update: { version: '2026.10.0', added: NONE }, replaces: null }).lines[1], 'It asks for nothing new.');
+  assert.ok(page.approval({ ...RECIPE, update: null, replaces: null }).lines.includes('It sends nothing: it only reads.'));
+  // An entry's lines: in the page's language, and its state here.
+  assert.deepEqual(page.entryLines(ENTRY, 'fr'), [
+    'Comptes et relevés.',
+    'Code adapter for Example Bank (CA)',
+    'Fetches accounts, statements, equity grants, other',
+    'Maintained by a-maintainer · from Example adapters',
+    'Reviewed by a-reviewer, b-reviewer',
+    'Reaches only bank.example, cdn.bank.example',
+  ]);
+  assert.equal(page.entryLines(ENTRY, 'de')[0], 'Accounts and statements.');
+  assert.equal(page.entryLines(RECIPE, 'en')[0], 'Recipe for Example Bank');
+  assert.equal(page.entryLines({ ...ENTRY, elsewhere: 'a local adapter' }, 'en').at(-1), 'Already added from a local adapter');
+  assert.equal(page.entryLines({ ...ENTRY, installed: { version: '1.0.0' } }, 'en').at(-1), 'Added, version 1.0.0');
+  assert.equal(page.entryLines({ ...ENTRY, installed: { version: '1.0.0' }, waiting: { version: '1.1.0', added: { ...NONE, hosts: ['x.example'] } } }, 'en').at(-1),
+    'Added, version 1.0.0. Version 1.1.0 waits for your approval: It adds domains: x.example.');
+  assert.equal(page.entryLines({ ...ENTRY, installed: { version: '1.0.0' }, waiting: { version: '1.1.0', added: NONE } }, 'en').at(-1),
+    'Added, version 1.0.0. Version 1.1.0 waits for your approval.');
+});
+
+test('the page lists repositories and entries, logos as images only, changes per version, and its buttons', async () => {
+  const { doc, byId } = dom(IDS);
+  const api = fakeApi();
+  const p = page.createPage(doc, api, 'en', null);
+  await p.refresh();
+  assert.equal(byId['be-repos-empty'].hidden, true);
+  const repo = byId['be-repos'].children[0];
+  assert.deepEqual(texts(repo).slice(0, 2), ['Example adapters', 'https://catalogue.example/ · key ABCD']);
+  const [bank, recipe] = byId['be-entries'].children;
+  assert.equal(bank.dataset.id, ENTRY.id);
+  assert.equal(bank.dataset.repository, 'repo-1');
+  const name = bank.children[0];
+  assert.equal(name.children[0].tag, 'img');
+  assert.equal(name.children[0].src, ENTRY.logo);
+  assert.equal(name.textContent, 'Example Bank 1.1.0runs code in the page: needs trustreads headers the page sends: needs trust');
+  assert.equal(recipe.children[0].children[0].tag, 'span', 'a logo that is no image is not shown');
+  const changes = bank.children.find((c) => c.tag === 'details');
+  assert.deepEqual(texts(changes.children[1]), ['1.1.0: More.', '1.0.0: First.']);
+  assert.equal(recipe.children.find((c) => c.tag === 'details'), undefined);
+  const buttons = (li) => li.children.at(-1).children.map((b) => b.textContent);
+  assert.deepEqual(buttons(bank), ['Add', 'Copy as a new adapter']);
+  assert.deepEqual(buttons(recipe), ['Add']);
+  assert.equal(bank.children.at(-1).children[1].attributes['aria-label'], 'Copy Example Bank as a new adapter');
+  // Added already: no Add; an update waiting: Review the update.
+  api.answers['catalogue-entries'] = [{ ...ENTRY, installed: { version: '1.0.0' } }, { ...RECIPE, installed: { version: '2026.10.0' }, waiting: { version: '2026.11.0', added: NONE } }];
+  await p.refresh();
+  assert.deepEqual(byId['be-entries'].children.map(buttons), [['Copy as a new adapter'], ['Review the update']]);
+  api.answers['catalogue-entries'] = [];
+  api.answers['catalogue-repositories'] = [];
+  await p.refresh();
+  assert.equal(byId['be-entries-empty'].hidden, false);
+  assert.equal(byId['be-repos-empty'].hidden, false);
+});
+
+test('adding a repository asks the browser for its host, then refreshes it and says what it found', async () => {
+  const { doc, byId } = dom(IDS);
+  const api = fakeApi();
+  const p = page.createPage(doc, api);
+  byId['be-repo-url'].value = 'not a url';
+  assert.equal(await p.addRepository(), false);
+  assert.equal(byId['be-repo-status'].textContent, 'Not added: the address is not a URL.');
+  assert.equal(byId['be-repo-status'].attributes.role, 'alert');
+  byId['be-repo-url'].value = 'https://catalogue.example/';
+  byId['be-repo-name'].value = 'Example adapters';
+  byId['be-repo-key'].value = 'RWQ...';
+  api.permissions.request = async () => false;
+  assert.equal(await p.addRepository(), false);
+  assert.match(byId['be-repo-status'].textContent, /needs to reach catalogue\.example to read the repository/);
+  api.permissions.request = async (wanted) => { api.sent.push(['request', wanted]); return true; };
+  api.answers['catalogue-repository-add'] = new Error('https://catalogue.example/ is already a repository');
+  assert.equal(await p.addRepository(), false);
+  assert.equal(byId['be-repo-status'].textContent, 'Not added: https://catalogue.example/ is already a repository');
+  api.answers['catalogue-repository-add'] = REPO;
+  api.answers['catalogue-refresh'] = { entries: 1, problems: [], updated: [{ id: 'example.example-bank', from: '1.0.0', to: '1.0.1' }] };
+  assert.equal(await p.addRepository(), true);
+  assert.deepEqual(api.sent.find((m) => m[0] === 'request')[1], { origins: ['https://catalogue.example/*'] });
+  assert.deepEqual(api.sent.find((m) => m.action === 'catalogue-repository-add'), { action: 'catalogue-repository-add', name: 'Example adapters', url: 'https://catalogue.example/', publicKey: 'RWQ...' });
+  assert.equal(byId['be-repo-status'].textContent, 'Example adapters: 1 entry, the signature checked. Updated example.example-bank from 1.0.0 to 1.0.1: it asks for nothing new.');
+  assert.equal(byId['be-repo-status'].className, 'be-status success');
+  // Its Refresh and Remove buttons.
+  api.answers['catalogue-refresh'] = { entries: 2, problems: ['adapters/x: its SHA-256 isn\'t the index\'s'], updated: [] };
+  await Promise.all(byId['be-repos'].children[0].children[2].click());
+  assert.equal(byId['be-repo-status'].textContent, "Example adapters: 2 entries, the signature checked. Left out: adapters/x: its SHA-256 isn't the index's.");
+  assert.equal(byId['be-repo-status'].className, 'be-status error');
+  api.answers['catalogue-refresh'] = new Error("the index's signature doesn't verify");
+  await p.refreshRepository(REPO);
+  assert.equal(byId['be-repo-status'].textContent, "Example adapters wasn't refreshed: the index's signature doesn't verify");
+  await Promise.all(byId['be-repos'].children[0].children[3].click());
+  assert.equal(byId['be-repo-status'].textContent, 'Removed Example adapters. What you added from it stays, at the version you approved.');
+  assert.deepEqual(api.sent.filter((m) => m.action === 'catalogue-repository-remove'), [{ action: 'catalogue-repository-remove', id: 'repo-1' }]);
+  // The button calls it too, and an answer the background never gave is said.
+  api.answers['catalogue-repository-add'] = 'silent';
+  await Promise.all(byId['be-repo-add'].click());
+  assert.equal(byId['be-repo-status'].textContent, "Not added: the extension didn't answer");
+});
+
+test('an entry is added once the person approved what it may do, the browser allowed its hosts; then sign in', async () => {
+  const { doc, byId } = dom(IDS);
+  const api = fakeApi();
+  const p = page.createPage(doc, api);
+  assert.equal(await p.approve(), false, 'nothing to approve yet');
+  await p.refresh();
+  await Promise.all(byId['be-entries'].children[0].children.at(-1).children[0].click());
+  assert.equal(byId['be-approve'].hidden, false);
+  assert.equal(byId['be-approve-ok'].textContent, 'Approve and add');
+  assert.match(texts(byId['be-approve-lines']).join('\n'), /It may reach only: bank\.example, cdn\.bank\.example\./);
+  api.permissions.request = async () => false;
+  assert.equal(await p.approve(), false);
+  assert.equal(byId['be-approve-status'].textContent, 'Example Bank needs to reach bank.example, cdn.bank.example: allow it to add it.');
+  api.permissions.request = async () => true;
+  api.answers['catalogue-install'] = new Error('Example Bank changed since you reviewed it');
+  assert.equal(await p.approve(), false);
+  assert.equal(byId['be-approve-status'].textContent, 'Not added: Example Bank changed since you reviewed it');
+  api.answers['catalogue-install'] = ENTRY.id;
+  assert.equal(await Promise.all(byId['be-approve-ok'].click()).then((r) => r[0]), true);
+  assert.deepEqual(api.sent.find((m) => m.action === 'catalogue-install'), {
+    action: 'catalogue-install', repository: 'repo-1', id: ENTRY.id, approved: { version: '1.1.0', sha256: 'a'.repeat(64), hosts: ENTRY.hosts }, replace: false,
+  });
+  assert.equal(byId['be-approve'].hidden, true);
+  assert.equal(byId['be-approve-status'].textContent, 'Added Example Bank 1.1.0. Sign in to Example Bank to use it.');
+  assert.equal(byId['be-signin'].hidden, false);
+  assert.equal(byId['be-signin'].textContent, 'Sign in to Example Bank');
+  await Promise.all(byId['be-signin'].click());
+  assert.deepEqual(api.sent.at(-1), ['create', { url: 'https://bank.example/' }]);
+  // An update replacing another's: confirmed by approving it.
+  api.answers['catalogue-review'] = { ...ENTRY, update: { version: '1.0.0', added: NONE }, replaces: 'the one from Other', approve: { version: '1.1.0', sha256: 'b'.repeat(64) } };
+  api.permissions.contains = async () => true;
+  await p.review(ENTRY);
+  assert.equal(byId['be-approve-ok'].textContent, 'Approve and update');
+  await p.approve();
+  assert.equal(api.sent.filter((m) => m.action === 'catalogue-install').at(-1).replace, true);
+  assert.match(byId['be-approve-status'].textContent, /^Updated Example Bank 1\.1\.0\./);
+  // A review the background refuses; and Cancel.
+  api.answers['catalogue-review'] = new Error('Example Bank 1.1.0 is already added');
+  assert.equal(await p.review(ENTRY), null);
+  assert.equal(byId['be-approve'].hidden, true);
+  assert.equal(byId['be-approve-status'].textContent, 'Not added: Example Bank 1.1.0 is already added');
+  api.answers['catalogue-review'] = { ...ENTRY, update: null, replaces: null, approve: {} };
+  await p.review(ENTRY);
+  await Promise.all(byId['be-approve-cancel'].click());
+  assert.equal(byId['be-approve'].hidden, true);
+  assert.equal(await p.approve(), false);
+});
+
+test('"Copy as a new adapter": what the local copy may do, added once approved, and its files saved as a zip', async () => {
+  const { doc, byId, body } = dom(IDS);
+  const api = fakeApi();
+  const urls = [];
+  let timer = null;
+  page.setRoot({
+    URL: { createObjectURL: (blob) => { urls.push(blob); return 'blob:copy'; }, revokeObjectURL: (u) => urls.push(['revoked', u]) },
+    Blob: class { constructor(parts, options) { this.parts = parts; this.type = options.type; } },
+    setTimeout: (fn) => { timer = fn; },
+  });
+  const p = page.createPage(doc, api, 'en', { strToU8, zipSync });
+  assert.equal(await p.addCopy(), false);
+  assert.equal(p.saveCopy(), null);
+  api.answers['catalogue-copy'] = new Error('only a code adapter can be copied as a new adapter');
+  assert.equal(await p.copy(RECIPE), null);
+  assert.equal(byId['be-copy'].hidden, true);
+  assert.equal(byId['be-approve-status'].textContent, 'Not copied: only a code adapter can be copied as a new adapter');
+  api.answers['catalogue-copy'] = fakeApi().answers['catalogue-copy'];
+  await p.refresh();
+  await Promise.all(byId['be-entries'].children[0].children.at(-1).children[1].click());
+  assert.equal(byId['be-copy'].hidden, false);
+  assert.deepEqual(texts(byId['be-copy-lines']), [
+    'Example Bank (copy) 0.1.0, id copy.example.example-bank: a local, unreviewed adapter of yours, made from Example Bank 1.1.0.',
+    'It may reach only: bank.example.',
+    'It sends nothing: it only reads.',
+    'It runs code in the page: this needs your trust.',
+  ]);
+  api.permissions.request = async () => false;
+  assert.equal(await p.addCopy(), false);
+  assert.equal(byId['be-approve-status'].textContent, 'The copy needs to reach bank.example: allow it to add it.');
+  api.permissions.request = async () => true;
+  api.answers['adapter-install'] = new Error('adapter.js is larger than 1 MiB');
+  assert.equal(await p.addCopy(), false);
+  assert.equal(byId['be-approve-status'].textContent, 'Not added: adapter.js is larger than 1 MiB');
+  api.answers['adapter-install'] = 'copy.example.example-bank';
+  assert.equal(await Promise.all(byId['be-copy-add'].click()).then((r) => r[0]), true);
+  assert.deepEqual(api.sent.find((m) => m.action === 'adapter-install'), { action: 'adapter-install', manifest: { id: 'copy.example.example-bank', hosts: ['bank.example'] }, source: 'code', approved: ['bank.example'] });
+  assert.equal(byId['be-approve-status'].textContent, 'Added copy.example.example-bank, local and unreviewed: find it on the Adapters page.');
+  byId['be-copy-save'].click();
+  const link = body.children[0];
+  assert.equal(link.download, 'copy.example.example-bank.zip');
+  assert.equal(link.href, 'blob:copy');
+  assert.equal(link.removed, true);
+  assert.equal(urls[0].type, 'application/zip');
+  const files = unzipSync(urls[0].parts[0]);
+  assert.deepEqual(Object.keys(files).sort(), ['copy.example.example-bank/adapter.js', 'copy.example.example-bank/pages/a.html']);
+  assert.equal(new TextDecoder().decode(files['copy.example.example-bank/adapter.js']), 'code');
+  timer();
+  assert.deepEqual(urls.at(-1), ['revoked', 'blob:copy']);
+  // A second copy replaces the first, which it says.
+  api.answers['adapter-review'] = { ...api.answers['adapter-review'], writes: [{ method: 'POST', url: 'https://bank.example/q' }], trust: [], update: { version: '0.1.0', added: [] } };
+  await p.copy(ENTRY);
+  assert.deepEqual(texts(byId['be-copy-lines']).filter((l) => /replaces|send/.test(l)), ['It replaces your copy 0.1.0.', 'It may send: POST https://bank.example/q.']);
+  // Reviewing an entry puts the copy away.
+  await p.review(ENTRY);
+  assert.equal(byId['be-copy'].hidden, true);
+  page.setRoot(globalThis);
+});
+
+test('in the browser the page starts itself, in the browser\'s language', async () => {
+  const { doc, byId } = dom(IDS);
+  const api = fakeApi();
+  const at = { document: doc, navigator: { language: 'fr-CA' }, chrome: api, IlContoLibs: { strToU8, zipSync } };
+  page.start(at);
+  assert.equal(typeof at.IlContoCataloguePage.refresh, 'function');
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(byId['be-entries'].children[0].children.find((c) => c.className === 'be-adapter-meta').textContent, 'Comptes et relevés.');
+  const other = { document: dom(IDS).doc, navigator: {}, browser: fakeApi() };
+  page.start(other);
+  assert.equal(typeof other.IlContoCataloguePage.copy, 'function');
+  page.setRoot(globalThis);
+  // The file itself, as the page loads it.
+  const { inBrowser } = await import('./helpers/runner.mjs');
+  const realm = inBrowser(['runner/catalogue-page.js'], { document: dom(IDS).doc, navigator: { language: 'en' }, chrome: fakeApi() });
+  assert.equal(typeof realm.IlContoCataloguePage.refresh, 'function');
+});

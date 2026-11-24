@@ -13,3 +13,7 @@
 .be-adapter .be-link { margin-top: 4px; }
 #be-add-files { display: block; margin: 0 0 10px; font-size: 12px; }
 #be-approve-lines { margin: 0 0 10px 18px; padding: 0; font-size: 13px; }
+.be-entry-logo { vertical-align: middle; margin-right: 6px; border-radius: 4px; }
+.be-changes { font-size: 12px; margin-top: 4px; }
+#be-copy-lines { margin: 0 0 10px 18px; padding: 0; font-size: 13px; }
+#be-repo-name, #be-repo-url, #be-repo-key { display: block; width: 100%; box-sizing: border-box; margin: 0 0 8px; }
