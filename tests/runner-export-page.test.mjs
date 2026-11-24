@@ -13,14 +13,25 @@ const server = load('runner/ilconto.js');
 const IDS = ['be-ic-state', 'be-ic-connect', 'be-ic-url', 'be-ic-go', 'be-ic-pending', 'be-ic-code', 'be-ic-open', 'be-ic-cancel', 'be-ic-disconnect',
   'be-src-empty', 'be-src-list', 'be-src-choice', 'be-src-url', 'be-src-from', 'be-src-add', 'be-to-ilconto', 'be-to-files', 'be-export-all', 'be-ex-state', 'be-results', 'be-ex-status'];
 
-/** Just enough DOM: elements by id, children, text, events, the body. */
+/** Just enough DOM: elements by id, children (and their parent), text, events, the body. */
 function dom() {
   const make = (tag = 'div') => {
     const el = {
       tag, children: [], hidden: false, disabled: false, checked: false, value: '', className: '', listeners: {}, removed: false,
       get textContent() { return el.text !== undefined ? el.text : el.children.map((c) => c.textContent).join(' '); },
       set textContent(v) { el.text = String(v); },
-      replaceChildren: (...kids) => { el.children = kids; el.text = undefined; },
+      replaceChildren: (...kids) => {
+        for (const kid of el.children) kid.parent = undefined;
+        for (const kid of kids) kid.parent = el;
+        el.children = kids;
+        el.text = undefined;
+      },
+      replaceWith: (other) => {
+        const { parent } = el;
+        parent.children = parent.children.map((kid) => (kid === el ? other : kid));
+        other.parent = parent;
+        el.parent = undefined;
+      },
       appendChild: (kid) => el.children.push(kid),
       addEventListener: (type, fn) => { (el.listeners[type] ||= []).push(fn); },
       click: () => Promise.all((el.listeners.click || []).map((fn) => fn())),
@@ -43,6 +54,16 @@ function buttons(el) {
   walk(el);
   return out;
 }
+
+/** The background's files, in parts as it gives them (the PDF's base64 in two). */
+const PDF = Buffer.from('%PDF-1.7 synthetic').toString('base64');
+const FILES = {
+  'bundled:example.example-store': [{ name: 'store-receipts.json', type: 'application/json', encoding: 'text', parts: ['{"receipts":[]}'] }],
+  'bundled:example.example-broker': [
+    { name: 'broker-transactions.csv', type: 'text/csv', encoding: 'text', parts: ['a,b\nc,', 'é'] },
+    { name: 'broker-2026-10.pdf', type: 'application/pdf', encoding: 'base64', parts: [PDF.slice(0, 8), PDF.slice(8)] },
+  ],
+};
 
 const RESULTS = [
   { key: 'bundled:example.example-bank', name: 'Example Bank', status: 'signed_out', message: 'Signed out of the site: sign in there, then export it again.', files: 0, sent_line: null, send_error: null, notice: null },
@@ -73,7 +94,7 @@ function fakeApi({ connected = false, pending = null, granted = true } = {}) {
     'export-choices': () => [{ kind: 'bundled', id: 'example.example-bank', name: 'Example Bank', url: 'https://bank.example/' }, { kind: 'bundled', id: 'example.example-store', name: 'Example Store', url: 'https://www.store.example/' }],
     'export-sources': () => sources,
     'export-source-add': (m) => {
-      sources.push({ key: `${m.adapter.kind}:${m.adapter.id}`, name: m.adapter.id, url: m.url, last_export: null });
+      sources.push({ key: `${m.adapter.kind}:${m.adapter.id}`, name: m.adapter.id, url: m.url, last: { ilconto: null, files: null } });
       return sources.at(-1);
     },
     'export-source-remove': (m) => {
@@ -87,9 +108,9 @@ function fakeApi({ connected = false, pending = null, granted = true } = {}) {
       if (exportPolls === 2) return { running: true, started_at: 's', destinations: { ilconto: true, files: true }, results: [{ ...RESULTS[0], status: 'running' }, { ...RESULTS[1], status: 'waiting', files: 0 }] };
       return { running: false, started_at: 's', destinations: { ilconto: true, files: true }, results: RESULTS };
     },
-    'export-files': (m) => (m.key === 'bundled:example.example-store'
-      ? [{ name: 'store-receipts.json', type: 'application/json', text: '{"receipts":[]}' }]
-      : [{ name: 'broker-transactions.csv', type: 'text/csv', text: 'a,b' }, { name: 'broker-2026-10.pdf', type: 'application/pdf', base64: Buffer.from('%PDF').toString('base64') }]),
+    'export-files': (m) => FILES[m.key].map((f) => ({ name: f.name, type: f.type, encoding: f.encoding, parts: f.parts.length })),
+    'export-file-part': (m) => FILES[m.key][m.index].parts[m.part],
+    'export-files-saved': () => null,
     'export-sign-in': () => null,
   };
   const api = {
@@ -143,8 +164,10 @@ function fakeEnv() {
 }
 
 test('when a source was last exported, and a file as bytes', () => {
-  assert.equal(page.lastText(null), 'Not exported yet');
-  assert.equal(page.lastText('2026-11-24T10:00:00Z'), 'Last exported 2026-11-24');
+  assert.equal(page.lastText({ ilconto: null, files: null }), 'Not exported yet');
+  assert.equal(page.lastText({ ilconto: '2026-11-24T10:00:00Z', files: null }), 'Last sent to Il Conto 2026-11-24');
+  assert.equal(page.lastText({ ilconto: null, files: '2026-11-20T10:00:00Z' }), 'Last saved as files 2026-11-20');
+  assert.equal(page.lastText({ ilconto: '2026-11-24T10:00:00Z', files: '2026-11-20T10:00:00Z' }), 'Last sent to Il Conto 2026-11-24, saved as files 2026-11-20');
   assert.deepEqual([...page.bytesOf({ text: 'é' })], [0xc3, 0xa9]);
   assert.deepEqual([...page.bytesOf({ base64: Buffer.from([1, 2]).toString('base64') })], [1, 2]);
 });
@@ -288,8 +311,29 @@ test('Export all: followed to its end, each source said, sign in and export agai
   const downloads = body.children.map((a) => [a.download, a.href, a.removed]);
   assert.deepEqual(downloads, [['broker-transactions.csv', 'blob:0', true], ['broker-2026-10.pdf', 'blob:2', true], ['store-receipts.json', 'blob:4', true]]);
   assert.deepEqual(env.blobs.filter((b) => !Array.isArray(b)).map((b) => b.type), ['text/csv', 'application/pdf', 'application/json']);
+  // Each file asked for part by part, then whole.
+  const [csv, pdf] = env.blobs.filter((b) => !Array.isArray(b));
+  assert.equal(Buffer.from(csv.bytes).toString(), 'a,b\nc,é');
+  assert.equal(Buffer.from(pdf.bytes).toString(), '%PDF-1.7 synthetic');
+  assert.deepEqual(api.sent.filter((m) => m.action === 'export-file-part' && m.key === 'bundled:example.example-broker').map((m) => [m.index, m.part]), [[0, 0], [0, 1], [1, 0], [1, 1]]);
+  // The background told they were saved, per source.
+  assert.deepEqual(api.sent.filter((m) => m.action === 'export-files-saved'), [
+    { action: 'export-files-saved', key: 'bundled:example.example-broker', started_at: 's' },
+    { action: 'export-files-saved', key: 'bundled:example.example-store', started_at: 's' },
+  ]);
   await p.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: true }, results: RESULTS });
   assert.equal(body.children.length, 3, 'not saved again');
+  // Another page, opened once they were saved: not saved again either.
+  const other = dom();
+  await page.createPage(other.doc, api, fakeEnv()).renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: true }, results: RESULTS.map((r) => ({ ...r, saved: true })) });
+  assert.equal(other.body.children.length, 0);
+  // Files the background no longer has: said, and not told saved.
+  const gone = fakeApi();
+  gone.answers['export-files'] = () => { throw new Error('export it first'); };
+  const third = dom();
+  await page.createPage(third.doc, gone, fakeEnv()).renderState({ running: false, started_at: 's', destinations: { ilconto: false, files: true }, results: [RESULTS[1]] });
+  assert.equal(third.byId['be-ex-status'].textContent, 'export it first');
+  assert.equal(gone.sent.filter((m) => m.action === 'export-files-saved').length, 0);
   // What the person may do next, per source.
   const bb = buttons(bank);
   assert.deepEqual(Object.keys(bb), ['Sign in to Example Bank', 'Export Example Bank again']);
@@ -335,4 +379,33 @@ test('in its page the file shows everything, with the browser\'s own blobs and t
   // The object URL is let go a little later, once the download has it.
   await new Promise((r) => setTimeout(r, 10));
   assert.deepEqual(revoked, []);
+});
+
+test('while an export is followed, only the sources whose line changed are drawn again: the others keep their focus', async () => {
+  const { byId, doc } = dom();
+  const api = fakeApi({ connected: true });
+  const p = page.createPage(doc, api, fakeEnv());
+  const running = (results) => ({ running: true, started_at: 's', destinations: { ilconto: true, files: false }, results });
+  const bank = { ...RESULTS[0] };
+  const broker = { ...RESULTS[1], status: 'running', files: 0, sent_line: null, notice: null };
+  await p.renderState(running([bank, broker]));
+  const [bankLine, brokerLine] = byId['be-results'].children;
+  const signIn = buttons(bankLine)['Sign in to Example Bank'];
+  // Polled again, the broker still running (its progress moved): nothing drawn again.
+  await p.renderState(running([{ ...bank }, { ...broker, progress: { step: 'next' } }]));
+  assert.equal(byId['be-results'].children[0], bankLine);
+  assert.equal(byId['be-results'].children[1], brokerLine);
+  // The broker ended: its line alone is new; the bank's "Sign in" is the same button.
+  await p.renderState(running([{ ...bank }, { ...broker, status: 'complete', message: 'Read 3 transactions.' }]));
+  assert.equal(byId['be-results'].children[0], bankLine);
+  assert.equal(buttons(byId['be-results'].children[0])['Sign in to Example Bank'], signIn);
+  assert.notEqual(byId['be-results'].children[1], brokerLine);
+  assert.match(byId['be-results'].children[1].textContent, /Example Broker: complete Read 3 transactions\./);
+  assert.equal(brokerLine.parent, undefined, 'the old line is gone');
+  // Another export, of other sources: the list drawn again.
+  await p.renderState(running([{ ...RESULTS[2] }]));
+  assert.equal(byId['be-results'].children.length, 1);
+  assert.match(byId['be-results'].children[0].textContent, /^Example Store/);
+  await p.renderState(running([{ ...RESULTS[1] }]));
+  assert.match(byId['be-results'].children[0].textContent, /^Example Broker/);
 });

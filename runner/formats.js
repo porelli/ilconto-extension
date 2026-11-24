@@ -166,10 +166,16 @@
     return out;
   }
 
-  /** Il Conto's review state for a run's adapter (ADR-0991): bundled ones are the release's, reviewed. */
-  function review(kind, entry) {
+  /**
+   * Il Conto's review state for a run's adapter (ADR-0991): bundled ones are
+   * the release's, reviewed; a recipe is unreviewed, whatever its entry says
+   * (an entry is the extension's own data, kept as a message gave it: only a
+   * signed catalogue may say it was reviewed, which X-6 looks up when it
+   * sends); a local adapter is local.
+   */
+  function review(kind) {
     if (kind === 'bundled') return 'reviewed';
-    if (kind === 'recipe') return entry && entry.review === 'reviewed' ? 'reviewed' : 'unreviewed';
+    if (kind === 'recipe') return 'unreviewed';
     return 'local';
   }
 

@@ -51,9 +51,11 @@ export async function fakeIlConto() {
       if (form.client_id !== 'ilconto-extension' || form.scope !== 'import:write') return json(res, 400, { error: 'invalid_request' });
       const device = { device_code: `dc-${devices.size + 1}`, user_code: `BCDF-GH${devices.size + 10}`, approved: false };
       devices.set(device.device_code, device);
+      // Its pages at the address it was asked at (127.0.0.1, or [::1] through the proxy).
+      const at = `http://${req.headers.host}`;
       return json(res, 200, {
-        device_code: device.device_code, user_code: device.user_code, verification_uri: `${base}/oauth/device`,
-        verification_uri_complete: `${base}/oauth/device?user_code=${device.user_code}`, expires_in: 600, interval: 1,
+        device_code: device.device_code, user_code: device.user_code, verification_uri: `${at}/oauth/device`,
+        verification_uri_complete: `${at}/oauth/device?user_code=${device.user_code}`, expires_in: 600, interval: 1,
       });
     }
     if (req.method === 'GET' && url.pathname === '/oauth/device') {

@@ -5,10 +5,11 @@
 // The bank-adapters design's goals 4 and 5, over the runner (runner/runs.js):
 // - the person's sources: adapters (bundled or local, or a recipe from the
 //   catalogue) they chose for "Export all", each with the page a run starts
-//   on and the day it was last exported;
+//   on and, per destination, the day it last reached it (Il Conto, files);
 // - "Export all" runs every source, one after the other, each in a tab the
 //   runner opens and closes, from a week before its last export (Il Conto
-//   drops what it already has); a source whose site signed the person out
+//   drops what it already has): the earliest of the chosen destinations'
+//   days, so neither misses rows only the other received; a source whose site signed the person out
 //   says so, with "Sign in" (the site in a tab of the person's own) and
 //   "Export again": nobody is asked to sign in anywhere else. Each source
 //   ends complete, partial (with each account's reason), signed out, site
@@ -16,8 +17,10 @@
 // - "Export to Il Conto" sends what each run read to the person's Il Conto
 //   (runner/ilconto.js) as soon as its run ended (the run's guard is gone by
 //   then), with the adapter's provenance; "Save files" keeps the run's files
-//   (runner/formats.js) for the export page to save. Both may be chosen.
-// One export at a time, and no run by hand while it goes on.
+//   (runner/formats.js) for the export page to save, one part of a file per
+//   message (a message holds 64 MiB at most in Chrome). Both may be chosen.
+// One export at a time, and no run by hand while it goes on (from the moment
+// it is asked for: two clicks start one).
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -33,6 +36,14 @@
   const READ = new Set(['complete', 'partial']);
   /** What a stopped connection to Il Conto says for every source after it. */
   const STOPS = new Set(['signed_out', 'not_connected', 'permission_missing']);
+  /** The destinations, each with its own last export. */
+  const DESTINATIONS = ['ilconto', 'files'];
+  /**
+   * The most of a file one message carries, in characters: 8 Mi of base64
+   * (a multiple of 4, so each part decodes alone) or of text, at most 48 MiB
+   * as JSON even all escaped, under Chrome's 64 MiB a message.
+   */
+  const PART_CHARS = 8 * 1024 * 1024;
 
   class ExportError extends Error {
     constructor(code, message) {
@@ -50,6 +61,18 @@
   function sinceOf(lastExport, from) {
     if (!lastExport) return from || undefined;
     return new Date(Date.parse(lastExport) - OVERLAP_DAYS * DAY_MS).toISOString().slice(0, 10);
+  }
+
+  /**
+   * The day `since` a source's run for `destinations` starts from: before the
+   * earliest of their last exports, so each gets every row since it last got
+   * some; from the start for a destination that got nothing yet.
+   */
+  function sinceFor(source, destinations) {
+    const last = source.last || {};
+    const days = DESTINATIONS.filter((d) => destinations[d]).map((d) => last[d] || null);
+    if (days.includes(null)) return sinceOf(null, source.from);
+    return sinceOf(days.sort()[0], source.from);
   }
 
   /** The page a source starts on by default: its first host, at its root. */
@@ -109,7 +132,9 @@
     const { formats } = env;
     let state = { running: false, destinations: null, started_at: null, results: [] };
     let done = Promise.resolve();
-    /** Each source's last report, for "Save files". */
+    /** Set from the moment an export is asked for until it runs (or is refused). */
+    let starting = false;
+    /** The files of the export's (or the last one's) sources that read something, for "Save files". */
     const reports = new Map();
 
     async function kept() {
@@ -145,7 +170,7 @@
         name: manifest === null ? `${source.name} (no longer installed)` : manifest.name,
         url: source.url,
         from: source.from || null,
-        last_export: source.last_export || null,
+        last: { ilconto: (source.last && source.last.ilconto) || null, files: (source.last && source.last.files) || null },
         gone: manifest === null,
       };
     }
@@ -161,7 +186,7 @@
       }
       let report;
       try {
-        report = await env.runner.start({ url: source.url, adapter: source.adapter, since: sinceOf(source.last_export, source.from), trigger: 'all' }, (p) => {
+        report = await env.runner.start({ url: source.url, adapter: source.adapter, since: sinceFor(source, destinations), trigger: 'all' }, (p) => {
           result.progress = p;
         });
       } catch (error) {
@@ -172,32 +197,33 @@
       Object.assign(result, ended(report), { counts: (report.result && report.result.counts) || {}, notice: report.notice ? report.notice.text : null });
       if (!READ.has(result.status)) return;
       const runSource = formats.runSource(manifest.id, await env.sha256(manifest.id));
-      reports.set(source.key, { report, manifest, at, runSource });
-      result.files = formats.files(report, manifest, at, runSource).length;
-      let sentOk = true;
-      if (destinations.ilconto) {
-        if (stop.error !== null) {
-          result.send_error = stop.error;
-          sentOk = false;
-        } else {
-          try {
-            result.sent = await send(report, manifest, source, at, runSource);
-            result.sent_line = sentLine(result.sent);
-          } catch (error) {
-            result.send_error = error.message;
-            if (STOPS.has(error.code)) stop.error = error.message;
-            sentOk = false;
-          }
-        }
+      const files = formats.files(report, manifest, at, runSource);
+      // Its files count for its last export to files once saved, if the run was for files.
+      reports.set(source.key, { files, at, counts: result.status === 'complete' && destinations.files });
+      result.files = files.length;
+      if (!destinations.ilconto) return;
+      if (stop.error !== null) {
+        result.send_error = stop.error;
+        return;
       }
-      if (result.status === 'complete' && sentOk) {
-        const list = await kept();
-        const found = list.find((s) => s.key === source.key);
-        if (found) {
-          found.last_export = at;
-          await keep(list);
-        }
+      try {
+        result.sent = await send(report, manifest, source, at, runSource);
+        result.sent_line = sentLine(result.sent);
+      } catch (error) {
+        result.send_error = error.message;
+        if (STOPS.has(error.code)) stop.error = error.message;
+        return;
       }
+      if (result.status === 'complete') await exported(source.key, 'ilconto', at);
+    }
+
+    /** Source `key` got everything since its run's day at `destination`, as of `at`. */
+    async function exported(key, destination, at) {
+      const list = await kept();
+      const found = list.find((s) => s.key === key);
+      if (found === undefined) return;
+      found.last = { ...found.last, [destination]: at };
+      await keep(list);
     }
 
     /** What a run read, to the person's Il Conto: rows and balances, grants, receipts. */
@@ -207,7 +233,7 @@
         adapter_id: about.id,
         adapter_name: manifest.name,
         adapter_version: about.version,
-        review: formats.review(about.kind, source.adapter.entry),
+        review: formats.review(about.kind),
       };
       const sent = { records: null, balances: 0, refused: [], review_run_ids: [], run_ids: [], grants: null, receipts: null };
       /** Il Conto's codes for what it refused (`bad_date`, `currency_mismatch`, ...), each once. */
@@ -246,6 +272,13 @@
 
     const snapshot = () => JSON.parse(JSON.stringify(state));
 
+    function filesOf(key) {
+      const last = reports.get(key);
+      if (last === undefined) throw new ExportError('no_files', 'export it first: the files are kept until the extension restarts');
+      return last.files;
+    }
+    const contentOf = (file) => (file.text === undefined ? file.base64 : file.text);
+
     async function exportThese(list, destinations) {
       const stop = { error: null };
       try {
@@ -259,7 +292,7 @@
     return {
       SOURCES,
       get running() {
-        return state.running;
+        return starting || state.running;
       },
 
       /** The person's sources, as the export page lists them. */
@@ -303,7 +336,7 @@
         const key = keyOf(adapter.kind, manifest.id);
         const list = (await kept()).filter((s) => s.key !== key);
         const stored = adapter.kind === 'recipe' ? { kind: 'recipe', entry: adapter.entry } : { kind: adapter.kind, id: manifest.id };
-        list.push({ key, adapter: stored, url: page.href, name: manifest.name, from: from || null, last_export: null });
+        list.push({ key, adapter: stored, url: page.href, name: manifest.name, from: from || null, last: { ilconto: null, files: null } });
         await keep(list);
         return view(list[list.length - 1]);
       },
@@ -319,32 +352,62 @@
       /**
        * Exports every source (or those `keys` name) to the destinations
        * chosen: Il Conto (`ilconto`, once connected), files (`files`).
-       * Answers at once; `state()` follows it.
+       * Answers at once; `state()` follows it. The files of the export
+       * before it are let go.
        */
       async start({ keys, ilconto, files }) {
-        if (state.running) throw new ExportError('busy', 'an export is going on: wait for it to end');
+        // Taken before anything is awaited: a second "Export all" meanwhile is refused.
+        if (starting || state.running) throw new ExportError('busy', 'an export is going on: wait for it to end');
         if (env.runner.current !== null) throw new ExportError('busy', 'an adapter is running: wait for it to end');
         if (!ilconto && !files) throw new ExportError('no_destination', 'choose where it goes: your Il Conto, files, or both');
-        if (ilconto && !(await env.server.state()).connected) throw new ExportError('not_connected', 'connect the extension to your Il Conto first');
-        const all = await kept();
-        const list = keys === undefined ? all : all.filter((s) => keys.includes(s.key));
-        if (list.length === 0) throw new ExportError('no_sources', 'add a source first');
-        const names = await Promise.all(list.map(view));
-        state = {
-          running: true,
-          destinations: { ilconto: Boolean(ilconto), files: Boolean(files) },
-          started_at: new Date(env.now()).toISOString(),
-          results: names.map((v) => ({ key: v.key, name: v.name, status: 'waiting', message: '', counts: {}, files: 0, sent: null, sent_line: null, send_error: null, notice: null })),
-        };
-        done = exportThese(list, state.destinations);
+        starting = true;
+        try {
+          if (ilconto && !(await env.server.state()).connected) throw new ExportError('not_connected', 'connect the extension to your Il Conto first');
+          const all = await kept();
+          const list = keys === undefined ? all : all.filter((s) => keys.includes(s.key));
+          if (list.length === 0) throw new ExportError('no_sources', 'add a source first');
+          const names = await Promise.all(list.map(view));
+          reports.clear();
+          state = {
+            running: true,
+            destinations: { ilconto: Boolean(ilconto), files: Boolean(files) },
+            started_at: new Date(env.now()).toISOString(),
+            results: names.map((v) => ({ key: v.key, name: v.name, status: 'waiting', message: '', counts: {}, files: 0, saved: false, sent: null, sent_line: null, send_error: null, notice: null })),
+          };
+          done = exportThese(list, state.destinations);
+        } finally {
+          starting = false;
+        }
         return snapshot();
       },
 
-      /** The files of source `key`'s last run that read something, for "Save files". */
+      /**
+       * What "Save files" saves of source `key`'s last run that read
+       * something: each file's name, type, encoding (`text` or `base64`)
+       * and number of parts, each part then asked for alone (`filePart`).
+       */
       files(key) {
+        return filesOf(key).map((f) => ({ name: f.name, type: f.type, encoding: f.text === undefined ? 'base64' : 'text', parts: Math.max(1, Math.ceil(contentOf(f).length / PART_CHARS)) }));
+      },
+
+      /** Part `part` of file `index` of source `key`'s files: its text, or its base64. */
+      filePart(key, index, part) {
+        const file = filesOf(key)[index];
+        if (file === undefined || !Number.isInteger(part) || part < 0) throw new ExportError('no_file', 'no such file');
+        return contentOf(file).slice(part * PART_CHARS, (part + 1) * PART_CHARS);
+      },
+
+      /**
+       * Source `key`'s files of the export started at `startedAt` were saved:
+       * not saved again when the page opens again, and, from a complete run
+       * for files, its last export to files.
+       */
+      async saved(key, startedAt) {
         const last = reports.get(key);
-        if (last === undefined) throw new ExportError('no_files', 'export it first: the files are kept until the extension restarts');
-        return formats.files(last.report, last.manifest, last.at, last.runSource);
+        const result = state.results.find((r) => r.key === key);
+        if (last === undefined || state.started_at !== startedAt || result === undefined) return;
+        result.saved = true;
+        if (last.counts) await exported(key, 'files', last.at);
       },
 
       /** Opens source `key`'s page in a tab of the person's own, to sign in there. */
@@ -359,5 +422,5 @@
     };
   }
 
-  return { SOURCES, OVERLAP_DAYS, ExportError, sinceOf, startPage, ended, sentLine, createExporter };
+  return { SOURCES, OVERLAP_DAYS, PART_CHARS, ExportError, sinceOf, sinceFor, startPage, ended, sentLine, createExporter };
 });

@@ -8,6 +8,11 @@
 //   file, no cookie; the files "Save files" keeps; a site that signed the
 //   person out is said, its sign-in page opened, and exported again; the
 //   export page shows it all;
+// - connecting from the export page with no permission for the instance
+//   yet: the browser asked for it from the person's click (granted in
+//   Firefox, where a pref answers the prompt; left waiting for the person in
+//   Chromium, whose prompt nothing answers), the background refusing until
+//   it is granted, then the device grant, also at [::1] in Firefox;
 // - against Il Conto's own release binary when ILCONTO_BIN names one (it
 //   needs an Il Conto with the import API's provenance, grants and receipts):
 //   rows reach the account-mapping inbox and then review with their
@@ -86,6 +91,28 @@ async function addSources(world, examples) {
   }
 }
 
+/** Source `key`'s files as "Save files" gets them: each asked for part by part, then whole. */
+async function savedFiles(world, k) {
+  const files = await action(world, { action: 'export-files', key: k });
+  const out = [];
+  for (const [index, file] of files.entries()) {
+    const parts = [];
+    for (let part = 0; part < file.parts; part += 1) parts.push(await action(world, { action: 'export-file-part', key: k, index, part }));
+    out.push({ name: file.name, type: file.type, [file.encoding]: parts.join('') });
+  }
+  return out;
+}
+
+/** Until `fn()` answers something truthy (or 10 s). */
+async function until(fn) {
+  for (let i = 0; i < 100; i += 1) {
+    const value = await fn();
+    if (value) return value;
+    await sleep(100);
+  }
+  return fn();
+}
+
 /** Runs "Export all" (or those `keys` name) and waits for its end. */
 async function exportAll(world, options) {
   await action(world, { action: 'export-all', ...options });
@@ -149,14 +176,17 @@ for (const name of BROWSERS) {
       // Never a cookie, always the token.
       for (const r of ilconto.requests) assert.equal(r.headers.cookie, undefined, r.path);
       for (const r of ilconto.requests.filter((q) => q.path.startsWith('/api/'))) assert.match(r.headers.authorization, /^Bearer ilca_fake/);
-      // Each source now remembers its export.
-      assert.ok((await action(world, { action: 'export-sources' })).every((s) => s.last_export !== null));
+      // Each source now remembers its export to Il Conto; to files once the page saved them.
+      assert.ok((await action(world, { action: 'export-sources' })).every((s) => s.last.ilconto !== null && s.last.files === null));
+      await action(world, { action: 'export-files-saved', key: key(examples[0]), started_at: state.started_at });
+      assert.notEqual((await action(world, { action: 'export-sources' }))[0].last.files, null);
+      assert.equal((await action(world, { action: 'export-state' })).results[0].saved, true);
     });
 
     test('Save files: the CSVs, the receipts file and the statements, as the run read them', async () => {
       const at = new Date().toISOString();
       for (const ex of examples) {
-        const files = await action(world, { action: 'export-files', key: key(ex) });
+        const files = await savedFiles(world, key(ex));
         const want = formats.files({ outputs: ex.expected.outputs, files: ex.expected.files.map((f) => ({ ...f, bytes: '' })) }, ex.manifest, at, formats.runSource(ex.manifest.id, ''));
         assert.deepEqual(files.map((f) => f.name), want.map((f) => f.name));
         for (const [got, w] of files.map((f, i) => [f, want[i]])) {
@@ -275,6 +305,103 @@ for (const name of BROWSERS) {
       const waiting = await ilconto.api('GET', `/api/v1/imports/${review}`);
       assert.equal(waiting.body.run.status, 'previewed');
       assert.deepEqual(waiting.body.run.provenance, { adapter_id: 'example.example-bank', adapter_name: 'Example Bank', adapter_version: '1.0.0', review: 'reviewed' });
+    });
+  });
+}
+
+// Connecting as a person does: no permission for the instance up front.
+for (const name of BROWSERS) {
+  describe(`Connect from the export page in ${name}: the browser asked for the instance`, { concurrency: false }, () => {
+    let world;
+    let ilconto;
+    before(async () => {
+      world = await suite(name, { loopback: false, prefs: { 'extensions.webextOptionalPermissionPrompts': false } });
+      ilconto = await fakeIlConto();
+      world.sites.state.loopback.add(ilconto.port);
+    });
+    after(async () => {
+      await world.close();
+      await ilconto.close();
+    });
+
+    /** The export page, its permission requests recorded (and whether the browser answered them). */
+    async function exportPage() {
+      const page = await world.browser.page('runner/export.html');
+      await until(() => world.browser.evaluate(page, "document.getElementById('be-ic-state').textContent.length > 0"));
+      await world.browser.evaluate(page, `(() => {
+        const api = globalThis.browser || globalThis.chrome;
+        const real = api.permissions.request.bind(api.permissions);
+        window.__asked = [];
+        api.permissions.request = (d) => {
+          const asked = { origins: d.origins, answer: null };
+          window.__asked.push(asked);
+          return real(d).then((v) => { asked.answer = String(v); return v; }, (e) => { asked.answer = 'error: ' + e.message; throw e; });
+        };
+        return true;
+      })()`);
+      return page;
+    }
+
+    const text = (page, id) => world.browser.evaluate(page, `document.getElementById(${JSON.stringify(id)}).textContent`);
+
+    test('without the permission, the background reaches nothing of the instance', async () => {
+      await assert.rejects(action(world, { action: 'ilconto-connect', url: ilconto.url }), new RegExp(`the extension may not reach ${ilconto.url.replaceAll('.', '\\.')}`));
+      assert.deepEqual(ilconto.requests, []);
+    });
+
+    test('Connect: the browser asked for the instance from the click, then the device grant', async () => {
+      const page = await exportPage();
+      try {
+        await world.browser.evaluate(page, `(() => { document.getElementById('be-ic-url').value = ${JSON.stringify(`${ilconto.url}/`)}; return true; })()`);
+        await world.browser.click(page, '#be-ic-go');
+        const asked = await until(() => world.browser.evaluate(page, 'window.__asked.length > 0 && window.__asked'));
+        // The manifest's optional pattern for the instance's host, without its port.
+        assert.deepEqual(asked.map((a) => a.origins), [['http://127.0.0.1/*']]);
+        if (name === 'chromium') {
+          // Chromium's prompt waits for the person (an invalid request is refused at once).
+          await sleep(1500);
+          assert.deepEqual(await world.browser.evaluate(page, 'window.__asked.map((a) => a.answer)'), [null]);
+          assert.equal(await text(page, 'be-ex-status'), '');
+          await assert.rejects(action(world, { action: 'ilconto-connect', url: ilconto.url }), /may not reach/);
+          return;
+        }
+        assert.deepEqual(await until(() => world.browser.evaluate(page, 'window.__asked[0].answer')), 'true');
+        const code = await until(() => text(page, 'be-ic-code'));
+        assert.match(code, /^BCDF-GH\d+$/, await text(page, 'be-ex-status'));
+        // The instance's approval page, opened for the person.
+        const approval = `${ilconto.url}/oauth/device?user_code=${code}`;
+        const tabs = await until(async () => {
+          const all = (await world.browser.send({ ilcontoTest: 'tabs' })).value;
+          return all.some((t) => t.url === approval) && all;
+        });
+        assert.ok(tabs, 'the approval page opened');
+        await ilconto.approve(code);
+        const state = await until(async () => /^Connected to /.test(await text(page, 'be-ic-state')) && text(page, 'be-ic-state'));
+        assert.match(state, new RegExp(`^Connected to ${ilconto.url.replaceAll('.', '\\.')}\\.`));
+        assert.equal((await action(world, { action: 'ilconto-state' })).connected, true);
+      } finally {
+        await action(world, { action: 'ilconto-disconnect' });
+        await world.browser.closeTab(page);
+      }
+    });
+
+    test('Connect at [::1]: its own pattern, granted, and the device grant there', { skip: name === 'chromium' ? "Chromium's prompt waits for a person" : false }, async () => {
+      const at = `http://[::1]:${ilconto.port}`;
+      const page = await exportPage();
+      try {
+        await world.browser.evaluate(page, `(() => { document.getElementById('be-ic-url').value = ${JSON.stringify(at)}; return true; })()`);
+        await world.browser.click(page, '#be-ic-go');
+        await until(() => world.browser.evaluate(page, 'window.__asked.length > 0 && window.__asked[0].answer !== null'));
+        assert.deepEqual(await world.browser.evaluate(page, 'window.__asked'), [{ origins: ['http://[::1]/*'], answer: 'true' }]);
+        const code = await until(() => text(page, 'be-ic-code'));
+        assert.match(code, /^BCDF-GH\d+$/, await text(page, 'be-ex-status'));
+        await ilconto.approve(code);
+        await until(async () => /^Connected to /.test(await text(page, 'be-ic-state')));
+        assert.equal((await action(world, { action: 'ilconto-state' })).url, at);
+      } finally {
+        await action(world, { action: 'ilconto-disconnect' });
+        await world.browser.closeTab(page);
+      }
     });
   });
 }

@@ -12,7 +12,8 @@ name: CI
 #   locally: Il Conto's examples and recipe conformance cases, the guard
 #   (workers, popups, hosts the extension may not reach, WebRTC and
 #   preconnects, the notice), local adapters as user scripts, the pause,
-#   Export all to a stand-in Il Conto on 127.0.0.1 (ADR-1005). Its run
+#   Export all to a stand-in Il Conto on 127.0.0.1 and connecting to it
+#   from the export page, the browser asked for it (ADR-1005). Its run
 #   against Il Conto's release binary (ILCONTO_BIN) needs an Il Conto build,
 #   so it runs where Il Conto is, as the pin's sync check does.
 # The pin's sync check (scripts/pin-ilconto.mjs --check) needs an Il Conto

@@ -142,7 +142,7 @@ test('sources: added for bundled, local and recipe adapters on their own pages, 
     ['community', 'local.my-bank', 'My Bank (local)', 'https://bank.example/'],
   ]);
   const added = await w.exporter.add({ kind: 'bundled', id: 'example.example-bank' }, 'https://bank.example/accounts');
-  assert.deepEqual(added, { key: 'bundled:example.example-bank', kind: 'bundled', name: 'Example Bank', url: 'https://bank.example/accounts', from: null, last_export: null, gone: false });
+  assert.deepEqual(added, { key: 'bundled:example.example-bank', kind: 'bundled', name: 'Example Bank', url: 'https://bank.example/accounts', from: null, last: { ilconto: null, files: null }, gone: false });
   assert.equal((await w.exporter.add({ kind: 'bundled', id: 'example.example-broker' }, 'https://broker.example/', '2026-09-01')).from, '2026-09-01');
   await w.exporter.remove('bundled:example.example-broker');
   for (const bad of ['2026-9-1', '2026-13-45', 'soon']) {
@@ -218,15 +218,110 @@ test('Export all to Il Conto and files: every source in turn, its data sent with
   const receipts = w.sent.find((s) => s[0] === 'receipts')[1];
   assert.deepEqual([receipts.format, receipts.source, receipts.receipts.length], ['ilconto.receipts', 'store.example', 2]);
   assert.match(store.sent_line, /receipts: 2 added/);
-  // Each source's last export is now; the next starts a week before it.
-  const sources = await w.exporter.sources();
-  assert.deepEqual(sources.map((s) => s.last_export), Array(3).fill('2026-11-24T10:00:00.000Z'));
-  await w.exporter.start({ ilconto: false, files: true, keys: ['bundled:example.example-bank'] });
-  await w.exporter.settled();
-  assert.deepEqual(w.runs.at(-1).since, '2026-11-17');
-  // Save files: the last run's files of a source.
-  assert.deepEqual(w.exporter.files('bundled:example.example-store').map((f) => f.name), ['example-example-store-2026-11-24-receipts.json']);
+  // Each source's last export to Il Conto is now; to files, once the page saved them.
+  const NOW = '2026-11-24T10:00:00.000Z';
+  assert.deepEqual((await w.exporter.sources()).map((s) => s.last), Array(3).fill({ ilconto: NOW, files: null }));
+  // Save files: the last run's files of a source, each in parts.
+  assert.deepEqual(w.exporter.files('bundled:example.example-store'), [{ name: 'example-example-store-2026-11-24-receipts.json', type: 'application/json', encoding: 'text', parts: 1 }]);
+  assert.match(w.exporter.filePart('bundled:example.example-store', 0, 0), /"format": "ilconto.receipts"/);
+  assert.equal(w.exporter.filePart('bundled:example.example-store', 0, 1), '', 'past its end: nothing');
+  assert.deepEqual(w.exporter.files('bundled:example.example-bank').map((f) => [f.encoding, f.parts]), [['text', 1], ['base64', 1], ['base64', 1], ['base64', 1]]);
+  assert.equal(Buffer.from(w.exporter.filePart('bundled:example.example-bank', 1, 0), 'base64').toString(), reportOf({ kind: 'bundled', id: 'example.example-bank' }).files[0].id);
+  for (const [index, part] of [[9, 0], [0, -1], [0, 0.5], [0, '0']]) {
+    assert.throws(() => w.exporter.filePart('bundled:example.example-bank', index, part), (e) => e.code === 'no_file', `${index} ${part}`);
+  }
   assert.throws(() => w.exporter.files('bundled:nope'), (e) => e.code === 'no_files');
+  assert.throws(() => w.exporter.filePart('bundled:nope', 0, 0), (e) => e.code === 'no_files');
+  // Saved: said in the state (not saved again when the page opens again), and the last export to files.
+  await w.exporter.saved('bundled:example.example-bank', 'another export');
+  await w.exporter.saved('bundled:nope', state.started_at);
+  assert.deepEqual(w.exporter.state().results.map((r) => r.saved), [false, false, false]);
+  await w.exporter.saved('bundled:example.example-bank', state.started_at);
+  assert.deepEqual(w.exporter.state().results.map((r) => r.saved), [true, false, false]);
+  assert.deepEqual((await w.exporter.sources())[0].last, { ilconto: NOW, files: NOW });
+  // The next run starts a week before the earliest of its destinations' last exports.
+  w.tick(3 * 86_400_000);
+  await w.exporter.start({ ilconto: true, files: true, keys: ['bundled:example.example-bank'] });
+  await w.exporter.settled();
+  assert.equal(w.runs.at(-1).since, '2026-11-17');
+  // The export before it is let go: its files with it.
+  assert.throws(() => w.exporter.files('bundled:example.example-store'), (e) => e.code === 'no_files');
+  // Il Conto's moved, files' not (not saved yet): from files' day.
+  const later = '2026-11-27T10:00:00.000Z';
+  assert.deepEqual((await w.exporter.sources())[0].last, { ilconto: later, files: NOW });
+  await w.exporter.start({ ilconto: true, keys: ['bundled:example.example-bank'] });
+  await w.exporter.settled();
+  assert.equal(w.runs.at(-1).since, '2026-11-20', "Il Conto alone: from its own day");
+  await w.exporter.start({ files: true, keys: ['bundled:example.example-bank'] });
+  await w.exporter.settled();
+  assert.equal(w.runs.at(-1).since, '2026-11-17', 'files alone: from theirs');
+});
+
+test('files and Il Conto keep their own last export: rows only saved as files still reach Il Conto', async () => {
+  const w = world();
+  await withSources(w, ['example.example-store']);
+  // Files only, saved: Il Conto got nothing yet.
+  const first = await w.exporter.start({ files: true });
+  await w.exporter.settled();
+  await w.exporter.saved('bundled:example.example-store', first.started_at);
+  assert.deepEqual((await w.exporter.sources())[0].last, { ilconto: null, files: '2026-11-24T10:00:00.000Z' });
+  w.tick(30 * 86_400_000);
+  // Then to Il Conto: from the source's first day, not a week before the files' export.
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  assert.deepEqual(w.runs.map((r) => r.since), ['2026-10-01', '2026-10-01']);
+  // Files saved by hand from a run that wasn't for files don't count as an export to files.
+  const third = await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  await w.exporter.saved('bundled:example.example-store', third.started_at);
+  assert.equal((await w.exporter.sources())[0].last.files, '2026-11-24T10:00:00.000Z');
+  // Nor do a partial run's.
+  w.env.runner.start = async (request) => reportOf(request.adapter, 'partial');
+  const fourth = await w.exporter.start({ files: true });
+  await w.exporter.settled();
+  await w.exporter.saved('bundled:example.example-store', fourth.started_at);
+  assert.equal((await w.exporter.sources())[0].last.files, '2026-11-24T10:00:00.000Z');
+  assert.equal(exporter.sinceFor({ from: null, last: { ilconto: '2026-11-24T00:00:00Z', files: '2026-11-10T00:00:00Z' } }, { ilconto: true, files: true }), '2026-11-03');
+  assert.equal(exporter.sinceFor({ from: '2026-01-01' }, { ilconto: true }), '2026-01-01');
+});
+
+test('a file bigger than a message is given in parts of a multiple of four characters', async () => {
+  const big = Buffer.alloc(exporter.PART_CHARS).fill(7).toString('base64');
+  const w = world({ ends: { 'example.example-bank': (r) => ({ ...reportOf(r.adapter), outputs: {}, files: [{ id: 'f', name: 'big.pdf', media_type: 'application/pdf', bytes: big }] }) } });
+  await withSources(w, ['example.example-bank']);
+  await w.exporter.start({ files: true });
+  await w.exporter.settled();
+  const [file] = w.exporter.files('bundled:example.example-bank');
+  assert.equal(file.parts, Math.ceil(big.length / exporter.PART_CHARS));
+  const parts = Array.from({ length: file.parts }, (_, i) => w.exporter.filePart('bundled:example.example-bank', 0, i));
+  assert.equal(exporter.PART_CHARS % 4, 0);
+  assert.ok(parts.every((p) => p.length <= exporter.PART_CHARS));
+  assert.equal(parts.join(''), big);
+  assert.equal(Buffer.concat(parts.map((p) => Buffer.from(p, 'base64'))).length, exporter.PART_CHARS, 'each part decodes alone');
+});
+
+test('two "Export all" at once: the second is refused, and runs by hand too, from the first click', async () => {
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const w = world({ server: { state: async () => { await gate; return { connected: true }; } } });
+  await withSources(w, ['example.example-bank', 'example.example-store']);
+  const first = w.exporter.start({ ilconto: true, files: true });
+  // Still asking Il Conto whether it is connected: already going on.
+  assert.equal(w.exporter.running, true);
+  await assert.rejects(w.exporter.start({ ilconto: true, files: true }), (e) => e.code === 'busy');
+  release();
+  await first;
+  await w.exporter.settled();
+  assert.equal(w.exporter.running, false);
+  assert.equal(w.runs.length, 2, 'each source once');
+  assert.deepEqual(w.exporter.state().results.map((r) => r.status), ['complete', 'complete']);
+  // A refused start lets the next one go.
+  w.env.server.state = async () => ({ connected: false });
+  await assert.rejects(w.exporter.start({ ilconto: true }), (e) => e.code === 'not_connected');
+  assert.equal(w.exporter.running, false);
+  await w.exporter.start({ files: true });
+  await w.exporter.settled();
+  assert.equal(w.runs.length, 4);
 });
 
 test('a run with more than one batch: the runs Il Conto made are listed', async () => {
@@ -264,7 +359,7 @@ test('signed out, site changed, failed, skipped, partial: said per source; only 
   assert.equal(results[3].message, 'Failed: the extension may not reach bank.example.');
   // A partial run's data still goes; nothing else's.
   assert.deepEqual(w.sent.map((s) => s[0]), ['batch', 'grants']);
-  assert.deepEqual((await w.exporter.sources()).map((s) => s.last_export), [null, null, null, null, null]);
+  assert.deepEqual((await w.exporter.sources()).map((s) => s.last.ilconto), [null, null, null, null, null]);
   // "Sign in": the source's page, in a tab of the person's own.
   await w.exporter.signIn('bundled:example.example-bank');
   assert.deepEqual(w.opened, ['https://bank.example/accounts']);
@@ -301,7 +396,7 @@ test("Il Conto's refusals: said for the source; a connection that stopped stops 
   assert.equal(broker.send_error, 'your Il Conto signed the extension out: connect it again');
   assert.equal(store.send_error, 'your Il Conto signed the extension out: connect it again');
   assert.equal(store.files, 1, 'its files are still there');
-  assert.deepEqual((await w.exporter.sources()).map((s) => s.last_export), [null, null, null]);
+  assert.deepEqual((await w.exporter.sources()).map((s) => s.last.ilconto), [null, null, null]);
 });
 
 test('too many grant tranches are refused before anything is sent of them', async () => {
@@ -330,4 +425,16 @@ test('an export needs a destination, a connection for Il Conto, sources, and no 
   await w.exporter.start({ files: true });
   await w.exporter.settled();
   assert.deepEqual(await w.exporter.sources(), []);
+});
+
+test("a recipe's rows go as unreviewed, whatever its entry says of itself", async () => {
+  const withRows = (r) => ({ ...reportOf(r.adapter), outputs: { transactions: [{ canonical_id: 't1', source: 'recipe.bank.example' }] } });
+  for (const entry of [RECIPE, { ...RECIPE, review: 'reviewed' }, { ...RECIPE, review: { state: 'reviewed', reviewers: ['someone'] } }]) {
+    const w = world({ ends: { recipe: withRows } });
+    await w.exporter.add({ kind: 'recipe', entry }, 'https://bank.example/');
+    await w.exporter.start({ ilconto: true });
+    await w.exporter.settled();
+    const [[, batch]] = w.sent;
+    assert.deepEqual(batch.provenance, { adapter_id: 'recipe.bank.example', adapter_name: 'Recipe Bank', adapter_version: '2.0.0', review: 'unreviewed' });
+  }
 });

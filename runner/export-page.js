@@ -7,7 +7,9 @@
 // starts on), runs "Export all" or one source, and shows each source's end:
 // what it read, what Il Conto did with it, "Sign in" and "Export again" where
 // the site signed the person out, and "Save files". The files are saved from
-// this page (the background has no downloads of its own).
+// this page (the background has no downloads of its own), each asked for in
+// parts. While an export is followed, only a source whose line changed is
+// drawn again, so a button the person is on keeps its focus.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -18,9 +20,12 @@
   /** How often the page asks how the export goes. */
   const FOLLOW_MS = 700;
 
-  /** When a source was last exported, said plainly. */
-  function lastText(iso) {
-    return iso ? `Last exported ${iso.slice(0, 10)}` : 'Not exported yet';
+  /** When a source last reached each destination, said plainly. */
+  function lastText(last) {
+    const parts = [];
+    if (last.ilconto) parts.push(`sent to Il Conto ${last.ilconto.slice(0, 10)}`);
+    if (last.files) parts.push(`saved as files ${last.files.slice(0, 10)}`);
+    return parts.length === 0 ? 'Not exported yet' : `Last ${parts.join(', ')}`;
   }
 
   /** A file of the background's as bytes. */
@@ -52,8 +57,10 @@
     };
     let server = { connected: false, url: null, pending: null };
     let choices = [];
-    let saved = new Set();
+    const saved = new Set();
     let following = false;
+    /** The results drawn: each source's line and what it was drawn from, in order. */
+    let drawn = [];
 
     function said(text) {
       $('be-ex-status').textContent = text;
@@ -144,7 +151,7 @@
       $('be-src-empty').hidden = sources.length > 0;
       $('be-src-list').replaceChildren(...sources.map((s) => el('li', { className: 'be-adapter' },
         el('div', { className: 'be-adapter-name', textContent: s.name }),
-        el('div', { className: 'be-adapter-meta', textContent: `${s.url} · ${lastText(s.last_export)}` }),
+        el('div', { className: 'be-adapter-meta', textContent: `${s.url} · ${lastText(s.last)}` }),
         button(`Export ${s.name}`, guarded(() => exportThese([s.key]))),
         button(`Remove ${s.name}`, guarded(() => remove(s.key))))));
       $('be-src-choice').replaceChildren(...choices.map((c, i) => el('option', { value: String(i), textContent: c.name })));
@@ -192,20 +199,45 @@
       return el('li', { className: 'be-adapter' }, ...lines);
     }
 
+    /** What a result's line is drawn from. */
+    const drawnFrom = (r) => JSON.stringify([r.key, r.name, r.status, r.message, r.sent_line, r.send_error, r.notice, r.files]);
+
+    /**
+     * The results: the list drawn again when its sources changed (another
+     * export), else only the lines that changed, in place.
+     */
+    function renderResults(results) {
+      const list = $('be-results');
+      const same = drawn.length === results.length && drawn.every((d, i) => d.key === results[i].key);
+      if (!same) {
+        drawn = results.map((r) => ({ key: r.key, from: drawnFrom(r), node: resultItem(r) }));
+        list.replaceChildren(...drawn.map((d) => d.node));
+        return;
+      }
+      results.forEach((r, i) => {
+        const from = drawnFrom(r);
+        if (drawn[i].from === from) return;
+        const node = resultItem(r);
+        drawn[i].node.replaceWith(node);
+        drawn[i] = { key: r.key, from, node };
+      });
+    }
+
     async function renderState(state) {
       const done = state.results.filter((r) => !['waiting', 'running'].includes(r.status)).length;
       $('be-ex-state').textContent = state.running
         ? `Exporting: ${done} of ${state.results.length} done.`
         : state.results.length === 0 ? '' : `Done: ${state.results.length} source${state.results.length === 1 ? '' : 's'}.`;
       $('be-export-all').disabled = state.running;
-      $('be-results').replaceChildren(...state.results.map(resultItem));
-      // Files saved as each source ends, when the person chose them.
+      renderResults(state.results);
+      // Files saved as each source ends, when the person chose them; once (the background remembers).
       if (state.destinations && state.destinations.files) {
         for (const r of state.results) {
           const id = `${state.started_at} ${r.key}`;
-          if (r.files > 0 && !saved.has(id)) {
+          if (r.files > 0 && !r.saved && !saved.has(id)) {
             saved.add(id);
-            await guarded(saveFiles)(r.key);
+            const count = await guarded(saveFiles)(r.key);
+            if (count !== undefined) await guarded(ask)({ action: 'export-files-saved', key: r.key, started_at: state.started_at });
           }
         }
       }
@@ -232,11 +264,15 @@
       if (!following) await track();
     }
 
-    /** Saves source `key`'s files, one download each. */
+    /** Saves source `key`'s files, one download each, each asked for part by part. */
     async function saveFiles(key) {
       const files = await ask({ action: 'export-files', key });
-      for (const file of files) {
-        const url = env.createObjectURL(new env.Blob([bytesOf(file)], { type: file.type }));
+      for (const [index, file] of files.entries()) {
+        const parts = [];
+        for (let part = 0; part < file.parts; part += 1) parts.push(await ask({ action: 'export-file-part', key, index, part }));
+        const content = parts.join('');
+        const bytes = bytesOf(file.encoding === 'base64' ? { base64: content } : { text: content });
+        const url = env.createObjectURL(new env.Blob([bytes], { type: file.type }));
         const a = el('a', { href: url, download: file.name });
         doc.body.appendChild(a);
         a.click();

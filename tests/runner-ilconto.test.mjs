@@ -39,6 +39,7 @@ function world(routes = {}, over = {}) {
     session: area(),
     permitted: async (origins) => origins.every((o) => o.startsWith(BASE) || o.startsWith('http://127.0.0.1')),
     now: () => clock,
+    busy: () => false,
     fetch: async (url, init) => {
       const u = new URL(url);
       const request = { url, path: u.pathname, init, form: init.headers['content-type'] === 'application/x-www-form-urlencoded' ? Object.fromEntries(new URLSearchParams(init.body)) : null };
@@ -145,6 +146,25 @@ test('connecting needs the browser\'s permission and an answer that names pages 
   // Defaults when the instance leaves the interval and lifetime out.
   const plain = world({ 'POST /oauth/device_authorization': () => [200, { ...DEVICE()[1], interval: undefined, expires_in: undefined }] });
   assert.equal((await plain.conn.connect(BASE)).interval, 5);
+});
+
+test('while an adapter runs (the guard blocks the extension meanwhile): a connect refused, a waiting sign-in not asked about', async () => {
+  let running = true;
+  const w = world({ 'POST /oauth/device_authorization': DEVICE, 'POST /oauth/token': () => TOKENS(1) }, { busy: () => running });
+  await assert.rejects(w.conn.connect(BASE), (e) => e.code === 'busy' && /connect once it ends/.test(e.message));
+  assert.deepEqual(w.requests, [], 'nothing sent');
+  running = false;
+  await w.conn.connect(BASE);
+  running = true;
+  const before = w.requests.length;
+  // Still pending, at its interval, and still followed: nothing asked of the instance.
+  assert.deepEqual(await w.conn.poll(), { status: 'pending', interval: 5 });
+  assert.deepEqual(await w.conn.poll(), { status: 'pending', interval: 5 });
+  assert.equal(w.requests.length, before);
+  assert.notEqual((await w.conn.state()).pending, null);
+  // The run ended: asked, and approved.
+  running = false;
+  assert.deepEqual(await w.conn.poll(), { status: 'connected' });
 });
 
 test("the import API's routes, with the access token; refreshed when it is near its end or refused", async () => {

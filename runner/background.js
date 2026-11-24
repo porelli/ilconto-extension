@@ -279,6 +279,7 @@
       session: api.storage.session,
       permitted: env.permitted,
       now: env.ms,
+      busy: () => runner.current !== null,
     });
     env.exporter = root.IlContoExport.createExporter({
       runner,
@@ -413,7 +414,10 @@
       'export-source-remove': (m) => env.exporter.remove(m.key),
       'export-state': () => env.exporter.state(),
       'export-all': (m) => env.exporter.start({ keys: m.keys, ilconto: m.ilconto, files: m.files }),
+      // One file's part per answer: a message holds 64 MiB at most in Chrome.
       'export-files': (m) => env.exporter.files(m.key),
+      'export-file-part': (m) => env.exporter.filePart(m.key, m.index, m.part),
+      'export-files-saved': (m) => env.exporter.saved(m.key, m.started_at),
       'export-sign-in': (m) => env.exporter.signIn(m.key),
       async 'adapters-list'() {
         const bundled = await env.bundled();

@@ -358,6 +358,15 @@ test("the export page's actions: the person's Il Conto, their sources, Export al
     assert.deepEqual((await ask({ action: 'ilconto-state' })).value.connected, false);
     assert.deepEqual((await ask({ action: 'ilconto-connect', url: 'https://money.example' })).value.user_code, 'BCDF-GHJK');
     assert.deepEqual((await ask({ action: 'ilconto-poll' })).value, { status: 'pending', interval: 5 });
+    // While an adapter runs, the connection asks nothing of the instance (the guard would block it).
+    const fetched = api.calls.filter((c) => c[0] === 'fetch').length;
+    const idle = Object.getOwnPropertyDescriptor(installed.runner, 'current');
+    Object.defineProperty(installed.runner, 'current', { value: {}, configurable: true });
+    assert.deepEqual((await ask({ action: 'ilconto-poll' })).value, { status: 'pending', interval: 5 });
+    assert.equal((await ask({ action: 'ilconto-connect', url: 'https://money.example' })).error.code, 'busy');
+    assert.equal(api.calls.filter((c) => c[0] === 'fetch').length, fetched);
+    Object.defineProperty(installed.runner, 'current', idle);
+    assert.equal(installed.runner.current, null);
     assert.deepEqual(await ask({ action: 'ilconto-disconnect' }), { ok: true, value: null });
     assert.deepEqual((await ask({ action: 'export-choices' })).value.map((c) => c.id), ['test.bundled']);
     const added = await ask({ action: 'export-source-add', adapter: { kind: 'bundled', id: 'test.bundled' }, url: 'https://bank.example/accounts' });
@@ -365,6 +374,8 @@ test("the export page's actions: the person's Il Conto, their sources, Export al
     assert.equal((await ask({ action: 'export-sources' })).value.length, 1);
     assert.equal((await ask({ action: 'export-state' })).value.running, false);
     assert.equal((await ask({ action: 'export-files', key: 'bundled:test.bundled' })).error.code, 'no_files');
+    assert.equal((await ask({ action: 'export-file-part', key: 'bundled:test.bundled', index: 0, part: 0 })).error.code, 'no_files');
+    assert.deepEqual(await ask({ action: 'export-files-saved', key: 'bundled:test.bundled', started_at: null }), { ok: true, value: null });
     assert.deepEqual(await ask({ action: 'export-sign-in', key: 'bundled:test.bundled' }), { ok: true, value: null });
     assert.deepEqual(opened, [{ url: 'https://bank.example/accounts', active: true }]);
     // While "Export all" goes on, a run by hand is refused.

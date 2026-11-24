@@ -170,9 +170,10 @@ export async function startSites() {
   const port = server.address().port;
   const proxy = http.createServer((req, res) => {
     log.push({ method: req.method, url: req.url, proxied: true });
-    // A test's Il Conto on this computer (state.loopback: its ports), which
-    // Firefox sends through the proxy too; nothing else.
-    const to = /^http:\/\/127\.0\.0\.1:(\d+)\//.exec(req.url);
+    // A test's Il Conto on this computer (state.loopback: its ports, on
+    // 127.0.0.1, also asked for as [::1]), which Firefox sends through the
+    // proxy too; nothing else.
+    const to = /^http:\/\/(?:127\.0\.0\.1|\[::1\]):(\d+)\//.exec(req.url);
     if (to && state.loopback.has(Number(to[1]))) {
       const upstream = http.request({ host: '127.0.0.1', port: Number(to[1]), method: req.method, path: req.url.slice(to[0].length - 1), headers: req.headers }, (answer) => {
         res.writeHead(answer.statusCode, answer.headers);

@@ -16,7 +16,10 @@
 //   batches with the adapter's provenance (ADR-0991), grants to the grants
 //   import, receipts as `ilconto.receipts` files.
 // The tokens are kept in the extension's local storage; "Disconnect"
-// revokes the refresh token and forgets both.
+// revokes the refresh token and forgets both. While an adapter runs, the
+// guard blocks every request of the extension's outside a tab, these too: a
+// connect is refused, saying so, and a sign-in waiting for approval isn't
+// asked about until the run ends (it stays pending).
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -91,7 +94,8 @@
 
   /**
    * The connection over `env`: { fetch, local (get/set/remove), session
-   * (get/set/remove), permitted(origins), now() (ms) }.
+   * (get/set/remove), permitted(origins), now() (ms), busy() (an adapter
+   * runs) }.
    */
   function createServer(env) {
     async function kept() {
@@ -202,6 +206,7 @@
        */
       async connect(input) {
         const base = baseUrl(input);
+        if (env.busy()) throw new ServerError('busy', 'an adapter is running, and the extension reaches nothing else meanwhile: connect once it ends');
         await allowed(base);
         const response = await send(`${base}/oauth/device_authorization`, form({ client_id: CLIENT_ID, scope: SCOPE }));
         const body = await json(response);
@@ -231,7 +236,8 @@
 
       /**
        * Asks once whether the person approved: `connected`, `pending` (with
-       * the interval to wait), or an error (`access_denied`, `expired`).
+       * the interval to wait; also while an adapter runs, without asking), or
+       * an error (`access_denied`, `expired`).
        */
       async poll() {
         const pending = (await env.session.get(PENDING))[PENDING] || null;
@@ -240,6 +246,8 @@
           await env.session.remove(PENDING);
           throw new ServerError('expired', 'the code expired before it was approved: connect again');
         }
+        // Asked again once the run ends.
+        if (env.busy()) return { status: 'pending', interval: pending.interval };
         await allowed(pending.url);
         const response = await send(`${pending.url}/oauth/token`, form({ grant_type: DEVICE_GRANT, device_code: pending.device_code, client_id: CLIENT_ID }));
         const body = await json(response);

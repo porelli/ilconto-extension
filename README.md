@@ -62,7 +62,8 @@ you out (Sign in opens it for you; then Export again). Export to Il Conto sends 
 to your Il Conto, once you connected the extension there (Connect shows a code to approve on
 your Il Conto; it may only import, `import:write`): rows and balances wait for you in Il
 Conto's import review and account mapping, with the adapter that read them. Save files saves
-the files instead, or as well
+the files instead, or as well; each source remembers when it last reached Il Conto and files,
+and its next export starts a week before the earlier of the two you chose
 ([docs/adr/1005-export-all-and-export-to-il-conto.md](docs/adr/1005-export-all-and-export-to-il-conto.md)).
 
 ## Design

@@ -15,12 +15,15 @@ export { FIXTURES };
 
 const DRIVER_PAGE = { status: 200, type: 'text/html', body: Buffer.from('<!doctype html><title>Test driver</title>') };
 
-/** Starts the sites and `name`'s browser with a test build. Answers the suite's world. */
-export async function suite(name) {
-  const built = buildTestExtension();
+/**
+ * Starts the sites and `name`'s browser with a test build (`loopback`, as
+ * buildTestExtension takes it; Firefox's `prefs`). Answers the suite's world.
+ */
+export async function suite(name, { loopback, prefs } = {}) {
+  const built = buildTestExtension({ loopback });
   const sites = await startSites();
   sites.state.pages.set('https://driver.example/', DRIVER_PAGE);
-  const browser = await launch(name, { extension: name === 'chromium' ? built.chrome : built.firefox, proxyPort: sites.proxyPort });
+  const browser = await launch(name, { extension: name === 'chromium' ? built.chrome : built.firefox, proxyPort: sites.proxyPort, prefs });
   return {
     built,
     sites,

@@ -153,8 +153,8 @@ test("the import source of an adapter's rows, as Il Conto's own runners name it"
 
 test("an adapter's review state, as Il Conto's provenance names it", () => {
   assert.equal(formats.review('bundled'), 'reviewed');
-  assert.equal(formats.review('recipe', { review: 'reviewed' }), 'reviewed');
-  assert.equal(formats.review('recipe', {}), 'unreviewed');
-  assert.equal(formats.review('recipe', undefined), 'unreviewed');
+  // A recipe entry saying it was reviewed is the extension's own data, not a signed catalogue's.
+  assert.equal(formats.review('recipe', { review: 'reviewed' }), 'unreviewed');
+  assert.equal(formats.review('recipe'), 'unreviewed');
   assert.equal(formats.review('community'), 'local');
 });

@@ -23,9 +23,13 @@ adapter's kind, id and version) that is the extension's to send or save.
 1. **Sources** (`runner/export-all.js`): the adapters the person chose for "Export all"
    (bundled, local, or a recipe entry from the catalogue once X-6 brings it), each with the
    https page its run starts on (on the adapter's hosts; the first host by default), the day
-   its first export starts from (optional) and the moment it was last exported, kept in
-   `storage.local`. A run starts a week before the last export (Il Conto drops what it already
-   has, by canonical id); only a complete run, sent without error where it was sent, moves it.
+   its first export starts from (optional) and, **per destination**, the moment it last
+   reached it (`last.ilconto`, `last.files`), kept in `storage.local`. A run starts a week
+   before the earliest of the chosen destinations' last exports (from the first day for one
+   that got nothing yet), so rows only ever saved as files still reach Il Conto later, and the
+   other way round; Il Conto drops what it already has, by canonical id. Only a complete run
+   moves a destination's day: Il Conto's once it was sent there without error, files' once the
+   export page saved them (from a run that was for files).
 2. **Export all** runs every source, or the ones named, one after the other, through the
    runner with `trigger: 'all'`: each in a new background tab the runner owns at the source's
    page (ADR-1002's scheduled-run path), so the person's session in the browser goes with it.
@@ -34,7 +38,9 @@ adapter's kind, id and version) that is the extension's to send or save.
    decision 13). **Sign-in is asked only where the site signed the person out**: that source
    says so with "Sign in", which opens its page in an ordinary tab of the person's (no guard,
    nothing of the run), and "Export again". The extension never types or submits anything.
-   One export at a time; no run by hand while it goes on, and it doesn't start while one does.
+   One export at a time, from the moment it is asked for (a double click starts one: the
+   second is refused before anything is awaited); no run by hand while it goes on, and it
+   doesn't start while one does.
 3. **Signing in to Il Conto: the device grant only** (RFC 8628, ADR-0050), client
    `ilconto-extension`, scope `import:write` and nothing else (it reads nothing). The person
    types their instance's address (https, or http on this computer: 127.0.0.1, localhost,
@@ -42,7 +48,10 @@ adapter's kind, id and version) that is the extension's to send or save.
    optional host permissions `https://*/*` and the loopback ones, without a port, which
    Firefox refuses in a pattern), the background asks for a code, the page shows it and opens
    the instance's own approval page (refused if Il Conto names a page on another origin), and
-   polls at the interval Il Conto sets (`slow_down` adds 5 s). PKCE through
+   polls at the interval Il Conto sets (`slow_down` adds 5 s). While an adapter runs, the
+   guard blocks the extension's requests outside a tab, these too: a connect is refused,
+   saying to connect once the run ends, and a sign-in waiting for approval stays pending
+   without asking Il Conto until it ends. PKCE through
    `identity.launchWebAuthFlow` was not taken: its redirect URI names the installed extension,
    which an instance admin would first have to add to `oauth.extension_redirect_uris`, and the
    device grant needs nothing on the instance.
@@ -67,8 +76,10 @@ adapter's kind, id and version) that is the extension's to send or save.
      it;
    - **provenance** on each batch: the adapter's id and version from the run's report, its
      name from its manifest, and its review state: `reviewed` for a bundled adapter (it ships
-     reviewed with the release), a recipe entry's own state (`unreviewed` without one),
-     `local` for a local adapter;
+     reviewed with the release), `unreviewed` for a recipe, whatever its entry says of itself
+     (the entry is data a message gave and storage keeps; only the signed catalogue may say a
+     recipe was reviewed, so X-6 looks the state up there when it sends), `local` for a local
+     adapter;
    - grants to `POST /api/v1/import/grants` (one request: a provider's rows are its whole list,
      so more than Il Conto's 5,000 are refused, not split);
    - receipts as `ilconto.receipts` files to `POST /api/v1/import/receipts`, the store's
@@ -84,11 +95,17 @@ adapter's kind, id and version) that is the extension's to send or save.
    the activity's kind as `activity_type`) for investment activity, the grants CSV, the
    `ilconto.receipts` file, and each downloaded file as it is, named
    `<adapter id with dots as hyphens>-<day>-...`, the rows under the same source as in 5.
-   Each source's last report is kept in the background's memory for its files.
+   The files of the export going on (or the last one) are kept in the background's memory,
+   let go when the next export starts; the page asks for them one part per message (8 Mi
+   characters, a multiple of 4 of base64), since Chrome refuses a message over 64 MiB and a
+   run's files may hold 64 MiB (85 MiB as base64). The background remembers which sources'
+   files were saved, so opening the page again doesn't save them again.
 7. **The export page** (`runner/export.html`, from the toolbar popup and the panel): the
    connection, the sources (add with the page and the first day, export one, remove),
    "Export all" with "Export to Il Conto" and "Save files" (both may be chosen), each
    source's end with its next steps, and the run's notice (ADR-1002) where there was one.
+   While it follows an export, only a source whose line changed is drawn again, so a button
+   the person moved to (by keyboard or a screen reader) keeps its focus.
 
 Also, a fix of ADR-1002's header capture found by these tests: the browser tells the
 background of the page's own request a moment after the page sent it, sometimes after the page
@@ -114,6 +131,11 @@ loaded, so `ctx.headers.captured` waits up to 3 s for a header no request carrie
   `ILCONTO_BIN`, against Il Conto's release binary: rows held for mapping, then in a run with
   their provenance once mapped, and in review with it when exported again; receipts added.
   CI has no Il Conto binary, so that part runs where Il Conto is built (as the pin's sync check).
+  Connecting as a person does is tested too, with a build that has no permission for the
+  instance up front: the background refuses, the export page's click asks the browser for the
+  manifest's optional pattern; Firefox grants it (a pref answers its prompt) and the device
+  grant goes on, at 127.0.0.1 and at `[::1]`; Chromium's prompt can't be answered by a test,
+  so there the request is checked to be valid and waiting for the person.
 - A scheduled or "Update all" run the person paused is reported `skipped` here; Il Conto has no
   route taking a run's outcome without data yet (A-10 and A-11 count runs by provenance), so
   nothing of it is sent.
@@ -125,6 +147,7 @@ loaded, so `ctx.headers.captured` waits up to 3 s for a header no request carrie
 ## Known limits
 
 - The files of a run are kept until the background stops (Chrome may stop its service worker
-  when idle): saved as each source ends when "Save files" was chosen, else "export it again".
+  when idle) or the next export starts: saved as each source ends when "Save files" was
+  chosen, else "export it again".
 - The sign-in tab is the person's: "Export again" is pressed by them once they signed in; the
   extension doesn't watch the tab.

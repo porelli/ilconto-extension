@@ -61,7 +61,7 @@ Conto (device grant, then the import API with the adapter's provenance) or saves
 export page --export-all--> background (runner/export-all.js) --start--> runner (each source)
      |                              |  report: outputs, files, outcome
      |  Save files (downloads)      v
-     +<-- export-files ---- runner/formats.js (CSVs, ilconto.receipts, review batches)
+     +<-- export-files, export-file-part (one part a message) ---- runner/formats.js (CSVs, ilconto.receipts, review batches)
                                     |
                         runner/ilconto.js --https, bearer, no cookie--> the person's Il Conto
 ```
