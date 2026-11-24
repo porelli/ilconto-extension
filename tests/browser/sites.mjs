@@ -2,8 +2,10 @@
 // The synthetic sites the browser tests load (ADR-1002): Il Conto's saved
 // pages (tests/fixtures/ilconto, a site.json per site, read as Il Conto's
 // harness reads them, adapters/harness/src/site.ts), served over HTTPS
-// behind a local proxy that answers only *.example hosts (and *.test, and
-// the current site's own hosts, which a bundled adapter's site has). Each browser runs
+// behind a local proxy that answers only *.example hosts (and *.test), the
+// current site's own hosts (a bundled adapter's site has them), and the hosts
+// a test names in `state.hosts` (a bundled adapter's own, for its synthetic
+// pages: answered here like the others, never reached). Each browser runs
 // with this proxy and accepts its throwaway certificate; nothing leaves the
 // machine. Every request that reaches a site is logged, so a test can tell a
 // request the guard blocked (never logged) from one the site answered.
@@ -28,11 +30,17 @@ function pointer(value, at) {
     .reduce((v, key) => (v !== null && typeof v === 'object' ? v[key] : undefined), value);
 }
 
+/**
+ * A request's body as a route's `match` reads it: JSON, else a form's fields
+ * (so a route matches a form's field as `/<name>`, as the extension's own
+ * adapters' synthetic pages need; Il Conto's sites send only JSON).
+ */
 function parsed(body) {
   try {
     return JSON.parse(body);
   } catch {
-    return undefined;
+    return typeof body === 'string' && /^[^=&]+=[^&]*(&[^=&]+=[^&]*)*$/.test(body)
+      ? Object.fromEntries(new URLSearchParams(body)) : undefined;
   }
 }
 
@@ -113,7 +121,7 @@ function certificate() {
  */
 export async function startSites() {
   const log = [];
-  const state = { site: null, pages: new Map(), csp: null, cors: true };
+  const state = { site: null, pages: new Map(), csp: null, cors: true, hosts: new Set() };
   const server = https.createServer(certificate(), (req, res) => {
     const chunks = [];
     req.on('data', (c) => chunks.push(c));
@@ -162,9 +170,9 @@ export async function startSites() {
     socket.on('close', () => sockets.delete(socket));
     log.push({ connect: host });
     // A bundled adapter's synthetic site answers at its institution's own
-    // hosts (tests/browser/bundled.e2e.mjs), here only: nothing is ever
+    // hosts (tests/browser/bundled*.e2e.mjs), here only: nothing is ever
     // forwarded, so no request reaches the real site.
-    const served = state.site !== null && state.site.hosts().includes(host);
+    const served = (state.site !== null && state.site.hosts().includes(host)) || state.hosts.has(host);
     if (!host.endsWith('.example') && !host.endsWith('.test') && !served) {
       log.push({ refused: req.url });
       socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');

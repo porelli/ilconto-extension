@@ -33,6 +33,10 @@ test('hosts and writes become the patterns DNR matches', () => {
   assert.ok(matches(write, 'https://bank.example/graphql?op=Accounts'));
   assert.ok(!matches(write, 'https://bank.example/graphql/x'));
   assert.ok(!matches(write, 'https://bank.example/graphqlx'));
+  // As DNR url filters: the URL alone and with a query; a path with a
+  // filter's own characters keeps the regex.
+  assert.deepEqual(guard.writeConditions('https://bank.example/graphql').map((c) => c.urlFilter), ['|https://bank.example/graphql|', '|https://bank.example/graphql?']);
+  assert.deepEqual(guard.writeConditions('https://bank.example/a*b'), [{ regexFilter: guard.writeFilter('https://bank.example/a*b'), isUrlFilterCaseSensitive: true }]);
   assert.deepEqual(guard.domains(MANIFEST), ['bank.example', 'cdn.example']);
   assert.equal(guard.under('a.bank.example', 'bank.example'), true);
   assert.equal(guard.under('evilbank.example', 'bank.example'), false);
@@ -50,22 +54,25 @@ test('a method override or a mutation in the URL is matched however it is writte
 test("a run's rules: the extension's own requests, then what the institution's pages start outside the person's tabs, then the run's tab", () => {
   const types = ['main_frame', 'script'];
   const first = guard.rules(MANIFEST, [1, 2], 1000, 'ext-id', types);
-  assert.deepEqual(first.map((r) => r.id), Array.from({ length: 1 + 4 + 2 * 2 + 1 }, (_, i) => 1000 + i));
+  assert.deepEqual(first.map((r) => r.id), Array.from({ length: 1 + 4 + 2 * 2 + 2 }, (_, i) => 1000 + i));
   assert.deepEqual(first[0], { id: 1000, priority: 1, action: { type: 'block' }, condition: { tabIds: [-1], initiatorDomains: ['ext-id'], resourceTypes: types } });
   const scope = { initiatorDomains: ['bank.example', 'cdn.example'], excludedTabIds: [1, 2], resourceTypes: types };
   assert.deepEqual(first[1], { id: 1001, priority: 1, action: { type: 'block' }, condition: scope });
   assert.deepEqual(first[2].condition, { ...scope, regexFilter: guard.hostFilter('bank.example'), excludedRequestMethods: ['get', 'head', 'options'] });
   assert.equal(first[2].priority, 2);
   assert.deepEqual([first[3].priority, first[3].action, first[3].condition.requestMethods], [3, { type: 'allow' }, ['get', 'head', 'options']]);
-  assert.deepEqual([first[6].condition.regexFilter, first[6].condition.requestMethods], [guard.writeFilter('https://bank.example/graphql'), ['post']]);
-  assert.deepEqual(first.slice(7, 9).map((r) => [r.priority, r.action.type, r.condition.isUrlFilterCaseSensitive]), [[4, 'block', false], [4, 'block', false]]);
-  assert.deepEqual(first[9].action.requestHeaders.map((h) => [h.header, h.operation]), [['x-http-method', 'remove'], ['x-http-method-override', 'remove'], ['x-method-override', 'remove']]);
-  assert.deepEqual(first[9].condition.requestDomains, ['bank.example', 'cdn.example']);
+  assert.deepEqual(first.slice(6, 8).map((r) => [r.priority, r.action.type, r.condition.urlFilter, r.condition.requestMethods, r.condition.isUrlFilterCaseSensitive]), [
+    [3, 'allow', '|https://bank.example/graphql|', ['post'], true],
+    [3, 'allow', '|https://bank.example/graphql?', ['post'], true],
+  ]);
+  assert.deepEqual(first.slice(8, 10).map((r) => [r.priority, r.action.type, r.condition.isUrlFilterCaseSensitive]), [[4, 'block', false], [4, 'block', false]]);
+  assert.deepEqual(first[10].action.requestHeaders.map((h) => [h.header, h.operation]), [['x-http-method', 'remove'], ['x-http-method-override', 'remove'], ['x-method-override', 'remove']]);
+  assert.deepEqual(first[10].condition.requestDomains, ['bank.example', 'cdn.example']);
   // No tab open: nothing to exclude.
   assert.equal(guard.rules({ hosts: ['a.example'] }, [], 0, 'e', types)[1].condition.excludedTabIds, undefined);
   // The run's tab: the same rules, numbered after the first ones.
   const tab = guard.tabRules(MANIFEST, 7, 1000, types);
-  assert.deepEqual(tab.map((r) => r.id), Array.from({ length: 9 }, (_, i) => 1010 + i));
+  assert.deepEqual(tab.map((r) => r.id), Array.from({ length: 10 }, (_, i) => 1011 + i));
   assert.ok(tab.every((r) => r.condition.tabIds[0] === 7 && r.condition.initiatorDomains === undefined));
   const many = { hosts: Array.from({ length: guard.RUN_IDS / 4 }, (_, i) => `h${i}.example`) };
   assert.throws(() => guard.rules(many, [], 0, 'e', types), /more hosts and writes than a run's 1000 rules hold/);
@@ -131,10 +138,10 @@ test("the guard goes on before the run's tab, then on it, and off: DNR in both, 
   for (const firefox of [false, true]) {
     const api = { declarativeNetRequest: { ...dnr(), ...TYPES.declarativeNetRequest }, webRequest: webRequest() };
     const g = await guard.install({ api, runtime, firefox, extension: 'e', first: 5000, sleep: async () => {} }, MANIFEST, [1, 2]);
-    assert.equal(api.declarativeNetRequest.session.size, 10);
+    assert.equal(api.declarativeNetRequest.session.size, 11);
     assert.ok([...api.declarativeNetRequest.session.values()].every((r) => r.condition.resourceTypes[0] === 'main_frame'));
     await g.addTab(7);
-    assert.equal(api.declarativeNetRequest.session.size, 19);
+    assert.equal(api.declarativeNetRequest.session.size, 21);
     assert.equal(api.webRequest.onBeforeRequest.listeners.length, firefox ? 1 : 0);
     assert.equal(api.webRequest.onErrorOccurred.listeners.length, 1);
     const [onError] = api.webRequest.onErrorOccurred.listeners;
@@ -195,7 +202,7 @@ test('a background that stopped mid-run has its rules cleared, and no one else\'
   assert.deepEqual([...api.declarativeNetRequest.session.keys()], [5]);
 });
 
-test('capture keeps the last value of each named header the page sends to the named hosts of its tab', () => {
+test('capture keeps the last value of each named header the page sends to the named hosts of its tab', async () => {
   for (const mv3 of [true, false]) {
     const api = { webRequest: { onSendHeaders: event() } };
     const filters = [];
@@ -203,7 +210,7 @@ test('capture keeps the last value of each named header the page sends to the na
       filters.push({ filter, extra });
       api.webRequest.onSendHeaders.listeners.push(fn);
     };
-    const c = capture.start({ api, mv3 }, { headers: ['authorization'], hosts: ['api.store.example', '*.cdn.example'] }, 4);
+    const c = capture.start({ api, mv3, ms: () => 0, setTimeout: (fn) => fn(), clearTimeout: () => {} }, { headers: ['authorization'], hosts: ['api.store.example', '*.cdn.example'] }, 4);
     assert.deepEqual(filters[0].filter, { urls: ['https://api.store.example/*', 'https://*.cdn.example/*'], tabId: 4 });
     assert.deepEqual(filters[0].extra, mv3 ? ['requestHeaders', 'extraHeaders'] : ['requestHeaders']);
     const send = (tabId, url, headers) => api.webRequest.onSendHeaders.fire({ tabId, url, requestHeaders: headers });
@@ -213,15 +220,55 @@ test('capture keeps the last value of each named header the page sends to the na
     send(4, 'https://www.store.example/', [{ name: 'authorization', value: 'Bearer other-host' }]);
     send(4, 'https://api.store.example/x', undefined);
     send(4, 'https://api.store.example/x', [{ name: 'authorization', value: undefined }]);
-    assert.equal(c.captured('authorization', ['api.store.example']), 'Bearer one');
-    assert.equal(c.captured('authorization', ['api.store.example', '*.cdn.example']), 'Bearer two');
-    assert.equal(c.captured('cookie', ['api.store.example']), null);
+    assert.equal(await c.captured('authorization', ['api.store.example']), 'Bearer one');
+    assert.equal(await c.captured('authorization', ['api.store.example', '*.cdn.example']), 'Bearer two');
+    assert.equal(await c.captured('cookie', ['api.store.example']), null);
     c.stop();
     assert.equal(api.webRequest.onSendHeaders.listeners.length, 0);
-    assert.equal(c.captured('authorization', ['api.store.example']), null);
+    assert.equal(await c.captured('authorization', ['api.store.example']), null);
   }
   assert.equal(capture.matches('*.x.example', 'a.x.example'), true);
   assert.equal(capture.matches('*.x.example', 'x.example'), false);
+});
+
+test("capture waits for a header the page hasn't sent yet, until one deadline from the first ask", async () => {
+  const api = { webRequest: { onSendHeaders: event() } };
+  let now = 1000;
+  const timers = new Map();
+  let ids = 0;
+  const env = {
+    api,
+    mv3: true,
+    ms: () => now,
+    setTimeout: (fn, ms) => { ids += 1; timers.set(ids, { fn, ms }); return ids; },
+    clearTimeout: (id) => timers.delete(id),
+  };
+  const c = capture.start(env, { headers: ['authorization', 'x-xsrf-token'], hosts: ['api.store.example'] }, 4);
+  const send = (headers) => api.webRequest.onSendHeaders.fire({ tabId: 4, url: 'https://api.store.example/me', requestHeaders: headers });
+  // The app signs its requests after the page loaded: the ask waits for it.
+  const bearer = c.captured('authorization', ['api.store.example']);
+  const xsrf = c.captured('x-xsrf-token', ['api.store.example']);
+  assert.deepEqual([...timers.values()].map((t) => t.ms), [capture.WAIT_MS, capture.WAIT_MS]);
+  send([{ name: 'Authorization', value: 'Bearer late' }]);
+  assert.equal(await bearer, 'Bearer late');
+  assert.equal(timers.size, 1);
+  // A header the app never sends: null at the deadline, which later asks share.
+  now += 4000;
+  const other = c.captured('x-xsrf-token', ['api.store.example']);
+  assert.deepEqual([...timers.values()].map((t) => t.ms), [capture.WAIT_MS, capture.WAIT_MS - 4000]);
+  for (const t of [...timers.values()]) t.fn();
+  assert.equal(await xsrf, null);
+  assert.equal(await other, null);
+  assert.equal(timers.size, 0);
+  now += capture.WAIT_MS;
+  assert.equal(await c.captured('x-xsrf-token', ['api.store.example']), null);
+  assert.equal(timers.size, 0);
+  // The run ending answers what still waits.
+  const fresh = capture.start({ ...env, ms: () => 0 }, { headers: ['authorization'], hosts: ['api.store.example'] }, 4);
+  const pending = fresh.captured('authorization', ['api.store.example']);
+  fresh.stop();
+  assert.equal(await pending, null);
+  assert.equal(timers.size, 0);
 });
 
 /** One of the browser's privacy settings, faked: its value and who holds it. */

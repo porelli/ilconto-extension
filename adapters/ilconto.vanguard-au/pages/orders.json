@@ -1,0 +1,69 @@
+{
+ "results": [
+  {
+   "transactionDate": "2026-07-02T00:00:00",
+   "productTransactionType": "MANAGED_FUND_TRANSACTION",
+   "quantity": 1200,
+   "value": {
+    "value": 3000.0,
+    "currency": "AUD"
+   },
+   "transactionNumber": "5001",
+   "transactionId": 0,
+   "apir": "VAN0002AU",
+   "productName": "Vanguard Synthetic High Growth Index Fund"
+  },
+  {
+   "transactionDate": "2026-08-01T00:00:00",
+   "productTransactionType": "MANAGED_FUND_TRANSACTION",
+   "quantity": 400,
+   "value": {
+    "value": 1000.0,
+    "currency": "AUD"
+   },
+   "transactionNumber": "5002",
+   "transactionId": 0,
+   "apir": "VAN0003AU",
+   "productName": "Vanguard Synthetic Bond Index Fund"
+  },
+  {
+   "transactionDate": "2026-09-30T00:00:00",
+   "productTransactionType": "DRP",
+   "quantity": 17.5,
+   "value": {
+    "value": 45.0,
+    "currency": "AUD"
+   },
+   "transactionNumber": "5003",
+   "transactionId": 0,
+   "apir": "VAN0002AU",
+   "productName": "Vanguard Synthetic High Growth Index Fund"
+  },
+  {
+   "transactionDate": "2026-10-20T00:00:00",
+   "productTransactionType": "DIFFERENT_OWNER",
+   "quantity": 100,
+   "value": {
+    "value": 260.0,
+    "currency": "AUD"
+   },
+   "transactionNumber": "5004",
+   "transactionId": 0,
+   "apir": "VAN0003AU",
+   "productName": "Vanguard Synthetic Bond Index Fund"
+  },
+  {
+   "transactionDate": "2026-11-10T00:00:00",
+   "productTransactionType": "MANAGED_FUND_TRANSACTION",
+   "quantity": -420,
+   "value": {
+    "value": 1100.0,
+    "currency": "AUD"
+   },
+   "transactionNumber": "5005",
+   "transactionId": 0,
+   "apir": "VAN0002AU",
+   "productName": "Vanguard Synthetic High Growth Index Fund"
+  }
+ ]
+}

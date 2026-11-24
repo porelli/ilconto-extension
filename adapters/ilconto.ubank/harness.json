@@ -1,0 +1,10 @@
+{
+  "pages": "pages",
+  "page": {
+    "url": "https://www.ubank.com.au/welcome/my/accounts",
+    "session_storage": { "ib-session-store": "{\"key\":\"ub.SYNTHETIC-session-7d41c2a9e05b\"}" },
+    "local_storage": { "device-id": "synthetic-device-01", "tmp-hardware-id": "synthetic-hardware-01" }
+  },
+  "since": "2026-10-01",
+  "today": "2026-11-20"
+}

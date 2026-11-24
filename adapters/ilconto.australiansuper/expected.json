@@ -1,0 +1,102 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "accounts": 1,
+      "transactions": 5,
+      "balances": 1
+    }
+  },
+  "outputs": {
+    "accounts": [
+      {
+        "account_id": "3456-107c353a",
+        "institution_name": "AustralianSuper",
+        "source": "australiansuper",
+        "name": "AustralianSuper Accumulation 3456",
+        "currency": "AUD",
+        "kind": "other"
+      }
+    ],
+    "transactions": [
+      {
+        "canonical_id": "as_3456_20261002_Tax-benefit-on-fees_68",
+        "date": "2026-10-02",
+        "account_id": "3456-107c353a",
+        "activity_type": "cash_fee_rebate",
+        "amount": "0.68",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Tax benefit on fees",
+        "institution_name": "AustralianSuper",
+        "source": "australiansuper",
+        "registered_type": "au.super"
+      },
+      {
+        "canonical_id": "as_3456_20261031_Administration-fee_-450",
+        "date": "2026-10-31",
+        "account_id": "3456-107c353a",
+        "activity_type": "cash_fee",
+        "amount": "-4.50",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Administration fee",
+        "institution_name": "AustralianSuper",
+        "source": "australiansuper",
+        "registered_type": "au.super"
+      },
+      {
+        "canonical_id": "as_3456_20261031_Investment-return_24012",
+        "date": "2026-10-31",
+        "account_id": "3456-107c353a",
+        "activity_type": "cash_return",
+        "amount": "240.12",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Investment return",
+        "institution_name": "AustralianSuper",
+        "source": "australiansuper",
+        "registered_type": "au.super"
+      },
+      {
+        "canonical_id": "as_3456_20261114_Contributions-tax_-12188",
+        "date": "2026-11-14",
+        "account_id": "3456-107c353a",
+        "activity_type": "cash_tax",
+        "amount": "-121.88",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Contributions tax",
+        "institution_name": "AustralianSuper",
+        "source": "australiansuper",
+        "registered_type": "au.super"
+      },
+      {
+        "canonical_id": "as_3456_20261114_Employer-contribution_81250",
+        "date": "2026-11-14",
+        "account_id": "3456-107c353a",
+        "activity_type": "cash_contribution",
+        "amount": "812.50",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Employer contribution (Balanced 650.00; Indexed Diversified 162.50)",
+        "institution_name": "AustralianSuper",
+        "source": "australiansuper",
+        "registered_type": "au.super"
+      }
+    ],
+    "balances": [
+      {
+        "institution_name": "AustralianSuper",
+        "account_id": "3456-107c353a",
+        "source": "australiansuper",
+        "date": "2026-11-14",
+        "amount": "26891.72",
+        "currency": "AUD"
+      }
+    ]
+  },
+  "files": []
+}

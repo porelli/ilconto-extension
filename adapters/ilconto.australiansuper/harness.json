@@ -1,0 +1,25 @@
+{
+  "pages": "pages",
+  "page": {
+    "url": "https://portal.australiansuper.com/",
+    "sent_headers": [
+      {
+        "host": "apis-v5.australiansuper.com",
+        "name": "authorization",
+        "value": "Bearer as.SYNTHETIC-access-3c9e71b2d0f4"
+      },
+      {
+        "host": "apis-v5.australiansuper.com",
+        "name": "x-api-key",
+        "value": "as.SYNTHETIC-apikey-6f2a"
+      },
+      {
+        "host": "apis-v5.australiansuper.com",
+        "name": "x-correlation-app",
+        "value": "member-portal"
+      }
+    ]
+  },
+  "since": "2026-10-01",
+  "today": "2026-11-20"
+}

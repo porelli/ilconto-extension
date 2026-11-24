@@ -1,0 +1,20 @@
+{
+  "pages": "pages",
+  "page": {
+    "url": "https://www.vanguard.com.au/personal/vanguardonline/",
+    "sent_headers": [
+      {
+        "host": "www.vanguard.com.au",
+        "name": "authorization",
+        "value": "Bearer vg.SYNTHETIC-okta-access-5e0b13c7a9d2"
+      },
+      {
+        "host": "www.vanguard.com.au",
+        "name": "x-xsrf-token",
+        "value": "vg.SYNTHETIC-xsrf-8a2f6d41"
+      }
+    ]
+  },
+  "since": "2026-10-01",
+  "today": "2026-11-20"
+}

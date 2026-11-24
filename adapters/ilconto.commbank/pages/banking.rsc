@@ -1,0 +1,4 @@
+5:HL["/banking/_next/static/css/synthetic.css","style"]
+0:{"P":null,"b":"synthetic-build","c":["","banking"]}
+2:T14,Café synthetic note3:["$","div",null,{"children":[["$","ul",null,{"accounts":[{"id":"arr-0001-synth","accountName":"Smart Access","productName":"Smart Access","numberHash":"nh-1","number":"06 2000 0000 1111","isClosed":false,"balances":[{"amount":1520.33,"currency":"AUD"}]},{"id":"arr-0002-synth","accountName":"NetBank Saver","productName":"NetBank Saver","numberHash":"nh-2","number":"06 2000 0000 2222","isClosed":false,"balances":[{"amount":5012.4,"currency":"AUD"}]},{"id":"arr-0003-synth","accountName":"Closed Saver","productName":"NetBank Saver","numberHash":"nh-3","number":"06 2000 0000 3333","isClosed":true}]}]]}]
+4:{"again":{"id":"arr-0001-synth","accountName":"Smart Access","productName":"Smart Access","numberHash":"nh-1","number":"06 2000 0000 1111","isClosed":false}}

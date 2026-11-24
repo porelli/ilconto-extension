@@ -27,8 +27,8 @@ scripts/build.sh          # dist/firefox and dist/chrome
 
 ```sh
 npm test                  # node --test, Node 22 or later
-npm run coverage          # the same, with the gate: 100% of the lines of the runner, its scripts and the bundled adapters
-npm run lint              # ESLint on the runner and its tooling
+npm run coverage          # the same, with the gate: 100% of the runner's, its scripts' and the bundled adapters' lines
+npm run lint              # ESLint on the runner, the bundled adapters and their tooling
 npm run test:browser      # Chromium (npx playwright-core install chromium) and Firefox
 npm run check:pin         # Il Conto's pinned files are as vendor/ilconto/PIN.json pins them
 ```
@@ -43,9 +43,10 @@ manifests.
 
 Il Conto's adapters run in the extension under the guard its design asks for
 ([docs/adr/1002-the-runner-in-the-extension.md](docs/adr/1002-the-runner-in-the-extension.md)):
-bundled ones from `adapters/` (ported so far: Tangerine, TD EasyWeb, TD WebBroker and BMO,
+bundled ones from `adapters/` (ported from the clients above so far: Tangerine, TD EasyWeb,
+TD WebBroker and BMO; ubank, ING, CommBank, Vanguard, AustralianSuper and Canada Life;
 [ADR-1003](docs/adr/1003-the-adapters-ported.md), each with its synthetic pages and the run
-they give, `ILCONTO_BLESS=1 node --test tests/adapters-bundled.test.mjs` to rewrite it),
+they give, `ILCONTO_BLESS=1 node --test tests/adapters-*.test.mjs` to rewrite it),
 recipes from Il Conto's catalogue, and local adapters you add
 on the adapters page (the ⚙ in the panel), once you approved the domains each may reach,
 which run as user scripts once you allow them (Chrome asks once; the page shows how). A run

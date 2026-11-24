@@ -30,7 +30,7 @@ export default [
     // A bundled adapter runs in its scope (runner/scope.js): JavaScript's own
     // globals and the few Il Conto's compartment gives (ADR-1002 decision 4),
     // nothing of a page. Its page functions reach the page through globalThis.
-    files: ['adapters/**/*.js'],
+    files: ['adapters/*/adapter.js'],
     ...js.configs.recommended,
     languageOptions: {
       ecmaVersion: 2023,
@@ -39,7 +39,13 @@ export default [
     },
   },
   {
-    files: ['scripts/**/*.mjs', 'tests/browser/**/*.mjs', 'tests/runner-*.test.mjs', 'tests/scripts-*.test.mjs', 'tests/adapter-*.test.mjs', 'tests/adapters-*.test.mjs', 'tests/helpers/runner.mjs', 'tests/helpers/harness.mjs', 'tests/helpers/pages.mjs', 'eslint.config.mjs'],
+    // A synthetic page's own script.
+    files: ['adapters/*/pages/**/*.js'],
+    ...js.configs.recommended,
+    languageOptions: { ecmaVersion: 2023, sourceType: 'script', globals: globals.browser },
+  },
+  {
+    files: ['scripts/**/*.mjs', 'tests/browser/**/*.mjs', 'tests/runner-*.test.mjs', 'tests/scripts-*.test.mjs', 'tests/adapter*.test.mjs', 'tests/helpers/runner.mjs', 'tests/helpers/harness-*.mjs', 'tests/helpers/pages.mjs', 'tests/helpers/bundled.mjs', 'eslint.config.mjs'],
     ...js.configs.recommended,
     languageOptions: { ecmaVersion: 2023, sourceType: 'module', globals: { ...globals.node, ...shared } },
   },
@@ -49,7 +55,7 @@ export default [
     languageOptions: { ecmaVersion: 2023, sourceType: 'commonjs', globals: globals.node },
   },
   {
-    files: ['runner/**/*.js', 'adapters/**/*.js', 'scripts/**/*.mjs', 'tests/browser/**', 'tests/runner-*.test.mjs', 'tests/scripts-*.test.mjs', 'tests/adapter-*.test.mjs', 'tests/adapters-*.test.mjs', 'tests/helpers/runner.mjs', 'tests/helpers/harness.mjs', 'tests/helpers/pages.mjs', 'tests/helpers/*.cjs'],
+    files: ['runner/**/*.js', 'adapters/**/*.js', 'scripts/**/*.mjs', 'tests/browser/**', 'tests/runner-*.test.mjs', 'tests/scripts-*.test.mjs', 'tests/adapter*.test.mjs', 'tests/helpers/runner.mjs', 'tests/helpers/harness-*.mjs', 'tests/helpers/pages.mjs', 'tests/helpers/bundled.mjs', 'tests/helpers/*.cjs'],
     rules: {
       'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' }],
     },

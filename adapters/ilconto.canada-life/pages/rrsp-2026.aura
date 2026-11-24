@@ -1,0 +1,88 @@
+while(1);
+{
+ "actions": [
+  {
+   "id": "903;a",
+   "state": "SUCCESS",
+   "returnValue": {
+    "returnValue": {
+     "activityReportMap": {
+      "success": true,
+      "data": {
+       "Summary": {
+        "Details": [
+         {
+          "Description": "Value of this plan on October 1, 2026",
+          "Value": 5000.0
+         },
+         {
+          "Description": "Contributions",
+          "Value": 479.75
+         },
+         {
+          "Description": "Change in market value",
+          "Value": 100.0
+         }
+        ],
+        "Total": {
+         "Value": 5579.75
+        }
+       },
+       "Activities": [
+        {
+         "Date": "2026-10-15",
+         "Activity": "New Contribution",
+         "InvestmentVehicleAndAccountLongName": "Synthetic Balanced Fund-Employee Required",
+         "Units": 12.3457,
+         "InterestRateOrUnitPrice": 20.25,
+         "Amount": 250.0
+        },
+        {
+         "Date": "2026-11-01",
+         "Activity": "New Contribution (Reversed)",
+         "InvestmentVehicleAndAccountLongName": "Synthetic Balanced Fund-Employee Required",
+         "Units": -1.0,
+         "InterestRateOrUnitPrice": 20.25,
+         "Amount": -20.25
+        },
+        {
+         "Date": "2026-11-15",
+         "Activity": "New Contribution",
+         "InvestmentVehicleAndAccountLongName": "Synthetic Balanced Fund-Employee Required",
+         "Units": 12.1,
+         "InterestRateOrUnitPrice": 20.6612,
+         "Amount": 250.0
+        }
+       ],
+       "Breakdown": {
+        "AssetClasses": [
+         {
+          "InvestmentVehicles": [
+           {
+            "InvestmentVehicleLongName": "Synthetic Balanced Fund",
+            "Units": 200.5,
+            "CurrentValue": 4100.0,
+            "CurrentPrice": 20.4489
+           }
+          ]
+         },
+         {
+          "InvestmentVehicles": [
+           {
+            "InvestmentVehicleLongName": "Synthetic Balanced Fund",
+            "Units": 70.25,
+            "CurrentValue": 1479.75,
+            "CurrentPrice": 20.4489
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    }
+   }
+  }
+ ],
+ "events": []
+}

@@ -1,0 +1,45 @@
+{
+ "not_found": "not-found.html",
+ "routes": [
+  {
+   "method": "GET",
+   "url": "https://www.vanguard.com.au/personal/vanguardonline/",
+   "file": "home.html"
+  },
+  {
+   "method": "GET",
+   "url": "https://www.vanguard.com.au/personal/vanguardonline/api/accounts",
+   "file": "accounts.json"
+  },
+  {
+   "method": "GET",
+   "url": "https://www.vanguard.com.au/invest/product/api/account-transactions/9876501/cash-transactions?fromDate=2000-01-01&toDate=2026-11-20&orderBy=transactionDate&orderDirection=asc",
+   "file": "cash.json"
+  },
+  {
+   "method": "GET",
+   "url": "https://www.vanguard.com.au/invest/product/api/account-transactions/9876501/order-transactions?fromDate=2000-01-01&toDate=2026-11-20&orderBy=transactionDate&orderDirection=asc",
+   "file": "orders.json"
+  },
+  {
+   "method": "GET",
+   "url": "https://www.vanguard.com.au/personal/vanguardonline/api/accounts/9876501/portfolio",
+   "file": "portfolio.json"
+  },
+  {
+   "method": "GET",
+   "url": "https://www.vanguard.com.au/invest/product/api/account-transactions/9876502/cash-transactions?fromDate=2000-01-01&toDate=2026-11-20&orderBy=transactionDate&orderDirection=asc",
+   "file": "empty.json"
+  },
+  {
+   "method": "GET",
+   "url": "https://www.vanguard.com.au/invest/product/api/account-transactions/9876502/order-transactions?fromDate=2000-01-01&toDate=2026-11-20&orderBy=transactionDate&orderDirection=asc",
+   "file": "no-results.json"
+  },
+  {
+   "method": "GET",
+   "url": "https://www.vanguard.com.au/personal/vanguardonline/api/accounts/9876502/portfolio",
+   "file": "no-holdings.json"
+  }
+ ]
+}

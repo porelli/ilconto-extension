@@ -1,0 +1,37 @@
+{
+ "holdings": {
+  "a": {
+   "productType": "MANAGED_FUND",
+   "productCode": "VAN0002AU",
+   "productName": "Vanguard Synthetic High Growth Index Fund",
+   "quantity": 797.5,
+   "price": {
+    "value": {
+     "value": 2.65
+    }
+   },
+   "marketValue": {
+    "value": 2113.38
+   }
+  },
+  "b": {
+   "productType": "MANAGED_FUND",
+   "productCode": "VAN0003AU",
+   "productName": "Vanguard Synthetic Bond Index Fund",
+   "quantity": 500,
+   "price": {
+    "value": {
+     "value": 2.48
+    }
+   },
+   "marketValue": {
+    "value": 1240.0
+   }
+  },
+  "c": {
+   "productType": "CASH",
+   "productCode": "VAN_CASH",
+   "quantity": 2645.8
+  }
+ }
+}

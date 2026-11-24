@@ -1,0 +1,35 @@
+{
+  "not_found": "not-found.html",
+  "routes": [
+    {
+      "method": "GET",
+      "url": "https://www.ubank.com.au/welcome/my/accounts",
+      "file": "accounts.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.ubank.com.au/app/v1/accounts?externalRefresh=false&refresh=false&type=all",
+      "file": "accounts.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.ubank.com.au/api/transactions/accounts/ub-spend-0001/transactions?fromDate=2026-10-01&toDate=2026-11-21&limit=500",
+      "file": "spend-1.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.ubank.com.au/api/transactions/accounts/ub-spend-0001/transactions?fromDate=2026-10-01&toDate=2026-11-21&limit=500&paginationToken=SYNTHETIC-PAGE-2&nextPageRunningBalance=1250.4",
+      "file": "spend-2.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.ubank.com.au/api/transactions/accounts/ub-save-0002/transactions?fromDate=2026-10-01&toDate=2026-11-21&limit=500",
+      "file": "save-1.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.ubank.com.au/api/transactions/accounts/ub-new-0003/transactions?fromDate=2026-10-01&toDate=2026-11-21&limit=500",
+      "file": "new-1.json"
+    }
+  ]
+}

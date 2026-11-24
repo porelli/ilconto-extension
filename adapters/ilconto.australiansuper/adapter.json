@@ -1,0 +1,18 @@
+{
+  "manifest_version": 1,
+  "id": "ilconto.australiansuper",
+  "name": "AustralianSuper",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": { "name": "Il Conto contributors" },
+  "institutions": [{ "name": "AustralianSuper", "domain": "australiansuper.com" }],
+  "countries": ["AU"],
+  "hosts": ["portal.australiansuper.com", "apis-v5.australiansuper.com"],
+  "outputs": ["accounts", "transactions", "balances"],
+  "capabilities": {
+    "capture_header": {
+      "headers": ["authorization", "x-api-key", "x-correlation-app"],
+      "hosts": ["apis-v5.australiansuper.com"]
+    }
+  }
+}
