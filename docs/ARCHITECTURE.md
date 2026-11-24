@@ -102,7 +102,9 @@ starts there.
 | `runner/agent.js`, `runner/page-world.js` | In the tab, per run: requests with the page's session, downloads, storage reads, page code through the main-world bridge (a bundled adapter's functions first). |
 | `runner/user-world.js`, `runner/user-script-api.js` | A local adapter's code as a user script (Chrome's userScripts world, Firefox's user script and its API script). |
 | `runner/community.js`, `runner/adapters.html`, `adapters.js`, `adapters.css` | Local adapters in `storage.local`, added once the person approved their domains (again when an update adds one); the adapters page and the user-scripts guide. |
-| `adapters/<id>/` | Bundled adapters (`adapter.json`, `adapter.js`): none yet, the X-3 streams port them. |
+| `adapters/<name>/` | Bundled adapters (ADR-1003): `adapter.json`, `adapter.js`, `harness.json`, `expected.json` and their synthetic `pages/`. Ported: Tangerine, TD EasyWeb, TD WebBroker, BMO (X-3a). |
+| `tests/helpers/harness.mjs`, `tests/helpers/pages.mjs` | A bundled adapter's run in Node on its pages (Il Conto's harness in JavaScript), and what a site's own scripts give page code. |
+| `tests/adapters-bundled.test.mjs`, `tests/adapter-<name>.test.mjs` | Every bundled adapter's manifest, read-only rules, harness run and pages; each adapter's own cases (the coverage gate: 100% of every `adapter.js`). |
 | `vendor/ilconto/` | Il Conto's runtime, recipe adapter and recipe runner, built from one commit (`PIN.json`). |
 | `scripts/build-adapters.mjs` | At build time: each bundled adapter and the recipe runner wrapped for the realm, page functions for the bridge, `runner/adapters/bundled.json`. |
 | `scripts/pin-ilconto.mjs`, `scripts/check-pin.mjs` | Pins Il Conto's files (and `--check`, the sync check); holds the tree to `PIN.json`. |
@@ -116,8 +118,10 @@ starts there.
 
 - **Per-adapter code** is one `content/<bank>.js` (plus its page scripts) against
   `BankExtract`'s client interface: each becomes an adapter package with a manifest of hosts
-  and capabilities (design, the adapter package). `ADAPTER_HOSTS` in `common.js` is the
-  interim list of those hosts.
+  and capabilities (design, the adapter package; ADR-1003). `ADAPTER_HOSTS` in `common.js` is the
+  interim list of those hosts. A ported site's content script stays until X-5 exports
+  through runs (the panel uses it, and it still reads statement PDFs); CTFS isn't ported
+  (ADR-1003: the read-only rules refuse its profile call).
 - **Header capture** in `background.js` (per bank today) becomes the `capture-header`
   capability, for named headers to named hosts.
 - **Page scripts** (`*-page.js`, `ws-page-auth.js`) become the `page-script` capability.
