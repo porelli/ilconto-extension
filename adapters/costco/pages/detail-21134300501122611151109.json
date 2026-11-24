@@ -1,0 +1,71 @@
+{
+  "data": {
+    "receiptsWithCounts": {
+      "receipts": [
+        {
+          "warehouseName": "RIVERSIDE BC",
+          "warehouseShortName": "RIVERSIDE",
+          "warehouseNumber": 552,
+          "warehouseAddress1": "100 EXAMPLE WAY",
+          "warehouseAddress2": null,
+          "warehouseCity": "RIVERSIDE",
+          "warehouseState": "BC",
+          "warehouseCountry": "CA",
+          "warehousePostalCode": "V0V 0V0",
+          "receiptType": "In-Warehouse",
+          "documentType": "WarehouseReceiptDetail",
+          "transactionType": "Sales",
+          "transactionDateTime": "2026-11-15T11:09:00",
+          "transactionDate": "2026-11-15",
+          "transactionBarcode": "21134300501122611151109",
+          "invoiceNumber": null,
+          "totalItemCount": 1,
+          "itemArray": [
+            {
+              "itemNumber": 27003,
+              "itemDescription01": "STRAWBERRIES",
+              "frenchItemDescription1": "FR STRAWBERRIES",
+              "itemDescription02": "908 G / 2 LB",
+              "frenchItemDescription2": null,
+              "itemIdentifier": null,
+              "itemDepartmentNumber": 65,
+              "unit": 2,
+              "amount": 19.98,
+              "taxFlag": "N",
+              "itemUnitPriceAmount": 9.99,
+              "fuelUnitQuantity": null,
+              "fuelGradeCode": null,
+              "fuelUomCode": null,
+              "fuelUomDescription": null,
+              "fuelGradeDescription": null
+            }
+          ],
+          "subTotal": 19.98,
+          "taxes": 0,
+          "total": 19.98,
+          "instantSavings": 0,
+          "membershipNumber": "111122223333",
+          "tenderArray": [
+            {
+              "tenderTypeCode": "001",
+              "tenderSubTypeCode": null,
+              "tenderDescription": "Cash",
+              "tenderTypeName": "Cash",
+              "amountTender": 20,
+              "displayAccountNumber": null
+            },
+            {
+              "tenderTypeCode": "001",
+              "tenderSubTypeCode": null,
+              "tenderDescription": "Change",
+              "tenderTypeName": "Change",
+              "amountTender": -0.02,
+              "displayAccountNumber": null
+            }
+          ],
+          "subTaxes": null
+        }
+      ]
+    }
+  }
+}

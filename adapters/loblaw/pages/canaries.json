@@ -1,0 +1,40 @@
+{
+  "//": "What the synthetic pages show (SPDX-License-Identifier: AGPL-3.0-or-later): logs and progress hold none; outputs hold no holder or secret.",
+  "holder": [
+    "Juniper",
+    "Oakhart",
+    "juniper.oakhart@example.com",
+    "4165550199",
+    "Rowan Ashdown",
+    "4165550100"
+  ],
+  "account_ids": [],
+  "account_numbers": [],
+  "account_names": [],
+  "payees": [
+    "Loblaws Riverside",
+    "Greek Yogurt Plain",
+    "Bananas",
+    "Aged Cheddar",
+    "Sparkling Water",
+    "AA Batteries",
+    "Gala Apples",
+    "Paper Towels",
+    "Whole Wheat Bread"
+  ],
+  "amounts": [
+    "32.45",
+    "30.50",
+    "1.95",
+    "6.99",
+    "4.99",
+    "9.99",
+    "7.99",
+    "4.51"
+  ],
+  "secrets": [
+    "Bearer SYNTHETIC-pcx-access-4c1e9a7f2b6d",
+    "SYNTHETIC-pcx-access-4c1e9a7f2b6d",
+    "SYNTHETICpcxApiKey0042abcdef"
+  ]
+}

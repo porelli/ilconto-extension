@@ -1,0 +1,133 @@
+{
+  "data": {
+    "receiptsWithCounts": {
+      "receipts": [
+        {
+          "warehouseName": "RIVERSIDE BC",
+          "warehouseShortName": "RIVERSIDE",
+          "warehouseNumber": 552,
+          "warehouseAddress1": "100 EXAMPLE WAY",
+          "warehouseAddress2": null,
+          "warehouseCity": "RIVERSIDE",
+          "warehouseState": "BC",
+          "warehouseCountry": "CA",
+          "warehousePostalCode": "V0V 0V0",
+          "receiptType": "In-Warehouse",
+          "documentType": "WarehouseReceiptDetail",
+          "transactionType": "Sales",
+          "transactionDateTime": "2026-08-18T18:39:00",
+          "transactionDate": "2026-08-18",
+          "transactionBarcode": "21134300501122608181839",
+          "invoiceNumber": null,
+          "totalItemCount": 3,
+          "itemArray": [
+            {
+              "itemNumber": 1265732,
+              "itemDescription01": "OAT MILK 6PK",
+              "frenchItemDescription1": "FR OAT MILK 6PK",
+              "itemDescription02": null,
+              "frenchItemDescription2": null,
+              "itemIdentifier": null,
+              "itemDepartmentNumber": 65,
+              "unit": 1,
+              "amount": 2.89,
+              "taxFlag": "2",
+              "itemUnitPriceAmount": 2.89,
+              "fuelUnitQuantity": null,
+              "fuelGradeCode": null,
+              "fuelUomCode": null,
+              "fuelUomDescription": null,
+              "fuelGradeDescription": null
+            },
+            {
+              "itemNumber": 1254041,
+              "itemDescription01": "CEDAR PLANTER",
+              "frenchItemDescription1": "FR CEDAR PLANTER",
+              "itemDescription02": "2-PACK",
+              "frenchItemDescription2": null,
+              "itemIdentifier": null,
+              "itemDepartmentNumber": 65,
+              "unit": 1,
+              "amount": 17.99,
+              "taxFlag": "N",
+              "itemUnitPriceAmount": 17.99,
+              "fuelUnitQuantity": null,
+              "fuelGradeCode": null,
+              "fuelUomCode": null,
+              "fuelUomDescription": null,
+              "fuelGradeDescription": null
+            },
+            {
+              "itemNumber": 366034,
+              "itemDescription01": "/ 1254041",
+              "frenchItemDescription1": null,
+              "itemDescription02": null,
+              "frenchItemDescription2": null,
+              "itemIdentifier": null,
+              "itemDepartmentNumber": 65,
+              "unit": -1,
+              "amount": -4,
+              "taxFlag": null,
+              "itemUnitPriceAmount": 0,
+              "fuelUnitQuantity": null,
+              "fuelGradeCode": null,
+              "fuelUomCode": null,
+              "fuelUomDescription": null,
+              "fuelGradeDescription": null
+            },
+            {
+              "itemNumber": 1579298,
+              "itemDescription01": "FIREWOOD BUNDLE",
+              "frenchItemDescription1": "FR FIREWOOD BUNDLE",
+              "itemDescription02": null,
+              "frenchItemDescription2": null,
+              "itemIdentifier": null,
+              "itemDepartmentNumber": 65,
+              "unit": 1,
+              "amount": 10,
+              "taxFlag": "B",
+              "itemUnitPriceAmount": 10,
+              "fuelUnitQuantity": null,
+              "fuelGradeCode": null,
+              "fuelUomCode": null,
+              "fuelUomDescription": null,
+              "fuelGradeDescription": null
+            }
+          ],
+          "subTotal": 26.88,
+          "taxes": 1.34,
+          "total": 28.22,
+          "instantSavings": 4,
+          "membershipNumber": "111122223333",
+          "tenderArray": [
+            {
+              "tenderTypeCode": "062",
+              "tenderSubTypeCode": null,
+              "tenderDescription": "Master Card",
+              "tenderTypeName": "Master Card",
+              "amountTender": 28.22,
+              "displayAccountNumber": "5555 5555 5555 4444",
+              "approvalNumber": "APPR99",
+              "tenderAuthorizationCode": "AUTH77",
+              "cardholderName": "Juniper Oakhart"
+            }
+          ],
+          "subTaxes": {
+            "aTaxPercent": 7,
+            "aTaxLegend": "PST",
+            "aTaxAmount": 0.7,
+            "bTaxPercent": 5,
+            "bTaxLegend": "GST",
+            "bTaxAmount": 0.64,
+            "cTaxPercent": null,
+            "cTaxLegend": null,
+            "cTaxAmount": null,
+            "dTaxPercent": null,
+            "dTaxLegend": null,
+            "dTaxAmount": null
+          }
+        }
+      ]
+    }
+  }
+}

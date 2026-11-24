@@ -1,0 +1,82 @@
+{
+  "data": {
+    "receiptsWithCounts": {
+      "inWarehouse": 4,
+      "gasStation": 1,
+      "carWash": 0,
+      "gasAndCarWash": 0,
+      "receipts": [
+        {
+          "warehouseName": "RIVERSIDE BC",
+          "receiptType": "In-Warehouse",
+          "documentType": "WarehouseReceiptDetail",
+          "transactionDateTime": "2026-07-31T12:00:00",
+          "transactionBarcode": "21134300501122607311200",
+          "transactionType": "Sales",
+          "total": 9.99,
+          "totalItemCount": 1
+        },
+        {
+          "warehouseName": "RIVERSIDE BC",
+          "receiptType": "In-Warehouse",
+          "documentType": "WarehouseReceiptDetail",
+          "transactionDateTime": "2026-08-18T18:39:00",
+          "transactionBarcode": "21134300501122608181839",
+          "transactionType": "Sales",
+          "total": 28.22,
+          "totalItemCount": 3
+        },
+        {
+          "warehouseName": "RIVERSIDE BC",
+          "receiptType": "In-Warehouse",
+          "documentType": "WarehouseReceiptDetail",
+          "transactionDateTime": "2026-09-20T10:00:00",
+          "transactionBarcode": "21134300501122609201000",
+          "transactionType": "Refund",
+          "total": -11.19,
+          "totalItemCount": 1
+        },
+        {
+          "warehouseName": "RIVERSIDE GAS",
+          "receiptType": "Gas Station",
+          "documentType": "FuelReceipts",
+          "transactionDateTime": "2026-10-03T07:45:00",
+          "transactionBarcode": "21134300501122610030745",
+          "transactionType": "Sales",
+          "total": 70.2,
+          "totalItemCount": 1
+        },
+        {
+          "warehouseName": "RIVERSIDE BC",
+          "receiptType": "In-Warehouse",
+          "documentType": "WarehouseReceiptDetail",
+          "transactionDateTime": "2026-11-15T11:09:00",
+          "transactionBarcode": "21134300501122611151109",
+          "transactionType": "Sales",
+          "total": 19.98,
+          "totalItemCount": 1
+        },
+        {
+          "warehouseName": "RIVERSIDE BC",
+          "receiptType": "In-Warehouse",
+          "documentType": "WarehouseReceiptDetail",
+          "transactionDateTime": "2026-08-18T18:39:00",
+          "transactionBarcode": "21134300501122608181839",
+          "transactionType": "Sales",
+          "total": 28.22,
+          "totalItemCount": 3
+        },
+        {
+          "warehouseName": "RIVERSIDE BC",
+          "receiptType": "In-Warehouse",
+          "documentType": "WarehouseReceiptDetail",
+          "transactionDateTime": "2026-08-18T18:39:00",
+          "transactionBarcode": null,
+          "transactionType": "Sales",
+          "total": 28.22,
+          "totalItemCount": 3
+        }
+      ]
+    }
+  }
+}

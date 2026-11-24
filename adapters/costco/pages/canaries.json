@@ -1,0 +1,40 @@
+{
+  "//": "What the synthetic pages show (SPDX-License-Identifier: AGPL-3.0-or-later): logs and progress hold none; outputs hold no holder, secret or membership number.",
+  "holder": [
+    "Juniper Oakhart"
+  ],
+  "account_ids": [],
+  "account_numbers": [
+    "5555 5555 5555 4444",
+    "5555555555554444"
+  ],
+  "account_names": [],
+  "payees": [
+    "RIVERSIDE BC",
+    "RIVERSIDE GAS",
+    "OAT MILK 6PK",
+    "CEDAR PLANTER",
+    "FIREWOOD BUNDLE",
+    "KS BODYWASH",
+    "STRAWBERRIES",
+    "REGULAR"
+  ],
+  "amounts": [
+    "2.89",
+    "17.99",
+    "10.00",
+    "26.88",
+    "28.22",
+    "9.99",
+    "11.19",
+    "70.20",
+    "19.98"
+  ],
+  "secrets": [
+    "eyJhbGciOiJSUzI1NiJ9.SYNTHETIC-costco-idtoken-5f3a9c2e7b.c2lnbmF0dXJl",
+    "synthetic-client-7d41e2b8-0c55",
+    "111122223333",
+    "APPR99",
+    "AUTH77"
+  ]
+}

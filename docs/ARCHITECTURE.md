@@ -83,8 +83,8 @@ starts there.
 | `content/australiansuper.js` | AustralianSuper: apis-v5 with headers captured by the background. |
 | `content/morganstanley.js` | Morgan Stanley at Work: RSU releases and grants (investment and grants CSV). |
 | `content/fidelity.js` | Fidelity NetBenefits: stock plan activity, RSU grants and tranches. |
-| `content/costco.js` | Costco Canada receipts (orders GraphQL on ecom-api.costco.com), `ilconto.receipts` v1. |
-| `content/loblaw.js` | Loblaw banners (PC Express) receipts from api.pcexpress.ca, `ilconto.receipts` v1. |
+| `content/costco.js` | Costco Canada receipts (orders GraphQL on ecom-api.costco.com), `ilconto.receipts` v1; ported to `adapters/costco` (ADR-1004), kept until the panel runs adapters (X-5). |
+| `content/loblaw.js` | Loblaw banners (PC Express) receipts from api.pcexpress.ca, `ilconto.receipts` v1; ported to `adapters/loblaw` (ADR-1004), kept until the panel runs adapters (X-5). |
 | `sidepanel/panel.html`, `panel.css`, `panel.js` | The panel: directory of banks and stores, accounts, timeframe, export. |
 | `sidepanel/banks.js` | The directory's registry (ids match `detectBank()`), grouping and search. |
 | `sidepanel/timeframe.js` | Export ranges ("since last export", full, custom), pure. |
@@ -102,9 +102,10 @@ starts there.
 | `runner/agent.js`, `runner/page-world.js` | In the tab, per run: requests with the page's session, downloads, storage reads, page code through the main-world bridge (a bundled adapter's functions first). |
 | `runner/user-world.js`, `runner/user-script-api.js` | A local adapter's code as a user script (Chrome's userScripts world, Firefox's user script and its API script). |
 | `runner/community.js`, `runner/adapters.html`, `adapters.js`, `adapters.css` | Local adapters in `storage.local`, added once the person approved their domains (again when an update adds one); the adapters page and the user-scripts guide. |
-| `adapters/<name>/` | Bundled adapters (ADR-1003): `adapter.json`, `adapter.js`, and their tests' `harness.json`, `expected.json` and synthetic `pages/`. Ported so far: Tangerine, TD EasyWeb, TD WebBroker, BMO (X-3a); ubank, ING, CommBank, Vanguard, AustralianSuper, Canada Life (X-3b); Wealthsimple (X-3c). Their content scripts stay for the panel until X-5. |
+| `adapters/<name>/` | Bundled adapters (ADR-1003): `adapter.json`, `adapter.js`, and their tests' `harness.json`, `expected.json` and synthetic `pages/`. Ported so far: Tangerine, TD EasyWeb, TD WebBroker, BMO (X-3a); ubank, ING, CommBank, Vanguard, AustralianSuper, Canada Life (X-3b); Wealthsimple (X-3c); Costco, Loblaw (X-4, ADR-1004). Their content scripts stay for the panel until X-5. |
 | `tests/helpers/harness-<stream>.mjs`, `tests/helpers/pages.mjs` | A bundled adapter's run in Node on its pages (Il Conto's harness in JavaScript), one per stream that ported adapters (ADR-1003), and what a site's own scripts give page code. |
 | `tests/adapters-<stream>.test.mjs`, `tests/adapter-<name>.test.mjs` | Every bundled adapter's manifest, read-only rules, harness run and pages; each adapter's own cases (the coverage gate: 100% of every `adapter.js`). |
+| `adapters/costco/`, `adapters/loblaw/` | Costco and the Loblaw banners' receipts as `ilconto.receipts` v1 (ADR-1004): Costco's orders GraphQL with the page's stored token and its declared refresh; PC Express with the headers the page sends its API. |
 | `vendor/ilconto/` | Il Conto's runtime, recipe adapter and recipe runner, built from one commit (`PIN.json`). |
 | `scripts/build-adapters.mjs` | At build time: each bundled adapter and the recipe runner wrapped for the realm, page functions for the bridge, `runner/adapters/bundled.json`. |
 | `scripts/pin-ilconto.mjs`, `scripts/check-pin.mjs` | Pins Il Conto's files (and `--check`, the sync check); holds the tree to `PIN.json`. |

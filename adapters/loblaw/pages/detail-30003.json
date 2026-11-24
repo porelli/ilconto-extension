@@ -1,0 +1,51 @@
+{
+  "orderDetails": {
+    "bannerName": "your independent grocer",
+    "booking": {
+      "pickupLocation": {
+        "storeId": "8888",
+        "name": "YIG Riverside",
+        "ownerName": "Rowan Ashdown",
+        "orderContactNumber": "4165550100",
+        "timeZone": "America/Toronto",
+        "address": {
+          "formattedAddress": "100 Example Way, Riverside, ON M0M 0M0",
+          "line1": "100 Example Way",
+          "town": "Riverside",
+          "region": "Ontario",
+          "postalCode": "M0M 0M0",
+          "country": "Canada"
+        }
+      }
+    },
+    "entries": [
+      {
+        "product": {
+          "articleNumber": "3_EA",
+          "productName": "Gum",
+          "brand": "PC",
+          "productTitleSizeDetail": "500 g",
+          "isWeighted": false,
+          "weighted": false,
+          "sellingUnit": "EA",
+          "baseUnit": "EA",
+          "primaryImage": "https://assets.pcexpress.example/3_EA.png",
+          "link": "/p/3_EA",
+          "upcs": null
+        },
+        "quantity": 1,
+        "unitPrice": 2,
+        "totalPrice": 2,
+        "totalPriceWithoutDiscount": 2,
+        "weight": 0,
+        "depositFee1": null,
+        "depositFee2": null,
+        "ecologyFee": null,
+        "totalEcologyFee": null
+      }
+    ],
+    "subTotal": 2,
+    "totalTax": 0,
+    "totalPriceWithTax": 2
+  }
+}

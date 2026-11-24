@@ -22,7 +22,7 @@ export default [
     languageOptions: { globals: globals.serviceworker },
   },
   {
-    files: ['runner/**/*.js', 'tests/browser/driver/**/*.js', 'tests/browser/adapters/**/*.js'],
+    files: ['runner/**/*.js', 'adapters/*/adapter.js', 'tests/browser/driver/**/*.js', 'tests/browser/adapters/**/*.js'],
     ...js.configs.recommended,
     languageOptions: { ecmaVersion: 2023, sourceType: 'script', globals: { ...shared, defineAdapter: 'readonly' } },
   },

@@ -1,0 +1,63 @@
+{
+  "data": {
+    "receiptsWithCounts": {
+      "receipts": [
+        {
+          "warehouseName": "RIVERSIDE BC",
+          "warehouseShortName": "RIVERSIDE",
+          "warehouseNumber": 552,
+          "warehouseAddress1": "100 EXAMPLE WAY",
+          "warehouseAddress2": null,
+          "warehouseCity": "RIVERSIDE",
+          "warehouseState": "BC",
+          "warehouseCountry": "CA",
+          "warehousePostalCode": "V0V 0V0",
+          "receiptType": "In-Warehouse",
+          "documentType": "WarehouseReceiptDetail",
+          "transactionType": "Sales",
+          "transactionDateTime": "2026-07-31T12:00:00",
+          "transactionDate": "2026-07-31",
+          "transactionBarcode": "21134300501122607311200",
+          "invoiceNumber": null,
+          "totalItemCount": 1,
+          "itemArray": [
+            {
+              "itemNumber": 27003,
+              "itemDescription01": "STRAWBERRIES",
+              "frenchItemDescription1": "FR STRAWBERRIES",
+              "itemDescription02": "908 G / 2 LB",
+              "frenchItemDescription2": null,
+              "itemIdentifier": null,
+              "itemDepartmentNumber": 65,
+              "unit": 1,
+              "amount": 9.99,
+              "taxFlag": "N",
+              "itemUnitPriceAmount": 9.99,
+              "fuelUnitQuantity": null,
+              "fuelGradeCode": null,
+              "fuelUomCode": null,
+              "fuelUomDescription": null,
+              "fuelGradeDescription": null
+            }
+          ],
+          "subTotal": 9.99,
+          "taxes": 0,
+          "total": 9.99,
+          "instantSavings": 0,
+          "membershipNumber": "111122223333",
+          "tenderArray": [
+            {
+              "tenderTypeCode": "001",
+              "tenderSubTypeCode": null,
+              "tenderDescription": "Cash",
+              "tenderTypeName": "Cash",
+              "amountTender": 9.99,
+              "displayAccountNumber": null
+            }
+          ],
+          "subTaxes": null
+        }
+      ]
+    }
+  }
+}

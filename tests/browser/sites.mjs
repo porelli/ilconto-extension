@@ -172,7 +172,7 @@ export async function startSites() {
     // A bundled adapter's synthetic site answers at its institution's own
     // hosts (tests/browser/bundled*.e2e.mjs), here only: nothing is ever
     // forwarded, so no request reaches the real site.
-    const served = (state.site !== null && state.site.hosts().includes(host)) || state.hosts.has(host);
+    const served = (state.site !== null && state.site.hosts().includes(host)) || (state.hosts !== null && state.hosts.has(host));
     if (!host.endsWith('.example') && !host.endsWith('.test') && !served) {
       log.push({ refused: req.url });
       socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');

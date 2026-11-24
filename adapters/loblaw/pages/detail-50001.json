@@ -1,0 +1,160 @@
+{
+  "orderDetails": {
+    "bannerName": "loblaws",
+    "orderType": "OFFLINE",
+    "booking": {
+      "pickupLocation": {
+        "storeId": "1234",
+        "name": "Loblaws Riverside",
+        "ownerName": "Rowan Ashdown",
+        "orderContactNumber": "4165550100",
+        "timeZone": "America/Toronto",
+        "address": {
+          "formattedAddress": "100 Example Way, Riverside, ON M0M 0M0",
+          "line1": "100 Example Way",
+          "town": "Riverside",
+          "region": "Ontario",
+          "postalCode": "M0M 0M0",
+          "country": "Canada"
+        }
+      }
+    },
+    "user": {
+      "firstName": "Juniper",
+      "lastName": "Oakhart",
+      "email": "juniper.oakhart@example.com",
+      "phone": "4165550199"
+    },
+    "entries": [
+      {
+        "product": {
+          "articleNumber": "21234567_EA",
+          "productName": "Greek Yogurt Plain",
+          "brand": "PC",
+          "productTitleSizeDetail": "500 g",
+          "isWeighted": false,
+          "weighted": false,
+          "sellingUnit": "EA",
+          "baseUnit": "EA",
+          "primaryImage": "https://assets.pcexpress.example/21234567_EA.png",
+          "link": "/p/21234567_EA",
+          "upcs": [
+            "0060383000000",
+            "12345"
+          ]
+        },
+        "quantity": 2,
+        "unitPrice": 3.5,
+        "totalPrice": 7,
+        "totalPriceWithoutDiscount": 7,
+        "weight": 0,
+        "depositFee1": null,
+        "depositFee2": null,
+        "ecologyFee": null,
+        "totalEcologyFee": null
+      },
+      {
+        "product": {
+          "articleNumber": "20112233_KG",
+          "productName": "Bananas",
+          "brand": "PC",
+          "productTitleSizeDetail": null,
+          "isWeighted": true,
+          "weighted": true,
+          "sellingUnit": "KG",
+          "baseUnit": "KG",
+          "primaryImage": "https://assets.pcexpress.example/20112233_KG.png",
+          "link": "/p/20112233_KG",
+          "upcs": []
+        },
+        "quantity": 1,
+        "unitPrice": 1.72,
+        "totalPrice": 2.03,
+        "totalPriceWithoutDiscount": 2.03,
+        "weight": 1.18,
+        "depositFee1": null,
+        "depositFee2": null,
+        "ecologyFee": null,
+        "totalEcologyFee": null
+      },
+      {
+        "product": {
+          "articleNumber": "20999888_EA",
+          "productName": "Aged Cheddar",
+          "brand": "PC",
+          "productTitleSizeDetail": "500 g",
+          "isWeighted": false,
+          "weighted": false,
+          "sellingUnit": "EA",
+          "baseUnit": "EA",
+          "primaryImage": "https://assets.pcexpress.example/20999888_EA.png",
+          "link": "/p/20999888_EA",
+          "upcs": null
+        },
+        "quantity": 1,
+        "unitPrice": 6.99,
+        "totalPrice": 5.99,
+        "totalPriceWithoutDiscount": 6.99,
+        "weight": 0,
+        "depositFee1": null,
+        "depositFee2": null,
+        "ecologyFee": null,
+        "totalEcologyFee": null
+      },
+      {
+        "product": {
+          "articleNumber": "20555111_EA",
+          "productName": "Sparkling Water 12x355 ml",
+          "brand": "PC",
+          "productTitleSizeDetail": "500 g",
+          "isWeighted": false,
+          "weighted": false,
+          "sellingUnit": "EA",
+          "baseUnit": "EA",
+          "primaryImage": "https://assets.pcexpress.example/20555111_EA.png",
+          "link": "https://www.loblaws.ca/p/20555111_EA",
+          "upcs": null
+        },
+        "quantity": 1,
+        "unitPrice": 4.99,
+        "totalPrice": 4.99,
+        "totalPriceWithoutDiscount": 4.99,
+        "weight": 0,
+        "depositFee1": 0.3,
+        "depositFee2": 0.1,
+        "ecologyFee": null,
+        "totalEcologyFee": null
+      },
+      {
+        "product": {
+          "articleNumber": "20777000_EA",
+          "productName": "AA Batteries 8 pk",
+          "brand": "PC",
+          "productTitleSizeDetail": "500 g",
+          "isWeighted": false,
+          "weighted": false,
+          "sellingUnit": "EA",
+          "baseUnit": "EA",
+          "primaryImage": null,
+          "link": "/p/20777000_EA",
+          "upcs": null
+        },
+        "quantity": 1,
+        "unitPrice": 9.99,
+        "totalPrice": 9.99,
+        "totalPriceWithoutDiscount": 9.99,
+        "weight": 0,
+        "depositFee1": null,
+        "depositFee2": null,
+        "ecologyFee": 0.1,
+        "totalEcologyFee": null
+      }
+    ],
+    "subTotal": 30.5,
+    "totalTax": 1.95,
+    "totalPriceWithTax": 32.45,
+    "totalPrice": 30.5,
+    "paymentInfo": null,
+    "taxEntries": null
+  }
+}

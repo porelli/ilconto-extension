@@ -1,0 +1,63 @@
+{
+  "data": {
+    "receiptsWithCounts": {
+      "receipts": [
+        {
+          "warehouseName": "RIVERSIDE GAS",
+          "warehouseShortName": "RIVERSIDE",
+          "warehouseNumber": 552,
+          "warehouseAddress1": "100 EXAMPLE WAY",
+          "warehouseAddress2": null,
+          "warehouseCity": "RIVERSIDE",
+          "warehouseState": "BC",
+          "warehouseCountry": "CA",
+          "warehousePostalCode": "V0V 0V0",
+          "receiptType": "Gas Station",
+          "documentType": "FuelReceipts",
+          "transactionType": "Sales",
+          "transactionDateTime": "2026-10-03T07:45:00",
+          "transactionDate": "2026-10-03",
+          "transactionBarcode": "21134300501122610030745",
+          "invoiceNumber": null,
+          "totalItemCount": 1,
+          "itemArray": [
+            {
+              "itemNumber": 800,
+              "itemDescription01": "REGULAR",
+              "frenchItemDescription1": "FR REGULAR",
+              "itemDescription02": null,
+              "frenchItemDescription2": null,
+              "itemIdentifier": null,
+              "itemDepartmentNumber": 65,
+              "unit": 1,
+              "amount": 70.2,
+              "taxFlag": "N",
+              "itemUnitPriceAmount": 1.659,
+              "fuelUnitQuantity": 42.315,
+              "fuelGradeCode": "R",
+              "fuelUomCode": "L",
+              "fuelUomDescription": "Liter",
+              "fuelGradeDescription": "Regular"
+            }
+          ],
+          "subTotal": 70.2,
+          "taxes": 0,
+          "total": 70.2,
+          "instantSavings": 0,
+          "membershipNumber": "111122223333",
+          "tenderArray": [
+            {
+              "tenderTypeCode": "061",
+              "tenderSubTypeCode": null,
+              "tenderDescription": "VISA",
+              "tenderTypeName": "VISA",
+              "amountTender": 70.2,
+              "displayAccountNumber": "************1881"
+            }
+          ],
+          "subTaxes": null
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "orderDetails": {
+    "bannerName": "no frills",
+    "booking": {
+      "pickupLocation": {
+        "storeId": "7777",
+        "name": "No Frills Elm",
+        "ownerName": "Rowan Ashdown",
+        "orderContactNumber": "4165550100",
+        "timeZone": "America/Vancouver",
+        "address": {
+          "formattedAddress": "100 Example Way, Riverside, ON M0M 0M0",
+          "line1": "100 Example Way",
+          "town": "Riverside",
+          "region": "Ontario",
+          "postalCode": "M0M 0M0",
+          "country": "Canada"
+        }
+      }
+    },
+    "entries": [
+      {
+        "product": {
+          "articleNumber": "1_EA",
+          "productName": "Whole Wheat Bread",
+          "brand": "PC",
+          "productTitleSizeDetail": "500 g",
+          "isWeighted": false,
+          "weighted": false,
+          "sellingUnit": "EA",
+          "baseUnit": "EA",
+          "primaryImage": "https://assets.pcexpress.example/1_EA.png",
+          "link": "/p/1_EA",
+          "upcs": null
+        },
+        "quantity": 2,
+        "unitPrice": 3,
+        "totalPrice": 5,
+        "totalPriceWithoutDiscount": 5,
+        "weight": 0,
+        "depositFee1": null,
+        "depositFee2": null,
+        "ecologyFee": null,
+        "totalEcologyFee": null
+      },
+      {
+        "product": {
+          "articleNumber": "2_EA",
+          "productName": "Milk 2% 4 L",
+          "brand": "PC",
+          "productTitleSizeDetail": "500 g",
+          "isWeighted": false,
+          "weighted": false,
+          "sellingUnit": "EA",
+          "baseUnit": "EA",
+          "primaryImage": "https://assets.pcexpress.example/2_EA.png",
+          "link": "/p/2_EA",
+          "upcs": null
+        },
+        "quantity": 1,
+        "unitPrice": 5,
+        "totalPrice": 5,
+        "totalPriceWithoutDiscount": 5,
+        "weight": 0,
+        "depositFee1": null,
+        "depositFee2": null,
+        "ecologyFee": null,
+        "totalEcologyFee": null
+      }
+    ],
+    "subTotal": 12.0,
+    "totalTax": 0,
+    "totalPriceWithTax": 12.0,
+    "totalPrice": 12.0
+  }
+}

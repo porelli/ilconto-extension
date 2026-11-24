@@ -1,0 +1,26 @@
+{
+  "manifest_version": 1,
+  "id": "ilconto.costco",
+  "name": "Costco",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": { "name": "Il Conto contributors" },
+  "institutions": [
+    { "name": "Costco Wholesale Canada", "domain": "costco.ca" },
+    { "name": "Costco Wholesale", "domain": "costco.com" }
+  ],
+  "countries": ["CA"],
+  "hosts": ["www.costco.ca", "ecom-api.costco.com", "signin.costco.com"],
+  "outputs": ["receipts"],
+  "capabilities": {
+    "read_storage": { "keys": ["idToken", "clientID"] }
+  },
+  "writes": [
+    { "method": "POST", "url": "https://ecom-api.costco.com/ebusiness/order/v1/orders/graphql", "graphql": true },
+    {
+      "method": "POST",
+      "url": "https://signin.costco.com/e0714dd4-784d-46d6-a278-3e29553483eb/b2c_1a_sso_wcs_signup_signin_45/oauth2/v2.0/token",
+      "refresh": true
+    }
+  ]
+}
