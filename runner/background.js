@@ -193,7 +193,7 @@
       guard: root.IlContoGuard,
       capture: root.IlContoCapture,
       guardEnv: { api, runtime: root.IlContoAdapterRuntime, firefox, extension, sleep },
-      captureEnv: { api, mv3 },
+      captureEnv: { api, mv3, ms: () => Date.now(), setTimeout: (fn, ms) => root.setTimeout(fn, ms), clearTimeout: (timer) => root.clearTimeout(timer) },
       async bundled() {
         if (registry === null) {
           const response = await root.fetch(api.runtime.getURL('runner/adapters/bundled.json'));

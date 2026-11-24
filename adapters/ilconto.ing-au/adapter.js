@@ -6,7 +6,7 @@
 // token), which serves a rolling seven years. Both POSTs are reads, declared
 // as writes. Ported from content/ing.js and content/ing-page.js (ADR-1003).
 
-/* global document -- page code only: ingSession runs in the page (ctx.page.run) */
+/* global document, setTimeout -- page code only: ingSession runs in the page (ctx.page.run) */
 
 const SOURCE = "ing";
 const BANK = "ING";
@@ -34,20 +34,36 @@ function accountId(number) {
   return `${last4(number)}-${hash.toString(16).padStart(8, "0")}`;
 }
 
+/** How long the page has to hold its session: the run's tab loads it again. */
+const SESSION_WAIT_MS = 15000;
+
 /**
  * In the page: the session token the app keeps (on <ing-globals>, else its
- * form field) and, for `body`, the app's signature of it. Null when the page
- * holds no session.
+ * form field) and, for `body`, the app's signature of it. The run's tab is a
+ * copy that loads the app again, so it waits up to `waitMs` for the app to
+ * hold them; null after that.
  */
-function ingSession(body) {
-  const globals = document.querySelector("ing-globals");
-  const field = document.querySelector('input[name="X-AuthToken"]');
-  const token = globals?.client?.token || field?.value || null;
-  if (!token) return null;
-  if (body === null) return { token };
-  const store = document.querySelector("ing-key-store");
-  if (!store || typeof store.signMessage !== "function") return null;
-  return { token, signature: store.signMessage(`X-AuthToken:${token}${body}`) };
+function ingSession(body, waitMs) {
+  const read = () => {
+    const globals = document.querySelector("ing-globals");
+    const field = document.querySelector('input[name="X-AuthToken"]');
+    const token = globals?.client?.token || field?.value || null;
+    if (!token) return null;
+    if (body === null) return { token };
+    const store = document.querySelector("ing-key-store");
+    if (!store || typeof store.signMessage !== "function") return null;
+    return { token, signature: store.signMessage(`X-AuthToken:${token}${body}`) };
+  };
+  const started = Date.now();
+  return new Promise((resolve) => {
+    const check = () => {
+      const session = read();
+      if (session !== null) resolve(session);
+      else if (Date.now() - started >= waitMs) resolve(null);
+      else setTimeout(check, 100);
+    };
+    check();
+  });
 }
 
 /** The kind of an ING product. */
@@ -120,7 +136,7 @@ function parseCsv(text) {
 /** A signed call to ING's JSON API: answers its JSON. */
 async function signed(ctx, url, value) {
   const body = JSON.stringify(value);
-  const auth = await ctx.page.run(ingSession, body);
+  const auth = await ctx.page.run(ingSession, body, SESSION_WAIT_MS);
   if (auth === null) throw new SignedOut("the ING page holds no session");
   const response = await ctx.fetch(url, {
     method: "POST",
@@ -146,7 +162,7 @@ async function signed(ctx, url, value) {
 
 /** The account's export, rows oldest first; null for ING's error page. */
 async function exported(ctx, account) {
-  const auth = await ctx.page.run(ingSession, null);
+  const auth = await ctx.page.run(ingSession, null, SESSION_WAIT_MS);
   if (auth === null) throw new SignedOut("the ING page holds no session");
   // Always the whole export: ING fails (HTTP 400) on a date filter matching
   // no transaction, so the run's start is applied here.

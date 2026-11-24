@@ -85,12 +85,16 @@ async function api(ctx, auth, path, kind) {
   return JSON.parse(text);
 }
 
-/** The account's transactions from `from`, through ubank's page tokens. */
+/**
+ * The account's transactions from `from`, through ubank's page tokens, and
+ * why its history may be incomplete (a repeated page, the page cap).
+ */
 async function history(ctx, auth, account, from, to) {
   const base = `/api/transactions/accounts/${encodeURIComponent(account.account_id)}/transactions?fromDate=${from}&toDate=${to}&limit=500`;
   const rows = [];
   const ids = new Set();
   const tokens = new Set();
+  const problems = [];
   let token = "";
   let running = "";
   let page = 0;
@@ -110,12 +114,12 @@ async function history(ctx, auth, account, from, to) {
     token = data.nextPageId ?? "";
     running = data.nextPageRunningBalance == null ? "" : String(data.nextPageRunningBalance);
     if (tokens.has(token)) {
-      ctx.log(`${account.name}: ubank repeated a page, stopped there`);
+      problems.push("ubank repeated a page of its history, so the rest of it wasn't read");
       break;
     }
   } while (token && page < MAX_PAGES);
-  if (token && page >= MAX_PAGES) ctx.log(`${account.name}: stopped at ${MAX_PAGES} pages; older history not read`);
-  return rows;
+  if (token && page >= MAX_PAGES && problems.length === 0) problems.push(`its history is longer than ${MAX_PAGES} pages; the rest wasn't read`);
+  return { rows, problems };
 }
 
 function record(account, row, amount) {
@@ -171,26 +175,31 @@ defineAdapter(async (ctx) => {
 
     for (const [done, account] of accounts.entries()) {
       ctx.progress({ done, total: accounts.length });
-      let rows;
+      let read;
       try {
-        rows = await history(ctx, auth, account, from, to);
+        read = await history(ctx, auth, account, from, to);
       } catch (error) {
         if (error instanceof SignedOut || error instanceof SiteChanged) throw error;
         ctx.accountFailed(account.account_id, error.message);
         continue;
       }
+      const { problems } = read;
       const records = [];
-      for (const row of rows) {
+      let unpriced = 0;
+      for (const row of read.rows) {
         const amount = cents(row.value?.amount);
         if (amount === null) {
-          ctx.log(`${account.name}: a transaction without an amount, left out`);
+          unpriced += 1;
           continue;
         }
         const kept = record(account, row, amount);
         if (kept.date >= from) records.push(kept);
       }
+      if (unpriced > 0) problems.push(`${unpriced === 1 ? "a transaction" : `${unpriced} transactions`} without an amount, left out`);
       if (records.length > 0) await ctx.output.transactions(records);
       ctx.log(`${account.name}: ${records.length} transactions from ${from}`);
+      // History that doesn't add up fails the account (ADR-1003 decision 5).
+      if (problems.length > 0) ctx.accountFailed(account.account_id, problems.join("; "));
     }
     ctx.progress({ done: accounts.length, total: accounts.length });
   } catch (error) {

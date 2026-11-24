@@ -69,7 +69,8 @@ Two requirements the user added to X-2 on 2026-11-24, in their words:
    person's session goes with it), or for a scheduled run a new background tab, guarded on
    `about:blank` before it goes to the adapter's page. The person's own tabs are never the
    run's. Header capture follows for `capture_header`, whose page is loaded again so the page's
-   own calls send the headers; the agent goes into the tab (5); the adapter runs in a realm
+   own calls send the headers (a header not sent yet is waited for, up to 15 s: ADR-1003
+   decision 8); the agent goes into the tab (5); the adapter runs in a realm
    (4); every operation the runtime's `Host` asks for comes to the background, which checks it
    again against the manifest (requests with the runtime's `checkRequest`, storage keys,
    captured headers and hosts, outputs, capabilities, a 64 MiB limit on files) before the

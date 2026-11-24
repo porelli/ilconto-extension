@@ -2,8 +2,9 @@
 // CommBank NetBank (Australia): a Next.js app whose data comes as React
 // Server Components (RSC) text. Accounts and balances from the /banking
 // page's RSC payload; transactions from the site's own CSV export, a server
-// action (a POST with a `next-action` id, a read, declared as a write) in
-// windows of at most five years. The action's id changes with every NetBank
+// action (a POST with a `next-action` id, a read, declared as a write, which
+// opens every server action NetBank has: ADR-1003, Known limits) in windows
+// of at most five years. The action's id changes with every NetBank
 // release, so it is read from the statements page's scripts. Ported from
 // content/commbank.js (ADR-1003); the statement PDFs it also reads (history
 // before June 2021) stay with it, since an adapter has no PDF reader.

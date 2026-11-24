@@ -66,12 +66,14 @@ test("one account's failed history fails that account only", async () => {
   assert.deepEqual(report.outputs.transactions.map((t) => t.account_id), ['ub-save-0002']);
 });
 
-test('a repeated page token stops the paging', async () => {
-  const page = { transactions: [], nextPageId: 'SYNTHETIC-LOOP', nextPageRunningBalance: 1 };
+test('a repeated page token stops the paging and fails that account, keeping what it read', async () => {
+  const row = { id: 'r-loop', posted: '2026-11-01T00:00:00+11:00', value: { amount: '-1' } };
+  const page = { transactions: [row], nextPageId: 'SYNTHETIC-LOOP', nextPageRunningBalance: 1 };
   const report = await runAdapter(DIR, { answer: on(SPEND, () => json(page)) });
-  assert.ok(report.logs.includes('Spend account 0001: ubank repeated a page, stopped there'));
   assert.equal(report.requests.filter((r) => r.url.includes('/ub-spend-0001/')).length, 2);
-  assert.equal(report.result.outcome, 'complete');
+  assert.equal(report.result.outcome, 'partial');
+  assert.deepEqual(report.result.accounts, [{ account_id: 'ub-spend-0001', reason: "ubank repeated a page of its history, so the rest of it wasn't read" }]);
+  assert.deepEqual(report.outputs.transactions.filter((t) => t.account_id === 'ub-spend-0001').map((t) => t.canonical_id), ['ubank_r-loop']);
 });
 
 test('the paging stops at its limit', async () => {
@@ -83,7 +85,8 @@ test('the paging stops at its limit', async () => {
     }),
   });
   assert.equal(n, 200);
-  assert.ok(report.logs.includes('Spend account 0001: stopped at 200 pages; older history not read'));
+  assert.equal(report.result.outcome, 'partial');
+  assert.deepEqual(report.result.accounts, [{ account_id: 'ub-spend-0001', reason: "its history is longer than 200 pages; the rest wasn't read" }]);
 });
 
 test('without a last import it reads from 2008; an unnamed account is named by its type', async () => {
@@ -116,6 +119,9 @@ test('rows: pending without a completion, descriptions in order of detail, the a
   assert.deepEqual([r1.status, r1.description, r1.currency, r1.activity_type, r1.sub_type], ['pending', '', 'AUD', '', null]);
   assert.equal(r2.description, 'Mid');
   assert.equal(report.outputs.transactions.filter((t) => t.account_id === 'ub-spend-0001').length, 2);
+  // The row without an amount is left out, and the account says so.
+  assert.equal(report.result.outcome, 'partial');
+  assert.deepEqual(report.result.accounts, [{ account_id: 'ub-spend-0001', reason: 'a transaction without an amount, left out' }]);
 });
 
 test('an answer that is not JSON fails the run', async () => {

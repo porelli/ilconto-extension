@@ -65,9 +65,14 @@ blocking anything outside its manifest.
      a buy paid straight into a fund) as `transactions`;
    - AustralianSuper's ledger as `transactions` with the kinds its investment file named
      (`cash_contribution`, `cash_contribution_personal`, `cash_tax`, ...), `registered_type`
-     `au.super`, the split over investment options in the description;
+     `au.super`, the split over investment options in the description; Canada Life's
+     employer cash keeps its file's kinds too (`cash_contribution`, a reversal
+     `cash_withdrawal`), which Il Conto's mapping of the extension's files counts toward the
+     contribution caps;
    - one account that failed, or whose history doesn't add up (a running balance broken,
-     units held that don't match those bought and sold, a kind of row it doesn't know), is
+     units held that don't match those bought and sold, a kind of row it doesn't know, rows
+     left out or pages not read: ubank's repeated page, its 200-page cap, a row without an
+     amount), is
      `ctx.accountFailed` with the reason, and the run is `partial`, as the clients' per-account
      `partial` was; a refused session or a sign-in page is `signed_out`, a changed export or
      API `site_changed`.
@@ -76,17 +81,22 @@ blocking anything outside its manifest.
    - ING: `page_script` (needs trust), for the signature only: ING's key is in the page's
      memory (`<ing-key-store>`), so `ingSession` returns the token and the signature of the
      body, and the request is `ctx.fetch`'s, under its checks; its two POSTs (the dashboard,
-     the CSV export) declared as writes;
+     the CSV export) declared as writes; the run's tab loads the app again, so `ingSession`
+     waits up to 15 s in the page for the token and the key store, as Canada Life's does;
    - CommBank: its server action (a POST to the statements page) declared as a write, its id
-     read from the page's scripts as before;
+     read from the page's scripts as before; the declaration opens every server action
+     NetBank has, not only this one (Known limits);
    - Vanguard: `capture_header` of `authorization` and `x-xsrf-token` from its own host (the
-     app's in-memory Okta token), in place of the page script that wrapped `fetch`;
+     app's in-memory Okta token), in place of the page script that wrapped `fetch`; an
+     `x-xsrf-token` the app doesn't send goes empty, as the page script's last resort did;
    - AustralianSuper: `capture_header` of `authorization`, `x-api-key` and
      `x-correlation-app` from apis-v5, in place of the background's listener;
    - Canada Life: `page_script` (needs trust): `auraSession` reads `aura.context` and
      `aura.token` from the body of the app's next Aura request (it sends one every few
      seconds; up to 15 s), as its page script did; the Apex calls are `ctx.fetch` POSTs to
-     `/s/sfsites/aura`, declared as a write.
+     `/s/sfsites/aura`, declared as a write, three reads of one controller
+     (`getBasicUserData`, `getPlanSelectionScreenData`, `getActivityReportByPlanCode`); the
+     declaration opens every Aura action, not only those (Known limits).
    Request ids the apps send (`x-request-id`, `x-correlation-id`) are made with `Math.random`
    in UUID form, the realm having no `crypto`.
 7. **The guard's write rules are DNR url filters** (`runner/guard.js` `writeConditions`): the
@@ -94,12 +104,20 @@ blocking anything outside its manifest.
    ING's export URL as a regex compiled past the 2 KB Chrome allows one, and Chrome refused the
    rule, so no run of ING could start. A path with a filter's own characters (`*`, `^`, `|`)
    keeps the regex. ADR-1002's decision 3 is otherwise unchanged.
-8. **The content scripts stay until the panel runs the adapters** (X-5, "Export all" and
+8. **A captured header waits for the page** (`runner/capture.js`): the run's tab loads its
+   page again for the capture and the runner starts the adapter when the load completes, but
+   a single-page app sends its signed-in API calls after that. A header not seen yet is waited
+   for, up to 15 s from the run's first ask; the asks after it wait only until the same
+   deadline, so a header the app never sends costs one wait, not one each. The runtime's
+   contract (Il Conto's `docs/adapters/runtime.md`: the last value, or `null`) holds: `null`
+   now means "not sent in time". Il Conto's own runners should wait the same way. The
+   browser tests' synthetic apps send their headers a second after the load.
+9. **The content scripts stay until the panel runs the adapters** (X-5, "Export all" and
    "Export to Il Conto"): today only the runner's messages start a run, and the user exports
    from the panel daily. X-5 removes each ported adapter's content script, page script,
    background header capture and tests with the panel's switch; until then both exist and
    never share a run (ADR-1002 decision 12).
-9. **Synthetic only**: each adapter's pages are the routes of its `site.json`, no file larger
+10. **Synthetic only**: each adapter's pages are the routes of its `site.json`, no file larger
    than 16 KiB, every account, name and token made up (`*.SYNTHETIC-*` for the tokens, which a
    test checks are in no output, log or progress line). The tree check
    (`tests/identity-build.test.mjs`) allows an adapter's `harness.json`, `expected.json` and
@@ -118,6 +136,34 @@ blocking anything outside its manifest.
 
 ## Known limits
 
+- **An RPC endpoint declared as a write opens every action it carries.** The guard matches a
+  write by method and URL (`runner/guard.js` `writeConditions`; Firefox's body check, the
+  runtime's `checkRequest`, only refuses GraphQL mutations and method overrides), and Chrome
+  sees no bodies or headers at all. Two of these adapters declare such endpoints:
+  - Canada Life's `POST https://my.canadalife.com/s/sfsites/aura` runs whichever Apex action
+    or Aura controller the form's `message` names, those that change things included;
+  - CommBank's `POST .../banking/accounts/statements` runs whichever Next.js server action the
+    `next-action` header names, and NetBank's action ids are the whole app's, not the page's.
+
+  So during their runs, the adapter's `ctx.fetch` and any page code in the run's tab could
+  send a write to the bank through the declared URL and the guard would let it through. The
+  adapters' own calls are the reads above (reviewed code), but the guard doesn't hold the
+  page to that. Il Conto's design (ADR-0980) declares writes "by method, host and path",
+  which can't tell these apart: narrowing them needs the manifest to name the actions (an
+  Aura write's classes and methods, a server action's ids, which change with each release),
+  checked in Firefox's body check and Il Conto's CDP guard, and in Chrome not at all. That is
+  the plan owner's call (flagged in X-3b's review, 2026-11-24); until then both adapters'
+  approval rests on their review, as `page_script`'s does.
+- **Canada Life's and AustralianSuper's contributions** keep the kinds Il Conto's mapping of
+  the extension's files reads as contributions (`cash_contribution`), but the import
+  record's own `contribution` field (ADR-0893, on Il Conto's main) isn't in the pinned
+  runtime's schema; the adapters set it when the pin moves past it, the plan owner deciding
+  which kind (RRSP, DPSP, super) counts toward which cap.
+- **Vanguard's `x-xsrf-token`** comes only from the app's own requests: its page script's
+  fallback to the `XSRF-TOKEN` cookie needs page code (a cookie is no storage key), which the
+  adapter doesn't ask for. If the app sends the header on none of its requests while the
+  run waits, the adapter sends it empty, as the page script did without either; the review
+  of the real site confirms the app's reads carry it.
 - **CommBank's history before June 2021** came from statement PDFs, parsed with pdf.js in the
   background; an adapter has no PDF reader and `ctx.download` takes GET URLs, not the
   server action that answers the PDF. The adapter reads the CSV export (back to June 2021);
@@ -126,5 +172,6 @@ blocking anything outside its manifest.
   account, saying so.
 - **ubank's `x-request-context`** is `/` (the client sent the page's path; an adapter doesn't
   see the page's URL).
-- **Canada Life** waits up to 15 s for the app's next request before it says the session
+- **Canada Life** waits up to 15 s for the app's next request, ING up to 15 s for the app's
+  token and key, and the capture up to 15 s for a header, before each says the session
   can't be joined.

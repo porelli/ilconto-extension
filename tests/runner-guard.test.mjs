@@ -202,7 +202,7 @@ test('a background that stopped mid-run has its rules cleared, and no one else\'
   assert.deepEqual([...api.declarativeNetRequest.session.keys()], [5]);
 });
 
-test('capture keeps the last value of each named header the page sends to the named hosts of its tab', () => {
+test('capture keeps the last value of each named header the page sends to the named hosts of its tab', async () => {
   for (const mv3 of [true, false]) {
     const api = { webRequest: { onSendHeaders: event() } };
     const filters = [];
@@ -210,7 +210,7 @@ test('capture keeps the last value of each named header the page sends to the na
       filters.push({ filter, extra });
       api.webRequest.onSendHeaders.listeners.push(fn);
     };
-    const c = capture.start({ api, mv3 }, { headers: ['authorization'], hosts: ['api.store.example', '*.cdn.example'] }, 4);
+    const c = capture.start({ api, mv3, ms: () => 0, setTimeout: (fn) => fn(), clearTimeout: () => {} }, { headers: ['authorization'], hosts: ['api.store.example', '*.cdn.example'] }, 4);
     assert.deepEqual(filters[0].filter, { urls: ['https://api.store.example/*', 'https://*.cdn.example/*'], tabId: 4 });
     assert.deepEqual(filters[0].extra, mv3 ? ['requestHeaders', 'extraHeaders'] : ['requestHeaders']);
     const send = (tabId, url, headers) => api.webRequest.onSendHeaders.fire({ tabId, url, requestHeaders: headers });
@@ -220,15 +220,55 @@ test('capture keeps the last value of each named header the page sends to the na
     send(4, 'https://www.store.example/', [{ name: 'authorization', value: 'Bearer other-host' }]);
     send(4, 'https://api.store.example/x', undefined);
     send(4, 'https://api.store.example/x', [{ name: 'authorization', value: undefined }]);
-    assert.equal(c.captured('authorization', ['api.store.example']), 'Bearer one');
-    assert.equal(c.captured('authorization', ['api.store.example', '*.cdn.example']), 'Bearer two');
-    assert.equal(c.captured('cookie', ['api.store.example']), null);
+    assert.equal(await c.captured('authorization', ['api.store.example']), 'Bearer one');
+    assert.equal(await c.captured('authorization', ['api.store.example', '*.cdn.example']), 'Bearer two');
+    assert.equal(await c.captured('cookie', ['api.store.example']), null);
     c.stop();
     assert.equal(api.webRequest.onSendHeaders.listeners.length, 0);
-    assert.equal(c.captured('authorization', ['api.store.example']), null);
+    assert.equal(await c.captured('authorization', ['api.store.example']), null);
   }
   assert.equal(capture.matches('*.x.example', 'a.x.example'), true);
   assert.equal(capture.matches('*.x.example', 'x.example'), false);
+});
+
+test("capture waits for a header the page hasn't sent yet, until one deadline from the first ask", async () => {
+  const api = { webRequest: { onSendHeaders: event() } };
+  let now = 1000;
+  const timers = new Map();
+  let ids = 0;
+  const env = {
+    api,
+    mv3: true,
+    ms: () => now,
+    setTimeout: (fn, ms) => { ids += 1; timers.set(ids, { fn, ms }); return ids; },
+    clearTimeout: (id) => timers.delete(id),
+  };
+  const c = capture.start(env, { headers: ['authorization', 'x-xsrf-token'], hosts: ['api.store.example'] }, 4);
+  const send = (headers) => api.webRequest.onSendHeaders.fire({ tabId: 4, url: 'https://api.store.example/me', requestHeaders: headers });
+  // The app signs its requests after the page loaded: the ask waits for it.
+  const bearer = c.captured('authorization', ['api.store.example']);
+  const xsrf = c.captured('x-xsrf-token', ['api.store.example']);
+  assert.deepEqual([...timers.values()].map((t) => t.ms), [capture.WAIT_MS, capture.WAIT_MS]);
+  send([{ name: 'Authorization', value: 'Bearer late' }]);
+  assert.equal(await bearer, 'Bearer late');
+  assert.equal(timers.size, 1);
+  // A header the app never sends: null at the deadline, which later asks share.
+  now += 4000;
+  const other = c.captured('x-xsrf-token', ['api.store.example']);
+  assert.deepEqual([...timers.values()].map((t) => t.ms), [capture.WAIT_MS, capture.WAIT_MS - 4000]);
+  for (const t of [...timers.values()]) t.fn();
+  assert.equal(await xsrf, null);
+  assert.equal(await other, null);
+  assert.equal(timers.size, 0);
+  now += capture.WAIT_MS;
+  assert.equal(await c.captured('x-xsrf-token', ['api.store.example']), null);
+  assert.equal(timers.size, 0);
+  // The run ending answers what still waits.
+  const fresh = capture.start({ ...env, ms: () => 0 }, { headers: ['authorization'], hosts: ['api.store.example'] }, 4);
+  const pending = fresh.captured('authorization', ['api.store.example']);
+  fresh.stop();
+  assert.equal(await pending, null);
+  assert.equal(timers.size, 0);
 });
 
 /** One of the browser's privacy settings, faked: its value and who holds it. */

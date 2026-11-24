@@ -53,8 +53,11 @@ for (const name of BROWSERS) {
       const reset = () => {
         Object.assign(world.sites.state, { hosts: new Set(), csp: null, inject: null });
       };
-      // The page's own code sends the headers capture_header reads, as it loads.
-      const app = (a.setup.page.sent_headers || []).map((h) => `fetch(${JSON.stringify(`https://${h.host}/__synthetic/ping`)}, { headers: { ${JSON.stringify(h.name)}: ${JSON.stringify(h.value)} } }).catch(() => {});`).join('\n');
+      // The page's own code sends the headers capture_header reads a second
+      // after the page loaded, as a single-page app signs its API calls once
+      // it has started: the capture waits for them (ADR-1003).
+      const pings = (a.setup.page.sent_headers || []).map((h) => `fetch(${JSON.stringify(`https://${h.host}/__synthetic/ping`)}, { headers: { ${JSON.stringify(h.name)}: ${JSON.stringify(h.value)} } }).catch(() => {});`).join('\n');
+      const app = pings === '' ? '' : `addEventListener('load', () => setTimeout(() => {\n${pings}\n}, 1000));`;
 
       test(`${id} gives what its harness gives`, async () => {
         serve({ 'app.js': app });

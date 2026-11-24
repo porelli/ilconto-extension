@@ -41,13 +41,30 @@ const STORE = `var store = document.createElement('ing-key-store');
 store.signMessage = function (m) { return 'ing.SYNTHETIC-signature-' + m.length; };
 document.documentElement.appendChild(store);`;
 
-test('without a token in the page, or without its key store, it asks to sign in', async () => {
+// The page's clock runs fast, so the wait for its session ends at once.
+const FAST = 'var t = Date.now(); Date.now = function () { t += 20000; return t; };\n';
+
+test('without a token in the page, or without its key store, after the wait it asks to sign in', async () => {
   for (const pageSource of ['', FIELD, STORE]) {
-    const report = await runAdapter(DIR, { pageSource });
+    const report = await runAdapter(DIR, { pageSource: FAST + pageSource });
     assert.equal(report.result.outcome, 'signed_out');
     assert.equal(report.result.reason, 'the ING page holds no session');
     assert.deepEqual(report.requests, []);
   }
+});
+
+test('the run waits for the app, loaded again in the run\'s tab, to hold its session and key', async () => {
+  // The token comes first, the key store a little later, as the app starts.
+  const pageSource = `setTimeout(function () {
+  var globals = document.createElement('ing-globals');
+  globals.client = { token: 'ing.SYNTHETIC-late-token-31' };
+  document.documentElement.appendChild(globals);
+}, 150);
+setTimeout(function () { ${STORE} }, 350);`;
+  const seen = [];
+  const report = await runAdapter(DIR, { pageSource, answer: (m, url, body, headers) => { seen.push(headers['x-authtoken'] ?? new URLSearchParams(body).get('X-AuthToken')); } });
+  assert.equal(report.result.outcome, 'complete');
+  assert.deepEqual([...new Set(seen)], ['ing.SYNTHETIC-late-token-31']);
 });
 
 test('the token from its form field when <ing-globals> has none', async () => {
@@ -59,7 +76,7 @@ test('the token from its form field when <ing-globals> has none', async () => {
 
 test('the export asks the page for its token again, and stops when the session is gone', async () => {
   // A page whose session ends after the dashboard: its token goes.
-  const pageSource = `${STORE}
+  const pageSource = `${FAST}${STORE}
 var globals = document.createElement('ing-globals');
 var reads = 0;
 globals.client = { get token() { reads += 1; return reads === 1 ? 'ing.SYNTHETIC-once-token-01' : null; } };

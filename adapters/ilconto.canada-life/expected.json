@@ -125,7 +125,7 @@
         "source": "canadalife",
         "registered_type": "ca.rrsp",
         "canonical_id": "cl_RRSP_000001_20261015_buy_Synthetic-Balanced-Fund_Employee-Required_25000_123457_cash",
-        "activity_type": "contribution",
+        "activity_type": "cash_contribution",
         "amount": "250.00",
         "description": "Contribution to Synthetic Balanced Fund (Employee Required)"
       },
@@ -138,7 +138,7 @@
         "source": "canadalife",
         "registered_type": "ca.rrsp",
         "canonical_id": "cl_RRSP_000001_20261101_sell_Synthetic-Balanced-Fund_Employee-Required_2025_10000_cash",
-        "activity_type": "withdrawal",
+        "activity_type": "cash_withdrawal",
         "amount": "-20.25",
         "description": "Contribution reversed from Synthetic Balanced Fund (Employee Required)"
       },
@@ -151,7 +151,7 @@
         "source": "canadalife",
         "registered_type": "ca.rrsp",
         "canonical_id": "cl_RRSP_000001_20261115_buy_Synthetic-Balanced-Fund_Employee-Required_25000_121000_cash",
-        "activity_type": "contribution",
+        "activity_type": "cash_contribution",
         "amount": "250.00",
         "description": "Contribution to Synthetic Balanced Fund (Employee Required)"
       },
@@ -164,7 +164,7 @@
         "source": "canadalife",
         "registered_type": "ca.dpsp",
         "canonical_id": "cl_DPSP_000002_20261031_buy_Synthetic-Index-Fund_Employer_15000_50000_cash",
-        "activity_type": "contribution",
+        "activity_type": "cash_contribution",
         "amount": "150.00",
         "description": "Contribution to Synthetic Index Fund (Employer)"
       }

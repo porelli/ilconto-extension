@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Canada Life (group retirement plans: RRSP, DPSP, TFSA...): plans and their
 // activity from the site's Aura Apex actions (a Salesforce community), POSTed
-// to /s/sfsites/aura (reads, declared as a write) with the app's own
-// `aura.context` and `aura.token`. The framework won't give those out, so
-// page code (page_script) reads them from the app's next request, as the
-// app sends one every few seconds. Contributions are buys of fund units with
-// the cash the employer paid in, reversals sells with the cash going back;
+// to /s/sfsites/aura with the app's own `aura.context` and `aura.token`: three
+// reads, but the URL, declared as a write, opens every Aura action (ADR-1003,
+// Known limits). The framework won't give the session out, so page code
+// (page_script) reads it from the app's next request, as the app sends one
+// every few seconds. Contributions are buys of fund units with the cash the
+// employer paid in, reversals sells with the cash going back;
 // the units held as balances. Ported from content/canadalife.js and its page
 // script (ADR-1003).
 
@@ -229,11 +230,13 @@ function records(plan, account, rows) {
       investment: { kind: r.kind, security: { name: r.fund }, quantity: fixed(r.units, 4), price: fixed(r.price, 4) },
     });
     // The employer pays Canada Life directly: the contribution comes into
-    // the plan (a reversal goes back out), so its cash nets to zero.
+    // the plan (a reversal goes back out), so its cash nets to zero. The
+    // kinds content/canadalife.js gave, which Il Conto counts toward the
+    // contribution caps, as AustralianSuper's `cash_contribution`.
     transactions.push({
       ...common,
       canonical_id: `${id}_cash`,
-      activity_type: r.kind === "buy" ? "contribution" : "withdrawal",
+      activity_type: r.kind === "buy" ? "cash_contribution" : "cash_withdrawal",
       amount: ((r.kind === "buy" ? value : -value) / 100).toFixed(2),
       description: `${r.kind === "buy" ? "Contribution to" : "Contribution reversed from"} ${what}`,
     });
