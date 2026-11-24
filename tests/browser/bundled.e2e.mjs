@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The bundled adapters (adapters/<id>/, ADR-1003) in both browsers: each,
+// run by the extension on its synthetic pages (served for its own hosts by
+// the local proxy, never reached), gives exactly what its harness run gives
+// (its expected.json, tests/adapters.test.mjs); and during its run the
+// guard holds the page to its manifest: page code sending to a host it
+// doesn't declare, or a POST it doesn't declare, reaches nothing, is in the
+// run's notice, and the blocked write fails the run.
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { after, before, describe, test } from 'node:test';
+
+import { BROWSERS, expectedOf, runOn, Site, suite } from './harness.mjs';
+import { ROOT } from './extension.mjs';
+
+const ADAPTERS = path.join(ROOT, 'adapters');
+const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+const js = (source) => ({ status: 200, type: 'text/javascript', body: Buffer.from(source) });
+
+const bundled = fs.readdirSync(ADAPTERS, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => {
+  const dir = path.join(ADAPTERS, e.name);
+  const setup = readJson(path.join(dir, 'harness.json'));
+  return { dir, manifest: readJson(path.join(dir, 'adapter.json')), setup, expected: readJson(path.join(dir, 'expected.json')), site: new Site(path.resolve(dir, setup.pages)) };
+}).sort((a, b) => a.manifest.id.localeCompare(b.manifest.id));
+
+/** Scripts from the site itself only (no eval, no inline script), its APIs on its own hosts. */
+const strict = (hosts) => `default-src 'self' ${hosts.map((h) => `https://${h}`).join(' ')}; script-src 'self'; object-src 'none'`;
+
+for (const name of BROWSERS) {
+  describe(`the bundled adapters in ${name}`, { concurrency: false }, () => {
+    let world;
+    before(async () => {
+      world = await suite(name);
+    });
+    after(() => world.close());
+
+    for (const a of bundled) {
+      const { id, version, hosts } = a.manifest;
+      const page = new URL(a.setup.page.url);
+      const clock = { now: Date.parse(`${a.setup.today}T12:00:00Z`) };
+
+      /** Serves the adapter's site, with test scripts in its pages. */
+      const serve = (scripts) => {
+        const { state } = world.sites;
+        state.hosts = new Set(hosts);
+        state.csp = strict(hosts);
+        for (const [file, source] of Object.entries(scripts)) state.pages.set(`${page.origin}/__test/${file}`, js(source));
+        const tags = Object.keys(scripts).map((file) => `<script src="/__test/${file}"></script>`).join('');
+        state.inject = (url) => (url.origin === page.origin ? tags : '');
+      };
+      const reset = () => {
+        Object.assign(world.sites.state, { hosts: new Set(), csp: null, inject: null });
+      };
+      // The page's own code sends the headers capture_header reads, as it loads.
+      const app = (a.setup.page.sent_headers || []).map((h) => `fetch(${JSON.stringify(`https://${h.host}/__synthetic/ping`)}, { headers: { ${JSON.stringify(h.name)}: ${JSON.stringify(h.value)} } }).catch(() => {});`).join('\n');
+
+      test(`${id} gives what its harness gives`, async () => {
+        serve({ 'app.js': app });
+        try {
+          const report = await runOn(world, { site: a.site, url: page.href, setup: a.setup.page, adapter: { kind: 'bundled', id }, since: a.setup.since, clock });
+          assert.deepEqual(expectedOf(report), a.expected);
+          assert.deepEqual(report.adapter, { kind: 'bundled', id, version });
+          assert.equal(report.notice, null);
+        } finally {
+          reset();
+        }
+      });
+
+      test(`${id}: page code past its manifest reaches nothing, is in the notice, and the blocked write fails the run`, async () => {
+        // Only in the run's tab: the person's tab loads before the flag is set.
+        const leak = `if (sessionStorage.getItem('__ilconto_leak') === '1') {
+  fetch('https://tracker.test/pixel?id=1').catch(() => {});
+  fetch('https://${hosts[0]}/__synthetic/transfer', { method: 'POST', body: 'to=elsewhere' }).catch(() => {});
+}`;
+        serve({ 'app.js': app, 'leak.js': leak });
+        // A page whose policy lets it reach the tracker: the guard, not the page, stops it.
+        world.sites.state.csp = strict([...hosts, 'tracker.test']);
+        const from = world.sites.log.length;
+        try {
+          const setup = { ...a.setup.page, session_storage: { ...(a.setup.page.session_storage || {}), __ilconto_leak: '1' } };
+          const report = await runOn(world, { site: a.site, url: page.href, setup, adapter: { kind: 'bundled', id }, since: a.setup.since, clock });
+          assert.equal(report.result.outcome, 'failed');
+          assert.equal(report.result.reason, 'write_blocked');
+          assert.equal(report.notice.write, true);
+          const blocked = report.notice.blocked.map((b) => b.host);
+          for (const host of ['tracker.test', hosts[0]]) assert.ok(blocked.includes(host), `${host} in ${blocked.join()}`);
+          assert.doesNotMatch(JSON.stringify(report.notice), /elsewhere|pixel\?id/, 'no query or body in the notice');
+          const log = world.sites.log.slice(from);
+          assert.deepEqual(log.filter((e) => e.connect === 'tracker.test'), [], 'no connection to the undeclared host');
+          assert.deepEqual(log.filter((e) => e.url && !e.proxied && new URL(e.url).pathname === '/__synthetic/transfer'), [], 'the undeclared POST reached nothing');
+        } finally {
+          reset();
+        }
+      });
+    }
+
+    test('no rule of the guard is left once the runs end', async () => {
+      const rules = await world.browser.send({ ilcontoTest: 'rules' });
+      assert.deepEqual(rules.value, []);
+    });
+  });
+}

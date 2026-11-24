@@ -1,0 +1,126 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "accounts": 3,
+      "balances": 2,
+      "transactions": 5
+    }
+  },
+  "outputs": {
+    "accounts": [
+      {
+        "account_id": "ub-spend-0001",
+        "institution_name": "ubank",
+        "source": "ubank",
+        "name": "Spend account 0001",
+        "currency": "AUD",
+        "kind": "chequing"
+      },
+      {
+        "account_id": "ub-save-0002",
+        "institution_name": "ubank",
+        "source": "ubank",
+        "name": "Save account 0002",
+        "currency": "AUD",
+        "kind": "savings"
+      },
+      {
+        "account_id": "ub-new-0003",
+        "institution_name": "ubank",
+        "source": "ubank",
+        "name": "TERM_DEPOSIT 0003",
+        "currency": "AUD",
+        "kind": "savings"
+      }
+    ],
+    "balances": [
+      {
+        "institution_name": "ubank",
+        "account_id": "ub-spend-0001",
+        "source": "ubank",
+        "date": "2026-11-20",
+        "amount": "1312.90",
+        "currency": "AUD"
+      },
+      {
+        "institution_name": "ubank",
+        "account_id": "ub-save-0002",
+        "source": "ubank",
+        "date": "2026-11-20",
+        "amount": "20045.17",
+        "currency": "AUD"
+      }
+    ],
+    "transactions": [
+      {
+        "canonical_id": "ubank_tx-s-0105",
+        "date": "2026-11-19",
+        "account_id": "ub-spend-0001",
+        "activity_type": "CardPurchase",
+        "sub_type": "DR",
+        "amount": "-23.50",
+        "currency": "AUD",
+        "status": "pending",
+        "description": "SYNTHETIC CAFE SURRY HILLS",
+        "institution_name": "ubank",
+        "source": "ubank"
+      },
+      {
+        "canonical_id": "ubank_tx-s-0104",
+        "date": "2026-11-15",
+        "account_id": "ub-spend-0001",
+        "activity_type": "IncomingTransfer",
+        "sub_type": "CR",
+        "amount": "1500.00",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Salary Synthetic Employer",
+        "institution_name": "ubank",
+        "source": "ubank"
+      },
+      {
+        "canonical_id": "ubank_tx-s-0103",
+        "date": "2026-11-02",
+        "account_id": "ub-spend-0001",
+        "activity_type": "DirectDebit",
+        "sub_type": "DR",
+        "amount": "-212.10",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Synthetic Energy",
+        "institution_name": "ubank",
+        "source": "ubank"
+      },
+      {
+        "canonical_id": "ubank_tx-s-0102",
+        "date": "2026-10-20",
+        "account_id": "ub-spend-0001",
+        "activity_type": "CardPurchase",
+        "sub_type": "DR",
+        "amount": "-48.00",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Synthetic Books",
+        "institution_name": "ubank",
+        "source": "ubank"
+      },
+      {
+        "canonical_id": "ubank_tx-v-0201",
+        "date": "2026-10-31",
+        "account_id": "ub-save-0002",
+        "activity_type": "Interest",
+        "sub_type": "CR",
+        "amount": "81.17",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Interest",
+        "institution_name": "ubank",
+        "source": "ubank"
+      }
+    ]
+  },
+  "files": []
+}

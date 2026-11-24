@@ -1,0 +1,168 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "accounts": 2,
+      "transactions": 1,
+      "investments": 4,
+      "balances": 2
+    }
+  },
+  "outputs": {
+    "accounts": [
+      {
+        "account_id": "9876501",
+        "institution_name": "Vanguard",
+        "source": "vanguard",
+        "name": "Vanguard Personal Investor 2345",
+        "currency": "AUD",
+        "kind": "investment"
+      },
+      {
+        "account_id": "9876502",
+        "institution_name": "Vanguard",
+        "source": "vanguard",
+        "name": "Vanguard Legacy (closed) 7890",
+        "currency": "AUD",
+        "kind": "investment"
+      }
+    ],
+    "transactions": [
+      {
+        "canonical_id": "vg_9876501_cash_1006",
+        "date": "2026-11-05",
+        "account_id": "9876501",
+        "activity_type": "withdrawal",
+        "amount": "-500.00",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Withdrawal",
+        "institution_name": "Vanguard",
+        "source": "vanguard",
+        "registered_type": "none"
+      }
+    ],
+    "investments": [
+      {
+        "canonical_id": "vg_9876501_cash_1004",
+        "date": "2026-10-15",
+        "account_id": "9876501",
+        "activity_type": "interest",
+        "amount": "3.10",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Interest",
+        "institution_name": "Vanguard",
+        "source": "vanguard",
+        "registered_type": "none",
+        "investment": {
+          "kind": "interest",
+          "security": null
+        }
+      },
+      {
+        "canonical_id": "vg_9876501_cash_1005",
+        "date": "2026-10-31",
+        "account_id": "9876501",
+        "activity_type": "fee",
+        "amount": "-2.50",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Fee",
+        "institution_name": "Vanguard",
+        "source": "vanguard",
+        "registered_type": "none",
+        "investment": {
+          "kind": "fee",
+          "security": null
+        }
+      },
+      {
+        "canonical_id": "vg_9876501_5004",
+        "date": "2026-10-20",
+        "account_id": "9876501",
+        "activity_type": "transfer_in",
+        "amount": "0.00",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Units of Vanguard Synthetic Bond Index Fund transferred in",
+        "institution_name": "Vanguard",
+        "source": "vanguard",
+        "registered_type": "none",
+        "investment": {
+          "kind": "transfer_in",
+          "security": {
+            "symbol": "VAN0003AU",
+            "name": "Vanguard Synthetic Bond Index Fund"
+          },
+          "quantity": "100.0000",
+          "price": "2.6000"
+        }
+      },
+      {
+        "canonical_id": "vg_9876501_5005",
+        "date": "2026-11-10",
+        "account_id": "9876501",
+        "activity_type": "sell",
+        "amount": "1100.00",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Sell Vanguard Synthetic High Growth Index Fund",
+        "institution_name": "Vanguard",
+        "source": "vanguard",
+        "registered_type": "none",
+        "investment": {
+          "kind": "sell",
+          "security": {
+            "symbol": "VAN0002AU",
+            "name": "Vanguard Synthetic High Growth Index Fund"
+          },
+          "quantity": "420.0000",
+          "price": "2.6190"
+        }
+      }
+    ],
+    "balances": [
+      {
+        "institution_name": "Vanguard",
+        "account_id": "9876501",
+        "source": "vanguard",
+        "date": "2026-11-20",
+        "amount": "2645.80",
+        "currency": "AUD",
+        "positions": [
+          {
+            "security": {
+              "symbol": "VAN0002AU",
+              "name": "Vanguard Synthetic High Growth Index Fund"
+            },
+            "quantity": "797.5000",
+            "price": "2.6500",
+            "value": "2113.38"
+          },
+          {
+            "security": {
+              "symbol": "VAN0003AU",
+              "name": "Vanguard Synthetic Bond Index Fund"
+            },
+            "quantity": "500.0000",
+            "price": "2.4800",
+            "value": "1240.00"
+          }
+        ]
+      },
+      {
+        "institution_name": "Vanguard",
+        "account_id": "9876502",
+        "source": "vanguard",
+        "date": "2026-11-20",
+        "amount": "0.00",
+        "currency": "AUD",
+        "positions": []
+      }
+    ]
+  },
+  "files": []
+}

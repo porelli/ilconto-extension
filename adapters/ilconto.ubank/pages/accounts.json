@@ -1,0 +1,17 @@
+{
+  "linkedBanks": [
+    {
+      "bankId": "ubank-internal",
+      "shortBankName": "ubank",
+      "type": "internal",
+      "accounts": [
+        { "id": "ub-spend-0001", "nickname": "Spend account", "type": "TRANSACTION", "number": "000011110001", "status": "Active", "openDate": "2022-05-01", "balance": { "currency": "AUD", "current": 1312.9, "available": 1312.9 } },
+        { "id": "ub-save-0002", "nickname": "Save account", "type": "SAVINGS", "number": "000011110002", "status": "Active", "openDate": "2022-05-01", "balance": { "currency": "AUD", "current": 20045.17, "available": 20045.17 } },
+        { "id": "ub-new-0003", "type": "TERM_DEPOSIT", "number": "000011110003", "status": "Active", "openDate": "2026-11-19" }
+      ]
+    }
+  ],
+  "connectedAccounts": [
+    { "bankId": "other-bank", "shortBankName": "Another Bank", "type": "external", "accounts": [{ "id": "ext-0009", "nickname": "Elsewhere", "type": "TRANSACTION", "balance": { "currency": "AUD", "current": 99 } }] }
+  ]
+}

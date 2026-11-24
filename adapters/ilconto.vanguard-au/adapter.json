@@ -1,0 +1,15 @@
+{
+  "manifest_version": 1,
+  "id": "ilconto.vanguard-au",
+  "name": "Vanguard Australia",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": { "name": "Il Conto contributors" },
+  "institutions": [{ "name": "Vanguard", "domain": "vanguard.com.au" }],
+  "countries": ["AU"],
+  "hosts": ["www.vanguard.com.au"],
+  "outputs": ["accounts", "transactions", "investments", "balances"],
+  "capabilities": {
+    "capture_header": { "headers": ["authorization", "x-xsrf-token"], "hosts": ["www.vanguard.com.au"] }
+  }
+}

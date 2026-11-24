@@ -1,0 +1,78 @@
+{
+ "meta": {
+  "total_pages": 1
+ },
+ "data": {
+  "transactions": [
+   {
+    "transaction_date": "2026-11-14T00:00:00+10:00",
+    "transaction_category": "CONTRIBUTIONS",
+    "transaction_title": "Employer contribution",
+    "transaction_total_amount": 812.5,
+    "investments_additional": [
+     {
+      "investment_description": "Balanced",
+      "investments": [
+       {
+        "investment_description": "Balanced",
+        "investment_amount": 650.0
+       }
+      ]
+     },
+     {
+      "investment_description": "Indexed Diversified",
+      "investment_amount": 162.5
+     }
+    ]
+   },
+   {
+    "transaction_date": "2026-11-14T00:00:00+10:00",
+    "transaction_category": "GOVERNMENT_TAXES",
+    "transaction_title": "Contributions tax",
+    "transaction_total_amount": -121.88
+   },
+   {
+    "transaction_date": "2026-10-31T00:00:00+10:00",
+    "transaction_category": "INVESTMENTS",
+    "transaction_title": "Investment return",
+    "transaction_total_amount": 240.12
+   },
+   {
+    "transaction_date": "2026-10-31T00:00:00+10:00",
+    "transaction_category": "FEES",
+    "transaction_title": "Administration fee",
+    "transaction_total_amount": -4.5
+   },
+   {
+    "transaction_date": "2026-10-02T00:00:00+10:00",
+    "transaction_category": "FEES",
+    "transaction_title": "Tax benefit on fees",
+    "transaction_total_amount": 0.68
+   },
+   {
+    "transaction_date": "2026-09-15T00:00:00+10:00",
+    "transaction_category": "CONTRIBUTIONS",
+    "transaction_title": "Personal contribution",
+    "transaction_total_amount": 1000.0
+   },
+   {
+    "transaction_date": "2026-09-01T00:00:00+10:00",
+    "transaction_category": "TRANSFERS",
+    "transaction_title": "Rollover in",
+    "transaction_total_amount": 25000.0
+   },
+   {
+    "transaction_date": "2026-08-01T00:00:00+10:00",
+    "transaction_category": "INSURANCE",
+    "transaction_title": "Insurance premium",
+    "transaction_total_amount": -35.2
+   },
+   {
+    "transaction_date": "2026-07-01T00:00:00+10:00",
+    "transaction_category": "FEES",
+    "transaction_title": "Fee waived",
+    "transaction_total_amount": 0
+   }
+  ]
+ }
+}

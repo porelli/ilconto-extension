@@ -1,0 +1,35 @@
+while(1);
+{
+ "actions": [
+  {
+   "id": "902;a",
+   "state": "SUCCESS",
+   "returnValue": {
+    "plansList": [
+     {
+      "agreementId": "a0XSYNTH000001",
+      "EnglishShortName": "RRSP",
+      "LongNameEnglish": "SYNTHETIC EMPLOYER GROUP RRSP",
+      "StatusCode": "A",
+      "EnrollmentDate": "2025-03-01T00:00:00.000Z"
+     },
+     {
+      "agreementId": "a0XSYNTH000002",
+      "EnglishShortName": "DPSP",
+      "LongNameEnglish": "SYNTHETIC EMPLOYER DPSP",
+      "StatusCode": "A",
+      "EnrollmentDate": "2026-06-01"
+     },
+     {
+      "agreementId": "a0XSYNTH000003",
+      "EnglishShortName": "TFSA",
+      "LongNameEnglish": "OLD PLAN",
+      "StatusCode": "I",
+      "EnrollmentDate": "2020-01-01"
+     }
+    ]
+   }
+  }
+ ],
+ "events": []
+}

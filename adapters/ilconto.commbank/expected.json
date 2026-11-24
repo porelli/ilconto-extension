@@ -1,0 +1,113 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "accounts": 2,
+      "balances": 2,
+      "transactions": 5
+    }
+  },
+  "outputs": {
+    "accounts": [
+      {
+        "account_id": "arr-0001-synth",
+        "institution_name": "CommBank",
+        "source": "commbank",
+        "name": "Smart Access 1111",
+        "currency": "AUD",
+        "kind": "chequing"
+      },
+      {
+        "account_id": "arr-0002-synth",
+        "institution_name": "CommBank",
+        "source": "commbank",
+        "name": "NetBank Saver 2222",
+        "currency": "AUD",
+        "kind": "savings"
+      }
+    ],
+    "balances": [
+      {
+        "institution_name": "CommBank",
+        "account_id": "arr-0001-synth",
+        "source": "commbank",
+        "date": "2026-11-20",
+        "amount": "1520.33",
+        "currency": "AUD"
+      },
+      {
+        "institution_name": "CommBank",
+        "account_id": "arr-0002-synth",
+        "source": "commbank",
+        "date": "2026-11-20",
+        "amount": "5012.40",
+        "currency": "AUD"
+      }
+    ],
+    "transactions": [
+      {
+        "canonical_id": "cba_arr-0001_20261103_-180000_-84122",
+        "date": "2026-11-03",
+        "account_id": "arr-0001-synth",
+        "activity_type": "DEBIT",
+        "amount": "-1800.00",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Synthetic Rent",
+        "institution_name": "CommBank",
+        "source": "commbank"
+      },
+      {
+        "canonical_id": "cba_arr-0001_20261112_240000_155878",
+        "date": "2026-11-12",
+        "account_id": "arr-0001-synth",
+        "activity_type": "CREDIT",
+        "amount": "2400.00",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Salary Synthetic Employer",
+        "institution_name": "CommBank",
+        "source": "commbank"
+      },
+      {
+        "canonical_id": "cba_arr-0001_20261119_-3845_152033",
+        "date": "2026-11-19",
+        "account_id": "arr-0001-synth",
+        "activity_type": "DEBIT",
+        "amount": "-38.45",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "SYNTHETIC \"GROCER\" SYDNEY",
+        "institution_name": "CommBank",
+        "source": "commbank"
+      },
+      {
+        "canonical_id": "cba_arr-0002_20261031_1240_501240",
+        "date": "2026-10-31",
+        "account_id": "arr-0002-synth",
+        "activity_type": "CREDIT",
+        "amount": "12.40",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Credit Interest",
+        "institution_name": "CommBank",
+        "source": "commbank"
+      },
+      {
+        "canonical_id": "cba_arr-0002_20261031_1240_501240_2",
+        "date": "2026-10-31",
+        "account_id": "arr-0002-synth",
+        "activity_type": "CREDIT",
+        "amount": "12.40",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Credit Interest",
+        "institution_name": "CommBank",
+        "source": "commbank"
+      }
+    ]
+  },
+  "files": []
+}

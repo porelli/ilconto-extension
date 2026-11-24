@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Every bundled adapter (adapters/<id>/, ADR-1003): its manifest, its run on
+// its synthetic pages giving its expected.json (ILCONTO_BLESS=1 writes it;
+// the browser tests hold both browsers to the same file), no token it read
+// in anything it reports, the guard refusing what its manifest doesn't
+// declare, and fixtures that are its pages only.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { adapterAt, adapterDirs, expectedOf, runAdapter, runtime } from './helpers/adapter-harness.mjs';
+
+const BLESS = process.env.ILCONTO_BLESS === '1';
+const dirs = adapterDirs();
+
+test('there are bundled adapters, each in a folder named by its id', () => {
+  assert.ok(dirs.length >= 6);
+  for (const dir of dirs) assert.equal(adapterAt(dir).raw.id, path.basename(dir));
+});
+
+/** The token-like values the page holds: storage, captured headers, the page script's. */
+function secretsOf(a) {
+  const page = a.setup.page;
+  const values = [
+    ...Object.values(page.local_storage || {}),
+    ...Object.values(page.session_storage || {}),
+    ...(page.sent_headers || []).map((h) => h.value),
+  ];
+  const found = [];
+  for (const v of values) found.push(...(String(v).match(/[a-z]+\.SYNTHETIC-[A-Za-z0-9-]+/g) || []));
+  if (page.script) {
+    const script = fs.readFileSync(path.resolve(a.dir, a.setup.pages, page.script), 'utf8');
+    found.push(...(script.match(/[a-z]+\.SYNTHETIC-[A-Za-z0-9-]+/g) || []));
+  }
+  return found;
+}
+
+for (const dir of dirs) {
+  const a = adapterAt(dir);
+  const id = a.raw.id;
+
+  test(`${id}: its manifest is valid, AGPL-3.0-or-later, its hosts within its institutions`, () => {
+    const manifest = runtime.readManifest(a.raw);
+    assert.equal(manifest.license, 'AGPL-3.0-or-later');
+    const domains = manifest.institutions.map((i) => i.domain);
+    for (const host of manifest.hosts) assert.ok(domains.some((d) => host === d || host.endsWith(`.${d}`)), host);
+  });
+
+  test(`${id}: its run on its synthetic pages gives its expected.json`, async () => {
+    const report = await runAdapter(dir);
+    if (BLESS) fs.writeFileSync(path.join(dir, 'expected.json'), `${JSON.stringify(expectedOf(report), null, 2)}\n`);
+    assert.deepEqual(expectedOf(report), adapterAt(dir).expected);
+    assert.equal(report.result.outcome, 'complete');
+    assert.deepEqual(report.requests.filter((r) => r.blocked), [], 'nothing it sent was blocked');
+  });
+
+  test(`${id}: no token it read is in what it reports`, async () => {
+    const secrets = secretsOf(a);
+    assert.ok(secrets.length > 0 || !a.raw.capabilities, 'its fixtures hold the tokens it reads');
+    const report = await runAdapter(dir);
+    const told = JSON.stringify({ result: report.result, outputs: report.outputs, progress: report.progress, logs: report.logs });
+    for (const secret of secrets) assert.ok(!told.includes(secret), `${secret} is reported`);
+  });
+
+  test(`${id}: what its manifest doesn't declare is refused, by ctx and by the network layer`, async () => {
+    const [host] = a.raw.hosts;
+    const elsewhere = await runAdapter(dir, { source: 'defineAdapter(async (ctx) => { await ctx.fetch("https://elsewhere.test/collect"); });' });
+    assert.equal(elsewhere.result.outcome, 'failed');
+    assert.equal(elsewhere.result.reason, 'host_not_declared');
+    const post = await runAdapter(dir, { source: `defineAdapter(async (ctx) => { await ctx.fetch("https://${host}/transfers/new", { method: "POST", body: "to=x" }); });` });
+    assert.equal(post.result.reason, 'write_not_declared');
+    assert.deepEqual(post.requests, []);
+    // Page code past ctx: the network layer, the guard's stand-in here.
+    const page = await runAdapter(dir, {
+      manifest: { ...a.raw, capabilities: { ...(a.raw.capabilities || {}), page_script: true } },
+      source: `defineAdapter(async (ctx) => {
+        const tried = await ctx.page.run(async () => {
+          const out = [];
+          for (const [url, init] of [["https://elsewhere.test/collect", {}], ["https://${host}/transfers/new", { method: "POST", body: "to=x" }]]) {
+            try { await fetch(url, init); out.push("sent"); } catch (e) { out.push("blocked"); }
+          }
+          return out;
+        });
+        ctx.log(tried.join(","));
+      });`,
+    });
+    assert.deepEqual(page.logs, ['blocked,blocked']);
+    assert.deepEqual(page.requests.filter((r) => r.blocked).map((r) => r.blocked), ['host', 'write']);
+  });
+
+  test(`${id}: its fixtures are its synthetic pages, each a route of its site, none large`, () => {
+    const pages = path.resolve(dir, a.setup.pages);
+    const used = new Set(['site.json', a.site.notFound, ...a.site.routes.map((r) => r.file)]);
+    const files = fs.readdirSync(pages, { recursive: true, withFileTypes: true }).filter((e) => e.isFile())
+      .map((e) => path.relative(pages, path.join(e.parentPath, e.name)));
+    for (const f of files) {
+      assert.ok(used.has(f), `${f} is no page of the site`);
+      assert.ok(fs.statSync(path.join(pages, f)).size <= 16 * 1024, `${f} is larger than a synthetic page`);
+    }
+    const own = fs.readdirSync(dir).sort();
+    assert.deepEqual(own, ['adapter.js', 'adapter.json', 'expected.json', 'harness.json', path.basename(pages)].sort());
+  });
+}

@@ -1,0 +1,17 @@
+{
+ "accounts": [
+  {
+   "accountId": 9876501,
+   "accountNumber": "V000012345",
+   "offering": "IDPS",
+   "status": "ACTIVE",
+   "accountName": "Synthetic Investor"
+  },
+  {
+   "accountId": 9876502,
+   "accountNumber": "V000067890",
+   "offering": "LEGACY",
+   "status": "CLOSED"
+  }
+ ]
+}

@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Test helper: a bundled adapter (adapters/<id>/) run on its synthetic pages,
+// as Il Conto's harness runs its examples (adapters/harness, ADR-0987) and the
+// realm page runs a bundled adapter (ADR-1002):
+//
+// - adapter.js is evaluated in a context of its own with only what the
+//   realm's scope gives an adapter (JavaScript's globals, URL,
+//   URLSearchParams, the text codecs, defineAdapter): no timers, no `fetch`,
+//   no `crypto`, no `atob`, nothing of a page; its `Date` keeps the fixture's
+//   day (harness.json `today`, at noon UTC), as a run with a fixed clock;
+// - its `ctx` is Il Conto's pinned runtime (vendor/ilconto), the host this
+//   file's fake browser: a network layer that blocks what the extension's
+//   guard blocks (hosts outside the manifest, non-reads that aren't declared
+//   writes), whoever sends them, then the site's saved pages (site.json, read
+//   by tests/browser/sites.mjs, as the browser tests serve them);
+// - page code (`ctx.page.run`) runs in a second context, the page's: the
+//   page's own script (harness.json `page.script`, the same file the browser
+//   tests' pages load) first, over a small DOM, then adapter.js itself, as
+//   the build's <id>.page.js gives the page bridge every function of it; the
+//   function whose source the adapter sent is called there.
+//
+// An adapter folder holds adapter.json, adapter.js, harness.json, expected.json
+// (what `expectedOf` gives for the run) and its synthetic pages.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+
+import { Site } from '../browser/sites.mjs';
+import { ROOT, load } from './runner.mjs';
+
+// The runtime in this process's own realm, which its loadAdapter locks (SES),
+// as the realm page's is: run a file of these tests in a process of its own.
+if (globalThis.IlContoAdapterRuntime === undefined) {
+  vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'vendor/ilconto/adapter-runtime.js'), 'utf8'));
+}
+export const runtime = globalThis.IlContoAdapterRuntime;
+const scopes = load('runner/scope.js');
+
+export const ADAPTERS = path.join(ROOT, 'adapters');
+const decoder = new TextDecoder();
+const encoder = new TextEncoder();
+
+/** Every bundled adapter's folder. */
+export const adapterDirs = () => fs.readdirSync(ADAPTERS, { withFileTypes: true })
+  .filter((e) => e.isDirectory()).map((e) => path.join(ADAPTERS, e.name)).sort();
+
+export const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+
+/** Noon UTC on `today` (`YYYY-MM-DD`), the fixtures' clock. */
+export const noon = (today) => Date.parse(`${today}T12:00:00Z`);
+
+/** An adapter folder's manifest, setup, site and expectation. */
+export function adapterAt(dir) {
+  const setup = readJson(path.join(dir, 'harness.json'));
+  const expectedFile = path.join(dir, 'expected.json');
+  return {
+    dir,
+    file: path.join(dir, 'adapter.js'),
+    source: fs.readFileSync(path.join(dir, 'adapter.js'), 'utf8'),
+    raw: readJson(path.join(dir, 'adapter.json')),
+    setup,
+    site: new Site(path.resolve(dir, setup.pages)),
+    expected: fs.existsSync(expectedFile) ? readJson(expectedFile) : null,
+  };
+}
+
+/** A small DOM for the page's script and page code: elements by tag, and inputs by name. */
+function pageDom() {
+  const elements = [];
+  const make = (tagName) => ({ tagName: tagName.toUpperCase(), attributes: {}, setAttribute(k, v) { this.attributes[k] = String(v); } });
+  const root = { appendChild: (el) => { elements.push(el); return el; } };
+  return {
+    createElement: make,
+    documentElement: root,
+    head: root,
+    body: root,
+    querySelector(selector) {
+      const named = /^([a-z-]+)\[name="([^"]+)"\]$/.exec(selector);
+      return elements.find((el) => (named
+        ? el.tagName === named[1].toUpperCase() && el.attributes.name === named[2]
+        : el.tagName === selector.toUpperCase())) || null;
+    },
+  };
+}
+
+/** The page's XMLHttpRequest: its requests go through the network layer. */
+function pageXhr(send) {
+  return class XMLHttpRequest {
+    open(method, url) {
+      this.request = { method: String(method).toUpperCase(), url };
+    }
+    setRequestHeader() {}
+    send(body) {
+      this.sent = send(this.request.method, this.request.url, body === undefined || body === null ? undefined : String(body));
+    }
+  };
+}
+
+/**
+ * Runs the adapter in `dir`. `options`: `setup` (merged over harness.json's
+ * page), `since` (else harness.json's), `answer(method, url, body)` (a
+ * response `{status, type, body}` served before the site's, or undefined),
+ * `source` (adapter.js replaced), `manifest` (adapter.json replaced),
+ * `pageSource` (the page's own script, in place of harness.json's).
+ */
+export async function runAdapter(dir, options = {}) {
+  const a = adapterAt(dir);
+  const raw = options.manifest || a.raw;
+  const manifest = runtime.readManifest(raw);
+  const page = { ...a.setup.page, ...(options.setup || {}) };
+  const since = 'since' in options ? options.since : a.setup.since;
+  const now = noon(a.setup.today);
+  const source = options.source || a.source;
+  // A replaced source isn't adapter.js: named apart, so coverage counts only adapter.js's runs.
+  const filename = options.source ? `${a.dir}/replaced-adapter.js` : a.file;
+  const report = { outputs: {}, files: [], progress: [], logs: [], requests: [] };
+  const pageUrl = new URL(page.url);
+
+  // The network layer: blocks as the guard does, else the site answers.
+  const send = (method, target, body, headers = {}) => {
+    const url = new URL(target, pageUrl);
+    const log = (status, blocked) => report.requests.push({ method, url: url.href, status, ...(blocked ? { blocked } : {}) });
+    if (url.protocol !== 'https:' || !runtime.hostAllowed(manifest.hosts, url.hostname)) {
+      log(0, 'host');
+      throw new TypeError(`network: ${url.hostname} is blocked`);
+    }
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && (method !== 'POST' || runtime.findWrite(runtime.writeRules(manifest), url) === undefined)) {
+      log(0, 'write');
+      throw new TypeError(`network: ${method} ${url.pathname} is blocked`);
+    }
+    const answer = (options.answer && options.answer(method, url, body, headers)) || a.site.respond(method, url, body, headers.authorization);
+    log(answer.status);
+    return { status: answer.status, url: url.href, headers: { 'content-type': answer.type }, body: new Uint8Array(answer.body) };
+  };
+
+  const stored = (area, key) => {
+    const { local, session } = a.site.storage(page);
+    const values = area === 'local' ? local : session;
+    return Object.prototype.hasOwnProperty.call(values, key) ? values[key] : null;
+  };
+
+  let pageContext = null;
+  const pageWorld = () => {
+    if (pageContext !== null) return pageContext;
+    const document = pageDom();
+    pageContext = vm.createContext({
+      document,
+      location: { href: pageUrl.href, origin: pageUrl.origin, pathname: pageUrl.pathname, hostname: pageUrl.hostname },
+      localStorage: { getItem: (k) => stored('local', k) },
+      sessionStorage: { getItem: (k) => stored('session', k) },
+      setTimeout,
+      clearTimeout,
+      setInterval: (fn, ms) => { const t = setInterval(fn, ms); t.unref(); return t; },
+      clearInterval,
+      URLSearchParams,
+      XMLHttpRequest: pageXhr(send),
+      fetch: async (target, init = {}) => {
+        const r = send(String(init.method || 'GET').toUpperCase(), target, init.body === undefined ? undefined : String(init.body));
+        const text = decoder.decode(r.body);
+        return { status: r.status, ok: r.status >= 200 && r.status < 300, text: async () => text };
+      },
+      defineAdapter: () => {},
+    });
+    pageContext.window = pageContext;
+    if (options.pageSource !== undefined) {
+      vm.runInContext(options.pageSource, pageContext, { filename: `${a.dir}/test-page.js` });
+    } else if (page.script) {
+      const file = path.resolve(a.dir, a.setup.pages, page.script);
+      vm.runInContext(fs.readFileSync(file, 'utf8'), pageContext, { filename: file });
+    }
+    vm.runInContext(source, pageContext, { filename });
+    return pageContext;
+  };
+
+  const host = {
+    network: {
+      fetch: async (request) => send(request.method, request.url, request.body === undefined ? undefined : decoder.decode(request.body), request.headers),
+      captured: async (name, hosts) => {
+        const sent = (page.sent_headers || []).filter((h) => h.name === name && hosts.includes(h.host));
+        return sent.length === 0 ? null : sent[sent.length - 1].value;
+      },
+      download: async () => {
+        throw new Error('no adapter of these downloads');
+      },
+    },
+    page: {
+      run: async (fnSource, args) => {
+        const world = pageWorld();
+        const fn = Object.values(world).find((v) => typeof v === 'function' && `(${Function.prototype.toString.call(v)})` === fnSource)
+          || vm.runInContext(fnSource, world);
+        const value = await fn(...args);
+        return JSON.parse(JSON.stringify(value === undefined ? null : value));
+      },
+    },
+    storage: { get: async (key) => stored('local', key) ?? stored('session', key) },
+    sink: {
+      output: (kind, items) => {
+        (report.outputs[kind] ??= []).push(...JSON.parse(JSON.stringify(items)));
+      },
+      file: (file) => report.files.push(file),
+      progress: (p) => report.progress.push(JSON.parse(JSON.stringify(p))),
+      log: (line) => report.logs.push(line),
+    },
+  };
+
+  const run = runtime.loadAdapter((defineAdapter) => {
+    const context = vm.createContext({ defineAdapter, URL, URLSearchParams, TextEncoder, TextDecoder });
+    context.Date = scopes.fixedDate(vm.runInContext('Date', context), now);
+    vm.runInContext(source, context, { filename });
+  });
+  report.result = JSON.parse(JSON.stringify(await runtime.runAdapter(manifest, run, host, since === undefined ? {} : { since })));
+  return report;
+}
+
+/** What expected.json holds of a run (as tests/browser/harness.mjs reads a browser's report). */
+export function expectedOf(report) {
+  return JSON.parse(JSON.stringify({ result: report.result, outputs: report.outputs, files: report.files }));
+}
+
+/** A response for `answer`: JSON, or text of `type`. */
+export const json = (value, status = 200) => ({ status, type: 'application/json', body: Buffer.from(JSON.stringify(value)) });
+export const text = (value, status = 200, type = 'text/plain') => ({ status, type, body: Buffer.from(value) });
+
+export { encoder };

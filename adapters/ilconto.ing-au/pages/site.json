@@ -1,0 +1,10 @@
+{
+  "not_found": "not-found.html",
+  "routes": [
+    { "method": "GET", "url": "https://www.ing.com.au/securebanking/", "file": "dashboard.html" },
+    { "method": "GET", "url": "https://www.ing.com.au/__synthetic/app.js", "file": "app.js" },
+    { "method": "POST", "url": "https://www.ing.com.au/api/Dashboard/Service/DashboardService.svc/json/Dashboard/loaddashboard", "file": "dashboard.json" },
+    { "method": "POST", "url": "https://www.ing.com.au/api/ExportTransactions/Service/ExportTransactionsService.svc/json/ExportTransactions/ExportTransactions", "match": { "/AccountNumber": "00001111" }, "file": "everyday.csv" },
+    { "method": "POST", "url": "https://www.ing.com.au/api/ExportTransactions/Service/ExportTransactionsService.svc/json/ExportTransactions/ExportTransactions", "match": { "/AccountNumber": "00002222" }, "file": "maximiser.csv" }
+  ]
+}

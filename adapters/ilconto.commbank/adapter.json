@@ -1,0 +1,15 @@
+{
+  "manifest_version": 1,
+  "id": "ilconto.commbank",
+  "name": "CommBank",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": { "name": "Il Conto contributors" },
+  "institutions": [{ "name": "CommBank", "domain": "commbank.com.au" }],
+  "countries": ["AU"],
+  "hosts": ["netbank.web.commbank.com.au"],
+  "outputs": ["accounts", "transactions", "balances"],
+  "writes": [
+    { "method": "POST", "url": "https://netbank.web.commbank.com.au/banking/accounts/statements" }
+  ]
+}

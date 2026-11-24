@@ -1,0 +1,18 @@
+{
+  "Result": true,
+  "Response": {
+    "Categories": [
+      {
+        "Accounts": [
+          { "AccountNumber": "00001111", "AccountName": "Orange Everyday", "ProductName": "Orange Everyday", "CurrentBalance": 2412.55, "AccountStatus": { "Label": "Open" } },
+          { "AccountNumber": "00002222", "AccountName": "Savings Maximiser", "ProductName": "Savings Maximiser", "CurrentBalance": 10045.1, "AccountStatus": { "Label": "Open" } }
+        ]
+      },
+      {
+        "Accounts": [
+          { "AccountNumber": "00003333", "AccountName": "Old Saver", "ProductName": "Savings Accelerator", "AccountStatus": { "Label": "Closed" } }
+        ]
+      }
+    ]
+  }
+}

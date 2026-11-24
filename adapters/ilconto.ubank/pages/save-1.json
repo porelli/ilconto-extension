@@ -1,0 +1,5 @@
+{
+  "transactions": [
+    { "id": "tx-v-0201", "posted": "2026-10-31T00:00:00+11:00", "completed": "2026-10-31T00:00:01+11:00", "value": { "amount": "81.17", "currency": "AUD" }, "type": "Interest", "debitOrCredit": "CR", "shortDescription": "Interest" }
+  ]
+}

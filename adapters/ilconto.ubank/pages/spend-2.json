@@ -1,0 +1,9 @@
+{
+  "transactions": [
+    { "id": "tx-s-0103", "posted": "2026-11-02T00:00:00+11:00", "completed": "2026-11-02T00:00:01+11:00", "value": { "amount": "-212.10", "currency": "AUD" }, "type": "DirectDebit", "debitOrCredit": "DR", "shortDescription": "Synthetic Energy" },
+    { "id": "tx-s-0102", "posted": "2026-10-20T00:00:00+11:00", "completed": "2026-10-20T00:00:01+11:00", "value": { "amount": "-48.00", "currency": "AUD" }, "type": "CardPurchase", "debitOrCredit": "DR", "shortDescription": "Synthetic Books" },
+    { "id": "tx-s-0101", "posted": "2026-10-03T00:00:00+10:00", "completed": "2026-10-03T00:00:01+10:00", "value": { "amount": "", "currency": "AUD" }, "type": "Fee", "debitOrCredit": "DR", "shortDescription": "Synthetic row without an amount" },
+    { "id": "tx-s-0100", "posted": "2026-09-30T00:00:00+10:00", "completed": "2026-09-30T00:00:01+10:00", "value": { "amount": "10.00", "currency": "AUD" }, "type": "Interest", "debitOrCredit": "CR", "shortDescription": "Before the run's start" }
+  ],
+  "nextPageId": ""
+}
