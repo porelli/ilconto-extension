@@ -125,7 +125,7 @@ a change made from the other at once, from the pause's and the notice's storage 
 | `tests/*.test.mjs` | `node:test` suites, one per adapter plus the panel helpers, the background, the bridge, the identity and the builds. Synthetic fixtures only. |
 | `tests/helpers/load-bank.mjs` | Loads content scripts into a `vm` context with browser stubs and serves `BE.pageFetch` from a fixture function. |
 | `runner/background.js`, `runner/runs.js` | The runner's side of the background: one run at a time in its own tab, its guard, settings, capture, agent, realm and teardown, its notice; `adapter-run`, the adapters page's and the popup's messages; the badge. |
-| `runner/guard.js`, `runner/capture.js` | The network guard (DNR session rules for the run's tab and the institution's workers and popups; Firefox's webRequest body and header checks; what it blocked, for the notice) and header capture for `capture_header`. |
+| `runner/guard.js`, `runner/capture.js` | The network guard (DNR session rules for the run's tab and the institution's workers and popups, a write's `{name}` placeholder as one path segment; Firefox's webRequest body and header checks, a write narrowed to named calls held to them; what it blocked, for the notice) and header capture for `capture_header`, kept per path where it names paths (ADR-1009). |
 | `runner/privacy.js` | WebRTC and the browser's preconnects off during a run, given back after. |
 | `runner/activity.js`, `runner/activity-ui.js` | A run's domains (ADR-1002, decision 14): contacted, not contacted and blocked, counted by host (read or write, counts, first and last time only), what each domain is, kept per adapter's last run and shown live in the popup and the adapters page; the Network section under the export page's and the side panel's log (decision 17), with "Who owns it?". |
 | `runner/rdap.js` | Who registered a domain (ADR-1002, decision 17): asked only on the person's click, from the background, over RDAP at the registry IANA's bootstrap names; its own allowlist, GET without cookies, 10 s, 64 KiB, answers kept a day. |
@@ -161,8 +161,8 @@ a change made from the other at once, from the pause's and the notice's storage 
   `BankExtract`'s client interface: each becomes an adapter package with a manifest of hosts
   and capabilities (design, the adapter package; ADR-1003). `ADAPTER_HOSTS` in `common.js` is the
   interim list of those hosts. A ported site's content script stays until its adapter
-  is checked on the live site (the panel uses it, and it still reads statement PDFs); CTFS isn't ported
-  (ADR-1003: the read-only rules refuse its profile call).
+  is checked on the live site (the panel uses it, and it still reads statement PDFs); every site
+  is ported, CTFS in the extension only (ADR-1003: Il Conto's read-only rules refuse its profile call).
 - **Header capture** in `background.js` (per bank today) becomes the `capture-header`
   capability, for named headers to named hosts.
 - **Page scripts** (`*-page.js`, `ws-page-auth.js`) become the `page-script` capability.

@@ -101,9 +101,9 @@ id `ilconto.<name>`), `adapter.js`, `harness.json` (the page a run starts on, wh
 stream's harness and suites (`tests/adapters-<stream>.test.mjs`, `tests/adapter-<name>.test.mjs`)
 run it on its pages with Il Conto's runtime and compare `expected.json`, and its browser suite
 (`tests/browser/bundled-<stream>.e2e.mjs`, `stores.e2e.mjs`) runs the same in both browsers, the
-pages served at the adapter's own hosts by the tests' proxy. Morgan Stanley at Work and
-Fidelity NetBenefits wait for a change to Il Conto's adapter manifest and a new pin (ADR-1003,
-"Not done here"). The existing content scripts keep the panel's CSV export until each ported
+pages served at the adapter's own hosts by the tests' proxy. Every site is ported (ADR-1003,
+"The ports finished"); CTFS runs in the extension only until Il Conto's read-only rules take
+its profile call. The existing content scripts keep the panel's CSV export until each ported
 adapter is checked on its live site.
 
 ## Export all and Export to Il Conto

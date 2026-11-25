@@ -1,10 +1,10 @@
 # ADR-1003: The extension's adapters, ported
 
 - Status: Proposed
-- Date: 2026-11-24
+- Date: 2026-11-24; amended 2026-11-25 (the pin moved to Il Conto's ADR-1009, "The ports finished" below)
 - Builds on ADR-1002 (the runner in the extension) and Il Conto's ADR-0987 (the adapter package, manifest and runtime); stream X-3 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md` (three streams: X-3a, X-3b, X-3c; calls 7, 13 and 14), design Decisions 1, 2 and 7
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
-- One record, one part per stream, each as the stream decided it: X-3a (Tangerine, TD EasyWeb, TD WebBroker, BMO; CTFS not ported), X-3b (ubank, ING Australia, CommBank, Vanguard Australia, AustralianSuper, Canada Life), X-3c (Wealthsimple; Morgan Stanley at Work and Fidelity NetBenefits wait, so X-3c and call 7 stay open)
+- One record, one part per stream, each as the stream decided it: X-3a (Tangerine, TD EasyWeb, TD WebBroker, BMO, and since 2026-11-25 CTFS, in the extension only), X-3b (ubank, ING Australia, CommBank, Vanguard Australia, AustralianSuper, Canada Life), X-3c (Wealthsimple, and since 2026-11-25 Morgan Stanley at Work and Fidelity NetBenefits). The parts below are kept as each stream wrote them; "The ports finished" says what the new pin closed and what is still open
 
 
 ## One layout, a harness per stream (the streams merged, 2026-11-24)
@@ -30,6 +30,81 @@ layout and wrote its own harness. When they were merged into the extension's `ma
   adapters' tests, not the adapters.
 - **One wait for a captured header**: X-3b's (decision 8 of its part); X-5 had added its own
   3 s poll for the same race (ADR-1005), folded into X-3b's.
+
+## The ports finished: the pin moves to ADR-1009 (2026-11-25)
+
+Il Conto widened the manifest for the open items below (its ADR-1009: write
+placeholders, writes narrowed to named calls, per-path captured headers, files
+saved from bytes, host purposes), on its branch `feat/adapter-manifest-2`.
+**That branch was not merged into Il Conto's `main` when this was built**, so
+the pin is its last commit, `40317c865` (`scripts/pin-ilconto.mjs --rev
+40317c865`); it moves to `main`'s merge of it once there is one (the files are
+the same, only `PIN.json`'s commit changes). The pin also takes `main`'s
+changes since `eq/a-3`: D-1's receipts schema, the recipe engine's, and the
+engine's Example Bank pages, moved to `crates/plugin-sdk/examples/example-site/engine`
+(the fixtures list follows; the conformance cases serve them from there).
+
+### The runner
+
+- **Placeholders**: a write's `{name}` segment is one segment of `A-Z a-z 0-9
+  . _ ~ -` (never `.` or `..`) in the guard's DNR rule, a regex (the runtime's
+  `findWrite` holds the length to 128; Chrome refuses a regex compiling past
+  2 KB, so the DNR one is unbounded and ends at the query, with no port).
+- **Named calls**: Firefox holds a narrowed write to its Aura actions or server
+  actions once a request's headers are known (`onBeforeSendHeaders`, the body
+  kept from `onBeforeRequest`); a call it doesn't name is a blocked write, and
+  fails the run. **Chrome sees neither bodies nor headers**: there the page's
+  own requests to a narrowed write are held to its URL only (the adapter's own,
+  through `ctx.fetch`, to its calls). The Details page says so for a narrowed
+  write; `tests/browser/bundled-x3b.e2e.mjs` checks both browsers.
+- **Captured headers per path**: kept per host and the longest declared
+  prefix; a capture names one of the prefixes (`runner/capture.js`, `runs.js`).
+- **Files from bytes**: a file is a download's only when its bytes are those of
+  a download the run answered; any other is held to `download_bytes` (type,
+  size), whatever it says it is (`runs.js`).
+- **Host purposes** (decision 14's `purposeOf`): a host's own purpose is what
+  Details and the run's domains say it is for, before a third party's; an
+  institution's own host shows both (`Example Bank's own site: Your
+  accounts`). Every other use takes the host's pattern. Bundled adapters
+  changed here give their hosts a purpose.
+- Updates: a capture path, a media type or a larger size for files from bytes,
+  or a write naming other calls (or none), waits for approval again in the
+  catalogue (`runner/catalogue.js`); the approval texts name the calls.
+
+### What each open item became
+
+| Item (where it was open) | Now |
+|---|---|
+| TD EasyWeb's bank-account history (X-3a) | **Ported**: `POST /ms/uainq/v1/accounts/{account}/transactions`, the app's 60-day windows back to the last import or TD's online horizon. An account whose online history stops before the last import is complete when its eStatements were saved, failed (with what to do) when EasyWeb didn't open them. |
+| TD's eStatements in JSON (X-3a) | **Ported**: saved from their bytes (`download_bytes`, PDF, 16 MiB), a `statements` output each with its period (read from the document's name), those since the last import; the eDelivery API's year-by-year order kept. |
+| CTFS (X-3a) | **Ported, in the extension only** (`ilconto.ctfs`, X-3a's stream): the profile's cards (last four digits as ids), each card's posted, pending and statemented transactions back to the last import, its statements saved from bytes, the app's `csrftoken` captured from its own requests. Its profile call, `POST /bank/v1/profile/retrieveProfile`, is still refused by Il Conto's read-only rules for its word `profile` (ADR-1009 leaves it open): the X-3a suite lists it as the one refusal allowed, so the bundled adapter runs here, never in Il Conto's catalogue or browsers, until Il Conto decides (a rule reading `retrieve<Word>` as a read, or a reviewed exception). Its statement dates are its billing dates (the content script probed the 14th of each month): the live check confirms they are the same. |
+| Statement rows from PDFs (X-3a, X-3b's CommBank) | **Still open**: an adapter has no PDF reader; TD's, CTFS's and BMO's statements go to Il Conto as files. CommBank's statement PDFs are server actions answering base64 inside RSC text, which `ctx.saveFile` could now save, but its pre-2021 statements aren't ported here (no synthetic flow of them was modelled). |
+| An RPC endpoint opens every action (X-3b, Known limits) | **Narrowed**: Canada Life's Aura write names its three Apex methods (`apex://MclawGrsaActivityPlansController/ACTION$...`) and the app's own route check, `serviceComponent://ui.comm.runtime.components.aura.components.siteforce.qb.QuarterbackController/ACTION$validateRoute`, which the app sends every few seconds while a run waits (its descriptor as the app's request names it; unverified on the live site: in Firefox any other action the app sends during a run is blocked and fails the run, so the live check lists what it sends). CommBank's server action write names its export's id: the id in the bundled manifest is **the synthetic pages' id**, so the user's live check puts NetBank's current one in (an adapter update), and every NetBank release that changes it needs one again (the adapter ends `site_changed` saying so, never sending another id). Chrome holds both to their URL only (above). |
+| Morgan Stanley's three tokens (X-3c) | **Ported** (`ilconto.morgan-stanley`): `authorization`, `employeeid` and `rsafootprint` captured apart under `/graphql`, `/sw-ptpapi/` and `/rest/participant/`, each API called with its own. The activity names no account: it is the first account's, and any other is reported failed, never given the same rows twice. The account's cash isn't read (nor was it before): its balance is 0.00 with its shares as the position. |
+| Fidelity's writes per person (X-3c) | **Ported** (`ilconto.fidelity`): `.../relationships/clients/{client}/grant-summary` and `/plans`. The client id is read from the page as the content script read it, by page code (`page_script`, flagged "needs trust"); the account number is never output (its last four characters and a checksum). History is read from the first grant's year (2015 at the earliest), not always from 2015. |
+| The tax refund (X-3c) | **Ported**: the pinned schema has `tax_refund`; an adjustment with no dividend to match is a `tax_refund` line (activity `cash_tax_refund`), a negative one a cash withdrawal. |
+| Call 7 (X-3c decision 5) | **Confirmed for the files' headers and tranches**: both adapters' Save files investment file has Q-3's header and every vest its tranche, at the units' fair market value, each tranche a row of the grants file with Q-4's header (`tests/adapters-x3c.test.mjs`). Save files now writes a vest's tranche into `tranche_id` (it left it empty). **Open**: Save files writes cash rows (taxes, wires) to the bank file and the core balance to no row (ADR-1005), where Q-3's fixture holds them in the investment file and the balance on the last cash row; Export to Il Conto sends them as records and a balance, so only the files differ: the plan owner's call. |
+| Contributions (X-3b) | **Still open**: the record's `contribution` field is in the pinned schema now; Canada Life's and AustralianSuper's kinds are unchanged until the plan owner says which kind counts toward which cap. |
+| The institutions' third-party domains | **Not added**: the user hasn't decided (ADR-1009). |
+
+The rows of the two equity adapters follow decision 6 of X-3c, not the content
+scripts: a vest is a `transfer_in` of the gross units with its price the fair
+market value and its amount their value (what the units cost; a transfer in
+moves no cash), its tranche on the line; a sell to cover a `sell`; tax a cash
+withdrawal (`(CA federal)` or `(local)` for Fidelity); Fidelity's money-market
+dividends `dividend` of the fund with the US tax as withholding, reinvestments
+`buy` at 1.00, the sweep switch a `sell` and a `buy` at 1.00; the core balance
+is the balance's amount with every position. Fidelity's canonical ids are the
+content script's, so what its files imported is found again.
+
+### Consequences
+
+- X-3a, X-3b and X-3c are done but for what the table leaves open; none of the
+  new or changed adapters was run against its live site (no real page may be
+  used here): the user checks each once, with their own session, and CommBank's
+  server action id and CTFS's statement dates come from that check.
+- The content scripts stay until X-5's switch, as before.
+- The pin moves to Il Conto's `main` once `feat/adapter-manifest-2` is merged.
 
 ## X-3a: Tangerine, TD EasyWeb, TD WebBroker, BMO
 
@@ -129,6 +204,8 @@ first.
 
 ### What X-3a couldn't port, and what would unblock it
 
+(As of `eq/a-3`; closed but for CTFS's profile and statement rows by "The ports finished" above.)
+
 These are limits of the package format and its rules as pinned (`eq/a-3` at `5a54ff58c`),
 which live in Il Conto (A-2's `crates/adapter-manifest` and `adapters/runtime`); this
 stream doesn't change them. Each is the user's or Il Conto's to decide.
@@ -162,7 +239,7 @@ stream doesn't change them. Each is the user's or Il Conto's to decide.
   10).
 - A TD EasyWeb run with bank accounts ends `partial` until the format can declare its
   history call.
-- **X-3a is not done** until Il Conto decides the limits above (a rule change or a
+- (Closed, but for CTFS's `retrieveProfile`, by "The ports finished" above.) **X-3a is not done** until Il Conto decides the limits above (a rule change or a
   reviewed exception for CTFS's `retrieveProfile`, a write naming one path segment for
   TD EasyWeb's history, and saving a file from bytes for TD's and CTFS's statements):
   CTFS, TD EasyWeb's bank-account history and TD's and CTFS's statements wait for it.
@@ -304,7 +381,7 @@ blocking anything outside its manifest.
 
 ### Known limits
 
-- **An RPC endpoint declared as a write opens every action it carries.** The guard matches a
+- (Narrowed by "The ports finished" above; Chrome still holds the page's own requests to the URL only.) **An RPC endpoint declared as a write opens every action it carries.** The guard matches a
   write by method and URL (`runner/guard.js` `writeConditions`; Firefox's body check, the
   runtime's `checkRequest`, only refuses GraphQL mutations and method overrides), and Chrome
   sees no bodies or headers at all. Two of these adapters declare such endpoints:
@@ -347,7 +424,7 @@ blocking anything outside its manifest.
 
 ## X-3c: Wealthsimple (Morgan Stanley at Work and Fidelity NetBenefits to come)
 
-- **X-3c is not done.** Its first part (this branch) ports Wealthsimple only. Morgan Stanley,
+- (Its second part, Morgan Stanley and Fidelity, is "The ports finished" above.) **X-3c is not done.** Its first part (this branch) ports Wealthsimple only. Morgan Stanley,
   Fidelity, the grants output, the equity rows and call 7's confirmation wait for the Il Conto
   change and the new pin described under "Not done here". Until they land, the stream stays
   open, and so does Q-3's merge gate (call 7)

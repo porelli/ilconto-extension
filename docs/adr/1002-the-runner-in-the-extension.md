@@ -272,10 +272,10 @@ already selected the adapter" (decision 17).
    counts; the rows wrap at the popup's 340px and at 200% zoom; plain English, as the rest of
    the extension. **What each domain is**, in this order: under one of the adapter's
    institutions' registrable domains, "<Institution>'s own site"; under a declared third
-   party's domain, the purpose the manifest gives it (the pinned schema, `eq/a-3`, has a
-   `purpose` per **third party**, `third_parties[].domain`, and **no per-host purpose**:
-   `purposeOf` is the hook, and once Il Conto adds the optional per-host `purpose` in its
-   manifest follow-up stream and the pin moves, it goes there first); one of the manifest's
+   party's domain, the purpose the manifest gives it (`purposeOf`: since the pin moved to
+   Il Conto's ADR-1009, 2026-11-25, a host may be `{host, purpose}`, and the host's own
+   purpose comes first, then a declared third party's; an institution's own host shows its
+   purpose too, "<Institution>'s own site: <purpose>"); one of the manifest's
    hosts otherwise, "One of <Adapter>'s domains"; any other domain "Not one of this adapter's
    domains; not in a known list". **No list of domains' owners and kinds is bundled**: every
    maintained one checked (2026-11-25) is non-commercial, which AGPL-3.0-or-later distribution
@@ -317,8 +317,8 @@ already selected the adapter" (decision 17).
    object), kept as text since Chrome's storage reorders an object's keys; for one from the
    catalogue, the pack's SHA-256 in the signed index and its adapter.js's, which the page
    compares with the installed code's. **The domains it may reach** (`hosts`), each with the
-   reason the manifest gives (the institution's own site; a declared third party's purpose;
-   the per-host `purpose` goes to `purposeOf` once the pin moves, as in 14), `*.` hosts said as
+   reason the manifest gives (the institution's own site, with the host's purpose; the host's
+   own purpose, else a declared third party's: `purposeOf`, as in 14), `*.` hosts said as
    any host under the domain, and the institutions' own domains; **its writes** (method and URL,
    GraphQL queries only, operation names if a manifest declares them, a token refresh) and one
    line that everything else that writes is blocked; **its capabilities**, each in a plain
