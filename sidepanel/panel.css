@@ -289,6 +289,23 @@ button:disabled { cursor: not-allowed; }
 .be-activity-count, .be-activity-what { font-size: 12px; }
 .be-activity-what { color: var(--muted); }
 .be-activity-none { margin: 0; font-size: 12px; }
+.be-activity-certificate { font-size: 12px; }
+
+/* Network (the export page's and the side panel's, under their log): who owns each domain, on a click */
+.be-network-details { margin: 0 0 6px; font-size: 12px; }
+.be-network-adapter { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border); }
+.be-network-adapter:first-of-type { border-top: 0; padding-top: 0; }
+.be-network-adapter-title { margin: 0 0 4px; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+.be-activity-adapter { color: var(--accent-ink); overflow-wrap: anywhere; }
+.be-owner { margin-top: 2px; }
+.be-owner .be-owner-button, .be-owner .be-owner-no { min-height: 24px; min-width: 24px; padding: 3px 6px; font-size: 12px; text-align: left; }
+.be-owner .be-owner-yes { width: auto; max-width: 100%; margin: 4px 8px 0 0; padding: 6px 10px; overflow-wrap: anywhere; white-space: normal; }
+.be-owner-said:empty { display: none; }
+.be-owner-said p, .be-owner-lines { margin: 4px 0 0; font-size: 12px; }
+.be-owner-lines { padding-left: 16px; }
+.be-owner-raw { display: inline-block; margin-top: 4px; font-size: 12px; color: var(--accent-ink); overflow-wrap: anywhere; }
+.be-owner-failed { color: var(--error); }
+.be-owner button:focus-visible, .be-owner a:focus-visible, .be-activity-adapter:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ---------- Log ---------- */
 

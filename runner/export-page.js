@@ -9,7 +9,9 @@
 // the site signed the person out, and "Save files". The files are saved from
 // this page (the background has no downloads of its own), each asked for in
 // parts. While an export is followed, only a source whose line changed is
-// drawn again, so a button the person is on keeps its focus.
+// drawn again, so a button the person is on keeps its focus. Under the log,
+// the Network section (runner/activity-ui.js, ADR-1002 decision 16): the
+// domains of the export's runs, live, one part per adapter when several ran.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -19,6 +21,9 @@
 
   /** How often the page asks how the export goes. */
   const FOLLOW_MS = 700;
+  /** What the Network section says before any export, and before the export's first run. */
+  const NO_EXPORT = "The domains of an export's runs show here once it starts.";
+  const NOT_RUN = 'Nothing has run yet in this export.';
 
   /** When a source last reached each destination, said plainly. */
   function lastText(last) {
@@ -36,7 +41,8 @@
 
   /**
    * The page over `doc`, talking to the background through `api`; `env` is
-   * { setTimeout, Blob, createObjectURL, revokeObjectURL, baseUrl, originPattern }.
+   * { setTimeout, Blob, createObjectURL, revokeObjectURL, baseUrl, originPattern,
+   * network (runner/activity-ui.js's Network section, or none), runsOf }.
    */
   function createPage(doc, api, env) {
     const $ = (id) => doc.getElementById(id);
@@ -223,6 +229,14 @@
       });
     }
 
+    /** The Network section: the runs of the export's adapters, from its start. */
+    function showNetwork(state) {
+      if (!env.network) return;
+      const ids = state.results.map((r) => r.key.slice(r.key.indexOf(':') + 1));
+      const empty = state.results.length === 0 ? NO_EXPORT : NOT_RUN;
+      env.network.select((kept) => env.runsOf(kept, ids, state.started_at), empty);
+    }
+
     async function renderState(state) {
       const done = state.results.filter((r) => !['waiting', 'running'].includes(r.status)).length;
       $('be-ex-state').textContent = state.running
@@ -230,6 +244,7 @@
         : state.results.length === 0 ? '' : `Done: ${state.results.length} source${state.results.length === 1 ? '' : 's'}.`;
       $('be-export-all').disabled = state.running;
       renderResults(state.results);
+      showNetwork(state);
       // Files saved as each source ends, when the person chose them; once (the background remembers).
       if (state.destinations && state.destinations.files) {
         for (const r of state.results) {
@@ -308,6 +323,8 @@
 
   function start(root) {
     const api = root.browser || root.chrome;
+    const network = root.IlContoActivityUi.createNetworkUi(root.document, root.document.getElementById('be-network-host'), api, { prefix: 'be-network', empty: NO_EXPORT });
+    network.refresh().catch(() => null);
     const page = createPage(root.document, api, {
       setTimeout: (fn, ms) => root.setTimeout(fn, ms),
       Blob: root.Blob,
@@ -315,10 +332,12 @@
       revokeObjectURL: (url) => root.setTimeout(() => root.URL.revokeObjectURL(url), 10_000),
       baseUrl: root.IlContoServer.baseUrl,
       originPattern: root.IlContoServer.originPattern,
+      network,
+      runsOf: root.IlContoActivityUi.runsOf,
     });
     root.IlContoExportPage = page;
     return page.show();
   }
 
-  return { FOLLOW_MS, lastText, bytesOf, createPage, start };
+  return { FOLLOW_MS, NO_EXPORT, NOT_RUN, lastText, bytesOf, createPage, start };
 });

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A run's domains in both browsers (ADR-1002, decision 14; the user's
 // request of 2026-11-25): live while the run goes on, then kept as the
-// adapter's last run, in the toolbar popup, the side panel and the adapters
-// page. The synthetic bank is contacted; two of the adapter's declared
+// adapter's last run, in the toolbar popup, the side panel (its Network
+// section, tests/browser/network.e2e.mjs) and the adapters page. The synthetic bank is contacted; two of the adapter's declared
 // hosts are not; a synthetic tracker the extension may reach, a host it
 // may not (*.test) and a write to the bank are blocked, the write said as
 // such. Each domain says what it is; nothing but hosts, kinds of method,
@@ -82,7 +82,9 @@ for (const name of BROWSERS) {
         assert.equal(blocked['tracker.example'].reads, 2, 'counted per request, the extension seeing its method');
         assert.equal(blocked['unlisted.test'].unknown >= 1, true, "a host the extension may not reach: from the page's timing, method not seen");
         assert.equal(blocked['bank.example'].writes, 1, 'the blocked write');
-        for (const e of run.contacted) assert.deepEqual(Object.keys(e).sort(), ['first', 'host', 'last', 'reads', 'writes']);
+        // Firefox adds what each contacted host's certificate is issued to (decision 16).
+        for (const e of run.contacted) assert.deepEqual(Object.keys(e).sort(), ['first', 'host', 'last', 'reads', 'writes', ...(name === 'firefox' ? ['certificate'] : [])].sort());
+        if (name === 'firefox') assert.equal(contacted['bank.example'].certificate, 'Il Conto Test Sites');
         for (const e of run.blocked) assert.deepEqual(Object.keys(e).sort(), ['first', 'host', 'last', 'reads', 'unknown', 'writes']);
         assert.doesNotMatch(JSON.stringify(record), /SYNTHETIC|collect|transfers|pixel|amount/, 'no path, query or body');
 
@@ -129,11 +131,13 @@ for (const name of BROWSERS) {
         assert.deepEqual([zoomed.section, zoomed.wide], [true, 0]);
         assert.ok(zoomed.width <= zoomed.client, `no sideways scroll at 200%: ${zoomed.width} in ${zoomed.client}`);
 
-        // The side panel shows the same.
+        // The side panel shows the same under its log (its Network section), for the bank's tab.
         panel = await world.browser.page('sidepanel/panel.html');
-        for (let i = 0; i < 50 && (await text(panel, 'be-activity-title')) === null; i += 1) await wait(100);
-        assert.equal(await text(panel, 'be-activity-title'), 'Domains during the last run');
-        assert.equal(await text(panel, 'be-activity-not-contacted-title'), 'Not contacted (2)');
+        const again = await world.browser.open(URL_);
+        for (let i = 0; i < 50 && !/^Test Domains, /.test((await text(panel, 'be-network-summary')) || ''); i += 1) await wait(100);
+        assert.match(await text(panel, 'be-network-summary'), /^Test Domains, \d\d:\d\d:\d\d to /);
+        assert.equal(await text(panel, 'be-network-not-contacted-title'), 'Not contacted (2)');
+        await world.browser.closeTab(again);
         await world.browser.closeTab(panel);
         panel = undefined;
 

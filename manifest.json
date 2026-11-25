@@ -76,6 +76,7 @@
       "runner/formats.js",
       "runner/ilconto.js",
       "runner/export-all.js",
+      "runner/rdap.js",
       "runner/background.js",
       "background/background.js"
     ]

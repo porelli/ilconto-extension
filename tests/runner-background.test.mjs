@@ -138,6 +138,7 @@ function rootFor(firefox, over = {}) {
     IlContoFormats: load('runner/formats.js'),
     IlContoServer: load('runner/ilconto.js'),
     IlContoExport: load('runner/export-all.js'),
+    IlContoRdap: load('runner/rdap.js'),
     setTimeout,
     clearTimeout,
     setInterval,
@@ -810,4 +811,29 @@ test("every runner script is loaded by a test, so the coverage gate holds it (no
   for (const file of fs.readdirSync(path.join(ROOT, 'runner')).filter((f) => f.endsWith('.js'))) {
     assert.ok(tests.includes(`runner/${file}`) || tests.includes(`'${file.replace(/\.js$/, '')}'`), file);
   }
+});
+
+test("who owns a domain, from the extension's pages only: the background's lookup (runner/rdap.js), the domain alone sent", async () => {
+  const { root, api } = rootFor(false);
+  const own = root.fetch;
+  const fetched = [];
+  root.fetch = async (url, init) => {
+    if (!String(url).startsWith('https://')) return own(url, init);
+    fetched.push([url, init.method, init.credentials, init.referrerPolicy]);
+    const body = url.endsWith('dns.json') ? { services: [[['example'], ['https://rdap.registry.example/rdap/']]] } : { objectClassName: 'domain', ldhName: 'BANK.EXAMPLE' };
+    return new Response(JSON.stringify(body), { status: 200 });
+  };
+  background.install(root);
+  const ask = (message) => new Promise((resolve) => api.runtime.onMessage.fire(message, { id: 'ext', url: api.runtime.getURL('runner/export.html') }, resolve));
+  const first = plain(await ask({ action: 'rdap-lookup', host: 'www.bank.example', hint: 'bank.example' }));
+  assert.deepEqual(first, { ok: true, value: { status: 'ask', server: 'rdap.registry.example', domain: 'bank.example' } });
+  const done = plain(await ask({ action: 'rdap-lookup', host: 'www.bank.example', hint: 'bank.example', consent: true }));
+  assert.equal(done.value.result.domain, 'bank.example');
+  assert.deepEqual(fetched, [
+    [root.IlContoRdap.BOOTSTRAP, 'GET', 'omit', 'no-referrer'],
+    ['https://rdap.registry.example/rdap/domain/bank.example', 'GET', 'omit', 'no-referrer'],
+  ]);
+  // A hint that isn't text is no hint; a name that isn't a domain is refused.
+  assert.equal(plain(await ask({ action: 'rdap-lookup', host: 'x.y.bank.example', hint: 7 })).value.result.domain, 'bank.example');
+  assert.equal(plain(await ask({ action: 'rdap-lookup', host: 'localhost' })).error.code, 'no_domain');
 });

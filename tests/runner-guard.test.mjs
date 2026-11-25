@@ -358,3 +358,66 @@ test('a background that stopped mid-run clears what it had set, and nothing else
   assert.equal(network.webRTCIPHandlingPolicy.value, 'default');
   assert.equal(network.networkPredictionEnabled.value, false);
 });
+
+test("Firefox: what each contacted https host's certificate is issued to, once a host, from the response the browser has (no request of its own)", async () => {
+  const asked = [];
+  const infos = {
+    r1: { state: 'secure', certificates: [{ subject: 'CN=www.bank.example,O=Example Bank plc,L=London,C=GB' }] },
+    r3: { state: 'secure', certificates: [{ subject: 'CN=cdn.example' }] },
+  };
+  const api = {
+    declarativeNetRequest: dnr(),
+    webRequest: {
+      ...webRequest(),
+      onResponseStarted: event(),
+      onBeforeRedirect: event(),
+      onHeadersReceived: event(),
+      getSecurityInfo: async (requestId, options) => {
+        asked.push([requestId, options]);
+        if (requestId === 'r4') throw new Error('gone');
+        return infos[requestId];
+      },
+    },
+  };
+  const seen = [];
+  const record = { contacted: () => {}, blocked: () => {}, certificate: (...a) => seen.push(a) };
+  const g = await guard.install({ api, runtime, firefox: true, extension: 'e', first: 0, sleep: async () => {}, record }, MANIFEST, [1]);
+  await g.addTab(3);
+  const [listener] = api.webRequest.onHeadersReceived.listeners;
+  assert.deepEqual(await listener({ requestId: 'r1', url: 'https://bank.example/a', tabId: 3 }), {});
+  // Once a host; never the person's tab, the cache, or http.
+  assert.equal(listener({ requestId: 'r2', url: 'https://bank.example/b', tabId: 3 }), undefined);
+  assert.equal(listener({ requestId: 'p', url: 'https://other.example/', tabId: 1 }), undefined);
+  assert.equal(listener({ requestId: 'c', url: 'https://cached.example/', tabId: 3, fromCache: true }), undefined);
+  assert.equal(listener({ requestId: 'h', url: 'http://plain.example/', tabId: 3 }), undefined);
+  // A certificate naming no organisation (a DV one), and security info that failed: nothing said.
+  assert.deepEqual(await listener({ requestId: 'r3', url: 'https://a.cdn.example/', tabId: 3 }), {});
+  assert.deepEqual(await listener({ requestId: 'r4', url: 'https://auth.idp.example/', tabId: 3 }), {});
+  assert.deepEqual(seen, [['bank.example', 'Example Bank plc']]);
+  assert.deepEqual(asked.map((a) => a[0]), ['r1', 'r3', 'r4']);
+  await g.remove();
+  assert.equal(api.webRequest.onHeadersReceived.listeners.length, 0);
+  // Chrome has no getSecurityInfo: nothing listens.
+  const chrome = { declarativeNetRequest: dnr(), webRequest: { ...webRequest(), onResponseStarted: event(), onBeforeRedirect: event(), onHeadersReceived: event() } };
+  await guard.install({ api: chrome, runtime, firefox: false, extension: 'e', first: 0, sleep: async () => {}, record }, MANIFEST, []);
+  assert.equal(chrome.webRequest.onHeadersReceived.listeners.length, 0);
+});
+
+test("a certificate's organisation: from its subject (quoted, escaped), for a connection the browser trusts only", () => {
+  assert.equal(guard.subjectOrganisation('CN=www.bank.example,O=Example Bank plc,C=GB'), 'Example Bank plc');
+  assert.equal(guard.subjectOrganisation('CN=x, O="Bank, Trust & Co.", C=US'), 'Bank, Trust & Co.');
+  assert.equal(guard.subjectOrganisation('CN=x,O=Bank\\, Inc.+OU=IT'), 'Bank, Inc.');
+  assert.equal(guard.subjectOrganisation('cn=x,o = Lower Bank'), 'Lower Bank');
+  assert.equal(guard.subjectOrganisation('CN=x,OU=Unit'), null);
+  assert.equal(guard.subjectOrganisation('CN=x,O='), null);
+  assert.equal(guard.subjectOrganisation('CN=x\\'), null);
+  assert.equal(guard.subjectOrganisation(undefined), null);
+  const info = (state, subject = 'CN=x,O=Example Bank plc') => ({ state, certificates: [{ subject }] });
+  assert.equal(guard.certificateOrganisation(info('secure')), 'Example Bank plc');
+  assert.equal(guard.certificateOrganisation(info('weak')), 'Example Bank plc');
+  assert.equal(guard.certificateOrganisation(info('insecure')), null, 'a certificate the browser was told to accept says nothing');
+  assert.equal(guard.certificateOrganisation(info('broken')), null);
+  assert.equal(guard.certificateOrganisation({ state: 'secure', certificates: [] }), null);
+  assert.equal(guard.certificateOrganisation({ state: 'secure' }), null);
+  assert.equal(guard.certificateOrganisation(null), null);
+});

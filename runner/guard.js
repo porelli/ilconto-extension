@@ -33,7 +33,9 @@
 // the query or the body, from webRequest (for the hosts the extension may
 // see) and from the agent in the tab (runner/agent.js). And, for the run's
 // domains (runner/activity.js), the hosts its requests reached, with their
-// methods and times only.
+// methods and times only, and in Firefox the organisation each one's TLS
+// certificate names (webRequest.getSecurityInfo, from the response the
+// browser already has: no request of its own; Chrome has no such API).
 //
 // A session rule outlives a crashed background, so the runner clears the
 // guard's rule ids when it starts.
@@ -233,6 +235,43 @@
   }
 
   /**
+   * The organisation (`O=`) a certificate's subject names (Firefox's
+   * RFC 4514 form, `CN=www.bank.example,O=Example Bank plc,C=GB`; a value
+   * may be quoted or escape its commas), or null.
+   */
+  function subjectOrganisation(subject) {
+    if (typeof subject !== 'string') return null;
+    const parts = [];
+    let part = '';
+    let quoted = false;
+    for (let i = 0; i < subject.length; i += 1) {
+      const c = subject[i];
+      if (c === '\\' && i + 1 < subject.length) {
+        part += subject[i + 1];
+        i += 1;
+      } else if (c === '"') quoted = !quoted;
+      else if ((c === ',' || c === '+') && !quoted) {
+        parts.push(part);
+        part = '';
+      } else part += c;
+    }
+    parts.push(part);
+    const found = parts.map((p) => p.trim()).find((p) => /^O\s*=/i.test(p));
+    const value = found === undefined ? '' : found.replace(/^O\s*=\s*/i, '').trim();
+    return value === '' ? null : value;
+  }
+
+  /**
+   * What Firefox's security info of a response says the server's
+   * certificate is issued to (its organisation), for a connection it
+   * trusts ('secure', or 'weak'), else null.
+   */
+  function certificateOrganisation(info) {
+    if (!info || !['secure', 'weak'].includes(info.state) || !Array.isArray(info.certificates) || info.certificates.length === 0) return null;
+    return subjectOrganisation(info.certificates[0].subject);
+  }
+
+  /**
    * Whether a blocked request was a write: anything but a read to a
    * declared host, or a read carrying a method override or a mutation.
    */
@@ -322,6 +361,23 @@
       api.webRequest.onBeforeRequest.addListener(onRequest, { urls: ['<all_urls>'] }, ['blocking', 'requestBody']);
       api.webRequest.onBeforeSendHeaders.addListener(onHeaders, { urls: ['<all_urls>'] }, ['blocking', 'requestHeaders']);
       listeners.push([api.webRequest.onBeforeRequest, onRequest], [api.webRequest.onBeforeSendHeaders, onHeaders]);
+      if (record && api.webRequest.getSecurityInfo) {
+        // The certificate of each https host the run reached, once a host:
+        // getSecurityInfo answers only in a blocking onHeadersReceived.
+        const asked = new Set();
+        const onSecurity = (details) => {
+          const url = new URL(details.url);
+          if (url.protocol !== 'https:' || details.fromCache || !covered(details) || asked.has(url.hostname)) return undefined;
+          asked.add(url.hostname);
+          return api.webRequest.getSecurityInfo(details.requestId, {}).then((info) => {
+            const organisation = certificateOrganisation(info);
+            if (organisation !== null) record.certificate(url.hostname, organisation);
+            return {};
+          }, () => ({}));
+        };
+        api.webRequest.onHeadersReceived.addListener(onSecurity, { urls: ['<all_urls>'] }, ['blocking']);
+        listeners.push([api.webRequest.onHeadersReceived, onSecurity]);
+      }
     }
     return {
       async addTab(tabId) {
@@ -351,6 +407,6 @@
   return {
     FIRST_ID, RUN_IDS, READS, RESOURCE_TYPES, BLOCKED_ERRORS, RECORDS, SETTLE_MS, OVERRIDE_PARAMETER, QUERY_WRITE,
     resourceTypes, hostPattern, readFilter, hostFilter, writeFilter, writeConditions, domains, under, scopeRules, rules, tabRules,
-    bodyText, verdict, overrides, initiatorHost, isWrite, install, clear,
+    bodyText, verdict, overrides, initiatorHost, subjectOrganisation, certificateOrganisation, isWrite, install, clear,
   };
 });

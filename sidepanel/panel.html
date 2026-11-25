@@ -28,8 +28,6 @@
   <main class="be-body">
     <!-- The pause on the active tab's site, the last run's notice: the popup's controls (runner/pause-ui.js) -->
     <div id="be-pause-host"></div>
-    <!-- The domains of the run going on, else of the last one (runner/activity-ui.js, as in the popup) -->
-    <div id="be-activity-host" hidden></div>
 
     <!-- Bank directory -->
     <section class="be-view" id="be-view-banks" role="tabpanel" aria-labelledby="be-tab-banks">
@@ -96,6 +94,8 @@
         </div>
         <div class="be-log" id="be-log"></div>
       </div>
+      <!-- Network: the domains of this site's adapter's run, live, else its last one (runner/activity-ui.js, ADR-1002 decision 16) -->
+      <div id="be-network-host"></div>
     </section>
   </main>
 

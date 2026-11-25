@@ -8,7 +8,8 @@
 //   (adding a local adapter once the person approved what it may reach;
 //   pausing and resuming, runner/pause.js; the catalogue's, runner/catalogue.js); the export page's (ADR-1005:
 //   the person's Il Conto, runner/ilconto.js; their sources and "Export
-//   all", runner/export-all.js);
+//   all", runner/export-all.js); and a domain's registry, asked when the
+//   person clicks "Who owns it?" (runner/rdap.js);
 // - the realm page's port, for the run that opened it;
 // - tabs: one closed ends its run, one opened from the run's tab closes with
 //   it.
@@ -400,6 +401,15 @@
       openTab: (url) => api.tabs.create({ url, active: true }),
       sha256: (text) => env.sha256(new TextEncoder().encode(text)),
     });
+    // Who registered a domain, asked only when the person clicks (runner/rdap.js, decision 16).
+    env.rdap = root.IlContoRdap.createLookup({
+      fetch: (url, init) => root.fetch(url, init),
+      local: api.storage.local,
+      now: env.ms,
+      busy: () => runner.current !== null,
+      setTimeout: env.setTimeout,
+      clearTimeout: env.clearTimeout,
+    });
     env.guard.clear(api).catch(() => {});
     // A run that was going on when the background stopped ended then.
     api.storage.local.get(env.activity.KEY).then((got) => {
@@ -622,6 +632,8 @@
       },
       'adapter-review': async (m) => env.community.review(m.manifest, await env.bundled()),
       'adapter-install': async (m) => env.community.install(m.manifest, m.source, await env.bundled(), m.approved, m.json),
+      // A domain's registry, asked on the person's click (runner/rdap.js): the domain alone goes out.
+      'rdap-lookup': (m) => env.rdap.lookup(String(m.host), { hint: typeof m.hint === 'string' ? m.hint : null, consent: m.consent === true }),
       // One adapter's Details page (runner/adapter-details.js).
       'adapter-details': (m) => details(env, String(m.id)),
       async 'adapter-remove'(m) {

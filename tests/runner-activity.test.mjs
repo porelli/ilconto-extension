@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { event, fakeDom, inBrowser, load, tick } from './helpers/runner.mjs';
+import { event, fakeDom, inBrowser, load, plain, tick } from './helpers/runner.mjs';
 
 const activity = load('runner/activity.js');
 const ui = load('runner/activity-ui.js');
@@ -282,4 +282,212 @@ test('no list of domains\' owners is bundled, and ADR-1002 says why (each mainta
   // Nothing but the runner's scripts in runner/: no data file of a list.
   const data = fs.readdirSync(path.join(ROOT, 'runner'), { recursive: true }).filter((f) => /\.(json|csv|txt|sql)$/i.test(f));
   assert.deepEqual(data, []);
+});
+
+test("Firefox's certificate organisation is kept for a contacted host, once, and only so many", () => {
+  const { r } = recorded();
+  r.certificate('www.bank.example', 'Example Bank plc');
+  r.certificate('www.bank.example', 'Someone Else');
+  const kept = r.snapshot();
+  assert.equal(kept.contacted[0].certificate, 'Example Bank plc');
+  assert.equal(kept.contacted[1].certificate, undefined);
+  assert.equal(kept.blocked.some((e) => 'certificate' in e), false, 'never for a blocked one');
+  const many = activity.createRecorder(MANIFEST, ABOUT, { now: () => 0 });
+  for (let i = 0; i <= activity.HOSTS; i += 1) many.certificate(`h${i}.example`, 'Org');
+  many.contacted(`h${activity.HOSTS}.example`, 'GET', 1);
+  assert.equal(many.snapshot().contacted[0].certificate, undefined);
+  // Its row says it.
+  const v = activity.view(kept);
+  const { doc } = fakeDom();
+  const [h3, , ...groups] = ui.section(doc, v, 'c').children;
+  assert.equal(h3.tagName, 'H3');
+  const row = groups.find((g) => g.tagName === 'UL').children[0];
+  assert.deepEqual(row.children.map(text).slice(3), ['Certificate issued to Example Bank plc']);
+});
+
+test('the registrable domain a lookup asks about: an institution\'s or a third party\'s the manifest names, else none', () => {
+  const { r } = recorded();
+  const record = r.snapshot();
+  assert.equal(activity.registrable(record, 'www.bank.example'), 'bank.example');
+  assert.equal(activity.registrable(record, 'auth.idp.example'), 'idp.example');
+  assert.equal(activity.registrable(record, 'tracker.example'), null);
+  const v = activity.view(record);
+  assert.deepEqual(v.notContacted.map((e) => [e.domain, e.hint]), [['api.bank.example', 'bank.example'], ['unused.bank.example', 'bank.example']]);
+  assert.deepEqual([v.blocked[0].domain, v.blocked[0].hint], ['tracker.example', null]);
+  const wild = activity.view({ ...record, contacted: [] });
+  assert.deepEqual([wild.notContacted[2].host, wild.notContacted[2].domain], ['*.cdn.example', 'cdn.example'], "a wildcard's lookup asks of its domain");
+});
+
+/** The background faked for the Network section: the kept runs, and what `rdap-lookup` answers. */
+function lookupApi(kept, answers) {
+  const sent = [];
+  const api = fakeApi(kept);
+  api.sent = sent;
+  api.runtime.sendMessage = async (m) => {
+    sent.push(m);
+    const next = answers.shift();
+    if (next instanceof Error) throw next;
+    return next;
+  };
+  return api;
+}
+
+/** Every element under `node` that `pick` takes. */
+function all(node, pick, out = []) {
+  if (pick(node)) out.push(node);
+  for (const kid of node.children || []) all(kid, pick, out);
+  return out;
+}
+const byFocus = (node, key) => all(node, (n) => n.getAttribute && n.getAttribute('data-focus') === key)[0];
+
+test('Network: one adapter\'s groups with a "Details of" link; a part per adapter, each headed by its linked name; nothing yet', async () => {
+  const { r, end } = recorded();
+  end(20);
+  const one = r.snapshot();
+  const other = { ...one, adapter: { ...one.adapter, id: 'test.other x', name: 'Other Bank' } };
+  const kept = activity.keep(activity.keep(undefined, one), other);
+  const { doc, byId } = fakeDom(['net']);
+  const api = lookupApi(kept, []);
+  const network = ui.createNetworkUi(doc, byId('net'), api, { prefix: 'n', activity, empty: 'Nothing yet.', select: () => [] });
+  assert.deepEqual(await network.refresh(), []);
+  assert.equal(text(byId('n-title')), 'Network');
+  assert.equal(text(byId('n-empty')), 'Nothing yet.');
+  // One adapter: its groups, no adapter heading, a "Details of" link.
+  network.select((k) => ui.runsOf(k, ['test.bank']), 'Not run.');
+  assert.equal(network.shown.length, 1);
+  assert.match(text(byId('n-summary')), /^Test Bank, \d\d:\d\d:00 to \d\d:\d\d:20: 3 contacted/);
+  assert.equal(byId('n-summary').getAttribute('role'), 'status');
+  const details = byId('n-details');
+  assert.deepEqual([details.tagName, text(details), details.getAttribute('href')], ['A', 'Details of Test Bank', 'chrome-extension://ext/runner/adapter-details.html?id=test.bank']);
+  await details.listeners.click[0]({ preventDefault: () => {} });
+  assert.deepEqual(api.opened.at(-1), { url: details.getAttribute('href') });
+  assert.deepEqual(['n-contacted-title', 'n-not-contacted-title', 'n-blocked-title'].map((id) => [byId(id).tagName, text(byId(id))]), [['H4', 'Contacted (3)'], ['H4', 'Not contacted (2)'], ['H4', 'Blocked (4)']]);
+  // Each row has its "Who owns it?", named for its domain.
+  const ask = byFocus(byId('n'), 'n-blocked tracker.example ask');
+  assert.deepEqual([text(ask), ask.getAttribute('aria-label')], ['Who owns it?', 'Who owns tracker.example?']);
+  // Several (Export all): a part per adapter, its name a link to its Details page.
+  network.select((k) => ui.runsOf(k, ['test.bank', 'test.other x', 'gone']));
+  assert.equal(byId('n-summary'), null);
+  assert.equal(text(byId('n-test-other-x-adapter')), 'Other Bank');
+  assert.equal(byId('n-test-other-x-adapter').getAttribute('aria-label'), 'Details of Other Bank');
+  assert.equal(byId('n-test-bank-title').tagName, 'H4');
+  assert.equal(byId('n-test-bank-contacted-title').tagName, 'H5');
+  assert.match(text(byId('n-test-other-x-summary')), /^Other Bank, /);
+  // Runs before the export's start are not its; none kept at all.
+  assert.deepEqual(ui.runsOf(kept, ['test.bank'], '2026-11-25T10:00:01.000Z'), []);
+  assert.deepEqual(ui.runsOf(null, ['test.bank']), []);
+  // A change to the kept runs is drawn; the same again is not.
+  const before = byId('net').children[0];
+  network.render(kept);
+  assert.equal(byId('net').children[0], before, 'nothing changed: not drawn again');
+  api.storage.onChanged.fire({ [activity.KEY]: { newValue: activity.keep(undefined, one) } }, 'local');
+  assert.equal(network.shown.length, 1);
+  api.storage.onChanged.fire({ other: { newValue: 1 } }, 'local');
+  api.storage.onChanged.fire({ [activity.KEY]: { newValue: null } }, 'sync');
+  assert.equal(network.shown.length, 1);
+  assert.equal(network.lookups !== null, true);
+  // A select answering nothing shows nothing.
+  network.select(() => undefined);
+  assert.deepEqual(network.shown, []);
+});
+
+test("the side panel's site: the latest run of the adapter whose institution or hosts hold it", () => {
+  const { r } = recorded();
+  const one = r.snapshot();
+  const newer = { ...one, adapter: { ...one.adapter, id: 'test.newer' }, started: '2026-11-25T11:00:00.000Z' };
+  const kept = activity.keep(activity.keep(undefined, one), newer);
+  assert.deepEqual(ui.runFor(kept, 'www.bank.example', activity).map((x) => x.adapter.id), ['test.newer']);
+  assert.deepEqual(ui.runFor({ latest: null, runs: { a: { ...one, started: '2026-11-25T12:00:00.000Z' }, b: newer } }, 'www.bank.example', activity).map((x) => x.started), ['2026-11-25T12:00:00.000Z']);
+  assert.deepEqual(ui.runFor(kept, 'x.cdn.example', activity).length, 1, "one of its hosts'");
+  assert.deepEqual(ui.runFor(kept, 'elsewhere.example', activity), []);
+  assert.deepEqual(ui.runFor(kept, null, activity), []);
+  assert.deepEqual(ui.runFor(null, 'bank.example', activity), []);
+});
+
+test('"Who owns it?": says once whom it asks, then the registrant (or that it is hidden), the registrar, the day, the server and its answer; focus kept', async () => {
+  const { r, end } = recorded();
+  end(20);
+  const kept = activity.keep(undefined, r.snapshot());
+  const result = { domain: 'tracker.example', registrant: null, withheld: 'redacted', registrar: 'Example Registrar Inc.', registered: '2001-02-03', server: 'rdap.registry.example', url: 'https://rdap.registry.example/rdap/domain/tracker.example', at: '2026-11-25T10:00:00.000Z' };
+  const answers = [
+    { ok: true, value: { status: 'ask', server: 'rdap.registry.example', domain: 'tracker.example' } },
+    { ok: true, value: { status: 'done', result } },
+  ];
+  const { doc, byId } = fakeDom(['net']);
+  const api = lookupApi(kept, answers);
+  const network = ui.createNetworkUi(doc, byId('net'), api, { prefix: 'n', activity, select: (k) => ui.runsOf(k, ['test.bank']) });
+  await network.refresh();
+  const root = () => byId('net');
+  const key = 'n-blocked tracker.example';
+  byFocus(root(), `${key} ask`).focus();
+  let pending = byFocus(root(), `${key} ask`).click();
+  // Asking: the row says so, its button still there (busy), the focus on it.
+  assert.equal(byFocus(root(), `${key} ask`).getAttribute('aria-busy'), 'true');
+  assert.equal(doc.activeElement, byFocus(root(), `${key} ask`));
+  await byFocus(root(), `${key} ask`).click();
+  assert.equal(api.sent.length, 1, 'a second click while asking asks nothing');
+  await pending;
+  assert.deepEqual(plain(api.sent[0]), { action: 'rdap-lookup', host: 'tracker.example', hint: null, consent: false });
+  const said = () => all(root(), (n) => n.className === 'be-owner-consent').map(text);
+  assert.deepEqual(said(), ["This asks rdap.registry.example who registered tracker.example. The bank isn't told."]);
+  const yes = byFocus(root(), `${key} yes`);
+  assert.equal(doc.activeElement, yes, 'the focus moves to the consent\'s "Ask"');
+  assert.equal(text(yes), 'Ask rdap.registry.example');
+  pending = yes.click();
+  await pending;
+  assert.deepEqual(plain(api.sent[1]), { action: 'rdap-lookup', host: 'tracker.example', hint: null, consent: true });
+  const lines = all(root(), (n) => n.className === 'be-owner-lines')[0].children.map(text);
+  assert.deepEqual(lines, ['Who registered it is hidden: the registry redacts it, as most do for privacy', 'Registrar: Example Registrar Inc.', 'Registered on 2001-02-03', `Asked rdap.registry.example about tracker.example at ${ui.clock(result.at)}`]);
+  const raw = all(root(), (n) => n.className === 'be-owner-raw')[0];
+  assert.deepEqual([raw.getAttribute('href'), raw.getAttribute('rel'), text(raw)], [result.url, 'noopener noreferrer', "The registry's answer for tracker.example (RDAP)"]);
+  assert.equal(doc.activeElement, byFocus(root(), `${key} ask`), 'back on the row\'s button');
+  assert.equal(network.lookups.state('tracker.example').phase, 'done');
+  assert.equal(network.lookups.state('nothing.example').phase, 'idle');
+  // A focus elsewhere stays as it was through a redraw.
+  doc.activeElement = { getAttribute: () => null };
+  await network.lookups.ask({ domain: 'bank.example', hint: 'bank.example' }, false);
+  doc.activeElement = null;
+  network.render(null);
+});
+
+test('"Who owns it?": what it says of a published registrant, of each failure, and "Not now"', async () => {
+  assert.deepEqual(ui.ownerLines({ domain: 'bank.example', registrant: 'Example Bank plc', withheld: 'published', registrar: null, registered: null, server: 's.example', at: '2026-11-25T10:00:00.000Z' }).slice(0, 3),
+    ['Registered to Example Bank plc', 'Registrar: not given', 'Registration date: not given']);
+  assert.equal(ui.ownerLines({ registrant: null, withheld: 'absent', registrar: null, registered: null, server: 's', domain: 'd', at: '2026-11-25T10:00:00.000Z' })[0], "Who registered it isn't published by the registry");
+  for (const code of Object.keys(ui.FAILED)) assert.equal(ui.failedText(code), ui.FAILED[code]);
+  assert.equal(ui.failedText('other'), 'The lookup failed. Try again later.');
+  const { r } = recorded();
+  const kept = activity.keep(undefined, r.snapshot());
+  const answers = [
+    { ok: false, error: { code: 'busy', message: 'x' } },
+    new Error('no background'),
+    { ok: false },
+    { ok: true, value: { status: 'ask', server: 'rdap.registry.example', domain: 'bank.example' } },
+  ];
+  const { doc, byId } = fakeDom(['net']);
+  const api = lookupApi(kept, answers);
+  const network = ui.createNetworkUi(doc, byId('net'), api, { prefix: 'n', activity, select: (k) => ui.runsOf(k, ['test.bank']) });
+  await network.refresh();
+  const failed = () => all(byId('net'), (n) => n.className === 'be-owner-failed').map(text);
+  await byFocus(byId('net'), 'n-blocked tracker.example ask').click();
+  assert.deepEqual(failed(), [ui.FAILED.busy]);
+  await byFocus(byId('net'), 'n-blocked tracker.example ask').click();
+  assert.deepEqual(failed(), [ui.FAILED.failed]);
+  await byFocus(byId('net'), 'n-blocked tracker.example ask').click();
+  assert.deepEqual(failed(), [ui.FAILED.failed]);
+  // The bank's domain is in two lists: both rows show its lookup.
+  const ask = byFocus(byId('net'), 'n-not-contacted api.bank.example ask');
+  await ask.click();
+  const no = byFocus(byId('net'), 'n-not-contacted api.bank.example no');
+  assert.equal(text(no), 'Not now');
+  no.focus();
+  await no.click();
+  assert.equal(network.lookups.state('api.bank.example').phase, 'idle');
+  assert.equal(doc.activeElement, byFocus(byId('net'), 'n-not-contacted api.bank.example ask'), "the focus back on the row's button");
+  // Without lookups (a page that looks nothing up), no button.
+  const bare = ui.createNetworkUi(doc, byId('net'), lookupApi(kept, []), { prefix: 'b', activity, lookups: false, select: (k) => ui.runsOf(k, ['test.bank']) });
+  await bare.refresh();
+  assert.equal(bare.lookups, null);
+  assert.equal(all(byId('net'), (n) => n.className === 'be-owner').length, 0);
+  assert.equal(ui.slug('a.b c'), 'a-b-c');
 });

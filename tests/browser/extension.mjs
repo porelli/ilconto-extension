@@ -28,6 +28,9 @@ const DRIVER = { matches: ['https://driver.example/*'], js: ['tests-driver/conte
 export const MARKED = ['bank.example', 'broker.example', 'www.store.example'];
 const MARKERS = MARKED.map((h) => ({ site: `${h} (tests)`, matches: [`https://${h}/*`], js: ['tests-driver/marker.js'], run_at: 'document_idle' }));
 
+/** Where the test build reads IANA's RDAP bootstrap: the synthetic one the sites serve (tests/browser/network.e2e.mjs). */
+export const TEST_BOOTSTRAP = 'https://rdap-bootstrap.example/rdap/dns.json';
+
 export function buildTestExtension({ loopback = true } = {}) {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'ilconto-ext-e2e-'));
   const own = fs.readdirSync(TEST_ADAPTERS).map((d) => path.join(TEST_ADAPTERS, d));
@@ -38,6 +41,11 @@ export function buildTestExtension({ loopback = true } = {}) {
   for (const target of ['chrome', 'firefox']) {
     const dir = path.join(out, target);
     fs.cpSync(path.join(ROOT, 'tests', 'browser', 'driver'), path.join(dir, 'tests-driver'), { recursive: true });
+    // The lookup of who owns a domain asks the synthetic registry, never IANA's (runner/rdap.js).
+    const rdap = path.join(dir, 'runner', 'rdap.js');
+    const code = fs.readFileSync(rdap, 'utf8');
+    if (!code.includes("'https://data.iana.org/rdap/dns.json'")) throw new Error("runner/rdap.js doesn't name IANA's bootstrap");
+    fs.writeFileSync(rdap, code.replace("'https://data.iana.org/rdap/dns.json'", JSON.stringify(TEST_BOOTSTRAP)));
     const file = path.join(dir, 'manifest.json');
     const m = JSON.parse(fs.readFileSync(file, 'utf8'));
     m.content_scripts = [...(m.content_scripts || []), DRIVER];

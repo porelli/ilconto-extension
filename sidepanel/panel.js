@@ -659,6 +659,45 @@
   detectBank();
   // The pause, as in the toolbar popup, on the active tab as it changes.
   globalThis.IlContoPanelPause = IlContoPauseUi.mount(globalThis, { follow: true }).ui;
-  // The run's domains, as in the toolbar popup: live while a run goes on.
-  globalThis.IlContoPanelActivity = IlContoActivityUi.mount(globalThis).ui;
+  // Network, under the log: the domains of the run of the active tab's
+  // site's adapter, live while it goes on, else its last one (ADR-1002,
+  // decision 16), following the window's active tab (never the panel's own,
+  // when it is opened in a tab).
+  const ext = globalThis.browser || chrome;
+  const network = IlContoActivityUi.createNetworkUi(document, document.getElementById('be-network-host'), ext, {
+    prefix: 'be-network',
+    empty: 'No adapter for this site has run in this browser yet.',
+  });
+  globalThis.IlContoPanelNetwork = network;
+  let networkHost = null;
+  const NO_SITE = 'Open a bank in this window: the domains of its last run show here.';
+  function showNetworkFor(url) {
+    let host = null;
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') host = parsed.hostname;
+    } catch { /* not a page's address */ }
+    networkHost = host;
+    network.select((kept) => IlContoActivityUi.runFor(kept, networkHost), host === null ? NO_SITE : 'No adapter for this site has run in this browser yet.');
+  }
+  (async () => {
+    const own = ext.tabs.getCurrent ? await ext.tabs.getCurrent() : undefined;
+    const windowId = ext.windows ? (await ext.windows.getCurrent()).id : null;
+    let followed = null;
+    const follow = async (tabId) => {
+      followed = tabId;
+      const tab = await ext.tabs.get(tabId).catch(() => null);
+      if (tab && followed === tabId) showNetworkFor(tab.url || '');
+    };
+    ext.tabs.onActivated.addListener((info) => {
+      if ((windowId === null || info.windowId === windowId) && (!own || info.tabId !== own.id)) follow(info.tabId);
+    });
+    ext.tabs.onUpdated.addListener((tabId, info) => {
+      if (tabId === followed && typeof info.url === 'string') showNetworkFor(info.url);
+    });
+    const [active] = await ext.tabs.query({ active: true, currentWindow: true });
+    if (active && (!own || active.id !== own.id)) await follow(active.id);
+    else showNetworkFor('');
+    await network.refresh();
+  })().catch(() => null);
 })();

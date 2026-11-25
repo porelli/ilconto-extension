@@ -20,7 +20,9 @@
 // manifest has no per-host purpose yet: `purposeOf` is where it goes), the
 // owner and kind of a domain in a known list (none is bundled: no
 // maintained list's licence allows it, ADR-1002), or that it is none of
-// those. Nothing is looked up outside the browser.
+// those. Nothing is looked up outside the browser unless the person asks
+// who owns a domain (runner/rdap.js, decision 16). In Firefox, a contacted
+// host's TLS certificate's organisation, as the guard saw it.
 //
 // The background keeps the last run of each adapter (`storage.local`, KEY);
 // the toolbar popup, the side panel and the adapters page show them
@@ -63,6 +65,8 @@
     const started = now();
     const contacted = new Map();
     const blocked = new Map();
+    // Firefox: the organisation each contacted host's certificate names (decision 16).
+    const certificates = new Map();
     // The hosts the page's own timing lists, which the guard blocked out of webRequest's sight.
     let page = [];
     let ended = null;
@@ -86,6 +90,7 @@
     const out = (entry, withUnknown) => {
       const kept = { host: entry.host, reads: entry.reads, writes: entry.writes, first: iso(entry.first), last: iso(entry.last) };
       if (withUnknown) kept.unknown = entry.unknown;
+      else if (certificates.has(entry.host)) kept.certificate = certificates.get(entry.host);
       return kept;
     };
 
@@ -93,6 +98,16 @@
       /** A request that reached `host` (its response started, or it was redirected). */
       contacted(host, method, at) {
         count(contacted, host, kindOf(method), at);
+      },
+      /**
+       * The organisation (`O`) the certificate of `host` names, as Firefox
+       * gives it to the guard (webRequest.getSecurityInfo); kept for a
+       * contacted host only, the first one said.
+       */
+      certificate(host, organisation) {
+        if (certificates.has(host) || certificates.size >= HOSTS) return;
+        certificates.set(host, String(organisation));
+        onChange();
       },
       /** A request to `host` the guard blocked; `write` is the guard's verdict (a write to a declared host). */
       blocked(host, method, at, write) {
@@ -147,6 +162,16 @@
   }
 
   /**
+   * The registrable domain the manifest names that `host` is under (one of
+   * its institutions', or a declared third party's), or null: the domain a
+   * "Who owns it?" asks the registry about (runner/rdap.js).
+   */
+  function registrable(record, host) {
+    const named = [...record.institutions, ...record.third_parties].find((d) => under(host, d.domain));
+    return named === undefined ? null : named.domain;
+  }
+
+  /**
    * What `host` is, for the person: `{kind, text}`. `known(host)` answers
    * a known list's `{organisation, category}` or null; none is bundled
    * (null), and then a domain in none of the adapter's lists says so.
@@ -170,11 +195,13 @@
    */
   function view(record, known = null) {
     const what = (host) => classify(record, host, known);
-    const contacted = record.contacted.map((e) => ({ ...e, count: e.reads + e.writes, what: what(e.host) }));
+    // Each row's domain to ask a registry about, and the registrable one the manifest names.
+    const asked = (host) => ({ domain: host, hint: registrable(record, host) });
+    const contacted = record.contacted.map((e) => ({ ...e, count: e.reads + e.writes, what: what(e.host), ...asked(e.host) }));
     const notContacted = record.hosts
       .filter((p) => !record.contacted.some((e) => covers(p, e.host)))
-      .map((p) => ({ host: p, what: classify(record, domainOf(p), known, true) }));
-    const blocked = record.blocked.map((e) => ({ ...e, count: e.reads + e.writes + e.unknown, what: what(e.host) }));
+      .map((p) => ({ host: p, what: classify(record, domainOf(p), known, true), ...asked(domainOf(p)) }));
+    const blocked = record.blocked.map((e) => ({ ...e, count: e.reads + e.writes + e.unknown, what: what(e.host), ...asked(e.host) }));
     return {
       id: record.adapter.id,
       name: record.adapter.name,
@@ -212,5 +239,5 @@
     return changed ? { ...kept, runs } : null;
   }
 
-  return { KEY, HOSTS, READS, UNLISTED, UNKNOWN, under, covers, domainOf, createRecorder, purposeOf, classify, view, keep, settle };
+  return { KEY, HOSTS, READS, UNLISTED, UNKNOWN, under, covers, domainOf, createRecorder, purposeOf, registrable, classify, view, keep, settle };
 });

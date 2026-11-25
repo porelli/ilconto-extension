@@ -11,7 +11,7 @@ const page = load('runner/export-page.js');
 const server = load('runner/ilconto.js');
 
 const IDS = ['be-ic-state', 'be-ic-connect', 'be-ic-url', 'be-ic-go', 'be-ic-pending', 'be-ic-code', 'be-ic-open', 'be-ic-cancel', 'be-ic-disconnect',
-  'be-src-empty', 'be-src-list', 'be-src-choice', 'be-src-url', 'be-src-from', 'be-src-add', 'be-to-ilconto', 'be-to-files', 'be-export-all', 'be-ex-state', 'be-results', 'be-ex-status'];
+  'be-src-empty', 'be-src-list', 'be-src-choice', 'be-src-url', 'be-src-from', 'be-src-add', 'be-to-ilconto', 'be-to-files', 'be-export-all', 'be-ex-state', 'be-results', 'be-ex-status', 'be-network-host'];
 
 /** Just enough DOM: elements by id, children (and their parent), text, events, the body. */
 function dom() {
@@ -36,6 +36,9 @@ function dom() {
       addEventListener: (type, fn) => { (el.listeners[type] ||= []).push(fn); },
       click: () => Promise.all((el.listeners.click || []).map((fn) => fn())),
       remove: () => { el.removed = true; },
+      attrs: {},
+      setAttribute: (k, v) => { el.attrs[k] = String(v); },
+      getAttribute: (k) => (k in el.attrs ? el.attrs[k] : null),
     };
     return el;
   };
@@ -131,8 +134,10 @@ function fakeApi({ connected = false, pending = null, granted = true } = {}) {
     },
     permissions: { request: async (d) => { sent.push(['permission', d]); return granted; } },
     tabs: { create: async (d) => sent.push(['tab', d]) },
+    storage: { local: { get: async () => ({}) }, onChanged: { addListener: () => {} } },
     answers,
   };
+  api.runtime.getURL = (f) => `chrome-extension://ext/${f}`;
   return api;
 }
 
@@ -363,7 +368,7 @@ test('in its page the file shows everything, with the browser\'s own blobs and t
   const api = fakeApi({ connected: true });
   const revoked = [];
   const created = [];
-  const ctx = inBrowser(['runner/ilconto.js', 'runner/export-page.js'], {
+  const ctx = inBrowser(['runner/activity.js', 'runner/activity-ui.js', 'runner/ilconto.js', 'runner/export-page.js'], {
     document: doc,
     chrome: api,
     Blob: class { constructor(parts) { this.parts = parts; } },
@@ -376,6 +381,8 @@ test('in its page the file shows everything, with the browser\'s own blobs and t
   assert.equal(typeof ctx.IlContoExportPage.saveFiles, 'function');
   assert.equal(await ctx.IlContoExportPage.saveFiles('bundled:example.example-store'), 1);
   assert.equal(created.length, 1);
+  // Network, under the log: the export's runs (none of the fake's kept).
+  assert.equal(byId['be-network-host'].children[0].children[0].textContent, 'Network');
   // The object URL is let go a little later, once the download has it.
   await new Promise((r) => setTimeout(r, 10));
   assert.deepEqual(revoked, []);
@@ -408,4 +415,23 @@ test('while an export is followed, only the sources whose line changed are drawn
   assert.match(byId['be-results'].children[0].textContent, /^Example Store/);
   await p.renderState(running([{ ...RESULTS[1] }]));
   assert.match(byId['be-results'].children[0].textContent, /^Example Broker/);
+});
+
+test("Network, under the log: the runs of the export's adapters from its start, one part each when several ran", async () => {
+  const { doc } = dom();
+  const api = fakeApi({ connected: true });
+  const asked = [];
+  const network = { select: (fn, empty) => asked.push({ fn, empty }) };
+  const runsOf = (kept, ids, since) => ({ kept, ids, since });
+  const p = page.createPage(doc, api, { ...fakeEnv(), network, runsOf });
+  await p.renderState({ running: false, started_at: null, destinations: null, results: [] });
+  assert.equal(asked[0].empty, page.NO_EXPORT);
+  assert.deepEqual(asked[0].fn('K'), { kept: 'K', ids: [], since: null });
+  await p.renderState({ running: true, started_at: '2026-11-25T10:00:00.000Z', destinations: { ilconto: false, files: false }, results: [{ ...RESULTS[0], status: 'waiting' }, { ...RESULTS[1], key: 'recipe:example.recipe', status: 'running' }] });
+  assert.equal(asked[1].empty, page.NOT_RUN);
+  assert.deepEqual(asked[1].fn('K'), { kept: 'K', ids: ['example.example-bank', 'example.recipe'], since: '2026-11-25T10:00:00.000Z' });
+  // Without a Network section (a page that has none), nothing to show it in.
+  const bare = page.createPage(dom().doc, fakeApi({ connected: true }), fakeEnv());
+  await bare.renderState({ running: false, started_at: null, destinations: null, results: [] });
+  assert.equal(asked.length, 2);
 });

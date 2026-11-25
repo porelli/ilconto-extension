@@ -126,9 +126,10 @@ export class Sites {
 
 function certificate() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ilconto-ext-tls-'));
-  fs.writeFileSync(path.join(dir, 'openssl.cnf'), '[req]\ndistinguished_name=dn\nprompt=no\n[dn]\nCN=example\n');
+  // An organisation in its subject, as a bank's OV certificate names one (Firefox shows it, ADR-1002 decision 16).
+  fs.writeFileSync(path.join(dir, 'openssl.cnf'), '[req]\ndistinguished_name=dn\nprompt=no\n[dn]\nCN=example\nO=Il Conto Test Sites\n');
   execFileSync('openssl', ['req', '-config', path.join(dir, 'openssl.cnf'), '-x509', '-newkey', 'rsa:2048', '-nodes',
-    '-keyout', path.join(dir, 'key.pem'), '-out', path.join(dir, 'cert.pem'), '-days', '2', '-subj', '/CN=example'], { stdio: 'ignore' });
+    '-keyout', path.join(dir, 'key.pem'), '-out', path.join(dir, 'cert.pem'), '-days', '2', '-subj', '/CN=example/O=Il Conto Test Sites'], { stdio: 'ignore' });
   const pair = { key: fs.readFileSync(path.join(dir, 'key.pem')), cert: fs.readFileSync(path.join(dir, 'cert.pem')) };
   fs.rmSync(dir, { recursive: true, force: true });
   return pair;

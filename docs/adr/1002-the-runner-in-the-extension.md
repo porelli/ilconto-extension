@@ -1,7 +1,7 @@
 # ADR-1002: The adapter runner in the extension
 
 - Status: Proposed
-- Date: 2026-11-24 (decisions 14 and 15: 2026-11-25)
+- Date: 2026-11-24 (decisions 14 to 16: 2026-11-25)
 - Builds on Il Conto's ADR-0987 (the adapter package, manifest and runtime), ADR-0988 (recipes on the runtime through jco) and ADR-0989 (the remote browser's runner); stream X-2 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md`, calls 13, 17 and 18, design Decisions 1, 2 and 5, the user's two additions to X-2 of 2026-11-24 and their request of 2026-11-25 (below)
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 
@@ -50,6 +50,12 @@ contacted, which have not, which have been blocked, and show what each domain is
 
 The same day, asked whether each adapter should have a page saying all of what it is and may
 do, with its code, they answered "yes please" (decision 15).
+
+Later that day, on the export logs: "under the log section when we run the export, we should
+show the list of domains contacted and what's being blocked and authorized, plus the lookup to
+verify what that domain is for / who owns it"; then "I meant, under the log section we could add
+a new section 'network' or something similar", and "this is in the page of the export, where we
+already selected the adapter" (decision 16).
 
 ## Decision
 
@@ -285,8 +291,9 @@ do, with its code, they answered "yes please" (decision 15).
    or CC BY-SA 3.0) has filter rules, no owners or kinds. `classify` takes a known list as a
    function (organisation and category per host; a domain it doesn't hold is "Unknown"), so
    one with a compatible licence goes in with its licence file, its version and a refresh
-   script; none is used now. Nothing is looked up outside the browser and no row links
-   anywhere.
+   script; none is used now. Here (the popup, the adapters page) nothing is looked up outside
+   the browser and no row links anywhere; the export page's and the side panel's Network
+   section (16) adds a lookup the person asks for.
 
 15. **An adapter's Details page** (`runner/adapter-details.html?id=<id>`, `adapter-details.js`;
    the user's request of 2026-11-25), for every adapter the adapters page lists (bundled, a
@@ -320,6 +327,60 @@ do, with its code, they answered "yes please" (decision 15).
    nothing is looked up: the background answers `adapter-details` from the extension's own
    files and storage.
 
+16. **Network, under the export logs** (`createNetworkUi` in `runner/activity-ui.js`,
+   `runner/rdap.js`; the user's request of 2026-11-25, above). **Where**: a section titled
+   "Network" right under the log, on the export page (under "Export all"'s results) and in the
+   side panel (under its Log, in its Export view; the side panel's copy of 14 at its top goes,
+   the popup keeps its own). It shows the run of the adapter chosen there: on the export page the
+   adapters of the export going on (or the last one), only their runs from its start; one source
+   (its "Export <name>", or an export of one) is its three groups (14) with its summary as a
+   status and one "Details of <adapter>" link (15), no adapter heading; only where one action
+   runs several adapters ("Export all" of more than one source) a part per adapter, headed by
+   its name, a link to its Details page. In the side panel, the latest run of the adapter whose
+   institution or hosts hold the window's active tab's site (never the panel's own tab), as the
+   pause's controls follow it. Live while a run goes on, then its last run (14's records, from
+   storage), drawn again only when what it shows changed, the focus kept on the same control.
+   **Who owns a domain**, on each row of the three groups, only when the person clicks "Who owns
+   it?" (named for its domain): an RDAP lookup (RFC 9083) of the registrable domain (the
+   institution's or declared third party's domain the manifest names when the host is under it;
+   else the host's last two labels, then three, then four, until the registry knows one: a
+   registry answers 404 for a public suffix such as `co.uk`; no public suffix list is bundled)
+   at the registry's own RDAP server, which IANA's bootstrap (`data.iana.org/rdap/dns.json`,
+   RFC 9224) names for its top-level domain: the bootstrap kept in `storage.local` and read again
+   once a week (the old one kept if that fails). Before the first lookup it says once, with an
+   "Ask <server>" button (the focus on it) and "Not now": "This asks <server> who registered
+   <domain>. The bank isn't told."; the person's yes is kept, and only the bootstrap (which names
+   no domain) is read before it. The answer shows the registrant organisation if published, else
+   says plainly that the registry redacts it ("as most do for privacy": a redacted vCard value,
+   or RFC 9537's `redacted` naming the registrant) or doesn't publish it (a thin registry's
+   answer); a registrant without an organisation is a person, whose name isn't shown; the
+   registrar, the registration date, the server asked and when, and a link to the raw RDAP
+   answer (`rel="noopener noreferrer"`). A failure is said by its code, in a sentence, never in
+   the error's own words. **The fetch**: the background's (never the bank's tab), with its own
+   allowlist: the bootstrap's address and URLs under the RDAP servers it names, https only, no
+   user name or password; GET only, `credentials: 'omit'` (no cookie), no referrer,
+   `cache: 'no-store'`, `redirect: 'error'` (a redirect could leave the allowlist), 10 s at most,
+   at most 64 KiB of an answer (the bootstrap file 256 KiB: IANA's was 71 KB on 2026-11-25, past
+   64 KiB); the path holds the domain alone, nothing of the page or the run. Never while a run goes
+   on (the guard blocks the extension's own requests outside a tab then, 3): the background says
+   to ask again once it ended; a kept answer is shown even then. Answers kept a day per
+   registrable domain in `storage.local` (at most 500), so asking again sends nothing. The test
+   build points the bootstrap at a synthetic one (`tests/browser/extension.mjs`). **Why RDAP**:
+   it is the registries' own structured protocol (ICANN requires it of gTLD registries and
+   registrars since 2019, and it replaced WHOIS for them in January 2025), JSON served with CORS
+   by the registry itself, found through IANA's bootstrap: no third-party lookup service, no
+   key, no account, no list to bundle (14's licences), nothing but the domain sent. **Why on
+   demand**: a lookup tells the registry that someone is curious about the domain, from the
+   person's address; looking up every domain of every run would send the run's whole list out
+   of the browser, which 14 avoids; asked per click, the person decides what leaves, and the
+   bank's site is never told. **Firefox only, no extra request**: for a contacted https host,
+   the organisation (`O=`) of its TLS certificate's subject, from `webRequest.getSecurityInfo`
+   in a blocking `onHeadersReceived` of the guard's scopes (3), once a host, for connections the
+   browser trusts (`secure` or `weak`; one it was told to accept says nothing): an OV or EV
+   certificate names the company; the row says "Certificate issued to <O>". Kept in the run's
+   record as the contacted host's `certificate`. Chrome has no such API, and says nothing.
+   Plain English, the rows wrap at 340px and at 200% zoom, controls of 24px at least.
+
 ## Alternatives considered
 
 - **The content script's isolated world for bundled adapters and recipes** (call 17's): see 4.
@@ -337,6 +398,11 @@ do, with its code, they answered "yes please" (decision 15).
   undeclared host would pass it; DNR blocks without host permissions.
 - **Syntax highlighting of an adapter's code (15)**: no highlighting library is a dependency,
   and plain text with line numbers shows the code as it is.
+- **WHOIS for who owns a domain (16)**: port 43, which an extension can't open; its web
+  gateways are third parties, each its own format. **A lookup service (rdap.org's redirector,
+  a registrar's API)**: a third party learns each domain asked; IANA's bootstrap names the
+  registry itself. **Looking every domain up as the run goes**: sends the run's list out of the
+  browser (14); asked on a click instead.
 - **A bundled tracker list for what each domain is (14)**: the maintained ones are
   CC BY-NC-SA 4.0 or derived from one; an online lookup would send the run's domains out of
   the browser.
@@ -357,6 +423,17 @@ do, with its code, they answered "yes please" (decision 15).
   no preconnect leave during a run, and the settings come back. The same for a local
   adapter's page code (`tests/browser/community.e2e.mjs`), and its own code has no network in
   its world.
+- The Network section (16) is tested in both browsers (`tests/browser/network.e2e.mjs`), with a
+  synthetic bootstrap and registry: on the export page one source's run live with its three
+  groups and its "Details of" link, a lookup refused while the run goes on, the consent said once
+  with the focus on its "Ask", only the bootstrap read before it, then a blocked domain's
+  redacted registrant and a contacted one's organisation, the registry asked a GET of the domain
+  alone with no cookie, referrer or body, the bank's site sent nothing, the answer kept; in
+  Firefox the test sites' certificate's organisation (Chrome saying nothing); 340px, 320px and
+  200% zoom without sideways scroll; "Export all" of two sources as a part per adapter; the side
+  panel's under its log, following its active tab. Unit tests hold the RDAP reading (published,
+  redacted, absent), the bootstrap's choice, the allowlist, the limits and the cache
+  (`tests/runner-rdap.test.mjs`).
 - A run's domains are tested in both browsers (`tests/browser/domains.e2e.mjs`): live in the
   popup while the run goes on, then in the popup, the side panel and the adapters page, with
   the synthetic bank contacted, two declared hosts not contacted, a synthetic tracker the
@@ -417,3 +494,8 @@ do, with its code, they answered "yes please" (decision 15).
   or frame's request to such a host isn't listed).
 - **The existing content scripts start a little later at a browser's start** in Firefox, where
   they are registered when its background starts.
+- **Who owns a domain (16)** finds the registrable domain without a public suffix list: a
+  registry that answers for a public suffix itself (not 404) would be named for it. A thin
+  registry (`.com`, `.net`) publishes no registrant; the registrar's own RDAP server, which its
+  answer links, isn't asked (the allowlist holds the bootstrap's servers only). Firefox's
+  certificate organisation is for hosts the extension may reach (`webRequest`'s, 3).
