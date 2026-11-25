@@ -1,0 +1,23 @@
+{
+  "holder": [],
+  "account_ids": [
+    "ctfs-tr-SYNTHETIC-a81f",
+    "ctfs-tr-SYNTHETIC-b22c"
+  ],
+  "account_numbers": [
+    "************4417",
+    "************9035"
+  ],
+  "account_names": [],
+  "payees": [
+    "MAPLEWOOD HARDWARE",
+    "BIRCH LANE GAS",
+    "OTTER CREEK BAKERY"
+  ],
+  "amounts": [
+    "64.18",
+    "41.02",
+    "12.75",
+    "19.99"
+  ]
+}

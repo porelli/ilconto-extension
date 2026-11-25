@@ -1,0 +1,27 @@
+{
+  "transactionList": {
+    "transactions": [
+      {
+        "transactionId": "tdb-a1-3107",
+        "date": "2026-11-14",
+        "description": "LUMEN PHARMACY",
+        "withdrawalAmt": 23.4,
+        "transactionType": "POS"
+      },
+      {
+        "transactionId": "tdb-a1-3101",
+        "date": "2026-10-31",
+        "description": "PAYROLL DEP",
+        "depositAmt": 2104.55
+      },
+      {
+        "transactionId": "tdb-a1-3096",
+        "date": "2026-10-15",
+        "description": "SEND E-TFR",
+        "withdrawalAmt": 80,
+        "transactionType": "IEMT",
+        "transactionSubType": "SEND"
+      }
+    ]
+  }
+}

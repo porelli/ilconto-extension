@@ -2,14 +2,18 @@
   "manifest_version": 1,
   "id": "ilconto.commbank",
   "name": "CommBank",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [{ "name": "CommBank", "domain": "commbank.com.au" }],
   "countries": ["AU"],
-  "hosts": ["netbank.web.commbank.com.au"],
+  "hosts": [{ "host": "netbank.web.commbank.com.au", "purpose": "Your accounts, their balances and NetBank's transaction export" }],
   "outputs": ["accounts", "transactions", "balances"],
   "writes": [
-    { "method": "POST", "url": "https://netbank.web.commbank.com.au/banking/accounts/statements" }
+    {
+      "method": "POST",
+      "url": "https://netbank.web.commbank.com.au/banking/accounts/statements",
+      "server_actions": ["7f3a9c0000000000000000000000000000000000c0ffee01"]
+    }
   ]
 }

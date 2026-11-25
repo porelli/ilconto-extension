@@ -1,6 +1,8 @@
 // TD EasyWeb's adapter (adapters/td-easyweb, ADR-1003) beyond its harness
-// run: the app's headers, the cards' billing cycles, and how it ends when
-// the site signs out, changes or has no card session.
+// run: the app's headers, the bank accounts' history windows (a write with
+// an `{account}` placeholder, ADR-1009), the cards' billing cycles, the
+// eStatements saved from bytes, and how it ends when the site signs out,
+// changes or has no card or statements session.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { adapterPackage, runPackage } from './helpers/harness-x3a.mjs';
 
@@ -13,12 +15,19 @@ const pkg = adapterPackage('td-easyweb');
 const LIST = 'https://easyweb.td.com/ms/uainq/v1/accounts/list';
 const CYCLE = (n, key = 'tdk-c4') => `https://easyweb.td.com/waw/api/account/creditcard/transactions?accountKey=${key}&cycleId=${n}`;
 
-/** The package's site, `answers` (by URL: {status, body}) first; records the headers sent. */
+const HISTORY = (key) => `https://easyweb.td.com/ms/uainq/v1/accounts/${key}/transactions`;
+const ESTMT = (path) => `https://easyweb.td.com/waw/api/edelivery/estmt/${path}`;
+
+/**
+ * The package's site, `answers` (by URL: {status, body}, or a function of
+ * the request's JSON body answering one or undefined) first.
+ */
 function answering(answers = {}) {
   const site = new Site(pkg.pages);
   const respond = site.respond.bind(site);
   site.respond = (method, url, body, auth) => {
-    const a = answers[url.href];
+    const given = answers[url.href];
+    const a = typeof given === 'function' ? given(body ? JSON.parse(body) : undefined) : given;
     if (a === undefined) return respond(method, url, body, auth);
     return { status: a.status, type: 'application/json', body: Buffer.from(typeof a.body === 'string' ? a.body : JSON.stringify(a.body ?? {})) };
   };
@@ -37,8 +46,14 @@ test('signed out, failed or site changed, from the account list', async () => {
 
 test("asks with the EasyWeb app's headers", async () => {
   const report = await runPackage(pkg);
-  const [list, card] = report.requests;
+  const [list] = report.requests;
+  const card = report.requests.find((r) => r.url === CYCLE(0));
+  const history = report.requests.find((r) => r.url === HISTORY('tdk-a1'));
   assert.equal(list.url, LIST);
+  assert.equal(history.method, 'POST');
+  assert.equal(history.headers['content-type'], 'application/json');
+  assert.equal(history.headers['originating-channel-name'], 'EWP');
+  assert.deepEqual(JSON.parse(history.body), { startDt: '2026-09-21', endDt: '2026-11-20', description: '' });
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
   assert.match(list.headers.traceabilityid, uuid);
   assert.match(list.headers.messageid, uuid);
@@ -51,13 +66,13 @@ test("asks with the EasyWeb app's headers", async () => {
 test('a card without its EasyWeb session is reported, with what to do', async () => {
   const report = await runPackage(pkg, { site: answering({ [CYCLE(0)]: { status: 403 } }) });
   assert.deepEqual(report.result.accounts.at(-1), { account_id: 'tdk-c4', reason: 'open the card in EasyWeb first (click it on Accounts Overview), then run again' });
-  assert.equal(report.outputs.transactions, undefined);
+  assert.equal(report.outputs.transactions.filter((t) => t.account_id === 'tdk-c4').length, 0);
 });
 
 test('reads cycles back until one fails, is empty or has nothing', async () => {
   for (const stop of [{ status: 500 }, { status: 200, body: 'null' }, { status: 200, body: '' }, { status: 200, body: { other: 1 } }, cards([])]) {
     const report = await runPackage(pkg, { setup: { since: undefined }, site: answering({ [CYCLE(2)]: cards([{ transactionId: 'x', postedDt: '2026-07-01', debit: { amt: 1 } }]), [CYCLE(3)]: stop }) });
-    const ids = report.outputs.transactions.map((t) => t.canonical_id);
+    const ids = report.outputs.transactions.filter((t) => t.source === 'td_creditcard').map((t) => t.canonical_id);
     assert.deepEqual(ids, ['tdcc-9021', 'tdcc-9014', 'tdcc-9008', 'tdcc-8977', 'tdcc-8950', 'x']);
   }
 });
@@ -66,12 +81,12 @@ test('without a last import, every cycle up to twenty', async () => {
   const answers = {};
   for (let n = 0; n < 25; n += 1) answers[CYCLE(n)] = cards([{ transactionId: `t${n}`, postedDt: '2026-01-01', debit: { amt: 1 } }]);
   const report = await runPackage(pkg, { setup: { since: undefined }, site: answering(answers) });
-  assert.equal(report.outputs.transactions.length, 20);
+  assert.equal(report.outputs.transactions.filter((t) => t.source === 'td_creditcard').length, 20);
 });
 
 test('a first cycle with nothing still reads the next', async () => {
   const report = await runPackage(pkg, { site: answering({ [CYCLE(0)]: cards([]) }) });
-  assert.deepEqual(report.outputs.transactions.map((t) => t.canonical_id), ['tdcc-9008', 'tdcc-8977']);
+  assert.deepEqual(report.outputs.transactions.filter((t) => t.source === 'td_creditcard').map((t) => t.canonical_id), ['tdcc-9008', 'tdcc-8977']);
 });
 
 test('a row with neither debit nor credit, and an account the list says little of', async () => {
@@ -87,4 +102,97 @@ test('an account of no type at all is named for TD', async () => {
   const report = await runPackage(pkg, { site: answering({ [LIST]: { status: 200, body: { accountList: [{ accountKey: 'k9' }] } } }) });
   assert.equal(report.outputs.accounts[0].name, 'TD account');
   assert.deepEqual(report.logs, ["account 1 is of a type this adapter doesn't read (undefined)"]);
+});
+
+const windows = (rows) => ({ status: 200, body: { transactionList: { transactions: rows } } });
+
+test("a bank account's history: TD's kinds of row, in windows of 60 days back to the last import, rows before it left out", async () => {
+  const report = await runPackage(pkg);
+  const a1 = report.outputs.transactions.filter((t) => t.account_id === 'tdk-a1');
+  assert.deepEqual(a1.map((t) => [t.canonical_id, t.date, t.activity_type, t.sub_type, t.amount]), [
+    ['tdb-a1-3107', '2026-11-14', 'POS', null, '-23.40'],
+    ['tdb-a1-3101', '2026-10-31', 'DEPOSIT', null, '2104.55'],
+    ['tdb-a1-3096', '2026-10-15', 'E_TRANSFER', 'SEND', '-80.00'],
+    ['tdb-a1-3090', '2026-09-12', 'FEE', null, '-4.95'],
+  ]);
+  const b2 = report.outputs.transactions.filter((t) => t.account_id === 'tdk-b2');
+  assert.deepEqual(b2.map((t) => t.activity_type), ['INTEREST', 'TRANSFER']);
+  assert.deepEqual(report.logs.filter((l) => l.startsWith('account history')), [
+    "account history: TD's online history ends before 2026-09-20",
+    'account history: the rest is in its 1 eStatements, saved as files',
+  ]);
+});
+
+test('without a last import, every window TD serves (thirty at most); a row with no amount, and a window with no list', async () => {
+  const report = await runPackage(pkg, { setup: { since: undefined }, site: answering({ [HISTORY('tdk-a1')]: windows([{ transactionId: 'w', date: '2026-01-01' }]), [HISTORY('tdk-b2')]: { status: 200, body: {} } }) });
+  assert.equal(report.requests.filter((r) => r.url === HISTORY('tdk-a1')).length, 30);
+  const [row] = report.outputs.transactions.filter((t) => t.account_id === 'tdk-a1');
+  assert.deepEqual([row.activity_type, row.amount, row.description], ['UNKNOWN', '0.00', '']);
+  assert.equal(report.outputs.transactions.filter((t) => t.account_id === 'tdk-b2').length, 0);
+  // Every statement is saved without a last import, the older year's too.
+  assert.ok(report.requests.some((r) => r.url === ESTMT('documentlist?accountKey=tdk-b2&period=2025&documentType=ESTMT')));
+});
+
+test("a bank account's history that fails at once fails it; a refused session signs out", async () => {
+  const failed = await runPackage(pkg, { site: answering({ [HISTORY('tdk-a1')]: { status: 500 } }) });
+  assert.deepEqual(failed.result.accounts, [{ account_id: 'tdk-a1', reason: 'its history answered 500' }]);
+  assert.equal(failed.result.outcome, 'partial');
+  for (const status of [401, 403]) {
+    const out = await runPackage(pkg, { site: answering({ [HISTORY('tdk-b2')]: { status } }) });
+    assert.deepEqual([out.result.outcome, out.result.reason], ['signed_out', 'EasyWeb wants you to sign in']);
+    assert.equal(out.files.length, 0);
+  }
+});
+
+test('the eStatements are saved from their bytes, with their periods: those since the last import, each year listed before its documents', async () => {
+  const report = await runPackage(pkg);
+  assert.deepEqual(report.outputs.statements, [
+    { account_id: 'tdk-b2', institution_name: 'TD', source: 'td_estatement', file: 'file-1', period_start: '2026-08-29', period_end: '2026-09-30' },
+    { account_id: 'tdk-c4', institution_name: 'TD', source: 'td_estatement', file: 'file-2', period_start: '2026-08-29', period_end: '2026-10-08' },
+  ]);
+  assert.deepEqual(report.files.map((f) => [f.name, f.media_type]), [['td-statement-1-2026-09-30.pdf', 'application/pdf'], ['td-statement-2-2026-10-08.pdf', 'application/pdf']]);
+  const asked = report.requests.filter((r) => r.url.includes('/edelivery/')).map((r) => r.url.split('/estmt/')[1]);
+  assert.deepEqual(asked, [
+    'accountlist',
+    'documentfilter?accountKey=tdk-b2',
+    'documentlist?accountKey=tdk-b2&period=2026&documentType=ESTMT',
+    'documentdetail?documentKey=tdd-b2-0930',
+    'documentfilter?accountKey=tdk-c4',
+    'documentlist?accountKey=tdk-c4&period=2026&documentType=CCSTMT',
+    'documentdetail?documentKey=tdd-c4-1008',
+  ]);
+});
+
+test("a statement's period, read from its name or not, and one that fails or comes empty", async () => {
+  const list = (name) => ({ status: 200, body: { documentList: [{ documentId: 'tdd-b2-0930', name }] } });
+  const named = async (name) => (await runPackage(pkg, {
+    setup: { since: '2025-12-01' },
+    site: answering({ [ESTMT('documentlist?accountKey=tdk-b2&period=2026&documentType=ESTMT')]: list(name), [ESTMT('documentlist?accountKey=tdk-b2&period=2025&documentType=ESTMT')]: { status: 200, body: {} } }),
+  })).outputs.statements.find((s) => s.account_id === 'tdk-b2');
+  assert.deepEqual([(await named('Savings_Dec_29-Jan_31_2026')).period_start], ['2025-12-29']);
+  for (const name of ['Statement', 'Savings_Foo_29-Bar_31_2026', 'Visa_Foo_08-2026', undefined]) {
+    const s = await named(name);
+    assert.equal('period_end' in s, false, String(name));
+  }
+  const failed = await runPackage(pkg, { site: answering({ [ESTMT('documentdetail?documentKey=tdd-b2-0930')]: { status: 500 } }) });
+  assert.deepEqual(failed.result.accounts, [{ account_id: 'tdk-b2', reason: "a statement of 2026 didn't load (answered 500)" }]);
+  const empty = await runPackage(pkg, { site: answering({ [ESTMT('documentdetail?documentKey=tdd-c4-1008')]: { status: 200, body: { document: {} } } }) });
+  assert.deepEqual(empty.result.accounts, [{ account_id: 'tdk-c4', reason: 'a statement of 2026 came empty' }]);
+  const twice = { status: 200, body: { documentList: [{ documentId: 'tdd-b2-0930', name: 'Savings_Aug_29-Sep_30_2026' }, { documentId: 'gone', name: 'Savings_Sep_30-Oct_31_2026' }] } };
+  const after = await runPackage(pkg, { site: answering({ [ESTMT('documentlist?accountKey=tdk-b2&period=2026&documentType=ESTMT')]: twice }) });
+  assert.deepEqual(after.result.accounts, [{ account_id: 'tdk-b2', reason: "a statement of 2026 didn't load (answered 404); statements saved before it: 1" }]);
+});
+
+test("statements EasyWeb didn't open: an account whose history needed them fails, saying what to do", async () => {
+  const closed = await runPackage(pkg, { site: answering({ [ESTMT('accountlist')]: { status: 403 } }) });
+  assert.deepEqual(closed.result.accounts, [{ account_id: 'tdk-b2', reason: "its history before TD's online horizon is in its eStatements, which EasyWeb didn't open: open Statements & Documents in EasyWeb once, then run again" }]);
+  assert.match(closed.logs.at(-1), /^eStatements: not open \(answered 403\)/);
+  const unlisted = await runPackage(pkg, { site: answering({ [ESTMT('accountlist')]: { status: 200, body: {} } }) });
+  assert.deepEqual(unlisted.result.accounts.map((a) => a.account_id), ['tdk-b2']);
+  const broken = await runPackage(pkg, { site: answering({ [ESTMT('documentfilter?accountKey=tdk-c4')]: { status: 500 } }) });
+  assert.deepEqual(broken.result.accounts, [{ account_id: 'tdk-c4', reason: "its eStatements didn't load (answered 500)" }]);
+  const none = await runPackage(pkg, { site: answering({ [ESTMT('documentfilter?accountKey=tdk-c4')]: { status: 200, body: {} } }) });
+  assert.equal(none.outputs.statements.length, 1);
+  const empty = await runPackage(pkg, { site: answering({ [ESTMT('documentlist?accountKey=tdk-c4&period=2026&documentType=CCSTMT')]: { status: 200, body: {} } }) });
+  assert.equal(empty.outputs.statements.length, 1);
 });

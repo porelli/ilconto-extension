@@ -1,0 +1,10 @@
+{
+  "estatementFilters": {
+    "period": [
+      "2026"
+    ],
+    "documentType": [
+      "CCSTMT"
+    ]
+  }
+}

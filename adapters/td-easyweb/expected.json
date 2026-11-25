@@ -1,21 +1,13 @@
 {
   "result": {
-    "outcome": "partial",
-    "accounts": [
-      {
-        "account_id": "tdk-a1",
-        "reason": "TD answers its history only to a POST naming the account, which an adapter's manifest can't declare yet"
-      },
-      {
-        "account_id": "tdk-b2",
-        "reason": "TD answers its history only to a POST naming the account, which an adapter's manifest can't declare yet"
-      }
-    ],
+    "outcome": "complete",
+    "accounts": [],
     "refusals": [],
     "counts": {
       "accounts": 4,
       "balances": 2,
-      "transactions": 4
+      "transactions": 10,
+      "statements": 2
     }
   },
   "outputs": {
@@ -73,6 +65,84 @@
     ],
     "transactions": [
       {
+        "canonical_id": "tdb-a1-3107",
+        "date": "2026-11-14",
+        "account_id": "tdk-a1",
+        "activity_type": "POS",
+        "sub_type": null,
+        "amount": "-23.40",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "LUMEN PHARMACY",
+        "institution_name": "TD",
+        "source": "td_banking"
+      },
+      {
+        "canonical_id": "tdb-a1-3101",
+        "date": "2026-10-31",
+        "account_id": "tdk-a1",
+        "activity_type": "DEPOSIT",
+        "sub_type": null,
+        "amount": "2104.55",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "PAYROLL DEP",
+        "institution_name": "TD",
+        "source": "td_banking"
+      },
+      {
+        "canonical_id": "tdb-a1-3096",
+        "date": "2026-10-15",
+        "account_id": "tdk-a1",
+        "activity_type": "E_TRANSFER",
+        "sub_type": "SEND",
+        "amount": "-80.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "SEND E-TFR",
+        "institution_name": "TD",
+        "source": "td_banking"
+      },
+      {
+        "canonical_id": "tdb-a1-3090",
+        "date": "2026-09-12",
+        "account_id": "tdk-a1",
+        "activity_type": "FEE",
+        "sub_type": null,
+        "amount": "-4.95",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "MONTHLY ACCOUNT FEE",
+        "institution_name": "TD",
+        "source": "td_banking"
+      },
+      {
+        "canonical_id": "tdb-b2-0412",
+        "date": "2026-10-31",
+        "account_id": "tdk-b2",
+        "activity_type": "INTEREST",
+        "sub_type": null,
+        "amount": "7.82",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "INTEREST",
+        "institution_name": "TD",
+        "source": "td_banking"
+      },
+      {
+        "canonical_id": "tdb-b2-0408",
+        "date": "2026-10-02",
+        "account_id": "tdk-b2",
+        "activity_type": "TRANSFER",
+        "sub_type": null,
+        "amount": "-250.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "TFR-TO 0000",
+        "institution_name": "TD",
+        "source": "td_banking"
+      },
+      {
         "canonical_id": "tdcc-9021",
         "date": "2026-11-18",
         "account_id": "tdk-c4",
@@ -120,7 +190,40 @@
         "institution_name": "TD",
         "source": "td_creditcard"
       }
+    ],
+    "statements": [
+      {
+        "account_id": "tdk-b2",
+        "institution_name": "TD",
+        "source": "td_estatement",
+        "file": "file-1",
+        "period_start": "2026-08-29",
+        "period_end": "2026-09-30"
+      },
+      {
+        "account_id": "tdk-c4",
+        "institution_name": "TD",
+        "source": "td_estatement",
+        "file": "file-2",
+        "period_start": "2026-08-29",
+        "period_end": "2026-10-08"
+      }
     ]
   },
-  "files": []
+  "files": [
+    {
+      "id": "file-1",
+      "name": "td-statement-1-2026-09-30.pdf",
+      "media_type": "application/pdf",
+      "size": 59,
+      "sha256": "71ba6a31fd3e45b1f7782269e429d53913292079df5b6cded1c1bff8ccc9cfc7"
+    },
+    {
+      "id": "file-2",
+      "name": "td-statement-2-2026-10-08.pdf",
+      "media_type": "application/pdf",
+      "size": 56,
+      "sha256": "36cf0d9329648ca159e9fca82b76a50384d4a956323ca0fdca89785810817027"
+    }
+  ]
 }

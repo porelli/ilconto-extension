@@ -1,0 +1,23 @@
+{
+  "manifest_version": 1,
+  "id": "ilconto.ctfs",
+  "name": "CTFS",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": { "name": "Il Conto contributors" },
+  "institutions": [{ "name": "CTFS", "domain": "ctfs.com" }],
+  "countries": ["CA"],
+  "hosts": [{ "host": "www.ctfs.com", "purpose": "Your cards, their transactions and your statements" }],
+  "outputs": ["accounts", "transactions", "statements"],
+  "capabilities": {
+    "capture_header": { "headers": ["csrftoken"], "hosts": ["www.ctfs.com"] },
+    "download": true,
+    "download_bytes": { "media_types": ["application/pdf"], "max_bytes": 16777216 }
+  },
+  "writes": [
+    { "method": "POST", "url": "https://www.ctfs.com/bank/v1/profile/retrieveProfile" },
+    { "method": "POST", "url": "https://www.ctfs.com/dash/v1/account/retrieveBillingDates" },
+    { "method": "POST", "url": "https://www.ctfs.com/dash/v1/account/retrieveTransactions" },
+    { "method": "POST", "url": "https://www.ctfs.com/dash/v1/account/retrieveStatement" }
+  ]
+}

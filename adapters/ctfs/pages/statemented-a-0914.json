@@ -1,0 +1,19 @@
+{
+  "transactions": [
+    {
+      "type": "PURCHASE",
+      "referenceNumber": "71830199",
+      "merchant": "OTTER CREEK BAKERY",
+      "amount": 8.4,
+      "tranDate": "2026-09-03",
+      "postedDate": "2026-09-04"
+    },
+    {
+      "type": "CREDIT_ADJUSTMENT",
+      "referenceNumber": "71830187",
+      "merchant": "ANNUAL FEE REBATE",
+      "amount": -5,
+      "postedDate": "2026-08-30"
+    }
+  ]
+}

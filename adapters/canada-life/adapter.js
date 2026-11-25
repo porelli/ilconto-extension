@@ -2,8 +2,9 @@
 // Canada Life (group retirement plans: RRSP, DPSP, TFSA...): plans and their
 // activity from the site's Aura Apex actions (a Salesforce community), POSTed
 // to /s/sfsites/aura with the app's own `aura.context` and `aura.token`: three
-// reads, but the URL, declared as a write, opens every Aura action (ADR-1003,
-// Known limits). The framework won't give the session out, so page code
+// reads of one controller, the write narrowed to them (`aura_actions`,
+// ADR-1009: Firefox and ctx.fetch hold every request to it to those three;
+// Chrome holds the page's own to the URL only). The framework won't give the session out, so page code
 // (page_script) reads it from the app's next request, as the app sends one
 // every few seconds. Contributions are buys of fund units with the cash the
 // employer paid in, reversals sells with the cash going back;

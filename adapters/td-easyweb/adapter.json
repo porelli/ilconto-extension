@@ -2,11 +2,18 @@
   "manifest_version": 1,
   "id": "ilconto.td-easyweb",
   "name": "TD EasyWeb",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [{ "name": "TD", "domain": "td.com" }],
   "countries": ["CA"],
-  "hosts": ["easyweb.td.com"],
-  "outputs": ["accounts", "transactions", "balances"]
+  "hosts": [{ "host": "easyweb.td.com", "purpose": "Your accounts, their balances and history, and your eStatements" }],
+  "outputs": ["accounts", "transactions", "balances", "statements"],
+  "capabilities": {
+    "download": true,
+    "download_bytes": { "media_types": ["application/pdf"], "max_bytes": 16777216 }
+  },
+  "writes": [
+    { "method": "POST", "url": "https://easyweb.td.com/ms/uainq/v1/accounts/{account}/transactions" }
+  ]
 }

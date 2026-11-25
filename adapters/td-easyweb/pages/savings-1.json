@@ -1,0 +1,20 @@
+{
+  "transactionList": {
+    "transactions": [
+      {
+        "transactionId": "tdb-b2-0412",
+        "date": "2026-10-31",
+        "description": "INTEREST",
+        "depositAmt": 7.82,
+        "transactionType": "INCOME"
+      },
+      {
+        "transactionId": "tdb-b2-0408",
+        "date": "2026-10-02",
+        "description": "TFR-TO 0000",
+        "withdrawalAmt": 250,
+        "transactionType": "TRF"
+      }
+    ]
+  }
+}

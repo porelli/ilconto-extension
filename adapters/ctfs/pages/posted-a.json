@@ -1,0 +1,23 @@
+{
+  "transactions": [
+    {
+      "type": "PURCHASE",
+      "referenceNumber": "71830442",
+      "merchant": "MAPLEWOOD HARDWARE",
+      "merchantCity": "GUELPH",
+      "merchantStateProv": "ON",
+      "amount": 64.18,
+      "tranDate": "2026-11-12",
+      "postedDate": "2026-11-13"
+    },
+    {
+      "type": "PAYMENT",
+      "referenceNumber": "71830410",
+      "merchant": "PAYMENT THANK YOU",
+      "merchantCity": "WEB",
+      "amount": -250,
+      "tranDate": "2026-11-05",
+      "postedDate": "2026-11-05"
+    }
+  ]
+}

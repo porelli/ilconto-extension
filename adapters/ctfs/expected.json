@@ -1,0 +1,136 @@
+{
+  "result": {
+    "outcome": "partial",
+    "accounts": [
+      {
+        "account_id": "9035",
+        "reason": "its billing dates didn't load (retrieveBillingDates answered 404)"
+      }
+    ],
+    "refusals": [],
+    "counts": {
+      "accounts": 2,
+      "transactions": 6,
+      "statements": 1
+    }
+  },
+  "outputs": {
+    "accounts": [
+      {
+        "account_id": "4417",
+        "institution_name": "CTFS",
+        "source": "ctfs",
+        "name": "Mastercard (****4417)",
+        "currency": "CAD",
+        "kind": "credit_card"
+      },
+      {
+        "account_id": "9035",
+        "institution_name": "CTFS",
+        "source": "ctfs",
+        "name": "Mastercard (****9035)",
+        "currency": "CAD",
+        "kind": "credit_card"
+      }
+    ],
+    "transactions": [
+      {
+        "canonical_id": "ctfs_71830442",
+        "date": "2026-11-13",
+        "account_id": "4417",
+        "activity_type": "PURCHASE",
+        "sub_type": "PURCHASE",
+        "amount": "64.18",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "MAPLEWOOD HARDWARE (GUELPH, ON)",
+        "institution_name": "CTFS",
+        "source": "ctfs"
+      },
+      {
+        "canonical_id": "ctfs_71830410",
+        "date": "2026-11-05",
+        "account_id": "4417",
+        "activity_type": "PAYMENT",
+        "sub_type": "PAYMENT",
+        "amount": "-250.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "PAYMENT THANK YOU WEB",
+        "institution_name": "CTFS",
+        "source": "ctfs"
+      },
+      {
+        "canonical_id": "ctfs_71830477",
+        "date": "2026-11-19",
+        "account_id": "4417",
+        "activity_type": "PURCHASE",
+        "sub_type": "PURCHASE",
+        "amount": "41.02",
+        "currency": "CAD",
+        "status": "pending",
+        "description": "BIRCH LANE GAS (GUELPH, ON)",
+        "institution_name": "CTFS",
+        "source": "ctfs"
+      },
+      {
+        "canonical_id": "ctfs_71830301",
+        "date": "2026-10-03",
+        "account_id": "4417",
+        "activity_type": "PURCHASE",
+        "sub_type": "PURCHASE",
+        "amount": "12.75",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "OTTER CREEK BAKERY",
+        "institution_name": "CTFS",
+        "source": "ctfs"
+      },
+      {
+        "canonical_id": "ctfs_71830288",
+        "date": "2026-09-29",
+        "account_id": "4417",
+        "activity_type": "REFUND",
+        "sub_type": "RETURN",
+        "amount": "-19.99",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "MAPLEWOOD HARDWARE (GUELPH, ON)",
+        "institution_name": "CTFS",
+        "source": "ctfs"
+      },
+      {
+        "canonical_id": "ctfs_71830199",
+        "date": "2026-09-04",
+        "account_id": "4417",
+        "activity_type": "PURCHASE",
+        "sub_type": "PURCHASE",
+        "amount": "8.40",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "OTTER CREEK BAKERY",
+        "institution_name": "CTFS",
+        "source": "ctfs"
+      }
+    ],
+    "statements": [
+      {
+        "account_id": "4417",
+        "institution_name": "CTFS",
+        "source": "ctfs",
+        "file": "file-1",
+        "period_start": "2026-09-10",
+        "period_end": "2026-10-14"
+      }
+    ]
+  },
+  "files": [
+    {
+      "id": "file-1",
+      "name": "ctfs-statement-1-2026-10-14.pdf",
+      "media_type": "application/pdf",
+      "size": 67,
+      "sha256": "97ac3bd24306f91c335c1a910dfa13fc9b84e70af72ee55c62bd62c75d7d5a79"
+    }
+  ]
+}

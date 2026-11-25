@@ -2,15 +2,24 @@
   "manifest_version": 1,
   "id": "ilconto.canada-life",
   "name": "Canada Life",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [{ "name": "Canada Life", "domain": "canadalife.com" }],
   "countries": ["CA"],
-  "hosts": ["my.canadalife.com"],
+  "hosts": [{ "host": "my.canadalife.com", "purpose": "Your plans, their holdings and their activity" }],
   "outputs": ["accounts", "transactions", "investments", "balances"],
   "capabilities": { "page_script": true },
   "writes": [
-    { "method": "POST", "url": "https://my.canadalife.com/s/sfsites/aura" }
+    {
+      "method": "POST",
+      "url": "https://my.canadalife.com/s/sfsites/aura",
+      "aura_actions": [
+        "apex://MclawGrsaActivityPlansController/ACTION$getBasicUserData",
+        "apex://MclawGrsaActivityPlansController/ACTION$getPlanSelectionScreenData",
+        "apex://MclawGrsaActivityPlansController/ACTION$getActivityReportByPlanCode",
+        "serviceComponent://ui.comm.runtime.components.aura.components.siteforce.qb.QuarterbackController/ACTION$validateRoute"
+      ]
+    }
   ]
 }

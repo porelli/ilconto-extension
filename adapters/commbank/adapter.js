@@ -2,10 +2,12 @@
 // CommBank NetBank (Australia): a Next.js app whose data comes as React
 // Server Components (RSC) text. Accounts and balances from the /banking
 // page's RSC payload; transactions from the site's own CSV export, a server
-// action (a POST with a `next-action` id, a read, declared as a write, which
-// opens every server action NetBank has: ADR-1003, Known limits) in windows
-// of at most five years. The action's id changes with every NetBank
-// release, so it is read from the statements page's scripts. Ported from
+// action (a POST with a `next-action` id, a read, declared as a write
+// narrowed to that action's id, `server_actions`, ADR-1009) in windows of at
+// most five years. The action's id changes with every NetBank release: it is
+// read from the statements page's scripts and must be the one the manifest
+// names, else the run ends site_changed and the adapter needs an update
+// with NetBank's new id (approved again). Ported from
 // content/commbank.js (ADR-1003); the statement PDFs it also reads (history
 // before June 2021) stay with it, since an adapter has no PDF reader.
 
@@ -199,10 +201,14 @@ async function actionId(ctx) {
   }
   const scripts = [...new Set([...html.matchAll(/["'](\/banking\/_next\/static\/chunks\/[^"']+\.js)["']/g)].map((m) => m[1]))];
   if (scripts.length === 0) throw new SignedOut("the statements page has no scripts: NetBank wants a sign-in");
+  // The ids the manifest allows: only those reach NetBank (ADR-1009).
+  const declared = ctx.manifest.writes.find((w) => w.url === STATEMENTS).server_actions;
   for (const script of scripts) {
     const js = await getText(ctx, SITE + script);
     for (const m of js.matchAll(/createServerReference\)?\(\s*["']([0-9a-f]{40,})["'][^)]{0,200}?["']([A-Za-z0-9_]+)["']\s*\)/g)) {
-      if (m[2] === ACTION) return m[1];
+      if (m[2] !== ACTION) continue;
+      if (declared.includes(m[1])) return m[1];
+      throw new SiteChanged(`NetBank's release changed its ${ACTION} action: the adapter needs an update with its new id`);
     }
   }
   throw new SiteChanged(`NetBank's scripts no longer name ${ACTION}`);

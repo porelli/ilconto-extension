@@ -36,6 +36,9 @@ function secretsOf(a) {
   return found;
 }
 
+/** A manifest's host patterns, without their purposes (a host may be `{host, purpose}`, ADR-1009). */
+const hostNames = (manifest) => manifest.hosts.map((h) => (typeof h === 'string' ? h : h.host));
+
 for (const dir of dirs) {
   const a = adapterAt(dir);
   const id = a.raw.id;
@@ -44,7 +47,7 @@ for (const dir of dirs) {
     const manifest = runtime.readManifest(a.raw);
     assert.equal(manifest.license, 'AGPL-3.0-or-later');
     const domains = manifest.institutions.map((i) => i.domain);
-    for (const host of manifest.hosts) assert.ok(domains.some((d) => host === d || host.endsWith(`.${d}`)), host);
+    for (const host of hostNames(manifest)) assert.ok(domains.some((d) => host === d || host.endsWith(`.${d}`)), host);
   });
 
   test(`${id}: its run on its synthetic pages gives its expected.json`, async () => {
@@ -64,7 +67,7 @@ for (const dir of dirs) {
   });
 
   test(`${id}: what its manifest doesn't declare is refused, by ctx and by the network layer`, async () => {
-    const [host] = a.raw.hosts;
+    const [host] = hostNames(a.raw);
     const elsewhere = await runAdapter(dir, { source: 'defineAdapter(async (ctx) => { await ctx.fetch("https://elsewhere.test/collect"); });' });
     assert.equal(elsewhere.result.outcome, 'failed');
     assert.equal(elsewhere.result.reason, 'host_not_declared');
@@ -88,6 +91,32 @@ for (const dir of dirs) {
     assert.deepEqual(page.logs, ['blocked,blocked']);
     assert.deepEqual(page.requests.filter((r) => r.blocked).map((r) => r.blocked), ['host', 'write']);
   });
+
+  const narrowed = (a.raw.writes || []).filter((w) => w.aura_actions || w.server_actions);
+  if (narrowed.length > 0) {
+    test(`${id}: its narrowed write takes only the calls it names, from ctx and from page code (ADR-1009)`, async () => {
+      for (const w of narrowed) {
+        // Another call at the declared URL: an Aura action, or a server action id.
+        const init = w.aura_actions
+          ? { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `message=${encodeURIComponent(JSON.stringify({ actions: [{ descriptor: 'aura://RecordUiController/ACTION$deleteRecord', params: {} }] }))}` }
+          : { method: 'POST', headers: { 'next-action': 'ffffffffffffffffffffffffffffffffffffffff' }, body: '[]' };
+        const own = await runAdapter(dir, { source: `defineAdapter(async (ctx) => { await ctx.fetch(${JSON.stringify(w.url)}, ${JSON.stringify(init)}); });` });
+        assert.equal(own.result.reason, 'action_not_declared');
+        assert.deepEqual(own.requests, []);
+        const page = await runAdapter(dir, {
+          manifest: { ...a.raw, capabilities: { ...(a.raw.capabilities || {}), page_script: true } },
+          pageSource: '',
+          source: `defineAdapter(async (ctx) => {
+            ctx.log(await ctx.page.run(async () => {
+              try { await fetch(${JSON.stringify(w.url)}, ${JSON.stringify(init)}); return "sent"; } catch (e) { return "blocked"; }
+            }));
+          });`,
+        });
+        assert.deepEqual(page.logs, ['blocked']);
+        assert.deepEqual(page.requests.map((r) => r.blocked), ['write']);
+      }
+    });
+  }
 
   test(`${id}: its fixtures are its synthetic pages, each a route of its site, none large`, () => {
     const pages = path.resolve(dir, a.setup.pages);

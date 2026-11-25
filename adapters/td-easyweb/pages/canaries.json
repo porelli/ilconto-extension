@@ -1,8 +1,35 @@
 {
   "holder": [],
-  "account_ids": ["tdk-a1", "tdk-b2", "tdk-c4", "tdk-d5"],
+  "account_ids": [
+    "tdk-a1",
+    "tdk-b2",
+    "tdk-c4",
+    "tdk-d5"
+  ],
   "account_numbers": [],
-  "account_names": ["Everyday Hemlock Chequing", "Rainy Day Savings", "Aster Visa Card", "Personal Line"],
-  "payees": ["Cobalt Cafe", "Fernbrook Outfitters", "Lumen Pharmacy"],
-  "amounts": ["2318.60", "9050.00", "411.27", "42.10", "129.99", "61.45"]
+  "account_names": [
+    "Everyday Hemlock Chequing",
+    "Rainy Day Savings",
+    "Aster Visa Card",
+    "Personal Line"
+  ],
+  "payees": [
+    "Cobalt Cafe",
+    "Fernbrook Outfitters",
+    "Lumen Pharmacy",
+    "LUMEN PHARMACY",
+    "COBALT CAFE"
+  ],
+  "amounts": [
+    "2318.60",
+    "9050.00",
+    "411.27",
+    "42.10",
+    "129.99",
+    "61.45",
+    "23.40",
+    "2104.55",
+    "4.95",
+    "7.82"
+  ]
 }

@@ -57,6 +57,9 @@ export function adapterPackage(name) {
   };
 }
 
+/** A manifest's host patterns, without their purposes (a host may be `{host, purpose}`, ADR-1009). */
+export const hostNames = (manifest) => manifest.hosts.map((h) => (typeof h === 'string' ? h : h.host));
+
 /** X-3a's bundled adapters' folder names (tests/helpers/bundled.mjs). */
 export function adapterNames() {
   return [...STREAMS.x3a];
@@ -238,7 +241,7 @@ export function readOnlyRefusal(manifest) {
     domain: manifest.institutions[0].domain,
     bank: { name: manifest.name, version: manifest.version, licence: manifest.license },
     maintainer: manifest.maintainer,
-    recipe: JSON.stringify({ domains: manifest.hosts, kinds: {}, safe_actions: writes.map((w) => ({ method: w.method, url: w.url, graphql: w.graphql === true })) }),
+    recipe: JSON.stringify({ domains: hostNames(manifest), kinds: {}, safe_actions: writes.map((w) => ({ method: w.method, url: w.url, graphql: w.graphql === true })) }),
   };
   try {
     recipes.recipeManifest(entry);

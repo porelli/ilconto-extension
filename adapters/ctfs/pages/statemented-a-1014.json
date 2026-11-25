@@ -1,0 +1,31 @@
+{
+  "transactions": [
+    {
+      "type": "PURCHASE",
+      "referenceNumber": "71830301",
+      "merchant": "OTTER CREEK BAKERY",
+      "amount": 12.75,
+      "tranDate": "2026-10-02",
+      "postedDate": "2026-10-03"
+    },
+    {
+      "type": "RETURN",
+      "referenceNumber": "71830288",
+      "merchant": "MAPLEWOOD HARDWARE",
+      "merchantCity": "GUELPH",
+      "merchantStateProv": "ON",
+      "amount": -19.99,
+      "tranDate": "2026-09-28",
+      "postedDate": "2026-09-29"
+    },
+    {
+      "type": "PAYMENT",
+      "referenceNumber": "71830410",
+      "merchant": "PAYMENT THANK YOU",
+      "merchantCity": "WEB",
+      "amount": -250,
+      "tranDate": "2026-11-05",
+      "postedDate": "2026-11-05"
+    }
+  ]
+}

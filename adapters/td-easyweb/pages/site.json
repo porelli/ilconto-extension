@@ -1,9 +1,87 @@
 {
   "not_found": "not-found.json",
   "routes": [
-    { "method": "GET", "url": "https://easyweb.td.com/ui/ew/fs?fsType=PFS", "file": "overview.html" },
-    { "method": "GET", "url": "https://easyweb.td.com/ms/uainq/v1/accounts/list", "file": "accounts-list.json" },
-    { "method": "GET", "url": "https://easyweb.td.com/waw/api/account/creditcard/transactions?accountKey=tdk-c4&cycleId=0", "file": "card-cycle-0.json" },
-    { "method": "GET", "url": "https://easyweb.td.com/waw/api/account/creditcard/transactions?accountKey=tdk-c4&cycleId=1", "file": "card-cycle-1.json" }
+    {
+      "method": "GET",
+      "url": "https://easyweb.td.com/ui/ew/fs?fsType=PFS",
+      "file": "overview.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://easyweb.td.com/ms/uainq/v1/accounts/list",
+      "file": "accounts-list.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://easyweb.td.com/waw/api/account/creditcard/transactions?accountKey=tdk-c4&cycleId=0",
+      "file": "card-cycle-0.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://easyweb.td.com/waw/api/account/creditcard/transactions?accountKey=tdk-c4&cycleId=1",
+      "file": "card-cycle-1.json"
+    },
+    {
+      "method": "POST",
+      "url": "https://easyweb.td.com/ms/uainq/v1/accounts/tdk-a1/transactions",
+      "match": {
+        "/startDt": "2026-09-21",
+        "/endDt": "2026-11-20"
+      },
+      "file": "chequing-1.json"
+    },
+    {
+      "method": "POST",
+      "url": "https://easyweb.td.com/ms/uainq/v1/accounts/tdk-a1/transactions",
+      "match": {
+        "/startDt": "2026-07-22",
+        "/endDt": "2026-09-20"
+      },
+      "file": "chequing-2.json"
+    },
+    {
+      "method": "POST",
+      "url": "https://easyweb.td.com/ms/uainq/v1/accounts/tdk-b2/transactions",
+      "match": {
+        "/startDt": "2026-09-21",
+        "/endDt": "2026-11-20"
+      },
+      "file": "savings-1.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://easyweb.td.com/waw/api/edelivery/estmt/accountlist",
+      "file": "estatements.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://easyweb.td.com/waw/api/edelivery/estmt/documentfilter?accountKey=tdk-b2",
+      "file": "filter-b2.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://easyweb.td.com/waw/api/edelivery/estmt/documentfilter?accountKey=tdk-c4",
+      "file": "filter-c4.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://easyweb.td.com/waw/api/edelivery/estmt/documentlist?accountKey=tdk-b2&period=2026&documentType=ESTMT",
+      "file": "documents-b2-2026.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://easyweb.td.com/waw/api/edelivery/estmt/documentlist?accountKey=tdk-c4&period=2026&documentType=CCSTMT",
+      "file": "documents-c4-2026.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://easyweb.td.com/waw/api/edelivery/estmt/documentdetail?documentKey=tdd-b2-0930",
+      "file": "document-b2-0930.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://easyweb.td.com/waw/api/edelivery/estmt/documentdetail?documentKey=tdd-c4-1008",
+      "file": "document-c4-1008.json"
+    }
   ]
 }

@@ -1,0 +1,13 @@
+{
+  "transactions": [
+    {
+      "type": "PURCHASE",
+      "referenceNumber": "71830477",
+      "merchant": "BIRCH LANE GAS",
+      "merchantCity": "GUELPH",
+      "merchantStateProv": "ON",
+      "amount": 41.02,
+      "tranDate": "2026-11-19"
+    }
+  ]
+}

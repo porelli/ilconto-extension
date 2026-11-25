@@ -89,6 +89,9 @@ test('a changed site: no statements page, no action in its scripts, the action r
   const cases = [
     [on('GET', STATEMENTS, () => text('gone', 500)), `the statements page is gone (${STATEMENTS} answered 500)`],
     [on('GET', CHUNK, () => text('// nothing here')), "NetBank's scripts no longer name downloadTransactionReport"],
+    // A release with another id than the manifest names: never sent (ADR-1009).
+    [on('GET', CHUNK, () => text('(0,r.createServerReference)("00aa00aa00aa00aa00aa00aa00aa00aa00aa00aa", r.callServer, void 0, r.findSourceMapURL, "downloadTransactionReport")')),
+      "NetBank's release changed its downloadTransactionReport action: the adapter needs an update with its new id"],
     [on('POST', STATEMENTS, () => text('Error: Invalid Server Action')), 'NetBank refused the action downloadTransactionReport'],
     [on('POST', STATEMENTS, () => exported('Date,Narrative,Debit,Credit\n')), 'the transaction export has another header'],
     [on('POST', STATEMENTS, () => exported(`${HEADER}2026-11-01,x,+1.00,+1.00\n`)), 'the transaction export has another date format'],

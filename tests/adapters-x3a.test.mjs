@@ -4,7 +4,7 @@
 // manifest doesn't declare, and its pages holding only what its site serves.
 // ILCONTO_BLESS=1 rewrites each expected.json from its run.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { adapterNames, adapterPackage, canariesIn, expectedOf, readOnlyRefusal, runPackage, runtime } from './helpers/harness-x3a.mjs';
+import { adapterNames, adapterPackage, canariesIn, expectedOf, hostNames, readOnlyRefusal, runPackage, runtime } from './helpers/harness-x3a.mjs';
 import { pageGlobals } from './helpers/pages.mjs';
 
 import { test } from 'node:test';
@@ -13,6 +13,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const names = adapterNames();
+
+/**
+ * The writes Il Conto's read-only rules refuse that an adapter here still
+ * declares, each a read the rules can't tell from an action (ADR-1003, X-3a):
+ * CTFS's profile, for its word `profile`. Such an adapter runs in the
+ * extension only until Il Conto decides it; nothing else may be refused.
+ */
+const REFUSED = { ctfs: /safe_actions\[0\] https:\/\/www\.ctfs\.com\/bank\/v1\/profile\/retrieveProfile: the read-only rules refuse it$/ };
 
 test('the bundled adapters are each a folder of adapters/, with a distinct id', () => {
   assert.ok(names.length > 0);
@@ -26,7 +34,12 @@ for (const name of names) {
 
   test(`${name}: its manifest is valid and its writes pass Il Conto's read-only rules`, () => {
     assert.doesNotThrow(() => runtime.readManifest(pkg.manifest));
-    assert.equal(readOnlyRefusal(pkg.manifest), null);
+    if (REFUSED[name] === undefined) assert.equal(readOnlyRefusal(pkg.manifest), null);
+    else {
+      assert.match(readOnlyRefusal(pkg.manifest), REFUSED[name]);
+      // Its other writes pass.
+      assert.equal(readOnlyRefusal({ ...pkg.manifest, writes: pkg.manifest.writes.slice(1) }), null);
+    }
     assert.equal(pkg.manifest.license, 'AGPL-3.0-or-later');
   });
 
@@ -44,7 +57,7 @@ for (const name of names) {
 
   test(`${name}: ctx refuses a host or a write its manifest doesn't declare`, () => {
     const rules = { hosts: pkg.manifest.hosts, writes: runtime.writeRules(pkg.manifest) };
-    const own = `https://${pkg.manifest.hosts[0]}`;
+    const own = `https://${hostNames(pkg.manifest)[0]}`;
     assert.throws(() => runtime.checkRequest(rules, 'GET', 'https://leak.test/collect', {}, undefined), { code: 'host_not_declared' });
     assert.throws(() => runtime.checkRequest(rules, 'POST', `${own}/undeclared/write`, {}, '{}'), { code: 'write_not_declared' });
     assert.throws(() => runtime.checkRequest(rules, 'DELETE', `${own}/`, {}, undefined), { code: 'method_not_allowed' });
@@ -58,7 +71,7 @@ for (const name of names) {
       .filter((e) => e.isFile()).map((e) => path.relative(pkg.pages, path.join(e.parentPath, e.name)));
     for (const f of files) assert.ok(served.has(f) || f.startsWith('changed/'), `${name}/pages/${f} isn't served`);
     for (const f of served) assert.ok(files.includes(f), `${name}/pages/${f} is missing`);
-    for (const r of site.routes) assert.ok(pkg.manifest.hosts.includes(new URL(r.url).hostname), `${r.url} is on its hosts`);
+    for (const r of site.routes) assert.ok(hostNames(pkg.manifest).includes(new URL(r.url).hostname), `${r.url} is on its hosts`);
     assert.ok(pkg.canaries.account_ids.length > 0);
   });
 }

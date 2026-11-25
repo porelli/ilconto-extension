@@ -1,0 +1,13 @@
+{
+  "estatementFilters": {
+    "period": [
+      "Last_12_Months",
+      "2025",
+      "2026"
+    ],
+    "documentType": [
+      "ESTMT",
+      "NOTICE"
+    ]
+  }
+}

@@ -92,7 +92,12 @@ function pageXhr(send) {
     }
     setRequestHeader() {}
     send(body) {
-      this.sent = send(this.request.method, this.request.url, body === undefined || body === null ? undefined : String(body));
+      // A blocked request is an error of the request, as in a browser, not of the page's script.
+      try {
+        this.sent = send(this.request.method, this.request.url, body === undefined || body === null ? undefined : String(body));
+      } catch (error) {
+        this.error = error;
+      }
     }
   };
 }
@@ -125,9 +130,22 @@ export async function runAdapter(dir, options = {}) {
       log(0, 'host');
       throw new TypeError(`network: ${url.hostname} is blocked`);
     }
-    if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && (method !== 'POST' || runtime.findWrite(runtime.writeRules(manifest), url) === undefined)) {
-      log(0, 'write');
-      throw new TypeError(`network: ${method} ${url.pathname} is blocked`);
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+      // A write, as Firefox's guard holds it: a declared one, its calls those
+      // it names (ADR-1009), whoever sends it.
+      let allowed = method === 'POST';
+      if (allowed) {
+        try {
+          const lower = Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), String(v)]));
+          runtime.checkRequest({ hosts: manifest.hosts, writes: runtime.writeRules(manifest) }, method, url.href, lower, body ?? '');
+        } catch {
+          allowed = false;
+        }
+      }
+      if (!allowed) {
+        log(0, 'write');
+        throw new TypeError(`network: ${method} ${url.pathname} is blocked`);
+      }
     }
     const answer = (options.answer && options.answer(method, url, body, headers)) || a.site.respond(method, url, body, headers.authorization);
     log(answer.status);
@@ -156,7 +174,7 @@ export async function runAdapter(dir, options = {}) {
       URLSearchParams,
       XMLHttpRequest: pageXhr(send),
       fetch: async (target, init = {}) => {
-        const r = send(String(init.method || 'GET').toUpperCase(), target, init.body === undefined ? undefined : String(init.body));
+        const r = send(String(init.method || 'GET').toUpperCase(), target, init.body === undefined ? undefined : String(init.body), init.headers || {});
         const text = decoder.decode(r.body);
         return { status: r.status, ok: r.status >= 200 && r.status < 300, text: async () => text };
       },

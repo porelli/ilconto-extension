@@ -1,0 +1,14 @@
+{
+  "estatementAccounts": [
+    {
+      "accountKey": "tdk-b2",
+      "accountType": "SDA",
+      "accountDisplayName": "Rainy Day Savings"
+    },
+    {
+      "accountKey": "tdk-c4",
+      "accountType": "VSA",
+      "accountDisplayName": "Aster Visa Card"
+    }
+  ]
+}

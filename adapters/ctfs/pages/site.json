@@ -1,0 +1,97 @@
+{
+  "not_found": "not-found.json",
+  "routes": [
+    {
+      "method": "GET",
+      "url": "https://www.ctfs.com/content/dash/en/private/Summary.html",
+      "file": "summary.html"
+    },
+    {
+      "method": "POST",
+      "url": "https://www.ctfs.com/bank/v1/profile/retrieveProfile",
+      "file": "profile.json"
+    },
+    {
+      "method": "POST",
+      "url": "https://www.ctfs.com/dash/v1/account/retrieveTransactions",
+      "match": {
+        "/category": "POSTED",
+        "/transientReference": "ctfs-tr-SYNTHETIC-a81f"
+      },
+      "file": "posted-a.json"
+    },
+    {
+      "method": "POST",
+      "url": "https://www.ctfs.com/dash/v1/account/retrieveTransactions",
+      "match": {
+        "/category": "AUTHORIZED",
+        "/transientReference": "ctfs-tr-SYNTHETIC-a81f"
+      },
+      "file": "authorized-a.json"
+    },
+    {
+      "method": "POST",
+      "url": "https://www.ctfs.com/dash/v1/account/retrieveTransactions",
+      "match": {
+        "/category": "STATEMENTED",
+        "/transientReference": "ctfs-tr-SYNTHETIC-a81f",
+        "/statementDate": "2026-10-14"
+      },
+      "file": "statemented-a-1014.json"
+    },
+    {
+      "method": "POST",
+      "url": "https://www.ctfs.com/dash/v1/account/retrieveTransactions",
+      "match": {
+        "/category": "STATEMENTED",
+        "/transientReference": "ctfs-tr-SYNTHETIC-a81f",
+        "/statementDate": "2026-09-14"
+      },
+      "file": "statemented-a-0914.json"
+    },
+    {
+      "method": "POST",
+      "url": "https://www.ctfs.com/dash/v1/account/retrieveBillingDates",
+      "match": {
+        "/transientReference": "ctfs-tr-SYNTHETIC-a81f"
+      },
+      "file": "billing-dates-a.json"
+    },
+    {
+      "method": "POST",
+      "url": "https://www.ctfs.com/dash/v1/account/retrieveStatement",
+      "match": {
+        "/transientReference": "ctfs-tr-SYNTHETIC-a81f",
+        "/statementDate": "2026-10-14"
+      },
+      "file": "statement-a-1014.json"
+    },
+    {
+      "method": "POST",
+      "url": "https://www.ctfs.com/dash/v1/account/retrieveStatement",
+      "match": {
+        "/transientReference": "ctfs-tr-SYNTHETIC-a81f",
+        "/statementDate": "2026-09-14"
+      },
+      "file": "statement-a-0914.json"
+    },
+    {
+      "method": "POST",
+      "url": "https://www.ctfs.com/dash/v1/account/retrieveTransactions",
+      "match": {
+        "/category": "POSTED",
+        "/transientReference": "ctfs-tr-SYNTHETIC-b22c"
+      },
+      "file": "posted-b.json"
+    },
+    {
+      "method": "POST",
+      "url": "https://www.ctfs.com/dash/v1/account/retrieveTransactions",
+      "match": {
+        "/category": "AUTHORIZED",
+        "/transientReference": "ctfs-tr-SYNTHETIC-b22c"
+      },
+      "file": "authorized-b.json"
+    }
+  ]
+}
