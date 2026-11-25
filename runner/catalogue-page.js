@@ -352,7 +352,7 @@
         return false;
       }
       try {
-        await ask({ action: 'adapter-install', manifest: copied.manifest, source: copied.source, approved: r.hosts });
+        await ask({ action: 'adapter-install', manifest: copied.manifest, source: copied.source, json: copied.files['adapter.json'], approved: r.hosts });
       } catch (error) {
         status('be-approve-status', `Not added: ${error.message}`, 'error');
         return false;

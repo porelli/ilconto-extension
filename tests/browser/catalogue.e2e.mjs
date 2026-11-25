@@ -84,6 +84,17 @@ for (const name of BROWSERS) {
         assert.equal(await text(world.browser, page, 'be-approve-status'), 'Added Example Bank 1.0.0. Sign in to Example Bank to use it.');
         assert.equal(await text(world.browser, page, 'be-signin'), 'Sign in to Example Bank');
         assert.match(await entryText(world.browser, page, 'catalogue.example-bank'), /Added, version 1\.0\.0/);
+        // Its Details: the code as added, its SHA-256 the catalogue's signed entry's.
+        const shown = await world.browser.page(`runner/adapter-details.html?id=${ID}`);
+        try {
+          await until(async () => world.browser.evaluate(shown, "Boolean(document.getElementById('be-sum-code')) && document.getElementById('be-details').hidden === false"));
+          assert.equal(await text(world.browser, shown, 'be-code-text'), bankPack().code);
+          assert.equal(await text(world.browser, shown, 'be-sum-code'), bankPack().sha256);
+          assert.match(await text(world.browser, shown, 'be-sums'), /It matches the catalogue's signed entry\./);
+          assert.match(await text(world.browser, shown, 'be-who'), /From the catalogue repository Example adapters \(https:\/\/catalogue\.example\/adapters\/\), reviewed by a-reviewer\./);
+        } finally {
+          await world.browser.closeTab(shown);
+        }
 
         // And the recipe.
         await world.browser.evaluate(page, `IlContoCataloguePage.review({ repository: { id: document.querySelector('[data-id="recipe.bank.example"]').dataset.repository }, id: 'recipe.bank.example' }).then(() => IlContoCataloguePage.approve())`);

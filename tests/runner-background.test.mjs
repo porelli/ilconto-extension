@@ -250,15 +250,15 @@ test('local adapters are kept in local storage, checked, never in place of a shi
   await assert.rejects(store.install(MANIFEST, 'defineAdapter(() => {})', {}), (e) => e.code === 'approval_missing' && /may reach first: bank\.example/.test(e.message));
   await assert.rejects(store.install(MANIFEST, 'defineAdapter(() => {})', {}, ['other.example']), /bank\.example/);
   assert.equal((await store.review(MANIFEST, {})).update, null);
-  assert.equal(await store.install(MANIFEST, 'defineAdapter(() => {})', {}, ['bank.example']), 'local.bank');
-  assert.deepEqual(await store.get('local.bank'), { manifest: MANIFEST, source: 'defineAdapter(() => {})', review: 'local', added: '2026-11-24T00:00:00Z', approved: { hosts: ['bank.example'], at: '2026-11-24T00:00:00Z' } });
+  assert.equal(await store.install(MANIFEST, 'defineAdapter(() => {})', {}, ['bank.example'], JSON.stringify(MANIFEST)), 'local.bank');
+  assert.deepEqual(await store.get('local.bank'), { manifest: MANIFEST, source: 'defineAdapter(() => {})', json: JSON.stringify(MANIFEST), review: 'local', added: '2026-11-24T00:00:00Z', approved: { hosts: ['bank.example'], at: '2026-11-24T00:00:00Z' } });
   // An update that adds a domain: shown, and refused until approved.
   const wider = { ...MANIFEST, version: '1.1.0', hosts: ['bank.example', 'api.bank.example'] };
   const review = await store.review(wider, {});
   assert.deepEqual(review.update, { version: '1.0.0', added: ['api.bank.example'] });
   assert.deepEqual(review.hosts, wider.hosts);
-  await assert.rejects(store.install(wider, 'x', {}, ['bank.example']), /may reach first: api\.bank\.example/);
-  assert.equal(await store.install(wider, 'x', {}, wider.hosts), 'local.bank');
+  await assert.rejects(store.install(wider, 'x', {}, ['bank.example'], JSON.stringify(wider)), /may reach first: api\.bank\.example/);
+  assert.equal(await store.install(wider, 'x', {}, wider.hosts, JSON.stringify(wider)), 'local.bank');
   assert.deepEqual((await store.review(wider, {})).update, { version: '1.1.0', added: [] });
   await assert.rejects(store.review(MANIFEST, { 'local.bank': {} }), /an adapter the extension ships/);
   await assert.rejects(store.review({ id: 'x' }, {}), /invalid adapter.json/);
@@ -267,7 +267,14 @@ test('local adapters are kept in local storage, checked, never in place of a shi
   await assert.rejects(store.install(MANIFEST, '', {}), /adapter.js is empty/);
   await assert.rejects(store.install(MANIFEST, 5, {}), /adapter.js is empty/);
   await assert.rejects(store.install(MANIFEST, 'x'.repeat(community.SOURCE_BYTES + 1), {}), /larger than 1 MiB/);
-  await assert.rejects(store.install(MANIFEST, 'x', { 'local.bank': {} }), /an adapter the extension ships/);
+  await assert.rejects(store.install(MANIFEST, 'x', { 'local.bank': {} }, [], JSON.stringify(MANIFEST)), /an adapter the extension ships/);
+  // adapter.json's text must read as its manifest, whatever the order of their keys.
+  await assert.rejects(store.install(MANIFEST, 'x', {}, ['bank.example']), /adapter\.json's text isn't its manifest/);
+  await assert.rejects(store.install(MANIFEST, 'x', {}, ['bank.example'], '{'), /isn't its manifest/);
+  const reordered = JSON.stringify(Object.fromEntries(Object.entries(MANIFEST).reverse()));
+  assert.equal(await store.install(MANIFEST, 'x', {}, ['bank.example'], reordered), 'local.bank');
+  assert.equal((await store.get('local.bank')).json, reordered, 'kept as the person chose it');
+  assert.equal(community.canonical({ b: [1, { d: null, c: 'x' }], a: true }), '{"a":true,"b":[1,{"c":"x","d":null}]}');
   await store.remove('local.bank');
   assert.deepEqual(await store.all(), {});
   const summary = community.summary('local.bank', MANIFEST, 'local');
@@ -296,7 +303,7 @@ test('the background listens for runs and the adapters page, from its own pages 
     assert.equal(await ask(null, own), 'no answer');
     assert.equal(plain(await ask({ action: 'adapter-review', manifest: MANIFEST }, own)).value.update, null);
     assert.equal(plain(await ask({ action: 'adapter-install', manifest: MANIFEST, source: 'defineAdapter(() => {})' }, own)).error.code, 'approval_missing');
-    assert.deepEqual(plain(await ask({ action: 'adapter-install', manifest: MANIFEST, source: 'defineAdapter(() => {})', approved: MANIFEST.hosts }, own)), { ok: true, value: 'local.bank' });
+    assert.deepEqual(plain(await ask({ action: 'adapter-install', manifest: MANIFEST, source: 'defineAdapter(() => {})', approved: MANIFEST.hosts, json: JSON.stringify(MANIFEST) }, own)), { ok: true, value: 'local.bank' });
     const listed = plain(await ask({ action: 'adapters-list' }, own));
     assert.equal(listed.value.userScripts, 'on');
     assert.deepEqual(listed.value.adapters.map((a) => [a.id, a.origin]), [['test.bundled', 'bundled'], ['local.bank', 'local']]);
@@ -688,7 +695,7 @@ test("each adapter's last run's domains: live at most every so often, the end at
 
 test('the sites the pause knows: the adapters\' institutions and the content scripts\' sites', async () => {
   const { bg } = await installed(false);
-  await bg.env.community.install({ ...MANIFEST, id: 'local.x', institutions: [{ name: 'X Bank', domain: 'x.example' }], hosts: ['api.x.example'] }, 'x', {}, ['api.x.example']);
+  await bg.env.community.install({ ...MANIFEST, id: 'local.x', institutions: [{ name: 'X Bank', domain: 'x.example' }], hosts: ['api.x.example'] }, 'x', {}, ['api.x.example'], JSON.stringify({ ...MANIFEST, id: 'local.x', institutions: [{ name: 'X Bank', domain: 'x.example' }], hosts: ['api.x.example'] }));
   assert.deepEqual(await background.siteGroups(bg.env), [
     { label: 'Example Bank', domains: ['bank.example'] },
     { label: 'X Bank', domains: ['x.example', 'api.x.example'] },
@@ -733,6 +740,17 @@ test('the catalogue from the extension\'s pages: a signed repository, entries ad
     assert.deepEqual(listed.adapters[1].reviewers, ['a-reviewer']);
     // The pause knows the recipe's bank.
     assert.ok((await background.siteGroups(installed.env)).some((g) => g.domains.includes('*.bank.example')));
+    // Their Details: the code as kept, the signed entry's digests, the recipe as data.
+    const pack = adapterPack('example-bank');
+    const shown = await ask({ action: 'adapter-details', id: 'example.example-bank' });
+    assert.deepEqual([shown.origin, shown.code, shown.json.form, shown.kept.review, shown.kept.reviewers], ['catalogue', { kind: 'adapter', text: pack.code }, 'canonical', 'reviewed', ['a-reviewer']]);
+    assert.equal(shown.json.text, `${JSON.stringify(pack.manifest, null, 2)}\n`);
+    assert.deepEqual([shown.kept.catalogue.name, shown.kept.catalogue.url, shown.kept.catalogue.path, shown.kept.catalogue.code], ['Example adapters', base, 'adapters/example.example-bank.json', pack.sha256]);
+    assert.match(shown.kept.catalogue.sha256, /^[0-9a-f]{64}$/);
+    const recipe = await ask({ action: 'adapter-details', id: 'recipe.bank.example' });
+    assert.deepEqual([recipe.origin, recipe.code.kind, recipe.json, recipe.kept.catalogue.code, recipe.kept.catalogue.path], ['recipe', 'recipe', null, null, 'site-recipes/bank.example.json']);
+    assert.deepEqual(JSON.parse(recipe.code.text), recipePack().recipe);
+    assert.match(recipe.code.text, /^\{\n {2}"/, 'shown with two-space indents');
     const copy = await ask({ action: 'catalogue-copy', repository: repo.id, id: 'example.example-bank' });
     assert.equal(copy.manifest.id, 'copy.example.example-bank');
     await ask({ action: 'adapter-remove', id: 'recipe.bank.example' });
@@ -743,6 +761,48 @@ test('the catalogue from the extension\'s pages: a signed repository, entries ad
     // The prehashed signature was checked with the bundled BLAKE2b.
     assert.equal(typeof installed.env.crypto.blake2b(new Uint8Array(1)).length, 'number');
   }
+});
+
+test("an adapter's Details: a bundled one's code unwrapped from the file the realm runs, a local one's as kept; none of an unknown id", async () => {
+  const build = await import('../scripts/build-adapters.mjs');
+  assert.equal(background.WRAP_OPEN, build.OPEN, "the build's wrapper");
+  assert.equal(background.WRAP_CLOSE, build.CLOSE);
+  const source = 'defineAdapter(async () => {\n  return 1;\n});\n';
+  const wrapped = `// SPDX-License-Identifier: AGPL-3.0-or-later\n// GENERATED by scripts/build-adapters.mjs from adapters/x/adapter.js: do not edit.\n${build.wrap(source, 'x')}`;
+  assert.equal(background.unwrapped(wrapped), source);
+  assert.throws(() => background.unwrapped(source), /isn't one the build wrote/);
+  assert.throws(() => background.unwrapped(`${build.OPEN}x`), /isn't one the build wrote/);
+  const json = `${JSON.stringify({ ...MANIFEST, id: 'test.bundled' }, null, 4)}\n`;
+  for (const firefox of [false, true]) {
+    const { root, api } = rootFor(firefox);
+    const registry = root.fetch;
+    root.fetch = async (url) => {
+      if (url.endsWith('runner/adapters/test.bundled.js')) return { text: async () => wrapped };
+      if (url.endsWith('runner/adapters/test.bundled.adapter.json')) return { text: async () => json };
+      const answer = await registry(url);
+      if (!url.endsWith('bundled.json')) return answer;
+      const read = await answer.json();
+      read.adapters['test.bundled'].json = 'runner/adapters/test.bundled.adapter.json';
+      return { json: async () => read };
+    };
+    background.install(root);
+    const own = { id: 'ext', url: api.runtime.getURL('runner/adapter-details.html?id=test.bundled'), tab: { id: 1 } };
+    const ask = async (message) => plain(await new Promise((resolve) => api.runtime.onMessage.fire(message, own, resolve)));
+    const bundled = (await ask({ action: 'adapter-details', id: 'test.bundled' })).value;
+    assert.deepEqual(bundled, { id: 'test.bundled', origin: 'bundled', manifest: { ...MANIFEST, id: 'test.bundled' }, code: { kind: 'adapter', text: source }, json: { text: json, form: 'file' }, kept: null });
+    // A local adapter, with adapter.json's text as the person chose it, which must read as its manifest.
+    const text = JSON.stringify(MANIFEST);
+    assert.match((await ask({ action: 'adapter-install', manifest: MANIFEST, source, approved: MANIFEST.hosts, json: '{"id":"other"}' })).error.message, /adapter\.json's text isn't its manifest/);
+    assert.match((await ask({ action: 'adapter-install', manifest: MANIFEST, source, approved: MANIFEST.hosts, json: '{' })).error.message, /isn't its manifest/);
+    assert.equal((await ask({ action: 'adapter-install', manifest: MANIFEST, source, approved: MANIFEST.hosts, json: text })).value, 'local.bank');
+    const local = (await ask({ action: 'adapter-details', id: 'local.bank' })).value;
+    assert.deepEqual([local.origin, local.code.text, local.json, local.kept.review, local.kept.catalogue], ['local', source, { text, form: 'file' }, 'local', null]);
+    assert.match(local.kept.added, /^\d{4}-/);
+    assert.match((await ask({ action: 'adapter-install', manifest: MANIFEST, source, approved: MANIFEST.hosts })).error.message, /isn't its manifest/);
+    assert.deepEqual(await ask({ action: 'adapter-details', id: 'nope' }), { ok: true, value: null });
+    assert.deepEqual(await ask({ action: 'adapter-details', id: 'toString' }), { ok: true, value: null });
+  }
+  assert.deepEqual(background.provenance({ review: 'local', added: 'then' }), { review: 'local', reviewers: [], added: 'then', catalogue: null });
 });
 
 test("every runner script is loaded by a test, so the coverage gate holds it (node's coverage skips files no test loads)", () => {

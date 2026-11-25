@@ -235,6 +235,9 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
     return problems;
   }
 
+  /** A manifest as adapter.json, as a copy writes it: JSON, two-space indents, a last line end. */
+  const manifestText = (manifest) => `${JSON.stringify(manifest, null, 2)}\n`;
+
   /** What the catalogue lists of one entry, from its checked pack. */
   function entryOf(repository, item, pack, manifest, logo) {
     const caps = manifest.capabilities || {};
@@ -406,11 +409,15 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
 
     /** Keeps `checked` (checkedPack's, from `repo`) as the installed entry, approved as `manifest` asks. */
     async function keep(repo, item, checked) {
-      const from = { repository: repo.id, name: repo.name, url: repo.url, version: checked.manifest.version, sha256: item.sha256 };
+      // The pack's place and SHA-256 in the signed index, and for a code adapter its adapter.js's (the pack's own).
+      const from = { repository: repo.id, name: repo.name, url: repo.url, version: checked.manifest.version, path: item.path, sha256: item.sha256 };
+      if (item.type === 'adapters') from.code = checked.pack.sha256;
       const approved = { manifest: checked.manifest, at: env.now() };
       if (item.type === 'adapters') {
         await env.community.keep(checked.manifest.id, {
           manifest: checked.pack.manifest,
+          // As text, in the pack's order: a browser's storage may reorder the manifest's keys.
+          json: manifestText(checked.pack.manifest),
           source: checked.pack.code,
           review: checked.pack.review.state,
           reviewers: checked.pack.review.reviewers || [],
@@ -649,7 +656,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
         const copied = copyId(id);
         const manifest = { ...checked.pack.manifest, id: copied, name: `${checked.manifest.name.slice(0, 73)} (copy)`, version: '0.1.0' };
         runtime.readManifest(manifest);
-        const json = `${JSON.stringify(manifest, null, 2)}\n`;
+        const json = manifestText(manifest);
         const source = checked.pack.code;
         // sha256sum's lines, by name, as Il Conto's packages hold them.
         const sums = `${await env.sha256(utf8(source))}  adapter.js\n${await env.sha256(utf8(json))}  adapter.json\n`;
@@ -668,7 +675,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
 
   return {
     REPOSITORIES, LISTED, RECIPES, INDEX_BYTES, PACK_BYTES, CODE_BYTES, FETCH_MS, TYPES,
-    CatalogueError, compareVersions, baseUrl, widened, isWider, copyId, copyReadme,
+    CatalogueError, manifestText, compareVersions, baseUrl, widened, isWider, copyId, copyReadme,
     adapterPackProblems, recipeEntry, recipePackProblems, entryOf, createCatalogue,
   };
 });

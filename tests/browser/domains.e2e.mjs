@@ -107,8 +107,9 @@ for (const name of BROWSERS) {
         assert.match(shown['bank.example'][1], /^1 request blocked, 1 of them a write, at /);
         assert.equal(shown['bank.example'][2], "Example Bank's own site");
         assert.equal(shown['cdn.bank.example'][2], "Example Bank's own site", "the page's own CDN, not declared, is the bank's");
-        // Nothing links out.
-        assert.equal(await world.browser.evaluate(popup, "document.querySelectorAll('#be-activity a').length"), 0);
+        // Nothing links out: the adapter's name links to its Details page, the extension's own.
+        assert.deepEqual(await world.browser.evaluate(popup, "[...document.querySelectorAll('#be-activity a')].map((a) => [a.textContent, a.protocol.startsWith('http'), new URL(a.href).pathname + new URL(a.href).search])"),
+          [['Test Domains', false, '/runner/adapter-details.html?id=test.domains']]);
         // Headings for each group, lists named by them.
         assert.deepEqual(await world.browser.evaluate(popup, "[...document.querySelectorAll('#be-activity ul')].map((u) => document.getElementById(u.getAttribute('aria-labelledby')).tagName)"), ['H4', 'H4', 'H4']);
 

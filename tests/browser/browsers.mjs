@@ -13,6 +13,7 @@
 //   await browser.front(tab);                      // the tab brought to the front, focused
 //   await browser.press(tab, 'Tab');               // a person's key (trusted input)
 //   await browser.viewport(tab, 340, 600);         // the page's viewport, in CSS pixels
+//   await browser.find('adapter-details.html?id=');  // a tab the extension opened, by part of its URL, or null
 //   await browser.restartBackground();             // Chrome's worker stopped, Firefox's page loaded again
 //   await browser.close();
 
@@ -72,6 +73,7 @@ async function chromium({ extension, proxyPort }) {
     front: (page) => page.bringToFront(),
     viewport: (page, width, height) => page.setViewportSize({ width, height }),
     reload: (page) => page.reload(),
+    find: async (part) => context.pages().find((p) => p.url().includes(part)) || null,
     evaluate: (page, expression) => page.evaluate(expression),
     closeTab: (page) => page.close(),
     send: (message) => driver.evaluate((m) => window.__send(m), message),
@@ -204,6 +206,11 @@ async function firefox({ extension, proxyPort, prefs: extra = {} }) {
       throw new Error(`${file} didn't open`);
     },
     allowUserScripts: async () => {},
+    async find(part) {
+      const tree = await bidi('browsingContext.getTree', {});
+      const found = tree.contexts.find((c) => c.url.includes(part));
+      return found ? found.context : null;
+    },
     /** The background page started again: the extension loaded again (its storage stays), the driver's page with it. */
     async restartBackground() {
       await send({ ilcontoTest: 'reload-extension' });

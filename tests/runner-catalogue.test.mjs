@@ -366,7 +366,7 @@ test('an entry of an id added from elsewhere is replaced only when the person co
   const w = await published([adapterPack('example-bank'), recipePack()]);
   await w.cat.refresh(w.repo.id);
   const pack = adapterPack('example-bank');
-  await w.env.community.install(pack.manifest, pack.code, {}, pack.manifest.hosts);
+  await w.env.community.install(pack.manifest, pack.code, {}, pack.manifest.hosts, JSON.stringify(pack.manifest));
   assert.equal(plain(await w.cat.entries())[0].elsewhere, 'a local adapter');
   const review = plain(await w.cat.review(w.repo.id, 'example.example-bank', {}));
   assert.equal(review.replaces, 'your local adapter of that id');
@@ -470,7 +470,7 @@ test('a file is read as it arrives: refused past its limit whatever its length s
 test('a refresh leaves a local adapter of an entry\'s id alone', async () => {
   const w = await published([adapterPack('example-bank')]);
   const pack = adapterPack('example-bank');
-  await w.env.community.install(pack.manifest, pack.code, {}, pack.manifest.hosts);
+  await w.env.community.install(pack.manifest, pack.code, {}, pack.manifest.hosts, JSON.stringify(pack.manifest));
   // A newer version listed than the local adapter's: no update of it, and the listing is kept.
   w.publish([adapterPack('example-bank', { manifest: { version: '1.0.1' } })]);
   assert.deepEqual(plain(await w.cat.refresh(w.repo.id)), { entries: 1, problems: [], updated: [] });
@@ -515,7 +515,7 @@ test("removing a repository answers its host's permission to give back, unless s
   assert.deepEqual(plain(await w.cat.removeRepository(repo.id, { 'example.shipped': { manifest: { hosts: ['*.example'] } } })), { origins: [] });
   repo = await only();
   const pack = adapterPack('example-bank', { manifest: { hosts: [...adapterPack('example-bank').manifest.hosts] } });
-  await w.env.community.install(pack.manifest, pack.code, {}, pack.manifest.hosts);
+  await w.env.community.install(pack.manifest, pack.code, {}, pack.manifest.hosts, JSON.stringify(pack.manifest));
   w.store['ilconto.adapters']['example.example-bank'].approved.hosts.push('catalogue.example');
   assert.deepEqual(plain(await w.cat.removeRepository(repo.id)), { origins: [] });
   await w.env.community.remove('example.example-bank');

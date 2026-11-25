@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<!-- Il Conto extension: one adapter's Details page (ADR-1002, decision 15).
+     SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Il Conto extension: adapter details</title>
+  <script src="../sidepanel/theme.js"></script>
+  <link rel="stylesheet" href="../sidepanel/panel.css">
+  <link rel="stylesheet" href="adapters.css">
+</head>
+<body class="be-page be-details-page">
+  <header class="be-header">
+    <div class="be-brand">
+      <div class="be-logo" aria-hidden="true"></div>
+      <span class="be-brand-title">Il Conto extension</span>
+    </div>
+    <a class="be-link" href="adapters.html">Adapters</a>
+  </header>
+  <main class="be-body">
+    <h1 id="be-title" class="be-details-title">Adapter details</h1>
+    <p id="be-state" role="status">Reading the adapter...</p>
+    <p id="be-back" hidden><a class="be-link" href="adapters.html">Open the Adapters page</a></p>
+    <div id="be-details" hidden>
+      <section class="be-panel be-section" aria-labelledby="be-who-title">
+        <h2 class="be-section-title" id="be-who-title">Who made it, and where it came from</h2>
+        <dl class="be-who" id="be-who"></dl>
+        <h3 class="be-details-sub" id="be-sums-title">SHA-256, as installed</h3>
+        <ul class="be-sums" id="be-sums" aria-labelledby="be-sums-title"></ul>
+      </section>
+
+      <section class="be-panel be-section" aria-labelledby="be-hosts-title">
+        <h2 class="be-section-title" id="be-hosts-title">Domains it may reach</h2>
+        <p class="be-note">The guard blocks every other domain during its runs.</p>
+        <ul class="be-hosts" id="be-hosts" aria-labelledby="be-hosts-title"></ul>
+        <ul class="be-plain" id="be-institutions" aria-label="The institutions' own domains"></ul>
+      </section>
+
+      <section class="be-panel be-section" aria-labelledby="be-writes-title">
+        <h2 class="be-section-title" id="be-writes-title">What it may send</h2>
+        <ul class="be-plain" id="be-writes" aria-labelledby="be-writes-title"></ul>
+        <p class="be-note" id="be-writes-blocked"></p>
+      </section>
+
+      <section class="be-panel be-section" aria-labelledby="be-caps-title">
+        <h2 class="be-section-title" id="be-caps-title">What it may do</h2>
+        <ul class="be-caps" id="be-caps" aria-labelledby="be-caps-title"></ul>
+      </section>
+
+      <section class="be-panel be-section" aria-labelledby="be-outputs-title">
+        <h2 class="be-section-title" id="be-outputs-title">What it produces</h2>
+        <ul class="be-plain" id="be-outputs" aria-labelledby="be-outputs-title"></ul>
+      </section>
+
+      <section class="be-panel be-section" aria-labelledby="be-code-title">
+        <h2 class="be-section-title" id="be-code-title">Its code</h2>
+        <p class="be-note" id="be-code-note"></p>
+        <div class="be-row">
+          <button class="be-action-btn secondary" id="be-code-copy" type="button">Copy</button>
+        </div>
+        <p class="be-note" id="be-code-status" role="status" aria-live="polite"></p>
+        <pre class="be-code" id="be-code" tabindex="0" role="region" aria-labelledby="be-code-title"><code id="be-code-text"></code></pre>
+      </section>
+
+      <section class="be-panel be-section" aria-labelledby="be-run-title">
+        <h2 class="be-section-title" id="be-run-title">Its last run</h2>
+        <div id="be-activity-host"></div>
+        <h3 class="be-details-sub" id="be-notice-title">The last run's notice</h3>
+        <p id="be-notice-text"></p>
+        <ul class="be-plain" id="be-notice-hosts" aria-label="What was blocked" hidden></ul>
+      </section>
+    </div>
+  </main>
+  <script src="activity.js"></script>
+  <script src="activity-ui.js"></script>
+  <script src="adapter-details.js"></script>
+</body>
+</html>

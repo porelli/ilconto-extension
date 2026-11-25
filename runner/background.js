@@ -195,8 +195,8 @@
      * read fails (a browser may abort a fetch, an AbortError): a failure
      * isn't kept, so the next ask reads it again.
      */
-    async function packaged(file) {
-      const read = async () => (await root.fetch(api.runtime.getURL(file))).json();
+    async function packaged(file, as = 'json') {
+      const read = async () => (await root.fetch(api.runtime.getURL(file)))[as]();
       try {
         return await read();
       } catch {
@@ -224,6 +224,8 @@
         if (registry === null) registry = (await packaged('runner/adapters/bundled.json')).adapters;
         return registry;
       },
+      /** One of the extension's own files, as text. */
+      packagedText: (file) => packaged(file, 'text'),
       tab: (tabId) => api.tabs.get(tabId),
       tabIds: async () => (await api.tabs.query({})).map((t) => t.id),
       ownTab,
@@ -263,6 +265,54 @@
    */
   function ownPage(api, sender) {
     return sender.id === api.runtime.id && String(sender.url).startsWith(api.runtime.getURL(''));
+  }
+
+  /** How scripts/build-adapters.mjs wraps a bundled adapter's adapter.js (ADR-1002, decision 4). */
+  const WRAP_OPEN = '__ilcontoAdapterFile(function (scope) { with (scope) { return (function () { "use strict";\n';
+  const WRAP_CLOSE = '\n}).call(undefined); } });\n';
+
+  /** A bundled adapter's adapter.js, from its wrapped file: the code the realm runs, as it is. */
+  function unwrapped(text) {
+    const at = text.indexOf(WRAP_OPEN);
+    if (at < 0 || !text.endsWith(WRAP_CLOSE)) throw new Error("the adapter's file isn't one the build wrote");
+    return text.slice(at + WRAP_OPEN.length, text.length - WRAP_CLOSE.length);
+  }
+
+  /** What an added adapter's Details page shows of where it came from. */
+  function provenance(kept) {
+    const from = kept.catalogue;
+    return {
+      review: kept.review,
+      reviewers: kept.reviewers || [],
+      added: kept.added,
+      catalogue: from === undefined ? null : { name: from.name, url: from.url, version: from.version, path: from.path, sha256: from.sha256, code: from.code === undefined ? null : from.code },
+    };
+  }
+
+  /**
+   * What adapter `id`'s Details page shows, as installed: where it came
+   * from, its manifest, its code (a recipe's recipe) and adapter.json's text
+   * as kept (`form` 'file' as shipped or chosen, 'canonical' for one from
+   * the catalogue, written as its copy writes it), or null for no such
+   * adapter. Read from the extension's own files and storage only.
+   */
+  async function details(env, id) {
+    const has = (o) => Object.prototype.hasOwnProperty.call(o, id);
+    const bundled = await env.bundled();
+    if (has(bundled)) {
+      const found = bundled[id];
+      const [wrapped, json] = await Promise.all([env.packagedText(found.file), env.packagedText(found.json)]);
+      return { id, origin: 'bundled', manifest: found.manifest, code: { kind: 'adapter', text: unwrapped(wrapped) }, json: { text: json, form: 'file' }, kept: null };
+    }
+    const local = await env.community.get(id);
+    if (local !== undefined) {
+      const catalogue = local.origin === 'catalogue';
+      const json = { text: local.json, form: catalogue ? 'canonical' : 'file' };
+      return { id, origin: catalogue ? 'catalogue' : 'local', manifest: local.manifest, code: { kind: 'adapter', text: local.source }, json, kept: provenance(local) };
+    }
+    const recipe = await env.catalogue.recipe(id);
+    if (recipe === undefined) return null;
+    return { id, origin: 'recipe', manifest: recipe.manifest, code: { kind: 'recipe', text: `${JSON.stringify(JSON.parse(recipe.entry.recipe), null, 2)}\n` }, json: null, kept: provenance(recipe) };
   }
 
   /** The sites the extension supports, for the pause: each adapter's institution, each content script's site. */
@@ -571,7 +621,9 @@
         };
       },
       'adapter-review': async (m) => env.community.review(m.manifest, await env.bundled()),
-      'adapter-install': async (m) => env.community.install(m.manifest, m.source, await env.bundled(), m.approved),
+      'adapter-install': async (m) => env.community.install(m.manifest, m.source, await env.bundled(), m.approved, m.json),
+      // One adapter's Details page (runner/adapter-details.js).
+      'adapter-details': (m) => details(env, String(m.id)),
       async 'adapter-remove'(m) {
         await env.community.remove(m.id);
         await env.catalogue.remove(m.id);
@@ -647,5 +699,5 @@
     return { env, runner, actions, badges, applied, reloadOn, settled };
   }
 
-  return { REALM, NOTICE, ALARM, ACTIVITY_MS, WORLD_FILES, WORLD_CSP, environment, ownPage, siteGroups, activityWriter, install };
+  return { REALM, NOTICE, ALARM, ACTIVITY_MS, WORLD_FILES, WORLD_CSP, WRAP_OPEN, WRAP_CLOSE, environment, ownPage, unwrapped, provenance, details, siteGroups, activityWriter, install };
 });

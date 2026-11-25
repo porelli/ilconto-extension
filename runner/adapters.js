@@ -3,7 +3,8 @@
 //
 // Lists the adapters (shipped with the extension, and the person's local
 // ones, local and unreviewed, with what each may reach and send and the
-// capabilities that need trust flagged), adds a local adapter from its
+// capabilities that need trust flagged, each with a link to its Details
+// page, runner/adapter-details.html), adds a local adapter from its
 // adapter.json and adapter.js once the person approved, in plain text, the
 // domains it may reach, its writes and its capabilities (an update shows
 // the domains it adds; the user's addition of 2026-11-24), then asks the
@@ -87,7 +88,7 @@
       return { error: `${json[0].name} isn't JSON.` };
     }
     if (!manifest || !Array.isArray(manifest.hosts)) return { error: `${json[0].name} declares no hosts.` };
-    return { manifest, source: js[0].text };
+    return { manifest, source: js[0].text, json: json[0].text };
   }
 
   const origins = (hosts) => hosts.map((h) => `https://${h}/*`);
@@ -154,7 +155,12 @@
     const sends = doc.createElement('div');
     sends.className = 'be-adapter-meta';
     sends.textContent = adapter.writes.length > 0 ? `Sends ${adapter.writes.map(writeText).join('; ')}` : 'Only reads';
-    li.append(name, meta, sends);
+    const more = doc.createElement('a');
+    more.className = 'be-link be-adapter-details';
+    more.setAttribute('href', `adapter-details.html?id=${encodeURIComponent(adapter.id)}`);
+    more.setAttribute('aria-label', `Details of ${adapter.name}`);
+    more.textContent = 'Details';
+    li.append(name, meta, sends, more);
     if (domains !== null) {
       const details = doc.createElement('details');
       details.className = 'be-adapter-activity';
@@ -276,7 +282,7 @@
         return false;
       }
       try {
-        const id = await ask({ action: 'adapter-install', manifest: picked.manifest, source: picked.source, approved: picked.review.hosts });
+        const id = await ask({ action: 'adapter-install', manifest: picked.manifest, source: picked.source, json: picked.json, approved: picked.review.hosts });
         status(`${picked.review.update !== null ? 'Updated' : 'Added'} ${id}.`, 'success');
         showApproval(null);
       } catch (error) {

@@ -176,6 +176,7 @@
       .map((p) => ({ host: p, what: classify(record, domainOf(p), known, true) }));
     const blocked = record.blocked.map((e) => ({ ...e, count: e.reads + e.writes + e.unknown, what: what(e.host) }));
     return {
+      id: record.adapter.id,
       name: record.adapter.name,
       live: record.live,
       started: record.started,

@@ -46,6 +46,7 @@ function fakeApi(state, over = {}) {
     set listed(v) { listed = v; },
     runtime: {
       id: 'ext',
+      getURL: (f) => `chrome-extension://ext/${f}`,
       sendMessage: async (m) => {
         sent.push(m);
         if (m.action === 'adapters-list') return { ok: true, value: listed };
@@ -85,7 +86,7 @@ test('the guide says what each browser needs, and how', () => {
 });
 
 test('the two files are an adapter.json and an adapter.js, or the page says what is wrong', () => {
-  assert.deepEqual(page.chosen([{ name: 'adapter.json', text: '{"hosts":["a.example"]}' }, { name: 'adapter.js', text: 'x' }]), { manifest: { hosts: ['a.example'] }, source: 'x' });
+  assert.deepEqual(page.chosen([{ name: 'adapter.json', text: '{"hosts":["a.example"]}' }, { name: 'adapter.js', text: 'x' }]), { manifest: { hosts: ['a.example'] }, source: 'x', json: '{"hosts":["a.example"]}' });
   assert.match(page.chosen([{ name: 'adapter.js', text: 'x' }]).error, /one adapter.json and one adapter.js/);
   assert.match(page.chosen([{ name: 'a.json', text: '{' }, { name: 'a.js', text: '' }]).error, /a.json isn't JSON/);
   assert.match(page.chosen([{ name: 'a.json', text: 'null' }, { name: 'a.js', text: '' }]).error, /declares no hosts/);
@@ -105,9 +106,13 @@ test('the page lists the adapters, flags what needs trust, removes a local one, 
   assert.deepEqual(api.sent.at(-1), ['create', { url: 'chrome://extensions/?id=ext' }]);
   const [shipped, local] = byId['be-list'].children;
   assert.match(shipped.textContent, /Shipped 1\.0Shipped with the extension · by Il Conto · reaches only bank\.exampleOnly reads/);
-  assert.equal(shipped.children.length, 3, 'no remove button');
+  assert.equal(shipped.children.length, 4, 'no remove button');
+  // Each adapter links to its Details page, named for it.
+  assert.equal(shipped.children[3].attributes.href, 'adapter-details.html?id=shipped.bank');
+  assert.equal(shipped.children[3].attributes['aria-label'], 'Details of Shipped');
+  assert.equal(shipped.children[3].textContent, 'Details');
   assert.match(local.textContent, /Sends POST https:\/\/broker\.example\/graphql \(GraphQL queries only\)/);
-  assert.equal(local.children[3].attributes['aria-label'], 'Remove Broker', 'each Remove names its adapter');
+  assert.equal(local.children[4].attributes['aria-label'], 'Remove Broker', 'each Remove names its adapter');
   assert.match(local.textContent, /runs code in the page: needs trust/);
   assert.match(local.textContent, /reads headers the page sends: needs trust/);
   assert.match(local.textContent, /Local, unreviewed · by Me · reaches only broker\.example, api\.broker\.example/);
@@ -121,7 +126,7 @@ test('the page lists the adapters, flags what needs trust, removes a local one, 
   assert.equal(byId['be-list-empty'].hidden, false);
   api.listed = LISTED('on');
   await p.refresh();
-  byId['be-list'].children[1].children[3].click();
+  byId['be-list'].children[1].children[4].click();
   await tick();
   assert.deepEqual(api.sent.find((m) => m.action === 'adapter-remove'), { action: 'adapter-remove', id: 'local.broker' });
 });
@@ -174,7 +179,7 @@ test('adding a local adapter asks for its hosts first, then keeps it', async () 
   assert.equal(byId['be-add-status'].className, 'be-status success');
   assert.equal(byId['be-approve'].hidden, true);
   assert.equal(byId['be-add'].textContent, 'Add');
-  assert.deepEqual(api.sent.find((m) => m.action === 'adapter-install'), { action: 'adapter-install', manifest, source: 'defineAdapter(() => {})', approved: ['x.example'] });
+  assert.deepEqual(api.sent.find((m) => m.action === 'adapter-install'), { action: 'adapter-install', manifest, source: 'defineAdapter(() => {})', json: JSON.stringify(manifest), approved: ['x.example'] });
   // An update, approved with its new domain.
   await p.pick([file('adapter.json', JSON.stringify({ id: 'local.update', hosts: ['x.example', 'new.example'] })), file('adapter.js', 'x')]);
   assert.match(byId['be-approve-lines'].textContent, /It adds domains, which need your approval: new\.example\./);

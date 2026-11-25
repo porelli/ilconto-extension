@@ -156,7 +156,13 @@ test('the last run of each adapter is kept; a run left live by a stopped backgro
 
 /** The storage, faked: the kept runs, and its change event. */
 function fakeApi(kept) {
-  return { storage: { local: { get: async (key) => (kept === undefined ? {} : { [key]: kept }) }, onChanged: event() } };
+  const opened = [];
+  return {
+    opened,
+    runtime: { getURL: (f) => `chrome-extension://ext/${f}` },
+    tabs: { create: async (d) => opened.push(d) },
+    storage: { local: { get: async (key) => (kept === undefined ? {} : { [key]: kept }) }, onChanged: event() },
+  };
 }
 
 const text = (node) => node.textContent;
@@ -216,6 +222,22 @@ test('the latest run in the popup and the side panel, shown again as it changes;
   api.storage.onChanged.fire({ [activity.KEY]: { newValue: null } }, 'sync');
   assert.equal(view.shown.live, true);
   assert.equal(view.render({ latest: 'gone', runs: {} }), null);
+  // The adapter's name links to its Details page, in a tab of its own.
+  view.render(live);
+  const summary = byId('be-activity-summary');
+  const [name, rest] = summary.children;
+  assert.equal(name.tagName, 'A');
+  assert.equal(name.getAttribute('href'), 'chrome-extension://ext/runner/adapter-details.html?id=test.bank');
+  assert.equal(name.getAttribute('aria-label'), 'Details of Test Bank');
+  assert.equal(name.id, 'be-activity-adapter');
+  assert.equal(text(name), 'Test Bank');
+  assert.match(text(rest), /^, from \d\d:\d\d:\d\d, still running: /);
+  assert.match(text(summary), /^Test Bank, from /, 'the summary says the same');
+  let prevented = false;
+  await name.listeners.click[0]({ preventDefault: () => { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.deepEqual(api.opened, [{ url: 'chrome-extension://ext/runner/adapter-details.html?id=test.bank' }]);
+  assert.equal(ui.detailsLink(api, 'a b').href, 'chrome-extension://ext/runner/adapter-details.html?id=a%20b');
 });
 
 test("one adapter's last run on the adapters page, or that it hasn't run", async () => {

@@ -1,0 +1,373 @@
+// One adapter's Details page (runner/adapter-details.js): its model for a
+// bundled, a catalogue and a local adapter (and a recipe), the capability
+// sentences, the digests, the last run's notice, and the page on a small
+// fake DOM. Synthetic adapters only (and BMO's own bundled files).
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { event, fakeDom, inBrowser, load, plain, ROOT, tick } from './helpers/runner.mjs';
+
+const details = load('runner/adapter-details.js');
+const activity = load('runner/activity.js');
+const activityUi = load('runner/activity-ui.js');
+const { subtle } = crypto.webcrypto;
+
+const hex = (text) => crypto.createHash('sha256').update(text).digest('hex');
+const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
+
+/** BMO, as the background answers for a bundled adapter: its manifest, its adapter.js, its adapter.json. */
+const BUNDLED = {
+  id: 'ilconto.bmo',
+  origin: 'bundled',
+  manifest: JSON.parse(read('adapters/bmo/adapter.json')),
+  code: { kind: 'adapter', text: read('adapters/bmo/adapter.js') },
+  json: { text: read('adapters/bmo/adapter.json'), form: 'file' },
+  kept: null,
+};
+
+const CATALOGUE_MANIFEST = {
+  manifest_version: 1,
+  id: 'catalogue.broker',
+  name: 'Example Broker',
+  version: '2.1.0',
+  license: 'MIT OR Apache-2.0',
+  maintainer: { name: 'a-maintainer' },
+  institutions: [{ name: 'Example Broker', domain: 'broker.example' }],
+  countries: ['CA', 'US'],
+  hosts: ['www.broker.example', '*.cdn.example', 'auth.idp.example', 'api.other.example'],
+  third_parties: [{ domain: 'idp.example', purpose: 'Signs you in' }],
+  outputs: ['accounts', 'investments', 'something-new'],
+  capabilities: { read_storage: { keys: ['session', 'token'] } },
+  writes: [
+    { method: 'POST', url: 'https://www.broker.example/graphql', graphql: true, operations: ['Accounts', 'Holdings'] },
+    { method: 'POST', url: 'https://auth.idp.example/token', refresh: true },
+  ],
+};
+const CODE = 'defineAdapter(async (ctx) => {\n  return ctx;\n});\n';
+const SIGNED = { name: 'Example adapters', url: 'https://catalogue.example/adapters/', version: '2.1.0', path: 'adapters/catalogue.broker.json', sha256: 'b'.repeat(64), code: hex(CODE) };
+const CATALOGUE = {
+  id: 'catalogue.broker',
+  origin: 'catalogue',
+  manifest: CATALOGUE_MANIFEST,
+  code: { kind: 'adapter', text: CODE },
+  json: { text: `${JSON.stringify(CATALOGUE_MANIFEST, null, 2)}\n`, form: 'canonical' },
+  kept: { review: 'reviewed', reviewers: ['a-reviewer', 'b-reviewer'], added: '2026-11-25T09:00:00.000Z', catalogue: SIGNED },
+};
+
+const LOCAL_MANIFEST = {
+  manifest_version: 1,
+  id: 'local.shop',
+  name: 'Corner Shop',
+  version: '0.1.0',
+  maintainer: { name: 'Me' },
+  institutions: [{ name: 'Corner Shop', domain: 'shop.example' }],
+  hosts: ['shop.example'],
+  outputs: ['receipts'],
+};
+const LOCAL_JSON = JSON.stringify(LOCAL_MANIFEST);
+const LOCAL = {
+  id: 'local.shop',
+  origin: 'local',
+  manifest: LOCAL_MANIFEST,
+  code: { kind: 'adapter', text: 'defineAdapter(() => {})' },
+  json: { text: LOCAL_JSON, form: 'file' },
+  kept: { review: 'local', reviewers: [], added: '2026-11-24T08:00:00.000Z', catalogue: null },
+};
+
+const RECIPE_TEXT = `${JSON.stringify({ steps: [{ fetch: 'https://bank.example/a' }] }, null, 2)}\n`;
+const RECIPE = {
+  id: 'recipe.bank.example',
+  origin: 'recipe',
+  manifest: { ...LOCAL_MANIFEST, id: 'recipe.bank.example', name: 'Example Bank', version: '2026.11.0', license: 'CC0-1.0', institutions: [{ name: 'Example Bank', domain: 'bank.example' }], hosts: ['bank.example'], outputs: ['transactions'] },
+  code: { kind: 'recipe', text: RECIPE_TEXT },
+  json: null,
+  kept: { review: null, reviewers: [], added: '2026-11-25T09:30:00.000Z', catalogue: { ...SIGNED, path: 'site-recipes/bank.example.json', code: null, version: '2026.11.0' } },
+};
+
+test('a bundled adapter: who, its domains, its writes, what it may do and produce, its code', () => {
+  const m = details.model(BUNDLED, activity);
+  assert.equal(m.title, 'BMO 1.0.0');
+  assert.deepEqual(m.who, [
+    ['Name', 'BMO'],
+    ['Id', 'ilconto.bmo'],
+    ['Version', '1.0.0'],
+    ['Maintainer', 'Il Conto contributors'],
+    ['Licence', 'AGPL-3.0-or-later'],
+    ['Countries', 'CA'],
+    ['Institutions', 'BMO (bmo.com)'],
+    ['Where it came from', 'Shipped with the extension (bundled): its code is part of this release of the extension.'],
+  ]);
+  assert.deepEqual(m.domains.hosts, [{ host: 'www1.bmo.com', reason: { kind: 'institution', text: "BMO's own site" }, scope: null }]);
+  assert.deepEqual(m.domains.institutions, ['bmo.com is BMO\'s own domain: the hosts under it are marked "BMO\'s own site".']);
+  assert.equal(m.writes.lines.length, 4);
+  assert.equal(m.writes.lines[0], 'POST https://www1.bmo.com/api/cdb/customer-access-entitlement/accounts/entitlements');
+  assert.equal(m.writes.blocked, 'Everything else that writes is blocked: any other method or address, a method override and a GraphQL mutation. A blocked write ends the run.');
+  assert.deepEqual(m.capabilities.map((c) => [c.id, c.trust]), [['page_script', true], ['capture_header', true], ['download', false]]);
+  assert.deepEqual(m.outputs, ['Accounts: their names, kinds and balances, as the site shows them', 'Transactions', 'Statements, as the files the site offers']);
+  assert.equal(m.code.heading, 'Its code: adapter.js');
+  assert.equal(m.code.lines.join(''), BUNDLED.code.text, 'the lines are the installed adapter.js');
+  assert.equal(m.code.lines.length, 359);
+});
+
+test('the capability sentences say what each lets the adapter do and why it matters, flagging those that need trust', () => {
+  const caps = details.capabilities(BUNDLED.manifest);
+  assert.deepEqual(caps[0], {
+    id: 'page_script',
+    name: 'Runs code in the page',
+    text: "It runs code inside the bank's page, for keys and tokens the page holds in memory. Needs trust: the guard can't see what it does inside the page.",
+    trust: true,
+  });
+  assert.equal(caps[1].text, 'It reads the headers authorization, x-bmo-mfa-device-token that the page itself sends to www1.bmo.com. Needs trust: such headers often hold your session, so it can make requests as you there, held to its domains and writes.');
+  assert.equal(caps[2].text, 'It downloads files the site offers, such as statements, from its domains.');
+  assert.deepEqual(details.capabilities(CATALOGUE_MANIFEST), [{
+    id: 'read_storage', name: "Reads the page's storage", text: "It reads these keys of the page's storage: session, token. They may hold your session's tokens.", trust: false,
+  }]);
+  assert.deepEqual(details.capabilities(LOCAL_MANIFEST).map((c) => c.text), ["It asks for no capability beyond reading the site's pages and their APIs."]);
+});
+
+test('a catalogue adapter: where it came from, reviewed or not, each domain with its reason, and its writes with what holds them', () => {
+  const m = details.model(CATALOGUE, activity);
+  const who = Object.fromEntries(m.who);
+  assert.equal(who['Where it came from'], 'From the catalogue repository Example adapters (https://catalogue.example/adapters/), reviewed by a-reviewer, b-reviewer. It runs as a user script, held to its domains.');
+  assert.equal(who.Countries, 'CA, US');
+  assert.equal(who.Added, '2026-11-25T09:00:00.000Z');
+  assert.equal(details.originText({ ...CATALOGUE, kept: { ...CATALOGUE.kept, review: 'unreviewed', reviewers: [] } }), 'From the catalogue repository Example adapters (https://catalogue.example/adapters/), unreviewed. It runs as a user script, held to its domains.');
+  assert.deepEqual(m.domains.hosts, [
+    { host: 'www.broker.example', reason: { kind: 'institution', text: "Example Broker's own site" }, scope: null },
+    { host: '*.cdn.example', reason: { kind: 'none', text: 'The manifest gives no reason for it.' }, scope: 'Any host under cdn.example.' },
+    { host: 'auth.idp.example', reason: { kind: 'purpose', text: 'Signs you in' }, scope: null },
+    { host: 'api.other.example', reason: { kind: 'none', text: 'The manifest gives no reason for it.' }, scope: null },
+  ]);
+  assert.deepEqual(m.writes.lines, [
+    'POST https://www.broker.example/graphql (GraphQL queries only, no mutation; operations Accounts, Holdings)',
+    "POST https://auth.idp.example/token (the site's own token refresh)",
+  ]);
+  assert.deepEqual(m.outputs, ['Accounts: their names, kinds and balances, as the site shows them', 'Investments: holdings and their values', 'something-new']);
+});
+
+test('a local adapter and a recipe: where each came from, no writes, no capability, and a recipe shown as data', () => {
+  const m = details.model(LOCAL, activity);
+  const who = Object.fromEntries(m.who);
+  assert.equal(who['Where it came from'], 'Local, unreviewed: you added it from its files. It runs as a user script, held to its domains.');
+  assert.equal(who.Licence, 'Not given');
+  assert.equal(who.Countries, 'Not given');
+  assert.deepEqual(m.writes.lines, ['It declares no write: it only reads (GET, HEAD and OPTIONS).']);
+  assert.deepEqual(m.outputs, ['Store receipts, line by line']);
+  assert.deepEqual(m.code.lines, ['defineAdapter(() => {})']);
+  const r = details.model(RECIPE, activity);
+  assert.equal(Object.fromEntries(r.who)['Where it came from'], "A recipe from the catalogue repository Example adapters (https://catalogue.example/adapters/): data, run on Il Conto's recipe engine.");
+  assert.equal(r.code.heading, 'Its recipe');
+  assert.equal(r.code.label, 'the recipe');
+  assert.match(r.code.note, /^A recipe is data/);
+});
+
+test("the digests are of what is installed, the catalogue's signed one compared", async () => {
+  assert.equal(await details.sha256('abc', subtle), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+  const bundled = await details.checksums(BUNDLED, subtle);
+  assert.deepEqual(bundled.map((s) => [s.id, s.label, s.sha256, s.match]), [
+    ['code', 'adapter.js', hex(read('adapters/bmo/adapter.js')), null],
+    ['json', 'adapter.json', hex(read('adapters/bmo/adapter.json')), null],
+  ]);
+  assert.match(bundled[0].note, /compare it with sha256sum of the adapter's adapter\.js in the extension's source repository/);
+  assert.match(bundled[1].note, /^The file shipped with the extension/);
+  const catalogue = await details.checksums(CATALOGUE, subtle);
+  assert.deepEqual(catalogue.map((s) => [s.id, s.sha256, s.match]), [
+    ['code', hex(CODE), true],
+    ['json', hex(CATALOGUE.json.text), null],
+    ['pack', 'b'.repeat(64), null],
+  ]);
+  assert.equal(catalogue[0].note, "It matches the catalogue's signed entry.");
+  assert.match(catalogue[1].note, /^The catalogue keeps the manifest inside its pack/);
+  assert.equal(catalogue[2].label, 'Its pack, adapters/catalogue.broker.json');
+  assert.equal(catalogue[2].note, "As the repository's signed index.json gives it for version 2.1.0, checked when it was added.");
+  // Code that isn't what the catalogue signed says so.
+  const changed = await details.checksums({ ...CATALOGUE, code: { kind: 'adapter', text: 'other' } }, subtle);
+  assert.equal(changed[0].match, false);
+  assert.equal(changed[0].note, `It doesn't match the catalogue's signed entry, ${hex(CODE)}.`);
+  const local = await details.checksums(LOCAL, subtle);
+  assert.deepEqual(local.map((s) => [s.id, s.sha256, s.note]), [
+    ['code', hex('defineAdapter(() => {})'), 'Compare it with sha256sum of the adapter.js you chose.'],
+    ['json', hex(LOCAL_JSON), 'The adapter.json you chose.'],
+  ]);
+  const recipe = await details.checksums(RECIPE, subtle);
+  assert.deepEqual(recipe.map((s) => [s.id, s.label, s.sha256]), [
+    ['code', 'The recipe, as shown', hex(RECIPE_TEXT)],
+    ['pack', 'Its pack, site-recipes/bank.example.json', 'b'.repeat(64)],
+  ]);
+});
+
+test("the code's lines join to the code again", () => {
+  assert.deepEqual(details.codeLines(''), []);
+  assert.deepEqual(details.codeLines('a'), ['a']);
+  assert.deepEqual(details.codeLines('a\n'), ['a\n']);
+  assert.deepEqual(details.codeLines('a\n\nb'), ['a\n', '\n', 'b']);
+  assert.deepEqual(details.codeLines('\n'), ['\n']);
+});
+
+const NOTICE = {
+  notice: { text: 'During this run, something on the page tried to reach tracker.example. It was blocked. BMO may reach only www1.bmo.com.', blocked: [{ host: 'tracker.example', method: 'GET', at: '2026-11-25T10:00:05.000Z' }, { host: 'pixel.test', method: null, at: '2026-11-25T10:00:06.000Z' }] },
+  adapter: { kind: 'bundled', id: 'ilconto.bmo', version: '1.0.0' },
+  at: '2026-11-25T10:01:00.000Z',
+  seen: false,
+};
+
+test("the last run's notice, when it is this adapter's, or why there is none", () => {
+  const said = details.noticeView(NOTICE, 'ilconto.bmo', undefined);
+  assert.equal(said.text, NOTICE.notice.text);
+  assert.deepEqual(said.blocked.map((l) => l.replace(/\d\d:\d\d:\d\d/, 'T')), ['tracker.example: GET at T', 'pixel.test: a request at T']);
+  assert.deepEqual(details.noticeView(null, 'ilconto.bmo', undefined), { text: details.NOT_RUN, blocked: [] });
+  assert.deepEqual(details.noticeView(NOTICE, 'other', { blocked: [] }), { text: 'The guard blocked nothing during its last run, so it has no notice.', blocked: [] });
+  assert.match(details.noticeView({ notice: NOTICE.notice }, 'other', { blocked: [{ host: 'x.example' }] }).text, /^Its last run's notice isn't kept any more/);
+  assert.equal(details.clock('2026-11-25T10:00:00.000Z').length, 8);
+});
+
+const IDS = ['be-title', 'be-state', 'be-back', 'be-details', 'be-who', 'be-sums', 'be-hosts', 'be-institutions', 'be-writes', 'be-writes-blocked', 'be-caps', 'be-outputs',
+  'be-code-title', 'be-code-note', 'be-code-copy', 'be-code-status', 'be-code-text', 'be-activity-host', 'be-notice-text', 'be-notice-hosts'];
+
+/** The background's answer for `adapter-details`, the storage, the clipboard. */
+function fakeApi(answer, stored = {}) {
+  const sent = [];
+  return {
+    sent,
+    stored,
+    runtime: { getURL: (f) => `chrome-extension://ext/${f}`, sendMessage: async (m) => { sent.push(m); return answer; } },
+    tabs: { create: async () => {} },
+    storage: { local: { get: async (keys) => Object.fromEntries([].concat(keys).map((k) => [k, stored[k]])) }, onChanged: event() },
+  };
+}
+
+function record(id, blocked) {
+  const r = activity.createRecorder({ name: 'BMO', institutions: [{ name: 'BMO', domain: 'bmo.com' }], hosts: ['www1.bmo.com'] }, { kind: 'bundled', id, version: '1.0.0' }, { now: () => 0 });
+  r.contacted('www1.bmo.com', 'GET', 1);
+  if (blocked) r.blocked('tracker.example', 'GET', 2, false);
+  r.end();
+  return r.snapshot();
+}
+
+const text = (node) => node.textContent;
+
+test('the page shows the adapter as installed: each section, the code read-only with its lines, the digests, its last run and notice', async () => {
+  const { doc, byId } = fakeDom(IDS);
+  const copied = [];
+  const kept = activity.keep(undefined, record('ilconto.bmo', true));
+  const api = fakeApi({ ok: true, value: BUNDLED }, { [details.NOTICE]: NOTICE, [activity.KEY]: kept });
+  const page = details.createPage(doc, api, { id: 'ilconto.bmo', activity, activityUi, subtle, clipboard: { writeText: async (t) => copied.push(t) } });
+  assert.equal(page.shown, null);
+  assert.equal(await page.copy(), false, 'nothing to copy yet');
+  const shown = await page.load();
+  assert.deepEqual(api.sent, [{ action: 'adapter-details', id: 'ilconto.bmo' }]);
+  assert.equal(doc.title, 'Il Conto extension: BMO');
+  assert.equal(text(byId('be-title')), 'BMO 1.0.0');
+  assert.equal(byId('be-state').hidden, true);
+  assert.equal(byId('be-back').hidden, true);
+  assert.equal(byId('be-details').hidden, false);
+  const who = byId('be-who').children;
+  assert.deepEqual([who[0].tagName, text(who[0]), who[1].tagName, text(who[1])], ['DT', 'Name', 'DD', 'BMO']);
+  assert.equal(text(byId('be-sum-code')), hex(BUNDLED.code.text));
+  assert.equal(text(byId('be-sum-json')), hex(BUNDLED.json.text));
+  assert.equal(shown.sums.length, 2);
+  assert.equal(text(byId('be-hosts')), "www1.bmo.com BMO's own site");
+  assert.match(text(byId('be-institutions')), /^bmo\.com is BMO's own domain/);
+  assert.equal(byId('be-writes').children.length, 4);
+  assert.equal(text(byId('be-writes-blocked')), details.BLOCKED);
+  const caps = byId('be-caps').children;
+  assert.equal(caps.length, 3);
+  assert.deepEqual(caps[0].children.map(text).slice(0, 2), ['Runs code in the page', 'Needs trust']);
+  assert.equal(caps[2].children.length, 2, 'download needs no trust');
+  assert.equal(byId('be-outputs').children.length, 3);
+  assert.equal(text(byId('be-code-title')), 'Its code: adapter.js');
+  assert.equal(text(byId('be-code-note')), 'Read-only, as installed: shown here as text, never run here. 359 lines.');
+  assert.equal(byId('be-code-copy').getAttribute('aria-label'), 'Copy adapter.js');
+  assert.equal(byId('be-code-text').children.length, 359);
+  assert.equal(text(byId('be-code-text')), BUNDLED.code.text, 'the code shown is the installed adapter.js');
+  // Its last run, and its notice.
+  assert.match(text(byId('be-activity-host')), /Domains during the last run.*Contacted \(1\).*Blocked \(1\)/);
+  assert.equal(byId('be-activity-summary').children.length, 1, "no link to the page it's on");
+  assert.equal(text(byId('be-notice-text')), NOTICE.notice.text);
+  assert.equal(byId('be-notice-hosts').children.length, 2);
+  assert.equal(byId('be-notice-hosts').hidden, false);
+  // Copy.
+  await byId('be-code-copy').click();
+  assert.deepEqual(copied, [BUNDLED.code.text]);
+  assert.equal(text(byId('be-code-status')), 'Copied adapter.js.');
+  // Another run, and another adapter's notice: shown at once.
+  api.storage.onChanged.fire({ [details.NOTICE]: { newValue: { ...NOTICE, adapter: { id: 'other' } } } }, 'local');
+  assert.match(text(byId('be-notice-text')), /^Its last run's notice isn't kept any more/);
+  assert.equal(byId('be-notice-hosts').hidden, true);
+  api.storage.onChanged.fire({ [activity.KEY]: { newValue: activity.keep(kept, record('ilconto.bmo', false)) } }, 'local');
+  assert.equal(text(byId('be-notice-text')), 'The guard blocked nothing during its last run, so it has no notice.');
+  assert.match(text(byId('be-activity-host')), /Blocked \(0\)/);
+  api.storage.onChanged.fire({ [details.NOTICE]: { newValue: undefined } }, 'local');
+  api.storage.onChanged.fire({ [activity.KEY]: { newValue: undefined } }, 'local');
+  assert.equal(text(byId('be-notice-text')), details.NOT_RUN);
+  assert.equal(text(byId('be-activity-host')), details.NOT_RUN);
+  // Changes elsewhere aren't its.
+  api.storage.onChanged.fire({ [details.NOTICE]: { newValue: NOTICE } }, 'sync');
+  api.storage.onChanged.fire({ unrelated: { newValue: 1 } }, 'local');
+  assert.equal(text(byId('be-notice-text')), details.NOT_RUN);
+});
+
+test("the page says when it can't show an adapter, and links back to the adapters page", async () => {
+  const states = [
+    [null, { ok: true, value: null }, "This page's address names no adapter: open Details from the Adapters page.", false],
+    ['gone.adapter', { ok: true, value: null }, 'No adapter gone.adapter is in this browser: it may have been removed. The Adapters page lists those you have.', false],
+    ['ilconto.bmo', { ok: false, error: { message: 'aborted' } }, "The extension couldn't read this adapter just now: reload the page to try again.", true],
+    ['ilconto.bmo', undefined, "The extension couldn't read this adapter just now: reload the page to try again.", true],
+  ];
+  for (const [id, answer, said, backHidden] of states) {
+    const { doc, byId } = fakeDom(IDS);
+    byId('be-details').hidden = true;
+    const api = fakeApi(answer);
+    const page = details.createPage(doc, api, { id, activity, activityUi, subtle, clipboard: null });
+    assert.equal(await page.load(), null);
+    assert.equal(text(byId('be-state')), said);
+    assert.equal(byId('be-back').hidden, backHidden);
+    assert.equal(byId('be-details').hidden, true);
+    // A change before anything is shown changes nothing.
+    api.storage.onChanged.fire({ [details.NOTICE]: { newValue: NOTICE } }, 'local');
+    assert.equal(text(byId('be-notice-text')), '');
+  }
+});
+
+test("a copy the browser refuses says how to copy instead; a local adapter's page has no notice before it ran", async () => {
+  const { doc, byId } = fakeDom(IDS);
+  const api = fakeApi({ ok: true, value: LOCAL });
+  const page = details.createPage(doc, api, { id: 'local.shop', activity, activityUi, subtle, clipboard: { writeText: async () => { throw new Error('denied'); } } });
+  await page.load();
+  assert.equal(text(byId('be-code-note')), 'Read-only, as installed: shown here as text, never run here. 1 line.');
+  assert.equal(await page.copy(), false);
+  assert.equal(text(byId('be-code-status')), "Couldn't copy: select the code and copy it instead.");
+  assert.equal(text(byId('be-notice-text')), details.NOT_RUN);
+  assert.equal(text(byId('be-activity-host')), details.NOT_RUN);
+  assert.equal(page.renderNotice().text, details.NOT_RUN);
+});
+
+test("in its page: the adapter of the address's id, read and shown", async () => {
+  const { doc, byId } = fakeDom(IDS);
+  const api = fakeApi({ ok: true, value: CATALOGUE });
+  const ctx = inBrowser(['runner/activity.js', 'runner/activity-ui.js', 'runner/adapter-details.js'], {
+    document: doc, chrome: api, location: { search: '?id=catalogue.broker' }, crypto: crypto.webcrypto, navigator: { clipboard: { writeText: async () => {} } },
+  });
+  await ctx.IlContoAdapterDetails.ready;
+  await tick();
+  assert.deepEqual(plain(api.sent), [{ action: 'adapter-details', id: 'catalogue.broker' }]);
+  assert.equal(text(byId('be-title')), 'Example Broker 2.1.0');
+  assert.equal(text(byId('be-sum-code')), hex(CODE));
+  assert.match(text(byId('be-sums')), /It matches the catalogue's signed entry\./);
+});
+
+test('the page loads only its own scripts and styles, nothing from the network, with a heading per section', () => {
+  const html = read('runner/adapter-details.html');
+  const sources = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(sources, ['../sidepanel/theme.js', '../sidepanel/panel.css', 'adapters.css', 'adapters.html', 'adapters.html', 'activity.js', 'activity-ui.js', 'adapter-details.js']);
+  assert.doesNotMatch(html, /https?:\/\//);
+  for (const id of IDS) assert.match(html, new RegExp(`id="${id}"`), id);
+  assert.equal([...html.matchAll(/<section /g)].length, 7);
+  assert.equal([...html.matchAll(/<h2 /g)].length, 7, 'a heading per section');
+  // The code block: labelled by its heading, reachable by the keyboard.
+  assert.match(html, /<pre class="be-code" id="be-code" tabindex="0" role="region" aria-labelledby="be-code-title">/);
+});

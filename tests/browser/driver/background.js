@@ -70,7 +70,8 @@
           if (message.window) return (await api.windows.create({ url: api.runtime.getURL(message.path) })).tabs[0].id;
           return (await api.tabs.create({ url: api.runtime.getURL(message.path) })).id;
         case 'install':
-          return globalThis.IlContoRunner.env.community.install(message.manifest, message.source, await globalThis.IlContoRunner.env.bundled(), message.approved === undefined ? message.manifest.hosts : message.approved);
+          return globalThis.IlContoRunner.env.community.install(message.manifest, message.source, await globalThis.IlContoRunner.env.bundled(), message.approved === undefined ? message.manifest.hosts : message.approved,
+            message.json === undefined ? JSON.stringify(message.manifest) : message.json);
         case 'catalogue-kept': {
           const kept = await globalThis.IlContoRunner.env.community.get(message.id);
           return kept === undefined ? null : { version: kept.catalogue.version, hosts: kept.approved.hosts };

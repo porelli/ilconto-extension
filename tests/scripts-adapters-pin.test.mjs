@@ -86,6 +86,9 @@ test('a build bundles adapters/* and the extra folders, the recipe runner, and t
   assert.equal(registry.adapters['extra.a'].page, null);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(out, 'runner/adapters/bundled.json'), 'utf8')), registry);
   for (const f of ['own.b.js', 'own.b.page.js', 'extra.a.js', 'recipe-runner.js']) assert.ok(fs.existsSync(path.join(out, 'runner/adapters', f)), f);
+  // Each adapter.json as it is, for its Details page's SHA-256.
+  assert.equal(registry.adapters['own.b'].json, 'runner/adapters/own.b.adapter.json');
+  assert.equal(fs.readFileSync(path.join(out, registry.adapters['own.b'].json), 'utf8'), fs.readFileSync(path.join(root, 'adapters/b/adapter.json'), 'utf8'));
 
   write(root, 'extra/c/adapter.json', JSON.stringify({ id: 'broken' }));
   write(root, 'extra/c/adapter.js', '1');

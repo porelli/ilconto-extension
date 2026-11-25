@@ -56,6 +56,11 @@ which run as user scripts once you allow them (Chrome asks once; the page shows 
 works in a tab of its own, closed when it ends, and its notice lists what the guard blocked;
 the toolbar popup, the panel and the adapters page show its domains, live while it runs:
 contacted, not contacted and blocked, and what each is (ADR-1002, decision 14).
+Each adapter has a Details page (its "Details" link on the adapters page, or its name in a
+run's domains): who made it and where it came from, the SHA-256 of its installed adapter.js
+and adapter.json to compare with the catalogue's signed entry or the repository's files, the
+domains it may reach and why, what it may send, what each of its capabilities lets it do,
+what it produces, its code (read-only, with a Copy button) and its last run (decision 15).
 The catalogue (the ☰ in the panel) lists what signed repositories offer, as Il Conto's
 catalogue does (Il Conto's ADR-0996): you add a repository by its https address and minisign
 public key, and nothing it lists is shown unless its index carries that key's signature. You

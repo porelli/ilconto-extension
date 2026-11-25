@@ -8,11 +8,12 @@
 // (the adapter's allowed domains nothing reached) and Blocked (what the
 // guard refused, how many, and whether any was a write), each domain with
 // what it is (runner/activity.js). A summary line, a status, says the
-// counts. Live while a run goes on, then the last run, as the background
-// keeps them (`storage.local`): every copy shows a change at once. Nothing
-// links outside the extension, and nothing is looked up: the domains are
-// shown as they are. Never says who sent a request: the run is guarded
-// whole (ADR-1002).
+// counts, the adapter's name a link to its Details page
+// (runner/adapter-details.html). Live while a run goes on, then the last
+// run, as the background keeps them (`storage.local`): every copy shows a
+// change at once. Nothing links outside the extension, and nothing is
+// looked up: the domains are shown as they are. Never says who sent a
+// request: the run is guarded whole (ADR-1002).
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -61,11 +62,18 @@
   /** The section's title. */
   const title = (v) => (v.live ? 'Domains during this run' : 'Domains during the last run');
 
+  /** Where adapter `id`'s Details page is: its address and how it opens (a tab of its own), over `api`. */
+  function detailsLink(api, id) {
+    const href = api.runtime.getURL(`runner/adapter-details.html?id=${encodeURIComponent(id)}`);
+    return { href, open: () => api.tabs.create({ url: href }) };
+  }
+
   /**
    * The section for `view` (runner/activity.js's), ids from `prefix`: a
-   * heading, the summary, and each group's heading, note and list.
+   * heading, the summary (the adapter's name a link to `link`, its Details
+   * page, unless null), and each group's heading, note and list.
    */
-  function section(doc, view, prefix) {
+  function section(doc, view, prefix, link = null) {
     const el = (tag, props = {}, ...kids) => {
       const node = doc.createElement(tag);
       for (const [k, v] of Object.entries(props)) {
@@ -77,9 +85,21 @@
       return node;
     };
     const lists = { contacted: view.contacted, 'not-contacted': view.notContacted, blocked: view.blocked };
+    const said = summary(view);
+    const line = el('p', { class: 'be-activity-summary', id: `${prefix}-summary`, role: 'status' });
+    if (link === null) line.textContent = said;
+    else {
+      const name = el('a', { class: 'be-activity-adapter', id: `${prefix}-adapter`, href: link.href, 'aria-label': `Details of ${view.name}`, text: view.name });
+      name.addEventListener('click', (event) => {
+        event.preventDefault();
+        link.open();
+      });
+      line.appendChild(name);
+      line.appendChild(el('span', { text: said.slice(view.name.length) }));
+    }
     const node = el('section', { class: 'be-panel be-activity', id: prefix, 'aria-labelledby': `${prefix}-title` },
       el('h3', { class: 'be-section-title' }, el('span', { id: `${prefix}-title`, text: title(view) })),
-      el('p', { class: 'be-activity-summary', id: `${prefix}-summary`, role: 'status', text: summary(view) }));
+      line);
     for (const [id, heading, note, text] of GROUPS) {
       const rows = lists[id];
       const head = `${prefix}-${id}-title`;
@@ -105,8 +125,10 @@
    * place stays hidden). `activity` is runner/activity.js, loaded first.
    * With `listen` false the page passes on the storage's changes itself
    * (`render`), as the adapters page does for all its adapters at once.
+   * With `details` false the adapter's name links nowhere (its own Details
+   * page shows its last run).
    */
-  function createActivityUi(doc, host, api, { adapter = null, prefix = 'be-activity', empty = null, listen = true, activity = globalThis.IlContoActivity } = {}) {
+  function createActivityUi(doc, host, api, { adapter = null, prefix = 'be-activity', empty = null, listen = true, details = true, activity = globalThis.IlContoActivity } = {}) {
     const { KEY, view } = activity;
     let shown = null;
 
@@ -120,7 +142,7 @@
         host.hidden = empty === null;
         return null;
       }
-      host.replaceChildren(section(doc, shown, prefix));
+      host.replaceChildren(section(doc, shown, prefix, details ? detailsLink(api, shown.id) : null));
       host.hidden = false;
       return shown;
     }
@@ -144,5 +166,5 @@
     return { ui, ready: ui.refresh().catch(() => null) };
   }
 
-  return { GROUPS, clock, when, contactedText, blockedText, summary, title, section, createActivityUi, mount };
+  return { GROUPS, clock, when, contactedText, blockedText, summary, title, detailsLink, section, createActivityUi, mount };
 });

@@ -14,6 +14,8 @@
 // - for an adapter declaring page_script, <id>.page.js: every function in its
 //   adapter.js, as the page-world bridge looks them up by their source (a
 //   page whose policy forbids eval still runs them);
+// - <id>.adapter.json: its adapter.json as it is, which the adapter's Details
+//   page shows the SHA-256 of (the code it shows is the wrapped file's own);
 // - the recipe runner (vendor/ilconto/recipe-runner.js), wrapped the same way;
 // - bundled.json, the registry the background reads.
 //
@@ -130,7 +132,8 @@ export function build(out, root = ROOT, extra = process.env.ILCONTO_EXTRA_ADAPTE
   const adapters = {};
   for (const folder of folders(root, extra)) {
     const what = path.relative(root, folder) || folder;
-    const raw = JSON.parse(fs.readFileSync(path.join(folder, 'adapter.json'), 'utf8'));
+    const json = fs.readFileSync(path.join(folder, 'adapter.json'), 'utf8');
+    const raw = JSON.parse(json);
     let manifest;
     try {
       manifest = runtime(root).readManifest(raw);
@@ -146,7 +149,9 @@ export function build(out, root = ROOT, extra = process.env.ILCONTO_EXTRA_ADAPTE
       page = `runner/adapters/${manifest.id}.page.js`;
       fs.writeFileSync(path.join(out, page), pageFile(pageFunctions(source, `${what}/adapter.js`), `${what}/adapter.js`));
     }
-    adapters[manifest.id] = { manifest: raw, file, page };
+    const kept = `runner/adapters/${manifest.id}.adapter.json`;
+    fs.writeFileSync(path.join(out, kept), json);
+    adapters[manifest.id] = { manifest: raw, file, page, json: kept };
   }
   const recipes = fs.readFileSync(path.join(root, 'vendor/ilconto/recipe-runner.js'), 'utf8');
   fs.writeFileSync(path.join(dir, 'recipe-runner.js'), HEADER('vendor/ilconto/recipe-runner.js') + wrap(recipes, 'vendor/ilconto/recipe-runner.js'));

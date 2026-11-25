@@ -68,9 +68,11 @@
       /**
        * Keeps `manifest` and `source` as a local adapter, once the person
        * approved its domains (`approved`, the hosts they were shown): answers
-       * its id.
+       * its id. `json` is adapter.json's text as the person chose it (its
+       * Details page shows its SHA-256), which must read as `manifest`: the
+       * text is kept, as a browser's storage may reorder an object's keys.
        */
-      async install(manifest, source, bundled, approved) {
+      async install(manifest, source, bundled, approved, json) {
         const checked = runtime.readManifest(manifest);
         if (typeof source !== 'string' || source.length === 0) throw new Error('adapter.js is empty');
         if (new TextEncoder().encode(source).length > SOURCE_BYTES) throw new Error('adapter.js is larger than 1 MiB');
@@ -80,8 +82,9 @@
         if (unapproved.length > 0) {
           throw Object.assign(new Error(`approve the domains ${checked.id} may reach first: ${unapproved.join(', ')}`), { code: 'approval_missing' });
         }
+        if (!sameJson(json, manifest)) throw new Error("adapter.json's text isn't its manifest");
         const kept = await all();
-        kept[checked.id] = { manifest, source, review: 'local', added: env.now(), approved: { hosts: [...checked.hosts], at: env.now() } };
+        kept[checked.id] = { manifest, source, json, review: 'local', added: env.now(), approved: { hosts: [...checked.hosts], at: env.now() } };
         await api.storage.local.set({ [KEY]: kept });
         return checked.id;
       },
@@ -97,6 +100,24 @@
         await api.storage.local.set({ [KEY]: kept });
       },
     };
+  }
+
+  /** `value` as JSON text with every object's keys in order (a browser's messages and storage may reorder them). */
+  function canonical(value) {
+    if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+    if (value !== null && typeof value === 'object') {
+      return `{${Object.keys(value).sort().map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`).join(',')}}`;
+    }
+    return JSON.stringify(value);
+  }
+
+  /** Whether `text` is JSON reading as `value`, whatever the order of their keys. */
+  function sameJson(text, value) {
+    try {
+      return typeof text === 'string' && canonical(JSON.parse(text)) === canonical(value);
+    } catch {
+      return false;
+    }
   }
 
   /** The domains `manifest` reaches that the person didn't approve for the kept adapter `before`. */
@@ -131,5 +152,5 @@
     };
   }
 
-  return { KEY, SOURCE_BYTES, userScripts, createCommunity, added, summary };
+  return { KEY, SOURCE_BYTES, userScripts, createCommunity, canonical, sameJson, added, summary };
 });

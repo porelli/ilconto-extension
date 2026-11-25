@@ -359,7 +359,7 @@ test('"Copy as a new adapter": what the local copy may do, added once approved, 
   assert.equal(byId['be-approve-status'].textContent, 'Not added: adapter.js is larger than 1 MiB');
   api.answers['adapter-install'] = 'copy.example.example-bank';
   assert.equal(await Promise.all(byId['be-copy-add'].click()).then((r) => r[0]), true);
-  assert.deepEqual(api.sent.find((m) => m.action === 'adapter-install'), { action: 'adapter-install', manifest: { id: 'copy.example.example-bank', hosts: ['bank.example'] }, source: 'code', approved: ['bank.example'] });
+  assert.deepEqual(api.sent.find((m) => m.action === 'adapter-install'), { action: 'adapter-install', manifest: { id: 'copy.example.example-bank', hosts: ['bank.example'] }, source: 'code', json: '{}\n', approved: ['bank.example'] });
   assert.equal(byId['be-approve-status'].textContent, 'Added copy.example.example-bank, local and unreviewed: find it on the Adapters page.');
   byId['be-copy-save'].click();
   const link = body.children[0];

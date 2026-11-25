@@ -1,7 +1,7 @@
 # ADR-1002: The adapter runner in the extension
 
 - Status: Proposed
-- Date: 2026-11-24 (decision 14: 2026-11-25)
+- Date: 2026-11-24 (decisions 14 and 15: 2026-11-25)
 - Builds on Il Conto's ADR-0987 (the adapter package, manifest and runtime), ADR-0988 (recipes on the runtime through jco) and ADR-0989 (the remote browser's runner); stream X-2 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md`, calls 13, 17 and 18, design Decisions 1, 2 and 5, the user's two additions to X-2 of 2026-11-24 and their request of 2026-11-25 (below)
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 
@@ -47,6 +47,9 @@ Two requirements the user added to X-2 on 2026-11-24, in their words:
 On the notice (10), in their words: "ideally we want to show what domains have been
 contacted, which have not, which have been blocked, and show what each domain is"
 (decision 14).
+
+The same day, asked whether each adapter should have a page saying all of what it is and may
+do, with its code, they answered "yes please" (decision 15).
 
 ## Decision
 
@@ -285,6 +288,38 @@ contacted, which have not, which have been blocked, and show what each domain is
    script; none is used now. Nothing is looked up outside the browser and no row links
    anywhere.
 
+15. **An adapter's Details page** (`runner/adapter-details.html?id=<id>`, `adapter-details.js`;
+   the user's request of 2026-11-25), for every adapter the adapters page lists (bundled, a
+   code adapter or a recipe from the catalogue, local), opened from the adapters page (a
+   "Details" link per adapter, named for it) and from a run's domains (14: the adapter's name
+   in the summary line, which opens the page in a tab of its own). It says, as installed:
+   **who** (name, id, version, maintainer, licence, countries, institutions with their
+   domains, where it came from: shipped, a catalogue repository by name and address, reviewed
+   by whom or unreviewed, or local and unreviewed) and **SHA-256s**, made in the page with Web
+   Crypto from what is installed: adapter.js (a bundled adapter's taken out of the wrapped file
+   the realm runs, `scripts/build-adapters.mjs`'s wrapper, so it is the code that runs), and
+   adapter.json (a bundled adapter's file as shipped, `runner/adapters/<id>.adapter.json`; a
+   local adapter's text as the person chose it, which must read as its manifest; a catalogue
+   adapter's written as "Copy as a new adapter" writes it, the pack holding the manifest as an
+   object), kept as text since Chrome's storage reorders an object's keys; for one from the
+   catalogue, the pack's SHA-256 in the signed index and its adapter.js's, which the page
+   compares with the installed code's. **The domains it may reach** (`hosts`), each with the
+   reason the manifest gives (the institution's own site; a declared third party's purpose;
+   the per-host `purpose` goes to `purposeOf` once the pin moves, as in 14), `*.` hosts said as
+   any host under the domain, and the institutions' own domains; **its writes** (method and URL,
+   GraphQL queries only, operation names if a manifest declares them, a token refresh) and one
+   line that everything else that writes is blocked; **its capabilities**, each in a plain
+   sentence of what it lets the adapter do and why it matters, `page_script` and
+   `capture_header` flagged "Needs trust" as the catalogue flags them; **what it produces**;
+   **its code** read-only in a monospace block, a line number per line drawn by the page's
+   style (so selecting and Copy give the code alone), scrolling inside the block, labelled by
+   its heading and reached by the keyboard, never run and not highlighted (no library); a
+   recipe as its JSON; and **its last run**: its domains (14) and the last run's notice when it
+   is this adapter's (the extension keeps the latest run's only; otherwise the page says why
+   there is none). A heading per section; plain English; nothing loads from the network and
+   nothing is looked up: the background answers `adapter-details` from the extension's own
+   files and storage.
+
 ## Alternatives considered
 
 - **The content script's isolated world for bundled adapters and recipes** (call 17's): see 4.
@@ -300,6 +335,8 @@ contacted, which have not, which have been blocked, and show what each domain is
   separate change.
 - **`webRequest` for hosts in Firefox**: it sees only hosts the extension may reach, so an
   undeclared host would pass it; DNR blocks without host permissions.
+- **Syntax highlighting of an adapter's code (15)**: no highlighting library is a dependency,
+  and plain text with line numbers shows the code as it is.
 - **A bundled tracker list for what each domain is (14)**: the maintained ones are
   CC BY-NC-SA 4.0 or derived from one; an online lookup would send the run's domains out of
   the browser.
@@ -326,6 +363,12 @@ contacted, which have not, which have been blocked, and show what each domain is
   extension may reach (its method counted), a host it may not (from the page's timing) and a
   write to the bank blocked, what each domain is, nothing but hosts, kinds of method, counts
   and times kept, and every row in the popup's 340px and at 200% zoom.
+- An adapter's Details page is tested in both browsers (`tests/browser/details.e2e.mjs`, and
+  a catalogue adapter's in `catalogue.e2e.mjs`): opened from the adapters page and from a run's
+  domains, the code shown is the installed adapter.js and the SHA-256s are the installed
+  files' (the catalogue's signed one matched), the page loads only its own files and nothing
+  reaches the network, the code block is reached with Tab and scrolls inside itself, and the
+  page doesn't scroll sideways at 320px or at 200% zoom.
 - The kill switch is tested in both browsers (`tests/browser/pause.e2e.mjs`): a paused site
   gets no content script and no rule (its page's requests pass untouched), Resume gives both
   back, a scheduled run there is skipped and reported, a run going on stops at once, "Pause
