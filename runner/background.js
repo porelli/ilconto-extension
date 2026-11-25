@@ -14,7 +14,9 @@
 //   it.
 // It keeps the existing content scripts registered as the pause asks
 // (runner/injection.js), the toolbar badge saying where the extension is
-// paused (or that a run's notice is waiting), and the run's last notice.
+// paused (or that a run's notice is waiting), the run's last notice, and
+// each adapter's last run's domains (runner/activity.js: live while a run
+// goes on, written at most every ACTIVITY_MS, at once when it ends).
 // Loaded after Il Conto's runtime (vendor/ilconto) and the runner's scripts.
 (function (root, factory) {
   const api = factory();
@@ -28,6 +30,8 @@
   /** The last run's notice of what the guard blocked, for the popup. */
   const NOTICE = 'ilconto.notice';
   const ALARM = 'ilconto-pause';
+  /** How often a run's live domains are written while it goes on. */
+  const ACTIVITY_MS = 500;
   /** A local adapter's user-script world: Il Conto's runtime, then the runner's. */
   const WORLD_FILES = ['vendor/ilconto/adapter-runtime.js', 'runner/scope.js', 'runner/host.js', 'runner/user-world.js'];
   /** The user-script worlds' policy: a local adapter's source is evaluated in a compartment. */
@@ -207,6 +211,12 @@
       runtime: root.IlContoAdapterRuntime,
       recipes: root.IlContoRecipeAdapter,
       guard: root.IlContoGuard,
+      activity: root.IlContoActivity,
+      /** Calls `fn` every `ms` until the answer is called. */
+      every: (fn, ms) => {
+        const timer = root.setInterval(fn, ms);
+        return () => root.clearInterval(timer);
+      },
       capture: root.IlContoCapture,
       guardEnv: { api, runtime: root.IlContoAdapterRuntime, firefox, extension, sleep },
       captureEnv: { api, mv3, ms: () => Date.now(), setTimeout: (fn, ms) => root.setTimeout(fn, ms), clearTimeout: (timer) => root.clearTimeout(timer) },
@@ -269,6 +279,37 @@
     return [...adapters, ...injection.groups(await env.scripts())];
   }
 
+  /**
+   * Keeps a run's domains (`record`) as its adapter's last run: live ones at
+   * most every ACTIVITY_MS, the last one (`final`) at once; one write at a
+   * time, in order, so a live one never comes after the run's end.
+   */
+  function activityWriter(env) {
+    const { api, activity } = env;
+    let waiting = null;
+    let timer = null;
+    let chain = Promise.resolve();
+    const write = () => {
+      const record = waiting;
+      waiting = null;
+      timer = null;
+      chain = chain.then(async () => {
+        const kept = (await api.storage.local.get(activity.KEY))[activity.KEY];
+        await api.storage.local.set({ [activity.KEY]: activity.keep(kept, record) });
+      }).catch(() => {});
+      return chain;
+    };
+    return (record, final) => {
+      waiting = record;
+      if (final) {
+        if (timer !== null) env.clearTimeout(timer);
+        return write();
+      }
+      if (timer === null) timer = env.setTimeout(write, ACTIVITY_MS);
+      return chain;
+    };
+  }
+
   /** The runner over `root`, with its listeners. */
   function install(root) {
     const env = environment(root);
@@ -279,6 +320,7 @@
     env.catalogue = root.IlContoCatalogue.createCatalogue(env);
     env.pause = Pause.createPause({ api, now: env.ms });
     env.injection = { ...root.IlContoInjection, ...root.IlContoInjection.createInjection(env) };
+    env.onActivity = activityWriter(env);
     env.onNotice = (notice, adapter) => {
       api.storage.local.set({ [NOTICE]: { notice, adapter, at: env.now(), seen: false } }).then(() => badges(), () => {});
     };
@@ -309,6 +351,11 @@
       sha256: (text) => env.sha256(new TextEncoder().encode(text)),
     });
     env.guard.clear(api).catch(() => {});
+    // A run that was going on when the background stopped ended then.
+    api.storage.local.get(env.activity.KEY).then((got) => {
+      const settled = env.activity.settle(got[env.activity.KEY]);
+      return settled === null ? undefined : api.storage.local.set({ [env.activity.KEY]: settled });
+    }).catch(() => {});
     root.IlContoPrivacy.clear(api, env.firefox).catch(() => {});
 
     async function notice() {
@@ -600,5 +647,5 @@
     return { env, runner, actions, badges, applied, reloadOn, settled };
   }
 
-  return { REALM, NOTICE, ALARM, WORLD_FILES, WORLD_CSP, environment, ownPage, siteGroups, install };
+  return { REALM, NOTICE, ALARM, ACTIVITY_MS, WORLD_FILES, WORLD_CSP, environment, ownPage, siteGroups, activityWriter, install };
 });

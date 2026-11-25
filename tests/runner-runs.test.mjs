@@ -615,3 +615,68 @@ test('two runs asked for at once: the second is refused', async () => {
   world.timers.at(-1)();
   await first;
 });
+
+test("the run's domains: counted while it goes on (the guard, the page's timing every few seconds), kept as it ended", async () => {
+  const activity = load('runner/activity.js');
+  const kept = [];
+  const polls = [];
+  let pageList = [{ host: 'pixel.test', at: '2026-11-25T10:00:01.000Z', last: '2026-11-25T10:00:02.000Z', count: 2 }];
+  let failPoll = false;
+  const world = fakes({
+    activity,
+    onActivity: (record, final) => kept.push([record, final]),
+    every: (fn, ms) => {
+      polls.push(ms);
+      world.poll = fn;
+      return () => polls.push('stopped');
+    },
+    guard: {
+      FIRST_ID: 1_000_000,
+      RUN_IDS: 1000,
+      install: async (e) => {
+        world.record = e.record;
+        return { addTab: async () => {}, blocked: () => [], blockedIn: () => false, remove: async () => {} };
+      },
+    },
+    sendAgent: async (tabId, m) => {
+      if (m.ilcontoAgent !== 'blocked') return { ok: true, value: null };
+      if (failPoll) return { ok: false, error: { code: 'page', message: 'gone' } };
+      return { ok: true, value: pageList };
+    },
+  });
+  const { say, report, run } = await started(world, { adapter: { kind: 'bundled', id: 'test.plain' } });
+  assert.deepEqual(polls, [runs.PAGE_POLL_MS]);
+  // The guard counts what it sees; each change is kept live.
+  world.record.contacted('bank.example', 'GET', Date.parse('2026-11-25T10:00:00Z'));
+  assert.equal(kept.at(-1)[1], false);
+  assert.equal(kept.at(-1)[0].live, true);
+  await world.poll();
+  assert.deepEqual(kept.at(-1)[0].blocked.map((b) => b.host), ['pixel.test']);
+  failPoll = true;
+  const before = kept.length;
+  await world.poll();
+  assert.equal(kept.length, before, 'a poll that failed changes nothing');
+  failPoll = false;
+  pageList = [...pageList, { host: 'late.test', at: '2026-11-25T10:00:03.000Z', last: '2026-11-25T10:00:03.000Z', count: 1 }];
+  await say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+  await report;
+  const [last, final] = kept.at(-1);
+  assert.equal(final, true);
+  assert.equal(last.live, false);
+  assert.deepEqual(last.adapter, { kind: 'bundled', id: 'test.plain', version: '1.0.0', name: 'Test Bank' });
+  assert.deepEqual(last.contacted.map((c) => c.host), ['bank.example']);
+  assert.deepEqual(last.blocked.map((b) => b.host), ['pixel.test', 'late.test']);
+  assert.ok(polls.includes('stopped'), 'the polls stop with the run');
+  // A poll answered after the end changes nothing.
+  const count = kept.length;
+  run.ended = true;
+  await world.poll();
+  assert.equal(kept.length, count);
+
+  // A run refused before its guard went on keeps nothing (the last run stays).
+  const refused = [];
+  const early = fakes({ activity, onActivity: (r) => refused.push(r), permitted: async () => false });
+  const ended = await early.runner.start({ tabId: 9, adapter: { kind: 'bundled', id: 'test.plain' } });
+  assert.equal(ended.result.reason, 'permission_missing');
+  assert.deepEqual(refused, []);
+});

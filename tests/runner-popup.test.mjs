@@ -9,7 +9,7 @@ import { event, fakeDom, inBrowser, load, plain, tick } from './helpers/runner.m
 const popup = load('runner/popup.js');
 const pauseUi = load('runner/pause-ui.js');
 
-const IDS = ['be-pause-host', 'be-open-panel', 'be-open-export'];
+const IDS = ['be-pause-host', 'be-activity-host', 'be-open-panel', 'be-open-export'];
 const STATE = { host: 'bank.example', site: { label: 'Example Bank', domains: ['bank.example'] }, paused: null, notice: null };
 
 /** The browser, faked: the background's answer, what it was sent. */
@@ -24,7 +24,7 @@ function fakeApi() {
         return { ok: true, value: m.action === 'pause-state' ? STATE : null };
       },
     },
-    storage: { onChanged: event() },
+    storage: { onChanged: event(), local: { get: async () => ({}) } },
     sidePanel: { open: async (d) => sent.push(['sidePanel', d]) },
     sidebarAction: { open: async () => sent.push(['sidebar']) },
     tabs: { query: async () => [{ id: 7, windowId: 3 }], create: async (d) => sent.push(['tab', d]), onActivated: event(), onUpdated: event() },
@@ -68,11 +68,14 @@ test('the export page opens in a tab of its own', async () => {
 test('in its page the file shows the active tab, and tells Firefox from Chrome', async () => {
   const { doc, byId } = fakeDom(IDS);
   const api = fakeApi();
-  const ctx = inBrowser(['runner/pause-ui.js', 'runner/popup.js'], { document: doc, chrome: api });
+  const ctx = inBrowser(['runner/pause-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/popup.js'], { document: doc, chrome: api });
   await tick();
   assert.equal(byId('be-pause-state').textContent, 'The extension runs on Example Bank.');
   assert.deepEqual(plain(api.sent[0]), { action: 'pause-state', tabId: 7 });
   assert.equal(typeof ctx.IlContoPopup.pause, 'function');
+  // The run's domains: none yet, so their place stays hidden.
+  assert.equal(ctx.IlContoPopupActivity.shown, null);
+  assert.equal(byId('be-activity-host').hidden, true);
   assert.equal(api.tabs.onActivated.listeners.length, 0, "the popup's tab doesn't change");
   assert.equal(popup.isFirefox({ browser: { runtime: { getBrowserInfo() {} } } }), true);
   assert.equal(popup.isFirefox({ browser: { runtime: {} } }), false);

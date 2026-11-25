@@ -27,6 +27,10 @@
 //    timeout, a pause) gives back what it took so far, and whatever it was
 //    waiting for as soon as that comes.
 //
+// While it goes on, the domains it reached and those the guard blocked are
+// counted (runner/activity.js: host, read or write, counts, first and last
+// time) and kept live for the person to see, then as the adapter's last run.
+//
 // What it read is the run's report (the outputs, the files, the outcome),
 // with the run's notice of what the guard blocked: the extension's only way
 // out for it is the person's Il Conto or files. A blocked write, or a
@@ -48,6 +52,8 @@
    * blocked it: the browser tells the extension a little after the page.
    */
   const BLOCK_WAIT_MS = 1000;
+  /** How often a run asks its tab's agent for what the page's timing lists, for the live domains. */
+  const PAGE_POLL_MS = 2000;
   /** The recipe runner, wrapped as bundled adapters are (scripts/build-adapters.mjs). */
   const RECIPE_FILE = 'runner/adapters/recipe-runner.js';
 
@@ -295,6 +301,12 @@
         }
       }
       current = null;
+      // The run's domains, as they ended (the guard's last events are in).
+      if (run.activity && run.guard) {
+        run.activity.page(Array.isArray(page) ? page : []);
+        run.activity.end();
+        env.onActivity(run.activity.snapshot(), true);
+      }
       const notice = run.guard ? noticeOf(run.manifest, run.guard.blocked(), Array.isArray(page) ? page : [], runtime.hostAllowed) : null;
       let refusal = run.refusal;
       if (refusal === null && notice !== null && notice.write) {
@@ -389,7 +401,8 @@
       const open = await env.tabIds();
       alive(run);
       const first = guard.FIRST_ID + (run.seq % 1000) * guard.RUN_IDS;
-      run.guard = await hold(run, () => guard.install({ ...env.guardEnv, first }, run.manifest, open), (g) => g.remove());
+      const record = run.activity || undefined;
+      run.guard = await hold(run, () => guard.install({ ...env.guardEnv, first, record }, run.manifest, open), (g) => g.remove());
       await hold(run, () => env.quiet(), (restore) => restore());
       // The run's own tab (a copy of the person's, with its session, or a new
       // one at `url`), guarded before it loads anything of the run's; it and
@@ -414,6 +427,13 @@
       alive(run);
       await hold(run, () => env.injectAgent(run.tabId), () => agent(run, 'end', {}));
       run.agentIn = true;
+      // What the page's timing lists, every few seconds, for the live domains.
+      if (run.activity && env.every) {
+        const poll = () => agent(run, 'blocked', {}).then((list) => {
+          if (!run.ended && Array.isArray(list)) run.activity.page(list);
+        }, () => {});
+        await hold(run, async () => env.every(poll, PAGE_POLL_MS), (stop) => stop());
+      }
       // The page-world bridge, with a bundled adapter's functions first; none
       // for a local adapter where Chrome runs its page code as a user script.
       const bridged = caps.page_script && !(run.kind === 'community' && env.runInPage);
@@ -489,6 +509,10 @@
           paused: false,
           onProgress,
         };
+        // The run's domains, kept live while it goes on (once its guard is on).
+        run.activity = env.activity && env.onActivity
+          ? env.activity.createRecorder(resolved.manifest, about, { now: env.ms, onChange: () => env.onActivity(run.activity.snapshot(), false) })
+          : null;
         current = run;
         const report = new Promise((done) => {
           run.resolve = done;
@@ -575,5 +599,5 @@
     };
   }
 
-  return { RUN_MS, FILES_BYTES, BLOCK_WAIT_MS, RECIPE_FILE, SKIPPED, ABORTED, aborted, Refusal, Ended, failedRun, noticeOf, bodyOf, createRunner };
+  return { RUN_MS, FILES_BYTES, BLOCK_WAIT_MS, PAGE_POLL_MS, RECIPE_FILE, SKIPPED, ABORTED, aborted, Refusal, Ended, failedRun, noticeOf, bodyOf, createRunner };
 });

@@ -28,6 +28,8 @@
   <main class="be-body">
     <!-- The pause on the active tab's site, the last run's notice: the popup's controls (runner/pause-ui.js) -->
     <div id="be-pause-host"></div>
+    <!-- The domains of the run going on, else of the last one (runner/activity-ui.js, as in the popup) -->
+    <div id="be-activity-host" hidden></div>
 
     <!-- Bank directory -->
     <section class="be-view" id="be-view-banks" role="tabpanel" aria-labelledby="be-tab-banks">
@@ -98,6 +100,8 @@
   </main>
 
   <script src="../runner/pause-ui.js"></script>
+  <script src="../runner/activity.js"></script>
+  <script src="../runner/activity-ui.js"></script>
   <script src="timeframe.js"></script>
   <script src="panel-storage.js"></script>
   <script src="banks.js"></script>

@@ -31,7 +31,9 @@
 //
 // What the guard blocked, for the run's notice: host, method and time, never
 // the query or the body, from webRequest (for the hosts the extension may
-// see) and from the agent in the tab (runner/agent.js).
+// see) and from the agent in the tab (runner/agent.js). And, for the run's
+// domains (runner/activity.js), the hosts its requests reached, with their
+// methods and times only.
 //
 // A session rule outlives a crashed background, so the runner clears the
 // guard's rule ids when it starts.
@@ -252,10 +254,12 @@
    * person's) is held to the manifest at once. Answers the guard:
    * `addTab(tabId)` adds the run's tab, `blocked()` what it blocked (and
    * `blockedIn(tabId, since)`), `remove()` takes it all off.
-   * `env` is { api, runtime, firefox, extension, first, sleep(ms) }.
+   * `env` is { api, runtime, firefox, extension, first, sleep(ms), record }:
+   * `record` (runner/activity.js's recorder, optional) counts each request
+   * of the run that reached a host and each one blocked.
    */
   async function install(env, manifest, excludedTabIds) {
-    const { api, runtime, firefox, extension, first } = env;
+    const { api, runtime, firefox, extension, first, record } = env;
     const excluded = new Set(excludedTabIds);
     const tabs = new Set();
     const wanted = domains(manifest);
@@ -274,11 +278,25 @@
     const onError = (details) => {
       if (!BLOCKED_ERRORS.includes(details.error) || !covered(details) || seen.has(details.requestId)) return;
       seen.add(details.requestId);
-      if (records.length >= RECORDS) return;
       const host = new URL(details.url).hostname;
       const method = details.method.toUpperCase();
       const write = overridden.has(details.requestId) || isWrite(runtime, manifest, method, details.url);
+      if (record) record.blocked(host, method, details.timeStamp, write);
+      if (records.length >= RECORDS) return;
       records.push({ host, method, at: new Date(details.timeStamp).toISOString(), tabId: details.tabId, write });
+    };
+    // Each host a request of the run reached, once per request (a redirect's
+    // hops each), never from the browser's cache nor the extension's own
+    // files (the page bridge the page loads).
+    const reached = new Set();
+    const onReached = (details) => {
+      const url = new URL(details.url);
+      if (details.fromCache || !/^(?:https?|wss?):$/.test(url.protocol) || !covered(details)) return;
+      const host = url.hostname;
+      const key = `${details.requestId} ${host}`;
+      if (reached.has(key)) return;
+      reached.add(key);
+      record.contacted(host, details.method, details.timeStamp);
     };
 
     const resource = resourceTypes(api);
@@ -287,6 +305,12 @@
     await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: ids, addRules: added });
     const listeners = [[api.webRequest.onErrorOccurred, onError]];
     api.webRequest.onErrorOccurred.addListener(onError, { urls: ['<all_urls>'] });
+    if (record) {
+      for (const event of [api.webRequest.onResponseStarted, api.webRequest.onBeforeRedirect]) {
+        event.addListener(onReached, { urls: ['<all_urls>'] });
+        listeners.push([event, onReached]);
+      }
+    }
     if (firefox) {
       const checks = { hosts: manifest.hosts, writes: runtime.writeRules(manifest) };
       const onRequest = (details) => (covered(details) ? verdict(runtime, checks, details) : {});

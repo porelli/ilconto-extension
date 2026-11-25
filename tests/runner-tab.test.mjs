@@ -207,7 +207,7 @@ test("the agent gives up on a bridge that doesn't start, or page code that doesn
   assert.deepEqual(plain(await asked), { ok: false, error: { code: 'page', message: "the page's code didn't answer" } });
 });
 
-test('the agent lists the hosts the page sent requests to, for the notice, from its resource timing', async () => {
+test('the agent lists the hosts the page sent requests to, for the notice and the domains, from its resource timing', async () => {
   const resources = [{ name: 'https://bank.example/app.js', startTime: 5 }, { name: 'https://tracker.example/p', startTime: 10 }, { name: 'not a url', startTime: 1 }];
   const { root, onMessage } = page({ fetch: async () => response(200, ''), resources });
   inBrowser(['runner/agent.js'], root);
@@ -216,12 +216,18 @@ test('the agent lists the hosts the page sent requests to, for the notice, from 
   root.observers[0].fn({ getEntries: () => [{ name: 'https://pixel.test/i.png', startTime: 2000 }, { name: 'https://tracker.example/q', startTime: 3000 }] });
   resources.push({ name: 'https://late.test/x', startTime: 4000 });
   const got = plain(await ask(onMessage, { ilcontoAgent: 'blocked', run: 'r' }));
+  // Each entry once (the buffer and the observer both list them), counted
+  // per host with its first and last time; hosts and times only.
   assert.deepEqual(got, { ok: true, value: [
-    { host: 'bank.example', at: '2026-11-24T10:00:00.005Z' },
-    { host: 'tracker.example', at: '2026-11-24T10:00:00.010Z' },
-    { host: 'pixel.test', at: '2026-11-24T10:00:02.000Z' },
-    { host: 'late.test', at: '2026-11-24T10:00:04.000Z' },
+    { host: 'bank.example', at: '2026-11-24T10:00:00.005Z', last: '2026-11-24T10:00:00.005Z', count: 1 },
+    { host: 'tracker.example', at: '2026-11-24T10:00:00.010Z', last: '2026-11-24T10:00:03.000Z', count: 2 },
+    { host: 'pixel.test', at: '2026-11-24T10:00:02.000Z', last: '2026-11-24T10:00:02.000Z', count: 1 },
+    { host: 'late.test', at: '2026-11-24T10:00:04.000Z', last: '2026-11-24T10:00:04.000Z', count: 1 },
   ] });
+  // An entry listed again isn't counted again; an earlier one moves the first time.
+  root.observers[0].fn({ getEntries: () => [{ name: 'https://tracker.example/q', startTime: 3000 }, { name: 'https://tracker.example/early', startTime: 1 }] });
+  const again = plain(await ask(onMessage, { ilcontoAgent: 'blocked', run: 'r' })).value.find((h) => h.host === 'tracker.example');
+  assert.deepEqual(again, { host: 'tracker.example', at: '2026-11-24T10:00:00.001Z', last: '2026-11-24T10:00:03.000Z', count: 3 });
   // So many hosts, no more.
   root.observers[0].fn({ getEntries: () => Array.from({ length: 300 }, (_, i) => ({ name: `https://h${i}.example/`, startTime: 0 })) });
   assert.equal(plain(await ask(onMessage, { ilcontoAgent: 'blocked', run: 'r' })).value.length, 200);

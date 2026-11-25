@@ -183,6 +183,45 @@ test("the guard goes on before the run's tab, then on it, and off: DNR in both, 
   }
 });
 
+test("the run's domains: each host a request reached and each one blocked, with its method and time only", async () => {
+  const api = { declarativeNetRequest: dnr(), webRequest: { ...webRequest(), onResponseStarted: event(), onBeforeRedirect: event() } };
+  const seen = [];
+  const record = {
+    contacted: (...a) => seen.push(['contacted', ...a]),
+    blocked: (...a) => seen.push(['blocked', ...a]),
+  };
+  const g = await guard.install({ api, runtime, firefox: false, extension: 'e', first: 0, sleep: async () => {}, record }, MANIFEST, [1]);
+  await g.addTab(3);
+  const at = 1_000;
+  // A redirect's two hops, each host once; the response of the second.
+  api.webRequest.onBeforeRedirect.fire({ requestId: 'r', method: 'GET', url: 'https://bank.example/old?token=x', timeStamp: at, tabId: 3 });
+  api.webRequest.onResponseStarted.fire({ requestId: 'r', method: 'GET', url: 'https://a.cdn.example/new', timeStamp: at + 1, tabId: 3 });
+  api.webRequest.onResponseStarted.fire({ requestId: 'r', method: 'GET', url: 'https://a.cdn.example/new', timeStamp: at + 1, tabId: 3 });
+  api.webRequest.onResponseStarted.fire({ requestId: 'w', method: 'POST', url: 'https://bank.example/graphql', timeStamp: at + 2, tabId: -1, initiator: 'https://bank.example' });
+  // Not the run's (the person's tab, another site), and the browser's cache.
+  api.webRequest.onResponseStarted.fire({ requestId: 'p', method: 'GET', url: 'https://bank.example/', timeStamp: at, tabId: 1, initiator: 'https://bank.example' });
+  api.webRequest.onResponseStarted.fire({ requestId: 'o', method: 'GET', url: 'https://bank.example/', timeStamp: at, tabId: 9, initiator: 'https://elsewhere.example' });
+  api.webRequest.onResponseStarted.fire({ requestId: 'c', method: 'GET', url: 'https://bank.example/', timeStamp: at, tabId: 3, fromCache: true });
+  api.webRequest.onResponseStarted.fire({ requestId: 'x', method: 'GET', url: 'chrome-extension://ext/runner/page-world.js', timeStamp: at, tabId: 3 });
+  // Blocked: a tracker, a write to a declared host; past the notice's records too.
+  api.webRequest.onErrorOccurred.fire({ requestId: 'b1', error: 'net::ERR_BLOCKED_BY_CLIENT', method: 'GET', url: 'https://tracker.example/p?id=1', timeStamp: at + 3, tabId: 3 });
+  api.webRequest.onErrorOccurred.fire({ requestId: 'b2', error: 'net::ERR_BLOCKED_BY_CLIENT', method: 'POST', url: 'https://bank.example/transfers', timeStamp: at + 4, tabId: 3 });
+  assert.deepEqual(seen, [
+    ['contacted', 'bank.example', 'GET', at],
+    ['contacted', 'a.cdn.example', 'GET', at + 1],
+    ['contacted', 'bank.example', 'POST', at + 2],
+    ['blocked', 'tracker.example', 'GET', at + 3, false],
+    ['blocked', 'bank.example', 'POST', at + 4, true],
+  ]);
+  await g.remove();
+  assert.equal(api.webRequest.onResponseStarted.listeners.length, 0);
+  assert.equal(api.webRequest.onBeforeRedirect.listeners.length, 0);
+  // Without a recorder, nothing listens for what was reached.
+  const bare = { declarativeNetRequest: dnr(), webRequest: { ...webRequest(), onResponseStarted: event(), onBeforeRedirect: event() } };
+  await guard.install({ api: bare, runtime, firefox: false, extension: 'e', first: 0, sleep: async () => {} }, MANIFEST, []);
+  assert.equal(bare.webRequest.onResponseStarted.listeners.length, 0);
+});
+
 test('a run keeps so many blocked requests for its notice, no more', async () => {
   const api = { declarativeNetRequest: dnr(), webRequest: webRequest() };
   const g = await guard.install({ api, runtime, firefox: false, extension: 'e', first: 0, sleep: async () => {} }, MANIFEST, []);

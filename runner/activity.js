@@ -1,0 +1,215 @@
+// Il Conto extension: the domains of a run, as the person sees them (ADR-1002,
+// decision 14; the user's request of 2026-11-25).
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// While a run goes on, every domain it reached and every one the guard
+// refused is counted here: the host, whether each request was a read or a
+// write (by its method, or the guard's verdict), how many, and the first and
+// last time. Nothing else: no path, no query, no body, no header. The
+// counts are the whole run's, never one script's: nothing tells the page's
+// requests from the adapter's (ADR-1002), so nothing here says who sent
+// what.
+//
+// A run's record groups as the person reads it:
+// - Contacted: the allowed domains reached during the run, with their counts;
+// - Not contacted: the adapter's allowed domains nothing reached;
+// - Blocked: what the guard refused, with counts and whether any was a write.
+// And says what each domain is: the institution's own site (under one of
+// the adapter's institutions' registrable domains), what the adapter's
+// manifest says it is for (its declared third parties' `purpose`; Il Conto's
+// manifest has no per-host purpose yet: `purposeOf` is where it goes), the
+// owner and kind of a domain in a known list (none is bundled: no
+// maintained list's licence allows it, ADR-1002), or that it is none of
+// those. Nothing is looked up outside the browser.
+//
+// The background keeps the last run of each adapter (`storage.local`, KEY);
+// the toolbar popup, the side panel and the adapters page show them
+// (runner/activity-ui.js).
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.IlContoActivity = api;
+})(globalThis, () => {
+  'use strict';
+
+  /** Where the background keeps the last run of each adapter. */
+  const KEY = 'ilconto.activity';
+  /** The most domains a run's record keeps in each of its lists. */
+  const HOSTS = 200;
+  const READS = ['GET', 'HEAD', 'OPTIONS'];
+  /** What a domain in none of the adapter's lists is, with no known list bundled. */
+  const UNLISTED = "Not one of this adapter's domains; not in a known list";
+  /** What a domain a known list doesn't hold is. */
+  const UNKNOWN = 'Unknown';
+
+  /** Whether `host` is `domain` or under it. */
+  const under = (host, domain) => host === domain || host.endsWith(`.${domain}`);
+
+  /** Whether a manifest host (`bank.example`, `*.bank.example`) covers `host`, as the guard holds it. */
+  function covers(pattern, host) {
+    return pattern.startsWith('*.') ? host.endsWith(pattern.slice(1)) : host === pattern;
+  }
+
+  /** A manifest host as a domain (`*.bank.example` is `bank.example`'s). */
+  const domainOf = (pattern) => (pattern.startsWith('*.') ? pattern.slice(2) : pattern);
+
+  /**
+   * The counts of one run, kept as the guard and the agent see requests.
+   * `about` is the run's adapter ({kind, id, version}); `now()` answers ms.
+   * `onChange()` is called after each change (the background keeps the
+   * record live while the run goes on).
+   */
+  function createRecorder(manifest, about, { now, onChange = () => {} }) {
+    const started = now();
+    const contacted = new Map();
+    const blocked = new Map();
+    // The hosts the page's own timing lists, which the guard blocked out of webRequest's sight.
+    let page = [];
+    let ended = null;
+
+    const iso = (ms) => new Date(ms).toISOString();
+    /** Adds one request to `list`'s count for `host` (a read, a write, or of a method not seen). */
+    function count(list, host, kind, at) {
+      let entry = list.get(host);
+      if (entry === undefined) {
+        if (list.size >= HOSTS) return;
+        entry = { host, reads: 0, writes: 0, unknown: 0, first: at, last: at };
+        list.set(host, entry);
+      }
+      entry[kind] += 1;
+      entry.first = Math.min(entry.first, at);
+      entry.last = Math.max(entry.last, at);
+      onChange();
+    }
+    const kindOf = (method) => (READS.includes(String(method).toUpperCase()) ? 'reads' : 'writes');
+
+    const out = (entry, withUnknown) => {
+      const kept = { host: entry.host, reads: entry.reads, writes: entry.writes, first: iso(entry.first), last: iso(entry.last) };
+      if (withUnknown) kept.unknown = entry.unknown;
+      return kept;
+    };
+
+    return {
+      /** A request that reached `host` (its response started, or it was redirected). */
+      contacted(host, method, at) {
+        count(contacted, host, kindOf(method), at);
+      },
+      /** A request to `host` the guard blocked; `write` is the guard's verdict (a write to a declared host). */
+      blocked(host, method, at, write) {
+        count(blocked, host, write ? 'writes' : kindOf(method), at);
+      },
+      /**
+       * What the page's own timing lists ([{host, at, last, count}], all of
+       * it so far): hosts the guard blocked that webRequest couldn't see,
+       * method not seen. Hosts the manifest allows, and those the guard
+       * counted, are left out.
+       */
+      page(entries) {
+        page = entries.filter((e) => !manifest.hosts.some((p) => covers(p, e.host)));
+        onChange();
+      },
+      /** The run ended. */
+      end() {
+        ended = now();
+      },
+      /** The run's record, as kept: the adapter, its domains, the counts. */
+      snapshot() {
+        const fromPage = new Map();
+        for (const e of page) {
+          if (blocked.has(e.host) || fromPage.size + blocked.size >= HOSTS) continue;
+          const first = Date.parse(e.at);
+          fromPage.set(e.host, { host: e.host, reads: 0, writes: 0, unknown: e.count, first, last: Date.parse(e.last) });
+        }
+        return {
+          adapter: { kind: about.kind, id: about.id, version: about.version, name: manifest.name },
+          institutions: manifest.institutions.map((i) => ({ name: i.name, domain: i.domain })),
+          hosts: [...manifest.hosts],
+          third_parties: (manifest.third_parties || []).map((t) => ({ domain: t.domain, purpose: t.purpose })),
+          started: iso(started),
+          ended: ended === null ? null : iso(ended),
+          live: ended === null,
+          contacted: [...contacted.values()].map((e) => out(e, false)),
+          blocked: [...blocked.values(), ...fromPage.values()].map((e) => out(e, true)),
+        };
+      },
+    };
+  }
+
+  /**
+   * What the adapter's manifest says `host` is for: Il Conto's manifest
+   * names a purpose per declared third party (its registrable domain), not
+   * yet per host; a per-host purpose, once Il Conto's manifest has one and
+   * the pin moves, goes here, first.
+   */
+  function purposeOf(record, host) {
+    const party = record.third_parties.find((t) => under(host, t.domain));
+    return party === undefined ? null : party.purpose;
+  }
+
+  /**
+   * What `host` is, for the person: `{kind, text}`. `known(host)` answers
+   * a known list's `{organisation, category}` or null; none is bundled
+   * (null), and then a domain in none of the adapter's lists says so.
+   * `allowed`: `host` is one of the manifest's hosts (a `*.` one's domain).
+   */
+  function classify(record, host, known = null, allowed = false) {
+    const institution = record.institutions.find((i) => under(host, i.domain));
+    if (institution !== undefined) return { kind: 'institution', text: `${institution.name}'s own site` };
+    const purpose = purposeOf(record, host);
+    if (purpose !== null) return { kind: 'purpose', text: `${purpose} (from ${record.adapter.name}'s list of domains)` };
+    if (allowed || record.hosts.some((p) => covers(p, host))) return { kind: 'allowed', text: `One of ${record.adapter.name}'s domains` };
+    if (known === null) return { kind: 'unlisted', text: UNLISTED };
+    const found = known(host);
+    if (found === null) return { kind: 'unknown', text: UNKNOWN };
+    return { kind: 'known', text: `${found.organisation}: ${found.category}` };
+  }
+
+  /**
+   * A run's record grouped as the person reads it: contacted, not
+   * contacted, blocked, each domain with its counts and what it is.
+   */
+  function view(record, known = null) {
+    const what = (host) => classify(record, host, known);
+    const contacted = record.contacted.map((e) => ({ ...e, count: e.reads + e.writes, what: what(e.host) }));
+    const notContacted = record.hosts
+      .filter((p) => !record.contacted.some((e) => covers(p, e.host)))
+      .map((p) => ({ host: p, what: classify(record, domainOf(p), known, true) }));
+    const blocked = record.blocked.map((e) => ({ ...e, count: e.reads + e.writes + e.unknown, what: what(e.host) }));
+    return {
+      name: record.adapter.name,
+      live: record.live,
+      started: record.started,
+      ended: record.ended,
+      contacted,
+      notContacted,
+      blocked,
+      writeBlocked: blocked.some((e) => e.writes > 0),
+    };
+  }
+
+  /** The kept runs ({latest, runs}), as the background keeps them, or none yet. */
+  const EMPTY = { latest: null, runs: {} };
+
+  /** `kept` with `record` as its adapter's last run, and the latest one. */
+  function keep(kept, record) {
+    const at = kept || EMPTY;
+    return { latest: record.adapter.id, runs: { ...at.runs, [record.adapter.id]: record } };
+  }
+
+  /**
+   * `kept` after a background that stopped mid-run started again: a run
+   * still marked live ended then, its end unknown.
+   */
+  function settle(kept) {
+    if (!kept) return null;
+    const runs = {};
+    let changed = false;
+    for (const [id, record] of Object.entries(kept.runs)) {
+      changed ||= record.live;
+      runs[id] = record.live ? { ...record, live: false } : record;
+    }
+    return changed ? { ...kept, runs } : null;
+  }
+
+  return { KEY, HOSTS, READS, UNLISTED, UNKNOWN, under, covers, domainOf, createRecorder, purposeOf, classify, view, keep, settle };
+});

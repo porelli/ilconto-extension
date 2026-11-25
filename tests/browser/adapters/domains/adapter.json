@@ -1,0 +1,13 @@
+{
+  "manifest_version": 1,
+  "id": "test.domains",
+  "name": "Test Domains",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": { "name": "Il Conto contributors" },
+  "institutions": [{ "name": "Example Bank", "domain": "bank.example" }],
+  "hosts": ["bank.example", "api.bank.example", "auth.idp.example"],
+  "third_parties": [{ "domain": "idp.example", "purpose": "Signs you in to Example Bank" }],
+  "outputs": ["accounts"],
+  "capabilities": { "page_script": true }
+}

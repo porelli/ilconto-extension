@@ -10,7 +10,9 @@
 // browser for its hosts, and guides the person, the first time, through
 // allowing user scripts, which local adapters run as (design, Decision 1):
 // Chrome asks for it once per extension (from Chrome 138 a switch on its
-// details page, before that Developer mode); Firefox needs nothing.
+// details page, before that Developer mode); Firefox needs nothing. Each
+// adapter shows the domains of its last run (runner/activity-ui.js), live
+// while it runs.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -18,6 +20,8 @@
 })(globalThis, () => {
   'use strict';
 
+  /** Where the background keeps each adapter's last run's domains (runner/activity.js's KEY). */
+  const KEY = 'ilconto.activity';
   /** The first Chrome with a switch of its own for an extension's user scripts. */
   const SWITCH_CHROME = 138;
 
@@ -123,8 +127,14 @@
     return `From ${adapter.repository}, unreviewed`;
   }
 
-  /** One adapter's entry in the list. */
-  function entry(doc, adapter, onRemove) {
+  /** What an adapter's domains say before it ran. */
+  const NOT_RUN = 'It has not run in this browser yet.';
+
+  /**
+   * One adapter's entry in the list; `domains(host, adapter)` puts its last
+   * run's domains in `host`, if the page shows them.
+   */
+  function entry(doc, adapter, onRemove, domains = null) {
     const li = doc.createElement('li');
     li.className = 'be-adapter';
     li.dataset.id = adapter.id;
@@ -145,6 +155,16 @@
     sends.className = 'be-adapter-meta';
     sends.textContent = adapter.writes.length > 0 ? `Sends ${adapter.writes.map(writeText).join('; ')}` : 'Only reads';
     li.append(name, meta, sends);
+    if (domains !== null) {
+      const details = doc.createElement('details');
+      details.className = 'be-adapter-activity';
+      const summary = doc.createElement('summary');
+      summary.textContent = `Domains in ${adapter.name}'s last run`;
+      const host = doc.createElement('div');
+      details.append(summary, host);
+      li.appendChild(details);
+      domains(host, adapter);
+    }
     if (adapter.origin !== 'bundled') {
       const remove = doc.createElement('button');
       remove.type = 'button';
@@ -157,8 +177,12 @@
     return li;
   }
 
-  /** The page over `doc`, talking to the background through `api`; `chrome` is Chrome's version. */
-  function createPage(doc, api, firefox, chrome) {
+  /**
+   * The page over `doc`, talking to the background through `api`; `chrome`
+   * is Chrome's version; `activityUi` (runner/activity-ui.js) shows each
+   * adapter's last run's domains.
+   */
+  function createPage(doc, api, firefox, chrome, activityUi = null) {
     const $ = (id) => doc.getElementById(id);
     const ask = async (message) => {
       const answer = await api.runtime.sendMessage(message);
@@ -166,6 +190,21 @@
       throw new Error((answer && answer.error && answer.error.message) || 'the extension didn\'t answer');
     };
     let picked = null;
+    // Each listed adapter's domains, and the runs as last read.
+    let shown = [];
+    let kept;
+    const domains = activityUi === null ? null : (host, adapter) => {
+      const ui = activityUi.createActivityUi(doc, host, api, { adapter: adapter.id, prefix: `be-activity-${shown.length}`, empty: NOT_RUN, listen: false });
+      ui.render(kept);
+      shown.push(ui);
+    };
+    if (activityUi !== null) {
+      api.storage.onChanged.addListener((changes, area) => {
+        if (area !== 'local' || !Object.prototype.hasOwnProperty.call(changes, KEY)) return;
+        kept = changes[KEY].newValue;
+        for (const ui of shown) ui.render(kept);
+      });
+    }
 
     function status(text, kind) {
       const el = $('be-add-status');
@@ -199,7 +238,9 @@
       $('be-us-open').textContent = said.open || '';
       $('be-us-open').dataset.url = said.url || '';
       const list = $('be-list');
-      list.replaceChildren(...listed.adapters.map((a) => entry(doc, a, remove)));
+      if (activityUi !== null) kept = (await api.storage.local.get(KEY))[KEY];
+      shown = [];
+      list.replaceChildren(...listed.adapters.map((a) => entry(doc, a, remove, domains)));
       $('be-list-empty').hidden = listed.adapters.length > 0;
       return listed;
     }
@@ -259,10 +300,10 @@
   function start(root) {
     const firefox = isFirefox(root);
     const chrome = firefox ? null : chromeVersion(root.navigator.userAgent);
-    const page = createPage(root.document, root.browser || root.chrome, firefox, chrome);
+    const page = createPage(root.document, root.browser || root.chrome, firefox, chrome, root.IlContoActivityUi);
     root.IlContoAdaptersPage = page;
     page.refresh();
   }
 
-  return { SWITCH_CHROME, chromeVersion, guide, chosen, origins, writeText, approval, reviewText, entry, createPage, isFirefox, start };
+  return { SWITCH_CHROME, NOT_RUN, KEY, chromeVersion, guide, chosen, origins, writeText, approval, reviewText, entry, createPage, isFirefox, start };
 });

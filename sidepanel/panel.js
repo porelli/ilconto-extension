@@ -659,4 +659,6 @@
   detectBank();
   // The pause, as in the toolbar popup, on the active tab as it changes.
   globalThis.IlContoPanelPause = IlContoPauseUi.mount(globalThis, { follow: true }).ui;
+  // The run's domains, as in the toolbar popup: live while a run goes on.
+  globalThis.IlContoPanelActivity = IlContoActivityUi.mount(globalThis).ui;
 })();

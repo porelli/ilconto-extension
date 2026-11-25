@@ -19,4 +19,5 @@
 .be-popup .be-section-title { font-size: 12px; }
 .be-popup .be-action-btn { font-size: 14px; padding: 10px 12px; }
 .be-popup .be-pause .be-note, .be-popup .be-notice-hosts { font-size: 13px; }
+.be-popup .be-activity .be-note, .be-popup .be-activity-count, .be-popup .be-activity-what, .be-popup .be-activity-none { font-size: 13px; }
 .be-popup .be-link { font-size: 13px; padding: 4px 6px; }

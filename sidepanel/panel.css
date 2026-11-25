@@ -276,6 +276,20 @@ button:disabled { cursor: not-allowed; }
 .be-pause .be-status.error { margin: 10px 0 0; }
 .be-notice-hosts { margin: 6px 0 8px 18px; font-size: 12px; word-break: break-word; }
 
+/* ---------- A run's domains (runner/activity-ui.js: the popup's, the panel's, the adapters page's) ---------- */
+
+.be-activity-summary { margin: 0 0 6px; line-height: 1.45; }
+.be-activity-group { margin: 10px 0 2px; font-size: 13px; font-weight: 650; }
+.be-activity .be-note { display: block; margin: 0 0 4px; font-size: 12px; color: var(--muted); }
+.be-activity-list { list-style: none; margin: 0; padding: 0; }
+.be-activity-row { padding: 5px 0; border-top: 1px solid var(--border-soft); overflow-wrap: anywhere; }
+.be-activity-row:first-child { border-top: 0; }
+.be-activity-row > span { display: block; }
+.be-activity-host { font-weight: 600; }
+.be-activity-count, .be-activity-what { font-size: 12px; }
+.be-activity-what { color: var(--muted); }
+.be-activity-none { margin: 0; font-size: 12px; }
+
 /* ---------- Log ---------- */
 
 .be-log {

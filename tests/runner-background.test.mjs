@@ -125,6 +125,7 @@ function rootFor(firefox, over = {}) {
     IlContoAdapterRuntime: runtime,
     IlContoRecipeAdapter: runtime.recipes,
     IlContoGuard: load('runner/guard.js'),
+    IlContoActivity: load('runner/activity.js'),
     IlContoCapture: load('runner/capture.js'),
     IlContoRuns: load('runner/runs.js'),
     IlContoCommunity: community,
@@ -139,6 +140,8 @@ function rootFor(firefox, over = {}) {
     IlContoExport: load('runner/export-all.js'),
     setTimeout,
     clearTimeout,
+    setInterval,
+    clearInterval,
     crypto: globalThis.crypto,
     fetch: async (url) => {
       api.calls.push(['fetch', url]);
@@ -642,6 +645,45 @@ test("the last run's notice: kept for the popup with a badge, until it is seen",
   await ask({ action: 'notice-seen' });
   assert.equal(api.store[background.NOTICE].seen, true);
   assert.equal(api.action.badge.filter((b) => b[0] === 'text' && b[1].tabId === undefined).at(-1)[1].text, '');
+});
+
+test("each adapter's last run's domains: live at most every so often, the end at once and last; a run a stopped background left live ends", async () => {
+  const activity = load('runner/activity.js');
+  const record = (id, live, n) => ({ adapter: { kind: 'bundled', id, version: '1', name: id }, institutions: [], hosts: [], third_parties: [], started: 't', ended: live ? null : 'u', live, contacted: [{ host: `h${n}.example`, reads: n, writes: 0, first: 't', last: 't' }], blocked: [] });
+  // A run left live when the background stopped: it ended then.
+  const { root, api } = rootFor(false);
+  api.store[activity.KEY] = { latest: 'test.left', runs: { 'test.left': record('test.left', true, 1) } };
+  const bg = background.install(root);
+  await bg.env.ready;
+  await tick(5);
+  assert.equal(api.store[activity.KEY].runs['test.left'].live, false);
+  // Live changes come together; the end is written at once, after them.
+  const write = bg.env.onActivity;
+  write(record('test.bank', true, 1), false);
+  write(record('test.bank', true, 2), false);
+  await tick(5);
+  assert.equal(api.store[activity.KEY].runs['test.bank'], undefined, 'not yet');
+  await tick(background.ACTIVITY_MS + 50);
+  assert.equal(api.store[activity.KEY].runs['test.bank'].contacted[0].reads, 2);
+  write(record('test.bank', true, 3), false);
+  await write(record('test.bank', false, 4), true);
+  assert.deepEqual([api.store[activity.KEY].latest, api.store[activity.KEY].runs['test.bank'].live, api.store[activity.KEY].runs['test.bank'].contacted[0].reads], ['test.bank', false, 4]);
+  await tick(background.ACTIVITY_MS + 50);
+  assert.equal(api.store[activity.KEY].runs['test.bank'].live, false, 'no live write after the end');
+  assert.equal(api.store[activity.KEY].runs['test.left'].contacted[0].reads, 1, "the other adapter's run is kept as it was");
+  await write(record('test.other', false, 1), true);
+  assert.deepEqual(Object.keys(api.store[activity.KEY].runs).sort(), ['test.bank', 'test.left', 'test.other']);
+  // A failed write is no failure of the run's.
+  const failing = background.activityWriter({ api: { storage: { local: { get: async () => { throw new Error('aborted'); } } } }, activity, setTimeout, clearTimeout });
+  await failing(record('x', false, 1), true);
+  // Polls for the page's timing, until stopped.
+  let polled = 0;
+  const stop = bg.env.every(() => { polled += 1; }, 5);
+  await tick(30);
+  stop();
+  const at = polled;
+  await tick(20);
+  assert.ok(at > 0 && polled === at);
 });
 
 test('the sites the pause knows: the adapters\' institutions and the content scripts\' sites', async () => {

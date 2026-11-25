@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Il Conto extension: the toolbar popup, the panel and the pause (ADR-1002).
+<!-- Il Conto extension: the toolbar popup, the panel, the pause and the run's domains (ADR-1002).
      SPDX-License-Identifier: AGPL-3.0-or-later -->
 <html lang="en">
 <head>
@@ -18,10 +18,13 @@
   </header>
   <main class="be-body">
     <div id="be-pause-host"></div>
+    <div id="be-activity-host" hidden></div>
     <button class="be-action-btn primary" id="be-open-panel" type="button">Open the panel</button>
     <button class="be-action-btn secondary" id="be-open-export" type="button">Export all</button>
   </main>
   <script src="pause-ui.js"></script>
+  <script src="activity.js"></script>
+  <script src="activity-ui.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

@@ -9,10 +9,11 @@
 // each request before it comes here; the network guard underneath checks
 // them again. It holds nothing the adapter reads.
 //
-// For the run's notice it tells the background the hosts the page's
-// document sent requests to (the page's resource timing: a request the guard
-// blocked is listed too), with when each was first tried; the background
-// keeps those the manifest doesn't declare, which the guard blocked.
+// For the run's notice and its domains it tells the background the hosts the
+// page's document sent requests to (the page's resource timing: a request
+// the guard blocked is listed too), with when each was first and last tried
+// and how many times; the background keeps those the manifest doesn't
+// declare, which the guard blocked. Hosts and times only, never a path.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -116,8 +117,10 @@
     }
 
     // The hosts of the document's requests, from its resource timing (all of
-    // it, past the timing buffer's size, once the observer runs).
+    // it, past the timing buffer's size, once the observer runs), each entry
+    // counted once (the buffer and the observer both list it).
     const hosts = new Map();
+    const counted = new Set();
     const perf = root.performance;
     const note = (entries) => {
       for (const entry of entries) {
@@ -127,7 +130,14 @@
         } catch {
           continue;
         }
-        if (!hosts.has(host) && hosts.size < HOSTS) hosts.set(host, new Date(perf.timeOrigin + entry.startTime).toISOString());
+        const key = `${entry.name} ${entry.startTime}`;
+        if (counted.has(key)) continue;
+        const at = new Date(perf.timeOrigin + entry.startTime).toISOString();
+        const seen = hosts.get(host);
+        if (seen === undefined && hosts.size >= HOSTS) continue;
+        counted.add(key);
+        if (seen === undefined) hosts.set(host, { at, last: at, count: 1 });
+        else Object.assign(seen, { at: at < seen.at ? at : seen.at, last: at > seen.last ? at : seen.last, count: seen.count + 1 });
       }
     };
     note(perf.getEntriesByType('resource'));
@@ -175,7 +185,7 @@
       page: (message) => pageRun(message.source, message.args),
       async blocked() {
         note(perf.getEntriesByType('resource'));
-        return [...hosts].map(([host, at]) => ({ host, at }));
+        return [...hosts].map(([host, h]) => ({ host, at: h.at, last: h.last, count: h.count }));
       },
       async end() {
         if (run) win.postMessage(own({ type: 'ilconto-page-end', nonce: run.nonce }), win.location.origin);

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { inBrowser, load, tick } from './helpers/runner.mjs';
+import { event, inBrowser, load, tick } from './helpers/runner.mjs';
 
 const page = load('runner/adapters.js');
 
@@ -228,4 +228,34 @@ test('an adapter from the catalogue says where it comes from and how far it was 
   assert.match(li.children[1].textContent, /^From Example adapters, reviewed by a · by Me/);
   li.children.at(-1).click();
   assert.deepEqual(removed, ['local.broker']);
+});
+
+test("each adapter shows its last run's domains, or that it hasn't run, and follows a run as it goes", async () => {
+  const activity = load('runner/activity.js');
+  const recorder = activity.createRecorder({ name: 'Shipped', institutions: [{ name: 'Example Bank', domain: 'bank.example' }], hosts: ['bank.example'] }, { kind: 'bundled', id: 'shipped.bank', version: '1.0' }, { now: () => 0 });
+  recorder.contacted('bank.example', 'GET', 1);
+  recorder.blocked('tracker.example', 'GET', 2, false);
+  let kept = activity.keep(undefined, recorder.snapshot());
+  const { byId, doc } = dom(IDS);
+  const api = fakeApi('on');
+  api.storage = { local: { get: async (key) => ({ [key]: kept }) }, onChanged: event() };
+  const ctx = inBrowser(['runner/activity.js', 'runner/activity-ui.js', 'runner/adapters.js'], { document: doc, chrome: api, navigator: { userAgent: 'Chrome/145.0' } });
+  await tick();
+  await tick();
+  const [shipped, local] = byId['be-list'].children;
+  const details = (li) => li.children.find((c) => c.className === 'be-adapter-activity');
+  assert.equal(details(shipped).children[0].textContent, "Domains in Shipped's last run");
+  assert.match(details(shipped).textContent, /Contacted \(1\).*bank\.example.*Example Bank's own site.*Blocked \(1\).*tracker\.example/);
+  assert.equal(details(local).children[1].textContent, page.NOT_RUN);
+  // One listener for the page; a run of the local adapter shows at once.
+  assert.equal(api.storage.onChanged.listeners.length, 1);
+  const other = activity.createRecorder({ name: 'Broker', institutions: [{ name: 'Broker', domain: 'broker.example' }], hosts: ['broker.example', 'api.broker.example'] }, { kind: 'local', id: 'local.broker', version: '2.0' }, { now: () => 0 });
+  kept = activity.keep(kept, other.snapshot());
+  api.storage.onChanged.fire({ [page.KEY]: { newValue: kept } }, 'local');
+  api.storage.onChanged.fire({ unrelated: { newValue: 1 } }, 'local');
+  assert.match(details(local).textContent, /Domains during this run.*Not contacted \(2\)/);
+  // Listed again: the domains are read again.
+  await ctx.IlContoAdaptersPage.refresh();
+  assert.match(details(byId['be-list'].children[1]).textContent, /Not contacted \(2\)/);
+  assert.equal(page.KEY, activity.KEY);
 });
