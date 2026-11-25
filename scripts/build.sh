@@ -3,6 +3,10 @@
 # Build loadable extension folders:
 #   dist/firefox  -> about:debugging > Load Temporary Add-on > dist/firefox/manifest.json
 #   dist/chrome   -> chrome://extensions > Developer mode > Load unpacked > dist/chrome
+# The manifests are manifests/firefox.json and manifests/chrome.json: the
+# repository's root has none, so a browser can't load it (and run unbuilt code).
+# Each build is stamped with the version, commit and date
+# (scripts/build-info.mjs), which its pages show.
 # OUT=<dir> builds into <dir>/firefox and <dir>/chrome instead (tests, CI).
 # ILCONTO_EXTRA_ADAPTERS=<dir>:<dir> bundles more adapters (the tests' builds).
 # Needs Node and the dev dependencies (npm ci): the bundled adapters are
@@ -25,5 +29,6 @@ build() {
   echo "Built $out"
 }
 
-build firefox manifest.json
-build chrome manifest-chrome.json
+build firefox manifests/firefox.json
+build chrome manifests/chrome.json
+node scripts/build-info.mjs "$OUT" firefox chrome

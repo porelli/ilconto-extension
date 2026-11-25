@@ -1,5 +1,7 @@
 # Il Conto
 
+Load dist/chrome or dist/firefox, never this folder; build with npm ci && scripts/build.sh.
+
 **Il Conto browser extension: export your banks, investments and receipts to Il Conto.**
 
 The extension reads your accounts, transactions, holdings, equity grants and store receipts
@@ -22,6 +24,14 @@ scripts/build.sh          # dist/firefox and dist/chrome
 
 - Firefox: `about:debugging` › This Firefox › Load Temporary Add-on › `dist/firefox/manifest.json`.
 - Chrome: `chrome://extensions` › Developer mode › Load unpacked › `dist/chrome`.
+
+The manifests are `manifests/firefox.json` and `manifests/chrome.json`: the repository's root
+has none, so a browser refuses to load it ("manifest missing") rather than run unbuilt code.
+Each build is stamped: the popup, the side panel and an adapter's Details page end with
+"Build <version> · <commit> · <date>" (the commit with "-dirty" when built from uncommitted
+changes), from the build's `build-info.json`; Chrome's extensions page shows it as the
+version name too. Rebuild and reload the extension after a change: the line says which code
+runs.
 
 ## Tests
 

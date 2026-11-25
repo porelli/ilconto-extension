@@ -1,0 +1,74 @@
+// The build line (runner/build-info.js, ADR-1002 decision 16) at the bottom
+// of the popup, the side panel and an adapter's Details page: "Build
+// <version> · <commit> · <date>" from the build's build-info.json, and what
+// it says when there's none it can read.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { fakeDom, inBrowser, load, ROOT } from './helpers/runner.mjs';
+
+const buildInfo = load('runner/build-info.js');
+const INFO = { version: '1.0.0', commit: '879fd3a-dirty', date: '2026-11-25 05:30 UTC' };
+const api = { runtime: { getURL: (f) => `chrome-extension://ext/${f}` } };
+
+/** fetch, faked: `answer` for the build's file, and what it was asked. */
+function fakeFetch(answer) {
+  const asked = [];
+  const fetchFile = async (url) => {
+    asked.push(url);
+    if (answer instanceof Error) throw answer;
+    return answer;
+  };
+  return { asked, fetchFile };
+}
+const ok = (body) => ({ ok: true, json: async () => body });
+
+test('the line: the version, the commit and the date', () => {
+  assert.equal(buildInfo.line(INFO), 'Build 1.0.0 · 879fd3a-dirty · 2026-11-25 05:30 UTC');
+  for (const bad of [null, 'text', {}, { ...INFO, commit: '' }, { ...INFO, date: 3 }]) assert.equal(buildInfo.line(bad), buildInfo.MISSING);
+  assert.match(buildInfo.MISSING, /scripts\/build\.sh/);
+});
+
+test('the stamp is read from the extension\'s own build-info.json; none if it can\'t be', async () => {
+  const f = fakeFetch(ok(INFO));
+  assert.deepEqual(await buildInfo.read(api, f.fetchFile), INFO);
+  assert.deepEqual(f.asked, ['chrome-extension://ext/build-info.json']);
+  assert.equal(buildInfo.FILE, 'build-info.json');
+  assert.equal(await buildInfo.read(api, fakeFetch({ ok: false }).fetchFile), null);
+  assert.equal(await buildInfo.read(api, fakeFetch(new TypeError('Failed to fetch')).fetchFile), null);
+  assert.equal(await buildInfo.read(api, fakeFetch({ ok: true, json: async () => { throw new SyntaxError('bad'); } }).fetchFile), null);
+});
+
+test('it shows the line in #be-build', async () => {
+  const { doc, byId } = fakeDom(['be-build']);
+  assert.equal(await buildInfo.show(doc, api, fakeFetch(ok(INFO)).fetchFile), 'Build 1.0.0 · 879fd3a-dirty · 2026-11-25 05:30 UTC');
+  assert.equal(byId('be-build').textContent, 'Build 1.0.0 · 879fd3a-dirty · 2026-11-25 05:30 UTC');
+  await buildInfo.show(doc, api, fakeFetch({ ok: false }).fetchFile);
+  assert.equal(byId('be-build').textContent, buildInfo.MISSING);
+});
+
+test('in its page the file shows the build, through browser or chrome', async () => {
+  for (const name of ['chrome', 'browser']) {
+    const { doc, byId } = fakeDom(['be-build']);
+    const f = fakeFetch(ok(INFO));
+    const ctx = inBrowser(['runner/build-info.js'], { document: doc, [name]: api, fetch: f.fetchFile });
+    assert.equal(await ctx.IlContoBuildInfo.ready, 'Build 1.0.0 · 879fd3a-dirty · 2026-11-25 05:30 UTC');
+    assert.equal(byId('be-build').textContent, 'Build 1.0.0 · 879fd3a-dirty · 2026-11-25 05:30 UTC');
+    assert.deepEqual(f.asked, ['chrome-extension://ext/build-info.json']);
+  }
+});
+
+test('the popup, the side panel and the Details page end with the build line and load its script', () => {
+  for (const [page, src] of [['runner/popup.html', 'build-info.js'], ['runner/adapter-details.html', 'build-info.js'], ['sidepanel/panel.html', '../runner/build-info.js']]) {
+    const html = fs.readFileSync(path.join(ROOT, page), 'utf8');
+    // The last element of the body but the scripts, after the page's main.
+    const body = html.slice(html.indexOf('</main>') + '</main>'.length, html.indexOf('</body>')).trim().split('\n').map((l) => l.trim()).filter(Boolean);
+    assert.equal(body[0], '<footer class="be-build" id="be-build"></footer>', page);
+    assert.ok(body.slice(1).every((l) => /^<script src="[^"]+"><\/script>$/.test(l)), page);
+    assert.equal(body.at(-1), `<script src="${src}"></script>`, page);
+  }
+  assert.match(fs.readFileSync(path.join(ROOT, 'sidepanel/panel.css'), 'utf8'), /\.be-build \{[^}]*font-size: 11px;[^}]*color: var\(--muted\)/);
+});

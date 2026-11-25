@@ -16,6 +16,7 @@
 //   await browser.find('adapter-details.html?id=');  // a tab the extension opened, by part of its URL, or null
 //   await browser.restartBackground();             // Chrome's worker stopped, Firefox's page loaded again
 //   await browser.close();
+//   await loadError('chromium' | 'firefox', dir);   // why a fresh profile won't load `dir` as an extension, or null
 
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -111,17 +112,14 @@ async function chromium({ extension, proxyPort }) {
   };
 }
 
-/** A WebDriver BiDi session with Firefox (no driver binary: Firefox speaks BiDi itself). */
-async function firefox({ extension, proxyPort, prefs: extra = {} }) {
+/**
+ * Firefox in a temporary profile with `prefs`, and a WebDriver BiDi session
+ * with it (no driver binary: Firefox speaks BiDi itself): `bidi(method,
+ * params)`, and `close()`, which ends it and removes the profile.
+ */
+async function startFirefox(extra) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ilconto-ext-firefox-'));
   const prefs = {
-    'network.proxy.type': 1,
-    'network.proxy.ssl': '127.0.0.1',
-    'network.proxy.ssl_port': proxyPort,
-    'network.proxy.http': '127.0.0.1',
-    'network.proxy.http_port': proxyPort,
-    'network.proxy.no_proxies_on': '',
-    'network.proxy.allow_hijacking_localhost': true,
     'browser.shell.checkDefaultBrowser': false,
     'browser.startup.homepage_override.mstone': 'ignore',
     'datareporting.policy.dataSubmissionEnabled': false,
@@ -172,6 +170,32 @@ async function firefox({ extension, proxyPort, prefs: extra = {} }) {
     socket.send(JSON.stringify({ id: n, method, params }));
   });
   await bidi('session.new', { capabilities: { alwaysMatch: { acceptInsecureCerts: true } } });
+  async function close() {
+    try {
+      await bidi('browser.close');
+    } catch {
+      // Already gone.
+    }
+    socket.close();
+    proc.kill();
+    await new Promise((r) => (proc.exitCode !== null ? r() : proc.on('exit', r)));
+    fs.rmSync(profile, { recursive: true, force: true });
+  }
+  return { bidi, close };
+}
+
+/** Firefox with the extension in `extension` installed as a temporary add-on. */
+async function firefox({ extension, proxyPort, prefs = {} }) {
+  const proxy = {
+    'network.proxy.type': 1,
+    'network.proxy.ssl': '127.0.0.1',
+    'network.proxy.ssl_port': proxyPort,
+    'network.proxy.http': '127.0.0.1',
+    'network.proxy.http_port': proxyPort,
+    'network.proxy.no_proxies_on': '',
+    'network.proxy.allow_hijacking_localhost': true,
+  };
+  const { bidi, close } = await startFirefox({ ...proxy, ...prefs });
   await bidi('webExtension.install', { extensionData: { type: 'path', path: extension } });
   const evaluate = async (context, expression) => {
     const r = await bidi('script.evaluate', { expression, target: { context }, awaitPromise: true, resultOwnership: 'none', serializationOptions: { maxObjectDepth: 64 } });
@@ -252,17 +276,7 @@ async function firefox({ extension, proxyPort, prefs: extra = {} }) {
     evaluate: (context, expression) => evaluate(context, typeof expression === 'function' ? `(${expression})()` : expression),
     closeTab: (context) => bidi('browsingContext.close', { context }),
     send,
-    async close() {
-      try {
-        await bidi('browser.close');
-      } catch {
-        // Already gone.
-      }
-      socket.close();
-      proc.kill();
-      await new Promise((r) => (proc.exitCode !== null ? r() : proc.on('exit', r)));
-      fs.rmSync(profile, { recursive: true, force: true });
-    },
+    close,
   };
 }
 
@@ -290,6 +304,38 @@ function deserialize(value) {
 
 export async function launch(name, options) {
   return name === 'chromium' ? chromium(options) : firefox(options);
+}
+
+/**
+ * Why `name`, in a temporary profile, won't load the folder `dir` as an
+ * extension, as loading it unpacked (Chromium) or as a temporary add-on
+ * (Firefox) asks; null if it loads it. Chromium through its DevTools
+ * protocol's Extensions.loadUnpacked, Firefox through BiDi's
+ * webExtension.install.
+ */
+export async function loadError(name, dir) {
+  if (name === 'chromium') {
+    const { chromium: browserType } = await import('playwright-core');
+    const browser = await browserType.launch({ channel: 'chromium', headless: true, args: ['--enable-unsafe-extension-debugging'] });
+    try {
+      const cdp = await browser.newBrowserCDPSession();
+      await cdp.send('Extensions.loadUnpacked', { path: dir });
+      return null;
+    } catch (e) {
+      return e.message;
+    } finally {
+      await browser.close();
+    }
+  }
+  const { bidi, close } = await startFirefox({});
+  try {
+    await bidi('webExtension.install', { extensionData: { type: 'path', path: dir } });
+    return null;
+  } catch (e) {
+    return e.message;
+  } finally {
+    await close();
+  }
 }
 
 export const BROWSERS = (process.env.ILCONTO_BROWSERS || 'chromium,firefox').split(',').filter(Boolean);

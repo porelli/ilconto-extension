@@ -122,6 +122,8 @@ button:disabled { cursor: not-allowed; }
 /* ---------- Layout ---------- */
 
 .be-body { flex: 1; overflow-y: auto; padding: 12px; }
+/* The build line (runner/build-info.js): which code this is, small, at the bottom. */
+.be-build { flex-shrink: 0; padding: 4px 12px 6px; font-size: 11px; color: var(--muted); text-align: center; overflow-wrap: anywhere; }
 .be-view[hidden] { display: none; }
 #be-export-main[hidden] { display: none; }
 

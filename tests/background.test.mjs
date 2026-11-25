@@ -127,7 +127,7 @@ test('the background fetches nothing for a page: no proxy-fetch (removed, X-2)',
   assert.equal(await bg.send({ action: 'proxy-fetch', url: 'https://evil.example/', options: {} }, { tab: { id: 1 } }), 'no-response');
   assert.doesNotMatch(fs.readFileSync(new URL('../background/background.js', import.meta.url), 'utf8'), /proxy-fetch|cookies\.getAll|pendingCookies/);
   assert.doesNotMatch(fs.readFileSync(new URL('../content/common.js', import.meta.url), 'utf8'), /bgFetch|proxy-fetch/);
-  for (const m of ['manifest.json', 'manifest-chrome.json']) {
+  for (const m of ['manifests/firefox.json', 'manifests/chrome.json']) {
     assert.ok(!JSON.parse(fs.readFileSync(new URL(`../${m}`, import.meta.url), 'utf8')).permissions.includes('cookies'), m);
   }
 });

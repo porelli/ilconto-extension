@@ -6,8 +6,11 @@ name: CI
 #   files held to vendor/ilconto/PIN.json, the node:test suites with the
 #   coverage gate (100% of lines of the runner, its scripts and the bundled
 #   adapters, ADR-1003 and ADR-1004, each run on its synthetic pages; the suites
-#   also build both manifests into a temporary folder and check the name,
-#   licence and tree), then both loadable builds, kept as artifacts;
+#   also build both manifests, manifests/firefox.json and manifests/chrome.json,
+#   into a temporary folder and check the name, licence and tree), then both
+#   loadable builds, each stamped with its version, commit and date
+#   (scripts/build-info.mjs, ADR-1002 decision 16), kept as artifacts; the
+#   repository's root has no manifest, so no browser loads it;
 # - browsers: the runner in Chromium (Playwright's) and Firefox (the
 #   runner's, over WebDriver BiDi) against the synthetic sites, served
 #   locally: Il Conto's examples and recipe conformance cases, the bundled
@@ -19,7 +22,8 @@ name: CI
 #   institution's hosts by the test proxy only, under the guard;
 #   Export all to a stand-in Il Conto on 127.0.0.1 and connecting to it
 #   from the export page, the browser asked for it (ADR-1005), and the catalogue (a local repository signed as Il Conto's CI
-#   signs one). Export all's run
+#   signs one), each page's build line, and both browsers refusing the root.
+#   Export all's run
 #   against Il Conto's release binary (ILCONTO_BIN) needs an Il Conto build,
 #   so it runs where Il Conto is, as the pin's sync check does.
 # The pin's sync check (scripts/pin-ilconto.mjs --check) needs an Il Conto
@@ -57,10 +61,13 @@ jobs:
         run: npm run coverage
       - name: Build both manifests
         run: scripts/build.sh
-      - name: Both builds have their manifest
+      - name: Both builds have their manifest and stamp, the root none
         run: |
+          test ! -e manifest.json
           test "$(jq -r .manifest_version dist/firefox/manifest.json)" = 2
           test "$(jq -r .manifest_version dist/chrome/manifest.json)" = 3
+          test "$(jq -r .version dist/firefox/build-info.json)" = "$(jq -r .version package.json)"
+          test "$(jq -r .version_name dist/chrome/manifest.json)" = "$(jq -r '"\(.version) \(.commit) \(.date)"' dist/chrome/build-info.json)"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ilconto-extension-builds

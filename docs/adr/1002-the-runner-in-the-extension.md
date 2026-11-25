@@ -1,7 +1,7 @@
 # ADR-1002: The adapter runner in the extension
 
 - Status: Proposed
-- Date: 2026-11-24 (decisions 14 and 15: 2026-11-25)
+- Date: 2026-11-24 (decisions 14 to 16: 2026-11-25)
 - Builds on Il Conto's ADR-0987 (the adapter package, manifest and runtime), ADR-0988 (recipes on the runtime through jco) and ADR-0989 (the remote browser's runner); stream X-2 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md`, calls 13, 17 and 18, design Decisions 1, 2 and 5, the user's two additions to X-2 of 2026-11-24 and their request of 2026-11-25 (below)
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 
@@ -319,6 +319,22 @@ do, with its code, they answered "yes please" (decision 15).
    there is none). A heading per section; plain English; nothing loads from the network and
    nothing is looked up: the background answers `adapter-details` from the extension's own
    files and storage.
+16. **Only a build loads, and it says which code it is** (the user's report of 2026-11-25: a
+   browser had loaded the repository's root and ran unbuilt code). The manifests are
+   `manifests/firefox.json` and `manifests/chrome.json`; the root has none, so Chrome's Load
+   unpacked and Firefox's Load Temporary Add-on refuse it ("manifest missing"), and only
+   `dist/chrome` and `dist/firefox` load. `scripts/build.sh` stamps each build
+   (`scripts/build-info.mjs`): the package's version, the git commit (short hash, `-dirty`
+   when a tracked file differs from it, `unknown` in a copy without git) and the build's date
+   to the minute in UTC (`SOURCE_DATE_EPOCH` if set), one stamp for both builds, in
+   `build-info.json` and as Chrome's `version_name` (chrome://extensions shows it). Firefox's
+   manifest doesn't get it: Firefox (153) knows no `version_name` and warns of it as an
+   unexpected property. The popup, the side panel and the Details page end with "Build
+   <version> · <commit> · <date>" in small text (`runner/build-info.js`), read from the
+   build's own `build-info.json`; without one it says to build with `scripts/build.sh` and
+   load a build. The browser tests check each page's line against the build's file in both
+   browsers, and that a fresh profile refuses the root (Chromium's DevTools
+   `Extensions.loadUnpacked`, Firefox's BiDi `webExtension.install`).
 
 ## Alternatives considered
 
@@ -337,6 +353,10 @@ do, with its code, they answered "yes please" (decision 15).
   undeclared host would pass it; DNR blocks without host permissions.
 - **Syntax highlighting of an adapter's code (15)**: no highlighting library is a dependency,
   and plain text with line numbers shows the code as it is.
+- **Keeping the manifests at the root and making the root fail some other way (16)**: a
+  loadable root runs whatever is there, half-built; no manifest is the browsers' own refusal.
+  A stamp in the manifest only (16) would be Chrome's alone, and a page can't show it in
+  Firefox.
 - **A bundled tracker list for what each domain is (14)**: the maintained ones are
   CC BY-NC-SA 4.0 or derived from one; an online lookup would send the run's domains out of
   the browser.
