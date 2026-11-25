@@ -85,9 +85,12 @@
 
   /**
    * The run's notice of what the guard blocked, or null: hosts, methods and
-   * times only (no query, no body), never saying who sent them.
+   * times only (no query, no body), never saying who sent them; a host the
+   * manifest lists as known blocked with its note (ADR-1011). `runtime` is
+   * Il Conto's (its `hostAllowed` and `knownNote`).
    */
-  function noticeOf(manifest, guarded, page, hostAllowed) {
+  function noticeOf(manifest, guarded, page, runtime) {
+    const { hostAllowed, knownNote } = runtime;
     const seen = new Set();
     const hosts = [];
     for (const r of [...guarded, ...page.map((p) => ({ host: p.host, method: null, at: p.at, write: false }))]) {
@@ -102,7 +105,10 @@
     return {
       text: `During this run, something on the page tried to reach ${names.join(', ')}. It was blocked. ${manifest.name} may reach only ${allowed.join(', ')}.`,
       allowed,
-      blocked: hosts.map(({ host, method, at }) => ({ host, method, at })),
+      blocked: hosts.map(({ host, method, at }) => {
+        const note = knownNote(manifest, host);
+        return note === undefined ? { host, method, at } : { host, method, at, note };
+      }),
       write: hosts.some((h) => h.write),
     };
   }
@@ -331,7 +337,7 @@
         run.activity.end();
         env.onActivity(run.activity.snapshot(), true);
       }
-      const notice = run.guard ? noticeOf(run.manifest, run.guard.blocked(), Array.isArray(page) ? page : [], runtime.hostAllowed) : null;
+      const notice = run.guard ? noticeOf(run.manifest, run.guard.blocked(), Array.isArray(page) ? page : [], runtime) : null;
       let refusal = run.refusal;
       if (refusal === null && notice !== null && notice.write) {
         refusal = { code: 'write_blocked', message: 'a write the manifest doesn\'t declare was sent during the run, and blocked' };
@@ -536,7 +542,11 @@
         };
         // The run's domains, kept live while it goes on (once its guard is on).
         run.activity = env.activity && env.onActivity
-          ? env.activity.createRecorder(resolved.manifest, about, { now: env.ms, onChange: () => env.onActivity(run.activity.snapshot(), false) })
+          ? env.activity.createRecorder(resolved.manifest, about, {
+            now: env.ms,
+            onChange: () => env.onActivity(run.activity.snapshot(), false),
+            knownNote: (host) => runtime.knownNote(resolved.manifest, host),
+          })
           : null;
         current = run;
         const report = new Promise((done) => {

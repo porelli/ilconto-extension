@@ -8,6 +8,7 @@
   "institutions": [{ "name": "Example Bank", "domain": "bank.example" }],
   "hosts": ["bank.example", "api.bank.example", "auth.idp.example"],
   "third_parties": [{ "domain": "idp.example", "purpose": "Signs you in to Example Bank" }],
+  "known_blocked": [{ "host": "tracker.example", "note": "A synthetic tracker the page loads, not needed, blocked" }],
   "outputs": ["accounts"],
   "capabilities": { "page_script": true }
 }

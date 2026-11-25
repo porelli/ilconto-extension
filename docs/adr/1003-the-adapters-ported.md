@@ -1,7 +1,7 @@
 # ADR-1003: The extension's adapters, ported
 
 - Status: Proposed
-- Date: 2026-11-24; amended 2026-11-25 (the pin moved to Il Conto's ADR-1009, "The ports finished" below)
+- Date: 2026-11-24; amended 2026-11-25 (the pin moved to Il Conto's ADR-1009, "The ports finished" below, then to Il Conto's `main` at `5b3154a28`)
 - Builds on ADR-1002 (the runner in the extension) and Il Conto's ADR-0987 (the adapter package, manifest and runtime); stream X-3 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md` (three streams: X-3a, X-3b, X-3c; calls 7, 13 and 14), design Decisions 1, 2 and 7
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 - One record, one part per stream, each as the stream decided it: X-3a (Tangerine, TD EasyWeb, TD WebBroker, BMO, and since 2026-11-25 CTFS, in the extension only), X-3b (ubank, ING Australia, CommBank, Vanguard Australia, AustralianSuper, Canada Life), X-3c (Wealthsimple, and since 2026-11-25 Morgan Stanley at Work and Fidelity NetBenefits). The parts below are kept as each stream wrote them; "The ports finished" says what the new pin closed and what is still open
@@ -39,7 +39,11 @@ saved from bytes, host purposes), on its branch `feat/adapter-manifest-2`.
 **That branch was not merged into Il Conto's `main` when this was built**, so
 the pin is its last commit, `40317c865` (`scripts/pin-ilconto.mjs --rev
 40317c865`); it moves to `main`'s merge of it once there is one (the files are
-the same, only `PIN.json`'s commit changes). The pin also takes `main`'s
+the same, only `PIN.json`'s commit changes). **Since 2026-11-25 the pin is `main`
+at `5b3154a28`**, which merged it with ADR-1010 (the runner guard notice) and
+ADR-1011 (known blocked hosts, ADR-1002 decision 18): the fixtures and the
+conformance cases are unchanged, the runtime adds `known_blocked` and
+`knownNote`, and every bundled adapter passes as it was. The pin also takes `main`'s
 changes since `eq/a-3`: D-1's receipts schema, the recipe engine's, and the
 engine's Example Bank pages, moved to `crates/plugin-sdk/examples/example-site/engine`
 (the fixtures list follows; the conformance cases serve them from there).
@@ -104,7 +108,7 @@ content script's, so what its files imported is found again.
   used here): the user checks each once, with their own session, and CommBank's
   server action id and CTFS's statement dates come from that check.
 - The content scripts stay until X-5's switch, as before.
-- The pin moves to Il Conto's `main` once `feat/adapter-manifest-2` is merged.
+- The pin moved to Il Conto's `main` (`5b3154a28`) once `feat/adapter-manifest-2` was merged.
 
 ## X-3a: Tangerine, TD EasyWeb, TD WebBroker, BMO
 

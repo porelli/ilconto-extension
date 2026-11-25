@@ -78,10 +78,14 @@
     return { text: `The extension runs on ${site.label}.`, resume: null, site: `Pause on ${site.label}`, all: true };
   }
 
-  /** One blocked host of a notice, as the controls list it: host, method and time. */
+  /**
+   * One blocked host of a notice, as the controls list it: host, the note
+   * the adapter gives a known blocked host (ADR-1011), method and time.
+   */
   function blockedLine(b) {
     const at = new Date(b.at);
-    return `${b.host}: ${b.method || 'a request'} at ${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())}`;
+    const note = typeof b.note === 'string' ? ` (${b.note})` : '';
+    return `${b.host}${note}: ${b.method || 'a request'} at ${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())}`;
   }
 
   /** The adapters page, and adapter `id`'s Details page (runner/adapter-details.html). */

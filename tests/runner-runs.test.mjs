@@ -30,6 +30,8 @@ const MANIFEST = {
 };
 const { capabilities: _c, writes: _w, ...rest } = MANIFEST;
 const PLAIN = { ...rest, id: 'test.plain' };
+/** PLAIN with a known blocked host and its note (ADR-1011). */
+const KNOWN = { ...PLAIN, id: 'test.known', known_blocked: [{ host: 'pixel.test', note: 'A synthetic pixel, not needed, blocked' }] };
 
 const b64 = (text) => Buffer.from(text).toString('base64');
 
@@ -67,6 +69,7 @@ function fakes(over = {}) {
     bundled: async () => ({
       'test.bank': { manifest: MANIFEST, file: 'runner/adapters/test.bank.js', page: 'runner/adapters/test.bank.page.js' },
       'test.plain': { manifest: PLAIN, file: 'runner/adapters/test.plain.js', page: null },
+      'test.known': { manifest: KNOWN, file: 'runner/adapters/test.known.js', page: null },
       'test.download': { manifest: { ...PLAIN, id: 'test.download', capabilities: { download: true } }, file: 'runner/adapters/test.download.js', page: null },
       'test.paths': {
         manifest: { ...PLAIN, id: 'test.paths', capabilities: { capture_header: { headers: ['authorization'], hosts: ['bank.example'], paths: ['/graphql', '/api/'] } } },
@@ -622,7 +625,12 @@ test("the run's notice: what the guard and the page saw blocked; a blocked write
   const third = await started(gone, { adapter: { kind: 'bundled', id: 'test.plain' } });
   await third.say({ id: 0, op: 'done', result: { outcome: 'complete', refusals: [] } });
   assert.equal((await third.report).notice, null);
-  assert.equal(runs.noticeOf(PLAIN, [], [{ host: 'bank.example', at: 'x' }], runtime.hostAllowed), null);
+  assert.equal(runs.noticeOf(PLAIN, [], [{ host: 'bank.example', at: 'x' }], runtime), null);
+  // A known blocked host is listed with its note; the others as they were.
+  assert.deepEqual(runs.noticeOf(KNOWN, [{ host: 'pixel.test', method: 'GET', at: 't0', write: false }], [{ host: 'other.test', at: 't1' }], runtime).blocked, [
+    { host: 'pixel.test', method: 'GET', at: 't0', note: 'A synthetic pixel, not needed, blocked' },
+    { host: 'other.test', method: null, at: 't1' },
+  ]);
 });
 
 test("the adapter's own request the guard blocked fails the run; one that failed otherwise is the adapter's to handle", async () => {
@@ -699,7 +707,7 @@ test("the run's domains: counted while it goes on (the guard, the page's timing 
       return { ok: true, value: pageList };
     },
   });
-  const { say, report, run } = await started(world, { adapter: { kind: 'bundled', id: 'test.plain' } });
+  const { say, report, run } = await started(world, { adapter: { kind: 'bundled', id: 'test.known' } });
   assert.deepEqual(polls, [runs.PAGE_POLL_MS]);
   // The guard counts what it sees; each change is kept live.
   world.record.contacted('bank.example', 'GET', Date.parse('2026-11-25T10:00:00Z'));
@@ -718,9 +726,9 @@ test("the run's domains: counted while it goes on (the guard, the page's timing 
   const [last, final] = kept.at(-1);
   assert.equal(final, true);
   assert.equal(last.live, false);
-  assert.deepEqual(last.adapter, { kind: 'bundled', id: 'test.plain', version: '1.0.0', name: 'Test Bank' });
+  assert.deepEqual(last.adapter, { kind: 'bundled', id: 'test.known', version: '1.0.0', name: 'Test Bank' });
   assert.deepEqual(last.contacted.map((c) => c.host), ['bank.example']);
-  assert.deepEqual(last.blocked.map((b) => b.host), ['pixel.test', 'late.test']);
+  assert.deepEqual(last.blocked.map((b) => [b.host, b.note]), [['pixel.test', 'A synthetic pixel, not needed, blocked'], ['late.test', undefined]], "the known host with its note (the runtime's knownNote)");
   assert.ok(polls.includes('stopped'), 'the polls stop with the run');
   // A poll answered after the end changes nothing.
   const count = kept.length;

@@ -106,6 +106,38 @@ for (const name of BROWSERS) {
       }
     });
 
+    test('the approval lists the known blocked hosts with their notes; a host both allowed and known blocked is refused', async () => {
+      const { manifest, source } = localTest('domains');
+      const page = await world.browser.page('runner/adapters.html');
+      const pick = (m) => world.browser.evaluate(page, `(async () => {
+        const files = [new File([${JSON.stringify(JSON.stringify(m))}], 'adapter.json'), new File([${JSON.stringify(source)}], 'adapter.js')];
+        await IlContoAdaptersPage.pick(files);
+        return true;
+      })()`);
+      try {
+        await until(async () => (await world.browser.evaluate(page, "document.getElementById('be-list').children.length")) > 0);
+        await pick(manifest);
+        assert.equal(await world.browser.evaluate(page, "document.getElementById('be-approve').hidden"), false);
+        const lines = await world.browser.evaluate(page, "[...document.getElementById('be-approve-lines').children].map((li) => li.textContent)");
+        const at = lines.findIndex((l) => /They stay blocked: listing them allows nothing\.$/.test(l));
+        assert.ok(at > 0, lines.join(' | '));
+        assert.equal(lines[at + 1], 'tracker.example: A synthetic tracker the page loads, not needed, blocked');
+        // The same host in hosts and known_blocked: refused before anything is shown or kept (ADR-1011).
+        const both = { ...manifest, id: 'local.both', known_blocked: [{ host: 'bank.example', note: 'Synthetic: listed in both' }] };
+        await pick(both);
+        assert.equal(await world.browser.evaluate(page, "document.getElementById('be-approve').hidden"), true);
+        assert.equal(await world.browser.evaluate(page, "document.getElementById('be-add').disabled"), true);
+        assert.match(await text(world.browser, page, 'be-add-status'), /^Not added: invalid adapter\.json: known_blocked\[0\]\.host: `bank\.example` overlaps hosts/);
+        // Nor does the background keep it when asked directly.
+        const installed = await world.browser.send({ ilcontoTest: 'install', manifest: both, source });
+        assert.equal(installed.ok, false);
+        assert.match(installed.error, /known_blocked\[0\]\.host: `bank\.example` overlaps hosts/);
+        assert.equal(await world.browser.evaluate(page, "!!document.querySelector('[data-id=\"local.both\"]')"), false);
+      } finally {
+        await world.browser.closeTab(page);
+      }
+    });
+
     test('an update that adds a domain shows it, and is refused until the person approves it', async () => {
       const { manifest, source } = local('example-store');
       await world.browser.send({ ilcontoTest: 'install', manifest, source });

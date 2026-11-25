@@ -4,7 +4,8 @@
 // reaches two of its declared hosts (not contacted), and its page's code
 // calls a synthetic tracker the extension may reach, a host it may not, and
 // sends a write to the bank (all blocked); then it waits a while, so the
-// test sees the domains live.
+// test sees the domains live. Its manifest lists the tracker as known
+// blocked (ADR-1011), so its note is shown wherever blocked hosts are.
 defineAdapter(async (ctx) => {
   await ctx.fetch('https://bank.example/accounts');
   const sent = await ctx.page.run(async () => {

@@ -21,9 +21,12 @@
 // `purposeOf`), the
 // owner and kind of a domain in a known list (none is bundled: no
 // maintained list's licence allows it, ADR-1002), or that it is none of
-// those. Nothing is looked up outside the browser unless the person asks
-// who owns a domain (runner/rdap.js, decision 17). In Firefox, a contacted
-// host's TLS certificate's organisation, as the guard saw it.
+// those. A blocked host the manifest lists as known blocked (ADR-1011's
+// `known_blocked`) says its note instead, first: the background keeps it
+// with the host (the runtime's `knownNote`), as it stays blocked. Nothing
+// is looked up outside the browser unless the person asks who owns a
+// domain (runner/rdap.js, decision 17). In Firefox, a contacted host's TLS
+// certificate's organisation, as the guard saw it.
 //
 // The background keeps the last run of each adapter (`storage.local`, KEY);
 // the toolbar popup, the side panel and the adapters page show them
@@ -68,9 +71,11 @@
    * The counts of one run, kept as the guard and the agent see requests.
    * `about` is the run's adapter ({kind, id, version}); `now()` answers ms.
    * `onChange()` is called after each change (the background keeps the
-   * record live while the run goes on).
+   * record live while the run goes on). `knownNote(host)` answers the note
+   * the manifest gives a known blocked host, or undefined (the runtime's
+   * `knownNote` on the run's manifest, ADR-1011).
    */
-  function createRecorder(manifest, about, { now, onChange = () => {} }) {
+  function createRecorder(manifest, about, { now, onChange = () => {}, knownNote = () => undefined }) {
     const started = now();
     const contacted = new Map();
     const blocked = new Map();
@@ -99,8 +104,11 @@
 
     const out = (entry, withUnknown) => {
       const kept = { host: entry.host, reads: entry.reads, writes: entry.writes, first: iso(entry.first), last: iso(entry.last) };
-      if (withUnknown) kept.unknown = entry.unknown;
-      else if (certificates.has(entry.host)) kept.certificate = certificates.get(entry.host);
+      if (withUnknown) {
+        kept.unknown = entry.unknown;
+        const note = knownNote(entry.host);
+        if (note !== undefined) kept.note = note;
+      } else if (certificates.has(entry.host)) kept.certificate = certificates.get(entry.host);
       return kept;
     };
 
@@ -226,7 +234,8 @@
 
   /**
    * A run's record grouped as the person reads it: contacted, not
-   * contacted, blocked, each domain with its counts and what it is.
+   * contacted, blocked, each domain with its counts and what it is (a
+   * blocked one with a known note, ADR-1011: its note, as written).
    */
   function view(record, known = null) {
     const what = (host) => classify(record, host, known);
@@ -236,7 +245,12 @@
     const notContacted = record.hosts
       .filter((p) => !record.contacted.some((e) => covers(p, e.host)))
       .map((p) => ({ host: p, what: classify(record, domainOf(p), known, true), ...asked(domainOf(p)) }));
-    const blocked = record.blocked.map((e) => ({ ...e, count: e.reads + e.writes + e.unknown, what: what(e.host), ...asked(e.host) }));
+    const blocked = record.blocked.map((e) => ({
+      ...e,
+      count: e.reads + e.writes + e.unknown,
+      what: typeof e.note === 'string' ? { kind: 'known-blocked', text: e.note } : what(e.host),
+      ...asked(e.host),
+    }));
     return {
       id: record.adapter.id,
       name: record.adapter.name,

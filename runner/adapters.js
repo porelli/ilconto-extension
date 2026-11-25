@@ -99,6 +99,9 @@
   const callsText = (w) => (Array.isArray(w.aura_actions) ? ` (only the Aura actions ${w.aura_actions.join(', ')})`
     : Array.isArray(w.server_actions) ? ` (only the server actions ${w.server_actions.join(', ')})` : '');
 
+  /** What the approval says above the known blocked hosts (ADR-1011). */
+  const KNOWN_BLOCKED = "Hosts the site's pages are known to load that it doesn't need, each with its note. They stay blocked: listing them allows nothing.";
+
   /** A declared write, in plain words. */
   const writeText = (w) => `${w.method} ${w.url}${w.graphql ? ' (GraphQL queries only)' : ''}${w.refresh ? ' (token refresh)' : ''}${callsText(w)}`;
 
@@ -116,6 +119,11 @@
         : 'It adds no domain.');
     }
     lines.push(`${review.name} may reach only: ${review.hosts.join(', ')}.`);
+    for (const said of review.host_purposes) lines.push(`${said.host}: ${said.purpose}.`);
+    if (review.known_blocked.length > 0) {
+      lines.push(KNOWN_BLOCKED);
+      for (const k of review.known_blocked) lines.push(`${k.host}: ${k.note}`);
+    }
     lines.push(review.writes.length > 0 ? `It may send: ${review.writes.map(writeText).join('; ')}.` : 'It sends nothing: it only reads.');
     for (const cap of review.trust) lines.push(`It ${TRUST[cap]}: this needs your trust.`);
     if (review.storage.length > 0) lines.push(`It reads the page's storage: ${review.storage.join(', ')}.`);
@@ -316,5 +324,5 @@
     page.refresh();
   }
 
-  return { SWITCH_CHROME, NOT_RUN, KEY, chromeVersion, guide, chosen, origins, writeText, approval, reviewText, entry, createPage, isFirefox, start };
+  return { SWITCH_CHROME, NOT_RUN, KEY, KNOWN_BLOCKED, chromeVersion, guide, chosen, origins, writeText, approval, reviewText, entry, createPage, isFirefox, start };
 });

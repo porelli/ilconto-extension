@@ -104,7 +104,7 @@ for (const name of BROWSERS) {
         assert.match(await text(adapters, 'be-activity-host'), /It has not run in this browser yet\./);
 
         // Headings per section; the code block labelled, and reached by the keyboard.
-        assert.deepEqual(await evaluate(adapters, "[...document.querySelectorAll('#be-details > section')].map((s) => document.getElementById(s.getAttribute('aria-labelledby')).tagName)"), ['H2', 'H2', 'H2', 'H2', 'H2', 'H2', 'H2']);
+        assert.deepEqual(await evaluate(adapters, "[...document.querySelectorAll('#be-details > section')].map((s) => document.getElementById(s.getAttribute('aria-labelledby')).tagName)"), ['H2', 'H2', 'H2', 'H2', 'H2', 'H2', 'H2', 'H2']);
         assert.equal(await evaluate(adapters, "document.getElementById(document.getElementById('be-code').getAttribute('aria-labelledby')).textContent"), 'Its code: adapter.js');
         await world.browser.front(adapters);
         let focused = null;

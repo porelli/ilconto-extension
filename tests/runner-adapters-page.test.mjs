@@ -54,7 +54,7 @@ function fakeApi(state, over = {}) {
         if (m.action === 'adapter-review') {
           if (m.manifest.id === 'unreadable') return { ok: false, error: { message: 'invalid adapter.json: hosts' } };
           const update = m.manifest.id === 'local.update' ? { version: '0.9', added: ['new.example'] } : null;
-          return { ok: true, value: { id: m.manifest.id, name: 'X', version: '1.0', hosts: m.manifest.hosts, writes: [], trust: [], reads: [], storage: [], update } };
+          return { ok: true, value: { id: m.manifest.id, name: 'X', version: '1.0', hosts: m.manifest.hosts, host_purposes: [], known_blocked: [], writes: [], trust: [], reads: [], storage: [], update } };
         }
         if (m.action === 'adapter-remove') return { ok: true, value: null };
         return undefined;
@@ -133,7 +133,7 @@ test('the page lists the adapters, flags what needs trust, removes a local one, 
 
 test('what the person approves: the domains, the writes, the capabilities; an update, the domains it adds', () => {
   const review = {
-    name: 'Broker', version: '1.1', hosts: ['broker.example'], trust: ['page_script'], reads: ['read_storage', 'download'], storage: ['session'],
+    name: 'Broker', version: '1.1', hosts: ['broker.example'], host_purposes: [], known_blocked: [], trust: ['page_script'], reads: ['read_storage', 'download'], storage: ['session'],
     writes: [{ method: 'POST', url: 'https://broker.example/graphql', graphql: true }, { method: 'POST', url: 'https://broker.example/login', graphql: false, refresh: true }],
     update: null,
   };
@@ -152,6 +152,19 @@ test('what the person approves: the domains, the writes, the capabilities; an up
   assert.equal(update.lines[3], 'It sends nothing: it only reads.');
   assert.equal(update.button, 'Approve and update');
   assert.equal(page.approval({ ...review, update: { version: '1.0', added: [] } }).lines[1], 'It adds no domain.');
+  // Each host's own purpose (ADR-1009), and the known blocked hosts with their notes, which stay blocked (ADR-1011).
+  const said = page.approval({
+    ...review,
+    host_purposes: [{ host: 'broker.example', purpose: 'Its accounts' }],
+    known_blocked: [{ host: 'tracker.example', note: 'A synthetic tracker, not needed, blocked' }],
+  });
+  assert.deepEqual(said.lines.slice(0, 4), [
+    'Broker may reach only: broker.example.',
+    'broker.example: Its accounts.',
+    page.KNOWN_BLOCKED,
+    'tracker.example: A synthetic tracker, not needed, blocked',
+  ]);
+  assert.match(page.KNOWN_BLOCKED, /They stay blocked: listing them allows nothing\.$/);
 });
 
 test('adding a local adapter asks for its hosts first, then keeps it', async () => {

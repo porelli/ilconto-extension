@@ -1,7 +1,7 @@
 # ADR-1002: The adapter runner in the extension
 
 - Status: Proposed
-- Date: 2026-11-24 (decisions 14 to 17: 2026-11-25)
+- Date: 2026-11-24 (decisions 14 to 18: 2026-11-25)
 - Builds on Il Conto's ADR-0987 (the adapter package, manifest and runtime), ADR-0988 (recipes on the runtime through jco) and ADR-0989 (the remote browser's runner); stream X-2 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md`, calls 13, 17 and 18, design Decisions 1, 2 and 5, the user's two additions to X-2 of 2026-11-24 and their request of 2026-11-25 (below)
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 
@@ -277,7 +277,8 @@ already selected the adapter" (decision 17).
    purpose comes first, then a declared third party's; an institution's own host shows its
    purpose too, "<Institution>'s own site: <purpose>"); one of the manifest's
    hosts otherwise, "One of <Adapter>'s domains"; any other domain "Not one of this adapter's
-   domains; not in a known list". **No list of domains' owners and kinds is bundled**: every
+   domains; not in a known list". A blocked host the manifest lists as known blocked says its
+   note first, instead of all of these (18). **No list of domains' owners and kinds is bundled**: every
    maintained one checked (2026-11-25) is non-commercial, which AGPL-3.0-or-later distribution
    (and the extension stores) can't carry: Ghostery's TrackerDB
    (`github.com/ghostery/trackerdb`, CC BY-NC-SA 4.0), whose data WhoTracks.me's site and
@@ -402,6 +403,24 @@ already selected the adapter" (decision 17).
    certificate names the company; the row says "Certificate issued to <O>". Kept in the run's
    record as the contacted host's `certificate`. Chrome has no such API, and says nothing.
    Plain English, the rows wrap at 340px and at 200% zoom, controls of 24px at least.
+18. **Known blocked hosts** (Il Conto's ADR-1011, 2026-11-25; the pin at Il Conto's `main`,
+   `5b3154a28`, which has ADR-1009 to 1011). A manifest's `known_blocked` (`{host, note}`)
+   names hosts the institution's pages load that the adapter doesn't need. **They stay
+   blocked**: the guard reads `hosts` only, and a manifest listing a host in both (the runtime's
+   `readManifest`: the same host, or a wildcard covering one) is refused wherever one is read:
+   a bundled adapter's at build, a local one's at review and install, a catalogue entry's when it
+   is checked. The note, as the runtime's `knownNote` gives it (an exact entry's, else the
+   closest wildcard's), is shown as written, as text, wherever blocked domains are listed: the
+   background keeps it with the blocked host in the run's record (`note`, 14) and in the run's
+   notice (10: "<host> (<note>): GET at ..."), so the popup, the side panel, the adapters page,
+   the export page's Network section (17) and the Details page (15) show the note in the place
+   of the fallback ("Not one of this adapter's domains; not in a known list"), the host's
+   other rules too; the Details page has a "Known blocked hosts" section, each with its note,
+   saying they stay blocked and listing them allows nothing ("It names none" otherwise); the
+   approval of a local adapter and of a catalogue entry lists them the same way (and a local
+   adapter's approval now says each host's own purpose, ADR-1009, as the catalogue's does).
+   Changing them asks for no approval. The bundled adapters list none: a real bank's or store's
+   extra domains are known only from the person's runs, never from a page captured here.
 
 ## Alternatives considered
 

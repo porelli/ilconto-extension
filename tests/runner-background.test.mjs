@@ -263,6 +263,10 @@ test('local adapters are kept in local storage, checked, never in place of a shi
   assert.deepEqual((await store.review(wider, {})).update, { version: '1.1.0', added: [] });
   await assert.rejects(store.review(MANIFEST, { 'local.bank': {} }), /an adapter the extension ships/);
   await assert.rejects(store.review({ id: 'x' }, {}), /invalid adapter.json/);
+  // A host both in hosts and known_blocked is refused, at review and at install (ADR-1011).
+  const both = { ...MANIFEST, known_blocked: [{ host: 'bank.example', note: 'Synthetic, listed twice' }] };
+  await assert.rejects(store.review(both, {}), /known_blocked\[0\]\.host: `bank\.example` overlaps hosts/);
+  await assert.rejects(store.install(both, 'x', {}, ['bank.example'], JSON.stringify(both)), /known_blocked\[0\]\.host/);
   assert.equal(await store.get('toString'), undefined);
   await assert.rejects(store.install({ id: 'x' }, 'x', {}), /invalid adapter.json/);
   await assert.rejects(store.install(MANIFEST, '', {}), /adapter.js is empty/);
@@ -284,6 +288,9 @@ test('local adapters are kept in local storage, checked, never in place of a shi
   assert.deepEqual(summary.writes, [{ method: 'POST', url: 'https://bank.example/graphql', graphql: false, refresh: false }]);
   assert.deepEqual(summary.storage, ['k']);
   assert.equal(summary.review, 'local');
+  assert.deepEqual([summary.host_purposes, summary.known_blocked], [[], []]);
+  const told = community.summary('local.bank', { ...MANIFEST, hosts: [{ host: 'bank.example', purpose: 'Its accounts' }], known_blocked: [{ host: 'tracker.example', note: 'A synthetic tracker' }] }, 'local');
+  assert.deepEqual([told.hosts, told.host_purposes, told.known_blocked], [['bank.example'], [{ host: 'bank.example', purpose: 'Its accounts' }], [{ host: 'tracker.example', note: 'A synthetic tracker' }]]);
   const plainManifest = { ...MANIFEST, capabilities: undefined, writes: undefined };
   assert.deepEqual([community.summary('b', plainManifest, 'bundled').review, community.summary('b', plainManifest, 'bundled').trust], ['shipped', []]);
 });

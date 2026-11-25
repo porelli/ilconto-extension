@@ -71,6 +71,7 @@ test('how long, and what the controls say of each state', () => {
   });
   assert.match(ui.blockedLine({ host: 'evil.example', method: 'GET', at: new Date(2026, 10, 24, 10, 1, 2).toISOString() }), /^evil\.example: GET at 10:01:02$/);
   assert.match(ui.blockedLine({ host: 'pixel.test', method: null, at: new Date(2026, 10, 24, 10, 1, 3).toISOString() }), /^pixel\.test: a request at 10:01:03$/);
+  assert.match(ui.blockedLine({ host: 'pixel.test', method: 'GET', at: new Date(2026, 10, 24, 10, 1, 4).toISOString(), note: 'A synthetic pixel, not needed, blocked' }), /^pixel\.test \(A synthetic pixel, not needed, blocked\): GET at 10:01:04$/);
 });
 
 test('the controls are made in their host, labelled, in the keyboard\'s order', () => {

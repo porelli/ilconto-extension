@@ -144,6 +144,9 @@ test('the words the page uses: review states, what an update adds, what the pers
   ]);
   assert.equal(page.approval({ ...RECIPE, update: { version: '2026.10.0', added: NONE }, replaces: null }).lines[1], 'It asks for nothing new.');
   assert.ok(page.approval({ ...RECIPE, update: null, replaces: null }).lines.includes('It sends nothing: it only reads.'));
+  // The known blocked hosts with their notes, which stay blocked (ADR-1011).
+  const known = page.approval({ ...ENTRY, update: null, replaces: null, known_blocked: [{ host: 'tracker.example', note: 'A synthetic tracker, not needed, blocked' }] });
+  assert.deepEqual(known.lines.slice(3, 5), [page.KNOWN_BLOCKED, 'tracker.example: A synthetic tracker, not needed, blocked']);
   // What a refresh says of an update it put in place.
   const u = { id: 'example.example-bank', name: 'Example Bank', from: '1.0.0', to: '1.0.1', unreviewed: false, wasReviewed: false };
   assert.equal(page.updatedText(u), 'Updated Example Bank from 1.0.0 to 1.0.1: it asks for nothing new.');

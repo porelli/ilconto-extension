@@ -47,6 +47,32 @@ function recorded() {
   return { r, changes, end: (s) => { ms = T(s); r.end(); } };
 }
 
+test("a blocked host the manifest lists as known blocked says its note instead of the fallback, as written (ADR-1011)", () => {
+  const runtime = load('tests/helpers/ilconto-runtime.cjs');
+  const manifest = { ...MANIFEST, known_blocked: [{ host: 'tracker.example', note: 'A synthetic tracker, not needed, blocked' }, { host: '*.bank.example', note: "The bank's own analytics, not needed" }] };
+  const r = activity.createRecorder(manifest, ABOUT, { now: () => T(0), knownNote: (host) => runtime.knownNote(manifest, host) });
+  r.blocked('tracker.example', 'GET', T(1), false);
+  r.blocked('stats.bank.example', 'GET', T(2), false);
+  r.page([{ host: 'pixel.test', at: '2026-11-25T10:00:03.000Z', last: '2026-11-25T10:00:03.000Z', count: 1 }]);
+  r.end();
+  const kept = r.snapshot();
+  assert.deepEqual(kept.blocked.map((e) => [e.host, e.note]), [
+    ['tracker.example', 'A synthetic tracker, not needed, blocked'],
+    ['stats.bank.example', "The bank's own analytics, not needed"],
+    ['pixel.test', undefined],
+  ]);
+  const v = activity.view(kept);
+  assert.deepEqual(v.blocked.map((e) => e.what), [
+    { kind: 'known-blocked', text: 'A synthetic tracker, not needed, blocked' },
+    { kind: 'known-blocked', text: "The bank's own analytics, not needed" },
+    { kind: 'unlisted', text: activity.UNLISTED },
+  ], "the note first, even for a host under the institution's domain; the fallback without one");
+  // A recorder told of no note (an older record's) keeps none.
+  const plainRecord = activity.createRecorder(manifest, ABOUT, { now: () => T(0) });
+  plainRecord.blocked('tracker.example', 'GET', T(1), false);
+  assert.equal(plainRecord.snapshot().blocked[0].note, undefined);
+});
+
 test('a run is counted by host: reads and writes, first and last time, live until it ends', () => {
   const { r, changes, end } = recorded();
   assert.equal(changes.length, 10, 'each change is said');

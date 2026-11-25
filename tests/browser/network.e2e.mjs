@@ -123,6 +123,9 @@ for (const name of BROWSERS) {
         assert.match(blocked['tracker.example'][1], /^2 requests blocked, /);
         assert.match(blocked['bank.example'][1], /1 of them a write/);
         assert.match(blocked['unlisted.test'][1], /method not seen/);
+        // A known blocked host (ADR-1011) says its note; one the manifest doesn't know, the fallback.
+        assert.equal(blocked['tracker.example'][2], 'A synthetic tracker the page loads, not needed, blocked');
+        assert.equal(blocked['unlisted.test'][2], "Not one of this adapter's domains; not in a known list");
         assert.deepEqual(await rows(page, 'be-network-not-contacted'), [['api.bank.example', "Example Bank's own site"], ['auth.idp.example', 'Signs you in to Example Bank (from Test Domains\'s list of domains)']]);
 
         // "Who owns it?" on a blocked domain: first, whom it asks; nothing asked of the registry yet.

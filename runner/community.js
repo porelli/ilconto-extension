@@ -142,6 +142,8 @@
       version: manifest.version,
       maintainer: manifest.maintainer.name,
       hosts: hostNames(manifest),
+      host_purposes: manifest.hosts.filter((h) => typeof h !== 'string').map((h) => ({ host: h.host, purpose: h.purpose })),
+      known_blocked: (manifest.known_blocked || []).map((k) => ({ host: k.host, note: k.note })),
       outputs: manifest.outputs,
       origin,
       review: origin === 'bundled' ? 'shipped' : origin === 'local' ? 'local' : origin === 'recipe' ? 'recipe' : kept.review,

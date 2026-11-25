@@ -14,6 +14,9 @@
 //   host's own purpose, ADR-1009, else a declared third party's:
 //   runner/activity.js's `purposeOf`), the institution's own marked as such
 //   (with the host's purpose when it has one);
+// - the hosts its institutions' pages are known to load that it doesn't
+//   need, each with its note (ADR-1011's `known_blocked`), which stay
+//   blocked;
 // - its writes, and that everything else that writes is blocked;
 // - its capabilities, each in a plain sentence, those that need trust
 //   flagged as the catalogue flags them;
@@ -101,6 +104,18 @@
     });
     const institutions = m.institutions.map((i) => `${i.domain} is ${i.name}'s own domain: the hosts under it are marked "${i.name}'s own site".`);
     return { hosts, institutions };
+  }
+
+  /** What the page says of the known blocked hosts, above their list. */
+  const KNOWN = "Hosts its institutions' pages are known to load that it doesn't need, each with the adapter's note. They stay blocked: listing them allows nothing.";
+
+  /**
+   * The known blocked hosts (ADR-1011): [{host, note}] as the manifest
+   * gives them, the note as written, and the line when it lists none.
+   */
+  function known(manifest) {
+    const hosts = (manifest.known_blocked || []).map((k) => ({ host: k.host, note: k.note }));
+    return { text: KNOWN, hosts, none: hosts.length === 0 ? "It names none: a blocked host's run says only that it isn't one of the adapter's domains." : null };
   }
 
   /** A write's `{name}` path segments (ADR-1009), as written. */
@@ -248,6 +263,7 @@
       name: m.name,
       who: who(details),
       domains: domains(details, activity),
+      known: known(m),
       writes: writes(m),
       capabilities: capabilities(m),
       outputs: outputs(m),
@@ -280,7 +296,7 @@
     if (notice && notice.adapter && notice.adapter.id === id) {
       return {
         text: notice.notice.text,
-        blocked: notice.notice.blocked.map((b) => `${b.host}: ${b.method || 'a request'} at ${clock(b.at)}`),
+        blocked: notice.notice.blocked.map((b) => `${b.host}${typeof b.note === 'string' ? ` (${b.note})` : ''}: ${b.method || 'a request'} at ${clock(b.at)}`),
       };
     }
     if (record === undefined) return { text: NOT_RUN, blocked: [] };
@@ -349,6 +365,13 @@
         el('span', { class: `be-host-reason be-reason-${h.reason.kind}`, text: ` ${h.reason.text}` }),
         ...(h.scope === null ? [] : [el('span', { class: 'be-host-scope', text: ` ${h.scope}` })]))));
       $('be-institutions').replaceChildren(...m.domains.institutions.map((t) => el('li', { text: t })));
+      $('be-known-note').textContent = m.known.text;
+      $('be-known').replaceChildren(...m.known.hosts.map((k) => el('li', { class: 'be-host' },
+        el('code', { class: 'be-host-name', text: k.host }),
+        el('span', { class: 'be-host-reason be-reason-known-blocked', text: ` ${k.note}` }))));
+      $('be-known').hidden = m.known.hosts.length === 0;
+      $('be-known-none').textContent = m.known.none || '';
+      $('be-known-none').hidden = m.known.none === null;
       $('be-writes').replaceChildren(...m.writes.lines.map((t) => el('li', { text: t })));
       $('be-writes-blocked').textContent = m.writes.blocked;
       $('be-caps').replaceChildren(...m.capabilities.map((c) => el('li', { class: 'be-cap', 'data-id': c.id },
@@ -430,5 +453,5 @@
     return page;
   }
 
-  return { NOTICE, NOT_RUN, OUTPUTS, BLOCKED, originText, who, domains, writeText, writes, capabilities, outputs, codeLines, sha256, checksums, model, clock, noticeView, createPage, start };
+  return { NOTICE, NOT_RUN, OUTPUTS, BLOCKED, KNOWN, originText, who, domains, known, writeText, writes, capabilities, outputs, codeLines, sha256, checksums, model, clock, noticeView, createPage, start };
 });

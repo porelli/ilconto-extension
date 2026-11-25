@@ -32,6 +32,8 @@
   };
 
   const list = (items) => items.join(', ');
+  /** What the approval says above the known blocked hosts (ADR-1011). */
+  const KNOWN_BLOCKED = "Hosts the site's pages are known to load that it doesn't need, each with its note. They stay blocked: listing them allows nothing.";
   const callsText = (w) => (Array.isArray(w.aura_actions) ? ` (only the Aura actions ${w.aura_actions.join(', ')})`
     : Array.isArray(w.server_actions) ? ` (only the server actions ${w.server_actions.join(', ')})` : '');
   const writeText = (w) => `${w.method} ${w.url}${w.graphql ? ' (GraphQL queries only)' : ''}${w.refresh ? ' (token refresh)' : ''}${callsText(w)}`;
@@ -77,6 +79,10 @@
     lines.push(`It may reach only: ${list(review.hosts)}.`);
     for (const said of review.host_purposes || []) lines.push(`${said.host}: ${said.purpose}.`);
     for (const party of review.third_parties) lines.push(`${party.domain} isn't ${review.institutions[0].name}'s: ${party.purpose}.`);
+    if ((review.known_blocked || []).length > 0) {
+      lines.push(KNOWN_BLOCKED);
+      for (const k of review.known_blocked) lines.push(`${k.host}: ${k.note}`);
+    }
     lines.push(review.writes.length > 0 ? `It may send: ${review.writes.map(writeText).join('; ')}.` : 'It sends nothing: it only reads.');
     for (const cap of review.trust) lines.push(`It ${TRUST[cap]}: this needs your trust.`);
     if (review.capture !== null) lines.push(`It reads the headers ${list(review.capture.headers)} sent to ${list(review.capture.hosts)}.`);
@@ -402,5 +408,5 @@
     page.refresh();
   }
 
-  return { TRUST, OUTPUTS, reviewText, addedLines, approval, entryLines, updatedText, packageOf, createPage, start, setRoot: (r) => { root = r; } };
+  return { TRUST, OUTPUTS, KNOWN_BLOCKED, reviewText, addedLines, approval, entryLines, updatedText, packageOf, createPage, start, setRoot: (r) => { root = r; } };
 });
