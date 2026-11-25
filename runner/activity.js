@@ -162,16 +162,35 @@
   }
 
   /**
+   * How closely a manifest host `pattern` names `host` (a host, or a
+   * manifest pattern itself, as Details asks): the same pattern most, then a
+   * `*.` pattern covering it, the longer (narrower) first, then a `*.`
+   * pattern's own domain; 0 when it doesn't.
+   */
+  function closeness(pattern, host) {
+    if (pattern === host) return Infinity;
+    if (pattern.startsWith('*.') && covers(pattern, host)) return pattern.length;
+    return domainOf(pattern) === host ? 1 : 0;
+  }
+
+  /**
    * What the adapter's manifest says `host` is for: the purpose it gives the
-   * host (decision 14, ADR-1009: a host `{host, purpose}`, the pattern
-   * covering `host`, or a `*.` pattern's own domain), else its declared third
-   * party's (by its registrable domain), else null. A record kept before
-   * hosts had purposes has none.
+   * host (decision 14, ADR-1009: a host `{host, purpose}`), the most
+   * specific entry naming it first (`closeness`), whatever their order;
+   * else its declared third party's (by its registrable domain), else null.
+   * `host` may be a manifest pattern (`*.bank.example`): its own entry's.
+   * A record kept before hosts had purposes has none.
    */
   function purposeOf(record, host) {
-    const own = (record.host_purposes || []).find((e) => covers(e.host, host) || domainOf(e.host) === host);
-    if (own !== undefined) return own.purpose;
-    const party = record.third_parties.find((t) => under(host, t.domain));
+    let best = null;
+    let bestScore = 0;
+    for (const e of record.host_purposes || []) {
+      const score = closeness(e.host, host);
+      if (score > bestScore) [best, bestScore] = [e, score];
+    }
+    if (best !== null) return best.purpose;
+    const domain = domainOf(host);
+    const party = record.third_parties.find((t) => under(domain, t.domain));
     return party === undefined ? null : party.purpose;
   }
 

@@ -192,6 +192,21 @@ test("ADR-1009's manifest in words: each host's own purpose, placeholders, write
   assert.equal(details.capabilities({ capabilities: { download_bytes: { media_types: ['application/pdf'], max_bytes: 1 } } })[0].id, 'none', 'without download, none');
 });
 
+test("each domain shows its own entry's purpose, a *. entry's not its bare domain's, nor a wider pattern's", () => {
+  const manifest = {
+    ...CATALOGUE_MANIFEST,
+    institutions: [{ name: 'Example Bank', domain: 'bank.example' }],
+    hosts: [{ host: 'bank.example', purpose: 'Home' }, { host: '*.bank.example', purpose: 'APIs' }, { host: '*.cdn.example', purpose: 'Scripts' }, { host: 'www.cdn.example', purpose: 'The app' }],
+  };
+  const m = details.model({ ...CATALOGUE, manifest }, activity);
+  assert.deepEqual(m.domains.hosts.map((h) => [h.host, h.reason.text]), [
+    ['bank.example', "Example Bank's own site: Home"],
+    ['*.bank.example', "Example Bank's own site: APIs"],
+    ['*.cdn.example', 'Scripts'],
+    ['www.cdn.example', 'The app'],
+  ]);
+});
+
 test('a local adapter and a recipe: where each came from, no writes, no capability, and a recipe shown as data', () => {
   const m = details.model(LOCAL, activity);
   const who = Object.fromEntries(m.who);

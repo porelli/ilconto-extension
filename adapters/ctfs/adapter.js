@@ -5,7 +5,7 @@
 // saved as files from those bytes (`ctx.saveFile`, ADR-1009). Every call is
 // a POST naming the card by the `transientReference` the profile gives
 // (per session), with the app's `csrftoken` header, captured from its own
-// requests. Ported from the extension's content/ctfs.js (ADR-1003): the same
+// requests (unverified live: the content script read it from a cookie). Ported from the extension's content/ctfs.js (ADR-1003): the same
 // records, ids (`ctfs_<referenceNumber>`) and source. The content script
 // turns the statements into rows with pdf.js; an adapter has no PDF reader,
 // so they go to Il Conto as files, as BMO's and TD's do.
@@ -150,10 +150,15 @@ async function readCard(ctx, post, card, account, since, saved) {
 }
 
 defineAdapter(async (ctx) => {
-  // The app's own CSRF header, as it sends it (the content script's
-  // fallback when there is none: the literal `undefined`).
-  const csrf = (await ctx.headers.captured("csrftoken")) || "undefined";
-  const post = api(csrf);
+  // The app's own CSRF header, as it sends it. The content script read the
+  // `csrftoken` cookie, which an adapter can't; that the app sends it as a
+  // header is unverified on the live site (ADR-1003). Without it, the
+  // content script's fallback, the literal `undefined`, and the miss is said:
+  // in the log, and in the reason of anything that then fails.
+  const captured = await ctx.headers.captured("csrftoken");
+  const missed = captured ? "" : " (CTFS's app sent no csrftoken header while the run waited, so the run sent `undefined`)";
+  if (missed) ctx.log("CTFS's app sent no csrftoken header while the run waited: sending `undefined`, as the content script did without its cookie");
+  const post = api(captured || "undefined");
   try {
     const profile = await post(ctx, "/bank/v1/profile/retrieveProfile");
     const cards = Array.isArray(profile.registeredCards) ? profile.registeredCards : null;
@@ -182,11 +187,11 @@ defineAdapter(async (ctx) => {
       const read = await readCard(ctx, post, card, account, ctx.since, saved);
       if (read.records.length > 0) await ctx.output.transactions(read.records);
       if (read.statements.length > 0) await ctx.output.statements(read.statements);
-      if (read.problems.length > 0) ctx.accountFailed(account.account_id, read.problems.join("; "));
+      if (read.problems.length > 0) ctx.accountFailed(account.account_id, `${read.problems.join("; ")}${missed}`);
     }
     ctx.progress({ done: listed.length, total: listed.length });
   } catch (error) {
-    if (!(error instanceof SignedOut)) throw error;
-    ctx.status("signed_out", { reason: error.message });
+    if (!(error instanceof SignedOut)) throw missed ? new Error(`${error.message}${missed}`) : error;
+    ctx.status("signed_out", { reason: `${error.message}${missed}` });
   }
 });

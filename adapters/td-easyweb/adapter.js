@@ -151,29 +151,42 @@ async function card(ctx, account, since) {
  * A bank account's history, in the app's windows from `today` back to
  * `since` (every window TD still serves without one): `{records, reached}`
  * (`reached`: the windows got back to `since`), or why not. TD refuses (400)
- * a window starting before its online horizon, about 18 months back.
+ * a window starting before its online horizon, about 18 months back: the
+ * window the horizon falls in is read from the earliest day TD still accepts
+ * (found by halving), as the content script read it.
  */
 async function bank(ctx, account, since, today) {
   const url = `${ORIGIN}/ms/uainq/v1/accounts/${encodeURIComponent(account.account_id)}/transactions`;
+  const ask = async (startDt, endDt) => {
+    const response = await ctx.fetch(url, {
+      method: "POST",
+      headers: { ...bankingHeaders(), "content-type": "application/json" },
+      body: { startDt, endDt, description: "" },
+    });
+    if (response.status === 401 || response.status === 403) throw new SignedOut("EasyWeb wants you to sign in");
+    if (!response.ok) return { status: response.status };
+    const list = response.json().transactionList;
+    return { txns: (list && list.transactions) || [] };
+  };
   const txns = [];
   let end = today;
   let reached = false;
   for (let window = 0; window < MAX_WINDOWS; window += 1) {
     const start = addDays(end, -WINDOW_DAYS);
-    const response = await ctx.fetch(url, {
-      method: "POST",
-      headers: { ...bankingHeaders(), "content-type": "application/json" },
-      body: { startDt: start, endDt: end, description: "" },
-    });
-    if (response.status === 401 || response.status === 403) throw new SignedOut("EasyWeb wants you to sign in");
-    if (!response.ok) {
-      if (window === 0) return { problem: `its history answered ${response.status}` };
-      ctx.log(`account history: TD's online history ends before ${end}`);
+    const answer = await ask(start, end);
+    if (answer.txns === undefined) {
+      if (window === 0) return { problem: `its history answered ${answer.status}` };
+      const part = await horizon(ask, start, end);
+      if (part === null) ctx.log(`account history: TD's online history ends before ${end}`);
+      else {
+        ctx.log(`account history: TD's online history starts ${part.start}`);
+        txns.push(...part.txns);
+        if (since !== undefined && part.start <= since) reached = true;
+      }
       break;
     }
-    const list = response.json().transactionList;
     // No early stop on an empty window: quiet months are common.
-    txns.push(...((list && list.transactions) || []));
+    txns.push(...answer.txns);
     if (since !== undefined && start <= since) {
       reached = true;
       break;
@@ -184,6 +197,27 @@ async function bank(ctx, account, since, today) {
   const once = (t) => t.transactionId && !seen.has(t.transactionId) && seen.add(t.transactionId);
   const records = txns.filter(once).map((t) => bankRecord(t, account));
   return { records: records.filter((r) => since === undefined || r.date >= since), reached };
+}
+
+/**
+ * The part of a refused window (`from` to `end`) TD still serves: `{start,
+ * txns}` from the earliest start it accepts, or null when it accepts none.
+ * About six asks for a 60-day window.
+ */
+async function horizon(ask, from, end) {
+  let [lo, hi] = [addDays(from, 1), end];
+  let best = null;
+  while (lo <= hi) {
+    const span = Math.round((Date.parse(`${hi}T00:00:00Z`) - Date.parse(`${lo}T00:00:00Z`)) / 864e5);
+    const mid = addDays(lo, Math.floor(span / 2));
+    const answer = await ask(mid, end);
+    if (answer.txns === undefined) lo = addDays(mid, 1);
+    else {
+      best = { start: mid, txns: answer.txns };
+      hi = addDays(mid, -1);
+    }
+  }
+  return best;
 }
 
 /**

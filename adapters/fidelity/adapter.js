@@ -57,7 +57,9 @@ const symOf = (x) => (x.symbol && typeof x.symbol === "object" ? x.symbol.symbol
 
 /**
  * The account's id in outputs: never its full number, but its last four
- * characters and a checksum of it, the same on every run.
+ * characters and a checksum of it, the same on every run. Not a secret: the
+ * checksum is unkeyed and 32 bits, so the number can be found again by
+ * trying those of its shape (ADR-1003).
  */
 function accountId(number) {
   let hash = 0x811c9dc5;

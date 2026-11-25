@@ -28,6 +28,15 @@ test("asks with the app's own CSRF header, and the literal 'undefined' without o
   const none = await runPackage(pkg, { setup: { page: { sent_headers: [] } } });
   assert.equal(none.requests[0].headers.csrftoken, 'undefined');
   assert.equal(none.result.outcome, 'partial');
+  assert.ok(none.logs.includes("CTFS's app sent no csrftoken header while the run waited: sending `undefined`, as the content script did without its cookie"), 'the miss is in the log');
+  assert.ok(none.result.accounts.length > 0 && none.result.accounts.every((a) => a.reason.endsWith(" (CTFS's app sent no csrftoken header while the run waited, so the run sent `undefined`)")), 'and in what failed');
+  assert.ok(!report.logs.some((l) => l.includes('csrftoken')), 'not when it was captured');
+  const site401 = site((url) => (url === PROFILE ? { status: 401 } : undefined));
+  const out = await runPackage(pkg, { setup: { page: { sent_headers: [] } }, site: site401 });
+  assert.deepEqual([out.result.outcome, out.result.reason], ['signed_out', "CTFS wants you to sign in (CTFS's app sent no csrftoken header while the run waited, so the run sent `undefined`)"]);
+  const broken = await runPackage(pkg, { setup: { page: { sent_headers: [] } }, site: site((url) => (url === PROFILE ? { status: 500 } : undefined)) });
+  assert.equal(broken.result.outcome, 'failed');
+  assert.match(JSON.stringify(broken.result), /retrieveProfile answered 500 \(CTFS's app sent no csrftoken header/);
 });
 
 test('signed out or changed, from the profile; a failure of it fails the run', async () => {

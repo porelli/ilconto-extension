@@ -133,6 +133,24 @@ test('without a last import, every window TD serves (thirty at most); a row with
   assert.ok(report.requests.some((r) => r.url === ESTMT('documentlist?accountKey=tdk-b2&period=2025&documentType=ESTMT')));
 });
 
+test("the window TD's horizon falls in is read from the earliest day TD accepts; reaching the last import or not", async () => {
+  // TD serves windows starting 2026-09-05 or later; 2026-07-22..2026-09-20 is refused.
+  const horizon = (body) => (body.startDt < '2026-09-05' ? { status: 400 } : windows([{ transactionId: `p-${body.startDt}`, date: '2026-09-10', depositAmt: 1 }]));
+  const short = await runPackage(pkg, { site: answering({ [HISTORY('tdk-b2')]: horizon }) });
+  const asked = short.requests.filter((r) => r.url === HISTORY('tdk-b2'));
+  assert.ok(asked.length <= 2 + 7, `about six asks to find the horizon, not ${asked.length}`);
+  assert.deepEqual(short.outputs.transactions.filter((t) => t.account_id === 'tdk-b2').map((t) => t.canonical_id), ['p-2026-09-21', 'p-2026-09-05']);
+  assert.deepEqual(short.logs.filter((l) => l.startsWith('account history')), [
+    "account history: TD's online history starts 2026-09-05",
+    'account history: the rest is in its 1 eStatements, saved as files',
+  ]);
+  assert.equal(short.result.outcome, 'complete', 'its eStatements are the rest');
+  const reached = await runPackage(pkg, { setup: { since: '2026-09-10' }, site: answering({ [HISTORY('tdk-b2')]: horizon }) });
+  assert.deepEqual(reached.outputs.transactions.filter((t) => t.account_id === 'tdk-b2').map((t) => t.canonical_id), ['p-2026-09-21', 'p-2026-09-05']);
+  assert.deepEqual(reached.logs.filter((l) => l.startsWith('account history')), ["account history: TD's online history starts 2026-09-05"], 'no statements needed');
+  assert.equal(reached.result.outcome, 'complete');
+});
+
 test("a bank account's history that fails at once fails it; a refused session signs out", async () => {
   const failed = await runPackage(pkg, { site: answering({ [HISTORY('tdk-a1')]: { status: 500 } }) });
   assert.deepEqual(failed.result.accounts, [{ account_id: 'tdk-a1', reason: 'its history answered 500' }]);

@@ -125,6 +125,22 @@ test("a host's own purpose (ADR-1009) is what it is for: first, the institution'
   ]);
 });
 
+test("a host's purpose is its most specific entry's, whatever the manifest's order: its own, then the narrowest *. pattern covering it, then a pattern's domain", () => {
+  const record = (hosts) => ({ host_purposes: hosts, third_parties: [{ domain: 'bank.example', purpose: 'The bank' }] });
+  const wildFirst = record([{ host: '*.bank.example', purpose: 'Sign-in' }, { host: 'api.bank.example', purpose: 'Your accounts' }]);
+  assert.equal(activity.purposeOf(wildFirst, 'api.bank.example'), 'Your accounts', 'its own entry, after a wildcard covering it');
+  assert.equal(activity.purposeOf(wildFirst, 'www.bank.example'), 'Sign-in');
+  assert.equal(activity.purposeOf(wildFirst, 'bank.example'), 'Sign-in', "a pattern's own domain");
+  const nested = record([{ host: '*.bank.example', purpose: 'The site' }, { host: '*.api.bank.example', purpose: 'Its APIs' }]);
+  assert.equal(activity.purposeOf(nested, 'v1.api.bank.example'), 'Its APIs', 'the narrower pattern');
+  assert.equal(activity.purposeOf(nested, 'api.bank.example'), 'The site', "the pattern covering it, over a narrower one's own domain");
+  const exactFirst = record([{ host: 'bank.example', purpose: 'Home' }, { host: '*.bank.example', purpose: 'APIs' }]);
+  assert.equal(activity.purposeOf(exactFirst, 'bank.example'), 'Home', "its own entry over a pattern's domain");
+  assert.equal(activity.purposeOf(exactFirst, '*.bank.example'), 'APIs', "a pattern asked for (Details) is its own entry's");
+  assert.equal(activity.purposeOf(record([]), '*.bank.example'), 'The bank', "else its domain's third party's");
+  assert.equal(activity.purposeOf(record([{ host: 'www.other.example', purpose: 'Other' }]), 'api.bank.example'), 'The bank');
+});
+
 test('so many hosts a run keeps in each list, no more', () => {
   const r = activity.createRecorder(MANIFEST, ABOUT, { now: () => 0 });
   for (let i = 0; i <= activity.HOSTS; i += 1) {

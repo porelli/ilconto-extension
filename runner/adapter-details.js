@@ -91,7 +91,8 @@
       const host = activity.hostName(entry);
       const domain = activity.domainOf(host);
       const institution = m.institutions.find((i) => activity.under(domain, i.domain));
-      const purpose = activity.purposeOf(record, domain);
+      // The entry's own purpose (a `*.` entry's, not its bare domain's).
+      const purpose = activity.purposeOf(record, host);
       const own = institution === undefined ? null : `${institution.name}'s own site`;
       const reason = own !== null
         ? { kind: 'institution', text: purpose === null ? own : `${own}: ${purpose}` }
