@@ -291,8 +291,13 @@ do, with its code, they answered "yes please" (decision 15).
 15. **An adapter's Details page** (`runner/adapter-details.html?id=<id>`, `adapter-details.js`;
    the user's request of 2026-11-25), for every adapter the adapters page lists (bundled, a
    code adapter or a recipe from the catalogue, local), opened from the adapters page (a
-   "Details" link per adapter, named for it) and from a run's domains (14: the adapter's name
-   in the summary line, which opens the page in a tab of its own). It says, as installed:
+   "Details" link per adapter, named for it, styled as a button so it is seen), from a run's
+   domains (14: the adapter's name in the summary line, which opens the page in a tab of its
+   own), and from the popup and the side panel (the user's report of 2026-11-25: in Firefox
+   they found it only behind the panel's ⚙): the pause's controls (13) show "Details of
+   <adapter>" under the site's state for each adapter of the tab's site (the background's
+   `pause-state` gives the site's adapters), and "Adapters and their details", a text link to
+   the adapters page; each opens in a tab of its own. It says, as installed:
    **who** (name, id, version, maintainer, licence, countries, institutions with their
    domains, where it came from: shipped, a catalogue repository by name and address, reviewed
    by whom or unreviewed, or local and unreviewed) and **SHA-256s**, made in the page with Web

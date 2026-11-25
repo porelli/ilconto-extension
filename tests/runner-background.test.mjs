@@ -502,7 +502,8 @@ test('the pause from the popup: a site, everywhere, resumed; the content scripts
     else assert.equal(api.calls.filter((c) => c[0] === 'contentScripts').length, 1);
     // A page on a site the extension supports, one it doesn't, one with no host.
     const state = await ask({ action: 'pause-state', tabId: 1 });
-    assert.deepEqual(state.value, { host: 'bank.example', site: { label: 'Example Bank', domains: ['bank.example'] }, paused: null, notice: null });
+    // The site's adapters, for their Details links in the controls.
+    assert.deepEqual(state.value, { host: 'bank.example', site: { label: 'Example Bank', domains: ['bank.example'], adapters: [{ id: 'test.bundled', name: 'Local Bank' }] }, paused: null, notice: null });
     assert.equal((await ask({ action: 'pause-state', tabId: 2 })).value.site, null);
     assert.deepEqual((await ask({ action: 'pause-state', tabId: 3 })).value, { host: '', site: null, paused: null, notice: null });
     assert.deepEqual((await ask({ action: 'pause', scope: 'site', tabId: 2, until: 'resume' })).error, { code: 'not_supported', message: "the extension doesn't run on elsewhere.example" });
@@ -697,8 +698,8 @@ test('the sites the pause knows: the adapters\' institutions and the content scr
   const { bg } = await installed(false);
   await bg.env.community.install({ ...MANIFEST, id: 'local.x', institutions: [{ name: 'X Bank', domain: 'x.example' }], hosts: ['api.x.example'] }, 'x', {}, ['api.x.example'], JSON.stringify({ ...MANIFEST, id: 'local.x', institutions: [{ name: 'X Bank', domain: 'x.example' }], hosts: ['api.x.example'] }));
   assert.deepEqual(await background.siteGroups(bg.env), [
-    { label: 'Example Bank', domains: ['bank.example'] },
-    { label: 'X Bank', domains: ['x.example', 'api.x.example'] },
+    { label: 'Example Bank', domains: ['bank.example'], adapter: { id: 'test.bundled', name: 'Local Bank' } },
+    { label: 'X Bank', domains: ['x.example', 'api.x.example'], adapter: { id: 'local.x', name: 'Local Bank' } },
     { label: 'Old Bank', domains: ['old.example'] },
   ]);
 });

@@ -315,7 +315,11 @@
     return { id, origin: 'recipe', manifest: recipe.manifest, code: { kind: 'recipe', text: `${JSON.stringify(JSON.parse(recipe.entry.recipe), null, 2)}\n` }, json: null, kept: provenance(recipe) };
   }
 
-  /** The sites the extension supports, for the pause: each adapter's institution, each content script's site. */
+  /**
+   * The sites the extension supports, for the pause: each adapter's
+   * institution (with the adapter's id and name, for its Details link), each
+   * content script's site.
+   */
   async function siteGroups(env) {
     const { injection } = env;
     const bundled = Object.values(await env.bundled()).map((a) => a.manifest);
@@ -325,6 +329,7 @@
     const adapters = [...bundled, ...local, ...recipes].map((m) => ({
       label: m.institutions[0].name,
       domains: [...new Set([...m.institutions.map((i) => i.domain), ...m.hosts])],
+      adapter: { id: m.id, name: m.name },
     }));
     return [...adapters, ...injection.groups(await env.scripts())];
   }

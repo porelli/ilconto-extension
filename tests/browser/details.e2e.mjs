@@ -5,8 +5,11 @@
 // adapter.js as it is, with line numbers, and SHA-256s that are the
 // installed files'; it makes no network request; its sections have
 // headings, its code block is reached by the keyboard and scrolls inside
-// itself, and the page holds at 320px and at 200% zoom. Il Conto's
-// synthetic examples only.
+// itself, and the page holds at 320px and at 200% zoom. The popup and the
+// side panel show where the details are (the user's request of 2026-11-25):
+// "Adapters and their details" opens the adapters page, whose "Details" are
+// buttons, and "Details of <adapter>" on the adapter's site opens its
+// Details. Il Conto's synthetic examples only.
 
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -14,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
-import { BROWSERS, FIXTURES, suite } from './harness.mjs';
+import { BROWSERS, FIXTURES, Site, suite } from './harness.mjs';
 
 const EXAMPLES = path.join(FIXTURES, 'adapters', 'examples');
 const read = (file) => fs.readFileSync(path.join(EXAMPLES, file), 'utf8');
@@ -51,6 +54,7 @@ for (const name of BROWSERS) {
     let world;
     before(async () => {
       world = await suite(name);
+      world.sites.state.site = new Site(path.join(FIXTURES, 'crates/plugin-sdk/examples/example-site/pages'));
     });
     after(() => world.close());
 
@@ -159,6 +163,85 @@ for (const name of BROWSERS) {
         await evaluate(popup, "(globalThis.browser || globalThis.chrome).storage.local.remove(['ilconto.activity', 'ilconto.notice']).then(() => true)");
         if (details !== null) await world.browser.closeTab(details);
         await world.browser.closeTab(popup);
+      }
+    });
+
+    /** The tab the extension opened at `part` of its URL, once it has. */
+    async function opened(part) {
+      for (let i = 0; i < 100; i += 1) {
+        const found = await world.browser.find(part);
+        if (found !== null) return found;
+        await wait(100);
+      }
+      throw new Error(`no tab opened at ${part}`);
+    }
+    /** The popup, and the side panel in a window of its own, as pause.e2e.mjs opens them. */
+    const both = async () => ({ popup: await world.browser.page('runner/popup.html'), panel: await world.browser.page('sidepanel/panel.html', { window: true }) });
+
+    test('from the popup and the side panel: "Adapters and their details" opens the adapters page, its Details buttons', async () => {
+      const { popup, panel } = await both();
+      try {
+        for (const [which, page] of [['popup', popup], ['side panel', panel]]) {
+          assert.equal(await text(page, 'be-open-adapters'), 'Adapters and their details', which);
+          await world.browser.click(page, '#be-open-adapters');
+          const adapters = await opened('runner/adapters.html');
+          try {
+            const link = `li[data-id="${ID}"] a.be-adapter-details`;
+            for (let i = 0; i < 100 && !(await evaluate(adapters, `Boolean(document.querySelector(${JSON.stringify(link)}))`)); i += 1) await wait(100);
+            // A button's look: a box with a border, as big as a button, its word "Details".
+            const looks = await evaluate(adapters, `(() => {
+              const a = document.querySelector(${JSON.stringify(link)});
+              const s = getComputedStyle(a);
+              return { text: a.textContent, display: s.display, border: parseFloat(s.borderTopWidth) > 0, tall: a.getBoundingClientRect().height >= 24, underline: s.textDecorationLine };
+            })()`);
+            assert.deepEqual(looks, { text: 'Details', display: 'inline-block', border: true, tall: true, underline: 'none' }, which);
+          } finally {
+            await world.browser.closeTab(adapters);
+          }
+        }
+      } finally {
+        await world.browser.closeTab(popup);
+        await world.browser.closeTab(panel);
+      }
+    });
+
+    test('on the adapter\'s site: "Details of Example Bank" in the popup and the side panel opens its Details', async () => {
+      const site = await world.browser.open('https://bank.example/accounts');
+      const { popup, panel } = await both();
+      try {
+        const tabs = await world.browser.send({ ilcontoTest: 'tabs' });
+        const tabId = tabs.value.filter((t) => t.url === 'https://bank.example/accounts').sort((a, b) => b.id - a.id)[0].id;
+        // Each on the site's tab (the panel follows its window's active tab, which a Details tab changes).
+        const on = { popup: `IlContoPopup.show({ id: ${tabId}, windowId: 0 })`, 'side panel': `IlContoPanelPause.show({ id: ${tabId}, windowId: 0 })` };
+        for (const [which, page] of [['popup', popup], ['side panel', panel]]) {
+          await evaluate(page, `${on[which]}.then(() => true)`);
+          assert.equal(await text(page, 'be-pause-state'), 'The extension runs on Example Bank.', which);
+          // A link per adapter of the site (the test build's own adapters are bank.example's too).
+          const links = await evaluate(page, "[...document.querySelectorAll('#be-site-details a')].map((a) => [a.textContent, new URL(a.href).pathname + new URL(a.href).search])");
+          assert.deepEqual(links[0], ['Details of Example Bank', `/runner/${PAGE}${ID}`], which);
+          assert.ok(links.every(([t, u]) => t.startsWith('Details of ') && u.startsWith(`/runner/${PAGE}`)), which);
+          await world.browser.click(page, `#be-site-details a[href$="id=${ID}"]`);
+          const details = await opened(`${PAGE}${ID}`);
+          try {
+            await shown(details);
+            assert.equal(await text(details, 'be-title'), 'Example Bank 1.0.0', which);
+          } finally {
+            await world.browser.closeTab(details);
+          }
+        }
+        // A page of no adapter's site: no Details link.
+        const other = await world.browser.open('https://driver.example/');
+        try {
+          const otherId = (await world.browser.send({ ilcontoTest: 'tabs' })).value.filter((t) => t.url === 'https://driver.example/').sort((a, b) => b.id - a.id)[0].id;
+          await evaluate(popup, `IlContoPopup.show({ id: ${otherId}, windowId: 0 }).then(() => true)`);
+          assert.equal(await evaluate(popup, "document.getElementById('be-site-details').hidden"), true);
+        } finally {
+          await world.browser.closeTab(other);
+        }
+      } finally {
+        await world.browser.closeTab(popup);
+        await world.browser.closeTab(panel);
+        await world.browser.closeTab(site);
       }
     });
 
