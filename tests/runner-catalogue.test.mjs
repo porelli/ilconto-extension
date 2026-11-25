@@ -95,9 +95,43 @@ test('versions, addresses, what an update widens, a copy\'s id', () => {
     storage: ['l'],
     headers: ['authorization'],
     captureHosts: ['a.example'],
+    capturePaths: [],
+    fileTypes: [],
+    fileSize: [],
     writes: ['POST https://a.example/g (GraphQL queries only) (token refresh)'],
   });
   assert.equal(catalogue.isWider(catalogue.widened(before, after)), true);
+  // ADR-1009: a capture path, reading under every path, a media type, a
+  // larger size, a write's other calls (or none) are each more; a narrower
+  // capture, and hosts' purposes, are not.
+  const paths = (p) => ({ headers: ['authorization'], hosts: ['a.example'], ...(p === undefined ? {} : { paths: p }) });
+  const bytes = (types, max) => ({ download: true, download_bytes: { media_types: types, max_bytes: max } });
+  const was = {
+    hosts: [{ host: 'a.example', purpose: 'Your accounts' }],
+    capabilities: { capture_header: paths(['/graphql']), ...bytes(['application/pdf'], 1024) },
+    writes: [{ method: 'POST', url: 'https://a.example/aura', aura_actions: ['apex://C/ACTION$getA'] }],
+  };
+  assert.equal(catalogue.isWider(catalogue.widened(was, { ...was, hosts: ['a.example'] })), false);
+  const more = {
+    hosts: [{ host: 'a.example', purpose: 'Something else' }],
+    capabilities: { capture_header: paths(['/graphql', '/api/']), ...bytes(['application/pdf', 'image/png'], 2048) },
+    writes: [{ method: 'POST', url: 'https://a.example/aura', aura_actions: ['apex://C/ACTION$getA', 'apex://C/ACTION$getB'] }, { method: 'POST', url: 'https://a.example/next', server_actions: ['00ab'] }],
+  };
+  assert.deepEqual(plain(catalogue.widened(was, more)), {
+    hosts: [],
+    capabilities: [],
+    storage: [],
+    headers: [],
+    captureHosts: [],
+    capturePaths: ['/api/'],
+    fileTypes: ['image/png'],
+    fileSize: ['2048'],
+    writes: ['POST https://a.example/aura (Aura actions apex://C/ACTION$getA, apex://C/ACTION$getB)', 'POST https://a.example/next (server actions 00ab)'],
+  });
+  assert.deepEqual(plain(catalogue.widened(was, { ...was, capabilities: { ...was.capabilities, capture_header: paths() } }).capturePaths), ['/']);
+  assert.deepEqual(plain(catalogue.widened({ ...was, capabilities: { capture_header: paths() } }, was).capturePaths), [], 'narrower');
+  assert.deepEqual(plain(catalogue.widened({ ...was, capabilities: {} }, was).capturePaths), [], 'a new capture is a new capability');
+  assert.deepEqual(plain(catalogue.widened({ ...was, capabilities: { download: true } }, was)).fileSize, [], 'new download_bytes is a capability');
   assert.equal(catalogue.copyId('example.example-bank'), 'copy.example.example-bank');
   assert.equal(catalogue.copyId(`${'a'.repeat(57)}.b-c`), `copy.${'a'.repeat(57)}.b`);
   // Cut where an id can't end: what is left still is one.

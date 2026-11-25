@@ -22,6 +22,7 @@ const MANIFEST = {
   capabilities: {
     read_storage: { keys: ['eb_session'] },
     download: true,
+    download_bytes: { media_types: ['application/pdf'], max_bytes: 1024 },
     page_script: true,
     capture_header: { headers: ['authorization'], hosts: ['bank.example'] },
   },
@@ -60,12 +61,18 @@ function fakes(over = {}) {
         };
       },
     },
-    capture: { start: (e, c, tabId) => { calls.push(['capture', tabId]); return { captured: async (name, hosts) => `Bearer for ${name} on ${hosts.join()}`, stop: log('uncapture') }; } },
+    capture: { start: (e, c, tabId) => { calls.push(['capture', tabId]); return { captured: async (name, hosts, path) => `Bearer for ${name} on ${hosts.join()}${path === undefined ? '' : ` under ${path}`}`, stop: log('uncapture') }; } },
     guardEnv: {},
     captureEnv: {},
     bundled: async () => ({
       'test.bank': { manifest: MANIFEST, file: 'runner/adapters/test.bank.js', page: 'runner/adapters/test.bank.page.js' },
       'test.plain': { manifest: PLAIN, file: 'runner/adapters/test.plain.js', page: null },
+      'test.download': { manifest: { ...PLAIN, id: 'test.download', capabilities: { download: true } }, file: 'runner/adapters/test.download.js', page: null },
+      'test.paths': {
+        manifest: { ...PLAIN, id: 'test.paths', capabilities: { capture_header: { headers: ['authorization'], hosts: ['bank.example'], paths: ['/graphql', '/api/'] } } },
+        file: 'runner/adapters/test.paths.js',
+        page: null,
+      },
     }),
     community: { get: async (id) => (id === 'local.bank' ? { manifest: { ...PLAIN, id: 'local.bank', capabilities: { page_script: true } }, source: 'defineAdapter(() => {})', review: 'local' } : undefined) },
     catalogue: {
@@ -93,6 +100,7 @@ function fakes(over = {}) {
       calls.push(['agent', m.ilcontoAgent, m, tabId]);
       if (m.ilcontoAgent === 'fetch') return { ok: true, value: { status: 200, url: m.request.url, headers: {}, body: b64('ok') } };
       if (m.ilcontoAgent === 'storage') return { ok: true, value: 'stored' };
+      if (m.ilcontoAgent === 'download') return { ok: true, value: { name: 's.pdf', media_type: 'application/pdf', bytes: b64('%PDF') } };
       if (m.ilcontoAgent === 'page') return { ok: false, error: { code: 'page', message: 'the page said no' } };
       if (m.ilcontoAgent === 'blocked') return { ok: true, value: [] };
       return { ok: true, value: null };
@@ -155,7 +163,7 @@ test('a bundled adapter runs: guard, capture, agent, realm, its operations, its 
   await say({ id: 4, op: 'download', request: { method: 'GET', url: 'https://bank.example/s.pdf', headers: {}, body: null } });
   await say({ id: 5, op: 'output', kind: 'accounts', items: [{ a: 1 }] });
   await say({ id: 6, op: 'output', kind: 'accounts', items: [{ a: 2 }] });
-  await say({ id: 7, op: 'file', file: { id: 'file-1', name: 's.pdf', media_type: 'application/pdf', bytes: b64('%PDF') } });
+  await say({ id: 7, op: 'file', file: { id: 'file-1', name: 's.pdf', media_type: 'application/pdf', bytes: b64('%PDF'), from: 'download' } });
   await say({ id: 8, op: 'page', source: '(() => 1)', args: [] });
   await say({ id: 0, op: 'progress', progress: { done: 1 } });
   await say({ id: 0, op: 'log', line: 'read 2' });
@@ -221,10 +229,57 @@ test("a run's files have a size limit", async () => {
   const world = fakes();
   const { say, report, replies } = await started(world, { adapter: { kind: 'bundled', id: 'test.bank' } });
   const big = Buffer.alloc(runs.FILES_BYTES + 1).toString('base64');
-  await say({ id: 1, op: 'file', file: { id: 'file-1', name: 'big', media_type: 'x', bytes: big } });
-  assert.equal(replies()[0].error.code, 'files_too_large');
+  // A download's (the fake's digest is every file's).
+  await say({ id: 1, op: 'download', request: { method: 'GET', url: 'https://bank.example/s.pdf', headers: {}, body: null } });
+  await say({ id: 2, op: 'file', file: { id: 'file-1', name: 'big', media_type: 'x', bytes: big, from: 'download' } });
+  assert.equal(replies()[1].error.code, 'files_too_large');
   await say({ id: 0, op: 'done', result: { outcome: 'complete', refusals: [] } });
   assert.equal((await report).result.reason, 'files_too_large');
+});
+
+test('a file is a download only when its bytes are a download of the run; any other is held to download_bytes (ADR-1009)', async () => {
+  const digest = async (bytes) => Buffer.from(bytes).toString('hex');
+  const cases = [
+    // [adapter, file, code or null]
+    ['test.bank', { media_type: 'application/pdf', bytes: b64('%PDF'), from: 'download' }, null],
+    ['test.bank', { media_type: 'application/PDF', bytes: b64('%PDF-2'), from: 'download' }, null],
+    ['test.bank', { media_type: 'application/pdf', bytes: b64('%PDF-3'), from: 'bytes' }, null],
+    ['test.bank', { media_type: 'text/html', bytes: b64('<p>'), from: 'bytes' }, 'output_invalid'],
+    ['test.bank', { media_type: 'application/pdf', bytes: Buffer.alloc(1025).toString('base64'), from: 'bytes' }, 'output_invalid'],
+    ['test.download', { media_type: 'application/pdf', bytes: b64('%PDF-3'), from: 'bytes' }, 'capability_missing'],
+    ['test.download', { media_type: 'application/pdf', bytes: b64('%PDF-3'), from: 'download' }, 'capability_missing'],
+    ['test.download', { media_type: 'application/pdf', bytes: b64('%PDF'), from: 'download' }, null],
+  ];
+  for (const [id, file, code] of cases) {
+    const world = fakes({ sha256: digest });
+    const { say, report, replies } = await started(world, { adapter: { kind: 'bundled', id } });
+    await say({ id: 1, op: 'download', request: { method: 'GET', url: 'https://bank.example/s.pdf', headers: {}, body: null } });
+    await say({ id: 2, op: 'file', file: { id: 'file-1', name: 's.pdf', ...file } });
+    assert.equal(replies()[1].ok, code === null, `${id} ${JSON.stringify(file).slice(0, 80)}`);
+    if (code !== null) assert.equal(replies()[1].error.code, code);
+    await say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+    const got = await report;
+    assert.equal(got.result.outcome, code === null ? 'complete' : 'failed');
+  }
+});
+
+test('captured headers are named by path where the manifest keeps them per path, and by none where it doesn\'t', async () => {
+  const cases = [
+    ['test.paths', { name: 'authorization', hosts: ['bank.example'], path: '/graphql' }, null],
+    ['test.paths', { name: 'authorization', hosts: ['bank.example'] }, 'header_not_declared'],
+    ['test.paths', { name: 'authorization', hosts: ['bank.example'], path: '/other/' }, 'header_not_declared'],
+    ['test.bank', { name: 'authorization', hosts: ['bank.example'], path: '/graphql' }, 'header_not_declared'],
+  ];
+  for (const [id, asked, code] of cases) {
+    const world = fakes();
+    const { say, report, replies } = await started(world, { adapter: { kind: 'bundled', id } });
+    await say({ id: 1, op: 'captured', ...asked });
+    assert.equal(replies()[0].ok, code === null, `${id} ${JSON.stringify(asked)}`);
+    if (code === null) assert.equal(replies()[0].value, 'Bearer for authorization on bank.example under /graphql');
+    else assert.equal(replies()[0].error.code, code);
+    await say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+    await report;
+  }
 });
 
 test('a failure of the agent is answered, not a refusal; one the tab gives no answer for too', async () => {

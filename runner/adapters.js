@@ -95,8 +95,12 @@
 
   const TRUST = { page_script: 'runs code in the page', capture_header: 'reads headers the page sends' };
 
+  /** The calls a write is narrowed to (ADR-1009), in plain words. */
+  const callsText = (w) => (Array.isArray(w.aura_actions) ? ` (only the Aura actions ${w.aura_actions.join(', ')})`
+    : Array.isArray(w.server_actions) ? ` (only the server actions ${w.server_actions.join(', ')})` : '');
+
   /** A declared write, in plain words. */
-  const writeText = (w) => `${w.method} ${w.url}${w.graphql ? ' (GraphQL queries only)' : ''}${w.refresh ? ' (token refresh)' : ''}`;
+  const writeText = (w) => `${w.method} ${w.url}${w.graphql ? ' (GraphQL queries only)' : ''}${w.refresh ? ' (token refresh)' : ''}${callsText(w)}`;
 
   /**
    * What the person approves before adding an adapter (the background's
@@ -279,7 +283,7 @@
       const wanted = { origins: origins(picked.review.hosts) };
       const granted = (await api.permissions.contains(wanted)) || (await api.permissions.request(wanted));
       if (!granted) {
-        status(`The adapter needs to reach ${picked.manifest.hosts.join(', ')}: allow it to add the adapter.`, 'error');
+        status(`The adapter needs to reach ${picked.review.hosts.join(', ')}: allow it to add the adapter.`, 'error');
         return false;
       }
       try {

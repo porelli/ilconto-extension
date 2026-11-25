@@ -75,8 +75,11 @@
     return sinceOf(days.sort()[0], source.from);
   }
 
+  /** The manifest's host patterns, without their purposes (a host may be `{host, purpose}`, ADR-1009). */
+  const hostNames = (manifest) => manifest.hosts.map((h) => (typeof h === 'string' ? h : h.host));
+
   /** The page a source starts on by default: its first host, at its root. */
-  const startPage = (manifest) => `https://${manifest.hosts[0].replace(/^\*\./, '')}/`;
+  const startPage = (manifest) => `https://${hostNames(manifest)[0].replace(/^\*\./, '')}/`;
 
   /** What a run's report says of its source, plainly. */
   function ended(report) {
@@ -328,7 +331,7 @@
           page = null;
         }
         if (page === null || page.protocol !== 'https:' || !env.runtime.hostAllowed(manifest.hosts, page.hostname)) {
-          throw new ExportError('url_invalid', `the page a run starts on is an https page of ${manifest.hosts.join(', ')}`);
+          throw new ExportError('url_invalid', `the page a run starts on is an https page of ${hostNames(manifest).join(', ')}`);
         }
         if (from !== undefined && from !== null && from !== '' && !(/^\d{4}-\d{2}-\d{2}$/.test(from) && !Number.isNaN(Date.parse(from)))) {
           throw new ExportError('date_invalid', 'the first export starts on a day: YYYY-MM-DD');

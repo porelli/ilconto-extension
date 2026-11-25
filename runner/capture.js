@@ -11,6 +11,11 @@
 // sends its signed-in requests after the load: a header not seen yet is
 // waited for, up to WAIT_MS from the run's first ask (ADR-1003), and the
 // asks after that one wait only until the same deadline.
+//
+// With `paths` (ADR-1009), a value is kept apart per host and the longest
+// declared path prefix of the request's path, and a request under no prefix
+// gives nothing: one host's several tokens (Morgan Stanley's three APIs) stay
+// apart, and the adapter names the prefix it wants.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -30,20 +35,31 @@
   }
 
   /**
-   * Starts capturing `capture` (`{headers, hosts}`, lower-case names) on tab
-   * `tabId`. Answers `{captured(name, hosts), stop()}`. `env` is
+   * Where a header sent to `path` is kept: `''` without capture paths; with
+   * them, the longest prefix of `path` among them, or null (not kept).
+   */
+  function placeOf(paths, path) {
+    if (paths.length === 0) return '';
+    const under = paths.filter((prefix) => path.startsWith(prefix)).sort((a, b) => b.length - a.length);
+    return under.length === 0 ? null : under[0];
+  }
+
+  /**
+   * Starts capturing `capture` (`{headers, hosts, paths}`, lower-case names)
+   * on tab `tabId`. Answers `{captured(name, hosts, path), stop()}`. `env` is
    * `{api, mv3, ms(), setTimeout(fn, ms), clearTimeout(timer)}`.
    */
   function start(env, capture, tabId) {
     const { api, mv3 } = env;
-    const seen = new Map(); // `${pattern}\n${name}` -> value
-    const waiting = new Set(); // {name, hosts, resolve, timer}
+    const paths = capture.paths || [];
+    const seen = new Map(); // `${pattern}\n${place}\n${name}` -> value
+    const waiting = new Set(); // {name, hosts, place, resolve, timer}
     let deadline = null;
     let order = 0;
-    const latest = (name, hosts) => {
+    const latest = (name, hosts, place) => {
       let best = null;
       for (const pattern of hosts) {
-        const got = seen.get(`${pattern}\n${name}`);
+        const got = seen.get(`${pattern}\n${place}\n${name}`);
         if (got !== undefined && (best === null || got.order > best.order)) best = got;
       }
       return best === null ? null : best.value;
@@ -55,18 +71,19 @@
     };
     const listener = (details) => {
       if (details.tabId !== tabId || !details.requestHeaders) return;
-      const host = new URL(details.url).hostname;
-      const pattern = capture.hosts.find((p) => matches(p, host));
-      if (pattern === undefined) return;
+      const url = new URL(details.url);
+      const pattern = capture.hosts.find((p) => matches(p, url.hostname));
+      const place = placeOf(paths, url.pathname);
+      if (pattern === undefined || place === null) return;
       for (const header of details.requestHeaders) {
         const name = header.name.toLowerCase();
         if (capture.headers.includes(name) && typeof header.value === 'string') {
           order += 1;
-          seen.set(`${pattern}\n${name}`, { value: header.value, order });
+          seen.set(`${pattern}\n${place}\n${name}`, { value: header.value, order });
         }
       }
       for (const waiter of [...waiting]) {
-        const value = latest(waiter.name, waiter.hosts);
+        const value = latest(waiter.name, waiter.hosts, waiter.place);
         if (value !== null) settle(waiter, value);
       }
     };
@@ -74,17 +91,19 @@
     api.webRequest.onSendHeaders.addListener(listener, { urls: patterns(capture.hosts), tabId }, extra);
     return {
       /**
-       * The latest value of `name` from any of `hosts` (capture hosts); one
-       * not seen yet when the page sends it, or null at the deadline.
+       * The latest value of `name` from any of `hosts` (capture hosts), under
+       * `path` (one of the capture paths, or none without them); one not seen
+       * yet when the page sends it, or null at the deadline.
        */
-      async captured(name, hosts) {
-        const value = latest(name, hosts);
+      async captured(name, hosts, path) {
+        const place = path === undefined ? '' : path;
+        const value = latest(name, hosts, place);
         if (value !== null) return value;
         if (deadline === null) deadline = env.ms() + WAIT_MS;
         const left = deadline - env.ms();
         if (left <= 0) return null;
         return new Promise((resolve) => {
-          const waiter = { name, hosts, resolve };
+          const waiter = { name, hosts, place, resolve };
           waiting.add(waiter);
           waiter.timer = env.setTimeout(() => settle(waiter, null), left);
         });
@@ -97,5 +116,5 @@
     };
   }
 
-  return { WAIT_MS, patterns, matches, start };
+  return { WAIT_MS, patterns, matches, placeOf, start };
 });

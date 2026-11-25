@@ -78,13 +78,13 @@
         if (new TextEncoder().encode(source).length > SOURCE_BYTES) throw new Error('adapter.js is larger than 1 MiB');
         if (Object.prototype.hasOwnProperty.call(bundled, checked.id)) throw new Error(`${checked.id} is an adapter the extension ships`);
         const seen = Array.isArray(approved) ? approved : [];
-        const unapproved = checked.hosts.filter((h) => !seen.includes(h));
+        const unapproved = hostNames(checked).filter((h) => !seen.includes(h));
         if (unapproved.length > 0) {
           throw Object.assign(new Error(`approve the domains ${checked.id} may reach first: ${unapproved.join(', ')}`), { code: 'approval_missing' });
         }
         if (!sameJson(json, manifest)) throw new Error("adapter.json's text isn't its manifest");
         const kept = await all();
-        kept[checked.id] = { manifest, source, json, review: 'local', added: env.now(), approved: { hosts: [...checked.hosts], at: env.now() } };
+        kept[checked.id] = { manifest, source, json, review: 'local', added: env.now(), approved: { hosts: hostNames(checked), at: env.now() } };
         await api.storage.local.set({ [KEY]: kept });
         return checked.id;
       },
@@ -101,6 +101,9 @@
       },
     };
   }
+
+  /** The manifest's host patterns, without their purposes (a host may be `{host, purpose}`, ADR-1009). */
+  const hostNames = (manifest) => manifest.hosts.map((h) => (typeof h === 'string' ? h : h.host));
 
   /** `value` as JSON text with every object's keys in order (a browser's messages and storage may reorder them). */
   function canonical(value) {
@@ -122,7 +125,7 @@
 
   /** The domains `manifest` reaches that the person didn't approve for the kept adapter `before`. */
   function added(before, manifest) {
-    return manifest.hosts.filter((h) => !before.approved.hosts.includes(h));
+    return hostNames(manifest).filter((h) => !before.approved.hosts.includes(h));
   }
 
   /**
@@ -138,7 +141,7 @@
       name: manifest.name,
       version: manifest.version,
       maintainer: manifest.maintainer.name,
-      hosts: manifest.hosts,
+      hosts: hostNames(manifest),
       outputs: manifest.outputs,
       origin,
       review: origin === 'bundled' ? 'shipped' : origin === 'local' ? 'local' : origin === 'recipe' ? 'recipe' : kept.review,
@@ -147,10 +150,14 @@
       // The strongest capabilities, flagged "needs trust" (design, "The guards").
       trust: [caps.page_script && 'page_script', caps.capture_header && 'capture_header'].filter(Boolean),
       reads: [caps.read_storage && 'read_storage', caps.download && 'download'].filter(Boolean),
-      writes: (manifest.writes || []).map((w) => ({ method: w.method, url: w.url, graphql: w.graphql === true, refresh: w.refresh === true })),
+      writes: (manifest.writes || []).map((w) => ({
+        method: w.method, url: w.url, graphql: w.graphql === true, refresh: w.refresh === true,
+        ...(Array.isArray(w.aura_actions) ? { aura_actions: [...w.aura_actions] } : {}),
+        ...(Array.isArray(w.server_actions) ? { server_actions: [...w.server_actions] } : {}),
+      })),
       storage: caps.read_storage ? caps.read_storage.keys : [],
     };
   }
 
-  return { KEY, SOURCE_BYTES, userScripts, createCommunity, canonical, sameJson, added, summary };
+  return { KEY, SOURCE_BYTES, userScripts, createCommunity, canonical, sameJson, added, summary, hostNames };
 });

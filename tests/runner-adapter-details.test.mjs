@@ -149,6 +149,49 @@ test('a catalogue adapter: where it came from, reviewed or not, each domain with
   assert.deepEqual(m.outputs, ['Accounts: their names, kinds and balances, as the site shows them', 'Investments: holdings and their values', 'something-new']);
 });
 
+test("ADR-1009's manifest in words: each host's own purpose, placeholders, writes narrowed to calls, capture paths, files from bytes", () => {
+  const manifest = {
+    ...CATALOGUE_MANIFEST,
+    hosts: [{ host: 'www.broker.example', purpose: 'Your plan and its activity' }, { host: '*.cdn.example', purpose: "The app's scripts" }, { host: 'auth.idp.example', purpose: 'The sign-in page' }, 'api.other.example'],
+    capabilities: {
+      capture_header: { headers: ['authorization'], hosts: ['www.broker.example'], paths: ['/graphql', '/rest/'] },
+      download: true,
+      download_bytes: { media_types: ['application/pdf'], max_bytes: 16 * 1024 * 1024 },
+    },
+    writes: [
+      { method: 'POST', url: 'https://www.broker.example/clients/{client}/plans' },
+      { method: 'POST', url: 'https://www.broker.example/a/{one}/b/{two}' },
+      { method: 'POST', url: 'https://www.broker.example/aura', aura_actions: ['apex://Plans/ACTION$getPlans', 'apex://Plans/ACTION$getActivity'] },
+      { method: 'POST', url: 'https://www.broker.example/statements', server_actions: ['00ab'] },
+    ],
+  };
+  const m = details.model({ ...CATALOGUE, manifest }, activity);
+  assert.deepEqual(m.domains.hosts.map((h) => [h.host, h.reason]), [
+    ['www.broker.example', { kind: 'institution', text: "Example Broker's own site: Your plan and its activity" }],
+    ['*.cdn.example', { kind: 'purpose', text: "The app's scripts" }],
+    ['auth.idp.example', { kind: 'purpose', text: 'The sign-in page' }],
+    ['api.other.example', { kind: 'none', text: 'The manifest gives no reason for it.' }],
+  ]);
+  assert.deepEqual(m.writes.lines, [
+    'POST https://www.broker.example/clients/{client}/plans ({client} is one part of the address, of letters, digits and . _ ~ - only)',
+    'POST https://www.broker.example/a/{one}/b/{two} ({one}, {two} are each one part of the address, of letters, digits and . _ ~ - only)',
+    'POST https://www.broker.example/aura (only the Aura actions apex://Plans/ACTION$getPlans, apex://Plans/ACTION$getActivity)',
+    'POST https://www.broker.example/statements (only the server actions 00ab)',
+  ]);
+  assert.match(m.writes.blocked, /Chrome can't see a request's body or headers/);
+  const caps = Object.fromEntries(m.capabilities.map((c) => [c.id, c]));
+  assert.equal(caps.capture_header.text, 'It reads the headers authorization that the page itself sends to www.broker.example, each kept apart for the addresses under /graphql, /rest/. Needs trust: such headers often hold your session, so it can make requests as you there, held to its domains and writes.');
+  assert.deepEqual(caps.download_bytes, {
+    id: 'download_bytes',
+    name: 'Saves files from what the site answers',
+    text: 'It saves files the site sends inside its answers, such as statements sent as JSON: application/pdf, up to 16 MiB each. Never a token it read.',
+    trust: false,
+  });
+  const small = details.capabilities({ capabilities: { download: true, download_bytes: { media_types: ['application/pdf', 'image/png'], max_bytes: 1500 } } });
+  assert.equal(small[1].text, 'It saves files the site sends inside its answers, such as statements sent as JSON: application/pdf, image/png, up to 2 KiB each. Never a token it read.');
+  assert.equal(details.capabilities({ capabilities: { download_bytes: { media_types: ['application/pdf'], max_bytes: 1 } } })[0].id, 'none', 'without download, none');
+});
+
 test('a local adapter and a recipe: where each came from, no writes, no capability, and a recipe shown as data', () => {
   const m = details.model(LOCAL, activity);
   const who = Object.fromEntries(m.who);

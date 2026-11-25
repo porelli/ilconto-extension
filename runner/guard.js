@@ -25,9 +25,17 @@
 //   4 block a method override in the URL (`_method`) and a GraphQL mutation
 //     or subscription in a `query` parameter, and remove method-override
 //     headers from requests to the declared hosts.
-// Firefox also checks bodies (webRequest, blocking: GraphQL mutations, a
-// GraphQL-only write taking anything else), the runtime's checkRequest, for
-// the hosts the extension may see. Chrome sees no bodies (Decision 2).
+// A write's `{name}` path segment (ADR-1009) stands for exactly one segment
+// of RFC 3986's unreserved characters (never `.` or `..`): its rule is a
+// regex, as the runtime's `findWrite` matches it.
+// Firefox also checks bodies and headers (webRequest, blocking: GraphQL
+// mutations, a GraphQL-only write taking anything else, and a write narrowed
+// to named calls, ADR-1009, taking any other: its Aura actions from the
+// body, its server action from the `Next-Action` header), the runtime's
+// checkRequest, for the hosts the extension may see. Chrome sees no bodies
+// and no headers (Decision 2): there a narrowed write's page requests are
+// held to its URL only, and only ctx.fetch holds the adapter's own to its
+// calls.
 //
 // What the guard blocked, for the run's notice: host, method and time, never
 // the query or the body, from webRequest (for the hosts the extension may
@@ -74,6 +82,19 @@
   }
 
   const escape = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+  /** A manifest host's pattern (`{host, purpose}` or the string, ADR-1009). */
+  const hostName = (entry) => (typeof entry === 'string' ? entry : entry.host);
+  /** The manifest's host patterns, without their purposes. */
+  const hostNames = (manifest) => manifest.hosts.map(hostName);
+  /** A write's placeholder segment, as the manifest writes it (and the URL parser encodes it). */
+  const PLACEHOLDER = /^(?:\{|%7B)[a-z][a-z0-9_]{0,31}(?:\}|%7D)$/;
+  /**
+   * What a placeholder stands for, as RE2 (no lookahead): 1 to 128 of
+   * `A-Z a-z 0-9 . _ ~ -`, but `.` and `..`.
+   */
+  const SEGMENT = '(?:[A-Za-z0-9_~-][A-Za-z0-9._~-]{0,127}|\\.[A-Za-z0-9_~-][A-Za-z0-9._~-]{0,126}|\\.\\.[A-Za-z0-9._~-]{1,126})';
+  /** A write's path as a regex, each placeholder one segment. */
+  const pathPattern = (pathname) => pathname.split('/').map((s) => (PLACEHOLDER.test(s) ? SEGMENT : escape(s))).join('/');
   /** One character of a name, written or percent-encoded. */
   const letter = (c) => `(?:${escape(c)}|%${c.charCodeAt(0).toString(16)})`;
   const named = (name) => name.split('').map(letter).join('');
@@ -102,28 +123,32 @@
     return `^[a-z]+://${hostPattern(host)}(?::\\d+)?/`;
   }
 
-  /** The URLs one declared write may go to: its URL, any query. */
+  /** The URLs one declared write may go to: its URL (a placeholder one segment), any query. */
   function writeFilter(url) {
     const parsed = new URL(url);
-    return `^https://${escape(parsed.hostname)}(?::443)?${escape(parsed.pathname)}(?:[?#].*)?$`;
+    return `^https://${escape(parsed.hostname)}(?::443)?${pathPattern(parsed.pathname)}(?:[?#].*)?$`;
   }
+
+  /** Whether a write's URL holds a placeholder. */
+  const placeholders = (url) => new URL(url).pathname.split('/').some((s) => PLACEHOLDER.test(s));
 
   /**
    * The same as DNR url filters, matched as written: the URL alone (`|` at
    * both ends), and with a query. A regex of a long path (ING's) compiles
    * past the 2 KB DNR allows one; a filter has no such limit. A path with a
-   * filter's own characters (`*`, `^`, `|`) keeps the regex.
+   * filter's own characters (`*`, `^`, `|`), or a placeholder, keeps the
+   * regex.
    */
   function writeConditions(url) {
     const parsed = new URL(url);
-    if (/[*^|]/.test(parsed.pathname)) return [{ regexFilter: writeFilter(url), isUrlFilterCaseSensitive: true }];
+    if (/[*^|]/.test(parsed.pathname) || placeholders(url)) return [{ regexFilter: writeFilter(url), isUrlFilterCaseSensitive: true }];
     const base = `|https://${parsed.hostname}${parsed.pathname}`;
     return [{ urlFilter: `${base}|`, isUrlFilterCaseSensitive: true }, { urlFilter: `${base}?`, isUrlFilterCaseSensitive: true }];
   }
 
   /** The domains whose pages start the requests of a run: the manifest's hosts. */
   function domains(manifest) {
-    return [...new Set(manifest.hosts.map((h) => (h.startsWith('*.') ? h.slice(2) : h)))];
+    return [...new Set(hostNames(manifest).map((h) => (h.startsWith('*.') ? h.slice(2) : h)))];
   }
 
   /** Whether `host` is `domain` or under it. */
@@ -137,7 +162,7 @@
     const types = { resourceTypes: resource };
     const rule = (priority, action, condition) => ({ id: next(), priority, action, condition: { ...scope, ...types, ...condition } });
     const list = [rule(1, { type: 'block' }, {})];
-    for (const host of manifest.hosts) {
+    for (const host of hostNames(manifest)) {
       list.push(rule(2, { type: 'block' }, { regexFilter: hostFilter(host), excludedRequestMethods: READS }));
       list.push(rule(3, { type: 'allow' }, { regexFilter: readFilter(host), requestMethods: READS }));
     }
@@ -204,19 +229,39 @@
 
   /**
    * Firefox's verdict on one request of the run (webRequest's
-   * onBeforeRequest details): `{cancel: true}` when the runtime's checks
-   * refuse it.
+   * onBeforeRequest details, `headers` with lower-case names): `{cancel:
+   * true}` when the runtime's checks refuse it. `body` is the body's text
+   * (the request's own by default).
    */
-  function verdict(runtime, checks, details) {
+  function verdict(runtime, checks, details, headers = {}, body = bodyText(details.requestBody)) {
     const method = details.method.toUpperCase();
     const read = READS.includes(method.toLowerCase());
     try {
-      runtime.checkRequest(checks, method, details.url, {}, read ? undefined : bodyText(details.requestBody) ?? '');
+      runtime.checkRequest(checks, method, details.url, headers, read ? undefined : body ?? '');
       return {};
     } catch {
       return { cancel: true };
     }
   }
+
+  /** `checks` with no write narrowed to its calls: all onBeforeRequest can judge without the headers. */
+  const uncalled = (checks) => ({ ...checks, writes: checks.writes.map((w) => ({ ...w, calls: undefined })) });
+
+  /**
+   * Whether a POST to `url` is to a write narrowed to named calls (ADR-1009),
+   * judged once the headers are known (a server action is named in one).
+   */
+  function narrowed(runtime, checks, method, url) {
+    if (method.toUpperCase() !== 'POST') return false;
+    try {
+      return runtime.findWrites(checks.writes, new URL(url)).some((w) => w.calls !== undefined);
+    } catch {
+      return false;
+    }
+  }
+
+  /** webRequest's request headers, with lower-case names (the last of a name). */
+  const headerMap = (details) => Object.fromEntries((details.requestHeaders || []).map((h) => [h.name.toLowerCase(), h.value ?? '']));
 
   /** The request's headers name a method override: never a read. */
   function overrides(details) {
@@ -304,7 +349,8 @@
     const wanted = domains(manifest);
     const records = [];
     const seen = new Set();
-    // Firefox: requests cancelled for a method-override header, writes whatever their method.
+    // Firefox: requests cancelled once their headers were known (a method
+    // override, a call a narrowed write doesn't name), writes whatever their method.
     const overridden = new Set();
     let ids = [];
 
@@ -352,9 +398,23 @@
     }
     if (firefox) {
       const checks = { hosts: manifest.hosts, writes: runtime.writeRules(manifest) };
-      const onRequest = (details) => (covered(details) ? verdict(runtime, checks, details) : {});
+      const partial = uncalled(checks);
+      // The bodies of POSTs to narrowed writes, until their headers are known.
+      const bodies = new Map();
+      const onRequest = (details) => {
+        if (!covered(details)) return {};
+        if (!narrowed(runtime, checks, details.method, details.url)) return verdict(runtime, checks, details);
+        const said = verdict(runtime, partial, details);
+        if (!said.cancel) bodies.set(details.requestId, bodyText(details.requestBody) ?? '');
+        return said;
+      };
       const onHeaders = (details) => {
-        const said = covered(details) ? overrides(details) : {};
+        if (!covered(details)) return {};
+        let said = overrides(details);
+        if (!said.cancel && bodies.has(details.requestId)) {
+          said = verdict(runtime, checks, details, headerMap(details), bodies.get(details.requestId));
+        }
+        bodies.delete(details.requestId);
         if (said.cancel) overridden.add(details.requestId);
         return said;
       };
@@ -406,6 +466,7 @@
 
   return {
     FIRST_ID, RUN_IDS, READS, RESOURCE_TYPES, BLOCKED_ERRORS, RECORDS, SETTLE_MS, OVERRIDE_PARAMETER, QUERY_WRITE,
+    SEGMENT, hostName, hostNames, pathPattern, placeholders, uncalled, narrowed, headerMap,
     resourceTypes, hostPattern, readFilter, hostFilter, writeFilter, writeConditions, domains, under, scopeRules, rules, tabRules,
     bodyText, verdict, overrides, initiatorHost, subjectOrganisation, certificateOrganisation, isWrite, install, clear,
   };

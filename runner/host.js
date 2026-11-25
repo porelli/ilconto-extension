@@ -75,7 +75,7 @@
           const answer = await ask('fetch', { request: request(asked) });
           return { status: answer.status, url: answer.url, headers: answer.headers, body: fromBase64(answer.body) };
         },
-        captured: (name, hosts) => ask('captured', { name, hosts: [...hosts] }),
+        captured: (name, hosts, path) => ask('captured', path === undefined ? { name, hosts: [...hosts] } : { name, hosts: [...hosts], path }),
         async download(asked) {
           const answer = await ask('download', { request: request(asked) });
           return { name: answer.name, mediaType: answer.media_type, bytes: fromBase64(answer.bytes) };

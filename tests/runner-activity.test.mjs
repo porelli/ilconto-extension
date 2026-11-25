@@ -59,6 +59,7 @@ test('a run is counted by host: reads and writes, first and last time, live unti
     adapter: { kind: 'bundled', id: 'test.bank', version: '1.0.0', name: 'Test Bank' },
     institutions: [{ name: 'Example Bank', domain: 'bank.example' }],
     hosts: MANIFEST.hosts,
+    host_purposes: [],
     third_parties: [{ domain: 'idp.example', purpose: 'Signs you in' }],
     started: '2026-11-25T10:00:00.000Z',
     ended: '2026-11-25T10:00:20.000Z',
@@ -83,12 +84,45 @@ test('nothing but hosts, kinds of method, counts and times is kept: no path, que
   r.blocked('evil.example', 'DELETE', 2, false);
   r.page([{ host: 'pixel.test', at: '1970-01-01T00:00:00.003Z', last: '1970-01-01T00:00:00.003Z', count: 1, path: '/secret?token=SYNTHETIC' }]);
   const kept = r.snapshot();
-  assert.deepEqual(Object.keys(kept).sort(), ['adapter', 'blocked', 'contacted', 'ended', 'hosts', 'institutions', 'live', 'started', 'third_parties']);
+  assert.deepEqual(Object.keys(kept).sort(), ['adapter', 'blocked', 'contacted', 'ended', 'host_purposes', 'hosts', 'institutions', 'live', 'started', 'third_parties']);
   assert.deepEqual(Object.keys(kept.adapter).sort(), ['id', 'kind', 'name', 'version']);
   assert.deepEqual(kept.third_parties, []);
   for (const e of kept.contacted) assert.deepEqual(Object.keys(e).sort(), ['first', 'host', 'last', 'reads', 'writes']);
   for (const e of kept.blocked) assert.deepEqual(Object.keys(e).sort(), ['first', 'host', 'last', 'reads', 'unknown', 'writes']);
   assert.doesNotMatch(JSON.stringify(kept), /secret|SYNTHETIC|graphql|DELETE|POST|page_script/);
+});
+
+test("a host's own purpose (ADR-1009) is what it is for: first, the institution's own sites with it, a pattern's domain too", () => {
+  const manifest = {
+    ...MANIFEST,
+    hosts: [{ host: 'www.bank.example', purpose: 'Your accounts and their history' }, 'api.bank.example', { host: '*.cdn.example', purpose: 'The app\'s scripts' }, { host: 'auth.idp.example', purpose: 'The sign-in page' }],
+  };
+  const r = activity.createRecorder(manifest, ABOUT, { now: () => 0 });
+  r.contacted('www.bank.example', 'GET', 1);
+  r.contacted('a.cdn.example', 'GET', 2);
+  r.page([{ host: 'b.cdn.example', at: '1970-01-01T00:00:00.003Z', last: '1970-01-01T00:00:00.003Z', count: 1 }]);
+  const kept = r.snapshot();
+  assert.deepEqual(kept.hosts, ['www.bank.example', 'api.bank.example', '*.cdn.example', 'auth.idp.example']);
+  assert.deepEqual(kept.host_purposes, [
+    { host: 'www.bank.example', purpose: 'Your accounts and their history' },
+    { host: '*.cdn.example', purpose: "The app's scripts" },
+    { host: 'auth.idp.example', purpose: 'The sign-in page' },
+  ]);
+  assert.deepEqual(kept.blocked, [], "a host the manifest allows isn't the page's");
+  assert.equal(activity.purposeOf(kept, 'a.cdn.example'), "The app's scripts");
+  assert.equal(activity.purposeOf(kept, 'cdn.example'), "The app's scripts", "a pattern's own domain, as Details names it");
+  assert.equal(activity.purposeOf(kept, 'auth.idp.example'), 'The sign-in page', "before the third party's");
+  assert.equal(activity.purposeOf(kept, 'other.idp.example'), 'Signs you in');
+  assert.equal(activity.purposeOf({ ...kept, host_purposes: undefined }, 'www.bank.example'), null, 'a record kept before purposes has none');
+  assert.deepEqual(activity.classify(kept, 'www.bank.example'), { kind: 'institution', text: "Example Bank's own site: Your accounts and their history" });
+  assert.deepEqual(activity.classify(kept, 'api.bank.example'), { kind: 'institution', text: "Example Bank's own site" });
+  assert.deepEqual(activity.classify(kept, 'a.cdn.example'), { kind: 'purpose', text: "The app's scripts (from Test Bank's list of domains)" });
+  const seen = activity.view(kept);
+  assert.deepEqual(seen.contacted.map((e) => e.what.text), ["Example Bank's own site: Your accounts and their history", "The app's scripts (from Test Bank's list of domains)"]);
+  assert.deepEqual(seen.notContacted.map((e) => [e.host, e.what.text]), [
+    ['api.bank.example', "Example Bank's own site"],
+    ['auth.idp.example', "The sign-in page (from Test Bank's list of domains)"],
+  ]);
 });
 
 test('so many hosts a run keeps in each list, no more', () => {

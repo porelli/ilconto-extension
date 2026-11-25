@@ -109,24 +109,41 @@
     return url.href;
   }
 
+  /** The manifest's host patterns, without their purposes (a host may be `{host, purpose}`, ADR-1009). */
+  const hostNames = (manifest) => manifest.hosts.map((h) => (typeof h === 'string' ? h : h.host));
+
   /** Whether one of the hosts `was` covers `host` (a.x under *.x, *.a.x under *.x). */
   const covered = (host, was) => was.some((p) => p === host || (p.startsWith('*.') && host.replace(/^\*/, '').endsWith(p.slice(1))));
 
-  /** What `after` asks for that the approved `before` doesn't: domains, capabilities, storage keys, headers, writes. */
+  /**
+   * What `after` asks for that the approved `before` doesn't: domains,
+   * capabilities, storage keys, headers, capture hosts and paths, media types
+   * and a larger size for files from bytes, writes (a write's calls are part
+   * of it: one naming other calls, or none, is a new write; ADR-1009).
+   */
   function widened(before, after) {
     const caps = (m) => m.capabilities || {};
     const missing = (now, was) => now.filter((x) => !was.includes(x));
     // A host the approved hosts already cover is nothing new.
     const capture = (m) => caps(m).capture_header || { headers: [], hosts: [] };
-    const flags = (m) => ['page_script', 'capture_header', 'read_storage', 'download'].filter((c) => Boolean(caps(m)[c]));
-    const writes = (m) => (m.writes || []).map((w) => `${w.method} ${w.url}${w.graphql ? ' (GraphQL queries only)' : ''}${w.refresh ? ' (token refresh)' : ''}`);
+    // Reading under every path where the approved one named some is `/`.
+    const paths = (m) => (caps(m).capture_header ? (caps(m).capture_header.paths || ['/']) : []);
+    const flags = (m) => ['page_script', 'capture_header', 'read_storage', 'download', 'download_bytes'].filter((c) => Boolean(caps(m)[c]));
+    const calls = (w) => (Array.isArray(w.aura_actions) ? ` (Aura actions ${w.aura_actions.join(', ')})` : Array.isArray(w.server_actions) ? ` (server actions ${w.server_actions.join(', ')})` : '');
+    const writes = (m) => (m.writes || []).map((w) => `${w.method} ${w.url}${w.graphql ? ' (GraphQL queries only)' : ''}${w.refresh ? ' (token refresh)' : ''}${calls(w)}`);
     const storage = (m) => (caps(m).read_storage ? caps(m).read_storage.keys : []);
+    const bytes = (m) => caps(m).download_bytes || { media_types: [], max_bytes: 0 };
+    const was = paths(before);
     return {
-      hosts: after.hosts.filter((h) => !covered(h, before.hosts)),
+      hosts: hostNames(after).filter((h) => !covered(h, hostNames(before))),
       capabilities: missing(flags(after), flags(before)),
       storage: missing(storage(after), storage(before)),
       headers: missing(capture(after).headers, capture(before).headers),
       captureHosts: missing(capture(after).hosts, capture(before).hosts),
+      // A new capture is a new capability: its paths are no more.
+      capturePaths: was.length === 0 || was.includes('/') ? [] : missing(paths(after), was),
+      fileTypes: missing(bytes(after).media_types, bytes(before).media_types),
+      fileSize: bytes(after).max_bytes > bytes(before).max_bytes && bytes(before).max_bytes > 0 ? [String(bytes(after).max_bytes)] : [],
       writes: missing(writes(after), writes(before)),
     };
   }
@@ -257,13 +274,18 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
       maintainers: pack.maintainers,
       review: adapter ? { state: pack.review.state, reviewers: pack.review.reviewers || [] } : null,
       changes: adapter ? pack.changes : [],
-      hosts: manifest.hosts,
+      hosts: hostNames(manifest),
+      host_purposes: manifest.hosts.filter((h) => typeof h !== 'string').map((h) => ({ host: h.host, purpose: h.purpose })),
       third_parties: manifest.third_parties || [],
       trust: [caps.page_script && 'page_script', caps.capture_header && 'capture_header'].filter(Boolean),
       reads: [caps.read_storage && 'read_storage', caps.download && 'download'].filter(Boolean),
       storage: caps.read_storage ? caps.read_storage.keys : [],
       capture: caps.capture_header || null,
-      writes: (manifest.writes || []).map((w) => ({ method: w.method, url: w.url, graphql: w.graphql === true, refresh: w.refresh === true })),
+      writes: (manifest.writes || []).map((w) => ({
+        method: w.method, url: w.url, graphql: w.graphql === true, refresh: w.refresh === true,
+        ...(Array.isArray(w.aura_actions) ? { aura_actions: [...w.aura_actions] } : {}),
+        ...(Array.isArray(w.server_actions) ? { server_actions: [...w.server_actions] } : {}),
+      })),
       logo,
       source_repository: typeof pack.source_repository === 'string' ? pack.source_repository : null,
       manifest,
@@ -424,7 +446,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
           origin: 'catalogue',
           catalogue: from,
           added: env.now(),
-          approved: { hosts: [...checked.manifest.hosts], at: approved.at, manifest: checked.manifest },
+          approved: { hosts: hostNames(checked.manifest), at: approved.at, manifest: checked.manifest },
         });
       } else {
         const kept = await read(RECIPES);
@@ -497,9 +519,9 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
         if (host === null) return { origins: [] };
         const reached = [
           ...Object.values(kept).map((r) => new URL(r.url).host),
-          ...Object.values(bundled).flatMap((a) => a.manifest.hosts),
+          ...Object.values(bundled).flatMap((a) => hostNames(a.manifest)),
           ...Object.values(await env.community.all()).flatMap((a) => a.approved.hosts),
-          ...Object.values(await read(RECIPES)).flatMap((r) => r.manifest.hosts),
+          ...Object.values(await read(RECIPES)).flatMap((r) => hostNames(r.manifest)),
         ];
         return { origins: covered(host, reached) ? [] : [`https://${host}/*`] };
       },
@@ -611,7 +633,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
         if (!isObject(approved)) throw new CatalogueError('approval_missing', 'approve what it may do first');
         const { repo, item, checked } = await fetchEntry(repoId, id, approved);
         const seen = Array.isArray(approved.hosts) ? approved.hosts : [];
-        const unapproved = checked.manifest.hosts.filter((h) => !seen.includes(h));
+        const unapproved = hostNames(checked.manifest).filter((h) => !seen.includes(h));
         if (unapproved.length > 0) {
           throw new CatalogueError('approval_missing', `approve the domains ${id} may reach first: ${unapproved.join(', ')}`);
         }

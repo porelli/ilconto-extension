@@ -52,8 +52,14 @@
       fetch: async (url, init) => response(await call('fetch', [String(url), copy(init)])),
       page: { run: (fn, ...args) => call('page', [String(fn), ...copy(args)]) },
       storage: { get: (key) => call('storage.get', [String(key)]) },
-      headers: { captured: (name, host) => call('headers.captured', host === undefined ? [String(name)] : [String(name), String(host)]) },
+      headers: {
+        captured: (name, host, path) => call('headers.captured', path !== undefined
+          ? [String(name), host === undefined ? null : String(host), String(path)]
+          : host === undefined ? [String(name)] : [String(name), String(host)]),
+      },
       download: (url, init) => call('download', [String(url), copy(init)]),
+      // Bytes travel as a list of byte values (JSON has no typed arrays).
+      saveFile: (init) => call('saveFile', [copy({ ...init, bytes: init && init.bytes instanceof Uint8Array ? Array.from(init.bytes) : init && init.bytes })]),
       output,
       progress: (progress) => tell('progress', [copy(progress)]),
       log: (message) => tell('log', [String(message)]),

@@ -98,9 +98,10 @@
     }
     if (hosts.length === 0) return null;
     const names = [...new Set(hosts.map((h) => h.host))];
+    const allowed = hostNames(manifest);
     return {
-      text: `During this run, something on the page tried to reach ${names.join(', ')}. It was blocked. ${manifest.name} may reach only ${manifest.hosts.join(', ')}.`,
-      allowed: manifest.hosts,
+      text: `During this run, something on the page tried to reach ${names.join(', ')}. It was blocked. ${manifest.name} may reach only ${allowed.join(', ')}.`,
+      allowed,
       blocked: hosts.map(({ host, method, at }) => ({ host, method, at })),
       write: hosts.some((h) => h.write),
     };
@@ -114,6 +115,9 @@
 
   /** A host's match pattern for the permissions API. */
   const origin = (host) => `https://${host}/*`;
+
+  /** The manifest's host patterns, without their purposes (a host may be `{host, purpose}`, ADR-1009). */
+  const hostNames = (manifest) => manifest.hosts.map((h) => (typeof h === 'string' ? h : h.host));
 
   function createRunner(env) {
     const { runtime, recipes, guard, capture } = env;
@@ -203,7 +207,10 @@
       async download(run, m) {
         if (!capabilities(run).download) throw new Refusal('capability_missing', 'a download needs the download capability');
         checked(run, m.request, true);
-        return guarded(run, 'download', m.request);
+        const file = await guarded(run, 'download', m.request);
+        // What the run downloaded, so a file saying it is a download is one.
+        run.downloaded.add(await env.sha256(Uint8Array.from(atob(file.bytes), (c) => c.charCodeAt(0))));
+        return file;
       },
       async page(run, m) {
         if (!capabilities(run).page_script) throw new Refusal('capability_missing', 'page code needs the page_script capability');
@@ -223,7 +230,12 @@
         if (!declared || !declared.headers.includes(m.name) || hosts.some((h) => !declared.hosts.includes(h))) {
           throw new Refusal('header_not_declared', `header ${String(m.name)} isn't declared for those hosts`);
         }
-        return run.capture.captured(m.name, hosts);
+        // With capture paths one of them is named, without them none (ADR-1009).
+        const paths = declared.paths || [];
+        if (m.path === undefined ? paths.length > 0 : !paths.includes(m.path)) {
+          throw new Refusal('header_not_declared', `header ${String(m.name)} isn't captured under that path`);
+        }
+        return run.capture.captured(m.name, hosts, m.path);
       },
       async output(run, m) {
         if (!run.manifest.outputs.includes(m.kind) || !Array.isArray(m.items)) {
@@ -234,9 +246,21 @@
       },
       async file(run, m) {
         const bytes = Uint8Array.from(atob(m.file.bytes), (c) => c.charCodeAt(0));
+        const sha256 = await env.sha256(bytes);
+        // A file is a download's only when its bytes are a download's this
+        // run answered; any other is held to download_bytes, whatever it says
+        // it is (ADR-1009).
+        if (!(m.file.from === 'download' && run.downloaded.has(sha256))) {
+          const declared = capabilities(run).download === true ? capabilities(run).download_bytes : undefined;
+          if (!declared) throw new Refusal('capability_missing', 'a file saved from bytes needs the download_bytes capability');
+          if (!declared.media_types.includes(String(m.file.media_type).toLowerCase())) {
+            throw new Refusal('output_invalid', `${String(m.file.media_type)} isn't one of download_bytes.media_types`);
+          }
+          if (bytes.length > declared.max_bytes) throw new Refusal('output_invalid', 'the file is larger than download_bytes.max_bytes');
+        }
         run.fileBytes += bytes.length;
         if (run.fileBytes > FILES_BYTES) throw new Refusal('files_too_large', 'the run\'s files are larger than the extension keeps');
-        run.files.push({ id: m.file.id, name: m.file.name, media_type: m.file.media_type, size: bytes.length, sha256: await env.sha256(bytes), bytes: m.file.bytes });
+        run.files.push({ id: m.file.id, name: m.file.name, media_type: m.file.media_type, size: bytes.length, sha256, bytes: m.file.bytes });
         return null;
       },
     };
@@ -351,7 +375,7 @@
 
     /** Whether a pause holds where `run` would go: the page's host, or one of its hosts. */
     function pausedFor(manifest, host) {
-      for (const h of [host, ...manifest.hosts.map((x) => x.replace(/^\*\./, ''))]) {
+      for (const h of [host, ...hostNames(manifest).map((x) => x.replace(/^\*\./, ''))]) {
         const paused = env.pause.paused(h);
         if (paused !== null) return paused;
       }
@@ -391,9 +415,9 @@
       if (!runtime.hostAllowed(run.manifest.hosts, host)) {
         throw new Refusal('tab_not_on_hosts', `the tab is on ${host}, not on one of ${run.manifest.name}'s hosts`);
       }
-      const origins = run.manifest.hosts.map(origin);
+      const origins = hostNames(run.manifest).map(origin);
       if (!(await env.permitted(origins))) {
-        throw new Refusal('permission_missing', `the extension may not reach ${run.manifest.hosts.join(', ')}: allow it on the adapter's page`);
+        throw new Refusal('permission_missing', `the extension may not reach ${hostNames(run.manifest).join(', ')}: allow it on the adapter's page`);
       }
       alive(run);
       // The guard first, before the run's tab exists: what the institution's
@@ -502,6 +526,7 @@
           outputs: {},
           files: [],
           fileBytes: 0,
+          downloaded: new Set(),
           progress: [],
           logs: [],
           refusal: null,
@@ -599,5 +624,5 @@
     };
   }
 
-  return { RUN_MS, FILES_BYTES, BLOCK_WAIT_MS, PAGE_POLL_MS, RECIPE_FILE, SKIPPED, ABORTED, aborted, Refusal, Ended, failedRun, noticeOf, bodyOf, createRunner };
+  return { RUN_MS, FILES_BYTES, BLOCK_WAIT_MS, PAGE_POLL_MS, RECIPE_FILE, SKIPPED, ABORTED, aborted, Refusal, Ended, failedRun, noticeOf, bodyOf, hostNames, createRunner };
 });

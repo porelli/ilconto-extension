@@ -42,6 +42,43 @@ test('hosts and writes become the patterns DNR matches', () => {
   assert.equal(guard.under('evilbank.example', 'bank.example'), false);
 });
 
+test("a write's placeholder (ADR-1009) is one segment of unreserved characters, never . or ..; hosts may carry a purpose", () => {
+  const url = 'https://bank.example/api/clients/{client}/positions';
+  assert.equal(guard.placeholders(url), true);
+  assert.equal(guard.placeholders('https://bank.example/api/clients/x/positions'), false);
+  const [condition, ...rest] = guard.writeConditions(url);
+  assert.deepEqual(rest, []);
+  assert.equal(condition.isUrlFilterCaseSensitive, true);
+  const write = condition.regexFilter;
+  assert.equal(write, guard.writeFilter(url));
+  for (const ok of ['8180', 'a.b', '.x', '..x', '...', 'A-Z_~9', 'x'.repeat(128)]) {
+    assert.ok(matches(write, `https://bank.example/api/clients/${ok}/positions`), ok);
+    assert.ok(matches(write, `https://bank.example/api/clients/${ok}/positions?x=1`), ok);
+  }
+  for (const bad of ['', '.', '..', 'a/b', 'a%2Fb', 'x'.repeat(129), 'a b', 'a+b']) {
+    assert.ok(!matches(write, `https://bank.example/api/clients/${bad}/positions`), bad);
+  }
+  assert.ok(!matches(write, 'https://bank.example/api/clients/8180/positions/all'));
+  assert.ok(!matches(write, 'https://bank.example/api/clients/8180/x/positions'));
+  // Each placeholder of two its own segment; the rest as written.
+  const two = guard.writeFilter('https://bank.example/a/{one}/b/{two}');
+  assert.ok(matches(two, 'https://bank.example/a/1/b/2'));
+  assert.ok(!matches(two, 'https://bank.example/a/1/c/2'));
+  // The runtime agrees on the segment's rule.
+  const rules = runtime.writeRules({ writes: [{ method: 'POST', url }] });
+  for (const segment of ['8180', '.', '..', 'x'.repeat(129)]) {
+    const found = runtime.findWrite(rules, new URL(`https://bank.example/api/clients/${segment}/positions`)) !== undefined;
+    assert.equal(found, matches(write, `https://bank.example/api/clients/${segment}/positions`), segment);
+  }
+  // Hosts with their purposes are the same patterns.
+  const purposed = { hosts: [{ host: 'bank.example', purpose: 'Your accounts' }, '*.cdn.example'], writes: [] };
+  assert.deepEqual(guard.hostNames(purposed), ['bank.example', '*.cdn.example']);
+  assert.deepEqual(guard.domains(purposed), ['bank.example', 'cdn.example']);
+  const ids = { id: 0 };
+  const list = guard.scopeRules(purposed, { tabIds: [1] }, () => (ids.id += 1), ['main_frame']);
+  assert.ok(list.some((r) => r.condition.regexFilter === guard.readFilter('bank.example')));
+});
+
 test('a method override or a mutation in the URL is matched however it is written', () => {
   const override = (url) => new RegExp(guard.OVERRIDE_PARAMETER, 'i').test(url);
   const write = (url) => new RegExp(guard.QUERY_WRITE, 'i').test(url);
@@ -119,6 +156,35 @@ test("Firefox's verdict: reads and declared queries pass; mutations, undeclared 
   assert.deepEqual(guard.overrides({}), {});
 });
 
+test('Firefox holds a write narrowed to named calls (ADR-1009) to them once its headers are known: Aura actions in its body, a server action in its header', () => {
+  const manifest = {
+    hosts: [{ host: 'bank.example', purpose: 'Your accounts' }],
+    writes: [
+      { method: 'POST', url: 'https://bank.example/aura', aura_actions: ['apex://Plans/ACTION$getPlans'] },
+      { method: 'POST', url: 'https://bank.example/statements', server_actions: ['00ab'] },
+      { method: 'POST', url: 'https://bank.example/clients/{client}/plans' },
+    ],
+  };
+  const checks = { hosts: manifest.hosts, writes: runtime.writeRules(manifest) };
+  assert.equal(guard.narrowed(runtime, checks, 'post', 'https://bank.example/aura'), true);
+  assert.equal(guard.narrowed(runtime, checks, 'POST', 'https://bank.example/statements?x'), true);
+  assert.equal(guard.narrowed(runtime, checks, 'POST', 'https://bank.example/clients/1/plans'), false);
+  assert.equal(guard.narrowed(runtime, checks, 'GET', 'https://bank.example/aura'), false);
+  assert.equal(guard.narrowed(runtime, checks, 'POST', 'not a url'), false);
+  assert.deepEqual(guard.uncalled(checks).writes.map((w) => w.calls), [undefined, undefined, undefined]);
+  assert.deepEqual(guard.headerMap({ requestHeaders: [{ name: 'Next-Action', value: '00ab' }, { name: 'X', value: undefined }] }), { 'next-action': '00ab', x: '' });
+  assert.deepEqual(guard.headerMap({}), {});
+  const aura = (actions) => `message=${encodeURIComponent(JSON.stringify({ actions }))}`;
+  const apex = (method) => ({ descriptor: 'aura://ApexActionController/ACTION$execute', params: { namespace: '', classname: 'Plans', method } });
+  const form = (text) => ({ raw: [{ bytes: new TextEncoder().encode(text) }] });
+  assert.deepEqual(guard.verdict(runtime, checks, { method: 'POST', url: 'https://bank.example/aura' }, {}, aura([apex('getPlans')])), {});
+  assert.deepEqual(guard.verdict(runtime, checks, { method: 'POST', url: 'https://bank.example/aura', requestBody: form(aura([apex('deletePlan')])) }), { cancel: true });
+  assert.deepEqual(guard.verdict(runtime, checks, { method: 'POST', url: 'https://bank.example/statements' }, { 'next-action': '00ab' }, '[]'), {});
+  assert.deepEqual(guard.verdict(runtime, checks, { method: 'POST', url: 'https://bank.example/statements' }, { 'next-action': 'ffff' }, '[]'), { cancel: true });
+  assert.deepEqual(guard.verdict(runtime, checks, { method: 'POST', url: 'https://bank.example/clients/8180/plans', requestBody: form('{}') }), {});
+  assert.deepEqual(guard.verdict(runtime, checks, { method: 'POST', url: 'https://bank.example/clients/8180/x/plans', requestBody: form('{}') }), { cancel: true });
+});
+
 function dnr() {
   const session = new Map();
   return {
@@ -181,6 +247,42 @@ test("the guard goes on before the run's tab, then on it, and off: DNR in both, 
     assert.equal(api.webRequest.onBeforeRequest.listeners.length, 0);
     assert.equal(api.webRequest.onErrorOccurred.listeners.length, 0);
   }
+});
+
+test('in Firefox a POST to a narrowed write waits for its headers: its body kept until then, its calls judged with them, a refusal a write', async () => {
+  const manifest = {
+    hosts: ['bank.example'],
+    writes: [
+      { method: 'POST', url: 'https://bank.example/aura', aura_actions: ['apex://Plans/ACTION$getPlans'] },
+      { method: 'POST', url: 'https://bank.example/statements', server_actions: ['00ab'] },
+    ],
+  };
+  const api = { declarativeNetRequest: { ...dnr(), ...TYPES.declarativeNetRequest }, webRequest: webRequest() };
+  const g = await guard.install({ api, runtime, firefox: true, extension: 'e', first: 5000, sleep: async () => {} }, manifest, []);
+  await g.addTab(7);
+  const [onRequest] = api.webRequest.onBeforeRequest.listeners;
+  const [onHeaders] = api.webRequest.onBeforeSendHeaders.listeners;
+  const [onError] = api.webRequest.onErrorOccurred.listeners;
+  const form = (text) => ({ raw: [{ bytes: new TextEncoder().encode(text) }] });
+  const aura = (method) => `message=${encodeURIComponent(JSON.stringify({ actions: [{ descriptor: 'aura://ApexActionController/ACTION$execute', params: { classname: 'Plans', method } }] }))}`;
+  // Aura: its body passes the rest at once, and its actions with its headers.
+  assert.deepEqual(onRequest({ requestId: 'a1', tabId: 7, method: 'POST', url: 'https://bank.example/aura', requestBody: form(aura('getPlans')) }), {});
+  assert.deepEqual(onHeaders({ requestId: 'a1', tabId: 7, method: 'POST', url: 'https://bank.example/aura', requestHeaders: [{ name: 'Content-Type', value: 'application/x-www-form-urlencoded' }] }), {});
+  assert.deepEqual(onRequest({ requestId: 'a2', tabId: 7, method: 'POST', url: 'https://bank.example/aura', requestBody: form(aura('deletePlans')) }), {});
+  assert.deepEqual(onHeaders({ requestId: 'a2', tabId: 7, method: 'POST', url: 'https://bank.example/aura', requestHeaders: [] }), { cancel: true });
+  // A server action: by its header.
+  assert.deepEqual(onRequest({ requestId: 's1', tabId: 7, method: 'POST', url: 'https://bank.example/statements', requestBody: form('[]') }), {});
+  assert.deepEqual(onHeaders({ requestId: 's1', method: 'POST', url: 'https://bank.example/statements', tabId: 7, requestHeaders: [{ name: 'Next-Action', value: '00ab' }] }), {});
+  assert.deepEqual(onRequest({ requestId: 's2', tabId: 7, method: 'POST', url: 'https://bank.example/statements' }), {});
+  assert.deepEqual(onHeaders({ requestId: 's2', method: 'POST', url: 'https://bank.example/statements', tabId: 7, requestHeaders: [{ name: 'next-action', value: 'ffff' }] }), { cancel: true });
+  // What fails before its headers fails at once (a mutation), and keeps no body.
+  assert.deepEqual(onRequest({ requestId: 's3', tabId: 7, method: 'POST', url: 'https://bank.example/statements', requestBody: form('{"query":"mutation { a }"}') }), { cancel: true });
+  assert.deepEqual(onHeaders({ requestId: 's3', method: 'POST', url: 'https://bank.example/statements', tabId: 7, requestHeaders: [{ name: 'Next-Action', value: '00ab' }] }), {});
+  // Another tab's is none of the guard's.
+  assert.deepEqual(onHeaders({ requestId: 's4', method: 'POST', url: 'https://bank.example/statements', tabId: 2, requestHeaders: [{ name: 'Next-Action', value: 'ffff' }] }), {});
+  onError({ requestId: 's2', error: 'NS_ERROR_ABORT', method: 'POST', url: 'https://bank.example/statements', timeStamp: 0, tabId: 7 });
+  assert.deepEqual(g.blocked(), [{ host: 'bank.example', method: 'POST', at: '1970-01-01T00:00:00.000Z', write: true }]);
+  await g.remove();
 });
 
 test("the run's domains: each host a request reached and each one blocked, with its method and time only", async () => {
@@ -268,6 +370,32 @@ test('capture keeps the last value of each named header the page sends to the na
   }
   assert.equal(capture.matches('*.x.example', 'a.x.example'), true);
   assert.equal(capture.matches('*.x.example', 'x.example'), false);
+});
+
+test('with capture paths (ADR-1009) each value is kept per host and the longest declared prefix; a request under none gives nothing', async () => {
+  const api = { webRequest: { onSendHeaders: event() } };
+  const timers = [];
+  const env = { api, mv3: true, ms: () => 0, setTimeout: (fn) => timers.push(fn), clearTimeout: () => {} };
+  const c = capture.start(env, { headers: ['authorization'], hosts: ['atwork.example'], paths: ['/graphql', '/rest/', '/rest/participant/'] }, 4);
+  const send = (url, value) => api.webRequest.onSendHeaders.fire({ tabId: 4, url, requestHeaders: [{ name: 'Authorization', value }] });
+  send('https://atwork.example/graphql', 'Bearer graph');
+  send('https://atwork.example/rest/participant/v2/grants', 'Bearer participant');
+  send('https://atwork.example/rest/other', 'Bearer rest');
+  send('https://atwork.example/sw-ptpapi/v1/x', 'Bearer none');
+  assert.equal(await c.captured('authorization', ['atwork.example'], '/graphql'), 'Bearer graph');
+  assert.equal(await c.captured('authorization', ['atwork.example'], '/rest/participant/'), 'Bearer participant');
+  assert.equal(await c.captured('authorization', ['atwork.example'], '/rest/'), 'Bearer rest');
+  // One not sent yet is waited for under its own path only.
+  const later = c.captured('authorization', ['atwork.example'], '/sw-ptpapi/');
+  send('https://atwork.example/graphql', 'Bearer graph 2');
+  send('https://atwork.example/sw-ptpapi/v1/x', 'Bearer still none');
+  timers.shift()();
+  assert.equal(await later, null);
+  assert.equal(await c.captured('authorization', ['atwork.example'], '/graphql'), 'Bearer graph 2');
+  c.stop();
+  assert.equal(capture.placeOf([], '/x'), '');
+  assert.equal(capture.placeOf(['/a/', '/a/b/'], '/a/b/c'), '/a/b/');
+  assert.equal(capture.placeOf(['/a/'], '/b'), null);
 });
 
 test("capture waits for a header the page hasn't sent yet, until one deadline from the first ask", async () => {

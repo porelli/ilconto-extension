@@ -10,10 +10,10 @@
 //   institutions, where it came from and how far it was reviewed, and the
 //   SHA-256 of its adapter.js and adapter.json, to compare with the
 //   catalogue's signed entry or the repository's files;
-// - the domains it may reach, each with the reason the manifest gives (a
-//   declared third party's purpose; a per-host purpose once Il Conto's
-//   manifest has one, runner/activity.js's `purposeOf`), the institution's
-//   own marked as such;
+// - the domains it may reach, each with the reason the manifest gives (the
+//   host's own purpose, ADR-1009, else a declared third party's:
+//   runner/activity.js's `purposeOf`), the institution's own marked as such
+//   (with the host's purpose when it has one);
 // - its writes, and that everything else that writes is blocked;
 // - its capabilities, each in a plain sentence, those that need trust
 //   flagged as the catalogue flags them;
@@ -86,13 +86,15 @@
    */
   function domains(details, activity) {
     const m = details.manifest;
-    const record = { institutions: m.institutions, third_parties: m.third_parties || [] };
-    const hosts = m.hosts.map((host) => {
+    const record = { institutions: m.institutions, third_parties: m.third_parties || [], host_purposes: activity.hostPurposes(m) };
+    const hosts = m.hosts.map((entry) => {
+      const host = activity.hostName(entry);
       const domain = activity.domainOf(host);
       const institution = m.institutions.find((i) => activity.under(domain, i.domain));
       const purpose = activity.purposeOf(record, domain);
-      const reason = institution !== undefined
-        ? { kind: 'institution', text: `${institution.name}'s own site` }
+      const own = institution === undefined ? null : `${institution.name}'s own site`;
+      const reason = own !== null
+        ? { kind: 'institution', text: purpose === null ? own : `${own}: ${purpose}` }
         : purpose !== null ? { kind: 'purpose', text: purpose } : { kind: 'none', text: 'The manifest gives no reason for it.' };
       return { host, reason, scope: host.startsWith('*.') ? `Any host under ${domain}.` : null };
     });
@@ -100,21 +102,32 @@
     return { hosts, institutions };
   }
 
+  /** A write's `{name}` path segments (ADR-1009), as written. */
+  const placeholdersOf = (url) => (String(url).match(/\{[a-z][a-z0-9_]*\}/g) || []);
+
   /** A declared write, in words: method, address, and what it is held to. */
   function writeText(w) {
     const held = [];
+    const slots = placeholdersOf(w.url);
+    if (slots.length > 0) held.push(`${list(slots)} ${slots.length === 1 ? 'is' : 'are each'} one part of the address, of letters, digits and . _ ~ - only`);
     if (w.graphql === true) held.push('GraphQL queries only, no mutation');
     if (Array.isArray(w.operations) && w.operations.length > 0) held.push(`operations ${list(w.operations)}`);
+    if (Array.isArray(w.aura_actions)) held.push(`only the Aura actions ${list(w.aura_actions)}`);
+    if (Array.isArray(w.server_actions)) held.push(`only the server actions ${list(w.server_actions)}`);
     if (w.refresh === true) held.push("the site's own token refresh");
     return `${w.method} ${w.url}${held.length > 0 ? ` (${held.join('; ')})` : ''}`;
   }
 
+  /** What Chrome can't hold a narrowed write to, said once under the writes. */
+  const NARROWED = "Chrome can't see a request's body or headers: there, the page's own requests to a write limited to named actions are held to its address only (Firefox and the adapter's own requests are held to the actions).";
+
   /** Its writes, and the line saying the rest is blocked. */
   function writes(manifest) {
     const declared = manifest.writes || [];
+    const narrowed = declared.some((w) => Array.isArray(w.aura_actions) || Array.isArray(w.server_actions));
     return {
       lines: declared.length > 0 ? declared.map(writeText) : ['It declares no write: it only reads (GET, HEAD and OPTIONS).'],
-      blocked: BLOCKED,
+      blocked: narrowed ? `${BLOCKED} ${NARROWED}` : BLOCKED,
     };
   }
 
@@ -134,11 +147,12 @@
       });
     }
     if (caps.capture_header) {
-      const { headers, hosts } = caps.capture_header;
+      const { headers, hosts, paths } = caps.capture_header;
+      const apart = Array.isArray(paths) && paths.length > 0 ? `, each kept apart for the addresses under ${list(paths)}` : '';
       out.push({
         id: 'capture_header',
         name: 'Reads headers the page sends',
-        text: `It reads the headers ${list(headers)} that the page itself sends to ${list(hosts)}. Needs trust: such headers often hold your session, so it can make requests as you there, held to its domains and writes.`,
+        text: `It reads the headers ${list(headers)} that the page itself sends to ${list(hosts)}${apart}. Needs trust: such headers often hold your session, so it can make requests as you there, held to its domains and writes.`,
         trust: true,
       });
     }
@@ -152,6 +166,16 @@
     }
     if (caps.download) {
       out.push({ id: 'download', name: 'Downloads files', text: 'It downloads files the site offers, such as statements, from its domains.', trust: false });
+    }
+    if (caps.download && caps.download_bytes) {
+      const { media_types: types, max_bytes: max } = caps.download_bytes;
+      const size = max >= 1024 * 1024 ? `${Math.floor(max / (1024 * 1024))} MiB` : `${Math.ceil(max / 1024)} KiB`;
+      out.push({
+        id: 'download_bytes',
+        name: 'Saves files from what the site answers',
+        text: `It saves files the site sends inside its answers, such as statements sent as JSON: ${list(types)}, up to ${size} each. Never a token it read.`,
+        trust: false,
+      });
     }
     if (out.length === 0) {
       out.push({ id: 'none', name: 'Nothing more', text: "It asks for no capability beyond reading the site's pages and their APIs.", trust: false });

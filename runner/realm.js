@@ -48,8 +48,9 @@
       },
       page: (source, ...args) => ctx.page.run(source, ...args),
       'storage.get': (key) => ctx.storage.get(key),
-      'headers.captured': (...args) => ctx.headers.captured(...args),
+      'headers.captured': (name, host, path) => ctx.headers.captured(name, given(host), path),
       download: (url, init) => ctx.download(url, given(init)),
+      saveFile: (init) => ctx.saveFile(init),
       async output(kind, items) {
         if (!Object.prototype.hasOwnProperty.call(ctx.output, kind)) throw new Error(`${kind} isn't an output`);
         await ctx.output[kind](items);

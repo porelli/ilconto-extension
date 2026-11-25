@@ -232,6 +232,42 @@ test("a local adapter's code runs in a compartment, its every ctx call sent as a
   assert.deepEqual(c.sent.at(-1), { op: 'end' });
 });
 
+test("a local adapter's ctx names a capture path and saves files from bytes (ADR-1009), as calls the realm relays", async () => {
+  const c = channel();
+  userWorld.serve(worldRoot, c.channel);
+  const source = `defineAdapter(async (ctx) => {
+    await ctx.headers.captured('authorization', undefined, '/graphql');
+    await ctx.headers.captured('authorization', 'bank.example', '/rest/');
+    await ctx.saveFile({ name: 'a.pdf', media_type: 'application/pdf', bytes: new Uint8Array([37, 80]) });
+    await ctx.saveFile({ name: 'b.pdf', media_type: 'application/pdf', base64: 'JVA=' });
+    await ctx.saveFile({ name: 'c.pdf', media_type: 'application/pdf', bytes: [1, 2] });
+  });`;
+  c.receive({ op: 'start', manifest: MANIFEST, source });
+  for (let i = 0; i < 40 && c.sent.at(-1).op !== 'end'; i += 1) {
+    await tick();
+    for (const m of c.sent.filter((x) => x.op === 'call' && x.id > 0 && !x.answered)) {
+      m.answered = true;
+      c.receive({ op: 'called', id: m.id, ok: true, value: null });
+    }
+  }
+  const calls = c.sent.filter((m) => m.op === 'call').map((m) => [m.method, m.args]);
+  assert.deepEqual(plain(calls), [
+    ['headers.captured', ['authorization', null, '/graphql']],
+    ['headers.captured', ['authorization', 'bank.example', '/rest/']],
+    ['saveFile', [{ name: 'a.pdf', media_type: 'application/pdf', bytes: [37, 80] }]],
+    ['saveFile', [{ name: 'b.pdf', media_type: 'application/pdf', base64: 'JVA=' }]],
+    ['saveFile', [{ name: 'c.pdf', media_type: 'application/pdf', bytes: [1, 2] }]],
+  ]);
+  // The realm gives them to its ctx: a path to captured, the file to saveFile.
+  const seen = [];
+  const relayed = realm.relay(() => {}, hosts.toBase64);
+  const ctx = { headers: { captured: async (...args) => { seen.push(['captured', ...args]); return 'Bearer p'; } }, saveFile: async (init) => { seen.push(['saveFile', init]); return { id: 'file-1' }; } };
+  relayed.run(ctx);
+  await relayed.call({ op: 'call', id: 1, method: 'headers.captured', args: ['authorization', null, '/graphql'] });
+  await relayed.call({ op: 'call', id: 2, method: 'saveFile', args: [{ name: 'a.pdf', media_type: 'application/pdf', bytes: [37, 80] }] });
+  assert.deepEqual(seen, [['captured', 'authorization', undefined, '/graphql'], ['saveFile', { name: 'a.pdf', media_type: 'application/pdf', bytes: [37, 80] }]]);
+});
+
 test("a local adapter's code that throws, or defines no adapter, tells its end with why", async () => {
   for (const [source, why] of [
     ['defineAdapter(() => { throw new Error("broke"); })', 'broke'],

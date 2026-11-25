@@ -15,9 +15,10 @@
 // - Not contacted: the adapter's allowed domains nothing reached;
 // - Blocked: what the guard refused, with counts and whether any was a write.
 // And says what each domain is: the institution's own site (under one of
-// the adapter's institutions' registrable domains), what the adapter's
-// manifest says it is for (its declared third parties' `purpose`; Il Conto's
-// manifest has no per-host purpose yet: `purposeOf` is where it goes), the
+// the adapter's institutions' registrable domains, with the host's purpose
+// when the manifest gives one), what the adapter's manifest says it is for
+// (the host's own `purpose`, ADR-1009, else its declared third party's:
+// `purposeOf`), the
 // owner and kind of a domain in a known list (none is bundled: no
 // maintained list's licence allows it, ADR-1002), or that it is none of
 // those. Nothing is looked up outside the browser unless the person asks
@@ -55,6 +56,14 @@
   /** A manifest host as a domain (`*.bank.example` is `bank.example`'s). */
   const domainOf = (pattern) => (pattern.startsWith('*.') ? pattern.slice(2) : pattern);
 
+  /** A manifest host's pattern: a string, or `{host, purpose}` (ADR-1009). */
+  const hostName = (entry) => (typeof entry === 'string' ? entry : entry.host);
+
+  /** The purposes a manifest gives its hosts: [{host, purpose}] (a pattern each). */
+  const hostPurposes = (manifest) => manifest.hosts
+    .filter((h) => typeof h !== 'string' && typeof h.purpose === 'string')
+    .map((h) => ({ host: h.host, purpose: h.purpose }));
+
   /**
    * The counts of one run, kept as the guard and the agent see requests.
    * `about` is the run's adapter ({kind, id, version}); `now()` answers ms.
@@ -70,6 +79,7 @@
     // The hosts the page's own timing lists, which the guard blocked out of webRequest's sight.
     let page = [];
     let ended = null;
+    const patterns = manifest.hosts.map(hostName);
 
     const iso = (ms) => new Date(ms).toISOString();
     /** Adds one request to `list`'s count for `host` (a read, a write, or of a method not seen). */
@@ -120,7 +130,7 @@
        * counted, are left out.
        */
       page(entries) {
-        page = entries.filter((e) => !manifest.hosts.some((p) => covers(p, e.host)));
+        page = entries.filter((e) => !patterns.some((p) => covers(p, e.host)));
         onChange();
       },
       /** The run ended. */
@@ -138,7 +148,8 @@
         return {
           adapter: { kind: about.kind, id: about.id, version: about.version, name: manifest.name },
           institutions: manifest.institutions.map((i) => ({ name: i.name, domain: i.domain })),
-          hosts: [...manifest.hosts],
+          hosts: [...patterns],
+          host_purposes: hostPurposes(manifest),
           third_parties: (manifest.third_parties || []).map((t) => ({ domain: t.domain, purpose: t.purpose })),
           started: iso(started),
           ended: ended === null ? null : iso(ended),
@@ -151,12 +162,15 @@
   }
 
   /**
-   * What the adapter's manifest says `host` is for: Il Conto's manifest
-   * names a purpose per declared third party (its registrable domain), not
-   * yet per host; a per-host purpose, once Il Conto's manifest has one and
-   * the pin moves, goes here, first.
+   * What the adapter's manifest says `host` is for: the purpose it gives the
+   * host (decision 14, ADR-1009: a host `{host, purpose}`, the pattern
+   * covering `host`, or a `*.` pattern's own domain), else its declared third
+   * party's (by its registrable domain), else null. A record kept before
+   * hosts had purposes has none.
    */
   function purposeOf(record, host) {
+    const own = (record.host_purposes || []).find((e) => covers(e.host, host) || domainOf(e.host) === host);
+    if (own !== undefined) return own.purpose;
     const party = record.third_parties.find((t) => under(host, t.domain));
     return party === undefined ? null : party.purpose;
   }
@@ -179,8 +193,10 @@
    */
   function classify(record, host, known = null, allowed = false) {
     const institution = record.institutions.find((i) => under(host, i.domain));
-    if (institution !== undefined) return { kind: 'institution', text: `${institution.name}'s own site` };
     const purpose = purposeOf(record, host);
+    if (institution !== undefined) {
+      return { kind: 'institution', text: purpose === null ? `${institution.name}'s own site` : `${institution.name}'s own site: ${purpose}` };
+    }
     if (purpose !== null) return { kind: 'purpose', text: `${purpose} (from ${record.adapter.name}'s list of domains)` };
     if (allowed || record.hosts.some((p) => covers(p, host))) return { kind: 'allowed', text: `One of ${record.adapter.name}'s domains` };
     if (known === null) return { kind: 'unlisted', text: UNLISTED };
@@ -239,5 +255,5 @@
     return changed ? { ...kept, runs } : null;
   }
 
-  return { KEY, HOSTS, READS, UNLISTED, UNKNOWN, under, covers, domainOf, createRecorder, purposeOf, registrable, classify, view, keep, settle };
+  return { KEY, HOSTS, READS, UNLISTED, UNKNOWN, under, covers, domainOf, hostName, hostPurposes, createRecorder, purposeOf, registrable, classify, view, keep, settle };
 });

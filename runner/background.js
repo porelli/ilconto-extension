@@ -329,7 +329,7 @@
     // A manifest names one institution at least (the runtime's schema).
     const adapters = [...bundled, ...local, ...recipes].map((m) => ({
       label: m.institutions[0].name,
-      domains: [...new Set([...m.institutions.map((i) => i.domain), ...m.hosts])],
+      domains: [...new Set([...m.institutions.map((i) => i.domain), ...m.hosts.map((h) => (typeof h === 'string' ? h : h.host))])],
       adapter: { id: m.id, name: m.name },
     }));
     return [...adapters, ...injection.groups(await env.scripts())];
