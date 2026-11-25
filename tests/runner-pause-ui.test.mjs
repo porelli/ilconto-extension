@@ -87,8 +87,8 @@ test('the controls are made in their host, labelled, in the keyboard\'s order', 
   assert.equal(byId('be-notice-title').textContent, 'The last run');
   assert.equal(byId('be-pause-state').getAttribute('role'), 'status');
   assert.equal(byId('be-pause-status').getAttribute('role'), 'alert');
-  // Resume, then how long, then what to pause.
-  assert.deepEqual(pause.children.map((c) => c.id), [undefined, 'be-pause-state', 'be-site-details', 'be-resume', 'be-pause-choose', 'be-pause-status']);
+  // Resume, then how long, then what to pause, then the site's adapters' Details.
+  assert.deepEqual(pause.children.map((c) => c.id), [undefined, 'be-pause-state', 'be-resume', 'be-pause-choose', 'be-pause-status', 'be-site-details']);
   const [label, until, site, all] = byId('be-pause-choose').children;
   assert.deepEqual([label.getAttribute('for'), label.textContent], ['be-until', 'For how long']);
   assert.deepEqual([until.id, site.id, all.id], ['be-until', 'be-pause-site', 'be-pause-all']);

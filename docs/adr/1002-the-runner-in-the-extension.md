@@ -295,7 +295,8 @@ do, with its code, they answered "yes please" (decision 15).
    domains (14: the adapter's name in the summary line, which opens the page in a tab of its
    own), and from the popup and the side panel (the user's report of 2026-11-25: in Firefox
    they found it only behind the panel's ⚙): the pause's controls (13) show "Details of
-   <adapter>" under the site's state for each adapter of the tab's site (the background's
+   <adapter>" after the site's controls (Resume stays first for the keyboard) for each
+   adapter of the tab's site (the background's
    `pause-state` gives the site's adapters), and "Adapters and their details", a text link to
    the adapters page; each opens in a tab of its own. It says, as installed:
    **who** (name, id, version, maintainer, licence, countries, institutions with their

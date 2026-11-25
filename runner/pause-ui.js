@@ -12,10 +12,10 @@
 // changes. The side panel's copy follows the window's active tab.
 //
 // Where an adapter's details are (the user's request of 2026-11-25: Firefox
-// had them only behind the panel's icon): under the site's state, "Details
-// of <adapter>" for each adapter of the tab's site, and after the controls
-// "Adapters and their details", the adapters page; each opens in a tab of
-// its own.
+// had them only behind the panel's icon): after the site's controls (so
+// Resume stays first for the keyboard), "Details of <adapter>" for each
+// adapter of the tab's site, and after the notice "Adapters and their
+// details", the adapters page; each opens in a tab of its own.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -91,8 +91,8 @@
   /**
    * The controls' elements, made in `host`: the same in the popup and the
    * panel, in the order the keyboard reaches them (Resume first, then how
-   * long, then what to pause; the notice's Dismiss last; the adapters page's
-   * link after them).
+   * long, then what to pause, then the site's adapters' Details; the
+   * notice's Dismiss; the adapters page's link last).
    */
   function build(doc, host) {
     const el = (tag, props = {}, ...kids) => {
@@ -126,7 +126,7 @@
       els.noticeText, els.hosts, els.seen);
     host.appendChild(el('section', { class: 'be-panel be-pause', id: 'be-pause', 'aria-labelledby': 'be-pause-title' },
       el('h3', { class: 'be-section-title' }, el('span', { id: 'be-pause-title', text: 'On this site' })),
-      els.state, els.details, els.resume, els.choose, els.status));
+      els.state, els.resume, els.choose, els.status, els.details));
     host.appendChild(els.notice);
     els.adapters = el('a', { id: 'be-open-adapters', class: 'be-adapters-link', text: 'Adapters and their details' });
     host.appendChild(el('p', { class: 'be-adapters-row' }, els.adapters));
