@@ -15,7 +15,7 @@
 // (ADR-1002).
 //
 // The export page and the side panel show a Network section under their
-// log (`createNetworkUi`, decision 16): the same groups for the run of the
+// log (`createNetworkUi`, decision 17): the same groups for the run of the
 // adapter chosen there (one part per adapter when "Export all" runs
 // several), each domain with a "Who owns it?" that asks the domain's
 // registry over RDAP through the background (runner/rdap.js), only when

@@ -73,7 +73,20 @@ function builds() {
   return built;
 }
 
-for (const [file, target, version] of [['manifest.json', 'firefox', 2], ['manifest-chrome.json', 'chrome', 3]]) {
+test("the repository's root has no manifest, so no browser loads it as an extension: the builds have theirs", () => {
+  // A browser loading the root would run unbuilt code (no bundled adapters, no
+  // libraries, no build line): dist/chrome and dist/firefox are the extension.
+  assert.ok(!fs.existsSync(path.join(ROOT, 'manifest.json')), 'manifest.json at the root');
+  assert.deepEqual(treeFiles().filter((f) => /(^|\/)manifest[^/]*\.json$/.test(f) && !f.startsWith('tests/fixtures/')), []);
+  assert.deepEqual(fs.readdirSync(path.join(ROOT, 'manifests')).sort(), ['chrome.json', 'firefox.json']);
+  assert.match(read('README.md'), /^# Il Conto\n\nLoad dist\/chrome or dist\/firefox, never this folder; build with npm ci && scripts\/build\.sh\.\n/);
+  const build = read('scripts/build.sh');
+  assert.match(build, /^build firefox manifests\/firefox\.json$/m);
+  assert.match(build, /^build chrome manifests\/chrome\.json$/m);
+  assert.match(build, /^node scripts\/build-info\.mjs "\$OUT" firefox chrome$/m);
+});
+
+for (const [file, target, version] of [['manifests/firefox.json', 'firefox', 2], ['manifests/chrome.json', 'chrome', 3]]) {
   test(`${file} is Il Conto's, with the subtitle and the page titles`, () => {
     const m = JSON.parse(read(file));
     assert.equal(m.manifest_version, version);
@@ -86,7 +99,20 @@ for (const [file, target, version] of [['manifest.json', 'firefox', 2], ['manife
 
   test(`the ${target} build has its manifest and every file it names`, () => {
     const dir = builds()[target];
-    assert.deepEqual(JSON.parse(read('manifest.json', dir)), JSON.parse(read(file)));
+    // Its manifest, Chrome's with the build's stamp as version_name, and the stamp (scripts/build-info.mjs).
+    const info = JSON.parse(read('build-info.json', dir));
+    assert.deepEqual(Object.keys(info), ['version', 'commit', 'date']);
+    assert.equal(info.version, JSON.parse(read('package.json')).version);
+    assert.equal(info.version, JSON.parse(read(file)).version, 'the manifest has the package\'s version');
+    const want = JSON.parse(read(file));
+    if (target === 'chrome') want.version_name = `${info.version} ${info.commit} ${info.date}`;
+    assert.deepEqual(JSON.parse(read('manifest.json', dir)), want);
+    // The pages that show the build line load its script.
+    for (const page of ['runner/popup.html', 'sidepanel/panel.html', 'runner/adapter-details.html']) {
+      const html = read(page, dir);
+      assert.match(html, /<footer class="be-build" id="be-build"><\/footer>\n\s*<script/, page);
+      assert.match(html, /<script src="(\.\.\/runner\/)?build-info\.js"><\/script>\n<\/body>/, page);
+    }
     for (const f of referenced(JSON.parse(read(file)), dir)) assert.ok(fs.existsSync(path.join(dir, f)), `${target}: ${f}`);
     assert.ok(fs.existsSync(path.join(dir, 'LICENSE')), `${target}: LICENSE`);
     assert.ok(fs.existsSync(path.join(dir, 'lib/LICENSE-pdf.js.txt')), `${target}: pdf.js licence`);
@@ -135,7 +161,7 @@ test('licensed AGPL-3.0-or-later, pdf.js keeping its Apache-2.0 notice', () => {
 
 test('the tree holds no private data: no capture folders, no statement or export files', () => {
   const files = treeFiles();
-  assert.ok(files.includes('manifest.json'));
+  assert.ok(files.includes('manifests/firefox.json'));
   // Allowed data files: the manifests and lock, the content scripts' list,
   // the icons, adapters' manifests, a bundled adapter's harness setup,
   // expectation and synthetic pages (each page one its site serves and
@@ -143,7 +169,7 @@ test('the tree holds no private data: no capture folders, no statement or export
   // signed by Il Conto's minisign crate (its content checked below), and Il
   // Conto's synthetic fixtures, pinned file by file to its commit
   // (vendor/ilconto/PIN.json, scripts/check-pin.mjs).
-  const allowed = (f) => ['manifest.json', 'manifest-chrome.json', 'package.json', 'package-lock.json',
+  const allowed = (f) => ['manifests/firefox.json', 'manifests/chrome.json', 'package.json', 'package-lock.json',
     'lib/LICENSE-pdf.js.txt', 'icons/icon16.png', 'icons/icon48.png', 'icons/icon128.png',
     'vendor/ilconto/PIN.json', 'content/scripts.json', 'tests/fixtures/catalogue/rsign/index.json'].includes(f)
     || /^(adapters|tests\/browser\/adapters)\/[^/]+\/adapter\.json$/.test(f)

@@ -27,11 +27,16 @@ const BANK = { label: 'Example Bank', domains: ['cdn.bank.example', 'bank.exampl
 
 test('a site is the institution of every group naming the host, its domains together', () => {
   const groups = [
-    { label: 'Example Bank', domains: ['bank.example', '*.cdn.bank.example'] },
+    { label: 'Example Bank', domains: ['bank.example', '*.cdn.bank.example'], adapter: { id: 'ilconto.bank', name: 'Example Bank' } },
     { label: 'Bank (old)', domains: ['bank.example', 'api.bank.example'] },
+    { label: 'Example Bank', domains: ['bank.example'], adapter: { id: 'ilconto.bank', name: 'Example Bank' } },
+    { label: 'Mine', domains: ['api.bank.example'], adapter: { id: 'local.bank', name: 'My bank' } },
     { label: 'Store', domains: ['store.example'] },
   ];
-  assert.deepEqual(pause.siteFor('bank.example', groups), { label: 'Example Bank', domains: ['*.cdn.bank.example', 'api.bank.example', 'bank.example'] });
+  // Its adapters, once each (their Details links), and none for a content script's site.
+  assert.deepEqual(pause.siteFor('bank.example', groups), { label: 'Example Bank', domains: ['*.cdn.bank.example', 'api.bank.example', 'bank.example'], adapters: [{ id: 'ilconto.bank', name: 'Example Bank' }] });
+  assert.deepEqual(pause.siteFor('api.bank.example', groups).adapters, [{ id: 'local.bank', name: 'My bank' }]);
+  assert.deepEqual(pause.siteFor('store.example', groups).adapters, []);
   assert.deepEqual(pause.siteFor('a.cdn.bank.example', groups).label, 'Example Bank');
   assert.equal(pause.siteFor('elsewhere.example', groups), null);
   assert.equal(pause.matches('bank.example', 'BANK.example.'), true);

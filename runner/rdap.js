@@ -1,5 +1,5 @@
 // Il Conto extension: who registered a domain, asked on demand (ADR-1002,
-// decision 16; the user's request of 2026-11-25).
+// decision 17; the user's request of 2026-11-25).
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // A "Who owns it?" in a run's domains (runner/activity-ui.js) asks the

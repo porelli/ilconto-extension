@@ -21,7 +21,7 @@
 // owner and kind of a domain in a known list (none is bundled: no
 // maintained list's licence allows it, ADR-1002), or that it is none of
 // those. Nothing is looked up outside the browser unless the person asks
-// who owns a domain (runner/rdap.js, decision 16). In Firefox, a contacted
+// who owns a domain (runner/rdap.js, decision 17). In Firefox, a contacted
 // host's TLS certificate's organisation, as the guard saw it.
 //
 // The background keeps the last run of each adapter (`storage.local`, KEY);
@@ -65,7 +65,7 @@
     const started = now();
     const contacted = new Map();
     const blocked = new Map();
-    // Firefox: the organisation each contacted host's certificate names (decision 16).
+    // Firefox: the organisation each contacted host's certificate names (decision 17).
     const certificates = new Map();
     // The hosts the page's own timing lists, which the guard blocked out of webRequest's sight.
     let page = [];

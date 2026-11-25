@@ -363,7 +363,7 @@ test("in its page: the adapter of the address's id, read and shown", async () =>
 test('the page loads only its own scripts and styles, nothing from the network, with a heading per section', () => {
   const html = read('runner/adapter-details.html');
   const sources = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(sources, ['../sidepanel/theme.js', '../sidepanel/panel.css', 'adapters.css', 'adapters.html', 'adapters.html', 'activity.js', 'activity-ui.js', 'adapter-details.js']);
+  assert.deepEqual(sources, ['../sidepanel/theme.js', '../sidepanel/panel.css', 'adapters.css', 'adapters.html', 'adapters.html', 'activity.js', 'activity-ui.js', 'adapter-details.js', 'build-info.js']);
   assert.doesNotMatch(html, /https?:\/\//);
   for (const id of IDS) assert.match(html, new RegExp(`id="${id}"`), id);
   assert.equal([...html.matchAll(/<section /g)].length, 7);

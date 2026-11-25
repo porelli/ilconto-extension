@@ -122,6 +122,17 @@ button:disabled { cursor: not-allowed; }
 /* ---------- Layout ---------- */
 
 .be-body { flex: 1; overflow-y: auto; padding: 12px; }
+/* Where adapters' details are (runner/pause-ui.js): the site's adapters' Details, the adapters page. */
+.be-site-details { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 2px 0 6px; }
+.be-site-details .be-link { display: inline-flex; align-items: center; min-height: 24px; font-size: 12px; padding: 4px 6px; }
+.be-adapters-row { margin: 8px 0 4px; }
+.be-adapters-link {
+  display: inline-flex; align-items: center; min-height: 24px; padding: 4px 6px;
+  font-size: 13px; font-weight: 600; color: var(--accent); border-radius: 5px;
+}
+.be-adapters-link:hover { background: var(--accent-soft); }
+/* The build line (runner/build-info.js): which code this is, small, at the bottom. */
+.be-build { flex-shrink: 0; padding: 4px 12px 6px; font-size: 11px; color: var(--muted); text-align: center; overflow-wrap: anywhere; }
 .be-view[hidden] { display: none; }
 #be-export-main[hidden] { display: none; }
 

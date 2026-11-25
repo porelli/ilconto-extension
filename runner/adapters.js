@@ -156,7 +156,8 @@
     sends.className = 'be-adapter-meta';
     sends.textContent = adapter.writes.length > 0 ? `Sends ${adapter.writes.map(writeText).join('; ')}` : 'Only reads';
     const more = doc.createElement('a');
-    more.className = 'be-link be-adapter-details';
+    // A button's look, so it is seen (the user's request of 2026-11-25); still a link.
+    more.className = 'be-action-btn secondary be-adapter-details';
     more.setAttribute('href', `adapter-details.html?id=${encodeURIComponent(adapter.id)}`);
     more.setAttribute('aria-label', `Details of ${adapter.name}`);
     more.textContent = 'Details';

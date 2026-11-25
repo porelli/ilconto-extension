@@ -46,7 +46,7 @@ function fakeApi(over = {}) {
       },
     },
     storage: { onChanged: event() },
-    tabs: { query: async () => [{ id: 7, windowId: 3 }], onActivated: event(), onUpdated: event() },
+    tabs: { query: async () => [{ id: 7, windowId: 3 }], create: async (d) => sent.push(['tab', d]), onActivated: event(), onUpdated: event() },
     windows: { getCurrent: async () => ({ id: 3 }) },
     ...over,
   };
@@ -76,15 +76,19 @@ test('how long, and what the controls say of each state', () => {
 test('the controls are made in their host, labelled, in the keyboard\'s order', () => {
   const { doc, byId } = fakeDom(['be-pause-host']);
   ui.createPauseUi(doc, byId('be-pause-host'), fakeApi());
-  const [pause, notice] = byId('be-pause-host').children;
+  const [pause, notice, row] = byId('be-pause-host').children;
   assert.deepEqual([pause.id, notice.id, notice.hidden], ['be-pause', 'be-notice', true]);
+  // Then the adapters page: a text link, in a tab of its own.
+  assert.equal(row.children[0].id, 'be-open-adapters');
+  assert.equal(byId('be-open-adapters').textContent, 'Adapters and their details');
+  assert.equal(byId('be-open-adapters').getAttribute('href'), 'chrome-extension://ext/runner/adapters.html');
   assert.equal(pause.getAttribute('aria-labelledby'), 'be-pause-title');
   assert.equal(byId('be-pause-title').textContent, 'On this site');
   assert.equal(byId('be-notice-title').textContent, 'The last run');
   assert.equal(byId('be-pause-state').getAttribute('role'), 'status');
   assert.equal(byId('be-pause-status').getAttribute('role'), 'alert');
-  // Resume, then how long, then what to pause.
-  assert.deepEqual(pause.children.map((c) => c.id), [undefined, 'be-pause-state', 'be-resume', 'be-pause-choose', 'be-pause-status']);
+  // Resume, then how long, then what to pause, then the site's adapters' Details.
+  assert.deepEqual(pause.children.map((c) => c.id), [undefined, 'be-pause-state', 'be-resume', 'be-pause-choose', 'be-pause-status', 'be-site-details']);
   const [label, until, site, all] = byId('be-pause-choose').children;
   assert.deepEqual([label.getAttribute('for'), label.textContent], ['be-until', 'For how long']);
   assert.deepEqual([until.id, site.id, all.id], ['be-until', 'be-pause-site', 'be-pause-all']);
@@ -92,6 +96,37 @@ test('the controls are made in their host, labelled, in the keyboard\'s order', 
   assert.equal(until.value, 'resume');
   assert.deepEqual([site.getAttribute('type'), site.className, all.textContent], ['button', 'be-action-btn secondary', 'Pause everywhere']);
   assert.equal(byId('be-notice-hosts').getAttribute('aria-label'), 'What was blocked');
+});
+
+test('where adapters\' details are: the site\'s adapters\' Details and the adapters page, each in a tab of its own', async () => {
+  const { doc, byId } = fakeDom(['be-pause-host']);
+  const api = fakeApi();
+  const p = ui.createPauseUi(doc, byId('be-pause-host'), api);
+  // A site no adapter of which is installed (a content script's): no Details.
+  await p.show({ id: 7, windowId: 3 });
+  assert.equal(byId('be-site-details').hidden, true);
+  assert.deepEqual(byId('be-site-details').children, []);
+  // Two adapters of the site: a link each, named for it.
+  api.state = { ...api.state, site: { ...SITE, adapters: [{ id: 'ilconto.bank', name: 'Example Bank' }, { id: 'local.my bank', name: 'My bank' }] } };
+  await p.show({ id: 7, windowId: 3 });
+  const links = byId('be-site-details').children;
+  assert.equal(byId('be-site-details').hidden, false);
+  assert.deepEqual(links.map((a) => [a.textContent, a.className, a.getAttribute('href')]), [
+    ['Details of Example Bank', 'be-link be-site-adapter', 'chrome-extension://ext/runner/adapter-details.html?id=ilconto.bank'],
+    ['Details of My bank', 'be-link be-site-adapter', 'chrome-extension://ext/runner/adapter-details.html?id=local.my%20bank'],
+  ]);
+  // A click opens it in a tab, not in the popup or the panel.
+  let prevented = 0;
+  await Promise.all(links[1].listeners.click.map((fn) => fn({ preventDefault: () => { prevented += 1; } })));
+  assert.equal(prevented, 1);
+  assert.deepEqual(api.sent.at(-1), ['tab', { url: 'chrome-extension://ext/runner/adapter-details.html?id=local.my%20bank' }]);
+  await byId('be-open-adapters').click();
+  assert.deepEqual(api.sent.at(-1), ['tab', { url: 'chrome-extension://ext/runner/adapters.html' }]);
+  assert.equal(ui.ADAPTERS, 'runner/adapters.html');
+  assert.equal(ui.detailsPage('a b'), 'runner/adapter-details.html?id=a%20b');
+  // A page on no site: none again.
+  await p.show({ id: 8, windowId: 3 });
+  assert.equal(byId('be-site-details').hidden, true);
 });
 
 test('pause on this site for a while, say so, resume; everywhere; a site it doesn\'t run on', async () => {

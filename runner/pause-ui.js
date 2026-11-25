@@ -10,6 +10,12 @@
 // this asks it and shows its answer. Every copy of it shows the change made
 // from another at once: it listens for the pause's and the notice's storage
 // changes. The side panel's copy follows the window's active tab.
+//
+// Where an adapter's details are (the user's request of 2026-11-25: Firefox
+// had them only behind the panel's icon): after the site's controls (so
+// Resume stays first for the keyboard), "Details of <adapter>" for each
+// adapter of the tab's site, and after the notice "Adapters and their
+// details", the adapters page; each opens in a tab of its own.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -78,10 +84,15 @@
     return `${b.host}: ${b.method || 'a request'} at ${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())}`;
   }
 
+  /** The adapters page, and adapter `id`'s Details page (runner/adapter-details.html). */
+  const ADAPTERS = 'runner/adapters.html';
+  const detailsPage = (id) => `runner/adapter-details.html?id=${encodeURIComponent(id)}`;
+
   /**
    * The controls' elements, made in `host`: the same in the popup and the
    * panel, in the order the keyboard reaches them (Resume first, then how
-   * long, then what to pause; the notice's Dismiss last).
+   * long, then what to pause, then the site's adapters' Details; the
+   * notice's Dismiss; the adapters page's link last).
    */
   function build(doc, host) {
     const el = (tag, props = {}, ...kids) => {
@@ -98,6 +109,7 @@
     const button = (id, kind, text, hidden = false) => el('button', { class: `be-action-btn ${kind}`, id, type: 'button', text, hidden });
     const els = {
       state: el('p', { id: 'be-pause-state', class: 'be-pause-state', role: 'status' }),
+      details: el('p', { id: 'be-site-details', class: 'be-site-details', hidden: true }),
       resume: button('be-resume', 'primary', 'Resume', true),
       until: el('select', { id: 'be-until', class: 'be-until' }, ...DURATIONS.map(([value, text]) => el('option', { value, text }))),
       site: button('be-pause-site', 'secondary', '', true),
@@ -114,8 +126,10 @@
       els.noticeText, els.hosts, els.seen);
     host.appendChild(el('section', { class: 'be-panel be-pause', id: 'be-pause', 'aria-labelledby': 'be-pause-title' },
       el('h3', { class: 'be-section-title' }, el('span', { id: 'be-pause-title', text: 'On this site' })),
-      els.state, els.resume, els.choose, els.status));
+      els.state, els.resume, els.choose, els.status, els.details));
     host.appendChild(els.notice);
+    els.adapters = el('a', { id: 'be-open-adapters', class: 'be-adapters-link', text: 'Adapters and their details' });
+    host.appendChild(el('p', { class: 'be-adapters-row' }, els.adapters));
     return els;
   }
 
@@ -126,6 +140,17 @@
    */
   function createPauseUi(doc, host, api, { follow = false } = {}) {
     const els = build(doc, host);
+    /** A link to the extension's page `file`, opened in a tab of its own. */
+    const link = (node, file) => {
+      const url = api.runtime.getURL(file);
+      node.setAttribute('href', url);
+      node.addEventListener('click', (event) => {
+        if (event) event.preventDefault();
+        return api.tabs.create({ url });
+      });
+      return node;
+    };
+    link(els.adapters, ADAPTERS);
     const failure = (code, message) => Object.assign(new Error(message), { code });
     /** The background's answer: asked again once if none came (Chrome's worker starting again). */
     const ask = async (message) => {
@@ -160,6 +185,12 @@
       const was = doc.activeElement;
       const d = describe(shown);
       els.state.textContent = d.text;
+      // The site's adapters, each a link to its Details page.
+      const adapters = (shown.site && shown.site.adapters) || [];
+      els.details.replaceChildren(...adapters.map((a) => link(Object.assign(doc.createElement('a'), {
+        className: 'be-link be-site-adapter', textContent: `Details of ${a.name}`,
+      }), detailsPage(a.id))));
+      els.details.hidden = adapters.length === 0;
       els.site.hidden = d.site === false;
       els.site.textContent = d.site || '';
       els.all.hidden = !d.all;
@@ -291,5 +322,5 @@
     return { ui, ready: ui.start().catch((error) => ui.said(sentence(error), 'state')) };
   }
 
-  return { KEYS, DURATIONS, SAID, FAILED, UNFINISHED, sentence, untilText, describe, blockedLine, build, createPauseUi, mount };
+  return { KEYS, DURATIONS, SAID, FAILED, UNFINISHED, ADAPTERS, sentence, untilText, describe, blockedLine, detailsPage, build, createPauseUi, mount };
 });

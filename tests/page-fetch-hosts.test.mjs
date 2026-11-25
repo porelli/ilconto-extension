@@ -69,7 +69,7 @@ test('every page the content scripts run on (content/scripts.json) is declared b
 });
 
 test('no manifest runs content scripts of its own: the background registers them, so a paused site gets none', () => {
-  for (const file of ['manifest.json', 'manifest-chrome.json']) assert.equal(JSON.parse(read(file)).content_scripts, undefined, file);
+  for (const file of ['manifests/firefox.json', 'manifests/chrome.json']) assert.equal(JSON.parse(read(file)).content_scripts, undefined, file);
 });
 
 test('a page may fetch itself and its adapter APIs, nothing else', () => {

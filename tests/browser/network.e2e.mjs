@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The Network section under the export logs in both browsers (ADR-1002,
-// decision 16; the user's request of 2026-11-25): on the export page, one
+// decision 17; the user's request of 2026-11-25): on the export page, one
 // source's run live with its three groups (the synthetic bank contacted, two
 // declared hosts not, a tracker, a host the extension may not reach and a
 // write blocked), a "Details of" link, and "Who owns it?": the consent said

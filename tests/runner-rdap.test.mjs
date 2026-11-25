@@ -1,4 +1,4 @@
-// Who registered a domain (runner/rdap.js, ADR-1002 decision 16): the
+// Who registered a domain (runner/rdap.js, ADR-1002 decision 17): the
 // domains asked for, IANA's bootstrap and the server it names, the lookup's
 // own allowlist, RDAP answers read (a registrant published, redacted or
 // absent), the limits, the consent asked once, and the answers kept a day.

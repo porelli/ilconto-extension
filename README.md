@@ -1,5 +1,7 @@
 # Il Conto
 
+Load dist/chrome or dist/firefox, never this folder; build with npm ci && scripts/build.sh.
+
 **Il Conto browser extension: export your banks, investments and receipts to Il Conto.**
 
 The extension reads your accounts, transactions, holdings, equity grants and store receipts
@@ -22,6 +24,26 @@ scripts/build.sh          # dist/firefox and dist/chrome
 
 - Firefox: `about:debugging` › This Firefox › Load Temporary Add-on › `dist/firefox/manifest.json`.
 - Chrome: `chrome://extensions` › Developer mode › Load unpacked › `dist/chrome`.
+
+The manifests are `manifests/firefox.json` and `manifests/chrome.json`: the repository's root
+has none, so a browser refuses to load it ("manifest missing") rather than run unbuilt code.
+Each build is stamped: the popup, the side panel and an adapter's Details page end with
+"Build <version> · <commit> · <date>" (the commit with "-dirty" when built from uncommitted
+changes), from the build's `build-info.json`; Chrome's extensions page shows it as the
+version name too. Rebuild and reload the extension after a change: the line says which code
+runs.
+
+## Using it
+
+- **The toolbar button** opens the popup: what the extension does on the current tab's site,
+  the pause, the last run's domains, "Open the panel" and "Export all".
+- **An adapter's details** (the domains it may reach, what it may send and do, its code): in
+  the popup and the side panel, "Details of <adapter>" under "On this site" when the tab's
+  site has an adapter, and "Adapters and their details" below it, which opens the adapters
+  page; there each adapter has a "Details" button. After a run, the adapter's name in its
+  domains opens its Details too. In the side panel the ⚙ also opens the adapters page.
+- **The side panel** (Chrome) or **sidebar** (Firefox): the banks and stores, and exporting
+  from the one on the tab; ⇪ opens Export all, ☰ the catalogue.
 
 ## Tests
 
@@ -56,8 +78,8 @@ which run as user scripts once you allow them (Chrome asks once; the page shows 
 works in a tab of its own, closed when it ends, and its notice lists what the guard blocked;
 the toolbar popup, the panel and the adapters page show its domains, live while it runs:
 contacted, not contacted and blocked, and what each is (ADR-1002, decision 14).
-Each adapter has a Details page (its "Details" link on the adapters page, or its name in a
-run's domains): who made it and where it came from, the SHA-256 of its installed adapter.js
+Each adapter has a Details page (its "Details" button on the adapters page, "Details of
+<adapter>" in the popup and the side panel on its site, or its name in a run's domains): who made it and where it came from, the SHA-256 of its installed adapter.js
 and adapter.json to compare with the catalogue's signed entry or the repository's files, the
 domains it may reach and why, what it may send, what each of its capabilities lets it do,
 what it produces, its code (read-only, with a Copy button) and its last run (decision 15).

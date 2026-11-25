@@ -82,7 +82,7 @@ for (const name of BROWSERS) {
         assert.equal(blocked['tracker.example'].reads, 2, 'counted per request, the extension seeing its method');
         assert.equal(blocked['unlisted.test'].unknown >= 1, true, "a host the extension may not reach: from the page's timing, method not seen");
         assert.equal(blocked['bank.example'].writes, 1, 'the blocked write');
-        // Firefox adds what each contacted host's certificate is issued to (decision 16).
+        // Firefox adds what each contacted host's certificate is issued to (decision 17).
         for (const e of run.contacted) assert.deepEqual(Object.keys(e).sort(), ['first', 'host', 'last', 'reads', 'writes', ...(name === 'firefox' ? ['certificate'] : [])].sort());
         if (name === 'firefox') assert.equal(contacted['bank.example'].certificate, 'Il Conto Test Sites');
         for (const e of run.blocked) assert.deepEqual(Object.keys(e).sort(), ['first', 'host', 'last', 'reads', 'unknown', 'writes']);

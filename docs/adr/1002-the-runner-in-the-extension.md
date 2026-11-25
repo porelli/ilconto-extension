@@ -1,7 +1,7 @@
 # ADR-1002: The adapter runner in the extension
 
 - Status: Proposed
-- Date: 2026-11-24 (decisions 14 to 16: 2026-11-25)
+- Date: 2026-11-24 (decisions 14 to 17: 2026-11-25)
 - Builds on Il Conto's ADR-0987 (the adapter package, manifest and runtime), ADR-0988 (recipes on the runtime through jco) and ADR-0989 (the remote browser's runner); stream X-2 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md`, calls 13, 17 and 18, design Decisions 1, 2 and 5, the user's two additions to X-2 of 2026-11-24 and their request of 2026-11-25 (below)
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 
@@ -55,7 +55,7 @@ Later that day, on the export logs: "under the log section when we run the expor
 show the list of domains contacted and what's being blocked and authorized, plus the lookup to
 verify what that domain is for / who owns it"; then "I meant, under the log section we could add
 a new section 'network' or something similar", and "this is in the page of the export, where we
-already selected the adapter" (decision 16).
+already selected the adapter" (decision 17).
 
 ## Decision
 
@@ -293,13 +293,19 @@ already selected the adapter" (decision 16).
    one with a compatible licence goes in with its licence file, its version and a refresh
    script; none is used now. Here (the popup, the adapters page) nothing is looked up outside
    the browser and no row links anywhere; the export page's and the side panel's Network
-   section (16) adds a lookup the person asks for.
+   section (17) adds a lookup the person asks for.
 
 15. **An adapter's Details page** (`runner/adapter-details.html?id=<id>`, `adapter-details.js`;
    the user's request of 2026-11-25), for every adapter the adapters page lists (bundled, a
    code adapter or a recipe from the catalogue, local), opened from the adapters page (a
-   "Details" link per adapter, named for it) and from a run's domains (14: the adapter's name
-   in the summary line, which opens the page in a tab of its own). It says, as installed:
+   "Details" link per adapter, named for it, styled as a button so it is seen), from a run's
+   domains (14: the adapter's name in the summary line, which opens the page in a tab of its
+   own), and from the popup and the side panel (the user's report of 2026-11-25: in Firefox
+   they found it only behind the panel's ⚙): the pause's controls (13) show "Details of
+   <adapter>" after the site's controls (Resume stays first for the keyboard) for each
+   adapter of the tab's site (the background's
+   `pause-state` gives the site's adapters), and "Adapters and their details", a text link to
+   the adapters page; each opens in a tab of its own. It says, as installed:
    **who** (name, id, version, maintainer, licence, countries, institutions with their
    domains, where it came from: shipped, a catalogue repository by name and address, reviewed
    by whom or unreviewed, or local and unreviewed) and **SHA-256s**, made in the page with Web
@@ -326,8 +332,24 @@ already selected the adapter" (decision 16).
    there is none). A heading per section; plain English; nothing loads from the network and
    nothing is looked up: the background answers `adapter-details` from the extension's own
    files and storage.
+16. **Only a build loads, and it says which code it is** (the user's report of 2026-11-25: a
+   browser had loaded the repository's root and ran unbuilt code). The manifests are
+   `manifests/firefox.json` and `manifests/chrome.json`; the root has none, so Chrome's Load
+   unpacked and Firefox's Load Temporary Add-on refuse it ("manifest missing"), and only
+   `dist/chrome` and `dist/firefox` load. `scripts/build.sh` stamps each build
+   (`scripts/build-info.mjs`): the package's version, the git commit (short hash, `-dirty`
+   when a tracked file differs from it, `unknown` in a copy without git) and the build's date
+   to the minute in UTC (`SOURCE_DATE_EPOCH` if set), one stamp for both builds, in
+   `build-info.json` and as Chrome's `version_name` (chrome://extensions shows it). Firefox's
+   manifest doesn't get it: Firefox (153) knows no `version_name` and warns of it as an
+   unexpected property. The popup, the side panel and the Details page end with "Build
+   <version> · <commit> · <date>" in small text (`runner/build-info.js`), read from the
+   build's own `build-info.json`; without one it says to build with `scripts/build.sh` and
+   load a build. The browser tests check each page's line against the build's file in both
+   browsers, and that a fresh profile refuses the root (Chromium's DevTools
+   `Extensions.loadUnpacked`, Firefox's BiDi `webExtension.install`).
 
-16. **Network, under the export logs** (`createNetworkUi` in `runner/activity-ui.js`,
+17. **Network, under the export logs** (`createNetworkUi` in `runner/activity-ui.js`,
    `runner/rdap.js`; the user's request of 2026-11-25, above). **Where**: a section titled
    "Network" right under the log, on the export page (under "Export all"'s results) and in the
    side panel (under its Log, in its Export view; the side panel's copy of 14 at its top goes,
@@ -398,7 +420,11 @@ already selected the adapter" (decision 16).
   undeclared host would pass it; DNR blocks without host permissions.
 - **Syntax highlighting of an adapter's code (15)**: no highlighting library is a dependency,
   and plain text with line numbers shows the code as it is.
-- **WHOIS for who owns a domain (16)**: port 43, which an extension can't open; its web
+- **Keeping the manifests at the root and making the root fail some other way (16)**: a
+  loadable root runs whatever is there, half-built; no manifest is the browsers' own refusal.
+  A stamp in the manifest only (16) would be Chrome's alone, and a page can't show it in
+  Firefox.
+- **WHOIS for who owns a domain (17)**: port 43, which an extension can't open; its web
   gateways are third parties, each its own format. **A lookup service (rdap.org's redirector,
   a registrar's API)**: a third party learns each domain asked; IANA's bootstrap names the
   registry itself. **Looking every domain up as the run goes**: sends the run's list out of the
@@ -423,7 +449,7 @@ already selected the adapter" (decision 16).
   no preconnect leave during a run, and the settings come back. The same for a local
   adapter's page code (`tests/browser/community.e2e.mjs`), and its own code has no network in
   its world.
-- The Network section (16) is tested in both browsers (`tests/browser/network.e2e.mjs`), with a
+- The Network section (17) is tested in both browsers (`tests/browser/network.e2e.mjs`), with a
   synthetic bootstrap and registry: on the export page one source's run live with its three
   groups and its "Details of" link, a lookup refused while the run goes on, the consent said once
   with the focus on its "Ask", only the bootstrap read before it, then a blocked domain's
@@ -494,7 +520,7 @@ already selected the adapter" (decision 16).
   or frame's request to such a host isn't listed).
 - **The existing content scripts start a little later at a browser's start** in Firefox, where
   they are registered when its background starts.
-- **Who owns a domain (16)** finds the registrable domain without a public suffix list: a
+- **Who owns a domain (17)** finds the registrable domain without a public suffix list: a
   registry that answers for a public suffix itself (not 404) would be named for it. A thin
   registry (`.com`, `.net`) publishes no registrant; the registrar's own RDAP server, which its
   answer links, isn't asked (the allowlist holds the bootstrap's servers only). Firefox's

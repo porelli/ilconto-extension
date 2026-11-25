@@ -51,13 +51,15 @@
   /**
    * The site a page on `host` belongs to, among `groups` ({label, domains}:
    * the adapters' institutions and hosts, the existing content scripts'):
-   * every group naming the host, its domains together. Null for a site the
-   * extension doesn't support.
+   * every group naming the host, its domains together, and the adapters
+   * among them (a group's `adapter`, {id, name}: their Details links). Null
+   * for a site the extension doesn't support.
    */
   function siteFor(host, groups) {
     const found = groups.filter((g) => g.domains.some((d) => matches(d, host)));
     if (found.length === 0) return null;
-    return { label: found[0].label, domains: [...new Set(found.flatMap((g) => g.domains))].sort() };
+    const adapters = [...new Map(found.filter((g) => g.adapter).map((g) => [g.adapter.id, g.adapter])).values()];
+    return { label: found[0].label, domains: [...new Set(found.flatMap((g) => g.domains))].sort(), adapters };
   }
 
   /**

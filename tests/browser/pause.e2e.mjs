@@ -394,11 +394,15 @@ for (const name of BROWSERS) {
           })()`);
           assert.deepEqual(labels, { section: 'On this site', select: ['For how long'], status: 'status', buttons: ['Pause on Example Bank', 'Pause everywhere'], notice: 'The last run' });
         }
+        // Then the site's adapters' Details (links without ids: '' here) and the adapters page.
+        const sites = await world.browser.evaluate(popup, "document.querySelectorAll('#be-site-details a').length");
+        assert.ok(sites >= 1, 'Example Bank has an adapter');
+        const details = [...Array(sites)].map(() => '');
         // A run's domains, once there was one, come before the buttons: the adapter's name links to its Details.
         const ran = await world.browser.evaluate(popup, "Boolean(document.getElementById('be-activity-adapter'))");
         const domains = ran ? ['be-activity-adapter'] : [];
-        assert.deepEqual(await order(popup, 'be-until', 5 + domains.length), ['be-until', 'be-pause-site', 'be-pause-all', ...domains, 'be-open-panel', 'be-open-export']);
-        assert.deepEqual(await order(panel, 'be-until', 3), ['be-until', 'be-pause-site', 'be-pause-all']);
+        assert.deepEqual(await order(popup, 'be-until', 6 + sites + domains.length), ['be-until', 'be-pause-site', 'be-pause-all', ...details, 'be-open-adapters', ...domains, 'be-open-panel', 'be-open-export']);
+        assert.deepEqual(await order(panel, 'be-until', 4 + sites), ['be-until', 'be-pause-site', 'be-pause-all', ...details, 'be-open-adapters']);
         // Paused by keyboard: the keyboard goes to Resume, first in the order; Enter resumes.
         for (const [tab, other, which] of [[popup, panel, 'popup'], [panel, popup, 'panel']]) {
           await world.browser.front(tab);

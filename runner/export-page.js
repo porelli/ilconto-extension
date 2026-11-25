@@ -10,7 +10,7 @@
 // this page (the background has no downloads of its own), each asked for in
 // parts. While an export is followed, only a source whose line changed is
 // drawn again, so a button the person is on keeps its focus. Under the log,
-// the Network section (runner/activity-ui.js, ADR-1002 decision 16): the
+// the Network section (runner/activity-ui.js, ADR-1002 decision 17): the
 // domains of the export's runs, live, one part per adapter when several ran.
 (function (root, factory) {
   const api = factory();

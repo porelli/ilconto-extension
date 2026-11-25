@@ -661,7 +661,7 @@
   globalThis.IlContoPanelPause = IlContoPauseUi.mount(globalThis, { follow: true }).ui;
   // Network, under the log: the domains of the run of the active tab's
   // site's adapter, live while it goes on, else its last one (ADR-1002,
-  // decision 16), following the window's active tab (never the panel's own,
+  // decision 17), following the window's active tab (never the panel's own,
   // when it is opened in a tab).
   const ext = globalThis.browser || chrome;
   const network = IlContoActivityUi.createNetworkUi(document, document.getElementById('be-network-host'), ext, {
