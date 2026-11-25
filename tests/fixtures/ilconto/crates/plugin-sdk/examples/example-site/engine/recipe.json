@@ -6,7 +6,7 @@
     "list": {
       "steps": [
         {
-          "request": { "navigate": { "url": "https://bank.example/accounts" } },
+          "request": { "navigate": { "url": "https://bank.example/engine/accounts" } },
           "expect": {
             "exists": ["table#accounts"],
             "headers": { "cells": "table#accounts thead th", "names": ["Account", "Type", "Balance", "Currency"] }
@@ -34,7 +34,7 @@
     "chequing": {
       "steps": [
         {
-          "request": { "navigate": { "url": "https://bank.example/accounts/{account}/activity" } },
+          "request": { "navigate": { "url": "https://bank.example/engine/accounts/{account}/activity" } },
           "expect": {
             "exists": ["table.activity"],
             "headers": { "cells": "table.activity thead th", "names": ["Date", "Description", "Withdrawals", "Deposits", "Balance"] },
@@ -57,7 +57,7 @@
           "request": {
             "fetch": {
               "method": "GET",
-              "url": "https://api.bank.example/v1/cards/{account}/transactions?cursor={cursor}",
+              "url": "https://bank.example/engine/api/cards/{account}/transactions?cursor={cursor}",
               "headers": [{ "name": "Accept", "value": "application/json" }]
             }
           },
@@ -85,7 +85,7 @@
           "request": {
             "fetch": {
               "method": "POST",
-              "url": "https://api.bank.example/graphql",
+              "url": "https://bank.example/graphql",
               "body": {
                 "graphql": {
                   "query": "query Activity($account: ID!, $from: Date!, $to: Date!) { account(id: $account) { transactions(from: $from, to: $to) { id postedAt memo value direction } } }",
@@ -108,5 +108,5 @@
       }
     }
   },
-  "safe_actions": [{ "method": "POST", "url": "https://api.bank.example/graphql", "graphql": true }]
+  "safe_actions": [{ "method": "POST", "url": "https://bank.example/graphql", "graphql": true }]
 }

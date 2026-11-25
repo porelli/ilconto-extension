@@ -1,0 +1,50 @@
+{
+  "not_found": "not-found.html",
+  "routes": [
+    {
+      "method": "GET",
+      "url": "https://bank.example/engine/accounts",
+      "file": "accounts.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/engine/accounts/CHQ-31415/activity",
+      "file": "chequing-1.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/engine/accounts/CHQ-31415/activity?page=2",
+      "file": "chequing-2.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/engine/accounts/CHQ-31415/activity?page=3",
+      "file": "chequing-3.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/engine/api/cards/VISA-27182/transactions?cursor=",
+      "file": "card-1.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/engine/api/cards/VISA-27182/transactions?cursor=c2",
+      "file": "card-2.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/engine/single/activity?page=1&since=01%2F01%2F2026",
+      "file": "single-1.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/engine/single/activity?page=2&since=01%2F01%2F2026",
+      "file": "single-2.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://bank.example/engine/single/activity?page=3&since=01%2F01%2F2026",
+      "file": "single-3.html"
+    }
+  ]
+}

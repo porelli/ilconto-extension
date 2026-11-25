@@ -1,5 +1,5 @@
 {
-  "about": "The recipes both runners run (ADR-0988): Il Conto's Rust recipe runner through the plugin host (tests/conformance.rs) and the same component transpiled with jco on an adapter's ctx (adapters/recipes/test/conformance.test.ts). Each folder's run and every page of its changed/ folder must end the same in both: the same accounts, rows and balances in the same order, the same import records (as Il Conto's remote browser makes them, under the recipe adapter's id and its bank's name), or site_changed at the same step and check, signed_out, or failed. <name>.json holds what they end with; ILCONTO_BLESS=1 cargo test -p ilconto-site-recipe-check --test conformance rewrites it from the Rust runner. <name>.manifest.json is the recipe adapter's manifest: the JavaScript test writes it (ILCONTO_BLESS=1) and the Rust test parses it as Il Conto does, read-only rules included. safe-actions.json holds safe actions both refuse or accept alike. Paths are from the repository's root. test-bank serves crates/site-recipe/tests/pages (the engine's own tests' Example Bank) by a site.json, its GraphQL windows cut from savings.json; test-bank-signed-out is it with the card API wanting a token (401), test-bank-gone without the card API's second page (404). edges-json and edges-next are crates/site-recipe/tests/edges.rs's JSON-cursor and next-link recipes on small pages; broker-without-ids is the template broker's recipe without the bank's ids, on its pages with two rows added that only their securities, or how their numbers are written, tell apart.",
+  "about": "The recipes both runners run (ADR-0988): Il Conto's Rust recipe runner through the plugin host (tests/conformance.rs) and the same component transpiled with jco on an adapter's ctx (adapters/recipes/test/conformance.test.ts). Each folder's run and every page of its changed/ folder must end the same in both: the same accounts, rows and balances in the same order, the same import records (as Il Conto's remote browser makes them, under the recipe adapter's id and its bank's name), or site_changed at the same step and check, signed_out, or failed. <name>.json holds what they end with; ILCONTO_BLESS=1 cargo test -p ilconto-site-recipe-check --test conformance rewrites it from the Rust runner. <name>.manifest.json is the recipe adapter's manifest: the JavaScript test writes it (ILCONTO_BLESS=1) and the Rust test parses it as Il Conto does, read-only rules included. safe-actions.json holds safe actions both refuse or accept alike. Paths are from the repository's root. test-bank serves crates/plugin-sdk/examples/example-site/engine/pages (the engine's Example Bank, the shared site's engine section) by a site.json, its GraphQL windows cut from savings.json; test-bank-signed-out is it with the card API wanting a token (401), test-bank-gone without the card API's second page (404). edges-json and edges-next are crates/site-recipe/tests/edges.rs's JSON-cursor and next-link recipes on small pages; broker-without-ids is the template broker's recipe without the bank's ids, on its pages with two rows added that only their securities, or how their numbers are written, tell apart.",
   "folders": [
     {
       "name": "template-bank",
@@ -26,7 +26,7 @@
     {
       "name": "test-bank",
       "domain": "bank.example",
-      "recipe": "crates/site-recipe/tests/pages/recipe.json",
+      "recipe": "crates/plugin-sdk/examples/example-site/engine/recipe.json",
       "pages": "crates/site-recipe-check/tests/conformance/test-bank",
       "today": "2026-02-15",
       "since": "2026-01-01"
@@ -34,7 +34,7 @@
     {
       "name": "test-bank-single",
       "domain": "bank.example",
-      "recipe": "crates/site-recipe/tests/pages/single-recipe.json",
+      "recipe": "crates/plugin-sdk/examples/example-site/engine/single-recipe.json",
       "pages": "crates/site-recipe-check/tests/conformance/test-bank",
       "today": "2026-02-15",
       "since": "2026-01-01"
@@ -42,7 +42,7 @@
     {
       "name": "test-bank-signed-out",
       "domain": "bank.example",
-      "recipe": "crates/site-recipe/tests/pages/recipe.json",
+      "recipe": "crates/plugin-sdk/examples/example-site/engine/recipe.json",
       "pages": "crates/site-recipe-check/tests/conformance/test-bank-signed-out",
       "today": "2026-02-15",
       "since": "2026-01-01"
@@ -50,7 +50,7 @@
     {
       "name": "test-bank-gone",
       "domain": "bank.example",
-      "recipe": "crates/site-recipe/tests/pages/recipe.json",
+      "recipe": "crates/plugin-sdk/examples/example-site/engine/recipe.json",
       "pages": "crates/site-recipe-check/tests/conformance/test-bank-gone",
       "today": "2026-02-15",
       "since": "2026-01-01"

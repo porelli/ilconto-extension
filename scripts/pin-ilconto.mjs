@@ -37,7 +37,7 @@ export const FIXTURES = [
   'crates/plugin-sdk/examples/example-site/broker/recipe.json',
   'crates/plugin-sdk/examples/example-site/store/pages',
   'crates/site-recipe-check/tests/conformance',
-  'crates/site-recipe/tests/pages',
+  'crates/plugin-sdk/examples/example-site/engine',
   'docs/site-recipes/template/bank.example',
   'docs/site-recipes/template/broker.example',
 ];

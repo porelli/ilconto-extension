@@ -6,7 +6,7 @@
     "chequing": {
       "steps": [
         {
-          "request": { "navigate": { "url": "https://bank.example/single/activity?page={page}&since={since:%d/%m/%Y}" } },
+          "request": { "navigate": { "url": "https://bank.example/engine/single/activity?page={page}&since={since:%d/%m/%Y}" } },
           "expect": { "headers": { "cells": "table.releve th", "names": ["Date", "", "Montant"] } },
           "paging": { "by": { "number": { "start": 1, "step": 1 } }, "max_pages": 5 }
         }
