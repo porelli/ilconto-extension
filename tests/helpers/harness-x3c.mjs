@@ -44,7 +44,8 @@ export function adapter(name) {
  * Runs `name` on its fixtures. `site` replaces its pages, `respond(method,
  * url, body, headers)` answers before them (null: the pages answer),
  * `sentHeaders` replaces the headers the page sent, `since` and `now`
- * (milliseconds) the harness's. Answers the report: `{result, outputs,
+ * (milliseconds) the harness's, `html` the page's own HTML (page code reads
+ * the start page's by default). Answers the report: `{result, outputs,
  * logs, progress, requests}`.
  */
 export async function run(name, options = {}) {
@@ -69,8 +70,13 @@ export async function run(name, options = {}) {
           || site.respond(request.method, url, body, request.headers.authorization);
         return { status: answer.status, url: url.href, headers: { 'content-type': answer.type }, body: new Uint8Array(answer.body) };
       },
-      async captured(header, hosts) {
-        const found = sent.filter((h) => h.name === header && hosts.includes(h.host));
+      // A header the page sent to `path` (its request's path, `/` when
+      // harness.json names none), kept where a runner keeps it: under the
+      // longest declared capture path, apart per path (ADR-1009).
+      async captured(header, hosts, path) {
+        const paths = (a.manifest.capabilities && a.manifest.capabilities.capture_header && a.manifest.capabilities.capture_header.paths) || [];
+        const found = sent.filter((h) => h.name === header && hosts.includes(h.host)
+          && runtime.capturePlace(paths, h.path || '/') === (path === undefined ? '' : path));
         return found.length === 0 ? null : found[found.length - 1].value;
       },
       async download() {
@@ -78,8 +84,17 @@ export async function run(name, options = {}) {
       },
     },
     page: {
-      async run() {
-        throw new Error('the harness has no page');
+      // Page code (page_script) in a page of its own: the start page's
+      // document, its HTML as the site serves it. The function runs as a
+      // script placed where it is in adapter.js, so coverage counts its lines.
+      async run(fnSource, args) {
+        const html = options.html !== undefined ? options.html
+          : site.respond('GET', new URL(a.setup.page.url), undefined).body.toString('utf8');
+        const context = vm.createContext({ document: { documentElement: { outerHTML: html } } });
+        const [code, placed] = pageScript(fnSource, fs.readFileSync(a.file, 'utf8'), a.file);
+        const fn = vm.runInContext(code, context, placed);
+        const value = await fn(...args);
+        return JSON.parse(JSON.stringify(value === undefined ? null : value));
       },
     },
     storage: {
@@ -112,6 +127,22 @@ export async function run(name, options = {}) {
   });
   const result = await runtime.runAdapter(manifest, loaded, host, since === undefined || since === null ? {} : { since });
   return JSON.parse(JSON.stringify({ result, outputs, logs, progress, requests }));
+}
+
+/**
+ * A page function's source as a script of adapter.js: the rest of the file
+ * blanked and the function assigned where it is, so its lines are adapter.js's.
+ */
+function pageScript(source, adapterSource, file) {
+  const fn = source.slice(1, -1);
+  const at = adapterSource.indexOf(fn);
+  if (at < 0) return [source, {}];
+  const blank = adapterSource.replace(/[^\n]/g, ' ');
+  const lead = 'globalThis.__ilcontoPageFunction = ';
+  const text = (blank.slice(0, at) + fn + blank.slice(at + fn.length)).split('');
+  const start = at - lead.length;
+  for (let i = 0; i < lead.length; i += 1) text[start + i] = lead[i];
+  return [`${text.join('')};globalThis.__ilcontoPageFunction`, { filename: file }];
 }
 
 /** A copy of `name`'s pages with `file` answering `replace(json)` instead. */

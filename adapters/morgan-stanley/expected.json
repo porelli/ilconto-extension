@@ -1,0 +1,193 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "accounts": 1,
+      "investments": 3,
+      "transactions": 1,
+      "balances": 1,
+      "grants": 3
+    }
+  },
+  "outputs": {
+    "accounts": [
+      {
+        "account_id": "70004417",
+        "institution_name": "Morgan Stanley at Work",
+        "source": "morganstanley",
+        "name": "Morgan Stanley at Work Synthetic Widgets Ltd …8821",
+        "currency": "USD",
+        "kind": "investment"
+      }
+    ],
+    "investments": [
+      {
+        "canonical_id": "ms_70004417_REL-SYN-0915",
+        "date": "2026-09-15",
+        "account_id": "70004417",
+        "activity_type": "transfer_in",
+        "amount": "8060.00",
+        "currency": "USD",
+        "status": "posted",
+        "description": "RSU vest, grant G-SYN-1001",
+        "institution_name": "Morgan Stanley at Work",
+        "source": "morganstanley",
+        "registered_type": "none",
+        "investment": {
+          "kind": "transfer_in",
+          "security": {
+            "symbol": "SYNW",
+            "name": "Synthetic Widgets Ltd"
+          },
+          "quantity": "40.0000",
+          "price": "201.5000",
+          "tranche": "G-SYN-1001_2026-09-15"
+        }
+      },
+      {
+        "canonical_id": "ms_70004417_REL-SYN-0915_sell",
+        "date": "2026-09-15",
+        "account_id": "70004417",
+        "activity_type": "sell",
+        "amount": "3626.88",
+        "currency": "USD",
+        "status": "posted",
+        "description": "sold at vest to cover tax",
+        "institution_name": "Morgan Stanley at Work",
+        "source": "morganstanley",
+        "registered_type": "none",
+        "investment": {
+          "kind": "sell",
+          "security": {
+            "symbol": "SYNW",
+            "name": "Synthetic Widgets Ltd"
+          },
+          "quantity": "18.0000",
+          "price": "201.5000",
+          "fee": "0.12"
+        }
+      },
+      {
+        "canonical_id": "ms_70004417_REL-SYN-1015",
+        "date": "2026-10-15",
+        "account_id": "70004417",
+        "activity_type": "transfer_in",
+        "amount": "2562.50",
+        "currency": "USD",
+        "status": "posted",
+        "description": "RSU vest, grant G-SYN-1002",
+        "institution_name": "Morgan Stanley at Work",
+        "source": "morganstanley",
+        "registered_type": "none",
+        "investment": {
+          "kind": "transfer_in",
+          "security": {
+            "symbol": "SYNW",
+            "name": "Synthetic Widgets Ltd"
+          },
+          "quantity": "12.5000",
+          "price": "205.0000",
+          "tranche": "G-SYN-1002_2026-10-15"
+        }
+      }
+    ],
+    "transactions": [
+      {
+        "canonical_id": "ms_70004417_REL-SYN-0915_tax",
+        "date": "2026-09-15",
+        "account_id": "70004417",
+        "activity_type": "cash_withdrawal",
+        "amount": "-3626.88",
+        "currency": "USD",
+        "status": "posted",
+        "description": "tax withheld at vest",
+        "institution_name": "Morgan Stanley at Work",
+        "source": "morganstanley",
+        "registered_type": "none"
+      }
+    ],
+    "balances": [
+      {
+        "institution_name": "Morgan Stanley at Work",
+        "account_id": "70004417",
+        "source": "morganstanley",
+        "date": "2026-11-20",
+        "amount": "0.00",
+        "currency": "USD",
+        "registered_type": "none",
+        "positions": [
+          {
+            "security": {
+              "symbol": "SYNW",
+              "name": "Synthetic Widgets Ltd"
+            },
+            "quantity": "56.5000",
+            "price": "210.4000",
+            "value": "11887.60"
+          }
+        ]
+      }
+    ],
+    "grants": [
+      {
+        "grant_id": "G-SYN-1001",
+        "tranche_id": "G-SYN-1001_2026-03-15",
+        "account_id": "70004417",
+        "institution_name": "Morgan Stanley at Work",
+        "plan_type": "rsu",
+        "grant_date": "2024-03-15",
+        "security_name": "Synthetic Widgets Ltd",
+        "symbol": "SYNW",
+        "isin": null,
+        "vest_date": "2026-03-15",
+        "units": "40",
+        "status": "released",
+        "vested_units": "40",
+        "strike": null,
+        "currency": "USD",
+        "grant_fmv": "150.1",
+        "memo": null
+      },
+      {
+        "grant_id": "G-SYN-1001",
+        "tranche_id": "G-SYN-1001_2026-09-15",
+        "account_id": "70004417",
+        "institution_name": "Morgan Stanley at Work",
+        "plan_type": "rsu",
+        "grant_date": "2024-03-15",
+        "security_name": "Synthetic Widgets Ltd",
+        "symbol": "SYNW",
+        "isin": null,
+        "vest_date": "2026-09-15",
+        "units": "40",
+        "status": "released",
+        "vested_units": "40",
+        "strike": null,
+        "currency": "USD",
+        "grant_fmv": "150.1",
+        "memo": null
+      },
+      {
+        "grant_id": "G-SYN-1002",
+        "tranche_id": "G-SYN-1002_2026-10-15",
+        "account_id": "70004417",
+        "institution_name": "Morgan Stanley at Work",
+        "plan_type": "rsu",
+        "grant_date": "2025-10-15",
+        "security_name": "Synthetic Widgets Ltd",
+        "symbol": "SYNW",
+        "isin": null,
+        "vest_date": "2026-10-15",
+        "units": "12.5",
+        "status": "released",
+        "vested_units": "12.5",
+        "strike": null,
+        "currency": "USD",
+        "grant_fmv": null,
+        "memo": "expires 2035-10-15"
+      }
+    ]
+  }
+}

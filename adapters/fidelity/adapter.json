@@ -1,0 +1,17 @@
+{
+  "manifest_version": 1,
+  "id": "ilconto.fidelity",
+  "name": "Fidelity NetBenefits",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": { "name": "Il Conto contributors" },
+  "institutions": [{ "name": "Fidelity", "domain": "fidelity.com" }],
+  "countries": ["US"],
+  "hosts": [{ "host": "netbenefitsww.fidelity.com", "purpose": "Your stock plan: its activity, grants, holdings and cash" }],
+  "outputs": ["accounts", "investments", "transactions", "balances", "grants"],
+  "capabilities": { "page_script": true },
+  "writes": [
+    { "method": "POST", "url": "https://netbenefitsww.fidelity.com/mybenefitsww/spsplanservices/stockplans/relationships/clients/{client}/grant-summary" },
+    { "method": "POST", "url": "https://netbenefitsww.fidelity.com/mybenefitsww/spsplanservices/stockplans/relationships/clients/{client}/plans" }
+  ]
+}

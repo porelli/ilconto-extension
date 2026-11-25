@@ -1,0 +1,28 @@
+{
+  "fmv": "180.25",
+  "symbolDescription": "Synthetic Widgets Ltd",
+  "grants": [
+    {
+      "grantNumber": "G-SYN-1001",
+      "grantDate": "2024-03-15",
+      "marketPriceAtTimeOfGrant": "150.10"
+    }
+  ],
+  "summary": {
+    "summarySold": {
+      "grossProceeds": "3,244.50",
+      "fees": "0.15",
+      "taxes": "3,244.35"
+    },
+    "fillAmounts": [
+      {
+        "fillType": "SOLD",
+        "quantity": "18"
+      },
+      {
+        "fillType": "DEPOSITED",
+        "quantity": "22"
+      }
+    ]
+  }
+}

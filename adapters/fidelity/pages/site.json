@@ -1,0 +1,76 @@
+{
+  "not_found": "not-found.json",
+  "routes": [
+    {
+      "method": "GET",
+      "url": "https://netbenefitsww.fidelity.com/mybenefitsww/stockplans/summary",
+      "file": "summary.html"
+    },
+    {
+      "method": "POST",
+      "url": "https://netbenefitsww.fidelity.com/mybenefitsww/spsplanservices/stockplans/relationships/clients/81000425/grant-summary",
+      "match": {
+        "/includeBalances": true
+      },
+      "file": "grant-summary.json"
+    },
+    {
+      "method": "POST",
+      "url": "https://netbenefitsww.fidelity.com/mybenefitsww/spsplanservices/stockplans/relationships/clients/81000425/plans",
+      "match": {
+        "/userDetails/brokerageAccount/accountNumber": "Z98765432"
+      },
+      "file": "plans.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://netbenefitsww.fidelity.com/mybenefitsww/spsaccounts/api/position",
+      "file": "position.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://netbenefitsww.fidelity.com/mybenefitsww/spshistoryservices/activities/transactions?clientId=81000425&fromDate=2025-01-01&toDate=2025-12-31",
+      "file": "activity-2025.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://netbenefitsww.fidelity.com/mybenefitsww/spshistoryservices/activities/transactions?clientId=81000425&fromDate=2026-01-01&toDate=2026-11-20",
+      "file": "activity-2026.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://netbenefitsww.fidelity.com/mybenefitsww/stockplans/api/txntoken",
+      "file": "txntoken.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://netbenefitsww.fidelity.com/mybenefitsww/stockplans/api/account/Z98765432/transactions/view?fromDate=&toDate=&planId=PLN-SYN-1",
+      "file": "rsu-latest.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://netbenefitsww.fidelity.com/mybenefitsww/stockplans/api/account/Z98765432/transactions/view?fromDate=2025-01-01&toDate=2025-06-30&planId=PLN-SYN-1",
+      "file": "rsu-2025-1.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://netbenefitsww.fidelity.com/mybenefitsww/stockplans/api/account/Z98765432/transactions/view?fromDate=2025-07-01&toDate=2025-12-31&planId=PLN-SYN-1",
+      "file": "rsu-2025-2.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://netbenefitsww.fidelity.com/mybenefitsww/stockplans/api/account/Z98765432/transactions/view?fromDate=2026-01-01&toDate=2026-06-30&planId=PLN-SYN-1",
+      "file": "rsu-2026-1.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://netbenefitsww.fidelity.com/mybenefitsww/stockplans/api/account/Z98765432/transactions/view?fromDate=2026-07-01&toDate=2026-11-19&planId=PLN-SYN-1",
+      "file": "rsu-2026-2.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://netbenefitsww.fidelity.com/mybenefitsww/spsaccounts/api/account-balance",
+      "file": "balance.json"
+    }
+  ]
+}

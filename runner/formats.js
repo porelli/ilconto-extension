@@ -84,6 +84,8 @@
         fee: line.fee,
         withholding: line.withholding,
         memo: r.description,
+        // A vest's tranche (ADR-0983), the file's last column.
+        tranche_id: line.tranche,
       };
     }));
   }

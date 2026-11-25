@@ -1,0 +1,56 @@
+{
+  "not_found": "not-found.json",
+  "routes": [
+    {
+      "method": "GET",
+      "url": "https://atwork.morganstanley.com/home",
+      "file": "home.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://atwork.morganstanley.com/sw-ptpapi/v1/linkedAccount/portfolio",
+      "file": "portfolio.json"
+    },
+    {
+      "method": "POST",
+      "url": "https://atwork.morganstanley.com/graphql",
+      "match": {
+        "/variables/pageIndex": 0
+      },
+      "file": "releases-1.json"
+    },
+    {
+      "method": "POST",
+      "url": "https://atwork.morganstanley.com/graphql",
+      "match": {
+        "/variables/pageIndex": 1
+      },
+      "file": "releases-2.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://atwork.morganstanley.com/sw-ptpapi/v1/bsots/bsot-SYN-1",
+      "file": "bsot-1.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://atwork.morganstanley.com/sw-ptpapi/v1/bsots/bsot-SYN-2",
+      "file": "bsot-2.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://atwork.morganstanley.com/sw-ptpapi/v1/bsots/bsot-SYN-3",
+      "file": "bsot-3.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://atwork.morganstanley.com/rest/participant/v2/portfolio/summary",
+      "file": "summary.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://atwork.morganstanley.com/rest/participant/v2/grants",
+      "file": "grants.json"
+    }
+  ]
+}

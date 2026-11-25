@@ -1,0 +1,14 @@
+{
+  "holder": [],
+  "account_ids": [
+    "70004417"
+  ],
+  "payees": [],
+  "tokens": [
+    "ms.SYNTHETIC-graphql-token-3fa1",
+    "ms.SYNTHETIC-sw-token-77c0",
+    "ms.SYNTHETIC-rest-token-91de",
+    "emp-SYNTHETIC-0042",
+    "rsa-SYNTHETIC-footprint-5b"
+  ]
+}

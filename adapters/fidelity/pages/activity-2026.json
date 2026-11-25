@@ -1,0 +1,165 @@
+{
+  "transactionList": [
+    {
+      "transactionDate": "2026-02-15",
+      "transactionType": "YOU BOUGHT RSU###",
+      "symbol": {
+        "symbol": "SYNW"
+      },
+      "quantity": "20",
+      "netAmount": "0.00"
+    },
+    {
+      "transactionDate": "2026-02-15",
+      "transactionType": "YOU SOLD VSP",
+      "symbol": {
+        "symbol": "SYNW"
+      },
+      "quantity": "-9",
+      "netAmount": "1,552.47",
+      "transactionDetail": {
+        "pricePerShare": "172.50",
+        "fees": "0.03"
+      }
+    },
+    {
+      "transactionDate": "2026-02-15",
+      "transactionType": "JOURNALED CA FEDERAL TAX WITHHELD",
+      "symbol": "",
+      "quantity": "0",
+      "netAmount": "-1,100.00"
+    },
+    {
+      "transactionDate": "2026-02-15",
+      "transactionType": "JOURNALED LOCAL TAX WITHHELD",
+      "symbol": "",
+      "quantity": "0",
+      "netAmount": "-452.47"
+    },
+    {
+      "transactionDate": "2026-05-01",
+      "transactionType": "TRANSFERRED FROM",
+      "symbol": {
+        "symbol": "FDRXX"
+      },
+      "quantity": "-1.07",
+      "netAmount": "0.00"
+    },
+    {
+      "transactionDate": "2026-05-01",
+      "transactionType": "TRANSFERRED TO",
+      "symbol": {
+        "symbol": "FYIXX"
+      },
+      "quantity": "1.07",
+      "netAmount": "0.00"
+    },
+    {
+      "transactionDate": "2026-05-01",
+      "transactionType": "EXCHANGED TO FYIXX",
+      "symbol": {
+        "symbol": "FYIXX"
+      },
+      "quantity": "0",
+      "netAmount": "0.00"
+    },
+    {
+      "transactionDate": "2026-08-15",
+      "transactionType": "YOU BOUGHT RSU###",
+      "symbol": {
+        "symbol": "SYNW"
+      },
+      "quantity": "20",
+      "netAmount": "0.00"
+    },
+    {
+      "transactionDate": "2026-08-15",
+      "transactionType": "YOU SOLD VSP",
+      "symbol": {
+        "symbol": "SYNW"
+      },
+      "quantity": "-9",
+      "netAmount": "1,781.97",
+      "transactionDetail": {
+        "pricePerShare": "198.00",
+        "fees": "0.03"
+      }
+    },
+    {
+      "transactionDate": "2026-08-15",
+      "transactionType": "JOURNALED CA FEDERAL TAX WITHHELD",
+      "symbol": "",
+      "quantity": "0",
+      "netAmount": "-1,250.00"
+    },
+    {
+      "transactionDate": "2026-08-15",
+      "transactionType": "JOURNALED LOCAL TAX WITHHELD",
+      "symbol": "",
+      "quantity": "0",
+      "netAmount": "-531.97"
+    },
+    {
+      "transactionDate": "2026-09-01",
+      "transactionType": "YOU BOUGHT RSU###",
+      "symbol": {
+        "symbol": "SYNW"
+      },
+      "quantity": "10",
+      "netAmount": "0.00"
+    },
+    {
+      "transactionDate": "2026-10-01",
+      "transactionType": "WIRE TRANS TO BANK",
+      "symbol": "",
+      "quantity": "0",
+      "netAmount": "-1,000.00"
+    },
+    {
+      "transactionDate": "2026-10-15",
+      "transactionType": "YOU SOLD",
+      "symbol": {
+        "symbol": "SYNW"
+      },
+      "quantity": "-5",
+      "netAmount": "1,050.00",
+      "transactionDetail": {
+        "pricePerShare": "210.00"
+      }
+    },
+    {
+      "transactionDate": "2026-10-31",
+      "transactionType": "DIVIDEND RECEIVED",
+      "symbol": {
+        "symbol": "FYIXX"
+      },
+      "quantity": "0",
+      "netAmount": "2.10"
+    },
+    {
+      "transactionDate": "2026-10-31",
+      "transactionType": "NON-RESIDENT TAX",
+      "symbol": {
+        "symbol": "FYIXX"
+      },
+      "quantity": "0",
+      "netAmount": "-0.32"
+    },
+    {
+      "transactionDate": "2026-10-31",
+      "transactionType": "REINVESTMENT",
+      "symbol": {
+        "symbol": "FYIXX"
+      },
+      "quantity": "1.78",
+      "netAmount": "-1.78"
+    },
+    {
+      "transactionDate": "2026-11-03",
+      "transactionType": "WIRE TRANS FROM BANK",
+      "symbol": "",
+      "quantity": "0",
+      "netAmount": "500.00"
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "transactionList": [
+    {
+      "transactionDate": "2025-09-30",
+      "transactionType": "DIVIDEND RECEIVED",
+      "symbol": {
+        "symbol": "FDRXX"
+      },
+      "quantity": "0",
+      "netAmount": "1.20"
+    },
+    {
+      "transactionDate": "2025-08-15",
+      "transactionType": "YOU BOUGHT RSU###",
+      "symbol": {
+        "symbol": "SYNW"
+      },
+      "quantity": "20",
+      "netAmount": "0.00"
+    },
+    {
+      "transactionDate": "2025-08-15",
+      "transactionType": "YOU SOLD VSP",
+      "symbol": {
+        "symbol": "SYNW"
+      },
+      "quantity": "-9",
+      "netAmount": "1,439.97",
+      "transactionDetail": {
+        "pricePerShare": "160.00",
+        "fees": "0.03"
+      }
+    },
+    {
+      "transactionDate": "2025-08-15",
+      "transactionType": "JOURNALED CA FEDERAL TAX WITHHELD",
+      "symbol": "",
+      "quantity": "0",
+      "netAmount": "-1,000.00"
+    },
+    {
+      "transactionDate": "2025-08-15",
+      "transactionType": "JOURNALED LOCAL TAX WITHHELD",
+      "symbol": "",
+      "quantity": "0",
+      "netAmount": "-439.97"
+    },
+    {
+      "transactionDate": "2025-09-30",
+      "transactionType": "NON-RESIDENT TAX",
+      "symbol": {
+        "symbol": "FDRXX"
+      },
+      "quantity": "0",
+      "netAmount": "-0.18"
+    },
+    {
+      "transactionDate": "2025-09-30",
+      "transactionType": "REINVESTMENT",
+      "symbol": {
+        "symbol": "FDRXX"
+      },
+      "quantity": "1.02",
+      "netAmount": "-1.02"
+    },
+    {
+      "transactionDate": "2025-12-31",
+      "transactionType": "NON-RESIDENT TAX",
+      "symbol": {
+        "symbol": "FDRXX"
+      },
+      "quantity": "0",
+      "netAmount": "0.05"
+    }
+  ]
+}

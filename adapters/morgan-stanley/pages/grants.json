@@ -1,0 +1,15 @@
+{
+  "data": [
+    {
+      "grantNumber": "G-SYN-1001",
+      "awardName": "Restricted Stock Units 2024",
+      "grantDate": "2024-03-15"
+    },
+    {
+      "grantNumber": "G-SYN-1002",
+      "awardName": "Restricted Stock Units 2025",
+      "grantDate": "2025-10-15",
+      "expiredDate": "2035-10-15T00:00:00"
+    }
+  ]
+}

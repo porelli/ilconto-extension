@@ -1,0 +1,13 @@
+{
+  "data": {
+    "transactions": [
+      {
+        "distributionId": "D-SYN-102",
+        "transactionDate": "2026-02-15",
+        "grantId": "RS1001 RSU",
+        "originalQuantity": 20,
+        "fmvPrice": "172.50"
+      }
+    ]
+  }
+}

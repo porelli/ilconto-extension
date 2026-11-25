@@ -1,0 +1,20 @@
+{
+  "manifest_version": 1,
+  "id": "ilconto.morgan-stanley",
+  "name": "Morgan Stanley at Work",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": { "name": "Il Conto contributors" },
+  "institutions": [{ "name": "Morgan Stanley at Work", "domain": "morganstanley.com" }],
+  "countries": ["US"],
+  "hosts": [{ "host": "atwork.morganstanley.com", "purpose": "Your stock plan: its releases, grants and holdings" }],
+  "outputs": ["accounts", "investments", "transactions", "balances", "grants"],
+  "capabilities": {
+    "capture_header": {
+      "headers": ["authorization", "employeeid", "rsafootprint"],
+      "hosts": ["atwork.morganstanley.com"],
+      "paths": ["/graphql", "/sw-ptpapi/", "/rest/participant/"]
+    }
+  },
+  "writes": [{ "method": "POST", "url": "https://atwork.morganstanley.com/graphql", "graphql": true }]
+}

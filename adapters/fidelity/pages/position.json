@@ -1,0 +1,33 @@
+{
+  "position": [
+    {
+      "symbolValue": "SYNW",
+      "secDesc": "SYNTHETIC WIDGETS LTD",
+      "quantity": "38",
+      "assetPositionBalance": {
+        "closingPrice": {
+          "value": "210.40"
+        },
+        "closingMktValue": {
+          "value": "7,995.20"
+        },
+        "totalCostBasis": {
+          "value": "7000.00"
+        }
+      }
+    },
+    {
+      "symbolValue": "FYIXX",
+      "secDesc": "FIDELITY TREASURY ONLY MMKT (SYNTHETIC)",
+      "quantity": "3.85",
+      "assetPositionBalance": {
+        "closingPrice": {
+          "value": "1.00"
+        },
+        "closingMktValue": {
+          "value": "3.85"
+        }
+      }
+    }
+  ]
+}

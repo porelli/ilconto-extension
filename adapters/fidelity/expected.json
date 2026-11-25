@@ -1,0 +1,273 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "accounts": 1,
+      "investments": 4,
+      "transactions": 2,
+      "balances": 1,
+      "grants": 5
+    }
+  },
+  "outputs": {
+    "accounts": [
+      {
+        "account_id": "5432-bcd3d57d",
+        "institution_name": "Fidelity",
+        "source": "fidelity",
+        "name": "Fidelity Stock Plan …5432",
+        "currency": "USD",
+        "kind": "investment"
+      }
+    ],
+    "investments": [
+      {
+        "canonical_id": "fi_5432_20260901_vest_SYNW_100000_0",
+        "date": "2026-09-01",
+        "account_id": "5432-bcd3d57d",
+        "activity_type": "transfer_in",
+        "amount": "2050.00",
+        "currency": "USD",
+        "status": "posted",
+        "description": "RSU vest, grant PS2002",
+        "institution_name": "Fidelity",
+        "source": "fidelity",
+        "registered_type": "none",
+        "investment": {
+          "kind": "transfer_in",
+          "security": {
+            "symbol": "SYNW",
+            "name": "SYNTHETIC WIDGETS LTD"
+          },
+          "quantity": "10.0000",
+          "price": "205.0000",
+          "tranche": "D-SYN-201"
+        }
+      },
+      {
+        "canonical_id": "fi_5432_20261015_sell_SYNW_50000_105000",
+        "date": "2026-10-15",
+        "account_id": "5432-bcd3d57d",
+        "activity_type": "sell",
+        "amount": "1050.00",
+        "currency": "USD",
+        "status": "posted",
+        "description": "Sell SYNTHETIC WIDGETS LTD",
+        "institution_name": "Fidelity",
+        "source": "fidelity",
+        "registered_type": "none",
+        "investment": {
+          "kind": "sell",
+          "security": {
+            "symbol": "SYNW",
+            "name": "SYNTHETIC WIDGETS LTD"
+          },
+          "quantity": "5.0000",
+          "price": "210.0000",
+          "fee": null
+        }
+      },
+      {
+        "canonical_id": "fi_5432_20261031_interest_FYIXX_0_210",
+        "date": "2026-10-31",
+        "account_id": "5432-bcd3d57d",
+        "activity_type": "dividend",
+        "amount": "1.78",
+        "currency": "USD",
+        "status": "posted",
+        "description": "Dividend of FIDELITY TREASURY ONLY MMKT (SYNTHETIC)",
+        "institution_name": "Fidelity",
+        "source": "fidelity",
+        "registered_type": "none",
+        "investment": {
+          "kind": "dividend",
+          "security": {
+            "symbol": "FYIXX",
+            "name": "FIDELITY TREASURY ONLY MMKT (SYNTHETIC)"
+          },
+          "withholding": "0.32"
+        }
+      },
+      {
+        "canonical_id": "fi_5432_20261031_reinvest_FYIXX_17800_-178",
+        "date": "2026-10-31",
+        "account_id": "5432-bcd3d57d",
+        "activity_type": "buy",
+        "amount": "-1.78",
+        "currency": "USD",
+        "status": "posted",
+        "description": "Reinvestment in FIDELITY TREASURY ONLY MMKT (SYNTHETIC)",
+        "institution_name": "Fidelity",
+        "source": "fidelity",
+        "registered_type": "none",
+        "investment": {
+          "kind": "buy",
+          "security": {
+            "symbol": "FYIXX",
+            "name": "FIDELITY TREASURY ONLY MMKT (SYNTHETIC)"
+          },
+          "quantity": "1.7800",
+          "price": "1.0000"
+        }
+      }
+    ],
+    "transactions": [
+      {
+        "canonical_id": "fi_5432_20261001_withdrawal__0_-100000",
+        "date": "2026-10-01",
+        "account_id": "5432-bcd3d57d",
+        "activity_type": "cash_withdrawal",
+        "amount": "-1000.00",
+        "currency": "USD",
+        "status": "posted",
+        "description": "Withdrawal",
+        "institution_name": "Fidelity",
+        "source": "fidelity",
+        "registered_type": "none"
+      },
+      {
+        "canonical_id": "fi_5432_20261103_deposit__0_50000",
+        "date": "2026-11-03",
+        "account_id": "5432-bcd3d57d",
+        "activity_type": "cash_deposit",
+        "amount": "500.00",
+        "currency": "USD",
+        "status": "posted",
+        "description": "Deposit",
+        "institution_name": "Fidelity",
+        "source": "fidelity",
+        "registered_type": "none"
+      }
+    ],
+    "balances": [
+      {
+        "institution_name": "Fidelity",
+        "account_id": "5432-bcd3d57d",
+        "source": "fidelity",
+        "date": "2026-11-20",
+        "amount": "3.85",
+        "currency": "USD",
+        "registered_type": "none",
+        "positions": [
+          {
+            "security": {
+              "symbol": "SYNW",
+              "name": "SYNTHETIC WIDGETS LTD"
+            },
+            "quantity": "38.0000",
+            "price": "210.4000",
+            "value": "7995.20"
+          },
+          {
+            "security": {
+              "symbol": "FYIXX",
+              "name": "FIDELITY TREASURY ONLY MMKT (SYNTHETIC)"
+            },
+            "quantity": "3.8500",
+            "price": "1.0000",
+            "value": "3.85"
+          }
+        ]
+      }
+    ],
+    "grants": [
+      {
+        "grant_id": "RS1001",
+        "tranche_id": "D-SYN-101",
+        "account_id": "5432-bcd3d57d",
+        "institution_name": "Fidelity",
+        "plan_type": "rsu",
+        "grant_date": "2025-02-15",
+        "security_name": "SYNTHETIC WIDGETS LTD",
+        "symbol": "SYNW",
+        "isin": null,
+        "vest_date": "2025-08-15",
+        "units": "20",
+        "status": "released",
+        "vested_units": "20",
+        "strike": null,
+        "currency": "USD",
+        "grant_fmv": "150.1",
+        "memo": "Fidelity grant FG-SYN-1"
+      },
+      {
+        "grant_id": "RS1001",
+        "tranche_id": "D-SYN-102",
+        "account_id": "5432-bcd3d57d",
+        "institution_name": "Fidelity",
+        "plan_type": "rsu",
+        "grant_date": "2025-02-15",
+        "security_name": "SYNTHETIC WIDGETS LTD",
+        "symbol": "SYNW",
+        "isin": null,
+        "vest_date": "2026-02-15",
+        "units": "20",
+        "status": "released",
+        "vested_units": "20",
+        "strike": null,
+        "currency": "USD",
+        "grant_fmv": "150.1",
+        "memo": "Fidelity grant FG-SYN-1"
+      },
+      {
+        "grant_id": "RS1001",
+        "tranche_id": "D-SYN-103",
+        "account_id": "5432-bcd3d57d",
+        "institution_name": "Fidelity",
+        "plan_type": "rsu",
+        "grant_date": "2025-02-15",
+        "security_name": "SYNTHETIC WIDGETS LTD",
+        "symbol": "SYNW",
+        "isin": null,
+        "vest_date": "2026-08-15",
+        "units": "20",
+        "status": "released",
+        "vested_units": "20",
+        "strike": null,
+        "currency": "USD",
+        "grant_fmv": "150.1",
+        "memo": "Fidelity grant FG-SYN-1"
+      },
+      {
+        "grant_id": "RS1001",
+        "tranche_id": "D-SYN-104",
+        "account_id": "5432-bcd3d57d",
+        "institution_name": "Fidelity",
+        "plan_type": "rsu",
+        "grant_date": "2025-02-15",
+        "security_name": "SYNTHETIC WIDGETS LTD",
+        "symbol": "SYNW",
+        "isin": null,
+        "vest_date": "2027-02-15",
+        "units": "20",
+        "status": "unvested",
+        "vested_units": null,
+        "strike": null,
+        "currency": "USD",
+        "grant_fmv": "150.1",
+        "memo": "Fidelity grant FG-SYN-1"
+      },
+      {
+        "grant_id": "PS2002",
+        "tranche_id": "D-SYN-201",
+        "account_id": "5432-bcd3d57d",
+        "institution_name": "Fidelity",
+        "plan_type": "psu",
+        "grant_date": "2025-09-01",
+        "security_name": "SYNTHETIC WIDGETS LTD",
+        "symbol": "SYNW",
+        "isin": null,
+        "vest_date": "2026-09-01",
+        "units": "10",
+        "status": "released",
+        "vested_units": "10",
+        "strike": null,
+        "currency": "USD",
+        "grant_fmv": null,
+        "memo": "Fidelity grant FG-SYN-2"
+      }
+    ]
+  }
+}

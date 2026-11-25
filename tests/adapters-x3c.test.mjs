@@ -7,7 +7,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { adapter, bundled, changed, run, runtime } from './helpers/harness-x3c.mjs';
+import { createRequire } from 'node:module';
+
+import { adapter, bundled, changed, ROOT, run, runtime } from './helpers/harness-x3c.mjs';
+
+const formats = createRequire(import.meta.url)(path.join(ROOT, 'runner/formats.js'));
 
 const json = (value, status = 200) => ({ status, type: 'application/json', body: Buffer.from(JSON.stringify(value)) });
 const op = (body) => (body ? JSON.parse(body).operationName : undefined);
@@ -34,8 +38,11 @@ const filesOf = (dir) => fs.readdirSync(dir, { withFileTypes: true, recursive: t
   .filter((e) => e.isFile()).map((e) => path.relative(dir, path.join(e.parentPath, e.name))).sort();
 
 test('the bundled adapters are the ported ones', () => {
-  assert.deepEqual(bundled(), ['wealthsimple']);
+  assert.deepEqual(bundled(), ['fidelity', 'morgan-stanley', 'wealthsimple']);
 });
+
+/** A manifest's host patterns, without their purposes (a host may be `{host, purpose}`, ADR-1009). */
+const hostNames = (manifest) => manifest.hosts.map((h) => (typeof h === 'string' ? h : h.host));
 
 for (const name of bundled()) {
   describe(`the ${name} adapter`, () => {
@@ -55,12 +62,13 @@ for (const name of bundled()) {
 
     test('sends only what its manifest declares, and nothing it read leaves', async () => {
       const report = await run(name);
-      const { hosts, writes = [] } = a.manifest;
+      const hosts = hostNames(a.manifest);
+      const rules = runtime.writeRules(a.manifest);
       assert.ok(report.requests.length > 0);
       for (const r of report.requests) {
         const url = new URL(r.url);
         assert.ok(hosts.includes(url.hostname), `${url.hostname} is declared`);
-        if (r.method !== 'GET') assert.ok(writes.some((w) => w.url === `${url.origin}${url.pathname}`), `${r.method} ${r.url} is declared`);
+        if (r.method !== 'GET') assert.ok(runtime.findWrite(rules, url) !== undefined, `${r.method} ${r.url} is declared`);
       }
       assert.deepEqual(leaks(a, report), []);
     });
@@ -256,4 +264,257 @@ describe('wealthsimple', () => {
     assert.equal(report.result.reason, 'the adapter stopped: FetchActivityFeedItems has more than 100 pages');
     assert.equal(n, 100);
   });
+});
+
+describe('morgan-stanley', () => {
+  const NAME = 'morgan-stanley';
+  const a = adapter(NAME);
+  const on = (method, path, answer) => (m, url, body) => (m === method && url.pathname === path ? answer(body) : null);
+
+  test("each API gets its own token, captured under its path (ADR-1009), with the app's other headers", async () => {
+    const report = await run(NAME);
+    const of = (prefix) => report.requests.filter((r) => new URL(r.url).pathname.startsWith(prefix));
+    for (const r of of('/graphql')) assert.deepEqual([r.headers.authorization, r.headers.employeeid], ['Bearer ms.SYNTHETIC-graphql-token-3fa1', undefined]);
+    for (const r of of('/sw-ptpapi/')) assert.deepEqual([r.headers.authorization, r.headers.employeeid], ['Bearer ms.SYNTHETIC-sw-token-77c0', 'emp-SYNTHETIC-0042']);
+    for (const r of of('/rest/participant/')) assert.deepEqual([r.headers.authorization, r.headers.rsafootprint], ['Bearer ms.SYNTHETIC-rest-token-91de', 'rsa-SYNTHETIC-footprint-5b']);
+    assert.equal(of('/graphql').length, 2);
+    assert.deepEqual(of('/graphql').map((r) => JSON.parse(r.body).variables), [{ pageIndex: 0 }, { pageIndex: 1 }]);
+    assert.match(JSON.parse(of('/graphql')[0].body).query, /^query /);
+  });
+
+  test('without a token of one API it signs out, sending nothing', async () => {
+    const report = await run(NAME, { sentHeaders: a.setup.page.sent_headers.filter((h) => !h.path.startsWith('/rest/')) });
+    assert.equal(report.result.outcome, 'signed_out');
+    assert.deepEqual(report.requests, []);
+    // One sent under no declared path is kept nowhere.
+    const none = await run(NAME, { sentHeaders: a.setup.page.sent_headers.map((h) => ({ ...h, path: '/other' })) });
+    assert.equal(none.result.outcome, 'signed_out');
+  });
+
+  test('the rows as the equity design maps them: the vest at its value (what its units cost, no cash), the sale to cover, the tax; the trim by the last import', async () => {
+    const report = await run(NAME);
+    const kinds = report.outputs.investments.map((r) => [r.date, r.activity_type, r.amount, r.investment.kind, r.investment.quantity, r.investment.price, r.investment.fee, r.investment.tranche]);
+    assert.deepEqual(kinds, [
+      ['2026-09-15', 'transfer_in', '8060.00', 'transfer_in', '40.0000', '201.5000', undefined, 'G-SYN-1001_2026-09-15'],
+      ['2026-09-15', 'sell', '3626.88', 'sell', '18.0000', '201.5000', '0.12', undefined],
+      ['2026-10-15', 'transfer_in', '2562.50', 'transfer_in', '12.5000', '205.0000', undefined, 'G-SYN-1002_2026-10-15'],
+    ]);
+    assert.deepEqual(report.outputs.transactions.map((r) => [r.canonical_id, r.activity_type, r.amount, r.description]), [['ms_70004417_REL-SYN-0915_tax', 'cash_withdrawal', '-3626.88', 'tax withheld at vest']]);
+    assert.deepEqual(report.outputs.grants.map((g) => [g.tranche_id, g.grant_date, g.grant_fmv, g.memo]), [
+      ['G-SYN-1001_2026-03-15', '2024-03-15', '150.1', null],
+      ['G-SYN-1001_2026-09-15', '2024-03-15', '150.1', null],
+      ['G-SYN-1002_2026-10-15', '2025-10-15', null, 'expires 2035-10-15'],
+    ]);
+    const all = await run(NAME, { since: null });
+    assert.equal(all.outputs.investments.length, 5, 'the March release and its sale too');
+  });
+
+  test("a part that doesn't add up fails the account, saying so; one that answers an error too", async () => {
+    const report = await run(NAME, {
+      respond: (m, url, body) => on('POST', '/graphql', (b) => (JSON.parse(b).variables.pageIndex === 1 ? json({ data: { transactions: { completed: [{ txApiType: 'DIVIDEND', referenceNumber: 'D1' }] } } }) : null))(m, url, body)
+        || on('GET', '/sw-ptpapi/v1/bsots/bsot-SYN-2', () => json({ grants: [], summary: { summarySold: {}, fillAmounts: [] } }))(m, url, body),
+    });
+    assert.deepEqual(report.result.accounts, [{ account_id: '70004417', reason: "1 transactions of a kind it doesn't know, left out; its release of 2026-09-15 has no fair market value; the units it holds don't match its releases and sales: some history may be missing" }]);
+    assert.equal(report.result.outcome, 'partial');
+    const failed = await run(NAME, { respond: on('GET', '/rest/participant/v2/grants', () => json({}, 500)) });
+    assert.deepEqual(failed.result.accounts, [{ account_id: '70004417', reason: '/rest/participant/v2/grants answered 500' }]);
+    assert.equal(failed.outputs.investments, undefined, 'nothing of an account that failed');
+  });
+
+  test('signed out, changed, a second account, an option grant and a summary without its price', async () => {
+    for (const [respond, outcome] of [
+      [on('GET', '/sw-ptpapi/v1/linkedAccount/portfolio', () => json({}, 401)), 'signed_out'],
+      [on('GET', '/sw-ptpapi/v1/linkedAccount/portfolio', () => ({ status: 200, type: 'text/html', body: Buffer.from('<html>sign in</html>') })), 'signed_out'],
+      [on('GET', '/sw-ptpapi/v1/linkedAccount/portfolio', () => json({})), 'site_changed'],
+      [on('POST', '/graphql', () => json({ data: {} })), 'site_changed'],
+      [on('GET', '/rest/participant/v2/portfolio/summary', () => json({}, 403)), 'signed_out'],
+    ]) {
+      assert.equal((await run(NAME, { respond })).result.outcome, outcome);
+    }
+    const report = await run(NAME, {
+      respond: (m, url, body) => on('GET', '/sw-ptpapi/v1/linkedAccount/portfolio', () => json({ accounts: [{ accountPK: 1 }, { accountPK: 2, companyName: 'Other' }] }))(m, url, body)
+        || on('GET', '/rest/participant/v2/grants', () => json({ data: [{ grantNumber: 'G-SYN-1002', awardName: 'Stock Option' }] }))(m, url, body)
+        || on('GET', '/rest/participant/v2/portfolio/summary', () => json({ data: { valuedAtPrice: '1', portfolioData: [{ availableQuantity: '56.5' }] } }))(m, url, body)
+        || on('GET', '/sw-ptpapi/v1/bsots/bsot-SYN-3', () => json({ fmv: '1' }))(m, url, body)
+        || on('POST', '/graphql', () => json({ data: { transactions: { completed: [{ txApiType: 'RELEASE', referenceNumber: 'R', transactionDate: '2026-10-15', quantity: 56.5, bsotPK: 'bsot-SYN-3' }] } } }))(m, url, body),
+    });
+    assert.deepEqual(report.outputs.accounts.map((x) => [x.account_id, x.name]), [['1', 'Morgan Stanley at Work …'], ['2', 'Morgan Stanley at Work Other …']]);
+    assert.deepEqual(report.result.accounts, [{ account_id: '2', reason: "Morgan Stanley's activity doesn't say which of your accounts it is in: it is read for your first account only" }]);
+    const [grant] = report.outputs.grants;
+    assert.deepEqual([grant.grant_id, grant.plan_type, grant.grant_date, grant.symbol, grant.security_name], ['', 'rsu', '', 'AMZN', 'AMZN']);
+    assert.deepEqual(report.outputs.balances[0].positions[0].price, '1.0000');
+  });
+});
+
+describe('fidelity', () => {
+  const NAME = 'fidelity';
+  const O = 'https://netbenefitsww.fidelity.com';
+  const CLIENTS = '/mybenefitsww/spsplanservices/stockplans/relationships/clients/81000425';
+  const ACTIVITY = '/mybenefitsww/spshistoryservices/activities/transactions';
+  const on = (method, path, answer) => (m, url, body) => (m === method && url.pathname === path ? answer(body, url) : null);
+  const any = (...fns) => (m, url, body) => fns.reduce((got, fn) => got || fn(m, url, body), null);
+  /** The activity: `rows` in 2026, none in 2025. */
+  const activity = (rows) => on('GET', ACTIVITY, (b, url) => json({ transactionList: url.searchParams.get('fromDate') === '2026-01-01' ? rows : [] }));
+  const tx = (date, type, symbol, quantity, net, detail) => ({ transactionDate: date, transactionType: type, symbol, quantity: String(quantity), netAmount: String(net), ...(detail ? { transactionDetail: detail } : {}) });
+
+  test("its plan and grants are POSTs to the person's client id, by the {client} placeholder (ADR-1009)", async () => {
+    const report = await run(NAME);
+    const posts = report.requests.filter((r) => r.method === 'POST').map((r) => new URL(r.url).pathname);
+    assert.deepEqual(posts, [`${CLIENTS}/grant-summary`, `${CLIENTS}/plans`]);
+    const rules = runtime.writeRules(adapter(NAME).manifest);
+    assert.equal(runtime.findWrite(rules, new URL(`${O}/mybenefitsww/spsplanservices/stockplans/relationships/clients/81000425/x/plans`)), undefined);
+    const rsu = report.requests.filter((r) => r.url.includes('/transactions/view'));
+    assert.equal(rsu.length, 5);
+    for (const r of rsu) assert.equal(r.headers.txntoken, 'fid.SYNTHETIC-txn-token-6e2a');
+    assert.deepEqual(report.outputs.accounts.map((x) => [x.account_id, x.name]), [['5432-bcd3d57d', 'Fidelity Stock Plan …5432']]);
+  });
+
+  test('the client id comes from the page, or the run asks for the summary page', async () => {
+    const none = await run(NAME, { html: '<html><a href="/x">no plan</a></html>' });
+    assert.deepEqual([none.result.outcome, none.result.reason], ['failed', 'open the NetBenefits stock plan summary page, so your plan can be found, then run again']);
+    assert.deepEqual(none.requests, []);
+    const employer = await run(NAME, { html: '<a href="/y?employer=81000425">' });
+    assert.equal(employer.result.outcome, 'complete');
+  });
+
+  test('signed out, from the session or its pages; a failure of the plan summary fails the run', async () => {
+    for (const [respond, outcome] of [
+      [on('POST', `${CLIENTS}/grant-summary`, () => json({}, 401)), 'signed_out'],
+      [on('POST', `${CLIENTS}/grant-summary`, () => ({ status: 200, type: 'text/html', body: Buffer.from('<!doctype html><p>Log in</p>') })), 'signed_out'],
+      [on('POST', `${CLIENTS}/grant-summary`, () => json({ accounts: [] })), 'signed_out'],
+      [on('GET', '/mybenefitsww/spsaccounts/api/position', () => json({}, 403)), 'signed_out'],
+      [on('POST', `${CLIENTS}/grant-summary`, () => json({}, 500)), 'failed'],
+    ]) {
+      assert.equal((await run(NAME, { respond })).result.outcome, outcome);
+    }
+    const failed = await run(NAME, { respond: on('GET', '/mybenefitsww/spsaccounts/api/account-balance', () => json({}, 500)) });
+    assert.deepEqual(failed.result.accounts, [{ account_id: '5432-bcd3d57d', reason: '/mybenefitsww/spsaccounts/api/account-balance answered 500' }]);
+  });
+
+  test("the activity's other kinds, and what doesn't add up", async () => {
+    const rows = [
+      tx('2026-09-02', 'YOU BOUGHT RSU', { symbol: 'SYNW' }, 3, 0),
+      tx('2026-09-02', 'YOU BOUGHT RSU', { value: 'SYNW' }, 4, 0),
+      tx('2026-09-20', 'YOU BOUGHT RSU', 'SYNW', 7, 0),
+      tx('2026-09-21', 'YOU BOUGHT RSU', 'SYNW', 8, 0),
+      tx('2026-09-22', 'YOU BOUGHT RSU', 'SYNW', 2, 0),
+      tx('2026-09-23', 'YOU SOLD', 'SYNW', -2, 400),
+      tx('2026-09-24', 'YOU SOLD', 'SYNW', 0, 0),
+      tx('2026-09-25', 'DISBURSEMENT', '', 0, -10),
+      { transactionDate: '2026-09-26', description: 'EFT FROM BANK', netAmount: '20' },
+      tx('2026-09-27', 'NON-RESIDENT TAX', 'FYIXX', 0, -0.07),
+      tx('2026-09-28', 'REINVESTMENT', 'SYNF', 2, 0, { pricePerShare: '12.5' }),
+      tx('2026-09-28', 'REINVESTMENT', 'SYNG', 3, -9),
+      tx('2026-09-29', 'TRANSFERRED FROM', 'SYNW', -1, 0),
+      tx('2026-09-30', 'EXCHANGED TO FYIXX', 'FYIXX', 1, 0),
+      tx('2026-09-30', 'SPIN OFF 123', 'SYNW', 0, 0),
+    ];
+    const report = await run(NAME, {
+      respond: any(
+        activity(rows),
+        on('GET', '/mybenefitsww/stockplans/api/account/Z98765432/transactions/view', (b, url) => json({ data: { transactions: url.searchParams.get('fromDate') === '' ? [
+          { distributionId: 'X1', transactionDate: '2026-09-02', grantId: 'RS9009 RSU', originalQuantity: 3, fmvPrice: '199' },
+          { distributionId: 'X2', transactionDate: '2026-09-20', grantId: 'grant seven', originalQuantity: 7, fmvPrice: '201' },
+        ] : [] } })),
+        on('POST', `${CLIENTS}/plans`, () => json({ plans: [{ grants: [{ grantId: 'G8', grantType: 'Stock Option', grantDate: '2014-01-01', distributions: [{ distributionId: 'D8', vestingDate: '2026-09-21', vestingQuantity: '8', status: 'Exercised' }] }] }] })),
+        on('GET', '/mybenefitsww/spsaccounts/api/position', () => json({ position: [{ symbolValue: 'SYNW', quantity: '20' }] })),
+      ),
+    });
+    const inv = report.outputs.investments.map((r) => [r.date, r.activity_type, r.amount, r.description, r.investment.security.symbol, r.investment.price ?? null, r.investment.tranche ?? null]);
+    assert.deepEqual(inv, [
+      ['2026-09-02', 'transfer_in', '597.00', 'RSU vest, grant RS9009', 'SYNW', '199.0000', 'X1'],
+      ['2026-09-02', 'transfer_in', '796.00', "RSU vest; FMV from the same day's vest", 'SYNW', '199.0000', null],
+      ['2026-09-20', 'transfer_in', '1407.00', 'RSU vest, grant grant seven', 'SYNW', '201.0000', 'X2'],
+      ['2026-09-21', 'transfer_in', '1608.00', "RSU vest, grant G8; FMV from the same day's vest", 'SYNW', '201.0000', 'D8'],
+      ['2026-09-22', 'transfer_in', '0.00', 'RSU vest', 'SYNW', null, null],
+      ['2026-09-23', 'sell', '400.00', 'Sell SYNW', 'SYNW', '200.0000', null],
+      ['2026-09-24', 'sell', '0.00', 'Sell SYNW', 'SYNW', null, null],
+      ['2026-09-28', 'buy', '-25.00', 'Reinvestment in SYNF', 'SYNF', '12.5000', null],
+      ['2026-09-28', 'buy', '-9.00', 'Reinvestment in SYNG', 'SYNG', '1.0000', null],
+    ]);
+    assert.deepEqual(report.outputs.transactions.map((r) => [r.activity_type, r.amount, r.description]), [
+      ['cash_withdrawal', '-10.00', 'Withdrawal'], ['cash_deposit', '20.00', 'Deposit'], ['cash_withdrawal', '-0.07', 'US withholding adjustment'],
+    ]);
+    assert.deepEqual(report.result.accounts.map((x) => x.reason.split('; ')), [[
+      'its vest of 2026-09-22 has no fair market value in the RSU history',
+      "a kind of activity it doesn't know (TRANSFERRED FROM), left out",
+      "a kind of activity it doesn't know (EXCHANGED TO FYIXX), left out",
+      "a kind of activity it doesn't know (SPIN OFF #), left out",
+      "the units of SYNW it holds don't match its activity: some history may be missing",
+      "the units of SYNF it holds don't match its activity: some history may be missing",
+      "the units of SYNG it holds don't match its activity: some history may be missing",
+    ]]);
+    const [grant] = report.outputs.grants;
+    assert.deepEqual([grant.grant_id, grant.plan_type, grant.status, grant.vested_units, grant.grant_fmv], ['G8', 'option', 'exercised', null, null]);
+    assert.deepEqual(report.outputs.balances[0].positions, [{ security: { symbol: 'SYNW', name: 'SYNW' }, quantity: '20.0000', price: null, value: null }]);
+  });
+
+  test('without a last import, everything; with no grants and no activity, from 2015, and its plans missing said', async () => {
+    const all = await run(NAME, { since: null });
+    assert.equal(all.outputs.investments.length, 15);
+    const asked = [];
+    const report = await run(NAME, {
+      respond: any(
+        (m, url) => { if (url.pathname === ACTIVITY) asked.push(url.searchParams.get('fromDate')); return null; },
+        on('GET', ACTIVITY, () => json({})),
+        on('GET', '/mybenefitsww/stockplans/api/account/Z98765432/transactions/view', () => json({})),
+        on('POST', `${CLIENTS}/plans`, () => json({})),
+        on('POST', `${CLIENTS}/grant-summary`, () => json({ accounts: [{ accountNumber: 'Z98765432' }] })),
+        on('GET', '/mybenefitsww/spsaccounts/api/position', () => json({})),
+        on('GET', '/mybenefitsww/spsaccounts/api/account-balance', () => json({})),
+      ),
+    });
+    assert.equal(asked[0], '2015-01-01');
+    assert.equal(asked.length, 12);
+    assert.deepEqual(report.result.accounts, [{ account_id: '5432-bcd3d57d', reason: "its grants weren't given" }]);
+    assert.deepEqual(report.outputs.balances[0].amount, '0.00');
+    assert.equal(report.outputs.grants, undefined);
+  });
+});
+
+describe("call 7: Fidelity's and Morgan Stanley's rows as Save files writes them (X-3c decision 5)", () => {
+  // Q-3's importer fixture's header (crates/importers/tests/fixtures/csv/ilconto-extension-equity.csv)
+  // and Q-4's grants file's (docs/imports/grants-csv.md), as Il Conto's mapping reads them.
+  const INVESTMENTS = 'canonical_id,date,account_id,institution_name,registered_type,activity_type,security_name,symbol,isin,quantity,price,amount,fee,withholding,balance,currency,memo,tranche_id';
+  const GRANTS = 'grant_id,tranche_id,account_id,institution_name,plan_type,grant_date,security_name,symbol,isin,vest_date,units,status,vested_units,strike,currency,grant_fmv,memo';
+  /** A CSV line's fields, quotes read. */
+  const fields = (line) => {
+    const out = [''];
+    let quoted = false;
+    for (let i = 0; i < line.length; i += 1) {
+      const c = line[i];
+      if (quoted && c === '"' && line[i + 1] === '"') {
+        out[out.length - 1] += '"';
+        i += 1;
+      } else if (c === '"') quoted = !quoted;
+      else if (c === ',' && !quoted) out.push('');
+      else out[out.length - 1] += c;
+    }
+    return out;
+  };
+  const csvRows = (text) => {
+    const [head, ...lines] = text.split('\n');
+    const names = fields(head);
+    return lines.map((l) => Object.fromEntries(fields(l).map((v, i) => [names[i], v])));
+  };
+  for (const name of ['fidelity', 'morgan-stanley']) {
+    test(`${name}: the investment and grants files have Q-3's and Q-4's headers, each vest its tranche`, async () => {
+      const report = await run(name, { since: null });
+      const files = formats.files(report, adapter(name).manifest, '2026-11-20T12:00:00Z', `plugin_ilconto_${name}`);
+      const inv = files.find((f) => f.name.endsWith('-investments.csv'));
+      const grants = files.find((f) => f.name.endsWith('-grants.csv'));
+      assert.equal(inv.text.split('\n')[0], INVESTMENTS);
+      assert.equal(grants.text.split('\n')[0], GRANTS);
+      const rows = csvRows(inv.text);
+      const vests = rows.filter((r) => r.activity_type === 'transfer_in');
+      assert.ok(vests.length > 0);
+      for (const v of vests) {
+        assert.notEqual(v.tranche_id, '', `${v.canonical_id} names its tranche`);
+        assert.equal(Number(v.amount).toFixed(2), (Number(v.quantity) * Number(v.price)).toFixed(2), 'at its fair market value');
+      }
+      const tranches = new Set(csvRows(grants.text).map((g) => g.tranche_id));
+      for (const v of vests) assert.ok(tranches.has(v.tranche_id), `${v.tranche_id} is a tranche of the grants file`);
+      for (const r of rows) assert.ok(['transfer_in', 'sell', 'buy', 'dividend', 'tax_refund'].includes(r.activity_type), r.activity_type);
+    });
+  }
 });

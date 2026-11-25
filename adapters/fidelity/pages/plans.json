@@ -1,0 +1,62 @@
+{
+  "plans": [
+    {
+      "grants": [
+        {
+          "grantId": "FG-SYN-1",
+          "employerGrantId": "RS1001",
+          "grantType": "Restricted Stock Unit",
+          "grantDate": "2025-02-15",
+          "grantPrice": "150.10",
+          "distributions": [
+            {
+              "distributionId": "D-SYN-100",
+              "vestingDate": "2025-02-15",
+              "vestingQuantity": "20",
+              "status": "DISTRIBUTED"
+            },
+            {
+              "distributionId": "D-SYN-101",
+              "vestingDate": "2025-08-15",
+              "vestingQuantity": "20",
+              "status": "DISTRIBUTED"
+            },
+            {
+              "distributionId": "D-SYN-102",
+              "vestingDate": "2026-02-15",
+              "vestingQuantity": "20",
+              "status": "DISTRIBUTED"
+            },
+            {
+              "distributionId": "D-SYN-103",
+              "vestingDate": "2026-08-15",
+              "vestingQuantity": "20",
+              "status": "DISTRIBUTED"
+            },
+            {
+              "distributionId": "D-SYN-104",
+              "vestingDate": "2027-02-15",
+              "vestingQuantity": "20",
+              "status": "PENDING",
+              "marketValue": 4208
+            }
+          ]
+        },
+        {
+          "grantId": "FG-SYN-2",
+          "employerGrantId": "PS2002",
+          "grantType": "Performance PSU",
+          "grantDate": "2025-09-01",
+          "distributions": [
+            {
+              "distributionId": "D-SYN-201",
+              "vestingDate": "2026-09-01",
+              "vestingQuantity": "10",
+              "status": "DISTRIBUTED"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

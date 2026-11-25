@@ -1,0 +1,40 @@
+{
+  "pages": "pages",
+  "page": {
+    "url": "https://atwork.morganstanley.com/home",
+    "sent_headers": [
+      {
+        "host": "atwork.morganstanley.com",
+        "path": "/graphql",
+        "name": "authorization",
+        "value": "Bearer ms.SYNTHETIC-graphql-token-3fa1"
+      },
+      {
+        "host": "atwork.morganstanley.com",
+        "path": "/sw-ptpapi/v1/linkedAccount/portfolio",
+        "name": "authorization",
+        "value": "Bearer ms.SYNTHETIC-sw-token-77c0"
+      },
+      {
+        "host": "atwork.morganstanley.com",
+        "path": "/sw-ptpapi/v1/linkedAccount/portfolio",
+        "name": "employeeid",
+        "value": "emp-SYNTHETIC-0042"
+      },
+      {
+        "host": "atwork.morganstanley.com",
+        "path": "/rest/participant/v2/portfolio/summary",
+        "name": "authorization",
+        "value": "Bearer ms.SYNTHETIC-rest-token-91de"
+      },
+      {
+        "host": "atwork.morganstanley.com",
+        "path": "/rest/participant/v2/portfolio/summary",
+        "name": "rsafootprint",
+        "value": "rsa-SYNTHETIC-footprint-5b"
+      }
+    ]
+  },
+  "since": "2026-09-01",
+  "now": "2026-11-20T12:00:00Z"
+}

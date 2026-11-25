@@ -1,0 +1,19 @@
+{
+  "accounts": [
+    {
+      "accountNumber": "Z98765432"
+    }
+  ],
+  "fvaPlanIdTypes": [
+    {
+      "planTypeId": "RSU",
+      "planIds": [
+        "PLN-SYN-1"
+      ]
+    }
+  ],
+  "participantType": "EMP",
+  "stockQuote": {
+    "symbol": "SYNW"
+  }
+}

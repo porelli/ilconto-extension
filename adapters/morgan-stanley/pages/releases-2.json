@@ -1,0 +1,23 @@
+{
+  "data": {
+    "transactions": {
+      "completed": [
+        {
+          "txApiType": "RELEASE",
+          "referenceNumber": "REL-SYN-1015",
+          "transactionDate": "2026-10-15T00:00:00",
+          "quantity": {
+            "amount": "12.5"
+          },
+          "symbol": "SYNW",
+          "bsotPK": "bsot-SYN-3",
+          "releaseType": "RSU",
+          "status": "COMPLETED"
+        }
+      ],
+      "page": {
+        "nextIndex": null
+      }
+    }
+  }
+}

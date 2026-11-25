@@ -1,0 +1,15 @@
+{
+  "data": {
+    "companyStockPrice": "210.40",
+    "portfolioData": [
+      {
+        "availableQuantity": "44",
+        "inProgressQuantity": "12.5"
+      },
+      {
+        "cashFund": true,
+        "availableQuantity": "3.10"
+      }
+    ]
+  }
+}
