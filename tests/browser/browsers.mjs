@@ -189,7 +189,8 @@ async function firefox({ extension, proxyPort, prefs: extra = {} }) {
       for (let i = 0; i < 50; i += 1) {
         const tree = await bidi('browsingContext.getTree', {});
         const found = tree.contexts.find((c) => c.url.startsWith('moz-extension://') && c.url.endsWith(file));
-        if (found) return found.context;
+        // Listed once its navigation commits: answered once it has loaded (its script ran).
+        if (found && (await evaluate(found.context, 'document.readyState').catch(() => 'loading')) === 'complete') return found.context;
         await new Promise((r) => setTimeout(r, 100));
       }
       throw new Error(`${file} didn't open`);
