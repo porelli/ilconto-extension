@@ -1,8 +1,8 @@
 # ADR-1002: The adapter runner in the extension
 
 - Status: Proposed
-- Date: 2026-11-24
-- Builds on Il Conto's ADR-0987 (the adapter package, manifest and runtime), ADR-0988 (recipes on the runtime through jco) and ADR-0989 (the remote browser's runner); stream X-2 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md`, calls 13, 17 and 18, design Decisions 1, 2 and 5, and the user's two additions to X-2 of 2026-11-24 (below)
+- Date: 2026-11-24 (decision 14: 2026-11-25)
+- Builds on Il Conto's ADR-0987 (the adapter package, manifest and runtime), ADR-0988 (recipes on the runtime through jco) and ADR-0989 (the remote browser's runner); stream X-2 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md`, calls 13, 17 and 18, design Decisions 1, 2 and 5, the user's two additions to X-2 of 2026-11-24 and their request of 2026-11-25 (below)
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 
 ## Context
@@ -41,6 +41,12 @@ Two requirements the user added to X-2 on 2026-11-24, in their words:
 - The kill switch (15:43): "if the user has the extension but wants to navigate a 'supported'
   bank website without interference, we should offer a kill switch for the extension so they
   can do it without turning off the extension" (decision 13).
+
+### The user's request of 2026-11-25
+
+On the notice (10), in their words: "ideally we want to show what domains have been
+contacted, which have not, which have been blocked, and show what each domain is"
+(decision 14).
 
 ## Decision
 
@@ -235,6 +241,50 @@ Two requirements the user added to X-2 on 2026-11-24, in their words:
    saying a failure in a plain sentence by its code, never the error's own words; an abort
    that left the pause as asked is no failure.
 
+14. **A run's domains** (`runner/activity.js`, shown by `runner/activity-ui.js`; the user's
+   request of 2026-11-25): while a run goes on, every request of the run is counted by host,
+   as the guard sees it: **Contacted** (the allowed domains the run's tab or its requests
+   reached: `webRequest.onResponseStarted` and `onBeforeRedirect` in the guard's two scopes,
+   never the browser's cache or the extension's own files), **Not contacted** (the manifest's
+   hosts nothing reached) and **Blocked** (what the guard refused: its `onErrorOccurred`
+   events with their method, and the page's own timing for hosts the extension may not see,
+   method not seen), each with its read and write counts and its first and last time, and
+   for Blocked whether any was a write (a method other than GET, HEAD and OPTIONS, or the
+   guard's write verdict). **Nothing else is kept**: no path, query, body or header; as for
+   the notice, the counts are the whole run's and nothing says the page or the adapter sent
+   a request (decisions 2 and 10). The page's timing is asked for every two seconds, so the
+   view is live: the background keeps the run's record in `storage.local`
+   (`ilconto.activity`, the last run of each adapter only), written at most every 500 ms and at
+   once when the run ends; a run a stopped background left live is marked ended when it
+   starts. The toolbar popup and the side panel show the latest run (live while it goes on),
+   the adapters page each adapter's last run ("It has not run in this browser yet."), all from
+   storage, so every copy shows a change at once. Each group has a heading with its count
+   ("Contacted (2)"), its rows in a list named by it, and a summary line (a status) says the
+   counts; the rows wrap at the popup's 340px and at 200% zoom; plain English, as the rest of
+   the extension. **What each domain is**, in this order: under one of the adapter's
+   institutions' registrable domains, "<Institution>'s own site"; under a declared third
+   party's domain, the purpose the manifest gives it (the pinned schema, `eq/a-3`, has a
+   `purpose` per **third party**, `third_parties[].domain`, and **no per-host purpose**:
+   `purposeOf` is the hook, and once Il Conto adds the optional per-host `purpose` in its
+   manifest follow-up stream and the pin moves, it goes there first); one of the manifest's
+   hosts otherwise, "One of <Adapter>'s domains"; any other domain "Not one of this adapter's
+   domains; not in a known list". **No list of domains' owners and kinds is bundled**: every
+   maintained one checked (2026-11-25) is non-commercial, which AGPL-3.0-or-later distribution
+   (and the extension stores) can't carry: Ghostery's TrackerDB
+   (`github.com/ghostery/trackerdb`, CC BY-NC-SA 4.0), whose data WhoTracks.me's site and
+   AdGuard's companies database (`github.com/AdguardTeam/companiesdb`, labelled CC BY-SA 4.0,
+   but "basically the Whotracks.me database converted", its own entries edits of it) are
+   built on; DuckDuckGo's Tracker Radar and tracker blocklists (CC BY-NC-SA 4.0); Disconnect's
+   tracking protection list (CC BY-NC-SA 4.0, also in Mozilla's shavar lists). Of the rest,
+   Exodus Privacy's tracker list (its API, `reports.exodus-privacy.eu.org/api/trackers`) states
+   no licence for its data and lists Android SDKs; webXray's domain owner list has no
+   maintained copy (the forks found were last changed in 2015 and 2021); EasyPrivacy (GPL-3.0
+   or CC BY-SA 3.0) has filter rules, no owners or kinds. `classify` takes a known list as a
+   function (organisation and category per host; a domain it doesn't hold is "Unknown"), so
+   one with a compatible licence goes in with its licence file, its version and a refresh
+   script; none is used now. Nothing is looked up outside the browser and no row links
+   anywhere.
+
 ## Alternatives considered
 
 - **The content script's isolated world for bundled adapters and recipes** (call 17's): see 4.
@@ -250,6 +300,9 @@ Two requirements the user added to X-2 on 2026-11-24, in their words:
   separate change.
 - **`webRequest` for hosts in Firefox**: it sees only hosts the extension may reach, so an
   undeclared host would pass it; DNR blocks without host permissions.
+- **A bundled tracker list for what each domain is (14)**: the maintained ones are
+  CC BY-NC-SA 4.0 or derived from one; an online lookup would send the run's domains out of
+  the browser.
 
 ## Consequences
 
@@ -267,6 +320,12 @@ Two requirements the user added to X-2 on 2026-11-24, in their words:
   no preconnect leave during a run, and the settings come back. The same for a local
   adapter's page code (`tests/browser/community.e2e.mjs`), and its own code has no network in
   its world.
+- A run's domains are tested in both browsers (`tests/browser/domains.e2e.mjs`): live in the
+  popup while the run goes on, then in the popup, the side panel and the adapters page, with
+  the synthetic bank contacted, two declared hosts not contacted, a synthetic tracker the
+  extension may reach (its method counted), a host it may not (from the page's timing) and a
+  write to the bank blocked, what each domain is, nothing but hosts, kinds of method, counts
+  and times kept, and every row in the popup's 340px and at 200% zoom.
 - The kill switch is tested in both browsers (`tests/browser/pause.e2e.mjs`): a paused site
   gets no content script and no rule (its page's requests pass untouched), Resume gives both
   back, a scheduled run there is skipped and reported, a run going on stops at once, "Pause
@@ -309,5 +368,9 @@ Two requirements the user added to X-2 on 2026-11-24, in their words:
   only check the setting and that nothing connects; Chrome's test sees a preconnect without
   the guard and none with it.
 - **Recipes' pages built by their scripts** read as ADR-0988 says (a fetch of the served page).
+- **A run's domains (14)** count what `webRequest` sees for the hosts the extension may reach;
+  a blocked host it may not reach comes from the page's own timing, every two seconds, method
+  not seen, and only from the page's document (the notice's limit above: a worker's, popup's
+  or frame's request to such a host isn't listed).
 - **The existing content scripts start a little later at a browser's start** in Firefox, where
   they are registered when its background starts.

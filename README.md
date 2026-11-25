@@ -53,7 +53,9 @@ synthetic pages and the run they give, `ILCONTO_BLESS=1 node --test tests/adapte
 tests/adapter-*.test.mjs` to rewrite it), recipes from Il Conto's catalogue, and local adapters you add
 on the adapters page (the ⚙ in the panel), once you approved the domains each may reach,
 which run as user scripts once you allow them (Chrome asks once; the page shows how). A run
-works in a tab of its own, closed when it ends, and its notice lists what the guard blocked.
+works in a tab of its own, closed when it ends, and its notice lists what the guard blocked;
+the toolbar popup, the panel and the adapters page show its domains, live while it runs:
+contacted, not contacted and blocked, and what each is (ADR-1002, decision 14).
 The catalogue (the ☰ in the panel) lists what signed repositories offer, as Il Conto's
 catalogue does (Il Conto's ADR-0996): you add a repository by its https address and minisign
 public key, and nothing it lists is shown unless its index carries that key's signature. You
