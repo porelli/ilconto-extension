@@ -27,7 +27,8 @@
 //     headers from requests to the declared hosts.
 // A write's `{name}` path segment (ADR-1009) stands for exactly one segment
 // of RFC 3986's unreserved characters (never `.` or `..`): its rule is a
-// regex, as the runtime's `findWrite` matches it.
+// regex, as the runtime's `findWrite` matches it (but for the length, which
+// a DNR regex can't count within Chrome's 2 KB).
 // Firefox also checks bodies and headers (webRequest, blocking: GraphQL
 // mutations, a GraphQL-only write taking anything else, and a write narrowed
 // to named calls, ADR-1009, taking any other: its Aura actions from the
@@ -89,10 +90,12 @@
   /** A write's placeholder segment, as the manifest writes it (and the URL parser encodes it). */
   const PLACEHOLDER = /^(?:\{|%7B)[a-z][a-z0-9_]{0,31}(?:\}|%7D)$/;
   /**
-   * What a placeholder stands for, as RE2 (no lookahead): 1 to 128 of
-   * `A-Z a-z 0-9 . _ ~ -`, but `.` and `..`.
+   * What a placeholder stands for, as RE2 (no lookahead): one or more of
+   * `A-Z a-z 0-9 . _ ~ -`, but `.` and `..`. Unbounded: Chrome refuses a
+   * regex that compiles past 2 KB, which a counted 128 does; the runtime's
+   * checks (ctx.fetch, Firefox's webRequest) hold a segment to 128.
    */
-  const SEGMENT = '(?:[A-Za-z0-9_~-][A-Za-z0-9._~-]{0,127}|\\.[A-Za-z0-9_~-][A-Za-z0-9._~-]{0,126}|\\.\\.[A-Za-z0-9._~-]{1,126})';
+  const SEGMENT = '(?:[A-Za-z0-9_~-][A-Za-z0-9._~-]*|\\.[A-Za-z0-9_~-][A-Za-z0-9._~-]*|\\.\\.[A-Za-z0-9._~-]+)';
   /** A write's path as a regex, each placeholder one segment. */
   const pathPattern = (pathname) => pathname.split('/').map((s) => (PLACEHOLDER.test(s) ? SEGMENT : escape(s))).join('/');
   /** One character of a name, written or percent-encoded. */
@@ -123,10 +126,15 @@
     return `^[a-z]+://${hostPattern(host)}(?::\\d+)?/`;
   }
 
-  /** The URLs one declared write may go to: its URL (a placeholder one segment), any query. */
+  /**
+   * The URLs one declared write may go to: its URL (a placeholder one
+   * segment), any query. Kept small: Chrome refuses a regex compiling past
+   * 2 KB, which a `.*` tail or an optional port takes a long path past (the
+   * browsers drop the default port from the URLs they match).
+   */
   function writeFilter(url) {
     const parsed = new URL(url);
-    return `^https://${escape(parsed.hostname)}(?::443)?${pathPattern(parsed.pathname)}(?:[?#].*)?$`;
+    return `^https://${escape(parsed.hostname)}${pathPattern(parsed.pathname)}(?:[?#]|$)`;
   }
 
   /** Whether a write's URL holds a placeholder. */

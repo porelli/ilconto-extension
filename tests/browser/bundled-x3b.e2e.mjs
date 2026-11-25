@@ -26,6 +26,9 @@ const bundled = STREAMS.x3b.map((name) => {
   return { dir, manifest: readJson(path.join(dir, 'adapter.json')), setup, expected: readJson(path.join(dir, 'expected.json')), site: new Site(path.resolve(dir, setup.pages)) };
 }).sort((a, b) => a.manifest.id.localeCompare(b.manifest.id));
 
+/** A manifest's host patterns, without their purposes (a host may be `{host, purpose}`, ADR-1009). */
+const hostNames = (manifest) => manifest.hosts.map((h) => (typeof h === 'string' ? h : h.host));
+
 /** Scripts from the site itself only (no eval, no inline script), its APIs on its own hosts. */
 const strict = (hosts) => `default-src 'self' ${hosts.map((h) => `https://${h}`).join(' ')}; script-src 'self'; object-src 'none'`;
 
@@ -38,7 +41,8 @@ for (const name of BROWSERS) {
     after(() => world.close());
 
     for (const a of bundled) {
-      const { id, version, hosts } = a.manifest;
+      const { id, version } = a.manifest;
+      const hosts = hostNames(a.manifest);
       const page = new URL(a.setup.page.url);
       const clock = { now: Date.parse(`${a.setup.today}T12:00:00Z`) };
 
@@ -98,6 +102,39 @@ for (const name of BROWSERS) {
           reset();
         }
       });
+
+      // ADR-1009: a write narrowed to named calls takes no other in Firefox,
+      // which sees bodies and headers; Chrome's guard sees neither and holds
+      // the page's own requests to the write's URL only (the adapter's own
+      // calls are held to them by ctx.fetch in both).
+      const narrowed = (a.manifest.writes || []).find((w) => w.aura_actions || w.server_actions);
+      if (narrowed) {
+        test(`${id}: page code's call its narrowed write doesn't name is blocked in Firefox, held to the URL in Chrome`, async () => {
+          const init = narrowed.aura_actions
+            ? { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `message=${encodeURIComponent(JSON.stringify({ actions: [{ descriptor: 'aura://RecordUiController/ACTION$deleteRecord', params: {} }] }))}` }
+            : { method: 'POST', headers: { 'next-action': 'f'.repeat(40) }, body: '[]' };
+          const other = `if (sessionStorage.getItem('__ilconto_leak') === '1') {
+  fetch(${JSON.stringify(`${narrowed.url}?__synthetic=other-call`)}, ${JSON.stringify(init)}).catch(() => {});
+}`;
+          serve({ 'app.js': app, 'other.js': other });
+          const from = world.sites.log.length;
+          try {
+            const setup = { ...a.setup.page, session_storage: { ...(a.setup.page.session_storage || {}), __ilconto_leak: '1' } };
+            const report = await runOn(world, { site: a.site, url: page.href, setup, adapter: { kind: 'bundled', id }, since: a.setup.since, clock });
+            const reached = world.sites.log.slice(from).filter((e) => e.url && !e.proxied && new URL(e.url).search.includes('other-call'));
+            if (name === 'firefox') {
+              assert.deepEqual([report.result.outcome, report.result.reason], ['failed', 'write_blocked']);
+              assert.equal(report.notice.write, true);
+              assert.deepEqual(reached, [], 'the call reached nothing');
+            } else {
+              assert.ok(reached.length >= 1, "Chrome can't see the call: the URL is the write's");
+              assert.deepEqual(expectedOf(report), a.expected);
+            }
+          } finally {
+            reset();
+          }
+        });
+      }
     }
 
     test('no rule of the guard is left once the runs end', async () => {

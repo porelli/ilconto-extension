@@ -22,6 +22,9 @@ const ADAPTERS = path.join(ROOT, 'adapters');
 const TRACKERS = 'https://tracker.example https://leak.test';
 const names = STREAMS.x3a;
 
+/** A manifest's host patterns, without their purposes (a host may be `{host, purpose}`, ADR-1009). */
+const hostNames = (manifest) => manifest.hosts.map((h) => (typeof h === 'string' ? h : h.host));
+
 function adapterPackage(name) {
   const dir = path.join(ADAPTERS, name);
   const setup = readJson(path.join(dir, 'harness.json'));
@@ -81,7 +84,7 @@ for (const name of BROWSERS) {
     async function run(pkg, extra) {
       const { manifest, setup } = pkg;
       const origin = new URL(setup.page.url).origin;
-      const sources = manifest.hosts.map((h) => `https://${h}`).join(' ');
+      const sources = hostNames(manifest).map((h) => `https://${h}`).join(' ');
       // The page's own policy, as a bank's: scripts from itself only, its APIs
       // on its hosts, and the trackers it lets its code reach (which the guard blocks).
       world.sites.state.csp = `default-src 'self' ${sources} ${TRACKERS}; script-src 'self'; object-src 'none'`;
@@ -126,7 +129,7 @@ for (const name of BROWSERS) {
       });
 
       test(`${adapter}: a write it doesn't declare reaches nothing and fails the run`, async () => {
-        const host = pkg.manifest.hosts[0];
+        const host = hostNames(pkg.manifest)[0];
         const from = world.sites.log.length;
         const report = await run(pkg, `fetch('https://${host}/__test/undeclared/transfers', { method: 'POST', body: 'amount=1' }).catch(() => {});`);
         assert.equal(report.result.outcome, 'failed');

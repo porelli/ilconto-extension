@@ -55,7 +55,10 @@ test("a write's placeholder (ADR-1009) is one segment of unreserved characters, 
     assert.ok(matches(write, `https://bank.example/api/clients/${ok}/positions`), ok);
     assert.ok(matches(write, `https://bank.example/api/clients/${ok}/positions?x=1`), ok);
   }
-  for (const bad of ['', '.', '..', 'a/b', 'a%2Fb', 'x'.repeat(129), 'a b', 'a+b']) {
+  // Longer than 128 passes DNR (Chrome can't count it within its 2 KB), the runtime holds it.
+  assert.ok(matches(write, `https://bank.example/api/clients/${'x'.repeat(129)}/positions`));
+  assert.ok(write.length < 300);
+  for (const bad of ['', '.', '..', 'a/b', 'a%2Fb', 'a b', 'a+b']) {
     assert.ok(!matches(write, `https://bank.example/api/clients/${bad}/positions`), bad);
   }
   assert.ok(!matches(write, 'https://bank.example/api/clients/8180/positions/all'));
@@ -66,7 +69,8 @@ test("a write's placeholder (ADR-1009) is one segment of unreserved characters, 
   assert.ok(!matches(two, 'https://bank.example/a/1/c/2'));
   // The runtime agrees on the segment's rule.
   const rules = runtime.writeRules({ writes: [{ method: 'POST', url }] });
-  for (const segment of ['8180', '.', '..', 'x'.repeat(129)]) {
+  assert.equal(runtime.findWrite(rules, new URL(`https://bank.example/api/clients/${'x'.repeat(129)}/positions`)), undefined);
+  for (const segment of ['8180', '.', '..']) {
     const found = runtime.findWrite(rules, new URL(`https://bank.example/api/clients/${segment}/positions`)) !== undefined;
     assert.equal(found, matches(write, `https://bank.example/api/clients/${segment}/positions`), segment);
   }

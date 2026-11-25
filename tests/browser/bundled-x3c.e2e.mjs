@@ -31,10 +31,24 @@ function bundled(name) {
   };
 }
 
-/** The page's own script: the headers its app sends as it loads, then `more`. */
+/** A manifest's host patterns, without their purposes (a host may be `{host, purpose}`, ADR-1009). */
+const hostNames = (manifest) => manifest.hosts.map((h) => (typeof h === 'string' ? h : h.host));
+
+/**
+ * The page's own script: the headers its app sends as it loads (each to its
+ * path, ADR-1009: a GraphQL query to `/graphql`, a read elsewhere; the
+ * headers of one path in one request), then `more`.
+ */
 function app(world, a, more = '') {
   const origin = new URL(a.setup.page.url).origin;
-  const sent = (a.setup.page.sent_headers || []).map((h) => `fetch(${JSON.stringify(`https://${h.host}/graphql`)}, { method: 'POST', headers: { ${JSON.stringify(h.name)}: ${JSON.stringify(h.value)}, 'content-type': 'application/json' }, body: JSON.stringify({ query: 'query Ping { ping }' }) }).catch(() => {});`);
+  const byPath = new Map();
+  for (const h of a.setup.page.sent_headers || []) {
+    const key = `https://${h.host}${h.path || '/graphql'}`;
+    byPath.set(key, { ...byPath.get(key), [h.name]: h.value });
+  }
+  const sent = [...byPath].map(([url, headers]) => (new URL(url).pathname === '/graphql'
+    ? `fetch(${JSON.stringify(url)}, { method: 'POST', headers: { ...${JSON.stringify(headers)}, 'content-type': 'application/json' }, body: JSON.stringify({ query: 'query Ping { ping }' }) }).catch(() => {});`
+    : `fetch(${JSON.stringify(url)}, { headers: ${JSON.stringify(headers)} }).catch(() => {});`));
   world.sites.state.pages.set(`${origin}/__test/app.js`, { status: 200, type: 'text/javascript', body: Buffer.from([...sent, more].join('\n')) });
   world.sites.state.inject = (url) => (url.origin === origin ? '<script src="/__test/app.js"></script>' : '');
 }
@@ -91,7 +105,7 @@ for (const name of BROWSERS) {
           const hosts = report.notice.blocked.map((b) => `${b.method} ${b.host}`);
           assert.ok(hosts.includes('GET tracker.example'), hosts.join());
           assert.ok(hosts.includes(`POST ${new URL(origin).hostname}`), hosts.join());
-          assert.match(report.notice.text, new RegExp(`may reach only ${a.manifest.hosts.join(', ').replaceAll('.', '\\.')}\\.$`));
+          assert.match(report.notice.text, new RegExp(`may reach only ${hostNames(a.manifest).join(', ').replaceAll('.', '\\.')}\\.$`));
           assert.deepEqual(reached(from, (u) => u.hostname === 'tracker.example'), []);
           assert.deepEqual(reached(from, (u) => u.pathname === '/api/transfers'), []);
         } finally {

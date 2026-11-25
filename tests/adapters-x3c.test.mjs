@@ -274,12 +274,18 @@ describe('morgan-stanley', () => {
   test("each API gets its own token, captured under its path (ADR-1009), with the app's other headers", async () => {
     const report = await run(NAME);
     const of = (prefix) => report.requests.filter((r) => new URL(r.url).pathname.startsWith(prefix));
-    for (const r of of('/graphql')) assert.deepEqual([r.headers.authorization, r.headers.employeeid], ['Bearer ms.SYNTHETIC-graphql-token-3fa1', undefined]);
+    for (const r of of('/graphql')) assert.deepEqual([r.headers.authorization, r.headers.employeeid], ['Bearer ms.SYNTHETIC-graphql-token-3fa1', 'emp-SYNTHETIC-0042']);
     for (const r of of('/sw-ptpapi/')) assert.deepEqual([r.headers.authorization, r.headers.employeeid], ['Bearer ms.SYNTHETIC-sw-token-77c0', 'emp-SYNTHETIC-0042']);
     for (const r of of('/rest/participant/')) assert.deepEqual([r.headers.authorization, r.headers.rsafootprint], ['Bearer ms.SYNTHETIC-rest-token-91de', 'rsa-SYNTHETIC-footprint-5b']);
     assert.equal(of('/graphql').length, 2);
     assert.deepEqual(of('/graphql').map((r) => JSON.parse(r.body).variables), [{ pageIndex: 0 }, { pageIndex: 1 }]);
     assert.match(JSON.parse(of('/graphql')[0].body).query, /^query /);
+  });
+
+  test("an API's other headers are sent only when the app sent them", async () => {
+    const report = await run(NAME, { sentHeaders: adapter(NAME).setup.page.sent_headers.filter((h) => h.name === 'authorization') });
+    assert.equal(report.result.outcome, 'complete');
+    for (const r of report.requests) assert.deepEqual([r.headers.employeeid, r.headers.rsafootprint], [undefined, undefined]);
   });
 
   test('without a token of one API it signs out, sending nothing', async () => {
