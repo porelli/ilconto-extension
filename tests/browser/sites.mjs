@@ -200,6 +200,10 @@ export async function startSites() {
     const host = req.url.split(':')[0];
     sockets.add(socket);
     socket.on('close', () => sockets.delete(socket));
+    // A browser may reset a connection the proxy refuses (Chromium's own
+    // services): handled from the start, so a reset is never an uncaught error.
+    let upstream = null;
+    socket.on('error', () => upstream?.destroy());
     log.push({ connect: host });
     // A bundled adapter's synthetic site answers at its institution's own
     // hosts (tests/browser/bundled*.e2e.mjs), here only: nothing is ever
@@ -210,7 +214,7 @@ export async function startSites() {
       socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
       return;
     }
-    const upstream = net.connect(port, '127.0.0.1', () => {
+    upstream = net.connect(port, '127.0.0.1', () => {
       socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
       upstream.write(head);
       upstream.pipe(socket);
@@ -219,7 +223,6 @@ export async function startSites() {
     sockets.add(upstream);
     upstream.on('close', () => sockets.delete(upstream));
     upstream.on('error', () => socket.destroy());
-    socket.on('error', () => upstream.destroy());
   });
   await new Promise((r) => proxy.listen(0, '127.0.0.1', r));
   return {
