@@ -308,6 +308,13 @@ test('a run on a tab that isn\'t on its hosts, or that the extension may not rea
   const got = await world.runner.start({ tabId: 1, adapter: { kind: 'bundled', id: 'test.plain' } });
   assert.deepEqual([got.result.outcome, got.result.reason], ['failed', 'no access to this tab']);
   assert.deepEqual(world.calls.at(-1), ['unguard']);
+  // The browser aborting a step (its page loaded again or closed): said plainly, not in the error's words.
+  for (const error of [Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' }), Object.assign(new Error('x'), { code: 'aborted' })]) {
+    const abortedWorld = fakes({ injectAgent: async () => { throw error; } });
+    const ended = await abortedWorld.runner.start({ tabId: 1, adapter: { kind: 'bundled', id: 'test.plain' } });
+    assert.deepEqual([ended.result.outcome, ended.result.reason], ['failed', runs.ABORTED]);
+  }
+  assert.equal(runs.aborted(null), false);
 });
 
 test('one run at a time; a closed tab, a closed realm and the time limit each end it', async () => {

@@ -82,6 +82,7 @@ test('the agent fetches as the page, downloads, reads storage, for its run only'
       if (url.endsWith('.pdf')) return response(200, '%PDF', { 'Content-Type': 'application/pdf; q=1' }, url);
       if (url.endsWith('/named')) return response(200, 'a,b', { 'content-disposition': 'attachment; filename="2026-08.csv"' }, url);
       if (url.endsWith('/gone')) return response(404, 'no', {}, url);
+      if (url.endsWith('/reloaded')) throw Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' });
       if (url.endsWith('/bare')) return response(200, '', {}, 'https://bank.example/');
       return response(200, 'hello', { 'X-A': 'b' }, url);
     },
@@ -114,6 +115,8 @@ test('the agent fetches as the page, downloads, reads storage, for its run only'
   const bare = plain(await ask(onMessage, { ilcontoAgent: 'download', run: 'r1', request: { method: 'GET', url: 'https://bank.example/bare', headers: {}, body: null } })).value;
   assert.deepEqual([bare.name, bare.media_type], ['download', 'application/octet-stream']);
   assert.deepEqual(plain(await ask(onMessage, { ilcontoAgent: 'download', run: 'r1', request: { method: 'GET', url: 'https://bank.example/gone', headers: {}, body: null } })), { ok: false, error: { code: 'page', message: 'the download answered 404' } });
+  // The page loaded again or closed under a request: said plainly, as aborted.
+  assert.deepEqual(plain(await ask(onMessage, { ilcontoAgent: 'fetch', run: 'r1', request: { method: 'GET', url: 'https://bank.example/reloaded', headers: {}, body: null } })), { ok: false, error: { code: 'aborted', message: 'the request stopped: the page was loaded again or closed' } });
 
   for (const [key, value] of [['l', 'from local'], ['s', 'from session'], ['boom', null], ['none', null]]) {
     assert.equal(plain(await ask(onMessage, { ilcontoAgent: 'storage', run: 'r1', key })).value, value);

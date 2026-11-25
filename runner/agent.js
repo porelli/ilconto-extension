@@ -25,6 +25,15 @@
   /** The most hosts the agent lists for the notice. */
   const HOSTS = 200;
 
+  /**
+   * An op's error for the background: a browser's abort (the page loading
+   * again or closing under a request) said plainly, as `aborted`.
+   */
+  function failed(error) {
+    if (error && error.name === 'AbortError') return { code: 'aborted', message: 'the request stopped: the page was loaded again or closed' };
+    return { code: 'page', message: String(error && error.message) };
+  }
+
   /** The agent in `root` (a content script's global). */
   function install(root) {
     const api = root.browser || root.chrome;
@@ -186,12 +195,12 @@
       }
       op(message).then(
         (value) => sendResponse({ ok: true, value }),
-        (error) => sendResponse({ ok: false, error: { code: 'page', message: String(error && error.message) } }),
+        (error) => sendResponse({ ok: false, error: failed(error) }),
       );
       return true;
     });
     return { ops, fileName, storage };
   }
 
-  return { install };
+  return { failed, install };
 });

@@ -13,6 +13,7 @@
 //   await browser.front(tab);                      // the tab brought to the front, focused
 //   await browser.press(tab, 'Tab');               // a person's key (trusted input)
 //   await browser.viewport(tab, 340, 600);         // the page's viewport, in CSS pixels
+//   await browser.restartBackground();             // Chrome's worker stopped, Firefox's page loaded again
 //   await browser.close();
 
 import { spawn } from 'node:child_process';
@@ -86,6 +87,13 @@ async function chromium({ extension, proxyPort }) {
       const page = await context.newPage();
       await page.goto(`chrome-extension://${id}/${file}`);
       return page;
+    },
+    /** The service worker stopped, as Chrome stops an idle one: the next event starts it again. */
+    async restartBackground() {
+      const cdp = await context.newCDPSession(driver);
+      await cdp.send('ServiceWorker.enable');
+      await cdp.send('ServiceWorker.stopAllWorkers');
+      await cdp.detach();
     },
     /** Switches on Allow User Scripts on the extension's details page, as a person does. */
     async allowUserScripts() {
@@ -196,6 +204,19 @@ async function firefox({ extension, proxyPort, prefs: extra = {} }) {
       throw new Error(`${file} didn't open`);
     },
     allowUserScripts: async () => {},
+    /** The background page started again: the extension loaded again (its storage stays), the driver's page with it. */
+    async restartBackground() {
+      await send({ ilcontoTest: 'reload-extension' });
+      await new Promise((r) => setTimeout(r, 1500));
+      for (let i = 0; i < 50; i += 1) {
+        await navigate(driver, DRIVER);
+        await evaluate(driver, `${SEND}; 1`);
+        const answer = await Promise.race([send({ ilcontoTest: 'tabs' }), new Promise((r) => setTimeout(() => r(null), 1000))]);
+        if (answer) return;
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      throw new Error("the extension's background didn't start again");
+    },
     /** A person's click on `selector`: the pointer's input, as a user's (handling user input). */
     async click(context, selector) {
       const found = await bidi('script.evaluate', { expression: `document.querySelector(${JSON.stringify(selector)})`, target: { context }, awaitPromise: false, resultOwnership: 'root' });

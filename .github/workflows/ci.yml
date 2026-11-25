@@ -13,7 +13,8 @@ name: CI
 #   locally: Il Conto's examples and recipe conformance cases, the bundled
 #   store adapters (their own hosts' synthetic pages, served locally), the guard
 #   (workers, popups, hosts the extension may not reach, WebRTC and
-#   preconnects, the notice), local adapters as user scripts, the pause,
+#   preconnects, the notice), local adapters as user scripts, the pause (and
+#   when things go wrong under it),
 #   every bundled adapter on its synthetic pages, served at its
 #   institution's hosts by the test proxy only, under the guard;
 #   Export all to a stand-in Il Conto on 127.0.0.1 and connecting to it

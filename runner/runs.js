@@ -72,6 +72,10 @@
 
   /** What a run skipped for the person's pause reports. */
   const SKIPPED = 'paused by you in the extension';
+  /** A run whose step the browser aborted (its page loaded again or closed under it), said plainly. */
+  const ABORTED = "the run's page was loaded again or closed before the run was done";
+  /** Whether `error` is a browser's abort (an AbortError, or the agent's `aborted`). */
+  const aborted = (error) => Boolean(error) && (error.name === 'AbortError' || error.code === 'aborted');
 
   /**
    * The run's notice of what the guard blocked, or null: hosts, methods and
@@ -495,7 +499,7 @@
         prepare(run).catch((error) => {
           if (error instanceof Ended) return undefined;
           if (error instanceof Refusal || error.code === 'privacy_locked') run.refusal = { code: error.code, message: error.message };
-          return finish(run, failedRun(error.message));
+          return finish(run, failedRun(aborted(error) ? ABORTED : error.message));
         });
         return report;
       },
@@ -571,5 +575,5 @@
     };
   }
 
-  return { RUN_MS, FILES_BYTES, BLOCK_WAIT_MS, RECIPE_FILE, SKIPPED, Refusal, Ended, failedRun, noticeOf, bodyOf, createRunner };
+  return { RUN_MS, FILES_BYTES, BLOCK_WAIT_MS, RECIPE_FILE, SKIPPED, ABORTED, aborted, Refusal, Ended, failedRun, noticeOf, bodyOf, createRunner };
 });

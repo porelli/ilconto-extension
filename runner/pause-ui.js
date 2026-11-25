@@ -36,6 +36,28 @@
     return `until ${pad(at.getHours())}:${pad(at.getMinutes())}`;
   }
 
+  /**
+   * What the controls say when an ask fails, by the background's code: a
+   * plain sentence, never the error's own words. An abort (the browser
+   * stopping a step, as a pause loading the pages again can make it do) is
+   * no failure of the person's: it is said only if nothing changed.
+   */
+  const SAID = {
+    not_supported: "The extension doesn't run on this page, so there is nothing to pause here.",
+    tab_gone: 'That tab has closed.',
+    sites_unknown: "The extension couldn't check this page just now. Try again, or pause everywhere.",
+    no_answer: "The extension didn't answer. Try again in a moment.",
+  };
+  const FAILED = "That didn't work. Try again in a moment.";
+  /** What an action that was done, but not all of it, says. */
+  const UNFINISHED = 'Done, but the extension could not yet apply it to every open page. It tries again by itself; reload the pages to be sure.';
+
+  /** The sentence for a failed ask's error (`code` from the background). */
+  function sentence(error) {
+    const code = error && error.code;
+    return Object.prototype.hasOwnProperty.call(SAID, code) ? SAID[code] : FAILED;
+  }
+
   /** What the controls say of a tab's state (the background's `pause-state`). */
   function describe(state) {
     const { site, paused } = state;
@@ -45,6 +67,7 @@
     if (paused !== null) {
       return { text: `Paused on ${paused.label}, ${untilText(paused.until)}. Nothing of the extension runs there.`, resume: paused.id, site: false, all: true };
     }
+    if (site === undefined) return { text: "The extension couldn't check this page just now.", resume: null, site: false, all: true };
     if (site === null) return { text: "The extension doesn't run on this page.", resume: null, site: false, all: true };
     return { text: `The extension runs on ${site.label}.`, resume: null, site: `Pause on ${site.label}`, all: true };
   }
@@ -103,25 +126,39 @@
    */
   function createPauseUi(doc, host, api, { follow = false } = {}) {
     const els = build(doc, host);
+    const failure = (code, message) => Object.assign(new Error(message), { code });
+    /** The background's answer: asked again once if none came (Chrome's worker starting again). */
     const ask = async (message) => {
-      const answer = await api.runtime.sendMessage(message);
+      let answer;
+      for (let i = 0; i < 2 && !answer; i += 1) {
+        try {
+          answer = await api.runtime.sendMessage(message);
+        } catch {
+          answer = undefined;
+        }
+      }
       if (answer && answer.ok) return answer.value;
-      throw new Error((answer && answer.error && answer.error.message) || "the extension didn't answer");
+      if (!answer || !answer.error) throw failure('no_answer', "the extension didn't answer");
+      throw failure(answer.error.code || 'failed', String(answer.error.message));
     };
     let tab = null;
     let asked = 0;
+    let state = null;
 
-    function said(text) {
+    /** Says `text` in the status line (`kind`: what failed, so a later success clears it). */
+    function said(text, kind = '') {
       els.status.textContent = text;
       els.status.className = text ? 'be-status error' : 'be-status';
+      els.status.dataset.failed = text ? kind : '';
     }
 
     /** Whether a control is out of sight now. */
     const gone = (node) => node.hidden || (node === els.seen && els.notice.hidden) || ((node === els.site || node === els.all) && els.choose.hidden);
 
-    function render(state) {
+    function render(shown) {
+      state = shown;
       const was = doc.activeElement;
-      const d = describe(state);
+      const d = describe(shown);
       els.state.textContent = d.text;
       els.site.hidden = d.site === false;
       els.site.textContent = d.site || '';
@@ -129,7 +166,7 @@
       els.choose.hidden = d.resume !== null && !d.all;
       els.resume.hidden = d.resume === null;
       els.resume.dataset.id = d.resume || '';
-      const notice = state.notice;
+      const { notice } = shown;
       els.notice.hidden = notice === null || notice.seen;
       if (notice !== null) {
         els.noticeText.textContent = notice.notice.text;
@@ -140,26 +177,66 @@
       return d;
     }
 
-    /** Shows `forTab`'s state: what it says (null if a newer answer came first). */
+    /**
+     * Shows `forTab`'s state: what it says (null if a newer ask came
+     * first). A failure throws, the last state shown staying as it was.
+     */
     async function show(forTab) {
       tab = forTab;
       asked += 1;
       const mine = asked;
-      const state = await ask({ action: 'pause-state', tabId: tab.id });
-      return mine === asked ? render(state) : null;
+      try {
+        const shown = await ask({ action: 'pause-state', tabId: tab.id });
+        return mine === asked ? render(shown) : null;
+      } catch (error) {
+        if (mine !== asked) return null;
+        throw error;
+      }
     }
 
-    /** Shows the tab again (a change made elsewhere), saying what failed. */
-    const refresh = () => show(tab).catch((error) => said(error.message));
+    /** Shows the tab again (a change made elsewhere), saying plainly what failed. */
+    const refresh = () => show(tab).then(
+      (d) => {
+        if (d !== null && els.status.dataset.failed === 'state') said('');
+        return d;
+      },
+      (error) => {
+        said(sentence(error), 'state');
+        return null;
+      },
+    );
 
+    /** Whether the state shown is what `message` asked for: then nothing failed for the person. */
+    function took(message) {
+      if (state === null) return false;
+      if (message.action === 'pause') return state.paused !== null && (message.scope !== 'everywhere' || state.paused.scope === 'everywhere');
+      if (message.action === 'resume') return state.paused === null || (state.paused.scope === 'everywhere' ? 'everywhere' : state.paused.id) !== message.id;
+      return state.notice === null || state.notice.seen;
+    }
+
+    /**
+     * Does `message`, then shows the tab's state again whatever happened, so
+     * Resume is there wherever something is paused. A failure is said
+     * plainly, and only if the state doesn't show the change asked for.
+     */
     async function act(message) {
+      let failed = null;
+      let done = true;
       try {
-        await ask(message);
-        said('');
+        const answer = await ask(message);
+        done = !(answer && answer.done === false);
       } catch (error) {
-        said(error.message);
+        failed = error;
       }
-      return show(tab);
+      let d = null;
+      try {
+        d = await show(tab);
+      } catch (error) {
+        failed ||= error;
+      }
+      if (took(message) && (failed === null || d !== null)) said(done ? '' : UNFINISHED);
+      else said(sentence(failed));
+      return d;
     }
 
     const pause = (scope) => act({ action: 'pause', scope, tabId: tab.id, until: els.until.value });
@@ -184,7 +261,10 @@
      */
     function followTabs(windowId, own) {
       api.tabs.onActivated.addListener((info) => {
-        if ((windowId === null || info.windowId === windowId) && info.tabId !== own) show({ id: info.tabId, windowId: info.windowId }).catch((error) => said(error.message));
+        if ((windowId === null || info.windowId === windowId) && info.tabId !== own) {
+          tab = { id: info.tabId, windowId: info.windowId };
+          refresh();
+        }
       });
       api.tabs.onUpdated.addListener((tabId, info) => {
         if (tab !== null && tabId === tab.id && (info.status === 'complete' || typeof info.url === 'string')) refresh();
@@ -201,15 +281,15 @@
       return show(active);
     }
 
-    return { show, render, refresh, pause, resume, seen, said, start, get tab() { return tab; } };
+    return { show, render, refresh, pause, resume, seen, said, start, get tab() { return tab; }, get state() { return state; } };
   }
 
   /** In a page: the controls in `#be-pause-host`, on the active tab (the side panel's, following it). */
   function mount(root, options) {
     const api = root.browser || root.chrome;
     const ui = createPauseUi(root.document, root.document.getElementById('be-pause-host'), api, options);
-    return { ui, ready: ui.start().catch((error) => ui.said(error.message)) };
+    return { ui, ready: ui.start().catch((error) => ui.said(sentence(error), 'state')) };
   }
 
-  return { KEYS, DURATIONS, untilText, describe, blockedLine, build, createPauseUi, mount };
+  return { KEYS, DURATIONS, SAID, FAILED, UNFINISHED, sentence, untilText, describe, blockedLine, build, createPauseUi, mount };
 });

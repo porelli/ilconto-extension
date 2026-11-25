@@ -227,7 +227,13 @@ Two requirements the user added to X-2 on 2026-11-24, in their words:
    a failure, and link to resuming). The popup and the badge ("off", per tab or everywhere)
    say it plainly: "Paused on <site>, until ...", with Resume. The pauses are kept in the
    extension's local storage only (`storage.local`, and `storage.session` for "until the
-   browser restarts"), never synced.
+   browser restarts"), never synced. A failure under the pause never hides it (the user's
+   report of 2026-11-25, "The operation was aborted" and no Resume): the background answers
+   the pause holding on a tab whatever else failed (its start, a read the browser aborted:
+   read again, never kept failed), a pause once kept holds even if applying it then failed
+   (tried again at the next ask), and the controls show the state again after every action,
+   saying a failure in a plain sentence by its code, never the error's own words; an abort
+   that left the pause as asked is no failure.
 
 ## Alternatives considered
 
@@ -264,7 +270,10 @@ Two requirements the user added to X-2 on 2026-11-24, in their words:
 - The kill switch is tested in both browsers (`tests/browser/pause.e2e.mjs`): a paused site
   gets no content script and no rule (its page's requests pass untouched), Resume gives both
   back, a scheduled run there is skipped and reported, a run going on stops at once, "Pause
-  everywhere" covers every adapter, and the popup and badge say so.
+  everywhere" covers every adapter, and the popup and badge say so; and when things go wrong
+  under it (`tests/browser/pause-abort.e2e.mjs`): a run going on, the pages loading again, the
+  side panel following the tabs, a background that started again, the browser aborting the
+  background's reads (`tests/browser/driver/faults.js`).
 - Moving the pin is rerunning `scripts/pin-ilconto.mjs` with the new commit and committing
   `vendor/ilconto` and `tests/fixtures/ilconto`; the fixtures' tree checks allow those paths
   only because PIN.json pins them to Il Conto's blobs.

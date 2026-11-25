@@ -3,7 +3,9 @@
 // driver. It answers https://driver.example/'s content script only, and
 // gives the tests the runner (with a fixed clock for the conformance cases;
 // a run can be started and awaited apart), the session rules, the tabs, the
-// browser's privacy settings and the pause (as the popup asks for it).
+// browser's privacy settings and the pause (as the popup asks for it); the
+// faults in its reads of its own files (faults.js) and, in Firefox, its
+// background started again.
 (function () {
   'use strict';
   const api = globalThis.browser || globalThis.chrome;
@@ -75,6 +77,14 @@
         }
         case 'user-scripts':
           return globalThis.IlContoRunner.env.userScripts();
+        // The next fetches of the extension's own files that abort (driver/faults.js), by file.
+        case 'faults':
+          await api.storage.local.set({ ilcontoTestFaults: message.faults });
+          return true;
+        // Firefox: the background starts again (the extension is loaded again; its storage stays).
+        case 'reload-extension':
+          setTimeout(() => api.runtime.reload(), 100);
+          return true;
         default:
           throw new Error(`no test command ${message.ilcontoTest}`);
       }

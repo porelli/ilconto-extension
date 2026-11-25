@@ -7,8 +7,9 @@
 // `loopback` is false: then the export page asks the browser for it, as for
 // a person's instance, ADR-1005), a content
 // script of its own on the examples' sites (which marks the pages it went
-// into, as the existing content scripts would go in), and a fixed Firefox
-// add-on id.
+// into, as the existing content scripts would go in), a fixed Firefox
+// add-on id, and the faults a test asks for in the background's reads of
+// the extension's own files (tests/browser/driver/faults.js).
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -50,7 +51,7 @@ export function buildTestExtension({ loopback = true } = {}) {
       m.background.service_worker = 'tests-driver/sw.js';
     } else {
       m.permissions.push('https://*.example/*', ...(loopback ? ['http://127.0.0.1/*'] : []));
-      m.background.scripts.push('tests-driver/background.js');
+      m.background.scripts = ['tests-driver/faults.js', ...m.background.scripts, 'tests-driver/background.js'];
       m.browser_specific_settings = { gecko: { id: FIREFOX_ID } };
     }
     fs.writeFileSync(file, JSON.stringify(m, null, 2));

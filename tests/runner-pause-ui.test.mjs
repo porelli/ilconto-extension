@@ -29,7 +29,7 @@ function fakeApi(over = {}) {
       sendMessage: async (m) => {
         sent.push(m);
         if (m.action === 'pause-state') return { ok: true, value: m.tabId === 8 ? { host: null, site: null, paused: state.paused && state.paused.scope === 'everywhere' ? state.paused : null, notice: state.notice } : state };
-        if (m.action === 'pause' && m.tabId === 99) return { ok: false, error: { message: "the extension doesn't run on elsewhere.example" } };
+        if (m.action === 'pause' && m.tabId === 99) return { ok: false, error: { code: 'not_supported', message: "the extension doesn't run on elsewhere.example" } };
         if (m.action === 'pause') {
           state = { ...state, paused: m.scope === 'everywhere' ? { scope: 'everywhere', until: m.until } : { scope: 'site', id: 'bank.example', label: 'Example Bank', until: m.until } };
           return { ok: true, value: null };
@@ -62,6 +62,7 @@ test('how long, and what the controls say of each state', () => {
   assert.equal(ui.untilText(at), 'until 09:05');
   assert.deepEqual(ui.describe({ site: SITE, paused: null }), { text: 'The extension runs on Example Bank.', resume: null, site: 'Pause on Example Bank', all: true });
   assert.deepEqual(ui.describe({ site: null, paused: null }), { text: "The extension doesn't run on this page.", resume: null, site: false, all: true });
+  assert.deepEqual(ui.describe({ site: undefined, paused: null }), { text: "The extension couldn't check this page just now.", resume: null, site: false, all: true });
   assert.deepEqual(ui.describe({ site: SITE, paused: { scope: 'site', id: 'bank.example', label: 'Example Bank', until: 'resume' } }), {
     text: 'Paused on Example Bank, until you resume. Nothing of the extension runs there.', resume: 'bank.example', site: false, all: true,
   });
@@ -118,7 +119,7 @@ test('pause on this site for a while, say so, resume; everywhere; a site it does
   // A failure is said in the controls, and cleared by the next success.
   await p.show({ id: 99 });
   await p.pause('site');
-  assert.equal(byId('be-pause-status').textContent, "the extension doesn't run on elsewhere.example");
+  assert.equal(byId('be-pause-status').textContent, "The extension doesn't run on this page, so there is nothing to pause here.");
   assert.equal(byId('be-pause-status').className, 'be-status error');
   await p.show({ id: 7 });
   await p.pause('everywhere');
@@ -205,11 +206,19 @@ test('a change of the pause or the notice, made elsewhere, is shown at once; oth
   api.storage.onChanged.fire({ theme: {} }, 'local');
   await tick();
   assert.equal(asked(api), before);
-  // A failure meanwhile is said.
-  api.runtime.sendMessage = async () => ({ ok: false, error: { message: 'gone' } });
+  // A failure meanwhile is said plainly, never in its own words, and the
+  // state shown stays; the next answer clears it.
+  const real = api.runtime.sendMessage;
+  api.runtime.sendMessage = async () => ({ ok: false, error: { code: 'aborted', message: 'The operation was aborted.' } });
   api.storage.onChanged.fire({ 'ilconto.pause': {} }, 'local');
   await tick();
-  assert.equal(byId('be-pause-status').textContent, 'gone');
+  assert.equal(byId('be-pause-status').textContent, ui.FAILED);
+  assert.match(byId('be-pause-state').textContent, /^Paused on Example Bank/);
+  assert.equal(byId('be-resume').hidden, false, 'Resume stays');
+  api.runtime.sendMessage = real;
+  api.storage.onChanged.fire({ 'ilconto.pause': {} }, 'local');
+  await tick();
+  assert.equal(byId('be-pause-status').textContent, '');
 });
 
 test('the side panel follows its window\'s active tab and the page loading in it, never its own tab', async () => {
@@ -239,11 +248,12 @@ test('the side panel follows its window\'s active tab and the page loading in it
   api.tabs.onUpdated.fire(7, { status: 'complete' });
   await tick();
   assert.equal(asked(api), before);
-  // A failure is said.
-  api.runtime.sendMessage = async () => ({ ok: false, error: { message: 'no tab 9' } });
+  // A failure is said plainly.
+  api.runtime.sendMessage = async () => ({ ok: false, error: { code: 'failed', message: 'no tab 9' } });
   api.tabs.onActivated.fire({ tabId: 9, windowId: 3 });
   await tick();
-  assert.equal(byId('be-pause-status').textContent, 'no tab 9');
+  assert.equal(byId('be-pause-status').textContent, ui.FAILED);
+  assert.deepEqual(p.tab, { id: 9, windowId: 3 });
 });
 
 test('without a window or a tab of its own it follows every window\'s active tab; the popup follows none', async () => {
@@ -276,5 +286,107 @@ test('in a page: mounted in #be-pause-host, on the active tab; a failure is said
   silent.runtime.sendMessage = async () => undefined;
   const firefox = inBrowser(['runner/pause-ui.js'], { document: other.doc, browser: silent });
   await firefox.IlContoPauseUi.mount(firefox).ready;
-  assert.equal(other.byId('be-pause-status').textContent, "the extension didn't answer");
+  assert.equal(other.byId('be-pause-status').textContent, ui.SAID.no_answer);
+});
+
+test('what a failure says: a plain sentence by its code, never its own words', () => {
+  assert.equal(ui.sentence({ code: 'not_supported', message: 'x' }), ui.SAID.not_supported);
+  assert.equal(ui.sentence({ code: 'tab_gone' }), 'That tab has closed.');
+  assert.equal(ui.sentence({ code: 'sites_unknown' }), ui.SAID.sites_unknown);
+  assert.equal(ui.sentence({ code: 'no_answer' }), ui.SAID.no_answer);
+  for (const error of [{ code: 'aborted', message: 'The operation was aborted.' }, { code: 'failed', message: 'TypeError: x is undefined' }, new Error('raw'), null, undefined]) {
+    assert.equal(ui.sentence(error), ui.FAILED);
+  }
+  for (const text of [...Object.values(ui.SAID), ui.FAILED, ui.UNFINISHED]) assert.doesNotMatch(text, /abort|error|exception|undefined/i);
+});
+
+test('an action that failed after it was done (the browser aborted a step) is no failure: the state shows it, with Resume, and nothing is said', async () => {
+  const { doc, byId } = fakeDom(['be-pause-host']);
+  const api = fakeApi();
+  const real = api.runtime.sendMessage;
+  // The pause is kept, then a step after it is aborted: the answer is an error.
+  api.runtime.sendMessage = async (m) => {
+    const answer = await real(m);
+    return m.action === 'pause' || m.action === 'resume' || m.action === 'notice-seen' ? { ok: false, error: { code: 'aborted', message: 'The operation was aborted.' } } : answer;
+  };
+  api.state = { ...api.state, notice: NOTICE };
+  const p = ui.createPauseUi(doc, byId('be-pause-host'), api);
+  await p.show({ id: 7 });
+  await p.pause('site');
+  assert.match(byId('be-pause-state').textContent, /^Paused on Example Bank/);
+  assert.deepEqual([byId('be-resume').hidden, byId('be-pause-status').textContent], [false, '']);
+  await p.resume();
+  assert.equal(byId('be-pause-state').textContent, 'The extension runs on Example Bank.');
+  assert.equal(byId('be-pause-status').textContent, '');
+  await p.pause('everywhere');
+  assert.deepEqual([byId('be-pause-state').textContent.startsWith('Paused everywhere'), byId('be-pause-status').textContent], [true, '']);
+  await p.resume();
+  await p.seen();
+  assert.deepEqual([byId('be-notice').hidden, byId('be-pause-status').textContent], [true, '']);
+});
+
+test('an action that failed and changed nothing is said plainly; one done but not all of it says so', async () => {
+  const { doc, byId } = fakeDom(['be-pause-host']);
+  const api = fakeApi();
+  const real = api.runtime.sendMessage;
+  const p = ui.createPauseUi(doc, byId('be-pause-host'), api);
+  await p.show({ id: 7 });
+  api.runtime.sendMessage = async (m) => (m.action === 'pause' ? { ok: false, error: { code: 'aborted', message: 'The operation was aborted.' } } : real(m));
+  await p.pause('site');
+  assert.deepEqual([byId('be-pause-status').textContent, byId('be-resume').hidden], [ui.FAILED, true]);
+  // Done, but something was still to apply.
+  api.runtime.sendMessage = async (m) => {
+    const answer = await real(m);
+    return m.action === 'pause' ? { ok: true, value: { done: false } } : answer;
+  };
+  await p.pause('site');
+  assert.deepEqual([byId('be-pause-status').textContent, byId('be-resume').hidden], [ui.UNFINISHED, false]);
+  // A state shown again elsewhere doesn't clear what an action said.
+  await p.refresh();
+  assert.equal(byId('be-pause-status').textContent, ui.UNFINISHED);
+  api.runtime.sendMessage = async (m) => {
+    const answer = await real(m);
+    return m.action === 'resume' ? { ok: true, value: { done: true } } : answer;
+  };
+  await p.resume();
+  assert.equal(byId('be-pause-status').textContent, '');
+  // Its state not read again either: said, and the state shown before stays.
+  api.runtime.sendMessage = async () => ({ ok: false, error: { code: 'aborted', message: 'The operation was aborted.' } });
+  assert.equal(await p.pause('site'), null);
+  assert.deepEqual([byId('be-pause-status').textContent, byId('be-pause-state').textContent], [ui.FAILED, 'The extension runs on Example Bank.']);
+  // The pause was kept but its state couldn't be read: said, not taken as done.
+  api.runtime.sendMessage = async (m) => (m.action === 'pause-state' ? { ok: false, error: { code: 'aborted' } } : real(m));
+  api.state = { ...api.state, paused: { scope: 'site', id: 'bank.example', label: 'Example Bank', until: 'resume' } };
+  p.render(api.state);
+  await p.pause('site');
+  assert.equal(byId('be-pause-status').textContent, ui.FAILED);
+});
+
+test('no answer at first (Chrome\'s worker starting again): asked once more; a failure that came after a newer answer is not said', async () => {
+  const { doc, byId } = fakeDom(['be-pause-host']);
+  const api = fakeApi();
+  const real = api.runtime.sendMessage;
+  let failures = 1;
+  api.runtime.sendMessage = async (m) => {
+    if (failures > 0) {
+      failures -= 1;
+      throw new Error('Could not establish connection. Receiving end does not exist.');
+    }
+    return real(m);
+  };
+  const p = ui.createPauseUi(doc, byId('be-pause-host'), api);
+  assert.equal((await p.show({ id: 7 })).text, 'The extension runs on Example Bank.');
+  failures = 2;
+  await assert.rejects(p.show({ id: 7 }), (error) => error.code === 'no_answer');
+  // An older ask that fails after a newer one answered says nothing.
+  const answers = [];
+  api.runtime.sendMessage = (m) => new Promise((resolve) => answers.push((ok) => (ok ? real(m).then(resolve) : resolve({ ok: false, error: { code: 'failed' } }))));
+  const first = p.refresh();
+  const second = p.show({ id: 7 });
+  answers[1](true);
+  await second;
+  answers[0](false);
+  assert.equal(await first, null);
+  assert.equal(byId('be-pause-status').textContent, '');
+  assert.equal(p.state.host, 'bank.example');
 });

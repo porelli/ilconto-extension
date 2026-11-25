@@ -186,6 +186,20 @@
       root.setTimeout(resolve, ms);
     });
 
+    /**
+     * One of the extension's own JSON files, read once more if the first
+     * read fails (a browser may abort a fetch, an AbortError): a failure
+     * isn't kept, so the next ask reads it again.
+     */
+    async function packaged(file) {
+      const read = async () => (await root.fetch(api.runtime.getURL(file))).json();
+      try {
+        return await read();
+      } catch {
+        return read();
+      }
+    }
+
     return Object.assign(env, {
       api,
       mv3,
@@ -197,10 +211,7 @@
       guardEnv: { api, runtime: root.IlContoAdapterRuntime, firefox, extension, sleep },
       captureEnv: { api, mv3, ms: () => Date.now(), setTimeout: (fn, ms) => root.setTimeout(fn, ms), clearTimeout: (timer) => root.clearTimeout(timer) },
       async bundled() {
-        if (registry === null) {
-          const response = await root.fetch(api.runtime.getURL('runner/adapters/bundled.json'));
-          registry = (await response.json()).adapters;
-        }
+        if (registry === null) registry = (await packaged('runner/adapters/bundled.json')).adapters;
         return registry;
       },
       tab: (tabId) => api.tabs.get(tabId),
@@ -209,10 +220,7 @@
       closeTab: (tabId) => api.tabs.remove(tabId),
       quiet: () => root.IlContoPrivacy.quiet(api, firefox),
       scripts: async () => {
-        if (env.scriptList === undefined) {
-          const response = await root.fetch(api.runtime.getURL(root.IlContoInjection.FILE));
-          env.scriptList = (await response.json()).scripts;
-        }
+        if (env.scriptList === undefined) env.scriptList = (await packaged(root.IlContoInjection.FILE)).scripts;
         return env.scriptList;
       },
       permitted: (origins) => api.permissions.contains({ origins }),
@@ -328,15 +336,40 @@
       }
     }
 
-    /** What the pause asks for, applied: the registrations, a run going on, the badge, the next timed end. */
+    /** The start's apply of the pause (null: to do, again after one failed). */
+    let starting = null;
+
+    /**
+     * What the pause asks for, applied: a run going on stops first, then
+     * the registrations (tried twice), the badge and the next timed end,
+     * each whatever the others did. Throws the first failure, once all were
+     * tried; the next `settled()` applies it all again.
+     */
     async function applied() {
-      const { everywhere, sites } = env.pause.view();
-      await env.injection.sync(sites.flatMap((s) => s.domains), everywhere !== null);
       runner.pauseChanged();
-      await badges();
+      const { everywhere, sites } = env.pause.view();
+      const sync = () => env.injection.sync(sites.flatMap((s) => s.domains), everywhere !== null);
       const end = env.pause.nextEnd();
-      if (end === null) await api.alarms.clear(ALARM);
-      else api.alarms.create(ALARM, { when: end });
+      const parts = [
+        () => sync().catch(() => sync()),
+        badges,
+        async () => {
+          if (end === null) await api.alarms.clear(ALARM);
+          else await api.alarms.create(ALARM, { when: end });
+        },
+      ];
+      let failed = null;
+      for (const part of parts) {
+        try {
+          await part();
+        } catch (error) {
+          failed ||= error;
+        }
+      }
+      if (failed !== null) {
+        starting = null;
+        throw failed;
+      }
     }
 
     /**
@@ -346,26 +379,75 @@
      */
     async function reloadOn(domains) {
       const all = domains === null ? (await siteGroups(env)).flatMap((g) => g.domains) : domains;
+      // A run's own tabs close with it: never loaded again under it.
+      const run = runner.current;
+      const own = run === null ? [] : [run.tabId, ...run.opened];
       for (const tab of await api.tabs.query({})) {
         const host = Pause.hostOf(tab.url);
-        // A tab may close meanwhile (a run's, as the pause stops it).
-        if (host !== null && all.some((d) => Pause.matches(d, host))) await api.tabs.reload(tab.id).catch(() => {});
+        // A tab may close meanwhile.
+        if (host !== null && !own.includes(tab.id) && all.some((d) => Pause.matches(d, host))) await api.tabs.reload(tab.id).catch(() => {});
       }
     }
 
+    /**
+     * Tab `tabId`'s host and site: `site` null where the extension doesn't
+     * run, undefined when the sites it supports couldn't be read now. A tab
+     * that closed is a page of no host.
+     */
     async function siteOfTab(tabId) {
-      const tab = await api.tabs.get(tabId);
-      const host = Pause.hostOf(tab.url);
-      return { host, site: host === null ? null : Pause.siteFor(host, await siteGroups(env)) };
+      let tab;
+      try {
+        tab = await api.tabs.get(tabId);
+      } catch {
+        return { host: null, site: null, gone: true };
+      }
+      const host = Pause.hostOf(tab.url || tab.pendingUrl);
+      if (host === null) return { host, site: null };
+      try {
+        return { host, site: Pause.siteFor(host, await siteGroups(env)) };
+      } catch {
+        return { host, site: undefined };
+      }
     }
 
-    env.ready = env.pause.ready.then(() => env.pause.prune()).then(() => applied());
-    env.ready.catch(() => {});
+    /**
+     * Once the pauses are read and applied. Never fails: an apply that
+     * failed (the browser aborted a step) is tried again at the next ask,
+     * and what is paused is known whatever it did.
+     */
+    function settled() {
+      if (starting === null) {
+        starting = env.pause.ready.then(() => env.pause.prune()).then(() => applied());
+        starting.catch(() => {
+          starting = null;
+        });
+      }
+      return starting.then(() => true, () => env.pause.ready.then(() => false, () => false));
+    }
+    env.settled = settled;
+    env.ready = settled();
+
+    /** After a pause changed: applied, the pages on `domains` loaded again. Answers whether all of it was done. */
+    async function changed(domains) {
+      let done = true;
+      try {
+        await applied();
+      } catch {
+        done = false;
+      }
+      try {
+        await reloadOn(domains);
+      } catch {
+        done = false;
+      }
+      return done;
+    }
+
     api.alarms.onAlarm.addListener((alarm) => {
       if (alarm.name !== ALARM) return;
       env.pause.prune().then(async (ended) => {
-        await applied();
-        for (const pause of ended) await reloadOn(pause.domains);
+        await changed([]);
+        for (const pause of ended) await reloadOn(pause.domains).catch(() => {});
       }).catch(() => {});
     });
 
@@ -396,10 +478,12 @@
     };
     env.listenUserWorlds();
 
+    /** An error's code for the extension's pages: its own, `aborted` for a browser's AbortError, else `failed`. */
+    const codeOf = (error) => (error && error.code) || (error && error.name === 'AbortError' ? 'aborted' : 'failed');
     const answer = (promise, sendResponse) => {
       promise.then(
         (value) => sendResponse({ ok: true, value: value === undefined ? null : value }),
-        (error) => sendResponse({ ok: false, error: { code: error.code || 'failed', message: error.message } }),
+        (error) => sendResponse({ ok: false, error: { code: codeOf(error), message: String(error && error.message) } }),
       );
       return true;
     };
@@ -456,41 +540,47 @@
       'catalogue-install': async (m) => env.catalogue.install(m.repository, m.id, m.approved, await env.bundled(), m.replace === true),
       'catalogue-copy': (m) => env.catalogue.copy(m.repository, m.id),
       'user-scripts-state': () => env.userScripts(),
-      /** What the popup shows for tab `tabId`: its site, the pause holding there, the last notice. */
+      /**
+       * What the popup shows for tab `tabId`: its site (undefined if the
+       * sites couldn't be read now), the pause holding there, the last
+       * notice. The pause is answered whatever else failed, so the controls
+       * always show it, with Resume.
+       */
       async 'pause-state'(m) {
-        await env.ready;
+        await settled();
         const { host, site } = await siteOfTab(m.tabId);
-        return { host, site, paused: host === null ? env.pause.paused('') : env.pause.paused(host), notice: await notice() };
+        const seen = await notice().catch(() => null);
+        return { host, site, paused: env.pause.paused(host === null ? '' : host), notice: seen };
       },
-      /** Pauses on tab `tabId`'s site, or everywhere (`scope`), for `until`. */
+      /**
+       * Pauses on tab `tabId`'s site, or everywhere (`scope`), for `until`.
+       * Once kept the pause holds, even if applying it then failed: answers
+       * `{done}`, false if something is still to apply (tried again later).
+       */
       async pause(m) {
-        await env.ready;
+        await settled();
         if (m.scope === 'everywhere') {
           await env.pause.pauseEverywhere(m.until);
-          await applied();
-          await reloadOn(null);
-          return null;
+          return { done: await changed(null) };
         }
-        const { host, site } = await siteOfTab(m.tabId);
-        if (site === null) throw new Error(`the extension doesn't run on ${host || 'this page'}`);
+        const { host, site, gone } = await siteOfTab(m.tabId);
+        if (gone) throw new root.IlContoRuns.Refusal('tab_gone', 'the tab closed');
+        if (site === undefined) throw new root.IlContoRuns.Refusal('sites_unknown', "the extension couldn't read the sites it supports");
+        if (site === null) throw new root.IlContoRuns.Refusal('not_supported', `the extension doesn't run on ${host || 'this page'}`);
         await env.pause.pauseSite({ label: site.label, domains: site.domains }, m.until);
-        await applied();
-        await reloadOn(site.domains);
-        return null;
+        return { done: await changed(site.domains) };
       },
-      /** Ends the pause `id` (a site's, or 'everywhere'). */
+      /** Ends the pause `id` (a site's, or 'everywhere'): `{done}` as for a pause. */
       async resume(m) {
-        await env.ready;
+        await settled();
         const ended = m.id === 'everywhere' ? null : (env.pause.view().sites.find((s) => s.id === m.id) || { domains: [] }).domains;
         await env.pause.resume(m.id);
-        await applied();
-        await reloadOn(ended);
-        return null;
+        return { done: await changed(ended) };
       },
       async 'notice-seen'() {
         const seen = await notice();
         if (seen !== null) await api.storage.local.set({ [NOTICE]: { ...seen, seen: true } });
-        await badges();
+        await badges().catch(() => {});
         return null;
       },
     };
@@ -507,7 +597,7 @@
     api.tabs.onUpdated.addListener((tabId, info) => {
       if (info.url !== undefined || info.status === 'complete') badges().catch(() => {});
     });
-    return { env, runner, actions, badges, applied, reloadOn };
+    return { env, runner, actions, badges, applied, reloadOn, settled };
   }
 
   return { REALM, NOTICE, ALARM, WORLD_FILES, WORLD_CSP, environment, ownPage, siteGroups, install };

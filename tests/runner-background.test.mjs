@@ -495,10 +495,10 @@ test('the pause from the popup: a site, everywhere, resumed; the content scripts
     assert.deepEqual(state.value, { host: 'bank.example', site: { label: 'Example Bank', domains: ['bank.example'] }, paused: null, notice: null });
     assert.equal((await ask({ action: 'pause-state', tabId: 2 })).value.site, null);
     assert.deepEqual((await ask({ action: 'pause-state', tabId: 3 })).value, { host: '', site: null, paused: null, notice: null });
-    assert.deepEqual((await ask({ action: 'pause', scope: 'site', tabId: 2, until: 'resume' })).error.message, "the extension doesn't run on elsewhere.example");
+    assert.deepEqual((await ask({ action: 'pause', scope: 'site', tabId: 2, until: 'resume' })).error, { code: 'not_supported', message: "the extension doesn't run on elsewhere.example" });
     // Paused on the bank: excluded from the content scripts, its tab loaded again, the badge says so.
     api.calls.length = 0;
-    assert.deepEqual(await ask({ action: 'pause', scope: 'site', tabId: 1, until: 'hour' }), { ok: true, value: null });
+    assert.deepEqual(await ask({ action: 'pause', scope: 'site', tabId: 1, until: 'hour' }), { ok: true, value: { done: true } });
     if (!firefox) assert.deepEqual(api.scripting.registered[0].excludeMatches, ['https://bank.example/*']);
     else assert.deepEqual(api.calls.find((c) => c[0] === 'contentScripts')[1].excludeMatches, ['https://bank.example/*']);
     assert.deepEqual(api.calls.filter((c) => c[0] === 'reload').map((c) => c[1]), [1]);
@@ -531,6 +531,85 @@ test('the pause from the popup: a site, everywhere, resumed; the content scripts
     api.tabs.onUpdated.fire(1, { url: 'https://bank.example/x' });
     api.tabs.onUpdated.fire(1, { status: 'loading' });
   }
+});
+
+test("the background's start failed (the browser aborted its reads): every ask still answers the pause, and the start is tried again", async () => {
+  for (const firefox of [false, true]) {
+    const { root, api } = rootFor(firefox);
+    // The pause kept before, a site's.
+    api.store['ilconto.pause'] = { everywhere: null, sites: { 'bank.example': { label: 'Example Bank', domains: ['bank.example'], until: 'resume' } } };
+    const fetch = root.fetch;
+    let aborts = { 'content/scripts.json': 4, 'runner/adapters/bundled.json': 0 };
+    root.fetch = async (url) => {
+      const file = Object.keys(aborts).find((f) => url.endsWith(f));
+      if (file && aborts[file] > 0) {
+        aborts[file] -= 1;
+        throw Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' });
+      }
+      return fetch(url);
+    };
+    const bg = background.install(root);
+    assert.equal(await bg.env.ready, false, 'its start failed');
+    const ask = (message) => new Promise((resolve) => {
+      api.runtime.onMessage.fire(message, { id: 'ext', url: api.runtime.getURL('runner/popup.html') }, resolve);
+    }).then((a) => plain(a));
+    // Asked again, the start is done this time (its reads read once more each).
+    const state = await ask({ action: 'pause-state', tabId: 1 });
+    assert.deepEqual(state.value.paused, { scope: 'site', id: 'bank.example', label: 'Example Bank', until: 'resume' });
+    assert.equal(await bg.settled(), true);
+    if (!firefox) assert.deepEqual(api.scripting.registered[0].excludeMatches, ['https://bank.example/*']);
+    // The sites it supports unread (aborted twice): the pause still shown; no site to pause, said by its code.
+    aborts = { 'runner/adapters/bundled.json': 2 };
+    const fresh = background.install(root);
+    await fresh.env.ready;
+    const ask2 = (message) => new Promise((resolve) => {
+      api.runtime.onMessage.listeners.at(-1)(message, { id: 'ext', url: api.runtime.getURL('runner/popup.html') }, resolve);
+    }).then((a) => plain(a));
+    aborts = { 'runner/adapters/bundled.json': 2 };
+    const unknown = await ask2({ action: 'pause-state', tabId: 1 });
+    assert.equal(unknown.value.site, undefined);
+    assert.equal(unknown.value.paused.id, 'bank.example');
+    aborts = { 'runner/adapters/bundled.json': 2 };
+    assert.equal((await ask2({ action: 'pause', scope: 'site', tabId: 1, until: 'resume' })).error.code, 'sites_unknown');
+    // Pausing everywhere while they can't be read: kept, the pages loaded again where it can, said not done.
+    aborts = { 'runner/adapters/bundled.json': 2 };
+    assert.deepEqual((await ask2({ action: 'pause', scope: 'everywhere', until: 'resume' })).value, { done: false });
+    assert.equal((await ask2({ action: 'pause-state', tabId: 1 })).value.paused.scope, 'everywhere');
+    // A tab that closed: a page of no host, for its state; nothing to pause on it.
+    api.tabs.get = async () => { throw new Error('No tab with id: 9'); };
+    assert.deepEqual((await ask2({ action: 'pause-state', tabId: 9 })).value, { host: null, site: null, paused: { scope: 'everywhere', until: 'resume' }, notice: null });
+    assert.equal((await ask2({ action: 'pause', scope: 'site', tabId: 9, until: 'resume' })).error.code, 'tab_gone');
+    // A step that fails after a resume is kept: done, not all of it.
+    api.tabs.query = async () => { throw Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' }); };
+    assert.deepEqual((await ask2({ action: 'resume', id: 'everywhere' })).value, { done: false });
+    assert.equal(await fresh.settled(), false, 'applied again at the next ask');
+    // An error with no code of its own: an AbortError's is `aborted`.
+    assert.deepEqual((await ask2({ action: 'notice-seen' })).value, null);
+    fresh.env.catalogue.repositories = async () => { throw Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' }); };
+    assert.equal((await ask2({ action: 'catalogue-repositories' })).error.code, 'aborted');
+    fresh.env.catalogue.repositories = async () => { throw new Error('x'); };
+    assert.equal((await ask2({ action: 'catalogue-repositories' })).error.code, 'failed');
+  }
+});
+
+test("the pause's reads of its storage, failed once, are read again", async () => {
+  const pause = load('runner/pause.js');
+  let failing = 1;
+  const store = { 'ilconto.pause': { everywhere: { until: 'resume' }, sites: {} } };
+  const area = { get: async (key) => { if (failing > 0) { failing -= 1; throw new Error('The operation was aborted.'); } return { [key]: store[key] }; }, set: async () => {} };
+  const p = pause.createPause({ api: { storage: { local: area, session: { get: async () => ({}), set: async () => {} } } }, now: () => 0 });
+  await p.ready;
+  assert.equal(p.paused('bank.example').scope, 'everywhere');
+});
+
+test('the pause loads again the pages of a site, never a run\'s own', async () => {
+  const { api, bg, ask } = await installed(false);
+  api.open.push({ id: 70, url: 'https://bank.example/run' });
+  Object.defineProperty(bg.runner, 'current', { value: { tabId: 70, opened: [1] }, configurable: true });
+  await bg.reloadOn(['bank.example']);
+  assert.deepEqual(api.calls.filter((c) => c[0] === 'reload').map((c) => c[1]), []);
+  Object.defineProperty(bg.runner, 'current', { value: null, configurable: true });
+  await ask({ action: 'pause-state', tabId: 1 });
 });
 
 test('a timed pause ends by itself: the alarm gives the pages their content scripts back', async () => {

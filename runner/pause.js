@@ -73,7 +73,13 @@
       const [local, session] = await Promise.all([areas.local.get(KEY), areas.session.get(KEY)]);
       kept = { local: local[KEY] || empty(), session: session[KEY] || empty() };
     }
-    const ready = read();
+    // A read that failed (the browser aborted it) is read again when next
+    // asked for, never kept failed: what is paused is always known again.
+    let reading = read();
+    const load = () => {
+      reading = reading.catch(() => read());
+      return reading;
+    };
 
     async function write(area) {
       await areas[area].set({ [KEY]: kept[area] });
@@ -119,13 +125,16 @@
     }
 
     return {
-      ready,
+      /** Once the pauses are read (again, after a read that failed). */
+      get ready() {
+        return load();
+      },
       view,
       paused,
       pausedRequest,
       /** Pauses `site` ({label, domains}) for `until`: answers its id. */
       async pauseSite(site, until) {
-        await ready;
+        await load();
         const value = untilOf(until);
         const id = idOf(site.domains);
         await drop(id);
@@ -134,7 +143,7 @@
         return id;
       },
       async pauseEverywhere(until) {
-        await ready;
+        await load();
         const value = untilOf(until);
         await drop('everywhere');
         kept[areaOf(until)].everywhere = { until: value };
@@ -142,12 +151,12 @@
       },
       /** Ends the pause `id` (a site's, or 'everywhere'). */
       async resume(id) {
-        await ready;
+        await load();
         await drop(String(id));
       },
       /** Forgets the pauses whose hour is over: answers them (`{id, domains}`, null domains for everywhere). */
       async prune() {
-        await ready;
+        await load();
         const now = env.now();
         const ended = [];
         for (const area of ['local', 'session']) {

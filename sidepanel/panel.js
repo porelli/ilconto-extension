@@ -100,6 +100,18 @@
     els.status.className = 'be-status ' + type;
   }
 
+  /**
+   * What a failed fetch or download says: a step the browser aborted (the
+   * page loaded again or closed under it, as pausing the site does) said
+   * plainly, never in the error's own words; any other as its module said it.
+   */
+  function failedText(message) {
+    if (!/abort/i.test(String(message)) && message !== 'Content script disconnected') return 'Error: ' + message;
+    const pause = globalThis.IlContoPanelPause && globalThis.IlContoPanelPause.state;
+    if (pause && pause.paused) return 'Stopped: you paused the extension on this site.';
+    return 'The page was loaded again or closed before this was done. Try again.';
+  }
+
   function clearStatus() {
     els.status.className = 'be-status';
     els.status.textContent = '';
@@ -438,8 +450,8 @@
     const resp = await sendToContent({ action: 'fetch-accounts' });
 
     if (resp.error) {
-      setStatus('Error: ' + resp.error, 'error');
-      log('ERROR: ' + resp.error);
+      setStatus(failedText(resp.error), 'error');
+      log(failedText(resp.error));
     } else {
       const accts = resp.accounts || [];
       renderAccounts(accts, resp.currentAccountId);
@@ -533,8 +545,8 @@
           }
           break;
         case 'error':
-          setStatus('Error: ' + msg.message, 'error');
-          log('ERROR: ' + msg.message);
+          setStatus(failedText(msg.message), 'error');
+          log(failedText(msg.message));
           els.fetchTxnsBtn.disabled = false;
           setBusy(false);
           setProgress('');
@@ -593,8 +605,8 @@
     }
 
     if (resp.error) {
-      setStatus('Error: ' + resp.error, 'error');
-      log('ERROR downloading CSV: ' + resp.error);
+      setStatus(failedText(resp.error), 'error');
+      log('Downloading the CSV: ' + failedText(resp.error));
     } else {
       setStatus(`Downloaded ${resp.filename}`, 'success');
       log(`Downloaded ${resp.filename} (${records.length} records)`);
