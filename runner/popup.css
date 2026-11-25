@@ -1,5 +1,22 @@
 /* Il Conto extension: the toolbar popup. SPDX-License-Identifier: AGPL-3.0-or-later */
-.be-popup { width: 320px; }
-.be-popup .be-action-btn { margin-top: 8px; }
-#be-until { display: block; width: 100%; margin: 4px 0 0; }
-#be-notice-hosts { margin: 0 0 8px 18px; padding: 0; font-size: 12px; }
+/* A popup has no size of its own: Chrome and Firefox open it tiny and grow it
+   to its document's size (up to 800x600). panel.css makes the side panel's
+   body the viewport's height (100vh, overflow hidden), which in a popup is
+   the tiny one it opened at: so the popup's body takes its content's height,
+   has a width of its own, and the page scrolls when the popup is at its
+   largest (at 200% zoom, 400x300 CSS pixels). */
+.be-popup {
+  display: block;
+  width: 340px;
+  min-width: 340px;
+  height: auto;
+  overflow: visible;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.be-popup .be-body { overflow: visible; padding: 12px 14px 14px; }
+.be-popup .be-header h2 { font-size: 15px; }
+.be-popup .be-section-title { font-size: 12px; }
+.be-popup .be-action-btn { font-size: 14px; padding: 10px 12px; }
+.be-popup .be-pause .be-note, .be-popup .be-notice-hosts { font-size: 13px; }
+.be-popup .be-link { font-size: 13px; padding: 4px 6px; }

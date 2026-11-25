@@ -10,6 +10,9 @@
 //   await browser.evaluate(tab, 'document.title');   // the page's own world
 //   await browser.send({ ilcontoTest: 'run', ... }); // the test driver
 //   await browser.click(tab, '#id');               // a person's click (trusted input)
+//   await browser.front(tab);                      // the tab brought to the front, focused
+//   await browser.press(tab, 'Tab');               // a person's key (trusted input)
+//   await browser.viewport(tab, 340, 600);         // the page's viewport, in CSS pixels
 //   await browser.close();
 
 import { spawn } from 'node:child_process';
@@ -64,12 +67,22 @@ async function chromium({ extension, proxyPort }) {
     },
     navigate: (page, url) => page.goto(url),
     click: (page, selector) => page.click(selector),
+    press: (page, key) => page.keyboard.press(key),
+    front: (page) => page.bringToFront(),
+    viewport: (page, width, height) => page.setViewportSize({ width, height }),
     reload: (page) => page.reload(),
     evaluate: (page, expression) => page.evaluate(expression),
     closeTab: (page) => page.close(),
     send: (message) => driver.evaluate((m) => window.__send(m), message),
-    /** An extension page in a tab of its own. */
-    async page(file) {
+    /** An extension page in a tab of its own; with `window`, in a window of its own (as the side panel is beside the tabs). */
+    async page(file, { window = false } = {}) {
+      if (window) {
+        const opened = context.waitForEvent('page');
+        await driver.evaluate((m) => window.__send(m), { ilcontoTest: 'open-page', path: file, window });
+        const page = await opened;
+        await page.waitForLoadState('load');
+        return page;
+      }
       const page = await context.newPage();
       await page.goto(`chrome-extension://${id}/${file}`);
       return page;
@@ -166,9 +179,13 @@ async function firefox({ extension, proxyPort, prefs: extra = {} }) {
   const send = (message) => evaluate(driver, `window.__send(${JSON.stringify(message)}).then((a) => JSON.stringify(a))`).then((t) => JSON.parse(t));
   return {
     name: 'firefox',
-    /** An extension page, opened by the extension (BiDi navigates no moz-extension URL). */
-    async page(file) {
-      await send({ ilcontoTest: 'open-page', path: file });
+    /**
+     * An extension page, opened by the extension (BiDi navigates no
+     * moz-extension URL); with `window`, in a window of its own (as the
+     * sidebar is beside the tabs: a key reaches only the focused tab).
+     */
+    async page(file, { window = false } = {}) {
+      await send({ ilcontoTest: 'open-page', path: file, window });
       for (let i = 0; i < 50; i += 1) {
         const tree = await bidi('browsingContext.getTree', {});
         const found = tree.contexts.find((c) => c.url.startsWith('moz-extension://') && c.url.endsWith(file));
@@ -189,6 +206,17 @@ async function firefox({ extension, proxyPort, prefs: extra = {} }) {
       });
       await bidi('input.releaseActions', { context });
     },
+    /** A person's key: 'Tab', 'Shift+Tab', 'Enter' or 'Space' (Firefox clicks for Enter only in the tab at the front). */
+    async press(context, key) {
+      const keys = key.split('+').map((k) => KEYS[k] || k);
+      await bidi('input.performActions', {
+        context,
+        actions: [{ type: 'key', id: 'keyboard', actions: [...keys.map((value) => ({ type: 'keyDown', value })), ...keys.reverse().map((value) => ({ type: 'keyUp', value }))] }],
+      });
+      await bidi('input.releaseActions', { context });
+    },
+    viewport: (context, width, height) => bidi('browsingContext.setViewport', { context, viewport: { width, height } }),
+    front: (context) => bidi('browsingContext.activate', { context }),
     open,
     navigate,
     reload: (context) => bidi('browsingContext.reload', { context, wait: 'complete' }),
@@ -208,6 +236,9 @@ async function firefox({ extension, proxyPort, prefs: extra = {} }) {
     },
   };
 }
+
+/** WebDriver's codes for the keys the tests press. */
+const KEYS = { Tab: '\uE004', Shift: '\uE008', Enter: '\uE006', Space: ' ' };
 
 /** A BiDi remote value as plain JSON. */
 function deserialize(value) {

@@ -82,7 +82,10 @@ unless another repository or an adapter still reaches it.
 The toolbar popup (`runner/popup.html`) opens the panel and the export page, and pauses the
 extension on a site or everywhere (`runner/pause.js`): the content scripts above are registered by the background
 (`runner/injection.js`, from `content/scripts.json`) so a paused site gets none, and no run
-starts there.
+starts there. The pause's controls (`runner/pause-ui.js`: the tab's site and its pause, Pause on
+the site or everywhere for how long, Resume, the last run's notice) are one component, in the
+popup and at the top of the side panel (which follows its window's active tab); each copy shows
+a change made from the other at once, from the pause's and the notice's storage changes.
 
 ## Files
 
@@ -123,7 +126,7 @@ starts there.
 | `runner/background.js`, `runner/runs.js` | The runner's side of the background: one run at a time in its own tab, its guard, settings, capture, agent, realm and teardown, its notice; `adapter-run`, the adapters page's and the popup's messages; the badge. |
 | `runner/guard.js`, `runner/capture.js` | The network guard (DNR session rules for the run's tab and the institution's workers and popups; Firefox's webRequest body and header checks; what it blocked, for the notice) and header capture for `capture_header`. |
 | `runner/privacy.js` | WebRTC and the browser's preconnects off during a run, given back after. |
-| `runner/pause.js`, `runner/injection.js`, `runner/popup.html`, `popup.js`, `popup.css` | The kill switch: the person's pauses, the content scripts registered without the paused sites, the toolbar popup (the panel, the pause, the last notice). |
+| `runner/pause.js`, `runner/injection.js`, `runner/pause-ui.js`, `runner/popup.html`, `popup.js`, `popup.css` | The kill switch: the person's pauses, the content scripts registered without the paused sites, the pause's controls (the popup's and the side panel's), the toolbar popup (the panel, the pause, the last notice; its own size, as a popup has none). |
 | `runner/realm.html`, `realm.js`, `scope.js`, `host.js` | The realm a bundled adapter or a recipe runs in: Il Conto's runtime, the adapter's wrapped file called with its scope, the runtime's `Host` over messages; a local adapter's `ctx`. |
 | `runner/agent.js`, `runner/page-world.js` | In the tab, per run: requests with the page's session, downloads, storage reads, page code through the main-world bridge (a bundled adapter's functions first). |
 | `runner/user-world.js`, `runner/user-script-api.js` | A local adapter's code as a user script (Chrome's userScripts world, Firefox's user script and its API script). |

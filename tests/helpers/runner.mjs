@@ -68,3 +68,41 @@ export const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
 /** A value as plain JSON of this realm. */
 export const plain = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
+
+/**
+ * Just enough DOM for the extension's pages that make their elements:
+ * elements with attributes, children, text, `hidden`, events and focus,
+ * found by id in the document (`body`, and `ids` made in it up front).
+ */
+export function fakeDom(ids = []) {
+  const doc = { activeElement: null };
+  const make = (tag = 'div') => {
+    const attrs = {};
+    const el = {
+      tagName: tag.toUpperCase(), children: [], dataset: {}, hidden: false, className: '', value: '', listeners: {}, attrs,
+      get textContent() { return el.children.map((c) => c.textContent).join(''); },
+      set textContent(v) { el.children = [{ textContent: String(v) }]; },
+      get id() { return attrs.id; },
+      setAttribute: (k, v) => { attrs[k] = String(v); },
+      getAttribute: (k) => (k in attrs ? attrs[k] : null),
+      appendChild: (kid) => { el.children.push(kid); if (tag === 'select' && el.value === '') el.value = kid.attrs.value; return kid; },
+      replaceChildren: (...kids) => { el.children = kids; },
+      addEventListener: (type, fn) => { (el.listeners[type] ||= []).push(fn); },
+      click: () => Promise.all((el.listeners.click || []).map((fn) => fn())),
+      focus: () => { doc.activeElement = el; },
+    };
+    return el;
+  };
+  const body = make('body');
+  for (const id of ids) body.appendChild(make()).setAttribute('id', id);
+  const find = (el, id) => {
+    if (el.id === id) return el;
+    for (const kid of el.children || []) {
+      const found = kid.children && find(kid, id);
+      if (found) return found;
+    }
+    return null;
+  };
+  Object.assign(doc, { body, createElement: make, getElementById: (id) => find(body, id) });
+  return { doc, body, byId: (id) => doc.getElementById(id) };
+}

@@ -17,31 +17,11 @@
     </div>
   </header>
   <main class="be-body">
-    <section class="be-panel be-section" aria-labelledby="be-pause-title">
-      <div class="be-section-title"><span id="be-pause-title">On this site</span></div>
-      <p id="be-pause-state" role="status"></p>
-      <div id="be-pause-choose">
-        <label class="be-note" for="be-until">For how long</label>
-        <select id="be-until">
-          <option value="resume">Until I resume</option>
-          <option value="hour">For 1 hour</option>
-          <option value="restart">Until the browser restarts</option>
-        </select>
-        <button class="be-action-btn secondary" id="be-pause-site" type="button" hidden></button>
-        <button class="be-action-btn secondary" id="be-pause-all" type="button">Pause everywhere</button>
-      </div>
-      <button class="be-action-btn primary" id="be-resume" type="button" hidden>Resume</button>
-    </section>
-    <section class="be-panel be-section" id="be-notice" aria-labelledby="be-notice-title" hidden>
-      <div class="be-section-title"><span id="be-notice-title">The last run</span></div>
-      <p id="be-notice-text"></p>
-      <ul id="be-notice-hosts"></ul>
-      <button class="be-link" id="be-notice-seen" type="button">Dismiss</button>
-    </section>
+    <div id="be-pause-host"></div>
     <button class="be-action-btn primary" id="be-open-panel" type="button">Open the panel</button>
     <button class="be-action-btn secondary" id="be-open-export" type="button">Export all</button>
-    <p class="be-status" id="be-popup-status" role="status"></p>
   </main>
+  <script src="pause-ui.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

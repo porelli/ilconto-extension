@@ -645,4 +645,6 @@
   PanelStorage.loadTheme().then(applyTheme);
   showView('banks');
   detectBank();
+  // The pause, as in the toolbar popup, on the active tab as it changes.
+  globalThis.IlContoPanelPause = IlContoPauseUi.mount(globalThis, { follow: true }).ui;
 })();

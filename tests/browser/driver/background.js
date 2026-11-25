@@ -65,6 +65,7 @@
         case 'rules':
           return api.declarativeNetRequest.getSessionRules();
         case 'open-page':
+          if (message.window) return (await api.windows.create({ url: api.runtime.getURL(message.path) })).tabs[0].id;
           return (await api.tabs.create({ url: api.runtime.getURL(message.path) })).id;
         case 'install':
           return globalThis.IlContoRunner.env.community.install(message.manifest, message.source, await globalThis.IlContoRunner.env.bundled(), message.approved === undefined ? message.manifest.hosts : message.approved);

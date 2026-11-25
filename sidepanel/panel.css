@@ -59,6 +59,8 @@
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
+/* Hidden is hidden, whatever display a class gives (.be-action-btn's block). */
+[hidden] { display: none !important; }
 
 @keyframes be-spin { to { transform: rotate(360deg); } }
 @keyframes be-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
@@ -259,6 +261,20 @@ button:disabled { cursor: not-allowed; }
 .be-status.error { display: block; background: var(--error-bg); color: var(--error); }
 .be-hint { display: none; padding: 9px 11px; border-radius: 10px; margin-bottom: 10px; font-size: 12px; background: var(--hint-bg); color: var(--hint); }
 .be-hint.active { display: block; }
+
+/* ---------- The pause (runner/pause-ui.js: the popup's and the panel's) ---------- */
+
+.be-pause-state { line-height: 1.45; }
+.be-pause-choose { margin-top: 10px; }
+.be-pause .be-note { display: block; font-size: 12px; color: var(--muted); }
+.be-until {
+  display: block; width: 100%; margin-top: 4px; padding: 7px 8px;
+  font: inherit; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 8px;
+}
+.be-until:focus-visible { border-color: var(--accent); }
+.be-pause .be-status.error { margin: 10px 0 0; }
+.be-notice-hosts { margin: 6px 0 8px 18px; font-size: 12px; word-break: break-word; }
 
 /* ---------- Log ---------- */
 

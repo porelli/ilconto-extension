@@ -1,0 +1,280 @@
+// The pause's controls (runner/pause-ui.js), the toolbar popup's and the
+// side panel's: what they say of each state, pausing and resuming, the last
+// notice, the keyboard's place, the changes made from the other copy, and
+// the side panel's following of the active tab; on a small fake DOM.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { event, fakeDom, inBrowser, load, plain, tick } from './helpers/runner.mjs';
+
+const ui = load('runner/pause-ui.js');
+
+const SITE = { label: 'Example Bank', domains: ['bank.example'] };
+const NOTICE = {
+  notice: { text: 'During this run, something on the page tried to reach evil.example. It was blocked.', blocked: [{ host: 'evil.example', method: 'GET', at: '2026-11-24T10:01:02Z' }, { host: 'pixel.test', method: null, at: '2026-11-24T10:01:03Z' }] },
+  seen: false,
+};
+
+/** The background, faked: the pause it keeps per tab (tab 8 is on no site), what it was sent. */
+function fakeApi(over = {}) {
+  const sent = [];
+  let state = { host: 'bank.example', site: SITE, paused: null, notice: null };
+  const api = {
+    sent,
+    set state(v) { state = v; },
+    get state() { return state; },
+    runtime: {
+      getURL: (f) => `chrome-extension://ext/${f}`,
+      sendMessage: async (m) => {
+        sent.push(m);
+        if (m.action === 'pause-state') return { ok: true, value: m.tabId === 8 ? { host: null, site: null, paused: state.paused && state.paused.scope === 'everywhere' ? state.paused : null, notice: state.notice } : state };
+        if (m.action === 'pause' && m.tabId === 99) return { ok: false, error: { message: "the extension doesn't run on elsewhere.example" } };
+        if (m.action === 'pause') {
+          state = { ...state, paused: m.scope === 'everywhere' ? { scope: 'everywhere', until: m.until } : { scope: 'site', id: 'bank.example', label: 'Example Bank', until: m.until } };
+          return { ok: true, value: null };
+        }
+        if (m.action === 'resume') {
+          state = { ...state, paused: null };
+          return { ok: true, value: null };
+        }
+        if (m.action === 'notice-seen') {
+          state = { ...state, notice: { ...state.notice, seen: true } };
+          return { ok: true, value: null };
+        }
+        return undefined;
+      },
+    },
+    storage: { onChanged: event() },
+    tabs: { query: async () => [{ id: 7, windowId: 3 }], onActivated: event(), onUpdated: event() },
+    windows: { getCurrent: async () => ({ id: 3 }) },
+    ...over,
+  };
+  return api;
+}
+
+const asked = (api) => api.sent.filter((m) => m.action === 'pause-state').length;
+
+test('how long, and what the controls say of each state', () => {
+  assert.equal(ui.untilText('resume'), 'until you resume');
+  assert.equal(ui.untilText('restart'), 'until the browser restarts');
+  const at = new Date(2026, 10, 24, 9, 5).getTime();
+  assert.equal(ui.untilText(at), 'until 09:05');
+  assert.deepEqual(ui.describe({ site: SITE, paused: null }), { text: 'The extension runs on Example Bank.', resume: null, site: 'Pause on Example Bank', all: true });
+  assert.deepEqual(ui.describe({ site: null, paused: null }), { text: "The extension doesn't run on this page.", resume: null, site: false, all: true });
+  assert.deepEqual(ui.describe({ site: SITE, paused: { scope: 'site', id: 'bank.example', label: 'Example Bank', until: 'resume' } }), {
+    text: 'Paused on Example Bank, until you resume. Nothing of the extension runs there.', resume: 'bank.example', site: false, all: true,
+  });
+  assert.deepEqual(ui.describe({ site: SITE, paused: { scope: 'everywhere', until: 'restart' } }), {
+    text: 'Paused everywhere, until the browser restarts. Nothing of the extension runs on any site.', resume: 'everywhere', site: false, all: false,
+  });
+  assert.match(ui.blockedLine({ host: 'evil.example', method: 'GET', at: new Date(2026, 10, 24, 10, 1, 2).toISOString() }), /^evil\.example: GET at 10:01:02$/);
+  assert.match(ui.blockedLine({ host: 'pixel.test', method: null, at: new Date(2026, 10, 24, 10, 1, 3).toISOString() }), /^pixel\.test: a request at 10:01:03$/);
+});
+
+test('the controls are made in their host, labelled, in the keyboard\'s order', () => {
+  const { doc, byId } = fakeDom(['be-pause-host']);
+  ui.createPauseUi(doc, byId('be-pause-host'), fakeApi());
+  const [pause, notice] = byId('be-pause-host').children;
+  assert.deepEqual([pause.id, notice.id, notice.hidden], ['be-pause', 'be-notice', true]);
+  assert.equal(pause.getAttribute('aria-labelledby'), 'be-pause-title');
+  assert.equal(byId('be-pause-title').textContent, 'On this site');
+  assert.equal(byId('be-notice-title').textContent, 'The last run');
+  assert.equal(byId('be-pause-state').getAttribute('role'), 'status');
+  assert.equal(byId('be-pause-status').getAttribute('role'), 'alert');
+  // Resume, then how long, then what to pause.
+  assert.deepEqual(pause.children.map((c) => c.id), [undefined, 'be-pause-state', 'be-resume', 'be-pause-choose', 'be-pause-status']);
+  const [label, until, site, all] = byId('be-pause-choose').children;
+  assert.deepEqual([label.getAttribute('for'), label.textContent], ['be-until', 'For how long']);
+  assert.deepEqual([until.id, site.id, all.id], ['be-until', 'be-pause-site', 'be-pause-all']);
+  assert.deepEqual(until.children.map((o) => [o.getAttribute('value'), o.textContent]), ui.DURATIONS);
+  assert.equal(until.value, 'resume');
+  assert.deepEqual([site.getAttribute('type'), site.className, all.textContent], ['button', 'be-action-btn secondary', 'Pause everywhere']);
+  assert.equal(byId('be-notice-hosts').getAttribute('aria-label'), 'What was blocked');
+});
+
+test('pause on this site for a while, say so, resume; everywhere; a site it doesn\'t run on', async () => {
+  const { doc, byId } = fakeDom(['be-pause-host']);
+  const api = fakeApi();
+  const p = ui.createPauseUi(doc, byId('be-pause-host'), api);
+  assert.equal(p.tab, null);
+  await p.show({ id: 7, windowId: 3 });
+  assert.deepEqual(p.tab, { id: 7, windowId: 3 });
+  assert.equal(byId('be-pause-state').textContent, 'The extension runs on Example Bank.');
+  assert.equal(byId('be-pause-site').textContent, 'Pause on Example Bank');
+  assert.deepEqual([byId('be-pause-site').hidden, byId('be-resume').hidden, byId('be-notice').hidden], [false, true, true]);
+  byId('be-until').value = 'hour';
+  await byId('be-pause-site').click();
+  assert.deepEqual(api.sent.find((m) => m.action === 'pause'), { action: 'pause', scope: 'site', tabId: 7, until: 'hour' });
+  assert.match(byId('be-pause-state').textContent, /^Paused on Example Bank, /);
+  assert.deepEqual([byId('be-pause-site').hidden, byId('be-resume').hidden, byId('be-resume').dataset.id], [true, false, 'bank.example']);
+  await byId('be-resume').click();
+  assert.deepEqual(api.sent.find((m) => m.action === 'resume'), { action: 'resume', id: 'bank.example' });
+  assert.equal(byId('be-pause-state').textContent, 'The extension runs on Example Bank.');
+  await byId('be-pause-all').click();
+  assert.match(byId('be-pause-state').textContent, /^Paused everywhere/);
+  assert.deepEqual([byId('be-pause-all').hidden, byId('be-pause-choose').hidden], [true, true]);
+  await byId('be-resume').click();
+  // A failure is said in the controls, and cleared by the next success.
+  await p.show({ id: 99 });
+  await p.pause('site');
+  assert.equal(byId('be-pause-status').textContent, "the extension doesn't run on elsewhere.example");
+  assert.equal(byId('be-pause-status').className, 'be-status error');
+  await p.show({ id: 7 });
+  await p.pause('everywhere');
+  assert.deepEqual([byId('be-pause-status').textContent, byId('be-pause-status').className], ['', 'be-status']);
+  const silent = fakeApi();
+  silent.runtime.sendMessage = async () => undefined;
+  await assert.rejects(ui.createPauseUi(doc, byId('be-pause-host'), silent).show({ id: 1 }), /the extension didn't answer/);
+});
+
+test('an answer that comes after a newer one is not shown', async () => {
+  const { doc, byId } = fakeDom(['be-pause-host']);
+  const api = fakeApi();
+  const answers = [];
+  const real = api.runtime.sendMessage;
+  api.runtime.sendMessage = (m) => new Promise((resolve) => answers.push(() => real(m).then(resolve)));
+  const p = ui.createPauseUi(doc, byId('be-pause-host'), api);
+  const first = p.show({ id: 7 });
+  const second = p.show({ id: 8 });
+  await answers[1]();
+  assert.equal((await second).text, "The extension doesn't run on this page.");
+  await answers[0]();
+  assert.equal(await first, null);
+  assert.equal(byId('be-pause-state').textContent, "The extension doesn't run on this page.");
+});
+
+test("the last run's notice: shown with its hosts until dismissed", async () => {
+  const { doc, byId } = fakeDom(['be-pause-host']);
+  const api = fakeApi();
+  api.state = { host: 'bank.example', site: SITE, paused: null, notice: NOTICE };
+  const p = ui.createPauseUi(doc, byId('be-pause-host'), api);
+  await p.show({ id: 7 });
+  assert.equal(byId('be-notice').hidden, false);
+  assert.equal(byId('be-notice-text').textContent, NOTICE.notice.text);
+  assert.equal(byId('be-notice-hosts').children.length, 2);
+  await byId('be-notice-seen').click();
+  assert.deepEqual(api.sent.at(-2), { action: 'notice-seen' });
+  assert.equal(byId('be-notice').hidden, true);
+});
+
+test("the keyboard stays on the controls when the one it was on goes away", async () => {
+  const { doc, byId } = fakeDom(['be-pause-host']);
+  const api = fakeApi();
+  api.state = { host: 'bank.example', site: SITE, paused: null, notice: NOTICE };
+  const p = ui.createPauseUi(doc, byId('be-pause-host'), api);
+  await p.show({ id: 7 });
+  byId('be-pause-site').focus();
+  await byId('be-pause-site').click();
+  assert.equal(doc.activeElement, byId('be-resume'), 'paused: on Resume');
+  await byId('be-resume').click();
+  assert.equal(doc.activeElement, byId('be-pause-site'), 'resumed: on Pause');
+  byId('be-pause-all').focus();
+  await byId('be-pause-all').click();
+  assert.equal(doc.activeElement, byId('be-resume'), 'everywhere: Pause everywhere went too');
+  await byId('be-resume').click();
+  byId('be-notice-seen').focus();
+  await byId('be-notice-seen').click();
+  assert.equal(doc.activeElement, byId('be-pause-site'), 'dismissed: on Pause');
+  // On a control that stays, or elsewhere, the keyboard stays where it is.
+  byId('be-pause-all').focus();
+  await p.show({ id: 7 });
+  assert.equal(doc.activeElement, byId('be-pause-all'));
+  byId('be-until').focus();
+  await byId('be-pause-site').click();
+  assert.equal(doc.activeElement, byId('be-until'));
+});
+
+test('a change of the pause or the notice, made elsewhere, is shown at once; other changes are not asked about', async () => {
+  const { doc, byId } = fakeDom(['be-pause-host']);
+  const api = fakeApi();
+  const p = ui.createPauseUi(doc, byId('be-pause-host'), api);
+  api.storage.onChanged.fire({ 'ilconto.pause': {} }, 'local');
+  await tick();
+  assert.equal(asked(api), 0, 'no tab yet');
+  await p.show({ id: 7 });
+  api.state = { ...api.state, paused: { scope: 'site', id: 'bank.example', label: 'Example Bank', until: 'restart' } };
+  api.storage.onChanged.fire({ 'ilconto.pause': {} }, 'session');
+  await tick();
+  assert.match(byId('be-pause-state').textContent, /^Paused on Example Bank, until the browser restarts/);
+  api.state = { ...api.state, notice: NOTICE };
+  api.storage.onChanged.fire({ 'ilconto.notice': {} }, 'local');
+  await tick();
+  assert.equal(byId('be-notice').hidden, false);
+  const before = asked(api);
+  api.storage.onChanged.fire({ theme: {} }, 'local');
+  await tick();
+  assert.equal(asked(api), before);
+  // A failure meanwhile is said.
+  api.runtime.sendMessage = async () => ({ ok: false, error: { message: 'gone' } });
+  api.storage.onChanged.fire({ 'ilconto.pause': {} }, 'local');
+  await tick();
+  assert.equal(byId('be-pause-status').textContent, 'gone');
+});
+
+test('the side panel follows its window\'s active tab and the page loading in it, never its own tab', async () => {
+  const { doc, byId } = fakeDom(['be-pause-host']);
+  const api = fakeApi();
+  api.tabs.getCurrent = async () => ({ id: 50 });
+  const p = ui.createPauseUi(doc, byId('be-pause-host'), api, { follow: true });
+  assert.equal((await p.start()).text, 'The extension runs on Example Bank.');
+  assert.deepEqual(p.tab, { id: 7, windowId: 3 });
+  api.tabs.onActivated.fire({ tabId: 8, windowId: 3 });
+  await tick();
+  assert.deepEqual(p.tab, { id: 8, windowId: 3 });
+  assert.equal(byId('be-pause-state').textContent, "The extension doesn't run on this page.");
+  for (const info of [{ tabId: 7, windowId: 4 }, { tabId: 50, windowId: 3 }]) {
+    api.tabs.onActivated.fire(info);
+    await tick();
+    assert.deepEqual(p.tab, { id: 8, windowId: 3 }, 'another window\'s, or its own');
+  }
+  // The shown tab loads a page, or goes elsewhere: shown again; another tab's load is not.
+  let before = asked(api);
+  api.tabs.onUpdated.fire(8, { status: 'complete' });
+  api.tabs.onUpdated.fire(8, { url: 'https://bank.example/' });
+  await tick();
+  assert.equal(asked(api), before + 2);
+  before = asked(api);
+  api.tabs.onUpdated.fire(8, { status: 'loading' });
+  api.tabs.onUpdated.fire(7, { status: 'complete' });
+  await tick();
+  assert.equal(asked(api), before);
+  // A failure is said.
+  api.runtime.sendMessage = async () => ({ ok: false, error: { message: 'no tab 9' } });
+  api.tabs.onActivated.fire({ tabId: 9, windowId: 3 });
+  await tick();
+  assert.equal(byId('be-pause-status').textContent, 'no tab 9');
+});
+
+test('without a window or a tab of its own it follows every window\'s active tab; the popup follows none', async () => {
+  const { doc, byId } = fakeDom(['be-pause-host']);
+  const api = fakeApi({ windows: undefined });
+  const p = ui.createPauseUi(doc, byId('be-pause-host'), api, { follow: true });
+  await p.start();
+  api.tabs.onActivated.fire({ tabId: 8, windowId: 4 });
+  await tick();
+  assert.deepEqual(p.tab, { id: 8, windowId: 4 });
+  api.tabs.getCurrent = async () => undefined;
+  const q = ui.createPauseUi(doc, byId('be-pause-host'), fakeApi({ tabs: api.tabs }), { follow: true });
+  await q.start();
+  const popupApi = fakeApi();
+  await ui.createPauseUi(doc, byId('be-pause-host'), popupApi).start();
+  assert.deepEqual([popupApi.tabs.onActivated.listeners.length, popupApi.tabs.onUpdated.listeners.length], [0, 0]);
+});
+
+test('in a page: mounted in #be-pause-host, on the active tab; a failure is said', async () => {
+  const { doc, byId } = fakeDom(['be-pause-host']);
+  const api = fakeApi();
+  const ctx = inBrowser(['runner/pause-ui.js'], { document: doc, chrome: api });
+  const { ui: mounted, ready } = ctx.IlContoPauseUi.mount(ctx, { follow: true });
+  await ready;
+  assert.equal(byId('be-pause-state').textContent, 'The extension runs on Example Bank.');
+  assert.deepEqual(plain(mounted.tab), { id: 7, windowId: 3 });
+  assert.equal(api.tabs.onActivated.listeners.length, 1);
+  const other = fakeDom(['be-pause-host']);
+  const silent = fakeApi();
+  silent.runtime.sendMessage = async () => undefined;
+  const firefox = inBrowser(['runner/pause-ui.js'], { document: other.doc, browser: silent });
+  await firefox.IlContoPauseUi.mount(firefox).ready;
+  assert.equal(other.byId('be-pause-status').textContent, "the extension didn't answer");
+});

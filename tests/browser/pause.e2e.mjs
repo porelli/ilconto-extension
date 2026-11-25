@@ -5,7 +5,9 @@
 // it is refused; scheduled or "Update all" it is skipped and reported as
 // paused by the person), a run going on there stops at once, and Resume
 // gives both back. "Pause everywhere" covers every adapter. The toolbar
-// popup says so, with Resume, and the badge shows it.
+// popup says so, with Resume, and the badge shows it; the popup opens at
+// its size. The side panel has the same controls (runner/pause-ui.js), and
+// each shows at once what the other did; both can be used by keyboard.
 
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -18,6 +20,8 @@ const bank = () => new Site(path.join(FIXTURES, 'crates/plugin-sdk/examples/exam
 const URL_ = 'https://bank.example/accounts';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const SKIPPED = 'paused by you in the extension';
+/** The popup's width, at least (runner/popup.css). */
+const POPUP_MIN = 340;
 
 for (const name of BROWSERS) {
   describe(`the pause in ${name}`, { concurrency: false }, () => {
@@ -194,6 +198,35 @@ for (const name of BROWSERS) {
       for (const host of MARKED) assert.equal(await injected(`https://${host}/`, true), true, host);
     });
 
+    test('the toolbar popup opens at its size, at 100% and at 200% zoom', async () => {
+      const popup = await world.browser.page('runner/popup.html');
+      const size = () => world.browser.evaluate(popup, `(() => {
+        const doc = document.documentElement;
+        const last = document.getElementById('be-open-export').getBoundingClientRect();
+        return { body: document.body.getBoundingClientRect().width, width: doc.scrollWidth, height: doc.scrollHeight, client: doc.clientWidth, view: innerHeight, bottom: last.bottom + scrollY, font: parseFloat(getComputedStyle(document.body).fontSize) };
+      })()`);
+      try {
+        // A popup starts tiny and grows to its document's size (Chrome's and
+        // Firefox's both, up to 800x600): the document must have that size
+        // in a tiny viewport, with all of the popup in it.
+        await world.browser.viewport(popup, 25, 25);
+        const tiny = await size();
+        assert.ok(tiny.body >= POPUP_MIN, `width ${tiny.body}`);
+        assert.ok(tiny.width >= POPUP_MIN, `document width ${tiny.width}`);
+        assert.ok(tiny.height >= tiny.bottom && tiny.bottom > 200, `document height ${tiny.height}, its content ${tiny.bottom}`);
+        assert.ok(tiny.font >= 14, `font ${tiny.font}px`);
+        // At 200% zoom the popup's 800x600 is 400x300 CSS pixels: it fits
+        // the width, and scrolls to the rest.
+        await world.browser.viewport(popup, 400, 300);
+        const zoomed = await size();
+        assert.ok(zoomed.width <= zoomed.client, `no sideways scroll: ${zoomed.width} in ${zoomed.client}`);
+        const bottom = await world.browser.evaluate(popup, `(() => { document.scrollingElement.scrollTop = 1e6; return document.getElementById('be-open-export').getBoundingClientRect().bottom; })()`);
+        assert.ok(bottom <= zoomed.view, `the last button is reached: ${bottom} in ${zoomed.view}`);
+      } finally {
+        await world.browser.closeTab(popup);
+      }
+    });
+
     test('the toolbar popup pauses this site and says so, with Resume', async () => {
       const page = await visit(URL_);
       const popup = await world.browser.page('runner/popup.html');
@@ -232,6 +265,155 @@ for (const name of BROWSERS) {
         assert.equal(await badge(page.id, ''), '');
       } finally {
         await world.browser.closeTab(popup);
+        await world.browser.closeTab(page.tab);
+      }
+    });
+    /**
+     * The popup and the side panel, both on the tab `tabId`: the panel in a
+     * window of its own, as a sidebar beside the tabs (it follows its
+     * window's active tab: the tabs the test opens and brings to the front
+     * are in the other, so the popup opens first).
+     */
+    async function both(tabId) {
+      const popup = await world.browser.page('runner/popup.html');
+      const panel = await world.browser.page('sidepanel/panel.html', { window: true });
+      await wait(300);
+      await world.browser.evaluate(panel, `IlContoPanelPause.show({ id: ${tabId}, windowId: 0 }).then(() => true)`);
+      await world.browser.evaluate(popup, `IlContoPopup.show({ id: ${tabId}, windowId: 0 }).then(() => true)`);
+      return { panel, popup, close: async () => { await world.browser.closeTab(popup); await world.browser.closeTab(panel); } };
+    }
+    const textOf = (tab, id) => world.browser.evaluate(tab, `document.getElementById(${JSON.stringify(id)}).textContent`);
+    const hiddenOf = (tab, id) => world.browser.evaluate(tab, `document.getElementById(${JSON.stringify(id)}).hidden`);
+    /** `id`'s text once it matches `want` (a change shown without asking), or its last. */
+    async function becomes(tab, id, want) {
+      let got;
+      for (let i = 0; i < 50; i += 1) {
+        got = await textOf(tab, id);
+        if (want.test(got)) return got;
+        await wait(100);
+      }
+      return got;
+    }
+    const RUNS = /^The extension runs on Example Bank\.$/;
+
+    test('the side panel shows the pause and drives it, and each shows at once what the other did', async () => {
+      const page = await visit(URL_);
+      const { panel, popup, close } = await both(page.id);
+      try {
+        assert.equal(await textOf(panel, 'be-pause-state'), 'The extension runs on Example Bank.');
+        assert.equal(await textOf(panel, 'be-pause-site'), 'Pause on Example Bank');
+        assert.deepEqual(await world.browser.evaluate(panel, "[...document.getElementById('be-until').options].map((o) => o.textContent)"), ['Until I resume', 'For 1 hour', 'Until the browser restarts']);
+        // Paused from the panel: the popup says so.
+        await world.browser.click(panel, '#be-pause-site');
+        assert.match(await becomes(popup, 'be-pause-state', /^Paused/), /^Paused on Example Bank, until you resume\. Nothing of the extension runs there\.$/);
+        assert.match(await textOf(panel, 'be-pause-state'), /^Paused on Example Bank, until you resume\./);
+        assert.equal(await hiddenOf(popup, 'be-resume'), false);
+        assert.equal((await act({ action: 'pause-state', tabId: page.id })).paused.scope, 'site');
+        // Resumed from the popup: the panel says so.
+        await world.browser.click(popup, '#be-resume');
+        assert.match(await becomes(panel, 'be-pause-state', RUNS), RUNS);
+        assert.equal(await hiddenOf(panel, 'be-resume'), true);
+        // Everywhere for an hour from the popup; resumed from the panel.
+        await world.browser.evaluate(popup, "document.getElementById('be-until').value = 'hour'; true");
+        await world.browser.click(popup, '#be-pause-all');
+        assert.match(await becomes(panel, 'be-pause-state', /^Paused/), /^Paused everywhere, until \d\d:\d\d\. Nothing of the extension runs on any site\.$/);
+        assert.equal(await hiddenOf(panel, 'be-pause-choose'), true);
+        await world.browser.click(panel, '#be-resume');
+        assert.match(await becomes(popup, 'be-pause-state', RUNS), RUNS);
+        assert.equal((await act({ action: 'pause-state', tabId: page.id })).paused, null);
+      } finally {
+        await close();
+        await world.browser.closeTab(page.tab);
+      }
+    });
+
+    test("the side panel shows the last run's notice too, and dismissing it there hides it in the popup", async () => {
+      const page = await visit(URL_);
+      const report = await send({ ilcontoTest: 'run', tabId: page.id, adapter: { kind: 'bundled', id: 'test.page-trackers' } });
+      assert.ok(report.notice);
+      const { panel, popup, close } = await both(page.id);
+      try {
+        for (const tab of [panel, popup]) {
+          assert.equal(await hiddenOf(tab, 'be-notice'), false);
+          assert.equal(await textOf(tab, 'be-notice-text'), report.notice.text);
+          const hosts = await textOf(tab, 'be-notice-hosts');
+          for (const b of report.notice.blocked) assert.match(hosts, new RegExp(`${b.host.replaceAll('.', '\\.')}: .+ at \\d\\d:\\d\\d:\\d\\d`));
+        }
+        await world.browser.click(panel, '#be-notice-seen');
+        let hidden = false;
+        for (let i = 0; i < 50 && !hidden; i += 1) {
+          hidden = await hiddenOf(popup, 'be-notice');
+          if (!hidden) await wait(100);
+        }
+        assert.equal(hidden, true, "the popup's notice went too");
+        assert.equal(await hiddenOf(panel, 'be-notice'), true);
+        assert.equal(await badge(page.id, ''), '');
+      } finally {
+        await close();
+        await world.browser.closeTab(page.tab);
+      }
+    });
+
+    test('the controls are labelled and reached by keyboard in order, in the popup and the panel', async () => {
+      const page = await visit(URL_);
+      const { panel, popup, close } = await both(page.id);
+      const focused = (tab) => world.browser.evaluate(tab, 'document.activeElement.id');
+      /** Where the keyboard is once it is on `want` (it moves when the answer is shown), or its last place. */
+      async function focusGoes(tab, want) {
+        let got;
+        for (let i = 0; i < 50; i += 1) {
+          got = await focused(tab);
+          if (got === want) return got;
+          await wait(100);
+        }
+        return got;
+      }
+      /** The ids the keyboard reaches from `first` on, `n` of them. */
+      async function order(tab, first, n) {
+        await world.browser.front(tab);
+        await world.browser.evaluate(tab, `document.getElementById(${JSON.stringify(first)}).focus(); true`);
+        const ids = [await focused(tab)];
+        while (ids.length < n) {
+          await world.browser.press(tab, 'Tab');
+          ids.push(await focused(tab));
+        }
+        return ids;
+      }
+      try {
+        for (const tab of [popup, panel]) {
+          const labels = await world.browser.evaluate(tab, `(() => {
+            const named = (id) => (document.getElementById(id).textContent || '').trim();
+            const pause = document.getElementById('be-pause');
+            return {
+              section: named(pause.getAttribute('aria-labelledby')),
+              select: [...document.getElementById('be-until').labels].map((l) => l.textContent),
+              status: document.getElementById('be-pause-state').getAttribute('role'),
+              buttons: [...pause.querySelectorAll('button')].filter((b) => !b.hidden).map((b) => b.textContent.trim()),
+              notice: named(document.getElementById('be-notice').getAttribute('aria-labelledby')),
+            };
+          })()`);
+          assert.deepEqual(labels, { section: 'On this site', select: ['For how long'], status: 'status', buttons: ['Pause on Example Bank', 'Pause everywhere'], notice: 'The last run' });
+        }
+        assert.deepEqual(await order(popup, 'be-until', 5), ['be-until', 'be-pause-site', 'be-pause-all', 'be-open-panel', 'be-open-export']);
+        assert.deepEqual(await order(panel, 'be-until', 3), ['be-until', 'be-pause-site', 'be-pause-all']);
+        // Paused by keyboard: the keyboard goes to Resume, first in the order; Enter resumes.
+        for (const [tab, other, which] of [[popup, panel, 'popup'], [panel, popup, 'panel']]) {
+          await world.browser.front(tab);
+          await world.browser.evaluate(tab, "document.getElementById('be-pause-site').focus(); true");
+          assert.equal(await focused(tab), 'be-pause-site', which);
+          await world.browser.press(tab, 'Enter');
+          assert.match(await becomes(tab, 'be-pause-state', /^Paused/), /^Paused on Example Bank/, which);
+          assert.match(await becomes(other, 'be-pause-state', /^Paused/), /^Paused on Example Bank/);
+          assert.equal(await focusGoes(tab, 'be-resume'), 'be-resume');
+          assert.deepEqual(await order(tab, 'be-resume', 3), ['be-resume', 'be-until', 'be-pause-all']);
+          await world.browser.evaluate(tab, "document.getElementById('be-resume').focus(); true");
+          await world.browser.press(tab, 'Enter');
+          assert.match(await becomes(tab, 'be-pause-state', RUNS), RUNS);
+          assert.match(await becomes(other, 'be-pause-state', RUNS), RUNS);
+          assert.equal(await focusGoes(tab, 'be-pause-site'), 'be-pause-site');
+        }
+      } finally {
+        await close();
         await world.browser.closeTab(page.tab);
       }
     });
