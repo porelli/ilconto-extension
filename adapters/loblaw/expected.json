@@ -4,7 +4,7 @@
     "accounts": [],
     "refusals": [],
     "counts": {
-      "receipts": 3
+      "receipts": 4
     }
   },
   "outputs": {
@@ -66,6 +66,111 @@
         "subtotal": "12.00",
         "taxes": [],
         "total": "12.00",
+        "amount_charged": null,
+        "tenders": [],
+        "return_of": null,
+        "url": null
+      },
+      {
+        "id": "70005",
+        "kind": "in_store",
+        "date": "2026-08-14",
+        "time": "12:05",
+        "merchant": "No Frills",
+        "store_id": "7777",
+        "store_name": "No Frills Elm",
+        "store_address": "100 Example Way, Riverside, ON M0M 0M0",
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "20777001_EA",
+            "gtin": null,
+            "description": "Rolled Oats 1 kg",
+            "quantity": "1",
+            "unit": null,
+            "unit_price": "3.49",
+            "amount": "3.49",
+            "tax_codes": [],
+            "product": {
+              "name": "Rolled Oats 1 kg",
+              "brand": "PC",
+              "size": "500 g",
+              "gtins": [],
+              "image_url": "https://assets.pcexpress.example/20777001_EA.png",
+              "url": "https://www.nofrills.ca/p/20777001_EA",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 2,
+            "kind": "item",
+            "item_code": null,
+            "gtin": null,
+            "description": "Item without a name on nofrills.ca",
+            "quantity": "1",
+            "unit": null,
+            "unit_price": "1.99",
+            "amount": "1.99",
+            "tax_codes": [],
+            "product": {
+              "name": null,
+              "brand": null,
+              "size": null,
+              "gtins": [],
+              "image_url": null,
+              "url": null,
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 3,
+            "kind": "item",
+            "item_code": "20777002_EA",
+            "gtin": null,
+            "description": "PC 1 kg",
+            "quantity": "1",
+            "unit": null,
+            "unit_price": "5.99",
+            "amount": "5.99",
+            "tax_codes": [],
+            "product": {
+              "name": null,
+              "brand": "PC",
+              "size": "1 kg",
+              "gtins": [],
+              "image_url": "https://assets.pcexpress.example/20777002_EA.png",
+              "url": "https://www.nofrills.ca/p/20777002_EA",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 4,
+            "kind": "item",
+            "item_code": "20777003_EA",
+            "gtin": null,
+            "description": "Oat Milk 1.75 L",
+            "quantity": null,
+            "unit": null,
+            "unit_price": "4.29",
+            "amount": "0.00",
+            "tax_codes": [],
+            "status": "cancelled",
+            "product": {
+              "name": "Oat Milk 1.75 L",
+              "brand": "PC",
+              "size": "500 g",
+              "gtins": [],
+              "image_url": "https://assets.pcexpress.example/20777003_EA.png",
+              "url": "https://www.nofrills.ca/p/20777003_EA",
+              "weighted": false
+            }
+          }
+        ],
+        "subtotal": "11.47",
+        "taxes": [],
+        "total": "11.47",
         "amount_charged": null,
         "tenders": [],
         "return_of": null,

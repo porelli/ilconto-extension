@@ -1,7 +1,7 @@
 # ADR-1004: Costco and Loblaw receipts as adapters
 
 - Status: Proposed
-- Date: 2026-11-24
+- Date: 2026-11-24; amended 2026-11-26 (the user's import of 2026-11-25, "What the user's import found" below)
 - Builds on Il Conto's ADR-0987 (the adapter package, manifest and runtime) and this repository's ADR-1002 (the runner in the extension); the receipts format of Il Conto's stream W1-6 (`docs/receipts/ilconto.receipts.md`, `ilconto.receipts` version 1); stream X-4 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md`, design Decision 7 ("Costco and Loblaw receipts are new adapters") and the spikes' per-site facts (`notes/2026-11-23-spike-adapters-as-recipes.md`, `notes/2026-11-23-spike2-all-adapters.md`)
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 
@@ -105,6 +105,58 @@ page; Loblaw's PC Express REST API with a bearer and an API key the page's own c
    background's Loblaw header capture keep the panel's receipts export working until the panel
    runs bundled adapters and saves their receipts (X-5's "Save files"); that stream deletes
    them.
+
+## What the user's import found (2026-11-26)
+
+The user imported their Costco and Loblaw files (from the content scripts) on
+their instance on 2026-11-25 (Il Conto's note
+`docs/superpowers/notes/2026-11-25-receipts-and-grants-import-findings.md`,
+section 7). The format was right; the exporters weren't. Both paths, the
+adapters and the content scripts, now write what the format takes
+(`docs/receipts/ilconto.receipts.md` in Il Conto):
+
+- **Loblaw's `unit`**: the content script wrote `"ea"` on every count line (841
+  of them), which the format refuses. A count has `unit` null; a weight `kg` or
+  `lb` as Loblaw's `baseUnit` says, grams as kilograms without the unit price,
+  any other unit neither quantity, unit nor unit price (decision 3, as the
+  adapter already did).
+- **Loblaw's lines without a name** (9 lines, 8 with an empty `product`): the
+  description comes from the order's own item data: the product's name, else
+  the entry's own (`name`, `productName`, `description`: which of them Loblaw
+  fills is unverified), else the product's brand and size, else `Item
+  <article number>`; with none of them, `Item without a name on <banner's
+  site>` (`pcexpress.ca` for a banner the adapter doesn't know). The content
+  script adds a `source_notes` entry naming the lines. **The adapter can't**:
+  `source_notes` isn't in the pinned runtime's `ilconto.receipts` schema (it
+  refuses the receipt), nor yet in Il Conto's import (that note, section 5), so
+  decision 5 holds and the run's log counts the lines. It writes the notes once
+  both take them.
+- **Loblaw's items with quantity 0 and amount 0** (4 receipts, ordered and not
+  supplied): `status: cancelled`, the format's way, with no quantity (the
+  format refuses a quantity of 0), so the line counts for nothing. A quantity of
+  0 with an amount stays as given, for Il Conto to flag.
+- **Costco's line arithmetic** (2 receipts, amounts 1.30 and 1.048 times
+  quantity × unit price): Costco's item gives a quantity, a unit price and an
+  amount, and no split of a charge folded into the amount (an eco fee, a
+  deposit) or a weight. Without the split nothing is made up: **the amount is
+  kept and the unit price left out** when quantity × unit price is more than
+  Il Conto's 2 cents from the amount (in magnitude, so a return's negative
+  amount compares with its positive price), so Il Conto doesn't flag
+  arithmetic Costco never printed. The adapter's log counts those lines; the
+  content script adds a `source_notes` entry naming them.
+- **The content scripts, also against the format**: Loblaw's deposit and
+  environmental fee lines no longer carry `applies_to` (the format refuses it
+  on a line that isn't a discount), a product's image and link only when https;
+  Costco's fuel line keeps its litres in its description (it wrote the volume's
+  code as `unit`), and a line without text is described by its item number.
+
+Tests: each adapter's synthetic pages have a receipt of these shapes (Loblaw's
+`70005`: a count, a line with nothing of its item, one with only a brand and
+size, an item not supplied; Costco's `21134300501122609051530`: 1 × 10.00
+charged 13.00 and 1 × 21.99 charged 23.05), in `expected.json`, which the
+adapter tests and `tests/browser/stores.e2e.mjs` (Chromium and Firefox) check;
+`tests/loblaw.test.mjs` and `tests/costco.test.mjs` the same for the content
+scripts.
 
 ## Alternatives considered
 

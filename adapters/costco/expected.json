@@ -4,7 +4,7 @@
     "accounts": [],
     "refusals": [],
     "counts": {
-      "receipts": 4
+      "receipts": 5
     }
   },
   "outputs": {
@@ -96,6 +96,69 @@
             "card_brand": "MASTERCARD",
             "card_last4": "4444",
             "amount": "28.22"
+          }
+        ],
+        "return_of": null,
+        "url": null
+      },
+      {
+        "id": "21134300501122609051530",
+        "kind": "in_store",
+        "date": "2026-09-05",
+        "time": "15:30",
+        "merchant": "Costco Wholesale",
+        "store_id": "552",
+        "store_name": "RIVERSIDE BC",
+        "store_address": "100 EXAMPLE WAY, RIVERSIDE, BC V0V 0V0",
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "item_code": "1700001",
+            "description": "KS PAPER TOWEL 12 ROLLS",
+            "description_alt": "FR KS PAPER TOWEL",
+            "department": "65",
+            "kind": "item",
+            "quantity": "1",
+            "unit_price": null,
+            "amount": "13.00",
+            "tax_codes": []
+          },
+          {
+            "line_no": 2,
+            "item_code": "1700002",
+            "description": "AA BATTERIES 48 PK",
+            "description_alt": "FR AA BATTERIES",
+            "department": "65",
+            "kind": "item",
+            "quantity": "1",
+            "unit_price": null,
+            "amount": "23.05",
+            "tax_codes": []
+          },
+          {
+            "line_no": 3,
+            "item_code": "1700003",
+            "description": "BANANAS 1.36 KG",
+            "description_alt": "FR BANANAS",
+            "department": "65",
+            "kind": "item",
+            "quantity": "2",
+            "unit_price": "1.99",
+            "amount": "3.98",
+            "tax_codes": []
+          }
+        ],
+        "subtotal": "40.03",
+        "taxes": [],
+        "total": "40.03",
+        "amount_charged": "40.03",
+        "tenders": [
+          {
+            "method": "cash",
+            "card_brand": null,
+            "card_last4": null,
+            "amount": "40.03"
           }
         ],
         "return_of": null,

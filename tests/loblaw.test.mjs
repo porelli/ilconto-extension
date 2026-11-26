@@ -76,9 +76,9 @@ test('loblaw: lines, weighted items, discounts and the product block', async () 
   const { records } = await run();
   const r = byId(records).loblaw_50001;
   assert.deepEqual(plain(r.lines.map(l => [l.line_no, l.kind, l.item_code, l.gtin, l.description, l.quantity, l.unit, l.unit_price, l.amount, l.applies_to ?? null])), [
-    [1, 'item', '21234567_EA', '0060383000000', 'Yogurt', '2', 'ea', '3.50', '7.00', null],
+    [1, 'item', '21234567_EA', '0060383000000', 'Yogurt', '2', null, '3.50', '7.00', null],
     [2, 'item', '20112233_KG', null, 'Bananas', '1.18', 'kg', '1.72', '2.03', null],
-    [3, 'item', '20999888_EA', null, 'Cheese', '1', 'ea', '6.99', '6.99', null],
+    [3, 'item', '20999888_EA', null, 'Cheese', '1', null, '6.99', '6.99', null],
     [4, 'discount', '20999888_EA', null, 'Cheese discount', null, null, null, '-1.00', 3],
   ]);
   assert.deepEqual(plain(r.lines[0].product), { name: 'Yogurt', brand: 'PC', size: '500 g', gtins: ['0060383000000'], image_url: 'https://img/x.png', url: 'https://www.loblaws.ca/p/21234567_EA', weighted: false });
@@ -95,6 +95,59 @@ test('loblaw: a receipt that does not add up is kept as given, with a note', asy
   assert.equal(r.merchant, 'No Frills');
   assert.deepEqual(plain(r.source_notes), ['lines total 2.00 less than the subtotal', '1 line where quantity × unit price ≠ amount']);
   assert.ok(lg.lines.some(l => /2024-03-02/.test(l)));
+});
+
+// The findings of 2026-11-25 (Il Conto's note, section 7): what the format
+// takes, from synthetic orders shaped as those were.
+const ODD = {
+  '70005': { list: { id: '70005', total: 14.62, placed: '2026-08-14T16:05:00.000Z', orderType: 'Offline', bannerName: 'no frills', store: 'NF' },
+    detail: { orderDetails: { bannerName: 'no frills', booking: { pickupLocation: LOC },
+      entries: [
+        entry(prod('20777001_EA', 'Rolled Oats'), 1, 3.49, 3.49),
+        // nothing of the item at all
+        entry({ articleNumber: null, productName: null, brand: null, productTitleSizeDetail: null, upcs: [] }, 1, 1.99, 1.99, { depositFee1: 0.1 }),
+        // no name, but a brand and size; then only an article number; then the entry's own name
+        entry(prod('20777002_EA', null, { productTitleSizeDetail: '1 kg' }), 1, 5.99, 5.99),
+        entry({ articleNumber: '20777004_EA' }, 1, 1, 1, { totalEcologyFee: 0.05 }),
+        entry({ productName: '' }, 1, 1, 1, { name: 'Entry Name' }),
+        // ordered, not supplied
+        entry(prod('20777003_EA', 'Oat Milk'), 0, 4.29, 0),
+        // weighed in grams, and in a unit the format has no name for
+        entry(prod('20777005_G', 'Cherries', { isWeighted: true, baseUnit: 'G' }), 1, 0.02, 0.5, { weight: 455 }),
+        entry(prod('20777006_EA', 'Melon', { isWeighted: true, baseUnit: 'EA' }), 1, 0.5, 0.5, { weight: 2 }),
+      ],
+      subTotal: 14.62, totalTax: 0, totalPriceWithTax: 14.62 } } },
+};
+
+test('loblaw: a count has no unit, a line without a name says so, an item not supplied is cancelled', async () => {
+  const { records } = await run({ orders: ODD });
+  const r = byId(records).loblaw_70005;
+  assert.deepEqual(plain(r.lines.map(l => [l.line_no, l.kind, l.description, l.quantity, l.unit, l.unit_price, l.amount, l.status ?? null, l.applies_to ?? null])), [
+    [1, 'item', 'Rolled Oats', '1', null, '3.49', '3.49', null, null],
+    [2, 'item', 'Item without a name on loblaws.ca', '1', null, '1.99', '1.99', null, null],
+    [3, 'deposit', 'item deposit', null, null, null, '0.10', null, null],
+    [4, 'item', 'PC 1 kg', '1', null, '5.99', '5.99', null, null],
+    [5, 'item', 'Item 20777004_EA', '1', null, '1.00', '1.00', null, null],
+    [6, 'fee', 'Item 20777004_EA environmental fee', null, null, null, '0.05', null, null],
+    [7, 'item', 'Entry Name', '1', null, '1.00', '1.00', null, null],
+    [8, 'item', 'Oat Milk', null, null, '4.29', '0.00', 'cancelled', null],
+    [9, 'item', 'Cherries', '0.455', 'kg', null, '0.50', null, null],
+    [10, 'item', 'Melon', null, null, null, '0.50', null, null],
+  ]);
+  assert.deepEqual(plain(r.source_notes), [
+    "line 2: Loblaw's order gives no name, code or size",
+    "lines 4, 5: Loblaw's order gives no name; described by brand and size, or article number",
+  ]);
+  for (const l of r.lines) assert.ok(l.description.length > 0);
+});
+
+test('loblaw: many lines without a name make one note within 500 characters', async () => {
+  const entries = Array.from({ length: 25 }, () => entry({}, 1, 1, 1));
+  const orders = { '80006': { list: { id: '80006', total: 25, placed: '2026-08-15T16:05:00.000Z', bannerName: 'loblaws' },
+    detail: { orderDetails: { bannerName: 'loblaws', product: null, entries, subTotal: 25, totalTax: 0, totalPriceWithTax: 25 } } } };
+  const r = (await run({ orders })).records[0];
+  assert.deepEqual(plain(r.source_notes), [`lines ${Array.from({ length: 20 }, (_, i) => i + 1).join(', ')} and 5 more: Loblaw's order gives no name, code or size`]);
+  assert.ok(r.source_notes[0].length <= 500);
 });
 
 test('loblaw: never exports the user block or the store owner', async () => {

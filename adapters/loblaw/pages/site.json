@@ -56,6 +56,16 @@
         "x-apikey": "SYNTHETICpcxApiKey0042abcdef",
         "site-banner": "loblaw"
       }
+    },
+    {
+      "method": "GET",
+      "url": "https://api.pcexpress.ca/pcx-bff/api/v1/ecommerce/v2/loblaw/customers/historical-orders/70005",
+      "file": "detail-70005.json",
+      "headers": {
+        "authorization": "Bearer SYNTHETIC-pcx-access-4c1e9a7f2b6d",
+        "x-apikey": "SYNTHETICpcxApiKey0042abcdef",
+        "site-banner": "loblaw"
+      }
     }
   ]
 }

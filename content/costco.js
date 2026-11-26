@@ -48,12 +48,18 @@
     return { method, card_brand: brand, card_last4: method === 'card' && digits.length >= 4 ? digits.slice(-4) : null, amount: money(t.amountTender) };
   }
 
+  // Whether quantity × unit price gives the amount (in magnitude: a return's
+  // amount is negative, its price not), within Il Conto's 2 cents.
+  const multiplies = (q, p, amount) => Math.abs(Math.round(Number(q) * Number(p) * 100) - Math.abs(cents(amount))) <= 2;
+
   function toReceipt(r) {
     const fuel = /gas|fuel/i.test(r.receiptType || '');
     const lines = [];
+    const unpriced = [];
     for (const it of r.itemArray || []) {
       const line_no = lines.length + 1;
-      const desc = text(it.itemDescription01, it.itemDescription02);
+      // The description is required: the item number when Costco gives no text.
+      const desc = text(it.itemDescription01, it.itemDescription02) || (it.itemNumber == null ? null : String(it.itemNumber)) || 'item';
       const disc = String(it.itemDescription01 || '').match(/^\s*(?:TPD)?\s*\/\s*(\d+)/);
       const base = { line_no, item_code: it.itemNumber == null ? null : String(it.itemNumber), gtin: null, plu: null, description: desc,
         description_alt: text(it.frenchItemDescription1, it.frenchItemDescription2), department: it.itemDepartmentNumber == null ? null : String(it.itemDepartmentNumber) };
@@ -63,10 +69,23 @@
           tax_codes: target ? [...target.tax_codes] : taxCodes(it.taxFlag), applies_to: target ? target.line_no : null });
         continue;
       }
-      const isFuel = fuel && it.fuelUnitQuantity;
-      lines.push({ ...base, kind: Number(it.amount) < 0 ? 'return' : 'item',
-        quantity: isFuel ? String(Math.abs(Number(it.fuelUnitQuantity))) : qty(it.unit), unit: isFuel ? String(it.fuelUomCode || '').toLowerCase() || null : null,
-        unit_price: Number(it.itemUnitPriceAmount) ? money(it.itemUnitPriceAmount) : null, amount: money(it.amount), tax_codes: taxCodes(it.taxFlag) });
+      const kind = Number(it.amount) < 0 ? 'return' : 'item';
+      if (fuel && it.fuelUnitQuantity) {
+        // The format has no unit for a volume (only kg and lb, for a weight):
+        // the litres stay in the description, the quantity and price empty.
+        lines.push({ ...base, kind, description: text(desc, qty(it.fuelUnitQuantity), it.fuelUomCode), quantity: null, unit: null, unit_price: null, amount: money(it.amount), tax_codes: taxCodes(it.taxFlag) });
+        continue;
+      }
+      const quantity = Number.isFinite(Number(it.unit)) && it.unit !== null && it.unit !== '' ? qty(it.unit) : null;
+      let unitPrice = Number(it.itemUnitPriceAmount) ? money(it.itemUnitPriceAmount) : null;
+      // An amount that isn't quantity × unit price (a per-item charge such as
+      // an eco fee or a deposit folded in, or a weighed item priced per kg):
+      // Costco gives no split, so the amount stays and the unit price goes.
+      if (unitPrice !== null && quantity !== null && !multiplies(quantity, unitPrice, it.amount)) {
+        unpriced.push(line_no);
+        unitPrice = null;
+      }
+      lines.push({ ...base, kind, quantity, unit: null, unit_price: unitPrice, amount: money(it.amount), tax_codes: taxCodes(it.taxFlag) });
     }
     const st = r.subTaxes || {};
     const taxes = ['a', 'b', 'c', 'd'].filter(l => st[l + 'TaxLegend'] && st[l + 'TaxAmount'] != null)
@@ -83,6 +102,7 @@
     };
     // keep what Costco gives; say so when it doesn't add up
     const notes = [];
+    if (unpriced.length) notes.push(`${unpriced.length > 1 ? 'lines' : 'line'} ${unpriced.slice(0, 20).join(', ')}${unpriced.length > 20 ? ` and ${unpriced.length - 20} more` : ''}: the amount isn't quantity × unit price (a charge folded in, or a weight); Costco gives no split, so the unit price is left out`);
     const gap = cents(r.subTotal) - lines.reduce((t, l) => t + cents(l.amount), 0);
     if (gap) notes.push(`lines total ${money(Math.abs(gap) / 100)} ${gap > 0 ? 'less' : 'more'} than the subtotal`);
     const taxGap = cents(r.total) - cents(r.subTotal) - taxes.reduce((t, x) => t + cents(x.amount), 0);

@@ -13,6 +13,9 @@ const GQL = 'https://ecom-api.costco.com/ebusiness/order/v1/orders/graphql';
 const SALE = '21134300501122608181839';
 const REFUND = '21134300501122609201000';
 const CASH = '21134300501122611151109';
+// Two items whose amount folds in a charge Costco doesn't split out (findings of 2026-11-25).
+const FOLDED = '21134300501122609051530';
+const UNPRICED = 'Costco: 2 lines\' amounts aren\'t their quantity times their unit price (a charge folded in, or a weight): kept with Costco\'s amount, without the unit price';
 const json = (value, status = 200) => ({ status, mediaType: 'application/json', body: new TextEncoder().encode(JSON.stringify(value)) });
 const sent = (request) => JSON.parse(typeof request.body === 'string' ? request.body : new TextDecoder().decode(request.body));
 const receipts = (list) => ({ data: { receiptsWithCounts: { receipts: list } } });
@@ -26,7 +29,7 @@ test('Costco gives what its expected.json holds', async () => {
   assert.equal(report.result.outcome, 'complete');
   // Each barcode once, in order, the one bought before `since` left out.
   assert.deepEqual(report.outputs.receipts.map((r) => [r.id, r.kind, r.date]), [
-    [SALE, 'in_store', '2026-08-18'], [REFUND, 'in_store', '2026-09-20'],
+    [SALE, 'in_store', '2026-08-18'], [FOLDED, 'in_store', '2026-09-05'], [REFUND, 'in_store', '2026-09-20'],
     ['21134300501122610030745', 'fuel', '2026-10-03'], [CASH, 'in_store', '2026-11-15'],
   ]);
 });
@@ -34,7 +37,7 @@ test('Costco gives what its expected.json holds', async () => {
 test('its receipts make a valid ilconto.receipts file, each adding up as printed', async () => {
   const { outputs } = await run(costco);
   const file = runtime.receiptsFile('costco.ca', outputs.receipts, '2026-11-20T12:00:00-05:00');
-  assert.equal(file.receipts.length, 4);
+  assert.equal(file.receipts.length, 5);
   for (const r of outputs.receipts) {
     const cents = (v) => Math.round(Number(v) * 100);
     assert.equal(r.lines.reduce((s, l) => s + cents(l.amount), 0), cents(r.subtotal), r.id);
@@ -43,14 +46,32 @@ test('its receipts make a valid ilconto.receipts file, each adding up as printed
   const sale = outputs.receipts[0];
   assert.deepEqual(sale.tenders, [{ method: 'card', card_brand: 'MASTERCARD', card_last4: '4444', amount: '28.22' }]);
   assert.deepEqual(sale.taxes.map((t) => [t.code, t.label, t.rate, t.amount]), [['A', 'PST', '7', '0.70'], ['B', 'GST', '5', '0.64']]);
-  assert.deepEqual(outputs.receipts[2].lines.map((l) => [l.description, l.quantity ?? null, l.unit ?? null, l.amount]), [['REGULAR 42.315 L', null, null, '70.20']]);
-  assert.deepEqual(outputs.receipts[3].tenders.map((t) => [t.method, t.amount]), [['cash', '20.00'], ['cash', '-0.02']]);
-  assert.equal(outputs.receipts[3].amount_charged, '19.98');
+  assert.deepEqual(outputs.receipts[3].lines.map((l) => [l.description, l.quantity ?? null, l.unit ?? null, l.amount]), [['REGULAR 42.315 L', null, null, '70.20']]);
+  assert.deepEqual(outputs.receipts[4].tenders.map((t) => [t.method, t.amount]), [['cash', '20.00'], ['cash', '-0.02']]);
+  assert.equal(outputs.receipts[4].amount_charged, '19.98');
+});
+
+test('an amount that isn\'t quantity times unit price keeps Costco\'s amount, without the unit price', async () => {
+  const { outputs, logs } = await run(costco);
+  const r = outputs.receipts.find((x) => x.id === FOLDED);
+  // 1 × 10.00 charged 13.00, 1 × 21.99 charged 23.05: Costco gives no split, so none is made.
+  assert.deepEqual(r.lines.map((l) => [l.description, l.quantity, l.unit_price ?? null, l.amount]), [
+    ['KS PAPER TOWEL 12 ROLLS', '1', null, '13.00'],
+    ['AA BATTERIES 48 PK', '1', null, '23.05'],
+    ['BANANAS 1.36 KG', '2', '1.99', '3.98'],
+  ]);
+  assert.deepEqual(logs, [UNPRICED]);
+  // Every line left with a unit price multiplies out, as Il Conto checks it (within 2 cents).
+  for (const x of outputs.receipts) {
+    for (const l of x.lines) {
+      if (l.quantity && l.unit_price) assert.ok(Math.abs(Math.round(Number(l.quantity) * Number(l.unit_price) * 100) - Math.abs(Math.round(Number(l.amount) * 100))) <= 2, l.description);
+    }
+  }
 });
 
 test('it asks only for what a receipt holds, through its declared reads', async () => {
   const { requests } = await run(costco);
-  assert.equal(requests.length, 6);
+  assert.equal(requests.length, 7);
   for (const r of requests) {
     assert.deepEqual([r.method, r.url, r.status], ['POST', GQL, 200]);
     assert.doesNotMatch(r.body, /membership|approval|authorization|wallet/i);
@@ -118,7 +139,7 @@ test('a refused call is sent again once the page renewed its token, else ends si
   };
   const report = await run(costco, { answer: renewing });
   assert.equal(report.result.outcome, 'complete');
-  assert.equal(report.outputs.receipts.length, 4);
+  assert.equal(report.outputs.receipts.length, 5);
   assert.equal(report.requests.filter((r) => r.status === 401).length, 1);
 
   // Not renewed: the same token isn't sent twice.
@@ -144,17 +165,17 @@ test('the page changed: the list, or a receipt, no longer reads', async () => {
   assert.equal(list.outputs.receipts, undefined);
 
   const items = await run(costco, { site: costco.site.withChange(`detail-${REFUND}.items-gone.json`) });
-  assert.deepEqual([items.result.outcome, items.result.reason], ['partial', '1 of 5 Costco receipts couldn\'t be read']);
-  assert.deepEqual(items.logs, ['Costco: receipt 3 of 5 couldn\'t be read (HTTP 200): left out']);
-  assert.equal(items.outputs.receipts.length, 3);
+  assert.deepEqual([items.result.outcome, items.result.reason], ['partial', '1 of 6 Costco receipts couldn\'t be read']);
+  assert.deepEqual(items.logs, ['Costco: receipt 4 of 6 couldn\'t be read (HTTP 200): left out', UNPRICED]);
+  assert.equal(items.outputs.receipts.length, 4);
 
   const notJson = await run(costco, { answer: (request) => (sent(request).variables.barcode === CASH ? { status: 502, mediaType: 'text/html', body: new TextEncoder().encode('<h1>Bad gateway</h1>') } : undefined) });
-  assert.deepEqual([notJson.result.outcome, notJson.logs], ['partial', ['Costco: receipt 5 of 5 couldn\'t be read (HTTP 502): left out']]);
+  assert.deepEqual([notJson.result.outcome, notJson.logs], ['partial', ['Costco: receipt 6 of 6 couldn\'t be read (HTTP 502): left out', UNPRICED]]);
 
   const uneven = await run(costco, { site: costco.site.withChange(`detail-${CASH}.uneven.json`) });
   assert.equal(uneven.result.outcome, 'complete');
-  assert.deepEqual(uneven.logs, ['Costco: 1 of 5 receipts don\'t add up as printed; kept as Costco gives them, for Il Conto to flag']);
-  assert.equal(uneven.outputs.receipts[3].subtotal, '19.99');
+  assert.deepEqual(uneven.logs, ['Costco: 1 of 6 receipts don\'t add up as printed; kept as Costco gives them, for Il Conto to flag', UNPRICED]);
+  assert.equal(uneven.outputs.receipts[4].subtotal, '19.99');
 });
 
 test('without a last import it reads every year from 2015, a year at a time', async () => {

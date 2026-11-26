@@ -70,7 +70,23 @@ function tender(t) {
   return { method, card_brand: brand, card_last4: last4, amount: money(t.amountTender) };
 }
 
-function line(it, lines, fuel) {
+/**
+ * Whether `quantity` × `unitPrice` gives `amount` (in magnitude: a return's
+ * amount is negative, its price not), within Il Conto's 2 cents.
+ */
+function multiplies(quantity, unitPrice, amount) {
+  return Math.abs(Math.round(Number(quantity) * Number(unitPrice) * 100) - Math.abs(cents(amount))) <= 2;
+}
+
+/**
+ * The line of Costco's item `it`. An item whose amount isn't its quantity
+ * times its unit price (a per-item charge such as an eco fee or a deposit
+ * folded into the amount, or a weighed item priced per kilogram) keeps the
+ * amount Costco charged and leaves the unit price out: Costco's item gives no
+ * split, so none is made up, and Il Conto doesn't flag arithmetic Costco never
+ * printed. Each such line is counted in `odd.unpriced`.
+ */
+function line(it, lines, fuel, odd) {
   const line_no = lines.length + 1;
   const base = {
     line_no,
@@ -97,11 +113,17 @@ function line(it, lines, fuel) {
     const volume = words(quantity(it.fuelUnitQuantity), it.fuelUomCode);
     return { ...base, description: words(base.description, volume), kind, amount: money(it.amount), tax_codes: taxCodes(it.taxFlag) };
   }
+  const count = quantity(it.unit);
+  let price = Number(it.itemUnitPriceAmount) ? money(it.itemUnitPriceAmount) : null;
+  if (price !== null && count !== null && !multiplies(count, price, it.amount)) {
+    odd.unpriced++;
+    price = null;
+  }
   return {
     ...base,
     kind,
-    quantity: quantity(it.unit),
-    unit_price: Number(it.itemUnitPriceAmount) ? money(it.itemUnitPriceAmount) : null,
+    quantity: count,
+    unit_price: price,
     amount: money(it.amount),
     tax_codes: taxCodes(it.taxFlag),
   };
@@ -137,11 +159,11 @@ function expiresAt(token) {
   return typeof exp === "number" && Number.isFinite(exp) ? exp * 1000 : null;
 }
 
-/** The receipt of Costco's detail `r`, with its barcode `id`; or null when it has no date or lines. */
-function receiptOf(id, r) {
+/** The receipt of Costco's detail `r`, with its barcode `id`; or null when it has no date or lines. Its odd lines are counted in `odd`. */
+function receiptOf(id, r, odd) {
   const fuel = /gas|fuel/i.test(r.receiptType ?? "");
   const lines = [];
-  for (const it of Array.isArray(r.itemArray) ? r.itemArray : []) lines.push(line(it, lines, fuel));
+  for (const it of Array.isArray(r.itemArray) ? r.itemArray : []) lines.push(line(it, lines, fuel, odd));
   const date = String(r.transactionDate || r.transactionDateTime || "").slice(0, 10);
   if (!DATE.test(date) || lines.length === 0) return null;
   const time = String(r.transactionDateTime ?? "").slice(11, 16);
@@ -269,6 +291,10 @@ defineAdapter(async (ctx) => {
   const receipts = [];
   let missed = 0;
   let uneven = 0;
+  // Lines whose unit price was left out, counted for the log: the format has
+  // no field for an exporter's note (`source_notes` isn't in ilconto.receipts
+  // v1 yet, and the runtime refuses it).
+  const odd = { unpriced: 0 };
   for (const [i, barcode] of barcodes.entries()) {
     ctx.progress({ message: "Costco: receipts", done: i, total: barcodes.length });
     const detail = await read(DETAIL_QUERY, { barcode, documentType: "warehouse" });
@@ -277,7 +303,7 @@ defineAdapter(async (ctx) => {
       return;
     }
     const r = Array.isArray(detail.data?.receipts) ? detail.data.receipts[0] : undefined;
-    const receipt = r ? receiptOf(barcode, r) : null;
+    const receipt = r ? receiptOf(barcode, r, odd) : null;
     if (receipt === null) {
       missed++;
       ctx.log(`Costco: receipt ${i + 1} of ${barcodes.length} couldn't be read (HTTP ${detail.status}): left out`);
@@ -288,6 +314,7 @@ defineAdapter(async (ctx) => {
   }
   ctx.progress({ message: "Costco: receipts", done: barcodes.length, total: barcodes.length });
   if (uneven) ctx.log(`Costco: ${uneven} of ${barcodes.length} receipts don't add up as printed; kept as Costco gives them, for Il Conto to flag`);
+  if (odd.unpriced) ctx.log(`Costco: ${odd.unpriced} lines' amounts aren't their quantity times their unit price (a charge folded in, or a weight): kept with Costco's amount, without the unit price`);
   receipts.sort((a, b) => `${a.date} ${a.time ?? ""}`.localeCompare(`${b.date} ${b.time ?? ""}`));
   if (receipts.length) await ctx.output.receipts(receipts);
   if (missed) ctx.status("partial", { reason: `${missed} of ${barcodes.length} Costco receipts couldn't be read` });

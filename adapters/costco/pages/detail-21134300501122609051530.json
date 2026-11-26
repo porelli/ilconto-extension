@@ -1,0 +1,99 @@
+{
+  "data": {
+    "receiptsWithCounts": {
+      "receipts": [
+        {
+          "warehouseName": "RIVERSIDE BC",
+          "warehouseShortName": "RIVERSIDE",
+          "warehouseNumber": 552,
+          "warehouseAddress1": "100 EXAMPLE WAY",
+          "warehouseAddress2": null,
+          "warehouseCity": "RIVERSIDE",
+          "warehouseState": "BC",
+          "warehouseCountry": "CA",
+          "warehousePostalCode": "V0V 0V0",
+          "receiptType": "In-Warehouse",
+          "documentType": "WarehouseReceiptDetail",
+          "transactionType": "Sales",
+          "transactionDateTime": "2026-09-05T15:30:00",
+          "transactionDate": "2026-09-05",
+          "transactionBarcode": "21134300501122609051530",
+          "invoiceNumber": null,
+          "totalItemCount": 3,
+          "itemArray": [
+            {
+              "itemNumber": 1700001,
+              "itemDescription01": "KS PAPER TOWEL",
+              "frenchItemDescription1": "FR KS PAPER TOWEL",
+              "itemDescription02": "12 ROLLS",
+              "frenchItemDescription2": null,
+              "itemIdentifier": null,
+              "itemDepartmentNumber": 65,
+              "unit": 1,
+              "amount": 13.0,
+              "taxFlag": "N",
+              "itemUnitPriceAmount": 10.0,
+              "fuelUnitQuantity": null,
+              "fuelGradeCode": null,
+              "fuelUomCode": null,
+              "fuelUomDescription": null,
+              "fuelGradeDescription": null
+            },
+            {
+              "itemNumber": 1700002,
+              "itemDescription01": "AA BATTERIES",
+              "frenchItemDescription1": "FR AA BATTERIES",
+              "itemDescription02": "48 PK",
+              "frenchItemDescription2": null,
+              "itemIdentifier": null,
+              "itemDepartmentNumber": 65,
+              "unit": 1,
+              "amount": 23.05,
+              "taxFlag": "N",
+              "itemUnitPriceAmount": 21.99,
+              "fuelUnitQuantity": null,
+              "fuelGradeCode": null,
+              "fuelUomCode": null,
+              "fuelUomDescription": null,
+              "fuelGradeDescription": null
+            },
+            {
+              "itemNumber": 1700003,
+              "itemDescription01": "BANANAS",
+              "frenchItemDescription1": "FR BANANAS",
+              "itemDescription02": "1.36 KG",
+              "frenchItemDescription2": null,
+              "itemIdentifier": null,
+              "itemDepartmentNumber": 65,
+              "unit": 2,
+              "amount": 3.98,
+              "taxFlag": "N",
+              "itemUnitPriceAmount": 1.99,
+              "fuelUnitQuantity": null,
+              "fuelGradeCode": null,
+              "fuelUomCode": null,
+              "fuelUomDescription": null,
+              "fuelGradeDescription": null
+            }
+          ],
+          "subTotal": 40.03,
+          "taxes": 0,
+          "total": 40.03,
+          "instantSavings": 0,
+          "membershipNumber": "111122223333",
+          "tenderArray": [
+            {
+              "tenderTypeCode": "001",
+              "tenderSubTypeCode": null,
+              "tenderDescription": "Cash",
+              "tenderTypeName": "Cash",
+              "amountTender": 40.03,
+              "displayAccountNumber": null
+            }
+          ],
+          "subTaxes": null
+        }
+      ]
+    }
+  }
+}

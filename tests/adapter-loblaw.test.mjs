@@ -23,18 +23,73 @@ test('Loblaw gives what its expected.json holds', async () => {
   // Oldest first, each at its store's local time; the one before `since` never asked for.
   assert.deepEqual(report.outputs.receipts.map((r) => [r.id, r.kind, r.merchant, r.date, r.time]), [
     ['40002', 'in_store', 'No Frills', '2024-03-02', '14:00'],
+    ['70005', 'in_store', 'No Frills', '2026-08-14', '12:05'],
     ['60004', 'online', 'Real Canadian Superstore', '2026-10-05', '19:30'],
     ['50001', 'in_store', 'Loblaws', '2026-11-10', '13:34'],
   ]);
   assert.equal(report.requests.some((r) => r.url.endsWith('/30003')), false);
-  // Loblaw's own figures: the No Frills receipt doesn't add up, and is kept so.
-  assert.deepEqual(report.logs, ['Loblaw: 1 of 3 receipts don\'t add up as printed; kept as Loblaw gives them, for Il Conto to flag']);
+  // Loblaw's own figures: the No Frills receipt doesn't add up, and is kept so;
+  // what the format has no note for is counted in the log.
+  assert.deepEqual(report.logs, [
+    'Loblaw: 1 of 4 receipts don\'t add up as printed; kept as Loblaw gives them, for Il Conto to flag',
+    'Loblaw: 1 lines have no name, code or size in Loblaw\'s order: described as an item without a name',
+    'Loblaw: 1 lines have no name in Loblaw\'s order: described by their brand and size, or their article number',
+    'Loblaw: 1 items were listed with nothing bought and nothing charged: written as cancelled',
+  ]);
+});
+
+test('a line without a name, an item not supplied, a count: as the format has them (findings of 2026-11-25)', async () => {
+  const { outputs } = await run(loblaw);
+  runtime.receiptsFile('pcexpress.ca', outputs.receipts, '2026-11-20T12:00:00-05:00');
+  const r = outputs.receipts.find((x) => x.id === '70005');
+  assert.deepEqual(r.lines.map((l) => [l.line_no, l.description, l.quantity, l.unit, l.unit_price, l.amount, l.status ?? null]), [
+    [1, 'Rolled Oats 1 kg', '1', null, '3.49', '3.49', null],
+    // Nothing of it in the order: still a description, saying so.
+    [2, 'Item without a name on nofrills.ca', '1', null, '1.99', '1.99', null],
+    // No name, but its brand and size.
+    [3, 'PC 1 kg', '1', null, '5.99', '5.99', null],
+    // Ordered, not supplied: cancelled, no quantity, counting for nothing.
+    [4, 'Oat Milk 1.75 L', null, null, '4.29', '0.00', 'cancelled'],
+  ]);
+  // A count never has a unit: only kilograms and pounds, for a weight.
+  for (const x of outputs.receipts) for (const l of x.lines) assert.ok([null, 'kg', 'lb'].includes(l.unit ?? null), l.description);
+  assert.equal(r.lines[2].product.name, null);
+  assert.equal(r.lines.reduce((t, l) => t + Math.round(Number(l.amount) * 100), 0), Math.round(Number(r.subtotal) * 100));
+});
+
+test('a name from the entry when the product has none; an article number; the API\'s host without a banner', async () => {
+  const base = page('detail-50001.json').orderDetails;
+  const list = page('list.json').orderHistory[0];
+  const entries = [
+    { product: { productName: null, name: 'Product Name' }, quantity: 1, unitPrice: 1, totalPrice: 1 },
+    { name: 'Entry Name', quantity: 1, unitPrice: 1, totalPrice: 1 },
+    { productName: 'Entry Product Name', quantity: 1, unitPrice: 1, totalPrice: 1 },
+    { description: ' Entry  Description ', quantity: 1, unitPrice: 1, totalPrice: 1 },
+    { product: { brand: 'PC' }, quantity: 1, unitPrice: 1, totalPrice: 1 },
+    { product: { articleNumber: '20999_EA' }, quantity: 1, unitPrice: 1, totalPrice: 1, totalEcologyFee: 0.05 },
+    { product: {}, quantity: 1, unitPrice: 1, totalPrice: 1, totalEcologyFee: 0.05 },
+    // Quantity 0 with an amount, or none with no amount, stay as given.
+    { product: { productName: 'Charged' }, quantity: 0, unitPrice: 1, totalPrice: 1 },
+    { product: { productName: 'No quantity' }, quantity: null, unitPrice: 1, totalPrice: 0 },
+  ];
+  const answer = (request) => (request.url === BASE
+    ? json({ orderHistory: [{ ...list, id: 'n1', placed: '2026-06-01T12:00:00.000Z', bannerName: 'shoppers market' }] })
+    : json({ orderDetails: { ...base, bannerName: undefined, entries } }));
+  const report = await run(loblaw, { since: null, answer });
+  assert.deepEqual(report.outputs.receipts[0].lines.map((l) => [l.kind, l.description, l.quantity ?? null, l.status ?? null]), [
+    ['item', 'Product Name', '1', null], ['item', 'Entry Name', '1', null], ['item', 'Entry Product Name', '1', null],
+    ['item', 'Entry Description', '1', null], ['item', 'PC', '1', null], ['item', 'Item 20999_EA', '1', null],
+    ['fee', 'Item 20999_EA environmental fee', null, null],
+    ['item', 'Item without a name on pcexpress.ca', '1', null], ['fee', 'item environmental fee', null, null],
+    ['item', 'Charged', '0', null], ['item', 'No quantity', null, null],
+  ]);
+  runtime.receiptsFile('pcexpress.ca', report.outputs.receipts, '2026-11-20T12:00:00Z');
 });
 
 test('its receipts make a valid ilconto.receipts file, with the lines Loblaw prices give', async () => {
   const { outputs } = await run(loblaw);
   runtime.receiptsFile('pcexpress.ca', outputs.receipts, '2026-11-20T12:00:00-05:00');
-  const r = outputs.receipts[2];
+  const r = outputs.receipts.find((x) => x.id === '50001');
   assert.deepEqual(r.lines.map((l) => [l.line_no, l.kind, l.description, l.quantity ?? null, l.unit ?? null, l.amount, l.applies_to ?? null]), [
     [1, 'item', 'Greek Yogurt Plain', '2', null, '7.00', null],
     [2, 'item', 'Bananas', '1.18', 'kg', '2.03', null],
@@ -53,7 +108,7 @@ test('its receipts make a valid ilconto.receipts file, with the lines Loblaw pri
   assert.equal(r.lines[4].product.url, 'https://www.loblaws.ca/p/20555111_EA');
   assert.equal(r.lines[6].product.image_url, null);
   assert.deepEqual([r.subtotal, r.taxes, r.total, r.amount_charged, r.tenders], ['30.50', [{ code: null, label: 'tax', rate: null, amount: '1.95' }], '32.45', null, []]);
-  const online = outputs.receipts[1];
+  const online = outputs.receipts.find((x) => x.id === '60004');
   assert.deepEqual(online.lines.map((l) => [l.kind, l.quantity, l.unit ?? null, l.amount, l.product.url]), [
     ['item', '1.5025', 'lb', '2.99', 'https://www.realcanadiansuperstore.ca/p/20333444_LB'],
     ['return', '-1', null, '-7.99', null],
@@ -63,7 +118,7 @@ test('its receipts make a valid ilconto.receipts file, with the lines Loblaw pri
 
 test('GETs of the API only, with the headers the page sends it and no cookie', async () => {
   const { requests } = await run(loblaw);
-  assert.equal(requests.length, 4);
+  assert.equal(requests.length, 5);
   const [auth, key] = [loblaw.setup.page.sent_headers[0].value, loblaw.setup.page.sent_headers[1].value];
   for (const r of requests) {
     assert.equal(r.method, 'GET');
@@ -104,19 +159,19 @@ test('the page changed or failed: the list, or a receipt, no longer reads', asyn
   assert.deepEqual([down.result.outcome, down.result.reason], ['failed', 'Loblaw\'s receipts list changed or failed (HTTP 503)']);
 
   const gone = await run(loblaw, { site: loblaw.site.withChange('detail-60004.details-gone.json') });
-  assert.deepEqual([gone.result.outcome, gone.result.reason], ['partial', '1 of 3 Loblaw receipts couldn\'t be read']);
-  assert.ok(gone.logs.includes('Loblaw: receipt 2 of 3 couldn\'t be read (HTTP 200): left out'));
+  assert.deepEqual([gone.result.outcome, gone.result.reason], ['partial', '1 of 4 Loblaw receipts couldn\'t be read']);
+  assert.ok(gone.logs.includes('Loblaw: receipt 2 of 4 couldn\'t be read (HTTP 200): left out'));
   const failed = await run(loblaw, { answer: only(`${BASE}/50001`, json({}, 500)) });
-  assert.deepEqual([failed.result.outcome, failed.outputs.receipts.length], ['partial', 2]);
+  assert.deepEqual([failed.result.outcome, failed.outputs.receipts.length], ['partial', 3]);
 });
 
 test('without a last import it reads every receipt; an order without an id is skipped', async () => {
   const report = await run(loblaw, { since: null });
   assert.deepEqual(report.outputs.receipts.map((r) => [r.id, r.merchant, r.date]), [
     ['30003', 'Your Independent Grocer', '2023-05-18'], ['40002', 'No Frills', '2024-03-02'],
-    ['60004', 'Real Canadian Superstore', '2026-10-05'], ['50001', 'Loblaws', '2026-11-10'],
+    ['70005', 'No Frills', '2026-08-14'], ['60004', 'Real Canadian Superstore', '2026-10-05'], ['50001', 'Loblaws', '2026-11-10'],
   ]);
-  assert.equal(report.requests.length, 5);
+  assert.equal(report.requests.length, 6);
 });
 
 test('a receipt bought the day before `since` in the store\'s time is asked for, then left out', async () => {
@@ -153,7 +208,7 @@ test('every banner, place, time and line shape Loblaw gives', async () => {
   const [first, second] = report.outputs.receipts;
   assert.deepEqual([first.merchant, first.date, first.store_id, first.store_name, first.store_address], ['Shoppers Market', '2026-06-01', null, 'Loblaws Riverside', null]);
   const [l9, l10, l11, l12] = first.lines.slice(8);
-  assert.deepEqual([l9.description, l9.gtin, l9.quantity, l9.unit, l9.unit_price, l9.product.url, l9.product.gtins, l9.product.name], ['item', '00000000', '3', null, null, null, ['00000000', '12345678901234'], null]);
+  assert.deepEqual([l9.description, l9.gtin, l9.quantity, l9.unit, l9.unit_price, l9.product.url, l9.product.gtins, l9.product.name], ['Item without a name on pcexpress.ca', '00000000', '3', null, null, null, ['00000000', '12345678901234'], null]);
   assert.deepEqual([l10.kind, l10.description, l10.amount], ['fee', 'item environmental fee', '0.05']);
   assert.deepEqual([l11.kind, l11.amount, l12.kind, l12.amount, l12.applies_to], ['return', '-1.25', 'discount', '0.25', 11]);
   assert.deepEqual([second.merchant, second.kind, second.store_name, second.lines[0].quantity, second.lines[0].product.url], ['Loblaw', 'in_store', 'Somewhere', null, null]);

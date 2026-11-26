@@ -137,6 +137,31 @@ test('costco: a receipt that does not add up keeps its lines and gets a note (lo
   assert.equal(byId(records).costco_21134300501122608181839.source_notes, undefined);
 });
 
+// The findings of 2026-11-25 (Il Conto's note, section 7), on synthetic
+// receipts shaped as those were.
+test('costco: an amount that is not quantity × unit price keeps the amount, drops the unit price, and says so', async () => {
+  const folded = { ...RECEIPTS['21134300501122611151109'], transactionDateTime: '2026-09-05T15:30:00', transactionDate: '2026-09-05', transactionBarcode: '21134300501122609051530',
+    itemArray: [item(1700001, 'KS PAPER TOWEL', null, 1, 10, 13, 'N'), item(1700002, 'AA BATTERIES', null, 1, 21.99, 23.05, 'N'), item(1700003, 'BANANAS', null, 2, 1.99, 3.98, 'N'), item(1700004, 'TIP', null, 1, 1, 1.01, 'N')],
+    subTotal: 41.04, total: 41.04, tenderArray: [{ tenderDescription: 'Cash', tenderTypeName: 'Cash', amountTender: 41.04 }] };
+  const { records } = await run({ receipts: { [folded.transactionBarcode]: folded } });
+  const r = records[0];
+  assert.deepEqual(plain(r.lines.map(l => [l.quantity, l.unit_price, l.amount])), [['1', null, '13.00'], ['1', null, '23.05'], ['2', '1.99', '3.98'], ['1', '1.00', '1.01']]);
+  assert.deepEqual(plain(r.source_notes), ["lines 1, 2: the amount isn't quantity × unit price (a charge folded in, or a weight); Costco gives no split, so the unit price is left out"]);
+  const many = { ...folded, itemArray: Array.from({ length: 21 }, (_, i) => item(1800000 + i, 'BOX', null, 1, 1, 2, 'N')), subTotal: 42, total: 42 };
+  const m = (await run({ receipts: { [many.transactionBarcode]: many } })).records[0];
+  assert.match(m.source_notes[0], /^lines 1, 2, .*, 20 and 1 more: /);
+});
+
+test('costco: fuel keeps its litres in the description, a line without text its item number', async () => {
+  const gas = { ...RECEIPTS['21134300501122611151109'], receiptType: 'Gas Station', transactionDateTime: '2026-10-03T07:45:00', transactionDate: '2026-10-03', transactionBarcode: '21134300501122610030745',
+    itemArray: [item(1, 'REGULAR', null, 1, 1.659, 70.2, 'B', { fuelUnitQuantity: 42.315, fuelUomCode: 'L' }), item(27004, null, null, null, 0, 1, 'N')],
+    subTotal: 71.2, total: 71.2, tenderArray: [] };
+  const r = (await run({ receipts: { [gas.transactionBarcode]: gas } })).records[0];
+  assert.deepEqual(plain(r.lines.map(l => [l.description, l.quantity, l.unit, l.unit_price, l.amount])), [['REGULAR 42.315 L', null, null, null, '70.20'], ['27004', null, null, null, '1.00']]);
+  const none = (await run({ receipts: { [gas.transactionBarcode]: { ...gas, itemArray: [item(null, null, null, 1, 1, 1, 'N')], subTotal: 1, total: 1 } } })).records[0];
+  assert.equal(none.lines[0].description, 'item');
+});
+
 test('costco: no token or an expired session is fatal', async () => {
   await assert.rejects(costco({ noToken: true }).c.fetchAccounts(() => {}), /Costco: not logged in or session expired/);
   const f = costco({ expired: true });

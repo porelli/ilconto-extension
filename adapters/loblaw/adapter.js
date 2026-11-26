@@ -94,20 +94,44 @@ function weighed(w, baseUnit) {
   return { quantity: null, unit: null, perUnit: false };
 }
 
-/** The lines of one entry: the item, then its discount, deposit and environmental fee. */
-function entryLines(e, lines, site) {
+/**
+ * What entry `e` is called, from the order's own item data: the product's
+ * name, else the entry's, else its brand and size, else its article number;
+ * null when Loblaw gives none of them.
+ */
+function nameOf(e, p) {
+  const named = [p.productName, p.name, e.productName, e.name, e.description].map(words).find((w) => w !== null);
+  if (named !== undefined) return { name: named, from: "name" };
+  const described = words([p.brand, p.productTitleSizeDetail].map(words).filter(Boolean).join(" "));
+  if (described !== null) return { name: described, from: "brand" };
+  const article = words(p.articleNumber);
+  return article === null ? null : { name: `Item ${article}`, from: "article" };
+}
+
+/**
+ * The lines of one entry: the item, then its discount, deposit and
+ * environmental fee. An item Loblaw lists with nothing bought and nothing
+ * charged (ordered, not supplied) is `cancelled`, the format's way, so it
+ * counts for nothing. What it couldn't say as Loblaw has it goes in `odd`.
+ */
+function entryLines(e, lines, site, odd) {
   const p = e.product ?? {};
   const weighted = Boolean(p.isWeighted || p.weighted);
   const weight = weighted && Number(e.weight) ? weighed(Number(e.weight), p.baseUnit) : null;
   const full = e.totalPriceWithoutDiscount ?? e.totalPrice;
   const gtins = Array.isArray(p.upcs) ? p.upcs.map(String).filter((g) => GTIN.test(g)).slice(0, 20) : [];
-  const name = words(p.productName);
+  const named = nameOf(e, p);
+  const name = named?.from === "name" ? named.name : null;
+  if (named === null) odd.unnamed++;
+  else if (named.from !== "name") odd.described++;
+  const cancelled = decimal(e.quantity) === "0" && !weight && cents(e.totalPrice) === 0 && cents(full) === 0;
+  if (cancelled) odd.cancelled++;
   const item = lines.length + 1;
   const extra = (kind, amount, what) => ({
     line_no: lines.length + 1,
     kind,
     item_code: kind === "discount" ? words(p.articleNumber) : null,
-    description: `${name ?? "item"} ${what}`,
+    description: `${named?.name ?? "item"} ${what}`,
     amount: money(amount / 100),
     tax_codes: [],
     ...(kind === "discount" ? { applies_to: item } : {}),
@@ -117,12 +141,13 @@ function entryLines(e, lines, site) {
     kind: cents(e.totalPrice) < 0 ? "return" : "item",
     item_code: words(p.articleNumber),
     gtin: gtins[0] ?? null,
-    description: name ?? "item",
-    quantity: weight ? decimal(weight.quantity) : decimal(e.quantity),
+    description: named?.name ?? `Item without a name on ${(site ?? API).replace(/^(www|api)\./, "")}`,
+    quantity: cancelled ? null : weight ? decimal(weight.quantity) : decimal(e.quantity),
     unit: weight?.unit ?? null,
     unit_price: e.unitPrice === null || e.unitPrice === undefined || weight?.perUnit === false ? null : money(e.unitPrice),
     amount: money(full),
     tax_codes: [],
+    ...(cancelled ? { status: "cancelled" } : {}),
     product: {
       name,
       brand: words(p.brand),
@@ -141,13 +166,13 @@ function entryLines(e, lines, site) {
   if (eco) lines.push(extra("fee", eco, "environmental fee"));
 }
 
-/** The receipt of list item `item` and its details `d`; null without a date or lines. */
-function receiptOf(item, d) {
+/** The receipt of list item `item` and its details `d`; null without a date or lines. Its odd lines are counted in `odd`. */
+function receiptOf(item, d, odd) {
   const loc = d.booking?.pickupLocation ?? {};
   const { date, time } = localParts(item.placed, typeof loc.timeZone === "string" ? loc.timeZone : null);
   const [merchant, site] = banner(d.bannerName ?? item.bannerName);
   const lines = [];
-  for (const e of Array.isArray(d.entries) ? d.entries : []) entryLines(e, lines, site);
+  for (const e of Array.isArray(d.entries) ? d.entries : []) entryLines(e, lines, site, odd);
   if (!DATE.test(date) || lines.length === 0) return null;
   const total = d.totalPriceWithTax ?? item.total;
   return {
@@ -226,6 +251,11 @@ defineAdapter(async (ctx) => {
   const receipts = [];
   let missed = 0;
   let uneven = 0;
+  // Lines without a name (described from their brand, size or article
+  // number, or said to have none) and items not supplied, counted for the log:
+  // the format has no field for an exporter's note (`source_notes` isn't in
+  // ilconto.receipts v1 yet, and the runtime refuses it).
+  const odd = { unnamed: 0, described: 0, cancelled: 0 };
   for (const [i, order] of wanted.entries()) {
     ctx.progress({ message: "Loblaw: receipts", done: i, total: wanted.length });
     const detail = await get(`${BASE}/${encodeURIComponent(String(order.id))}`);
@@ -234,7 +264,7 @@ defineAdapter(async (ctx) => {
       return;
     }
     const d = detail.json?.orderDetails;
-    const receipt = d ? receiptOf(order, d) : null;
+    const receipt = d ? receiptOf(order, d, odd) : null;
     if (receipt === null) {
       missed++;
       ctx.log(`Loblaw: receipt ${i + 1} of ${wanted.length} couldn't be read (HTTP ${detail.status}): left out`);
@@ -245,6 +275,9 @@ defineAdapter(async (ctx) => {
   }
   ctx.progress({ message: "Loblaw: receipts", done: wanted.length, total: wanted.length });
   if (uneven) ctx.log(`Loblaw: ${uneven} of ${wanted.length} receipts don't add up as printed; kept as Loblaw gives them, for Il Conto to flag`);
+  if (odd.unnamed) ctx.log(`Loblaw: ${odd.unnamed} lines have no name, code or size in Loblaw's order: described as an item without a name`);
+  if (odd.described) ctx.log(`Loblaw: ${odd.described} lines have no name in Loblaw's order: described by their brand and size, or their article number`);
+  if (odd.cancelled) ctx.log(`Loblaw: ${odd.cancelled} items were listed with nothing bought and nothing charged: written as cancelled`);
   receipts.sort((a, b) => `${a.date} ${a.time ?? ""}`.localeCompare(`${b.date} ${b.time ?? ""}`));
   if (receipts.length) await ctx.output.receipts(receipts);
   if (missed) ctx.status("partial", { reason: `${missed} of ${wanted.length} Loblaw receipts couldn't be read` });

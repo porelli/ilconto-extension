@@ -1,7 +1,7 @@
 {
   "data": {
     "receiptsWithCounts": {
-      "inWarehouse": 4,
+      "inWarehouse": 5,
       "gasStation": 1,
       "carWash": 0,
       "gasAndCarWash": 0,
@@ -24,6 +24,16 @@
           "transactionBarcode": "21134300501122608181839",
           "transactionType": "Sales",
           "total": 28.22,
+          "totalItemCount": 3
+        },
+        {
+          "warehouseName": "RIVERSIDE BC",
+          "receiptType": "In-Warehouse",
+          "documentType": "WarehouseReceiptDetail",
+          "transactionDateTime": "2026-09-05T15:30:00",
+          "transactionBarcode": "21134300501122609051530",
+          "transactionType": "Sales",
+          "total": 40.03,
           "totalItemCount": 3
         },
         {

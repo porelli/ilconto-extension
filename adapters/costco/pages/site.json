@@ -104,6 +104,22 @@
         "costco.service": "restOrders",
         "costco.env": "ecom"
       }
+    },
+    {
+      "method": "POST",
+      "url": "https://ecom-api.costco.com/ebusiness/order/v1/orders/graphql",
+      "match": {
+        "/variables/barcode": "21134300501122609051530",
+        "/variables/documentType": "warehouse"
+      },
+      "file": "detail-21134300501122609051530.json",
+      "headers": {
+        "costco-x-authorization": "Bearer eyJhbGciOiJSUzI1NiJ9.SYNTHETIC-costco-idtoken-5f3a9c2e7b.c2lnbmF0dXJl",
+        "costco-x-wcs-clientid": "synthetic-client-7d41e2b8-0c55",
+        "client-identifier": "481b1aec-aa3b-454b-b81b-48187e28f205",
+        "costco.service": "restOrders",
+        "costco.env": "ecom"
+      }
     }
   ]
 }
