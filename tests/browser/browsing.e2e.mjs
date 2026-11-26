@@ -4,7 +4,10 @@
 // panel, allowed (the site's adapters' hosts), outside the list (a host the
 // extension may reach and one it may not, *.test: neither blocked, both
 // reach their site), kept in the session only, cleared when the tab leaves
-// the site; and nothing recorded on a paused site. Hosts, counts and times
+// the site; each request counted once; during a run, what the guard blocked
+// in the tabs it holds (the run's own, one the person opens on the site
+// meanwhile), by the running adapter's list, and nothing in the person's
+// tab; and nothing recorded on a paused site. Hosts, counts and times
 // only: no path or query.
 
 import assert from 'node:assert/strict';
@@ -72,7 +75,10 @@ for (const name of BROWSERS) {
         assert.match(await text(popup, 'be-browsing-summary'), /^Example Bank, since \d\d:\d\d:\d\d: 2 allowed, 3 outside the list, 0 blocked\.$/);
         const allowed = Object.fromEntries((await rows(popup, 'be-browsing-allowed')).map((r) => [r[0], r]));
         assert.deepEqual(Object.keys(allowed).sort(), ['bank.example', 'cdn.bank.example']);
-        assert.match(allowed['bank.example'][1], /^\d+ requests?, (at|\d\d:\d\d:\d\d to) /);
+        // Each request once, from one source (webRequest, as the extension may reach the page and them): the page and its CDN's logo.
+        const counted = (row) => Number(/^(\d+) requests?, /.exec(row[1])[1]);
+        assert.equal(counted(allowed['bank.example']), world.sites.reached('bank.example', from).length, 'as many as the site answered (its page, its icon)');
+        assert.match(allowed['cdn.bank.example'][1], /^1 request, at /);
         assert.equal(allowed['bank.example'][2], "Example Bank's own site");
         const outside = Object.fromEntries((await rows(popup, 'be-browsing-outside')).map((r) => [r[0], r]));
         assert.deepEqual(Object.keys(outside).sort(), ['late.test', 'outside.example', 'unlisted.test']);
@@ -111,7 +117,7 @@ for (const name of BROWSERS) {
       }
     });
 
-    test("during a run, its own tab's domains say what the guard blocked; the person's tab blocks nothing", async () => {
+    test("during a run, the tabs the guard holds say what it blocked, by the running adapter's list; the person's tab blocks nothing", async () => {
       const accounts = 'https://bank.example/accounts';
       world.sites.state.pages.set(accounts, PAGE);
       world.sites.state.pages.set('https://bank.example/transfers', html('done'));
@@ -131,6 +137,22 @@ for (const name of BROWSERS) {
           return r && r.seen.some((e) => e.host === 'tracker.example' && e.status === 'blocked') ? r : null;
         }, "the tracker blocked in the run's tab");
         assert.ok(record.seen.some((e) => e.host === 'bank.example' && e.status === 'blocked' && e.writes === 1), 'the blocked write');
+        // The page's CDN only the site's other adapter lists: the guard blocks it in the run's tab, and the tab says so.
+        const cdn = await until(async () => {
+          const r = ((await kept(popup)) || { tabs: {} }).tabs[own];
+          return r && r.seen.some((e) => e.host === 'cdn.bank.example') ? r : null;
+        }, "the CDN in the run's tab");
+        assert.deepEqual(cdn.seen.filter((e) => e.host === 'cdn.bank.example').map((e) => e.status), ['blocked']);
+        // A tab the person opens on the site during the run: the guard holds what its page starts, and it says what was blocked.
+        const opened = await world.browser.open(URL_);
+        const openedId = (await send({ ilcontoTest: 'tabs' })).filter((t) => t.url === URL_).map((t) => t.id).find((t) => t !== tabId && t !== own);
+        const held = await until(async () => {
+          const r = ((await kept(popup)) || { tabs: {} }).tabs[openedId];
+          return r && r.seen.some((e) => e.host === 'outside.example') ? r : null;
+        }, 'the pixel blocked in the tab opened during the run');
+        assert.deepEqual(held.seen.filter((e) => e.host === 'outside.example').map((e) => e.status), ['blocked']);
+        assert.deepEqual(held.seen.filter((e) => e.status === 'outside' && e.host !== 'late.test'), [], 'nothing outside the list goes unblocked there (the late call may come once the run ended)');
+        await world.browser.closeTab(opened);
         await world.browser.evaluate(popup, `IlContoPopupBrowsing.show(${own}).then(() => true)`);
         assert.match(await text(popup, 'be-browsing-blocked-title'), /^Blocked \(\d+\)$/);
         const mine = ((await kept(popup)) || { tabs: {} }).tabs[tabId];

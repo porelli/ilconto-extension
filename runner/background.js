@@ -356,6 +356,20 @@
   }
 
   /**
+   * Where the guard holds a request, as its own scope says (ADR-1021): for
+   * `details` (webRequest's, or `{tabId, initiator}` of a tab's page), the
+   * hosts the running adapter's guard allows when it covers the request,
+   * else null (no run, its guard not on yet, a tab it leaves out).
+   */
+  function guardedBy(runner) {
+    return (details) => {
+      const run = runner.current;
+      const guard = run === null ? undefined : run.guard;
+      return guard && guard.covered(details) ? guard.hosts : null;
+    };
+  }
+
+  /**
    * The sites the extension supports, for the pause: each adapter's
    * institution (with the adapter's id and name, for its Details link), each
    * content script's site.
@@ -581,18 +595,14 @@
     env.ready = settled();
 
     // Each tab's domains while the person browses a supported site (ADR-1021).
-    const inRun = (tabId) => {
-      const run = runner.current;
-      return run !== null && (run.tabId === tabId || run.opened.includes(tabId));
-    };
     env.browsing = env.activity.createBrowsing({
       session: api.storage.session,
       ready: env.ready,
       site: siteReader(env, Pause),
       paused: (host) => env.pause.paused(host),
-      inRun,
-      running: () => runner.current !== null,
+      guarded: guardedBy(runner),
       blockedErrors: env.guard.BLOCKED_ERRORS,
+      sees: (page, host) => api.permissions.contains({ origins: [`https://${page}/*`, `https://${host}/*`] }),
       inject: env.injectWatch,
       now: env.ms,
       setTimeout: env.setTimeout,
@@ -611,7 +621,7 @@
     // The watcher's hosts (runner/watch.js), from a tab's top frame only.
     api.runtime.onMessage.addListener((message, sender) => {
       if (!message || message.ilcontoWatch !== 'hosts' || sender.id !== api.runtime.id || !sender.tab || sender.frameId !== 0) return undefined;
-      env.browsing.page(sender.tab.id, String(sender.url), message.entries);
+      env.browsing.page(sender.tab.id, String(sender.url), message.entries, message.full === true);
       return undefined;
     });
     // The tabs already open: watched (a background started again keeps their domains).
@@ -812,5 +822,5 @@
     return { env, runner, actions, badges, applied, reloadOn, settled };
   }
 
-  return { REALM, NOTICE, ALARM, ACTIVITY_MS, WORLD_FILES, WORLD_CSP, WRAP_OPEN, WRAP_CLOSE, environment, ownPage, unwrapped, provenance, details, adapterManifests, siteReader, siteGroups, activityWriter, install };
+  return { REALM, NOTICE, ALARM, ACTIVITY_MS, WORLD_FILES, WORLD_CSP, WRAP_OPEN, WRAP_CLOSE, environment, ownPage, unwrapped, provenance, details, adapterManifests, siteReader, guardedBy, siteGroups, activityWriter, install };
 });

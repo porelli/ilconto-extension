@@ -451,7 +451,7 @@
 
   /** A tab's groups while the person browses (ADR-1021), in order: id, heading, what the group is, its rows' text. */
   const TAB_GROUPS = [
-    ['allowed', 'Allowed', "Domains this site's adapters list, reached on this tab.", allowedText],
+    ['allowed', 'Allowed', "Domains this site's adapters list (during a run, the running adapter's), reached on this tab.", allowedText],
     ['outside', 'Outside the list', 'Domains no adapter of this site lists. Not blocked: outside a run the list only explains.', outsideText],
     ['blocked', 'Blocked', 'Domains the guard refused on this tab during a run.', blockedText],
   ];
@@ -467,12 +467,20 @@
     return `Nothing recorded on ${state.site} yet: its domains show here as the page loads.`;
   }
 
-  /** A tab's section (runner/activity.js's `tabView`), ids from `prefix`: a heading, the summary as a status, the three groups. */
+  /** What a tab says when the page's timing was full before the watcher went in (ADR-1021's known limits). */
+  const TAB_FULL = 'This page loaded more than its timing keeps before the extension looked: domains it reached early may be missing here.';
+
+  /**
+   * A tab's section (runner/activity.js's `tabView`), ids from `prefix`: a
+   * heading, the summary as a status, that domains may be missing (when
+   * the page's timing was full), the three groups.
+   */
   function tabSection(doc, view, prefix, lookup = null) {
     const el = maker(doc);
     const node = el('section', { class: 'be-panel be-activity be-browsing', id: prefix, 'aria-labelledby': `${prefix}-title` },
       el('h3', { class: 'be-section-title' }, el('span', { id: `${prefix}-title`, text: "This tab's domains" })),
       el('p', { class: 'be-activity-summary', id: `${prefix}-summary`, role: 'status', text: tabSummary(view) }));
+    if (view.full) node.appendChild(el('p', { class: 'be-note', id: `${prefix}-full`, text: TAB_FULL }));
     return groups(doc, node, view, prefix, 4, lookup, TAB_GROUPS);
   }
 
@@ -578,7 +586,7 @@
   }
 
   return {
-    GROUPS, TAB_GROUPS, FAILED, clock, when, contactedText, blockedText, allowedText, outsideText, summary, tabSummary, tabEmpty, title, detailsLink, maker, certificateText,
+    GROUPS, TAB_GROUPS, TAB_FULL, FAILED, clock, when, contactedText, blockedText, allowedText, outsideText, summary, tabSummary, tabEmpty, title, detailsLink, maker, certificateText,
     groups, adapterLink, section, tabSection, ownerLines, failedText, createLookups, slug, network, createNetworkUi, runsOf, runFor, createActivityUi, createTabUi, mountTab, mount,
   };
 });

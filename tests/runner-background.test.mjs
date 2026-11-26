@@ -932,3 +932,15 @@ test("the supported sites for a tab's domains: read again after a while, a faile
   assert.equal(reads, 3);
   assert.deepEqual((await background.adapterManifests(bg.env)).map((m) => m.id), ['test.bundled']);
 });
+
+test("where the guard holds a request, for a tab's domains: the running adapter's hosts when its guard covers it, else nothing", () => {
+  const guard = { hosts: ['bank.example'], covered: (d) => d.tabId === 7 };
+  const runner = { current: null };
+  const guarded = background.guardedBy(runner);
+  assert.equal(guarded({ tabId: 7 }), null, 'no run');
+  runner.current = { guard: undefined };
+  assert.equal(guarded({ tabId: 7 }), null, 'its guard not on yet');
+  runner.current = { guard };
+  assert.deepEqual(guarded({ tabId: 7 }), ['bank.example']);
+  assert.equal(guarded({ tabId: 1 }), null, 'a tab it leaves out');
+});

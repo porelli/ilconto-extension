@@ -34,16 +34,23 @@ catalogue adapter, nothing else, and this stream adds no permission.
 2. **What is recorded, per tab** (`runner/activity.js`, `createBrowsing`, driven by
    `runner/background.js`): each host the tab reached, with its status, its counts (reads,
    writes, method not seen) and its first and last time. **Allowed**: one of the site's
-   adapters' hosts (`hosts`, `*.` patterns as the guard holds them), counted from `webRequest`'s
-   `onResponseStarted` and `onBeforeRedirect` (observing listeners, never `blocking`; the
-   browser's cache left out), by method; a listed host `webRequest` didn't see (Chrome's rule
-   on the page's own host) from the page's timing, method not seen. **Outside the list**: any
-   other host, from the page's timing; not blocked, and the row says so. **Blocked**: during a
-   run only, a request the guard refused (`onErrorOccurred` with the guard's errors while a run
-   goes on), and, in a run's own tabs (where the guard holds every host outside the list), the
-   page's timing's other hosts; an error outside a run is no block (another extension, the
-   network). The adapters' hosts, institutions, host purposes and third parties are kept with
-   the record, so each domain says what it is as a run's does (`classify`: "Example Bank's own
+   adapters' hosts (`hosts`, `*.` patterns as the guard holds them); for a request the guard
+   holds, the running adapter's hosts only, as the guard allows no other. **Outside the list**:
+   any other host, from the page's timing; not blocked, and the row says so. **Blocked**: a
+   request the guard holds, as the guard's own scope says (`covered`: the run's tab, and what the
+   institution's pages start in any tab but those open when the run began), that failed with the
+   guard's errors (`onErrorOccurred`), and the page's timing's hosts outside the running
+   adapter's list in a page the guard holds. Nothing in a tab the guard leaves out is blocked,
+   whatever fails there (another extension, the page's own abort, the network). **One source per
+   host**: `webRequest` sees a request only when the extension may reach its host (in Chrome, and
+   the page that sent it too), so for each page and host the record asks once
+   (`permissions.contains` for both, kept in the record's `sources`) and from then on counts that
+   host's requests from that page from `webRequest` alone (by method, from `onResponseStarted`,
+   `onBeforeRedirect` and `onErrorOccurred`, observing listeners, never `blocking`) or from the
+   page's timing alone (method not seen), never both and never one then the other. Loads the
+   browser's cache answered count from either source, as the page's timing has them. The
+   adapters' hosts, institutions, host purposes and third parties are kept with the record, so
+   each domain says what it is as a run's does (`classify`: "Example Bank's own
    site", a host's purpose, "One of <adapter>'s domains" naming the adapter that lists it, or
    "Not one of this adapter's domains; not in a known list"). **Nothing else**: no path, query,
    body or header, for the page's requests as for a run's (ADR-1002, decision 14); at most 200
@@ -55,8 +62,10 @@ catalogue adapter, nothing else, and this stream adds no permission.
    extension may reach; once per page), it reads the page's navigation and resource timing (a
    `PerformanceObserver`, buffered, so what loaded before it went in counts too) and tells the
    background each host's first and last time and count, every 500 ms at most while they
-   change. Hosts, times and counts only. The background takes its message only from a tab's top
-   frame of this extension, and keeps only well-formed hosts with numeric times and counts. No
+   change. Hosts, times and counts only. When the page's resource timing buffer already holds
+   250 entries as it goes in (the default size, past which the browser drops entries), it says so,
+   and the tab's view says that domains reached early may be missing. The background takes its
+   message only from a tab's top frame of this extension, and keeps only well-formed hosts with numeric times and counts. No
    manifest gains a content script, a permission or a web-accessible file (a test pins the
    permissions).
 
@@ -71,7 +80,8 @@ catalogue adapter, nothing else, and this stream adds no permission.
    `mountTab`): "This tab's domains", a summary line (a status: the site, since when, the three
    counts) and three groups with their counts, **Allowed**, **Outside the list** ("Not blocked:
    outside a run the list only explains") and **Blocked**, as a run's are drawn (headings,
-   named lists, rows that wrap at 340px). The popup shows the active tab, above the last run's
+   named lists, rows that wrap at 340px), and the note that domains may be missing when the
+   watcher found the page's timing full. The popup shows the active tab, above the last run's
    domains; the side panel follows the window's active tab (never its own), above its views.
    Both ask the background once per tab (`browsing-state`: the site, whether a pause holds,
    the record) and then follow `storage.session`, so the view is live; drawn again only when it
@@ -100,8 +110,8 @@ catalogue adapter, nothing else, and this stream adds no permission.
 ## Consequences
 
 - The person sees, live and without a run, every host a supported site's page reaches, which of
-  them its adapters list, and that nothing is blocked; during a run its own tab says what the
-  guard blocked.
+  them its adapters list, and that nothing is blocked; during a run each tab the guard holds says
+  what it blocked, and the person's own tabs, which it leaves out, say nothing is.
 - A supported page gets one more isolated-world script while not paused. It reads only the
   page's timing.
 - The background observes every request (`<all_urls>`, not blocking); it keeps only those of a
@@ -111,8 +121,17 @@ catalogue adapter, nothing else, and this stream adds no permission.
 
 - The page's timing covers the top document: requests of frames from another origin, workers
   and `sendBeacon` may be missing, and their method is never seen.
-- A listed host is counted from `webRequest` once it saw one of its requests; before that, from
-  the page's timing: a host's first request may be counted by both.
+- The watcher goes in once the page has loaded, and reads what loaded before from the page's
+  timing buffer. A page past 250 resources drops the earliest from it (said in the view, as
+  above); a page that shrank the buffer (`setResourceTimingBufferSize`) or emptied it
+  (`clearResourceTimings`) before the watcher went in hides those hosts, and that can't be told.
+  From the watcher's arrival on, its observer sees every entry, whatever the buffer holds.
+- A redirect's later hops are not in the page's timing (an entry names the first URL): a host
+  only a redirect reached, the extension may not reach, is missing.
+- In a tab the guard holds, a request another extension refused is counted as blocked, as the
+  guard's own record counts it: the browsers give both the same error.
+- The source of a page's host is chosen once per tab record: a host permission granted or taken
+  later counts from the next record (another site, or the tab closed and opened again).
 - Without a known list of domains' owners (ADR-1002, decision 14), a host outside the list says
   only that; "Who owns it?" asks its registry.
 - A site's institution domain the extension may not reach (no host permission) can't get the

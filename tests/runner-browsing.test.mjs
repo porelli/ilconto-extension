@@ -30,15 +30,26 @@ function tracker(over = {}) {
   const session = {};
   const injected = [];
   const timers = [];
-  const state = { paused: new Set(), running: false, runTabs: new Set(), sites: { 'bank.example': true, 'api.bank.example': true, 'auth.idp.example': true } };
+  // `reach`: the hosts the extension may reach (webRequest sees a request from a page to a host when it may reach both);
+  // `guard`: the running adapter's guard, `{hosts, covers(details)}`, or null.
+  const state = {
+    paused: new Set(),
+    guard: null,
+    reach: new Set(['bank.example', 'api.bank.example', 'x.cdn.example', 'tracker.example', 'outside.example']),
+    asked: [],
+    sites: { 'bank.example': true, 'api.bank.example': true, 'auth.idp.example': true },
+  };
   const env = {
     session: { get: async (key) => ({ [key]: session[key] }), set: async (values) => Object.assign(session, structuredClone(values)) },
     ready: Promise.resolve(true),
     site: async (host) => (state.sites[host] ? { site: SITE, manifests: [BANK, OTHER] } : null),
     paused: (host) => (state.paused.has(host) || state.paused.has('*') ? { scope: 'site' } : null),
-    inRun: (tabId) => state.runTabs.has(tabId),
-    running: () => state.running,
+    guarded: (details) => (state.guard !== null && state.guard.covers(details) ? state.guard.hosts : null),
     blockedErrors: ['net::ERR_BLOCKED_BY_CLIENT', 'NS_ERROR_ABORT'],
+    sees: async (page, host) => {
+      state.asked.push(`${page} ${host}`);
+      return state.reach.has(page) && state.reach.has(host);
+    },
     inject: async (tabId) => { injected.push(tabId); },
     now: () => T(0),
     setTimeout: (fn) => { timers.push(fn); return timers.length; },
@@ -66,6 +77,7 @@ test('a tab on a supported site: its record names the site, its adapters and the
   assert.deepEqual(r.third_parties, [{ domain: 'idp.example', purpose: 'Signs you in' }]);
   assert.equal(r.started, '2026-11-26T10:00:00.000Z');
   assert.deepEqual(r.seen, []);
+  assert.deepEqual([r.sources, r.full], [{}, false]);
   assert.equal(activity.listed(r, 'x.cdn.example'), true);
   assert.equal(activity.listed(r, 'cdn.bank.example'), false);
 });
@@ -73,12 +85,12 @@ test('a tab on a supported site: its record names the site, its adapters and the
 test('a host is counted per status: reads, writes, method not seen, first and last time; a full list takes no new host', () => {
   const r = activity.tabRecord(SITE, 'bank.example', [BANK], T(0));
   assert.equal(activity.tally(r, 'bank.example', 'allowed', 'reads', { first: T(5) }), true);
-  activity.tally(r, 'bank.example', 'allowed', 'writes', { first: T(2), request: true });
+  activity.tally(r, 'bank.example', 'allowed', 'writes', { first: T(2) });
   activity.tally(r, 'bank.example', 'allowed', 'unknown', { first: T(3), last: T(9), n: 3 });
   activity.tally(r, 'bank.example', 'blocked', 'writes', { first: T(4) });
   assert.deepEqual(r.seen, [
-    { host: 'bank.example', status: 'allowed', reads: 1, writes: 1, unknown: 3, first: '2026-11-26T10:00:02.000Z', last: '2026-11-26T10:00:09.000Z', request: true },
-    { host: 'bank.example', status: 'blocked', reads: 0, writes: 1, unknown: 0, first: '2026-11-26T10:00:04.000Z', last: '2026-11-26T10:00:04.000Z', request: false },
+    { host: 'bank.example', status: 'allowed', reads: 1, writes: 1, unknown: 3, first: '2026-11-26T10:00:02.000Z', last: '2026-11-26T10:00:09.000Z' },
+    { host: 'bank.example', status: 'blocked', reads: 0, writes: 1, unknown: 0, first: '2026-11-26T10:00:04.000Z', last: '2026-11-26T10:00:04.000Z' },
   ]);
   assert.equal(r.updated, '2026-11-26T10:00:09.000Z');
   for (let i = r.seen.length; i < activity.HOSTS; i += 1) activity.tally(r, `h${i}.test`, 'outside', 'unknown', { first: T(1) });
@@ -105,6 +117,7 @@ test('a tab grouped: allowed, outside the list, blocked, each domain with what i
   assert.deepEqual(v.outside.map((e) => [e.host, e.what.kind, e.domain, e.hint]), [['pixel.test', 'unlisted', 'pixel.test', null]]);
   assert.deepEqual(v.blocked.map((e) => [e.host, e.reads, e.writes, e.unknown, e.first, e.last]), [['tracker.example', 1, 0, 0, '2026-11-26T10:00:04.000Z', '2026-11-26T10:00:04.000Z']]);
   assert.equal(activity.tabView(r, () => ({ organisation: 'Synthetic Co', category: 'Analytics' })).outside[0].what.text, 'Synthetic Co: Analytics');
+  assert.equal(v.full, false);
 });
 
 test("a page's host, and what the watcher says as kept: hosts, times and counts only", () => {
@@ -117,6 +130,13 @@ test("a page's host, and what the watcher says as kept: hosts, times and counts 
   assert.deepEqual(activity.pageEntries([ok, null, 'x', { ...ok, host: 'a/b' }, { ...ok, host: 1 }, { ...ok, first: 'x' }, { ...ok, last: T(0) }, { ...ok, count: 0 }, { ...ok, count: 1.5 }]),
     [{ host: 'pixel.test', first: T(1), last: T(2), count: 2 }]);
   assert.equal(activity.pageEntries(Array.from({ length: activity.HOSTS + 5 }, () => ok)).length, activity.HOSTS);
+  // The page a request came from: a page's own host, else its initiator's (Chrome's, Firefox's document or origin), else the tab's page.
+  assert.equal(activity.pageOf({ type: 'main_frame', url: 'https://api.bank.example/x', initiator: 'https://elsewhere.example' }, 'bank.example'), 'api.bank.example');
+  assert.equal(activity.pageOf({ type: 'image', initiator: 'https://cdn.bank.example' }, 'bank.example'), 'cdn.bank.example');
+  assert.equal(activity.pageOf({ type: 'image', documentUrl: 'https://api.bank.example/p?SECRET' }, 'bank.example'), 'api.bank.example');
+  assert.equal(activity.pageOf({ type: 'image', originUrl: 'https://auth.idp.example/' }, 'bank.example'), 'auth.idp.example');
+  assert.equal(activity.pageOf({ type: 'image', initiator: 'null' }, 'bank.example'), 'bank.example');
+  assert.equal(activity.pageOf({ type: 'image' }, 'bank.example'), 'bank.example');
 });
 
 test('browsing: allowed hosts from webRequest, the rest from the page; nothing outside the list blocked; written at most every so often', async () => {
@@ -126,22 +146,23 @@ test('browsing: allowed hosts from webRequest, the rest from the page; nothing o
   await b.reached(req({ type: 'main_frame', url: 'https://bank.example/accounts', timeStamp: T(1) }));
   await b.reached(req({ url: 'https://api.bank.example/list?SECRET', method: 'POST', timeStamp: T(2) }));
   await b.reached(req({ url: 'https://x.cdn.example/a.js', method: 'HEAD', timeStamp: T(3) }));
-  // Not counted: no tab, no host, the cache, a host not listed (the page's timing says it), another tab with no record.
+  // From the browser's cache too, as the page's timing counts it.
+  await b.reached(req({ fromCache: true }));
+  // Not counted: no tab, no host, a host not listed (the page's timing says it), another tab with no record.
   await b.reached(req({ tabId: -1 }));
   await b.reached(req({ url: 'data:,x' }));
-  await b.reached(req({ fromCache: true }));
   await b.reached(req({ url: 'https://outside.example/p' }));
   await b.reached(req({ tabId: 9 }));
   assert.equal(timers.length, 1, 'one write for all of it');
   assert.equal(session[activity.BROWSING], undefined, 'not yet');
   await fire();
   const r = kept().tabs[4];
-  assert.deepEqual(r.seen.map((e) => [e.host, e.status, e.reads, e.writes, e.unknown, e.request]), [
-    ['bank.example', 'allowed', 1, 0, 0, true],
-    ['api.bank.example', 'allowed', 0, 1, 0, true],
-    ['x.cdn.example', 'allowed', 1, 0, 0, true],
+  assert.deepEqual(r.seen.map((e) => [e.host, e.status, e.reads, e.writes, e.unknown]), [
+    ['bank.example', 'allowed', 2, 0, 0],
+    ['api.bank.example', 'allowed', 0, 1, 0],
+    ['x.cdn.example', 'allowed', 1, 0, 0],
   ]);
-  // The page's timing: listed hosts webRequest saw are not counted again; one it didn't is, method not seen; the rest are outside the list.
+  // The page's timing: listed hosts webRequest counts are not counted again; one it can't see is, method not seen; the rest are outside the list.
   await b.page(4, 'https://bank.example/accounts', [
     { host: 'bank.example', first: T(1), last: T(1), count: 1 },
     { host: 'auth.idp.example', first: T(4), last: T(5), count: 2 },
@@ -151,7 +172,7 @@ test('browsing: allowed hosts from webRequest, the rest from the page; nothing o
   await b.page(4, 'https://bank.example/accounts', [{ host: 'pixel.test', first: T(9), last: T(9), count: 1 }]);
   await fire();
   const after = Object.fromEntries(kept().tabs[4].seen.map((e) => [`${e.host} ${e.status}`, e]));
-  assert.equal(after['bank.example allowed'].reads, 1);
+  assert.deepEqual([after['bank.example allowed'].reads, after['bank.example allowed'].unknown], [2, 0]);
   assert.equal(after['auth.idp.example allowed'].unknown, 2);
   assert.deepEqual([after['pixel.test outside'].unknown, after['pixel.test outside'].first, after['pixel.test outside'].last], [4, '2026-11-26T10:00:06.000Z', '2026-11-26T10:00:09.000Z']);
   assert.equal(after['outside.example outside'].unknown, 1);
@@ -165,27 +186,100 @@ test('browsing: allowed hosts from webRequest, the rest from the page; nothing o
   assert.equal(b.record(5), null);
 });
 
-test("browsing: during a run, the guard's refusals are blocked; in a run's own tab the page's other hosts too", async () => {
+test("browsing: blocked only where the guard holds the request, as its own scope says; there, allowed is the running adapter's list", async () => {
   const { b, state, fire, kept } = tracker();
-  await b.navigated(4, 'https://bank.example/');
-  await b.navigated(5, 'https://bank.example/');
-  // Outside a run an error is no block (another extension, the network).
+  // 4: the person's tab, open when the run began (left out); 5: the run's own; 6: one the person opened on the site meanwhile.
+  for (const tab of [4, 5, 6]) await b.navigated(tab, 'https://bank.example/');
+  // No run: an error is no block (another extension, the network).
   await b.failed(req({ error: 'net::ERR_BLOCKED_BY_CLIENT', url: 'https://tracker.example/c' }));
-  state.running = true;
-  await b.failed(req({ error: 'net::ERR_FAILED', url: 'https://tracker.example/c' }));
-  await b.failed(req({ error: 'net::ERR_BLOCKED_BY_CLIENT', url: 'data:,x' }));
+  // The run of the other adapter: its guard allows its own hosts only, and holds tab 5 and what bank.example's pages start, but not in tab 4.
+  state.guard = {
+    hosts: ['bank.example', 'auth.idp.example'],
+    covers: (d) => d.tabId === 5 || (d.tabId !== 4 && activity.hostOfUrl(d.initiator || d.documentUrl || '') === 'bank.example'),
+  };
+  // The person's tab: another blocker's refusal, or Firefox's abort of the page's own, is no block of the guard's.
+  await b.failed(req({ tabId: 4, error: 'net::ERR_BLOCKED_BY_CLIENT', url: 'https://tracker.example/c', initiator: 'https://bank.example' }));
+  await b.failed(req({ tabId: 4, error: 'NS_ERROR_ABORT', url: 'https://tracker.example/c', documentUrl: 'https://bank.example/' }));
+  await b.page(4, 'https://bank.example/', [{ host: 'pixel.test', first: T(4), last: T(4), count: 1 }]);
+  // The run's tab: not the guard's errors, a page of no host, a tab with no record: nothing.
+  await b.failed(req({ tabId: 5, error: 'net::ERR_FAILED', url: 'https://tracker.example/c' }));
+  await b.failed(req({ tabId: 5, error: 'net::ERR_BLOCKED_BY_CLIENT', url: 'data:,x' }));
   await b.failed(req({ tabId: 8, error: 'net::ERR_BLOCKED_BY_CLIENT' }));
-  await b.failed(req({ error: 'NS_ERROR_ABORT', url: 'https://tracker.example/c', method: 'POST', timeStamp: T(3) }));
-  state.runTabs.add(5);
-  await b.failed(req({ tabId: 5, error: 'net::ERR_BLOCKED_BY_CLIENT', url: 'https://tracker.example/c', timeStamp: T(3) }));
+  await b.failed(req({ tabId: 5, error: 'NS_ERROR_ABORT', url: 'https://tracker.example/c', method: 'POST', timeStamp: T(3) }));
+  // A host only the site's other adapter lists: the guard blocks it, so it is blocked, never allowed.
+  await b.failed(req({ tabId: 5, error: 'net::ERR_BLOCKED_BY_CLIENT', url: 'https://x.cdn.example/a.js', timeStamp: T(3) }));
+  await b.reached(req({ tabId: 5, url: 'https://x.cdn.example/a.js', timeStamp: T(3) }));
+  await b.reached(req({ tabId: 5, url: 'https://bank.example/a', timeStamp: T(3) }));
   await b.page(5, 'https://bank.example/', [
     { host: 'tracker.example', first: T(3), last: T(3), count: 1 },
+    { host: 'x.cdn.example', first: T(3), last: T(3), count: 1 },
+    { host: 'auth.idp.example', first: T(3), last: T(3), count: 1 },
     { host: 'pixel.test', first: T(4), last: T(4), count: 2 },
+  ]);
+  // The tab the person opened on the site: the guard holds it too.
+  await b.failed(req({ tabId: 6, error: 'net::ERR_BLOCKED_BY_CLIENT', url: 'https://outside.example/p', initiator: 'https://bank.example', timeStamp: T(5) }));
+  await b.page(6, 'https://bank.example/', [
+    { host: 'outside.example', first: T(5), last: T(5), count: 1 },
+    { host: 'pixel.test', first: T(5), last: T(5), count: 1 },
   ]);
   await fire();
   const of = (tab) => kept().tabs[tab].seen.map((e) => [e.host, e.status, e.reads, e.writes, e.unknown]);
-  assert.deepEqual(of(4), [['tracker.example', 'blocked', 0, 1, 0]]);
-  assert.deepEqual(of(5), [['tracker.example', 'blocked', 1, 0, 0], ['pixel.test', 'blocked', 0, 0, 2]], "the guard's block counted once; a host webRequest couldn't see, from the page");
+  assert.deepEqual(of(4), [['pixel.test', 'outside', 0, 0, 1]], "nothing blocked on the person's tab");
+  assert.deepEqual(of(5), [
+    ['tracker.example', 'blocked', 0, 1, 0],
+    ['x.cdn.example', 'blocked', 1, 0, 0],
+    ['bank.example', 'allowed', 1, 0, 0],
+    ['auth.idp.example', 'allowed', 0, 0, 1],
+    ['pixel.test', 'blocked', 0, 0, 2],
+  ], "each counted once, by webRequest where it sees them, else by the page's timing");
+  assert.deepEqual(of(6), [['outside.example', 'blocked', 1, 0, 0], ['pixel.test', 'blocked', 0, 0, 1]]);
+});
+
+test('browsing: each host of a page counted from one source, chosen once: webRequest where it sees them, else the page\'s timing', async () => {
+  const { b, state, fire, kept } = tracker();
+  await b.navigated(4, 'https://bank.example/');
+  // The page's timing comes first: a host webRequest sees isn't counted from it, then webRequest counts it, once.
+  await b.page(4, 'https://bank.example/', [{ host: 'api.bank.example', first: T(1), last: T(1), count: 1 }]);
+  await b.reached(req({ url: 'https://api.bank.example/x', initiator: 'https://bank.example', timeStamp: T(1) }));
+  // A listed host webRequest doesn't see: from the timing only, even were webRequest to tell of it.
+  await b.page(4, 'https://bank.example/', [{ host: 'auth.idp.example', first: T(2), last: T(2), count: 1 }]);
+  await b.reached(req({ url: 'https://auth.idp.example/x', timeStamp: T(2) }));
+  // Once chosen, kept: the extension now may reach the host, and still the timing counts it.
+  state.reach.add('auth.idp.example');
+  await b.page(4, 'https://bank.example/', [{ host: 'auth.idp.example', first: T(3), last: T(3), count: 1 }]);
+  await b.reached(req({ url: 'https://auth.idp.example/y', timeStamp: T(3) }));
+  // From another page (a frame the extension may not reach): chosen for that page.
+  await b.reached(req({ url: 'https://api.bank.example/z', initiator: 'https://frame.test', timeStamp: T(4) }));
+  await fire();
+  const seen = Object.fromEntries(kept().tabs[4].seen.map((e) => [e.host, [e.reads, e.unknown]]));
+  assert.deepEqual(seen, { 'api.bank.example': [1, 0], 'auth.idp.example': [0, 2] });
+  assert.deepEqual(kept().tabs[4].sources, { 'bank.example api.bank.example': true, 'bank.example auth.idp.example': false, 'frame.test api.bank.example': false });
+  assert.deepEqual(state.asked, ['bank.example api.bank.example', 'bank.example auth.idp.example', 'frame.test api.bank.example'], 'asked once each');
+  // So many pairs at most kept; past them, asked each time. A failed ask is no webRequest.
+  const record = b.record(4);
+  for (let i = Object.keys(record.sources).length; i < activity.SOURCES; i += 1) record.sources[`p${i}.test h.test`] = false;
+  await b.reached(req({ url: 'https://api.bank.example/w', initiator: 'https://www.bank.example', timeStamp: T(5) }));
+  await b.reached(req({ url: 'https://api.bank.example/w', initiator: 'https://www.bank.example', timeStamp: T(5) }));
+  assert.equal(state.asked.filter((k) => k === 'www.bank.example api.bank.example').length, 2);
+  assert.equal(Object.keys(record.sources).length, activity.SOURCES);
+  const broken = tracker({ sees: async () => { throw new Error('aborted'); } });
+  await broken.b.navigated(4, 'https://bank.example/');
+  await broken.b.reached(req({ timeStamp: T(1) }));
+  await broken.b.page(4, 'https://bank.example/', [{ host: 'bank.example', first: T(1), last: T(1), count: 1 }]);
+  assert.deepEqual(broken.b.record(4).seen.map((e) => [e.host, e.reads, e.unknown]), [['bank.example', 0, 1]]);
+});
+
+test("browsing: the watcher found the page's timing full: the tab says domains may be missing", async () => {
+  const { b, fire, kept, timers } = tracker();
+  await b.page(4, 'https://bank.example/', [], true);
+  await fire();
+  assert.equal(kept().tabs[4].full, true);
+  assert.equal(activity.tabView(kept().tabs[4]).full, true);
+  // Said again: nothing new.
+  await b.page(4, 'https://bank.example/', [], true);
+  await b.page(4, 'https://bank.example/', [], false);
+  assert.equal(timers.length, 0);
+  assert.equal(b.record(4).full, true);
 });
 
 test("browsing: a tab's record follows its page: kept on the site, begun anew on another, cleared off it, on a paused site and when it closes", async () => {
@@ -252,9 +346,9 @@ test('browsing: kept tabs read back when the background starts, closed ones drop
     ready: Promise.resolve(),
     site: async (host) => (host === 'bank.example' ? { site: SITE, manifests: [BANK] } : null),
     paused: () => null,
-    inRun: () => false,
-    running: () => false,
+    guarded: () => null,
     blockedErrors: [],
+    sees: async () => true,
     inject: async (tabId) => injected.push(tabId),
     now: () => T(0),
     setTimeout: (fn) => setTimeout(fn, 1),
@@ -284,14 +378,16 @@ test('browsing: kept tabs read back when the background starts, closed ones drop
 });
 
 /** The page's side of the watcher: its timing entries, an observer, the background it tells. */
-function pageWorld({ fail = 0 } = {}) {
+function pageWorld({ fail = 0, buffered = 0 } = {}) {
   const sent = [];
   const timers = [];
   let observer = null;
   const root = {
     performance: {
       timeOrigin: T(0),
-      getEntriesByType: (type) => (type === 'navigation' ? [{ name: 'https://bank.example/accounts?SECRET', startTime: 0 }] : []),
+      getEntriesByType: (type) => (type === 'navigation'
+        ? [{ name: 'https://bank.example/accounts?SECRET', startTime: 0 }]
+        : Array.from({ length: buffered }, (_, i) => ({ name: `https://h${i}.test/`, startTime: 1 }))),
     },
     PerformanceObserver: class {
       constructor(fn) { observer = { fn, self: this }; }
@@ -331,6 +427,7 @@ test("the watcher tells the background the page's hosts: its navigation, then ea
   await w.timers[0][0]();
   assert.deepEqual(plain(w.sent), [{
     ilcontoWatch: 'hosts',
+    full: false,
     entries: [
       { host: 'bank.example', first: T(0), last: T(0), count: 1 },
       { host: 'cdn.bank.example', first: T(1), last: T(3), count: 2 },
@@ -368,6 +465,15 @@ test("the watcher keeps what the background didn't take, for the next send; it i
   watch.install(firefox.root);
   await firefox.timers[0][0]();
   assert.equal(firefox.sent.length, 1, "Firefox's browser namespace");
+});
+
+test("the watcher says when the page's timing was full as it went in: what loaded earlier may be missing", async () => {
+  for (const [buffered, full] of [[watch.BUFFER - 1, false], [watch.BUFFER, true]]) {
+    const w = pageWorld({ buffered });
+    watch.install(w.root);
+    await w.timers[0][0]();
+    assert.equal(w.sent[0].full, full, `${buffered} entries`);
+  }
 });
 
 /** The background's answers for the tab UI, and the storage it follows. */
@@ -412,7 +518,7 @@ test("the tab's section: a heading, the summary as a status, Allowed, Outside th
   assert.match(text(summary), /^Example Bank, since \d\d:\d\d:00: 2 allowed, 1 outside the list, 1 blocked\.$/);
   assert.deepEqual(groups.filter((g) => g.tagName === 'H4').map(text), ['Allowed (2)', 'Outside the list (1)', 'Blocked (1)']);
   assert.deepEqual(groups.filter((g) => g.tagName === 'P').map(text), [
-    "Domains this site's adapters list, reached on this tab.",
+    "Domains this site's adapters list (during a run, the running adapter's), reached on this tab.",
     'Domains no adapter of this site lists. Not blocked: outside a run the list only explains.',
     'Domains the guard refused on this tab during a run.',
   ]);
@@ -428,6 +534,11 @@ test("the tab's section: a heading, the summary as a status, Allowed, Outside th
   const bare = ui.tabSection(doc, activity.tabView(activity.tabRecord(SITE, 'bank.example', [BANK], T(0))), 'x');
   assert.deepEqual(bare.children.filter((c) => c.className === 'be-activity-none').map(text), ['None.', 'None.', 'None.']);
   assert.deepEqual(ui.TAB_GROUPS.map((g) => g[1]), ['Allowed', 'Outside the list', 'Blocked']);
+  assert.equal(node.children.some((c) => c.id === 'be-browsing-full'), false, 'no note while nothing may be missing');
+  // The page's timing was full when the watcher went in: the tab says domains may be missing, after its summary.
+  const full = ui.tabSection(doc, { ...v, full: true }, 'be-browsing');
+  assert.deepEqual([full.children[2].id, text(full.children[2])], ['be-browsing-full', ui.TAB_FULL]);
+  assert.match(ui.TAB_FULL, /may be missing/);
 });
 
 test('what a tab with no domains says: off a supported site, paused there, nothing yet, no answer', () => {

@@ -345,7 +345,10 @@
    * the institution's pages start in any tab but `excludedTabIds` (the
    * person's) is held to the manifest at once. Answers the guard:
    * `addTab(tabId)` adds the run's tab, `blocked()` what it blocked (and
-   * `blockedIn(tabId, since)`), `remove()` takes it all off.
+   * `blockedIn(tabId, since)`), `covered(details)` whether it holds a
+   * request (its tab, or one the institution's pages start in a tab not
+   * left out), `hosts` the manifest's hosts it allows (patterns),
+   * `remove()` takes it all off.
    * `env` is { api, runtime, firefox, extension, first, sleep(ms), record }:
    * `record` (runner/activity.js's recorder, optional) counts each request
    * of the run that reached a host and each one blocked.
@@ -448,6 +451,8 @@
       }
     }
     return {
+      covered,
+      hosts: hostNames(manifest),
       async addTab(tabId) {
         tabs.add(tabId);
         const more = tabRules(manifest, tabId, first, resource);

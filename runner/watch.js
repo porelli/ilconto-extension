@@ -10,7 +10,10 @@
 // reach), with the first and last time and how many, every SEND_MS at most
 // while they change. Hosts, times and counts only: never a path, a query,
 // or anything of the page. It blocks nothing, reads nothing else and
-// answers nothing.
+// answers nothing. What loaded before it went in it reads from the page's
+// timing buffer, which keeps BUFFER entries unless the page changed it
+// (and the page may have cleared it): when it finds the buffer that full,
+// it says so (`full`), as hosts may be missing.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -22,6 +25,8 @@
   const SEND_MS = 500;
   /** The most hosts the watcher lists for one page. */
   const HOSTS = 200;
+  /** How many resource timing entries a page's buffer keeps unless the page says otherwise (the spec's default). */
+  const BUFFER = 250;
   const PROTOCOLS = /^(?:https?|wss?):$/;
 
   /** The watcher in `root` (a content script's global). */
@@ -32,13 +37,15 @@
     // What the background hasn't been told yet, by host.
     const waiting = new Map();
     let timer = null;
+    // The buffer was full when the watcher went in: earlier entries may have been dropped.
+    const full = perf.getEntriesByType('resource').length >= BUFFER;
 
     function send() {
       timer = null;
       const entries = [...waiting.values()];
       waiting.clear();
       return Promise.resolve()
-        .then(() => api.runtime.sendMessage({ ilcontoWatch: 'hosts', entries }))
+        .then(() => api.runtime.sendMessage({ ilcontoWatch: 'hosts', entries, full }))
         // The background didn't take it (it is starting again): told with the next ones.
         .catch(() => entries.forEach(add));
     }
@@ -73,5 +80,5 @@
     return { note, send, get waiting() { return waiting; } };
   }
 
-  return { SEND_MS, HOSTS, install };
+  return { SEND_MS, HOSTS, BUFFER, install };
 });
