@@ -7,7 +7,8 @@ name: CI
 #   coverage gate (100% of lines of the runner, its scripts and the bundled
 #   adapters, ADR-1003 and ADR-1004, each run on its synthetic pages; the suites
 #   also build both manifests, manifests/firefox.json and manifests/chrome.json,
-#   into a temporary folder and check the name, licence and tree), then both
+#   into a temporary folder and check the name, licence and tree, and build the
+#   signed catalogue with a test key, ADR-1016), then both
 #   loadable builds, each stamped with its version, commit and date
 #   (scripts/build-info.mjs, ADR-1002 decision 16), kept as artifacts; the
 #   repository's root has no manifest, so no browser loads it;
@@ -34,6 +35,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # The release (release.yml) runs every check on the tagged commit first.
+  workflow_call:
 
 permissions:
   contents: read

@@ -1,0 +1,385 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Builds the extension's signed catalogue (ADR-1016; Il Conto's ADR-0996 and
+// its docs/adapters/catalogue.md): the repository Il Conto's instances and
+// the extension's catalogue page add, with the bundled adapters as packs.
+//
+//   ILCONTO_CATALOGUE_KEY="$(cat catalogue.key)" [ILCONTO_CATALOGUE_KEY_PASSWORD=...] \
+//     node scripts/build-catalogue.mjs --out <dir> --maintainers <account>[,...] \
+//       [--reviewers <account>[,...]] [--source-repository <https URL>]
+//   node scripts/build-catalogue.mjs --new-key <path>   (writes <path>.key and <path>.pub)
+//
+// From the bundled adapters as the release builds them (adapters/<name>/,
+// read as scripts/build-adapters.mjs reads them, their manifests checked by
+// Il Conto's pinned runtime), it writes into <out>, which must be new or
+// empty:
+//
+// - adapters/<id>.json, one `adapters` pack per adapter: adapter.json as its
+//   manifest, adapter.js as its code with the code's SHA-256 (the digest the
+//   adapter's Details page shows for adapter.js), the licence, the
+//   description and every version's changes from catalogue/adapters.json
+//   (an adapter without its entry, or a version without its change, stops
+//   the build), the review (`reviewed` by --reviewers, else `unreviewed`),
+//   the maintainers, the source repository, a logo where the entry names one
+//   and every other file of its folder as its synthetic fixtures (UTF-8
+//   text, within Il Conto's limits);
+// - index.json listing each pack's type, id, version, schema_version, path,
+//   SHA-256 and size;
+// - index.json.minisig, minisign's prehashed signature of index.json (the
+//   only kind Il Conto takes), by the minisign secret key in
+//   ILCONTO_CATALOGUE_KEY: the key file's text, unencrypted (`minisign -G
+//   -W`) or encrypted with ILCONTO_CATALOGUE_KEY_PASSWORD (empty by
+//   default, as `rsign generate -W` leaves it). The key lives only in the
+//   release job's secrets; tests sign with keys of their own.
+//
+// Every pack and the index are held to Il Conto's schemas as pinned
+// (tests/fixtures/ilconto/crates/datapacks/schema, scripts/pin-ilconto.mjs)
+// and to the checks the extension's own catalogue reads them with
+// (runner/catalogue.js), so what is published is what both readers take.
+// Nothing is fetched; the same adapters, entries, key and time give the same
+// files.
+
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+
+import Ajv2020 from 'ajv/dist/2020.js';
+import { blake2b } from '@noble/hashes/blake2.js';
+import { scrypt } from '@noble/hashes/scrypt.js';
+
+import { folders, runtime } from './build-adapters.mjs';
+
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const require = createRequire(import.meta.url);
+const catalogue = require('../runner/catalogue.js');
+
+/** What the catalogue says of each bundled adapter: its description, changes and logo. */
+export const ENTRIES = 'catalogue/adapters.json';
+/** Il Conto's schemas, as pinned. */
+export const SCHEMAS = 'tests/fixtures/ilconto/crates/datapacks/schema';
+/** The largest pack file Il Conto reads (its MAX_PACK_BYTES), and the extension's catalogue. */
+export const PACK_BYTES = catalogue.PACK_BYTES;
+const LOGO_TYPES = { '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
+
+/** A problem with what would be published: every one is listed, by adapter. */
+export class CatalogueBuildError extends Error {
+  constructor(problems) {
+    super(problems.join('\n'));
+    this.name = 'CatalogueBuildError';
+    this.problems = problems;
+  }
+}
+
+const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
+const b64 = (bytes) => Buffer.from(bytes).toString('base64');
+const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+/** A comma-separated list of accounts, as the options give them. */
+export const accounts = (text) => String(text || '').split(',').map((s) => s.trim()).filter(Boolean);
+
+// ---- minisign keys and signatures ----
+
+const ALG = Buffer.from('Ed');
+const KDF_NONE = Buffer.from([0, 0]);
+const KDF_SCRYPT = Buffer.from('Sc');
+const CHK = Buffer.from('B2');
+/** Ed25519's PKCS #8 prefix: the 32-byte seed follows. */
+const PKCS8 = Buffer.from('302e020100300506032b657004220420', 'hex');
+
+/** A key id as minisign prints it: its 8 bytes as a little-endian number, in hex. */
+const keyIdText = (bytes) => Buffer.from(bytes).reverse().toString('hex').toUpperCase();
+/** minisign's key checksum: BLAKE2b-256 of the algorithm, the key id and the secret key. */
+const checksum = (keyId, sk) => Buffer.from(blake2b(Buffer.concat([ALG, keyId, sk]), { dkLen: 32 }));
+
+/**
+ * libsodium's scrypt parameters for an opslimit and memlimit, as minisign
+ * (and the minisign crate's raw_scrypt_params) picks them.
+ */
+export function scryptParams(opslimit, memlimit) {
+  const ops = Math.max(32768, opslimit);
+  const r = 8;
+  let p;
+  let log2 = 1;
+  const grow = (maxN) => {
+    while (log2 < 63 && 2 ** log2 <= maxN / 2) log2 += 1;
+  };
+  if (ops < Math.floor(memlimit / 32)) {
+    p = 1;
+    grow(Math.floor(ops / (r * 4)));
+  } else {
+    grow(Math.floor(memlimit / (r * 128)));
+    p = Math.floor(Math.min(0x3fffffff, Math.floor(Math.floor(ops / 4) / 2 ** log2)) / r);
+  }
+  return { N: 2 ** log2, r, p };
+}
+
+/**
+ * The minisign secret key file `text` (its base64 line, or the whole file),
+ * decrypted with `password` when it is encrypted: a signer of files.
+ */
+export function readSecretKey(text, password = '') {
+  const lines = String(text).split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('untrusted comment:'));
+  const bytes = lines.length === 1 && /^[A-Za-z0-9+/]+={0,2}$/.test(lines[0]) ? Buffer.from(lines[0], 'base64') : Buffer.alloc(0);
+  if (bytes.length !== 158 || !bytes.subarray(0, 2).equals(ALG) || !bytes.subarray(4, 6).equals(CHK)) {
+    throw new Error("ILCONTO_CATALOGUE_KEY isn't a minisign secret key (minisign -G's .key file)");
+  }
+  const kdf = bytes.subarray(2, 4);
+  // keynum_sk: the key id (8 bytes), the secret key (64) and their checksum (32).
+  const keynum = Buffer.from(bytes.subarray(54, 158));
+  if (kdf.equals(KDF_SCRYPT)) {
+    const { N, r, p } = scryptParams(Number(bytes.readBigUInt64LE(38)), Number(bytes.readBigUInt64LE(46)));
+    const stream = scrypt(Buffer.from(password), bytes.subarray(6, 38), { N, r, p, dkLen: keynum.length, maxmem: 2 ** 31 });
+    for (let i = 0; i < keynum.length; i += 1) keynum[i] ^= stream[i];
+  } else if (!kdf.equals(KDF_NONE)) {
+    throw new Error("ILCONTO_CATALOGUE_KEY's key is encrypted in a way minisign doesn't write");
+  }
+  const keyId = keynum.subarray(0, 8);
+  const sk = keynum.subarray(8, 72);
+  if (!checksum(keyId, sk).equals(keynum.subarray(72))) {
+    throw new Error("ILCONTO_CATALOGUE_KEY doesn't open: a wrong ILCONTO_CATALOGUE_KEY_PASSWORD, or a damaged key");
+  }
+  const privateKey = crypto.createPrivateKey({ key: Buffer.concat([PKCS8, sk.subarray(0, 32)]), format: 'der', type: 'pkcs8' });
+  const raw = crypto.createPublicKey(privateKey).export({ format: 'der', type: 'spki' }).subarray(-32);
+  if (!raw.equals(sk.subarray(32))) throw new Error("ILCONTO_CATALOGUE_KEY's public half isn't its secret key's");
+  return {
+    keyId: keyIdText(keyId),
+    publicKey: b64(Buffer.concat([ALG, keyId, raw])),
+    /** minisign's prehashed signature file for `bytes` named `file`, at `seconds`. */
+    sign(data, file, seconds) {
+      const trusted = `timestamp:${seconds}\tfile:${file}\thashed`;
+      const signature = crypto.sign(null, crypto.createHash('blake2b512').update(data).digest(), privateKey);
+      const global = crypto.sign(null, Buffer.concat([signature, Buffer.from(trusted)]), privateKey);
+      return `untrusted comment: signature from minisign secret key\n${b64(Buffer.concat([Buffer.from('ED'), keyId, signature]))}\ntrusted comment: ${trusted}\n${b64(global)}\n`;
+    },
+  };
+}
+
+/** A new unencrypted key pair, as `minisign -G -W` writes it: { key, pub } (the files' text). */
+export function newKey(random = crypto.randomBytes) {
+  const keyId = random(8);
+  const seed = random(32);
+  const privateKey = crypto.createPrivateKey({ key: Buffer.concat([PKCS8, seed]), format: 'der', type: 'pkcs8' });
+  const raw = crypto.createPublicKey(privateKey).export({ format: 'der', type: 'spki' }).subarray(-32);
+  const sk = Buffer.concat([seed, raw]);
+  const box = Buffer.concat([ALG, KDF_NONE, CHK, Buffer.alloc(32), Buffer.alloc(16), keyId, sk, checksum(keyId, sk)]);
+  const id = keyIdText(keyId);
+  return {
+    key: `untrusted comment: minisign secret key ${id}\n${b64(box)}\n`,
+    pub: `untrusted comment: minisign public key ${id}\n${b64(Buffer.concat([ALG, keyId, raw]))}\n`,
+  };
+}
+
+// ---- the packs ----
+
+/** Il Conto's index and adapters pack schemas, as pinned: a validator of each. */
+export function validators(root = ROOT) {
+  // Not strict: the schemas are Il Conto's, which ajv's strict mode would lint.
+  const ajv = new Ajv2020({ allErrors: true, strict: false });
+  const at = (name) => ajv.compile(readJson(path.join(root, SCHEMAS, name)));
+  return { index: at('index.schema.json'), adapters: at('adapters.schema.json') };
+}
+
+/** ajv's errors as `where: what` lines. */
+const schemaProblems = (errors) => errors.map((e) => `${e.instancePath || '/'}: ${e.message}`);
+
+/**
+ * Every file of an adapter's folder but its adapter.json and adapter.js, by
+ * relative path (sorted), as text: its synthetic pages and harness files.
+ */
+export function fixtures(folder, problems, what) {
+  const out = {};
+  const files = fs.readdirSync(folder, { recursive: true, withFileTypes: true }).filter((e) => !e.isDirectory())
+    .map((e) => path.relative(folder, path.join(e.parentPath, e.name)).split(path.sep).join('/')).sort();
+  for (const name of files) {
+    if (name === 'adapter.json' || name === 'adapter.js') continue;
+    const full = path.join(folder, name);
+    if (!fs.lstatSync(full).isFile()) {
+      problems.push(`${what}/${name}: not a file (a fixture is a file of its folder)`);
+      continue;
+    }
+    try {
+      out[name] = new TextDecoder('utf-8', { fatal: true }).decode(fs.readFileSync(full));
+    } catch {
+      problems.push(`${what}/${name}: not UTF-8 text (a pack's fixtures are text)`);
+    }
+  }
+  return out;
+}
+
+/** An entry's logo, by its file under catalogue/: { media_type, data }. */
+export function logoOf(root, file, problems, what) {
+  const type = LOGO_TYPES[path.extname(file).toLowerCase()];
+  const full = path.join(root, 'catalogue', file);
+  if (type === undefined) problems.push(`${what}: the logo ${file} isn't a PNG, WebP or SVG`);
+  else if (!fs.existsSync(full)) problems.push(`${what}: the logo ${file} isn't in catalogue/`);
+  else return { media_type: type, data: b64(fs.readFileSync(full)) };
+  return undefined;
+}
+
+/** `changes`' versions, newest first (each after the next), or a problem. */
+function orderProblem(changes, what) {
+  for (let i = 1; i < changes.length; i += 1) {
+    if (catalogue.compareVersions(changes[i - 1].version, changes[i].version) <= 0) {
+      return `${what}: its changes aren't newest first, one per version (${changes[i - 1].version} before ${changes[i].version})`;
+    }
+  }
+  return null;
+}
+
+/**
+ * One adapter's pack (the folder's adapter.json and adapter.js, its entry),
+ * with every problem with it pushed to `problems`.
+ */
+export function packOf({ root, folder, entry, options, check, problems }) {
+  const what = path.relative(root, folder) || folder;
+  const raw = readJson(path.join(folder, 'adapter.json'));
+  let manifest;
+  try {
+    manifest = runtime(root).readManifest(raw);
+  } catch (error) {
+    problems.push(`${what}/adapter.json: ${error.message}`);
+    return null;
+  }
+  if (entry === undefined) {
+    problems.push(`${what}: ${ENTRIES} has no entry for ${manifest.id} (its description and changes)`);
+    return null;
+  }
+  const code = fs.readFileSync(path.join(folder, 'adapter.js'), 'utf8');
+  const reviewers = options.reviewers;
+  const pack = {
+    schema_version: 1,
+    type: 'adapters',
+    id: manifest.id,
+    version: manifest.version,
+    licence: raw.license,
+    manifest: raw,
+    code,
+    sha256: sha256(Buffer.from(code)),
+    description: entry.description,
+    review: reviewers.length > 0 ? { state: 'reviewed', reviewers } : { state: 'unreviewed' },
+    changes: entry.changes,
+    maintainers: options.maintainers,
+    ...(options.sourceRepository ? { source_repository: options.sourceRepository } : {}),
+  };
+  const before = problems.length;
+  if (entry.logo !== undefined) {
+    const logo = logoOf(root, entry.logo, problems, what);
+    if (logo !== undefined) pack.logo = logo;
+  }
+  pack.fixtures = fixtures(folder, problems, what);
+  const order = Array.isArray(entry.changes) ? orderProblem(entry.changes, what) : null;
+  if (order !== null) problems.push(order);
+  for (const p of catalogue.adapterPackProblems(pack)) problems.push(`${what}: ${p}`);
+  if (!check(pack)) for (const p of schemaProblems(check.errors)) problems.push(`${what}: Il Conto's adapters schema: ${p}`);
+  const bytes = Buffer.from(`${JSON.stringify(pack, null, 2)}\n`);
+  if (bytes.length > PACK_BYTES) problems.push(`${what}: its pack is larger than ${PACK_BYTES} bytes`);
+  return problems.length > before ? null : { pack, bytes };
+}
+
+/**
+ * Builds the catalogue of the adapters in `root`'s adapters/ into `out`
+ * (new or empty), signed with `key` (readSecretKey's) at `seconds`. Answers
+ * { index, packs: { <id>: pack } }; throws CatalogueBuildError with every
+ * problem, writing nothing, when one is found.
+ */
+export function build({ root = ROOT, out, key, maintainers, reviewers = [], sourceRepository = '', seconds = Math.floor(Date.now() / 1000) }) {
+  const problems = [];
+  if (fs.existsSync(out) && fs.readdirSync(out).length > 0) problems.push(`${out}: not empty (the catalogue is built into a new folder)`);
+  if (maintainers.length === 0) problems.push('--maintainers: name the forge accounts that maintain the adapters');
+  if (sourceRepository !== '' && !/^https:\/\/\S+$/.test(sourceRepository)) problems.push('--source-repository: not an https URL');
+  if (problems.length > 0) throw new CatalogueBuildError(problems);
+  const entries = readJson(path.join(root, ENTRIES)).adapters;
+  const check = validators(root);
+  const options = { maintainers, reviewers, sourceRepository };
+  const built = [];
+  const seen = new Set();
+  for (const folder of folders(root, '')) {
+    const id = readJson(path.join(folder, 'adapter.json')).id;
+    // An index lists one pack per id.
+    if (seen.has(id)) {
+      problems.push(`${path.relative(root, folder)}: a second adapter ${id}`);
+      continue;
+    }
+    seen.add(id);
+    const made = packOf({ root, folder, entry: Object.prototype.hasOwnProperty.call(entries, id) ? entries[id] : undefined, options, check: check.adapters, problems });
+    if (made !== null) built.push(made);
+  }
+  for (const id of Object.keys(entries)) if (!seen.has(id)) problems.push(`${ENTRIES}: ${id} is no bundled adapter's`);
+  if (problems.length > 0) throw new CatalogueBuildError(problems);
+
+  built.sort((a, b) => (a.pack.id < b.pack.id ? -1 : 1));
+  const index = {
+    schema_version: 1,
+    packs: built.map(({ pack, bytes }) => ({
+      type: pack.type, id: pack.id, version: pack.version, schema_version: pack.schema_version,
+      path: `adapters/${pack.id}.json`, sha256: sha256(bytes), size: bytes.length,
+    })),
+  };
+  // The index's fields are the packs' own, which passed their schema (the
+  // tests hold the index to Il Conto's index schema too).
+  const indexBytes = Buffer.from(`${JSON.stringify(index, null, 2)}\n`);
+  fs.mkdirSync(path.join(out, 'adapters'), { recursive: true });
+  for (const { pack, bytes } of built) fs.writeFileSync(path.join(out, 'adapters', `${pack.id}.json`), bytes);
+  fs.writeFileSync(path.join(out, 'index.json'), indexBytes);
+  fs.writeFileSync(path.join(out, 'index.json.minisig'), key.sign(indexBytes, 'index.json', seconds));
+  return { index, packs: Object.fromEntries(built.map(({ pack }) => [pack.id, pack])) };
+}
+
+/** The command line (see the header). Answers the exit code. */
+export function main(argv, { env = process.env, root = ROOT, log = console.error, now = () => Date.now() } = {}) {
+  let values;
+  try {
+    ({ values } = parseArgs({
+      args: argv,
+      options: {
+        out: { type: 'string' },
+        maintainers: { type: 'string' },
+        reviewers: { type: 'string' },
+        'source-repository': { type: 'string' },
+        'new-key': { type: 'string' },
+      },
+    }));
+  } catch (error) {
+    log(error.message);
+    return 2;
+  }
+  const missing = values['new-key'] === undefined && (values.out === undefined
+    ? 'name the folder to build into: --out <dir>'
+    : !env.ILCONTO_CATALOGUE_KEY ? "set ILCONTO_CATALOGUE_KEY to the minisign secret key (the .key file's text) that signs the index" : null);
+  if (missing) {
+    log(missing);
+    return 2;
+  }
+  try {
+    if (values['new-key'] !== undefined) {
+      const made = newKey();
+      // Never over a key that is there.
+      fs.writeFileSync(`${values['new-key']}.key`, made.key, { mode: 0o600, flag: 'wx' });
+      fs.writeFileSync(`${values['new-key']}.pub`, made.pub, { flag: 'wx' });
+      log(`wrote ${values['new-key']}.key and ${values['new-key']}.pub (unencrypted: keep the .key secret)`);
+      return 0;
+    }
+    const key = readSecretKey(env.ILCONTO_CATALOGUE_KEY, env.ILCONTO_CATALOGUE_KEY_PASSWORD || '');
+    const { index } = build({
+      root,
+      out: values.out,
+      key,
+      maintainers: accounts(values.maintainers),
+      reviewers: accounts(values.reviewers),
+      sourceRepository: values['source-repository'] || '',
+      seconds: Math.floor(now() / 1000),
+    });
+    log(`built ${index.packs.length} adapters into ${values.out}, signed by key ${key.keyId}`);
+    return 0;
+  } catch (error) {
+    log(error.message);
+    return 1;
+  }
+}
+
+/* node:coverage ignore next 3 */
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = main(process.argv.slice(2));
+}

@@ -47,6 +47,11 @@ conformance cases are unchanged, the runtime adds `known_blocked` and
 changes since `eq/a-3`: D-1's receipts schema, the recipe engine's, and the
 engine's Example Bank pages, moved to `crates/plugin-sdk/examples/example-site/engine`
 (the fixtures list follows; the conformance cases serve them from there).
+**Since 2026-11-26 the pin is `main` at `219270fef`** (ADR-1016, which also pins Il
+Conto's catalogue schemas): `main` was rewritten for the sign-off, so `5b3154a28` is no
+longer on it; the runtime adds only the guard's report of a refused request's host
+(`host.network.refused`, optional, which the extension doesn't give), and every bundled
+adapter passes as it was.
 
 ### The runner
 
