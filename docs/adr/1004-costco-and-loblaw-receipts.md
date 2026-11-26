@@ -130,7 +130,10 @@ adapters and the content scripts, now write what the format takes
   `source_notes` isn't in the pinned runtime's `ilconto.receipts` schema (it
   refuses the receipt), nor yet in Il Conto's import (that note, section 5), so
   decision 5 holds and the run's log counts the lines. It writes the notes once
-  both take them.
+  both take them. Since the pin of 2026-11-26 (`main` at `219270fef`, ADR-1016)
+  both do: the runtime's schema takes `source_notes` (at most 20, each 1 to 500
+  characters) and Il Conto's receipts import keeps them; writing them is a
+  change of these adapters still to make.
 - **Loblaw's items with quantity 0 and amount 0** (4 receipts, ordered and not
   supplied): `status: cancelled`, the format's way, with no quantity (the
   format refuses a quantity of 0), so the line counts for nothing. A quantity of

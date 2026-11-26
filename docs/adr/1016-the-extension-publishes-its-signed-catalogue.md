@@ -39,8 +39,11 @@ for the project's GitHub organisation, which the user deferred (the plan's Q2).
    `catalogue/adapters.json`, an entry of no adapter, a version without its change, changes out
    of order, a fixture that isn't a UTF-8 file of the folder (a link, a binary), a logo that
    isn't a PNG, WebP or SVG, a pack Il Conto's schema or the extension's own checks
-   (`runner/catalogue.js`'s `adapterPackProblems`) refuse, or a pack file over 4 MiB: the build
-   lists every problem, by adapter, and writes nothing. Raising an adapter's version is writing
+   (`runner/catalogue.js`'s `adapterPackProblems`) refuse, or a pack file over 4 MiB, and a
+   file that doesn't read (`catalogue/adapters.json` missing, not JSON or without its `adapters`
+   object; an adapter's `adapter.json` missing or not JSON; its `adapter.js` missing): the build
+   lists every problem, by adapter (the entries' file once, as its own), and writes nothing; the
+   other adapters are still checked. Raising an adapter's version is writing
    its change.
 3. **Held to both readers.** Each pack is validated against Il Conto's
    `crates/datapacks/schema/adapters.schema.json` and checked as the extension's catalogue
@@ -66,9 +69,15 @@ for the project's GitHub organisation, which the user deferred (the plan's Q2).
    in the repository**: a test checks that the only secret key tracked is the fixture's,
    `tests/fixtures/catalogue/rsign-key/test.key`, made by `rsign generate -W`.
 6. **The release** (`.github/workflows/release.yml`), on a tag `vX.Y.Z` that is the extension's
-   version: every CI check first (ci.yml, now callable), both builds zipped with their
-   SHA256SUMS and the signed index on the tag's GitHub release, and the catalogue published as
-   static files on the repository's **GitHub Pages**. Pages and not the release's assets: one
+   version and the **highest `v*` tag** (an older tag, a patch on an older line or a re-run of an
+   older tag's workflow stops before anything, so the catalogue on Pages never rolls back to
+   older adapter versions): every CI check first (ci.yml, now callable), both builds zipped with
+   their SHA256SUMS and the signed index on the tag's GitHub release, and the catalogue published
+   as static files on the repository's **GitHub Pages**. **The release stays a draft until Pages
+   serves the catalogue**: the build uploads the Pages artifact, then makes the draft; the Pages
+   job deploys; only then a last job makes the release public. A failed deploy leaves a draft,
+   never a public index whose packs aren't served (a full re-run replaces its own draft; a
+   published release is never made again). Pages and not the release's assets: one
    address that stays from release to release, and an asset's download answers with a redirect
    to another host, which the extension's catalogue refuses (`redirect: 'error'`; Il Conto
    follows up to three public https hops). The key is a
@@ -84,8 +93,16 @@ for the project's GitHub organisation, which the user deferred (the plan's Q2).
    catalogue keeps the manifest inside its pack, and the Details page already says it shows it
    as JSON with two-space indents (the bundled files are kept as written).
 8. **The pin moves to Il Conto's `main` at `219270fef`** with the schemas: the old pin
-   (`5b3154a28`) is no longer on `main` since it was rewritten for the sign-off; the runtime
-   gains only an optional host callback the extension doesn't give (ADR-1003).
+   (`5b3154a28`) is no longer on `main` since it was rewritten for the sign-off. The runtime
+   changes in three ways (ADR-1003): an optional host callback the extension doesn't give
+   (`host.network.refused`, the guard's report of a refused request's host); the
+   `ilconto.receipts` schema and both of its compiled validators take **`source_notes`** (an
+   array of at most 20 notes, each 1 to 500 characters, Il Conto's amendment of 2026-11-23), so
+   receipt validation changed: a receipt with notes, refused before, now passes; and the
+   `tranche` field's description (broker lines, ADR-0984) names `grant_id:tranche_id` for
+   providers whose ids are per grant, a description only. Every bundled adapter passes as it
+   was; Costco and Loblaw still leave the notes out (ADR-1004, decision 5) until they are
+   changed to write them, which isn't this stream's.
 
 ## Alternatives considered
 
@@ -107,10 +124,16 @@ for the project's GitHub organisation, which the user deferred (the plan's Q2).
 
 - Il Conto's S-3 builds its synthetic copy with this script and a key from `--new-key`, and
   installs the extension's Costco adapter from it (that test is S-3's).
-- Checked when this was built, not in CI: the catalogue built here was refreshed whole by Il
-  Conto's own verifier and loader (`ilconto-datapacks`' `refresh` and `PackSet`, on `main` at
-  `219270fef`), and a pack or index changed after signing was refused; rsign verified the
-  signature and signed with a key `--new-key` made.
+- Il Conto's verifier is Rust (`ilconto-datapacks`), which the extension's CI doesn't build, so
+  the extension's tests hold the published files to Il Conto's pinned schemas and to the
+  extension's own verifier (`runner/catalogue.js`), tampered packs and index included, and
+  **Il Conto's S-3 owns the automated cross-check with its own verifier**: its tests build a
+  synthetic copy with this script and a `--new-key` key, refresh it whole through
+  `ilconto-datapacks`' `refresh` and `PackSet`, and refuse it with a pack changed after
+  signing and with the index changed after signing (Il Conto's plan, S-3's Tests). Checked by
+  hand when this was built (on `main` at `219270fef`): that refresh took the catalogue built
+  here and refused a pack or index changed after signing; rsign verified the signature and
+  signed with a key `--new-key` made.
 - A new adapter or version needs its entry; a new kind of fixture (a binary page) needs a text
   form, or the build stops.
 - Revisit when the project publishes (the URL, key, reviewers and maintainers, Il Conto's

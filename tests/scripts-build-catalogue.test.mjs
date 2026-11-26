@@ -384,6 +384,52 @@ test('the build stops with every problem, writing nothing: options, entries, man
   ]);
 });
 
+test('files that don\'t read are problems listed with the others, by adapter, never thrown', () => {
+  const out = () => path.join(temp(), 'out');
+  // A second adapter whose manifest Il Conto's runtime refuses, so every adapter is still checked.
+  const second = (r, dir) => {
+    fs.cpSync(dir, path.join(r, 'adapters', 'zz-other'), { recursive: true });
+    write(path.join(r, 'adapters', 'zz-other'), 'adapter.json', JSON.stringify({ ...readJson(path.join(dir, 'adapter.json')), id: 'example.other', outputs: ['nothing'] }));
+  };
+  // catalogue/adapters.json missing: listed once, and no adapter is said to lack its entry.
+  let problems = problemsOf({ root: synthetic({ change: (r, dir) => { fs.rmSync(path.join(r, cat.ENTRIES)); second(r, dir); } }), out: out() });
+  assert.equal(problems[0], `${cat.ENTRIES}: missing`);
+  assert.equal(problems.length, 2, problems.join('\n'));
+  assert.match(problems[1], /^adapters\/zz-other\/adapter\.json: /);
+  // Not JSON, or without its `adapters` object.
+  problems = problemsOf({ root: synthetic({ change: (r) => write(r, cat.ENTRIES, '{ "adapters": ') }), out: out() });
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /^catalogue\/adapters\.json: not readable JSON \(.+\)$/);
+  assert.deepEqual(problemsOf({ root: synthetic({ change: (r) => write(r, cat.ENTRIES, '{ "adapters": [] }') }), out: out() }), [
+    `${cat.ENTRIES}: no \`adapters\` object (each bundled adapter's entry, by id)`,
+  ]);
+  // An adapter.json that isn't JSON, or isn't there, and an adapter.js that isn't there or isn't a file:
+  // each is its adapter's, and the other adapters' problems are still listed.
+  problems = problemsOf({
+    root: synthetic({
+      entries: () => ({}),
+      change: (r, dir) => {
+        for (const name of ['b-json', 'c-gone', 'd-code', 'e-dir']) {
+          fs.cpSync(dir, path.join(r, 'adapters', name), { recursive: true });
+          write(path.join(r, 'adapters', name), 'adapter.json', JSON.stringify({ ...readJson(path.join(dir, 'adapter.json')), id: `example.${name}` }));
+        }
+        write(path.join(r, 'adapters', 'b-json'), 'adapter.json', '{ "id": ');
+        fs.rmSync(path.join(r, 'adapters', 'c-gone', 'adapter.json'));
+        fs.rmSync(path.join(r, 'adapters', 'd-code', 'adapter.js'));
+        fs.rmSync(path.join(r, 'adapters', 'e-dir', 'adapter.js'));
+        fs.mkdirSync(path.join(r, 'adapters', 'e-dir', 'adapter.js'));
+      },
+    }),
+    out: out(),
+  });
+  assert.equal(problems.length, 5, problems.join('\n'));
+  assert.match(problems[0], /^adapters\/b-json\/adapter\.json: not readable JSON \(.+\)$/);
+  assert.equal(problems[1], 'adapters/c-gone/adapter.json: missing');
+  assert.equal(problems[2], 'adapters/d-code/adapter.js: missing');
+  assert.match(problems[3], /^adapters\/e-dir\/adapter\.js: EISDIR/);
+  assert.equal(problems[4], `adapters/example-bank: ${cat.ENTRIES} has no entry for example.example-bank (its description and changes)`);
+});
+
 test('the command line: a new key, the build, and what it needs', () => {
   const logs = [];
   const log = (line) => logs.push(line);
@@ -439,6 +485,24 @@ test('the release builds, signs and publishes the catalogue; no key but the rsig
   assert.match(release, /node scripts\/build-catalogue\.mjs --out dist\/catalogue \\\n +--maintainers "\$MAINTAINERS" --reviewers "\$REVIEWERS" --source-repository "\$SOURCE"/);
   assert.match(release, /uses: actions\/upload-pages-artifact@[0-9a-f]{40} # v[\d.]+\n {8}with:\n {10}path: dist\/catalogue/);
   assert.match(release, /uses: actions\/deploy-pages@[0-9a-f]{40} # v[\d.]+/);
+  // Only the newest tag publishes: an older one, or a re-run of one, never rolls the catalogue back.
+  assert.match(release, /^ {2}newest:\n(?: {4}.*\n|\n)*? {6}- uses: actions\/checkout@[0-9a-f]{40} # v[\d.]+\n {8}with:\n {10}fetch-depth: 0\n/m);
+  assert.match(release, /newest=\$\(git tag --list 'v\*' \| sort -V \| tail -n 1\)\n +if \[ "\$newest" != "\$GITHUB_REF_NAME" \]; then\n.*\n +exit 1/);
+  assert.match(release, /^ {2}checks:\n {4}needs: newest\n/m);
+  // The release stays a draft until Pages serves its catalogue: the Pages artifact first, the public release last.
+  const at = (re) => {
+    const m = re.exec(release);
+    assert.ok(m, `${re}`);
+    return m.index;
+  };
+  const upload = at(/uses: actions\/upload-pages-artifact@/);
+  const draft = at(/gh release create "\$GITHUB_REF_NAME" dist\/release\/\* --draft --verify-tag/);
+  const deploy = at(/^ {2}pages:\n {4}needs: build\n/m);
+  const publish = at(/^ {2}publish:\n {4}needs: pages\n/m);
+  assert.ok(upload < draft && draft < deploy && deploy < publish, 'the Pages artifact, the draft, Pages, then the public release');
+  assert.match(release.slice(publish), /gh release edit "\$GITHUB_REF_NAME" --repo "\$GITHUB_REPOSITORY" --draft=false/);
+  assert.equal(release.match(/gh release create/g).length, 1);
+  assert.doesNotMatch(release.slice(0, draft), /gh release create/);
   for (const line of release.split('\n').filter((l) => /^\s*(- )?uses: [^.]/.test(l))) assert.match(line, /@[0-9a-f]{40} # v/, `pinned to a commit: ${line}`);
   // A minisign secret key, encrypted or not, starts so in base64 ("Ed", "Sc" or none, "B2").
   const starts = [Buffer.from('EdScB2'), Buffer.from('Ed\0\0B2')].map((b) => b.toString('base64'));

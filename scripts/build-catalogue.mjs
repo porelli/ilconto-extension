@@ -76,6 +76,18 @@ export class CatalogueBuildError extends Error {
 const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 const b64 = (bytes) => Buffer.from(bytes).toString('base64');
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+/**
+ * `file` read as JSON, or undefined with the problem pushed as `what`'s: a
+ * file missing or not JSON is listed with the others, never thrown.
+ */
+function readInput(file, problems, what) {
+  try {
+    return readJson(file);
+  } catch (error) {
+    problems.push(`${what}: ${error.code === 'ENOENT' ? 'missing' : `not readable JSON (${error.message})`}`);
+    return undefined;
+  }
+}
 /** A comma-separated list of accounts, as the options give them. */
 export const accounts = (text) => String(text || '').split(',').map((s) => s.trim()).filter(Boolean);
 
@@ -234,7 +246,8 @@ function orderProblem(changes, what) {
  */
 export function packOf({ root, folder, entry, options, check, problems }) {
   const what = path.relative(root, folder) || folder;
-  const raw = readJson(path.join(folder, 'adapter.json'));
+  const raw = readInput(path.join(folder, 'adapter.json'), problems, `${what}/adapter.json`);
+  if (raw === undefined) return null;
   let manifest;
   try {
     manifest = runtime(root).readManifest(raw);
@@ -242,11 +255,19 @@ export function packOf({ root, folder, entry, options, check, problems }) {
     problems.push(`${what}/adapter.json: ${error.message}`);
     return null;
   }
+  let code;
+  try {
+    code = fs.readFileSync(path.join(folder, 'adapter.js'), 'utf8');
+  } catch (error) {
+    problems.push(`${what}/adapter.js: ${error.code === 'ENOENT' ? 'missing' : error.message}`);
+    return null;
+  }
+  // null: catalogue/adapters.json itself is unreadable, which is listed once.
+  if (entry === null) return null;
   if (entry === undefined) {
     problems.push(`${what}: ${ENTRIES} has no entry for ${manifest.id} (its description and changes)`);
     return null;
   }
-  const code = fs.readFileSync(path.join(folder, 'adapter.js'), 'utf8');
   const reviewers = options.reviewers;
   const pack = {
     schema_version: 1,
@@ -290,23 +311,34 @@ export function build({ root = ROOT, out, key, maintainers, reviewers = [], sour
   if (maintainers.length === 0) problems.push('--maintainers: name the forge accounts that maintain the adapters');
   if (sourceRepository !== '' && !/^https:\/\/\S+$/.test(sourceRepository)) problems.push('--source-repository: not an https URL');
   if (problems.length > 0) throw new CatalogueBuildError(problems);
-  const entries = readJson(path.join(root, ENTRIES)).adapters;
+  const file = readInput(path.join(root, ENTRIES), problems, ENTRIES);
+  const listed = file?.adapters;
+  // Without its entries, every adapter is still checked; none is said to lack one.
+  const entries = listed !== null && typeof listed === 'object' && !Array.isArray(listed) ? listed : null;
+  if (file !== undefined && entries === null) problems.push(`${ENTRIES}: no \`adapters\` object (each bundled adapter's entry, by id)`);
   const check = validators(root);
   const options = { maintainers, reviewers, sourceRepository };
   const built = [];
   const seen = new Set();
   for (const folder of folders(root, '')) {
-    const id = readJson(path.join(folder, 'adapter.json')).id;
+    // An adapter.json that doesn't read is packOf's problem; it has no id to hold.
+    let id;
+    try {
+      id = readJson(path.join(folder, 'adapter.json')).id;
+    } catch {
+      id = undefined;
+    }
     // An index lists one pack per id.
-    if (seen.has(id)) {
+    if (id !== undefined && seen.has(id)) {
       problems.push(`${path.relative(root, folder)}: a second adapter ${id}`);
       continue;
     }
     seen.add(id);
-    const made = packOf({ root, folder, entry: Object.prototype.hasOwnProperty.call(entries, id) ? entries[id] : undefined, options, check: check.adapters, problems });
+    const entry = entries === null ? null : Object.prototype.hasOwnProperty.call(entries, id) ? entries[id] : undefined;
+    const made = packOf({ root, folder, entry, options, check: check.adapters, problems });
     if (made !== null) built.push(made);
   }
-  for (const id of Object.keys(entries)) if (!seen.has(id)) problems.push(`${ENTRIES}: ${id} is no bundled adapter's`);
+  for (const id of Object.keys(entries ?? {})) if (!seen.has(id)) problems.push(`${ENTRIES}: ${id} is no bundled adapter's`);
   if (problems.length > 0) throw new CatalogueBuildError(problems);
 
   built.sort((a, b) => (a.pack.id < b.pack.id ? -1 : 1));
