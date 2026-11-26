@@ -96,9 +96,11 @@ async function activity(ctx, client, first, today) {
 async function rsuHistory(ctx, account, planId, first, today) {
   const token = await json(ctx, "/mybenefitsww/stockplans/api/txntoken");
   const headers = { txntoken: token.txnTokenValue, "x-requested-with": "XMLHttpRequest" };
+  // Each vest once: by its distribution and its grant (one distribution can
+  // release shares of two grants), as the history's windows overlap.
   const out = new Map();
   const add = (j) => {
-    for (const t of j?.data?.transactions ?? []) out.set(`${t.distributionId}|${t.transactionDate}`, t);
+    for (const t of j?.data?.transactions ?? []) out.set(`${t.distributionId}|${t.grantId}|${t.transactionDate}`, t);
   };
   const base = `/mybenefitsww/stockplans/api/account/${encodeURIComponent(account)}/transactions/view`;
   // The latest vests come with empty dates; a window ending today is refused.
@@ -112,6 +114,29 @@ async function rsuHistory(ctx, account, planId, first, today) {
   }
   return [...out.values()].map((t) => ({ date: epochDay(t.transactionDate), grant: String(t.grantId ?? ""), tranche: String(t.distributionId ?? ""), qty: num(t.originalQuantity), fmv: num(t.fmvPrice), used: false }));
 }
+
+/** A grant's id in the grants file: the employer's grant number, else Fidelity's id. */
+const grantKey = (g) => String(g.employerGrantId || g.grantId || "");
+
+/**
+ * The grant of RSU history vest `m`, as the grants file names it: the plan's
+ * grant holding its distribution (of those, the one whose number the history
+ * names when two hold it), else the grant number in the history's own name.
+ */
+function grantOfVest(m, grantList) {
+  const own = (/(R[A-Z]\d+)/.exec(m.grant) ?? [null, m.grant])[1];
+  const holding = grantList.filter((g) => (g.distributions ?? []).some((t) => String(t.distributionId) === m.tranche));
+  if (holding.length === 1) return grantKey(holding[0]);
+  const hit = holding.find((g) => m.grant.includes(grantKey(g)));
+  return hit ? grantKey(hit) : own;
+}
+
+/**
+ * A vest's tranche for the investment file: `grant_id:tranche_id` when its
+ * grant is one of the grants file's (`known`), else the tranche alone, for
+ * Il Conto to match by its units.
+ */
+const trancheOf = (grant, tranche, known) => (tranche ? (known.has(grant) ? `${grant}:${tranche}` : tranche) : null);
 
 /** What a tranche's status is, in the grants import's words. */
 function statusOf(status) {
@@ -133,6 +158,7 @@ async function readAccount(ctx, s, account, since, today) {
   if (!Array.isArray(plans.plans)) problems.push("its grants weren't given");
   const grantList = (plans.plans ?? []).flatMap((p) => p.grants ?? []);
   const tranches = grantList.flatMap((g) => (g.distributions ?? []).map((t) => ({ g, t, date: day(t.vestingDate), qty: num(t.vestingQuantity), used: false })));
+  const known = new Set(grantList.map(grantKey));
   // A vest is never older than its grant: no year before the first grant's is read.
   const granted = grantList.map((g) => Number(day(g.grantDate).slice(0, 4))).filter((y) => y >= FIRST_YEAR);
   const first = granted.length > 0 ? Math.min(...granted) : FIRST_YEAR;
@@ -210,14 +236,21 @@ async function readAccount(ctx, s, account, since, today) {
       const m = vestFmv.get(x);
       const fmv = m ? m.fmv : sameDay(d);
       if (!fmv) problems.push(`its vest of ${d} has no fair market value in the RSU history`);
-      const tr = tranches.filter((t) => !t.used && Math.abs(t.qty - q) < 1e-6 && gap(t.date, d) <= 5).sort((a, b) => gap(a.date, d) - gap(b.date, d))[0];
+      // Its tranche in the plan: the same units within five days, nearest
+      // first, of the grant the RSU history names when two grants share a
+      // distribution (one distribution can release shares of two grants).
+      const named = m ? grantOfVest(m, grantList) : "";
+      const tr = tranches.filter((t) => !t.used && Math.abs(t.qty - q) < 1e-6 && gap(t.date, d) <= 5)
+        .sort((a, b) => Number(grantKey(b.g) === named) - Number(grantKey(a.g) === named) || gap(a.date, d) - gap(b.date, d))[0];
       if (tr) tr.used = true;
-      const grant = tr ? String(tr.g.employerGrantId || tr.g.grantId || "") : m ? (/(R[A-Z]\d+)/.exec(m.grant) ?? [null, m.grant])[1] : "";
+      const grant = tr ? grantKey(tr.g) : named;
       const tranche = tr ? String(tr.t.distributionId) : m ? m.tranche : "";
       investments.push({
         // What the units cost: their value at the vest (a transfer in moves no cash).
         ...row("transfer_in", money(q * fmv), `RSU vest${grant ? `, grant ${grant}` : ""}${m || !fmv ? "" : "; FMV from the same day's vest"}`, ["vest", sym, q, 0]),
-        investment: line("transfer_in", { quantity: units(q), price: fmv ? fmv.toFixed(4) : null, tranche: tranche || null }),
+        // The tranche as `grant_id:tranche_id` (Il Conto's tranche role takes
+        // it): Fidelity's distribution id is per grant, not per account.
+        investment: line("transfer_in", { quantity: units(q), price: fmv ? fmv.toFixed(4) : null, tranche: trancheOf(grant, tranche, known) }),
       });
       hold(sym, q);
     } else if (/^YOU SOLD/i.test(type)) {
@@ -311,7 +344,7 @@ async function readAccount(ctx, s, account, since, today) {
       if (status === "released" && day(t.vestingDate) < addDays(opened, -15)) continue;
       const vested = status === "released" || status === "vested";
       grantRows.push({
-        grant_id: String(g.employerGrantId || g.grantId),
+        grant_id: grantKey(g),
         tranche_id: String(t.distributionId),
         account_id: account.account_id,
         institution_name: INSTITUTION,

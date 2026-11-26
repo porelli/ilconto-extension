@@ -9,6 +9,13 @@
         "fmvPrice": "198.00"
       },
       {
+        "distributionId": "D-SYN-103",
+        "transactionDate": "2026-08-15",
+        "grantId": "RS3003 RSU",
+        "originalQuantity": 4,
+        "fmvPrice": "198.00"
+      },
+      {
         "distributionId": "D-SYN-201",
         "transactionDate": 1788220800,
         "grantId": "PS2002 PSU",

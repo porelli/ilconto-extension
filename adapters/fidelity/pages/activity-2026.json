@@ -74,6 +74,15 @@
     },
     {
       "transactionDate": "2026-08-15",
+      "transactionType": "YOU BOUGHT RSU###",
+      "symbol": {
+        "symbol": "SYNW"
+      },
+      "quantity": "4",
+      "netAmount": "0.00"
+    },
+    {
+      "transactionDate": "2026-08-15",
       "transactionType": "YOU SOLD VSP",
       "symbol": {
         "symbol": "SYNW"

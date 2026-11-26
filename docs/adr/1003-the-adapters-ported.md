@@ -1,7 +1,7 @@
 # ADR-1003: The extension's adapters, ported
 
 - Status: Proposed
-- Date: 2026-11-24; amended 2026-11-25 (the pin moved to Il Conto's ADR-1009, "The ports finished" below, then to Il Conto's `main` at `5b3154a28`)
+- Date: 2026-11-24; amended 2026-11-25 (the pin moved to Il Conto's ADR-1009, "The ports finished" below, then to Il Conto's `main` at `5b3154a28`) and 2026-11-26 (Fidelity's tranches per grant, "Fidelity's tranches are per grant" below)
 - Builds on ADR-1002 (the runner in the extension) and Il Conto's ADR-0987 (the adapter package, manifest and runtime); stream X-3 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md` (three streams: X-3a, X-3b, X-3c; calls 7, 13 and 14), design Decisions 1, 2 and 7
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 - One record, one part per stream, each as the stream decided it: X-3a (Tangerine, TD EasyWeb, TD WebBroker, BMO, and since 2026-11-25 CTFS, in the extension only), X-3b (ubank, ING Australia, CommBank, Vanguard Australia, AustralianSuper, Canada Life), X-3c (Wealthsimple, and since 2026-11-25 Morgan Stanley at Work and Fidelity NetBenefits). The parts below are kept as each stream wrote them; "The ports finished" says what the new pin closed and what is still open
@@ -100,6 +100,44 @@ dividends `dividend` of the fund with the US tax as withholding, reinvestments
 `buy` at 1.00, the sweep switch a `sell` and a `buy` at 1.00; the core balance
 is the balance's amount with every position. Fidelity's canonical ids are the
 content script's, so what its files imported is found again.
+
+### Fidelity's tranches are per grant (2026-11-26)
+
+The user imported the Fidelity grants and investment files on their instance on
+2026-11-25 (Il Conto's note `docs/superpowers/notes/2026-11-25-receipts-and-grants-import-findings.md`,
+sections 2 and 7). Fidelity's distribution id, the `tranche_id`, is shared by
+tranches of different grants: one distribution released shares of two grants,
+and the investment file has a `transfer_in` per grant for it. Il Conto keyed
+tranches by `(source, tranche_id)` and refused them as "listed twice"; it now
+keys them by `(source, grant_id, tranche_id)` (that note's section 2, Il
+Conto's change). So, in both the bundled adapter and the content script:
+
+- **The grants file** keeps the distribution id as `tranche_id`, each row with
+  its grant's `grant_id` (the employer's grant number, else Fidelity's id, the
+  same in every row and every vest). Two grants of one distribution are two
+  rows.
+- **The investment file**'s vest names its tranche as `grant_id:tranche_id`,
+  the form Il Conto's tranche role takes from exporters that know the grant
+  (that note, section 2), so a vest is matched to its own grant's tranche. A
+  vest whose grant isn't one of the grants file's keeps the distribution id
+  alone, for Il Conto to match by its units.
+- **A vest's grant**: the plan's tranche with the same units within five days,
+  nearest first, of the grant the RSU history names when two grants share the
+  distribution; a vest the plan misses takes the grant holding its
+  distribution (of two, the one the history names).
+- **The RSU history** is read once per vest by its distribution, grant and
+  date: keyed by distribution and date only, one grant's vest of a shared
+  distribution replaced the other's, and the other vest lost its fair market
+  value.
+
+Tests: the synthetic plan has a third grant (`RS3003`) sharing distribution
+`D-SYN-103` with `RS1001` (20 and 4 units), so the grants file has two tranches
+`D-SYN-103` and the vests name `RS1001:D-SYN-103` and `RS3003:D-SYN-103`
+(`tests/adapters-x3c.test.mjs`, `expected.json`, which
+`tests/browser/bundled-x3c.e2e.mjs` checks in both browsers); equal units take
+the history's grant; `tests/fidelity.test.mjs` the same for the content script.
+The vests' `tranche_id` changes from `D-...` to `<grant>:D-...`, which an Il
+Conto before that note's section 2 doesn't match.
 
 ### Consequences
 

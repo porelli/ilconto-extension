@@ -32,6 +32,18 @@
   const symOf = (x) => (x.symbol && typeof x.symbol === 'object' ? (x.symbol.symbol || x.symbol.value || '') : (x.symbol || '')) || '';
   const MMF = /^(FYIXX|FDRXX|SPAXX|FZFXX|FDLXX)$/; // Fidelity money-market sweep funds
 
+  // a grant's id in the grants file: the employer's grant number, else Fidelity's id
+  const grantKey = (g) => String(g.employerGrantId || g.grantId || '');
+  // the grant of RSU history vest m, as the grants file names it: the plan's grant holding its
+  // distribution (of two, the one the history names), else the number in the history's own name
+  function grantOfVest(m, grantList) {
+    const own = (m.grant.match(/(R[A-Z]\d+)/) || [, m.grant])[1];
+    const holding = grantList.filter(g => (g.distributions || []).some(t => String(t.distributionId) === m.tranche));
+    if (holding.length === 1) return grantKey(holding[0]);
+    const hit = holding.find(g => m.grant.includes(grantKey(g)));
+    return hit ? grantKey(hit) : own;
+  }
+
   BE.registerBank('fidelity', {
     name: 'Fidelity NetBenefits',
     csvFormat: 'investment',
@@ -101,7 +113,8 @@
       const headers = { txntoken: tok.txnTokenValue, 'x-requested-with': 'XMLHttpRequest' };
       const planId = (s.planTypes[0] && s.planTypes[0].planIds && s.planTypes[0].planIds[0]) || '';
       const out = new Map();
-      const add = (j) => { for (const t of (j && j.data && j.data.transactions) || []) out.set(`${t.distributionId}|${t.transactionDate}`, t); };
+      // each vest once, by its distribution and grant: one distribution can release shares of two grants
+      const add = (j) => { for (const t of (j && j.data && j.data.transactions) || []) out.set(`${t.distributionId}|${t.grantId}|${t.transactionDate}`, t); };
       const yesterday = addDays(BE.localToday(), -1);
       // the latest vests come with empty dates; windows ending today are refused
       add(await this.json(`/mybenefitsww/stockplans/api/account/${s.account}/transactions/view?fromDate=&toDate=&planId=${planId}`, { headers }));
@@ -130,6 +143,7 @@
       if (!plans || !plans.plans) { log(`Fidelity: ${acct.name}: grants not available`); partial = true; }
       const grantList = ((plans && plans.plans) || []).flatMap(p => p.grants || []);
       const tranches = grantList.flatMap(g => (g.distributions || []).map(t => ({ g, t, date: day(t.vestingDate), qty: num(t.vestingQuantity), used: false })));
+      const known = new Set(grantList.map(grantKey));
       const bal = await this.json('/mybenefitsww/spsaccounts/api/account-balance');
       const core = num(bal && bal.assetCurrencyBalance && bal.assetCurrencyBalance.coreBalance && bal.assetCurrencyBalance.coreBalance.value);
       // FMV of each vest from the RSU history; a vest it misses takes the FMV
@@ -178,13 +192,20 @@
           const near = m ? 0 : sameDayFmv(d);
           const fmv = m ? m.fmv : near;
           if (!fmv) { log(`Fidelity: ${acct.name}: vest on ${d} has no FMV in the RSU history; its cost is missing`); partial = true; }
-          const tr = tranches.filter(t => !t.used && Math.abs(t.qty - q) < 1e-6 && dayGap(t.date, d) <= 5).sort((a, b) => dayGap(a.date, d) - dayGap(b.date, d))[0];
+          // its tranche: same units within 5 days, nearest first, of the grant the RSU history names
+          // when two grants share a distribution
+          const named = m ? grantOfVest(m, grantList) : '';
+          const tr = tranches.filter(t => !t.used && Math.abs(t.qty - q) < 1e-6 && dayGap(t.date, d) <= 5)
+            .sort((a, b) => Number(grantKey(b.g) === named) - Number(grantKey(a.g) === named) || dayGap(a.date, d) - dayGap(b.date, d))[0];
           if (tr) tr.used = true;
-          const grantNo = tr ? String(tr.g.employerGrantId || '') : m ? ((m.grant.match(/(R[A-Z]\d+)/) || [, m.grant])[1]) : '';
+          const grantNo = tr ? grantKey(tr.g) : named;
+          const trancheNo = tr ? String(tr.t.distributionId) : (m ? m.tranche : '');
           row({ canonical_id: id(d, 'vest', sym, q, 0), activity_type: 'transfer_in', symbol: sym, security_name: nameOf(sym), quantity: units(q),
             price: fmv ? fmv.toFixed(4) : '', amount: fmv ? money(q * fmv) : '',
             memo: !fmv ? `RSU vest${grantNo ? ', grant ' + grantNo : ''}; FMV not available` : `RSU vest${grantNo ? ', grant ' + grantNo : ''}${m ? '' : "; FMV from the same day's vest"}`,
-            tranche_id: tr ? String(tr.t.distributionId) : (m ? m.tranche : '') });
+            // grant_id:tranche_id: Fidelity's distribution ids are per grant (Il Conto's tranche role takes the pair)
+            // (a grant the grants file has; else the tranche alone, for Il Conto to match by its units)
+            tranche_id: trancheNo && known.has(grantNo) ? `${grantNo}:${trancheNo}` : trancheNo });
           addUnits(sym, q);
           costIn += q * fmv; costHeld += q * fmv; sharesHeld += q;
         } else if (/^YOU SOLD/i.test(type)) {
@@ -277,7 +298,7 @@
           const status = statusOf(t.status);
           if (status === 'released' && day(t.vestingDate) < addDays(first, -15)) continue; // vested elsewhere before the move
           grantRows.push({
-            _file: 'grants', grant_id: String(g.employerGrantId || g.grantId), tranche_id: String(t.distributionId), account_id: acct.id, institution_name: INSTITUTION,
+            _file: 'grants', grant_id: grantKey(g), tranche_id: String(t.distributionId), account_id: acct.id, institution_name: INSTITUTION,
             plan_type: /option/i.test(g.grantType) ? 'option' : /psu/i.test(g.grantType) ? 'psu' : 'rsu', grant_date: day(g.grantDate),
             security_name: nameOf(symbol), symbol, isin: '', vest_date: day(t.vestingDate), units: String(num(t.vestingQuantity)), status,
             vested_units: status === 'released' || status === 'vested' ? String(num(t.vestingQuantity)) : '', strike: '', currency: 'USD',

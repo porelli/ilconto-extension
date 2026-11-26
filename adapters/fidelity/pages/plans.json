@@ -55,6 +55,21 @@
               "status": "DISTRIBUTED"
             }
           ]
+        },
+        {
+          "grantId": "FG-SYN-3",
+          "employerGrantId": "RS3003",
+          "grantType": "Restricted Stock Unit",
+          "grantDate": "2025-08-15",
+          "grantPrice": "150.10",
+          "distributions": [
+            {
+              "distributionId": "D-SYN-103",
+              "vestingDate": "2026-08-15",
+              "vestingQuantity": "4",
+              "status": "DISTRIBUTED"
+            }
+          ]
         }
       ]
     }

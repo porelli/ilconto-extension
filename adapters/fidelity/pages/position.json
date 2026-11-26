@@ -3,13 +3,13 @@
     {
       "symbolValue": "SYNW",
       "secDesc": "SYNTHETIC WIDGETS LTD",
-      "quantity": "38",
+      "quantity": "42",
       "assetPositionBalance": {
         "closingPrice": {
           "value": "210.40"
         },
         "closingMktValue": {
-          "value": "7,995.20"
+          "value": "8,836.80"
         },
         "totalCostBasis": {
           "value": "7000.00"

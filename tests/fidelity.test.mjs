@@ -68,7 +68,7 @@ function fidelity(over = {}) {
     if (p === `/mybenefitsww/stockplans/api/account/${ACCT}/transactions/view`) {
       if ((opts.headers || {}).txntoken !== 'TOK') return { body: { data: { description: 'error' } } };
       const f = u.searchParams.get('fromDate'), t = u.searchParams.get('toDate');
-      const rows = RSU.filter(r => (!f || r[0] >= f) && (!t || r[0] <= t));
+      const rows = (over.rsu || RSU).filter(r => (!f || r[0] >= f) && (!t || r[0] <= t));
       return { body: { data: { transactions: rows.map(([d, g, dist, orig, net, fmv]) => ({ transactionDate: Date.parse(d + 'T05:00:00Z') / 1000, transactionType: 'AWDDST', grantId: g, distributionId: dist, originalQuantity: orig, netQuantity: net, fmvPrice: String(fmv) })) } } };
     }
     if (p === '/mybenefitsww/spsaccounts/api/position') return { body: { position: Object.entries(over.pos || POS).map(([sym, v]) => ({ symbolValue: sym, secDesc: sym === 'AMZN' ? 'AMAZON.COM INC' : 'FID TREASURY ONLY MMKT FUND', quantity: String(v.q), assetPositionBalance: { closingPrice: { value: v.price }, closingMktValue: { value: v.value }, totalCostBasis: { value: v.cost || 0 } } })) } };
@@ -98,13 +98,36 @@ test('fidelity: vests are transfer_in at FMV with their tranche; unmatched vests
   const { records } = await run();
   const vests = inv(records).filter(r => r.activity_type === 'transfer_in');
   assert.deepEqual(plain(vests.map(r => [day(r.date), r.symbol, r.quantity, r.price, r.amount, r.tranche_id])), [
-    ['2022-11-22', 'AMZN', '20.0000', '94.0000', '1880.00', 'D-2022-11'],
-    ['2022-11-22', 'AMZN', '3.0000', '94.0000', '282.00', 'D-2022-11b'],
-    ['2023-05-23', 'AMZN', '8.0000', '', '', 'D-2023-05'],
+    ['2022-11-22', 'AMZN', '20.0000', '94.0000', '1880.00', 'RS7000001:D-2022-11'],
+    ['2022-11-22', 'AMZN', '3.0000', '94.0000', '282.00', 'RS7000001:D-2022-11b'],
+    ['2023-05-23', 'AMZN', '8.0000', '', '', 'RS7000001:D-2023-05'],
   ]);
   assert.match(vests[0].memo, /RSU vest, grant RS7000001/);
   assert.match(vests[1].memo, /FMV from the same day's vest/);
   assert.match(vests[2].memo, /FMV not available/);
+});
+
+// The findings of 2026-11-25 (Il Conto's note, sections 2 and 7): one
+// distribution releasing shares of two grants, on synthetic grants.
+test('fidelity: one distribution in two grants gives a tranche of each, and each vest names its grant', async () => {
+  const shared = [
+    GRANTS[0],
+    { grantId: 'RSU_AMZNU_RS8000002_04_01_2022_RSU_1', employerGrantId: 'RS8000002', grantType: 'RSU', grantDate: '2022-04-01T00:00:00', grantPrice: 0,
+      distributions: [{ distributionId: 'D-2022-11', vestingDate: '2022-11-21T00:00:00', vestingQuantity: 4, status: 'DISTRIBUTED' }] },
+    // only in the RSU history's name: no plan grant holds its distribution
+    { grantId: 'PSU_X', grantType: 'PSU', grantDate: '2022-04-01T00:00:00', distributions: [] },
+  ];
+  const activity = [...ACTIVITY, ['2022-11-22', 'YOU BOUGHT RSU8000002', 'AMZN', 4, 0], ['2022-11-23', 'YOU BOUGHT RSU9', 'AMZN', 6, 0], ['2022-11-23', 'YOU BOUGHT RSU9', 'AMZN', 7, 0]];
+  const rsu = [...RSU, ['2022-11-22', 'RS8000002', 'D-2022-11', 4, 2, 94], ['2022-11-23', 'PSU nine', 'D-9', 6, 3, 94], ['2022-11-23', 'other', 'D-2022-11', 7, 3, 94]];
+  const { records } = await run({ grants: shared, activity, rsu, pos: { ...POS, AMZN: { ...POS.AMZN, q: 33 } } });
+  const vests = inv(records).filter(r => r.activity_type === 'transfer_in');
+  assert.deepEqual(plain(vests.map(r => [r.quantity, r.tranche_id])), [
+    ['20.0000', 'RS7000001:D-2022-11'], ['3.0000', 'RS7000001:D-2022-11b'], ['4.0000', 'RS8000002:D-2022-11'],
+    // a grant the grants file doesn't have: the tranche alone
+    ['6.0000', 'D-9'], ['7.0000', 'D-2022-11'], ['8.0000', 'RS7000001:D-2023-05'],
+  ]);
+  const g = grants(records).filter(r => r.tranche_id === 'D-2022-11');
+  assert.deepEqual(plain(g.map(r => [r.grant_id, r.tranche_id, r.units])), [['RS7000001', 'D-2022-11', '20'], ['RS8000002', 'D-2022-11', '4']]);
 });
 
 test('fidelity: sell to cover, tax journals, sales and the wire', async () => {

@@ -8,7 +8,7 @@
       "investments": 4,
       "transactions": 2,
       "balances": 1,
-      "grants": 5
+      "grants": 6
     }
   },
   "outputs": {
@@ -43,7 +43,7 @@
           },
           "quantity": "10.0000",
           "price": "205.0000",
-          "tranche": "D-SYN-201"
+          "tranche": "PS2002:D-SYN-201"
         }
       },
       {
@@ -156,9 +156,9 @@
               "symbol": "SYNW",
               "name": "SYNTHETIC WIDGETS LTD"
             },
-            "quantity": "38.0000",
+            "quantity": "42.0000",
             "price": "210.4000",
-            "value": "7995.20"
+            "value": "8836.80"
           },
           {
             "security": {
@@ -267,6 +267,25 @@
         "currency": "USD",
         "grant_fmv": null,
         "memo": "Fidelity grant FG-SYN-2"
+      },
+      {
+        "grant_id": "RS3003",
+        "tranche_id": "D-SYN-103",
+        "account_id": "5432-bcd3d57d",
+        "institution_name": "Fidelity",
+        "plan_type": "rsu",
+        "grant_date": "2025-08-15",
+        "security_name": "SYNTHETIC WIDGETS LTD",
+        "symbol": "SYNW",
+        "isin": null,
+        "vest_date": "2026-08-15",
+        "units": "4",
+        "status": "released",
+        "vested_units": "4",
+        "strike": null,
+        "currency": "USD",
+        "grant_fmv": "150.1",
+        "memo": "Fidelity grant FG-SYN-3"
       }
     ]
   }

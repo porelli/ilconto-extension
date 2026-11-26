@@ -431,7 +431,7 @@ describe('fidelity', () => {
       ['2026-09-02', 'transfer_in', '597.00', 'RSU vest, grant RS9009', 'SYNW', '199.0000', 'X1'],
       ['2026-09-02', 'transfer_in', '796.00', "RSU vest; FMV from the same day's vest", 'SYNW', '199.0000', null],
       ['2026-09-20', 'transfer_in', '1407.00', 'RSU vest, grant grant seven', 'SYNW', '201.0000', 'X2'],
-      ['2026-09-21', 'transfer_in', '1608.00', "RSU vest, grant G8; FMV from the same day's vest", 'SYNW', '201.0000', 'D8'],
+      ['2026-09-21', 'transfer_in', '1608.00', "RSU vest, grant G8; FMV from the same day's vest", 'SYNW', '201.0000', 'G8:D8'],
       ['2026-09-22', 'transfer_in', '0.00', 'RSU vest', 'SYNW', null, null],
       ['2026-09-23', 'sell', '400.00', 'Sell SYNW', 'SYNW', '200.0000', null],
       ['2026-09-24', 'sell', '0.00', 'Sell SYNW', 'SYNW', null, null],
@@ -455,9 +455,48 @@ describe('fidelity', () => {
     assert.deepEqual(report.outputs.balances[0].positions, [{ security: { symbol: 'SYNW', name: 'SYNW' }, quantity: '20.0000', price: null, value: null }]);
   });
 
+  test('one distribution releasing two grants: a tranche of each, each vest naming its grant (findings of 2026-11-25)', async () => {
+    const all = await run(NAME, { since: null });
+    // The grants file keeps Fidelity's distribution id as the tranche, each row with its grant.
+    assert.deepEqual(all.outputs.grants.filter((g) => g.tranche_id === 'D-SYN-103').map((g) => [g.grant_id, g.tranche_id, g.units]), [['RS1001', 'D-SYN-103', '20'], ['RS3003', 'D-SYN-103', '4']]);
+    // The investment file's vests name the grant with the tranche.
+    assert.deepEqual(all.outputs.investments.filter((r) => r.date === '2026-08-15' && r.activity_type === 'transfer_in').map((r) => [r.investment.quantity, r.investment.tranche, r.description]), [
+      ['20.0000', 'RS1001:D-SYN-103', 'RSU vest, grant RS1001'], ['4.0000', 'RS3003:D-SYN-103', 'RSU vest, grant RS3003'],
+    ]);
+  });
+
+  test("equal units of one distribution in two grants: each vest takes the grant the RSU history names; a vest the plan misses, the grant holding its distribution", async () => {
+    const rows = [tx('2026-09-02', 'YOU BOUGHT RSU', 'SYNW', 5, 0), tx('2026-09-02', 'YOU BOUGHT RSU', 'SYNW', 5, 0), tx('2026-09-03', 'YOU BOUGHT RSU', 'SYNW', 6, 0),
+      tx('2026-09-04', 'YOU BOUGHT RSU', 'SYNW', 7, 0), tx('2026-09-05', 'YOU BOUGHT RSU', 'SYNW', 8, 0)];
+    const dist = (distributionId, vestingQuantity, vestingDate = '2026-09-02') => ({ distributionId, vestingDate, vestingQuantity, status: 'DISTRIBUTED' });
+    const report = await run(NAME, {
+      respond: any(
+        activity(rows),
+        on('GET', '/mybenefitsww/stockplans/api/account/Z98765432/transactions/view', (b, url) => json({ data: { transactions: url.searchParams.get('fromDate') === '' ? [
+          { distributionId: 'E1', transactionDate: '2026-09-02', grantId: 'RS0002 RSU', originalQuantity: 5, fmvPrice: '100' },
+          { distributionId: 'E1', transactionDate: '2026-09-02', grantId: 'RS0001 RSU', originalQuantity: 5, fmvPrice: '100' },
+          // Not in the plan: one grant holds its distribution, two do and the history names neither, none does.
+          { distributionId: 'E6', transactionDate: '2026-09-03', grantId: 'PSU six', originalQuantity: 6, fmvPrice: '100' },
+          { distributionId: 'E1', transactionDate: '2026-09-04', grantId: 'other RSU', originalQuantity: 7, fmvPrice: '100' },
+          { distributionId: 'E8', transactionDate: '2026-09-05', grantId: 'RS0008 RSU', originalQuantity: 8, fmvPrice: '100' },
+        ] : [] } })),
+        on('POST', `${CLIENTS}/plans`, () => json({ plans: [{ grants: [
+          { grantId: 'F1', employerGrantId: 'RS0001', grantType: 'RSU', grantDate: '2025-01-01', distributions: [dist('E1', '5'), dist('E6', '1', '2027-01-01')] },
+          { grantId: 'F2', employerGrantId: 'RS0002', grantType: 'RSU', grantDate: '2025-01-01', distributions: [dist('E1', '5')] },
+          { grantId: 'F3', grantType: 'PSU', grantDate: '2025-01-01', distributions: [dist('E6', '1', '2027-02-01')] },
+        ] }] })),
+        on('GET', '/mybenefitsww/spsaccounts/api/position', () => json({ position: [{ symbolValue: 'SYNW', quantity: '31' }] })),
+      ),
+    });
+    assert.deepEqual(report.outputs.investments.map((r) => [r.investment.quantity, r.investment.tranche]), [
+      // A grant the grants file doesn't have: the tranche alone, for Il Conto to match by its units.
+      ['5.0000', 'RS0002:E1'], ['5.0000', 'RS0001:E1'], ['6.0000', 'E6'], ['7.0000', 'E1'], ['8.0000', 'E8'],
+    ]);
+  });
+
   test('without a last import, everything; with no grants and no activity, from 2015, and its plans missing said', async () => {
     const all = await run(NAME, { since: null });
-    assert.equal(all.outputs.investments.length, 15);
+    assert.equal(all.outputs.investments.length, 16);
     const asked = [];
     const report = await run(NAME, {
       respond: any(
@@ -518,8 +557,11 @@ describe("call 7: Fidelity's and Morgan Stanley's rows as Save files writes them
         assert.notEqual(v.tranche_id, '', `${v.canonical_id} names its tranche`);
         assert.equal(Number(v.amount).toFixed(2), (Number(v.quantity) * Number(v.price)).toFixed(2), 'at its fair market value');
       }
-      const tranches = new Set(csvRows(grants.text).map((g) => g.tranche_id));
+      // Fidelity's vest names its tranche as `grant_id:tranche_id` (its
+      // distribution ids are per grant); Morgan Stanley's ids are its own.
+      const tranches = new Set(csvRows(grants.text).flatMap((g) => [g.tranche_id, `${g.grant_id}:${g.tranche_id}`]));
       for (const v of vests) assert.ok(tranches.has(v.tranche_id), `${v.tranche_id} is a tranche of the grants file`);
+      if (name === 'fidelity') for (const v of vests) assert.match(v.tranche_id, /^[^:]+:[^:]+$/);
       for (const r of rows) assert.ok(['transfer_in', 'sell', 'buy', 'dividend', 'tax_refund'].includes(r.activity_type), r.activity_type);
     });
   }
