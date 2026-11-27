@@ -398,9 +398,10 @@ for (const name of BROWSERS) {
         const sites = await world.browser.evaluate(popup, "document.querySelectorAll('#be-site-details a').length");
         assert.ok(sites >= 1, 'Example Bank has an adapter');
         const details = [...Array(sites)].map(() => '');
-        // A run's domains, once there was one, come before the buttons: the adapter's name links to its Details.
+        // A run's domains, once there was one, come before the buttons: the adapter's name links to its Details,
+        // then its "What's this?" (a summary without an id: '' here).
         const ran = await world.browser.evaluate(popup, "Boolean(document.getElementById('be-activity-adapter'))");
-        const domains = ran ? ['be-activity-adapter'] : [];
+        const domains = ran ? ['be-activity-adapter', ''] : [];
         assert.deepEqual(await order(popup, 'be-until', 6 + sites + domains.length), ['be-until', 'be-pause-site', 'be-pause-all', ...details, 'be-open-adapters', ...domains, 'be-open-panel', 'be-open-export']);
         assert.deepEqual(await order(panel, 'be-until', 4 + sites), ['be-until', 'be-pause-site', 'be-pause-all', ...details, 'be-open-adapters']);
         // Paused by keyboard: the keyboard goes to Resume, first in the order; Enter resumes.
