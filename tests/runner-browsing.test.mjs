@@ -511,28 +511,35 @@ test("the tab's section: a heading, the summary as a status, Allowed, Outside th
   const v = activity.tabView(recordOf());
   const { doc } = fakeDom();
   const node = ui.tabSection(doc, v, 'be-browsing');
-  const [h3, summary, ...groups] = node.children;
+  const [h3, summary, boxes, explain] = node.children;
   assert.equal(text(h3), "This tab's domains");
   assert.equal(node.getAttribute('aria-labelledby'), 'be-browsing-title');
   assert.equal(summary.getAttribute('role'), 'status');
   assert.match(text(summary), /^Example Bank, since \d\d:\d\d:00: 2 allowed, 1 outside the list, 1 blocked\.$/);
-  assert.deepEqual(groups.filter((g) => g.tagName === 'H4').map(text), ['Allowed (2)', 'Outside the list (1)', 'Blocked (1)']);
-  assert.deepEqual(groups.filter((g) => g.tagName === 'P').map(text), [
+  // Each group a box of its own, its tone (and icon) by what it is.
+  assert.deepEqual(boxes.children.map((b) => b.className), ['be-group be-tone-ok', 'be-group be-tone-idle', 'be-group be-tone-bad']);
+  assert.deepEqual(boxes.children.map((b) => text(b.children[0])), ['Allowed (2)', 'Outside the list (1)', 'Blocked (1)']);
+  // The explanations behind "What's this?", not under each group.
+  assert.equal(explain.tagName, 'DETAILS');
+  assert.equal(explain.id, 'be-browsing-explain');
+  assert.deepEqual(explain.children[1].children.filter((c) => c.tagName === 'DD').map(text), [
     "Domains this site's adapters list (during a run, the running adapter's), reached on this tab.",
     'Domains no adapter of this site lists. Not blocked: outside a run the list only explains.',
     'Domains the guard refused on this tab during a run.',
   ]);
-  const lists = groups.filter((g) => g.tagName === 'UL');
+  const lists = boxes.children.map((b) => b.children[1]);
   const rowTexts = (list) => list.children.map((li) => li.children.map(text));
   assert.deepEqual(rowTexts(lists[0]).map((r) => r.slice(0, 1)), [['bank.example'], ['auth.idp.example']]);
-  assert.match(rowTexts(lists[0])[0][1], /^2 requests, 1 of them a write, \d\d:\d\d:01 to \d\d:\d\d:02$/);
-  assert.match(rowTexts(lists[0])[1][1], /^2 requests \(method not seen\), /);
-  assert.match(rowTexts(lists[1])[0][1], /^1 request, not blocked, at \d\d:\d\d:05$/);
-  assert.equal(rowTexts(lists[1])[0][2], activity.UNLISTED);
-  assert.match(rowTexts(lists[2])[0][1], /^1 request blocked, 1 of them a write, at /);
+  assert.deepEqual(rowTexts(lists[0])[0][1], '1 write', 'a write is a badge');
+  assert.match(rowTexts(lists[0])[0][3], /^2 requests, \d\d:\d\d:01 to \d\d:\d\d:02$/);
+  assert.match(rowTexts(lists[0])[1][2], /^2 requests \(method not seen\), /);
+  assert.match(rowTexts(lists[1])[0][2], /^1 request, not blocked, at \d\d:\d\d:05$/);
+  assert.equal(rowTexts(lists[1])[0][1], activity.UNLISTED);
+  assert.deepEqual(rowTexts(lists[2])[0][1], '1 write blocked');
+  assert.match(rowTexts(lists[2])[0][3], /^1 request, at /);
   // With nothing in a group: "None."
   const bare = ui.tabSection(doc, activity.tabView(activity.tabRecord(SITE, 'bank.example', [BANK], T(0))), 'x');
-  assert.deepEqual(bare.children.filter((c) => c.className === 'be-activity-none').map(text), ['None.', 'None.', 'None.']);
+  assert.deepEqual(bare.children[2].children.map((b) => text(b.children[1])), ['None.', 'None.', 'None.']);
   assert.deepEqual(ui.TAB_GROUPS.map((g) => g[1]), ['Allowed', 'Outside the list', 'Blocked']);
   assert.equal(node.children.some((c) => c.id === 'be-browsing-full'), false, 'no note while nothing may be missing');
   // The page's timing was full when the watcher went in: the tab says domains may be missing, after its summary.

@@ -7,8 +7,20 @@
 // write (by its method, or the guard's verdict), how many, and the first and
 // last time. Nothing else: no path, no query, no body, no header. The
 // counts are the whole run's, never one script's: nothing tells the page's
-// requests from the adapter's (ADR-1002), so nothing here says who sent
-// what.
+// requests from the adapter's (ADR-1002), so the domains don't say who sent
+// what. A request of the adapter's own the runtime refused (a host its
+// manifest doesn't declare) never left: the runtime says so, and it counts
+// as blocked.
+//
+// Apart from them, the adapter's own requests (ADR-1037, Il Conto's
+// ADR-1031): each `ctx.fetch` and `ctx.download`, as the runtime tells of it
+// once answered or failed (`Host.network.requested`), by method, host and
+// path, with its status and size; checked again here (one of the manifest's
+// hosts, a method, a path cut before its query, a segment holding a header
+// the run captured withheld), at most REQUESTS a run, the rest counted. Never
+// a query value, a body, a header or a token. `report` gives a run's record
+// as Il Conto's network report, which the export sends with what the run
+// read.
 //
 // A run's record groups as the person reads it:
 // - Contacted: the allowed domains reached during the run, with their counts;
@@ -58,6 +70,17 @@
   const KEY = 'ilconto.activity';
   /** The most domains a run's record keeps in each of its lists. */
   const HOSTS = 200;
+  /** The most of the adapter's own requests a run's record keeps (Il Conto's MAX_REQUESTS). */
+  const REQUESTS = 500;
+  /** The longest path a request keeps, in characters: a longer one is cut, ending with CUT. */
+  const PATH = 512;
+  const CUT = '\u2026';
+  /** What stands for a path segment that held a token. */
+  const WITHHELD = '{withheld}';
+  /** A method, as Il Conto's report takes one. */
+  const METHOD = /^[A-Z]{1,16}$/;
+  /** A host, as a request's URL gives it. */
+  const HOST = /^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/;
   const READS = ['GET', 'HEAD', 'OPTIONS'];
   /** What a domain in none of the adapter's lists is, with no known list bundled. */
   const UNLISTED = "Not one of this adapter's domains; not in a known list";
@@ -78,6 +101,42 @@
   /** A manifest host's pattern: a string, or `{host, purpose}` (ADR-1009). */
   const hostName = (entry) => (typeof entry === 'string' ? entry : entry.host);
 
+  /**
+   * `asked` as a run keeps a request's path: from its `/`, cut before a
+   * query or fragment, at most PATH characters (a longer one cut, ending
+   * with CUT); null when it doesn't start with `/` (Il Conto's
+   * `network::path`).
+   */
+  function reportPath(asked) {
+    const text = String(asked);
+    const end = text.search(/[?#]/);
+    const path = end < 0 ? text : text.slice(0, end);
+    if (!path.startsWith('/')) return null;
+    const chars = [...path];
+    return chars.length <= PATH ? path : `${chars.slice(0, PATH - 1).join('')}${CUT}`;
+  }
+
+  /**
+   * `path` with each segment `held` says holds a secret, as written or
+   * percent-decoded, withheld; the whole path when a secret spans its
+   * segments (a base64 token holds `/`), so no segment shows it alone (Il
+   * Conto's `domains::withhold`).
+   */
+  function withhold(path, held) {
+    const holds = (text) => {
+      let decoded = text;
+      try {
+        decoded = decodeURIComponent(text);
+      } catch {
+        // Kept as written: a lone `%` is no escape.
+      }
+      return held(text) || held(decoded);
+    };
+    if (!holds(path)) return path;
+    const shown = path.split('/').map((segment) => (segment !== '' && holds(segment) ? WITHHELD : segment)).join('/');
+    return holds(shown) ? `/${WITHHELD}` : shown;
+  }
+
   /** The purposes a manifest gives its hosts: [{host, purpose}] (a pattern each). */
   const hostPurposes = (manifest) => manifest.hosts
     .filter((h) => typeof h !== 'string' && typeof h.purpose === 'string')
@@ -95,6 +154,12 @@
     const started = now();
     const contacted = new Map();
     const blocked = new Map();
+    // Hosts past HOSTS in a list, counted only (once each).
+    const past = new Set();
+    // The adapter's own requests, in the order they were answered.
+    const requests = [];
+    let requestsMore = 0;
+    let outcome = null;
     // Firefox: the organisation each contacted host's certificate names (decision 17).
     const certificates = new Map();
     // The hosts the page's own timing lists, which the guard blocked out of webRequest's sight.
@@ -107,7 +172,10 @@
     function count(list, host, kind, at, known) {
       let entry = list.get(host);
       if (entry === undefined) {
-        if (list.size >= HOSTS) return;
+        if (list.size >= HOSTS) {
+          past.add(`${list === contacted ? 'c' : 'b'} ${host}`);
+          return;
+        }
         entry = { host, reads: 0, writes: 0, unknown: 0, first: at, last: at, known: new Map() };
         list.set(host, entry);
       }
@@ -168,9 +236,47 @@
         page = entries.filter((e) => !patterns.some((p) => covers(p, e.host)));
         onChange();
       },
-      /** The run ended. */
-      end() {
+      /**
+       * A request of the adapter's own the runtime refused (a host its
+       * manifest doesn't declare: it never left), as the runtime tells it:
+       * blocked, by its method. Answers whether it was counted (a host and
+       * method that read as such).
+       */
+      refused(host, method, at) {
+        const name = String(host).toLowerCase();
+        const verb = String(method).toUpperCase();
+        if (!HOST.test(name) || !METHOD.test(verb)) return false;
+        count(blocked, name, kindOf(verb), at);
+        return true;
+      },
+      /**
+       * One of the adapter's own requests, answered or failed, as the
+       * runtime tells it (`{kind, method, host, path, status, size}`):
+       * checked again, and kept by method, host and path; a segment `held`
+       * says holds a header the run captured withheld. Answers whether it
+       * was kept (or counted past REQUESTS); one that doesn't read as a
+       * request of the manifest's hosts is dropped.
+       */
+      requested(message, held = () => false) {
+        if (!message || (message.kind !== 'fetch' && message.kind !== 'download')) return false;
+        const method = String(message.method).toUpperCase();
+        const host = String(message.host).toLowerCase();
+        if (!METHOD.test(method) || !HOST.test(host) || !patterns.some((p) => covers(p, host))) return false;
+        const cut = reportPath(message.path);
+        if (cut === null) return false;
+        const status = Number.isInteger(message.status) && message.status >= 100 && message.status <= 599 ? message.status : null;
+        const size = status !== null && Number.isSafeInteger(message.size) && message.size >= 0 ? message.size : null;
+        if (requests.length >= REQUESTS) requestsMore += 1;
+        else requests.push({ kind: message.kind, method, host, path: withhold(cut, held), status, size, at: iso(now()) });
+        onChange();
+        return true;
+      },
+      /** The run ended, with its `result` ({outcome, reason}) when it said one. */
+      end(result = null) {
         ended = now();
+        if (result && typeof result.outcome === 'string') {
+          outcome = { outcome: result.outcome, reason: typeof result.reason === 'string' ? result.reason : null };
+        }
       },
       /** The run's record, as kept: the adapter, its domains, the counts. */
       snapshot() {
@@ -189,8 +295,12 @@
           started: iso(started),
           ended: ended === null ? null : iso(ended),
           live: ended === null,
+          outcome,
           contacted: [...contacted.values()].map((e) => out(e, false)),
           blocked: [...blocked.values(), ...fromPage.values()].map((e) => out(e, true)),
+          more: past.size,
+          requests: requests.map((r) => ({ ...r })),
+          requests_more: requestsMore,
         };
       },
     };
@@ -217,16 +327,22 @@
    * A record kept before hosts had purposes has none.
    */
   function purposeOf(record, host) {
+    const own = hostPurposeOf(record, host);
+    if (own !== null) return own;
+    const domain = domainOf(host);
+    const party = record.third_parties.find((t) => under(domain, t.domain));
+    return party === undefined ? null : party.purpose;
+  }
+
+  /** The purpose the manifest gives `host` itself (its most specific entry naming it), or null. */
+  function hostPurposeOf(record, host) {
     let best = null;
     let bestScore = 0;
     for (const e of record.host_purposes || []) {
       const score = closeness(e.host, host);
       if (score > bestScore) [best, bestScore] = [e, score];
     }
-    if (best !== null) return best.purpose;
-    const domain = domainOf(host);
-    const party = record.third_parties.find((t) => under(domain, t.domain));
-    return party === undefined ? null : party.purpose;
+    return best === null ? null : best.purpose;
   }
 
   /**
@@ -284,11 +400,59 @@
       live: record.live,
       started: record.started,
       ended: record.ended,
+      outcome: record.outcome || null,
       contacted,
       notContacted,
       blocked,
+      more: record.more || 0,
+      requests: (record.requests || []).map((r) => ({ ...r })),
+      requestsMore: record.requests_more || 0,
       writeBlocked: blocked.some((e) => unknownWrites(e) > 0),
     };
+  }
+
+  /**
+   * What `host` is, as Il Conto's network report says it (its
+   * `domains::what`): a known blocked host's note, the purpose the
+   * manifest gives the host, its institution's own site, a declared third
+   * party's purpose, one of the manifest's hosts, or none of those.
+   */
+  function reportWhat(record, host, note) {
+    if (typeof note === 'string') return { kind: 'known', note };
+    const purpose = hostPurposeOf(record, host);
+    if (purpose !== null) return { kind: 'host_purpose', purpose };
+    const institution = record.institutions.find((i) => under(host, i.domain));
+    if (institution !== undefined) return { kind: 'institution', name: institution.name };
+    const party = record.third_parties.find((t) => under(host, t.domain));
+    if (party !== undefined) return { kind: 'third_party', purpose: party.purpose };
+    return record.hosts.some((p) => covers(p, host)) ? { kind: 'declared' } : { kind: 'other' };
+  }
+
+  /**
+   * A run's record as Il Conto's network report (its `RunDomains`, ADR-1031),
+   * the one the export sends with what the run read: the domains contacted,
+   * not contacted and blocked, each with what it is, the manifest's hosts,
+   * and the adapter's own requests. Nothing Il Conto's model hasn't (no
+   * certificate, no times of the run).
+   */
+  function report(record) {
+    const host = (e) => ({ host: e.host, what: reportWhat(record, e.host, e.note), reads: e.reads, writes: e.writes, unseen: e.unknown || 0, first: e.first, last: e.last });
+    const blocked = (e) => (e.known_writes && e.known_writes.length > 0
+      ? { ...host(e), known_writes: e.known_writes.map((k) => ({ method: k.method, url: k.url, note: k.note, count: k.count })) }
+      : host(e));
+    const out = {
+      contacted: record.contacted.map(host),
+      not_contacted: record.hosts
+        .filter((p) => !record.contacted.some((e) => covers(p, e.host)))
+        .map((p) => ({ host: p, what: reportWhat(record, domainOf(p)) })),
+      blocked: record.blocked.map(blocked),
+      allowed: [...record.hosts],
+    };
+    if (record.more > 0) out.more = record.more;
+    const requests = record.requests || [];
+    if (requests.length > 0) out.requests = requests.map((r) => ({ ...r }));
+    if (record.requests_more > 0) out.requests_more = record.requests_more;
+    return out;
   }
 
   /** A blocked domain's writes the manifest doesn't know the page sends. */
@@ -628,7 +792,7 @@
   }
 
   return {
-    KEY, HOSTS, READS, UNLISTED, UNKNOWN, BROWSING, BROWSING_MS, SITES_MS, SOURCES, under, covers, domainOf, hostName, hostPurposes, createRecorder, purposeOf,
-    registrable, classify, unknownWrites, view, keep, settle, tabRecord, listed, tally, tabView, hostOfUrl, pageOf, pageEntries, createBrowsing,
+    KEY, HOSTS, REQUESTS, PATH, CUT, WITHHELD, READS, UNLISTED, UNKNOWN, BROWSING, BROWSING_MS, SITES_MS, SOURCES, under, covers, domainOf, hostName, hostPurposes,
+    reportPath, withhold, createRecorder, purposeOf, hostPurposeOf, registrable, classify, unknownWrites, view, reportWhat, report, keep, settle, tabRecord, listed, tally, tabView, hostOfUrl, pageOf, pageEntries, createBrowsing,
   };
 });

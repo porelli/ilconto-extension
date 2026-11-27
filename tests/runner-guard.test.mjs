@@ -599,3 +599,20 @@ test('a write the manifest knows the page sends is kept with its entry; a reques
   await g.remove();
   assert.equal(api.webRequest.onBeforeRedirect.listeners.length, 0);
 });
+
+test('capture says whether a path holds a value it captured (ADR-1037): the value, its credential, either in base64 or base64url; short forms none', () => {
+  const api = { webRequest: { onSendHeaders: event() } };
+  const c = capture.start({ api, mv3: true, ms: () => 0, setTimeout: () => 0, clearTimeout: () => {} }, { headers: ['authorization', 'x-key'], hosts: ['api.store.example'] }, 4);
+  assert.equal(c.holds('/accounts/SYNTHETIC-TOKEN-1'), false, 'nothing captured yet');
+  const send = (headers) => api.webRequest.onSendHeaders.fire({ tabId: 4, url: 'https://api.store.example/me', requestHeaders: headers });
+  send([{ name: 'Authorization', value: 'Bearer SYNTHETIC-TOKEN-1' }, { name: 'X-Key', value: 'short' }]);
+  const b64 = Buffer.from('SYNTHETIC-TOKEN-1').toString('base64').replace(/=+$/, '');
+  assert.deepEqual(capture.secretForms('Bearer SYNTHETIC-TOKEN-1'), ['bearer synthetic-token-1', Buffer.from('Bearer SYNTHETIC-TOKEN-1').toString('base64').replace(/=+$/, '').toLowerCase(), Buffer.from('Bearer SYNTHETIC-TOKEN-1').toString('base64url').toLowerCase(), 'synthetic-token-1', b64.toLowerCase(), Buffer.from('SYNTHETIC-TOKEN-1').toString('base64url').toLowerCase()]);
+  assert.equal(c.holds('/accounts/synthetic-token-1/x'), true, 'the credential, case aside');
+  assert.equal(c.holds(`/x/${b64}`), true, 'in base64');
+  assert.equal(c.holds('/accounts/short'), false, 'shorter than MIN_SECRET: none');
+  assert.equal(c.holds('/accounts/chq-1001'), false);
+  assert.deepEqual(capture.secretForms('short'), [], `forms shorter than ${capture.MIN_SECRET}`);
+  c.stop();
+  assert.equal(c.holds('/accounts/synthetic-token-1'), false, 'dropped with the run');
+});

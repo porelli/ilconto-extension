@@ -29,7 +29,10 @@
 //
 // While it goes on, the domains it reached and those the guard blocked are
 // counted (runner/activity.js: host, read or write, counts, first and last
-// time) and kept live for the person to see, then as the adapter's last run.
+// time), with the adapter's own requests by method, host and path as the
+// runtime tells of them (ADR-1037), and kept live for the person to see,
+// then as the adapter's last run; its report holds them (`network`), for
+// the export to send with what it read.
 //
 // An adapter declaring `pdf` reads the PDFs the run saved as text lines or
 // positioned cells (runner/pdf.js): only the run's own files, within the
@@ -319,6 +322,19 @@
         run.logs.push(String(message.line));
         return;
       }
+      // The runtime refused a request of the adapter's own (it never left):
+      // blocked in the run's domains, as the runtime tells it.
+      if (message.op === 'refused') {
+        if (run.activity) run.activity.refused(message.host, message.method, env.ms());
+        return;
+      }
+      // One of the adapter's own requests, for the run's network report
+      // (ADR-1037): checked again, a segment holding a header the run
+      // captured withheld.
+      if (message.op === 'requested') {
+        if (run.activity) run.activity.requested(message, (text) => Boolean(run.capture) && run.capture.holds(text));
+        return;
+      }
       if (message.op === 'done') {
         await finish(run, message.result);
         return;
@@ -367,12 +383,6 @@
         }
       }
       current = null;
-      // The run's domains, as they ended (the guard's last events are in).
-      if (run.activity && run.guard) {
-        run.activity.page(Array.isArray(page) ? page : []);
-        run.activity.end();
-        env.onActivity(run.activity.snapshot(), true);
-      }
       const notice = run.guard ? noticeOf(run.manifest, run.guard.blocked(), Array.isArray(page) ? page : [], runtime) : null;
       let refusal = run.refusal;
       if (refusal === null && notice !== null && notice.write) {
@@ -381,10 +391,19 @@
       const outcome = refusal === null
         ? result
         : { ...result, outcome: 'failed', reason: refusal.code, refusals: [...(result.refusals || []), refusal] };
+      // The run's domains, as they ended (the guard's last events are in),
+      // with how it ended; kept with its report, for the export to send.
+      let network = null;
+      if (run.activity && run.guard) {
+        run.activity.page(Array.isArray(page) ? page : []);
+        run.activity.end(run.paused ? { outcome: 'skipped', reason: 'paused' } : outcome);
+        network = run.activity.snapshot();
+        env.onActivity(network, true);
+      }
       const { outputs, files, progress, logs } = run;
       const report = run.paused
-        ? { adapter: run.about, skipped: { reason: 'paused', message: SKIPPED }, result: null, outputs: {}, files: [], progress, logs, notice }
-        : { adapter: run.about, result: outcome, outputs, files, progress, logs, notice };
+        ? { adapter: run.about, skipped: { reason: 'paused', message: SKIPPED }, result: null, outputs: {}, files: [], progress, logs, notice, network }
+        : { adapter: run.about, result: outcome, outputs, files, progress, logs, notice, network };
       if (notice !== null && env.onNotice) env.onNotice(notice, run.about);
       run.resolve(report);
     }

@@ -453,6 +453,7 @@
       runner,
       server: env.server,
       formats: root.IlContoFormats,
+      activity: env.activity,
       runtime: env.runtime,
       recipes: env.recipes,
       bundled: env.bundled,
