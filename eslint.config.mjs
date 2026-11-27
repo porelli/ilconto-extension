@@ -30,7 +30,8 @@ export default [
     // A bundled adapter runs in its scope (runner/scope.js): JavaScript's own
     // globals and the few Il Conto's compartment gives (ADR-1002 decision 4),
     // nothing of a page. Its page functions reach the page through globalThis.
-    files: ['adapters/*/adapter.js'],
+    // A module beside it (statements.js) is copied into it.
+    files: ['adapters/*/adapter.js', 'adapters/*/statements.js'],
     ...js.configs.recommended,
     languageOptions: {
       ecmaVersion: 2023,

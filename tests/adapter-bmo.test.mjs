@@ -9,6 +9,8 @@ import { bmoKey, bmoPage } from './helpers/pages.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, webcrypto } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const pkg = adapterPackage('bmo');
 const ORIGIN = 'https://www1.bmo.com';
@@ -23,6 +25,24 @@ const ok = (name, body) => ({ status: 200, body: { [name]: { HdrRs: { callStatus
 const details = (body) => body && body.GetBankAccountDetailsRq && body.GetBankAccountDetailsRq.BodyRq;
 const CLOSED = { account_id: '0451 9903-604', reason: 'BMO: Account history is not available; its statements were saved as files' };
 const run = async (options = {}) => runPackage(pkg, { pageGlobals: await bmoPage(options.page), ...options });
+const NO_READER = "this runtime has no PDF reader (ctx.pdf): BMO's statements are saved as files only, unread";
+/** A synthetic statement's lines (tests/fixtures/bmo), as ctx.pdf.read answers them. */
+const statement = (date) => JSON.parse(fs.readFileSync(path.join(pkg.dir, '..', '..', 'tests', 'fixtures', 'bmo', `statement-${date}.lines.json`), 'utf8'));
+/**
+ * A fake ctx.pdf.read answering `answers` by the run's file ids (a function
+ * answers by throwing), refusing any other file; `reads` the calls.
+ */
+function reader(answers) {
+  const reads = [];
+  const pdf = async (file, options) => {
+    reads.push([file, options]);
+    if (!Object.prototype.hasOwnProperty.call(answers, file)) throw new Error('not a file this run saved');
+    const answer = answers[file];
+    return typeof answer === 'function' ? answer() : structuredClone(answer);
+  };
+  return { pdf, reads };
+}
+const fromStatements = (report) => (report.outputs.transactions || []).filter((t) => t.source === 'bmo_estatement');
 
 test('each request carries a DPoP proof the app\'s key signed, for its method, path and token', async () => {
   const key = await bmoKey();
@@ -157,6 +177,7 @@ test('today\'s window that fails is reported, with a last import too, and its st
     CLOSED,
   ]);
   assert.equal(report.outputs.transactions, undefined, 'no rows from either account');
+  assert.deepEqual(report.logs.filter((l) => l === NO_READER).length, 1, 'said once, for both accounts');
   // No transaction to stop at: every statement since the last import.
   assert.deepEqual(report.outputs.statements.filter((s) => s.account_id === '0451 7720-118').map((s) => s.period_end), ['2026-01-15', '2026-02-15']);
   const none = await run({ site: answering(pkg, (m, url, body) => {
@@ -231,5 +252,77 @@ test('an account BMO gives no plan or currency for', async () => {
     ? ok('GetBankAccountDetailsRs', { bankAccountDetails: { accountNumber: '7720-118' } }) : undefined));
   const report = await run({ site });
   assert.deepEqual([report.outputs.accounts[0].name, report.outputs.accounts[0].currency], ['Bank Account (7720-118)', 'CAD']);
-  assert.deepEqual(report.logs, ["account 2's details didn't load: its number names it"]);
+  assert.deepEqual(report.logs, ["account 2's details didn't load: its number names it", NO_READER]);
+});
+
+test('with a PDF reader: the statements\' rows and balances since the last import, each statement checked', async () => {
+  const { pdf, reads } = reader({ 'file-1': statement('2026-01-15'), 'file-2': statement('2026-02-15') });
+  const report = await run({ pdf });
+  assert.deepEqual(reads, [['file-1', { layout: 'lines' }], ['file-2', { layout: 'lines' }]]);
+  assert.equal(report.result.outcome, 'partial');
+  assert.deepEqual(report.result.accounts, [{ account_id: '0451 9903-604', reason: 'BMO: Account history is not available; its statements were saved as files and read' }]);
+  assert.deepEqual(report.logs, ["account 2's details didn't load: its number names it"], 'no word of a missing reader');
+  // The closed account's history is its statements': none before the last import.
+  assert.deepEqual(fromStatements(report), [
+    ['bmo_stmt_2026-01-05_-200.00_Transfer to Chequing', '2026-01-05', '-200.00', 'WITHDRAWAL', 'Transfer to Chequing'],
+    ['bmo_stmt_2026-01-08_-12.10_POS Purchase OSPREY ', '2026-01-08', '-12.10', 'WITHDRAWAL', 'POS Purchase OSPREY BAKERY'],
+    ['bmo_stmt_2026-01-22_-12.10_POS Purchase OSPREY ', '2026-01-22', '-12.10', 'WITHDRAWAL', 'POS Purchase OSPREY BAKERY'],
+    ['bmo_stmt_2026-01-22_-12.10_POS Purchase OSPREY _2', '2026-01-22', '-12.10', 'WITHDRAWAL', 'POS Purchase OSPREY BAKERY'],
+    ['bmo_stmt_2026-02-02_300.00_Deposit from Chequin', '2026-02-02', '300.00', 'DEPOSIT', 'Deposit from Chequing'],
+    ['bmo_stmt_2026-02-10_-64.00_Pre-Authorized Payme', '2026-02-10', '-64.00', 'WITHDRAWAL', 'Pre-Authorized Payment HARBOURLIGHT HYDRO BPY/FAC'],
+  ].map(([canonical_id, date, amount, activity_type, description]) => ({
+    canonical_id, date, account_id: '0451 9903-604', activity_type, amount, currency: 'CAD', status: 'posted', description, institution_name: 'BMO', source: 'bmo_estatement',
+  })));
+  // One balance a day: a statement's closing one is the next one's opening.
+  assert.deepEqual(report.outputs.balances, [
+    { institution_name: 'BMO', account_id: '0451 9903-604', source: 'bmo_estatement', date: '2026-01-15', amount: '788.74', currency: 'CAD' },
+    { institution_name: 'BMO', account_id: '0451 9903-604', source: 'bmo_estatement', date: '2026-02-15', amount: '1000.54', currency: 'CAD' },
+  ]);
+  assert.equal(report.outputs.statements.length, 2, 'still saved as files');
+  assert.deepEqual(report.result.refusals, []);
+});
+
+test('with a PDF reader: where the API and a statement both cover a period, the API\'s rows win', async () => {
+  const site = answering(pkg, (m, url, body) => {
+    if (url.includes('dummyParams=st-2025-12')) return { status: 200, type: 'application/pdf', body: '%PDF-1.4 synthetic' };
+    const d = details(body);
+    if (url !== DETAILS || d.accountIndex !== '0' || d.filterFromDate === '2026-11-19') return undefined;
+    const txns = d.filterFromDate === '2025-11-24' ? [{ txnDate: '2026-01-20', code: 'PR', txnAmount: '-1.00', descr: 'Synthetic' }] : [];
+    return ok('GetBankAccountDetailsRs', { bankAccountDetails: {}, bankAccountTransactions: txns });
+  });
+  const { pdf } = reader({ 'file-1': statement('2025-12-15'), 'file-2': statement('2026-01-15'), 'file-3': statement('2026-02-15') });
+  const report = await run({ site, pdf, setup: { since: undefined } });
+  assert.deepEqual(report.result.accounts, [{ account_id: '0451 9903-604', reason: 'BMO: Account history is not available' }]);
+  const api = report.outputs.transactions.filter((t) => t.source === 'bmo_banking').map((t) => t.date);
+  assert.deepEqual(api, ['2026-01-20']);
+  // Every statement row before 2026-01-20, none from then on (the February statement's two).
+  assert.deepEqual(fromStatements(report).map((t) => [t.date, t.amount]), [
+    ['2025-11-20', '316.45'], ['2025-12-18', '650.00'], ['2025-12-24', '-48.20'], ['2025-12-29', '-92.35'], ['2026-01-02', '-4.00'],
+  ]);
+  assert.deepEqual(report.outputs.balances.map((b) => [b.account_id, b.date, b.amount]), [
+    ['0451 7720-118', '2025-11-15', '2000.00'], ['0451 7720-118', '2025-12-15', '2316.45'], ['0451 7720-118', '2026-01-15', '2821.90'], ['0451 7720-118', '2026-02-15', '2896.90'],
+  ]);
+});
+
+test('with a PDF reader: a statement that doesn\'t add up or doesn\'t read fails its account, never the run, and the others are used', async () => {
+  const wrong = statement('2026-02-15');
+  wrong.pages[1].lines[3] = 'Jan 22 POS Purchase OSPREY BAKERY 12.10 776.00';
+  const { pdf } = reader({ 'file-1': () => { throw new Error('it is a scanned PDF, with no text to read'); }, 'file-2': wrong });
+  let report = await run({ pdf });
+  assert.equal(report.result.outcome, 'partial');
+  assert.deepEqual(report.result.accounts, [{
+    account_id: '0451 9903-604',
+    reason: 'BMO: Account history is not available; its statements were saved as files and read; '
+      + "its statement of 2026-01-15 didn't read (it is a scanned PDF, with no text to read); "
+      + "its statement of 2026-02-15 wasn't used: its line of 2026-01-22 is 12.10 but its balance moved 12.74 (a difference of 0.64)",
+  }]);
+  assert.deepEqual([fromStatements(report), report.outputs.balances], [[], undefined]);
+  assert.deepEqual(report.result.refusals, []);
+  // A file the run didn't save; one statement read, one refused.
+  report = await run({ pdf: reader({ 'file-2': statement('2026-02-15') }).pdf });
+  assert.deepEqual(report.result.accounts.map((a) => a.reason), [
+    "BMO: Account history is not available; its statements were saved as files and read; its statement of 2026-01-15 didn't read (not a file this run saved)",
+  ]);
+  assert.equal(fromStatements(report).length, 4);
+  assert.deepEqual(report.outputs.balances.map((b) => b.date), ['2026-01-15', '2026-02-15']);
 });

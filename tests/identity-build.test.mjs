@@ -216,7 +216,7 @@ test("Il Conto's pinned files are as PIN.json pins them", async () => {
 test('the coverage gate holds every runner script, its scripts and the bundled adapters, each loaded by a test', () => {
   // A file no test loads isn't in the coverage report at all: each is named by one.
   const gate = JSON.parse(read('package.json')).scripts.coverage;
-  assert.match(gate, /--test-coverage-include="runner\/\*\.js" --test-coverage-include="scripts\/\*\.mjs" --test-coverage-include="adapters\/\*\/adapter\.js" --test-coverage-lines=100/);
+  assert.match(gate, /--test-coverage-include="runner\/\*\.js" --test-coverage-include="scripts\/\*\.mjs" --test-coverage-include="adapters\/\*\/adapter\.js" --test-coverage-include="adapters\/\*\/statements\.js" --test-coverage-lines=100/);
   const tests = treeFiles().filter((f) => /^tests\/[^/]+\.test\.mjs$/.test(f)).map((f) => read(f)).join('\n');
   for (const f of treeFiles().filter((f) => /^runner\/[^/]+\.js$/.test(f) || /^scripts\/[^/]+\.mjs$/.test(f))) {
     const named = f.startsWith('runner/') ? `'${f}'` : `../${f}'`;

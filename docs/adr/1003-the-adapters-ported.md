@@ -82,7 +82,7 @@ engine's Example Bank pages, moved to `crates/plugin-sdk/examples/example-site/e
 | TD EasyWeb's bank-account history (X-3a) | **Ported**: `POST /ms/uainq/v1/accounts/{account}/transactions`, the app's 60-day windows back to the last import or TD's online horizon; the window the horizon falls in (TD answers 400) is read from the earliest day TD still accepts, found by halving the window as the content script did (about six more asks), so no online day before the statements is lost. An account whose online history stops before the last import is complete when its eStatements were saved, failed (with what to do) when EasyWeb didn't open them. |
 | TD's eStatements in JSON (X-3a) | **Ported**: saved from their bytes (`download_bytes`, PDF, 16 MiB), a `statements` output each with its period (read from the document's name), those since the last import; the eDelivery API's year-by-year order kept. |
 | CTFS (X-3a) | **Ported, in the extension only** (`ilconto.ctfs`, X-3a's stream): the profile's cards (last four digits as ids), each card's posted, pending and statemented transactions back to the last import, its statements saved from bytes, the app's `csrftoken` captured from its own requests. **Unverified on the live site**: the content script read `csrftoken` from a cookie, which an adapter can't, and the synthetic pages send it as a request header; the live check confirms the CTFS app sends that header (as it confirms CommBank's server action id and Canada Life's `validateRoute`). Without it the run waits the capture's timeout and sends the literal `undefined` (the content script's fallback with no cookie), says so in its log and adds it to the reason of whatever then fails. Its profile call, `POST /bank/v1/profile/retrieveProfile`, is still refused by Il Conto's read-only rules for its word `profile` (ADR-1009 leaves it open): the X-3a suite lists it as the one refusal allowed, so the bundled adapter runs here, never in Il Conto's catalogue or browsers, until Il Conto decides (a rule reading `retrieve<Word>` as a read, or a reviewed exception). Its statement dates are its billing dates (the content script probed the 14th of each month): the live check confirms they are the same. |
-| Statement rows from PDFs (X-3a, X-3b's CommBank) | **Still open**: an adapter has no PDF reader; TD's, CTFS's and BMO's statements go to Il Conto as files. CommBank's statement PDFs are server actions answering base64 inside RSC text, which `ctx.saveFile` could now save, but its pre-2021 statements aren't ported here (no synthetic flow of them was modelled). |
+| Statement rows from PDFs (X-3a, X-3b's CommBank) | **BMO's ported** (2026-11-27, the user: "bring back the PDF support we already build for the other banks!! It was already code and not AI that reads the PDFs"): `ilconto.bmo` 1.1.0 declares `pdf` and reads each eStatement it saved with `ctx.pdf.read(file, {layout: 'lines'})`, its rows and balances checked as the BMO part below says. **Still open**: TD's and CTFS's statements go to Il Conto as files. CommBank's statement PDFs are server actions answering base64 inside RSC text, which `ctx.saveFile` could now save, but its pre-2021 statements aren't ported here (no synthetic flow of them was modelled). |
 | An RPC endpoint opens every action (X-3b, Known limits) | **Narrowed**: Canada Life's Aura write names its three Apex methods (`apex://MclawGrsaActivityPlansController/ACTION$...`) and the app's own route check, `serviceComponent://ui.comm.runtime.components.aura.components.siteforce.qb.QuarterbackController/ACTION$validateRoute`, which the app sends every few seconds while a run waits (its descriptor as the app's request names it; unverified on the live site: in Firefox any other action the app sends during a run is blocked and fails the run, so the live check lists what it sends). CommBank's server action write names its export's id: the id in the bundled manifest is **the synthetic pages' id**, so the user's live check puts NetBank's current one in (an adapter update), and every NetBank release that changes it needs one again (the adapter ends `site_changed` saying so, never sending another id). Chrome holds both to their URL only (above). |
 | Morgan Stanley's three tokens (X-3c) | **Ported** (`ilconto.morgan-stanley`): `authorization`, `employeeid` and `rsafootprint` captured apart under `/graphql`, `/sw-ptpapi/` and `/rest/participant/`, each API called with its own. The activity names no account: it is the first account's, and any other is reported failed, never given the same rows twice. The account's cash isn't read (nor was it before): its balance is 0.00 with its shares as the position. |
 | Fidelity's writes per person (X-3c) | **Ported** (`ilconto.fidelity`): `.../relationships/clients/{client}/grant-summary` and `/plans`. The client id is read from the page as the content script read it, by page code (`page_script`, flagged "needs trust"); its id is the account number's last four characters and an unkeyed 32-bit checksum of it (FNV-1a), never the number itself, but **not a secret**: the checksum picks the number out of those of its shape (for one like `Z98765432`, about 2.6×10^5 once the last four are known), so whoever has the id has the number in effect, as with ING's and AustralianSuper's (decision 4). A keyed id needs a secret kept per person, and an adapter has nowhere to keep one (`ctx.storage` is the site's). The id differs from the content script's `account_id` (the full number), so the account is mapped once more in Il Conto. History is read from the first grant's year (2015 at the earliest), not always from 2015. |
@@ -219,7 +219,7 @@ first.
 | `ilconto.tangerine` | `www.tangerine.ca`, `secure.tangerine.ca` | accounts, transactions | none | none |
 | `ilconto.td-webbroker` | `webbroker.td.com` | accounts, transactions | none | the activity search |
 | `ilconto.td-easyweb` | `easyweb.td.com` | accounts, transactions (cards), balances | none | none |
-| `ilconto.bmo` | `www1.bmo.com` | accounts, transactions, statements | `page_script`, `capture_header` (`authorization`, `x-bmo-mfa-device-token`), `download` | entitlements, account details, the two eStatement access calls |
+| `ilconto.bmo` | `www1.bmo.com` | accounts, transactions, balances, statements | `page_script`, `capture_header` (`authorization`, `x-bmo-mfa-device-token`), `download`, `pdf` (since 1.1.0) | entitlements, account details, the two eStatement access calls |
 
 - **Tangerine**: the web app's JSON API, paged (200 rows), from `since` (never before
   2018) to today; an account that fails is reported and the others still come.
@@ -243,6 +243,27 @@ first.
   rows. With a last import its statements since then are still saved, and said so.
   Statements download one at a time; when one fails, those saved before it are still
   output, and the account's reason names the one that failed and how many were saved.
+  Since 1.1.0 (2026-11-27) the statements are also read, by code as the content script
+  read them (no AI): `ctx.pdf.read` (the `pdf` capability) gives their text lines and
+  `adapters/bmo/statements.js` (copied into `adapter.js`, an adapter being one file; a
+  test keeps the copy) reads each account section's opening balance, lines (wrapped
+  descriptions joined, the sign from the running balance, the year from the statement's
+  date) and closing totals. Each statement is checked: every line's amount is its
+  balance's change, the lines' deducted and added sums are the closing totals, and the
+  opening balance and lines come to the closing balance where the totals print one. One
+  that doesn't add up, or doesn't read (a scanned PDF, a file the reader refuses), gives
+  none of its rows or balances and fails its account with why and by how much; the run
+  goes on, and its other statements are used. **Where the API and a statement both cover
+  a period, the API's rows win**: a statement gives only rows dated before the first
+  transaction the API gave for the account (all of them when it gave none), as the
+  windows already stop there, and since the last import. Its rows' ids are the content
+  script's (`bmo_stmt_<date>_<amount>_<20 characters of the description>`, `_2`, `_3`
+  for repeats), never the API's (`bmo_<date>_...`); its balances (`bmo_estatement`) are
+  each section's opening one, as of the day before its line, and its closing one, one a
+  day. A runtime without `ctx.pdf` saves the statements as files only, as before, and
+  says so in its log. The statements' figures are synthetic, modelled on the layout the
+  content script parsed: the closing totals' order (deducted, added, then the balance)
+  is the PDF's columns, unseen on a real statement until the user's live check.
 
 ### What X-3a couldn't port, and what would unblock it
 
@@ -268,7 +289,7 @@ stream doesn't change them. Each is the user's or Il Conto's to decide.
   answer. It would need `ctx` to save a file from bytes the adapter was answered. BMO's
   come as files and are ported as files.
 - **Statement rows**: the content scripts turn BMO's, TD's and CTFS's PDFs into rows with
-  pdf.js; an adapter has no PDF reader, so BMO's statements go to Il Conto as files.
+  pdf.js; an adapter has no PDF reader, so BMO's statements go to Il Conto as files. (Closed for BMO by `ctx.pdf`, 2026-11-27, above.)
 
 ### Consequences
 

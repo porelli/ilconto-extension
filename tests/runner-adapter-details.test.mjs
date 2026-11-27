@@ -20,6 +20,8 @@ const hex = (text) => crypto.createHash('sha256').update(text).digest('hex');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 
 /** BMO, as the background answers for a bundled adapter: its manifest, its adapter.js, its adapter.json. */
+/** How many lines BMO's adapter.js has (each ends in a newline). */
+const BMO_LINES = read('adapters/bmo/adapter.js').split('\n').length - 1;
 const BUNDLED = {
   id: 'ilconto.bmo',
   origin: 'bundled',
@@ -91,11 +93,11 @@ const RECIPE = {
 
 test('a bundled adapter: who, its domains, its writes, what it may do and produce, its code', () => {
   const m = details.model(BUNDLED, activity);
-  assert.equal(m.title, 'BMO 1.0.0');
+  assert.equal(m.title, 'BMO 1.1.0');
   assert.deepEqual(m.who, [
     ['Name', 'BMO'],
     ['Id', 'ilconto.bmo'],
-    ['Version', '1.0.0'],
+    ['Version', '1.1.0'],
     ['Maintainer', 'Il Conto contributors'],
     ['Licence', 'AGPL-3.0-or-later'],
     ['Countries', 'CA'],
@@ -108,10 +110,10 @@ test('a bundled adapter: who, its domains, its writes, what it may do and produc
   assert.equal(m.writes.lines[0], 'POST https://www1.bmo.com/api/cdb/customer-access-entitlement/accounts/entitlements');
   assert.equal(m.writes.blocked, 'Everything else that writes is blocked: any other method or address, a method override and a GraphQL mutation. A blocked write ends the run.');
   assert.deepEqual(m.capabilities.map((c) => [c.id, c.trust]), [['page_script', true], ['capture_header', true], ['download', false]]);
-  assert.deepEqual(m.outputs, ['Accounts: their names, kinds and balances, as the site shows them', 'Transactions', 'Statements, as the files the site offers']);
+  assert.deepEqual(m.outputs, ['Accounts: their names, kinds and balances, as the site shows them', 'Transactions', 'Balances', 'Statements, as the files the site offers']);
   assert.equal(m.code.heading, 'Its code: adapter.js');
   assert.equal(m.code.lines.join(''), BUNDLED.code.text, 'the lines are the installed adapter.js');
-  assert.equal(m.code.lines.length, 359);
+  assert.equal(m.code.lines.length, BMO_LINES);
 });
 
 test('the capability sentences say what each lets the adapter do and why it matters, flagging those that need trust', () => {
@@ -326,7 +328,7 @@ test('the page shows the adapter as installed: each section, the code read-only 
   const shown = await page.load();
   assert.deepEqual(api.sent, [{ action: 'adapter-details', id: 'ilconto.bmo' }]);
   assert.equal(doc.title, 'Il Conto extension: BMO');
-  assert.equal(text(byId('be-title')), 'BMO 1.0.0');
+  assert.equal(text(byId('be-title')), 'BMO 1.1.0');
   assert.equal(byId('be-state').hidden, true);
   assert.equal(byId('be-back').hidden, true);
   assert.equal(byId('be-details').hidden, false);
@@ -347,11 +349,11 @@ test('the page shows the adapter as installed: each section, the code read-only 
   assert.equal(caps.length, 3);
   assert.deepEqual(caps[0].children.map(text).slice(0, 2), ['Runs code in the page', 'Needs trust']);
   assert.equal(caps[2].children.length, 2, 'download needs no trust');
-  assert.equal(byId('be-outputs').children.length, 3);
+  assert.equal(byId('be-outputs').children.length, 4);
   assert.equal(text(byId('be-code-title')), 'Its code: adapter.js');
-  assert.equal(text(byId('be-code-note')), 'Read-only, as installed: shown here as text, never run here. 359 lines.');
+  assert.equal(text(byId('be-code-note')), `Read-only, as installed: shown here as text, never run here. ${BMO_LINES} lines.`);
   assert.equal(byId('be-code-copy').getAttribute('aria-label'), 'Copy adapter.js');
-  assert.equal(byId('be-code-text').children.length, 359);
+  assert.equal(byId('be-code-text').children.length, BMO_LINES);
   assert.equal(text(byId('be-code-text')), BUNDLED.code.text, 'the code shown is the installed adapter.js');
   // Its last run, and its notice.
   assert.match(text(byId('be-activity-host')), /Domains during the last run.*Contacted \(1\).*Blocked \(1\)/);

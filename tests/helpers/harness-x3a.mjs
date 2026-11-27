@@ -174,17 +174,21 @@ export function fakeBrowser(site, manifest, setup, { pageGlobals = {}, without =
 /**
  * Runs `pkg`'s adapter (or `source`) on its pages; answers the report:
  * {result, outputs, files, progress, logs, requests}. `site` replaces the
- * package's (a changed page), `setup` merges into its harness.json.
+ * package's (a changed page), `setup` merges into its harness.json. `pdf`,
+ * a function of a saved file and the read's options, is the run's
+ * `ctx.pdf.read` (a fake PDF reader answering the tests' own text, as the
+ * runtime's would); without it the run's ctx is the runtime's own.
  */
-export async function runPackage(pkg, { site = pkg.site, setup = {}, pageGlobals, without, source = pkg.source } = {}) {
+export async function runPackage(pkg, { site = pkg.site, setup = {}, pageGlobals, without, source = pkg.source, pdf } = {}) {
   const merged = { ...pkg.setup, ...setup, page: { ...pkg.setup.page, ...(setup.page || {}) } };
   const manifest = runtime.readManifest(pkg.manifest);
   const Clock = merged.now === undefined ? Date : scopes.fixedDate(Date, Date.parse(merged.now));
-  const run = runtime.loadAdapter((defineAdapter) => {
+  const loaded = runtime.loadAdapter((defineAdapter) => {
     // Named for the coverage report: the lines are adapter.js's own.
     const fn = vm.compileFunction(source, ['defineAdapter', 'Date', ...SHADOWED], { filename: pkg.file });
     fn(defineAdapter, Clock);
   });
+  const run = pdf === undefined ? loaded : (ctx) => loaded({ ...ctx, pdf: { read: async (file, options) => pdf(file, options) } });
   const browser = fakeBrowser(site, manifest, merged, { pageGlobals, without, file: source === pkg.source ? pkg.file : undefined, adapterSource: source });
   const options = merged.since === undefined ? {} : { since: merged.since };
   const result = await runtime.runAdapter(manifest, run, browser.host, options);
