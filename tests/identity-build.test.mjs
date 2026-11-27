@@ -238,9 +238,9 @@ test('every bundled adapter is one stream\'s, run by its harness, in the one lay
   for (const name of STREAMS.x4) assert.match(read(`tests/adapter-${name}.test.mjs`), new RegExp(`adapter\\('${name}'\\)`));
   assert.match(read('tests/browser/stores.e2e.mjs'), /STREAMS\.x4/);
   // One layout: the manifest and code the build takes, and the tests' setup,
-  // expectation and synthetic pages beside them (ADR-1003); CTFS's statement
-  // parser beside its adapter.js, which holds a copy of it.
-  const modules = { ctfs: ['statements.js'] };
+  // expectation and synthetic pages beside them (ADR-1003); BMO's and CTFS's
+  // statement parsers beside their adapter.js, which holds a copy of each.
+  const modules = { bmo: ['statements.js'], ctfs: ['statements.js'] };
   for (const name of ALL) {
     const own = [...new Set(treeFiles().filter((f) => f.startsWith(`adapters/${name}/`)).map((f) => f.split('/')[2]))].sort();
     assert.deepEqual(own, ['adapter.js', 'adapter.json', 'expected.json', 'harness.json', 'pages', ...(modules[name] || [])].sort(), `adapters/${name}`);

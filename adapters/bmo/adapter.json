@@ -2,17 +2,18 @@
   "manifest_version": 1,
   "id": "ilconto.bmo",
   "name": "BMO",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [{ "name": "BMO", "domain": "bmo.com" }],
   "countries": ["CA"],
   "hosts": ["www1.bmo.com"],
-  "outputs": ["accounts", "transactions", "statements"],
+  "outputs": ["accounts", "transactions", "balances", "statements"],
   "capabilities": {
     "page_script": true,
     "capture_header": { "headers": ["authorization", "x-bmo-mfa-device-token"], "hosts": ["www1.bmo.com"] },
-    "download": true
+    "download": true,
+    "pdf": true
   },
   "writes": [
     { "method": "POST", "url": "https://www1.bmo.com/api/cdb/customer-access-entitlement/accounts/entitlements" },

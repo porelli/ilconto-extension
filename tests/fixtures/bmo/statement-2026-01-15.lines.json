@@ -1,0 +1,38 @@
+{
+  "about": "A synthetic BMO eStatement as ctx.pdf.read(file, {layout: 'lines'}) answers it, modelled on the layout content/bmo.js parsed: no real statement. Two accounts; the chequing totals print no closing balance.",
+  "pages": [
+    {
+      "page": 1,
+      "lines": [
+        "BMO Bank of Montreal",
+        "Everyday Banking statement",
+        "For the period ending January 15, 2026",
+        "Marlo Fenwick",
+        "Primary Chequing Account # 0451 7720-118",
+        "Date Description Amounts deducted from your account ($) Amounts added to your account ($) Balance ($)",
+        "Dec 16 Opening balance 2,316.45",
+        "Dec 18 INTERAC e-Transfer Received 650.00 2,966.45",
+        "Dec 24 POS Purchase OSPREY BAKERY 48.20 2,918.25",
+        "Dec 29 Pre-Authorized Payment HARBOURLIGHT",
+        "HYDRO BPY/FAC",
+        "92.35 2,825.90",
+        "Jan 2 Monthly Plan Fee 4.00 2,821.90",
+        "Jan 15 Closing totals 144.55 650.00",
+        "Page 1 of 2"
+      ]
+    },
+    {
+      "page": 2,
+      "lines": [
+        "Savings Builder Account # 0451 9903-604",
+        "Date Description Amounts deducted from your account ($) Amounts added to your account ($) Balance ($)",
+        "Dec 16 Opening balance 1,000.00",
+        "Dec 31 Interest 0.84 1,000.84",
+        "Jan 5 Transfer to Chequing 200.00 800.84",
+        "Jan 8 POS Purchase OSPREY BAKERY 12.10 788.74",
+        "Jan 15 Closing totals 212.10 0.84 788.74",
+        "Page 2 of 2"
+      ]
+    }
+  ]
+}
