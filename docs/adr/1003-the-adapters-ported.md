@@ -82,8 +82,8 @@ engine's Example Bank pages, moved to `crates/plugin-sdk/examples/example-site/e
 | TD EasyWeb's bank-account history (X-3a) | **Ported**: `POST /ms/uainq/v1/accounts/{account}/transactions`, the app's 60-day windows back to the last import or TD's online horizon; the window the horizon falls in (TD answers 400) is read from the earliest day TD still accepts, found by halving the window as the content script did (about six more asks), so no online day before the statements is lost. An account whose online history stops before the last import is complete when its eStatements were saved, failed (with what to do) when EasyWeb didn't open them. |
 | TD's eStatements in JSON (X-3a) | **Ported**: saved from their bytes (`download_bytes`, PDF, 16 MiB), a `statements` output each with its period (read from the document's name), those since the last import; the eDelivery API's year-by-year order kept. |
 | CTFS (X-3a) | **Ported, in the extension only** (`ilconto.ctfs`, X-3a's stream): the profile's cards (last four digits as ids), each card's posted, pending and statemented transactions back to the last import, its statements saved from bytes, the app's `csrftoken` captured from its own requests. **Unverified on the live site**: the content script read `csrftoken` from a cookie, which an adapter can't, and the synthetic pages send it as a request header; the live check confirms the CTFS app sends that header (as it confirms CommBank's server action id and Canada Life's `validateRoute`). Without it the run waits the capture's timeout and sends the literal `undefined` (the content script's fallback with no cookie), says so in its log and adds it to the reason of whatever then fails. Its profile call, `POST /bank/v1/profile/retrieveProfile`, is still refused by Il Conto's read-only rules for its word `profile` (ADR-1009 leaves it open): the X-3a suite lists it as the one refusal allowed, so the bundled adapter runs here, never in Il Conto's catalogue or browsers, until Il Conto decides (a rule reading `retrieve<Word>` as a read, or a reviewed exception). Its statement dates are its billing dates (the content script probed the 14th of each month): the live check confirms they are the same. |
-| Statement rows from PDFs (X-3a, X-3b's CommBank) | **Still open**: an adapter has no PDF reader; TD's, CTFS's and BMO's statements go to Il Conto as files. CommBank's statement PDFs are server actions answering base64 inside RSC text, which `ctx.saveFile` could now save, but its pre-2021 statements aren't ported here (no synthetic flow of them was modelled). |
-| An RPC endpoint opens every action (X-3b, Known limits) | **Narrowed**: Canada Life's Aura write names its three Apex methods (`apex://MclawGrsaActivityPlansController/ACTION$...`) and the app's own route check, `serviceComponent://ui.comm.runtime.components.aura.components.siteforce.qb.QuarterbackController/ACTION$validateRoute`, which the app sends every few seconds while a run waits (its descriptor as the app's request names it; unverified on the live site: in Firefox any other action the app sends during a run is blocked and fails the run, so the live check lists what it sends). CommBank's server action write names its export's id: the id in the bundled manifest is **the synthetic pages' id**, so the user's live check puts NetBank's current one in (an adapter update), and every NetBank release that changes it needs one again (the adapter ends `site_changed` saying so, never sending another id). Chrome holds both to their URL only (above). |
+| Statement rows from PDFs (X-3a, X-3b's CommBank) | **Still open**: an adapter has no PDF reader; TD's, CTFS's and BMO's statements go to Il Conto as files. CommBank's: **ported** (2026-11-27, `ilconto.commbank` 1.2.0, "CommBank's statement PDFs" under X-3b's Known limits). |
+| An RPC endpoint opens every action (X-3b, Known limits) | **Narrowed**: Canada Life's Aura write names its three Apex methods (`apex://MclawGrsaActivityPlansController/ACTION$...`) and the app's own route check, `serviceComponent://ui.comm.runtime.components.aura.components.siteforce.qb.QuarterbackController/ACTION$validateRoute`, which the app sends every few seconds while a run waits (its descriptor as the app's request names it; unverified on the live site: in Firefox any other action the app sends during a run is blocked and fails the run, so the live check lists what it sends). CommBank's server action write names its export's id and, since 1.2.0, its statements' (`downloadStatementPDFBase64`): the ids in the bundled manifest are **the synthetic pages' ids**, so the user's live check puts NetBank's current ones in (an adapter update), and every NetBank release that changes them needs one again (the adapter ends `site_changed` saying so for the export, fails the accounts with statements to read for the statements', never sending another id). Chrome holds both to their URL only (above). |
 | Morgan Stanley's three tokens (X-3c) | **Ported** (`ilconto.morgan-stanley`): `authorization`, `employeeid` and `rsafootprint` captured apart under `/graphql`, `/sw-ptpapi/` and `/rest/participant/`, each API called with its own. The activity names no account: it is the first account's, and any other is reported failed, never given the same rows twice. The account's cash isn't read (nor was it before): its balance is 0.00 with its shares as the position. |
 | Fidelity's writes per person (X-3c) | **Ported** (`ilconto.fidelity`): `.../relationships/clients/{client}/grant-summary` and `/plans`. The client id is read from the page as the content script read it, by page code (`page_script`, flagged "needs trust"); its id is the account number's last four characters and an unkeyed 32-bit checksum of it (FNV-1a), never the number itself, but **not a secret**: the checksum picks the number out of those of its shape (for one like `Z98765432`, about 2.6×10^5 once the last four are known), so whoever has the id has the number in effect, as with ING's and AustralianSuper's (decision 4). A keyed id needs a secret kept per person, and an adapter has nowhere to keep one (`ctx.storage` is the site's). The id differs from the content script's `account_id` (the full number), so the account is mapped once more in Il Conto. History is read from the first grant's year (2015 at the earliest), not always from 2015. |
 | The tax refund (X-3c) | **Ported**: the pinned schema has `tax_refund`; an adjustment with no dividend to match is a `tax_refund` line (activity `cash_tax_refund`), a negative one a cash withdrawal. |
@@ -452,10 +452,37 @@ blocking anything outside its manifest.
   adapter doesn't ask for. If the app sends the header on none of its requests while the
   run waits, the adapter sends it empty, as the page script did without either; the review
   of the real site confirms the app's reads carry it.
-- **CommBank's history before June 2021** came from statement PDFs, parsed with pdf.js in the
-  background; an adapter has no PDF reader and `ctx.download` takes GET URLs, not the
-  server action that answers the PDF. The adapter reads the CSV export (back to June 2021);
-  the panel's CommBank export keeps the statements until the runtime can read them.
+- (Ported 2026-11-27.) **CommBank's statement PDFs**, its history before June 2021 (from
+  July 2019), are read by the adapter as code, the content script's parser ported, now that
+  the runtime has a PDF reader (`ctx.pdf.read(file, {layout})`, the `pdf` capability, shown
+  at approval as reading the PDF statements the run saved; no OCR, no model). The adapter
+  lists each account's statements (the statements page's RSC, by financial year, GETs),
+  downloads each with NetBank's second server action, `downloadStatementPDFBase64` (its id
+  read from the scripts and declared in `server_actions` like the export's; a release that
+  changes it fails only the accounts with statements to read, never the run), saves it
+  (`ctx.saveFile`, `download_bytes`, PDF, 32 MiB) and reads it in the `cells` layout: the
+  table's columns from each page's header, a debit or credit told by where its amount
+  ends, wrapped descriptions joined, a row carried over a page break, the margin's print
+  code dropped, the year of each "DD Mon" the one in the statement's period, DR balances
+  negative, `Nil` zero, an amount missing taken from the balance change (logged).
+  - **The rule where the CSV and the statements both cover a day: the CSV's rows win.**
+    Statements fill only before the CSV's first transaction (as BMO's eStatements fill
+    before its API's windows), from `since`, and only when the run reaches before both the
+    CSV's start (2021-06-01) and its first row; a run whose CSV failed a window reads none
+    (they wouldn't join).
+  - **Each statement is checked**: its opening balance and its lines must make its closing
+    balance. One that doesn't (or the reader refuses, a scanned PDF or a limit) fails its
+    account with the difference or the reader's reason and goes to Il Conto as a file
+    (`statements`, `commbank_statement`, with its period) instead of rows; the others are
+    still read. A statement that doesn't open at the one before's closing, or statements
+    that don't end where the CSV starts, fail the account too (their rows stay).
+  - Rows read from statements get ids of their own, `cbs_<account>_<date>_<cents>_<balance>`,
+    distinct by construction from the CSV's `cba_...` (the content script gave statement
+    rows the `cba_` form too, so those it imported aren't matched by id); each statement's
+    opening and closing balances are balances.
+  - Without `ctx.pdf` (an older runtime) the statements are only saved as files and the
+    log says so. Fixtures are synthetic: the reader's cells written by hand on the
+    content script's layout (`tests/fixtures/commbank-statements`), no real statement.
 - **AustralianSuper** reads one page of the ledger, as the client did; more pages fail that
   account, saying so.
 - **ubank's `x-request-context`** is `/` (the client sent the page's path; an adapter doesn't

@@ -107,7 +107,11 @@ function pageXhr(send) {
  * page), `since` (else harness.json's), `answer(method, url, body)` (a
  * response `{status, type, body}` served before the site's, or undefined),
  * `source` (adapter.js replaced), `manifest` (adapter.json replaced),
- * `pageSource` (the page's own script, in place of harness.json's).
+ * `pageSource` (the page's own script, in place of harness.json's),
+ * `pdf(file, init)` (what the runtime's PDF reader, `ctx.pdf.read`, answers
+ * for a file of this run, `file` as the run saved it, bytes included: the
+ * adapter's fixtures stand in for real statements; given to an adapter
+ * whose manifest asks for `pdf`, never to another).
  */
 export async function runAdapter(dir, options = {}) {
   const a = adapterAt(dir);
@@ -227,7 +231,20 @@ export async function runAdapter(dir, options = {}) {
     context.Date = scopes.fixedDate(vm.runInContext('Date', context), now);
     vm.runInContext(source, context, { filename });
   });
-  report.result = JSON.parse(JSON.stringify(await runtime.runAdapter(manifest, run, host, since === undefined ? {} : { since })));
+  // The PDF reader: the agreed API's checks (a file this run saved, a
+  // known layout), then the test's answer, a copy.
+  const pdf = {
+    read: async (file, init = {}) => {
+      const id = typeof file === 'string' ? file : file?.id;
+      const saved = report.files.find((f) => f.id === id);
+      if (saved === undefined) throw Object.assign(new Error('ctx.pdf.read reads only the files this run saved'), { name: 'Refused', code: 'pdf_unreadable' });
+      if (!['lines', 'cells'].includes(init.layout)) throw Object.assign(new Error('ctx.pdf.read takes the layout lines or cells'), { name: 'Refused', code: 'pdf_unreadable' });
+      return JSON.parse(JSON.stringify(await options.pdf(saved, init)));
+    },
+  };
+  const reads = options.pdf !== undefined && manifest.capabilities?.pdf === true;
+  const runWith = reads ? (ctx) => run({ ...ctx, pdf }) : run;
+  report.result = JSON.parse(JSON.stringify(await runtime.runAdapter(manifest, runWith, host, since === undefined ? {} : { since })));
   return report;
 }
 

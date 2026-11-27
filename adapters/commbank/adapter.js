@@ -7,17 +7,41 @@
 // most five years. The action's id changes with every NetBank release: it is
 // read from the statements page's scripts and must be the one the manifest
 // names, else the run ends site_changed and the adapter needs an update
-// with NetBank's new id (approved again). Ported from
-// content/commbank.js (ADR-1003); the statement PDFs it also reads (history
-// before June 2021) stay with it, since an adapter has no PDF reader.
+// with NetBank's new id (approved again). Ported from content/commbank.js
+// (ADR-1003).
+//
+// History before the CSV's (NetBank's export reaches back to June 2021)
+// is in the statement PDFs, from July 2019: listed per financial year on
+// the statements page, each answered base64 by a second server action
+// (`downloadStatementPDFBase64`, its id declared the same way) and saved as
+// a file (`ctx.saveFile`). With the runtime's PDF reader (`ctx.pdf`, the
+// `pdf` capability) each statement is read in its cells layout, as the
+// content script read it with pdf.js, by code (no OCR, no model): its
+// rows become transactions and its opening and closing balances balances.
+// Each statement is checked: its opening balance plus its lines must make
+// its closing balance, else the statement's account fails with the
+// difference and the statement goes to Il Conto as a file instead.
+//
+// Where both cover a period, the CSV's rows win: statements fill only
+// before the CSV's first transaction (as BMO's eStatements fill before its
+// API's windows), from the last import, and only when the run reaches back
+// before the CSV's start. Statement rows have ids of their own
+// (`cbs_...`, the CSV's are `cba_...`), stable across runs. Without
+// `ctx.pdf` (an older runtime) the statements are saved as files only,
+// and the log says so.
 
 const SOURCE = "commbank";
+const STATEMENT_SOURCE = "commbank_statement";
 const BANK = "CommBank";
 const SITE = "https://netbank.web.commbank.com.au";
 const STATEMENTS = `${SITE}/banking/accounts/statements`;
 const ACTION = "downloadTransactionReport";
+const PDF_ACTION = "downloadStatementPDFBase64";
 const CSV_HEADER = "Transaction Date|Description|Amount|Balance";
 const MAX_WINDOWS = 6;
+/** The first day NetBank's CSV export holds: older history is in the statements. */
+const CSV_FROM = "2021-06-01";
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 class SignedOut extends Error {}
 class SiteChanged extends Error {}
@@ -175,6 +199,158 @@ function parseCsv(text) {
   }).reverse();
 }
 
+// ---------- Statement PDFs: pure, from the reader's cells to rows ----------
+//
+// Ported from content/commbank.js's parseStatementCells. The table's
+// columns come from each page's header line (Date, Transaction, Debit,
+// Credit, Balance); amounts are right-aligned, so a debit ends under
+// "Debit" and a credit under "Credit". A row's description may wrap over
+// several lines and carry over a page break; lines between a break and
+// the next page's header (page numbers, account details) are skipped, and
+// so is all after the closing balance (the summary block).
+
+const MONTHS = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
+const ROW_DATE = /^(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b\s*/;
+const AMOUNT = /^\$?[\d,]+\.\d{2}$/;
+const BALANCE = /^\$?([\d,]+\.\d{2})\s*(CR|DR)?$/;
+/**
+ * Left-margin print-control text ("0123.45678.9.1 ZZ... V01.02.03", "*#*"),
+ * which a reader may merge into the row's first cell.
+ */
+const MARGIN_X = 50;
+const stripMargin = (t) => t.replace(/^.*?V\d{2}\.\d{2}\.\d{2}/, "").replace(/^\*#\*/, "").trim();
+const pad2 = (n) => String(n).padStart(2, "0");
+
+/** The year of "DD Mon" that puts it inside the statement's period, or nearest it. */
+function dateInPeriod(day, month, startDate, endDate) {
+  const ms = (ymd) => Date.parse(`${ymd}T00:00:00Z`);
+  const distance = (iso) => (iso < startDate ? ms(startDate) - ms(iso) : iso > endDate ? ms(iso) - ms(endDate) : 0);
+  let best = null;
+  for (let y = Number(startDate.slice(0, 4)) - 1; y <= Number(endDate.slice(0, 4)) + 1; y += 1) {
+    const iso = `${y}-${pad2(MONTHS[month])}-${pad2(day)}`;
+    if (best === null || distance(iso) < distance(best)) best = iso;
+  }
+  return best;
+}
+
+/** "$1,234.56 CR", "$1,234.56" then "CR", "Nil": cents, DR negative; null if none. */
+function parseBalance(texts) {
+  const t = texts.join(" ").trim();
+  if (/^Nil$/i.test(t)) return 0;
+  const m = BALANCE.exec(t);
+  return m ? toCents(m[1]) * (m[2] === "DR" ? -1 : 1) : null;
+}
+
+/** The reader's cells layout (`{pages: [{page, rows: [{y, cells}]}]}`) as lines in order. */
+function statementLines(read) {
+  if (!read || !Array.isArray(read.pages)) throw new Error("the PDF reader answered no pages");
+  return read.pages.flatMap((p) => (Array.isArray(p.rows) ? p.rows : []).map((r) => ({ page: p.page, cells: Array.isArray(r.cells) ? r.cells : [] })));
+}
+
+/**
+ * A statement's lines (statementLines) for its period `{startDate,
+ * endDate}`: `{opening, closing, rows: [{date, description, amount,
+ * balance}], errors, warnings}`, in cents.
+ */
+function parseStatement(lines, period) {
+  const out = { opening: null, closing: null, rows: [], errors: [], warnings: [] };
+  let cols = null;
+  let cur = null;
+  let prev = null;
+  for (const line of lines) {
+    if (cols && line.page !== cols.page) cols.waiting = true;
+    const find = (t) => line.cells.find((c) => c.text === t);
+    const debit = find("Debit");
+    const credit = find("Credit");
+    const transaction = find("Transaction");
+    const balanceHeader = find("Balance");
+    if (debit && credit && transaction && balanceHeader) {
+      cols = {
+        dateMaxX: transaction.x,
+        amountMinX: debit.x - 40,
+        split: (debit.end + credit.end) / 2,
+        balanceMinX: (credit.end + balanceHeader.x) / 2,
+        page: line.page,
+      };
+      continue;
+    }
+    if (!cols || cols.waiting) continue;
+
+    const cells = line.cells
+      .map((c) => ({ ...c, text: c.x < MARGIN_X ? stripMargin(String(c.text)) : String(c.text) }))
+      .filter((c) => c.text);
+    const first = cells[0];
+    const dated = first && first.x < cols.dateMaxX ? ROW_DATE.exec(first.text) : null;
+    if (dated) cur = { date: dateInPeriod(Number(dated[1]), dated[2], period.startDate, period.endDate), words: [] };
+    if (!cur) continue;
+
+    const balanceTexts = [];
+    let amount = null;
+    for (const [k, c] of cells.entries()) {
+      const t = k === 0 && dated ? c.text.replace(ROW_DATE, "") : c.text;
+      if (!t) continue;
+      if (c.x >= cols.balanceMinX) balanceTexts.push(t);
+      else if (c.x >= cols.amountMinX) {
+        // Lone "$" or "(" fillers in the empty column are no amount.
+        if (AMOUNT.test(t)) amount = toCents(t) * (c.end <= cols.split ? -1 : 1);
+      } else cur.words.push(t);
+    }
+    const balance = balanceTexts.length > 0 ? parseBalance(balanceTexts) : null;
+    if (balance === null && amount === null) continue; // a line of the description
+
+    const description = cur.words.join(" ").replace(/\s+/g, " ").trim();
+    if (/OPENING BALANCE/i.test(description)) {
+      out.opening = balance;
+      prev = balance;
+      cur = null;
+      continue;
+    }
+    if (/CLOSING BALANCE/i.test(description)) {
+      out.closing = balance;
+      break;
+    }
+    let row = amount;
+    let after = balance;
+    if (row === null) {
+      if (prev === null) {
+        out.errors.push(`${cur.date}: a row without an amount`);
+        cur = null;
+        continue;
+      }
+      row = after - prev;
+      out.warnings.push(`${cur.date}: amount taken from the balance change`);
+    }
+    if (after === null) after = prev === null ? null : prev + row;
+    if (prev !== null && after !== null && prev + row !== after) {
+      out.errors.push(`${cur.date}: its balance doesn't follow from the row before`);
+    }
+    out.rows.push({ date: cur.date, description, amount: row, balance: after });
+    prev = after;
+    cur = null;
+  }
+  if (!cols) out.errors.push("no transaction table found");
+  else if (out.opening === null) out.errors.push("no opening balance found");
+  else if (out.closing === null) out.errors.push("no closing balance found (the statement is cut short?)");
+  return out;
+}
+
+/**
+ * What is wrong with a parsed statement, or null: opening plus its lines
+ * must make its closing balance (the difference said), and each row's
+ * balance follow from the one before.
+ */
+function statementProblem(parsed) {
+  if (parsed.opening === null || parsed.closing === null) return parsed.errors[0];
+  const made = parsed.rows.reduce((total, r) => total + r.amount, parsed.opening);
+  if (made !== parsed.closing) {
+    const difference = parsed.closing - made;
+    return `its opening balance ${money(parsed.opening)} and its lines make ${money(made)}, its closing balance is ${money(parsed.closing)} (a difference of ${difference > 0 ? "+" : ""}${money(difference)})`;
+  }
+  return parsed.errors.length > 0 ? parsed.errors[0] : null;
+}
+
+// ---------- NetBank ----------
+
 async function getText(ctx, url, headers = {}) {
   let response;
   try {
@@ -190,8 +366,19 @@ async function getText(ctx, url, headers = {}) {
   return response.text();
 }
 
-/** The export action's id, from the statements page's scripts. */
-async function actionId(ctx) {
+/** A page's RSC payload, parsed; the sign-in page ends the run. */
+async function rscPage(ctx, url) {
+  const text = await getText(ctx, url, { rsc: "1" });
+  if (looksLikeHtml(text)) throw new SignedOut("NetBank answered with its sign-in page");
+  return parseRsc(text);
+}
+
+/**
+ * The two actions' ids, from the statements page's scripts: the export's
+ * (without it the run ends site_changed) and the statements' (`pdf`, or
+ * `pdfProblem` saying why not: only the accounts that need statements fail).
+ */
+async function actionIds(ctx) {
   let html;
   try {
     html = await getText(ctx, STATEMENTS);
@@ -203,26 +390,40 @@ async function actionId(ctx) {
   if (scripts.length === 0) throw new SignedOut("the statements page has no scripts: NetBank wants a sign-in");
   // The ids the manifest allows: only those reach NetBank (ADR-1009).
   const declared = ctx.manifest.writes.find((w) => w.url === STATEMENTS).server_actions;
+  const found = {};
   for (const script of scripts) {
     const js = await getText(ctx, SITE + script);
     for (const m of js.matchAll(/createServerReference\)?\(\s*["']([0-9a-f]{40,})["'][^)]{0,200}?["']([A-Za-z0-9_]+)["']\s*\)/g)) {
-      if (m[2] !== ACTION) continue;
-      if (declared.includes(m[1])) return m[1];
-      throw new SiteChanged(`NetBank's release changed its ${ACTION} action: the adapter needs an update with its new id`);
+      if (m[2] !== ACTION && m[2] !== PDF_ACTION) continue;
+      if (!declared.includes(m[1])) {
+        if (m[2] === ACTION) throw new SiteChanged(`NetBank's release changed its ${ACTION} action: the adapter needs an update with its new id`);
+        found[PDF_ACTION] ??= null;
+        continue;
+      }
+      found[m[2]] = m[1];
     }
+    if (found[ACTION] && found[PDF_ACTION]) break;
   }
-  throw new SiteChanged(`NetBank's scripts no longer name ${ACTION}`);
+  if (!found[ACTION]) throw new SiteChanged(`NetBank's scripts no longer name ${ACTION}`);
+  if (found[PDF_ACTION]) return { export: found[ACTION], pdf: found[PDF_ACTION] };
+  const pdfProblem = found[PDF_ACTION] === null
+    ? `NetBank's release changed its ${PDF_ACTION} action: the adapter needs an update with its new id`
+    : `NetBank's scripts no longer name ${PDF_ACTION}`;
+  return { export: found[ACTION], pdf: null, pdfProblem };
 }
 
-/** One window of the account's export: rows oldest first. */
-async function exportWindow(ctx, id, account, from, to) {
-  const body = JSON.stringify([{ arrangementId: account.account_id, fromDate: from, toDate: to, fileFormat: "CSV" }]);
+/**
+ * A server action's result. A session that ended ends the run; an action
+ * NetBank refuses throws `Refusal` (the export's ends the run, the
+ * statements' fails its account).
+ */
+async function callAction(ctx, id, name, args, Refusal) {
   let response;
   try {
     response = await ctx.fetch(STATEMENTS, {
       method: "POST",
       headers: { "next-action": id, accept: "text/x-component", "content-type": "text/plain;charset=UTF-8" },
-      body,
+      body: JSON.stringify([args]),
     });
   } catch (error) {
     if (error?.name === "Refused") throw error;
@@ -230,23 +431,34 @@ async function exportWindow(ctx, id, account, from, to) {
   }
   if (response.status === 401 || response.status === 403) throw new SignedOut("NetBank refused the session");
   const text = response.text();
-  if (/Invalid Server Action/i.test(text)) throw new SiteChanged(`NetBank refused the action ${ACTION}`);
+  if (/Invalid Server Action/i.test(text)) throw new Refusal(`NetBank refused the action ${name}`);
   if (looksLikeHtml(text)) throw new SignedOut("NetBank answered with its sign-in page");
-  if (!response.ok) throw new Error(`its export answered ${response.status}`);
-  const result = rscResult(text);
+  if (!response.ok) throw new Error(`it answered ${response.status}`);
+  return rscResult(text);
+}
+
+/** One window of the account's export: rows oldest first. */
+async function exportWindow(ctx, ids, account, from, to) {
+  let result;
+  try {
+    result = await callAction(ctx, ids.export, ACTION, { arrangementId: account.account_id, fromDate: from, toDate: to, fileFormat: "CSV" }, SiteChanged);
+  } catch (error) {
+    if (error instanceof SignedOut || error instanceof SiteChanged || error?.name === "Refused") throw error;
+    throw new Error(`its export ${error.message.replace(/^it /, "")}`);
+  }
   if (!result?.success || typeof result.data?.content !== "string") return null;
   return parseCsv(new TextDecoder().decode(base64Bytes(result.data.content)));
 }
 
 /** The account's rows from `since` (or as far as NetBank goes), oldest first. */
-async function history(ctx, id, account, today) {
+async function history(ctx, ids, account, today) {
   let to = today;
   let rows = [];
   for (let window = 0; window < MAX_WINDOWS; window += 1) {
     const earliest = fiveYearsBefore(to);
     const from = ctx.since !== undefined && ctx.since > earliest ? ctx.since : earliest;
     ctx.progress({ message: `${account.name}, ${from.slice(0, 4)} to ${to.slice(0, 4)}`, account_id: account.account_id });
-    const chunk = await exportWindow(ctx, id, account, from, to);
+    const chunk = await exportWindow(ctx, ids, account, from, to);
     if (chunk === null) {
       if (window === 0) throw new Error("its export answered without data");
       return { rows, partial: `its export from ${from} to ${to} failed; older history not read` };
@@ -258,11 +470,112 @@ async function history(ctx, id, account, today) {
   return { rows, partial: null };
 }
 
-/** Import records of `rows`, with the ids content/commbank.js gave them. */
-function records(account, rows) {
+/** Whether statements may hold rows the CSV doesn't: the run reaches before both the CSV's start and its first row. */
+const needsStatements = (since, first) => since === undefined || (since < CSV_FROM && (first === undefined || since < first));
+
+/** The account's statements that may hold rows from `since` to before `before`, oldest first. */
+async function statementList(ctx, account, before) {
+  const lastDay = addDays(before, -1);
+  const base = `${STATEMENTS}?accountId=${encodeURIComponent(account.account_id)}`;
+  // A statement is listed under the financial year it ends in, so the one
+  // covering lastDay can sit in the year after.
+  const years = objects(await rscPage(ctx, base), (o) => typeof o.label === "string" && DAY.test(o.value?.dateFrom) && DAY.test(o.value?.dateTo))
+    .filter((fy) => fy.value.dateFrom <= addDays(lastDay, 366) && (ctx.since === undefined || fy.value.dateTo >= ctx.since));
+  const found = new Map();
+  for (const label of new Set(years.map((fy) => fy.label))) {
+    const page = await rscPage(ctx, `${base}&financialYear=${encodeURIComponent(label)}`);
+    for (const s of objects(page, (o) => typeof o.id === "string" && DAY.test(o.date) && DAY.test(o.startDate))) {
+      if (s.startDate <= lastDay && (ctx.since === undefined || s.date >= ctx.since)) found.set(s.id, s);
+    }
+  }
+  return [...found.values()].sort((a, b) => a.startDate.localeCompare(b.startDate));
+}
+
+/** A statement's PDF, base64. */
+async function statementPdf(ctx, ids, account, statement) {
+  const result = await callAction(ctx, ids.pdf, PDF_ACTION, { accountId: account.account_id, statement: { id: statement.id, date: statement.date } }, Error);
+  if (!result?.success || typeof result.data?.content !== "string" || result.data.content === "") {
+    throw new Error(result?.error ? String(result.error) : "it answered without a file");
+  }
+  return result.data.content;
+}
+
+/**
+ * The account's statements before `before` (the CSV's first day, or
+ * tomorrow): `{rows, balances, files (those whose rows aren't output),
+ * read, reasons, seam (the balance the statements end at before
+ * `before`)}`.
+ */
+async function statements(ctx, ids, account, number, before) {
+  const out = { rows: [], balances: [], files: [], read: 0, reasons: [], seam: null };
+  const list = await statementList(ctx, account, before);
+  if (list.length === 0) {
+    ctx.log(`${account.name}: no statements listed before ${before}`);
+    return out;
+  }
+  if (ids.pdf === null) {
+    out.reasons.push(`its ${list.length} statements weren't read: ${ids.pdfProblem}`);
+    return out;
+  }
+  const balance = (date, cents) => ({ institution_name: BANK, account_id: account.account_id, source: SOURCE, date, amount: money(cents), currency: account.currency });
+  const dated = new Set();
+  let closed = null;
+  for (const [i, s] of list.entries()) {
+    ctx.progress({ message: `${account.name}, statement ${i + 1} of ${list.length}`, account_id: account.account_id });
+    let content;
+    try {
+      content = await statementPdf(ctx, ids, account, s);
+    } catch (error) {
+      if (error instanceof SignedOut || error?.name === "Refused") throw error;
+      out.reasons.push(`its statement ending ${s.date} didn't load (${error.message})`);
+      closed = null;
+      continue;
+    }
+    const file = await ctx.saveFile({ name: `commbank-${number}-statement-${s.date}.pdf`, media_type: "application/pdf", base64: content });
+    const saved = { account_id: account.account_id, institution_name: BANK, source: STATEMENT_SOURCE, file: file.id, period_start: s.startDate, period_end: s.date };
+    if (ctx.pdf === undefined) {
+      out.files.push(saved);
+      continue;
+    }
+    let parsed;
+    try {
+      parsed = parseStatement(statementLines(await ctx.pdf.read(file, { layout: "cells" })), { startDate: s.startDate, endDate: s.date });
+    } catch (error) {
+      out.reasons.push(`its statement ending ${s.date} couldn't be read (${error.message}): saved as a file`);
+      out.files.push(saved);
+      closed = null;
+      continue;
+    }
+    const problem = statementProblem(parsed);
+    if (problem !== null) {
+      out.reasons.push(`its statement ending ${s.date} doesn't add up: ${problem}; saved as a file`);
+      out.files.push(saved);
+      closed = null;
+      continue;
+    }
+    if (parsed.warnings.length > 0) ctx.log(`${account.name}: statement ending ${s.date}: ${parsed.warnings.length} amounts taken from the balance change`);
+    if (closed !== null && parsed.opening !== closed) {
+      out.reasons.push(`its statement ending ${s.date} opens at ${money(parsed.opening)}, the one before closed at ${money(closed)}: a statement between them is missing`);
+    }
+    closed = parsed.closing;
+    out.read += 1;
+    for (const [date, cents] of [[addDays(s.startDate, -1), parsed.opening], [s.date, parsed.closing]]) {
+      if (dated.has(date) || (ctx.since !== undefined && date < ctx.since)) continue;
+      dated.add(date);
+      out.balances.push(balance(date, cents));
+    }
+    const kept = parsed.rows.filter((r) => r.date < before);
+    out.seam = kept.length > 0 ? kept[kept.length - 1].balance : parsed.opening;
+    out.rows.push(...kept.filter((r) => ctx.since === undefined || r.date >= ctx.since));
+  }
+  return out;
+}
+
+/** Import records of `rows`: the CSV's with the ids content/commbank.js gave them (`cba`), the statements' apart (`cbs`). */
+function records(account, rows, prefix) {
   const seen = {};
   return rows.map((r) => {
-    let id = `cba_${account.account_id.slice(0, 8)}_${r.date.replaceAll("-", "")}_${r.amount}_${r.balance === null ? "x" : r.balance}`;
+    let id = `${prefix}_${account.account_id.slice(0, 8)}_${r.date.replaceAll("-", "")}_${r.amount}_${r.balance === null ? "x" : r.balance}`;
     seen[id] = (seen[id] ?? 0) + 1;
     if (seen[id] > 1) id += `_${seen[id]}`;
     return {
@@ -309,22 +622,48 @@ defineAdapter(async (ctx) => {
       : []));
     if (balances.length > 0) await ctx.output.balances(balances);
 
-    const id = accounts.length > 0 ? await actionId(ctx) : null;
+    const ids = accounts.length > 0 ? await actionIds(ctx) : null;
+    let noReader = 0;
     for (const [done, account] of accounts.entries()) {
       ctx.progress({ done, total: accounts.length });
       let read;
       try {
-        read = await history(ctx, id, account, today);
+        read = await history(ctx, ids, account, today);
       } catch (error) {
         if (error instanceof SignedOut || error instanceof SiteChanged) throw error;
         ctx.accountFailed(account.account_id, error.message);
         continue;
       }
-      const kept = records(account, read.rows).filter((r) => ctx.since === undefined || r.date >= ctx.since);
+      const kept = records(account, read.rows, "cba").filter((r) => ctx.since === undefined || r.date >= ctx.since);
       if (kept.length > 0) await ctx.output.transactions(kept);
       ctx.log(`${account.name}: ${kept.length} transactions`);
-      if (read.partial !== null) ctx.accountFailed(account.account_id, read.partial);
+      const reasons = read.partial === null ? [] : [read.partial];
+      // A failed window leaves a gap before the CSV's rows: statements
+      // before them wouldn't join, so they wait for a run without it.
+      const first = read.rows[0];
+      if (read.partial === null && needsStatements(ctx.since, first?.date)) {
+        let st;
+        try {
+          st = await statements(ctx, ids, account, done + 1, first === undefined ? addDays(today, 1) : first.date);
+        } catch (error) {
+          if (error instanceof SignedOut || error instanceof SiteChanged) throw error;
+          st = { rows: [], balances: [], files: [], read: 0, reasons: [`its statements didn't load (${error.message})`], seam: null };
+        }
+        const rows = records(account, st.rows, "cbs");
+        if (rows.length > 0) await ctx.output.transactions(rows);
+        if (st.balances.length > 0) await ctx.output.balances(st.balances);
+        if (st.files.length > 0) await ctx.output.statements(st.files);
+        if (st.read > 0) ctx.log(`${account.name}: ${rows.length} transactions from ${st.read} statements`);
+        if (ctx.pdf === undefined && st.files.length > 0) noReader += st.files.length;
+        // The statements must end where the CSV starts.
+        if (st.seam !== null && first !== undefined && first.balance !== null && st.seam !== first.balance - first.amount) {
+          reasons.push(`its statements end at ${money(st.seam)}, its export starts from ${money(first.balance - first.amount)} on ${first.date}: history between them is missing`);
+        }
+        reasons.push(...st.reasons);
+      }
+      if (reasons.length > 0) ctx.accountFailed(account.account_id, reasons.join("; "));
     }
+    if (noReader > 0) ctx.log(`this runtime has no PDF reader (ctx.pdf): ${noReader} statements saved as files, their rows not read`);
     ctx.progress({ done: accounts.length, total: accounts.length });
   } catch (error) {
     if (error instanceof SignedOut) ctx.status("signed_out", { reason: error.message });

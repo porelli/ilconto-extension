@@ -1,0 +1,159 @@
+{
+ "pages": [
+  {
+   "page": 1,
+   "rows": [
+    {
+     "y": 52,
+     "cells": [
+      {
+       "x": 400,
+       "end": 490,
+       "text": "Statement 4 (Page 1 of 1)"
+      }
+     ]
+    },
+    {
+     "y": 72,
+     "cells": [
+      {
+       "x": 58,
+       "end": 178,
+       "text": "Account Number 06 2000 0000 1111"
+      }
+     ]
+    },
+    {
+     "y": 105,
+     "cells": [
+      {
+       "x": 58,
+       "end": 75,
+       "text": "Date"
+      },
+      {
+       "x": 89,
+       "end": 130,
+       "text": "Transaction"
+      },
+      {
+       "x": 362,
+       "end": 385,
+       "text": "Debit"
+      },
+      {
+       "x": 411,
+       "end": 436,
+       "text": "Credit"
+      },
+      {
+       "x": 499,
+       "end": 528,
+       "text": "Balance"
+      }
+     ]
+    },
+    {
+     "y": 124,
+     "cells": [
+      {
+       "x": 58,
+       "end": 83,
+       "text": "31 Dec"
+      },
+      {
+       "x": 89,
+       "end": 169,
+       "text": "2020 OPENING BALANCE"
+      },
+      {
+       "x": 529,
+       "end": 539,
+       "text": "Nil"
+      }
+     ]
+    },
+    {
+     "y": 141,
+     "cells": [
+      {
+       "x": 58,
+       "end": 83,
+       "text": "20 May"
+      },
+      {
+       "x": 89,
+       "end": 149,
+       "text": "Synthetic Refund"
+      },
+      {
+       "x": 403,
+       "end": 406,
+       "text": "$"
+      },
+      {
+       "x": 412,
+       "end": 436,
+       "text": "100.00"
+      },
+      {
+       "x": 484,
+       "end": 528,
+       "text": "$100.00 CR"
+      }
+     ]
+    },
+    {
+     "y": 155,
+     "cells": [
+      {
+       "x": 58,
+       "end": 83,
+       "text": "02 Jun"
+      },
+      {
+       "x": 89,
+       "end": 149,
+       "text": "Synthetic Coffee"
+      },
+      {
+       "x": 365,
+       "end": 385,
+       "text": "10.00"
+      },
+      {
+       "x": 396,
+       "end": 401,
+       "text": "$"
+      },
+      {
+       "x": 484,
+       "end": 528,
+       "text": "$90.00 CR"
+      }
+     ]
+    },
+    {
+     "y": 300,
+     "cells": [
+      {
+       "x": 58,
+       "end": 83,
+       "text": "30 Jun"
+      },
+      {
+       "x": 89,
+       "end": 169,
+       "text": "2021 CLOSING BALANCE"
+      },
+      {
+       "x": 484,
+       "end": 528,
+       "text": "$90.00 CR"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
