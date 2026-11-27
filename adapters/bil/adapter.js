@@ -4,12 +4,14 @@
 // (api.bilnet.lu.bil.com/ms/...), 50 transactions a page, newest first.
 // A full run (no last import) also saves the statements that reach further
 // back than the API's transactions (2018 on): each account's statements of
-// account older than its first transaction, every card statement, and every
-// portfolio report, each as a `statements` output of its account (a card's
-// and a portfolio's accounts named from them), for Il Conto's statement
+// account older than its first transaction, and every card statement, each
+// as a `statements` output of its account (a card's account named from its
+// statements), for Il Conto's statement
 // reading (ADR-0640, ADR-0645). Documents are listed with BILnet's
 // documents search (a declared POST that reads) and saved with
-// `ctx.download`; none is marked as read.
+// `ctx.download`; none is marked as read. Its portfolio reports (BIL802)
+// are left out: they hold no securities, only the current accounts, so an
+// investment account of them would count the same cash twice.
 //
 // The API takes the access token of the page's OpenID session, which BILnet
 // keeps in sessionStorage (oidc-client's `oidc.user:<authority>:<client>`)
@@ -164,7 +166,6 @@ const DOC_PAGES = 100; // x 50 documents
 // BILnet's document types the statements come from.
 const STATEMENT = "BIL504";
 const CARD = new Set(["BIL877", "BIL877_HISTO"]);
-const PORTFOLIO = new Set(["BIL802", "BIL802_HISTO"]);
 
 /** Every document BILnet lists, archived ones included. */
 async function documents(ctx) {
@@ -207,7 +208,7 @@ function dayAfter(ymd) {
  * The statements to save, by the account they go to: each listed account's
  * statements of account older than `firsts` (its first transaction the API
  * holds; all of them for an account the API holds none of), and its card
- * statements and portfolio reports, under accounts of their own.
+ * statements, under accounts of their own.
  */
 function pick(docs, listed, firsts) {
   const byIban = new Map(listed.map((a) => [String(a.iban ?? "").replace(/\s+/g, ""), a]));
@@ -228,9 +229,6 @@ function pick(docs, listed, firsts) {
       const card = /(\d{4})\s*$/.exec(String(d.customerViewDetails?.refNumber ?? ""))?.[1] ?? "card";
       acc = `${owner.resourceId}-card-${card}`;
       if (!extra.has(acc)) extra.set(acc, { account_id: acc, institution_name: BANK, source: SOURCE, name: `${String(d.customerViewDetails?.refNumber ?? "Card").replace(/\s*\.{3}\s*\d{4}\s*$/, "").trim() || "Card"} ${card}`, currency: iso(d.customerViewDetails?.currencyIso) ?? owner.currency, kind: "credit_card" });
-    } else if (PORTFOLIO.has(type)) {
-      acc = `${owner.resourceId}-portfolio`;
-      if (!extra.has(acc)) extra.set(acc, { account_id: acc, institution_name: BANK, source: SOURCE, name: `Portfolio ${lastFour(owner.iban)}`, currency: owner.currency, kind: "investment" });
     } else {
       continue;
     }

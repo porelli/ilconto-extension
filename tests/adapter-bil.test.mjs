@@ -178,7 +178,7 @@ const DOCS = [
   doc('g-u1', 'BIL504', USD_IBAN, null, { ref: { title: 'BIL504_20170428@SYNTHETIC' } }), // its day from its title
   doc('g-c1', 'BIL877_HISTO', EUR_IBAN, '2016-05-20T00:00:00Z', { refNumber: 'MASTERCARD GOLD ...4321', currency: 'eur' }),
   doc('g-c2', 'BIL877', EUR_IBAN, '2016-06-20T00:00:00Z', { refNumber: 'MASTERCARD GOLD ...4321', currency: 'n/a' }),
-  doc('g-p1', 'BIL802_HISTO', EUR_IBAN, '2018-04-03T00:00:00Z'),
+  doc('g-p1', 'BIL802_HISTO', EUR_IBAN, '2018-04-03T00:00:00Z'), // a portfolio report: not saved (it holds the current accounts only)
   doc('g-x1', 'BIL897', EUR_IBAN, '2019-01-01T00:00:00Z'), // a statement of fees: not saved
   doc('g-x2', 'BIL504', 'LU000000000000000000', '2016-01-31T00:00:00Z'), // no listed account
   doc(null, 'BIL504', EUR_IBAN, '2016-01-31T00:00:00Z'), // no id
@@ -204,26 +204,24 @@ function full(overrides = {}) {
   return { seen, options: { since: undefined, answer } };
 }
 
-test('a full run saves the statements older than the API, card statements and portfolio reports', async () => {
+test('a full run saves the statements older than the API and card statements, no portfolio report', async () => {
   const { seen, options } = full();
   const report = await runAdapter(DIR, options);
   assert.equal(report.result.outcome, 'complete');
   assert.deepEqual(seen.searches.map((s) => [s.method, s.page]), [['POST', '0'], ['POST', '1']]);
   assert.deepEqual(seen.searches[0].body, { bilNetSearchCriteriaList: [], onlyUnread: false, includeArchived: true, content: '' });
   assert.equal(seen.searches[0].headers.authorization, 'Bearer bil.SYNTHETIC-access-3f9a7c1e');
-  assert.deepEqual(seen.downloads.map((d) => d.gduid).sort(), ['g-c1', 'g-c2', 'g-e1', 'g-e2', 'g-p1', 'g-u1', 'g-x4']);
+  assert.deepEqual(seen.downloads.map((d) => d.gduid).sort(), ['g-c1', 'g-c2', 'g-e1', 'g-e2', 'g-u1', 'g-x4']);
   for (const d of seen.downloads) assert.equal(d.headers.authorization, 'Bearer bil.SYNTHETIC-access-3f9a7c1e');
   const eur = '0f3c2a10-0000-4000-8000-00000000e001';
   const extra = report.outputs.accounts.filter((a) => a.account_id.startsWith(`${eur}-`));
   assert.deepEqual(extra.map((a) => [a.account_id.slice(eur.length + 1), a.name, a.kind, a.currency]), [
     ['card-4321', 'MASTERCARD GOLD 4321', 'credit_card', 'EUR'],
-    ['portfolio', 'Portfolio 0000', 'investment', 'EUR'],
   ]);
   const st = report.outputs.statements.map((s) => [s.account_id.replace(eur, 'EUR').replace('0f3c2a10-0000-4000-8000-00000000u002', 'USD'), s.period_start ?? null, s.period_end]);
   assert.deepEqual(st.sort((a, b) => (`${a[0]}${a[2]}` < `${b[0]}${b[2]}` ? -1 : 1)), [
     ['EUR-card-4321', null, '2016-05-20'],
     ['EUR-card-4321', '2016-05-21', '2016-06-20'],
-    ['EUR-portfolio', null, '2018-04-03'],
     ['EUR', null, '2016-01-15'],
     ['EUR', '2016-01-16', '2016-02-29'],
     ['EUR', '2016-03-01', '2016-03-31'],
