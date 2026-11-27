@@ -1,0 +1,34 @@
+{
+  "data": [
+    {
+      "resourceId": "0f3c2a10-0000-4000-8000-00000000e001",
+      "iban": "LU280019400644750000",
+      "label": "Current account",
+      "status": "ACTIVE",
+      "category": "CASH",
+      "currency": "EUR",
+      "balance": 1523.07,
+      "counterValue": 1523.07,
+      "balanceUpdate": "2026-11-19T22:00:00.000+00:00",
+      "customLabel": null,
+      "externalAccountType": "BIL.CUR.IND",
+      "accountTitle": "SYNTHETIC HOLDER",
+      "ownershipType": "HOLDER"
+    },
+    {
+      "resourceId": "0f3c2a10-0000-4000-8000-00000000u002",
+      "iban": "LU120019400644750001",
+      "label": "Current account",
+      "status": "ACTIVE",
+      "category": "CASH",
+      "currency": "USD",
+      "balance": 310.5,
+      "counterValue": 288.12,
+      "balanceUpdate": "2026-11-19T22:00:00.000+00:00",
+      "customLabel": "Dollars",
+      "externalAccountType": "BIL.CUR.IND",
+      "accountTitle": "SYNTHETIC HOLDER",
+      "ownershipType": "HOLDER"
+    }
+  ]
+}

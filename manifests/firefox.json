@@ -23,6 +23,8 @@
     "https://netbank.web.commbank.com.au/*",
     "https://www.ing.com.au/*",
     "https://my.canadalife.com/*",
+    "https://bilnet.lu.bil.com/*",
+    "https://api.bilnet.lu.bil.com/*",
     "https://www.vanguard.com.au/*",
     "https://portal.australiansuper.com/*",
     "https://apis-v5.australiansuper.com/*",

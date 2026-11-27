@@ -1,0 +1,144 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "accounts": 2,
+      "balances": 2,
+      "transactions": 7
+    }
+  },
+  "outputs": {
+    "accounts": [
+      {
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001",
+        "institution_name": "BIL",
+        "source": "bil",
+        "name": "Current account 0000",
+        "currency": "EUR",
+        "kind": "chequing"
+      },
+      {
+        "account_id": "0f3c2a10-0000-4000-8000-00000000u002",
+        "institution_name": "BIL",
+        "source": "bil",
+        "name": "Dollars 0001",
+        "currency": "USD",
+        "kind": "chequing"
+      }
+    ],
+    "balances": [
+      {
+        "institution_name": "BIL",
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001",
+        "source": "bil",
+        "date": "2026-11-19",
+        "amount": "1523.07",
+        "currency": "EUR"
+      },
+      {
+        "institution_name": "BIL",
+        "account_id": "0f3c2a10-0000-4000-8000-00000000u002",
+        "source": "bil",
+        "date": "2026-11-19",
+        "amount": "310.50",
+        "currency": "USD"
+      }
+    ],
+    "transactions": [
+      {
+        "canonical_id": "bil_SYN-E-0005",
+        "date": "2026-11-18",
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001",
+        "activity_type": "SEPA DIRECT DEBIT",
+        "sub_type": null,
+        "amount": "-42.90",
+        "currency": "EUR",
+        "status": "posted",
+        "description": "SEPA DIRECT DEBIT · SYNTHETIC ENERGY SA · Invoice 2026-11",
+        "institution_name": "BIL",
+        "source": "bil"
+      },
+      {
+        "canonical_id": "bil_SYN-E-0004",
+        "date": "2026-11-10",
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001",
+        "activity_type": "Payment order",
+        "sub_type": null,
+        "amount": "-250.00",
+        "currency": "EUR",
+        "status": "posted",
+        "description": "Payment order · SYNTHETIC LANDLORD · Rent November",
+        "institution_name": "BIL",
+        "source": "bil"
+      },
+      {
+        "canonical_id": "bil_SYN-E-0003",
+        "date": "2026-11-01",
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001",
+        "activity_type": "BIL CITY package monthly commission",
+        "sub_type": null,
+        "amount": "-6.50",
+        "currency": "EUR",
+        "status": "posted",
+        "description": "BIL CITY package monthly commission",
+        "institution_name": "BIL",
+        "source": "bil"
+      },
+      {
+        "canonical_id": "bil_SYN-E-0002",
+        "date": "2026-10-15",
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001",
+        "activity_type": "CREDIT",
+        "sub_type": null,
+        "amount": "1800.00",
+        "currency": "EUR",
+        "status": "posted",
+        "description": "CREDIT · SYNTHETIC EMPLOYER SARL · Salary October",
+        "institution_name": "BIL",
+        "source": "bil"
+      },
+      {
+        "canonical_id": "bil_SYN-E-0001",
+        "date": "2026-10-02",
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001",
+        "activity_type": "Charge",
+        "sub_type": null,
+        "amount": "-3.00",
+        "currency": "EUR",
+        "status": "posted",
+        "description": "Charge",
+        "institution_name": "BIL",
+        "source": "bil"
+      },
+      {
+        "canonical_id": "bil_SYN-U-0002",
+        "date": "2026-11-05",
+        "account_id": "0f3c2a10-0000-4000-8000-00000000u002",
+        "activity_type": "TRANSFER",
+        "sub_type": null,
+        "amount": "-100.00",
+        "currency": "USD",
+        "status": "posted",
+        "description": "TRANSFER · SYNTHETIC BROKER",
+        "institution_name": "BIL",
+        "source": "bil"
+      },
+      {
+        "canonical_id": "bil_SYN-U-0001",
+        "date": "2026-10-20",
+        "account_id": "0f3c2a10-0000-4000-8000-00000000u002",
+        "activity_type": "CREDIT",
+        "sub_type": null,
+        "amount": "410.50",
+        "currency": "USD",
+        "status": "posted",
+        "description": "CREDIT · SYNTHETIC PAYER",
+        "institution_name": "BIL",
+        "source": "bil"
+      }
+    ]
+  },
+  "files": []
+}

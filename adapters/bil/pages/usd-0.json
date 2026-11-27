@@ -1,0 +1,9 @@
+{
+  "data": [
+    { "id": "SYN-U-0002", "date": "2026-11-05", "valueDate": "2026-11-05", "label": "TRANSFER", "amount": -100, "currency": "USD", "type": "TRANSFER", "extractNumber": "4", "sequenceNumber": 2,
+      "structuredInformation": { "Beneficiary": "SYNTHETIC BROKER", "Communication": "TRANSFER" }, "poReference": null, "originId": "o-u2" },
+    { "id": "SYN-U-0001", "date": "2026-10-20", "valueDate": "2026-10-21", "label": "CREDIT", "amount": 410.5, "currency": "USD", "type": "CREDIT", "extractNumber": "4", "sequenceNumber": 1,
+      "structuredInformation": { "Remitter": "SYNTHETIC PAYER" }, "poReference": null, "originId": "o-u1" }
+  ],
+  "page": { "pageNumber": 0, "pageSize": 50, "offset": 0, "totalPages": 1, "totalElements": 2 }
+}

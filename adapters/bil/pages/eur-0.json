@@ -1,0 +1,11 @@
+{
+  "data": [
+    { "id": "SYN-E-0005", "date": "2026-11-18", "valueDate": "2026-11-18", "label": "SEPA DIRECT DEBIT", "amount": -42.9, "currency": "EUR", "type": "SEPA DIRECT DEBIT", "extractNumber": "11", "sequenceNumber": 5,
+      "structuredInformation": { "Beneficiary": "SYNTHETIC ENERGY SA", "Communication": "Invoice 2026-11", "mandate reference": "SYN-MANDATE-1" }, "poReference": null, "originId": "o-5" },
+    { "id": "SYN-E-0004", "date": "2026-11-10", "valueDate": "2026-11-09", "label": "Payment order", "amount": -250, "currency": "EUR", "type": "Payment order", "extractNumber": "11", "sequenceNumber": 4,
+      "structuredInformation": { "Beneficiary": "SYNTHETIC LANDLORD", "Communication": "Rent November" }, "poReference": null, "originId": "o-4" },
+    { "id": "SYN-E-0003", "date": "2026-11-01", "valueDate": "2026-11-01", "label": "BIL CITY package monthly commission", "amount": -6.5, "currency": "EUR", "type": "BIL CITY package monthly commission", "extractNumber": "11", "sequenceNumber": 3,
+      "structuredInformation": {}, "poReference": null, "originId": "o-3" }
+  ],
+  "page": { "pageNumber": 0, "pageSize": 3, "offset": 0, "totalPages": 2, "totalElements": 5 }
+}

@@ -1,0 +1,18 @@
+{
+  "manifest_version": 1,
+  "id": "ilconto.bil",
+  "name": "BIL (Banque Internationale à Luxembourg)",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": { "name": "Il Conto contributors" },
+  "institutions": [{ "name": "BIL", "domain": "bil.com" }],
+  "countries": ["LU"],
+  "hosts": [
+    { "host": "bilnet.lu.bil.com", "purpose": "BILnet, the page whose session the run uses" },
+    { "host": "api.bilnet.lu.bil.com", "purpose": "Your accounts, their balances and their transactions" }
+  ],
+  "outputs": ["accounts", "transactions", "balances"],
+  "capabilities": {
+    "read_storage": { "keys": ["oidc.user:https://external-sso-prd.bil.com/realms/customer:bilnet"] }
+  }
+}

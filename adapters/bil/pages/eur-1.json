@@ -1,0 +1,9 @@
+{
+  "data": [
+    { "id": "SYN-E-0002", "date": "2026-10-15", "valueDate": "2026-10-15", "label": "CREDIT", "amount": 1800, "currency": "EUR", "type": "CREDIT", "extractNumber": "10", "sequenceNumber": 2,
+      "structuredInformation": { "Remitter": "SYNTHETIC EMPLOYER SARL", "Communication": "Salary October" }, "poReference": null, "originId": "o-2" },
+    { "id": "SYN-E-0001", "date": "2026-10-02", "valueDate": "2026-10-02", "label": "Charge", "amount": -3, "currency": "EUR", "type": "Charge", "extractNumber": "10", "sequenceNumber": 1,
+      "structuredInformation": { "STRUCTURED_INFORMATION.TYPE.ARRAY": "SYN" }, "poReference": null, "originId": "o-1" }
+  ],
+  "page": { "pageNumber": 1, "pageSize": 3, "offset": 3, "totalPages": 2, "totalElements": 5 }
+}
