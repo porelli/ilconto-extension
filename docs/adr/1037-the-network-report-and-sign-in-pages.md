@@ -37,48 +37,70 @@ branches not yet on its main (`sp/s-5`, `sp/s-3`). This stream pins a local merg
 ## Decision
 
 1. **The runner records the adapter's own requests** (`runner/activity.js`'s recorder,
-   `requested`), as the runtime tells of each one answered or failed (`Host.network.requested`,
-   passed by the realm's Host as a `requested` message, `runner/host.js`): its kind (`fetch`,
-   `download`), method, host, path, status and size, and when. **Checked again** in the
-   background (`runner/runs.js`), as Il Conto's runners do (`domains::Activity::requested`): a
-   host of the manifest's, a method of upper-case letters, a path from `/` cut before its query
-   and fragment, at most 512 characters (a longer one cut, ending with `…`), and each segment
-   holding a header the run captured (`runner/capture.js`'s `holds`: the value, the credential
-   after its scheme, either in base64 or base64url, at least 8 characters, case aside, as
-   written or percent-decoded) withheld, the whole path when one spans segments
-   (`/{withheld}`); the runtime already withholds the tokens it read. A status outside 100 to
-   599 is none, and a size only with a status. A message that reads otherwise is dropped. At
-   most 500 a run, the rest counted. A download's status is the agent's when it gives one (it
-   fails anything but a 200), else the runtime's 200.
+   `requested`) **as the background brokered them** (`runner/runs.js`, `OPS.fetch` and
+   `OPS.download`): each one the background sent for the adapter, answered or failed, by its
+   kind (`fetch`, `download`), method, host, path, status and size (the agent's answer's), and
+   when. Never by the realm's word: a local adapter shares its realm with the runtime, and could
+   post requests it never made, or none. The runtime's word (`Host.network.requested`, passed
+   by the realm's Host as a `requested` message, `runner/host.js`) only says which of a
+   brokered request's path segments held a token the adapter read (only the runtime keeps
+   those): the first brokered request of its kind, method and host whose path it names, each of
+   its segments as sent or `{withheld}` (or the whole path `/{withheld}`), takes those
+   segments withheld; a message naming no brokered request is dropped, and a brokered request
+   the runtime never told of is kept as the run ends. So the realm can withhold more, never add
+   or hide a request. **Checked again**, as Il Conto's runners do
+   (`domains::Activity::requested`): a host of the manifest's, a method of upper-case letters,
+   a path from `/` cut before its query and fragment, each segment holding a header the run
+   captured (`runner/capture.js`'s `holds`: the value, the credential after its scheme, either
+   in base64 or base64url, at least 8 characters, case aside, as written or percent-decoded)
+   withheld, the whole path when one spans segments (`/{withheld}`), then at most 512
+   characters (a longer one cut, ending with `…`). Withheld first, then cut: a short secret's
+   segment grows into `{withheld}`, so a path cut first could grow past 512, which Il Conto's
+   `RunDomains::check` refuses, the whole report with it. A status outside 100 to 599 is none,
+   and a size only with a status. At most 500 a run, the rest counted. A download's status is
+   the agent's when it gives one (it fails anything but a 200), else 200.
 
 2. **What the runtime refused counts as blocked.** A `ctx.fetch` to a host the manifest
    doesn't declare never leaves: the guard never sees it. The runtime tells of it
    (`Host.network.refused`, a `refused` message), and the recorder counts it among the blocked
    domains by its method, as Il Conto's apps' runner does (ADR-1031's test: "a run contacting
-   an undeclared host shows it blocked").
+   an undeclared host shows it blocked"). Only the runtime knows of these (the background never
+   saw them), and a word of one can only add a blocked domain, never hide a request that went
+   out.
 
 3. **The record keeps them** with the domains (`storage.local`, ADR-1002's key), and how the
-   run ended (`outcome`, `reason`), hosts past 200 in a list counted (`more`); the run's report
+   run ended (`outcome`, `reason`), hosts past 200 in a list counted (`more`, the page's
+   timing's blocked hosts past the cap too, once each); the run's report
    (`runner/runs.js`) carries the record as it ended (`network`).
 
 4. **The export sends the run's report** (`runner/export-all.js`, `runner/ilconto.js`): the
    record as Il Conto's `RunDomains` (`activity.report`: contacted, not contacted and blocked
    with what each host is in Il Conto's terms, `known` with its note, `host_purpose`,
    `institution`, `third_party`, `declared`, `other`; the manifest's hosts as `allowed`; the
-   requests; nothing Il Conto's model hasn't, no certificate) as `network_report` on each
-   review batch and on the grants; the grants and the receipts files now go with the adapter's
-   provenance and run source too (the grants' body, the receipts file's query, as Il Conto's
-   remote browser sends them), and with the records' run (`with_run`) when the batch made one.
-   A receipts file has no room for a report: when nothing else carried it, it goes after the
-   file, `PUT /api/v1/source-runs/{run_id}/network` with the file's run. A report Il Conto
-   wouldn't keep doesn't fail the export: the source's line says "its network report not kept"
-   and why.
+   requests; nothing Il Conto's model hasn't, no certificate), **once a run**, with its first
+   data: as `network_report` on its first review batch, else on its grants, else after its
+   receipts file. A source's batches name one export (`export`, a new UUID each time a source is
+   exported, ADR-0996), so Il Conto makes them one source run, which keeps the report; the
+   grants and the receipts files go with the adapter's provenance and run source too (the
+   grants' body, the receipts file's query, as Il Conto's remote browser sends them), and with
+   the records' run (`with_run`) when the batch made one. When the batch held its records for
+   account mapping (no run for the grants to come with), the grants are a source run of their
+   own, without the report: the run history shows the requests once. A receipts file has no
+   room for a report: when nothing before it carried it, it goes after the file,
+   `PUT /api/v1/source-runs/{run_id}/network` with the file's run. **A report Il Conto wouldn't
+   keep doesn't fail the export**: a batch or the grants refused for their `network_report`
+   (Il Conto's 400 naming that field, `ServerError.field`) go again without it, a refused `PUT`
+   is caught, and the source's line says "its network report not kept" and why; any other
+   refusal still fails that source's send.
 
 5. **The view** (`runner/activity-ui.js`, `sidepanel/panel.css`; the popup, the side panel,
    the adapters page, the Details page and the export page), the user's points of 2026-11-27:
    - **each run a card**: a header with the source (a link to its Details page), when it ran
      and how it ended (Complete, Partial, Signed out, Site changed, Skipped, Failed with its
-     reason, or Running); the export page's and the side panel's Network section a card per
+     reason in plain words and what to do next, never the runtime's code: "Failed: the adapter
+     asked for a domain its manifest doesn't list, and was stopped: its author needs to update
+     it"; a code it doesn't know says to run it again and, if it fails again, that its author
+     needs to update it; or Running); the export page's and the side panel's Network section a card per
      run, its heading the source's name;
    - **one line of three counts**, Contacted in green, Not contacted in grey, Blocked in red,
      each with an icon as well as its colour (never colour alone), and how many blocked domains
@@ -88,7 +110,9 @@ branches not yet on its main (`sp/s-5`, `sp/s-3`). This stream pins a local merg
    - **every request by domain in three boxes** (columns where there is room, stacked in the
      popup), each with its tone and icon; each domain with what it is in one line; a write a
      badge of its own ("1 write", "1 write blocked"); a known page write or a known blocked host
-     "blocked, as expected", muted;
+     "blocked, as expected", muted; the muted text in a box a darker grey (`--tone-muted`,
+     #4b5563 in the light theme, at least 6.9:1 on the boxes' tints, where the page's #6b7280
+     is under WCAG AA's 4.5:1 at 11-12px);
    - **less text**: the explanations behind "What's this?" (a `<details>`); "Who owns it?" a
      small action, lighter than the domain;
    - **live**: rows appear as requests happen, the card kept as the background writes the
@@ -105,9 +129,13 @@ branches not yet on its main (`sp/s-5`, `sp/s-3`). This stream pins a local merg
 
 ## Alternatives considered
 
-- **Recording the adapter's requests in the background from what the agent sent**: it knows
-  the URL but not which segment is a token the adapter read; only the runtime keeps those, so
-  the runtime tells and the background checks again what it knows (ADR-1031's reasoning).
+- **Recording the adapter's requests as the runtime tells of them**, checked again in the
+  background (this ADR's first draft, ADR-1031's reasoning): only the runtime knows which
+  segment is a token the adapter read, but a local adapter shares the runtime's realm and
+  could tell of requests it never made, or not tell of one. The background records what it
+  brokered, and takes only the withheld segments from the runtime.
+- **Retrying without the report on any 400**: a 400 for the records themselves would then be
+  sent twice; only Il Conto's naming `network_report` is the report's.
 - **One report per export, sent once at its end**: a report is a run's, and Il Conto keeps it
   with that run's source run; each source's data goes as soon as its run ends (ADR-1005).
 - **Tabs for the three groups** (the note's other option): boxes side by side show all three
@@ -123,7 +151,10 @@ branches not yet on its main (`sp/s-5`, `sp/s-3`). This stream pins a local merg
   unknown fields): unpublished, no compatibility kept (the plan's §0.4).
 - The pin is to an Il Conto commit on no main; the close-out moves it.
 - Known limits: the page's requests stay by domain; `holds` checks the headers captured so
-  far, as Il Conto's remote browser does.
+  far, as Il Conto's remote browser does; a token the adapter read is withheld only as the
+  runtime says (a realm that says nothing leaves its own tokens in the path).
+- Il Conto's own runner (`crates/adapter-run/src/domains.rs`, `Activity::requested`, at the
+  pin) cuts a path before withholding, as this one did: a follow-up for Il Conto.
 - Tests: the unit suite (the recorder's checks, the report's model, the card, the export's
   fields), and browser tests in Chromium and Firefox (`tests/browser/report.e2e.mjs`: an
   undeclared host blocked, the adapter's requests by path with no query value and the token's
