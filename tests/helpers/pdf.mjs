@@ -11,24 +11,30 @@ import { ROOT } from './runner.mjs';
 const escape = (text) => text.replace(/[\\()]/g, (c) => `\\${c}`);
 
 /**
- * A PDF of `pages`, each a list of texts `{x, y, text, size}` (y from the
- * page's top, in points, in Helvetica) or `{rect: [x, y, w, h]}` (a filled
- * box: no text), on a `box` media box ([x0, y0, x1, y1], US letter).
+ * A PDF of `pages`, each a list of texts `{x, y, text, size, font}` (y from
+ * the page's top, in points, in Helvetica or `font: 'Courier'`),
+ * `{rect: [x, y, w, h]}` (a filled box: no text) or `{image: [x, y, w, h]}`
+ * (a one-pixel grey picture drawn over the box, as a scan is), on a `box`
+ * media box ([x0, y0, x1, y1], US letter).
  */
 export function makePdf(pages, { box = [0, 0, 612, 792] } = {}) {
   const objects = [];
   objects[1] = '<</Type/Catalog/Pages 2 0 R>>';
   objects[3] = '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>';
+  objects[4] = '<</Type/XObject/Subtype/Image/Width 1/Height 1/ColorSpace/DeviceGray/BitsPerComponent 8/Length 1>>\nstream\n\x7f\nendstream';
+  objects[5] = '<</Type/Font/Subtype/Type1/BaseFont/Courier/Encoding/WinAnsiEncoding>>';
   const kids = [];
-  let n = 4;
+  let n = 6;
   for (const items of pages) {
     const page = n++;
     const content = n++;
     kids.push(`${page} 0 R`);
-    const body = items.map((item) => (item.rect
-      ? `${item.rect[0] + box[0]} ${box[3] - item.rect[1] - item.rect[3]} ${item.rect[2]} ${item.rect[3]} re f`
-      : `BT /F1 ${item.size || 10} Tf 1 0 0 1 ${item.x + box[0]} ${box[3] - item.y} Tm (${escape(item.text)}) Tj ET`)).join('\n');
-    objects[page] = `<</Type/Page/Parent 2 0 R/MediaBox[${box.join(' ')}]/Resources<</Font<</F1 3 0 R>>>>/Contents ${content} 0 R>>`;
+    const body = items.map((item) => {
+      if (item.rect) return `${item.rect[0] + box[0]} ${box[3] - item.rect[1] - item.rect[3]} ${item.rect[2]} ${item.rect[3]} re f`;
+      if (item.image) return `q ${item.image[2]} 0 0 ${item.image[3]} ${item.image[0] + box[0]} ${box[3] - item.image[1] - item.image[3]} cm /Im1 Do Q`;
+      return `BT /${item.font === 'Courier' ? 'F2' : 'F1'} ${item.size || 10} Tf 1 0 0 1 ${item.x + box[0]} ${box[3] - item.y} Tm (${escape(item.text)}) Tj ET`;
+    }).join('\n');
+    objects[page] = `<</Type/Page/Parent 2 0 R/MediaBox[${box.join(' ')}]/Resources<</Font<</F1 3 0 R/F2 5 0 R>>/XObject<</Im1 4 0 R>>>>/Contents ${content} 0 R>>`;
     objects[content] = `<</Length ${body.length}>>\nstream\n${body}\nendstream`;
   }
   objects[2] = `<</Type/Pages/Kids[${kids.join(' ')}]/Count ${pages.length}>>`;

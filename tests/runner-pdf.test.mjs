@@ -5,7 +5,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { inBrowser, load, plain } from './helpers/runner.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { inBrowser, load, plain, ROOT } from './helpers/runner.mjs';
 import { makePdf, pdfjs } from './helpers/pdf.mjs';
 
 const pdf = load('runner/pdf.js');
@@ -100,24 +103,30 @@ test("the bytes read are a copy: the caller's are left as they were", async () =
   assert.equal(bytes.length, before);
 });
 
-test('a PDF that has no text (a scanned statement) says so: there is no OCR', async () => {
-  const scanned = makePdf([[{ rect: [40, 40, 500, 700] }], [{ rect: [40, 40, 100, 100] }]]);
-  assert.deepEqual(await refused(pdf.read(pdfjs(), scanned, 'lines', timers)), {
-    name: 'PdfRefused',
-    code: 'pdf_no_text',
-    message: 'the PDF has no text, only images (a scanned statement?): the extension reads no images',
-  });
-  // One page with text is a PDF with text; its empty pages have no lines, no rows.
-  const mixed = makePdf([[{ rect: [40, 40, 500, 700] }], [{ x: 50, y: 50, text: 'Total 1.00' }]]);
+test('a PDF with a scanned page (no text, a picture) says so, as Il Conto does: there is no OCR', async () => {
+  const scan = makePdf([[{ x: 50, y: 50, text: 'Page one' }], [{ image: [40, 40, 500, 700] }]]);
+  for (const layout of pdf.LAYOUTS) {
+    assert.deepEqual(await refused(pdf.read(pdfjs(), scan, layout, timers)), {
+      name: 'PdfRefused',
+      code: 'pdf_scanned',
+      message: "the PDF is scanned: its text can't be read without OCR",
+    });
+  }
+  // A page with neither text nor picture (a box) is an empty page: no lines, no rows.
+  const mixed = makePdf([[{ rect: [40, 40, 500, 700] }], [{ image: [0, 0, 10, 10] }, { x: 50, y: 50, text: 'Total 1.00' }]]);
   assert.deepEqual(plain(await pdf.read(pdfjs(), mixed, 'lines', timers)), { pages: [{ page: 1, lines: [] }, { page: 2, lines: ['Total 1.00'] }] });
   assert.deepEqual(plain(await pdf.read(pdfjs(), mixed, 'cells', timers)), { pages: [{ page: 1, rows: [] }, { page: 2, rows: [{ y: 50, cells: [{ x: 50, end: 94.5, text: 'Total 1.00' }] }] }] });
 });
 
-test('the limits: 200 pages, 32 MiB, 20 s, a layout of the two; each a refusal of the reader', async () => {
-  assert.deepEqual([pdf.MAX_PAGES, pdf.MAX_BYTES, pdf.TIME_MS], [200, 32 * 1024 * 1024, 20_000]);
+test("the limits: 200 pages, 32 MiB, 600,000 characters, 20 s, a layout of the two; each a refusal of the reader, in the runtime's codes", async () => {
+  assert.deepEqual([pdf.MAX_PAGES, pdf.MAX_BYTES, pdf.MAX_CHARS, pdf.TIME_MS], [200, 32 * 1024 * 1024, 600_000, 20_000]);
   const bytes = makePdf(STATEMENT);
   assert.deepEqual(await refused(pdf.read(pdfjs(), bytes, 'lines', { ...timers, maxPages: 1 })), {
-    name: 'PdfRefused', code: 'pdf_too_many_pages', message: 'the PDF has 2 pages, more than 1',
+    name: 'PdfRefused', code: 'pdf_too_large', message: 'the PDF has 2 pages, more than 1',
+  });
+  // The characters are counted as the pages are read: the first page's 55 fit in 60, the second's 8 more don't.
+  assert.deepEqual(await refused(pdf.read(pdfjs(), bytes, 'cells', { ...timers, maxChars: 60 })), {
+    name: 'PdfRefused', code: 'pdf_too_large', message: 'the PDF holds more than 60 characters',
   });
   assert.deepEqual(await refused(pdf.read(pdfjs(), new Uint8Array(pdf.MAX_BYTES + 1), 'lines', timers)), {
     name: 'PdfRefused', code: 'pdf_too_large', message: 'the PDF is larger than 32 MiB',
@@ -132,7 +141,7 @@ test('the limits: 200 pages, 32 MiB, 20 s, a layout of the two; each a refusal o
   const cancelled = [];
   const late = { setTimeout: (fn, ms) => { fn(); return ms; }, clearTimeout: (t) => cancelled.push(t) };
   assert.deepEqual(await refused(pdf.read(pdfjs(), bytes, 'lines', late)), {
-    name: 'PdfRefused', code: 'pdf_timeout', message: 'the PDF took longer than 20 s to read',
+    name: 'PdfRefused', code: 'pdf_failed', message: 'the PDF took longer than 20 s to read',
   });
   assert.deepEqual(cancelled, [20_000]);
 });
@@ -171,7 +180,51 @@ test("the lines and cells' rules, item by item: letter-spacing glyphs, empty ite
   ]);
   assert.deepEqual(plain(cells), [{ x: 0, end: 8.4, text: 'TD' }, { x: 12, end: 16, text: 'B K' }]);
   assert.deepEqual(plain(pdf.cellsOf([{ x: 0, w: 2, s: ' ' }])), []);
-  assert.equal(pdf.lineOf([{ s: 'a ' }, { s: 'b' }, { s: ' c' }, { s: '   ' }]), 'a b c');
+});
+
+test("ctx.pdf.read's rules, item by item, as Il Conto's (ADR-1045): runs, rows, cells", () => {
+  // pdf.js's items on a page 100 points high, its left edge at 10: y is from the top.
+  const item = (str, x, top, width) => ({ str, transform: [1, 0, 0, 1, x + 10, 100 - top], width });
+  const runs = pdf.runsOf([
+    // Out of order; the row's leftmost item needn't hold its first baseline.
+    item('Amount', 200, 40.4, 36.04),
+    item('Date', 20, 41, 24),
+    // At most 1.5 points apart: one run, joined as they are; an item's own edge spaces come off its ends.
+    item(' Desc', 55, 41.6, 30),
+    item('ription  ', 85.5, 42.2, 54),
+    // A blank item (pdf.js's for a gap) is room, not text; an empty one and marked content are nothing.
+    item('    ', 140, 41, 20),
+    item('', 160, 41, 0),
+    { type: 'beginMarkedContent' },
+    // More than 1.5 points from the run's reach: a run of its own (its width unknown: none).
+    item('x', 141.6, 41),
+    // 3 points below the row's first baseline: a row of its own.
+    item('Next', 20, 43, 24),
+  ], 10, 100);
+  assert.deepEqual(plain(runs).map((r) => [r.text, Math.round(r.x0 * 10) / 10, Math.round(r.x1 * 10) / 10]), [
+    ['Date', 20, 44], ['Description', 61, 127.5], ['x', 141.6, 141.6], ['Amount', 200, 236], ['Next', 20, 44],
+  ]);
+  // Cells: runs at most 1.5 points apart are one, texts joined as they are; y the row's first baseline, whole.
+  const rows = pdf.rowsOfRuns([
+    { text: 'Amount', x0: 200, x1: 236.04, y: 40.4 },
+    { text: 'Date', x0: 20, x1: 44, y: 41 },
+    { text: 'Desc', x0: 60, x1: 84, y: 41.6 },
+    { text: 'ription', x0: 85.5, x1: 127.5, y: 42.2 },
+    { text: 'Next', x0: 20, x1: 44, y: 43 },
+  ]);
+  assert.deepEqual(plain(rows), [
+    { y: 40, cells: [{ x: 20, end: 44, text: 'Date' }, { x: 60, end: 127.5, text: 'Description' }, { x: 200, end: 236, text: 'Amount' }] },
+    { y: 43, cells: [{ x: 20, end: 44, text: 'Next' }] },
+  ]);
+});
+
+test("Il Conto's synthetic statement reads as Il Conto's reader reads it, in both layouts (docs/adapters/fixtures/pdf-read)", async () => {
+  const dir = path.join(ROOT, 'tests/fixtures/ilconto/docs/adapters/fixtures/pdf-read');
+  const bytes = new Uint8Array(fs.readFileSync(path.join(dir, 'statement.pdf')));
+  for (const layout of pdf.LAYOUTS) {
+    const expected = JSON.parse(fs.readFileSync(path.join(dir, `statement.${layout}.json`), 'utf8'));
+    assert.deepEqual(plain(await pdf.read(pdfjs(), bytes, layout, timers)), expected, layout);
+  }
 });
 
 test('in the background it is the global IlContoPdf, beside pdf.js', async () => {

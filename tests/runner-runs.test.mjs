@@ -273,7 +273,7 @@ test("a PDF the run saved reads as text (ctx.pdf.read): the pdf capability, the 
   const read = [];
   const readPdf = async (bytes, layout) => {
     read.push([Buffer.from(bytes).toString(), layout]);
-    if (Buffer.from(bytes).toString() === 'scanned') throw Object.assign(new Error('the PDF has no text'), { name: 'PdfRefused', code: 'pdf_no_text' });
+    if (Buffer.from(bytes).toString() === 'scanned') throw Object.assign(new Error('the PDF has no text'), { name: 'PdfRefused', code: 'pdf_scanned' });
     return { pages: [{ page: 1, lines: ['Total 1.00'] }] };
   };
   const world = fakes({
@@ -295,7 +295,7 @@ test("a PDF the run saved reads as text (ctx.pdf.read): the pdf capability, the 
   assert.deepEqual(read, [['%PDF', 'lines'], ['%PDF', 'cells'], ['scanned', 'lines']]);
   assert.deepEqual(replies().slice(3, 5).map((r) => r.value), [{ pages: [{ page: 1, lines: ['Total 1.00'] }] }, { pages: [{ page: 1, lines: ['Total 1.00'] }] }]);
   // A PDF that doesn't read is answered with the reader's code, and the run goes on.
-  assert.deepEqual(replies()[5], { id: 5, ok: false, error: { code: 'pdf_no_text', message: 'the PDF has no text' } });
+  assert.deepEqual(replies()[5], { id: 5, ok: false, error: { code: 'pdf_scanned', message: 'the PDF has no text' } });
   await say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
   assert.equal((await report).result.outcome, 'complete');
 

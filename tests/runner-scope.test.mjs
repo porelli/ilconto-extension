@@ -113,8 +113,8 @@ test("the Host reads a PDF the run saved by the file's id, in a layout: the back
   answer({ id: 1, ok: true, value: { pages: [{ page: 1, rows: [] }] } });
   assert.deepEqual(await read, { pages: [{ page: 1, rows: [] }] });
   const scanned = host.pdf.read('file-2', 'lines');
-  answer({ id: 2, ok: false, error: { code: 'pdf_no_text', message: 'the PDF has no text' } });
-  await assert.rejects(scanned, (e) => e.name === 'RunnerRefused' && e.code === 'pdf_no_text');
+  answer({ id: 2, ok: false, error: { code: 'pdf_scanned', message: 'the PDF has no text' } });
+  await assert.rejects(scanned, (e) => e.name === 'RunnerRefused' && e.code === 'pdf_scanned');
 });
 
 test('base64 holds large files, and a run that never started fails with its reason', () => {

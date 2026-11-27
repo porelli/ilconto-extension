@@ -432,14 +432,21 @@ already selected the adapter" (decision 17).
    another run's or the person's), then reads it with the extension's own pdf.js in the
    background (Chrome's service worker runs pdf.js's worker in its thread, Firefox's
    background page a worker), through `runner/pdf.js`, the content scripts' `parse-pdf` code
-   moved there, not copied. Coordinates are PDF points from the page's top left, `y` rounded
-   to a point and `x` and `end` to a tenth as `parse-pdf` rounds them, items on baselines
-   less than 3 points apart one row, rows top to bottom and items left to right, runs of
-   spaces one: the same answer in every engine (the browser tests compare both browsers with
-   Node). Limits: 200 pages, 32 MiB, 20 s. A PDF that doesn't read (broken, a password, too
-   large or long, too slow) or has no text (a scanned statement: there is no OCR) is answered
-   with the reader's code (`pdf_unreadable`, `pdf_too_large`, `pdf_too_many_pages`,
-   `pdf_timeout`, `pdf_no_text`), for the adapter to fail that account with: it never fails
+   moved there, not copied. The layouts follow Il Conto's rules (ADR-1045), so every engine
+   agrees: text items at most 1.5 points apart on a row one run, rows sorted by baseline
+   rounded to whole points and then by left edge (an item joining the row whose first
+   baseline is less than 3 points above its own), runs at most 1.5 points apart one cell;
+   coordinates are PDF points from the page's top left, a row's `y` its first baseline, whole,
+   a cell's `x` and `end` rounded to a tenth; spacing collapsed, a line a row's cells joined by
+   single spaces. Il Conto's synthetic statement and its two answers
+   (`docs/adapters/fixtures/pdf-read`, pinned) are what Node and both browsers are tested
+   against. One difference is pdf.js's and can't be helped: it gives a gap between texts, and a
+   string's run of spaces, as a blank item, which here is room (cells part at it), where Il
+   Conto's reader bridges a gap with the space glyphs drawn in it. Limits: 200 pages, 32 MiB,
+   600,000 characters, 20 s. A PDF that doesn't read, or has a scanned page (no text, a
+   picture: there is no OCR), is answered with the runtime's code (`pdf_unreadable`: broken
+   or a password; `pdf_too_large`: too many bytes, pages or characters; `pdf_scanned`;
+   `pdf_failed`: too slow), for the adapter to fail that account with: it never fails
    the run; misuse (no capability, another layout, a file the run didn't save) is a refusal
    and fails it. The approval and the Details page say it as "reads the PDF statements this
    run saved; makes no request", and an update that adds it waits for approval. The content
