@@ -1,0 +1,22 @@
+{
+  "pages": [
+    {
+      "lines": [
+        "Example Bank",
+        "Statement period 1 March 2026 to 31 March 2026",
+        "Date Description Amount Balance",
+        "02 Mar Synthetic Grocer -45.10 1,204.90",
+        "05 Mar Payroll Example Employer 2,000.00 3,204.90",
+        "05 Mar Example Rent -1,800.00 1,404.90"
+      ],
+      "page": 1
+    },
+    {
+      "lines": [
+        "20 Mar Example Telecom -304.65 1,100.25",
+        "Closing balance 1,100.25"
+      ],
+      "page": 2
+    }
+  ]
+}

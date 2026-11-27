@@ -184,6 +184,9 @@
     "docs/site-recipes/template/broker.example/bank.json": "7a90f4cfafdbccd8037be1e420bc170213428186",
     "docs/site-recipes/template/broker.example/expected.json": "e86fe5bdf93ba84c259ee2d1abae620d8b7606be",
     "docs/site-recipes/template/broker.example/pages": "6a692c067cd262511afdbc572c6be739e0fb8480",
-    "docs/site-recipes/template/broker.example/recipe.json": "a1a47567baa008049bdd96967c92386a1cb4aa6c"
+    "docs/site-recipes/template/broker.example/recipe.json": "a1a47567baa008049bdd96967c92386a1cb4aa6c",
+    "docs/adapters/fixtures/pdf-read/statement.cells.json": "f2d4e970f22ecf1c982c0cf001ea5ddfe6e660ba",
+    "docs/adapters/fixtures/pdf-read/statement.lines.json": "e3edd735632bfa3fb1a40b9fcb48ec863a26dfa9",
+    "docs/adapters/fixtures/pdf-read/statement.pdf": "1041dff44506fd7b9ab4591f83910b804804639a"
   }
 }

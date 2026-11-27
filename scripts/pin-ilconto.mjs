@@ -40,6 +40,8 @@ export const FIXTURES = [
   'crates/plugin-sdk/examples/example-site/engine',
   'docs/site-recipes/template/bank.example',
   'docs/site-recipes/template/broker.example',
+  // ctx.pdf.read's synthetic statement and what each layout answers for it (ADR-1045).
+  'docs/adapters/fixtures/pdf-read',
 ];
 
 export const RUNTIME = 'adapter-runtime.js';
