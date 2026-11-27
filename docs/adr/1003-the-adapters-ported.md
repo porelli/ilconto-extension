@@ -1,7 +1,7 @@
 # ADR-1003: The extension's adapters, ported
 
 - Status: Proposed
-- Date: 2026-11-24; amended 2026-11-25 (the pin moved to Il Conto's ADR-1009, "The ports finished" below, then to Il Conto's `main` at `5b3154a28`) and 2026-11-26 (Fidelity's tranches per grant, "Fidelity's tranches are per grant" below)
+- Date: 2026-11-24; amended 2026-11-25 (the pin moved to Il Conto's ADR-1009, "The ports finished" below, then to Il Conto's `main` at `5b3154a28`) 2026-11-26 (Fidelity's tranches per grant, "Fidelity's tranches are per grant" below) and 2026-11-27 (CTFS's statements read again, "CTFS's statements read as code" below)
 - Builds on ADR-1002 (the runner in the extension) and Il Conto's ADR-0987 (the adapter package, manifest and runtime); stream X-3 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md` (three streams: X-3a, X-3b, X-3c; calls 7, 13 and 14), design Decisions 1, 2 and 7
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 - One record, one part per stream, each as the stream decided it: X-3a (Tangerine, TD EasyWeb, TD WebBroker, BMO, and since 2026-11-25 CTFS, in the extension only), X-3b (ubank, ING Australia, CommBank, Vanguard Australia, AustralianSuper, Canada Life), X-3c (Wealthsimple, and since 2026-11-25 Morgan Stanley at Work and Fidelity NetBenefits). The parts below are kept as each stream wrote them; "The ports finished" says what the new pin closed and what is still open
@@ -82,7 +82,7 @@ engine's Example Bank pages, moved to `crates/plugin-sdk/examples/example-site/e
 | TD EasyWeb's bank-account history (X-3a) | **Ported**: `POST /ms/uainq/v1/accounts/{account}/transactions`, the app's 60-day windows back to the last import or TD's online horizon; the window the horizon falls in (TD answers 400) is read from the earliest day TD still accepts, found by halving the window as the content script did (about six more asks), so no online day before the statements is lost. An account whose online history stops before the last import is complete when its eStatements were saved, failed (with what to do) when EasyWeb didn't open them. |
 | TD's eStatements in JSON (X-3a) | **Ported**: saved from their bytes (`download_bytes`, PDF, 16 MiB), a `statements` output each with its period (read from the document's name), those since the last import; the eDelivery API's year-by-year order kept. |
 | CTFS (X-3a) | **Ported, in the extension only** (`ilconto.ctfs`, X-3a's stream): the profile's cards (last four digits as ids), each card's posted, pending and statemented transactions back to the last import, its statements saved from bytes, the app's `csrftoken` captured from its own requests. **Unverified on the live site**: the content script read `csrftoken` from a cookie, which an adapter can't, and the synthetic pages send it as a request header; the live check confirms the CTFS app sends that header (as it confirms CommBank's server action id and Canada Life's `validateRoute`). Without it the run waits the capture's timeout and sends the literal `undefined` (the content script's fallback with no cookie), says so in its log and adds it to the reason of whatever then fails. Its profile call, `POST /bank/v1/profile/retrieveProfile`, is still refused by Il Conto's read-only rules for its word `profile` (ADR-1009 leaves it open): the X-3a suite lists it as the one refusal allowed, so the bundled adapter runs here, never in Il Conto's catalogue or browsers, until Il Conto decides (a rule reading `retrieve<Word>` as a read, or a reviewed exception). Its statement dates are its billing dates (the content script probed the 14th of each month): the live check confirms they are the same. |
-| Statement rows from PDFs (X-3a, X-3b's CommBank) | **Still open**: an adapter has no PDF reader; TD's, CTFS's and BMO's statements go to Il Conto as files. CommBank's statement PDFs are server actions answering base64 inside RSC text, which `ctx.saveFile` could now save, but its pre-2021 statements aren't ported here (no synthetic flow of them was modelled). |
+| Statement rows from PDFs (X-3a, X-3b's CommBank) | **CTFS's read** since 2026-11-27 (`ctx.pdf`, "CTFS's statements read as code" below). Before it: an adapter has no PDF reader; TD's, CTFS's and BMO's statements go to Il Conto as files. CommBank's statement PDFs are server actions answering base64 inside RSC text, which `ctx.saveFile` could now save, but its pre-2021 statements aren't ported here (no synthetic flow of them was modelled). |
 | An RPC endpoint opens every action (X-3b, Known limits) | **Narrowed**: Canada Life's Aura write names its three Apex methods (`apex://MclawGrsaActivityPlansController/ACTION$...`) and the app's own route check, `serviceComponent://ui.comm.runtime.components.aura.components.siteforce.qb.QuarterbackController/ACTION$validateRoute`, which the app sends every few seconds while a run waits (its descriptor as the app's request names it; unverified on the live site: in Firefox any other action the app sends during a run is blocked and fails the run, so the live check lists what it sends). CommBank's server action write names its export's id: the id in the bundled manifest is **the synthetic pages' id**, so the user's live check puts NetBank's current one in (an adapter update), and every NetBank release that changes it needs one again (the adapter ends `site_changed` saying so, never sending another id). Chrome holds both to their URL only (above). |
 | Morgan Stanley's three tokens (X-3c) | **Ported** (`ilconto.morgan-stanley`): `authorization`, `employeeid` and `rsafootprint` captured apart under `/graphql`, `/sw-ptpapi/` and `/rest/participant/`, each API called with its own. The activity names no account: it is the first account's, and any other is reported failed, never given the same rows twice. The account's cash isn't read (nor was it before): its balance is 0.00 with its shares as the position. |
 | Fidelity's writes per person (X-3c) | **Ported** (`ilconto.fidelity`): `.../relationships/clients/{client}/grant-summary` and `/plans`. The client id is read from the page as the content script read it, by page code (`page_script`, flagged "needs trust"); its id is the account number's last four characters and an unkeyed 32-bit checksum of it (FNV-1a), never the number itself, but **not a secret**: the checksum picks the number out of those of its shape (for one like `Z98765432`, about 2.6×10^5 once the last four are known), so whoever has the id has the number in effect, as with ING's and AustralianSuper's (decision 4). A keyed id needs a secret kept per person, and an adapter has nowhere to keep one (`ctx.storage` is the site's). The id differs from the content script's `account_id` (the full number), so the account is mapped once more in Il Conto. History is read from the first grant's year (2015 at the earliest), not always from 2015. |
@@ -193,6 +193,56 @@ Tests: `tests/adapter-td-easyweb-statements.test.mjs`, a fake `ctx.pdf`
 text written for it (`tests/fixtures/td-easyweb/`, no real statement); the
 end-to-end with the runtime's reader comes with its pin. `expected.json`, the
 harness run without a reader, is unchanged.
+
+### CTFS's statements read as code (2026-11-27)
+
+The user asked (2026-11-27) for the statements' PDF rows back, read by code as the
+content scripts read them, never by AI. Il Conto's runtime gives an adapter
+declaring the `pdf` capability `ctx.pdf.read(file, {layout})` on a file its run
+saved: `{pages: [{page, lines}]}` for `lines` (the text lines the background's
+`parse-pdf` builds), `{pages: [{page, rows: [{y, cells: [{x, end, text}]}]}]}` for
+`cells`; at most 200 pages and 32 MiB a file, a time limit, no OCR, and a PDF it
+can't read throws a refusal. CTFS (`ilconto.ctfs` 1.1.0) is the first to use it:
+
+- **Its parser is a module beside the adapter**, `adapters/ctfs/statements.js`,
+  pure (the `lines` answer in; the period, rows and balances out), the content
+  script's parser ported: its period line, sections, transaction lines and
+  continuation lines, and its ids (`ctfs_pdf_<posted>_<merchant>_<cents>`, never
+  an API row's `ctfs_<referenceNumber>`). An adapter is one file, so `adapter.js`
+  holds a copy between its `statements.js` markers, which
+  `tests/adapter-ctfs-statements.test.mjs` holds equal to the module
+  (`ILCONTO_BLESS=1` copies it) and runs the parser's cases on both; the build,
+  Il Conto's harness and "Copy as a new adapter" still take `adapter.js` alone.
+- **Every statement is checked**: its opening balance and lines (interest and
+  fees included) must come to its closing balance, and each section's printed
+  total to its lines; one with neither, without its period or with a line dated
+  outside it (by more than the content script's five days) is refused. A
+  statement refused, or one `ctx.pdf` can't read, fails its card's account
+  with why (the difference when it doesn't add up), and none of it is used; the
+  run goes on. A statement read gives its period to the `statements` output and
+  its opening and closing balances to a new `balances` output (the day before
+  its period and its last day). The balance, interest and fee lines are
+  modelled: the content script read no balances, so they are unverified on a
+  real statement, like the transaction layout's own details.
+- **The API's rows win**: where both cover a period, a statement's rows are kept
+  only before the first transaction the API gave the card (all of them when it
+  gave none), as BMO's statements fill only before its API's first. The content
+  script instead added each PDF row whose posted date and amount no API row had,
+  which dropped a second equal purchase on a day; a repeat in one statement is
+  now its own row (`_<n>` on its id).
+- **Changed from the content script**: a payment is a credit whatever sign the
+  statement prints; a line ending in an amount after a row has its own (a
+  foreign amount) or the next page's header no longer joins the row (the
+  content script replaced the amount, or the description took the header); a
+  row's transaction date isn't resolved (a record takes the posted date). The
+  content script's probing of the 14th of each month for statements stays
+  dropped: the adapter reads its billing dates.
+- **Without `ctx.pdf`** (a runtime before it, or the capability not granted) the
+  statements go as files only, as before, and the log says so.
+
+Tests: `tests/adapter-ctfs-statements.test.mjs`, synthetic statements written as
+the `lines` answer (never a real statement), a fake `ctx.pdf` for the adapter's
+use of them; the end-to-end with the real `ctx.pdf` comes when the pin takes it.
 
 ### Consequences
 
