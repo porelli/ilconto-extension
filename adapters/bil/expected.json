@@ -4,9 +4,10 @@
     "accounts": [],
     "refusals": [],
     "counts": {
-      "accounts": 2,
-      "balances": 2,
-      "transactions": 7
+      "accounts": 3,
+      "balances": 4,
+      "transactions": 19,
+      "statements": 4
     }
   },
   "outputs": {
@@ -26,6 +27,14 @@
         "name": "Dollars 0001",
         "currency": "USD",
         "kind": "chequing"
+      },
+      {
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001-card-4321",
+        "institution_name": "BIL",
+        "source": "bil",
+        "name": "MASTERCARD GOLD 4321",
+        "currency": "EUR",
+        "kind": "credit_card"
       }
     ],
     "balances": [
@@ -44,6 +53,22 @@
         "date": "2026-11-19",
         "amount": "310.50",
         "currency": "USD"
+      },
+      {
+        "institution_name": "BIL",
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001",
+        "source": "bil",
+        "date": "2026-08-31",
+        "amount": "2300.00",
+        "currency": "EUR"
+      },
+      {
+        "institution_name": "BIL",
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001",
+        "source": "bil",
+        "date": "2026-09-30",
+        "amount": "30.00",
+        "currency": "EUR"
       }
     ],
     "transactions": [
@@ -137,8 +162,225 @@
         "description": "CREDIT · SYNTHETIC PAYER",
         "institution_name": "BIL",
         "source": "bil"
+      },
+      {
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001-card-4321",
+        "institution_name": "BIL",
+        "source": "bil",
+        "currency": "EUR",
+        "status": "posted",
+        "sub_type": null,
+        "canonical_id": "bil_pdf_syn-gduid-c1_1",
+        "date": "2026-08-02",
+        "activity_type": "card",
+        "amount": "-4.50",
+        "description": "SYNTHETIC CAFE LUXEMBOURG"
+      },
+      {
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001-card-4321",
+        "institution_name": "BIL",
+        "source": "bil",
+        "currency": "EUR",
+        "status": "posted",
+        "sub_type": null,
+        "canonical_id": "bil_pdf_syn-gduid-c1_2",
+        "date": "2026-08-06",
+        "activity_type": "card",
+        "amount": "-55.05",
+        "description": "SYNTHETIC STORE NEW YORK · 60,00 USD at 1,089918"
+      },
+      {
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001-card-4321",
+        "institution_name": "BIL",
+        "source": "bil",
+        "currency": "EUR",
+        "status": "posted",
+        "sub_type": null,
+        "canonical_id": "bil_pdf_syn-gduid-c1_3",
+        "date": "2026-08-10",
+        "activity_type": "card",
+        "amount": "2.30",
+        "description": "SYNTHETIC REFUND"
+      },
+      {
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001-card-4321",
+        "institution_name": "BIL",
+        "source": "bil",
+        "currency": "EUR",
+        "status": "posted",
+        "sub_type": null,
+        "canonical_id": "bil_pdf_syn-gduid-c1_payment",
+        "date": "2026-09-05",
+        "activity_type": "card_payment",
+        "amount": "57.25",
+        "description": "Paid from the current account"
+      },
+      {
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001",
+        "institution_name": "BIL",
+        "source": "bil",
+        "currency": "EUR",
+        "status": "posted",
+        "sub_type": null,
+        "canonical_id": "bil_pdf_syn-gduid-e1_1",
+        "date": "2026-08-01",
+        "activity_type": "BIL CITY PACKAGE COMMISSION MENSUELLE",
+        "amount": "-6.50",
+        "description": "BIL CITY PACKAGE COMMISSION MENSUELLE"
+      },
+      {
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001",
+        "institution_name": "BIL",
+        "source": "bil",
+        "currency": "EUR",
+        "status": "posted",
+        "sub_type": null,
+        "canonical_id": "bil_pdf_syn-gduid-e1_2",
+        "date": "2026-08-14",
+        "activity_type": "VIREMENT EN VOTRE FAVEUR",
+        "amount": "1800.00",
+        "description": "VIREMENT EN VOTRE FAVEUR · SYNTHETIC EMPLOYER SARL · Salary August"
+      },
+      {
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001",
+        "institution_name": "BIL",
+        "source": "bil",
+        "currency": "EUR",
+        "status": "posted",
+        "sub_type": null,
+        "canonical_id": "bil_pdf_syn-gduid-e1_3",
+        "date": "2026-08-20",
+        "activity_type": "PAIEMENT CARTE DE DEBIT",
+        "amount": "-93.50",
+        "description": "PAIEMENT CARTE DE DEBIT · SYNTHETIC SHOP, LUXEMBOURG (LUX), 19.08.2026 12:00"
+      },
+      {
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001",
+        "institution_name": "BIL",
+        "source": "bil",
+        "currency": "EUR",
+        "status": "posted",
+        "sub_type": null,
+        "canonical_id": "bil_pdf_syn-gduid-e2_1",
+        "date": "2026-09-01",
+        "activity_type": "BIL CITY PACKAGE COMMISSION MENSUELLE",
+        "amount": "-6.50",
+        "description": "BIL CITY PACKAGE COMMISSION MENSUELLE"
+      },
+      {
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001",
+        "institution_name": "BIL",
+        "source": "bil",
+        "currency": "EUR",
+        "status": "posted",
+        "sub_type": null,
+        "canonical_id": "bil_pdf_syn-gduid-e2_2",
+        "date": "2026-09-05",
+        "activity_type": "DOMICILIATION",
+        "amount": "-57.25",
+        "description": "DOMICILIATION · communication MASTERCARD GOLD 0000XXXX4321 · RELEVE MASTERCARD AU 20/08/2026"
+      },
+      {
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001",
+        "institution_name": "BIL",
+        "source": "bil",
+        "currency": "EUR",
+        "status": "posted",
+        "sub_type": null,
+        "canonical_id": "bil_pdf_syn-gduid-e2_3",
+        "date": "2026-09-10",
+        "activity_type": "ORDRE PERMANENT",
+        "amount": "-250.00",
+        "description": "ORDRE PERMANENT · SYNTHETIC LANDLORD · Rent September"
+      },
+      {
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001",
+        "institution_name": "BIL",
+        "source": "bil",
+        "currency": "EUR",
+        "status": "posted",
+        "sub_type": null,
+        "canonical_id": "bil_pdf_syn-gduid-e2_4",
+        "date": "2026-09-28",
+        "activity_type": "VIREMENT",
+        "amount": "-1956.25",
+        "description": "VIREMENT · SYNTHETIC SAVINGS ACCOUNT"
+      },
+      {
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001",
+        "institution_name": "BIL",
+        "source": "bil",
+        "currency": "EUR",
+        "status": "posted",
+        "sub_type": null,
+        "canonical_id": "bil_pdf_syn-gduid-e3_1",
+        "date": "2026-10-01",
+        "activity_type": "PAIEMENT CARTE DE DEBIT",
+        "amount": "-4.53",
+        "description": "PAIEMENT CARTE DE DEBIT · SYNTHETIC BAKERY, LUXEMBOURG (LUX), 30.09.2026 08:15"
+      }
+    ],
+    "statements": [
+      {
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001-card-4321",
+        "institution_name": "BIL",
+        "source": "bil",
+        "file": "file-1",
+        "period_end": "2026-08-20"
+      },
+      {
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001",
+        "institution_name": "BIL",
+        "source": "bil",
+        "file": "file-2",
+        "period_end": "2026-08-31"
+      },
+      {
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001",
+        "institution_name": "BIL",
+        "source": "bil",
+        "file": "file-3",
+        "period_start": "2026-09-01",
+        "period_end": "2026-09-30"
+      },
+      {
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001",
+        "institution_name": "BIL",
+        "source": "bil",
+        "file": "file-4",
+        "period_start": "2026-10-01",
+        "period_end": "2026-10-31"
       }
     ]
   },
-  "files": []
+  "files": [
+    {
+      "id": "file-1",
+      "name": "bil-bil877-2026-08-20.pdf",
+      "media_type": "application/pdf",
+      "size": 1605,
+      "sha256": "fccdbb46b644c2be9071302a3fbf01318c14b26aa05bf3e5dab78dc2ec97abde"
+    },
+    {
+      "id": "file-2",
+      "name": "bil-bil504-2026-08-31.pdf",
+      "media_type": "application/pdf",
+      "size": 2431,
+      "sha256": "ac83cefaeda2c1654bded03f150c98af9e5b99bd1f75ec30f1b3e022d9a371af"
+    },
+    {
+      "id": "file-3",
+      "name": "bil-bil504-2026-09-30.pdf",
+      "media_type": "application/pdf",
+      "size": 1980,
+      "sha256": "28208819c0c05a99d4dafbc0440e4fdca090a84239ab9996508443c4f18d4399"
+    },
+    {
+      "id": "file-4",
+      "name": "bil-bil504-2026-10-31.pdf",
+      "media_type": "application/pdf",
+      "size": 1699,
+      "sha256": "611539839a8c6fd75892c979d7c81aa71730c083665910d481bb848f1bca4a74"
+    }
+  ]
 }

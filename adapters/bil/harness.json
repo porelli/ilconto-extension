@@ -6,6 +6,5 @@
       "oidc.user:https://external-sso-prd.bil.com/realms/customer:bilnet": "{\"access_token\":\"bil.SYNTHETIC-access-3f9a7c1e\",\"refresh_token\":\"bil.SYNTHETIC-refresh-8b2d\",\"token_type\":\"Bearer\",\"scope\":\"openid userinfo\",\"expires_at\":1795694400}"
     }
   },
-  "since": "2026-10-01",
   "today": "2026-11-20"
 }

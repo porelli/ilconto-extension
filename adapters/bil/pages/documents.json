@@ -1,0 +1,17 @@
+{
+  "data": {
+    "documentInformation": [
+      { "archivingReference": { "gduid": "syn-gduid-e3", "mainAssociationId": "LU280019400644750000", "documentType": { "value": "BIL504" }, "title": "BIL504_20261031@SYNTHETIC", "issueDate": "2026-10-31T00:00:00.000+00:00" },
+        "customerViewDetails": { "refNumber": "LU28 0019 4006 4475 0000", "currencyIso": "EUR" } },
+      { "archivingReference": { "gduid": "syn-gduid-e2", "mainAssociationId": "LU280019400644750000", "documentType": { "value": "BIL504" }, "title": "BIL504_20260930@SYNTHETIC", "issueDate": "2026-09-30T00:00:00.000+00:00" },
+        "customerViewDetails": { "refNumber": "LU28 0019 4006 4475 0000", "currencyIso": "EUR" } },
+      { "archivingReference": { "gduid": "syn-gduid-c1", "mainAssociationId": "LU280019400644750000", "documentType": { "value": "BIL877" }, "title": "BIL877_20260820@SYNTHETIC", "issueDate": "2026-08-20T00:00:00.000+00:00" },
+        "customerViewDetails": { "refNumber": "MASTERCARD GOLD ...4321", "currencyIso": "EUR" } },
+      { "archivingReference": { "gduid": "syn-gduid-e1", "mainAssociationId": "LU280019400644750000", "documentType": { "value": "BIL504" }, "title": "BIL504_20260831@SYNTHETIC", "issueDate": "2026-08-31T00:00:00.000+00:00" },
+        "customerViewDetails": { "refNumber": "LU28 0019 4006 4475 0000", "currencyIso": "EUR" } },
+      { "archivingReference": { "gduid": "syn-gduid-p1", "mainAssociationId": "LU280019400644750000", "documentType": { "value": "BIL802" }, "title": "BIL802_20260630@SYNTHETIC", "issueDate": "2026-06-30T00:00:00.000+00:00" },
+        "customerViewDetails": { "refNumber": "SYNTHETIC PORTFOLIO", "currencyIso": "EUR" } }
+    ]
+  },
+  "page": { "pageNumber": 0, "pageSize": 50, "offset": 0, "totalPages": 1, "totalElements": 5 }
+}

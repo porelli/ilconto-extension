@@ -270,6 +270,16 @@ and Il Conto's runtime at its main (`ctx.pdf`, ADR-1045):
   X-3b browser suites, which compare each run with it in Chromium and
   Firefox, read the same PDFs with the background's pdf.js: the adapter, the
   runtime, the host's `pdf` operation and the reader end to end.
+- **BIL reads its statements the same way** (`ilconto.bil` 1.4.0, X-3b's
+  stream, written for the runner): a full run reads the statements of account
+  and card statements it saves (`lines`), each checked (opening + rows =
+  closing, a card's rows = its total), the API's rows winning where both
+  cover a day; `pdf_unavailable` saves them as files only, any other refusal
+  fails the statement's account. Its synthetic site's run is now a full one
+  (no last import), serving three chained statements of account, the last
+  straddling the API's first day, and a card statement whose total the
+  second debits (`tests/fixtures/bil-statements.mjs`, in French, so
+  `statementPdf` writes characters past ASCII in WinAnsi).
 
 ### Consequences
 

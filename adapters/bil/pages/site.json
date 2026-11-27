@@ -3,8 +3,16 @@
   "routes": [
     { "method": "GET", "url": "https://bilnet.lu.bil.com/", "file": "bilnet.html" },
     { "method": "GET", "url": "https://api.bilnet.lu.bil.com/ms/t24-account-ms/accounts?type=CASH&type=SAVING&type=INVEST&type=VOSTRO&type=NOTICE", "file": "accounts.json" },
+    { "method": "GET", "url": "https://api.bilnet.lu.bil.com/ms/t24-account-ms/accounts/0f3c2a10-0000-4000-8000-00000000e001/transactions?page=0", "file": "eur-0.json" },
+    { "method": "GET", "url": "https://api.bilnet.lu.bil.com/ms/t24-account-ms/accounts/0f3c2a10-0000-4000-8000-00000000e001/transactions?page=1", "file": "eur-1.json" },
+    { "method": "GET", "url": "https://api.bilnet.lu.bil.com/ms/t24-account-ms/accounts/0f3c2a10-0000-4000-8000-00000000u002/transactions?page=0", "file": "usd-0.json" },
     { "method": "GET", "url": "https://api.bilnet.lu.bil.com/ms/t24-account-ms/accounts/0f3c2a10-0000-4000-8000-00000000e001/transactions?page=0&fromDate=2026-10-01", "file": "eur-0.json" },
     { "method": "GET", "url": "https://api.bilnet.lu.bil.com/ms/t24-account-ms/accounts/0f3c2a10-0000-4000-8000-00000000e001/transactions?page=1&fromDate=2026-10-01", "file": "eur-1.json" },
-    { "method": "GET", "url": "https://api.bilnet.lu.bil.com/ms/t24-account-ms/accounts/0f3c2a10-0000-4000-8000-00000000u002/transactions?page=0&fromDate=2026-10-01", "file": "usd-0.json" }
+    { "method": "GET", "url": "https://api.bilnet.lu.bil.com/ms/t24-account-ms/accounts/0f3c2a10-0000-4000-8000-00000000u002/transactions?page=0&fromDate=2026-10-01", "file": "usd-0.json" },
+    { "method": "POST", "url": "https://api.bilnet.lu.bil.com/ms/dms-services/dms-api/v1/customers/documents/bilnet/search?page=0&size=50&sort=gduid.searchDate,desc", "file": "documents.json" },
+    { "method": "GET", "url": "https://api.bilnet.lu.bil.com/ms/dms-services/dms-api/v1/resources/documents/syn-gduid-e1/versions/current/contents/content/stream", "file": "statement-2026-08.pdf" },
+    { "method": "GET", "url": "https://api.bilnet.lu.bil.com/ms/dms-services/dms-api/v1/resources/documents/syn-gduid-e2/versions/current/contents/content/stream", "file": "statement-2026-09.pdf" },
+    { "method": "GET", "url": "https://api.bilnet.lu.bil.com/ms/dms-services/dms-api/v1/resources/documents/syn-gduid-e3/versions/current/contents/content/stream", "file": "statement-2026-10.pdf" },
+    { "method": "GET", "url": "https://api.bilnet.lu.bil.com/ms/dms-services/dms-api/v1/resources/documents/syn-gduid-c1/versions/current/contents/content/stream", "file": "card-2026-08.pdf" }
   ]
 }

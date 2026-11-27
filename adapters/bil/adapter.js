@@ -13,7 +13,11 @@
 // them too (the `pdf` capability): the statements' rows become
 // transactions and their closing balances balances, each statement
 // checked (opening + rows = closing; a card's rows = its total) and left
-// out when it doesn't add up; the API's rows win where both cover a day. Its portfolio reports (BIL802)
+// out, failing its account, when it doesn't add up or doesn't read; the
+// API's rows win where both cover a day. A run without a PDF reader (no
+// `ctx.pdf`, or a runner answering `pdf_unavailable`, as Il Conto's apps
+// and harness do) saves the statements as files only, unread, and says so
+// once in its log. Its portfolio reports (BIL802)
 // are left out: they hold no securities, only the current accounts, so an
 // investment account of them would count the same cash twice.
 //
@@ -37,6 +41,8 @@ const MAX_PAGES = 400; // x 50 rows: far beyond any real account
 // The counterparty and the message, among a transaction's structured details.
 const PARTY_KEYS = ["Beneficiary", "Remitter"];
 const MESSAGE_KEYS = ["Communication"];
+/** What the log says once when the run reads no PDFs. */
+const NO_READER = "this runner reads no PDFs: BIL's statements are saved as files only, unread";
 
 class SignedOut extends Error {}
 
@@ -415,7 +421,11 @@ function statementRecords(p, lines, account) {
   return { transactions, balances: [] };
 }
 
-/** Reads the saved statements with `read` (ctx.pdf.read); answers their records and the accounts' problems. */
+/**
+ * Reads the saved statements with `read` (ctx.pdf.read); answers their
+ * records and the accounts' problems, and `unread` when the runner reads
+ * no PDFs (`pdf_unavailable`: no statement's fault, the rest left unread).
+ */
 async function readStatements(read, saved, accounts) {
   const byId = new Map(accounts.map((a) => [a.account_id, a]));
   const transactions = [];
@@ -423,11 +433,16 @@ async function readStatements(read, saved, accounts) {
   const problems = new Map();
   const closings = new Map();
   const problem = (acc, why) => problems.set(acc, [...(problems.get(acc) ?? []), why]);
+  let unread = false;
   for (const p of saved) {
     let lines;
     try {
       lines = (await read(p.file, { layout: "lines" })).pages.flatMap((page) => page.lines);
     } catch (error) {
+      if (error?.code === "pdf_unavailable") {
+        unread = true;
+        break;
+      }
       problem(p.account_id, `the statement of ${p.date} couldn't be read (${error.message})`);
       continue;
     }
@@ -444,7 +459,7 @@ async function readStatements(read, saved, accounts) {
     transactions.push(...out.transactions);
     balances.push(...out.balances);
   }
-  return { transactions, balances, problems };
+  return { transactions, balances, problems, unread };
 }
 
 defineAdapter(async (ctx) => {
@@ -513,15 +528,16 @@ defineAdapter(async (ctx) => {
       const { saved, failed, read } = await saveStatements(ctx, picked);
       if (saved.length > 0) await ctx.output.statements(saved);
       ctx.log(`${saved.length} statements saved`);
-      // Their transactions, read in the run (a runtime without ctx.pdf
+      // Their transactions, read in the run (a run without a PDF reader
       // only saves them).
-      if (ctx.pdf) {
-        const got = await readStatements((file, options) => ctx.pdf.read(file, options), read, [...accounts, ...more]);
+      const got = ctx.pdf && read.length > 0 ? await readStatements((file, options) => ctx.pdf.read(file, options), read, [...accounts, ...more]) : null;
+      if (got !== null) {
         if (got.transactions.length > 0) await ctx.output.transactions(got.transactions);
         if (got.balances.length > 0) await ctx.output.balances(got.balances);
-        ctx.log(`${got.transactions.length} transactions read from statements`);
         for (const [account, reasons] of got.problems) if (!failed.has(account)) failed.set(account, reasons.join("; "));
       }
+      if (read.length > 0 && (got === null || got.unread)) ctx.log(NO_READER);
+      else if (got !== null) ctx.log(`${got.transactions.length} transactions read from statements`);
       for (const [account, reason] of failed) ctx.accountFailed(account, reason);
     }
   } catch (error) {

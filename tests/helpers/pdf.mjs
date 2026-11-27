@@ -8,7 +8,16 @@ import vm from 'node:vm';
 
 import { ROOT, load } from './runner.mjs';
 
-const escape = (text) => text.replace(/[\\()]/g, (c) => `\\${c}`);
+/**
+ * A text as a PDF string: `\\`, `(` and `)` escaped, and a character past
+ * ASCII as its WinAnsi (Latin-1) code in octal, as the fonts' encoding reads
+ * it (BIL's statements are in French).
+ */
+const escape = (text) => text.replace(/[\\()]/g, (c) => `\\${c}`).replace(/[\u0080-\uffff]/g, (c) => {
+  const code = c.charCodeAt(0);
+  if (code < 0xa0 || code > 0xff) throw new Error(`no WinAnsi code for ${c}`);
+  return `\\${code.toString(8)}`;
+});
 
 /**
  * A PDF of `pages`, each a list of texts `{x, y, text, size, font}` (y from

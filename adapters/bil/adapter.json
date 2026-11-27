@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.bil",
   "name": "BIL (Banque Internationale à Luxembourg)",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "license": "AGPL-3.0-or-later",
   "maintainer": {
     "name": "Il Conto contributors"
@@ -54,7 +54,8 @@
         "oidc.user:https://external-sso-prd.bil.com/realms/customer:bilnet"
       ]
     },
-    "download": true
+    "download": true,
+    "pdf": true
   },
   "writes": [
     {

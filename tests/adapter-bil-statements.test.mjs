@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The BIL adapter's statement reading (adapters/bil/adapter.js): its pure
-// functions on synthetic statements as ctx.pdf.read's "lines" give them.
-// The run's wiring (`if (ctx.pdf)`) is exercised once the pinned runtime
-// has ctx.pdf.
+// functions on synthetic statements as ctx.pdf.read's "lines" give them,
+// and the run's wiring on a minimal ctx. The run on its site's real
+// synthetic PDFs, read by the extension's reader, is its expected.json and
+// tests/adapter-bil.test.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -179,7 +180,7 @@ test("a full run with ctx.pdf reads its statements into transactions and balance
       { archivingReference: { gduid: 'bad', mainAssociationId: iban, documentType: { value: 'BIL877' }, issueDate: '2016-02-20T00:00:00Z' }, customerViewDetails: { refNumber: 'MASTERCARD GOLD ...4321' } },
     ] }, page: { totalPages: 1 } },
   };
-  const out = { transactions: [], balances: [], statements: [], failed: [] };
+  const out = { transactions: [], balances: [], statements: [], failed: [], logs: [] };
   const ctx = {
     since: undefined,
     storage: { get: async (k) => (k === KEY ? JSON.stringify({ access_token: 'bil.SYNTHETIC-x' }) : null) },
@@ -187,7 +188,7 @@ test("a full run with ctx.pdf reads its statements into transactions and balance
     download: async (url) => ({ id: url.match(/documents\/([^/]+)\/versions/)[1] }),
     pdf: { read: async (file) => { if (file === 'bad') throw new Error('not a PDF'); return { pages: [{ page: 1, lines: file === 'g1' ? STATEMENT : CARD }] }; } },
     output: { accounts: async () => {}, balances: async (b) => out.balances.push(...b), transactions: async (t) => out.transactions.push(...t), statements: async (s) => out.statements.push(...s) },
-    progress: () => {}, log: () => {}, status: (s, r) => out.failed.push([s, r]), accountFailed: (a, r) => out.failed.push([a, r]),
+    progress: () => {}, log: (line) => out.logs.push(line), status: (s, r) => out.failed.push([s, r]), accountFailed: (a, r) => out.failed.push([a, r]),
   };
   await run(ctx);
   assert.equal(out.statements.length, 3);
@@ -201,4 +202,23 @@ test("a full run with ctx.pdf reads its statements into transactions and balance
   assert.equal(out.statements.length, 3);
   assert.ok(out.transactions.every((t) => !t.canonical_id.startsWith('bil_pdf_')));
   assert.ok(before > out.transactions.length);
+  assert.deepEqual(out.failed, []);
+  const NO_READER = "this runner reads no PDFs: BIL's statements are saved as files only, unread";
+  assert.equal(out.logs.filter((l) => l === NO_READER).length, 1);
+  // A runner that reads no PDFs (pdf_unavailable) is the same: no statement's fault, no account failed.
+  out.transactions.length = 0; out.statements.length = 0; out.logs.length = 0;
+  let asked = 0;
+  const unavailable = Object.assign(new Error('this runner reads no PDFs'), { name: 'PdfUnreadable', code: 'pdf_unavailable' });
+  await run({ ...ctx, pdf: { read: async () => { asked += 1; throw unavailable; } } });
+  assert.equal(asked, 1, 'asked once, the rest left unread');
+  assert.equal(out.statements.length, 3);
+  assert.ok(out.transactions.every((t) => !t.canonical_id.startsWith('bil_pdf_')));
+  assert.deepEqual(out.failed, []);
+  assert.equal(out.logs.filter((l) => l === NO_READER).length, 1);
+  // Any other refusal is the statement's account's failure.
+  out.failed.length = 0;
+  const scanned = Object.assign(new Error('the PDF is a scan'), { name: 'PdfUnreadable', code: 'pdf_scanned' });
+  await run({ ...ctx, pdf: { read: async () => { throw scanned; } } });
+  assert.deepEqual(out.failed.map(([a]) => a).sort(), ['acc-eur', 'acc-eur-card-4321']);
+  assert.match(out.failed[0][1], /couldn't be read \(the PDF is a scan\)/);
 });

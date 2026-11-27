@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The PDF statements the ports' synthetic sites serve (TD, CTFS, CommBank,
-// BMO, ADR-1003): real PDFs, so the runs on their pages read them with the
+// BMO, ADR-1003) and BIL's: real PDFs, so the runs on their pages read them with the
 // extension's own reader end to end, in Node (the harnesses' host.pdf) and in
 // both browsers (tests/browser/bundled-x3a.e2e.mjs, bundled-x3b.e2e.mjs).
 // Each is written by statementPdf (tests/helpers/pdf.mjs) from the tests'
@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { SITE as BIL } from './fixtures/bil-statements.mjs';
 import { STATEMENTS as BMO } from './fixtures/bmo-statements.mjs';
 import { SITE as COMMBANK } from './fixtures/commbank-statements.mjs';
 import { OCTOBER } from './fixtures/ctfs-statements.mjs';
@@ -36,6 +37,7 @@ export const SITES = [
   { file: 'adapters/commbank/pages/statement-2021-06.rsc', answer: COMMBANK, layout: 'cells', send: rsc },
   { file: 'adapters/bmo/pages/statement-2026-01.pdf', answer: BMO['2026-01-15'], layout: 'lines', send: (b) => Buffer.from(b) },
   { file: 'adapters/bmo/pages/statement-2026-02.pdf', answer: BMO['2026-02-15'], layout: 'lines', send: (b) => Buffer.from(b) },
+  ...Object.entries(BIL).map(([name, answer]) => ({ file: `adapters/bil/pages/${name}`, answer, layout: 'lines', send: (b) => Buffer.from(b) })),
 ];
 
 for (const { file, answer, layout, send } of SITES) {
