@@ -353,7 +353,7 @@ test("a card's header says how the run ended; the adapter's own requests are lis
   const v = activity.view(r.snapshot());
   const { doc } = fakeDom();
   const node = ui.section(doc, v, 'x');
-  assert.match(text(inNode(node, 'x-meta')), / · Failed: write_blocked$/);
+  assert.match(text(inNode(node, 'x-meta')), / · Failed: a write its manifest doesn't declare was sent during the run and blocked \(see Blocked\): its author needs to update it$/);
   assert.equal(text(inNode(node, 'x-requests-title')), "The adapter's own requests (5)");
   assert.deepEqual(inNode(node, 'x-requests').children.map((li) => li.children.map(text)), [
     ['GET www.bank.example/accounts', '200 · 2.1 kB'],
@@ -367,7 +367,12 @@ test("a card's header says how the run ended; the adapter's own requests are lis
   const said = (outcome) => ui.outcomeOf({ live: false, outcome }).text;
   assert.deepEqual(['complete', 'partial', 'signed_out', 'site_changed', 'skipped'].map((o) => said({ outcome: o, reason: null })), ['Complete', 'Partial', 'Signed out', 'Site changed', 'Skipped']);
   assert.equal(said({ outcome: 'failed', reason: null }), 'Failed');
-  assert.equal(said({ outcome: 'something new', reason: 'x' }), 'Failed: x');
+  assert.equal(said({ outcome: 'something new', reason: 'the tab closed' }), 'Failed: the tab closed', 'a reason in words: as said');
+  // A reason code in plain words with what to do next, never the code itself.
+  assert.equal(said({ outcome: 'failed', reason: 'host_not_declared' }), "Failed: the adapter asked for a domain its manifest doesn't list, and was stopped: its author needs to update it");
+  assert.equal(said({ outcome: 'failed', reason: 'timeout' }), 'Failed: the run took too long and was stopped: run it again');
+  assert.equal(said({ outcome: 'failed', reason: 'some_new_code' }), 'Failed: the adapter stopped with an error: run it again, and if it fails again its author needs to update it');
+  for (const words of Object.values(ui.REASONS)) assert.doesNotMatch(words, /_/, words);
   assert.deepEqual(ui.outcomeOf({ live: false, outcome: { outcome: 'complete', reason: null } }).tone, 'ok');
   // Past the caps: counted, said.
   const many = { ...v, requestsMore: 3, more: 2 };
@@ -723,6 +728,23 @@ test("the adapter's own requests (ADR-1037): checked again, by method, host and 
   crowded.blocked(`h${activity.HOSTS}.example`, 'GET', 2, false);
   crowded.contacted('www.bank.example', 'GET', 1);
   assert.equal(crowded.snapshot().more, 2);
+  // The page's timing's hosts past HOSTS are counted too, once each, one already counted not again.
+  const at = '2026-11-25T10:00:00.000Z';
+  crowded.page([`h${activity.HOSTS}.example`, 'p1.test', 'p2.test', 'p2.test'].map((host) => ({ host, at, last: at, count: 1 })));
+  assert.equal(crowded.snapshot().more, 4);
+  assert.equal(crowded.snapshot().more, 4, 'a snapshot counts nothing twice');
+  assert.equal(crowded.snapshot().blocked.length, activity.HOSTS);
+  // Withheld, then cut: a short secret in a path cut to PATH can't make it longer (Il Conto refuses a report that is).
+  const secret = 'SYNTH-08';
+  const long = activity.createRecorder(MANIFEST, ABOUT, { now: () => 0 });
+  long.requested({ kind: 'fetch', method: 'GET', host: 'www.bank.example', path: `/${secret}/${'a'.repeat(activity.PATH + 20)}`, status: 200, size: 1 }, (text) => text.includes(secret));
+  const [kept1] = long.snapshot().requests;
+  assert.equal([...kept1.path].length, activity.PATH);
+  assert.equal(kept1.path.startsWith(`/${activity.WITHHELD}/aaa`), true);
+  assert.equal(activity.reportPath(kept1.path), kept1.path, "Il Conto's own cut gives it back");
+  // A secret past where the path is cut is withheld before the cut, never shown in part.
+  long.requested({ kind: 'fetch', method: 'GET', host: 'www.bank.example', path: `/${'a'.repeat(activity.PATH - 5)}/${secret}`, status: 200, size: 1 }, (text) => text.includes(secret));
+  assert.doesNotMatch(long.snapshot().requests[1].path, /SYNTH/);
 });
 
 test("a path as a run keeps it: from its /, cut before its query, at most so long; a segment holding a secret withheld, the whole path when one spans segments", () => {

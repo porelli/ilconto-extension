@@ -105,7 +105,7 @@ for (const name of BROWSERS) {
         // The popup: the three groups, their counts in the headings, what each domain is.
         for (let i = 0; i < 50 && (await text(popup, 'be-activity-title')) !== 'Domains during the last run'; i += 1) await wait(100);
         assert.equal(await text(popup, 'be-activity-title'), 'Domains during the last run');
-        assert.match(await text(popup, 'be-activity-meta'), /^Test Domains · \d\d:\d\d:\d\d to \d\d:\d\d:\d\d · Failed: write_blocked$/);
+        assert.match(await text(popup, 'be-activity-meta'), /^Test Domains · \d\d:\d\d:\d\d to \d\d:\d\d:\d\d · Failed: a write its manifest doesn't declare was sent during the run and blocked \(see Blocked\): its author needs to update it$/);
         assert.match(await text(popup, 'be-activity-summary'), /^1 contacted · 2 not contacted · \d+ blocked, 1 with a write$/);
         assert.equal(await text(popup, 'be-activity-contacted-title'), 'Contacted (1)');
         assert.equal(await text(popup, 'be-activity-not-contacted-title'), 'Not contacted (2)');
@@ -166,7 +166,7 @@ for (const name of BROWSERS) {
         const again = await world.browser.open(URL_);
         for (let i = 0; i < 50 && (await text(panel, 'be-network-adapter')) !== 'Test Domains'; i += 1) await wait(100);
         assert.equal(await text(panel, 'be-network-adapter'), 'Test Domains');
-        assert.match(await text(panel, 'be-network-meta'), /^\d\d:\d\d:\d\d to \d\d:\d\d:\d\d · Failed: write_blocked$/);
+        assert.match(await text(panel, 'be-network-meta'), /^\d\d:\d\d:\d\d to \d\d:\d\d:\d\d · Failed: a write its manifest doesn't declare was sent during the run and blocked \(see Blocked\): its author needs to update it$/);
         assert.equal(await text(panel, 'be-network-not-contacted-title'), 'Not contacted (2)');
         const inPanel = Object.fromEntries((await rows(panel, 'be-network-blocked')).map((r) => [r[0], r]));
         assert.equal(inPanel['tracker.example'][2], NOTE, "the side panel's Network section says the note too");

@@ -13,11 +13,13 @@
 // as blocked.
 //
 // Apart from them, the adapter's own requests (ADR-1037, Il Conto's
-// ADR-1031): each `ctx.fetch` and `ctx.download`, as the runtime tells of it
-// once answered or failed (`Host.network.requested`), by method, host and
-// path, with its status and size; checked again here (one of the manifest's
-// hosts, a method, a path cut before its query, a segment holding a header
-// the run captured withheld), at most REQUESTS a run, the rest counted. Never
+// ADR-1031): each `ctx.fetch` and `ctx.download`, as the background
+// brokered it once answered or failed (runner/runs.js: the runtime's word,
+// `Host.network.requested`, only says which segments held a secret), by
+// method, host and path, with its status and size; checked again here (one
+// of the manifest's hosts, a method, a path cut before its query, a segment
+// holding a header the run captured withheld, then cut to PATH), at most
+// REQUESTS a run, the rest counted. Never
 // a query value, a body, a header or a token. `report` gives a run's record
 // as Il Conto's network report, which the export sends with what the run
 // read.
@@ -108,10 +110,20 @@
    * `network::path`).
    */
   function reportPath(asked) {
+    const path = bare(asked);
+    return path === null ? null : cut(path);
+  }
+
+  /** `asked` from its `/`, cut before a query or fragment; null when it doesn't start with `/`. */
+  function bare(asked) {
     const text = String(asked);
     const end = text.search(/[?#]/);
     const path = end < 0 ? text : text.slice(0, end);
-    if (!path.startsWith('/')) return null;
+    return path.startsWith('/') ? path : null;
+  }
+
+  /** `path` at most PATH characters: a longer one cut, ending with CUT. */
+  function cut(path) {
     const chars = [...path];
     return chars.length <= PATH ? path : `${chars.slice(0, PATH - 1).join('')}${CUT}`;
   }
@@ -251,8 +263,9 @@
       },
       /**
        * One of the adapter's own requests, answered or failed, as the
-       * runtime tells it (`{kind, method, host, path, status, size}`):
-       * checked again, and kept by method, host and path; a segment `held`
+       * background brokered it (`{kind, method, host, path, status, size}`,
+       * runner/runs.js, its path's segments the runtime withheld already
+       * WITHHELD): checked again, and kept by method, host and path; a segment `held`
        * says holds a header the run captured withheld. Answers whether it
        * was kept (or counted past REQUESTS); one that doesn't read as a
        * request of the manifest's hosts is dropped.
@@ -262,12 +275,15 @@
         const method = String(message.method).toUpperCase();
         const host = String(message.host).toLowerCase();
         if (!METHOD.test(method) || !HOST.test(host) || !patterns.some((p) => covers(p, host))) return false;
-        const cut = reportPath(message.path);
-        if (cut === null) return false;
+        const path = bare(message.path);
+        if (path === null) return false;
         const status = Number.isInteger(message.status) && message.status >= 100 && message.status <= 599 ? message.status : null;
         const size = status !== null && Number.isSafeInteger(message.size) && message.size >= 0 ? message.size : null;
+        // Withheld first, then cut: a short secret's segment grows into
+        // WITHHELD, and a path cut before would grow past PATH (which Il
+        // Conto refuses, the whole report with it).
         if (requests.length >= REQUESTS) requestsMore += 1;
-        else requests.push({ kind: message.kind, method, host, path: withhold(cut, held), status, size, at: iso(now()) });
+        else requests.push({ kind: message.kind, method, host, path: cut(withhold(path, held)), status, size, at: iso(now()) });
         onChange();
         return true;
       },
@@ -281,8 +297,14 @@
       /** The run's record, as kept: the adapter, its domains, the counts. */
       snapshot() {
         const fromPage = new Map();
+        // The hosts past HOSTS, with the page's timing's counted too (once each).
+        const over = new Set(past);
         for (const e of page) {
-          if (blocked.has(e.host) || fromPage.size + blocked.size >= HOSTS) continue;
+          if (blocked.has(e.host)) continue;
+          if (!fromPage.has(e.host) && fromPage.size + blocked.size >= HOSTS) {
+            over.add(`b ${e.host}`);
+            continue;
+          }
           const first = Date.parse(e.at);
           fromPage.set(e.host, { host: e.host, reads: 0, writes: 0, unknown: e.count, first, last: Date.parse(e.last) });
         }
@@ -298,7 +320,7 @@
           outcome,
           contacted: [...contacted.values()].map((e) => out(e, false)),
           blocked: [...blocked.values(), ...fromPage.values()].map((e) => out(e, true)),
-          more: past.size,
+          more: over.size,
           requests: requests.map((r) => ({ ...r })),
           requests_more: requestsMore,
         };

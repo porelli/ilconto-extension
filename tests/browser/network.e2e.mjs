@@ -116,7 +116,7 @@ for (const name of BROWSERS) {
         assert.match(await until(() => said(page, 'blocked', 'tracker.example'), 'busy said'), /Ask again once the run has ended/);
         assert.deepEqual(registry(from), []);
         // The run ends; the three groups, what each domain is.
-        await until(async () => /^\d\d:\d\d:\d\d to \d\d:\d\d:\d\d · Failed: write_blocked$/.test((await text(page, 'be-network-meta')) || ''), 'the run ended');
+        await until(async () => /^\d\d:\d\d:\d\d to \d\d:\d\d:\d\d · Failed: a write its manifest doesn't declare was sent during the run and blocked \(see Blocked\): its author needs to update it$/.test((await text(page, 'be-network-meta')) || ''), 'the run ended');
         assert.match(await text(page, 'be-network-summary'), /^1 contacted · 2 not contacted · \d+ blocked, 1 with a write$/);
         assert.equal(await text(page, 'be-network-adapter'), 'Test Domains');
         assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-adapter').getAttribute('aria-label')"), 'Details of Test Domains');

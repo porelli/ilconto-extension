@@ -86,11 +86,40 @@
     skipped: ['Skipped', 'warn'],
     failed: ['Failed', 'bad'],
   };
+  /** What the adapter's author does about a run it stopped. */
+  const AUTHOR = "its author needs to update it";
+  /**
+   * A failed run's reason code (the runtime's or the runner's), in plain
+   * words with what to do next (the actionable-states rule).
+   */
+  const REASONS = {
+    host_not_declared: `the adapter asked for a domain its manifest doesn't list, and was stopped: ${AUTHOR}`,
+    write_not_declared: `the adapter tried to send something its manifest doesn't allow, and was stopped: ${AUTHOR}`,
+    write_blocked: `a write its manifest doesn't declare was sent during the run and blocked (see Blocked): ${AUTHOR}`,
+    request_blocked: `the guard blocked one of the adapter's requests (see Blocked): ${AUTHOR}`,
+    method_not_allowed: `the adapter asked for something its manifest doesn't declare: ${AUTHOR}`,
+    capability_missing: `the adapter asked for something its manifest doesn't declare: ${AUTHOR}`,
+    header_not_declared: `the adapter asked for something its manifest doesn't declare: ${AUTHOR}`,
+    storage_key_not_declared: `the adapter asked for something its manifest doesn't declare: ${AUTHOR}`,
+    output_not_declared: `the adapter gave data its manifest doesn't declare: ${AUTHOR}`,
+    output_invalid: `the adapter gave data Il Conto can't read: ${AUTHOR}`,
+    secret_in_output: `the adapter's data held a sign-in token, and the run was stopped: ${AUTHOR}`,
+    files_too_large: 'the run saved more files than the extension keeps: export a shorter period',
+    timeout: 'the run took too long and was stopped: run it again',
+    network: 'a request failed in the page (the network or the site): run it again',
+    tab_not_on_hosts: "the tab wasn't on the adapter's site: open the site, then run it again",
+    user_scripts_off: 'user scripts are off: allow them on the adapters page, then run it again',
+  };
+  /** A reason in words: a known code's, an unknown code's generic, a message as said. */
+  function reasonText(reason) {
+    if (Object.prototype.hasOwnProperty.call(REASONS, reason)) return REASONS[reason];
+    return /^[a-z][a-z0-9_]*$/.test(reason) ? `the adapter stopped with an error: run it again, and if it fails again ${AUTHOR}` : reason;
+  }
   function outcomeOf(v) {
     if (v.live) return { text: 'Running', tone: 'live' };
     if (!v.outcome) return { text: 'Ended', tone: 'none' };
     const [text, tone] = OUTCOMES[v.outcome.outcome] || OUTCOMES.failed;
-    return { text: tone === 'bad' && v.outcome.reason ? `${text}: ${v.outcome.reason}` : text, tone };
+    return { text: tone === 'bad' && v.outcome.reason ? `${text}: ${reasonText(v.outcome.reason)}` : text, tone };
   }
 
   /** When the run went: from its start while it goes on, else from its start to its end. */
@@ -754,7 +783,7 @@
 
   return {
     GROUPS, TAB_GROUPS, TAB_FULL, FAILED, OUTCOMES, REQUESTS_NOTE, DOMAINS_NOTE, clock, when, contactedText, knownWriteText, blockedText, allowedText, outsideText, sizeText, requestLine,
-    requestMeta, outcomeOf, span, summary, tabSummary, tabEmpty, title, detailsLink, maker, certificateText, explain, badges, groups, adapterLink, countsLine, requestsPart, runBody,
+    requestMeta, REASONS, reasonText, outcomeOf, span, summary, tabSummary, tabEmpty, title, detailsLink, maker, certificateText, explain, badges, groups, adapterLink, countsLine, requestsPart, runBody,
     metaLine, section, tabSection, ownerLines, failedText, createLookups, slug, network, createNetworkUi, runsOf, runFor, createActivityUi, createTabUi, mountTab, mount,
   };
 });
