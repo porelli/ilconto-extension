@@ -231,15 +231,78 @@
       }
     }
 
+    /** How many bytes `base64` holds. */
+    const bytesOf = (base64) => atob(String(base64)).length;
+
+    /**
+     * A request the background sent for the adapter, answered (`answer`)
+     * or failed (null), for the run's network report (ADR-1037): by its own
+     * method, URL, status and size, never the realm's word. It waits for the
+     * runtime's `requested` (`told`) to say which of its path's segments
+     * held a secret the adapter read; one the runtime never tells of is
+     * kept as the run ends.
+     */
+    function brokered(run, kind, request, answer) {
+      if (!run.activity) return;
+      const url = new URL(String(request.url));
+      let [status, size] = [null, null];
+      if (answer !== null && kind === 'fetch') [status, size] = [answer.status, bytesOf(answer.body)];
+      else if (answer !== null) [status, size] = [typeof answer.status === 'number' ? answer.status : 200, bytesOf(answer.bytes)];
+      run.brokered.push({ kind, method: String(request.method).toUpperCase(), host: url.hostname, path: url.pathname, status, size });
+    }
+
+    /** `request` sent as `kind` by `send`, brokered once it answered or failed. */
+    async function sent(run, kind, request, send) {
+      let answer;
+      try {
+        answer = await send();
+      } catch (error) {
+        brokered(run, kind, request, null);
+        throw error;
+      }
+      brokered(run, kind, request, answer);
+      return answer;
+    }
+
+    /**
+     * `path` (a brokered request's) with the segments the runtime's `said`
+     * withheld as WITHHELD, or null when `said` isn't that path: the runtime
+     * may only withhold, never name another path.
+     */
+    function withheldAs(said, path) {
+      const WITHHELD = env.activity.WITHHELD;
+      if (said === `/${WITHHELD}`) return said;
+      const [ours, theirs] = [path.split('/'), String(said).split('/')];
+      if (ours.length !== theirs.length || !ours.every((s, i) => theirs[i] === s || theirs[i] === WITHHELD)) return null;
+      return ours.map((s, i) => (theirs[i] === WITHHELD ? WITHHELD : s)).join('/');
+    }
+
+    /** The background's own check of a header the run captured, for a path's segments. */
+    const held = (run) => (text) => Boolean(run.capture) && run.capture.holds(text);
+
+    /**
+     * The runtime told of one of the adapter's requests (`message`): the
+     * first brokered one of its kind, method and host whose path it names
+     * is kept, with the segments it withheld. One the background never sent
+     * is dropped.
+     */
+    function told(run, message) {
+      const i = run.brokered.findIndex((b) => b.kind === message.kind && b.method === String(message.method).toUpperCase()
+        && b.host === String(message.host).toLowerCase() && withheldAs(message.path, b.path) !== null);
+      if (i < 0) return;
+      const [b] = run.brokered.splice(i, 1);
+      run.activity.requested({ ...b, path: withheldAs(message.path, b.path) }, held(run));
+    }
+
     const OPS = {
       async fetch(run, m) {
         checked(run, m.request, false);
-        return guarded(run, 'fetch', m.request);
+        return sent(run, 'fetch', m.request, () => guarded(run, 'fetch', m.request));
       },
       async download(run, m) {
         if (!capabilities(run).download) throw new Refusal('capability_missing', 'a download needs the download capability');
         checked(run, m.request, true);
-        const file = await guarded(run, 'download', m.request);
+        const file = await sent(run, 'download', m.request, () => guarded(run, 'download', m.request));
         // What the run downloaded, so a file saying it is a download is one.
         run.downloaded.add(await env.sha256(Uint8Array.from(atob(file.bytes), (c) => c.charCodeAt(0))));
         return file;
@@ -323,16 +386,18 @@
         return;
       }
       // The runtime refused a request of the adapter's own (it never left):
-      // blocked in the run's domains, as the runtime tells it.
+      // blocked in the run's domains, as the runtime tells it. Only the
+      // runtime knows of it (the background never saw it), and a word of it
+      // can only add a blocked domain, never hide a request that went out.
       if (message.op === 'refused') {
         if (run.activity) run.activity.refused(message.host, message.method, env.ms());
         return;
       }
       // One of the adapter's own requests, for the run's network report
-      // (ADR-1037): checked again, a segment holding a header the run
-      // captured withheld.
+      // (ADR-1037): kept as the background brokered it, the runtime's word
+      // only saying which segments held a secret.
       if (message.op === 'requested') {
-        if (run.activity) run.activity.requested(message, (text) => Boolean(run.capture) && run.capture.holds(text));
+        if (run.activity) told(run, message);
         return;
       }
       if (message.op === 'done') {
@@ -395,6 +460,8 @@
       // with how it ended; kept with its report, for the export to send.
       let network = null;
       if (run.activity && run.guard) {
+        // The requests the runtime never told of, kept as the background sent them.
+        for (const b of run.brokered.splice(0)) run.activity.requested(b, held(run));
         run.activity.page(Array.isArray(page) ? page : []);
         run.activity.end(run.paused ? { outcome: 'skipped', reason: 'paused' } : outcome);
         network = run.activity.snapshot();
@@ -588,6 +655,8 @@
           files: [],
           fileBytes: 0,
           downloaded: new Set(),
+          // The adapter's requests the background sent, until the runtime tells which segments to withhold.
+          brokered: [],
           progress: [],
           logs: [],
           refusal: null,
