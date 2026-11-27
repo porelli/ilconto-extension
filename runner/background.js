@@ -17,7 +17,10 @@
 // (runner/injection.js), the toolbar badge saying where the extension is
 // paused (or that a run's notice is waiting), the run's last notice, and
 // each adapter's last run's domains (runner/activity.js: live while a run
-// goes on, written at most every ACTIVITY_MS, at once when it ends).
+// goes on, written at most every ACTIVITY_MS, at once when it ends), and
+// each tab's domains while the person browses a supported site
+// (ADR-1021: webRequest's observing listeners, never blocking, and the
+// watcher, runner/watch.js, put into the page once it loaded).
 // Loaded after Il Conto's runtime (vendor/ilconto) and the runner's scripts.
 (function (root, factory) {
   const api = factory();
@@ -240,6 +243,10 @@
       injectAgent: (tabId) => (mv3
         ? api.scripting.executeScript({ target: { tabId, frameIds: [0] }, files: ['runner/agent.js'] })
         : api.tabs.executeScript(tabId, { file: '/runner/agent.js', frameId: 0 })),
+      // The watcher of a supported site's page while the person browses it (runner/watch.js, ADR-1021).
+      injectWatch: (tabId) => (mv3
+        ? api.scripting.executeScript({ target: { tabId, frameIds: [0] }, files: ['runner/watch.js'] })
+        : api.tabs.executeScript(tabId, { file: '/runner/watch.js', frameId: 0 })),
       sendAgent: (tabId, message) => api.tabs.sendMessage(tabId, message, { frameId: 0 }),
       reloadTab,
       openRealm,
@@ -322,18 +329,61 @@
     return { id, origin: 'recipe', manifest: recipe.manifest, code: { kind: 'recipe', text: `${JSON.stringify(JSON.parse(recipe.entry.recipe), null, 2)}\n` }, json: null, kept: provenance(recipe) };
   }
 
+  /** Every installed adapter's manifest: the bundled ones, the local ones, the catalogue's recipes. */
+  async function adapterManifests(env) {
+    const bundled = Object.values(await env.bundled()).map((a) => a.manifest);
+    const local = Object.values(await env.community.all()).map((a) => a.manifest);
+    const recipes = Object.values(await env.catalogue.allRecipes()).map((r) => r.manifest);
+    return [...bundled, ...local, ...recipes];
+  }
+
+  /**
+   * The supported site of a page on `host` with its adapters' manifests
+   * (`{site, manifests}`), for a tab's domains while the person browses
+   * (ADR-1021), or null: a site no adapter supports (a content script's
+   * only, or none). The sites are read again after `SITES_MS` at most, so
+   * an adapter added or removed counts soon.
+   */
+  function siteReader(env, Pause) {
+    let cache = null;
+    return async (host) => {
+      if (cache === null || env.ms() - cache.at > env.activity.SITES_MS) {
+        const value = adapterManifests(env).then(async (manifests) => ({ manifests, groups: await siteGroups(env, manifests) }));
+        cache = { at: env.ms(), value };
+        value.catch(() => {
+          cache = null;
+        });
+      }
+      const { manifests, groups } = await cache.value;
+      const site = Pause.siteFor(host, groups);
+      if (site === null || site.adapters.length === 0) return null;
+      return { site, manifests: site.adapters.map((a) => manifests.find((m) => m.id === a.id)) };
+    };
+  }
+
+  /**
+   * Where the guard holds a request, as its own scope says (ADR-1021): for
+   * `details` (webRequest's, or `{tabId, initiator}` of a tab's page), the
+   * hosts the running adapter's guard allows when it covers the request,
+   * else null (no run, its guard not on yet, a tab it leaves out).
+   */
+  function guardedBy(runner) {
+    return (details) => {
+      const run = runner.current;
+      const guard = run === null ? undefined : run.guard;
+      return guard && guard.covered(details) ? guard.hosts : null;
+    };
+  }
+
   /**
    * The sites the extension supports, for the pause: each adapter's
    * institution (with the adapter's id and name, for its Details link), each
    * content script's site.
    */
-  async function siteGroups(env) {
+  async function siteGroups(env, manifests = null) {
     const { injection } = env;
-    const bundled = Object.values(await env.bundled()).map((a) => a.manifest);
-    const local = Object.values(await env.community.all()).map((a) => a.manifest);
-    const recipes = Object.values(await env.catalogue.allRecipes()).map((r) => r.manifest);
     // A manifest names one institution at least (the runtime's schema).
-    const adapters = [...bundled, ...local, ...recipes].map((m) => ({
+    const adapters = (manifests || await adapterManifests(env)).map((m) => ({
       label: m.institutions[0].name,
       domains: [...new Set([...m.institutions.map((i) => i.domain), ...m.hosts.map((h) => (typeof h === 'string' ? h : h.host))])],
       adapter: { id: m.id, name: m.name },
@@ -473,6 +523,11 @@
       const parts = [
         () => sync().catch(() => sync()),
         badges,
+        // A paused site's tabs keep none of their domains (ADR-1021): once
+        // the tabs' domains are read, which waits for this start.
+        async () => {
+          env.browsing.prune();
+        },
         async () => {
           if (end === null) await api.alarms.clear(ALARM);
           else await api.alarms.create(ALARM, { when: end });
@@ -546,6 +601,39 @@
     }
     env.settled = settled;
     env.ready = settled();
+
+    // Each tab's domains while the person browses a supported site (ADR-1021).
+    env.browsing = env.activity.createBrowsing({
+      session: api.storage.session,
+      ready: env.ready,
+      site: siteReader(env, Pause),
+      paused: (host) => env.pause.paused(host),
+      guarded: guardedBy(runner),
+      blockedErrors: env.guard.BLOCKED_ERRORS,
+      sees: (page, host) => api.permissions.contains({ origins: [`https://${page}/*`, `https://${host}/*`] }),
+      inject: env.injectWatch,
+      now: env.ms,
+      setTimeout: env.setTimeout,
+    });
+    // Observing only: nothing here blocks, outside a run or in one.
+    const everything = { urls: ['<all_urls>'] };
+    api.webRequest.onResponseStarted.addListener((details) => {
+      env.browsing.reached(details);
+    }, everything);
+    api.webRequest.onBeforeRedirect.addListener((details) => {
+      env.browsing.reached(details);
+    }, everything);
+    api.webRequest.onErrorOccurred.addListener((details) => {
+      env.browsing.failed(details);
+    }, everything);
+    // The watcher's hosts (runner/watch.js), from a tab's top frame only.
+    api.runtime.onMessage.addListener((message, sender) => {
+      if (!message || message.ilcontoWatch !== 'hosts' || sender.id !== api.runtime.id || !sender.tab || sender.frameId !== 0) return undefined;
+      env.browsing.page(sender.tab.id, String(sender.url), message.entries, message.full === true);
+      return undefined;
+    });
+    // The tabs already open: watched (a background started again keeps their domains).
+    env.browsingStarted = api.tabs.query({}).then((list) => env.browsing.start(list)).catch(() => {});
 
     /** After a pause changed: applied, the pages on `domains` loaded again. Answers whether all of it was done. */
     async function changed(domains) {
@@ -701,6 +789,18 @@
         await env.pause.resume(m.id);
         return { done: await changed(ended) };
       },
+      /**
+       * What the popup and the side panel show of tab `tabId`'s domains
+       * (ADR-1021): its supported site's label (null for none), whether a
+       * pause holds there, and its record (null before any).
+       */
+      async 'browsing-state'(m) {
+        await settled();
+        await env.browsing.ready;
+        const { host, site } = await siteOfTab(m.tabId);
+        const supported = site && site.adapters.length > 0 ? site.label : null;
+        return { host, site: supported, paused: host !== null && env.pause.paused(host) !== null, record: env.browsing.record(m.tabId) };
+      },
       async 'notice-seen'() {
         const seen = await notice();
         if (seen !== null) await api.storage.local.set({ [NOTICE]: { ...seen, seen: true } });
@@ -716,13 +816,19 @@
     };
     api.runtime.onMessage.addListener(actions);
 
-    api.tabs.onRemoved.addListener((tabId) => runner.tabClosed(tabId));
+    api.tabs.onRemoved.addListener((tabId) => {
+      runner.tabClosed(tabId);
+      env.browsing.closed(tabId);
+    });
     api.tabs.onCreated.addListener((tab) => runner.tabOpened(tab));
-    api.tabs.onUpdated.addListener((tabId, info) => {
+    api.tabs.onUpdated.addListener((tabId, info, tab) => {
       if (info.url !== undefined || info.status === 'complete') badges().catch(() => {});
+      // A tab's domains follow its page: kept on the site, cleared off it, watched once it loaded.
+      if (info.url !== undefined) env.browsing.navigated(tabId, info.url);
+      if (info.status === 'complete' && tab && typeof tab.url === 'string') env.browsing.loaded(tabId, tab.url);
     });
     return { env, runner, actions, badges, applied, reloadOn, settled };
   }
 
-  return { REALM, NOTICE, ALARM, ACTIVITY_MS, WORLD_FILES, WORLD_CSP, WRAP_OPEN, WRAP_CLOSE, environment, ownPage, unwrapped, provenance, details, siteGroups, activityWriter, install };
+  return { REALM, NOTICE, ALARM, ACTIVITY_MS, WORLD_FILES, WORLD_CSP, WRAP_OPEN, WRAP_CLOSE, environment, ownPage, unwrapped, provenance, details, adapterManifests, siteReader, guardedBy, siteGroups, activityWriter, install };
 });

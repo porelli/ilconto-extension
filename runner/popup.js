@@ -4,7 +4,8 @@
 // Opens the panel and the export page, and is the kill switch (the user's
 // addition of 2026-11-24): the pause's controls (runner/pause-ui.js, the
 // same as the side panel's), "Pause on <site>" and "Pause everywhere", with
-// Resume and the last run's notice; and the run's domains
+// Resume and the last run's notice; the tab's domains while the person
+// browses a supported site (ADR-1021), live; and the run's domains
 // (runner/activity-ui.js), live while a run goes on.
 (function (root, factory) {
   const api = factory();
@@ -36,9 +37,11 @@
   function start(root) {
     const { ui, ready } = root.IlContoPauseUi.mount(root);
     const domains = root.IlContoActivityUi.mount(root);
+    const tab = root.IlContoActivityUi.mountTab(root);
     root.IlContoPopup = createPopup(root.document, root.browser || root.chrome, isFirefox(root), ui);
     root.IlContoPopupActivity = domains.ui;
-    return Promise.all([ready, domains.ready]);
+    root.IlContoPopupBrowsing = tab.ui;
+    return Promise.all([ready, domains.ready, tab.ready]);
   }
 
   return { createPopup, isFirefox, start };
