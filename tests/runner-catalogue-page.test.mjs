@@ -110,11 +110,12 @@ test('the words the page uses: review states, what an update adds, what the pers
   assert.equal(page.reviewText(RECIPE), "A recipe: data only, run on Il Conto's recipe engine");
   assert.deepEqual(page.addedLines(NONE), []);
   assert.deepEqual(page.addedLines({
-    hosts: ['api.bank.example'], capabilities: ['page_script', 'download'], storage: ['k'], headers: ['x-auth'], captureHosts: ['api.bank.example'], writes: ['POST https://bank.example/q'],
+    hosts: ['api.bank.example'], capabilities: ['page_script', 'download', 'pdf'], storage: ['k'], headers: ['x-auth'], captureHosts: ['api.bank.example'], writes: ['POST https://bank.example/q'],
   }), [
     'It adds domains: api.bank.example.',
     'It now runs code in the page: this needs your trust.',
     'It now downloads files.',
+    'It now reads the PDF statements this run saved; makes no request.',
     "It reads more of the page's storage: k.",
     'It reads more headers: x-auth.',
     'It reads headers sent to more hosts: api.bank.example.',
@@ -132,6 +133,10 @@ test('the words the page uses: review states, what an update adds, what the pers
     'It reads the headers authorization sent to bank.example.',
     "It reads the page's storage: eb_session.",
     'It downloads files from those domains.',
+    'It runs as a user script, held to those domains.',
+  ]);
+  assert.deepEqual(page.approval({ ...ENTRY, reads: ['pdf'], update: null, replaces: null }).lines.slice(-2), [
+    'It reads the PDF statements this run saved; makes no request.',
     'It runs as a user script, held to those domains.',
   ]);
   const update = page.approval({ ...ENTRY, update: { version: '1.0.0', added: { ...NONE, hosts: ['cdn.bank.example'] } }, replaces: 'your local adapter of that id' });

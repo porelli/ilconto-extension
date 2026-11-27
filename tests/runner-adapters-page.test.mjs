@@ -147,6 +147,7 @@ test('what the person approves: the domains, the writes, the capabilities; an up
     ],
     button: 'Approve and add',
   });
+  assert.equal(page.approval({ ...review, reads: ['download', 'pdf'] }).lines.at(-1), 'It reads the PDF statements this run saved; makes no request.');
   const update = page.approval({ ...review, writes: [], trust: [], reads: [], storage: [], update: { version: '1.0', added: ['api.broker.example'] } });
   assert.deepEqual(update.lines.slice(0, 2), ['This updates Broker 1.0 to 1.1.', 'It adds domains, which need your approval: api.broker.example.']);
   assert.equal(update.lines[3], 'It sends nothing: it only reads.');

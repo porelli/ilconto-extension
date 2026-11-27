@@ -60,6 +60,8 @@
       download: (url, init) => call('download', [String(url), copy(init)]),
       // Bytes travel as a list of byte values (JSON has no typed arrays).
       saveFile: (init) => call('saveFile', [copy({ ...init, bytes: init && init.bytes instanceof Uint8Array ? Array.from(init.bytes) : init && init.bytes })]),
+      // Only for an adapter declaring the pdf capability, as Il Conto's ctx.
+      ...((start.manifest.capabilities || {}).pdf ? { pdf: { read: (file, options) => call('pdf.read', [copy(file), copy(options)]) } } : {}),
       output,
       progress: (progress) => tell('progress', [copy(progress)]),
       log: (message) => tell('log', [String(message)]),

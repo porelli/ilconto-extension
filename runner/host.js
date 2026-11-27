@@ -4,10 +4,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Everything that leaves the adapter (requests, page code, storage reads,
-// captured headers, outputs, files, progress, logs, the run's end) is a
-// message `{id, op, ...}` the background takes, checks again and answers
-// `{id, ok, value}` (or `{id, ok: false, error}`): the same operations as
-// Il Conto's bridge for its remote browser (adapters/bridge, ADR-0989). Bytes
+// captured headers, reads of the run's PDFs, outputs, files, progress, logs,
+// the run's end) is a message `{id, op, ...}` the background takes, checks
+// again and answers `{id, ok, value}` (or `{id, ok: false, error}`): the
+// same operations as Il Conto's bridge for its remote browser
+// (adapters/bridge, ADR-0989). Bytes
 // travel as base64, so the messages are plain JSON in both browsers.
 (function (root, factory) {
   const api = factory();
@@ -88,6 +89,10 @@
       },
       storage: {
         get: (key) => ask('storage', { key }),
+      },
+      // A file the run saved (its id), read as text: `layout` 'lines' or 'cells'.
+      pdf: {
+        read: (file, layout) => ask('pdf', { file, layout }),
       },
       sink: {
         async output(kind, items) {

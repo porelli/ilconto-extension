@@ -51,6 +51,11 @@
       'headers.captured': (name, host, path) => ctx.headers.captured(name, given(host), path),
       download: (url, init) => ctx.download(url, given(init)),
       saveFile: (init) => ctx.saveFile(init),
+      // ctx.pdf is there only for an adapter declaring the pdf capability.
+      'pdf.read': (file, options) => {
+        if (ctx.pdf === undefined) throw Object.assign(new Error('ctx.pdf.read needs the pdf capability'), { code: 'capability_missing' });
+        return ctx.pdf.read(file, given(options));
+      },
       async output(kind, items) {
         if (!Object.prototype.hasOwnProperty.call(ctx.output, kind)) throw new Error(`${kind} isn't an output`);
         await ctx.output[kind](items);

@@ -76,6 +76,7 @@
       "runner/community.js",
       "runner/minisign.js",
       "runner/catalogue.js",
+      "runner/pdf.js",
       "runner/runs.js",
       "runner/formats.js",
       "runner/ilconto.js",

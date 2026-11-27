@@ -268,6 +268,46 @@ test("a local adapter's ctx names a capture path and saves files from bytes (ADR
   assert.deepEqual(seen, [['captured', 'authorization', undefined, '/graphql'], ['saveFile', { name: 'a.pdf', media_type: 'application/pdf', bytes: [37, 80] }]]);
 });
 
+test("a local adapter's ctx.pdf.read is there only with the pdf capability, a call the realm relays to its ctx.pdf", async () => {
+  const source = `defineAdapter(async (ctx) => {
+    ctx.log(typeof ctx.pdf);
+    if (ctx.pdf) {
+      await ctx.pdf.read({ id: 'file-1', name: 's.pdf' }, { layout: 'cells' });
+      await ctx.pdf.read({ id: 'file-1' });
+    }
+  });`;
+  const calls = [];
+  for (const manifest of [MANIFEST, { ...MANIFEST, capabilities: { ...MANIFEST.capabilities, pdf: true } }]) {
+    const c = channel();
+    userWorld.serve(worldRoot, c.channel);
+    c.receive({ op: 'start', manifest, source });
+    for (let i = 0; i < 40 && c.sent.at(-1).op !== 'end'; i += 1) {
+      await tick();
+      for (const m of c.sent.filter((x) => x.op === 'call' && x.id > 0 && !x.answered)) {
+        m.answered = true;
+        c.receive({ op: 'called', id: m.id, ok: true, value: { pages: [] } });
+      }
+    }
+    calls.push(plain(c.sent.filter((m) => m.op === 'call').map((m) => [m.method, m.args])));
+  }
+  assert.deepEqual(calls, [
+    [['log', ['undefined']]],
+    [['log', ['object']], ['pdf.read', [{ id: 'file-1', name: 's.pdf' }, { layout: 'cells' }]], ['pdf.read', [{ id: 'file-1' }, null]]],
+  ]);
+  // The realm gives the call to its ctx.pdf (options left out as undefined), or refuses it without one.
+  const posted = [];
+  const relayed = realm.relay((m) => posted.push(m), hosts.toBase64);
+  const seen = [];
+  relayed.run({ pdf: { read: async (...args) => { seen.push(args); return { pages: [{ page: 1, lines: ['x'] }] }; } } });
+  await relayed.call({ op: 'call', id: 1, method: 'pdf.read', args: [{ id: 'file-1' }, null] });
+  assert.deepEqual(seen, [[{ id: 'file-1' }, undefined]]);
+  assert.deepEqual(plain(posted.at(-1)), { op: 'called', id: 1, ok: true, value: { pages: [{ page: 1, lines: ['x'] }] } });
+  const without = realm.relay((m) => posted.push(m), hosts.toBase64);
+  without.run({});
+  await without.call({ op: 'call', id: 2, method: 'pdf.read', args: [{ id: 'file-1' }, { layout: 'lines' }] });
+  assert.deepEqual(plain(posted.at(-1).error), { name: 'Error', code: 'capability_missing', message: 'ctx.pdf.read needs the pdf capability' });
+});
+
 test("a local adapter's code that throws, or defines no adapter, tells its end with why", async () => {
   for (const [source, why] of [
     ['defineAdapter(() => { throw new Error("broke"); })', 'broke'],

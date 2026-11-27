@@ -5,8 +5,9 @@
 
 // ============================================================
 // pdf.js setup (loaded via manifest background scripts)
-// Used by CTFS content script to parse statement PDFs without
-// hitting Firefox Xray wrapper issues in content script context.
+// Used by the content scripts' parse-pdf below (CTFS, TD, BMO, CommBank),
+// which avoids Firefox Xray wrapper issues in content script context, and by
+// adapters' ctx.pdf.read (runner/runs.js); both through runner/pdf.js.
 // ============================================================
 // Chrome MV3 service worker: manifest can't list background scripts, so load
 // pdf.js here. Loading the worker script too sets globalThis.pdfjsWorker, which
@@ -39,6 +40,7 @@ if (typeof IlContoAdapterRuntime === 'undefined' && typeof importScripts === 'fu
     '/runner/community.js',
     '/runner/minisign.js',
     '/runner/catalogue.js',
+    '/runner/pdf.js',
     '/runner/runs.js',
     '/runner/formats.js',
     '/runner/ilconto.js',
@@ -285,97 +287,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   // PDF text extraction: content script sends base64 PDF data,
   // background parses it with pdf.js (avoids Firefox Xray wrapper issues).
+  // The parsing is runner/pdf.js's, which adapters' ctx.pdf.read shares.
   if (message.action === 'parse-pdf') {
     (async () => {
       try {
-        if (typeof pdfjsLib === 'undefined') {
+        if (typeof pdfjsLib === 'undefined' || typeof IlContoPdf === 'undefined') {
           sendResponse({ error: 'pdf.js not loaded in background' });
           return;
         }
-
-        const binaryStr = atob(message.base64Data);
-        const bytes = new Uint8Array(binaryStr.length);
-        for (let i = 0; i < binaryStr.length; i++) {
-          bytes[i] = binaryStr.charCodeAt(i);
-        }
-
-        const pdf = await pdfjsLib.getDocument({
-          data: bytes,
-          disableAutoFetch: true,
-          disableStream: true,
-        }).promise;
-        const lines = [];
-
-        for (let p = 1; p <= pdf.numPages; p++) {
-          const page = await pdf.getPage(p);
-          const content = await page.getTextContent();
-
-          let currentY = null;
-          let currentLine = '';
-
-          for (const item of content.items) {
-            if (!item.str && item.str !== '') continue;
-            const y = Math.round(item.transform[5]);
-
-            if (currentY === null) {
-              currentY = y;
-              currentLine = item.str;
-            } else if (Math.abs(y - currentY) < 3) {
-              if (currentLine && !currentLine.endsWith(' ') && item.str && !item.str.startsWith(' ')) {
-                currentLine += ' ';
-              }
-              currentLine += item.str;
-            } else {
-              lines.push(currentLine);
-              currentY = y;
-              currentLine = item.str;
-            }
-          }
-          if (currentLine) lines.push(currentLine);
-        }
-
-        if (message.layout === 'cells') {
-          // Positioned cells per line, for column-based parsers (TD bank
-          // statements). Those PDFs letter-space text with near-zero-width
-          // space glyphs: drop them, and split cells only on real gaps.
-          const cellLines = [];
-          for (let p = 1; p <= pdf.numPages; p++) {
-            const page = await pdf.getPage(p);
-            const content = await page.getTextContent();
-            const rows = new Map();
-            for (const item of content.items) {
-              if (typeof item.str !== 'string' || item.str === '') continue;
-              const y = Math.round(item.transform[5]);
-              let key = null;
-              for (const k of rows.keys()) if (Math.abs(k - y) < 3) { key = k; break; }
-              if (key === null) { key = y; rows.set(key, []); }
-              rows.get(key).push({ x: item.transform[4], w: item.width || 0, s: item.str });
-            }
-            const ys = [...rows.keys()].sort((a, b) => b - a);
-            for (const y of ys) {
-              const items = rows.get(y).sort((a, b) => a.x - b.x);
-              const cells = [];
-              let cur = null;
-              for (const it of items) {
-                const isSpace = it.s.trim() === '';
-                if (isSpace) {
-                  if (it.w >= 1.5 && cur) { cells.push(cur); cur = null; } // real gap
-                  continue;                                              // tiny letter-spacing glyph
-                }
-                if (cur && it.x - cur.end > 1.5) { cells.push(cur); cur = null; }
-                if (!cur) cur = { x: it.x, end: it.x + it.w, text: '' };
-                cur.text += it.s.replace(/\s+/g, ' ');
-                cur.end = Math.max(cur.end, it.x + it.w);
-              }
-              if (cur) cells.push(cur);
-              if (cells.length) cellLines.push({ page: p, y, cells: cells.map(c => ({ x: Math.round(c.x * 10) / 10, end: Math.round(c.end * 10) / 10, text: c.text.trim() })) });
-            }
-          }
-          sendResponse({ text: lines.join('\n'), cells: cellLines });
-          return;
-        }
-
-        sendResponse({ text: lines.join('\n') });
+        const bytes = Uint8Array.from(atob(message.base64Data), (c) => c.charCodeAt(0));
+        sendResponse(await IlContoPdf.parseLegacy(pdfjsLib, bytes, message.layout));
       } catch (e) {
         sendResponse({ error: e.message });
       }

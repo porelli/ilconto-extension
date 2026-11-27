@@ -31,6 +31,11 @@
 // counted (runner/activity.js: host, read or write, counts, first and last
 // time) and kept live for the person to see, then as the adapter's last run.
 //
+// An adapter declaring `pdf` reads the PDFs the run saved as text lines or
+// positioned cells (runner/pdf.js): only the run's own files, within the
+// reader's limits; a PDF that doesn't read fails the adapter's account, not
+// the run.
+//
 // What it read is the run's report (the outputs, the files, the outcome),
 // with the run's notice of what the guard blocked: the extension's only way
 // out for it is the person's Il Conto or files. A blocked write, or a
@@ -286,6 +291,19 @@
         if (run.fileBytes > FILES_BYTES) throw new Refusal('files_too_large', 'the run\'s files are larger than the extension keeps');
         run.files.push({ id: m.file.id, name: m.file.name, media_type: m.file.media_type, size: bytes.length, sha256, bytes: m.file.bytes });
         return null;
+      },
+      /**
+       * A PDF this run saved, read as text (`ctx.pdf.read`, runner/pdf.js):
+       * no request, only the run's own files. A PDF that doesn't read is
+       * answered as the reader's failure, for the adapter to fail that
+       * account with: it never fails the run.
+       */
+      async pdf(run, m) {
+        if (!capabilities(run).pdf) throw new Refusal('capability_missing', 'reading a PDF needs the pdf capability');
+        if (m.layout !== 'lines' && m.layout !== 'cells') throw new Refusal('pdf_layout_unknown', `a PDF reads as 'lines' or 'cells', not ${String(m.layout)}`);
+        const file = run.files.find((f) => f.id === m.file);
+        if (file === undefined) throw new Refusal('file_unknown', `${String(m.file)} isn't a file this run saved`);
+        return env.readPdf(Uint8Array.from(atob(file.bytes), (c) => c.charCodeAt(0)), m.layout);
       },
     };
 
