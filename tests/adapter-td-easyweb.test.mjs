@@ -101,7 +101,8 @@ test('a row with neither debit nor credit, and an account the list says little o
 test('an account of no type at all is named for TD', async () => {
   const report = await runPackage(pkg, { site: answering({ [LIST]: { status: 200, body: { accountList: [{ accountKey: 'k9' }] } } }) });
   assert.equal(report.outputs.accounts[0].name, 'TD account');
-  assert.deepEqual(report.logs, ["account 1 is of a type this adapter doesn't read (undefined)", 'eStatements: this runtime has no PDF reader (ctx.pdf), so they are saved as files only, unread']);
+  // No statement to read: the runner that reads no PDFs (pdf_unavailable) isn't mentioned.
+  assert.deepEqual(report.logs, ["account 1 is of a type this adapter doesn't read (undefined)"]);
 });
 
 const windows = (rows) => ({ status: 200, body: { transactionList: { transactions: rows } } });

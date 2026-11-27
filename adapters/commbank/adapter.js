@@ -26,8 +26,9 @@
 // before the CSV's first transaction (as BMO's eStatements fill before its
 // API's windows), from the last import, and only when the run reaches back
 // before the CSV's start. Statement rows have ids of their own
-// (`cbs_...`, the CSV's are `cba_...`), stable across runs. Without
-// `ctx.pdf` (an older runtime) the statements are saved as files only,
+// (`cbs_...`, the CSV's are `cba_...`), stable across runs. Without a PDF
+// reader (no `ctx.pdf`, or a runner answering `pdf_unavailable`, as Il
+// Conto's apps and harness do) the statements are saved as files only,
 // and the log says so.
 
 const SOURCE = "commbank";
@@ -501,12 +502,40 @@ async function statementPdf(ctx, ids, account, statement) {
 }
 
 /**
+ * The run's PDF reader, `read(file, layout)`: `ctx.pdf.read`'s answer, or
+ * null when the run has none (a runtime without `ctx.pdf`, or a runner
+ * answering `pdf_unavailable`, as Il Conto's apps and harness do), the
+ * statements then saved as files only; `note` (if any) is logged once then.
+ */
+function pdfReader(ctx, note) {
+  const tell = () => {
+    if (note !== null) ctx.log(note);
+  };
+  const reader = {
+    on: ctx.pdf !== undefined,
+    async read(file, layout) {
+      if (!reader.on) return null;
+      try {
+        return await ctx.pdf.read(file, { layout });
+      } catch (error) {
+        if (error?.code !== "pdf_unavailable") throw error;
+        reader.on = false;
+        tell();
+        return null;
+      }
+    },
+  };
+  if (!reader.on) tell();
+  return reader;
+}
+
+/**
  * The account's statements before `before` (the CSV's first day, or
  * tomorrow): `{rows, balances, files (those whose rows aren't output),
  * read, reasons, seam (the balance the statements end at before
  * `before`)}`.
  */
-async function statements(ctx, ids, account, number, before) {
+async function statements(ctx, reader, ids, account, number, before) {
   const out = { rows: [], balances: [], files: [], read: 0, reasons: [], seam: null };
   const list = await statementList(ctx, account, before);
   if (list.length === 0) {
@@ -533,17 +562,18 @@ async function statements(ctx, ids, account, number, before) {
     }
     const file = await ctx.saveFile({ name: `commbank-${number}-statement-${s.date}.pdf`, media_type: "application/pdf", base64: content });
     const saved = { account_id: account.account_id, institution_name: BANK, source: STATEMENT_SOURCE, file: file.id, period_start: s.startDate, period_end: s.date };
-    if (ctx.pdf === undefined) {
-      out.files.push(saved);
-      continue;
-    }
     let parsed;
     try {
-      parsed = parseStatement(statementLines(await ctx.pdf.read(file, { layout: "cells" })), { startDate: s.startDate, endDate: s.date });
+      const answer = await reader.read(file, "cells");
+      parsed = answer === null ? null : parseStatement(statementLines(answer), { startDate: s.startDate, endDate: s.date });
     } catch (error) {
       out.reasons.push(`its statement ending ${s.date} couldn't be read (${error.message}): saved as a file`);
       out.files.push(saved);
       closed = null;
+      continue;
+    }
+    if (parsed === null) {
+      out.files.push(saved);
       continue;
     }
     const problem = statementProblem(parsed);
@@ -623,6 +653,7 @@ defineAdapter(async (ctx) => {
     if (balances.length > 0) await ctx.output.balances(balances);
 
     const ids = accounts.length > 0 ? await actionIds(ctx) : null;
+    const reader = pdfReader(ctx, null);
     let noReader = 0;
     for (const [done, account] of accounts.entries()) {
       ctx.progress({ done, total: accounts.length });
@@ -644,7 +675,7 @@ defineAdapter(async (ctx) => {
       if (read.partial === null && needsStatements(ctx.since, first?.date)) {
         let st;
         try {
-          st = await statements(ctx, ids, account, done + 1, first === undefined ? addDays(today, 1) : first.date);
+          st = await statements(ctx, reader, ids, account, done + 1, first === undefined ? addDays(today, 1) : first.date);
         } catch (error) {
           if (error instanceof SignedOut || error instanceof SiteChanged) throw error;
           st = { rows: [], balances: [], files: [], read: 0, reasons: [`its statements didn't load (${error.message})`], seam: null };
@@ -654,7 +685,7 @@ defineAdapter(async (ctx) => {
         if (st.balances.length > 0) await ctx.output.balances(st.balances);
         if (st.files.length > 0) await ctx.output.statements(st.files);
         if (st.read > 0) ctx.log(`${account.name}: ${rows.length} transactions from ${st.read} statements`);
-        if (ctx.pdf === undefined && st.files.length > 0) noReader += st.files.length;
+        if (!reader.on && st.files.length > 0) noReader += st.files.length;
         // The statements must end where the CSV starts.
         if (st.seam !== null && first !== undefined && first.balance !== null && st.seam !== first.balance - first.amount) {
           reasons.push(`its statements end at ${money(st.seam)}, its export starts from ${money(first.balance - first.amount)} on ${first.date}: history between them is missing`);
@@ -663,7 +694,7 @@ defineAdapter(async (ctx) => {
       }
       if (reasons.length > 0) ctx.accountFailed(account.account_id, reasons.join("; "));
     }
-    if (noReader > 0) ctx.log(`this runtime has no PDF reader (ctx.pdf): ${noReader} statements saved as files, their rows not read`);
+    if (noReader > 0) ctx.log(`this runner reads no PDFs: ${noReader} statements saved as files, their rows not read`);
     ctx.progress({ done: accounts.length, total: accounts.length });
   } catch (error) {
     if (error instanceof SignedOut) ctx.status("signed_out", { reason: error.message });

@@ -25,7 +25,7 @@ const ok = (name, body) => ({ status: 200, body: { [name]: { HdrRs: { callStatus
 const details = (body) => body && body.GetBankAccountDetailsRq && body.GetBankAccountDetailsRq.BodyRq;
 const CLOSED = { account_id: '0451 9903-604', reason: 'BMO: Account history is not available; its statements were saved as files' };
 const run = async (options = {}) => runPackage(pkg, { pageGlobals: await bmoPage(options.page), ...options });
-const NO_READER = "this runtime has no PDF reader (ctx.pdf): BMO's statements are saved as files only, unread";
+const NO_READER = "this runner reads no PDFs: BMO's statements are saved as files only, unread";
 /** A synthetic statement's lines (tests/fixtures/bmo), as ctx.pdf.read answers them. */
 const statement = (date) => JSON.parse(fs.readFileSync(path.join(pkg.dir, '..', '..', 'tests', 'fixtures', 'bmo', `statement-${date}.lines.json`), 'utf8'));
 /**
@@ -178,6 +178,11 @@ test('today\'s window that fails is reported, with a last import too, and its st
   ]);
   assert.equal(report.outputs.transactions, undefined, 'no rows from either account');
   assert.deepEqual(report.logs.filter((l) => l === NO_READER).length, 1, 'said once, for both accounts');
+  // The harness's runner reads no PDFs (pdf_unavailable); without the capability there is no ctx.pdf, and the run is the same.
+  const raw = JSON.parse(JSON.stringify(pkg.manifest));
+  delete raw.capabilities.pdf;
+  const without = await runPackage({ ...pkg, manifest: raw }, { pageGlobals: await bmoPage(), site });
+  assert.deepEqual([without.result, without.outputs, without.logs], [report.result, report.outputs, report.logs]);
   // No transaction to stop at: every statement since the last import.
   assert.deepEqual(report.outputs.statements.filter((s) => s.account_id === '0451 7720-118').map((s) => s.period_end), ['2026-01-15', '2026-02-15']);
   const none = await run({ site: answering(pkg, (m, url, body) => {

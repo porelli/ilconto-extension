@@ -94,11 +94,20 @@ test("the statements' rows before the API's first, their balances, each statemen
   assert.deepEqual(report.result.refusals, []);
 });
 
-test("without ctx.pdf the statements are files only, and the log says so", async () => {
-  const report = await runPackage(pkg);
-  assert.equal(report.outputs.transactions.filter((t) => t.source === 'td_estatement').length, 0);
-  assert.ok(report.logs.includes('eStatements: this runtime has no PDF reader (ctx.pdf), so they are saved as files only, unread'));
-  assert.equal(report.outputs.statements.length, 2);
+test("a runner that reads no PDFs (pdf_unavailable) or no ctx.pdf: the statements are files only, and the log says so once", async () => {
+  // The harness's runtime has ctx.pdf and no reader: it answers pdf_unavailable, as Il Conto's apps do.
+  const unavailable = await runPackage(pkg);
+  // Without the capability there is no ctx.pdf at all.
+  const raw = JSON.parse(JSON.stringify(pkg.manifest));
+  delete raw.capabilities.pdf;
+  const without = await runPackage({ ...pkg, manifest: raw });
+  for (const report of [unavailable, without]) {
+    assert.equal(report.outputs.transactions.filter((t) => t.source === 'td_estatement').length, 0);
+    assert.equal(report.logs.filter((l) => l === 'eStatements: this runner reads no PDFs, so they are saved as files only, unread').length, 1);
+    assert.equal(report.outputs.statements.length, 2);
+    assert.deepEqual(report.outputs.balances.filter((b) => b.source === 'td_estatement'), []);
+  }
+  assert.deepEqual(unavailable.result, without.result);
 });
 
 test("an account the API gave no rows takes every statement row; ids repeat with _2", async () => {

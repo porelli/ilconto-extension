@@ -214,7 +214,8 @@ test('from a last import before the CSV: only the statements since then, their r
   assert.ok(!recent.requests.some((r) => new URL(r.url).searchParams.has('accountId')));
 });
 
-test('an older runtime, without ctx.pdf: the statements saved as files for Il Conto, and the log says so', async () => {
+test('a runner that reads no PDFs (pdf_unavailable) or no ctx.pdf: the statements saved as files for Il Conto, and the log says so', async () => {
+  // The harness's runtime has ctx.pdf and no reader: it answers pdf_unavailable, as Il Conto's apps do.
   const { answer } = netbank();
   const report = await runAdapter(DIR, { since: undefined, answer });
   assert.equal(report.result.outcome, 'complete');
@@ -223,12 +224,12 @@ test('an older runtime, without ctx.pdf: the statements saved as files for Il Co
     account_id: ACCOUNT, institution_name: 'CommBank', source: 'commbank_statement', file: `file-${i + 1}`, period_start: s.startDate, period_end: s.date,
   })));
   assert.equal(report.outputs.balances.length, 2);
-  assert.ok(report.logs.includes('this runtime has no PDF reader (ctx.pdf): 4 statements saved as files, their rows not read'));
-  // A manifest without `pdf` gets no reader either.
+  assert.ok(report.logs.includes('this runner reads no PDFs: 4 statements saved as files, their rows not read'));
+  // A manifest without `pdf` has no ctx.pdf: the same run.
   const raw = JSON.parse(fs.readFileSync(path.join(DIR, 'adapter.json'), 'utf8'));
   const { pdf: _, ...capabilities } = raw.capabilities;
   const without = await runAdapter(DIR, { since: undefined, answer, pdf: reader(), manifest: { ...raw, capabilities } });
-  assert.equal(without.outputs.statements.length, 4);
+  assert.deepEqual([without.result, without.outputs, without.logs], [report.result, report.outputs, report.logs]);
 });
 
 test("a statement that doesn't add up fails its account with the difference, and goes as a file; the others still read", async () => {

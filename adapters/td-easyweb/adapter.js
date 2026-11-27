@@ -23,8 +23,10 @@
 // transaction the API gave for that account (all of them when it gave
 // none), as BMO's adapter fills its windows; its ids
 // (`td_estmt_<date>_<payee>_<cents>`, the content script's, with `_2`,
-// `_3` for repeats) are never the API's. A runtime without `ctx.pdf` saves
-// the statements as files only, as before, and says so in its log.
+// `_3` for repeats) are never the API's. A run without a PDF reader (no
+// `ctx.pdf`, or a runner answering `pdf_unavailable`, as Il Conto's apps and
+// harness do) saves the statements as files only, as before, and says so in
+// its log.
 const ORIGIN = "https://easyweb.td.com";
 const BANK = "TD";
 const CARDS = ["VSA", "MCA", "ACA"];
@@ -35,6 +37,7 @@ const MAX_CYCLES = 20;
 /** The app's history window, in days, and the most windows read back (about five years). */
 const WINDOW_DAYS = 60;
 const MAX_WINDOWS = 30;
+const NO_READER = "eStatements: this runner reads no PDFs, so they are saved as files only, unread";
 const NO_CARD_SESSION = "open the card in EasyWeb first (click it on Accounts Overview), then run again";
 const NO_STATEMENTS =
   "its history before TD's online horizon is in its eStatements, which EasyWeb didn't open: open Statements & Documents in EasyWeb once, then run again";
@@ -465,13 +468,41 @@ async function statements(ctx, account, since, kept) {
 }
 
 /**
+ * The run's PDF reader, `read(file, layout)`: `ctx.pdf.read`'s answer, or
+ * null when the run has none (a runtime without `ctx.pdf`, or a runner
+ * answering `pdf_unavailable`, as Il Conto's apps and harness do), the
+ * statements then saved as files only; `note` (if any) is logged once then.
+ */
+function pdfReader(ctx, note) {
+  const tell = () => {
+    if (note !== null) ctx.log(note);
+  };
+  const reader = {
+    on: ctx.pdf !== undefined,
+    async read(file, layout) {
+      if (!reader.on) return null;
+      try {
+        return await ctx.pdf.read(file, { layout });
+      } catch (error) {
+        if (error?.code !== "pdf_unavailable") throw error;
+        reader.on = false;
+        tell();
+        return null;
+      }
+    },
+  };
+  if (!reader.on) tell();
+  return reader;
+}
+
+/**
  * The rows and balances of `account`'s saved statements (`files`), read
  * with `ctx.pdf` and checked: those since `since`, a statement's rows only
  * before `before` (the first day the API gave a row for, the API's rows
  * winning), its balances once a day; and why a statement gave nothing.
  * `used` holds the run's statement ids, for repeats.
  */
-async function statementRows(ctx, account, card, files, before, used) {
+async function statementRows(ctx, reader, account, card, files, before, used) {
   const records = [];
   const balances = new Map();
   const problems = [];
@@ -480,11 +511,12 @@ async function statementRows(ctx, account, card, files, before, used) {
     const label = covers === null ? file.name : `of ${covers.end}`;
     let answer;
     try {
-      answer = await ctx.pdf.read(file, { layout: card ? "lines" : "cells" });
+      answer = await reader.read(file, card ? "lines" : "cells");
     } catch (error) {
       problems.push(`its statement ${label} didn't read (${error.message})`);
       continue;
     }
+    if (answer === null) continue;
     const pages = (answer && Array.isArray(answer.pages) && answer.pages) || [];
     const read = card ? cardStatement(pages, covers) : bankStatement(pages, covers);
     if (read.problem !== undefined) {
@@ -604,7 +636,7 @@ defineAdapter(async (ctx) => {
     for (const id of short) ctx.accountFailed(id, NO_STATEMENTS);
     return;
   }
-  if (ctx.pdf === undefined) ctx.log("eStatements: this runtime has no PDF reader (ctx.pdf), so they are saved as files only, unread");
+  const reader = pdfReader(ctx, NO_READER);
   const kept = { count: 0 };
   const used = new Set();
   for (const { account, type } of listed) {
@@ -622,8 +654,10 @@ defineAdapter(async (ctx) => {
     const reasons = [];
     if (read.failed !== undefined) reasons.push(read.saved.length > 0 ? `${read.failed}; statements saved before it: ${read.saved.length}` : read.failed);
     let rows = null;
-    if (ctx.pdf !== undefined && read.files.length > 0) {
-      rows = await statementRows(ctx, account, CARDS.includes(type), read.files, online.get(account.account_id), used);
+    if (reader.on && read.files.length > 0) rows = await statementRows(ctx, reader, account, CARDS.includes(type), read.files, online.get(account.account_id), used);
+    // A runner that reads no PDFs says so at the first read: those statements stay files.
+    if (!reader.on) rows = null;
+    if (rows !== null) {
       if (rows.records.length > 0) await ctx.output.transactions(rows.records);
       if (rows.balances.length > 0) await ctx.output.balances(rows.balances);
       reasons.push(...rows.problems);

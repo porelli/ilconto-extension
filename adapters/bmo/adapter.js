@@ -15,9 +15,10 @@
 // the API gave for the account (all of them when it gave none), as the
 // windows already stop there; its ids (`bmo_stmt_<date>_<amount>_<20
 // characters of the description>`, the content script's, `_2`, `_3` for
-// repeats) are never the API's (`bmo_<date>_...`). A runtime without
-// `ctx.pdf` saves the statements as files only, as before, and says so in
-// its log.
+// repeats) are never the API's (`bmo_<date>_...`). A run without a PDF
+// reader (no `ctx.pdf`, or a runner answering `pdf_unavailable`, as Il
+// Conto's apps and harness do) saves the statements as files only, as
+// before, and says so in its log.
 //
 // BMO's API wants a DPoP-bound access token (RFC 9449), which the app keeps
 // in memory only, and a fresh proof per request signed with the app's own
@@ -38,7 +39,7 @@ const WAIT_TRIES = 20;
 /** A monthly statement dated D covers about D minus 35 days to D. */
 const STATEMENT_DAYS = 35;
 /** What the log says once when the runtime reads no PDFs. */
-const NO_READER = "this runtime has no PDF reader (ctx.pdf): BMO's statements are saved as files only, unread";
+const NO_READER = "this runner reads no PDFs: BMO's statements are saved as files only, unread";
 
 /**
  * In the page: what one request needs that only the page has. A DPoP proof
@@ -485,6 +486,34 @@ async function statements(ctx, session, account, index, since, before) {
 const money = (cents) => (cents / 100).toFixed(2);
 
 /**
+ * The run's PDF reader, `read(file, layout)`: `ctx.pdf.read`'s answer, or
+ * null when the run has none (a runtime without `ctx.pdf`, or a runner
+ * answering `pdf_unavailable`, as Il Conto's apps and harness do), the
+ * statements then saved as files only; `note` (if any) is logged once then.
+ */
+function pdfReader(ctx, note) {
+  const tell = () => {
+    if (note !== null) ctx.log(note);
+  };
+  const reader = {
+    on: ctx.pdf !== undefined,
+    async read(file, layout) {
+      if (!reader.on) return null;
+      try {
+        return await ctx.pdf.read(file, { layout });
+      } catch (error) {
+        if (error?.code !== "pdf_unavailable") throw error;
+        reader.on = false;
+        tell();
+        return null;
+      }
+    },
+  };
+  if (!reader.on) tell();
+  return reader;
+}
+
+/**
  * The rows and balances of `account`'s saved statements, read with
  * `ctx.pdf` and checked (statements.js): a statement's rows only before
  * `before` (the first day the API gave a row for: its rows win; all of them
@@ -492,7 +521,7 @@ const money = (cents) => (cents / 100).toFixed(2);
  * one a day; and why a statement gave nothing. Ids as the content script's,
  * `_2`, `_3` for repeats.
  */
-async function statementRows(ctx, account, saved, before) {
+async function statementRows(ctx, reader, account, saved, before) {
   const records = [];
   const balances = new Map();
   const problems = [];
@@ -501,7 +530,8 @@ async function statementRows(ctx, account, saved, before) {
   for (const statement of saved) {
     let read;
     try {
-      const answer = await ctx.pdf.read(statement.file, { layout: "lines" });
+      const answer = await reader.read(statement.file, "lines");
+      if (answer === null) continue;
       read = BmoStatements.read(answer, statement.period_end, account.account_id);
     } catch (error) {
       problems.push(error instanceof BmoStatements.StatementError
@@ -588,7 +618,8 @@ defineAdapter(async (ctx) => {
     }
     await ctx.output.accounts(accounts);
 
-    // Whether the log has said the runtime reads no PDFs.
+    const reader = pdfReader(ctx, null);
+    // Whether the log has said the run reads no PDFs.
     let told = false;
     for (const [index, account] of accounts.entries()) {
       ctx.progress({ message: `Account ${index + 1} of ${accounts.length}`, done: index, total: accounts.length });
@@ -617,25 +648,29 @@ defineAdapter(async (ctx) => {
         const first = read.txns.map((t) => String(t.txnDate || "").slice(0, 10)).filter(Boolean).sort()[0];
         const before = first === undefined ? null : first;
         let saved = [];
+        // Where the reasons say the statements were saved, once it's known whether they were read.
+        let noteAt = -1;
         try {
           const got = await statements(ctx, session, account, index, ctx.since, before);
           saved = got.saved;
           // Files already saved are output even when a later one failed.
           if (saved.length > 0) await ctx.output.statements(saved);
           if (got.failed !== undefined) reasons.push(saved.length > 0 ? `${got.failed}; statements saved before it: ${saved.length}` : got.failed);
-          else if (read.failed !== undefined && saved.length > 0) reasons.push(ctx.pdf === undefined ? "its statements were saved as files" : "its statements were saved as files and read");
+          else if (read.failed !== undefined && saved.length > 0) noteAt = reasons.length;
         } catch (error) {
           if (error instanceof Ended) throw error;
           reasons.push(`its statements didn't load (${error.message})`);
         }
-        if (saved.length > 0 && ctx.pdf === undefined && !told) {
-          told = true;
-          ctx.log(NO_READER);
-        } else if (saved.length > 0 && ctx.pdf !== undefined) {
-          const rows = await statementRows(ctx, account, saved, before);
+        if (saved.length > 0 && reader.on) {
+          const rows = await statementRows(ctx, reader, account, saved, before);
           if (rows.records.length > 0) await ctx.output.transactions(rows.records);
           if (rows.balances.length > 0) await ctx.output.balances(rows.balances);
           reasons.push(...rows.problems);
+        }
+        if (noteAt >= 0) reasons.splice(noteAt, 0, reader.on ? "its statements were saved as files and read" : "its statements were saved as files");
+        if (saved.length > 0 && !reader.on && !told) {
+          told = true;
+          ctx.log(NO_READER);
         }
       }
       if (reasons.length > 0) ctx.accountFailed(account.account_id, reasons.join("; "));

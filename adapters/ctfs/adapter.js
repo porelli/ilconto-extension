@@ -18,8 +18,9 @@
 // where both cover a period: a statement's rows are kept only before the
 // first transaction the API gave the card (all of them when it gave none),
 // as BMO's statements fill only before its API's first (ADR-1003). Without
-// `ctx.pdf` (an older runtime) the statements go to Il Conto as files only,
-// as before, and the log says so.
+// a PDF reader (no `ctx.pdf`, or a runner that answers `pdf_unavailable`, as
+// Il Conto's apps and harness do) the statements go to Il Conto as files
+// only, as before, and the log says so.
 //
 // `POST /bank/v1/profile/retrieveProfile` is a read, but Il Conto's
 // read-only rules refuse it for its word `profile` (ADR-1003, X-3a): until
@@ -28,6 +29,8 @@
 const ORIGIN = "https://www.ctfs.com";
 const BANK = "CTFS";
 const SOURCE = "ctfs";
+/** What the log says once when the run reads no PDFs. */
+const NO_READER = "this runner reads no PDFs: the statements go to Il Conto as files only, their rows unread";
 /** A billing (statement) date D covers about the 35 days before it. */
 const CYCLE_DAYS = 35;
 
@@ -143,7 +146,7 @@ async function readCard(ctx, post, card, account, since, saved) {
     }
     saved.count += 1;
     const file = await ctx.saveFile({ name: `ctfs-statement-${saved.count}-${date}.pdf`, media_type: "application/pdf", base64: pdf.data });
-    const statement = ctx.pdf === undefined ? null : await readStatement(ctx, file, date, problems);
+    const statement = await readStatement(saved.reader, file, date, problems);
     if (statement !== null) read.push(statement);
     statements.push({
       account_id: account.account_id,
@@ -172,12 +175,42 @@ async function readCard(ctx, post, card, account, since, saved) {
 }
 
 /**
- * The statement saved as `file` (of the billing date `date`), read and
- * checked (statements.js), or null with why in `problems`.
+ * The run's PDF reader, `read(file, layout)`: `ctx.pdf.read`'s answer, or
+ * null when the run has none (a runtime without `ctx.pdf`, or a runner
+ * answering `pdf_unavailable`, as Il Conto's apps and harness do), the
+ * statements then saved as files only; `note` (if any) is logged once then.
  */
-async function readStatement(ctx, file, date, problems) {
+function pdfReader(ctx, note) {
+  const tell = () => {
+    if (note !== null) ctx.log(note);
+  };
+  const reader = {
+    on: ctx.pdf !== undefined,
+    async read(file, layout) {
+      if (!reader.on) return null;
+      try {
+        return await ctx.pdf.read(file, { layout });
+      } catch (error) {
+        if (error?.code !== "pdf_unavailable") throw error;
+        reader.on = false;
+        tell();
+        return null;
+      }
+    },
+  };
+  if (!reader.on) tell();
+  return reader;
+}
+
+/**
+ * The statement saved as `file` (of the billing date `date`), read with
+ * `reader` and checked (statements.js), or null: with why in `problems`,
+ * or unread when the run has no PDF reader.
+ */
+async function readStatement(reader, file, date, problems) {
   try {
-    return CtfsStatements.read(await ctx.pdf.read(file, { layout: "lines" }));
+    const answer = await reader.read(file, "lines");
+    return answer === null ? null : CtfsStatements.read(answer);
   } catch (error) {
     if (error instanceof CtfsStatements.StatementError) problems.push(`its statement of ${date} isn't used: ${error.message}`);
     else problems.push(`its statement of ${date} couldn't be read (${error.message})`);
@@ -427,8 +460,7 @@ defineAdapter(async (ctx) => {
       };
     });
     await ctx.output.accounts(listed.map((l) => l.account));
-    if (ctx.pdf === undefined) ctx.log("this runtime reads no PDFs (no ctx.pdf): the statements go to Il Conto as files only, their rows unread");
-    const saved = { count: 0 };
+    const saved = { count: 0, reader: pdfReader(ctx, NO_READER) };
     for (const [done, { card, account }] of listed.entries()) {
       ctx.progress({ message: `Card ${done + 1} of ${listed.length}`, done, total: listed.length });
       const read = await readCard(ctx, post, card, account, ctx.since, saved);

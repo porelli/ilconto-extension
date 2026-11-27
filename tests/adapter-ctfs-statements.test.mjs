@@ -209,18 +209,28 @@ const recent = answering(pkg, (method, url, body) => {
 });
 const NAMES = { october: 'ctfs-statement-1-2026-10-14.pdf', september: 'ctfs-statement-2-2026-09-14.pdf' };
 
-test('without ctx.pdf, the statements go as files only, and the log says so', async () => {
+const NO_READER = 'this runner reads no PDFs: the statements go to Il Conto as files only, their rows unread';
+
+test('a runner that reads no PDFs (pdf_unavailable) or no ctx.pdf: the statements go as files only, and the log says so once', async () => {
   const { runPackage } = await import('./helpers/harness-x3a.mjs');
-  const report = await runPackage(pkg);
-  assert.ok(report.logs.includes('this runtime reads no PDFs (no ctx.pdf): the statements go to Il Conto as files only, their rows unread'));
-  assert.equal(report.outputs.balances, undefined);
-  assert.deepEqual(report.outputs.statements.map((s) => [s.period_start, s.period_end]), [['2026-09-10', '2026-10-14']]);
+  // The harness's runtime has ctx.pdf and no reader: it answers pdf_unavailable, as Il Conto's apps do.
+  const unavailable = await runPackage(pkg);
+  // Without the capability there is no ctx.pdf at all.
+  const raw = JSON.parse(JSON.stringify(pkg.manifest));
+  delete raw.capabilities.pdf;
+  const without = await runPackage({ ...pkg, manifest: raw });
+  for (const report of [unavailable, without]) {
+    assert.equal(report.logs.filter((l) => l === NO_READER).length, 1);
+    assert.equal(report.outputs.balances, undefined);
+    assert.deepEqual(report.outputs.statements.map((s) => [s.period_start, s.period_end]), [['2026-09-10', '2026-10-14']]);
+    assert.deepEqual(report.result.accounts.map((a) => a.account_id), ['9035']);
+  }
 });
 
 test("each statement is read; its rows fill only before the API's first, after the last import; its balances", async () => {
   const report = await runWithPdf({ site: recent, statements: { [NAMES.october]: OCTOBER, [NAMES.september]: SEPTEMBER } });
   assert.deepEqual(report.reads, [[NAMES.october, { layout: 'lines' }], [NAMES.september, { layout: 'lines' }]]);
-  assert.ok(!report.logs.some((l) => l.includes('no ctx.pdf')));
+  assert.ok(!report.logs.includes(NO_READER));
   // Card B's billing dates fail, as on its pages.
   assert.deepEqual(report.result.accounts.map((a) => a.account_id), ['9035']);
   const ids = report.outputs.transactions.filter((t) => t.account_id === '4417').map((t) => [t.canonical_id, t.date, t.amount, t.activity_type, t.status]);
