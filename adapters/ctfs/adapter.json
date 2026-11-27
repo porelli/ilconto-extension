@@ -12,7 +12,8 @@
   "capabilities": {
     "capture_header": { "headers": ["csrftoken"], "hosts": ["www.ctfs.com"] },
     "download": true,
-    "download_bytes": { "media_types": ["application/pdf"], "max_bytes": 16777216 }
+    "download_bytes": { "media_types": ["application/pdf"], "max_bytes": 16777216 },
+    "pdf": true
   },
   "writes": [
     { "method": "POST", "url": "https://www.ctfs.com/bank/v1/profile/retrieveProfile" },
