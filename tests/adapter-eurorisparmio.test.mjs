@@ -147,3 +147,33 @@ test("a contribution's cash is one record per payer, in the words Italy's pack r
   const unassigned = (await runAdapter(DIR, { answer: withOps(odd) })).outputs.transactions.filter((t) => t.canonical_id.startsWith('previnet_1005_cash'));
   assert.deepEqual(unassigned.map((t) => [t.canonical_id.slice(-10), t.amount]), [['unassigned', '120.00']]);
 });
+
+test("a fee deduction's amount is its operation's fee, shared over its movements by the value of their units", async () => {
+  // As Previnet sends it: the fee on the operation, none on the movement.
+  const fees = (report) => report.outputs.transactions.filter((t) => t.activity_type === 'cash_fee' && t.canonical_id.startsWith('previnet_1003_'));
+  const sells = (report) => report.outputs.investments.filter((t) => t.canonical_id.startsWith('previnet_1003_'));
+  const one = await runAdapter(DIR);
+  assert.deepEqual(fees(one).map((t) => t.amount), ['-2.10']);
+  assert.deepEqual(sells(one).map((t) => t.amount), ['2.10']);
+  // Two movements of 1 and 3 units at 1.00: the fee 2.10 shared 0.53 and 1.57.
+  const list = ops();
+  const m = list[2].listaMovimenti[0];
+  list[2].listaMovimenti = [{ ...m, idMovimento: '9101', numQuoteTfr: -1, impValoreQuota: 1 }, { ...m, idMovimento: '9102', numQuoteTfr: -3, impValoreQuota: 1 }];
+  list[2].impSpeseTfr = 2.1;
+  const two = await runAdapter(DIR, { since: undefined, answer: (meth, url) => (url.pathname.endsWith('/operazioni') ? json(list) : url.pathname.endsWith('/posizione') ? json([{ ...page('posizione.json')[0], quote: 35.3899 - 0.205 + 0.205 - 4 + 0.205 }]) : undefined) });
+  assert.deepEqual(sells(two).map((t) => t.amount), ['0.53', '1.57']);
+  assert.deepEqual(fees(two).map((t) => t.amount), ['-2.10']);
+  // Without prices the fee is shared evenly.
+  list[2].listaMovimenti = list[2].listaMovimenti.map((x) => ({ ...x, impValoreQuota: undefined }));
+  const even = await runAdapter(DIR, { answer: withOps(list) });
+  assert.deepEqual(sells(even).map((t) => t.amount), ['1.05', '1.05']);
+  // Without a fee on the operation: the movement's own, else its units at their price.
+  const own = ops();
+  own[2].impSpeseTfr = 0;
+  own[2].listaMovimenti[0].impSpeseTfr = 2.1;
+  assert.deepEqual(sells(await runAdapter(DIR, { answer: withOps(own) })).map((t) => t.amount), ['2.10']);
+  own[2].listaMovimenti[0].impSpeseTfr = 0;
+  own[2].listaMovimenti[0].numQuoteTfr = -0.2;
+  own[2].listaMovimenti[0].impValoreQuota = 10.5;
+  assert.deepEqual(sells(await runAdapter(DIR, { answer: withOps(own) })).map((t) => t.amount), ['2.10']);
+});

@@ -86,6 +86,22 @@ function units(m) {
   return Math.abs(["Azienda", "Tfr", "Aderente", "Indef"].reduce((s, k) => s + (Number(m[`numQuote${k}`]) || 0), 0));
 }
 
+/** The value of a movement's units at their price, in cents. */
+const unitsValue = (m) => Math.round(units(m) * (typeof m.impValoreQuota === "number" ? m.impValoreQuota : 0) * 100);
+
+/** A fee deduction's share of its operation's fee for movement `m`, in cents. */
+function feeOf(o, m, movements) {
+  const total = sum(o, "impSpese", [...AMOUNT_KEYS, "Indefinito"]);
+  if (total === 0) return sum(m, "impSpese", [...AMOUNT_KEYS, "Indef"]) || unitsValue(m);
+  if (movements.length === 1) return total;
+  const values = movements.map(unitsValue);
+  const all = values.reduce((a, b) => a + b, 0);
+  const at = movements.indexOf(m);
+  if (all === 0) return at === movements.length - 1 ? total - Math.round(total / movements.length) * (movements.length - 1) : Math.round(total / movements.length);
+  const shares = values.map((v) => Math.round((total * v) / all));
+  return at === movements.length - 1 ? total - shares.slice(0, -1).reduce((a, b) => a + b, 0) : shares[at];
+}
+
 /** Import records of one operation: per movement its units, per operation the cash with them. */
 function records(o, account, names, problems) {
   const out = { investments: [], transactions: [] };
@@ -112,8 +128,11 @@ function records(o, account, names, problems) {
       moved += net;
       out.investments.push({ ...common, canonical_id: `${base}_${m.idMovimento}`, activity_type: "buy", amount: money(-net), description: `Contribution (${payers(o) || "unassigned"}): ${security.name}`, investment: { kind: "buy", security, quantity, price } });
     } else {
-      // PS: the fee is paid by selling units.
-      const fee = sum(m, "impSpese", [...AMOUNT_KEYS, "Indef"]);
+      // PS: the fee is paid by selling units. Previnet keeps the fee on the
+      // operation, not its movements: each movement's share of it by the
+      // value of its units (the last takes what rounding leaves), else the
+      // movement's own fee, else its units at their price.
+      const fee = feeOf(o, m, movements);
       moved += fee;
       out.investments.push({ ...common, canonical_id: `${base}_${m.idMovimento}`, activity_type: "sell", amount: money(fee), description: `Units sold to pay the fund's fees: ${security.name}`, investment: { kind: "sell", security, quantity, price } });
     }
