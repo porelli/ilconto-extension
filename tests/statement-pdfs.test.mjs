@@ -51,5 +51,9 @@ for (const { file, answer, layout, send } of SITES) {
     // Its lines as the answer's, spacing aside (a reader may part or join cells where the answer did otherwise).
     const words = (a) => a.pages.flatMap((p) => (p.lines || p.rows.flatMap((r) => r.cells.map((c) => c.text)))).join(' ').split(/\s+/).filter(Boolean);
     assert.deepEqual(words(JSON.parse(JSON.stringify(read))), words(answer));
+    // A page with a margin beside its table reads as its lines sorted by height, the margin's among the rows'.
+    answer.pages.forEach((p, i) => {
+      if (p.column !== undefined) assert.deepEqual(read.pages[i].lines, p.lines);
+    });
   });
 }

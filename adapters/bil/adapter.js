@@ -367,7 +367,9 @@ function accountStatement(lines) {
       table = true;
       row = null;
     } else if (table && (m = ROW.exec(line))) {
-      row = { day: m[1], month: m[2], label: m[3], cents: signed(m[4], m[5]), details: m[6] ? [m[6].trim()] : [] };
+      // Beside its amount: a note (its detail), or a line of the account box (none).
+      const beside = m[6] === undefined ? "" : m[6].trim();
+      row = { day: m[1], month: m[2], label: m[3], cents: signed(m[4], m[5]), details: beside && !furniture(beside) ? [beside] : [] };
       rows.push(row);
     } else if (table && row) {
       row.details.push(line);

@@ -61,6 +61,8 @@ export function makePdf(pages, { box = [0, 0, 612, 792] } = {}) {
   return new TextEncoder().encode(out);
 }
 
+/** Where a page's text beside its table (a margin box) starts, in points from the left. */
+const BESIDE = 400;
 /** A Courier glyph's advance, in thousandths of the em, and the size statements are written in. */
 const COURIER = 600;
 const SIZE = 10;
@@ -71,10 +73,15 @@ const SIZE = 10;
  * 14 points below the last; each cell a Courier text at its `x` and `y`,
  * scaled across to end at its `end`. So a port's hand-written answers
  * become the statements its synthetic site serves, read by the real
- * reader end to end.
+ * reader end to end. A page with a `column` and texts `beside` it
+ * (tests/fixtures/bil-statements.mjs's `boxed`) is written as the column's
+ * lines and, right of them, the margin's texts at their places; its `lines`
+ * are what the reader gives back.
  */
 export function statementPdf(answer) {
-  const pages = answer.pages.map((p) => (p.lines !== undefined
+  const pages = answer.pages.map((p) => (p.column !== undefined
+    ? [...p.column.map((text, i) => ({ x: 40, y: 40 + 14 * i, text })), ...p.beside.map(({ at, text }) => ({ x: BESIDE, y: 40 + 14 * at, text }))]
+    : p.lines !== undefined
     ? p.lines.map((text, i) => ({ x: 40, y: 40 + 14 * i, text }))
     : p.rows.flatMap((row) => row.cells.map((c) => {
       // Squeezed, never stretched: a stretched space is wider than pdf.js's
