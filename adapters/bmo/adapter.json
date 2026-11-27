@@ -12,7 +12,8 @@
   "capabilities": {
     "page_script": true,
     "capture_header": { "headers": ["authorization", "x-bmo-mfa-device-token"], "hosts": ["www1.bmo.com"] },
-    "download": true
+    "download": true,
+    "pdf": true
   },
   "writes": [
     { "method": "POST", "url": "https://www1.bmo.com/api/cdb/customer-access-entitlement/accounts/entitlements" },
