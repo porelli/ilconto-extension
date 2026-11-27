@@ -300,6 +300,37 @@ test('a file bigger than a message is given in parts of a multiple of four chara
   assert.equal(Buffer.concat(parts.map((p) => Buffer.from(p, 'base64'))).length, exporter.PART_CHARS, 'each part decodes alone');
 });
 
+test("Export all copies a tab of the person's open on a source's site, as the popup's run does; else it opens the source's page", async () => {
+  const w = world();
+  await withSources(w);
+  // A sign-in kept in the tab's sessionStorage comes with the copy (ADR-1002, amendment of 2026-11-27).
+  w.env.tabs = async () => [
+    { id: 1, url: 'https://cdn.bank.example/x' },
+    { id: 2, url: 'https://bank.example/home' },
+    { id: 3, url: 'http://broker.example/' },
+    { url: 'https://broker.example/' },
+    { id: 4, url: 'chrome://newtab/' },
+    { id: 5 },
+    { id: 6, url: 'https://api.store.example/orders' },
+  ];
+  await w.exporter.start({ files: true });
+  await w.exporter.settled();
+  assert.deepEqual(w.runs.map((r) => [r.tabId, r.url, r.trigger]), [
+    [2, undefined, 'all'],
+    [undefined, 'https://broker.example/portfolio', 'all'],
+    [6, undefined, 'all'],
+  ]);
+  // Another host of its site when none is on its page's; tabs that can't be listed: its page.
+  w.runs.length = 0;
+  w.env.tabs = async () => [{ id: 1, url: 'https://cdn.bank.example/x' }];
+  await w.exporter.start({ files: true, keys: ['bundled:example.example-bank'] });
+  await w.exporter.settled();
+  w.env.tabs = async () => { throw new Error('no tabs'); };
+  await w.exporter.start({ files: true, keys: ['bundled:example.example-bank'] });
+  await w.exporter.settled();
+  assert.deepEqual(w.runs.map((r) => [r.tabId, r.url]), [[1, undefined], [undefined, 'https://bank.example/accounts']]);
+});
+
 test('two "Export all" at once: the second is refused, and runs by hand too, from the first click', async () => {
   let release;
   const gate = new Promise((r) => { release = r; });

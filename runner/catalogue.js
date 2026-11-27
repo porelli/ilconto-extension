@@ -278,6 +278,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
       host_purposes: manifest.hosts.filter((h) => typeof h !== 'string').map((h) => ({ host: h.host, purpose: h.purpose })),
       third_parties: manifest.third_parties || [],
       known_blocked: (manifest.known_blocked || []).map((k) => ({ host: k.host, note: k.note })),
+      known_page_writes: (manifest.known_page_writes || []).map((k) => ({ method: k.method, url: k.url, note: k.note })),
       trust: [caps.page_script && 'page_script', caps.capture_header && 'capture_header'].filter(Boolean),
       reads: [caps.read_storage && 'read_storage', caps.download && 'download'].filter(Boolean),
       storage: caps.read_storage ? caps.read_storage.keys : [],

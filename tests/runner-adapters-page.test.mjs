@@ -165,6 +165,12 @@ test('what the person approves: the domains, the writes, the capabilities; an up
     'tracker.example: A synthetic tracker, not needed, blocked',
   ]);
   assert.match(page.KNOWN_BLOCKED, /They stay blocked: listing them allows nothing\.$/);
+  // The known page writes with their notes, which stay blocked (ADR-1011's amendment of 2026-11-27).
+  const writes = page.approval({ ...review, known_page_writes: [{ method: 'POST', url: 'https://broker.example/rb_{id}', note: 'A synthetic beacon, not needed, blocked' }] });
+  const at = writes.lines.indexOf(page.KNOWN_WRITES);
+  assert.ok(at > 0);
+  assert.equal(writes.lines[at + 1], 'POST https://broker.example/rb_{id}: A synthetic beacon, not needed, blocked');
+  assert.match(page.KNOWN_WRITES, /don't stop a run: listing them allows nothing\.$/);
 });
 
 test('adding a local adapter asks for its hosts first, then keeps it', async () => {

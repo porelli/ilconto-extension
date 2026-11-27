@@ -225,6 +225,36 @@ for (const name of BROWSERS) {
       assert.deepEqual(ilconto.sent('/api/v1/import/review-batches').at(-1).records, formats.sourced(bankEx.expected.outputs.transactions, 'plugin_example_example-bank'));
     });
 
+    test("Export all copies a tab of the person's open on the site: a sign-in kept in its sessionStorage comes with it", async () => {
+      // As BIL's: the session only in the tab's sessionStorage (ADR-1002, amendment of 2026-11-27).
+      const bankEx = examples[0];
+      const { local, session } = bankEx.site.storage(bankEx.setup.page);
+      const kept = { ...session, ...local };
+      // Only this tab of the person's on the site (the sign-in one before is closed).
+      for (const t of (await world.browser.send({ ilcontoTest: 'tabs' })).value.filter((t) => String(t.url).startsWith('https://bank.example/'))) {
+        await world.browser.send({ ilcontoTest: 'close-tab', tabId: t.id });
+      }
+      const tab = await world.browser.open(bankEx.setup.page.url);
+      try {
+        await world.browser.evaluate(tab, `(() => {
+          localStorage.clear();
+          sessionStorage.clear();
+          for (const [k, v] of Object.entries(${JSON.stringify(kept)})) sessionStorage.setItem(k, v);
+          return true;
+        })()`);
+        const copied = await exportAll(world, { ilconto: false, files: true, keys: [key(bankEx)] });
+        assert.equal(copied.results[0].status, 'complete', JSON.stringify(copied.results[0]));
+      } finally {
+        await world.browser.closeTab(tab);
+      }
+      // No tab of its site open: a fresh one at its page, with no session.
+      const fresh = await exportAll(world, { ilconto: false, files: true, keys: [key(bankEx)] });
+      assert.equal(fresh.results[0].status, 'signed_out');
+      await signedIn(world, bankEx);
+      const back = await exportAll(world, { ilconto: true, files: false, keys: [key(bankEx)] });
+      assert.equal(back.results[0].status, 'complete');
+    });
+
     test('the export page shows the connection, the sources and the last export', async () => {
       const page = await world.browser.page('runner/export.html');
       try {

@@ -39,7 +39,9 @@
 // calls.
 //
 // What the guard blocked, for the run's notice: host, method and time, never
-// the query or the body, from webRequest (for the hosts the extension may
+// the query or the body (a blocked write the manifest knows the page sends,
+// its `known_page_writes`, with that entry: its method, URL as written and
+// note, ADR-1011's amendment of 2026-11-27), from webRequest (for the hosts the extension may
 // see) and from the agent in the tab (runner/agent.js). And, for the run's
 // domains (runner/activity.js), the hosts its requests reached, with their
 // methods and times only, and in Firefox the organisation each one's TLS
@@ -324,6 +326,17 @@
     return subjectOrganisation(info.certificates[0].subject);
   }
 
+  /** `url` without its fragment, as requests are compared. */
+  function bare(url) {
+    try {
+      const parsed = new URL(url);
+      parsed.hash = '';
+      return parsed.href;
+    } catch {
+      return String(url);
+    }
+  }
+
   /**
    * Whether a blocked request was a write: anything but a read to a
    * declared host, or a read carrying a method override or a mutation.
@@ -360,6 +373,8 @@
     // Firefox: requests cancelled once their headers were known (a method
     // override, a call a narrowed write doesn't name), writes whatever their method.
     const overridden = new Set();
+    // Each redirected request's first URL, so a blocked hop is its request's.
+    const started = new Map();
     let ids = [];
 
     const covered = (details) => {
@@ -374,9 +389,15 @@
       const host = new URL(details.url).hostname;
       const method = details.method.toUpperCase();
       const write = overridden.has(details.requestId) || isWrite(runtime, manifest, method, details.url);
-      if (record) record.blocked(host, method, details.timeStamp, write);
+      const found = write ? runtime.knownPageWrite(manifest, method, details.url) : undefined;
+      const known = found === undefined ? undefined : { method: found.method, url: found.url, note: found.note };
+      if (record) record.blocked(host, method, details.timeStamp, write, known);
       if (records.length >= RECORDS) return;
-      records.push({ host, method, at: new Date(details.timeStamp).toISOString(), tabId: details.tabId, write });
+      const url = started.get(details.requestId) || details.url;
+      records.push({ host, method, at: new Date(details.timeStamp).toISOString(), tabId: details.tabId, write, known, url: bare(url) });
+    };
+    const onRedirect = (details) => {
+      if (!started.has(details.requestId)) started.set(details.requestId, details.url);
     };
     // Each host a request of the run reached, once per request (a redirect's
     // hops each), never from the browser's cache nor the extension's own
@@ -396,8 +417,9 @@
     const added = rules(manifest, excludedTabIds, first, extension, resource);
     ids = added.map((r) => r.id);
     await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: ids, addRules: added });
-    const listeners = [[api.webRequest.onErrorOccurred, onError]];
+    const listeners = [[api.webRequest.onErrorOccurred, onError], [api.webRequest.onBeforeRedirect, onRedirect]];
     api.webRequest.onErrorOccurred.addListener(onError, { urls: ['<all_urls>'] });
+    api.webRequest.onBeforeRedirect.addListener(onRedirect, { urls: ['<all_urls>'] });
     if (record) {
       for (const event of [api.webRequest.onResponseStarted, api.webRequest.onBeforeRedirect]) {
         event.addListener(onReached, { urls: ['<all_urls>'] });
@@ -454,9 +476,16 @@
         ids = [...ids, ...more.map((r) => r.id)];
         await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: more.map((r) => r.id), addRules: more });
       },
-      blocked: () => records.map(({ host, method, at, write }) => ({ host, method, at, write })),
-      /** Whether anything in tab `tabId` was blocked at or after `since` (ms). */
-      blockedIn: (tabId, since) => records.some((r) => r.tabId === tabId && Date.parse(r.at) >= since),
+      blocked: () => records.map(({ host, method, at, write, known }) => (known === undefined
+        ? { host, method, at, write }
+        : { host, method, at, write, known })),
+      /**
+       * Whether the request by `method` to `url` in tab `tabId`, or a hop it
+       * was redirected to, was blocked at or after `since` (ms): another
+       * request blocked meanwhile (the page's tracker) doesn't count.
+       */
+      blockedFor: (tabId, since, method, url) => records.some((r) => r.tabId === tabId && Date.parse(r.at) >= since
+        && r.method === String(method).toUpperCase() && r.url === bare(url)),
       async remove() {
         await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: ids });
         await env.sleep(SETTLE_MS);

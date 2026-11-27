@@ -94,7 +94,7 @@
     const seen = new Set();
     const hosts = [];
     for (const r of [...guarded, ...page.map((p) => ({ host: p.host, method: null, at: p.at, write: false }))]) {
-      const key = `${r.host} ${r.method}`;
+      const key = `${r.host} ${r.method} ${r.known ? r.known.url : ''}`;
       if (seen.has(key) || (r.method === null && (hostAllowed(manifest.hosts, r.host) || guarded.some((g) => g.host === r.host)))) continue;
       seen.add(key);
       hosts.push(r);
@@ -102,16 +102,26 @@
     if (hosts.length === 0) return null;
     const names = [...new Set(hosts.map((h) => h.host))];
     const allowed = hostNames(manifest);
+    // A write the manifest knows the page sends stays blocked and fails
+    // nothing (ADR-1011's amendment of 2026-11-27).
+    const knew = hosts.some((h) => h.known);
+    const known = knew ? ` ${KNOWN_WRITES(manifest.name)}` : '';
     return {
-      text: `During this run, something on the page tried to reach ${names.join(', ')}. It was blocked. ${manifest.name} may reach only ${allowed.join(', ')}.`,
+      text: `During this run, something on the page tried to reach ${names.join(', ')}. It was blocked.${known} ${manifest.name} may reach only ${allowed.join(', ')}.`,
       allowed,
-      blocked: hosts.map(({ host, method, at }) => {
+      blocked: hosts.map(({ host, method, at, known: page }) => {
+        if (page) return { host, method, at, note: page.note, known: { method: page.method, url: page.url } };
         const note = knownNote(manifest, host);
         return note === undefined ? { host, method, at } : { host, method, at, note };
       }),
-      write: hosts.some((h) => h.write),
+      write: hosts.some((h) => h.write && !h.known),
     };
   }
+
+  /** What the notice says when a blocked write was one the manifest knows the page sends. */
+  const KNOWN_WRITES = (name) => `Some of it was writes ${name} knows the page sends on its own and doesn't need: they stay blocked, and didn't stop the run.`;
+  /** A request of the adapter's that failed with no block of the guard's of its own. */
+  const FAILED_IN_PAGE = 'the request failed in the page (CORS or network)';
 
   /** `text` (base64) decoded as UTF-8, or undefined for null. */
   function bodyOf(text) {
@@ -189,19 +199,27 @@
       }
     }
 
-    /** The agent's request for the adapter: one the guard blocked fails the run. */
+    /**
+     * The agent's request for the adapter: one the guard blocked (it, or a
+     * hop it was redirected to) fails the run; one that failed otherwise is
+     * the page's fetch() failing, a CORS refusal or the network, and says so
+     * (ADR-1002, amendment of 2026-11-27).
+     */
     async function guarded(run, op, request) {
       const since = env.ms();
       try {
         return await agent(run, op, { request });
       } catch (error) {
         let waited = 0;
-        while (!run.guard.blockedIn(run.tabId, since)) {
-          if (waited >= BLOCK_WAIT_MS) throw error;
+        while (!run.guard.blockedFor(run.tabId, since, request.method, request.url)) {
+          if (waited >= BLOCK_WAIT_MS) {
+            if (aborted(error) || error.code !== 'network') throw error;
+            throw Object.assign(new Error(FAILED_IN_PAGE), { code: 'network' });
+          }
           await env.sleep(50);
           waited += 50;
         }
-        throw new Refusal('request_blocked', `the guard blocked the request to ${new URL(request.url).hostname} (a redirect to a host the manifest doesn't declare)`);
+        throw new Refusal('request_blocked', `the guard blocked the request to ${new URL(request.url).hostname}, or where it was redirected`);
       }
     }
 
@@ -634,5 +652,5 @@
     };
   }
 
-  return { RUN_MS, FILES_BYTES, BLOCK_WAIT_MS, PAGE_POLL_MS, RECIPE_FILE, SKIPPED, ABORTED, aborted, Refusal, Ended, failedRun, noticeOf, bodyOf, hostNames, createRunner };
+  return { RUN_MS, FILES_BYTES, BLOCK_WAIT_MS, PAGE_POLL_MS, RECIPE_FILE, SKIPPED, ABORTED, KNOWN_WRITES, FAILED_IN_PAGE, aborted, Refusal, Ended, failedRun, noticeOf, bodyOf, hostNames, createRunner };
 });

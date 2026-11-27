@@ -23,7 +23,11 @@
 // maintained list's licence allows it, ADR-1002), or that it is none of
 // those. A blocked host the manifest lists as known blocked (ADR-1011's
 // `known_blocked`) says its note instead, first: the background keeps it
-// with the host (the runtime's `knownNote`), as it stays blocked. Nothing
+// with the host (the runtime's `knownNote`), as it stays blocked. A blocked
+// write the manifest knows the page sends (its `known_page_writes`) is kept
+// with its host as that entry, its method, URL as written, note and count:
+// it stays blocked and fails nothing (ADR-1011's amendment of 2026-11-27).
+// Nothing
 // is looked up outside the browser unless the person asks who owns a
 // domain (runner/rdap.js, decision 17). In Firefox, a contacted host's TLS
 // certificate's organisation, as the guard saw it.
@@ -88,14 +92,20 @@
 
     const iso = (ms) => new Date(ms).toISOString();
     /** Adds one request to `list`'s count for `host` (a read, a write, or of a method not seen). */
-    function count(list, host, kind, at) {
+    function count(list, host, kind, at, known) {
       let entry = list.get(host);
       if (entry === undefined) {
         if (list.size >= HOSTS) return;
-        entry = { host, reads: 0, writes: 0, unknown: 0, first: at, last: at };
+        entry = { host, reads: 0, writes: 0, unknown: 0, first: at, last: at, known: new Map() };
         list.set(host, entry);
       }
       entry[kind] += 1;
+      if (known) {
+        const key = `${known.method} ${known.url}`;
+        const seen = entry.known.get(key) || { method: known.method, url: known.url, note: known.note, count: 0 };
+        seen.count += 1;
+        entry.known.set(key, seen);
+      }
       entry.first = Math.min(entry.first, at);
       entry.last = Math.max(entry.last, at);
       onChange();
@@ -108,6 +118,7 @@
         kept.unknown = entry.unknown;
         const note = knownNote(entry.host);
         if (note !== undefined) kept.note = note;
+        if (entry.known && entry.known.size > 0) kept.known_writes = [...entry.known.values()].map((k) => ({ ...k }));
       } else if (certificates.has(entry.host)) kept.certificate = certificates.get(entry.host);
       return kept;
     };
@@ -127,9 +138,13 @@
         certificates.set(host, String(organisation));
         onChange();
       },
-      /** A request to `host` the guard blocked; `write` is the guard's verdict (a write to a declared host). */
-      blocked(host, method, at, write) {
-        count(blocked, host, write ? 'writes' : kindOf(method), at);
+      /**
+       * A request to `host` the guard blocked; `write` is the guard's verdict
+       * (a write to a declared host), `known` the known page write it is
+       * ({method, url, note}), if any.
+       */
+      blocked(host, method, at, write, known) {
+        count(blocked, host, write ? 'writes' : kindOf(method), at, write ? known : undefined);
       },
       /**
        * What the page's own timing lists ([{host, at, last, count}], all of
@@ -260,8 +275,13 @@
       contacted,
       notContacted,
       blocked,
-      writeBlocked: blocked.some((e) => e.writes > 0),
+      writeBlocked: blocked.some((e) => unknownWrites(e) > 0),
     };
+  }
+
+  /** A blocked domain's writes the manifest doesn't know the page sends. */
+  function unknownWrites(e) {
+    return e.writes - (e.known_writes || []).reduce((n, k) => n + k.count, 0);
   }
 
   /** The kept runs ({latest, runs}), as the background keeps them, or none yet. */
@@ -288,5 +308,5 @@
     return changed ? { ...kept, runs } : null;
   }
 
-  return { KEY, HOSTS, READS, UNLISTED, UNKNOWN, under, covers, domainOf, hostName, hostPurposes, createRecorder, purposeOf, registrable, classify, view, keep, settle };
+  return { KEY, HOSTS, READS, UNLISTED, UNKNOWN, under, covers, domainOf, hostName, hostPurposes, createRecorder, purposeOf, registrable, classify, unknownWrites, view, keep, settle };
 });

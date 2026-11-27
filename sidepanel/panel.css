@@ -301,6 +301,7 @@ button:disabled { cursor: not-allowed; }
 .be-activity-what { color: var(--muted); }
 .be-activity-none { margin: 0; font-size: 12px; }
 .be-activity-certificate { font-size: 12px; }
+.be-activity-known { font-size: 12px; overflow-wrap: anywhere; }
 
 /* Network (the export page's and the side panel's, under their log): who owns each domain, on a click */
 .be-network-details { margin: 0 0 6px; font-size: 12px; }

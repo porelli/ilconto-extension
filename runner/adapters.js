@@ -101,6 +101,8 @@
 
   /** What the approval says above the known blocked hosts (ADR-1011). */
   const KNOWN_BLOCKED = "Hosts the site's pages are known to load that it doesn't need, each with its note. They stay blocked: listing them allows nothing.";
+  /** What the approval says above the known page writes (ADR-1011's amendment of 2026-11-27). */
+  const KNOWN_WRITES = "Writes the site's pages are known to send on their own that it doesn't need, each with its note. They stay blocked, and don't stop a run: listing them allows nothing.";
 
   /** A declared write, in plain words. */
   const writeText = (w) => `${w.method} ${w.url}${w.graphql ? ' (GraphQL queries only)' : ''}${w.refresh ? ' (token refresh)' : ''}${callsText(w)}`;
@@ -123,6 +125,10 @@
     if (review.known_blocked.length > 0) {
       lines.push(KNOWN_BLOCKED);
       for (const k of review.known_blocked) lines.push(`${k.host}: ${k.note}`);
+    }
+    if ((review.known_page_writes || []).length > 0) {
+      lines.push(KNOWN_WRITES);
+      for (const k of review.known_page_writes) lines.push(`${k.method} ${k.url}: ${k.note}`);
     }
     lines.push(review.writes.length > 0 ? `It may send: ${review.writes.map(writeText).join('; ')}.` : 'It sends nothing: it only reads.');
     for (const cap of review.trust) lines.push(`It ${TRUST[cap]}: this needs your trust.`);
@@ -324,5 +330,5 @@
     page.refresh();
   }
 
-  return { SWITCH_CHROME, NOT_RUN, KEY, KNOWN_BLOCKED, chromeVersion, guide, chosen, origins, writeText, approval, reviewText, entry, createPage, isFirefox, start };
+  return { SWITCH_CHROME, NOT_RUN, KEY, KNOWN_BLOCKED, KNOWN_WRITES, chromeVersion, guide, chosen, origins, writeText, approval, reviewText, entry, createPage, isFirefox, start };
 });

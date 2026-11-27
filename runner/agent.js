@@ -32,8 +32,14 @@
    */
   function failed(error) {
     if (error && error.name === 'AbortError') return { code: 'aborted', message: 'the request stopped: the page was loaded again or closed' };
+    if (error && error.code === 'network') return { code: 'network', message: String(error.message) };
     return { code: 'page', message: String(error && error.message) };
   }
+
+  /** The page's fetch() failed (a CORS refusal or the network): the background says whether its guard blocked it. */
+  const NETWORK = "the page's fetch() failed";
+  /** `fetch()`'s credentials a request may ask for, `include` unless it asks otherwise (ADR-1002, amendment of 2026-11-27). */
+  const CREDENTIALS = ['include', 'same-origin', 'omit'];
 
   /** The agent in `root` (a content script's global). */
   function install(root) {
@@ -60,10 +66,17 @@
     const own = typeof root.cloneInto === 'function' ? (value) => root.cloneInto(value, root.window) : (value) => value;
 
     async function fetchAs(request) {
-      const init = { method: request.method, headers: request.headers, credentials: 'include', redirect: 'follow' };
+      const credentials = CREDENTIALS.includes(request.credentials) ? request.credentials : 'include';
+      const init = { method: request.method, headers: request.headers, credentials, redirect: 'follow' };
       const text = body(request.body);
       if (text !== undefined) init.body = text;
-      const response = await send(request.url, own(init));
+      let response;
+      try {
+        response = await send(request.url, own(init));
+      } catch (error) {
+        if (error && error.name === 'AbortError') throw error;
+        throw Object.assign(new Error(NETWORK), { code: 'network' });
+      }
       const headers = {};
       response.headers.forEach((value, name) => {
         headers[name.toLowerCase()] = value;
@@ -212,5 +225,5 @@
     return { ops, fileName, storage };
   }
 
-  return { failed, install };
+  return { failed, install, CREDENTIALS };
 });

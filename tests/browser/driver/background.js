@@ -42,6 +42,9 @@
           return own().runner.current === null ? null : own().runner.current.tabId === undefined ? 'starting' : own().runner.current.tabId;
         case 'tabs':
           return (await api.tabs.query({})).map((t) => ({ id: t.id, url: t.url, openerTabId: t.openerTabId }));
+        case 'close-tab':
+          await api.tabs.remove(message.tabId);
+          return null;
         case 'privacy': {
           const out = {};
           for (const name of ['webRTCIPHandlingPolicy', 'peerConnectionEnabled', 'networkPredictionEnabled']) {

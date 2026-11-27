@@ -85,7 +85,9 @@
   function blockedLine(b) {
     const at = new Date(b.at);
     const note = typeof b.note === 'string' ? ` (${b.note})` : '';
-    return `${b.host}${note}: ${b.method || 'a request'} at ${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())}`;
+    // A known page write (ADR-1011's amendment of 2026-11-27): its URL as the manifest writes it.
+    const what = b.known ? `${b.known.method} ${b.known.url}` : b.method || 'a request';
+    return `${b.host}${note}: ${what} at ${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())}`;
   }
 
   /** The adapters page, and adapter `id`'s Details page (runner/adapter-details.html). */

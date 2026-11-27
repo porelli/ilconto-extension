@@ -147,6 +147,9 @@ test('the words the page uses: review states, what an update adds, what the pers
   // The known blocked hosts with their notes, which stay blocked (ADR-1011).
   const known = page.approval({ ...ENTRY, update: null, replaces: null, known_blocked: [{ host: 'tracker.example', note: 'A synthetic tracker, not needed, blocked' }] });
   assert.deepEqual(known.lines.slice(3, 5), [page.KNOWN_BLOCKED, 'tracker.example: A synthetic tracker, not needed, blocked']);
+  // The known page writes with their notes (ADR-1011's amendment of 2026-11-27).
+  const writes = page.approval({ ...ENTRY, update: null, replaces: null, known_page_writes: [{ method: 'POST', url: 'https://broker.example/rb_{id}', note: 'A synthetic beacon, not needed, blocked' }] });
+  assert.deepEqual(writes.lines.slice(3, 5), [page.KNOWN_WRITES, 'POST https://broker.example/rb_{id}: A synthetic beacon, not needed, blocked']);
   // What a refresh says of an update it put in place.
   const u = { id: 'example.example-bank', name: 'Example Bank', from: '1.0.0', to: '1.0.1', unreviewed: false, wasReviewed: false };
   assert.equal(page.updatedText(u), 'Updated Example Bank from 1.0.0 to 1.0.1: it asks for nothing new.');

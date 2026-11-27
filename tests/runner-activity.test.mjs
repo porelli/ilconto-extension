@@ -73,6 +73,35 @@ test("a blocked host the manifest lists as known blocked says its note instead o
   assert.equal(plainRecord.snapshot().blocked[0].note, undefined);
 });
 
+test("a blocked write the manifest knows the page sends is kept with its entry, and stops nothing (ADR-1011's amendment)", () => {
+  const r = activity.createRecorder(MANIFEST, ABOUT, { now: () => T(0) });
+  const beacon = { method: 'POST', url: 'https://www.bank.example/rb_{id}', note: "The bank's synthetic beacon, not needed, blocked" };
+  r.blocked('www.bank.example', 'POST', T(1), true, beacon);
+  r.blocked('www.bank.example', 'POST', T(2), true, beacon);
+  // A read told of one (no write) keeps none.
+  r.blocked('tracker.example', 'GET', T(3), false, beacon);
+  r.end();
+  const kept = r.snapshot();
+  assert.deepEqual(kept.blocked[0].known_writes, [{ ...beacon, count: 2 }]);
+  assert.equal(kept.blocked[1].known_writes, undefined);
+  const v = activity.view(kept);
+  assert.equal(v.writeBlocked, false, 'only known page writes: nothing stopped');
+  assert.equal(activity.unknownWrites(v.blocked[0]), 0);
+  const { doc } = fakeDom();
+  const node = ui.section(doc, v, 'k');
+  assert.match(text(node.children[1]), /: 0 contacted, 5 not contacted, 2 blocked\.$/);
+  const list = node.children.filter((g) => g.tagName === 'UL').at(-1);
+  const row = list.children[0].children.map(text);
+  assert.match(row[1], /^2 requests blocked, 2 of them a write, 2 of them known to the adapter as the page's own, /);
+  assert.equal(row.at(-1), "POST https://www.bank.example/rb_{id}: The bank's synthetic beacon, not needed, blocked (2 times, stopped nothing)");
+  assert.equal(ui.knownWriteText({ ...beacon, count: 1 }), "POST https://www.bank.example/rb_{id}: The bank's synthetic beacon, not needed, blocked (1 time, stopped nothing)");
+  // Another write beside it still counts as one.
+  r.blocked('www.bank.example', 'PUT', T(4), true);
+  const more = activity.view(r.snapshot());
+  assert.equal(more.writeBlocked, true);
+  assert.match(text(ui.section(doc, more, 'm').children[1]), /, 2 blocked, 1 with a write\.$/);
+});
+
 test('a run is counted by host: reads and writes, first and last time, live until it ends', () => {
   const { r, changes, end } = recorded();
   assert.equal(changes.length, 10, 'each change is said');

@@ -64,7 +64,7 @@ test('the Host asks, tells and takes answers over messages, bytes as base64', as
   const posted = [];
   const { host, done, answer } = hosts.createHost((m) => posted.push(m));
   const fetched = host.network.fetch({ method: 'GET', url: 'https://bank.example/', headers: {}, body: undefined });
-  assert.deepEqual(posted[0], { request: { method: 'GET', url: 'https://bank.example/', headers: {}, body: null }, id: 1, op: 'fetch' });
+  assert.deepEqual(posted[0], { request: { method: 'GET', url: 'https://bank.example/', headers: {}, body: null, credentials: 'include' }, id: 1, op: 'fetch' });
   answer({ id: 1, ok: true, value: { status: 200, url: 'https://bank.example/', headers: { a: 'b' }, body: hosts.toBase64(new TextEncoder().encode('hi')) } });
   const response = await fetched;
   assert.equal(new TextDecoder().decode(response.body), 'hi');
@@ -81,7 +81,8 @@ test('the Host asks, tells and takes answers over messages, bytes as base64', as
   assert.equal(await captured, 'Bearer t');
   assert.deepEqual(posted[2], { name: 'authorization', hosts: ['api.x'], id: 3, op: 'captured' });
 
-  const download = host.network.download({ method: 'GET', url: 'https://x/a.pdf', headers: {}, body: undefined });
+  const download = host.network.download({ method: 'GET', url: 'https://x/a.pdf', headers: {}, body: undefined, credentials: 'omit' });
+  assert.equal(posted[3].request.credentials, 'omit', "the runtime's credentials go with it (ADR-1002, amendment of 2026-11-27)");
   answer({ id: 4, ok: true, value: { name: 'a.pdf', media_type: 'application/pdf', bytes: hosts.toBase64(new Uint8Array([1, 2])) } });
   assert.deepEqual(await download, { name: 'a.pdf', mediaType: 'application/pdf', bytes: new Uint8Array([1, 2]) });
 

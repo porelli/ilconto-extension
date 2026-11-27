@@ -91,7 +91,7 @@ function browserApis(firefox, over = {}) {
     contentScripts: { register: async (d) => { calls.push(['contentScripts', d]); return { unregister: async () => {} }; } },
     alarms: { onAlarm: event(), create: (name, d) => calls.push(['alarm', name, d]), clear: async (name) => calls.push(['alarm-clear', name]) },
     privacy: { network: { webRTCIPHandlingPolicy: setting('default'), peerConnectionEnabled: setting(true), networkPredictionEnabled: setting(true) } },
-    webRequest: { onErrorOccurred: event(), onBeforeRequest: event(), onBeforeSendHeaders: event() },
+    webRequest: { onErrorOccurred: event(), onBeforeRequest: event(), onBeforeSendHeaders: event(), onBeforeRedirect: event() },
     ...(firefox ? { browserAction: action } : { action }),
     permissions: { contains: async ({ origins }) => origins.every((o) => o.includes('.example')) },
     storage: {
@@ -267,6 +267,9 @@ test('local adapters are kept in local storage, checked, never in place of a shi
   const both = { ...MANIFEST, known_blocked: [{ host: 'bank.example', note: 'Synthetic, listed twice' }] };
   await assert.rejects(store.review(both, {}), /known_blocked\[0\]\.host: `bank\.example` overlaps hosts/);
   await assert.rejects(store.install(both, 'x', {}, ['bank.example'], JSON.stringify(both)), /known_blocked\[0\]\.host/);
+  // So is a known page write that is one of its writes (ADR-1011's amendment of 2026-11-27).
+  const declared = { ...MANIFEST, known_page_writes: [{ method: 'POST', url: 'https://bank.example/graphql', note: 'Synthetic, a declared write' }] };
+  await assert.rejects(store.review(declared, {}), /known_page_writes\[0\]\.url: is one of writes/);
   assert.equal(await store.get('toString'), undefined);
   await assert.rejects(store.install({ id: 'x' }, 'x', {}), /invalid adapter.json/);
   await assert.rejects(store.install(MANIFEST, '', {}), /adapter.js is empty/);
@@ -288,7 +291,9 @@ test('local adapters are kept in local storage, checked, never in place of a shi
   assert.deepEqual(summary.writes, [{ method: 'POST', url: 'https://bank.example/graphql', graphql: false, refresh: false }]);
   assert.deepEqual(summary.storage, ['k']);
   assert.equal(summary.review, 'local');
-  assert.deepEqual([summary.host_purposes, summary.known_blocked], [[], []]);
+  assert.deepEqual([summary.host_purposes, summary.known_blocked, summary.known_page_writes], [[], [], []]);
+  const writing = community.summary('local.bank', { ...MANIFEST, known_page_writes: [{ method: 'POST', url: 'https://bank.example/rb_{id}', note: 'A synthetic beacon, not needed, blocked' }] }, 'local');
+  assert.deepEqual(writing.known_page_writes, [{ method: 'POST', url: 'https://bank.example/rb_{id}', note: 'A synthetic beacon, not needed, blocked' }]);
   const told = community.summary('local.bank', { ...MANIFEST, hosts: [{ host: 'bank.example', purpose: 'Its accounts' }], known_blocked: [{ host: 'tracker.example', note: 'A synthetic tracker' }] }, 'local');
   assert.deepEqual([told.hosts, told.host_purposes, told.known_blocked], [['bank.example'], [{ host: 'bank.example', purpose: 'Its accounts' }], [{ host: 'tracker.example', note: 'A synthetic tracker' }]]);
   const plainManifest = { ...MANIFEST, capabilities: undefined, writes: undefined };

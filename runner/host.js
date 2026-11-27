@@ -39,6 +39,8 @@
       url: asked.url,
       headers: asked.headers,
       body: asked.body === undefined ? null : toBase64(asked.body),
+      // `fetch()`'s credentials for the page's request (ADR-1002, amendment of 2026-11-27).
+      credentials: asked.credentials || 'include',
     };
   }
 

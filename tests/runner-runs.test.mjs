@@ -58,7 +58,7 @@ function fakes(over = {}) {
         return {
           addTab: async (tabId) => calls.push(['guard-tab', tabId]),
           blocked: () => blocked,
-          blockedIn: (tabId, since) => blocked.some((b) => b.tabId === tabId && b.ms >= since),
+          blockedFor: (tabId, since, method, url) => blocked.some((b) => b.tabId === tabId && b.ms >= since && b.method === method && b.url === url),
           remove: async () => calls.push(['unguard']),
         };
       },
@@ -620,6 +620,26 @@ test("the run's notice: what the guard and the page saw blocked; a blocked write
   assert.deepEqual([failed.result.outcome, failed.result.reason], ['failed', 'write_blocked']);
   assert.equal(failed.notice.write, true);
 
+  // A write the manifest knows the page sends stays blocked, listed with its
+  // note, and fails nothing (ADR-1011's amendment of 2026-11-27); another beside it still does.
+  const beacon = { method: 'POST', url: 'https://bank.example/rb_{id}', note: "The bank's synthetic beacon, not needed, blocked" };
+  const knew = fakes();
+  knew.env.blocked.push({ host: 'bank.example', method: 'POST', at: 't', write: true, known: beacon });
+  const fourth = await started(knew, { adapter: { kind: 'bundled', id: 'test.plain' } });
+  await fourth.say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+  const passed = await fourth.report;
+  assert.equal(passed.result.outcome, 'complete');
+  assert.deepEqual(passed.notice.blocked, [{ host: 'bank.example', method: 'POST', at: 't', note: beacon.note, known: { method: 'POST', url: beacon.url } }]);
+  assert.equal(passed.notice.write, false);
+  assert.equal(passed.notice.text, `During this run, something on the page tried to reach bank.example. It was blocked. ${runs.KNOWN_WRITES('Test Bank')} Test Bank may reach only bank.example.`);
+  const both = fakes();
+  both.env.blocked.push({ host: 'bank.example', method: 'POST', at: 't', write: true, known: beacon }, { host: 'bank.example', method: 'POST', at: 't2', write: true });
+  const fifth = await started(both, { adapter: { kind: 'bundled', id: 'test.plain' } });
+  await fifth.say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+  const stopped = await fifth.report;
+  assert.equal(stopped.result.reason, 'write_blocked');
+  assert.equal(stopped.notice.blocked.length, 2);
+
   // A tab that went away has no page to tell of.
   const gone = fakes({ sendAgent: async (tabId, m) => (m.ilcontoAgent === 'blocked' ? undefined : { ok: true, value: null }) });
   const third = await started(gone, { adapter: { kind: 'bundled', id: 'test.plain' } });
@@ -634,16 +654,24 @@ test("the run's notice: what the guard and the page saw blocked; a blocked write
 });
 
 test("the adapter's own request the guard blocked fails the run; one that failed otherwise is the adapter's to handle", async () => {
-  const world = fakes({ sendAgent: async (tabId, m) => (m.ilcontoAgent === 'fetch' || m.ilcontoAgent === 'download' ? { ok: false, error: { code: 'page', message: 'Failed to fetch' } } : { ok: true, value: null }) });
+  let failure = { code: 'network', message: "the page's fetch() failed" };
+  const world = fakes({ sendAgent: async (tabId, m) => (m.ilcontoAgent === 'fetch' || m.ilcontoAgent === 'download' ? { ok: false, error: failure } : { ok: true, value: null }) });
   const { say, report, replies } = await started(world, { adapter: { kind: 'bundled', id: 'test.bank' } });
+  // The page's tracker blocked meanwhile isn't the request's (ADR-1002, amendment of 2026-11-27).
+  world.env.onSleep = () => world.env.blocked.push({ host: 'evil.example', method: 'POST', at: 't', tabId: OWN, ms: 1000, url: 'https://bank.example/beacon' });
   await say({ id: 1, op: 'fetch', request: { method: 'GET', url: 'https://bank.example/a', headers: {}, body: null } });
-  assert.deepEqual(replies()[0].error, { code: 'page', message: 'Failed to fetch' });
+  assert.deepEqual(replies()[0].error, { code: 'network', message: runs.FAILED_IN_PAGE });
   assert.equal(world.env.slept.length, runs.BLOCK_WAIT_MS / 50, 'it waited for the guard to say');
+  // Another failure of the page's is answered as it came.
+  failure = { code: 'page', message: 'the download answered 404' };
+  await say({ id: 3, op: 'fetch', request: { method: 'GET', url: 'https://bank.example/b', headers: {}, body: null } });
+  assert.deepEqual(replies()[1].error, failure);
+  failure = { code: 'network', message: "the page's fetch() failed" };
   // The guard says so a little after the page did.
-  world.env.onSleep = () => world.env.blocked.push({ host: 'evil.example', method: 'GET', at: 't', tabId: OWN, ms: 1000 });
+  world.env.onSleep = () => world.env.blocked.push({ host: 'evil.example', method: 'GET', at: 't', tabId: OWN, ms: 1000, url: 'https://bank.example/s.pdf' });
   await say({ id: 2, op: 'download', request: { method: 'GET', url: 'https://bank.example/s.pdf', headers: {}, body: null } });
-  assert.equal(replies()[1].error.code, 'request_blocked');
-  assert.match(replies()[1].error.message, /blocked the request to bank\.example/);
+  assert.equal(replies()[2].error.code, 'request_blocked');
+  assert.match(replies()[2].error.message, /blocked the request to bank\.example, or where it was redirected/);
   await say({ id: 0, op: 'done', result: { outcome: 'complete', refusals: [] } });
   assert.equal((await report).result.reason, 'request_blocked');
 });
@@ -698,7 +726,7 @@ test("the run's domains: counted while it goes on (the guard, the page's timing 
       RUN_IDS: 1000,
       install: async (e) => {
         world.record = e.record;
-        return { addTab: async () => {}, blocked: () => [], blockedIn: () => false, remove: async () => {} };
+        return { addTab: async () => {}, blocked: () => [], blockedFor: () => false, remove: async () => {} };
       },
     },
     sendAgent: async (tabId, m) => {

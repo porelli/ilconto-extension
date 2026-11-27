@@ -129,6 +129,26 @@ for (const name of BROWSERS) {
       assert.deepEqual(reachedSince(from, (u) => u.hostname === 'evil.example'), []);
     });
 
+    test("credentials: omit reaches an API that answers CORS without cookies; the page's known beacon stays blocked and fails nothing", async () => {
+      // As BIL's API: any origin, never with credentials (ADR-1002, amendment of 2026-11-27).
+      world.sites.state.pages.set('https://api.bank.example/__test/open', { status: 200, type: 'application/json', body: Buffer.from('{"synthetic":true}'), headers: { 'access-control-allow-origin': '*', 'access-control-allow-credentials': 'false' } });
+      const from = world.sites.log.length;
+      const report = await runOn(world, { site: bank(), url: URL_, adapter: { kind: 'bundled', id: 'test.cors' } });
+      const said = JSON.parse(report.logs.at(-1));
+      // With the page's cookies the browser refuses the answer: the page's failure, never the guard's.
+      assert.equal(said.include, 'threw: the request failed in the page (CORS or network)');
+      assert.equal(said.omit, '200 {"synthetic":true}');
+      const sent = reachedSince(from, (u) => u.hostname === 'api.bank.example' && u.pathname === '/__test/open');
+      assert.equal(sent.length, 2);
+      assert.equal(sent[1].headers.cookie, undefined, 'no cookie without credentials');
+      assert.equal(report.result.outcome, 'complete', JSON.stringify(report.result));
+      assert.deepEqual(reachedSince(from, (u) => u.pathname.startsWith('/rb_')), [], 'the beacon stays blocked');
+      const beacon = report.notice.blocked.find((b) => b.known);
+      assert.deepEqual(beacon && [beacon.host, beacon.method, beacon.note, beacon.known.url], ['bank.example', 'POST', "The bank's synthetic beacon, not needed, blocked", 'https://bank.example/rb_{id}']);
+      assert.equal(report.notice.write, false);
+      assert.match(report.notice.text, /knows the page sends on its own and doesn't need: they stay blocked, and didn't stop the run\./);
+    });
+
     test("workers, popups and frames the page starts are held too, and the run's tab closes with what it left", async () => {
       world.sites.state.pages.set('https://bank.example/__test/worker.js', js(`onconnect = async (event) => {
         const tried = async (url, init) => { try { return 'answered ' + (await fetch(url, init)).status; } catch { return 'blocked'; } };

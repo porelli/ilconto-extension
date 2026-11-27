@@ -7,7 +7,10 @@
 //   catalogue) they chose for "Export all", each with the page a run starts
 //   on and, per destination, the day it last reached it (Il Conto, files);
 // - "Export all" runs every source, one after the other, each in a tab the
-//   runner opens and closes, from a week before its last export (Il Conto
+//   runner opens and closes: a copy of a tab of the person's open on the
+//   source's site, as the popup's run copies its tab (a sign-in kept in the
+//   tab's sessionStorage comes with it, ADR-1002's amendment of
+//   2026-11-27), else a new one at its page; from a week before its last export (Il Conto
 //   drops what it already has): the earliest of the chosen destinations'
 //   days, so neither misses rows only the other received; a source whose site signed the person out
 //   says so, with "Sign in" (the site in a tab of the person's own) and
@@ -178,6 +181,32 @@
       };
     }
 
+    /**
+     * Where a source's run starts: a tab of the person's open on its site
+     * (an https page of one of its hosts, the one on its page's host first),
+     * which the runner copies, else its page in a new tab.
+     */
+    async function whereFrom(source, manifest) {
+      let tabs = [];
+      try {
+        tabs = env.tabs ? await env.tabs() : [];
+      } catch {
+        // No tabs to look at: a new one.
+      }
+      const home = new URL(source.url).hostname;
+      const on = (tab) => {
+        try {
+          const url = new URL(tab.url);
+          return url.protocol === 'https:' && env.runtime.hostAllowed(manifest.hosts, url.hostname) ? url.hostname : null;
+        } catch {
+          return null;
+        }
+      };
+      const open = tabs.filter((t) => typeof t.id === 'number' && on(t) !== null);
+      const tab = open.find((t) => on(t) === home) || open[0];
+      return tab === undefined ? { url: source.url } : { tabId: tab.id };
+    }
+
     /** One source's run, then its data out: its result line. */
     async function exportSource(source, destinations, stop) {
       const result = state.results.find((r) => r.key === source.key);
@@ -189,7 +218,8 @@
       }
       let report;
       try {
-        report = await env.runner.start({ url: source.url, adapter: source.adapter, since: sinceFor(source, destinations), trigger: 'all' }, (p) => {
+        const where = await whereFrom(source, manifest);
+        report = await env.runner.start({ ...where, adapter: source.adapter, since: sinceFor(source, destinations), trigger: 'all' }, (p) => {
           result.progress = p;
         });
       } catch (error) {

@@ -84,6 +84,7 @@ test('the agent fetches as the page, downloads, reads storage, for its run only'
       if (url.endsWith('/gone')) return response(404, 'no', {}, url);
       if (url.endsWith('/reloaded')) throw Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' });
       if (url.endsWith('/bare')) return response(200, '', {}, 'https://bank.example/');
+      if (url.endsWith('/cors')) throw new TypeError('Failed to fetch');
       return response(200, 'hello', { 'X-A': 'b' }, url);
     },
     storage: {
@@ -108,6 +109,15 @@ test('the agent fetches as the page, downloads, reads storage, for its run only'
   assert.deepEqual(plain(sent[0]), ['https://bank.example/g', { method: 'POST', headers: { a: '1' }, credentials: 'include', redirect: 'follow', body: '{"q":1}' }]);
   await ask(onMessage, { ilcontoAgent: 'fetch', run: 'r1', request: { method: 'GET', url: 'https://bank.example/r', headers: {}, body: null } });
   assert.equal('body' in sent[1][1], false);
+  // The runtime's credentials (ADR-1002, amendment of 2026-11-27), `include` unless one of fetch()'s.
+  for (const [asked, sentWith] of [['omit', 'omit'], ['same-origin', 'same-origin'], ['always', 'include']]) {
+    await ask(onMessage, { ilcontoAgent: 'fetch', run: 'r1', request: { method: 'GET', url: 'https://bank.example/r', headers: {}, body: null, credentials: asked } });
+    assert.equal(sent.at(-1)[1].credentials, sentWith);
+  }
+  await ask(onMessage, { ilcontoAgent: 'download', run: 'r1', request: { method: 'GET', url: 'https://bank.example/s/c.pdf', headers: {}, body: null, credentials: 'omit' } });
+  assert.equal(sent.at(-1)[1].credentials, 'omit');
+  // The page's fetch() failing (CORS, the network): said so, for the background to judge.
+  assert.deepEqual(plain(await ask(onMessage, { ilcontoAgent: 'fetch', run: 'r1', request: { method: 'GET', url: 'https://bank.example/cors', headers: {}, body: null } })), { ok: false, error: { code: 'network', message: "the page's fetch() failed" } });
 
   assert.deepEqual(plain(await ask(onMessage, { ilcontoAgent: 'download', run: 'r1', request: { method: 'GET', url: 'https://bank.example/s/2026-10.pdf', headers: {}, body: null } })).value,
     { name: '2026-10.pdf', media_type: 'application/pdf', bytes: btoa('%PDF') });

@@ -41,6 +41,7 @@ const CATALOGUE_MANIFEST = {
   hosts: ['www.broker.example', '*.cdn.example', 'auth.idp.example', 'api.other.example'],
   third_parties: [{ domain: 'idp.example', purpose: 'Signs you in' }],
   known_blocked: [{ host: 'analytics.example', note: 'Synthetic analytics, not needed, blocked' }, { host: '*.ads.example', note: '<b>Synthetic</b> ads' }],
+  known_page_writes: [{ method: 'POST', url: 'https://broker.example/rb_{id}', note: "The broker's <i>synthetic</i> beacon" }],
   outputs: ['accounts', 'investments', 'something-new'],
   capabilities: { read_storage: { keys: ['session', 'token'] } },
   writes: [
@@ -284,13 +285,15 @@ test("the last run's notice, when it is this adapter's, or why there is none", (
   const said = details.noticeView(NOTICE, 'ilconto.bmo', undefined);
   assert.equal(said.text, NOTICE.notice.text);
   assert.deepEqual(said.blocked.map((l) => l.replace(/\d\d:\d\d:\d\d/, 'T')), ['tracker.example (A synthetic tracker, not needed, blocked): GET at T', 'pixel.test: a request at T']);
+  const beacon = { ...NOTICE, notice: { ...NOTICE.notice, blocked: [{ host: 'www1.bmo.com', method: 'POST', at: '2026-11-25T10:00:07.000Z', note: 'A synthetic beacon', known: { method: 'POST', url: 'https://www1.bmo.com/rb_{id}' } }] } };
+  assert.deepEqual(details.noticeView(beacon, 'ilconto.bmo', undefined).blocked.map((l) => l.replace(/\d\d:\d\d:\d\d/, 'T')), ['www1.bmo.com (A synthetic beacon): POST https://www1.bmo.com/rb_{id} at T']);
   assert.deepEqual(details.noticeView(null, 'ilconto.bmo', undefined), { text: details.NOT_RUN, blocked: [] });
   assert.deepEqual(details.noticeView(NOTICE, 'other', { blocked: [] }), { text: 'The guard blocked nothing during its last run, so it has no notice.', blocked: [] });
   assert.match(details.noticeView({ notice: NOTICE.notice }, 'other', { blocked: [{ host: 'x.example' }] }).text, /^Its last run's notice isn't kept any more/);
   assert.equal(details.clock('2026-11-25T10:00:00.000Z').length, 8);
 });
 
-const IDS = ['be-title', 'be-state', 'be-back', 'be-details', 'be-who', 'be-sums', 'be-hosts', 'be-institutions', 'be-known-note', 'be-known', 'be-known-none', 'be-writes', 'be-writes-blocked', 'be-caps', 'be-outputs',
+const IDS = ['be-title', 'be-state', 'be-back', 'be-details', 'be-who', 'be-sums', 'be-hosts', 'be-institutions', 'be-known-note', 'be-known', 'be-known-none', 'be-known-writes-note', 'be-known-writes', 'be-known-writes-none', 'be-writes', 'be-writes-blocked', 'be-caps', 'be-outputs',
   'be-code-title', 'be-code-note', 'be-code-copy', 'be-code-status', 'be-code-text', 'be-activity-host', 'be-notice-text', 'be-notice-hosts'];
 
 /** The background's answer for `adapter-details`, the storage, the clipboard. */
@@ -341,6 +344,9 @@ test('the page shows the adapter as installed: each section, the code read-only 
   assert.equal(text(byId('be-known-note')), details.KNOWN);
   assert.deepEqual([byId('be-known').hidden, byId('be-known').children.length], [true, 0]);
   assert.deepEqual([byId('be-known-none').hidden, text(byId('be-known-none'))], [false, "It names none: a blocked host's run says only that it isn't one of the adapter's domains."]);
+  assert.equal(text(byId('be-known-writes-note')), details.KNOWN_WRITES);
+  assert.deepEqual([byId('be-known-writes').hidden, byId('be-known-writes').children.length], [true, 0]);
+  assert.deepEqual([byId('be-known-writes-none').hidden, text(byId('be-known-writes-none'))], [false, "It names none: a write the page sends that it doesn't declare stops its run."]);
   assert.equal(byId('be-writes').children.length, 4);
   assert.equal(text(byId('be-writes-blocked')), details.BLOCKED);
   const caps = byId('be-caps').children;
@@ -390,6 +396,12 @@ test('the page lists the known blocked hosts with their notes, as text', async (
     ['*.ads.example', ' <b>Synthetic</b> ads'],
   ]);
   assert.equal(byId('be-known-none').hidden, true);
+  // Its known page writes (ADR-1011's amendment of 2026-11-27), as text too.
+  assert.equal(byId('be-known-writes').hidden, false);
+  assert.deepEqual(byId('be-known-writes').children.map((li) => li.children.map(text)), [
+    ['POST https://broker.example/rb_{id}', ' The broker\'s <i>synthetic</i> beacon'],
+  ]);
+  assert.equal(byId('be-known-writes-none').hidden, true);
 });
 
 test("the page says when it can't show an adapter, and links back to the adapters page", async () => {
@@ -447,8 +459,8 @@ test('the page loads only its own scripts and styles, nothing from the network, 
   assert.deepEqual(sources, ['../sidepanel/theme.js', '../sidepanel/panel.css', 'adapters.css', 'adapters.html', 'adapters.html', 'activity.js', 'activity-ui.js', 'adapter-details.js', 'build-info.js']);
   assert.doesNotMatch(html, /https?:\/\//);
   for (const id of IDS) assert.match(html, new RegExp(`id="${id}"`), id);
-  assert.equal([...html.matchAll(/<section /g)].length, 8);
-  assert.equal([...html.matchAll(/<h2 /g)].length, 8, 'a heading per section');
+  assert.equal([...html.matchAll(/<section /g)].length, 9);
+  assert.equal([...html.matchAll(/<h2 /g)].length, 9, 'a heading per section');
   // The code block: labelled by its heading, reachable by the keyboard.
   assert.match(html, /<pre class="be-code" id="be-code" tabindex="0" role="region" aria-labelledby="be-code-title">/);
 });

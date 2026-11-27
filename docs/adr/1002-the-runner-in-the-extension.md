@@ -1,7 +1,7 @@
 # ADR-1002: The adapter runner in the extension
 
 - Status: Proposed
-- Date: 2026-11-24 (decisions 14 to 18: 2026-11-25)
+- Date: 2026-11-24 (decisions 14 to 18: 2026-11-25; amended 2026-11-27, below)
 - Builds on Il Conto's ADR-0987 (the adapter package, manifest and runtime), ADR-0988 (recipes on the runtime through jco) and ADR-0989 (the remote browser's runner); stream X-2 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md`, calls 13, 17 and 18, design Decisions 1, 2 and 5, the user's two additions to X-2 of 2026-11-24 and their request of 2026-11-25 (below)
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 
@@ -421,6 +421,53 @@ already selected the adapter" (decision 17).
    adapter's approval now says each host's own purpose, ADR-1009, as the catalogue's does).
    Changing them asks for no approval. The bundled adapters list none: a real bank's or store's
    extra domains are known only from the person's runs, never from a page captured here.
+
+### Amendment, 2026-11-27: credentials, a failure in the page, known page writes, Export all's tab
+
+Live runs of BIL and Eurorisparmio on the user's own sessions (2026-11-27) found three gaps;
+these are the designer's calls, decided by the orchestrator, with Il Conto's ADR-1010 and
+ADR-1011 amendments of the same day (the pin at Il Conto's branch with them, then its `main`).
+
+19. **`ctx.fetch` and `ctx.download` take `credentials`**: `fetch()`'s own `include` (the
+   default, as before), `same-origin` or `omit` (the runtime refuses anything else,
+   `request_invalid`). The realm's Host passes the runtime's `HostRequest.credentials` on
+   (`runner/host.js`), and the agent sends it as the page's `fetch()`'s (`runner/agent.js`'s
+   `fetchAs`, for fetches and downloads; anything else is `include`). A bearer-token API that
+   answers CORS without `Access-Control-Allow-Credentials` (BIL's) fails every request sent
+   with the page's cookies ("Failed to fetch"); BIL's adapter sends its API requests and
+   downloads with `omit`. It changes nothing the guard judges.
+20. **A failure is said as what it was.** A request of the adapter's that fails is
+   `request_blocked` only when the guard blocked it or a hop it was redirected to: by its tab,
+   method and URL (`guard.js`'s `blockedFor`, a redirected request known by the URL it started
+   as, `webRequest.onBeforeRedirect`), never any request blocked meanwhile (the page's beacon,
+   its tracker), which before made a CORS refusal read as "a redirect to a host the manifest
+   doesn't declare". Else the page's `fetch()` failed (the agent's `network`): "the request
+   failed in the page (CORS or network)", answered to the adapter, failing nothing by itself.
+21. **Known page writes** (Il Conto's ADR-1011 amendment): a manifest's `known_page_writes`
+   (`{method, url, note}`, at most one `{name}` placeholder, never one of `writes`, refused by
+   the runtime's `readManifest` wherever a manifest is read) names writes the institution's
+   pages send on their own. **They stay blocked**, but a blocked write that is one (the
+   runtime's `knownPageWrite` on the blocked request's method and URL, as `webRequest` gives it)
+   doesn't fail the run (`write_blocked` comes only from another write, decision 10). The
+   guard keeps the entry with the blocked request (`known`: its method, URL as written and
+   note, never the request's own path); the notice lists it as "<host> (<note>): POST <url> at
+   ...", and says "Some of it was writes <Adapter> knows the page sends on its own and doesn't
+   need: they stay blocked, and didn't stop the run."; the run's record keeps each host's
+   `known_writes` with counts, shown on its row in the popup, the side panel, the adapters page
+   and Network ("... (2 times, stopped nothing)"), and a host with only known writes isn't
+   counted "with a write". Details has a "Known page writes" section; the approvals of a local
+   adapter and a catalogue entry list them. Changing them asks for no approval. BIL lists its
+   monitoring beacon (`POST https://bilnet.lu.bil.com/rb_{id}`) and its page's payments search
+   on its API host (`POST https://api.bilnet.lu.bil.com/ms/{service}/payments/search`: the
+   service segment is an assumed shape, the API's paths being `/ms/<service>/...`);
+   Eurorisparmio Previnet's pop-up and consent checks (eleven `POST`s under
+   `/w-horizon-service-eurorisp-iscritto/rs/`), not its sign-in, which comes before a run.
+22. **Export all copies an open tab of the source's site** (ADR-1005 decision 2, amended):
+   before a source's run it looks for a tab of the person's on an `https` page of one of the
+   source's hosts (one on its page's host first) and runs in a copy of it, as the popup's run
+   copies its tab (`tabs.duplicate`, the tab's `sessionStorage` with it); only without one does
+   it open a new tab at the source's page. A source whose sign-in lives in the tab's
+   `sessionStorage` (BIL's oidc-client session) came back signed out in a fresh tab.
 
 ## Alternatives considered
 

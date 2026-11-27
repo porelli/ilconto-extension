@@ -201,7 +201,7 @@ function dnr() {
   };
 }
 
-const webRequest = () => ({ onBeforeRequest: event(), onBeforeSendHeaders: event(), onErrorOccurred: event() });
+const webRequest = () => ({ onBeforeRequest: event(), onBeforeSendHeaders: event(), onErrorOccurred: event(), onBeforeRedirect: event() });
 const TYPES = { declarativeNetRequest: { ResourceType: { MAIN_FRAME: 'main_frame' } } };
 
 test("the guard goes on before the run's tab, then on it, and off: DNR in both, webRequest's checks in Firefox", async () => {
@@ -240,9 +240,14 @@ test("the guard goes on before the run's tab, then on it, and off: DNR in both, 
     ]);
     assert.equal(blocked.length, firefox ? 3 : 2);
     if (firefox) assert.deepEqual(blocked[2], { host: 'bank.example', method: 'GET', at: '2026-11-24T10:00:00.000Z', write: true }, 'an override header is a write');
-    assert.equal(g.blockedIn(7, Date.parse('2026-11-24T10:00:00Z')), true);
-    assert.equal(g.blockedIn(7, Date.parse('2026-11-24T10:00:01Z')), false);
-    assert.equal(g.blockedIn(8, 0), false);
+    // Only a request's own block counts: by its method and URL (no fragment), in its tab.
+    const own = (tab, since, method, url) => g.blockedFor(tab, since, method, url);
+    assert.equal(own(7, Date.parse('2026-11-24T10:00:00Z'), 'get', 'https://evil.example/x?secret=1#top'), true);
+    assert.equal(own(7, Date.parse('2026-11-24T10:00:00Z'), 'POST', 'https://evil.example/x?secret=1'), false);
+    assert.equal(own(7, Date.parse('2026-11-24T10:00:00Z'), 'GET', 'https://evil.example/y'), false);
+    assert.equal(own(7, Date.parse('2026-11-24T10:00:01Z'), 'GET', 'https://evil.example/x?secret=1'), false);
+    assert.equal(own(8, 0, 'GET', 'https://evil.example/x?secret=1'), false);
+    assert.equal(own(7, 0, 'GET', 'not a url'), false);
     // The rules go at once; it still hears, for a moment, what it blocked.
     const removed = g.remove();
     await Promise.resolve();
@@ -316,8 +321,8 @@ test("the run's domains: each host a request reached and each one blocked, with 
     ['contacted', 'bank.example', 'GET', at],
     ['contacted', 'a.cdn.example', 'GET', at + 1],
     ['contacted', 'bank.example', 'POST', at + 2],
-    ['blocked', 'tracker.example', 'GET', at + 3, false],
-    ['blocked', 'bank.example', 'POST', at + 4, true],
+    ['blocked', 'tracker.example', 'GET', at + 3, false, undefined],
+    ['blocked', 'bank.example', 'POST', at + 4, true, undefined],
   ]);
   await g.remove();
   assert.equal(api.webRequest.onResponseStarted.listeners.length, 0);
@@ -552,4 +557,42 @@ test("a certificate's organisation: from its subject (quoted, escaped), for a co
   assert.equal(guard.certificateOrganisation({ state: 'secure', certificates: [] }), null);
   assert.equal(guard.certificateOrganisation({ state: 'secure' }), null);
   assert.equal(guard.certificateOrganisation(null), null);
+});
+
+test('a write the manifest knows the page sends is kept with its entry; a request redirected and blocked is its own', async () => {
+  const api = { declarativeNetRequest: dnr(), webRequest: { ...webRequest(), onResponseStarted: event() } };
+  const seen = [];
+  const record = { contacted: () => {}, blocked: (...a) => seen.push(a) };
+  const manifest = {
+    ...MANIFEST,
+    known_page_writes: [{ method: 'POST', url: 'https://bank.example/rb_{id}', note: 'The bank\'s synthetic beacon, not needed, blocked' }],
+  };
+  const g = await guard.install({ api, runtime, firefox: false, extension: 'e', first: 0, sleep: async () => {}, record }, manifest, []);
+  await g.addTab(3);
+  const [onError] = api.webRequest.onErrorOccurred.listeners;
+  const [onRedirect] = api.webRequest.onBeforeRedirect.listeners;
+  const blocked = (over) => onError({ error: 'net::ERR_BLOCKED_BY_CLIENT', timeStamp: 5_000, tabId: 3, ...over });
+  blocked({ requestId: 'k', method: 'POST', url: 'https://bank.example/rb_7f?t=1' });
+  blocked({ requestId: 'u', method: 'POST', url: 'https://bank.example/rb_7f/x' });
+  // A read of the same URL is no write, and no known one.
+  blocked({ requestId: 'g', method: 'GET', url: 'https://tracker.example/rb_1' });
+  // The adapter's GET, redirected off its hosts: its hop's block is its own.
+  onRedirect({ requestId: 'r', method: 'GET', url: 'https://bank.example/api/next', tabId: 3 });
+  onRedirect({ requestId: 'r', method: 'GET', url: 'https://bank.example/api/hop', tabId: 3 });
+  blocked({ requestId: 'r', method: 'GET', url: 'https://elsewhere.example/landing' });
+  const known = { method: 'POST', url: 'https://bank.example/rb_{id}', note: 'The bank\'s synthetic beacon, not needed, blocked' };
+  assert.deepEqual(seen, [
+    ['bank.example', 'POST', 5_000, true, known],
+    ['bank.example', 'POST', 5_000, true, undefined],
+    ['tracker.example', 'GET', 5_000, false, undefined],
+    ['elsewhere.example', 'GET', 5_000, false, undefined],
+  ]);
+  assert.deepEqual(g.blocked().slice(0, 2), [
+    { host: 'bank.example', method: 'POST', at: '1970-01-01T00:00:05.000Z', write: true, known },
+    { host: 'bank.example', method: 'POST', at: '1970-01-01T00:00:05.000Z', write: true },
+  ]);
+  assert.equal(g.blockedFor(3, 0, 'GET', 'https://bank.example/api/next'), true);
+  assert.equal(g.blockedFor(3, 0, 'GET', 'https://elsewhere.example/landing'), false, 'by the request it started as');
+  await g.remove();
+  assert.equal(api.webRequest.onBeforeRedirect.listeners.length, 0);
 });

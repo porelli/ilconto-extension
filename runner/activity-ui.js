@@ -45,9 +45,14 @@
     return `${requests(e.count)}${writes}, ${when(e.first, e.last)}`;
   }
 
+  /** A blocked write the manifest knows the page sends (ADR-1011's amendment of 2026-11-27), as its row says it. */
+  const knownWriteText = (k) => `${k.method} ${k.url}: ${k.note} (${k.count} time${k.count === 1 ? '' : 's'}, stopped nothing)`;
+
   /** What a blocked domain's row says of its requests. */
   function blockedText(e) {
-    const writes = e.writes > 0 ? `, ${e.writes} of them a write` : '';
+    const known = (e.known_writes || []).reduce((n, k) => n + k.count, 0);
+    const pages = known > 0 ? `, ${known} of them known to the adapter as the page's own` : '';
+    const writes = e.writes > 0 ? `, ${e.writes} of them a write${pages}` : '';
     const method = e.unknown === e.count ? ' (method not seen)' : '';
     return `${requests(e.count)} blocked${writes}${method}, ${when(e.first, e.last)}`;
   }
@@ -55,7 +60,7 @@
   /** The summary line: the run, when, and the counts. */
   function summary(v) {
     const span = v.ended === null ? `from ${clock(v.started)}, still running` : `${clock(v.started)} to ${clock(v.ended)}`;
-    const writes = v.blocked.reduce((n, e) => n + (e.writes > 0 ? 1 : 0), 0);
+    const writes = v.blocked.reduce((n, e) => n + (e.writes - (e.known_writes || []).reduce((k, w) => k + w.count, 0) > 0 ? 1 : 0), 0);
     const blocked = `${v.blocked.length} blocked${writes > 0 ? `, ${writes} with a write` : ''}`;
     return `${v.name}, ${span}: ${v.contacted.length} contacted, ${v.notContacted.length} not contacted, ${blocked}.`;
   }
@@ -114,6 +119,7 @@
         ...(text === null ? [] : [el('span', { class: 'be-activity-count', text: text(r) })]),
         el('span', { class: `be-activity-what be-what-${r.what.kind}`, text: r.what.text }),
         ...(r.certificate === undefined ? [] : [el('span', { class: 'be-activity-certificate', text: certificateText(r.certificate) })]),
+        ...(r.known_writes || []).map((k) => el('span', { class: 'be-activity-known', text: knownWriteText(k) })),
         ...(lookup === null ? [] : [lookup.node(r, `${prefix}-${id}`)]));
       node.appendChild(el('ul', { class: 'be-activity-list', id: `${prefix}-${id}`, 'aria-labelledby': head }, ...rows.map(row)));
     }
@@ -438,5 +444,5 @@
     return { ui, ready: ui.refresh().catch(() => null) };
   }
 
-  return { GROUPS, FAILED, clock, when, contactedText, blockedText, summary, title, detailsLink, maker, certificateText, groups, adapterLink, section, ownerLines, failedText, createLookups, slug, network, createNetworkUi, runsOf, runFor, createActivityUi, mount };
+  return { GROUPS, FAILED, clock, when, contactedText, knownWriteText, blockedText, summary, title, detailsLink, maker, certificateText, groups, adapterLink, section, ownerLines, failedText, createLookups, slug, network, createNetworkUi, runsOf, runFor, createActivityUi, mount };
 });

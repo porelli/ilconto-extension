@@ -1,0 +1,13 @@
+{
+  "manifest_version": 1,
+  "id": "test.cors",
+  "name": "Test: a bearer API and the page's beacon",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": { "name": "Il Conto contributors" },
+  "institutions": [{ "name": "Example Bank", "domain": "bank.example" }],
+  "hosts": ["bank.example", "api.bank.example"],
+  "known_page_writes": [{ "method": "POST", "url": "https://bank.example/rb_{id}", "note": "The bank's synthetic beacon, not needed, blocked" }],
+  "outputs": ["accounts"],
+  "capabilities": { "page_script": true }
+}

@@ -118,6 +118,18 @@
     return { text: KNOWN, hosts, none: hosts.length === 0 ? "It names none: a blocked host's run says only that it isn't one of the adapter's domains." : null };
   }
 
+  /** What the page says of the known page writes, above their list. */
+  const KNOWN_WRITES = "Writes its institutions' pages are known to send on their own that it doesn't need, each with the adapter's note. They stay blocked, and don't stop a run: listing them allows nothing.";
+
+  /**
+   * The known page writes (ADR-1011's amendment of 2026-11-27): [{method,
+   * url, note}] as the manifest gives them, and the line when it lists none.
+   */
+  function knownWrites(manifest) {
+    const writes = (manifest.known_page_writes || []).map((k) => ({ method: k.method, url: k.url, note: k.note }));
+    return { text: KNOWN_WRITES, writes, none: writes.length === 0 ? 'It names none: a write the page sends that it doesn\'t declare stops its run.' : null };
+  }
+
   /** A write's `{name}` path segments (ADR-1009), as written. */
   const placeholdersOf = (url) => (String(url).match(/\{[a-z][a-z0-9_]*\}/g) || []);
 
@@ -264,6 +276,7 @@
       who: who(details),
       domains: domains(details, activity),
       known: known(m),
+      knownWrites: knownWrites(m),
       writes: writes(m),
       capabilities: capabilities(m),
       outputs: outputs(m),
@@ -296,7 +309,7 @@
     if (notice && notice.adapter && notice.adapter.id === id) {
       return {
         text: notice.notice.text,
-        blocked: notice.notice.blocked.map((b) => `${b.host}${typeof b.note === 'string' ? ` (${b.note})` : ''}: ${b.method || 'a request'} at ${clock(b.at)}`),
+        blocked: notice.notice.blocked.map((b) => `${b.host}${typeof b.note === 'string' ? ` (${b.note})` : ''}: ${b.known ? `${b.known.method} ${b.known.url}` : b.method || 'a request'} at ${clock(b.at)}`),
       };
     }
     if (record === undefined) return { text: NOT_RUN, blocked: [] };
@@ -372,6 +385,13 @@
       $('be-known').hidden = m.known.hosts.length === 0;
       $('be-known-none').textContent = m.known.none || '';
       $('be-known-none').hidden = m.known.none === null;
+      $('be-known-writes-note').textContent = m.knownWrites.text;
+      $('be-known-writes').replaceChildren(...m.knownWrites.writes.map((k) => el('li', { class: 'be-host' },
+        el('code', { class: 'be-host-name', text: `${k.method} ${k.url}` }),
+        el('span', { class: 'be-host-reason be-reason-known-blocked', text: ` ${k.note}` }))));
+      $('be-known-writes').hidden = m.knownWrites.writes.length === 0;
+      $('be-known-writes-none').textContent = m.knownWrites.none || '';
+      $('be-known-writes-none').hidden = m.knownWrites.none === null;
       $('be-writes').replaceChildren(...m.writes.lines.map((t) => el('li', { text: t })));
       $('be-writes-blocked').textContent = m.writes.blocked;
       $('be-caps').replaceChildren(...m.capabilities.map((c) => el('li', { class: 'be-cap', 'data-id': c.id },
@@ -453,5 +473,5 @@
     return page;
   }
 
-  return { NOTICE, NOT_RUN, OUTPUTS, BLOCKED, KNOWN, originText, who, domains, known, writeText, writes, capabilities, outputs, codeLines, sha256, checksums, model, clock, noticeView, createPage, start };
+  return { NOTICE, NOT_RUN, OUTPUTS, BLOCKED, KNOWN, KNOWN_WRITES, originText, who, domains, known, knownWrites, writeText, writes, capabilities, outputs, codeLines, sha256, checksums, model, clock, noticeView, createPage, start };
 });
