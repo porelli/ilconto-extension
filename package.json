@@ -9,7 +9,7 @@
   },
   "scripts": {
     "test": "node --test \"tests/*.test.mjs\"",
-    "coverage": "node --test --experimental-test-coverage --test-coverage-include=\"runner/*.js\" --test-coverage-include=\"scripts/*.mjs\" --test-coverage-include=\"adapters/*/adapter.js\" --test-coverage-lines=100 \"tests/*.test.mjs\"",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include=\"runner/*.js\" --test-coverage-include=\"scripts/*.mjs\" --test-coverage-include=\"adapters/*/adapter.js\" --test-coverage-include=\"adapters/*/statements.js\" --test-coverage-lines=100 \"tests/*.test.mjs\"",
     "test:browser": "node --test --test-concurrency=1 \"tests/browser/*.e2e.mjs\"",
     "lint": "eslint .",
     "check:pin": "node scripts/check-pin.mjs",
