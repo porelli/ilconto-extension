@@ -421,7 +421,7 @@ already selected the adapter" (decision 17).
    adapter's approval now says each host's own purpose, ADR-1009, as the catalogue's does).
    Changing them asks for no approval. The bundled adapters list none: a real bank's or store's
    extra domains are known only from the person's runs, never from a page captured here.
-19. **PDF statements read by code** (the user's decision of 2026-11-27: "bring back the PDF
+23. **PDF statements read by code** (the user's decision of 2026-11-27: "bring back the PDF
    support we already build for the other banks!! It was already code and not AI that reads
    the PDFs"). An adapter declaring the capability `pdf` (Il Conto's runtime gives it
    `ctx.pdf.read(file, { layout })`; without it there is no `ctx.pdf`) reads a file the run
