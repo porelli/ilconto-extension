@@ -482,7 +482,7 @@ blocking anything outside its manifest.
     opening and closing balances are balances.
   - Without `ctx.pdf` (an older runtime) the statements are only saved as files and the
     log says so. Fixtures are synthetic: the reader's cells written by hand on the
-    content script's layout (`tests/fixtures/commbank-statements`), no real statement.
+    content script's layout (`tests/fixtures/commbank-statements.mjs`), no real statement.
 - **AustralianSuper** reads one page of the ledger, as the client did; more pages fail that
   account, saying so.
 - **ubank's `x-request-context`** is `/` (the client sent the page's path; an adapter doesn't

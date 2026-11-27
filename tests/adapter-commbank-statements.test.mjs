@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The CommBank adapter's statement PDFs (adapters/commbank, ADR-1003): its
 // parser of the PDF reader's cells layout, ported from content/commbank.js,
-// on synthetic statements (tests/fixtures/commbank-statements, the reader's
-// answers written by hand, modelled on the layout the content script read;
-// no real statement), and its wiring: the statements listed, saved, read
+// on synthetic statements (tests/fixtures/commbank-statements.mjs, the
+// reader's answers written by hand, modelled on the layout the content
+// script read; no real statement), and its wiring: the statements listed, saved, read
 // with `ctx.pdf` (the harness's reader answering those fixtures) and
 // checked, or only saved when the runtime has no reader.
 import { test } from 'node:test';
@@ -12,19 +12,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
-import { ROOT } from './helpers/runner.mjs';
+import { STATEMENTS as FIXTURES } from './fixtures/commbank-statements.mjs';
 import { ADAPTERS, runAdapter, text } from './helpers/harness-x3b.mjs';
 
 const DIR = path.join(ADAPTERS, 'commbank');
 const FILE = path.join(DIR, 'adapter.js');
-const FIXTURES = path.join(ROOT, 'tests/fixtures/commbank-statements');
 const STATEMENTS = '/banking/accounts/statements';
 const CHUNK = '/banking/_next/static/chunks/app/statements-synthetic.js';
 const EXPORT_ID = `7f3a9c${'0'.repeat(34)}c0ffee01`;
 const PDF_ID = `7f3a9c${'0'.repeat(34)}c0ffee02`;
 const ACCOUNT = 'arr-0001-synth';
 const plain = (v) => JSON.parse(JSON.stringify(v));
-const fixture = (date) => JSON.parse(fs.readFileSync(path.join(FIXTURES, `statement-${date}.json`), 'utf8'));
+const fixture = (date) => structuredClone(FIXTURES[date]);
 
 // The adapter's own functions: adapter.js evaluated as the realm does, its
 // declarations read from its context.
