@@ -1,0 +1,169 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "accounts": 1,
+      "investments": 3,
+      "transactions": 4,
+      "balances": 1
+    }
+  },
+  "outputs": {
+    "accounts": [
+      {
+        "account_id": "eurorisp-555000",
+        "institution_name": "Eurorisparmio – Fondo Pensione",
+        "source": "previnet",
+        "name": "Eurorisparmio – Fondo Pensione",
+        "currency": "EUR",
+        "kind": "investment"
+      }
+    ],
+    "investments": [
+      {
+        "date": "2026-01-14",
+        "account_id": "eurorisp-555000",
+        "currency": "EUR",
+        "status": "posted",
+        "institution_name": "Eurorisparmio – Fondo Pensione",
+        "source": "previnet",
+        "registered_type": "Fondo pensione",
+        "canonical_id": "previnet_1003_9003",
+        "activity_type": "sell",
+        "amount": "2.10",
+        "description": "Units sold to pay the fund's fees: Comparto Sintetico Bilanciato",
+        "investment": {
+          "kind": "sell",
+          "security": {
+            "name": "Comparto Sintetico Bilanciato",
+            "asset_kind": "mutual_fund"
+          },
+          "quantity": "0.2050",
+          "price": "10.2439"
+        }
+      },
+      {
+        "date": "2026-06-30",
+        "account_id": "eurorisp-555000",
+        "currency": "EUR",
+        "status": "posted",
+        "institution_name": "Eurorisparmio – Fondo Pensione",
+        "source": "previnet",
+        "registered_type": "Fondo pensione",
+        "canonical_id": "previnet_1004_9004",
+        "activity_type": "buy",
+        "amount": "-150.00",
+        "description": "Contribution (TFR): Comparto Sintetico Bilanciato",
+        "investment": {
+          "kind": "buy",
+          "security": {
+            "name": "Comparto Sintetico Bilanciato",
+            "asset_kind": "mutual_fund"
+          },
+          "quantity": "14.2857",
+          "price": "10.5"
+        }
+      },
+      {
+        "date": "2026-09-30",
+        "account_id": "eurorisp-555000",
+        "currency": "EUR",
+        "status": "posted",
+        "institution_name": "Eurorisparmio – Fondo Pensione",
+        "source": "previnet",
+        "registered_type": "Fondo pensione",
+        "canonical_id": "previnet_1005_9005",
+        "activity_type": "buy",
+        "amount": "-120.00",
+        "description": "Contribution (TFR): Comparto Sintetico Bilanciato",
+        "investment": {
+          "kind": "buy",
+          "security": {
+            "name": "Comparto Sintetico Bilanciato",
+            "asset_kind": "mutual_fund"
+          },
+          "quantity": "11.0092",
+          "price": "10.9"
+        }
+      }
+    ],
+    "transactions": [
+      {
+        "date": "2026-01-14",
+        "account_id": "eurorisp-555000",
+        "currency": "EUR",
+        "status": "posted",
+        "institution_name": "Eurorisparmio – Fondo Pensione",
+        "source": "previnet",
+        "registered_type": "Fondo pensione",
+        "canonical_id": "previnet_1003_9003_fee",
+        "activity_type": "cash_fee",
+        "amount": "-2.10",
+        "description": "The fund's fees (Comparto Sintetico Bilanciato)"
+      },
+      {
+        "date": "2026-06-30",
+        "account_id": "eurorisp-555000",
+        "currency": "EUR",
+        "status": "posted",
+        "institution_name": "Eurorisparmio – Fondo Pensione",
+        "source": "previnet",
+        "registered_type": "Fondo pensione",
+        "canonical_id": "previnet_1004_9004_cash",
+        "activity_type": "cash_contribution",
+        "amount": "155.00",
+        "description": "Contribution (TFR) to Comparto Sintetico Bilanciato"
+      },
+      {
+        "date": "2026-06-30",
+        "account_id": "eurorisp-555000",
+        "currency": "EUR",
+        "status": "posted",
+        "institution_name": "Eurorisparmio – Fondo Pensione",
+        "source": "previnet",
+        "registered_type": "Fondo pensione",
+        "canonical_id": "previnet_1004_9004_fee",
+        "activity_type": "cash_fee",
+        "amount": "-5.00",
+        "description": "Entry fee on a contribution to Comparto Sintetico Bilanciato"
+      },
+      {
+        "date": "2026-09-30",
+        "account_id": "eurorisp-555000",
+        "currency": "EUR",
+        "status": "posted",
+        "institution_name": "Eurorisparmio – Fondo Pensione",
+        "source": "previnet",
+        "registered_type": "Fondo pensione",
+        "canonical_id": "previnet_1005_9005_cash",
+        "activity_type": "cash_contribution",
+        "amount": "120.00",
+        "description": "Contribution (TFR) to Comparto Sintetico Bilanciato"
+      }
+    ],
+    "balances": [
+      {
+        "institution_name": "Eurorisparmio – Fondo Pensione",
+        "account_id": "eurorisp-555000",
+        "source": "previnet",
+        "date": "2026-10-30",
+        "amount": "0.00",
+        "currency": "EUR",
+        "positions": [
+          {
+            "security": {
+              "name": "Comparto Sintetico Bilanciato",
+              "asset_kind": "mutual_fund"
+            },
+            "quantity": "35.3899",
+            "price": "11.05",
+            "value": "391.06"
+          }
+        ]
+      }
+    ]
+  },
+  "files": []
+}

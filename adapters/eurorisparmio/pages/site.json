@@ -1,0 +1,8 @@
+{
+  "not_found": "not-found.html",
+  "routes": [
+    { "method": "GET", "url": "https://funds.previnet.it/w-horizon-eurorisp/index.html", "file": "index.html" },
+    { "method": "GET", "url": "https://funds.previnet.it/w-horizon-service-eurorisp-iscritto/rs/iscritto/posizione", "file": "posizione.json" },
+    { "method": "GET", "url": "https://funds.previnet.it/w-horizon-service-eurorisp-iscritto/rs/iscritto/operazioni", "file": "operazioni.json" }
+  ]
+}

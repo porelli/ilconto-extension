@@ -1,0 +1,31 @@
+{
+  "manifest_version": 1,
+  "id": "ilconto.eurorisparmio",
+  "name": "Eurorisparmio – Fondo Pensione (Previnet)",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": {
+    "name": "Il Conto contributors"
+  },
+  "institutions": [
+    {
+      "name": "Eurorisparmio – Fondo Pensione",
+      "domain": "previnet.it"
+    }
+  ],
+  "countries": [
+    "IT"
+  ],
+  "hosts": [
+    {
+      "host": "funds.previnet.it",
+      "purpose": "Your pension position, its contributions and its fees"
+    }
+  ],
+  "outputs": [
+    "accounts",
+    "transactions",
+    "investments",
+    "balances"
+  ]
+}

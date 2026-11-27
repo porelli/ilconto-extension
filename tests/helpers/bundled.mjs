@@ -13,7 +13,7 @@
 
 export const STREAMS = {
   x3a: ['bmo', 'ctfs', 'tangerine', 'td-easyweb', 'td-webbroker'],
-  x3b: ['australiansuper', 'bil', 'canada-life', 'commbank', 'ing-au', 'ubank', 'vanguard-au'],
+  x3b: ['australiansuper', 'bil', 'canada-life', 'commbank', 'eurorisparmio', 'ing-au', 'ubank', 'vanguard-au'],
   x3c: ['fidelity', 'morgan-stanley', 'wealthsimple'],
   x4: ['costco', 'loblaw'],
 };

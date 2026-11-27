@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The Eurorisparmio adapter (adapters/eurorisparmio, Previnet's member
+// portal) beyond its synthetic run: what it sends, how operations become
+// records, and how it ends when the session or the site isn't as expected.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { ADAPTERS, json, runAdapter, text } from './helpers/harness-x3b.mjs';
+
+const DIR = path.join(ADAPTERS, 'eurorisparmio');
+const BASE = '/w-horizon-service-eurorisp-iscritto/rs/iscritto';
+const POS = `${BASE}/posizione`;
+const OPS = `${BASE}/operazioni`;
+const page = (f) => JSON.parse(fs.readFileSync(path.join(DIR, 'pages', f), 'utf8'));
+const on = (pathname, answer) => (method, url) => (url.pathname === pathname ? answer(url) : undefined);
+const ops = () => page('operazioni.json');
+const withOps = (list) => on(OPS, () => json(list));
+
+test('it reads the position and the operations with the page cookies only, as GETs', async () => {
+  const seen = [];
+  await runAdapter(DIR, { answer: (method, url, body, headers) => { seen.push({ method, path: url.pathname, headers }); } });
+  assert.deepEqual(seen.map((s) => [s.method, s.path]), [['GET', POS], ['GET', OPS]]);
+  for (const s of seen) assert.equal(s.headers.authorization, undefined);
+});
+
+test('a refused session or a sign-in page ends the run signed out', async () => {
+  for (const answer of [json({}, 401), json({}, 403), text('<!doctype html><title>Accedi</title>', 200, 'text/html')]) {
+    const report = await runAdapter(DIR, { answer: on(POS, () => answer) });
+    assert.equal(report.result.outcome, 'signed_out');
+  }
+  const odd = await runAdapter(DIR, { answer: on(OPS, () => json({ error: 'x' })) });
+  assert.equal(odd.result.outcome, 'signed_out');
+  assert.equal(odd.result.reason, "Previnet answered without the member's position");
+});
+
+test('another failed answer fails the run', async () => {
+  const report = await runAdapter(DIR, { answer: on(OPS, () => text('oops', 500)) });
+  assert.equal(report.result.outcome, 'failed');
+});
+
+test('without a last import every operation is read', async () => {
+  const report = await runAdapter(DIR, { since: undefined });
+  assert.equal(report.outputs.investments.length, 5);
+  assert.equal(report.result.outcome, 'complete');
+});
+
+test('operations not yet valued are left for a later run and skip the units check', async () => {
+  const list = ops();
+  list.push({ ...list[4], idOperazione: 2000, statoOperazione: 'IN_LAVORAZIONE' });
+  const report = await runAdapter(DIR, { answer: withOps(list) });
+  assert.equal(report.result.outcome, 'complete');
+  assert.ok(!report.outputs.investments.some((r) => r.canonical_id.startsWith('previnet_2000_')));
+});
+
+test('an operation of another kind is left out and fails the account', async () => {
+  const list = ops();
+  list.push({ ...list[4], idOperazione: 2001, tipoOperazione: 'AN' });
+  list.push({ ...list[4], idOperazione: 2002, tipoOperazione: 'TR' });
+  const report = await runAdapter(DIR, { answer: withOps(list) });
+  assert.equal(report.result.outcome, 'partial');
+  assert.deepEqual(report.result.accounts, [{ account_id: 'eurorisp-555000', reason: "2 operations of a kind it doesn't read yet, left out" }]);
+  list.pop();
+  const one = await runAdapter(DIR, { answer: withOps(list) });
+  assert.match(one.result.accounts[0].reason, /^an operation of a kind/);
+});
+
+test("units that don't match the position, or a contribution that doesn't add up, fail the account", async () => {
+  const pos = page('posizione.json');
+  pos[0].quote = 1;
+  const units = await runAdapter(DIR, { answer: on(POS, () => json(pos)) });
+  assert.deepEqual(units.result.accounts[0].reason, "the units held in a sub-fund don't match the units bought and sold");
+  const list = ops();
+  list[3].listaMovimenti[0].impTfr = 999;
+  const sums = await runAdapter(DIR, { answer: withOps(list) });
+  assert.match(sums.result.accounts[0].reason, /a contribution's amounts don't add up \(operation 1004\)/);
+});
+
+test('names, payers, dates and ids when the portal leaves things out', async () => {
+  const list = ops().slice(3, 5);
+  // Employer and member, the sub-fund only by its operation's name, no price, the value date missing.
+  Object.assign(list[0], { impAzienda: 10, impAderente: 5, impTfr: 0, dataValuta: undefined });
+  Object.assign(list[0].listaMovimenti[0], { codProdotto: 'OTHER', impValoreQuota: undefined });
+  // No payer at all, the sub-fund by its code only, no membership id.
+  Object.assign(list[1], { impTfr: 0, codDivisa: '' });
+  Object.assign(list[1].listaMovimenti[0], { codProdotto: 'SYN99', denProdotto: undefined });
+  for (const o of list) delete o.idIscrizione;
+  const report = await runAdapter(DIR, { answer: (m, url) => (url.pathname === OPS ? json(list) : url.pathname === POS ? json([]) : undefined) });
+  const [a, b] = report.outputs.investments;
+  assert.equal(a.description, 'Contribution (employer and member): COMPARTO SINTETICO');
+  assert.equal(a.investment.price, null);
+  assert.equal(a.date, '2026-06-30', 'from the effective date');
+  assert.equal(b.description, 'Contribution (unassigned): SYN99');
+  assert.equal(b.currency, 'EUR');
+  assert.equal(report.outputs.accounts[0].account_id, 'eurorisp');
+  // No position: an empty snapshot dated today.
+  assert.deepEqual(report.outputs.balances[0].positions, []);
+  assert.equal(report.outputs.balances[0].date, '2026-11-20');
+});
+
+test('a position entry without a code, a price or a value', async () => {
+  const pos = [{ comparto: 'Garantito', quote: undefined, valoreQuota: undefined, controvalore: undefined, dataValoreQuota: undefined }];
+  const report = await runAdapter(DIR, { answer: (m, url) => (url.pathname === POS ? json(pos) : url.pathname === OPS ? json([]) : undefined) });
+  assert.deepEqual(report.outputs.balances[0].positions, [{ security: { name: 'Garantito', asset_kind: 'mutual_fund' }, quantity: '0.0000', price: null, value: '0.00' }]);
+  assert.equal(report.outputs.investments, undefined);
+});

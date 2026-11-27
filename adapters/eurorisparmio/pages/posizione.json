@@ -1,0 +1,18 @@
+[
+ {
+  "codProdotto": "SYN01",
+  "comparto": "Comparto Sintetico Bilanciato",
+  "quote": 35.3899,
+  "valoreQuota": 11.05,
+  "controvalore": 391.06,
+  "dataValoreQuota": 1793314800000,
+  "tipoProdotto": "FINANZIARIO_CON_QUOTE",
+  "percRipartizioneQuote": 100,
+  "percRipartizioneControvalore": 100,
+  "impTotale": null,
+  "tokenPosizione": null,
+  "codPosizione": null,
+  "tipoPosizione": "POSIZIONE_FONDO",
+  "isProdottoGarantito": "0"
+ }
+]
