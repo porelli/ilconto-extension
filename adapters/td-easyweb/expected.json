@@ -5,8 +5,8 @@
     "refusals": [],
     "counts": {
       "accounts": 4,
-      "balances": 2,
-      "transactions": 10,
+      "balances": 5,
+      "transactions": 16,
       "statements": 2
     }
   },
@@ -60,6 +60,30 @@
         "source": "td_banking",
         "date": "2026-11-20",
         "amount": "9050.00",
+        "currency": "CAD"
+      },
+      {
+        "institution_name": "TD",
+        "account_id": "tdk-b2",
+        "source": "td_estatement",
+        "date": "2026-09-30",
+        "amount": "9292.18",
+        "currency": "CAD"
+      },
+      {
+        "institution_name": "TD",
+        "account_id": "tdk-c4",
+        "source": "td_estatement",
+        "date": "2026-09-08",
+        "amount": "-17.30",
+        "currency": "CAD"
+      },
+      {
+        "institution_name": "TD",
+        "account_id": "tdk-c4",
+        "source": "td_estatement",
+        "date": "2026-10-08",
+        "amount": "-68.45",
         "currency": "CAD"
       }
     ],
@@ -189,6 +213,78 @@
         "description": "Lumen Pharmacy",
         "institution_name": "TD",
         "source": "td_creditcard"
+      },
+      {
+        "canonical_id": "td_estmt_20260902_TFRFR0000_30000",
+        "date": "2026-09-02",
+        "account_id": "tdk-b2",
+        "activity_type": "DEPOSIT",
+        "amount": "300.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "TFR-FR 0000",
+        "institution_name": "TD",
+        "source": "td_estatement"
+      },
+      {
+        "canonical_id": "td_estmt_20260915_SVCCHARGE_250",
+        "date": "2026-09-15",
+        "account_id": "tdk-b2",
+        "activity_type": "WITHDRAWAL",
+        "amount": "-2.50",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "SVC CHARGE",
+        "institution_name": "TD",
+        "source": "td_estatement"
+      },
+      {
+        "canonical_id": "td_estmt_20260915_SVCCHARGEMONTHLY_1250",
+        "date": "2026-09-15",
+        "account_id": "tdk-b2",
+        "activity_type": "WITHDRAWAL",
+        "amount": "-12.50",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "SVC CHARGE MONTHLY",
+        "institution_name": "TD",
+        "source": "td_estatement"
+      },
+      {
+        "canonical_id": "td_estmt_20260930_INTEREST_718",
+        "date": "2026-09-30",
+        "account_id": "tdk-b2",
+        "activity_type": "DEPOSIT",
+        "amount": "7.18",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "INTEREST",
+        "institution_name": "TD",
+        "source": "td_estatement"
+      },
+      {
+        "canonical_id": "td_estmt_20260909_PAYMENTTHANKYOU_1730",
+        "date": "2026-09-09",
+        "account_id": "tdk-c4",
+        "activity_type": "PAYMENT",
+        "amount": "17.30",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "PAYMENT - THANK YOU",
+        "institution_name": "TD",
+        "source": "td_estatement"
+      },
+      {
+        "canonical_id": "td_estmt_20260910_COBALTCAFEVANCOUVERB_1200",
+        "date": "2026-09-10",
+        "account_id": "tdk-c4",
+        "activity_type": "PURCHASE",
+        "amount": "-12.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "COBALT CAFE VANCOUVER BC",
+        "institution_name": "TD",
+        "source": "td_estatement"
       }
     ],
     "statements": [
@@ -215,15 +311,15 @@
       "id": "file-1",
       "name": "td-statement-1-2026-09-30.pdf",
       "media_type": "application/pdf",
-      "size": 59,
-      "sha256": "71ba6a31fd3e45b1f7782269e429d53913292079df5b6cded1c1bff8ccc9cfc7"
+      "size": 3932,
+      "sha256": "c92ee1ff6a9098768dbbd280f547e779ed2c854693babab2c3f0551f859a90d3"
     },
     {
       "id": "file-2",
       "name": "td-statement-2-2026-10-08.pdf",
       "media_type": "application/pdf",
-      "size": 56,
-      "sha256": "36cf0d9329648ca159e9fca82b76a50384d4a956323ca0fdca89785810817027"
+      "size": 2135,
+      "sha256": "0a46c025d9f16a2382758551cda5e710712b5b5d32a6fe4303fd2b4386533c76"
     }
   ]
 }

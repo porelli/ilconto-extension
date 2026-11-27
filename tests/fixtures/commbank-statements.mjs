@@ -75,3 +75,21 @@ export const STATEMENTS = {
     ] },
   ] },
 };
+
+/**
+ * The statement CommBank's synthetic site serves for its Smart Access
+ * account (adapters/commbank/pages, written by tests/statement-pdfs.test.mjs):
+ * the half year before NetBank's CSV, closing at 963.78, where the CSV's
+ * oldest row (-5.00, to 958.78) starts.
+ */
+export const SITE = { pages: [
+  { page: 1, rows: [
+    { y: 52, cells: [{ x: 400, end: 490, text: 'Statement 4 (Page 1 of 1)' }] },
+    { y: 72, cells: [{ x: 58, end: 178, text: 'Account Number 06 2000 0000 1111' }] },
+    { y: 105, cells: [{ x: 58, end: 75, text: 'Date' }, { x: 89, end: 130, text: 'Transaction' }, { x: 362, end: 385, text: 'Debit' }, { x: 411, end: 436, text: 'Credit' }, { x: 499, end: 528, text: 'Balance' }] },
+    { y: 124, cells: [{ x: 58, end: 83, text: '31 Dec' }, { x: 99, end: 179, text: '2020 OPENING BALANCE' }, { x: 484, end: 528, text: '$912.40 CR' }] },
+    { y: 141, cells: [{ x: 58, end: 83, text: '03 May' }, { x: 99, end: 179, text: 'Synthetic Pharmacy' }, { x: 360, end: 385, text: '18.62' }, { x: 484, end: 528, text: '$893.78 CR' }] },
+    { y: 155, cells: [{ x: 58, end: 83, text: '20 May' }, { x: 99, end: 159, text: 'Synthetic Refund' }, { x: 406, end: 436, text: '70.00' }, { x: 484, end: 528, text: '$963.78 CR' }] },
+    { y: 300, cells: [{ x: 58, end: 83, text: '30 Jun' }, { x: 99, end: 179, text: '2021 CLOSING BALANCE' }, { x: 484, end: 528, text: '$963.78 CR' }] },
+  ] },
+] };

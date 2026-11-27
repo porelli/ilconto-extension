@@ -5,8 +5,8 @@
     "refusals": [],
     "counts": {
       "accounts": 2,
-      "balances": 2,
-      "transactions": 5
+      "balances": 3,
+      "transactions": 8
     }
   },
   "outputs": {
@@ -44,9 +44,29 @@
         "date": "2026-11-20",
         "amount": "5012.40",
         "currency": "AUD"
+      },
+      {
+        "institution_name": "CommBank",
+        "account_id": "arr-0001-synth",
+        "source": "commbank",
+        "date": "2021-06-30",
+        "amount": "963.78",
+        "currency": "AUD"
       }
     ],
     "transactions": [
+      {
+        "canonical_id": "cba_arr-0001_20260929_-500_95878",
+        "date": "2026-09-29",
+        "account_id": "arr-0001-synth",
+        "activity_type": "DEBIT",
+        "amount": "-5.00",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Synthetic Newsagent",
+        "institution_name": "CommBank",
+        "source": "commbank"
+      },
       {
         "canonical_id": "cba_arr-0001_20261103_-180000_-84122",
         "date": "2026-11-03",
@@ -84,6 +104,30 @@
         "source": "commbank"
       },
       {
+        "canonical_id": "cbs_arr-0001_20210503_-1862_89378",
+        "date": "2021-05-03",
+        "account_id": "arr-0001-synth",
+        "activity_type": "DEBIT",
+        "amount": "-18.62",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Synthetic Pharmacy",
+        "institution_name": "CommBank",
+        "source": "commbank"
+      },
+      {
+        "canonical_id": "cbs_arr-0001_20210520_7000_96378",
+        "date": "2021-05-20",
+        "account_id": "arr-0001-synth",
+        "activity_type": "CREDIT",
+        "amount": "70.00",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Synthetic Refund",
+        "institution_name": "CommBank",
+        "source": "commbank"
+      },
+      {
         "canonical_id": "cba_arr-0002_20261031_1240_501240",
         "date": "2026-10-31",
         "account_id": "arr-0002-synth",
@@ -109,5 +153,13 @@
       }
     ]
   },
-  "files": []
+  "files": [
+    {
+      "id": "file-1",
+      "name": "commbank-1-statement-2021-06-30.pdf",
+      "media_type": "application/pdf",
+      "size": 2318,
+      "sha256": "6276843cd7891b1de1823914cf24f99b82f72f066370efef3c70f78bac6cf272"
+    }
+  ]
 }

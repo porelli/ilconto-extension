@@ -1,6 +1,6 @@
 // BMO's eStatement reader (adapters/bmo/statements.js, ADR-1003): the
 // account sections, lines and balances of the lines ctx.pdf.read answers,
-// each section checked, on synthetic statements (tests/fixtures/bmo) only;
+// each section checked, on synthetic statements (tests/fixtures/bmo-statements.mjs) only;
 // and adapter.js's copy of it, which ILCONTO_BLESS=1 rewrites.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test } from 'node:test';
@@ -8,6 +8,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+
+import { STATEMENTS } from './fixtures/bmo-statements.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const MODULE = path.join(ROOT, 'adapters/bmo/statements.js');
@@ -18,7 +20,7 @@ const END = '/* node:coverage enable */\n// End of statements.js.\n';
 const source = fs.readFileSync(MODULE, 'utf8');
 // Named for the coverage report: the lines are statements.js's own.
 const { read, StatementError } = vm.compileFunction(`${source}\nreturn BmoStatements;`, [], { filename: MODULE })();
-const fixture = (date) => JSON.parse(fs.readFileSync(path.join(ROOT, `tests/fixtures/bmo/statement-${date}.lines.json`), 'utf8'));
+const fixture = (date) => structuredClone(STATEMENTS[date]);
 const CHEQUING = '0451 7720-118';
 const SAVINGS = '0451 9903-604';
 /** A statement of one page: an account's header, then `lines`. */

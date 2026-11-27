@@ -4,14 +4,15 @@
     "accounts": [
       {
         "account_id": "0451 9903-604",
-        "reason": "BMO: Account history is not available; its statements were saved as files"
+        "reason": "BMO: Account history is not available; its statements were saved as files and read"
       }
     ],
     "refusals": [],
     "counts": {
       "accounts": 2,
-      "transactions": 6,
-      "statements": 2
+      "transactions": 12,
+      "statements": 2,
+      "balances": 2
     }
   },
   "outputs": {
@@ -110,6 +111,78 @@
         "description": "MONTHLY PLAN FEE",
         "institution_name": "BMO",
         "source": "bmo_banking"
+      },
+      {
+        "canonical_id": "bmo_stmt_2026-01-05_-200.00_Transfer to Chequing",
+        "date": "2026-01-05",
+        "account_id": "0451 9903-604",
+        "activity_type": "WITHDRAWAL",
+        "amount": "-200.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Transfer to Chequing",
+        "institution_name": "BMO",
+        "source": "bmo_estatement"
+      },
+      {
+        "canonical_id": "bmo_stmt_2026-01-08_-12.10_POS Purchase OSPREY ",
+        "date": "2026-01-08",
+        "account_id": "0451 9903-604",
+        "activity_type": "WITHDRAWAL",
+        "amount": "-12.10",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "POS Purchase OSPREY BAKERY",
+        "institution_name": "BMO",
+        "source": "bmo_estatement"
+      },
+      {
+        "canonical_id": "bmo_stmt_2026-01-22_-12.10_POS Purchase OSPREY ",
+        "date": "2026-01-22",
+        "account_id": "0451 9903-604",
+        "activity_type": "WITHDRAWAL",
+        "amount": "-12.10",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "POS Purchase OSPREY BAKERY",
+        "institution_name": "BMO",
+        "source": "bmo_estatement"
+      },
+      {
+        "canonical_id": "bmo_stmt_2026-01-22_-12.10_POS Purchase OSPREY _2",
+        "date": "2026-01-22",
+        "account_id": "0451 9903-604",
+        "activity_type": "WITHDRAWAL",
+        "amount": "-12.10",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "POS Purchase OSPREY BAKERY",
+        "institution_name": "BMO",
+        "source": "bmo_estatement"
+      },
+      {
+        "canonical_id": "bmo_stmt_2026-02-02_300.00_Deposit from Chequin",
+        "date": "2026-02-02",
+        "account_id": "0451 9903-604",
+        "activity_type": "DEPOSIT",
+        "amount": "300.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Deposit from Chequing",
+        "institution_name": "BMO",
+        "source": "bmo_estatement"
+      },
+      {
+        "canonical_id": "bmo_stmt_2026-02-10_-64.00_Pre-Authorized Payme",
+        "date": "2026-02-10",
+        "account_id": "0451 9903-604",
+        "activity_type": "WITHDRAWAL",
+        "amount": "-64.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Pre-Authorized Payment HARBOURLIGHT HYDRO BPY/FAC",
+        "institution_name": "BMO",
+        "source": "bmo_estatement"
       }
     ],
     "statements": [
@@ -129,6 +202,24 @@
         "period_start": "2026-01-11",
         "period_end": "2026-02-15"
       }
+    ],
+    "balances": [
+      {
+        "institution_name": "BMO",
+        "account_id": "0451 9903-604",
+        "source": "bmo_estatement",
+        "date": "2026-01-15",
+        "amount": "788.74",
+        "currency": "CAD"
+      },
+      {
+        "institution_name": "BMO",
+        "account_id": "0451 9903-604",
+        "source": "bmo_estatement",
+        "date": "2026-02-15",
+        "amount": "1000.54",
+        "currency": "CAD"
+      }
     ]
   },
   "files": [
@@ -136,15 +227,15 @@
       "id": "file-1",
       "name": "bmo-statement-2026-01-15.pdf",
       "media_type": "application/pdf",
-      "size": 105,
-      "sha256": "a9ccf31dcd18d5820ed4a1f50be523971de790b4a996eafa48b2d7e04a161fc1"
+      "size": 2850,
+      "sha256": "5aca683c36b88a30d27e9d130554ee5d0e763b86ac9874ff3b5dd85d415a843d"
     },
     {
       "id": "file-2",
       "name": "bmo-statement-2026-02-15.pdf",
       "media_type": "application/pdf",
-      "size": 105,
-      "sha256": "71f16acd2b4ddac8521d5f3fe4da08fabc046dd024912a87e8e9af210793575d"
+      "size": 3291,
+      "sha256": "247fe2a77fe6e2722d0ed0b800789fdbbcab9843bcf9655b4c63dc0cc9c6172a"
     }
   ]
 }

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
-import { ROOT } from './runner.mjs';
+import { ROOT, load } from './runner.mjs';
 
 const escape = (text) => text.replace(/[\\()]/g, (c) => `\\${c}`);
 
@@ -14,7 +14,8 @@ const escape = (text) => text.replace(/[\\()]/g, (c) => `\\${c}`);
  * A PDF of `pages`, each a list of texts `{x, y, text, size, font}` (y from
  * the page's top, in points, in Helvetica or `font: 'Courier'`),
  * `{rect: [x, y, w, h]}` (a filled box: no text) or `{image: [x, y, w, h]}`
- * (a one-pixel grey picture drawn over the box, as a scan is), on a `box`
+ * (a one-pixel grey picture drawn over the box, as a scan is), `scale` a
+ * text's horizontal scaling in percent (`Tz`), on a `box`
  * media box ([x0, y0, x1, y1], US letter).
  */
 export function makePdf(pages, { box = [0, 0, 612, 792] } = {}) {
@@ -32,7 +33,8 @@ export function makePdf(pages, { box = [0, 0, 612, 792] } = {}) {
     const body = items.map((item) => {
       if (item.rect) return `${item.rect[0] + box[0]} ${box[3] - item.rect[1] - item.rect[3]} ${item.rect[2]} ${item.rect[3]} re f`;
       if (item.image) return `q ${item.image[2]} 0 0 ${item.image[3]} ${item.image[0] + box[0]} ${box[3] - item.image[1] - item.image[3]} cm /Im1 Do Q`;
-      return `BT /${item.font === 'Courier' ? 'F2' : 'F1'} ${item.size || 10} Tf 1 0 0 1 ${item.x + box[0]} ${box[3] - item.y} Tm (${escape(item.text)}) Tj ET`;
+      const scale = item.scale === undefined ? '' : ` ${item.scale} Tz`;
+      return `BT /${item.font === 'Courier' ? 'F2' : 'F1'} ${item.size || 10} Tf${scale} 1 0 0 1 ${item.x + box[0]} ${box[3] - item.y} Tm (${escape(item.text)}) Tj ET`;
     }).join('\n');
     objects[page] = `<</Type/Page/Parent 2 0 R/MediaBox[${box.join(' ')}]/Resources<</Font<</F1 3 0 R/F2 5 0 R>>/XObject<</Im1 4 0 R>>>>/Contents ${content} 0 R>>`;
     objects[content] = `<</Length ${body.length}>>\nstream\n${body}\nendstream`;
@@ -50,6 +52,32 @@ export function makePdf(pages, { box = [0, 0, 612, 792] } = {}) {
   return new TextEncoder().encode(out);
 }
 
+/** A Courier glyph's advance, in thousandths of the em, and the size statements are written in. */
+const COURIER = 600;
+const SIZE = 10;
+
+/**
+ * A synthetic PDF that `ctx.pdf.read` reads as `answer` (`{pages}` in the
+ * 'lines' or the 'cells' layout, written by a test): each line one text,
+ * 14 points below the last; each cell a Courier text at its `x` and `y`,
+ * scaled across to end at its `end`. So a port's hand-written answers
+ * become the statements its synthetic site serves, read by the real
+ * reader end to end.
+ */
+export function statementPdf(answer) {
+  const pages = answer.pages.map((p) => (p.lines !== undefined
+    ? p.lines.map((text, i) => ({ x: 40, y: 40 + 14 * i, text }))
+    : p.rows.flatMap((row) => row.cells.map((c) => {
+      // Squeezed, never stretched: a stretched space is wider than pdf.js's
+      // 0.6 em, which it reads as a gap; a larger size leaves room to squeeze.
+      const natural = (COURIER / 1000) * c.text.length;
+      const size = Math.max(SIZE, ((c.end - c.x) / natural) * 1.05);
+      return { x: c.x, y: row.y, text: c.text, font: 'Courier', size, scale: ((c.end - c.x) * 100) / (natural * size) };
+    }))));
+  const deepest = Math.max(...pages.flat().map((t) => t.y));
+  return makePdf(pages, { box: [0, 0, 612, Math.max(792, Math.ceil(deepest) + 40)] });
+}
+
 let lib = null;
 
 /** pdf.js, loaded once in a context of its own with its worker in the same thread (as Chrome's service worker runs it). */
@@ -64,4 +92,14 @@ export function pdfjs() {
   for (const file of ['lib/pdf.min.js', 'lib/pdf.worker.min.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, file), 'utf8'), context);
   lib = context.pdfjsLib;
   return lib;
+}
+
+/**
+ * The extension's PDF reader as the runtime's Host gives it (`host.pdf`,
+ * runner/pdf.js with pdf.js, as the background reads a run's file):
+ * `bytesOf(id)` the bytes of a file the run saved.
+ */
+export function hostReader(bytesOf) {
+  const pdf = load('runner/pdf.js');
+  return { read: async (id, layout) => pdf.read(pdfjs(), bytesOf(id), layout, { setTimeout, clearTimeout }) };
 }

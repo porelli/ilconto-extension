@@ -215,9 +215,9 @@ test('from a last import before the CSV: only the statements since then, their r
 });
 
 test('a runner that reads no PDFs (pdf_unavailable) or no ctx.pdf: the statements saved as files for Il Conto, and the log says so', async () => {
-  // The harness's runtime has ctx.pdf and no reader: it answers pdf_unavailable, as Il Conto's apps do.
+  // A runner with ctx.pdf and no reader answers pdf_unavailable, as Il Conto's apps do.
   const { answer } = netbank();
-  const report = await runAdapter(DIR, { since: undefined, answer });
+  const report = await runAdapter(DIR, { since: undefined, answer, pdf: null });
   assert.equal(report.result.outcome, 'complete');
   assert.deepEqual(ids(report), ['cba_arr-0001_20210602_-1000_9000', 'cba_arr-0001_20261118_98525_107525']);
   assert.deepEqual(report.outputs.statements, LISTED.map((s, i) => ({

@@ -22,11 +22,13 @@
 // An adapter folder holds adapter.json, adapter.js, harness.json, expected.json
 // (what `expectedOf` gives for the run) and its synthetic pages.
 
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
 import { Site } from '../browser/sites.mjs';
+import { hostReader } from './pdf.mjs';
 import { ROOT, load } from './runner.mjs';
 import { STREAMS } from './bundled.mjs';
 
@@ -111,7 +113,9 @@ function pageXhr(send) {
  * `pdf(file, init)` (what the runtime's PDF reader, `ctx.pdf.read`, answers
  * for a file of this run, `file` as the run saved it, bytes included: the
  * adapter's fixtures stand in for real statements; given to an adapter
- * whose manifest asks for `pdf`, never to another).
+ * whose manifest asks for `pdf`, never to another). Without it the
+ * extension's own reader reads the run's files; `pdf: null` gives a runner
+ * that reads no PDFs (it answers `pdf_unavailable`, as Il Conto's apps do).
  */
 export async function runAdapter(dir, options = {}) {
   const a = adapterAt(dir);
@@ -225,7 +229,7 @@ export async function runAdapter(dir, options = {}) {
       output: (kind, items) => {
         (report.outputs[kind] ??= []).push(...JSON.parse(JSON.stringify(items)));
       },
-      file: (file) => report.files.push(file),
+      file: (file) => report.files.push({ ...file, sha256: crypto.createHash('sha256').update(file.bytes).digest('hex') }),
       progress: (p) => report.progress.push(JSON.parse(JSON.stringify(p))),
       log: (line) => report.logs.push(line),
     },
@@ -247,15 +251,17 @@ export async function runAdapter(dir, options = {}) {
       return JSON.parse(JSON.stringify(await options.pdf(saved, init)));
     },
   };
-  const reads = options.pdf !== undefined && manifest.capabilities?.pdf === true;
+  if (options.pdf !== null) host.pdf = hostReader((id) => report.files.find((f) => f.id === id).bytes);
+  const reads = options.pdf !== undefined && options.pdf !== null && manifest.capabilities?.pdf === true;
   const runWith = reads ? (ctx) => run({ ...ctx, pdf }) : run;
   report.result = JSON.parse(JSON.stringify(await runtime.runAdapter(manifest, runWith, host, since === undefined ? {} : { since })));
   return report;
 }
 
-/** What expected.json holds of a run (as tests/browser/harness.mjs reads a browser's report). */
+/** What expected.json holds of a run (as tests/browser/harness.mjs reads a browser's report): each file without its bytes. */
 export function expectedOf(report) {
-  return JSON.parse(JSON.stringify({ result: report.result, outputs: report.outputs, files: report.files }));
+  const files = report.files.map(({ id, name, media_type, size, sha256 }) => ({ id, name, media_type, size, sha256 }));
+  return JSON.parse(JSON.stringify({ result: report.result, outputs: report.outputs, files }));
 }
 
 /** A response for `answer`: JSON, or text of `type`. */

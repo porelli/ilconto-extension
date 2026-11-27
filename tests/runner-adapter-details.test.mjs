@@ -110,7 +110,7 @@ test('a bundled adapter: who, its domains, its writes, what it may do and produc
   assert.equal(m.writes.lines.length, 4);
   assert.equal(m.writes.lines[0], 'POST https://www1.bmo.com/api/cdb/customer-access-entitlement/accounts/entitlements');
   assert.equal(m.writes.blocked, 'Everything else that writes is blocked: any other method or address, a method override and a GraphQL mutation. A blocked write ends the run.');
-  assert.deepEqual(m.capabilities.map((c) => [c.id, c.trust]), [['page_script', true], ['capture_header', true], ['download', false]]);
+  assert.deepEqual(m.capabilities.map((c) => [c.id, c.trust]), [['page_script', true], ['capture_header', true], ['download', false], ['pdf', false]]);
   assert.deepEqual(m.outputs, ['Accounts: their names, kinds and balances, as the site shows them', 'Transactions', 'Balances', 'Statements, as the files the site offers']);
   assert.equal(m.code.heading, 'Its code: adapter.js');
   assert.equal(m.code.lines.join(''), BUNDLED.code.text, 'the lines are the installed adapter.js');
@@ -358,7 +358,7 @@ test('the page shows the adapter as installed: each section, the code read-only 
   assert.equal(byId('be-writes').children.length, 4);
   assert.equal(text(byId('be-writes-blocked')), details.BLOCKED);
   const caps = byId('be-caps').children;
-  assert.equal(caps.length, 3);
+  assert.equal(caps.length, 4);
   assert.deepEqual(caps[0].children.map(text).slice(0, 2), ['Runs code in the page', 'Needs trust']);
   assert.equal(caps[2].children.length, 2, 'download needs no trust');
   assert.equal(byId('be-outputs').children.length, 4);

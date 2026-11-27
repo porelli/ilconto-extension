@@ -1,5 +1,5 @@
 // TD EasyWeb's eStatements read (adapters/td-easyweb, ADR-1003): with a
-// fake `ctx.pdf` answering the synthetic text of tests/fixtures/td-easyweb
+// fake `ctx.pdf` answering the synthetic text of tests/fixtures/td-easyweb-statements.mjs
 // (a savings statement's cells, a Visa statement's lines, laid out as
 // content/td.js's parsers expect), the rows and balances each statement
 // gives once it adds up, the API's rows winning where both cover a day, and
@@ -9,18 +9,13 @@ import { adapterPackage, canariesIn, runPackage } from './helpers/harness-x3a.mj
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 
 import { Site } from './browser/sites.mjs';
-import { ROOT } from './helpers/runner.mjs';
+import { SAVINGS, VISA } from './fixtures/td-easyweb-statements.mjs';
 
 const pkg = adapterPackage('td-easyweb');
 const ESTMT = (path) => `https://easyweb.td.com/waw/api/edelivery/estmt/${path}`;
 const CYCLE0 = 'https://easyweb.td.com/waw/api/account/creditcard/transactions?accountKey=tdk-c4&cycleId=0';
-const fixture = (name) => JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/td-easyweb', name), 'utf8'));
-const SAVINGS = fixture('savings-2026-09-30.cells.json');
-const VISA = fixture('visa-2026-10-08.lines.json');
 const copy = (value) => JSON.parse(JSON.stringify(value));
 
 /** The package's site, `answers` (by URL: {status, body}) first. */
@@ -95,12 +90,12 @@ test("the statements' rows before the API's first, their balances, each statemen
 });
 
 test("a runner that reads no PDFs (pdf_unavailable) or no ctx.pdf: the statements are files only, and the log says so once", async () => {
-  // The harness's runtime has ctx.pdf and no reader: it answers pdf_unavailable, as Il Conto's apps do.
-  const unavailable = await runPackage(pkg);
+  // A runner with ctx.pdf and no reader answers pdf_unavailable, as Il Conto's apps do.
+  const unavailable = await runPackage(pkg, { pdf: null });
   // Without the capability there is no ctx.pdf at all.
   const raw = JSON.parse(JSON.stringify(pkg.manifest));
   delete raw.capabilities.pdf;
-  const without = await runPackage({ ...pkg, manifest: raw });
+  const without = await runPackage({ ...pkg, manifest: raw }, { pdf: null });
   for (const report of [unavailable, without]) {
     assert.equal(report.outputs.transactions.filter((t) => t.source === 'td_estatement').length, 0);
     assert.equal(report.logs.filter((l) => l === 'eStatements: this runner reads no PDFs, so they are saved as files only, unread').length, 1);
@@ -214,7 +209,7 @@ test('without a last import every row and balance; one balance a day across stat
   const rows = earlier.pages[0].rows;
   rows[2].cells[0].text = 'JUL 31/26 - AUG 28/26';
   rows.find((r) => r.cells[0].text === 'STARTING BALANCE').cells.splice(1, 2, { x: 401, end: 424, text: 'JUL31' }, { x: 470, end: 510, text: '9,000.00' });
-  earlier.pages[0].rows = rows.filter((r) => !['OPEN ACCOUNT', 'TFR-FR 0000', 'SVC CHARGE'].includes(r.cells[0].text));
+  earlier.pages[0].rows = rows.filter((r) => !['OPEN ACCOUNT', 'TFR-FR 0000', 'SVC CHARGE', 'SVC CHARGE MONTHLY'].includes(r.cells[0].text));
   earlier.pages[1].rows = [];
   const twice = { status: 200, body: { documentList: [{ documentId: 'tdd-b2-0930', name: 'Savings_Aug_29-Sep_30_2026' }, { documentId: 'tdd-b2-0828', name: 'Savings_Jul_31-Aug_28_2026' }] } };
   const site = answering({

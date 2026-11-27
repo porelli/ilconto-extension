@@ -16,6 +16,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 
 import { Site } from '../browser/sites.mjs';
+import { hostReader } from './pdf.mjs';
 import { ROOT, load } from './runner.mjs';
 import { STREAMS } from './bundled.mjs';
 
@@ -74,6 +75,7 @@ export function fakeBrowser(site, manifest, setup, { pageGlobals = {}, without =
   const requests = [];
   const outputs = {};
   const files = [];
+  const saved = new Map();
   const progress = [];
   const logs = [];
   const page = setup.page;
@@ -161,6 +163,7 @@ export function fakeBrowser(site, manifest, setup, { pageGlobals = {}, without =
         (outputs[kind] ||= []).push(...items);
       },
       file: (file) => {
+        saved.set(file.id, file.bytes);
         const sha256 = crypto.createHash('sha256').update(file.bytes).digest('hex');
         files.push({ id: file.id, name: file.name, media_type: file.media_type, size: file.size, sha256 });
       },
@@ -168,6 +171,8 @@ export function fakeBrowser(site, manifest, setup, { pageGlobals = {}, without =
       log: (line) => logs.push(line),
     },
   };
+  // The extension's own PDF reader reads the files the run saved (ctx.pdf.read).
+  host.pdf = hostReader((id) => saved.get(id));
   return { host, requests, outputs, files, progress, logs };
 }
 
@@ -177,7 +182,9 @@ export function fakeBrowser(site, manifest, setup, { pageGlobals = {}, without =
  * package's (a changed page), `setup` merges into its harness.json. `pdf`,
  * a function of a saved file and the read's options, is the run's
  * `ctx.pdf.read` (a fake PDF reader answering the tests' own text, as the
- * runtime's would); without it the run's ctx is the runtime's own.
+ * runtime's would); without it the run's ctx is the runtime's own, reading
+ * with the extension's reader, and `pdf: null` gives it a runner that reads
+ * no PDFs (it answers `pdf_unavailable`, as Il Conto's apps do).
  */
 export async function runPackage(pkg, { site = pkg.site, setup = {}, pageGlobals, without, source = pkg.source, pdf } = {}) {
   const merged = { ...pkg.setup, ...setup, page: { ...pkg.setup.page, ...(setup.page || {}) } };
@@ -188,8 +195,9 @@ export async function runPackage(pkg, { site = pkg.site, setup = {}, pageGlobals
     const fn = vm.compileFunction(source, ['defineAdapter', 'Date', ...SHADOWED], { filename: pkg.file });
     fn(defineAdapter, Clock);
   });
-  const run = pdf === undefined ? loaded : (ctx) => loaded({ ...ctx, pdf: { read: async (file, options) => pdf(file, options) } });
+  const run = pdf === undefined || pdf === null ? loaded : (ctx) => loaded({ ...ctx, pdf: { read: async (file, options) => pdf(file, options) } });
   const browser = fakeBrowser(site, manifest, merged, { pageGlobals, without, file: source === pkg.source ? pkg.file : undefined, adapterSource: source });
+  if (pdf === null) delete browser.host.pdf;
   const options = merged.since === undefined ? {} : { since: merged.since };
   const result = await runtime.runAdapter(manifest, run, browser.host, options);
   return { result, outputs: browser.outputs, files: browser.files, progress: browser.progress, logs: browser.logs, requests: browser.requests };

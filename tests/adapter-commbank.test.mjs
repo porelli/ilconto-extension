@@ -16,14 +16,24 @@ const ACTION_ID = `7f3a9c${'0'.repeat(34)}c0ffee01`;
 const on = (method, pathname, answer) => (m, url, body, headers) => (m === method && url.pathname === pathname ? answer(body, headers) : undefined);
 const exported = (csv) => text(`0:{"a":"$@1"}\n1:{"success":true,"data":{"content":"${Buffer.from(csv).toString('base64')}"}}\n`);
 const HEADER = 'Transaction Date,Description,Amount,Balance\n';
+/** The site's last import was 2021-05-01, before the CSV's start, for its statement: these runs' is the export's own. */
+const SINCE = '2026-10-01';
+/** `answer`, NetBank listing no statements (these runs are the export's). */
+const withoutStatements = (answer) => (m, url, body, headers) => (m === 'GET' && url.pathname === STATEMENTS && url.searchParams.has('accountId')
+  ? text('0:{"a":"$@1"}\n1:{"financialYears":[],"statements":[]}\n') : answer(m, url, body, headers));
 
 test('the export is the action named in the scripts, posted for each account and window', async () => {
   const posts = [];
   const gets = [];
   await runAdapter(DIR, {
+    since: SINCE,
     answer: (m, url, body, headers) => {
-      if (m === 'POST') posts.push({ body: JSON.parse(body), headers });
-      else gets.push({ path: url.pathname, rsc: headers.rsc });
+      if (m !== 'POST') gets.push({ path: url.pathname, rsc: headers.rsc });
+      else {
+        posts.push({ body: JSON.parse(body), headers });
+        return exported(HEADER);
+      }
+      return undefined;
     },
   });
   assert.deepEqual(gets.map((g) => g.path), [BANKING, STATEMENTS, '/banking/_next/static/chunks/webpack-synthetic.js', CHUNK]);
@@ -38,13 +48,13 @@ test('the export is the action named in the scripts, posted for each account and
 
 test('without a last import, windows of five years back, until one is empty or fails', async () => {
   const windows = [];
-  const answer = (failSecond) => on('POST', STATEMENTS, (body) => {
+  const answer = (failSecond) => withoutStatements(on('POST', STATEMENTS, (body) => {
     const [{ arrangementId, fromDate, toDate }] = JSON.parse(body);
     if (arrangementId !== 'arr-0001-synth') return exported(HEADER);
     windows.push([fromDate, toDate]);
     if (windows.length === 1) return exported(`${HEADER}01/06/2022,Old row,+10.00,+10.00\n`);
     return failSecond ? text('0:{"a":"$@1"}\n1:{"success":false,"error":"busy"}\n') : exported(HEADER);
-  });
+  }));
   const empty = await runAdapter(DIR, { since: undefined, answer: answer(false) });
   assert.deepEqual(windows, [['2021-11-21', '2026-11-20'], ['2016-11-21', '2021-11-20']]);
   assert.equal(empty.result.outcome, 'complete');
@@ -60,10 +70,10 @@ test('the windows stop after six, at most', async () => {
   let n = 0;
   await runAdapter(DIR, {
     since: undefined,
-    answer: on('POST', STATEMENTS, () => {
+    answer: withoutStatements(on('POST', STATEMENTS, () => {
       n += 1;
       return exported(`${HEADER}01/06/2022,Row ${n},+1.00,+${n}.00\n`);
-    }),
+    })),
   });
   assert.equal(n, 12);
 });
@@ -122,6 +132,7 @@ test("an account's failed export fails that account only; rows without a balance
 
 test('an action result referring to rows, and one without a result row', async () => {
   const deep = await runAdapter(DIR, {
+    since: SINCE,
     answer: on('POST', STATEMENTS, () => text(`0:{"a":"$@2"}\n2:{"success":true,"data":"$3","note":"$$literal","gone":"$undefined","list":["$4"]}\n3:{"content":"${Buffer.from(`${HEADER}01/11/2026,x,+1.00,+1.00\n`).toString('base64')}"}\n4:7\n`)),
   });
   assert.equal(deep.outputs.transactions.length, 2);

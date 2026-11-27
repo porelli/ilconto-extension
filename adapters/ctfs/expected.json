@@ -11,7 +11,8 @@
     "counts": {
       "accounts": 2,
       "transactions": 6,
-      "statements": 1
+      "statements": 1,
+      "balances": 2
     }
   },
   "outputs": {
@@ -119,8 +120,26 @@
         "institution_name": "CTFS",
         "source": "ctfs",
         "file": "file-1",
-        "period_start": "2026-09-10",
+        "period_start": "2026-09-15",
         "period_end": "2026-10-14"
+      }
+    ],
+    "balances": [
+      {
+        "institution_name": "CTFS",
+        "account_id": "4417",
+        "source": "ctfs",
+        "date": "2026-09-14",
+        "amount": "1240.18",
+        "currency": "CAD"
+      },
+      {
+        "institution_name": "CTFS",
+        "account_id": "4417",
+        "source": "ctfs",
+        "date": "2026-10-14",
+        "amount": "1063.19",
+        "currency": "CAD"
       }
     ]
   },
@@ -129,8 +148,8 @@
       "id": "file-1",
       "name": "ctfs-statement-1-2026-10-14.pdf",
       "media_type": "application/pdf",
-      "size": 67,
-      "sha256": "97ac3bd24306f91c335c1a910dfa13fc9b84e70af72ee55c62bd62c75d7d5a79"
+      "size": 2848,
+      "sha256": "7f1c135067574572888a103491a4854398ae232a1ab88e20953d3d651d3cb404"
     }
   ]
 }

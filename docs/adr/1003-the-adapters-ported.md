@@ -82,7 +82,7 @@ engine's Example Bank pages, moved to `crates/plugin-sdk/examples/example-site/e
 | TD EasyWeb's bank-account history (X-3a) | **Ported**: `POST /ms/uainq/v1/accounts/{account}/transactions`, the app's 60-day windows back to the last import or TD's online horizon; the window the horizon falls in (TD answers 400) is read from the earliest day TD still accepts, found by halving the window as the content script did (about six more asks), so no online day before the statements is lost. An account whose online history stops before the last import is complete when its eStatements were saved, failed (with what to do) when EasyWeb didn't open them. |
 | TD's eStatements in JSON (X-3a) | **Ported**: saved from their bytes (`download_bytes`, PDF, 16 MiB), a `statements` output each with its period (read from the document's name), those since the last import; the eDelivery API's year-by-year order kept. |
 | CTFS (X-3a) | **Ported, in the extension only** (`ilconto.ctfs`, X-3a's stream): the profile's cards (last four digits as ids), each card's posted, pending and statemented transactions back to the last import, its statements saved from bytes, the app's `csrftoken` captured from its own requests. **Unverified on the live site**: the content script read `csrftoken` from a cookie, which an adapter can't, and the synthetic pages send it as a request header; the live check confirms the CTFS app sends that header (as it confirms CommBank's server action id and Canada Life's `validateRoute`). Without it the run waits the capture's timeout and sends the literal `undefined` (the content script's fallback with no cookie), says so in its log and adds it to the reason of whatever then fails. Its profile call, `POST /bank/v1/profile/retrieveProfile`, is still refused by Il Conto's read-only rules for its word `profile` (ADR-1009 leaves it open): the X-3a suite lists it as the one refusal allowed, so the bundled adapter runs here, never in Il Conto's catalogue or browsers, until Il Conto decides (a rule reading `retrieve<Word>` as a read, or a reviewed exception). Its statement dates are its billing dates (the content script probed the 14th of each month): the live check confirms they are the same. |
-| Statement rows from PDFs (X-3a, X-3b's CommBank) | **Ported** (2026-11-27, the user: "bring back the PDF support we already build for the other banks!! It was already code and not AI that reads the PDFs"): each adapter declares `pdf` and reads the statements its run saved with Il Conto's `ctx.pdf.read` (ADR-1045; the extension's reader, ADR-1002 decision 23), by code as the content scripts did: TD's (`ilconto.td-easyweb` 1.2.0, "TD's eStatements read" below), CTFS's (`ilconto.ctfs` 1.1.0, "CTFS's statements read as code" below), CommBank's before June 2021 (`ilconto.commbank` 1.2.0, "CommBank's statement PDFs" under X-3b's Known limits) and BMO's (`ilconto.bmo` 1.1.0, its part below). Each statement is checked against its own balances or totals; one that doesn't add up or doesn't read fails its account, never the run. Without `ctx.pdf` they go to Il Conto as files, as before. |
+| Statement rows from PDFs (X-3a, X-3b's CommBank) | **Ported** (2026-11-27, the user: "bring back the PDF support we already build for the other banks!! It was already code and not AI that reads the PDFs"): each adapter declares `pdf` and reads the statements its run saved with Il Conto's `ctx.pdf.read` (ADR-1045; the extension's reader, ADR-1002 decision 23), by code as the content scripts did: TD's (`ilconto.td-easyweb` 1.2.0, "TD's eStatements read" below), CTFS's (`ilconto.ctfs` 1.1.0, "CTFS's statements read as code" below), CommBank's before June 2021 (`ilconto.commbank` 1.2.0, "CommBank's statement PDFs" under X-3b's Known limits) and BMO's (`ilconto.bmo` 1.1.0, its part below). Each statement is checked against its own balances or totals; one that doesn't add up or doesn't read fails its account, never the run. Without a reader (no `ctx.pdf`, or a runner answering `pdf_unavailable`) they go to Il Conto as files, as before. Each reads its synthetic site's PDFs end to end ("The ports read end to end" below). |
 | An RPC endpoint opens every action (X-3b, Known limits) | **Narrowed**: Canada Life's Aura write names its three Apex methods (`apex://MclawGrsaActivityPlansController/ACTION$...`) and the app's own route check, `serviceComponent://ui.comm.runtime.components.aura.components.siteforce.qb.QuarterbackController/ACTION$validateRoute`, which the app sends every few seconds while a run waits (its descriptor as the app's request names it; unverified on the live site: in Firefox any other action the app sends during a run is blocked and fails the run, so the live check lists what it sends). CommBank's server action write names its export's id and, since 1.2.0, its statements' (`downloadStatementPDFBase64`): the ids in the bundled manifest are **the synthetic pages' ids**, so the user's live check puts NetBank's current ones in (an adapter update), and every NetBank release that changes them needs one again (the adapter ends `site_changed` saying so for the export, fails the accounts with statements to read for the statements', never sending another id). Chrome holds both to their URL only (above). |
 | Morgan Stanley's three tokens (X-3c) | **Ported** (`ilconto.morgan-stanley`): `authorization`, `employeeid` and `rsafootprint` captured apart under `/graphql`, `/sw-ptpapi/` and `/rest/participant/`, each API called with its own. The activity names no account: it is the first account's, and any other is reported failed, never given the same rows twice. The account's cash isn't read (nor was it before): its balance is 0.00 with its shares as the position. |
 | Fidelity's writes per person (X-3c) | **Ported** (`ilconto.fidelity`): `.../relationships/clients/{client}/grant-summary` and `/plans`. The client id is read from the page as the content script read it, by page code (`page_script`, flagged "needs trust"); its id is the account number's last four characters and an unkeyed 32-bit checksum of it (FNV-1a), never the number itself, but **not a secret**: the checksum picks the number out of those of its shape (for one like `Z98765432`, about 2.6×10^5 once the last four are known), so whoever has the id has the number in effect, as with ING's and AustralianSuper's (decision 4). A keyed id needs a secret kept per person, and an adapter has nowhere to keep one (`ctx.storage` is the site's). The id differs from the content script's `account_id` (the full number), so the account is mapped once more in Il Conto. History is read from the first grant's year (2015 at the earliest), not always from 2015. |
@@ -190,9 +190,8 @@ request"). `ilconto.td-easyweb` 1.2.0 asks for it and ports content/td.js's
 
 Tests: `tests/adapter-td-easyweb-statements.test.mjs`, a fake `ctx.pdf`
 (`runPackage`'s `pdf` in `tests/helpers/harness-x3a.mjs`) answering synthetic
-text written for it (`tests/fixtures/td-easyweb/`, no real statement); the
-end-to-end with the runtime's reader comes with its pin. `expected.json`, the
-harness run without a reader, is unchanged.
+text written for it (`tests/fixtures/td-easyweb-statements.mjs`, no real
+statement); end to end as "The ports read end to end" below says.
 
 ### CTFS's statements read as code (2026-11-27)
 
@@ -242,7 +241,35 @@ can't read throws a refusal. CTFS (`ilconto.ctfs` 1.1.0) is the first to use it:
 
 Tests: `tests/adapter-ctfs-statements.test.mjs`, synthetic statements written as
 the `lines` answer (never a real statement), a fake `ctx.pdf` for the adapter's
-use of them; the end-to-end with the real `ctx.pdf` comes when the pin takes it.
+use of them; end to end as "The ports read end to end" below says.
+
+### The ports read end to end (2026-11-27)
+
+Combining the four ports with the extension's reader (ADR-1002 decision 23)
+and Il Conto's runtime at its main (`ctx.pdf`, ADR-1045):
+
+- **A runner that reads no PDFs is no statement's fault.** Il Conto's runtime
+  gives `ctx.pdf` to every adapter declaring `pdf`, and a runner without a
+  reader (Il Conto's apps and harness) answers `pdf_unavailable`. Each port
+  takes that as a run without `ctx.pdf`: its statements go as files only,
+  unread, and its log says so once; its accounts don't fail for it. Any
+  other refusal (`pdf_unreadable`, `pdf_too_large`, `pdf_scanned`,
+  `pdf_failed`) still fails the statement's account.
+- **Each synthetic site serves real PDFs**: TD's savings and Visa statements,
+  CTFS's October statement, BMO's January and February ones and a CommBank
+  statement of the half year before its CSV (its site's last import moved to
+  2021-05-01 so its run reads it, the CSV's windows and an empty one added).
+  `tests/statement-pdfs.test.mjs` writes each from the tests' own synthetic
+  answers (`tests/fixtures/*-statements.mjs`, no real statement; the TD and
+  BMO ones were JSON, which the tree's private-data guard allows only in an
+  adapter's `pages/`) and holds the pages to them (`ILCONTO_BLESS=1` writes
+  them).
+- **The harnesses read with the extension's reader** (`host.pdf`: runner/pdf.js
+  with pdf.js in Node; `pdf: null` gives a runner that reads none), so each
+  `expected.json` holds the statements' rows and balances, and the X-3a and
+  X-3b browser suites, which compare each run with it in Chromium and
+  Firefox, read the same PDFs with the background's pdf.js: the adapter, the
+  runtime, the host's `pdf` operation and the reader end to end.
 
 ### Consequences
 

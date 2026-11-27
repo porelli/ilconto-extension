@@ -66,7 +66,8 @@ test("asks with the EasyWeb app's headers", async () => {
 test('a card without its EasyWeb session is reported, with what to do', async () => {
   const report = await runPackage(pkg, { site: answering({ [CYCLE(0)]: { status: 403 } }) });
   assert.deepEqual(report.result.accounts.at(-1), { account_id: 'tdk-c4', reason: 'open the card in EasyWeb first (click it on Accounts Overview), then run again' });
-  assert.equal(report.outputs.transactions.filter((t) => t.account_id === 'tdk-c4').length, 0);
+  // Its statement's rows are still read (the API gave none to win over them).
+  assert.equal(report.outputs.transactions.filter((t) => t.account_id === 'tdk-c4' && t.source !== 'td_estatement').length, 0);
 });
 
 test('reads cycles back until one fails, is empty or has nothing', async () => {
@@ -116,11 +117,11 @@ test("a bank account's history: TD's kinds of row, in windows of 60 days back to
     ['tdb-a1-3096', '2026-10-15', 'E_TRANSFER', 'SEND', '-80.00'],
     ['tdb-a1-3090', '2026-09-12', 'FEE', null, '-4.95'],
   ]);
-  const b2 = report.outputs.transactions.filter((t) => t.account_id === 'tdk-b2');
+  const b2 = report.outputs.transactions.filter((t) => t.account_id === 'tdk-b2' && t.source === 'td_banking');
   assert.deepEqual(b2.map((t) => t.activity_type), ['INTEREST', 'TRANSFER']);
   assert.deepEqual(report.logs.filter((l) => l.startsWith('account history')), [
     "account history: TD's online history ends before 2026-09-20",
-    'account history: the rest is in its 1 eStatements, saved as files',
+    'account history: the rest is in its 1 eStatements, read: 4 rows',
   ]);
 });
 
@@ -140,10 +141,11 @@ test("the window TD's horizon falls in is read from the earliest day TD accepts;
   const short = await runPackage(pkg, { site: answering({ [HISTORY('tdk-b2')]: horizon }) });
   const asked = short.requests.filter((r) => r.url === HISTORY('tdk-b2'));
   assert.ok(asked.length <= 2 + 7, `about six asks to find the horizon, not ${asked.length}`);
-  assert.deepEqual(short.outputs.transactions.filter((t) => t.account_id === 'tdk-b2').map((t) => t.canonical_id), ['p-2026-09-21', 'p-2026-09-05']);
+  assert.deepEqual(short.outputs.transactions.filter((t) => t.account_id === 'tdk-b2' && t.source === 'td_banking').map((t) => t.canonical_id), ['p-2026-09-21', 'p-2026-09-05']);
   assert.deepEqual(short.logs.filter((l) => l.startsWith('account history')), [
     "account history: TD's online history starts 2026-09-05",
-    'account history: the rest is in its 1 eStatements, saved as files',
+    // Only its statement's row before the API's first (2026-09-05) is kept.
+    'account history: the rest is in its 1 eStatements, read: 1 rows',
   ]);
   assert.equal(short.result.outcome, 'complete', 'its eStatements are the rest');
   const reached = await runPackage(pkg, { setup: { since: '2026-09-10' }, site: answering({ [HISTORY('tdk-b2')]: horizon }) });

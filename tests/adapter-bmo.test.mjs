@@ -5,12 +5,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { adapterPackage, answering, runPackage } from './helpers/harness-x3a.mjs';
 import { bmoKey, bmoPage } from './helpers/pages.mjs';
+import { STATEMENTS } from './fixtures/bmo-statements.mjs';
+import { statementPdf } from './helpers/pdf.mjs';
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, webcrypto } from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
 
 const pkg = adapterPackage('bmo');
 const ORIGIN = 'https://www1.bmo.com';
@@ -26,8 +26,12 @@ const details = (body) => body && body.GetBankAccountDetailsRq && body.GetBankAc
 const CLOSED = { account_id: '0451 9903-604', reason: 'BMO: Account history is not available; its statements were saved as files' };
 const run = async (options = {}) => runPackage(pkg, { pageGlobals: await bmoPage(options.page), ...options });
 const NO_READER = "this runner reads no PDFs: BMO's statements are saved as files only, unread";
-/** A synthetic statement's lines (tests/fixtures/bmo), as ctx.pdf.read answers them. */
-const statement = (date) => JSON.parse(fs.readFileSync(path.join(pkg.dir, '..', '..', 'tests', 'fixtures', 'bmo', `statement-${date}.lines.json`), 'utf8'));
+/** December's statement as BMO sends it: a synthetic PDF of its lines. */
+const DECEMBER = Buffer.from(statementPdf(STATEMENTS['2025-12-15'])).toString();
+/** The closed account's failure when its statements were read. */
+const READ = { ...CLOSED, reason: `${CLOSED.reason} and read` };
+/** A synthetic statement's lines (tests/fixtures/bmo-statements.mjs), as ctx.pdf.read answers them. */
+const statement = (date) => structuredClone(STATEMENTS[date]);
 /**
  * A fake ctx.pdf.read answering `answers` by the run's file ids (a function
  * answers by throwing), refusing any other file; `reads` the calls.
@@ -143,7 +147,7 @@ test('failed or site changed when the account list fails or isn\'t BMO\'s envelo
 test('without a last import: eight windows back, then the statements before the first transaction', async () => {
   const windows = [];
   const site = answering(pkg, (m, url, body) => {
-    if (url.includes('dummyParams=st-2025-12')) return { status: 200, type: 'application/pdf', body: '%PDF-1.4 synthetic' };
+    if (url.includes('dummyParams=st-2025-12')) return { status: 200, type: 'application/pdf', body: DECEMBER };
     const d = details(body);
     if (url !== DETAILS || d.accountIndex !== '0' || d.filterFromDate === '2026-11-19') return undefined;
     windows.push([d.filterFromDate, d.filterToDate]);
@@ -158,19 +162,22 @@ test('without a last import: eight windows back, then the statements before the 
   assert.deepEqual(mine, ['2025-12-15', '2026-01-15', '2026-02-15']);
   // The closed account has no history and no last import to read statements for.
   assert.deepEqual(report.result.accounts, [{ account_id: '0451 9903-604', reason: 'BMO: Account history is not available' }]);
+  // The statements are read by the extension's reader: December's rows are before the first transaction.
+  assert.ok(report.outputs.transactions.some((t) => t.account_id === '0451 7720-118' && t.source === 'bmo_estatement' && t.date === '2025-11-20'));
 });
 
 test('a later window that fails keeps what came and reports the rest', async () => {
   const site = answering(pkg, (m, url, body) => (url === DETAILS && details(body).filterFromDate === '2025-11-24' ? { status: 503 } : undefined));
   const report = await run({ site });
   assert.equal(report.result.outcome, 'partial');
-  assert.deepEqual(report.result.accounts, [{ account_id: '0451 7720-118', reason: "its history before 2026-05-23 didn't load (BMO getBankAccountDetails answered 503)" }, CLOSED]);
-  assert.equal(report.outputs.transactions.length, 5);
+  assert.deepEqual(report.result.accounts, [{ account_id: '0451 7720-118', reason: "its history before 2026-05-23 didn't load (BMO getBankAccountDetails answered 503)" }, READ]);
+  assert.equal(report.outputs.transactions.filter((t) => t.source !== 'bmo_estatement').length, 5);
 });
 
-test('today\'s window that fails is reported, with a last import too, and its statements still saved', async () => {
+test('today\'s window that fails is reported, with a last import too, and its statements still saved, by a runner that reads no PDFs', async () => {
   const site = answering(pkg, (m, url, body) => (url === DETAILS && details(body).accountIndex === '0' && details(body).filterFromDate === '2026-05-24' ? { status: 503 } : undefined));
-  const report = await run({ site });
+  // A runner with ctx.pdf and no reader answers pdf_unavailable, as Il Conto's apps do.
+  const report = await run({ site, pdf: null });
   assert.equal(report.result.outcome, 'partial');
   assert.deepEqual(report.result.accounts, [
     { account_id: '0451 7720-118', reason: 'BMO getBankAccountDetails answered 503; its statements were saved as files' },
@@ -178,10 +185,10 @@ test('today\'s window that fails is reported, with a last import too, and its st
   ]);
   assert.equal(report.outputs.transactions, undefined, 'no rows from either account');
   assert.deepEqual(report.logs.filter((l) => l === NO_READER).length, 1, 'said once, for both accounts');
-  // The harness's runner reads no PDFs (pdf_unavailable); without the capability there is no ctx.pdf, and the run is the same.
+  // Without the capability there is no ctx.pdf, and the run is the same.
   const raw = JSON.parse(JSON.stringify(pkg.manifest));
   delete raw.capabilities.pdf;
-  const without = await runPackage({ ...pkg, manifest: raw }, { pageGlobals: await bmoPage(), site });
+  const without = await runPackage({ ...pkg, manifest: raw }, { pageGlobals: await bmoPage(), site, pdf: null });
   assert.deepEqual([without.result, without.outputs, without.logs], [report.result, report.outputs, report.logs]);
   // No transaction to stop at: every statement since the last import.
   assert.deepEqual(report.outputs.statements.filter((s) => s.account_id === '0451 7720-118').map((s) => s.period_end), ['2026-01-15', '2026-02-15']);
@@ -257,7 +264,7 @@ test('an account BMO gives no plan or currency for', async () => {
     ? ok('GetBankAccountDetailsRs', { bankAccountDetails: { accountNumber: '7720-118' } }) : undefined));
   const report = await run({ site });
   assert.deepEqual([report.outputs.accounts[0].name, report.outputs.accounts[0].currency], ['Bank Account (7720-118)', 'CAD']);
-  assert.deepEqual(report.logs, ["account 2's details didn't load: its number names it", NO_READER]);
+  assert.deepEqual(report.logs, ["account 2's details didn't load: its number names it"]);
 });
 
 test('with a PDF reader: the statements\' rows and balances since the last import, each statement checked', async () => {
@@ -289,7 +296,7 @@ test('with a PDF reader: the statements\' rows and balances since the last impor
 
 test('with a PDF reader: where the API and a statement both cover a period, the API\'s rows win', async () => {
   const site = answering(pkg, (m, url, body) => {
-    if (url.includes('dummyParams=st-2025-12')) return { status: 200, type: 'application/pdf', body: '%PDF-1.4 synthetic' };
+    if (url.includes('dummyParams=st-2025-12')) return { status: 200, type: 'application/pdf', body: DECEMBER };
     const d = details(body);
     if (url !== DETAILS || d.accountIndex !== '0' || d.filterFromDate === '2026-11-19') return undefined;
     const txns = d.filterFromDate === '2025-11-24' ? [{ txnDate: '2026-01-20', code: 'PR', txnAmount: '-1.00', descr: 'Synthetic' }] : [];

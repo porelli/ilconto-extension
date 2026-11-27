@@ -29,7 +29,12 @@
     {
       "method": "GET",
       "url": "https://netbank.web.commbank.com.au/banking/accounts/statements?accountId=arr-0001-synth",
-      "file": "statements-none.rsc"
+      "file": "statements-smart.rsc"
+    },
+    {
+      "method": "GET",
+      "url": "https://netbank.web.commbank.com.au/banking/accounts/statements?accountId=arr-0001-synth&financialYear=2020%20-%202021",
+      "file": "statements-smart-2020.rsc"
     },
     {
       "method": "GET",
@@ -41,7 +46,7 @@
       "url": "https://netbank.web.commbank.com.au/banking/accounts/statements",
       "match": {
         "/0/arrangementId": "arr-0001-synth",
-        "/0/fromDate": "2026-10-01",
+        "/0/fromDate": "2021-11-21",
         "/0/toDate": "2026-11-20"
       },
       "file": "export-smart.rsc"
@@ -51,10 +56,39 @@
       "url": "https://netbank.web.commbank.com.au/banking/accounts/statements",
       "match": {
         "/0/arrangementId": "arr-0002-synth",
-        "/0/fromDate": "2026-10-01",
+        "/0/fromDate": "2021-11-21",
         "/0/toDate": "2026-11-20"
       },
       "file": "export-saver.rsc"
+    },
+    {
+      "method": "POST",
+      "url": "https://netbank.web.commbank.com.au/banking/accounts/statements",
+      "match": {
+        "/0/accountId": "arr-0001-synth",
+        "/0/statement/id": "st-2021-06"
+      },
+      "file": "statement-2021-06.rsc"
+    },
+    {
+      "method": "POST",
+      "url": "https://netbank.web.commbank.com.au/banking/accounts/statements",
+      "match": {
+        "/0/arrangementId": "arr-0001-synth",
+        "/0/fromDate": "2021-05-01",
+        "/0/toDate": "2021-11-20"
+      },
+      "file": "export-empty.rsc"
+    },
+    {
+      "method": "POST",
+      "url": "https://netbank.web.commbank.com.au/banking/accounts/statements",
+      "match": {
+        "/0/arrangementId": "arr-0002-synth",
+        "/0/fromDate": "2021-05-01",
+        "/0/toDate": "2021-11-20"
+      },
+      "file": "export-empty.rsc"
     }
   ]
 }

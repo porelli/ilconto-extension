@@ -9,6 +9,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { adapterPackage, answering, fakeBrowser, runtime } from './helpers/harness-x3a.mjs';
 import { load } from './helpers/runner.mjs';
+import { OCTOBER, SEPTEMBER, statement } from './fixtures/ctfs-statements.mjs';
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,56 +45,6 @@ function parsers() {
   const copy = vm.runInNewContext(`${only}\n;CtfsStatements`, {}, { filename: pkg.file });
   return [['statements.js', module], ['adapter.js', copy]];
 }
-
-/** A statement as ctx.pdf.read answers it: `pages` of lines. */
-const statement = (...pages) => ({ pages: pages.map((lines, i) => ({ page: i + 1, lines })) });
-
-// September's: balances, interest, a payment, purchases over two pages, a
-// description going on over lines, a repeat, a foreign amount.
-const OCTOBER = statement(
-  [
-    'Triangle Mastercard  Statement',
-    'For the period: Sep 15, 2026 to Oct 14, 2026',
-    'Previous balance $1,240.18',
-    'Interest charges $3.10',
-    'Fees $0.00',
-    'New balance',
-    'New balance $1,063.19',
-    'Payments received',
-    'Sep 20 Sep 21 PAYMENT THANK YOU -$500.00',
-    'Total payments received -$500.00',
-    'Purchases - Card #XXXX XXXX XXXX 4417',
-    'Sep 28 Sep 29 MAPLEWOOD HARDWARE GUELPH ON -$19.99',
-  ],
-  [
-    'Page 2 of 2',
-    'Oct 2 Oct 3 OTTER CREEK',
-    'BAKERY   GUELPH ON $12.75',
-    'Oct 9 Oct 10 RIVERSIDE BOOKS',
-    '',
-    'TORONTO ON 290.70',
-    'Oct 11 Oct 11 COFFEE CART $4.50',
-    'Oct 11 Oct 11 COFFEE CART $4.50',
-    'Oct 12 Oct 13 SUMMIT OUTFITTERS DENVER CO $27.45',
-    'USD 20.00 @ 1.372500',
-    'FOREIGN AMOUNT USD 20.00',
-    '',
-    'Total purchases for Card #XXXX XXXX XXXX 4417 $319.91',
-    'Details of your interest charges',
-    'Purchases 19.99% $3.10',
-  ],
-);
-
-// August's: no balances, its purchases' total only (printed without a sign).
-const SEPTEMBER = statement([
-  'For the period: August 15, 2026 to September 14, 2026',
-  'Purchases - Card #XXXX XXXX XXXX 4417',
-  'Aug 30 Aug 30 ANNUAL FEE REBATE -$5.00',
-  'Sep 3 Sep 4 OTTER CREEK BAKERY $8.40',
-  'Total purchases $3.40',
-  'Details of your Canadian Tire store purchases',
-  'Sep 3 Sep 4 NOT A TRANSACTION $1.00',
-]);
 
 /** A value of the parser's realm as this one's. */
 const plain = (value) => JSON.parse(JSON.stringify(value));
@@ -213,12 +164,12 @@ const NO_READER = 'this runner reads no PDFs: the statements go to Il Conto as f
 
 test('a runner that reads no PDFs (pdf_unavailable) or no ctx.pdf: the statements go as files only, and the log says so once', async () => {
   const { runPackage } = await import('./helpers/harness-x3a.mjs');
-  // The harness's runtime has ctx.pdf and no reader: it answers pdf_unavailable, as Il Conto's apps do.
-  const unavailable = await runPackage(pkg);
+  // A runner with ctx.pdf and no reader answers pdf_unavailable, as Il Conto's apps do.
+  const unavailable = await runPackage(pkg, { pdf: null });
   // Without the capability there is no ctx.pdf at all.
   const raw = JSON.parse(JSON.stringify(pkg.manifest));
   delete raw.capabilities.pdf;
-  const without = await runPackage({ ...pkg, manifest: raw });
+  const without = await runPackage({ ...pkg, manifest: raw }, { pdf: null });
   for (const report of [unavailable, without]) {
     assert.equal(report.logs.filter((l) => l === NO_READER).length, 1);
     assert.equal(report.outputs.balances, undefined);
