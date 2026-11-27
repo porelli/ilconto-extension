@@ -139,6 +139,61 @@ the history's grant; `tests/fidelity.test.mjs` the same for the content script.
 The vests' `tranche_id` changes from `D-...` to `<grant>:D-...`, which an Il
 Conto before that note's section 2 doesn't match.
 
+### TD's eStatements read (2026-11-27)
+
+The user decided (2026-11-27) to bring back the statement rows the content
+script read from TD's PDFs, by code as before, through the runtime's PDF
+reader: `ctx.pdf.read(file, { layout })` on a file the run saved, `lines`
+(text lines per page) or `cells` (text cells with their `x` and `end` per
+row), the `pdf` capability ("reads the PDF statements this run saved; makes no
+request"). `ilconto.td-easyweb` 1.2.0 asks for it and ports content/td.js's
+"TD eStatement PDF parsers" into its adapter.js:
+
+- **Bank statements** (chequing and savings) by cell position, as the content
+  script read chequing: the column header names where Withdrawals, Deposits,
+  Date and Balance are; a cell is in the column its right edge falls under.
+  Savings now take the same parser; the content script read them as text,
+  taking any lone amount for a withdrawal.
+- **Card statements** by line: `MON DD MON DD -?$AMOUNT PAYEE`, a long payee
+  going on in the lines after it (never past the page), the period from
+  "STATEMENT PERIOD:", charges turned negative.
+- **Checked, each statement**: a bank statement's every printed balance
+  against its rows since the one before, from its starting balance, and no
+  rows after its last balance; a card's previous balance plus its rows
+  against its new balance. One that doesn't add up, or that the reader
+  refuses (a scanned PDF, one too large), gives no rows and fails its account
+  with the difference or the refusal; the run goes on. The content script
+  only logged a mismatch, and kept the rows.
+- **Balances**: each statement's opening (dated the day before its period)
+  and closing balance, since the last import, one a day; a card's as owed
+  (negative).
+- **Where the API and a statement both cover a day, the API's rows win**: a
+  statement gives only rows dated before the first row the API gave that
+  account in the run (every row when it gave none, a card without its
+  session), as BMO's adapter fills only before its windows. The content
+  script dropped each statement row matching an API row's day and amount;
+  this rule needs no match, so a statement's payee spelled otherwise can't
+  give a row twice. A statement row's id is the content script's,
+  `td_estmt_<posted date>_<payee's first 20 letters and digits>_<cents>`,
+  `_2`, `_3` for a repeat in the run, so it is never an API row's id and
+  what the content script imported is found again.
+- Every statement saved is read (the content script read them only for an
+  account whose online history fell short): a statement within the API's
+  days gives balances and no rows.
+- A runtime without `ctx.pdf` (one pinned before it) saves them as files, as
+  1.1.0 did, and its log says so.
+- **Dropped**: the content script's guess at the format (`parseTdStatementText`,
+  the layout follows the account's type), its text parser for bank
+  statements (above), and its year from today's date when a statement shows
+  no period: a statement with no period on it or in its name fails its
+  account, as a row dated more than five days outside its period does.
+
+Tests: `tests/adapter-td-easyweb-statements.test.mjs`, a fake `ctx.pdf`
+(`runPackage`'s `pdf` in `tests/helpers/harness-x3a.mjs`) answering synthetic
+text written for it (`tests/fixtures/td-easyweb/`, no real statement); the
+end-to-end with the runtime's reader comes with its pin. `expected.json`, the
+harness run without a reader, is unchanged.
+
 ### Consequences
 
 - X-3a, X-3b and X-3c are done but for what the table leaves open; none of the
