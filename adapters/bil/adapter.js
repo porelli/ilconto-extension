@@ -17,7 +17,9 @@
 // keeps in sessionStorage (oidc-client's `oidc.user:<authority>:<client>`)
 // and renews every few minutes through BIL's token endpoint (the declared
 // refresh): it is read again before each request, and a request refused
-// once is tried again with the token read anew. A token already expired
+// once is tried again with the token read anew. Its requests go without the
+// page's cookies (`credentials: "omit"`): the API answers CORS only without
+// them, and takes the bearer token alone. A token already expired
 // when the run starts ends it at once: the page renews it only once loaded
 // again. The token is never kept, logged or output.
 
@@ -73,8 +75,8 @@ async function api(ctx, path, body) {
   for (let attempt = 0; ; attempt++) {
     const headers = { accept: "application/json", authorization: await bearer(ctx) };
     const response = await ctx.fetch(API + path, body === undefined
-      ? { headers }
-      : { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(body) });
+      ? { headers, credentials: "omit" }
+      : { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(body), credentials: "omit" });
     const refused = response.status === 401 || response.status === 403;
     // Once more with the token the page may have renewed meanwhile.
     if (refused && attempt === 0) continue;
@@ -259,6 +261,7 @@ async function saveStatements(ctx, picked) {
       const file = await ctx.download(`${API}${DMS}/resources/documents/${encodeURIComponent(p.gduid)}/versions/current/contents/content/stream`, {
         name: `bil-${p.type.toLowerCase()}-${p.date}.pdf`,
         headers: { accept: "application/pdf", authorization },
+        credentials: "omit",
       });
       saved.push({ account_id: p.account_id, institution_name: BANK, source: SOURCE, file: file.id, ...(p.start ? { period_start: p.start } : {}), period_end: p.date });
     } catch (error) {

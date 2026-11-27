@@ -123,9 +123,11 @@ export async function runAdapter(dir, options = {}) {
   const pageUrl = new URL(page.url);
 
   // The network layer: blocks as the guard does, else the site answers.
-  const send = (method, target, body, headers = {}) => {
+  // `credentials` is the runtime's, listed when it leaves the page's cookies out.
+  const send = (method, target, body, headers = {}, credentials = 'include') => {
     const url = new URL(target, pageUrl);
-    const log = (status, blocked) => report.requests.push({ method, url: url.href, status, ...(blocked ? { blocked } : {}) });
+    const sent = credentials === 'include' ? {} : { credentials };
+    const log = (status, blocked) => report.requests.push({ method, url: url.href, status, ...(blocked ? { blocked } : {}), ...sent });
     if (url.protocol !== 'https:' || !runtime.hostAllowed(manifest.hosts, url.hostname)) {
       log(0, 'host');
       throw new TypeError(`network: ${url.hostname} is blocked`);
@@ -193,14 +195,14 @@ export async function runAdapter(dir, options = {}) {
 
   const host = {
     network: {
-      fetch: async (request) => send(request.method, request.url, request.body === undefined ? undefined : decoder.decode(request.body), request.headers),
+      fetch: async (request) => send(request.method, request.url, request.body === undefined ? undefined : decoder.decode(request.body), request.headers, request.credentials),
       captured: async (name, hosts) => {
         const sent = (page.sent_headers || []).filter((h) => h.name === name && hosts.includes(h.host));
         return sent.length === 0 ? null : sent[sent.length - 1].value;
       },
       // A download is a GET of the site's pages, as X-3a's harness answers it.
       download: async (request) => {
-        const response = await send('GET', request.url, undefined, request.headers);
+        const response = await send('GET', request.url, undefined, request.headers, request.credentials);
         if (response.status !== 200) throw new Error(`download answered ${response.status}`);
         return { name: new URL(request.url).pathname.split('/').pop() || 'download', mediaType: response.headers['content-type'], bytes: response.body };
       },

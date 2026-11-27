@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.eurorisparmio",
   "name": "Eurorisparmio – Fondo Pensione (Previnet)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "AGPL-3.0-or-later",
   "maintainer": {
     "name": "Il Conto contributors"
@@ -20,6 +20,63 @@
     {
       "host": "funds.previnet.it",
       "purpose": "Your pension position, its contributions and its fees"
+    }
+  ],
+  "known_page_writes": [
+    {
+      "method": "POST",
+      "url": "https://funds.previnet.it/w-horizon-service-eurorisp-iscritto/rs/common/showPrivacyPopup",
+      "note": "the portal's pop-up and consent checks; not needed, blocked"
+    },
+    {
+      "method": "POST",
+      "url": "https://funds.previnet.it/w-horizon-service-eurorisp-iscritto/rs/common/showListaPrivacy",
+      "note": "the portal's pop-up and consent checks; not needed, blocked"
+    },
+    {
+      "method": "POST",
+      "url": "https://funds.previnet.it/w-horizon-service-eurorisp-iscritto/rs/common/showCustomPopup1",
+      "note": "the portal's pop-up and consent checks; not needed, blocked"
+    },
+    {
+      "method": "POST",
+      "url": "https://funds.previnet.it/w-horizon-service-eurorisp-iscritto/rs/common/showPopupSezione/{section}",
+      "note": "the portal's pop-up and consent checks; not needed, blocked"
+    },
+    {
+      "method": "POST",
+      "url": "https://funds.previnet.it/w-horizon-service-eurorisp-iscritto/rs/iscritto/showPopupAutenticazione2fa",
+      "note": "the portal's pop-up and consent checks; not needed, blocked"
+    },
+    {
+      "method": "POST",
+      "url": "https://funds.previnet.it/w-horizon-service-eurorisp-iscritto/rs/iscritto/showPopupAccessoIscritto",
+      "note": "the portal's pop-up and consent checks; not needed, blocked"
+    },
+    {
+      "method": "POST",
+      "url": "https://funds.previnet.it/w-horizon-service-eurorisp-iscritto/rs/iscritto/showPopupAccessoIscrittoLifeCycle",
+      "note": "the portal's pop-up and consent checks; not needed, blocked"
+    },
+    {
+      "method": "POST",
+      "url": "https://funds.previnet.it/w-horizon-service-eurorisp-iscritto/rs/iscritto/showPopupFromParamIscrizione",
+      "note": "the portal's pop-up and consent checks; not needed, blocked"
+    },
+    {
+      "method": "POST",
+      "url": "https://funds.previnet.it/w-horizon-service-eurorisp-iscritto/rs/iscritto/showPopupObbligoRecapitiIscritto",
+      "note": "the portal's pop-up and consent checks; not needed, blocked"
+    },
+    {
+      "method": "POST",
+      "url": "https://funds.previnet.it/w-horizon-service-eurorisp-iscritto/rs/iscritto/getDatiCrsFatca",
+      "note": "the portal's pop-up and consent checks; not needed, blocked"
+    },
+    {
+      "method": "POST",
+      "url": "https://funds.previnet.it/w-horizon-service-eurorisp-iscritto/rs/iscritto/getPianoPrevidenzialeIscrizione",
+      "note": "the portal's pop-up and consent checks; not needed, blocked"
     }
   ],
   "outputs": [

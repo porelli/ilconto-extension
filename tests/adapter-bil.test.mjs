@@ -213,6 +213,9 @@ test('a full run saves the statements older than the API and card statements, no
   assert.equal(seen.searches[0].headers.authorization, 'Bearer bil.SYNTHETIC-access-3f9a7c1e');
   assert.deepEqual(seen.downloads.map((d) => d.gduid).sort(), ['g-c1', 'g-c2', 'g-e1', 'g-e2', 'g-u1', 'g-x4']);
   for (const d of seen.downloads) assert.equal(d.headers.authorization, 'Bearer bil.SYNTHETIC-access-3f9a7c1e');
+  // Without the page's cookies: BIL's API answers CORS only without them (ADR-1002, amendment of 2026-11-27).
+  const api = report.requests.filter((r) => r.url.startsWith('https://api.bilnet.lu.bil.com/'));
+  assert.ok(api.length > 0 && api.every((r) => r.credentials === 'omit'));
   const eur = '0f3c2a10-0000-4000-8000-00000000e001';
   const extra = report.outputs.accounts.filter((a) => a.account_id.startsWith(`${eur}-`));
   assert.deepEqual(extra.map((a) => [a.account_id.slice(eur.length + 1), a.name, a.kind, a.currency]), [
@@ -260,4 +263,16 @@ test('documents without a list, a card without its digits, an account with no tr
   const none = await runAdapter(DIR, empty.options);
   assert.equal(none.outputs.statements, undefined);
   assert.equal(none.result.outcome, 'complete');
+});
+
+test("BILnet's own writes it doesn't need are listed as known page writes: blocked, and failing no run", async () => {
+  const { createRequire } = await import('node:module');
+  const runtime = createRequire(import.meta.url)('./helpers/ilconto-runtime.cjs');
+  const manifest = runtime.readManifest(JSON.parse((await import('node:fs')).readFileSync(path.join(DIR, 'adapter.json'), 'utf8')));
+  const note = (method, url) => runtime.knownPageWrite(manifest, method, url)?.note;
+  assert.equal(note('POST', 'https://bilnet.lu.bil.com/rb_3a9f?t=1'), "BILnet's own monitoring beacon, not needed, blocked");
+  assert.equal(note('POST', 'https://api.bilnet.lu.bil.com/ms/payment-ms/payments/search'), "BILnet's page searching payments, not needed by the adapter, blocked");
+  // Its own documents search is a declared write, never one of them.
+  assert.equal(note('POST', 'https://api.bilnet.lu.bil.com/ms/dms-services/dms-api/v1/customers/documents/bilnet/search'), undefined);
+  assert.equal(note('POST', 'https://bilnet.lu.bil.com/other'), undefined);
 });

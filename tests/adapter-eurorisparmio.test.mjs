@@ -116,3 +116,16 @@ test("a contribution's cash is the operation's gross; what it didn't invest is o
   const all = [...report.outputs.transactions, ...report.outputs.investments];
   assert.equal(all.reduce((s, t) => s + Math.round(Number(t.amount) * 100), 0), 0, 'the cash nets to zero');
 });
+
+test("the portal's own pop-up and consent checks are known page writes: blocked, and failing no run", async () => {
+  const { createRequire } = await import('node:module');
+  const runtime = createRequire(import.meta.url)('./helpers/ilconto-runtime.cjs');
+  const manifest = runtime.readManifest(JSON.parse(fs.readFileSync(path.join(DIR, 'adapter.json'), 'utf8')));
+  const known = (p) => runtime.knownPageWrite(manifest, 'POST', `https://funds.previnet.it/w-horizon-service-eurorisp-iscritto${p}`)?.note;
+  for (const p of ['/rs/common/showPrivacyPopup', '/rs/common/showPopupSezione/HOME', '/rs/iscritto/getDatiCrsFatca', '/rs/iscritto/getPianoPrevidenzialeIscrizione']) {
+    assert.equal(known(p), "the portal's pop-up and consent checks; not needed, blocked", p);
+  }
+  // Its sign-in, before a run, isn't one: a write then still stops a run.
+  assert.equal(known('/rs/iscritto/login'), undefined);
+  assert.equal(manifest.known_page_writes.length, 11);
+});

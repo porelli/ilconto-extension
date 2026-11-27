@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.bil",
   "name": "BIL (Banque Internationale à Luxembourg)",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "license": "AGPL-3.0-or-later",
   "maintainer": {
     "name": "Il Conto contributors"
@@ -28,6 +28,18 @@
     {
       "host": "external-sso-prd.bil.com",
       "purpose": "BIL's sign-in, which renews the page's session during the run"
+    }
+  ],
+  "known_page_writes": [
+    {
+      "method": "POST",
+      "url": "https://bilnet.lu.bil.com/rb_{id}",
+      "note": "BILnet's own monitoring beacon, not needed, blocked"
+    },
+    {
+      "method": "POST",
+      "url": "https://api.bilnet.lu.bil.com/ms/{service}/payments/search",
+      "note": "BILnet's page searching payments, not needed by the adapter, blocked"
     }
   ],
   "outputs": [
