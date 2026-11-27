@@ -136,7 +136,7 @@
    * The exporter over `env`: { runner, server (runner/ilconto.js), formats,
    * activity (runner/activity.js: a run's network report), runtime, recipes,
    * bundled(), community, local (get/set), now() (ms), openTab(url),
-   * sha256(text) (hex) }.
+   * sha256(text) (hex), uuid() (an export's id) }.
    */
   function createExporter(env) {
     const { formats } = env;
@@ -266,8 +266,8 @@
     /**
      * What a run read, to the person's Il Conto: rows and balances, grants,
      * receipts, each with the adapter's provenance, and the run's network
-     * report (ADR-1037) with the batches and the grants, or after a receipts
-     * file when nothing else carried it.
+     * report (ADR-1037) once: with the batches (one export, so one source
+     * run), else the grants, else after a receipts file.
      */
     async function send(report, manifest, source, at, runSource) {
       const about = report.adapter;
@@ -278,18 +278,37 @@
         review: formats.review(about.kind),
       };
       const network = report.network && env.activity ? env.activity.report(report.network) : null;
-      const reported = (body) => (network === null ? body : { ...body, network_report: network });
       const sent = { records: null, balances: 0, refused: [], review_run_ids: [], run_ids: [], source_run_ids: [], grants: null, receipts: null, network: network === null ? 'none' : null };
+      /**
+       * `body` sent by `post` with the run's report while nothing kept or
+       * refused it yet (it goes once, with the run's first data); a report
+       * Il Conto refuses (its `network_report`) doesn't fail what it came
+       * with: that is sent again without it, and the report is "not kept".
+       */
+      async function reported(post, body) {
+        if (sent.network !== null) return post(body);
+        try {
+          const answer = await post({ ...body, network_report: network });
+          sent.network = 'kept';
+          return answer;
+        } catch (error) {
+          if (error.field !== 'network_report') throw error;
+          sent.network = `not kept: ${error.message}`;
+          return post(body);
+        }
+      }
       /** Il Conto's codes for what it refused (`bad_date`, `currency_mismatch`, ...), each once. */
       const refused = (results) => {
         for (const r of results) {
           if ((r.status === 'invalid' || r.status === 'forbidden') && !sent.refused.includes(r.code || r.status)) sent.refused.push(r.code || r.status);
         }
       };
+      // One export of the run: its batches are one source run (ADR-0996),
+      // which the first one's report is kept with.
+      const exportId = env.uuid();
       for (const batch of formats.reviewBatches(report, provenance, runSource)) {
-        const answer = await env.server.reviewBatch(reported(batch));
-        if (answer.source_run_id) sent.source_run_ids.push(answer.source_run_id);
-        if (network !== null) sent.network = 'kept';
+        const answer = await reported(env.server.reviewBatch, { ...batch, export: exportId });
+        if (answer.source_run_id && !sent.source_run_ids.includes(answer.source_run_id)) sent.source_run_ids.push(answer.source_run_id);
         sent.records ||= {};
         add(sent.records, answer.summary, RECORD_KEYS);
         // Balances of mapped accounts ride the run; the others are kept at once.
@@ -307,10 +326,10 @@
       const withRun = sent.review_run_ids[0] || sent.run_ids[0] || null;
       const from = withRun === null ? {} : { with_run: withRun };
       if (grants.length > 0) {
-        const imported = await env.server.grants(reported({ rows: grants, provenance, run_source: runSource, ...from }));
+        // The report only when the records' run didn't keep it: else it would be the grants' run's too.
+        const imported = await reported(env.server.grants, { rows: grants, provenance, run_source: runSource, ...from });
         sent.grants = {};
         add(sent.grants, imported, GRANT_KEYS);
-        if (network !== null) sent.network = 'kept';
       }
       const query = {
         run_source: runSource,
@@ -325,8 +344,9 @@
         sent.receipts ||= {};
         add(sent.receipts, imported, RECEIPT_KEYS);
         // A receipts file has no room for the report: sent after, with the
-        // file's own run, unless the records' run kept it already.
-        if (network !== null && sent.network !== 'kept' && imported.run_id) {
+        // file's own run, unless the records' or grants' run kept it (or
+        // Il Conto refused it) already.
+        if (sent.network === null && imported.run_id) {
           try {
             await env.server.network(imported.run_id, network);
             sent.network = 'kept';

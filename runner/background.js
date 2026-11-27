@@ -464,6 +464,8 @@
       // The person's open tabs, for a source's run to copy one on its site.
       tabs: () => api.tabs.query({}),
       sha256: (text) => env.sha256(new TextEncoder().encode(text)),
+      // Each source's export, so its batches are one run of it (ADR-0996).
+      uuid: () => root.crypto.randomUUID(),
     });
     // Who registered a domain, asked only when the person clicks (runner/rdap.js, decision 17).
     env.rdap = root.IlContoRdap.createLookup({

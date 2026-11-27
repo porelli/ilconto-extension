@@ -173,14 +173,19 @@ for (const name of BROWSERS) {
       assert.deepEqual(grants.rows, broker.grants);
       assert.deepEqual([grants.provenance.adapter_id, grants.run_source], ['example.example-broker', 'plugin_example_example-broker']);
       assert.deepEqual(ilconto.to('/api/v1/import/receipts')[0].query, { run_source: 'plugin_example_example-store', adapter_id: 'example.example-store', adapter_name: 'Example Store', adapter_version: '1.0.0', adapter_review: 'reviewed' });
-      // Each run's network report (ADR-1037): with its batch, its grants, after its receipts file.
-      const reports = [batches[0].network_report, batches[1].network_report, grants.network_report];
+      // Each run's network report (ADR-1037), once: with its batch (the
+      // broker's grants then go without it), after its receipts file.
+      assert.equal(grants.network_report, undefined);
+      // Each source's export its own, so its batches are one source run (ADR-0996).
+      assert.match(batches[0].export, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+      assert.notEqual(batches[0].export, batches[1].export);
+      const reports = [batches[0].network_report, batches[1].network_report];
       const [put] = ilconto.to(/^\/api\/v1\/source-runs\//);
       assert.equal(put.method, 'PUT');
       assert.match(put.path, /^\/api\/v1\/source-runs\/00000000-0000-4000-8000-\d{12}\/network$/);
       reports.push(put.json);
       for (const [i, report] of reports.entries()) {
-        const ex = examples[[0, 1, 1, 2][i]];
+        const ex = examples[i];
         const hosts = ex.manifest.hosts.map((h) => (typeof h === 'string' ? h : h.host));
         assert.deepEqual(report.allowed, hosts, ex.manifest.id);
         assert.ok(report.requests.length > 0, `${ex.manifest.id}: its own requests`);
@@ -344,7 +349,7 @@ for (const name of BROWSERS) {
       const history = await ilconto.api('GET', '/api/v1/source-runs');
       assert.equal(history.status, 200, JSON.stringify(history.body));
       const withReports = history.body.filter((r) => r.network_report !== null);
-      assert.deepEqual([...new Set(withReports.map((r) => r.source.key))].sort(), ['example.example-bank', 'example.example-broker', 'example.example-store'], JSON.stringify(history.body.map((r) => [r.source, r.network_report])));
+      assert.deepEqual(withReports.map((r) => r.source.key).sort(), ['example.example-bank', 'example.example-broker', 'example.example-store'], JSON.stringify(history.body.map((r) => [r.source, r.network_report])));
       for (const run of withReports) {
         const kept = await ilconto.api('GET', `/api/v1/source-runs/${run.id}/network`);
         assert.equal(kept.status, 200, JSON.stringify(kept.body));

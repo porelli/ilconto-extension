@@ -15,8 +15,9 @@
 // - what a run read goes to the import API: records and balances as review
 //   batches with the adapter's provenance (ADR-0991), grants to the grants
 //   import, receipts as `ilconto.receipts` files, each with the adapter's
-//   provenance and the run's network report (ADR-1037): the batches and the
-//   grants as a field, a receipts file's after it, with its source run.
+//   provenance and the run's network report (ADR-1037), once: a field of a
+//   batch or the grants, a receipts file's after it, with its source run (a
+//   refusal names the field at fault, so a refused report is told apart).
 // The tokens are kept in the extension's local storage; "Disconnect"
 // revokes the refresh token and forgets both. While an adapter runs, the
 // guard blocks every request of the extension's outside a tab, these too: a
@@ -40,12 +41,13 @@
   const EARLY_MS = 60_000;
   const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
-  /** An error of the connection's, with a stable code. */
+  /** An error of the connection's, with a stable code, and the input field Il Conto named, if any. */
   class ServerError extends Error {
-    constructor(code, message) {
+    constructor(code, message, field = null) {
       super(message);
       this.name = 'ServerError';
       this.code = code;
+      this.field = field;
     }
   }
 
@@ -178,7 +180,7 @@
       if (response.status === 403 && body && body.code === 'unreviewed_source') {
         throw new ServerError('unreviewed_source', 'your Il Conto refuses data from adapters nobody reviewed (Admin › Imports)');
       }
-      throw new ServerError((body && body.code) || 'failed', said(response.status, body));
+      throw new ServerError((body && body.code) || 'failed', said(response.status, body), (body && typeof body.field === 'string') ? body.field : null);
     }
 
     const postJson = (path, value) => call(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) });

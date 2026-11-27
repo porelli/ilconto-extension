@@ -246,10 +246,13 @@ test("the import API's refusals, plainly", async () => {
     'POST /api/v1/import/review-batches': () => [403, { error: 'forbidden', code: 'unreviewed_source', message: 'refused' }],
     'POST /api/v1/import/grants': () => [400, { error: 'invalid', code: 'too_many', message: 'more than 5,000 rows' }],
     'POST /api/v1/import/receipts': () => [500, undefined],
+    'PUT /api/v1/source-runs/run-1/network': () => [400, { error: 'invalid', field: 'network_report', message: "a run's network report" }],
   });
   await assert.rejects(w.conn.reviewBatch({}), (e) => e.code === 'unreviewed_source' && /refuses data from adapters nobody reviewed/.test(e.message));
-  await assert.rejects(w.conn.grants([]), (e) => e.code === 'too_many' && e.message === 'Il Conto answered 400: more than 5,000 rows');
+  await assert.rejects(w.conn.grants([]), (e) => e.code === 'too_many' && e.message === 'Il Conto answered 400: more than 5,000 rows' && e.field === null);
   await assert.rejects(w.conn.receipts('{}'), (e) => e.code === 'failed' && e.message === 'Il Conto answered 500');
+  // The field at fault, as Il Conto names it: a refused network report is told apart.
+  await assert.rejects(w.conn.network('run-1', {}), (e) => e.field === 'network_report' && e.message === "Il Conto answered 400: a run's network report");
   // The person took the extension's permission for the instance back.
   w.env.permitted = async () => false;
   await assert.rejects(w.conn.grants([]), (e) => e.code === 'permission_missing');
