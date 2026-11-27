@@ -66,15 +66,15 @@ test('an operation of another kind is left out and fails the account', async () 
   assert.match(one.result.accounts[0].reason, /^an operation of a kind/);
 });
 
-test("units that don't match the position, or a contribution that doesn't add up, fail the account", async () => {
+test("units that don't match the position, or a contribution investing more than was paid in, fail the account", async () => {
   const pos = page('posizione.json');
   pos[0].quote = 1;
   const units = await runAdapter(DIR, { answer: on(POS, () => json(pos)) });
   assert.deepEqual(units.result.accounts[0].reason, "the units held in a sub-fund don't match the units bought and sold");
   const list = ops();
-  list[3].listaMovimenti[0].impTfr = 999;
+  list[3].listaMovimenti[0].impNettoTfr = 999;
   const sums = await runAdapter(DIR, { answer: withOps(list) });
-  assert.match(sums.result.accounts[0].reason, /a contribution's amounts don't add up \(operation 1004\)/);
+  assert.match(sums.result.accounts[0].reason, /a contribution invested more than was paid in \(operation 1004\)/);
 });
 
 test('names, payers, dates and ids when the portal leaves things out', async () => {
@@ -104,4 +104,15 @@ test('a position entry without a code, a price or a value', async () => {
   const report = await runAdapter(DIR, { answer: (m, url) => (url.pathname === POS ? json(pos) : url.pathname === OPS ? json([]) : undefined) });
   assert.deepEqual(report.outputs.balances[0].positions, [{ security: { name: 'Garantito', asset_kind: 'mutual_fund' }, quantity: '0.0000', price: null, value: '0.00' }]);
   assert.equal(report.outputs.investments, undefined);
+});
+
+test("a contribution's cash is the operation's gross; what it didn't invest is one fee", async () => {
+  const list = ops();
+  // The operation's gross is more than its movements' net: fees and dues.
+  list[4].impTfr = 125.5;
+  const report = await runAdapter(DIR, { answer: withOps(list) });
+  const rows = report.outputs.transactions.filter((t) => t.canonical_id.startsWith('previnet_1005_'));
+  assert.deepEqual(rows.map((t) => [t.activity_type, t.amount]), [['cash_contribution', '125.50'], ['cash_fee', '-5.50']]);
+  const all = [...report.outputs.transactions, ...report.outputs.investments];
+  assert.equal(all.reduce((s, t) => s + Math.round(Number(t.amount) * 100), 0), 0, 'the cash nets to zero');
 });

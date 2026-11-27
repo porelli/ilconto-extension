@@ -35,14 +35,37 @@ test('without a session in the page, one that is not JSON, or one without a toke
   }
 });
 
-test('a refused session ends the run signed out, at the accounts or later', async () => {
+const RENEW = 'open or reload BILnet so it renews your sign-in, then run it again';
+
+test('a session refused twice ends the run signed out, at the accounts or later; once is tried again', async () => {
   for (const status of [401, 403]) {
     const report = await runAdapter(DIR, { answer: on(ACCOUNTS, () => json({}, status)) });
     assert.equal(report.result.outcome, 'signed_out');
-    assert.equal(report.result.reason, 'BILnet refused the session');
+    assert.equal(report.result.reason, `BILnet refused the session: ${RENEW}`);
+    assert.equal(report.requests.filter((r) => new URL(r.url).pathname === ACCOUNTS).length, 2);
   }
   const later = await runAdapter(DIR, { answer: on(USD, () => json({}, 401)) });
   assert.equal(later.result.outcome, 'signed_out');
+  let first = true;
+  const once = await runAdapter(DIR, { answer: on(ACCOUNTS, () => { if (first) { first = false; return json({}, 401); } return undefined; }) });
+  assert.equal(once.result.outcome, 'complete');
+  assert.equal(once.outputs.accounts.length, 2);
+});
+
+test('a token already expired ends the run at once, asking to reload the page', async () => {
+  const expired = { [KEY]: JSON.stringify({ access_token: 'bil.SYNTHETIC-access-old', expires_at: 1763500000 }) };
+  const report = await runAdapter(DIR, { setup: { session_storage: expired } });
+  assert.equal(report.result.outcome, 'signed_out');
+  assert.equal(report.result.reason, `your BILnet sign-in has expired: ${RENEW}`);
+  assert.deepEqual(report.requests, []);
+  const forever = await runAdapter(DIR, { setup: { session_storage: { [KEY]: JSON.stringify({ access_token: 'bil.SYNTHETIC-access-x' }) } } });
+  assert.equal(forever.result.outcome, 'complete');
+});
+
+test('a sign-in page instead of JSON ends the run signed out', async () => {
+  const report = await runAdapter(DIR, { answer: on(EUR, () => text('<!doctype html><title>BILnet</title>', 200, 'text/html')) });
+  assert.equal(report.result.outcome, 'signed_out');
+  assert.equal(report.result.reason, `BILnet answered with its sign-in page: ${RENEW}`);
 });
 
 test("one account's failed history fails that account only", async () => {

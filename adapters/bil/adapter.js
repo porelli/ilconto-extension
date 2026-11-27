@@ -4,8 +4,11 @@
 // (api.bilnet.lu.bil.com/ms/...), 50 transactions a page, newest first.
 // The API takes the access token of the page's OpenID session, which BILnet
 // keeps in sessionStorage (oidc-client's `oidc.user:<authority>:<client>`)
-// and renews every few minutes: it is read again before each request, never
-// kept, logged or output.
+// and renews every few minutes through BIL's token endpoint (the declared
+// refresh): it is read again before each request, and a request refused
+// once is tried again with the token read anew. A token already expired
+// when the run starts ends it at once: the page renews it only once loaded
+// again. The token is never kept, logged or output.
 
 const SOURCE = "bil";
 const BANK = "BIL";
@@ -30,11 +33,15 @@ function cents(value) {
 
 const money = (c) => (c / 100).toFixed(2);
 
-/** The page's current access token, or null when it holds no session. */
-async function token(ctx) {
+const RENEW = "open or reload BILnet so it renews your sign-in, then run it again";
+
+/** The page's OpenID session: its access token and when it expires (ms, or null). */
+async function session(ctx) {
   try {
     const user = JSON.parse((await ctx.storage.get(SESSION_KEY)) ?? "null");
-    return typeof user?.access_token === "string" && user.access_token ? user.access_token : null;
+    if (typeof user?.access_token !== "string" || !user.access_token) return null;
+    const expires = typeof user.expires_at === "number" ? user.expires_at * 1000 : null;
+    return { token: user.access_token, expires };
   } catch {
     return null;
   }
@@ -42,14 +49,21 @@ async function token(ctx) {
 
 /** GET `path` of BILnet's API with the page's token; answers its JSON. */
 async function api(ctx, path) {
-  const bearer = await token(ctx);
-  if (bearer === null) throw new SignedOut("the BILnet page holds no session");
-  const response = await ctx.fetch(API + path, {
-    headers: { accept: "application/json", authorization: `Bearer ${bearer}` },
-  });
-  if (response.status === 401 || response.status === 403) throw new SignedOut("BILnet refused the session");
-  if (!response.ok) throw new Error(`${path.split("?")[0]} answered ${response.status}`);
-  return JSON.parse(response.text());
+  for (let attempt = 0; ; attempt++) {
+    const current = await session(ctx);
+    if (current === null) throw new SignedOut("the BILnet page holds no session");
+    const response = await ctx.fetch(API + path, {
+      headers: { accept: "application/json", authorization: `Bearer ${current.token}` },
+    });
+    const refused = response.status === 401 || response.status === 403;
+    // Once more with the token the page may have renewed meanwhile.
+    if (refused && attempt === 0) continue;
+    if (refused) throw new SignedOut(`BILnet refused the session: ${RENEW}`);
+    if (!response.ok) throw new Error(`${path.split("?")[0]} answered ${response.status}`);
+    const text = response.text();
+    if (/^\s*</.test(text)) throw new SignedOut(`BILnet answered with its sign-in page: ${RENEW}`);
+    return JSON.parse(text);
+  }
 }
 
 /** The last four characters of an IBAN, to tell accounts apart in a name. */
@@ -127,8 +141,15 @@ async function history(ctx, acc, from) {
 }
 
 defineAdapter(async (ctx) => {
-  if ((await token(ctx)) === null) {
+  const start = await session(ctx);
+  if (start === null) {
     ctx.status("signed_out", { reason: "the BILnet page holds no session" });
+    return;
+  }
+  // A token past its life (the page keeps the last one until it renews it)
+  // would be refused, and read again unchanged.
+  if (start.expires !== null && start.expires <= Date.now()) {
+    ctx.status("signed_out", { reason: `your BILnet sign-in has expired: ${RENEW}` });
     return;
   }
   const today = day(new Date());

@@ -98,7 +98,7 @@
         "institution_name": "Eurorisparmio – Fondo Pensione",
         "source": "previnet",
         "registered_type": "Fondo pensione",
-        "canonical_id": "previnet_1003_9003_fee",
+        "canonical_id": "previnet_1003_fee",
         "activity_type": "cash_fee",
         "amount": "-2.10",
         "description": "The fund's fees (Comparto Sintetico Bilanciato)"
@@ -111,7 +111,7 @@
         "institution_name": "Eurorisparmio – Fondo Pensione",
         "source": "previnet",
         "registered_type": "Fondo pensione",
-        "canonical_id": "previnet_1004_9004_cash",
+        "canonical_id": "previnet_1004_cash",
         "activity_type": "cash_contribution",
         "amount": "155.00",
         "description": "Contribution (TFR) to Comparto Sintetico Bilanciato"
@@ -124,10 +124,10 @@
         "institution_name": "Eurorisparmio – Fondo Pensione",
         "source": "previnet",
         "registered_type": "Fondo pensione",
-        "canonical_id": "previnet_1004_9004_fee",
+        "canonical_id": "previnet_1004_fee",
         "activity_type": "cash_fee",
         "amount": "-5.00",
-        "description": "Entry fee on a contribution to Comparto Sintetico Bilanciato"
+        "description": "Fees and dues taken from a contribution to Comparto Sintetico Bilanciato"
       },
       {
         "date": "2026-09-30",
@@ -137,7 +137,7 @@
         "institution_name": "Eurorisparmio – Fondo Pensione",
         "source": "previnet",
         "registered_type": "Fondo pensione",
-        "canonical_id": "previnet_1005_9005_cash",
+        "canonical_id": "previnet_1005_cash",
         "activity_type": "cash_contribution",
         "amount": "120.00",
         "description": "Contribution (TFR) to Comparto Sintetico Bilanciato"

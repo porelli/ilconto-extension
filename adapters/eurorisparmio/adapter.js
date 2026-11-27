@@ -9,9 +9,11 @@
 // (`eurorisp` here): an adapter for another fund is a copy with its code.
 //
 // An operation becomes, per sub-fund it moved:
-// - a contribution (CT): the units bought, the contribution coming in as
-//   cash (`cash_contribution`, gross) and the fund's entry fee
-//   (`cash_fee`), so the cash nets to zero, as Canada Life's plans;
+// - a contribution (CT): the units bought with each movement's net amount;
+//   the contribution coming in as cash (`cash_contribution`, the
+//   operation's gross: what the member's statement counts as paid in); and
+//   what it didn't invest, the fund's fees and dues, as `cash_fee`, so the
+//   cash nets to zero, as Canada Life's plans;
 // - a fee deduction (PS): the units sold to pay it and the fee (`cash_fee`).
 // Any other kind of operation is left out and fails the account, so a
 // history that doesn't add up is never shown as complete.
@@ -74,7 +76,7 @@ function units(m) {
   return Math.abs(["Azienda", "Tfr", "Aderente", "Indef"].reduce((s, k) => s + (Number(m[`numQuote${k}`]) || 0), 0));
 }
 
-/** Import records of one operation: per movement, its units and the cash with them. */
+/** Import records of one operation: per movement its units, per operation the cash with them. */
 function records(o, account, names, problems) {
   const out = { investments: [], transactions: [] };
   const date = day(o.dataValuta) ?? day(o.dataOperazioneEff);
@@ -87,24 +89,35 @@ function records(o, account, names, problems) {
     source: SOURCE,
     registered_type: REGISTERED,
   };
-  for (const m of o.listaMovimenti ?? []) {
-    const id = `previnet_${o.idOperazione}_${m.idMovimento}`;
+  const base = `previnet_${o.idOperazione}`;
+  const movements = o.listaMovimenti ?? [];
+  const what = [...new Set(movements.map((m) => names.get(m.codProdotto) ?? m.denProdotto ?? m.codProdotto))].join(", ");
+  let moved = 0;
+  for (const m of movements) {
     const security = { name: names.get(m.codProdotto) ?? m.denProdotto ?? m.codProdotto, asset_kind: "mutual_fund" };
     const quantity = fixed(units(m), 4);
     const price = typeof m.impValoreQuota === "number" ? String(m.impValoreQuota) : null;
-    const fee = sum(m, "impSpese", [...AMOUNT_KEYS, "Indef"]);
     if (o.tipoOperazione === "CT") {
       const net = sum(m, "impNetto", [...AMOUNT_KEYS, "Indef"]);
-      const gross = sum(m, "imp", [...AMOUNT_KEYS, "Indef"]);
-      if (Math.abs(gross - net - fee) > 1) problems.push(`a contribution's amounts don't add up (operation ${o.idOperazione})`);
-      out.investments.push({ ...common, canonical_id: id, activity_type: "buy", amount: money(-net), description: `Contribution (${payers(o) || "unassigned"}): ${security.name}`, investment: { kind: "buy", security, quantity, price } });
-      out.transactions.push({ ...common, canonical_id: `${id}_cash`, activity_type: "cash_contribution", amount: money(gross), description: `Contribution (${payers(o) || "unassigned"}) to ${security.name}` });
-      if (fee !== 0) out.transactions.push({ ...common, canonical_id: `${id}_fee`, activity_type: "cash_fee", amount: money(-fee), description: `Entry fee on a contribution to ${security.name}` });
+      moved += net;
+      out.investments.push({ ...common, canonical_id: `${base}_${m.idMovimento}`, activity_type: "buy", amount: money(-net), description: `Contribution (${payers(o) || "unassigned"}): ${security.name}`, investment: { kind: "buy", security, quantity, price } });
     } else {
       // PS: the fee is paid by selling units.
-      out.investments.push({ ...common, canonical_id: id, activity_type: "sell", amount: money(fee), description: `Units sold to pay the fund's fees: ${security.name}`, investment: { kind: "sell", security, quantity, price } });
-      out.transactions.push({ ...common, canonical_id: `${id}_fee`, activity_type: "cash_fee", amount: money(-fee), description: `The fund's fees (${security.name})` });
+      const fee = sum(m, "impSpese", [...AMOUNT_KEYS, "Indef"]);
+      moved += fee;
+      out.investments.push({ ...common, canonical_id: `${base}_${m.idMovimento}`, activity_type: "sell", amount: money(fee), description: `Units sold to pay the fund's fees: ${security.name}`, investment: { kind: "sell", security, quantity, price } });
     }
+  }
+  if (o.tipoOperazione === "CT") {
+    // The operation's gross is what the member's statement counts as paid
+    // in; what it didn't invest went to the fund's fees and dues.
+    const gross = sum(o, "imp", [...AMOUNT_KEYS, "Indefinito"]);
+    const kept = gross - moved;
+    if (kept < 0) problems.push(`a contribution invested more than was paid in (operation ${o.idOperazione})`);
+    out.transactions.push({ ...common, canonical_id: `${base}_cash`, activity_type: "cash_contribution", amount: money(gross), description: `Contribution (${payers(o) || "unassigned"}) to ${what}` });
+    if (kept > 0) out.transactions.push({ ...common, canonical_id: `${base}_fee`, activity_type: "cash_fee", amount: money(-kept), description: `Fees and dues taken from a contribution to ${what}` });
+  } else {
+    out.transactions.push({ ...common, canonical_id: `${base}_fee`, activity_type: "cash_fee", amount: money(-moved), description: `The fund's fees (${what})` });
   }
   return out;
 }
