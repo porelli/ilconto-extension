@@ -10,8 +10,11 @@
 //
 // An operation becomes, per sub-fund it moved:
 // - a contribution (CT): the units bought with each movement's net amount;
-//   the contribution coming in as cash (`cash_contribution`, the
-//   operation's gross: what the member's statement counts as paid in); and
+//   the contribution coming in as cash (`cash_contribution`, one per payer:
+//   TFR, the member's, the employer's, named in the words Italy's country
+//   pack reads, so only the member's and the employer's count against the
+//   deduction cap; together the operation's gross, what the member's
+//   statement counts as paid in); and
 //   what it didn't invest, the fund's fees and dues, as `cash_fee`, so the
 //   cash nets to zero, as Canada Life's plans;
 // - a fee deduction (PS): the units sold to pay it and the fee (`cash_fee`).
@@ -27,6 +30,13 @@ const CURRENCY = "EUR";
 // when the account is mapped (ADR-0863).
 const REGISTERED = "Fondo pensione";
 const DONE = "COMPLETATA_VALUE";
+// Who paid a contribution, and the words Italy's pack reads for each.
+const PAYERS = [
+  ["Tfr", { id: "tfr", name: "TFR", words: "TFR" }],
+  ["Aderente", { id: "member", name: "member", words: "Contributo aderente" }],
+  ["Azienda", { id: "employer", name: "employer", words: "Contributo datore di lavoro" }],
+  ["Indefinito", { id: "unassigned", name: "unassigned", words: "Contributo non attribuito" }],
+];
 const SOURCES = [
   ["Tfr", "TFR"],
   ["Azienda", "employer"],
@@ -114,7 +124,13 @@ function records(o, account, names, problems) {
     const gross = sum(o, "imp", [...AMOUNT_KEYS, "Indefinito"]);
     const kept = gross - moved;
     if (kept < 0) problems.push(`a contribution invested more than was paid in (operation ${o.idOperazione})`);
-    out.transactions.push({ ...common, canonical_id: `${base}_cash`, activity_type: "cash_contribution", amount: money(gross), description: `Contribution (${payers(o) || "unassigned"}) to ${what}` });
+    // One record per payer, named as Italy's pack names them (ADR-1044), so
+    // the member's and the employer's count against the deduction cap and
+    // TFR never does.
+    for (const [key, payer] of PAYERS) {
+      const amount = cents(o[`imp${key}`]);
+      if (amount !== 0) out.transactions.push({ ...common, canonical_id: `${base}_cash_${payer.id}`, activity_type: "cash_contribution", amount: money(amount), description: `${payer.words} (${payer.name}) to ${what}` });
+    }
     if (kept > 0) out.transactions.push({ ...common, canonical_id: `${base}_fee`, activity_type: "cash_fee", amount: money(-kept), description: `Fees and dues taken from a contribution to ${what}` });
   } else {
     out.transactions.push({ ...common, canonical_id: `${base}_fee`, activity_type: "cash_fee", amount: money(-moved), description: `The fund's fees (${what})` });

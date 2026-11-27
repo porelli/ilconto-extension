@@ -111,10 +111,10 @@
         "institution_name": "Eurorisparmio – Fondo Pensione",
         "source": "previnet",
         "registered_type": "Fondo pensione",
-        "canonical_id": "previnet_1004_cash",
+        "canonical_id": "previnet_1004_cash_tfr",
         "activity_type": "cash_contribution",
         "amount": "155.00",
-        "description": "Contribution (TFR) to Comparto Sintetico Bilanciato"
+        "description": "TFR (TFR) to Comparto Sintetico Bilanciato"
       },
       {
         "date": "2026-06-30",
@@ -137,10 +137,10 @@
         "institution_name": "Eurorisparmio – Fondo Pensione",
         "source": "previnet",
         "registered_type": "Fondo pensione",
-        "canonical_id": "previnet_1005_cash",
+        "canonical_id": "previnet_1005_cash_tfr",
         "activity_type": "cash_contribution",
         "amount": "120.00",
-        "description": "Contribution (TFR) to Comparto Sintetico Bilanciato"
+        "description": "TFR (TFR) to Comparto Sintetico Bilanciato"
       }
     ],
     "balances": [

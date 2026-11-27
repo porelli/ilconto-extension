@@ -129,3 +129,21 @@ test("the portal's own pop-up and consent checks are known page writes: blocked,
   assert.equal(known('/rs/iscritto/login'), undefined);
   assert.equal(manifest.known_page_writes.length, 11);
 });
+
+test("a contribution's cash is one record per payer, in the words Italy's pack reads; TFR never carries them", async () => {
+  const list = ops();
+  // Member and employer instead of TFR, the same gross.
+  Object.assign(list[4], { impTfr: 0, impAderente: 80, impAzienda: 40 });
+  const report = await runAdapter(DIR, { answer: withOps(list) });
+  const rows = report.outputs.transactions.filter((t) => t.canonical_id.startsWith('previnet_1005_cash'));
+  assert.deepEqual(rows.map((t) => [t.canonical_id.slice(-8), t.amount, t.description.split(' (')[0]]), [
+    ['h_member', '80.00', 'Contributo aderente'],
+    ['employer', '40.00', 'Contributo datore di lavoro'],
+  ]);
+  const tfr = (await runAdapter(DIR)).outputs.transactions.filter((t) => t.activity_type === 'cash_contribution');
+  assert.ok(tfr.every((t) => t.description.startsWith('TFR (TFR)') && !/contributo/i.test(t.description)));
+  const odd = ops();
+  Object.assign(odd[4], { impTfr: 0, impIndefinito: 120 });
+  const unassigned = (await runAdapter(DIR, { answer: withOps(odd) })).outputs.transactions.filter((t) => t.canonical_id.startsWith('previnet_1005_cash'));
+  assert.deepEqual(unassigned.map((t) => [t.canonical_id.slice(-10), t.amount]), [['unassigned', '120.00']]);
+});
