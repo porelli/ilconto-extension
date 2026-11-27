@@ -174,7 +174,8 @@ const doc = (gduid, type, iban, issueDate, extra = {}) => ({
 const DOCS = [
   doc('g-e1', 'BIL504', EUR_IBAN, '2016-02-29T00:00:00Z'),
   doc('g-e2', 'BIL504', EUR_IBAN, '2016-03-31T00:00:00Z'),
-  doc('g-e3', 'BIL504', EUR_IBAN, '2026-10-31T00:00:00Z'), // after the API's first transaction: not saved
+  doc('g-e3', 'BIL504', EUR_IBAN, '2026-10-31T00:00:00Z'), // the first on or after the API's first transaction: saved, its earlier rows fill the gap
+  doc('g-e4', 'BIL504', EUR_IBAN, '2026-11-30T00:00:00Z'), // later: not saved
   doc('g-u1', 'BIL504', USD_IBAN, null, { ref: { title: 'BIL504_20170428@SYNTHETIC' } }), // its day from its title
   doc('g-c1', 'BIL877_HISTO', EUR_IBAN, '2016-05-20T00:00:00Z', { refNumber: 'MASTERCARD GOLD ...4321', currency: 'eur' }),
   doc('g-c2', 'BIL877', EUR_IBAN, '2016-06-20T00:00:00Z', { refNumber: 'MASTERCARD GOLD ...4321', currency: 'n/a' }),
@@ -211,7 +212,7 @@ test('a full run saves the statements older than the API and card statements, no
   assert.deepEqual(seen.searches.map((s) => [s.method, s.page]), [['POST', '0'], ['POST', '1']]);
   assert.deepEqual(seen.searches[0].body, { bilNetSearchCriteriaList: [], onlyUnread: false, includeArchived: true, content: '' });
   assert.equal(seen.searches[0].headers.authorization, 'Bearer bil.SYNTHETIC-access-3f9a7c1e');
-  assert.deepEqual(seen.downloads.map((d) => d.gduid).sort(), ['g-c1', 'g-c2', 'g-e1', 'g-e2', 'g-u1', 'g-x4']);
+  assert.deepEqual(seen.downloads.map((d) => d.gduid).sort(), ['g-c1', 'g-c2', 'g-e1', 'g-e2', 'g-e3', 'g-u1', 'g-x4']);
   for (const d of seen.downloads) assert.equal(d.headers.authorization, 'Bearer bil.SYNTHETIC-access-3f9a7c1e');
   // Without the page's cookies: BIL's API answers CORS only without them (ADR-1002, amendment of 2026-11-27).
   const api = report.requests.filter((r) => r.url.startsWith('https://api.bilnet.lu.bil.com/'));
@@ -228,6 +229,7 @@ test('a full run saves the statements older than the API and card statements, no
     ['EUR', null, '2016-01-15'],
     ['EUR', '2016-01-16', '2016-02-29'],
     ['EUR', '2016-03-01', '2016-03-31'],
+    ['EUR', '2016-04-01', '2026-10-31'],
     ['USD', null, '2017-04-28'],
   ]);
   assert.ok(report.outputs.statements.every((s) => typeof s.file === 'string' && s.source === 'bil' && s.institution_name === 'BIL'));

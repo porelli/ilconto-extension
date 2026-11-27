@@ -9,7 +9,11 @@
 // statements), for Il Conto's statement
 // reading (ADR-0640, ADR-0645). Documents are listed with BILnet's
 // documents search (a declared POST that reads) and saved with
-// `ctx.download`; none is marked as read. Its portfolio reports (BIL802)
+// `ctx.download`; none is marked as read. With `ctx.pdf` the run reads
+// them too (the `pdf` capability): the statements' rows become
+// transactions and their closing balances balances, each statement
+// checked (opening + rows = closing; a card's rows = its total) and left
+// out when it doesn't add up; the API's rows win where both cover a day. Its portfolio reports (BIL802)
 // are left out: they hold no securities, only the current accounts, so an
 // investment account of them would count the same cash twice.
 //
@@ -224,8 +228,6 @@ function pick(docs, listed, firsts) {
     if (!owner || !ref.gduid || date === null) continue;
     let acc;
     if (type === STATEMENT) {
-      const first = firsts.get(owner.resourceId);
-      if (first !== undefined && date >= first) continue;
       acc = owner.resourceId;
     } else if (CARD.has(type)) {
       const card = /(\d{4})\s*$/.exec(String(d.customerViewDetails?.refNumber ?? ""))?.[1] ?? "card";
@@ -235,6 +237,20 @@ function pick(docs, listed, firsts) {
       continue;
     }
     picked.push({ account_id: acc, type, date, gduid: ref.gduid });
+  }
+  // Of an account's statements of account, those before its first API
+  // transaction and the first one on or after it (its rows before that
+  // transaction fill the gap): the API's rows win where both cover a day.
+  const straddles = new Map();
+  for (const p of picked) {
+    const first = p.type === STATEMENT ? firsts.get(p.account_id) : undefined;
+    if (first !== undefined && p.date >= first && (!straddles.has(p.account_id) || p.date < straddles.get(p.account_id))) straddles.set(p.account_id, p.date);
+  }
+  for (let i = picked.length - 1; i >= 0; i--) {
+    const p = picked[i];
+    const first = p.type === STATEMENT ? firsts.get(p.account_id) : undefined;
+    if (first !== undefined && p.date > straddles.get(p.account_id)) picked.splice(i, 1);
+    else if (first !== undefined) p.before = first;
   }
   // Oldest first; each statement covers the days since the one before it.
   // An account's statements of one kind (a card's, before and after BILnet
@@ -253,6 +269,7 @@ function pick(docs, listed, firsts) {
 async function saveStatements(ctx, picked) {
   const failed = new Map();
   const saved = [];
+  const read = [];
   for (const [done, p] of picked.entries()) {
     if (failed.has(p.account_id)) continue;
     ctx.progress({ message: `Statement ${done + 1} of ${picked.length}`, done, total: picked.length });
@@ -264,11 +281,170 @@ async function saveStatements(ctx, picked) {
         credentials: "omit",
       });
       saved.push({ account_id: p.account_id, institution_name: BANK, source: SOURCE, file: file.id, ...(p.start ? { period_start: p.start } : {}), period_end: p.date });
+      read.push({ ...p, file: file.id });
     } catch (error) {
       failed.set(p.account_id, `a statement couldn't be saved (${error.message}); the older ones before it were`);
     }
   }
-  return { saved, failed };
+  return { saved, failed, read };
+}
+
+// ---------- Reading the statements (ctx.pdf.read's "lines") ----------
+// Pure functions of a statement's lines, checked against the statement
+// itself; the run turns them into records.
+const AMOUNT = String.raw`(\d{1,3}(?:\.\d{3})*,\d{2})`;
+const OPENING = new RegExp(String.raw`^Ancien solde au (\d{2})\.(\d{2})\.(\d{4})\s+${AMOUNT}\s*([+-])$`);
+const CLOSING = new RegExp(String.raw`^Nouveau solde au (\d{2})\.(\d{2})\.(\d{4})\s+${AMOUNT}\s*([+-])$`);
+const ROW = new RegExp(String.raw`^(\d{2})\.(\d{2})\s+(.*?)\s+\d{2}\.\d{2}\.\d{2}\s+${AMOUNT}\s*([+-])$`);
+const TABLE = /^Date Communication Valeur Montant$/;
+const HEADER = /^INFORMATIONS DE COMPTE$/;
+const CARD_ROW = new RegExp(String.raw`^(\d{2})/(\d{2})/(\d{4})\s+\d{2}/\d{2}/\d{4}\s+(.*?)\s+([+-])\s*${AMOUNT}$`);
+const CARD_FOREIGN = new RegExp(String.raw`^(\d{2})/(\d{2})/(\d{4})\s+\d{2}/\d{2}/\d{4}\s+(.*?)\s+${AMOUNT}\s+([A-Z]{3})$`);
+const CARD_RATE = /^\((\d+,\d+)\)$/;
+const CARD_AMOUNT = new RegExp(String.raw`^([+-])\s*${AMOUNT}$`);
+const CARD_TOTAL = new RegExp(String.raw`^Total des mouvements\s+([+-])\s*${AMOUNT}$`);
+const CARD_DEBIT = new RegExp(String.raw`^Le montant de ${AMOUNT} [A-Z]{3} sera débité en date du (\d{2})/(\d{2})/(\d{4})`);
+
+/** Cents of a BIL amount ("1.234,56") with its sign. */
+const signed = (amount, sign) => (sign === "-" ? -1 : 1) * Math.round(Number(amount.replace(/\./g, "").replace(",", ".")) * 100);
+
+/** A row's detail lines worth keeping: the counterparty and message, not references. */
+const kept = (details) => details.filter((d) => d && !/^Référence\b/.test(d) && !/^notre référence\b/i.test(d)).slice(0, 2);
+
+/**
+ * A statement of account: its opening and closing balances and its rows,
+ * or null for a document without both balances (an "arrêté de compte",
+ * whose charges the statements book).
+ */
+function accountStatement(lines) {
+  let opening = null;
+  let closing = null;
+  const rows = [];
+  let table = false;
+  let row = null;
+  for (const raw of lines) {
+    const line = String(raw).trim();
+    let m;
+    if ((m = OPENING.exec(line))) {
+      opening = { date: `${m[3]}-${m[2]}-${m[1]}`, cents: signed(m[4], m[5]) };
+      table = true;
+    } else if ((m = CLOSING.exec(line))) {
+      closing = { date: `${m[3]}-${m[2]}-${m[1]}`, cents: signed(m[4], m[5]) };
+      table = false;
+      row = null;
+    } else if (TABLE.test(line)) {
+      table = true;
+      row = null;
+    } else if (HEADER.test(line)) {
+      table = false;
+      row = null;
+    } else if (table && (m = ROW.exec(line))) {
+      row = { day: m[1], month: m[2], label: m[3], cents: signed(m[4], m[5]), details: [] };
+      rows.push(row);
+    } else if (table && row) {
+      row.details.push(line);
+    }
+  }
+  if (opening === null || closing === null) return null;
+  // A row's year: the closing's, or the year before for a December row of a
+  // January statement.
+  const year = Number(closing.date.slice(0, 4));
+  const month = Number(closing.date.slice(5, 7));
+  for (const r of rows) r.date = `${Number(r.month) > month ? year - 1 : year}-${r.month}-${r.day}`;
+  const sum = rows.reduce((s, r) => s + r.cents, 0);
+  return { opening, closing, rows, adds_up: opening.cents + sum === closing.cents };
+}
+
+/** A card statement: its rows, its total and the day it's debited, or null without a total. */
+function cardStatement(lines) {
+  const rows = [];
+  let total = null;
+  let debited = null;
+  let row = null;
+  for (const raw of lines) {
+    const line = String(raw).trim();
+    let m;
+    if ((m = CARD_ROW.exec(line))) {
+      row = { date: `${m[3]}-${m[2]}-${m[1]}`, label: m[4], cents: signed(m[6], m[5]), details: [] };
+      rows.push(row);
+    } else if ((m = CARD_FOREIGN.exec(line))) {
+      // Another currency: the rate on the next line, the amount in EUR after it.
+      row = { date: `${m[3]}-${m[2]}-${m[1]}`, label: m[4], foreign: `${m[5]} ${m[6]}`, cents: null, details: [] };
+      rows.push(row);
+    } else if (row && row.cents === null && (m = CARD_RATE.exec(line))) {
+      row.rate = m[1];
+    } else if (row && row.cents === null && (m = CARD_AMOUNT.exec(line))) {
+      row.cents = signed(m[2], m[1]);
+    } else if ((m = CARD_TOTAL.exec(line))) {
+      total = signed(m[2], m[1]);
+      row = null;
+    } else if ((m = CARD_DEBIT.exec(line))) {
+      debited = `${m[4]}-${m[3]}-${m[2]}`;
+    }
+  }
+  if (total === null) return null;
+  const complete = rows.every((r) => r.cents !== null);
+  const sum = rows.reduce((s, r) => s + (r.cents ?? 0), 0);
+  return { rows, total, debited, adds_up: complete && sum === total };
+}
+
+/**
+ * The records of one saved statement `p` read as `lines`: transactions
+ * (an account's before `p.before`, the API's first day, when it has one)
+ * and its closing balance; or why it can't be used.
+ */
+function statementRecords(p, lines, account) {
+  const common = { account_id: p.account_id, institution_name: BANK, source: SOURCE, currency: account.currency, status: "posted", sub_type: null };
+  if (p.type === STATEMENT) {
+    const st = accountStatement(lines);
+    if (st === null) return { skipped: true };
+    if (!st.adds_up) return { problem: `the statement of ${st.closing.date} doesn't add up, so it was left out` };
+    const transactions = st.rows
+      .map((r, i) => ({ ...common, canonical_id: `bil_pdf_${p.gduid}_${i + 1}`, date: r.date, activity_type: r.label, amount: money(r.cents), description: [r.label, ...kept(r.details)].join(" · ") }))
+      .filter((t) => !p.before || t.date < p.before);
+    const balances = p.before && st.closing.date >= p.before ? [] : [{ institution_name: BANK, account_id: p.account_id, source: SOURCE, date: st.closing.date, amount: money(st.closing.cents), currency: account.currency }];
+    return { transactions, balances, opening: st.opening.cents, closing: st.closing.cents };
+  }
+  const st = cardStatement(lines);
+  if (st === null) return { skipped: true };
+  if (!st.adds_up) return { problem: `the card statement of ${p.date} doesn't add up, so it was left out` };
+  const transactions = st.rows.map((r, i) => ({ ...common, canonical_id: `bil_pdf_${p.gduid}_${i + 1}`, date: r.date, activity_type: "card", amount: money(r.cents), description: r.foreign ? `${r.label} · ${r.foreign}${r.rate ? ` at ${r.rate}` : ""}` : r.label }));
+  // The statement's total is debited from the current account: the card's
+  // side of that transfer.
+  if (st.debited !== null && st.total !== 0) transactions.push({ ...common, canonical_id: `bil_pdf_${p.gduid}_payment`, date: st.debited, activity_type: "card_payment", amount: money(-st.total), description: "Paid from the current account" });
+  return { transactions, balances: [] };
+}
+
+/** Reads the saved statements with `read` (ctx.pdf.read); answers their records and the accounts' problems. */
+async function readStatements(read, saved, accounts) {
+  const byId = new Map(accounts.map((a) => [a.account_id, a]));
+  const transactions = [];
+  const balances = [];
+  const problems = new Map();
+  const closings = new Map();
+  const problem = (acc, why) => problems.set(acc, [...(problems.get(acc) ?? []), why]);
+  for (const p of saved) {
+    let lines;
+    try {
+      lines = (await read(p.file, { layout: "lines" })).pages.flatMap((page) => page.lines);
+    } catch (error) {
+      problem(p.account_id, `the statement of ${p.date} couldn't be read (${error.message})`);
+      continue;
+    }
+    const out = statementRecords(p, lines, byId.get(p.account_id));
+    if (out.skipped) continue;
+    if (out.problem) {
+      problem(p.account_id, out.problem);
+      continue;
+    }
+    if (out.opening !== undefined) {
+      if (closings.has(p.account_id) && closings.get(p.account_id) !== out.opening) problem(p.account_id, `a statement is missing before the one of ${p.date}`);
+      closings.set(p.account_id, out.closing);
+    }
+    transactions.push(...out.transactions);
+    balances.push(...out.balances);
+  }
+  return { transactions, balances, problems };
 }
 
 defineAdapter(async (ctx) => {
@@ -334,9 +510,18 @@ defineAdapter(async (ctx) => {
     if (!from) {
       const { picked, accounts: more } = pick(await documents(ctx), listed, firsts);
       if (more.length > 0) await ctx.output.accounts(more);
-      const { saved, failed } = await saveStatements(ctx, picked);
+      const { saved, failed, read } = await saveStatements(ctx, picked);
       if (saved.length > 0) await ctx.output.statements(saved);
       ctx.log(`${saved.length} statements saved`);
+      // Their transactions, read in the run (a runtime without ctx.pdf
+      // only saves them).
+      if (ctx.pdf) {
+        const got = await readStatements((file, options) => ctx.pdf.read(file, options), read, [...accounts, ...more]);
+        if (got.transactions.length > 0) await ctx.output.transactions(got.transactions);
+        if (got.balances.length > 0) await ctx.output.balances(got.balances);
+        ctx.log(`${got.transactions.length} transactions read from statements`);
+        for (const [account, reasons] of got.problems) if (!failed.has(account)) failed.set(account, reasons.join("; "));
+      }
       for (const [account, reason] of failed) ctx.accountFailed(account, reason);
     }
   } catch (error) {
