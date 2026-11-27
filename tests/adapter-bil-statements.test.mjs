@@ -222,3 +222,46 @@ test("a full run with ctx.pdf reads its statements into transactions and balance
   assert.deepEqual(out.failed.map(([a]) => a).sort(), ['acc-eur', 'acc-eur-card-4321']);
   assert.match(out.failed[0][1], /couldn't be read \(the PDF is a scan\)/);
 });
+
+test('the account box among the rows, as a reader sorting by height places it, neither ends the table nor joins a row', () => {
+  // Pages read top to bottom: the box beside the rows, its heading merged onto a row's line.
+  const sorted = [
+    'Date Communication Valeur Montant',
+    'Ancien solde au 31.12.2015 1.000,00 +',
+    '28.12 PAIEMENT CARTE DE DEBIT 27.12.15 10,00 - INFORMATIONS DE COMPTE',
+    'Votre contrat : 00000000 Date : 31.01.2016',
+    'SYNTHETIC SHOP, LUXEMBOURG (LUX), 27.12.2015 12:00',
+    'Titulaire : M SYNTHETIC HOLDER',
+    'INFORMATIONS DE COMPTE',
+    '05.01 DOMICILIATION 05.01.16 120,50 - a note beside the row',
+    'Page : 1 / 2',
+    'Extrait de compte N° 1',
+    '15.01 VIREMENT EN VOTRE FAVEUR 15.01.16 1.234,56 +',
+    'Nouveau solde au 31.01.2016 2.104,06 + INFORMATIONS DE COMPTE',
+  ];
+  const st = plain(accountStatement(sorted));
+  assert.equal(st.adds_up, true);
+  assert.deepEqual(st.rows.map((r) => [r.label, r.cents, r.details]), [
+    ['PAIEMENT CARTE DE DEBIT', -1000, ['SYNTHETIC SHOP, LUXEMBOURG (LUX), 27.12.2015 12:00']],
+    ['DOMICILIATION', -12050, ['a note beside the row']],
+    ['VIREMENT EN VOTRE FAVEUR', 123456, []],
+  ]);
+});
+
+test('card lines with text from beside them after their amounts still read', () => {
+  const sorted = [
+    '02/01/2016 03/01/2016 SYNTHETIC CAFE LUXEMBOURG - 4,50 RELEVÉ CARTE',
+    '05/01/2016 06/01/2016 SYNTHETIC STORE NEW YORK 12,00 USD Page : 1 / 1',
+    '(1,090909) beside',
+    '- 11,00 beside',
+    '10/01/2016 11/01/2016 SYNTHETIC REFUND + 1,50',
+    'Total des mouvements - 14,00 beside',
+  ];
+  const st = plain(cardStatement(sorted));
+  assert.equal(st.adds_up, true);
+  assert.deepEqual(st.rows.map((r) => [r.label, r.cents, r.foreign ?? null, r.rate ?? null]), [
+    ['SYNTHETIC CAFE LUXEMBOURG', -450, null, null],
+    ['SYNTHETIC STORE NEW YORK', -1100, '12,00 USD', '1,090909'],
+    ['SYNTHETIC REFUND', 150, null, null],
+  ]);
+});

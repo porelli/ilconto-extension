@@ -299,16 +299,40 @@ async function saveStatements(ctx, picked) {
 // Pure functions of a statement's lines, checked against the statement
 // itself; the run turns them into records.
 const AMOUNT = String.raw`(\d{1,3}(?:\.\d{3})*,\d{2})`;
-const OPENING = new RegExp(String.raw`^Ancien solde au (\d{2})\.(\d{2})\.(\d{4})\s+${AMOUNT}\s*([+-])$`);
-const CLOSING = new RegExp(String.raw`^Nouveau solde au (\d{2})\.(\d{2})\.(\d{4})\s+${AMOUNT}\s*([+-])$`);
-const ROW = new RegExp(String.raw`^(\d{2})\.(\d{2})\s+(.*?)\s+\d{2}\.\d{2}\.\d{2}\s+${AMOUNT}\s*([+-])$`);
+const OPENING = new RegExp(String.raw`^Ancien solde au (\d{2})\.(\d{2})\.(\d{4})\s+${AMOUNT}\s*([+-])(?:\s.*)?$`);
+const CLOSING = new RegExp(String.raw`^Nouveau solde au (\d{2})\.(\d{2})\.(\d{4})\s+${AMOUNT}\s*([+-])(?:\s.*)?$`);
+// Text on the same baseline right of the amount (a note in the margin) follows its sign
+// when the reader sorts a row's cells by position: it is the row's detail.
+const ROW = new RegExp(String.raw`^(\d{2})\.(\d{2})\s+(.*?)\s+\d{2}\.\d{2}\.\d{2}\s+${AMOUNT}\s*([+-])(?:\s+(.*))?$`);
 const TABLE = /^Date Communication Valeur Montant$/;
-const HEADER = /^INFORMATIONS DE COMPTE$/;
-const CARD_ROW = new RegExp(String.raw`^(\d{2})/(\d{2})/(\d{4})\s+\d{2}/\d{2}/\d{4}\s+(.*?)\s+([+-])\s*${AMOUNT}$`);
-const CARD_FOREIGN = new RegExp(String.raw`^(\d{2})/(\d{2})/(\d{4})\s+\d{2}/\d{2}/\d{4}\s+(.*?)\s+${AMOUNT}\s+([A-Z]{3})$`);
-const CARD_RATE = /^\((\d+,\d+)\)$/;
-const CARD_AMOUNT = new RegExp(String.raw`^([+-])\s*${AMOUNT}$`);
-const CARD_TOTAL = new RegExp(String.raw`^Total des mouvements\s+([+-])\s*${AMOUNT}$`);
+// The account box and the page's header and footer: the box is printed in
+// the margin beside the rows, so a reader that sorts a page's lines by
+// height can put its lines, or its heading, among the rows. They are never
+// a row's detail and never end the table.
+const FURNITURE = [
+  /^INFORMATIONS DE COMPTE$/,
+  /^Votre (contrat|compte|contact)\s*:/,
+  /^Titulaire\s*:/,
+  /^Type\s*:/,
+  /^Date\s*:\s*\d/,
+  /^Banque Internationale à Luxembourg$/,
+  /^société anonyme$/,
+  /^\d+, route d'Esch\b/,
+  /^R\.C\.S\. Luxembourg\b/,
+  /^Page\s*:\s*\d+\s*\/\s*\d+/,
+  /^Extrait de compte N°/,
+  /^A vérifier immédiatement\b/,
+  /^commerce s'entendent sauf bonne fin\.?$/,
+];
+const furniture = (line) => FURNITURE.some((re) => re.test(line));
+/** A line without the account box's heading, which the reader can append to a row on its height. */
+const unboxed = (line) => line.replace(/\s+INFORMATIONS DE COMPTE$/, "").trim();
+// As on statements of account, text from beside the rows can follow a row's amount.
+const CARD_ROW = new RegExp(String.raw`^(\d{2})/(\d{2})/(\d{4})\s+\d{2}/\d{2}/\d{4}\s+(.*?)\s+([+-])\s*${AMOUNT}(?:\s.*)?$`);
+const CARD_FOREIGN = new RegExp(String.raw`^(\d{2})/(\d{2})/(\d{4})\s+\d{2}/\d{2}/\d{4}\s+(.*?)\s+${AMOUNT}\s+([A-Z]{3})(?:\s+[^+\-\d].*)?$`);
+const CARD_RATE = /^\((\d+,\d+)\)(?:\s.*)?$/;
+const CARD_AMOUNT = new RegExp(String.raw`^([+-])\s*${AMOUNT}(?:\s.*)?$`);
+const CARD_TOTAL = new RegExp(String.raw`^Total des mouvements\s+([+-])\s*${AMOUNT}(?:\s.*)?$`);
 const CARD_DEBIT = new RegExp(String.raw`^Le montant de ${AMOUNT} [A-Z]{3} sera débité en date du (\d{2})/(\d{2})/(\d{4})`);
 
 /** Cents of a BIL amount ("1.234,56") with its sign. */
@@ -329,8 +353,9 @@ function accountStatement(lines) {
   let table = false;
   let row = null;
   for (const raw of lines) {
-    const line = String(raw).trim();
+    const line = unboxed(String(raw));
     let m;
+    if (furniture(line)) continue;
     if ((m = OPENING.exec(line))) {
       opening = { date: `${m[3]}-${m[2]}-${m[1]}`, cents: signed(m[4], m[5]) };
       table = true;
@@ -341,11 +366,8 @@ function accountStatement(lines) {
     } else if (TABLE.test(line)) {
       table = true;
       row = null;
-    } else if (HEADER.test(line)) {
-      table = false;
-      row = null;
     } else if (table && (m = ROW.exec(line))) {
-      row = { day: m[1], month: m[2], label: m[3], cents: signed(m[4], m[5]), details: [] };
+      row = { day: m[1], month: m[2], label: m[3], cents: signed(m[4], m[5]), details: m[6] ? [m[6].trim()] : [] };
       rows.push(row);
     } else if (table && row) {
       row.details.push(line);
