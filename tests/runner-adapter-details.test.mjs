@@ -94,11 +94,11 @@ const RECIPE = {
 
 test('a bundled adapter: who, its domains, its writes, what it may do and produce, its code', () => {
   const m = details.model(BUNDLED, activity);
-  assert.equal(m.title, 'BMO 1.1.0');
+  assert.equal(m.title, 'BMO 1.1.1');
   assert.deepEqual(m.who, [
     ['Name', 'BMO'],
     ['Id', 'ilconto.bmo'],
-    ['Version', '1.1.0'],
+    ['Version', '1.1.1'],
     ['Maintainer', 'Il Conto contributors'],
     ['Licence', 'AGPL-3.0-or-later'],
     ['Countries', 'CA'],
@@ -337,7 +337,7 @@ test('the page shows the adapter as installed: each section, the code read-only 
   const shown = await page.load();
   assert.deepEqual(api.sent, [{ action: 'adapter-details', id: 'ilconto.bmo' }]);
   assert.equal(doc.title, 'Il Conto extension: BMO');
-  assert.equal(text(byId('be-title')), 'BMO 1.1.0');
+  assert.equal(text(byId('be-title')), 'BMO 1.1.1');
   assert.equal(byId('be-state').hidden, true);
   assert.equal(byId('be-back').hidden, true);
   assert.equal(byId('be-details').hidden, false);
@@ -369,7 +369,7 @@ test('the page shows the adapter as installed: each section, the code read-only 
   assert.equal(text(byId('be-code-text')), BUNDLED.code.text, 'the code shown is the installed adapter.js');
   // Its last run, and its notice.
   assert.match(text(byId('be-activity-host')), /Domains during the last run.*Contacted \(1\).*Blocked \(1\)/);
-  assert.equal(byId('be-activity-summary').children.length, 1, "no link to the page it's on");
+  assert.equal(byId('be-activity-meta').children[0].tagName, 'SPAN', "no link to the page it's on");
   assert.equal(text(byId('be-notice-text')), NOTICE.notice.text);
   assert.equal(byId('be-notice-hosts').children.length, 2);
   assert.equal(byId('be-notice-hosts').hidden, false);

@@ -2,12 +2,13 @@
   "manifest_version": 1,
   "id": "ilconto.ubank",
   "name": "ubank",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [{ "name": "ubank", "domain": "ubank.com.au" }],
   "countries": ["AU"],
   "hosts": ["www.ubank.com.au"],
+  "sign_in_url": "https://www.ubank.com.au/welcome",
   "outputs": ["accounts", "transactions", "balances"],
   "capabilities": {
     "read_storage": { "keys": ["ib-session-store", "device-id", "tmp-hardware-id"] }
