@@ -2,6 +2,15 @@
 // BIL (Banque Internationale à Luxembourg): the accounts, balances and
 // transactions BILnet's own web app reads from its API
 // (api.bilnet.lu.bil.com/ms/...), 50 transactions a page, newest first.
+// A full run (no last import) also saves the statements that reach further
+// back than the API's transactions (2018 on): each account's statements of
+// account older than its first transaction, every card statement, and every
+// portfolio report, each as a `statements` output of its account (a card's
+// and a portfolio's accounts named from them), for Il Conto's statement
+// reading (ADR-0640, ADR-0645). Documents are listed with BILnet's
+// documents search (a declared POST that reads) and saved with
+// `ctx.download`; none is marked as read.
+//
 // The API takes the access token of the page's OpenID session, which BILnet
 // keeps in sessionStorage (oidc-client's `oidc.user:<authority>:<client>`)
 // and renews every few minutes through BIL's token endpoint (the declared
@@ -47,14 +56,23 @@ async function session(ctx) {
   }
 }
 
-/** GET `path` of BILnet's API with the page's token; answers its JSON. */
-async function api(ctx, path) {
+/** The `Authorization` header of the page's current token. */
+async function bearer(ctx) {
+  const current = await session(ctx);
+  if (current === null) throw new SignedOut("the BILnet page holds no session");
+  return `Bearer ${current.token}`;
+}
+
+/**
+ * `path` of BILnet's API with the page's token, a GET or, with `body`, the
+ * declared documents search (a POST that reads); answers its JSON.
+ */
+async function api(ctx, path, body) {
   for (let attempt = 0; ; attempt++) {
-    const current = await session(ctx);
-    if (current === null) throw new SignedOut("the BILnet page holds no session");
-    const response = await ctx.fetch(API + path, {
-      headers: { accept: "application/json", authorization: `Bearer ${current.token}` },
-    });
+    const headers = { accept: "application/json", authorization: await bearer(ctx) };
+    const response = await ctx.fetch(API + path, body === undefined
+      ? { headers }
+      : { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(body) });
     const refused = response.status === 401 || response.status === 403;
     // Once more with the token the page may have renewed meanwhile.
     if (refused && attempt === 0) continue;
@@ -140,6 +158,118 @@ async function history(ctx, acc, from) {
   return { rows, problems };
 }
 
+const DMS = "/dms-services/dms-api/v1";
+const SEARCH = `${DMS}/customers/documents/bilnet/search`;
+const DOC_PAGES = 100; // x 50 documents
+// BILnet's document types the statements come from.
+const STATEMENT = "BIL504";
+const CARD = new Set(["BIL877", "BIL877_HISTO"]);
+const PORTFOLIO = new Set(["BIL802", "BIL802_HISTO"]);
+
+/** Every document BILnet lists, archived ones included. */
+async function documents(ctx) {
+  const all = [];
+  for (let page = 0; page < DOC_PAGES; page++) {
+    ctx.progress({ message: `BILnet's documents, page ${page + 1}` });
+    const data = await api(ctx, `${SEARCH}?page=${page}&size=50&sort=gduid.searchDate,desc`, { bilNetSearchCriteriaList: [], onlyUnread: false, includeArchived: true, content: "" });
+    all.push(...(data.data?.documentInformation ?? []));
+    if (page + 1 >= Number(data.page?.totalPages ?? 0)) break;
+  }
+  return all;
+}
+
+/**
+ * A document's day: its issue date; else the one in its title
+ * (`BIL504_20160229@...`), which for documents BILnet moved into its
+ * archive is the day they were moved, not the statement's.
+ */
+function documentDay(d) {
+  const ref = d.archivingReference ?? {};
+  const issued = String(ref.issueDate ?? "");
+  if (/^\d{4}-\d{2}-\d{2}/.test(issued)) return issued.slice(0, 10);
+  const m = /_(\d{4})(\d{2})(\d{2})@/.exec(String(ref.title ?? ""));
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  const created = String(ref.creationDate ?? "");
+  return /^\d{4}-\d{2}-\d{2}/.test(created) ? created.slice(0, 10) : null;
+}
+
+/** An ISO 4217 code, or null. */
+const iso = (code) => (/^[A-Z]{3}$/.test(String(code ?? "").trim().toUpperCase()) ? String(code).trim().toUpperCase() : null);
+
+/** The day after `ymd`. */
+function dayAfter(ymd) {
+  const date = new Date(`${ymd}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + 1);
+  return day(date);
+}
+
+/**
+ * The statements to save, by the account they go to: each listed account's
+ * statements of account older than `firsts` (its first transaction the API
+ * holds; all of them for an account the API holds none of), and its card
+ * statements and portfolio reports, under accounts of their own.
+ */
+function pick(docs, listed, firsts) {
+  const byIban = new Map(listed.map((a) => [String(a.iban ?? "").replace(/\s+/g, ""), a]));
+  const extra = new Map();
+  const picked = [];
+  for (const d of docs) {
+    const ref = d.archivingReference ?? {};
+    const type = ref.documentType?.value;
+    const owner = byIban.get(String(ref.mainAssociationId ?? "").replace(/\s+/g, ""));
+    const date = documentDay(d);
+    if (!owner || !ref.gduid || date === null) continue;
+    let acc;
+    if (type === STATEMENT) {
+      const first = firsts.get(owner.resourceId);
+      if (first !== undefined && date >= first) continue;
+      acc = owner.resourceId;
+    } else if (CARD.has(type)) {
+      const card = /(\d{4})\s*$/.exec(String(d.customerViewDetails?.refNumber ?? ""))?.[1] ?? "card";
+      acc = `${owner.resourceId}-card-${card}`;
+      if (!extra.has(acc)) extra.set(acc, { account_id: acc, institution_name: BANK, source: SOURCE, name: `${String(d.customerViewDetails?.refNumber ?? "Card").replace(/\s*\.{3}\s*\d{4}\s*$/, "").trim() || "Card"} ${card}`, currency: iso(d.customerViewDetails?.currencyIso) ?? owner.currency, kind: "credit_card" });
+    } else if (PORTFOLIO.has(type)) {
+      acc = `${owner.resourceId}-portfolio`;
+      if (!extra.has(acc)) extra.set(acc, { account_id: acc, institution_name: BANK, source: SOURCE, name: `Portfolio ${lastFour(owner.iban)}`, currency: owner.currency, kind: "investment" });
+    } else {
+      continue;
+    }
+    picked.push({ account_id: acc, type, date, gduid: ref.gduid });
+  }
+  // Oldest first; each statement covers the days since the one before it.
+  // An account's statements of one kind (a card's, before and after BILnet
+  // moved them into its archive, are two types) follow each other.
+  const series = (p) => `${p.account_id}|${p.type.replace(/_HISTO$/, "")}`;
+  picked.sort((a, b) => (series(a) + a.date < series(b) + b.date ? -1 : 1));
+  let before = null;
+  for (const p of picked) {
+    p.start = before && series(before) === series(p) ? dayAfter(before.date) : null;
+    before = p;
+  }
+  return { picked, accounts: [...extra.values()] };
+}
+
+/** Saves the picked statements, per account; answers the accounts that failed and why. */
+async function saveStatements(ctx, picked) {
+  const failed = new Map();
+  const saved = [];
+  for (const [done, p] of picked.entries()) {
+    if (failed.has(p.account_id)) continue;
+    ctx.progress({ message: `Statement ${done + 1} of ${picked.length}`, done, total: picked.length });
+    const authorization = await bearer(ctx);
+    try {
+      const file = await ctx.download(`${API}${DMS}/resources/documents/${encodeURIComponent(p.gduid)}/versions/current/contents/content/stream`, {
+        name: `bil-${p.type.toLowerCase()}-${p.date}.pdf`,
+        headers: { accept: "application/pdf", authorization },
+      });
+      saved.push({ account_id: p.account_id, institution_name: BANK, source: SOURCE, file: file.id, ...(p.start ? { period_start: p.start } : {}), period_end: p.date });
+    } catch (error) {
+      failed.set(p.account_id, `a statement couldn't be saved (${error.message}); the older ones before it were`);
+    }
+  }
+  return { saved, failed };
+}
+
 defineAdapter(async (ctx) => {
   const start = await session(ctx);
   if (start === null) {
@@ -167,6 +297,7 @@ defineAdapter(async (ctx) => {
     });
     if (balances.length > 0) await ctx.output.balances(balances);
 
+    const firsts = new Map();
     for (const [done, acc] of accounts.entries()) {
       ctx.progress({ done, total: accounts.length });
       let read;
@@ -191,11 +322,22 @@ defineAdapter(async (ctx) => {
       }
       if (unpriced > 0) problems.push(`${unpriced === 1 ? "a transaction" : `${unpriced} transactions`} without an amount, left out`);
       if (records.length > 0) await ctx.output.transactions(records);
+      const dates = read.rows.map((r) => String(r.date ?? "").slice(0, 10)).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+      if (dates.length > 0) firsts.set(acc.account_id, dates[0]);
       ctx.log(`${acc.name}: ${records.length} transactions${from ? ` from ${from}` : ""}`);
       // History that doesn't add up fails the account (ADR-1003 decision 5).
       if (problems.length > 0) ctx.accountFailed(acc.account_id, problems.join("; "));
     }
     ctx.progress({ done: accounts.length, total: accounts.length });
+    // The documents reach further back than the API: on a full run only.
+    if (!from) {
+      const { picked, accounts: more } = pick(await documents(ctx), listed, firsts);
+      if (more.length > 0) await ctx.output.accounts(more);
+      const { saved, failed } = await saveStatements(ctx, picked);
+      if (saved.length > 0) await ctx.output.statements(saved);
+      ctx.log(`${saved.length} statements saved`);
+      for (const [account, reason] of failed) ctx.accountFailed(account, reason);
+    }
   } catch (error) {
     if (error instanceof SignedOut) ctx.status("signed_out", { reason: error.message });
     else throw error;

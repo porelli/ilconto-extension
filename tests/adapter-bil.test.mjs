@@ -161,3 +161,105 @@ test('an answer that is not JSON fails the run', async () => {
   const report = await runAdapter(DIR, { answer: on(ACCOUNTS, () => text('{nope')) });
   assert.equal(report.result.outcome, 'failed');
 });
+
+// A full run (no last import): the statements that reach further back than the API.
+const SEARCH = '/ms/dms-services/dms-api/v1/customers/documents/bilnet/search';
+const STREAM = /^\/ms\/dms-services\/dms-api\/v1\/resources\/documents\/([^/]+)\/versions\/current\/contents\/content\/stream$/;
+const EUR_IBAN = 'LU280019400644750000';
+const USD_IBAN = 'LU120019400644750001';
+const doc = (gduid, type, iban, issueDate, extra = {}) => ({
+  archivingReference: { gduid, mainAssociationId: iban, documentType: { value: type }, title: `${type}_20220930@SYNTHETIC`, issueDate, ...extra.ref },
+  customerViewDetails: { refNumber: 'refNumber' in extra ? extra.refNumber : '1', currencyIso: extra.currency ?? null },
+});
+const DOCS = [
+  doc('g-e1', 'BIL504', EUR_IBAN, '2016-02-29T00:00:00Z'),
+  doc('g-e2', 'BIL504', EUR_IBAN, '2016-03-31T00:00:00Z'),
+  doc('g-e3', 'BIL504', EUR_IBAN, '2026-10-31T00:00:00Z'), // after the API's first transaction: not saved
+  doc('g-u1', 'BIL504', USD_IBAN, null, { ref: { title: 'BIL504_20170428@SYNTHETIC' } }), // its day from its title
+  doc('g-c1', 'BIL877_HISTO', EUR_IBAN, '2016-05-20T00:00:00Z', { refNumber: 'MASTERCARD GOLD ...4321', currency: 'eur' }),
+  doc('g-c2', 'BIL877', EUR_IBAN, '2016-06-20T00:00:00Z', { refNumber: 'MASTERCARD GOLD ...4321', currency: 'n/a' }),
+  doc('g-p1', 'BIL802_HISTO', EUR_IBAN, '2018-04-03T00:00:00Z'),
+  doc('g-x1', 'BIL897', EUR_IBAN, '2019-01-01T00:00:00Z'), // a statement of fees: not saved
+  doc('g-x2', 'BIL504', 'LU000000000000000000', '2016-01-31T00:00:00Z'), // no listed account
+  doc(null, 'BIL504', EUR_IBAN, '2016-01-31T00:00:00Z'), // no id
+  doc('g-x3', 'BIL504', EUR_IBAN, null, { ref: { title: 'untitled', creationDate: 'soon' } }), // no day
+  doc('g-x4', 'BIL504', EUR_IBAN, null, { ref: { title: 'untitled', creationDate: '2016-01-15T00:00:00Z' } }), // its creation day
+];
+const history = { data: [row('SYN-F1', { date: '2026-10-02' })], page: { totalPages: 1 } };
+function full(overrides = {}) {
+  const seen = { searches: [], downloads: [] };
+  const answer = (method, url, body, headers) => {
+    if (overrides.answer) { const a = overrides.answer(method, url, body, headers); if (a !== undefined) return a; }
+    if (url.pathname === EUR || url.pathname === USD) return json(history);
+    if (url.pathname === SEARCH) {
+      seen.searches.push({ method, page: url.searchParams.get('page'), body: JSON.parse(body), headers });
+      const page = Number(url.searchParams.get('page'));
+      const docs = overrides.docs ?? DOCS;
+      return json({ data: { documentInformation: page === 0 ? docs.slice(0, 6) : docs.slice(6) }, page: { totalPages: 2 } });
+    }
+    const m = STREAM.exec(url.pathname);
+    if (m) { seen.downloads.push({ gduid: m[1], headers }); return text('%PDF-1.4 synthetic statement', 200, 'application/pdf'); }
+    return undefined;
+  };
+  return { seen, options: { since: undefined, answer } };
+}
+
+test('a full run saves the statements older than the API, card statements and portfolio reports', async () => {
+  const { seen, options } = full();
+  const report = await runAdapter(DIR, options);
+  assert.equal(report.result.outcome, 'complete');
+  assert.deepEqual(seen.searches.map((s) => [s.method, s.page]), [['POST', '0'], ['POST', '1']]);
+  assert.deepEqual(seen.searches[0].body, { bilNetSearchCriteriaList: [], onlyUnread: false, includeArchived: true, content: '' });
+  assert.equal(seen.searches[0].headers.authorization, 'Bearer bil.SYNTHETIC-access-3f9a7c1e');
+  assert.deepEqual(seen.downloads.map((d) => d.gduid).sort(), ['g-c1', 'g-c2', 'g-e1', 'g-e2', 'g-p1', 'g-u1', 'g-x4']);
+  for (const d of seen.downloads) assert.equal(d.headers.authorization, 'Bearer bil.SYNTHETIC-access-3f9a7c1e');
+  const eur = '0f3c2a10-0000-4000-8000-00000000e001';
+  const extra = report.outputs.accounts.filter((a) => a.account_id.startsWith(`${eur}-`));
+  assert.deepEqual(extra.map((a) => [a.account_id.slice(eur.length + 1), a.name, a.kind, a.currency]), [
+    ['card-4321', 'MASTERCARD GOLD 4321', 'credit_card', 'EUR'],
+    ['portfolio', 'Portfolio 0000', 'investment', 'EUR'],
+  ]);
+  const st = report.outputs.statements.map((s) => [s.account_id.replace(eur, 'EUR').replace('0f3c2a10-0000-4000-8000-00000000u002', 'USD'), s.period_start ?? null, s.period_end]);
+  assert.deepEqual(st.sort((a, b) => (`${a[0]}${a[2]}` < `${b[0]}${b[2]}` ? -1 : 1)), [
+    ['EUR-card-4321', null, '2016-05-20'],
+    ['EUR-card-4321', '2016-05-21', '2016-06-20'],
+    ['EUR-portfolio', null, '2018-04-03'],
+    ['EUR', null, '2016-01-15'],
+    ['EUR', '2016-01-16', '2016-02-29'],
+    ['EUR', '2016-03-01', '2016-03-31'],
+    ['USD', null, '2017-04-28'],
+  ]);
+  assert.ok(report.outputs.statements.every((s) => typeof s.file === 'string' && s.source === 'bil' && s.institution_name === 'BIL'));
+});
+
+test('a run from a last import reads no documents', async () => {
+  const report = await runAdapter(DIR);
+  assert.ok(!report.requests.some((r) => r.url.includes('/dms-services/')));
+  assert.equal(report.outputs.statements, undefined);
+});
+
+test("a statement that can't be saved fails its account, keeping the ones before it", async () => {
+  const { options } = full({ answer: (m, url) => (url.pathname.includes('/g-e2/') ? text('nope', 500) : undefined) });
+  const report = await runAdapter(DIR, options);
+  assert.equal(report.result.outcome, 'partial');
+  const eur = '0f3c2a10-0000-4000-8000-00000000e001';
+  assert.deepEqual(report.result.accounts.map((a) => a.account_id), [eur]);
+  assert.match(report.result.accounts[0].reason, /^a statement couldn't be saved/);
+  assert.deepEqual(report.outputs.statements.filter((s) => s.account_id === eur).map((s) => s.period_end), ['2016-01-15', '2016-02-29']);
+});
+
+test('documents without a list, a card without its digits, an account with no transactions', async () => {
+  const { options } = full({
+    docs: [doc('g-z1', 'BIL877', USD_IBAN, '2016-05-20T00:00:00Z', { refNumber: undefined }), doc('g-z2', 'BIL504', USD_IBAN, '2025-01-31T00:00:00Z')],
+    answer: (m, url) => (url.pathname === USD ? json({ data: [], page: { totalPages: 0 } }) : undefined),
+  });
+  const report = await runAdapter(DIR, options);
+  const usd = '0f3c2a10-0000-4000-8000-00000000u002';
+  assert.deepEqual(report.outputs.accounts.filter((a) => a.account_id.startsWith(`${usd}-`)).map((a) => [a.name, a.currency]), [['Card card', 'USD']]);
+  // No transaction from the API: every statement of the account is saved.
+  assert.deepEqual(report.outputs.statements.filter((s) => s.account_id === usd).map((s) => s.period_end), ['2025-01-31']);
+  const empty = full({ answer: (m, url) => (url.pathname === SEARCH ? json({}) : undefined) });
+  const none = await runAdapter(DIR, empty.options);
+  assert.equal(none.outputs.statements, undefined);
+  assert.equal(none.result.outcome, 'complete');
+});

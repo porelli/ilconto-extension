@@ -198,8 +198,11 @@ export async function runAdapter(dir, options = {}) {
         const sent = (page.sent_headers || []).filter((h) => h.name === name && hosts.includes(h.host));
         return sent.length === 0 ? null : sent[sent.length - 1].value;
       },
-      download: async () => {
-        throw new Error('no adapter of these downloads');
+      // A download is a GET of the site's pages, as X-3a's harness answers it.
+      download: async (request) => {
+        const response = await send('GET', request.url, undefined, request.headers);
+        if (response.status !== 200) throw new Error(`download answered ${response.status}`);
+        return { name: new URL(request.url).pathname.split('/').pop() || 'download', mediaType: response.headers['content-type'], bytes: response.body };
       },
     },
     page: {
