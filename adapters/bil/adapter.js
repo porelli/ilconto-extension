@@ -333,7 +333,9 @@ const CARD_FOREIGN = new RegExp(String.raw`^(\d{2})/(\d{2})/(\d{4})\s+\d{2}/\d{2
 const CARD_RATE = /^\((\d+,\d+)\)(?:\s.*)?$/;
 const CARD_AMOUNT = new RegExp(String.raw`^([+-])\s*${AMOUNT}(?:\s.*)?$`);
 const CARD_TOTAL = new RegExp(String.raw`^Total des mouvements\s+([+-])\s*${AMOUNT}(?:\s.*)?$`);
-const CARD_DEBIT = new RegExp(String.raw`^Le montant de ${AMOUNT} [A-Z]{3} sera débité en date du (\d{2})/(\d{2})/(\d{4})`);
+// The total is debited from the current account, or, a month of more refunds than
+// spending, credited to it.
+const CARD_DEBIT = new RegExp(String.raw`^Le montant de ${AMOUNT} [A-Z]{3} sera (?:débité|crédité) en date du (\d{2})/(\d{2})/(\d{4})`);
 
 /** Cents of a BIL amount ("1.234,56") with its sign. */
 const signed = (amount, sign) => (sign === "-" ? -1 : 1) * Math.round(Number(amount.replace(/\./g, "").replace(",", ".")) * 100);
@@ -441,7 +443,7 @@ function statementRecords(p, lines, account) {
   const transactions = st.rows.map((r, i) => ({ ...common, canonical_id: `bil_pdf_${p.gduid}_${i + 1}`, date: r.date, activity_type: "card", amount: money(r.cents), description: r.foreign ? `${r.label} · ${r.foreign}${r.rate ? ` at ${r.rate}` : ""}` : r.label }));
   // The statement's total is debited from the current account: the card's
   // side of that transfer.
-  if (st.debited !== null && st.total !== 0) transactions.push({ ...common, canonical_id: `bil_pdf_${p.gduid}_payment`, date: st.debited, activity_type: "card_payment", amount: money(-st.total), description: "Paid from the current account" });
+  if (st.debited !== null && st.total !== 0) transactions.push({ ...common, canonical_id: `bil_pdf_${p.gduid}_payment`, date: st.debited, activity_type: "card_payment", amount: money(-st.total), description: st.total < 0 ? "Paid from the current account" : "Refunded to the current account" });
   return { transactions, balances: [] };
 }
 

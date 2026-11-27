@@ -265,3 +265,14 @@ test('card lines with text from beside them after their amounts still read', () 
     ['SYNTHETIC REFUND', 150, null, null],
   ]);
 });
+
+test('a card statement with more refunds than spending is credited to the current account', () => {
+  const credit = [
+    '02/01/2016 03/01/2016 SYNTHETIC CAFE LUXEMBOURG - 4,50',
+    '10/01/2016 11/01/2016 SYNTHETIC REFUND + 10,00',
+    'Total des mouvements + 5,50',
+    'Le montant de 5,50 EUR sera crédité en date du 05/02/2016 sur le compte IBAN LU00 0000 0000 0000 0000.',
+  ];
+  const out = plain(statementRecords({ account_id: 'c', type: 'BIL877', date: '2016-01-20', gduid: 'c9' }, credit, CARD_ACC));
+  assert.deepEqual(out.transactions.at(-1), { account_id: 'c', institution_name: 'BIL', source: 'bil', currency: 'EUR', status: 'posted', sub_type: null, canonical_id: 'bil_pdf_c9_payment', date: '2016-02-05', activity_type: 'card_payment', amount: '-5.50', description: 'Refunded to the current account' });
+});
