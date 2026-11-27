@@ -60,7 +60,9 @@ for (const dir of dirs) {
 
   test(`${id}: no token it read is in what it reports`, async () => {
     const secrets = secretsOf(a);
-    assert.ok(secrets.length > 0 || !a.raw.capabilities, 'its fixtures hold the tokens it reads');
+    // Tokens come only from the page: captured headers, storage, page code (saving or reading a file reads none).
+    const { capture_header, read_storage, page_script } = a.raw.capabilities || {};
+    assert.ok(secrets.length > 0 || !(capture_header || read_storage || page_script), 'its fixtures hold the tokens it reads');
     const report = await runAdapter(dir);
     const told = JSON.stringify({ result: report.result, outputs: report.outputs, progress: report.progress, logs: report.logs });
     for (const secret of secrets) assert.ok(!told.includes(secret), `${secret} is reported`);

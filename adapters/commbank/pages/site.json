@@ -27,6 +27,16 @@
       "file": "statements-synthetic.js"
     },
     {
+      "method": "GET",
+      "url": "https://netbank.web.commbank.com.au/banking/accounts/statements?accountId=arr-0001-synth",
+      "file": "statements-none.rsc"
+    },
+    {
+      "method": "GET",
+      "url": "https://netbank.web.commbank.com.au/banking/accounts/statements?accountId=arr-0002-synth",
+      "file": "statements-none.rsc"
+    },
+    {
       "method": "POST",
       "url": "https://netbank.web.commbank.com.au/banking/accounts/statements",
       "match": {
