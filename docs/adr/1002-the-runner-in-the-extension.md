@@ -421,6 +421,29 @@ already selected the adapter" (decision 17).
    adapter's approval now says each host's own purpose, ADR-1009, as the catalogue's does).
    Changing them asks for no approval. The bundled adapters list none: a real bank's or store's
    extra domains are known only from the person's runs, never from a page captured here.
+19. **PDF statements read by code** (the user's decision of 2026-11-27: "bring back the PDF
+   support we already build for the other banks!! It was already code and not AI that reads
+   the PDFs"). An adapter declaring the capability `pdf` (Il Conto's runtime gives it
+   `ctx.pdf.read(file, { layout })`; without it there is no `ctx.pdf`) reads a file the run
+   saved (`ctx.download` or `ctx.saveFile`) as `{pages: [{page, lines}]}` ('lines') or
+   `{pages: [{page, rows: [{y, cells: [{x, end, text}]}]}]}` ('cells'). The runtime's `Host`
+   asks the background (`pdf`, the file's id and the layout, runner/host.js), which checks
+   again: the capability, a layout of the two, and a file of this run's (`run.files`, so never
+   another run's or the person's), then reads it with the extension's own pdf.js in the
+   background (Chrome's service worker runs pdf.js's worker in its thread, Firefox's
+   background page a worker), through `runner/pdf.js`, the content scripts' `parse-pdf` code
+   moved there, not copied. Coordinates are PDF points from the page's top left, `y` rounded
+   to a point and `x` and `end` to a tenth as `parse-pdf` rounds them, items on baselines
+   less than 3 points apart one row, rows top to bottom and items left to right, runs of
+   spaces one: the same answer in every engine (the browser tests compare both browsers with
+   Node). Limits: 200 pages, 32 MiB, 20 s. A PDF that doesn't read (broken, a password, too
+   large or long, too slow) or has no text (a scanned statement: there is no OCR) is answered
+   with the reader's code (`pdf_unreadable`, `pdf_too_large`, `pdf_too_many_pages`,
+   `pdf_timeout`, `pdf_no_text`), for the adapter to fail that account with: it never fails
+   the run; misuse (no capability, another layout, a file the run didn't save) is a refusal
+   and fails it. The approval and the Details page say it as "reads the PDF statements this
+   run saved; makes no request", and an update that adds it waits for approval. The content
+   scripts' `parse-pdf` answers what it always did.
 
 ## Alternatives considered
 

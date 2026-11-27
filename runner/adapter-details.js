@@ -193,6 +193,14 @@
         trust: false,
       });
     }
+    if (caps.pdf) {
+      out.push({
+        id: 'pdf',
+        name: 'Reads PDF statements',
+        text: "It reads the PDF statements this run saved; makes no request. Their text only, as lines or positioned cells: never a file it didn't save, and no images (no OCR).",
+        trust: false,
+      });
+    }
     if (out.length === 0) {
       out.push({ id: 'none', name: 'Nothing more', text: "It asks for no capability beyond reading the site's pages and their APIs.", trust: false });
     }

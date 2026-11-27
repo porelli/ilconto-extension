@@ -4,11 +4,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { createRequire } from 'node:module';
+
+import { makePdf, pdfjs } from './helpers/pdf.mjs';
 
 const ACTIVE = 7;
 
 // background.js with just enough chrome.* to exercise the panel relays.
-function background() {
+function background(globals = {}) {
   const listeners = { message: [], connect: [] };
   const sent = [];
   const connected = [];
@@ -33,7 +36,7 @@ function background() {
       },
     },
   };
-  const context = { chrome, console, URL, setTimeout, clearTimeout };
+  const context = { chrome, console, URL, setTimeout, clearTimeout, ...globals };
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(new URL('../background/background.js', import.meta.url), 'utf8'), context);
   const send = (message, sender = {}) => new Promise((resolve) => {
@@ -130,4 +133,15 @@ test('the background fetches nothing for a page: no proxy-fetch (removed, X-2)',
   for (const m of ['manifests/firefox.json', 'manifests/chrome.json']) {
     assert.ok(!JSON.parse(fs.readFileSync(new URL(`../${m}`, import.meta.url), 'utf8')).permissions.includes('cookies'), m);
   }
+});
+
+test("parse-pdf: the content scripts' PDFs read by runner/pdf.js, as text, or with cells; without pdf.js it says so", async () => {
+  const IlContoPdf = createRequire(import.meta.url)('../runner/pdf.js');
+  const bg = background({ pdfjsLib: pdfjs(), IlContoPdf, atob });
+  const base64Data = Buffer.from(makePdf([[{ x: 50, y: 50, text: 'Total 1.00' }, { x: 50, y: 70, text: 'Balance 2.00' }]])).toString('base64');
+  assert.deepEqual(JSON.parse(JSON.stringify(await bg.send({ action: 'parse-pdf', base64Data }))), { text: 'Total 1.00\nBalance 2.00' });
+  const cells = await bg.send({ action: 'parse-pdf', base64Data, layout: 'cells' });
+  assert.deepEqual(JSON.parse(JSON.stringify(cells.cells.map((r) => [r.page, r.y, r.cells[0].text]))), [[1, 742, 'Total 1.00'], [1, 722, 'Balance 2.00']]);
+  assert.match((await bg.send({ action: 'parse-pdf', base64Data: Buffer.from('not a PDF').toString('base64') })).error, /Invalid PDF/);
+  assert.equal((await background().send({ action: 'parse-pdf', base64Data })).error, 'pdf.js not loaded in background');
 });

@@ -251,6 +251,12 @@
       sleep,
       nonce: () => root.crypto.randomUUID(),
       sha256: async (bytes) => hex(await root.crypto.subtle.digest('SHA-256', bytes)),
+      // A PDF the run saved, read by pdf.js here (Chrome's service worker
+      // runs its worker in this thread; Firefox's background page a worker).
+      readPdf: (bytes, layout) => root.IlContoPdf.read(root.pdfjsLib, bytes, layout, {
+        setTimeout: (fn, ms) => root.setTimeout(fn, ms),
+        clearTimeout: (timer) => root.clearTimeout(timer),
+      }),
       // The catalogue (runner/catalogue.js): its repositories' files, and their signatures.
       fetch: (url, init) => root.fetch(url, init),
       minisign: root.IlContoMinisign,

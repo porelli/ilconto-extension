@@ -20,7 +20,7 @@
   'use strict';
 
   const TRUST = { page_script: 'runs code in the page', capture_header: 'reads headers the page sends' };
-  const CAPABILITY = { ...TRUST, read_storage: "reads the page's storage", download: 'downloads files' };
+  const CAPABILITY = { ...TRUST, read_storage: "reads the page's storage", download: 'downloads files', pdf: 'reads the PDF statements this run saved; makes no request' };
   const OUTPUTS = {
     accounts: 'accounts',
     transactions: 'transactions',
@@ -88,6 +88,7 @@
     if (review.capture !== null) lines.push(`It reads the headers ${list(review.capture.headers)} sent to ${list(review.capture.hosts)}.`);
     if (review.storage.length > 0) lines.push(`It reads the page's storage: ${list(review.storage)}.`);
     if (review.reads.includes('download')) lines.push('It downloads files from those domains.');
+    if (review.reads.includes('pdf')) lines.push(`It ${CAPABILITY.pdf}.`);
     if (review.source === 'adapter') lines.push('It runs as a user script, held to those domains.');
     return { lines, button: review.update !== null ? 'Approve and update' : 'Approve and add' };
   }

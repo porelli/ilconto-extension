@@ -266,6 +266,58 @@ test('a file is a download only when its bytes are a download of the run; any ot
   }
 });
 
+test("a PDF the run saved reads as text (ctx.pdf.read): the pdf capability, the run's own files, the reader's failure the adapter's", async () => {
+  // Il Conto's pinned runtime doesn't take the pdf capability yet: its manifests are given as they are here.
+  const passing = Object.create(runtime, { readManifest: { value: (m) => m } });
+  const PDF = { ...PLAIN, id: 'test.pdf', capabilities: { download: true, pdf: true } };
+  const read = [];
+  const readPdf = async (bytes, layout) => {
+    read.push([Buffer.from(bytes).toString(), layout]);
+    if (Buffer.from(bytes).toString() === 'scanned') throw Object.assign(new Error('the PDF has no text'), { name: 'PdfRefused', code: 'pdf_no_text' });
+    return { pages: [{ page: 1, lines: ['Total 1.00'] }] };
+  };
+  const world = fakes({
+    runtime: passing,
+    readPdf,
+    bundled: async () => ({
+      'test.pdf': { manifest: PDF, file: 'runner/adapters/test.pdf.js', page: null },
+      'test.download': { manifest: { ...PLAIN, id: 'test.download', capabilities: { download: true } }, file: 'runner/adapters/test.download.js', page: null },
+    }),
+  });
+  const { say, report, replies } = await started(world, { adapter: { kind: 'bundled', id: 'test.pdf' } });
+  // A download first (the fake's digest is every file's, so each file below is a download's).
+  await say({ id: 9, op: 'download', request: { method: 'GET', url: 'https://bank.example/s.pdf', headers: {}, body: null } });
+  await say({ id: 1, op: 'file', file: { id: 'file-1', name: 's.pdf', media_type: 'application/pdf', bytes: b64('%PDF'), from: 'download' } });
+  await say({ id: 2, op: 'file', file: { id: 'file-2', name: 'scan.pdf', media_type: 'application/pdf', bytes: b64('scanned'), from: 'download' } });
+  await say({ id: 3, op: 'pdf', file: 'file-1', layout: 'lines' });
+  await say({ id: 4, op: 'pdf', file: 'file-1', layout: 'cells' });
+  await say({ id: 5, op: 'pdf', file: 'file-2', layout: 'lines' });
+  assert.deepEqual(read, [['%PDF', 'lines'], ['%PDF', 'cells'], ['scanned', 'lines']]);
+  assert.deepEqual(replies().slice(3, 5).map((r) => r.value), [{ pages: [{ page: 1, lines: ['Total 1.00'] }] }, { pages: [{ page: 1, lines: ['Total 1.00'] }] }]);
+  // A PDF that doesn't read is answered with the reader's code, and the run goes on.
+  assert.deepEqual(replies()[5], { id: 5, ok: false, error: { code: 'pdf_no_text', message: 'the PDF has no text' } });
+  await say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+  assert.equal((await report).result.outcome, 'complete');
+
+  // Misuse fails the run: no capability, a layout of neither, a file of no run's (or another run's).
+  const cases = [
+    ['test.download', { file: 'file-1', layout: 'lines' }, 'capability_missing'],
+    ['test.pdf', { file: 'file-1', layout: 'words' }, 'pdf_layout_unknown'],
+    ['test.pdf', { file: 'file-9', layout: 'lines' }, 'file_unknown'],
+    ['test.pdf', { file: { id: 'file-1' }, layout: 'lines' }, 'file_unknown'],
+  ];
+  for (const [id, message, code] of cases) {
+    const other = fakes({ runtime: passing, readPdf, bundled: world.env.bundled });
+    const run = await started(other, { adapter: { kind: 'bundled', id } });
+    await run.say({ id: 9, op: 'download', request: { method: 'GET', url: 'https://bank.example/s.pdf', headers: {}, body: null } });
+    await run.say({ id: 1, op: 'file', file: { id: 'file-1', name: 's.pdf', media_type: 'application/pdf', bytes: b64('%PDF'), from: 'download' } });
+    await run.say({ id: 2, op: 'pdf', ...message });
+    assert.equal(run.replies()[2].error.code, code, code);
+    await run.say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+    assert.equal((await run.report).result.reason, code);
+  }
+});
+
 test('captured headers are named by path where the manifest keeps them per path, and by none where it doesn\'t', async () => {
   const cases = [
     ['test.paths', { name: 'authorization', hosts: ['bank.example'], path: '/graphql' }, null],

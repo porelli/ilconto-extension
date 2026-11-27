@@ -76,6 +76,15 @@
           const kept = await globalThis.IlContoRunner.env.community.get(message.id);
           return kept === undefined ? null : { version: kept.catalogue.version, hosts: kept.approved.hosts };
         }
+        // A synthetic PDF read as a run's is (runner/pdf.js with the background's pdf.js): its pages or the reader's refusal.
+        case 'pdf-read': {
+          const bytes = Uint8Array.from(atob(message.base64), (c) => c.charCodeAt(0));
+          try {
+            return { read: await own().env.readPdf(bytes, message.layout) };
+          } catch (error) {
+            return { refused: { name: error.name, code: error.code, message: error.message } };
+          }
+        }
         case 'user-scripts':
           return globalThis.IlContoRunner.env.userScripts();
         // The next fetches of the extension's own files that abort (driver/faults.js), by file.

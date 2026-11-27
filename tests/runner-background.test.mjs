@@ -11,6 +11,7 @@ import { blake2b } from '@noble/hashes/blake2.js';
 
 import { event, inBrowser, load, plain, port, ROOT, tick } from './helpers/runner.mjs';
 import { adapterPack, minisignKeys, recipePack, repositoryFiles } from './helpers/catalogue.mjs';
+import { makePdf, pdfjs } from './helpers/pdf.mjs';
 
 const background = load('runner/background.js');
 const community = load('runner/community.js');
@@ -203,6 +204,18 @@ test("the environment over Chrome's APIs", async () => {
   env.clearTimeout(timer);
 });
 
+test("a run's PDF is read here, by runner/pdf.js with the background's pdf.js and its timers", async () => {
+  const { root } = rootFor(false);
+  root.IlContoPdf = load('runner/pdf.js');
+  root.pdfjsLib = pdfjs();
+  const env = background.environment(root);
+  const read = await env.readPdf(makePdf([[{ x: 50, y: 50, text: 'Total 1.00' }]]), 'lines');
+  assert.deepEqual(plain(read), { pages: [{ page: 1, lines: ['Total 1.00'] }] });
+  // Without pdf.js the reader says so.
+  delete root.pdfjsLib;
+  await assert.rejects(env.readPdf(new Uint8Array(1), 'lines'), { code: 'pdf_unavailable' });
+});
+
 test("the environment over Firefox's APIs", async () => {
   const { root, api } = rootFor(true);
   const env = background.environment(root);
@@ -291,6 +304,8 @@ test('local adapters are kept in local storage, checked, never in place of a shi
   assert.deepEqual([summary.host_purposes, summary.known_blocked], [[], []]);
   const told = community.summary('local.bank', { ...MANIFEST, hosts: [{ host: 'bank.example', purpose: 'Its accounts' }], known_blocked: [{ host: 'tracker.example', note: 'A synthetic tracker' }] }, 'local');
   assert.deepEqual([told.hosts, told.host_purposes, told.known_blocked], [['bank.example'], [{ host: 'bank.example', purpose: 'Its accounts' }], [{ host: 'tracker.example', note: 'A synthetic tracker' }]]);
+  // Reading the run's PDFs is listed with what it reads.
+  assert.deepEqual(community.summary('local.bank', { ...MANIFEST, capabilities: { download: true, pdf: true } }, 'local').reads, ['download', 'pdf']);
   const plainManifest = { ...MANIFEST, capabilities: undefined, writes: undefined };
   assert.deepEqual([community.summary('b', plainManifest, 'bundled').review, community.summary('b', plainManifest, 'bundled').trust], ['shipped', []]);
 });

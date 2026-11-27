@@ -94,6 +94,8 @@
   const origins = (hosts) => hosts.map((h) => `https://${h}/*`);
 
   const TRUST = { page_script: 'runs code in the page', capture_header: 'reads headers the page sends' };
+  /** What the pdf capability lets an adapter do, as the approval says it. */
+  const PDF = 'reads the PDF statements this run saved; makes no request';
 
   /** The calls a write is narrowed to (ADR-1009), in plain words. */
   const callsText = (w) => (Array.isArray(w.aura_actions) ? ` (only the Aura actions ${w.aura_actions.join(', ')})`
@@ -128,6 +130,7 @@
     for (const cap of review.trust) lines.push(`It ${TRUST[cap]}: this needs your trust.`);
     if (review.storage.length > 0) lines.push(`It reads the page's storage: ${review.storage.join(', ')}.`);
     if (review.reads.includes('download')) lines.push('It downloads files from those domains.');
+    if (review.reads.includes('pdf')) lines.push(`It ${PDF}.`);
     return { lines, button: review.update !== null ? 'Approve and update' : 'Approve and add' };
   }
 

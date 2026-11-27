@@ -86,12 +86,12 @@ test('versions, addresses, what an update widens, a copy\'s id', () => {
   assert.equal(catalogue.isWider(catalogue.widened(before, before)), false);
   const after = {
     hosts: ['a.example', 'b.example'],
-    capabilities: { page_script: true, read_storage: { keys: ['k', 'l'] }, capture_header: { headers: ['authorization'], hosts: ['a.example'] } },
+    capabilities: { page_script: true, read_storage: { keys: ['k', 'l'] }, capture_header: { headers: ['authorization'], hosts: ['a.example'] }, pdf: true },
     writes: [{ method: 'POST', url: 'https://a.example/q' }, { method: 'POST', url: 'https://a.example/g', graphql: true, refresh: true }],
   };
   assert.deepEqual(plain(catalogue.widened(before, after)), {
     hosts: ['b.example'],
-    capabilities: ['page_script', 'capture_header'],
+    capabilities: ['page_script', 'capture_header', 'pdf'],
     storage: ['l'],
     headers: ['authorization'],
     captureHosts: ['a.example'],

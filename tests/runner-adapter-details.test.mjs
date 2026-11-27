@@ -128,6 +128,12 @@ test('the capability sentences say what each lets the adapter do and why it matt
     id: 'read_storage', name: "Reads the page's storage", text: "It reads these keys of the page's storage: session, token. They may hold your session's tokens.", trust: false,
   }]);
   assert.deepEqual(details.capabilities(LOCAL_MANIFEST).map((c) => c.text), ["It asks for no capability beyond reading the site's pages and their APIs."]);
+  assert.deepEqual(details.capabilities({ ...LOCAL_MANIFEST, capabilities: { download: true, pdf: true } }).at(-1), {
+    id: 'pdf',
+    name: 'Reads PDF statements',
+    text: "It reads the PDF statements this run saved; makes no request. Their text only, as lines or positioned cells: never a file it didn't save, and no images (no OCR).",
+    trust: false,
+  });
 });
 
 test('a catalogue adapter: where it came from, reviewed or not, each domain with its reason, and its writes with what holds them', () => {

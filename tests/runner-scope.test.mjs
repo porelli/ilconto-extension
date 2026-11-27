@@ -104,6 +104,18 @@ test('the Host asks, tells and takes answers over messages, bytes as base64', as
   assert.deepEqual(posted.slice(-3), [{ progress: { done: 1 }, id: 0, op: 'progress' }, { line: 'line', id: 0, op: 'log' }, { result: { outcome: 'complete' }, id: 0, op: 'done' }]);
 });
 
+test("the Host reads a PDF the run saved by the file's id, in a layout: the background's answer as it is", async () => {
+  const posted = [];
+  const { host, answer } = hosts.createHost((m) => posted.push(m));
+  const read = host.pdf.read('file-1', 'cells');
+  assert.deepEqual(posted[0], { file: 'file-1', layout: 'cells', id: 1, op: 'pdf' });
+  answer({ id: 1, ok: true, value: { pages: [{ page: 1, rows: [] }] } });
+  assert.deepEqual(await read, { pages: [{ page: 1, rows: [] }] });
+  const scanned = host.pdf.read('file-2', 'lines');
+  answer({ id: 2, ok: false, error: { code: 'pdf_no_text', message: 'the PDF has no text' } });
+  await assert.rejects(scanned, (e) => e.name === 'RunnerRefused' && e.code === 'pdf_no_text');
+});
+
 test('base64 holds large files, and a run that never started fails with its reason', () => {
   const big = new Uint8Array(100_000).map((_, i) => i % 251);
   assert.deepEqual(hosts.fromBase64(hosts.toBase64(big)), big);
