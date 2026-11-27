@@ -32,8 +32,14 @@ const BmoStatements = (() => {
   const ACCOUNT = /(\d{4} \d{4}-\d{3})/;
   const AMOUNTS = new RegExp(MONEY, "g");
   const START = /^([A-Z][a-z]{2}) (\d{1,2}) (.*)$/;
-  const TAIL = new RegExp(`(${MONEY}) (${MONEY})$`);
-  const OPENING = new RegExp(`^Opening balance.*?(${MONEY})$`, "i");
+  // Text from beside the table (a box in the margin on a line's baseline,
+  // which a reader sorting a page's lines by height appends to it): words
+  // without a figure of their own, after a line's figures.
+  const BESIDE = String.raw`(?:\s+[A-Za-z](?:(?!\d\.\d{2}).)*)?`;
+  const TAIL = new RegExp(`(${MONEY}) (${MONEY})${BESIDE}$`);
+  // The opening balance is the first figure after its words, the closing totals the figures after theirs.
+  const OPENING = new RegExp(`^Opening balance.*?(${MONEY})(?![\\d%])`, "i");
+  const TOTALS = new RegExp(`^Closing totals((?: ${MONEY})+)`, "i");
   /** A wrapped line longer than this never ends: it doesn't read. */
   const RUNAWAY = 400;
 
@@ -135,7 +141,7 @@ const BmoStatements = (() => {
         continue;
       }
       if (/^Closing totals/i.test(rest)) {
-        const figures = (rest.match(AMOUNTS) || []).map(cents);
+        const figures = ((rest.match(TOTALS) || [""])[0].match(AMOUNTS) || []).map(cents);
         if (figures.length < 2) fail("its closing totals don't read");
         else section.totals = { date, deducted: figures[0], added: figures[1], closing: figures.length > 2 ? figures[2] : null };
         continue;

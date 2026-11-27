@@ -67,6 +67,21 @@ test('a statement of two accounts: each its own lines, a December line on a Janu
   });
 });
 
+test('a box beside the rows, which a reader sorting by height puts among them, changes nothing', () => {
+  // Its lines on the header's, the balances' and rows' baselines, after their figures, and between rows.
+  const january = fixture('2026-01-15');
+  const lines = january.pages[0].lines;
+  const beside = (i, text) => { lines[i] = `${lines[i]} ${text}`; };
+  beside(4, 'Statement date Jan 15');
+  beside(6, 'Overdraft limit $500.00');
+  beside(7, 'Questions? Call 1-877-225-5266');
+  beside(8, 'Plan: Performance');
+  beside(11, 'Transit 00451');
+  beside(13, 'Overdraft limit 500.00');
+  lines.splice(8, 0, 'Your branch: Harbourfront');
+  assert.deepEqual(read(january, '2026-01-15', CHEQUING), read(fixture('2026-01-15'), '2026-01-15', CHEQUING));
+});
+
 test('a section going on over a page keeps its balance; equal lines are both kept', () => {
   const savings = read(fixture('2026-02-15'), '2026-02-15', SAVINGS);
   assert.deepEqual(savings.closing, { date: '2026-02-15', cents: 100054 });

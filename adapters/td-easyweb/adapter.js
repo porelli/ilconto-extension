@@ -298,6 +298,7 @@ const CARD_ROW = /^([A-Z]{3})\s+(\d{1,2})\s+([A-Z]{3})\s+(\d{1,2})\s+(-?\$[\d,]+
 /** What ends a payee's lines: a section's end, a page's header or footer. */
 const CARD_STOP =
   /^TOTAL|^NEW\s*BALANCE|^SUB-?TOTAL|^TD\s+MESSAGE|^SPECIAL\s*OFFERS|^PAYMENT\s+INFORMATION|^CALCULATING|^Continued|^\d+\s+OF\s+\d+|^TRANSACTION\s+POSTING|^DATE\s+DATE|^PREVIOUS\s+STATEMENT|^TDSTM/i;
+const CARD_FIGURE = /\$[\d,]+\.\d{2}/;
 const CARD_PERIOD = /STATEMENT\s+PERIOD:\s*([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})\s+to\s+([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})/i;
 const CARD_OPENING = /PREVIOUS\s+STATEMENT\s+BALANCE:?\s*(-?\$[\d,]+\.\d{2})/i;
 const CARD_CLOSING = /NEW\s+BALANCE:?\s*(-?\$[\d,]+\.\d{2})/i;
@@ -320,9 +321,11 @@ function cardStatement(pages, named) {
       const m = CARD_ROW.exec(page[i]);
       if (m === null || UPPER[m[1]] === undefined || UPPER[m[3]] === undefined) continue;
       let description = m[6].trim();
-      // A long payee goes on in the next lines (never past the page).
+      // A long payee goes on in the next lines (never past the page). A line
+      // with a figure is no payee's: the summary beside the rows, which a
+      // reader sorting the page's lines by height puts among them.
       while (i + 1 < page.length && page[i + 1] !== "" && !CARD_ROW.test(page[i + 1]) && !CARD_STOP.test(page[i + 1])) {
-        description += ` ${page[i + 1]}`;
+        if (!CARD_FIGURE.test(page[i + 1])) description += ` ${page[i + 1]}`;
         i += 1;
       }
       const date = dated(UPPER[m[3]], Number(m[4]), covers);
@@ -370,6 +373,12 @@ function bankStatement(pages, named) {
       const at = (re) => (cells.find((c) => re.test(c.text)) || { x: null }).x;
       cols = { wd: at(/^Withdrawals/i), dep: at(/^Deposits/i), date: at(/^Date/i), bal: at(/^Balance/i) };
       if (Object.values(cols).includes(null)) cols = null;
+      else {
+        // Past the balances: a cell starting further right of "Balance" than
+        // the heading is wide is beside the table (a box in the margin).
+        const heading = cells.find((c) => /^Balance/i.test(c.text));
+        cols.beside = heading.end + (heading.end - heading.x);
+      }
       continue;
     }
     if (cols === null) continue;
@@ -377,6 +386,7 @@ function bankStatement(pages, named) {
     const amounts = { wd: null, dep: null, bal: null };
     let date = null;
     for (const c of cells) {
+      if (c.x > cols.beside) continue;
       const t = c.text.replace(/\s+/g, "");
       const d = BANK_DATE.exec(t);
       if (d !== null && UPPER[d[1]] !== undefined && c.end > cols.date - 5 && c.x < cols.bal) date = { month: UPPER[d[1]], day: Number(d[2]), text: t };

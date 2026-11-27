@@ -271,6 +271,9 @@ function parseStatement(lines, period) {
         amountMinX: debit.x - 40,
         split: (debit.end + credit.end) / 2,
         balanceMinX: (credit.end + balanceHeader.x) / 2,
+        // A cell starting further right of "Balance" than the heading is
+        // wide is beside the table (a box in the margin), never a balance.
+        besideX: balanceHeader.end + (balanceHeader.end - balanceHeader.x),
         page: line.page,
       };
       continue;
@@ -278,6 +281,7 @@ function parseStatement(lines, period) {
     if (!cols || cols.waiting) continue;
 
     const cells = line.cells
+      .filter((c) => c.x <= cols.besideX)
       .map((c) => ({ ...c, text: c.x < MARGIN_X ? stripMargin(String(c.text)) : String(c.text) }))
       .filter((c) => c.text);
     const first = cells[0];

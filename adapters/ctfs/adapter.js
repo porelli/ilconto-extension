@@ -246,7 +246,12 @@ const CtfsStatements = (() => {
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const MONTH = `(${MONTHS.join("|")})`;
   const LINE = new RegExp(`^${MONTH}\\s+(\\d{1,2})\\s+${MONTH}\\s+(\\d{1,2})\\s+(.+)$`);
-  const AMOUNT = /(-?)\$?(\d{1,3}(?:,\d{3})*|\d+)\.(\d{2})$/;
+  // A line's amount ends it, or is followed by text from beside the table
+  // (a box in the margin, on the line's baseline, which a reader sorting a
+  // page's lines by height appends): words, without a figure of its own.
+  const AMOUNT = /(-?)\$?(\d{1,3}(?:,\d{3})*|\d+)\.(\d{2})(?:\s+[A-Za-z](?:(?!\d\.\d{2}).)*)?$/;
+  /** A summary line's figure: the first after its label, whatever is beside it. */
+  const FIGURE = /(-?)\$?(\d{1,3}(?:,\d{3})*|\d+)\.(\d{2})(?![\d%])/;
   const PERIOD = /For the period:\s*([A-Z][a-z]+)\.? (\d{1,2}), (\d{4}) to ([A-Z][a-z]+)\.? (\d{1,2}), (\d{4})/;
   /** The summary's lines, outside any section: what each is. */
   const SUMMARY = [
@@ -263,12 +268,17 @@ const CtfsStatements = (() => {
 
   class StatementError extends Error {}
 
+  /** Cents of an amount's match: its sign, its units and its cents. */
+  const centsOf = (m) => {
+    const cents = Number(m[2].replace(/,/g, "")) * 100 + Number(m[3]);
+    return m[1] === "-" ? -cents : cents;
+  };
+
   /** `{desc, cents}` of a line ending in an amount (`-$1,234.56`); cents null without one. */
   function trailing(text) {
     const m = text.match(AMOUNT);
     if (!m) return { desc: text, cents: null };
-    const cents = Number(m[2].replace(/,/g, "")) * 100 + Number(m[3]);
-    return { desc: text.slice(0, m.index).trimEnd(), cents: m[1] === "-" ? -cents : cents };
+    return { desc: text.slice(0, m.index).trimEnd(), cents: centsOf(m) };
   }
 
   /** Days since 1970 of a date, or null when there is no such day. */
@@ -353,8 +363,8 @@ const CtfsStatements = (() => {
       }
       if (section === null) {
         const known = SUMMARY.find(([re]) => re.test(line));
-        const { cents } = trailing(line);
-        if (known !== undefined && cents !== null) summary[known[1]] = cents;
+        const figure = line.match(FIGURE);
+        if (known !== undefined && figure !== null) summary[known[1]] = centsOf(figure);
         continue;
       }
       const m = line.match(LINE);

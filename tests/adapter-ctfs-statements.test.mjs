@@ -79,6 +79,20 @@ for (const [where, parser] of parsers()) {
     assert.deepEqual(payments.transactions.map((t) => [t.type, t.amount]), [['PAYMENT', -1234.56]]);
   });
 
+  test(`${where}: a summary box beside the rows, which a reader sorting by height puts among them, changes nothing`, () => {
+    // Its lines on the summary's and rows' baselines, after their figures, and between the summary's lines.
+    const [first, second] = OCTOBER.pages.map((p) => [...p.lines]);
+    const beside = (lines, i, text) => { lines[i] = `${lines[i]} ${text}`; };
+    beside(first, 2, 'Credit limit $5,000.00');
+    beside(first, 4, 'Available credit $3,936.81');
+    beside(first, 6, 'Minimum payment $10.00');
+    beside(first, 8, 'Payment due date Nov 5, 2026');
+    beside(first, 11, 'Account ending 4417');
+    beside(second, 2, 'Rewards summary');
+    first.splice(3, 0, 'Customer service 1-800-459-6415');
+    assert.deepEqual(plain(parser.read(statement(first, second))), plain(parser.read(OCTOBER)));
+  });
+
   test(`${where}: a statement's year is its period's, across a new year; fees are a row`, () => {
     // Its second page has no lines.
     const read = plain(parser.read({ pages: [{ page: 1, lines: [

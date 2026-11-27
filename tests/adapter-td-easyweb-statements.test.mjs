@@ -204,6 +204,22 @@ test("a card statement's checks: its previous and new balance against its rows, 
   assert.equal(await visaFails((pages) => { pages[0].lines = undefined; }), "its statement of 2026-10-08 doesn't add up: its rows and its balances differ by 56.15");
 });
 
+test('text beside the tables, which a reader sorting by height puts among the rows, is neither a figure nor a payee', async () => {
+  // A box in the savings' margin, right of its balances: on rows' baselines and between them.
+  const boxed = await savingsFails((pages) => {
+    rowOf(pages, 'STARTING BALANCE').cells.push({ x: 560, end: 600, text: 'Overdraft' });
+    rowOf(pages, 'TFR-FR 0000').cells.push({ x: 560, end: 590, text: '500.00' });
+    pages[0].rows.splice(6, 0, { y: 237, cells: [{ x: 560, end: 595, text: '1,000.00' }] });
+  });
+  assert.deepEqual(boxed, await savingsFails(() => {}));
+  // The Visa's summary beside its rows: its figures between a row and its payee's next line, and after a row.
+  const beside = await visaFails((pages) => {
+    pages[0].lines.splice(7, 0, 'Minimum Payment $10.00');
+    pages[0].lines.splice(10, 0, 'Credit Limit $5,000.00');
+  });
+  assert.deepEqual(beside, await visaFails(() => {}));
+});
+
 test('without a last import every row and balance; one balance a day across statements', async () => {
   const earlier = copy(SAVINGS);
   const rows = earlier.pages[0].rows;

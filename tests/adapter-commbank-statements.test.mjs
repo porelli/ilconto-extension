@@ -67,6 +67,21 @@ test('across the new year: $ amounts, a balance split from its CR, DR, Nil, an a
   assert.deepEqual([none.opening, none.closing, none.rows], [0, 0, []]);
 });
 
+test('a box beside the table, which a reader sorting by height puts among the rows, is neither a balance nor a row', () => {
+  // Right of the balances: on the balances' and rows' baselines, and between a row's lines.
+  const BOX = (t) => cell(560, t, 30);
+  const r = parse(page(
+    [...opening('$50.00 CR'), BOX('$5,000.00')],
+    [BOX('Overdraft limit')],
+    [cell(58, '05 Aug', 25), cell(89, 'Synthetic Shop', 56)],
+    [BOX('$1,000.00')],
+    [cell(89, 'Value Date: 03/08/2019', 88), DEBIT('10.00'), BAL('$40.00 CR'), BOX('BSB 06 2000')],
+    [...closing('$40.00 CR'), BOX('CR')],
+  ), ...H2);
+  assert.deepEqual([r.opening, r.closing, r.errors, r.warnings], [5000, 4000, [], []]);
+  assert.deepEqual(r.rows, [{ date: '2019-08-05', description: 'Synthetic Shop Value Date: 03/08/2019', amount: -1000, balance: 4000 }]);
+});
+
 test("a date outside the period takes the year nearest it", () => {
   assert.equal(dateInPeriod(2, 'Jan', '2021-01-05', '2021-06-30'), '2021-01-02');
   assert.equal(dateInPeriod(28, 'Dec', '2021-01-05', '2021-06-30'), '2020-12-28');
