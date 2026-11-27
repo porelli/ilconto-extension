@@ -1,0 +1,31 @@
+{
+ "about": "Synthetic: what ctx.pdf.read(file, {layout: 'lines'}) answers for a TD Visa eStatement laid out as content/td.js's card parser expects. No real statement.",
+ "pages": [
+  {
+   "page": 1,
+   "lines": [
+    "TD SYNTHETIC VISA",
+    "STATEMENT PERIOD: September 09, 2026 to October 08, 2026",
+    "PREVIOUS STATEMENT BALANCE $17.30",
+    "TRANSACTION POSTING",
+    "DATE DATE ACTIVITY DESCRIPTION AMOUNT($)",
+    "SEP 09 SEP 09 -$17.30 PAYMENT - THANK YOU",
+    "SEP 09 SEP 10 $12.00 COBALT CAFE",
+    "VANCOUVER BC",
+    "SEP 12 SEP 14 $61.45 LUMEN PHARMACY",
+    "1 OF 2"
+   ]
+  },
+  {
+   "page": 2,
+   "lines": [
+    "TRANSACTION POSTING",
+    "SEP 20 SEP 21 -$5.00 COBALT CAFE REFUND",
+    "NEW BALANCE $68.45",
+    "CALCULATING YOUR BALANCE",
+    "Previous Statement Balance $17.30",
+    "2 OF 2"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,225 @@
+// TD EasyWeb's eStatements read (adapters/td-easyweb, ADR-1003): with a
+// fake `ctx.pdf` answering the synthetic text of tests/fixtures/td-easyweb
+// (a savings statement's cells, a Visa statement's lines, laid out as
+// content/td.js's parsers expect), the rows and balances each statement
+// gives once it adds up, the API's rows winning where both cover a day, and
+// the account a statement that doesn't read or add up fails.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { adapterPackage, canariesIn, runPackage } from './helpers/harness-x3a.mjs';
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { Site } from './browser/sites.mjs';
+import { ROOT } from './helpers/runner.mjs';
+
+const pkg = adapterPackage('td-easyweb');
+const ESTMT = (path) => `https://easyweb.td.com/waw/api/edelivery/estmt/${path}`;
+const CYCLE0 = 'https://easyweb.td.com/waw/api/account/creditcard/transactions?accountKey=tdk-c4&cycleId=0';
+const fixture = (name) => JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/td-easyweb', name), 'utf8'));
+const SAVINGS = fixture('savings-2026-09-30.cells.json');
+const VISA = fixture('visa-2026-10-08.lines.json');
+const copy = (value) => JSON.parse(JSON.stringify(value));
+
+/** The package's site, `answers` (by URL: {status, body}) first. */
+function answering(answers = {}) {
+  const site = new Site(pkg.pages);
+  const respond = site.respond.bind(site);
+  site.respond = (method, url, body, auth) => {
+    const a = answers[url.href];
+    if (a === undefined) return respond(method, url, body, auth);
+    return { status: a.status, type: 'application/json', body: Buffer.from(JSON.stringify(a.body ?? {})) };
+  };
+  return site;
+}
+
+/**
+ * A fake PDF reader: each saved file's text by the end of its name (`-2026-09-30.pdf`, or the
+ * whole name), in the layout it was asked for. Every read is kept in `reads`.
+ */
+function reader(texts = {}) {
+  const reads = [];
+  const all = { '2026-09-30': { cells: SAVINGS }, '2026-10-08': { lines: VISA }, ...texts };
+  const read = (file, options) => {
+    reads.push({ file, options });
+    const key = Object.keys(all).find((k) => file.name.endsWith(`-${k}.pdf`) || file.name === k);
+    const answer = all[key][options.layout];
+    if (answer instanceof Error) throw answer;
+    return copy(answer);
+  };
+  return { read, reads };
+}
+
+const ofAccount = (report, id, source = 'td_estatement') => report.outputs.transactions.filter((t) => t.account_id === id && t.source === source);
+
+test("the statements' rows before the API's first, their balances, each statement read in its layout", async () => {
+  const pdf = reader();
+  const report = await runPackage(pkg, { pdf: pdf.read });
+  assert.deepEqual(report.result.accounts, []);
+  assert.equal(report.result.outcome, 'complete');
+  assert.deepEqual(pdf.reads.map((r) => [r.file.id, r.file.name, r.options]), [
+    ['file-1', 'td-statement-1-2026-09-30.pdf', { layout: 'cells' }],
+    ['file-2', 'td-statement-2-2026-10-08.pdf', { layout: 'lines' }],
+  ]);
+  // Savings: the API's rows start 2026-10-02, so the whole statement fills before them.
+  assert.deepEqual(ofAccount(report, 'tdk-b2').map((t) => [t.canonical_id, t.date, t.activity_type, t.amount, t.description]), [
+    ['td_estmt_20260902_TFRFR0000_30000', '2026-09-02', 'DEPOSIT', '300.00', 'TFR-FR 0000'],
+    ['td_estmt_20260915_SVCCHARGE_250', '2026-09-15', 'WITHDRAWAL', '-2.50', 'SVC CHARGE'],
+    ['td_estmt_20260915_SVCCHARGEMONTHLY_1250', '2026-09-15', 'WITHDRAWAL', '-12.50', 'SVC CHARGE MONTHLY'],
+    ['td_estmt_20260930_INTEREST_718', '2026-09-30', 'DEPOSIT', '7.18', 'INTEREST'],
+  ]);
+  // The Visa: the API's first row is 2026-09-14; rows from that day on are the API's.
+  assert.deepEqual(ofAccount(report, 'tdk-c4').map((t) => [t.canonical_id, t.date, t.activity_type, t.amount, t.description]), [
+    ['td_estmt_20260909_PAYMENTTHANKYOU_1730', '2026-09-09', 'PAYMENT', '17.30', 'PAYMENT - THANK YOU'],
+    ['td_estmt_20260910_COBALTCAFEVANCOUVERB_1200', '2026-09-10', 'PURCHASE', '-12.00', 'COBALT CAFE VANCOUVER BC'],
+  ]);
+  const [row] = ofAccount(report, 'tdk-c4');
+  assert.deepEqual(row, {
+    canonical_id: 'td_estmt_20260909_PAYMENTTHANKYOU_1730', date: '2026-09-09', account_id: 'tdk-c4', activity_type: 'PAYMENT', amount: '17.30',
+    currency: 'CAD', status: 'posted', description: 'PAYMENT - THANK YOU', institution_name: 'TD', source: 'td_estatement',
+  });
+  // The savings' opening (2026-08-28) is before the last import; a card's are owed, negative.
+  assert.deepEqual(report.outputs.balances.filter((b) => b.source === 'td_estatement').map((b) => [b.account_id, b.date, b.amount]), [
+    ['tdk-b2', '2026-09-30', '9292.18'],
+    ['tdk-c4', '2026-09-08', '-17.30'],
+    ['tdk-c4', '2026-10-08', '-68.45'],
+  ]);
+  assert.deepEqual(report.logs.filter((l) => l.startsWith('account history')), [
+    "account history: TD's online history ends before 2026-09-20",
+    'account history: the rest is in its 1 eStatements, read: 4 rows',
+  ]);
+  assert.deepEqual(canariesIn(pkg.canaries, JSON.stringify([report.logs, report.progress])), []);
+  assert.deepEqual(report.result.refusals, []);
+});
+
+test("without ctx.pdf the statements are files only, and the log says so", async () => {
+  const report = await runPackage(pkg);
+  assert.equal(report.outputs.transactions.filter((t) => t.source === 'td_estatement').length, 0);
+  assert.ok(report.logs.includes('eStatements: this runtime has no PDF reader (ctx.pdf), so they are saved as files only, unread'));
+  assert.equal(report.outputs.statements.length, 2);
+});
+
+test("an account the API gave no rows takes every statement row; ids repeat with _2", async () => {
+  const visa = copy(VISA);
+  visa.pages[0].lines.splice(8, 0, 'SEP 09 SEP 10 $12.00 COBALT CAFE', 'VANCOUVER BC');
+  visa.pages[1].lines[2] = 'NEW BALANCE $80.45';
+  const report = await runPackage(pkg, { site: answering({ [CYCLE0]: { status: 403 } }), pdf: reader({ '2026-10-08': { lines: visa } }).read });
+  assert.deepEqual(report.result.accounts, [{ account_id: 'tdk-c4', reason: 'open the card in EasyWeb first (click it on Accounts Overview), then run again' }]);
+  assert.deepEqual(ofAccount(report, 'tdk-c4').map((t) => t.canonical_id), [
+    'td_estmt_20260909_PAYMENTTHANKYOU_1730',
+    'td_estmt_20260910_COBALTCAFEVANCOUVERB_1200',
+    'td_estmt_20260910_COBALTCAFEVANCOUVERB_1200_2',
+    'td_estmt_20260914_LUMENPHARMACY_6145',
+    'td_estmt_20260921_COBALTCAFEREFUND_500',
+  ]);
+});
+
+test('a statement that does not read fails its account, never the run', async () => {
+  const pdf = reader({ '2026-09-30': { cells: new Error('the PDF has no text (a scanned statement?)') } });
+  const report = await runPackage(pkg, { pdf: pdf.read });
+  assert.equal(report.result.outcome, 'partial');
+  assert.deepEqual(report.result.accounts, [{ account_id: 'tdk-b2', reason: "its statement of 2026-09-30 didn't read (the PDF has no text (a scanned statement?))" }]);
+  assert.equal(ofAccount(report, 'tdk-b2').length, 0);
+  assert.equal(ofAccount(report, 'tdk-c4').length, 2, "the other account's statement still gives its rows");
+});
+
+/** The reason the savings account fails with `cells` (a changed copy of the fixture) and the name `name`. */
+async function savingsFails(change, name = 'Savings_Aug_29-Sep_30_2026') {
+  const cells = copy(SAVINGS);
+  change(cells.pages);
+  const list = { status: 200, body: { documentList: [{ documentId: 'tdd-b2-0930', name }] } };
+  const report = await runPackage(pkg, {
+    site: answering({ [ESTMT('documentlist?accountKey=tdk-b2&period=2026&documentType=ESTMT')]: list }),
+    pdf: reader({ '2026-09-30': { cells }, 'td-statement-1.pdf': { cells } }).read,
+  });
+  const failed = report.result.accounts.find((a) => a.account_id === 'tdk-b2');
+  return failed === undefined ? ofAccount(report, 'tdk-b2') : failed.reason;
+}
+
+const rowOf = (pages, text) => pages.flatMap((p) => p.rows).find((r) => r.cells.some((c) => c.text === text));
+
+test("a bank statement's checks: its balances against its rows, its header, its starting balance, its period", async () => {
+  assert.equal(await savingsFails((pages) => { rowOf(pages, 'INTEREST').cells[3].text = '9,293.18'; }),
+    "its statement of 2026-09-30 doesn't add up: its balance of 2026-09-30 differs from its rows by 1.00");
+  assert.equal(await savingsFails((pages) => { rowOf(pages, 'INTEREST').cells.pop(); }),
+    "its statement of 2026-09-30 doesn't add up: its last rows, 7.18, come after its last balance");
+  assert.equal(await savingsFails((pages) => { for (const p of pages) p.rows = p.rows.filter((r) => r.cells[0].text !== 'Description'); }),
+    'its statement of 2026-09-30 has no column header');
+  assert.equal(await savingsFails((pages) => { for (const p of pages) for (const r of p.rows) if (r.cells[0].text === 'Description') r.cells.splice(2, 1); }),
+    'its statement of 2026-09-30 has no column header', 'a header without its Deposits column');
+  assert.equal(await savingsFails((pages) => { rowOf(pages, 'STARTING BALANCE').cells[0].text = 'BALANCE'; }),
+    'its statement of 2026-09-30 shows no starting balance');
+  assert.equal(await savingsFails((pages) => { pages[0].rows = pages[0].rows.slice(0, 4); pages[1].rows = []; }),
+    'its statement of 2026-09-30 shows no starting balance', 'a header and nothing after it');
+  assert.equal(await savingsFails((pages) => { rowOf(pages, 'INTEREST').cells[2].text = 'FEB30'; }),
+    'its statement of 2026-09-30 has a row of FEB30, outside its period');
+  // A starting balance without its amount is no starting balance.
+  assert.equal(await savingsFails((pages) => { rowOf(pages, 'STARTING BALANCE').cells.pop(); }),
+    'its statement of 2026-09-30 shows no starting balance');
+  // Its period from its own heading when its name has none; with neither, it has none.
+  assert.equal((await savingsFails(() => {}, 'Statement')).length, 4);
+  assert.equal(await savingsFails((pages) => { pages[0].rows.splice(2, 1); }, 'Statement'), 'its statement td-statement-1.pdf shows no period');
+  assert.equal(await savingsFails((pages) => { pages[0].rows[2].cells[0].text = 'FOO 29/26 - SEP 30/26'; }, 'Statement'), 'its statement td-statement-1.pdf shows no period');
+  // A reader answering no pages, or pages without rows or cells.
+  assert.equal(await savingsFails((pages) => { pages.splice(0, 2, { page: 1 }, { page: 2, rows: [{ y: 1 }] }); }), 'its statement of 2026-09-30 has no column header');
+});
+
+/** The reason the Visa fails with `lines` (a changed copy of the fixture) and the name `name`. */
+async function visaFails(change, name = 'Visa_Oct_08-2026') {
+  const lines = copy(VISA);
+  change(lines.pages);
+  const list = { status: 200, body: { documentList: [{ documentId: 'tdd-c4-1008', name }] } };
+  const report = await runPackage(pkg, {
+    site: answering({ [ESTMT('documentlist?accountKey=tdk-c4&period=2026&documentType=CCSTMT')]: list }),
+    pdf: reader({ '2026-10-08': { lines }, 'td-statement-2.pdf': { lines } }).read,
+  });
+  const failed = report.result.accounts.find((a) => a.account_id === 'tdk-c4');
+  return failed === undefined ? ofAccount(report, 'tdk-c4') : failed.reason;
+}
+
+test("a card statement's checks: its previous and new balance against its rows, its period", async () => {
+  assert.equal(await visaFails((pages) => { pages[1].lines[2] = 'NEW BALANCE $70.45'; }),
+    "its statement of 2026-10-08 doesn't add up: its rows and its balances differ by 2.00");
+  assert.equal(await visaFails((pages) => { pages[1].lines.splice(2, 1); }), 'its statement of 2026-10-08 shows no previous or new balance');
+  assert.equal(await visaFails((pages) => { pages[0].lines[6] = 'MAR 09 MAR 10 $12.00 COBALT CAFE'; }), 'its statement of 2026-10-08 has a row of MAR 10, outside its period');
+  // A month it doesn't know isn't a row (and the balances then don't add up).
+  assert.equal(await visaFails((pages) => { pages[0].lines[6] = 'ABC 09 SEP 10 $12.00 COBALT CAFE'; }),
+    "its statement of 2026-10-08 doesn't add up: its rows and its balances differ by 12.00");
+  // The period from its name (its end, and the 40 days before) when it prints none, or none it reads.
+  const named = await visaFails((pages) => { pages[0].lines.splice(1, 1); });
+  assert.deepEqual(named.map((t) => t.date), ['2026-09-09', '2026-09-10']);
+  const unread = await visaFails((pages) => { pages[0].lines[1] = 'STATEMENT PERIOD: Foo 09, 2026 to October 08, 2026'; });
+  assert.equal(unread.length, 2);
+  assert.equal(await visaFails((pages) => { pages[0].lines.splice(1, 1); }, 'Statement'), 'its statement td-statement-2.pdf shows no period');
+  // A payee's lines end at an empty line, and never go past the page.
+  const cut = await visaFails((pages) => { pages[0].lines.splice(7, 0, ''); });
+  assert.equal(cut.find((t) => t.date === '2026-09-10').description, 'COBALT CAFE');
+  // A page without lines (its balances still on the next page's summary).
+  assert.equal(await visaFails((pages) => { pages[0].lines = undefined; }), "its statement of 2026-10-08 doesn't add up: its rows and its balances differ by 56.15");
+});
+
+test('without a last import every row and balance; one balance a day across statements', async () => {
+  const earlier = copy(SAVINGS);
+  const rows = earlier.pages[0].rows;
+  rows[2].cells[0].text = 'JUL 31/26 - AUG 28/26';
+  rows.find((r) => r.cells[0].text === 'STARTING BALANCE').cells.splice(1, 2, { x: 401, end: 424, text: 'JUL31' }, { x: 470, end: 510, text: '9,000.00' });
+  earlier.pages[0].rows = rows.filter((r) => !['OPEN ACCOUNT', 'TFR-FR 0000', 'SVC CHARGE'].includes(r.cells[0].text));
+  earlier.pages[1].rows = [];
+  const twice = { status: 200, body: { documentList: [{ documentId: 'tdd-b2-0930', name: 'Savings_Aug_29-Sep_30_2026' }, { documentId: 'tdd-b2-0828', name: 'Savings_Jul_31-Aug_28_2026' }] } };
+  const site = answering({
+    [ESTMT('documentlist?accountKey=tdk-b2&period=2026&documentType=ESTMT')]: twice,
+    [ESTMT('documentlist?accountKey=tdk-b2&period=2025&documentType=ESTMT')]: { status: 200, body: {} },
+    [ESTMT('documentdetail?documentKey=tdd-b2-0828')]: { status: 200, body: { document: { content: 'JVBERi0xLjQK' } } },
+  });
+  const pdf = reader({ '2026-08-28': { cells: earlier } }).read;
+  const savings = (report) => report.outputs.balances.filter((b) => b.account_id === 'tdk-b2' && b.source === 'td_estatement').map((b) => [b.date, b.amount]);
+  const since = await runPackage(pkg, { setup: { since: '2026-08-01' }, site, pdf });
+  assert.deepEqual(since.result.accounts, []);
+  assert.deepEqual(savings(since), [['2026-08-28', '9000.00'], ['2026-09-30', '9292.18']], 'the second statement opens on the day the first closes');
+  const all = await runPackage(pkg, { setup: { since: undefined }, site, pdf });
+  // The chequing account has no eStatements to reach before TD's horizon.
+  assert.deepEqual(all.result.accounts.map((a) => a.account_id), ['tdk-a1']);
+  assert.deepEqual(savings(all).sort(), [['2026-07-30', '9000.00'], ['2026-08-28', '9000.00'], ['2026-09-30', '9292.18']]);
+});

@@ -7,10 +7,24 @@
 // the person opens a card); and the eStatements, which TD sends base64
 // inside JSON, saved as files from those bytes (`ctx.saveFile`) for the
 // person's Il Conto or their folder. Ported from the extension's
-// content/td.js (ADR-1003); the same records, ids and sources. The content
-// script turns the statements into rows with pdf.js; an adapter has no PDF
-// reader, so they go to Il Conto as files, as BMO's do.
-
+// content/td.js (ADR-1003); the same records, ids and sources.
+//
+// The eStatements are also read, as the content script read them with
+// pdf.js, by code (no AI): `ctx.pdf.read` (the `pdf` capability) gives a
+// bank statement's text cells by position and a card statement's lines,
+// and the parsers below ("The eStatements' rows") turn them into rows and
+// the statement's opening and closing balances. Each statement is checked:
+// a bank statement's every printed balance against its rows since the one
+// before (its starting balance first), a card's previous balance plus its
+// rows against its new balance. One that doesn't add up, or doesn't read,
+// gives none of its rows and fails its account, saying by how much; the
+// run goes on. Where the API and a statement both cover a period, **the
+// API's rows win**: a statement gives only rows dated before the first
+// transaction the API gave for that account (all of them when it gave
+// none), as BMO's adapter fills its windows; its ids
+// (`td_estmt_<date>_<payee>_<cents>`, the content script's, with `_2`,
+// `_3` for repeats) are never the API's. A runtime without `ctx.pdf` saves
+// the statements as files only, as before, and says so in its log.
 const ORIGIN = "https://easyweb.td.com";
 const BANK = "TD";
 const CARDS = ["VSA", "MCA", "ACA"];
@@ -25,6 +39,8 @@ const NO_CARD_SESSION = "open the card in EasyWeb first (click it on Accounts Ov
 const NO_STATEMENTS =
   "its history before TD's online horizon is in its eStatements, which EasyWeb didn't open: open Statements & Documents in EasyWeb once, then run again";
 const MONTHS = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
+/** The months as the statements print them (`SEP`). */
+const UPPER = Object.fromEntries(Object.entries(MONTHS).map(([name, n]) => [name.toUpperCase(), n]));
 
 class SignedOut extends Error {}
 
@@ -35,11 +51,12 @@ const uuid = () =>
   });
 
 const day = (d) => d.toISOString().slice(0, 10);
-function addDays(ymd, n) {
-  const d = new Date(`${ymd}T00:00:00Z`);
+function addDays(date, n) {
+  const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return day(d);
 }
+const ymd = (y, m, d) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 
 // The headers the EasyWeb app sends to its account services.
 const bankingHeaders = () => ({
@@ -226,7 +243,6 @@ async function horizon(ask, from, end) {
  * `..._Dec_08-2025` (its end only: the 40 days before it).
  */
 function period(name) {
-  const ymd = (y, m, d) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
   let m = /_([A-Z][a-z]{2})_(\d{1,2})-([A-Z][a-z]{2})_(\d{1,2})_(\d{4})$/.exec(String(name));
   if (m && MONTHS[m[1]] !== undefined && MONTHS[m[3]] !== undefined) {
     const year = Number(m[5]);
@@ -241,6 +257,157 @@ function period(name) {
   return null;
 }
 
+// -- The eStatements' rows --
+// Ported from content/td.js's eStatement parsers. Pure: each takes what
+// `ctx.pdf.read` answers and the period the statement's name gives (or
+// null), and answers {covers, opening, closing, rows} (amounts in cents, as
+// the account holder sees them: what they spend or owe negative; rows
+// {date, description, cents}), or {problem}.
+
+/** `$1,234.56`, `-$2,428.00` or `1,234.56`, in cents. */
+const cents = (text) => Math.round(Number(text.replace(/[$,]/g, "")) * 100);
+const money = (c) => (c / 100).toFixed(2);
+
+/**
+ * The date of `month` `dayOfMonth` (a statement prints neither year) in the
+ * year that puts it within five days of the period `covers`, or null.
+ */
+function dated(month, dayOfMonth, covers) {
+  for (const year of [Number(covers.end.slice(0, 4)), Number(covers.start.slice(0, 4))]) {
+    const date = ymd(year, month, dayOfMonth);
+    if (day(new Date(Date.UTC(year, month, dayOfMonth))) !== date) continue; // FEB30
+    if (date >= addDays(covers.start, -5) && date <= addDays(covers.end, 5)) return date;
+  }
+  return null;
+}
+
+/** The checked statement: its balances dated (opening the day before its period). */
+function checked(covers, opening, closing, rows) {
+  return { covers, opening: { date: addDays(covers.start, -1), cents: opening }, closing: { date: covers.end, cents: closing }, rows };
+}
+
+// A card statement's lines: "STATEMENT PERIOD: September 09, 2026 to October
+// 08, 2026"; rows "SEP 12 SEP 14 $61.45 LUMEN PHARMACY" (transaction date,
+// posting date, amount, payee; a payment or credit `-$`), a long payee
+// going on in the lines after; "PREVIOUS STATEMENT BALANCE $17.30" and "NEW
+// BALANCE $90.75" in its summary.
+const CARD_ROW = /^([A-Z]{3})\s+(\d{1,2})\s+([A-Z]{3})\s+(\d{1,2})\s+(-?\$[\d,]+\.\d{2})\s+(.+)$/;
+/** What ends a payee's lines: a section's end, a page's header or footer. */
+const CARD_STOP =
+  /^TOTAL|^NEW\s*BALANCE|^SUB-?TOTAL|^TD\s+MESSAGE|^SPECIAL\s*OFFERS|^PAYMENT\s+INFORMATION|^CALCULATING|^Continued|^\d+\s+OF\s+\d+|^TRANSACTION\s+POSTING|^DATE\s+DATE|^PREVIOUS\s+STATEMENT|^TDSTM/i;
+const CARD_PERIOD = /STATEMENT\s+PERIOD:\s*([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})\s+to\s+([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})/i;
+const CARD_OPENING = /PREVIOUS\s+STATEMENT\s+BALANCE:?\s*(-?\$[\d,]+\.\d{2})/i;
+const CARD_CLOSING = /NEW\s+BALANCE:?\s*(-?\$[\d,]+\.\d{2})/i;
+
+function cardStatement(pages, named) {
+  const lines = pages.map((p) => (p.lines || []).map((l) => String(l).trim()));
+  const find = (re) => lines.flat().map((l) => re.exec(l)).find((m) => m !== null) || null;
+  const printed = find(CARD_PERIOD);
+  const month = (name) => UPPER[name.slice(0, 3).toUpperCase()];
+  let covers = named;
+  if (printed !== null && month(printed[1]) !== undefined && month(printed[4]) !== undefined) {
+    covers = { start: ymd(Number(printed[3]), month(printed[1]), Number(printed[2])), end: ymd(Number(printed[6]), month(printed[4]), Number(printed[5])) };
+  }
+  if (covers === null) return { problem: "shows no period" };
+  const [opening, closing] = [find(CARD_OPENING), find(CARD_CLOSING)];
+  if (opening === null || closing === null) return { problem: "shows no previous or new balance" };
+  const rows = [];
+  for (const page of lines) {
+    for (let i = 0; i < page.length; i += 1) {
+      const m = CARD_ROW.exec(page[i]);
+      if (m === null || UPPER[m[1]] === undefined || UPPER[m[3]] === undefined) continue;
+      let description = m[6].trim();
+      // A long payee goes on in the next lines (never past the page).
+      while (i + 1 < page.length && page[i + 1] !== "" && !CARD_ROW.test(page[i + 1]) && !CARD_STOP.test(page[i + 1])) {
+        description += ` ${page[i + 1]}`;
+        i += 1;
+      }
+      const date = dated(UPPER[m[3]], Number(m[4]), covers);
+      if (date === null) return { problem: `has a row of ${m[3]} ${m[4]}, outside its period` };
+      // The statement prints charges positive, payments and credits negative.
+      rows.push({ date, description, cents: -cents(m[5]) });
+    }
+  }
+  // Owed is negative to the holder: previous + rows = new.
+  const [open, close] = [-cents(opening[1]), -cents(closing[1])];
+  const off = close - open - rows.reduce((t, r) => t + r.cents, 0);
+  if (off !== 0) return { problem: `doesn't add up: its rows and its balances differ by ${money(Math.abs(off))}` };
+  return checked(covers, open, close, rows);
+}
+
+// A bank statement's cells (chequing and savings): a header "Description |
+// Withdrawals | Deposits | Date | Balance", amounts right-aligned under
+// theirs (a cell is in the column its right edge falls under), dates `SEP14`,
+// a "STARTING BALANCE" row, the balance printed on each day's last row,
+// then rows without a date (totals, the fee table) the parser leaves out;
+// the period "AUG 29/26 - SEP 30/26" in its heading.
+const BANK_MONEY = /^-?[\d,]*\d\.\d{2}$/;
+const BANK_DATE = /^([A-Z]{3})(\d{1,2})$/;
+const BANK_PERIOD = /([A-Z]{3})\s*(\d{1,2})\/(\d{2})\s*-\s*([A-Z]{3})\s*(\d{1,2})\/(\d{2})/;
+
+function bankStatement(pages, named) {
+  const lines = pages.flatMap((p) => (p.rows || []).map((r) => r.cells || []));
+  let covers = named;
+  for (const cells of lines) {
+    const m = BANK_PERIOD.exec(cells.map((c) => c.text).join(" "));
+    if (m !== null && UPPER[m[1]] !== undefined && UPPER[m[4]] !== undefined) {
+      covers = { start: ymd(2000 + Number(m[3]), UPPER[m[1]], Number(m[2])), end: ymd(2000 + Number(m[6]), UPPER[m[4]], Number(m[5])) };
+      break;
+    }
+  }
+  if (covers === null) return { problem: "shows no period" };
+  const rows = [];
+  let cols = null;
+  let opening = null;
+  let balance = null;
+  let unbalanced = 0;
+  for (const cells of lines) {
+    const joined = cells.map((c) => c.text).join(" ");
+    if (/^Description\b/i.test(joined) && /Withdrawals/i.test(joined) && /Balance/i.test(joined)) {
+      const at = (re) => (cells.find((c) => re.test(c.text)) || { x: null }).x;
+      cols = { wd: at(/^Withdrawals/i), dep: at(/^Deposits/i), date: at(/^Date/i), bal: at(/^Balance/i) };
+      if (Object.values(cols).includes(null)) cols = null;
+      continue;
+    }
+    if (cols === null) continue;
+    const description = [];
+    const amounts = { wd: null, dep: null, bal: null };
+    let date = null;
+    for (const c of cells) {
+      const t = c.text.replace(/\s+/g, "");
+      const d = BANK_DATE.exec(t);
+      if (d !== null && UPPER[d[1]] !== undefined && c.end > cols.date - 5 && c.x < cols.bal) date = { month: UPPER[d[1]], day: Number(d[2]), text: t };
+      else if (BANK_MONEY.test(t) && c.end > cols.wd) {
+        if (c.end >= cols.bal) amounts.bal = cents(t);
+        else if (c.end >= cols.dep) amounts.dep = cents(t);
+        else amounts.wd = cents(t);
+      } else if (c.x < cols.wd) description.push(c.text);
+    }
+    const text = description.join(" ").replace(/\s+/g, " ").trim();
+    if (/^STARTING BALANCE/i.test(text)) {
+      if (amounts.bal !== null) [opening, balance, unbalanced] = [amounts.bal, amounts.bal, 0];
+      continue;
+    }
+    // Every row of the account's activity has a date and an amount.
+    if (date === null || text === "" || (amounts.wd === null && amounts.dep === null)) continue;
+    if (opening === null) return { problem: "shows no starting balance" };
+    const at = dated(date.month, date.day, covers);
+    if (at === null) return { problem: `has a row of ${date.text}, outside its period` };
+    const amount = (amounts.dep || 0) - (amounts.wd || 0);
+    unbalanced += amount;
+    if (amounts.bal !== null) {
+      // The balance printed on a day's last row: the rows since the one before.
+      if (amounts.bal - balance !== unbalanced) return { problem: `doesn't add up: its balance of ${at} differs from its rows by ${money(Math.abs(amounts.bal - balance - unbalanced))}` };
+      [balance, unbalanced] = [amounts.bal, 0];
+    }
+    if (amount !== 0) rows.push({ date: at, description: text, cents: amount }); // not "OPEN ACCOUNT 0.00"
+  }
+  if (cols === null) return { problem: "has no column header" };
+  if (opening === null) return { problem: "shows no starting balance" };
+  if (unbalanced !== 0) return { problem: `doesn't add up: its last rows, ${money(Math.abs(unbalanced))}, come after its last balance` };
+  return checked(covers, opening, balance, rows);
+}
+
 async function edelivery(ctx, path) {
   const response = await ctx.fetch(`${ORIGIN}/waw/api/edelivery/estmt/${path}`, { headers: EDELIVERY });
   if (!response.ok) throw new Error(`answered ${response.status}`);
@@ -249,18 +416,20 @@ async function edelivery(ctx, path) {
 
 /**
  * The statements of `account` (an eStatement account of `key`) since
- * `since`, saved as files: their outputs, and the first failure, if any.
+ * `since`, saved as files: their outputs (`saved`), the files with their
+ * periods (`files`, for the PDF reader), and the first failure, if any.
  * TD's eDelivery API is stateful: a document's detail answers only for the
  * last document list asked for, so each year's are saved before the next
  * year's list.
  */
 async function statements(ctx, account, since, kept) {
   const saved = [];
+  const files = [];
   const key = encodeURIComponent(account.account_id);
   const filters = (await edelivery(ctx, `documentfilter?accountKey=${key}`)).estatementFilters || {};
   const types = filters.documentType || [];
   const type = types.includes("ESTMT") ? "ESTMT" : types[0];
-  if (type === undefined) return { saved };
+  if (type === undefined) return { saved, files };
   // Filed by the year they were issued: one issued in January can cover December.
   const years = (filters.period || []).filter((p) => /^\d{4}$/.test(p) && (since === undefined || p >= since.slice(0, 4))).sort();
   for (const year of years) {
@@ -272,10 +441,10 @@ async function statements(ctx, account, since, kept) {
       try {
         detail = await edelivery(ctx, `documentdetail?documentKey=${encodeURIComponent(doc.documentId)}`);
       } catch (error) {
-        return { saved, failed: `a statement of ${year} didn't load (${error.message})` };
+        return { saved, files, failed: `a statement of ${year} didn't load (${error.message})` };
       }
       const content = detail.document && detail.document.content;
-      if (typeof content !== "string" || content === "") return { saved, failed: `a statement of ${year} came empty` };
+      if (typeof content !== "string" || content === "") return { saved, files, failed: `a statement of ${year} came empty` };
       kept.count += 1;
       const file = await ctx.saveFile({
         name: `td-statement-${kept.count}${covers === null ? "" : `-${covers.end}`}.pdf`,
@@ -289,9 +458,65 @@ async function statements(ctx, account, since, kept) {
         file: file.id,
         ...(covers === null ? {} : { period_start: covers.start, period_end: covers.end }),
       });
+      files.push({ file, covers });
     }
   }
-  return { saved };
+  return { saved, files };
+}
+
+/**
+ * The rows and balances of `account`'s saved statements (`files`), read
+ * with `ctx.pdf` and checked: those since `since`, a statement's rows only
+ * before `before` (the first day the API gave a row for, the API's rows
+ * winning), its balances once a day; and why a statement gave nothing.
+ * `used` holds the run's statement ids, for repeats.
+ */
+async function statementRows(ctx, account, card, files, before, used) {
+  const records = [];
+  const balances = new Map();
+  const problems = [];
+  const since = ctx.since;
+  for (const { file, covers } of files) {
+    const label = covers === null ? file.name : `of ${covers.end}`;
+    let answer;
+    try {
+      answer = await ctx.pdf.read(file, { layout: card ? "lines" : "cells" });
+    } catch (error) {
+      problems.push(`its statement ${label} didn't read (${error.message})`);
+      continue;
+    }
+    const pages = (answer && Array.isArray(answer.pages) && answer.pages) || [];
+    const read = card ? cardStatement(pages, covers) : bankStatement(pages, covers);
+    if (read.problem !== undefined) {
+      problems.push(`its statement ${label} ${read.problem}`);
+      continue;
+    }
+    for (const row of read.rows) {
+      if ((before !== undefined && row.date >= before) || (since !== undefined && row.date < since)) continue;
+      const payee = row.description.replace(/[^A-Za-z0-9]/g, "").slice(0, 20).toUpperCase();
+      const base = `td_estmt_${row.date.replace(/-/g, "")}_${payee}_${Math.abs(row.cents)}`;
+      let id = base;
+      for (let n = 2; used.has(id); n += 1) id = `${base}_${n}`;
+      used.add(id);
+      records.push({
+        canonical_id: id,
+        date: row.date,
+        account_id: account.account_id,
+        activity_type: card ? (row.cents < 0 ? "PURCHASE" : "PAYMENT") : row.cents < 0 ? "WITHDRAWAL" : "DEPOSIT",
+        amount: money(row.cents),
+        currency: account.currency,
+        status: "posted",
+        description: row.description,
+        institution_name: BANK,
+        source: STATEMENTS,
+      });
+    }
+    for (const { date, cents: amount } of [read.opening, read.closing]) {
+      if ((since !== undefined && date < since) || balances.has(date)) continue;
+      balances.set(date, { institution_name: BANK, account_id: account.account_id, source: STATEMENTS, date, amount: money(amount), currency: account.currency });
+    }
+  }
+  return { records, balances: [...balances.values()], problems };
 }
 
 defineAdapter(async (ctx) => {
@@ -341,6 +566,8 @@ defineAdapter(async (ctx) => {
   // The accounts whose online history doesn't reach `since`: their
   // statements are the rest of it.
   const short = new Set();
+  // The first day each account's API rows start on: a statement fills only before it.
+  const online = new Map();
   try {
     for (const [done, { account, type }] of listed.entries()) {
       ctx.progress({ message: `Account ${done + 1} of ${listed.length}`, done, total: listed.length });
@@ -353,7 +580,10 @@ defineAdapter(async (ctx) => {
       }
       if (read.records === undefined) ctx.accountFailed(account.account_id, read.problem);
       else {
-        if (read.records.length > 0) await ctx.output.transactions(read.records);
+        if (read.records.length > 0) {
+          await ctx.output.transactions(read.records);
+          online.set(account.account_id, read.records.map((r) => r.date).sort()[0]);
+        }
         if (read.reached === false) short.add(account.account_id);
       }
     }
@@ -374,8 +604,10 @@ defineAdapter(async (ctx) => {
     for (const id of short) ctx.accountFailed(id, NO_STATEMENTS);
     return;
   }
+  if (ctx.pdf === undefined) ctx.log("eStatements: this runtime has no PDF reader (ctx.pdf), so they are saved as files only, unread");
   const kept = { count: 0 };
-  for (const { account } of listed) {
+  const used = new Set();
+  for (const { account, type } of listed) {
     if (!offered.some((o) => String(o.accountKey) === account.account_id)) {
       if (short.has(account.account_id)) ctx.accountFailed(account.account_id, NO_STATEMENTS);
       continue;
@@ -384,13 +616,21 @@ defineAdapter(async (ctx) => {
     try {
       read = await statements(ctx, account, ctx.since, kept);
     } catch (error) {
-      read = { saved: [], failed: `its eStatements didn't load (${error.message})` };
+      read = { saved: [], files: [], failed: `its eStatements didn't load (${error.message})` };
     }
     if (read.saved.length > 0) await ctx.output.statements(read.saved);
-    if (read.failed !== undefined) {
-      ctx.accountFailed(account.account_id, read.saved.length > 0 ? `${read.failed}; statements saved before it: ${read.saved.length}` : read.failed);
-    } else if (short.has(account.account_id)) {
-      ctx.log(`account history: the rest is in its ${read.saved.length} eStatements, saved as files`);
+    const reasons = [];
+    if (read.failed !== undefined) reasons.push(read.saved.length > 0 ? `${read.failed}; statements saved before it: ${read.saved.length}` : read.failed);
+    let rows = null;
+    if (ctx.pdf !== undefined && read.files.length > 0) {
+      rows = await statementRows(ctx, account, CARDS.includes(type), read.files, online.get(account.account_id), used);
+      if (rows.records.length > 0) await ctx.output.transactions(rows.records);
+      if (rows.balances.length > 0) await ctx.output.balances(rows.balances);
+      reasons.push(...rows.problems);
+    }
+    if (reasons.length > 0) ctx.accountFailed(account.account_id, reasons.join("; "));
+    else if (short.has(account.account_id)) {
+      ctx.log(`account history: the rest is in its ${read.saved.length} eStatements, ${rows === null ? "saved as files" : `read: ${rows.records.length} rows`}`);
     }
   }
   ctx.progress({ done: listed.length, total: listed.length });
