@@ -135,3 +135,18 @@ test('card purchases: with a fee in another currency or none, and a zero balance
   const none = await runAdapter(DIR, { answer: (m, url) => (url.pathname === BALANCES ? json({}) : url.pathname === EXPORT ? csv() : url.pathname === HISTORY ? json({}) : undefined) });
   assert.equal(none.result.outcome, 'complete');
 });
+
+test('a full run sends where the account starts, at 0 the day before its first row; a later, cut or empty one, none', async () => {
+  const rows = () => csv('3001,Main Account,Deposit,,2017-03-02T08:00:00Z,100.00,EUR,,,,,,,', '3002,Main Account,Market,Buy,2017-03-01T09:00:00Z,0.01,BTC,10.00,EUR,1000.00,EUR,,,1');
+  const answer = (cards) => (m, url) => (url.pathname === EXPORT ? rows() : url.pathname === HISTORY ? cards(url) : undefined);
+  const full = await runAdapter(DIR, { since: undefined, answer: answer(() => json({ data: [] })) });
+  assert.equal(full.result.outcome, 'complete');
+  assert.deepEqual(full.outputs.balances.filter((b) => b.opening).map((b) => [b.date, b.amount, b.currency]), [['2017-02-28', '0.00', 'EUR']]);
+  const later = await runAdapter(DIR, { since: '2017-01-01', answer: answer(() => json({ data: [] })) });
+  assert.ok(!later.outputs.balances.some((b) => b.opening));
+  const cut = await runAdapter(DIR, { since: undefined, answer: answer((url) => (url.searchParams.get('to_date') < '2026-01-01' ? check : json({ data: [] }))) });
+  assert.equal(cut.result.outcome, 'partial');
+  assert.ok(!cut.outputs.balances.some((b) => b.opening));
+  const empty = await runAdapter(DIR, { since: undefined, answer: (m, url) => (url.pathname === EXPORT ? csv() : url.pathname === HISTORY ? json({ data: [] }) : undefined) });
+  assert.ok(!empty.outputs.balances.some((b) => b.opening));
+});

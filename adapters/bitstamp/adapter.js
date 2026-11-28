@@ -18,6 +18,11 @@
 // so left out. When Bitstamp asks for a security code again before it
 // shows the history (it redirects to its security page), or answers with
 // a page instead of data, the run keeps what it read and says what to do.
+//
+// A full run (no `since`) reads the export from Bitstamp's start, so the
+// account held nothing before its first row: when it read everything, it
+// sends that, a balance of 0 the day before the first row, marked
+// `opening` (ADR-1052).
 
 const SOURCE = "bitstamp";
 const INSTITUTION = "Bitstamp";
@@ -235,6 +240,12 @@ defineAdapter(async (ctx) => {
     else if (read.stoppedAt) problems.push(`Bitstamp stopped answering at ${read.stoppedAt}: run it again later for the older card purchases`);
     if (unknown.size > 0) ctx.log(`rows of kinds read by their amount only: ${[...unknown].join(", ")}`);
     if (problems.length > 0) ctx.accountFailed(ACCOUNT, problems.join("; "));
+    const first = [...investments, ...transactions].reduce((a, r) => (a === null || r.date < a ? r.date : a), null);
+    if (ctx.since === undefined && problems.length === 0 && first !== null) {
+      const before = new Date(`${first}T00:00:00Z`);
+      before.setUTCDate(before.getUTCDate() - 1);
+      await ctx.output.balances({ institution_name: INSTITUTION, account_id: ACCOUNT, source: SOURCE, date: day(before), amount: "0.00", currency: CURRENCY, opening: true });
+    }
   } catch (error) {
     if (error instanceof SignedOut || error instanceof StepUp) ctx.status("signed_out", { reason: error.message });
     else if (error instanceof Throttled) ctx.status("signed_out", { reason: `${error.message}: sign in again, then run it again` });

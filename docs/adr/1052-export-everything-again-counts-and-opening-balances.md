@@ -73,6 +73,10 @@ Designer's calls, decided by the orchestrator on 2026-11-27.
    - **Selfwealth** (added 2026-11-28): on a full run that read its whole cash account, the
      balance before the account's first row (its running balance less its amount), dated
      the day before.
+   - **Bitstamp** (added 2026-11-28): on a full run that read everything (its export from
+     Bitstamp's start, and every window of card purchases), a balance of 0 in the account's
+     currency the day before its first row: the export reaches back to the account's
+     opening, so it held nothing before.
    Not changed: CommBank's statement reading sends no balance from its statements, and the
    adapters reading only an API (Tangerine, Wealthsimple, ING, ubank, Vanguard,
    AustralianSuper, Fidelity, Morgan Stanley, TD WebBroker, the stores) know no balance at
@@ -82,7 +86,7 @@ Designer's calls, decided by the orchestrator on 2026-11-27.
 
 ## Consequences
 
-- The person's first full export of BIL, BMO, TD EasyWeb, CTFS or Selfwealth lets Il Conto's mapping
+- The person's first full export of BIL, BMO, TD EasyWeb, CTFS, Selfwealth or Bitstamp lets Il Conto's mapping
   inbox create the account with the right opening balance; an existing account is only
   offered it.
 - "Export everything again" is the one way to resend a source's history, without losing the
