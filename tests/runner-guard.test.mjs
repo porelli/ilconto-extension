@@ -248,6 +248,9 @@ test("the guard goes on before the run's tab, then on it, and off: DNR in both, 
     assert.equal(own(7, Date.parse('2026-11-24T10:00:01Z'), 'GET', 'https://evil.example/x?secret=1'), false);
     assert.equal(own(8, 0, 'GET', 'https://evil.example/x?secret=1'), false);
     assert.equal(own(7, 0, 'GET', 'not a url'), false);
+    // Its own scope, for the person's view of a tab (ADR-1021): the run's tab, what the institution's pages start, never the person's tabs.
+    assert.deepEqual([g.covered({ tabId: 7 }), g.covered({ tabId: 9, initiator: 'https://www.bank.example' }), g.covered({ tabId: 1, initiator: 'https://bank.example' })], [true, true, false]);
+    assert.deepEqual(g.hosts, guard.hostNames(MANIFEST));
     // The rules go at once; it still hears, for a moment, what it blocked.
     const removed = g.remove();
     await Promise.resolve();

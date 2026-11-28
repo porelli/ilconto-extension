@@ -14,6 +14,12 @@
 // change at once. Never says who sent a request: the run is guarded whole
 // (ADR-1002).
 //
+// While the person browses a supported site (ADR-1021), the popup and the
+// side panel also show the tab's domains, live (`createTabUi`): Allowed,
+// Outside the list (not blocked) and Blocked (the guard's, during a run),
+// each with its counts and "Who owns it?"; or why there are none (not a
+// supported site, paused there, nothing yet).
+//
 // The export page and the side panel show a Network section under their
 // log (`createNetworkUi`, decision 17): the same groups for the run of the
 // adapter chosen there (one part per adapter when "Export all" runs
@@ -101,11 +107,13 @@
   /**
    * Each group's heading (`h<level>`, with its count), note and list (or
    * "None."), into `node`; a row gets `lookup.node(row)` when there is one.
+   * `spec` is the groups (a run's, GROUPS; a tab's, TAB_GROUPS: then
+   * `view` holds each one's rows by its id).
    */
-  function groups(doc, node, view, prefix, level = 4, lookup = null) {
+  function groups(doc, node, view, prefix, level = 4, lookup = null, spec = GROUPS) {
     const el = maker(doc);
-    const lists = { contacted: view.contacted, 'not-contacted': view.notContacted, blocked: view.blocked };
-    for (const [id, heading, note, text] of GROUPS) {
+    const lists = spec === GROUPS ? { contacted: view.contacted, 'not-contacted': view.notContacted, blocked: view.blocked } : view;
+    for (const [id, heading, note, text] of spec) {
       const rows = lists[id];
       const head = `${prefix}-${id}-title`;
       node.appendChild(el(`h${level}`, { class: 'be-activity-group', id: head, text: `${heading} (${rows.length})` }));
@@ -437,6 +445,145 @@
     return { render, refresh, get shown() { return shown; } };
   }
 
+  /** What an allowed domain's row says of its requests, on a tab while browsing. */
+  function allowedText(e) {
+    const writes = e.writes > 0 ? `, ${e.writes} of them a write` : '';
+    const method = e.unknown === e.count ? ' (method not seen)' : '';
+    return `${requests(e.count)}${writes}${method}, ${when(e.first, e.last)}`;
+  }
+
+  /** What an outside domain's row says of its requests (the page's timing: no method). */
+  const outsideText = (e) => `${requests(e.count)}, not blocked, ${when(e.first, e.last)}`;
+
+  /** A tab's groups while the person browses (ADR-1021), in order: id, heading, what the group is, its rows' text. */
+  const TAB_GROUPS = [
+    ['allowed', 'Allowed', "Domains this site's adapters list (during a run, the running adapter's), reached on this tab.", allowedText],
+    ['outside', 'Outside the list', 'Domains no adapter of this site lists. Not blocked: outside a run the list only explains.', outsideText],
+    ['blocked', 'Blocked', 'Domains the guard refused on this tab during a run.', blockedText],
+  ];
+
+  /** A tab's summary line: its site, since when, the counts. */
+  const tabSummary = (v) => `${v.site}, since ${clock(v.started)}: ${v.allowed.length} allowed, ${v.outside.length} outside the list, ${v.blocked.length} blocked.`;
+
+  /** What a tab with no domains to show says: off a supported site, paused there, or nothing yet. */
+  function tabEmpty(state) {
+    if (state === null) return "The extension didn't say what this tab reached. Open this again to see it.";
+    if (state.site === null) return "This tab isn't on a site an installed adapter supports, so nothing is recorded here. \"Adapters and their details\" lists the sites they support.";
+    if (state.paused) return `Paused on ${state.site}: nothing is recorded here while the extension is paused. Resume to see this tab's domains.`;
+    return `Nothing recorded on ${state.site} yet: its domains show here as the page loads.`;
+  }
+
+  /** What a tab says when the page's timing was full before the watcher went in (ADR-1021's known limits). */
+  const TAB_FULL = 'This page loaded more than its timing keeps before the extension looked: domains it reached early may be missing here.';
+
+  /**
+   * A tab's section (runner/activity.js's `tabView`), ids from `prefix`: a
+   * heading, the summary as a status, that domains may be missing (when
+   * the page's timing was full), the three groups.
+   */
+  function tabSection(doc, view, prefix, lookup = null) {
+    const el = maker(doc);
+    const node = el('section', { class: 'be-panel be-activity be-browsing', id: prefix, 'aria-labelledby': `${prefix}-title` },
+      el('h3', { class: 'be-section-title' }, el('span', { id: `${prefix}-title`, text: "This tab's domains" })),
+      el('p', { class: 'be-activity-summary', id: `${prefix}-summary`, role: 'status', text: tabSummary(view) }));
+    if (view.full) node.appendChild(el('p', { class: 'be-note', id: `${prefix}-full`, text: TAB_FULL }));
+    return groups(doc, node, view, prefix, 4, lookup, TAB_GROUPS);
+  }
+
+  /**
+   * A tab's domains while the person browses (ADR-1021) in `host` of `doc`,
+   * over `api`: `show(tabId)` asks the background for the tab's state
+   * (`browsing-state`), then the section follows `storage.session` as the
+   * background writes it, live; drawn again only when what it shows
+   * changed, the focus kept. Each row has a "Who owns it?" unless `lookups`
+   * is false.
+   */
+  function createTabUi(doc, host, api, { prefix = 'be-browsing', lookups = true, activity = globalThis.IlContoActivity } = {}) {
+    let tabId = null;
+    let state = null;
+    let record = null;
+    let asked = 0;
+    let drawn = null;
+    let shown = null;
+    let lookup = null;
+
+    function draw() {
+      shown = record === null ? null : activity.tabView(record);
+      const signature = JSON.stringify([shown, shown === null ? tabEmpty(state) : null, lookup === null ? 0 : lookup.version]);
+      if (signature === drawn) return shown;
+      drawn = signature;
+      const focus = lookup === null ? null : lookup.focused();
+      if (shown === null) host.replaceChildren(maker(doc)('p', { class: 'be-note be-browsing-empty', id: `${prefix}-empty`, text: tabEmpty(state) }));
+      else host.replaceChildren(tabSection(doc, shown, prefix, lookup));
+      host.hidden = false;
+      if (lookup !== null) lookup.restore(focus);
+      return shown;
+    }
+    if (lookups) lookup = createLookups(doc, api, draw);
+
+    /** Shows tab `id`'s domains: what it shows (null if a newer ask came first). */
+    async function show(id) {
+      tabId = id;
+      asked += 1;
+      const mine = asked;
+      let answer;
+      try {
+        answer = await api.runtime.sendMessage({ action: 'browsing-state', tabId: id });
+      } catch {
+        answer = null;
+      }
+      if (mine !== asked) return null;
+      state = answer && answer.ok ? answer.value : null;
+      record = state === null ? null : state.record;
+      return draw();
+    }
+
+    api.storage.onChanged.addListener((changes, area) => {
+      if (area !== 'session' || tabId === null || !Object.prototype.hasOwnProperty.call(changes, activity.BROWSING)) return;
+      const value = changes[activity.BROWSING].newValue;
+      record = (value && value.tabs && value.tabs[tabId]) || null;
+      draw();
+    });
+    return {
+      show,
+      get tabId() {
+        return tabId;
+      },
+      get shown() {
+        return shown;
+      },
+      get lookups() {
+        return lookup;
+      },
+    };
+  }
+
+  /**
+   * In a page: the active tab's domains in `#be-browsing-host`; with
+   * `follow`, the window's active tab as it changes (never `own`'s, the
+   * page's own tab when the panel is opened in one), shown again when it
+   * goes to another page.
+   */
+  function mountTab(root, { follow = false } = {}) {
+    const api = root.browser || root.chrome;
+    const ui = createTabUi(root.document, root.document.getElementById('be-browsing-host'), api);
+    const ready = (async () => {
+      const own = follow && api.tabs.getCurrent ? await api.tabs.getCurrent() : undefined;
+      if (follow) {
+        const windowId = api.windows ? (await api.windows.getCurrent()).id : null;
+        api.tabs.onActivated.addListener((info) => {
+          if ((windowId === null || info.windowId === windowId) && (!own || info.tabId !== own.id)) ui.show(info.tabId);
+        });
+        api.tabs.onUpdated.addListener((tabId, info) => {
+          if (tabId === ui.tabId && (typeof info.url === 'string' || info.status === 'complete')) ui.show(tabId);
+        });
+      }
+      const [active] = await api.tabs.query({ active: true, currentWindow: true });
+      return active && (!own || active.id !== own.id) ? ui.show(active.id) : null;
+    })().catch(() => null);
+    return { ui, ready };
+  }
+
   /** In a page: the latest run's domains in `#be-activity-host`. */
   function mount(root) {
     const api = root.browser || root.chrome;
@@ -444,5 +591,8 @@
     return { ui, ready: ui.refresh().catch(() => null) };
   }
 
-  return { GROUPS, FAILED, clock, when, contactedText, knownWriteText, blockedText, summary, title, detailsLink, maker, certificateText, groups, adapterLink, section, ownerLines, failedText, createLookups, slug, network, createNetworkUi, runsOf, runFor, createActivityUi, mount };
+  return {
+    GROUPS, TAB_GROUPS, TAB_FULL, FAILED, clock, when, contactedText, knownWriteText, blockedText, allowedText, outsideText, summary, tabSummary, tabEmpty, title, detailsLink, maker, certificateText,
+    groups, adapterLink, section, tabSection, ownerLines, failedText, createLookups, slug, network, createNetworkUi, runsOf, runFor, createActivityUi, createTabUi, mountTab, mount,
+  };
 });

@@ -659,6 +659,8 @@
   detectBank();
   // The pause, as in the toolbar popup, on the active tab as it changes.
   globalThis.IlContoPanelPause = IlContoPauseUi.mount(globalThis, { follow: true }).ui;
+  // The active tab's domains while you browse a supported site, live (ADR-1021).
+  globalThis.IlContoPanelBrowsing = IlContoActivityUi.mountTab(globalThis, { follow: true }).ui;
   // Network, under the log: the domains of the run of the active tab's
   // site's adapter, live while it goes on, else its last one (ADR-1002,
   // decision 17), following the window's active tab (never the panel's own,
