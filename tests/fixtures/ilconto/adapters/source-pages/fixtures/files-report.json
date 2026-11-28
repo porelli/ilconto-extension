@@ -1,0 +1,104 @@
+{
+  "outputs": {
+    "transactions": [
+      {
+        "canonical_id": "t1",
+        "date": "2026-10-02",
+        "account_id": "chq-1001",
+        "activity_type": "debit",
+        "amount": "-12.50",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "COFFEE, \"BEANS\"",
+        "institution_name": "Example Bank",
+        "source": "x"
+      },
+      {
+        "canonical_id": "t2",
+        "date": "2026-10-03",
+        "account_id": "chq-1001",
+        "amount": "100.00",
+        "currency": "CAD",
+        "description": "PAY\nROLL",
+        "institution_name": "Example Bank"
+      }
+    ],
+    "investments": [
+      {
+        "canonical_id": "i1",
+        "date": "2026-10-05",
+        "account_id": "tfsa-1",
+        "institution_name": "Example Broker",
+        "amount": "-500.00",
+        "currency": "CAD",
+        "description": "Buy",
+        "investment": {
+          "kind": "buy",
+          "security": { "name": "Example Fund", "symbol": "EXF", "isin": "CA0000000001" },
+          "quantity": "10",
+          "price": "50.00",
+          "fee": "0",
+          "tranche": null
+        }
+      },
+      {
+        "canonical_id": "i2",
+        "date": "2026-10-06",
+        "account_id": "tfsa-1",
+        "amount": "1.00",
+        "currency": "CAD",
+        "investment": { "kind": "dividend" }
+      }
+    ],
+    "grants": [
+      {
+        "grant_id": "g1",
+        "tranche_id": "g1-1",
+        "account_id": "eq-1",
+        "institution_name": "Example Broker",
+        "plan_type": "rsu",
+        "grant_date": "2026-01-15",
+        "security_name": "Example Corp",
+        "symbol": "EXC",
+        "vest_date": "2027-01-15",
+        "units": "25",
+        "status": "unvested",
+        "currency": "USD"
+      }
+    ],
+    "receipts": [
+      {
+        "id": "r2",
+        "date": "2026-10-12",
+        "time": "14:32",
+        "merchant": "Example Store",
+        "currency": "CAD",
+        "lines": [],
+        "total": "1.00"
+      },
+      {
+        "id": "r1",
+        "date": "2026-10-12",
+        "merchant": "Example Store",
+        "currency": "CAD",
+        "lines": [],
+        "total": "2.00"
+      },
+      {
+        "id": "r0",
+        "date": "2026-10-11",
+        "time": "09:00",
+        "merchant": "Example Store",
+        "currency": "CAD",
+        "lines": [],
+        "total": "3.00"
+      }
+    ],
+    "balances": [{ "account_id": "chq-1001", "date": "2026-10-31", "balance": "10.00" }]
+  },
+  "files": [
+    { "name": "Statement Oct 2026.pdf", "media_type": "application/pdf", "bytes": "JVBERi0xLjQK" },
+    { "name": "..hidden", "media_type": "text/csv", "bytes": "YSxi" },
+    { "name": "***", "media_type": "application/octet-stream", "bytes": "AA==" }
+  ]
+}

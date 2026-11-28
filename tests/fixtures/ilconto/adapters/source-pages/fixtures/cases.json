@@ -1,0 +1,175 @@
+{
+  "about": "The shared source pages' conformance cases (ADR-1038): each renderer (the web app's React one, the extension's DOM one) is given each case's input and must show conformance.json's lines for it. Synthetic only. `ILCONTO_BLESS=1 npm test` in adapters/ writes conformance.json from these.",
+  "timeZone": "UTC",
+  "sources": [
+    {
+      "name": "an adapter that ran well, in two places",
+      "input": {
+        "key": "example.example-bank",
+        "name": "Example Bank",
+        "kind": "adapter",
+        "outputs": ["statements", "accounts", "transactions", "balances"],
+        "countries": ["CA"],
+        "places": ["remote_browser", "extension"],
+        "sign_in_url": "https://bank.example/sign-in",
+        "last_run": { "at": "2026-11-20T14:05:00Z", "outcome": "complete" }
+      }
+    },
+    {
+      "name": "a store adapter signed out, due, with a logo",
+      "input": {
+        "key": "example.example-store",
+        "name": "Example Store",
+        "kind": "adapter",
+        "outputs": ["receipts"],
+        "countries": ["CA", "US"],
+        "places": ["remote_browser"],
+        "logo": "data:image/svg+xml;base64,PHN2Zy8+",
+        "sign_in_url": "https://www.store.example/",
+        "update_due": true,
+        "last_run": {
+          "at": "2026-11-02T09:30:00Z",
+          "outcome": "signed_out",
+          "reason": "auth_required"
+        }
+      }
+    },
+    {
+      "name": "an engine entry running, served by its engine",
+      "input": {
+        "key": "engine:00000000-0000-0000-0000-000000000001:broker",
+        "name": "Example Broker",
+        "kind": "engine",
+        "via": "Example Engine",
+        "outputs": ["investments", "grants"],
+        "places": ["server"],
+        "updating": true,
+        "last_run": { "at": "2026-11-19T08:00:00Z", "outcome": "failed", "reason": "boom_code" }
+      }
+    },
+    {
+      "name": "a connection never run",
+      "input": {
+        "key": "00000000-0000-0000-0000-000000000002",
+        "name": "my bank feed",
+        "kind": "connector",
+        "outputs": [],
+        "places": ["server"]
+      }
+    }
+  ],
+  "progress": [
+    {
+      "name": "update all to Il Conto, going on",
+      "input": {
+        "destination": "ilconto",
+        "sources": [
+          { "key": "a", "name": "Example Bank", "state": "complete", "rows": 14 },
+          {
+            "key": "b",
+            "name": "Example Store",
+            "state": "signed_out",
+            "reason": "not_kept"
+          },
+          { "key": "c", "name": "Example Broker", "state": "running" },
+          { "key": "d", "name": "my bank feed", "state": "waiting" }
+        ]
+      }
+    },
+    {
+      "name": "update all to files, ended",
+      "input": {
+        "destination": "files",
+        "sources": [
+          { "key": "a", "name": "Example Bank", "state": "complete", "rows": 14, "files": 4 },
+          { "key": "b", "name": "Example Store", "state": "partial", "rows": 1, "files": 1 },
+          {
+            "key": "c",
+            "name": "my bank feed",
+            "state": "skipped",
+            "reason": "no_files"
+          }
+        ]
+      }
+    },
+    {
+      "name": "one source to files",
+      "input": {
+        "destination": "files",
+        "one": true,
+        "sources": [{ "key": "a", "name": "Example Bank", "state": "complete", "files": 1 }]
+      }
+    }
+  ],
+  "network": [
+    {
+      "name": "a run that contacted its hosts, missed one and was blocked once",
+      "input": {
+        "contacted": [
+          {
+            "host": "bank.example",
+            "what": { "kind": "institution", "name": "Example Bank" },
+            "reads": 12,
+            "writes": 1,
+            "unseen": 0
+          },
+          {
+            "host": "cdn.bank.example",
+            "what": { "kind": "host_purpose", "purpose": "Its pages' scripts" },
+            "reads": 1,
+            "writes": 0,
+            "unseen": 2
+          }
+        ],
+        "not_contacted": [{ "host": "*.bank.example", "what": { "kind": "declared" } }],
+        "blocked": [
+          {
+            "host": "tracker.example",
+            "what": { "kind": "known", "note": "An analytics script the bank loads" },
+            "reads": 3,
+            "writes": 0,
+            "unseen": 0
+          },
+          {
+            "host": "ads.example",
+            "what": { "kind": "other" },
+            "reads": 1,
+            "writes": 0,
+            "unseen": 0
+          }
+        ],
+        "requests": [
+          {
+            "kind": "fetch",
+            "method": "GET",
+            "host": "bank.example",
+            "path": "/api/accounts",
+            "status": 200,
+            "size": 2048
+          },
+          {
+            "kind": "download",
+            "method": "GET",
+            "host": "bank.example",
+            "path": "/statements/{withheld}",
+            "status": 200,
+            "size": 1500000
+          },
+          {
+            "kind": "fetch",
+            "method": "POST",
+            "host": "bank.example",
+            "path": "/api/x",
+            "status": 204
+          },
+          { "kind": "fetch", "method": "GET", "host": "bank.example", "path": "/api/gone" }
+        ],
+        "requests_more": 1
+      }
+    },
+    {
+      "name": "an empty report past its caps",
+      "input": { "contacted": [], "not_contacted": [], "blocked": [], "more": 2 }
+    }
+  ]
+}
