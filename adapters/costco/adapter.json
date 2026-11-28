@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.costco",
   "name": "Costco",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [
@@ -11,6 +11,7 @@
   ],
   "countries": ["CA"],
   "hosts": ["www.costco.ca", "ecom-api.costco.com", "signin.costco.com"],
+  "sign_in_url": "https://www.costco.ca/OrderStatusCmd",
   "outputs": ["receipts"],
   "capabilities": {
     "read_storage": { "keys": ["idToken", "clientID"] }

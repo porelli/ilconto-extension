@@ -5,7 +5,8 @@
 //
 // Everything that leaves the adapter (requests, page code, storage reads,
 // captured headers, reads of the run's PDFs, outputs, files, progress, logs,
-// the run's end) is a message `{id, op, ...}` the background takes, checks
+// what the runtime refused and the adapter's requests for the run's network
+// report, the run's end) is a message `{id, op, ...}` the background takes, checks
 // again and answers `{id, ok, value}` (or `{id, ok: false, error}`): the
 // same operations as Il Conto's bridge for its remote browser
 // (adapters/bridge, ADR-0989). Bytes
@@ -81,8 +82,15 @@
         captured: (name, hosts, path) => ask('captured', path === undefined ? { name, hosts: [...hosts] } : { name, hosts: [...hosts], path }),
         async download(asked) {
           const answer = await ask('download', { request: request(asked) });
-          return { name: answer.name, mediaType: answer.media_type, bytes: fromBase64(answer.bytes) };
+          const file = { name: answer.name, mediaType: answer.media_type, bytes: fromBase64(answer.bytes) };
+          return typeof answer.status === 'number' ? { ...file, status: answer.status } : file;
         },
+        // A request of the adapter's own the runtime refused: never sent, so
+        // the run's domains learn of it from the runtime (counted blocked).
+        refused: ({ method, host }) => tell('refused', { method, host }),
+        // One of the adapter's own requests, answered or failed: kept by
+        // method, host and path in the run's network report (ADR-1037).
+        requested: ({ kind, method, host, path, status, size }) => tell('requested', { kind, method, host, path, status, size }),
       },
       page: {
         run: (source, args) => ask('page', { source, args }),

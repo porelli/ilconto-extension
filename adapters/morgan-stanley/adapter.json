@@ -2,12 +2,13 @@
   "manifest_version": 1,
   "id": "ilconto.morgan-stanley",
   "name": "Morgan Stanley at Work",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [{ "name": "Morgan Stanley at Work", "domain": "morganstanley.com" }],
   "countries": ["US"],
   "hosts": [{ "host": "atwork.morganstanley.com", "purpose": "Your stock plan: its releases, grants and holdings" }],
+  "sign_in_url": "https://atwork.morganstanley.com/solium/servlet/userLogin",
   "outputs": ["accounts", "investments", "transactions", "balances", "grants"],
   "capabilities": {
     "capture_header": {

@@ -47,7 +47,8 @@ for (const name of BROWSERS) {
       return answer.value;
     };
     const text = (page, id) => world.browser.evaluate(page, `(document.getElementById(${JSON.stringify(id)}) || { textContent: null }).textContent`);
-    const rows = (page, id) => world.browser.evaluate(page, `[...(document.getElementById(${JSON.stringify(id)}) || { children: [] }).children].map((li) => [...li.children].slice(0, 3).map((s) => s.textContent))`);
+    /** A group's rows: host, counts, what it is (by their classes: a write's badge sits between). */
+    const rows = (page, id) => world.browser.evaluate(page, `[...(document.getElementById(${JSON.stringify(id)}) || { children: [] }).children].map((li) => ['be-activity-host', 'be-activity-count', 'be-activity-what'].map((c) => (li.querySelector(':scope > .' + c) || { textContent: null }).textContent))`);
     const kept = (page) => world.browser.evaluate(page, `(globalThis.browser || globalThis.chrome).storage.session.get(${JSON.stringify(KEY)}).then((got) => got[${JSON.stringify(KEY)}] || null)`);
     const until = async (fn, what) => {
       for (let i = 0; i < 100; i += 1) {

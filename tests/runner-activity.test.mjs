@@ -89,17 +89,21 @@ test("a blocked write the manifest knows the page sends is kept with its entry, 
   assert.equal(activity.unknownWrites(v.blocked[0]), 0);
   const { doc } = fakeDom();
   const node = ui.section(doc, v, 'k');
-  assert.match(text(node.children[1]), /: 0 contacted, 5 not contacted, 2 blocked\.$/);
-  const list = node.children.filter((g) => g.tagName === 'UL').at(-1);
+  assert.equal(text(inNode(node, 'k-summary')), '0 contacted · 5 not contacted · 2 blocked');
+  const list = inNode(node, 'k-blocked');
   const row = list.children[0].children.map(text);
-  assert.match(row[1], /^2 requests blocked, 2 of them a write, 2 of them known to the adapter as the page's own, /);
+  assert.deepEqual(row.slice(0, 2), ['www.bank.example', 'blocked, as expected'], 'known page writes: a muted badge, no write blocked');
+  assert.match(row[3], /^2 requests, /);
   assert.equal(row.at(-1), "POST https://www.bank.example/rb_{id}: The bank's synthetic beacon, not needed, blocked (2 times, stopped nothing)");
+  assert.equal(list.children[0].getAttribute('class') || list.children[0].className, 'be-activity-row');
   assert.equal(ui.knownWriteText({ ...beacon, count: 1 }), "POST https://www.bank.example/rb_{id}: The bank's synthetic beacon, not needed, blocked (1 time, stopped nothing)");
   // Another write beside it still counts as one.
   r.blocked('www.bank.example', 'PUT', T(4), true);
   const more = activity.view(r.snapshot());
   assert.equal(more.writeBlocked, true);
-  assert.match(text(ui.section(doc, more, 'm').children[1]), /, 2 blocked, 1 with a write\.$/);
+  const m = ui.section(doc, more, 'm');
+  assert.match(text(inNode(m, 'm-summary')), / · 2 blocked, 1 with a write$/);
+  assert.deepEqual(inNode(m, 'm-blocked').children[0].children.map(text).slice(0, 3), ['www.bank.example', '1 write blocked', 'blocked, as expected']);
 });
 
 test('a run is counted by host: reads and writes, first and last time, live until it ends', () => {
@@ -119,6 +123,10 @@ test('a run is counted by host: reads and writes, first and last time, live unti
     started: '2026-11-25T10:00:00.000Z',
     ended: '2026-11-25T10:00:20.000Z',
     live: false,
+    outcome: null,
+    more: 0,
+    requests: [],
+    requests_more: 0,
     contacted: [
       { host: 'www.bank.example', reads: 2, writes: 1, first: '2026-11-25T10:00:01.000Z', last: '2026-11-25T10:00:03.000Z' },
       { host: 'a.cdn.example', reads: 1, writes: 0, first: '2026-11-25T10:00:04.000Z', last: '2026-11-25T10:00:04.000Z' },
@@ -139,7 +147,8 @@ test('nothing but hosts, kinds of method, counts and times is kept: no path, que
   r.blocked('evil.example', 'DELETE', 2, false);
   r.page([{ host: 'pixel.test', at: '1970-01-01T00:00:00.003Z', last: '1970-01-01T00:00:00.003Z', count: 1, path: '/secret?token=SYNTHETIC' }]);
   const kept = r.snapshot();
-  assert.deepEqual(Object.keys(kept).sort(), ['adapter', 'blocked', 'contacted', 'ended', 'host_purposes', 'hosts', 'institutions', 'live', 'started', 'third_parties']);
+  assert.deepEqual(Object.keys(kept).sort(), ['adapter', 'blocked', 'contacted', 'ended', 'host_purposes', 'hosts', 'institutions', 'live', 'more', 'outcome', 'requests', 'requests_more', 'started', 'third_parties']);
+  assert.deepEqual(kept.requests, [], 'the adapter told of no request of its own');
   assert.deepEqual(Object.keys(kept.adapter).sort(), ['id', 'kind', 'name', 'version']);
   assert.deepEqual(kept.third_parties, []);
   for (const e of kept.contacted) assert.deepEqual(Object.keys(e).sort(), ['first', 'host', 'last', 'reads', 'writes']);
@@ -279,33 +288,99 @@ test("the section: a heading, the summary as a status, each group's heading with
   const { doc } = fakeDom();
   const node = ui.section(doc, v, 'be-activity');
   assert.equal(node.getAttribute('aria-labelledby'), 'be-activity-title');
-  const [h3, summary, ...groups] = node.children;
-  assert.equal(h3.tagName, 'H3');
-  assert.equal(text(h3), 'Domains during the last run');
+  assert.equal(node.className, 'be-panel be-activity be-run-card', 'a card of its own');
+  // Its header: the title, then the source, when and how it ended.
+  const [head] = node.children;
+  assert.equal(head.tagName, 'HEADER');
+  assert.equal(text(head.children[0]), 'Domains during the last run');
+  assert.match(text(inNode(node, 'be-activity-meta')), /^Test Bank · \d\d:\d\d:00 to \d\d:\d\d:20 · Ended$/);
+  // One line of three counts, each its group's tone, as a status.
+  const summary = inNode(node, 'be-activity-summary');
   assert.equal(summary.getAttribute('role'), 'status');
-  assert.match(text(summary), /^Test Bank, \d\d:\d\d:00 to \d\d:\d\d:20: 3 contacted, 2 not contacted, 4 blocked, 2 with a write\.$/);
-  const headings = groups.filter((g) => g.tagName === 'H4');
+  assert.equal(summary.getAttribute('aria-live'), null, 'announced once the run has ended');
+  assert.equal(text(summary), '3 contacted · 2 not contacted · 4 blocked, 2 with a write');
+  assert.equal(ui.summary(v), text(summary), 'the line says what summary() does');
+  assert.deepEqual(summary.children.filter((c) => c.className.startsWith('be-count be-tone')).map((c) => c.className), ['be-count be-tone-ok', 'be-count be-tone-idle', 'be-count be-tone-bad']);
+  // The adapter's own requests apart: none told.
+  assert.equal(text(inNode(node, 'be-activity-requests-title')), "The adapter's own requests (0)");
+  assert.equal(text(inNode(node, 'be-activity-requests')), 'None recorded.');
+  // The three groups, each a box of its own with its tone, its heading and its list.
+  const boxes = all(node, (n) => n.tagName === 'SECTION' && n.className.startsWith('be-group '));
+  assert.deepEqual(boxes.map((b) => b.className), ['be-group be-tone-ok', 'be-group be-tone-idle', 'be-group be-tone-bad']);
+  const headings = boxes.map((b) => b.children[0]);
   assert.deepEqual(headings.map(text), ['Contacted (3)', 'Not contacted (2)', 'Blocked (4)']);
-  const lists = groups.filter((g) => g.tagName === 'UL');
+  assert.deepEqual(headings.map((h) => h.tagName), ['H4', 'H4', 'H4']);
+  assert.deepEqual(boxes.map((b) => b.getAttribute('aria-labelledby')), headings.map((h) => h.id));
+  const lists = groupLists(node);
   assert.deepEqual(lists.map((l) => l.getAttribute('aria-labelledby')), headings.map((h) => h.id));
   const rows = (list) => list.children.map((li) => li.children.map(text));
   const [contacted, notContacted, blocked] = lists.map(rows);
-  assert.equal(contacted[0][0], 'www.bank.example');
-  assert.match(contacted[0][1], /^3 requests, 1 of them a write the manifest allows, \d\d:\d\d:01 to \d\d:\d\d:03$/);
-  assert.equal(contacted[0][2], "Example Bank's own site");
-  assert.match(contacted[1][1], /^1 request, at \d\d:\d\d:04$/);
+  assert.deepEqual(contacted[0].slice(0, 3), ['www.bank.example', '1 write', "Example Bank's own site"], 'a write is a badge');
+  assert.match(contacted[0][3], /^3 requests, \d\d:\d\d:01 to \d\d:\d\d:03$/);
+  assert.match(contacted[1][2], /^1 request, at \d\d:\d\d:04$/);
   assert.deepEqual(notContacted[0], ['api.bank.example', "Example Bank's own site"], 'no counts for what nothing reached');
-  assert.match(blocked[0][1], /^2 requests blocked, 1 of them a write, /);
-  assert.equal(blocked[0][2], activity.UNLISTED);
-  assert.match(blocked[3][1], /^4 requests blocked \(method not seen\), /);
+  assert.deepEqual(blocked[0].slice(0, 3), ['tracker.example', '1 write blocked', activity.UNLISTED]);
+  assert.match(blocked[0][3], /^2 requests, /);
+  assert.match(blocked[3][2], /^4 requests \(method not seen\), /);
   assert.equal(lists[0].children[0].children[2].className, 'be-activity-what be-what-institution');
+  // No explanation unless asked: behind "What's this?".
+  assert.equal(all(node, (n) => n.className === 'be-note').length, 0);
+  const explain = inNode(node, 'be-activity-explain');
+  assert.equal(explain.tagName, 'DETAILS');
+  assert.equal(text(explain.children[0]), "What's this?");
+  assert.deepEqual(explain.children[1].children.filter((c) => c.tagName === 'DT').map(text), ["The adapter's own requests", 'By domain', 'Contacted', 'Not contacted', 'Blocked']);
   // Live, and an empty group.
   const live = ui.section(doc, { ...v, live: true, ended: null, contacted: [], blocked: [] }, 'p');
-  assert.equal(text(live.children[0]), 'Domains during this run');
-  assert.match(text(live.children[1]), /^Test Bank, from \d\d:\d\d:00, still running: 0 contacted, 2 not contacted, 0 blocked\.$/);
-  const none = live.children.filter((c) => c.getAttribute('class') === 'be-activity-none' || c.className === 'be-activity-none');
+  assert.equal(text(live.children[0].children[0]), 'Domains during this run');
+  assert.match(text(inNode(live, 'p-meta')), /^Test Bank · from \d\d:\d\d:00 · Running$/);
+  assert.equal(text(inNode(live, 'p-summary')), '0 contacted · 2 not contacted · 0 blocked');
+  assert.equal(inNode(live, 'p-summary').getAttribute('aria-live'), 'off', 'not announced at each change while live');
+  assert.equal(text(inNode(live, 'p-requests')), 'None yet.');
+  const none = all(live, (c) => c.className === 'be-activity-none' && c.getAttribute('id') !== 'p-requests');
   assert.deepEqual(none.map(text), ['None.', 'None.']);
   assert.equal(none[0].id, 'p-contacted');
+});
+
+test("a card's header says how the run ended; the adapter's own requests are listed apart, by method, domain and path", () => {
+  const { r, end } = recorded();
+  r.requested({ kind: 'fetch', method: 'GET', host: 'www.bank.example', path: '/accounts', status: 200, size: 2140 });
+  r.requested({ kind: 'download', method: 'GET', host: 'www.bank.example', path: '/statements/1.pdf', status: 200, size: 3_400_000 });
+  r.requested({ kind: 'fetch', method: 'POST', host: 'api.bank.example', path: '/graphql', status: null, size: null });
+  r.requested({ kind: 'fetch', method: 'GET', host: 'www.bank.example', path: '/tiny', status: 204, size: 12 });
+  r.requested({ kind: 'fetch', method: 'GET', host: 'www.bank.example', path: '/big', status: 200, size: 45_000 });
+  end(20);
+  r.end({ outcome: 'failed', reason: 'write_blocked' });
+  const v = activity.view(r.snapshot());
+  const { doc } = fakeDom();
+  const node = ui.section(doc, v, 'x');
+  assert.match(text(inNode(node, 'x-meta')), / · Failed: a write its manifest doesn't declare was sent during the run and blocked \(see Blocked\): its author needs to update it$/);
+  assert.equal(text(inNode(node, 'x-requests-title')), "The adapter's own requests (5)");
+  assert.deepEqual(inNode(node, 'x-requests').children.map((li) => li.children.map(text)), [
+    ['GET www.bank.example/accounts', '200 · 2.1 kB'],
+    ['GET www.bank.example/statements/1.pdf', 'download', '200 · 3.4 MB'],
+    ['POST api.bank.example/graphql', 'failed'],
+    ['GET www.bank.example/tiny', '204 · 12 B'],
+    ['GET www.bank.example/big', '200 · 45 kB'],
+  ]);
+  assert.equal(inNode(node, 'x-requests').children[2].className, 'be-request be-request-failed');
+  // How each outcome reads.
+  const said = (outcome) => ui.outcomeOf({ live: false, outcome }).text;
+  assert.deepEqual(['complete', 'partial', 'signed_out', 'site_changed', 'skipped'].map((o) => said({ outcome: o, reason: null })), ['Complete', 'Partial', 'Signed out', 'Site changed', 'Skipped']);
+  assert.equal(said({ outcome: 'failed', reason: null }), 'Failed');
+  assert.equal(said({ outcome: 'something new', reason: 'the tab closed' }), 'Failed: the tab closed', 'a reason in words: as said');
+  // A reason code in plain words with what to do next, never the code itself.
+  assert.equal(said({ outcome: 'failed', reason: 'host_not_declared' }), "Failed: the adapter asked for a domain its manifest doesn't list, and was stopped: its author needs to update it");
+  assert.equal(said({ outcome: 'failed', reason: 'timeout' }), 'Failed: the run took too long and was stopped: run it again');
+  assert.equal(said({ outcome: 'failed', reason: 'some_new_code' }), 'Failed: the adapter stopped with an error: run it again, and if it fails again its author needs to update it');
+  for (const words of Object.values(ui.REASONS)) assert.doesNotMatch(words, /_/, words);
+  assert.deepEqual(ui.outcomeOf({ live: false, outcome: { outcome: 'complete', reason: null } }).tone, 'ok');
+  // Past the caps: counted, said.
+  const many = { ...v, requestsMore: 3, more: 2 };
+  const capped = ui.section(doc, many, 'y');
+  assert.equal(text(inNode(capped, 'y-requests-title')), "The adapter's own requests (8)");
+  assert.equal(text(inNode(capped, 'y-requests-more')), 'And 3 more, not listed.');
+  assert.equal(text(inNode(capped, 'y-more')), 'And 2 more domains, not listed.');
+  assert.equal(ui.sizeText(999), '999 B');
 });
 
 test('the latest run in the popup and the side panel, shown again as it changes; hidden before any', async () => {
@@ -329,15 +404,15 @@ test('the latest run in the popup and the side panel, shown again as it changes;
   assert.equal(view.render({ latest: 'gone', runs: {} }), null);
   // The adapter's name links to its Details page, in a tab of its own.
   view.render(live);
-  const summary = byId('be-activity-summary');
-  const [name, rest] = summary.children;
+  const meta = byId('be-activity-meta');
+  const [name, , when] = meta.children;
   assert.equal(name.tagName, 'A');
   assert.equal(name.getAttribute('href'), 'chrome-extension://ext/runner/adapter-details.html?id=test.bank');
   assert.equal(name.getAttribute('aria-label'), 'Details of Test Bank');
   assert.equal(name.id, 'be-activity-adapter');
   assert.equal(text(name), 'Test Bank');
-  assert.match(text(rest), /^, from \d\d:\d\d:\d\d, still running: /);
-  assert.match(text(summary), /^Test Bank, from /, 'the summary says the same');
+  assert.match(text(when), /^from \d\d:\d\d:\d\d$/);
+  assert.match(text(meta), /^Test Bank · from \d\d:\d\d:\d\d · Running$/);
   let prevented = false;
   await name.listeners.click[0]({ preventDefault: () => { prevented = true; } });
   assert.equal(prevented, true);
@@ -404,10 +479,9 @@ test("Firefox's certificate organisation is kept for a contacted host, once, and
   // Its row says it.
   const v = activity.view(kept);
   const { doc } = fakeDom();
-  const [h3, , ...groups] = ui.section(doc, v, 'c').children;
-  assert.equal(h3.tagName, 'H3');
-  const row = groups.find((g) => g.tagName === 'UL').children[0];
-  assert.deepEqual(row.children.map(text).slice(3), ['Certificate issued to Example Bank plc']);
+  const node = ui.section(doc, v, 'c');
+  const row = inNode(node, 'c-contacted').children[0];
+  assert.deepEqual(row.children.map(text).slice(-1), ['Certificate issued to Example Bank plc']);
 });
 
 test('the registrable domain a lookup asks about: an institution\'s or a third party\'s the manifest names, else none', () => {
@@ -443,6 +517,10 @@ function all(node, pick, out = []) {
   for (const kid of node.children || []) all(kid, pick, out);
   return out;
 }
+/** The element under `node` with id `id`. */
+const inNode = (node, id) => all(node, (n) => n.getAttribute && n.getAttribute('id') === id)[0];
+/** The lists (UL) of a node's group boxes, in order. */
+const groupLists = (node) => all(node, (n) => n.tagName === 'UL' && n.className === 'be-activity-list');
 const byFocus = (node, key) => all(node, (n) => n.getAttribute && n.getAttribute('data-focus') === key)[0];
 
 test('Network: one adapter\'s groups with a "Details of" link; a part per adapter, each headed by its linked name; nothing yet', async () => {
@@ -457,27 +535,33 @@ test('Network: one adapter\'s groups with a "Details of" link; a part per adapte
   assert.deepEqual(await network.refresh(), []);
   assert.equal(text(byId('n-title')), 'Network');
   assert.equal(text(byId('n-empty')), 'Nothing yet.');
-  // One adapter: its groups, no adapter heading, a "Details of" link.
+  // What the section is, behind "What's this?".
+  assert.equal(byId('n-about').tagName, 'DETAILS');
+  // One adapter: its card, the section's ids, headed by its name (a link to its Details page).
   network.select((k) => ui.runsOf(k, ['test.bank']), 'Not run.');
   assert.equal(network.shown.length, 1);
-  assert.match(text(byId('n-summary')), /^Test Bank, \d\d:\d\d:00 to \d\d:\d\d:20: 3 contacted/);
+  assert.equal(byId('n-card').tagName, 'ARTICLE');
+  assert.match(text(byId('n-meta')), /^\d\d:\d\d:00 to \d\d:\d\d:20 · Ended$/, 'the heading names the source');
+  assert.equal(text(byId('n-summary')), '3 contacted · 2 not contacted · 4 blocked, 2 with a write');
   assert.equal(byId('n-summary').getAttribute('role'), 'status');
-  const details = byId('n-details');
-  assert.deepEqual([details.tagName, text(details), details.getAttribute('href')], ['A', 'Details of Test Bank', 'chrome-extension://ext/runner/adapter-details.html?id=test.bank']);
+  const details = byId('n-adapter');
+  assert.deepEqual([details.tagName, text(details), details.getAttribute('aria-label'), details.getAttribute('href')], ['A', 'Test Bank', 'Details of Test Bank', 'chrome-extension://ext/runner/adapter-details.html?id=test.bank']);
+  assert.equal(byId('n-card-title').tagName, 'H4');
   await details.listeners.click[0]({ preventDefault: () => {} });
   assert.deepEqual(api.opened.at(-1), { url: details.getAttribute('href') });
-  assert.deepEqual(['n-contacted-title', 'n-not-contacted-title', 'n-blocked-title'].map((id) => [byId(id).tagName, text(byId(id))]), [['H4', 'Contacted (3)'], ['H4', 'Not contacted (2)'], ['H4', 'Blocked (4)']]);
+  assert.deepEqual(['n-requests-title', 'n-contacted-title', 'n-not-contacted-title', 'n-blocked-title'].map((id) => [byId(id).tagName, text(byId(id))]), [['H5', "The adapter's own requests (0)"], ['H5', 'Contacted (3)'], ['H5', 'Not contacted (2)'], ['H5', 'Blocked (4)']]);
   // Each row has its "Who owns it?", named for its domain.
   const ask = byFocus(byId('n'), 'n-blocked tracker.example ask');
   assert.deepEqual([text(ask), ask.getAttribute('aria-label')], ['Who owns it?', 'Who owns tracker.example?']);
-  // Several (Export all): a part per adapter, its name a link to its Details page.
+  // Several (Export all): a card per adapter, its name a link to its Details page.
   network.select((k) => ui.runsOf(k, ['test.bank', 'test.other x', 'gone']));
   assert.equal(byId('n-summary'), null);
   assert.equal(text(byId('n-test-other-x-adapter')), 'Other Bank');
   assert.equal(byId('n-test-other-x-adapter').getAttribute('aria-label'), 'Details of Other Bank');
-  assert.equal(byId('n-test-bank-title').tagName, 'H4');
+  assert.equal(byId('n-test-bank-card-title').tagName, 'H4');
   assert.equal(byId('n-test-bank-contacted-title').tagName, 'H5');
-  assert.match(text(byId('n-test-other-x-summary')), /^Other Bank, /);
+  assert.match(text(byId('n-test-other-x-meta')), /^\d\d:\d\d:00 to \d\d:\d\d:20 · Ended$/);
+  assert.equal(text(byId('n-test-other-x-summary')), '3 contacted · 2 not contacted · 4 blocked, 2 with a write');
   // Runs before the export's start are not its; none kept at all.
   assert.deepEqual(ui.runsOf(kept, ['test.bank'], '2026-11-25T10:00:01.000Z'), []);
   assert.deepEqual(ui.runsOf(null, ['test.bank']), []);
@@ -595,4 +679,137 @@ test('"Who owns it?": what it says of a published registrant, of each failure, a
   assert.equal(bare.lookups, null);
   assert.equal(all(byId('net'), (n) => n.className === 'be-owner').length, 0);
   assert.equal(ui.slug('a.b c'), 'a-b-c');
+});
+
+test("the adapter's own requests (ADR-1037): checked again, by method, host and path, never a query; withheld, capped, counted", () => {
+  let ms = T(0);
+  const changes = [];
+  const r = activity.createRecorder(MANIFEST, ABOUT, { now: () => ms, onChange: () => changes.push(true) });
+  const ok = (m) => r.requested({ kind: 'fetch', method: 'GET', host: 'www.bank.example', path: '/accounts', status: 200, size: 10, ...m });
+  ms = T(1);
+  assert.equal(ok({ path: '/accounts?token=SYNTHETIC-QUERY#top' }), true);
+  assert.equal(ok({ kind: 'download', method: 'get', host: 'A.CDN.EXAMPLE', path: '/s/1.pdf', status: 200, size: 2048 }), true);
+  assert.equal(ok({ method: 'POST', path: '/graphql', status: null, size: 5 }), true, 'a failed request: no status, so no size');
+  assert.equal(ok({ status: 999, size: 7 }), true, 'a status no answer has: none');
+  assert.equal(ok({ status: 200, size: -1 }), true, 'a size that is none');
+  assert.equal(ok({ path: '/s/SYNTHETIC-HELD/x' }), true);
+  // Dropped: what no runtime of the manifest's hosts would tell.
+  for (const bad of [{ kind: 'beacon' }, { method: 'G E T' }, { method: '' }, { host: 'evil.example' }, { host: 'www.bank.example:443' }, { path: 'accounts' }, { path: '?q=1' }]) {
+    assert.equal(ok(bad), false, JSON.stringify(bad));
+  }
+  assert.equal(r.requested(null), false);
+  const held = activity.createRecorder(MANIFEST, ABOUT, { now: () => ms });
+  held.requested({ kind: 'fetch', method: 'GET', host: 'www.bank.example', path: '/s/SYNTHETIC-HELD/x', status: 200, size: 1 }, (text) => text.includes('SYNTHETIC-HELD'));
+  assert.deepEqual(held.snapshot().requests.map((q) => q.path), ['/s/{withheld}/x']);
+  const kept = r.snapshot();
+  assert.deepEqual(kept.requests, [
+    { kind: 'fetch', method: 'GET', host: 'www.bank.example', path: '/accounts', status: 200, size: 10, at: '2026-11-25T10:00:01.000Z' },
+    { kind: 'download', method: 'GET', host: 'a.cdn.example', path: '/s/1.pdf', status: 200, size: 2048, at: '2026-11-25T10:00:01.000Z' },
+    { kind: 'fetch', method: 'POST', host: 'www.bank.example', path: '/graphql', status: null, size: null, at: '2026-11-25T10:00:01.000Z' },
+    { kind: 'fetch', method: 'GET', host: 'www.bank.example', path: '/accounts', status: null, size: null, at: '2026-11-25T10:00:01.000Z' },
+    { kind: 'fetch', method: 'GET', host: 'www.bank.example', path: '/accounts', status: 200, size: null, at: '2026-11-25T10:00:01.000Z' },
+    { kind: 'fetch', method: 'GET', host: 'www.bank.example', path: '/s/SYNTHETIC-HELD/x', status: 200, size: 10, at: '2026-11-25T10:00:01.000Z' },
+  ]);
+  assert.doesNotMatch(JSON.stringify(kept), /SYNTHETIC-QUERY|top/);
+  assert.equal(changes.length, 6, 'each kept one is said');
+  // Past REQUESTS: counted only.
+  const many = activity.createRecorder(MANIFEST, ABOUT, { now: () => 0 });
+  for (let i = 0; i < activity.REQUESTS + 3; i += 1) many.requested({ kind: 'fetch', method: 'GET', host: 'www.bank.example', path: `/p/${i}`, status: 200, size: 1 });
+  assert.deepEqual([many.snapshot().requests.length, many.snapshot().requests_more], [activity.REQUESTS, 3]);
+  // What the runtime refused never left: blocked, by its method; what doesn't read as one is not counted.
+  assert.equal(r.refused('Evil.Example', 'post', T(2)), true);
+  assert.equal(r.refused('evil.example', 'GET', T(3)), true);
+  assert.equal(r.refused('not a host', 'GET', T(3)), false);
+  assert.equal(r.refused('evil.example', '', T(3)), false);
+  assert.deepEqual(r.snapshot().blocked, [{ host: 'evil.example', reads: 1, writes: 1, unknown: 0, first: '2026-11-25T10:00:02.000Z', last: '2026-11-25T10:00:03.000Z' }]);
+  // Hosts past HOSTS in a list: counted once each.
+  const crowded = activity.createRecorder(MANIFEST, ABOUT, { now: () => 0 });
+  for (let i = 0; i < activity.HOSTS + 2; i += 1) crowded.blocked(`h${i}.example`, 'GET', 1, false);
+  crowded.blocked(`h${activity.HOSTS}.example`, 'GET', 2, false);
+  crowded.contacted('www.bank.example', 'GET', 1);
+  assert.equal(crowded.snapshot().more, 2);
+  // The page's timing's hosts past HOSTS are counted too, once each, one already counted not again.
+  const at = '2026-11-25T10:00:00.000Z';
+  crowded.page([`h${activity.HOSTS}.example`, 'p1.test', 'p2.test', 'p2.test'].map((host) => ({ host, at, last: at, count: 1 })));
+  assert.equal(crowded.snapshot().more, 4);
+  assert.equal(crowded.snapshot().more, 4, 'a snapshot counts nothing twice');
+  assert.equal(crowded.snapshot().blocked.length, activity.HOSTS);
+  // Withheld, then cut: a short secret in a path cut to PATH can't make it longer (Il Conto refuses a report that is).
+  const secret = 'SYNTH-08';
+  const long = activity.createRecorder(MANIFEST, ABOUT, { now: () => 0 });
+  long.requested({ kind: 'fetch', method: 'GET', host: 'www.bank.example', path: `/${secret}/${'a'.repeat(activity.PATH + 20)}`, status: 200, size: 1 }, (text) => text.includes(secret));
+  const [kept1] = long.snapshot().requests;
+  assert.equal([...kept1.path].length, activity.PATH);
+  assert.equal(kept1.path.startsWith(`/${activity.WITHHELD}/aaa`), true);
+  assert.equal(activity.reportPath(kept1.path), kept1.path, "Il Conto's own cut gives it back");
+  // A secret past where the path is cut is withheld before the cut, never shown in part.
+  long.requested({ kind: 'fetch', method: 'GET', host: 'www.bank.example', path: `/${'a'.repeat(activity.PATH - 5)}/${secret}`, status: 200, size: 1 }, (text) => text.includes(secret));
+  assert.doesNotMatch(long.snapshot().requests[1].path, /SYNTH/);
+});
+
+test("a path as a run keeps it: from its /, cut before its query, at most so long; a segment holding a secret withheld, the whole path when one spans segments", () => {
+  assert.equal(activity.reportPath('/a/b?x=1#y'), '/a/b');
+  assert.equal(activity.reportPath('/a#y?x'), '/a');
+  assert.equal(activity.reportPath('a/b'), null);
+  assert.equal(activity.reportPath(''), null);
+  const long = `/${'é'.repeat(600)}`;
+  const cut = activity.reportPath(long);
+  assert.equal([...cut].length, activity.PATH);
+  assert.equal(cut.endsWith(activity.CUT), true);
+  assert.equal(activity.reportPath(`/${'a'.repeat(activity.PATH - 1)}`).length, activity.PATH, 'at the limit: kept whole');
+  const token = 'abcd1234/efgh5678';
+  const held = (text) => text.includes(token) || text.includes('SECRET1');
+  assert.equal(activity.withhold('/plain/path', held), '/plain/path');
+  assert.equal(activity.withhold('/a/SECRET1/b', held), '/a/{withheld}/b');
+  assert.equal(activity.withhold('/a/x%53ECRET1/b', held), '/a/{withheld}/b', 'percent-decoded too');
+  assert.equal(activity.withhold('/s/abcd1234/efgh5678/x', held), '/{withheld}', 'a secret across segments: the whole path');
+  assert.equal(activity.withhold('/a/%E0%A4%A/b', () => false), '/a/%E0%A4%A/b', 'a lone % kept as written');
+});
+
+test("a run's record as Il Conto's network report (ADR-1031's RunDomains): what each host is, the manifest's hosts, the adapter's requests", () => {
+  const manifest = {
+    ...MANIFEST,
+    hosts: [{ host: 'www.bank.example', purpose: 'The bank\'s pages' }, 'api.bank.example', '*.cdn.example', 'auth.idp.example', 'other.test'],
+    known_blocked: [{ host: 'tracker.example', note: 'A synthetic tracker, not needed, blocked' }],
+  };
+  const runtime = load('tests/helpers/ilconto-runtime.cjs');
+  const r = activity.createRecorder(manifest, ABOUT, { now: () => T(0), knownNote: (host) => runtime.knownNote(manifest, host) });
+  r.contacted('www.bank.example', 'GET', T(1));
+  r.contacted('a.cdn.example', 'GET', T(2));
+  r.contacted('other.test', 'GET', T(2));
+  r.blocked('tracker.example', 'GET', T(3), false);
+  r.blocked('pixel.test', 'GET', T(3), false);
+  const beacon = { method: 'POST', url: 'https://api.bank.example/rb_{id}', note: 'A synthetic beacon' };
+  r.blocked('api.bank.example', 'POST', T(4), true, beacon);
+  r.requested({ kind: 'fetch', method: 'GET', host: 'www.bank.example', path: '/accounts?SYNTHETIC=1', status: 200, size: 5 });
+  r.end({ outcome: 'complete' });
+  const report = activity.report(r.snapshot());
+  assert.deepEqual(report, {
+    contacted: [
+      { host: 'www.bank.example', what: { kind: 'host_purpose', purpose: "The bank's pages" }, reads: 1, writes: 0, unseen: 0, first: '2026-11-25T10:00:01.000Z', last: '2026-11-25T10:00:01.000Z' },
+      { host: 'a.cdn.example', what: { kind: 'declared' }, reads: 1, writes: 0, unseen: 0, first: '2026-11-25T10:00:02.000Z', last: '2026-11-25T10:00:02.000Z' },
+      { host: 'other.test', what: { kind: 'declared' }, reads: 1, writes: 0, unseen: 0, first: '2026-11-25T10:00:02.000Z', last: '2026-11-25T10:00:02.000Z' },
+    ],
+    not_contacted: [
+      { host: 'api.bank.example', what: { kind: 'institution', name: 'Example Bank' } },
+      { host: 'auth.idp.example', what: { kind: 'third_party', purpose: 'Signs you in' } },
+    ],
+    blocked: [
+      { host: 'tracker.example', what: { kind: 'known', note: 'A synthetic tracker, not needed, blocked' }, reads: 1, writes: 0, unseen: 0, first: '2026-11-25T10:00:03.000Z', last: '2026-11-25T10:00:03.000Z' },
+      { host: 'pixel.test', what: { kind: 'other' }, reads: 1, writes: 0, unseen: 0, first: '2026-11-25T10:00:03.000Z', last: '2026-11-25T10:00:03.000Z' },
+      { host: 'api.bank.example', what: { kind: 'institution', name: 'Example Bank' }, reads: 0, writes: 1, unseen: 0, first: '2026-11-25T10:00:04.000Z', last: '2026-11-25T10:00:04.000Z', known_writes: [{ ...beacon, count: 1 }] },
+    ],
+    allowed: ['www.bank.example', 'api.bank.example', '*.cdn.example', 'auth.idp.example', 'other.test'],
+    requests: [{ kind: 'fetch', method: 'GET', host: 'www.bank.example', path: '/accounts', status: 200, size: 5, at: '2026-11-25T10:00:00.000Z' }],
+  });
+  // Past the caps, said; an older record (no requests kept) has none.
+  const capped = activity.report({ ...r.snapshot(), more: 3, requests_more: 2 });
+  assert.deepEqual([capped.more, capped.requests_more], [3, 2]);
+  const { requests: _r, requests_more: _m, more: _o, ...older } = r.snapshot();
+  assert.deepEqual(Object.keys(activity.report(older)).sort(), ['allowed', 'blocked', 'contacted', 'not_contacted']);
+  assert.deepEqual(activity.view(older).requests, []);
+  // A page's host the guard saw (unseen method) keeps its count.
+  const page = activity.createRecorder(manifest, ABOUT, { now: () => T(0) });
+  page.page([{ host: 'late.test', at: '2026-11-25T10:00:05.000Z', last: '2026-11-25T10:00:05.000Z', count: 2 }]);
+  assert.equal(activity.report(page.snapshot()).blocked[0].unseen, 2);
 });

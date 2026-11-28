@@ -105,6 +105,20 @@ test('the Host asks, tells and takes answers over messages, bytes as base64', as
   assert.deepEqual(posted.slice(-3), [{ progress: { done: 1 }, id: 0, op: 'progress' }, { line: 'line', id: 0, op: 'log' }, { result: { outcome: 'complete' }, id: 0, op: 'done' }]);
 });
 
+test("the Host tells the background what the runtime refused and the adapter's own requests (ADR-1037); a download's status when the background gives one", async () => {
+  const posted = [];
+  const { host, answer } = hosts.createHost((m) => posted.push(m));
+  host.network.refused({ method: 'GET', host: 'evil.example' });
+  host.network.requested({ kind: 'fetch', method: 'GET', host: 'bank.example', path: '/accounts', status: 200, size: 12, extra: 'dropped' });
+  assert.deepEqual(posted, [
+    { method: 'GET', host: 'evil.example', id: 0, op: 'refused' },
+    { kind: 'fetch', method: 'GET', host: 'bank.example', path: '/accounts', status: 200, size: 12, id: 0, op: 'requested' },
+  ]);
+  const download = host.network.download({ method: 'GET', url: 'https://x/a.pdf', headers: {}, body: undefined });
+  answer({ id: 1, ok: true, value: { name: 'a.pdf', media_type: 'application/pdf', bytes: hosts.toBase64(new Uint8Array([1])), status: 200 } });
+  assert.deepEqual(await download, { name: 'a.pdf', mediaType: 'application/pdf', bytes: new Uint8Array([1]), status: 200 });
+});
+
 test("the Host reads a PDF the run saved by the file's id, in a layout: the background's answer as it is", async () => {
   const posted = [];
   const { host, answer } = hosts.createHost((m) => posted.push(m));

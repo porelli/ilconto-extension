@@ -2,11 +2,12 @@
   "manifest_version": 1,
   "id": "ilconto.tangerine",
   "name": "Tangerine",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [{ "name": "Tangerine", "domain": "tangerine.ca" }],
   "countries": ["CA"],
   "hosts": ["www.tangerine.ca", "secure.tangerine.ca"],
+  "sign_in_url": "https://www.tangerine.ca/app/",
   "outputs": ["accounts", "transactions"]
 }
