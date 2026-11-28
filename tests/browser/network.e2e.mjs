@@ -102,11 +102,11 @@ for (const name of BROWSERS) {
         assert.equal(await until(() => text(page, 'be-network-title'), 'the section'), 'Network');
         assert.match(await text(page, 'be-network-empty'), /once it starts/);
         const from = world.sites.log.length;
-        // The person's click: "Export Test Domains" (files only).
+        // The person's click: its row's "Run" (files only).
         await world.browser.evaluate(page, "document.getElementById('be-to-files').checked = true; true");
         // (The list is drawn again as the page loads: its one source's first button, found afresh.)
-        const go = '#be-src-list li:first-child button';
-        await until(() => world.browser.evaluate(page, `(document.querySelector(${JSON.stringify(go)}) || {}).textContent === 'Export Test Domains'`), 'the source listed');
+        const go = '#be-src-list li:first-child .be-source-run';
+        await until(() => world.browser.evaluate(page, `(document.querySelector(${JSON.stringify(go)}) || {}).getAttribute?.('aria-label') === 'Run: Test Domains'`), 'the source listed');
         await click(page, go);
         // Live: still running, the tracker blocked already.
         await until(async () => / · Running$/.test((await text(page, 'be-network-meta')) || '') && /tracker\.example/.test((await text(page, 'be-network-blocked')) || ''), 'the run live');
@@ -122,23 +122,23 @@ for (const name of BROWSERS) {
         assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-adapter').getAttribute('aria-label')"), 'Details of Test Domains');
         assert.equal(await world.browser.evaluate(page, "new URL(document.getElementById('be-network-adapter').href).pathname + new URL(document.getElementById('be-network-adapter').href).search"), '/runner/adapter-details.html?id=test.domains');
         // The adapter's own request, apart from the domains.
-        assert.match(await text(page, 'be-network-requests'), /^GET bank\.example\/accounts200 · /);
+        assert.match(await text(page, 'be-network-requests'), /^GET bank\.example\/accounts200, /);
         assert.deepEqual([await text(page, 'be-network-contacted-title'), await text(page, 'be-network-not-contacted-title')], ['Contacted (1)', 'Not contacted (2)']);
         assert.match(await text(page, 'be-network-blocked-title'), /^Blocked \(\d+\)$/);
         const [bank] = await rows(page, 'be-network-contacted');
         assert.deepEqual(bank.slice(0, 1), ['bank.example']);
-        assert.equal(bank[2], "Example Bank's own site");
+        assert.equal(bank[2], 'Example Bank');
         if (name === 'firefox') assert.equal(bank[3], 'Certificate issued to Il Conto Test Sites', "Firefox: the organisation the sites' certificate names");
         else assert.equal(bank.length, 3, 'Chrome has no such API: nothing said');
         const blocked = Object.fromEntries((await rows(page, 'be-network-blocked')).map((r) => [r[0], r]));
-        assert.match(blocked['tracker.example'][1], /^2 requests, /);
+        assert.equal(blocked['tracker.example'][1], '2 reads');
         assert.deepEqual(await badges(page, 'be-network-blocked', 'bank.example'), ['1 write blocked']);
         assert.deepEqual(await badges(page, 'be-network-blocked', 'tracker.example'), ['blocked, as expected']);
-        assert.match(blocked['unlisted.test'][1], /method not seen/);
+        assert.match(blocked['unlisted.test'][1], /^\d+ unseen$/);
         // A known blocked host (ADR-1011) says its note; one the manifest doesn't know, the fallback.
         assert.equal(blocked['tracker.example'][2], 'A synthetic tracker the page loads, not needed, blocked');
         assert.equal(blocked['unlisted.test'][2], "Not one of this adapter's domains; not in a known list");
-        assert.deepEqual(await rows(page, 'be-network-not-contacted'), [['api.bank.example', "Example Bank's own site"], ['auth.idp.example', 'Signs you in to Example Bank (from Test Domains\'s list of domains)']]);
+        assert.deepEqual(await rows(page, 'be-network-not-contacted'), [['api.bank.example', 'Example Bank'], ['auth.idp.example', 'Signs you in to Example Bank']]);
         // "Who owns it?" is a small action, lighter than the domain.
         assert.ok(await world.browser.evaluate(page, `(() => {
           const b = document.querySelector(${JSON.stringify(ask('blocked', 'tracker.example'))});
@@ -209,7 +209,7 @@ for (const name of BROWSERS) {
         await until(() => text(page, 'be-network-title'), 'the section');
         await until(() => world.browser.evaluate(page, "!document.getElementById('be-export-all').disabled && document.querySelectorAll('#be-src-list li').length === 2"), 'both sources listed');
         await click(page, '#be-export-all');
-        await until(async () => /^Done: 2 sources\.$/.test((await text(page, 'be-ex-state')) || ''), 'the export ended', 900);
+        await until(async () => /^Done: /.test((await text(page, 'be-progress-ended')) || '') && (await text(page, 'be-progress-counted')) === '2 of 2 done', 'the export ended', 900);
         await until(() => text(page, 'be-network-test-page-trackers-adapter'), 'its part');
         assert.equal(await text(page, 'be-network-test-domains-adapter'), 'Test Domains');
         assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-test-domains-adapter').parentElement.tagName"), 'H4');
@@ -224,12 +224,12 @@ for (const name of BROWSERS) {
       }
     });
 
-    test("the side panel: its site's adapter's last run, under its log, following the active tab", async () => {
+    test("the side panel: its site's adapter's last run, at its foot, following the active tab", async () => {
       const panel = await world.browser.page('sidepanel/panel.html');
       let tab;
       try {
         assert.match(await until(() => text(panel, 'be-network-empty'), 'nothing for the panel\'s own page'), /Open a bank|No adapter/);
-        assert.equal(await world.browser.evaluate(panel, "document.getElementById('be-log-panel').nextElementSibling.id"), 'be-network-host', 'right under the log');
+        assert.equal(await world.browser.evaluate(panel, "document.querySelector('main').lastElementChild.id"), 'be-network-host', 'at its foot');
         tab = await world.browser.open(URL_);
         // The latest run on the bank's site (Export all's last: the trackers' page).
         await until(async () => /^Test/.test((await text(panel, 'be-network-adapter')) || ''), 'the bank\'s run');

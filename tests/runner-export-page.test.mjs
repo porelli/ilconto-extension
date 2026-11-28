@@ -374,12 +374,10 @@ test('Export all: followed to its end in the shared progress view, each source s
   const env = fakeEnv();
   const p = page.createPage(doc, api, env);
   await p.show();
-  assert.equal(p.exported, false);
   assert.deepEqual(byId['be-results'].children, []);
   await byId['be-export-all'].click();
   assert.deepEqual(api.sent.find((m) => m.action === 'export-all'), { action: 'export-all', ilconto: false, files: true });
   assert.deepEqual(lines(byId['be-results']), ['Update all: to Il Conto', '0 of 2 done', 'Example Bank', 'running', 'Example Broker', 'waiting']);
-  assert.equal(p.exported, true);
   assert.equal(byId['be-export-all'].disabled, true);
   assert.deepEqual(env.timers.map((t) => t.ms), [page.FOLLOW_MS]);
   // A second click while it is followed asks nothing more of the state.
@@ -447,7 +445,6 @@ test('Export all: followed to its end in the shared progress view, each source s
   assert.deepEqual(lines(byId['be-results']).slice(0, 2), ['Run Example Broker: to Il Conto', '1 of 1 done']);
   await p.renderState({ running: false, destinations: null, results: [] });
   assert.deepEqual(byId['be-results'].children, []);
-  assert.equal(p.exported, false);
   await p.renderState({ running: false, destinations: { ilconto: false, files: true }, results: [{ ...RESULTS[1], message: '', sent_line: null, notice: null }] });
   assert.deepEqual(lines(byId['be-results']), ['Update all: save files', '1 of 1 done', 'Example Broker', 'complete · 2 files to save', 'Done: 1 complete']);
   // A refusal of the background's is said.
@@ -532,14 +529,17 @@ test("Network: the runs of the export's adapters from its start, one part each w
   await p.renderState({ running: true, started_at: '2026-11-25T10:00:00.000Z', destinations: { ilconto: false, files: false }, results: [{ ...RESULTS[0], status: 'waiting' }, { ...RESULTS[1], key: 'recipe:example.recipe', status: 'running' }] });
   assert.equal(asked[1].empty, page.NOT_RUN);
   assert.deepEqual(asked[1].fn('K'), { kept: 'K', ids: ['example.example-bank', 'example.recipe'], since: '2026-11-25T10:00:00.000Z' });
-  // The side panel's own before any export: the active tab's site's (its `idle`).
+  assert.equal(p.exported, true, 'while one goes on');
+  // The side panel's own unless an export goes on or was asked for there: the active tab's site's (its `idle`).
   let idle = 0;
   p.setIdle(() => { idle += 1; });
-  await p.renderState({ running: false, started_at: null, destinations: null, results: [] });
-  assert.equal(idle, 1);
-  assert.equal(asked.length, 2);
+  await p.renderState({ running: false, started_at: 's', destinations: { ilconto: false, files: true }, results: [RESULTS[1]] });
+  assert.deepEqual([idle, p.exported, asked.length], [1, false, 2], "another page's last export: the panel's own");
+  await p.exportThese(undefined);
+  assert.deepEqual([idle, p.exported], [1, true], 'asked for here: its runs');
+  assert.equal(asked.length, 3);
   // Without a Network section (a page that has none), nothing to show it in.
   const bare = page.createPage(dom().doc, fakeApi({ connected: true }), fakeEnv());
   await bare.renderState({ running: false, started_at: null, destinations: null, results: [] });
-  assert.equal(asked.length, 2);
+  assert.equal(asked.length, 3);
 });

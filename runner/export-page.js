@@ -117,9 +117,11 @@
     let following = false;
     /** The progress drawn: its sources' keys, its parts, and each line with what it was drawn from. */
     let drawn = null;
-    /** What the Network section shows before any export (the side panel's own), or none. */
+    /** What the Network section shows when no export is followed here (the side panel's own), or none. */
     let idle = null;
-    let results = 0;
+    /** Whether an export goes on, or one was asked for from this page: the Network section shows its runs. */
+    let exporting = false;
+    let askedHere = false;
 
     function said(text) {
       $('be-ex-status').textContent = text;
@@ -310,7 +312,6 @@
      */
     function renderProgress(state) {
       const host = $('be-results');
-      results = state.results.length;
       if (state.results.length === 0) {
         drawn = null;
         host.replaceChildren();
@@ -342,10 +343,15 @@
       return model;
     }
 
-    /** The Network section: the runs of the export's adapters, from its start; before any export, the page's own. */
+    /**
+     * The Network section: the runs of the export's adapters, from its
+     * start; with the page's own (`idle`), that unless an export goes on or
+     * was asked for here.
+     */
     function showNetwork(state) {
       if (!env.network) return;
-      if (state.results.length === 0 && idle !== null) {
+      exporting = state.running || askedHere;
+      if (idle !== null && !exporting) {
         idle();
         return;
       }
@@ -387,6 +393,7 @@
 
     async function exportThese(keys) {
       $('be-ex-state').textContent = '';
+      askedHere = true;
       const message = { action: 'export-all', ilconto: $('be-to-ilconto').checked, files: $('be-to-files').checked };
       if (keys !== undefined) message.keys = keys;
       await ask(message);
@@ -424,13 +431,13 @@
 
     return {
       loadServer, loadSources, connect, follow, disconnect, addSource, remove, askAgain, exportThese, track, saveFiles, renderState,
-      /** What the Network section shows before any export (`fn()` shows it): the side panel's own. */
+      /** What the Network section shows when no export is followed here (`fn()` shows it): the side panel's own. */
       setIdle(fn) {
         idle = fn;
       },
-      /** Whether an export (the last one, or one going on) is shown. */
+      /** Whether the Network section shows an export's runs (one goes on, or was asked for here). */
       get exported() {
-        return results > 0;
+        return exporting;
       },
       /** Everything, as the page opens; an export going on is followed. */
       async show() {

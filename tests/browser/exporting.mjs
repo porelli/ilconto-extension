@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// What the export tests share (tests/browser/export.e2e.mjs, sources.e2e.mjs):
+// the three examples' sites served at once, the person signed in to them,
+// the extension connected to an Il Conto, the examples added as sources,
+// and Export all run to its end, through the background's actions.
+
+import assert from 'node:assert/strict';
+
+import { example } from './harness.mjs';
+import { Sites } from './sites.mjs';
+
+export const STRICT = "default-src 'self' https://*.example; script-src 'self'; object-src 'none'";
+export const NAMES = ['example-bank', 'example-broker', 'example-store'];
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** One of the background's actions, as the export page sends it. */
+export async function action(world, message) {
+  const answer = await world.browser.send({ ilcontoTest: 'action', message });
+  if (!answer.ok) throw new Error(answer.error);
+  return answer.value;
+}
+
+/** The three examples' sites at once, the store's page sending the header its adapter captures. */
+export function serve(world) {
+  const examples = NAMES.map(example);
+  world.sites.state.site = new Sites(examples.map((e) => e.site));
+  world.sites.state.csp = STRICT;
+  const store = examples[2];
+  const origin = new URL(store.setup.page.url).origin;
+  const sent = store.setup.page.sent_headers;
+  world.sites.state.pages.set(`${origin}/__test/app.js`, {
+    status: 200,
+    type: 'text/javascript',
+    body: Buffer.from(sent.map((h) => `fetch(${JSON.stringify(`https://${h.host}/graphql`)}, { method: 'POST', headers: { ${JSON.stringify(h.name)}: ${JSON.stringify(h.value)}, 'content-type': 'application/json' }, body: JSON.stringify({ query: 'query Ping { ping }' }) }).catch(() => {});`).join('\n')),
+  });
+  world.sites.state.inject = (url) => (url.origin === origin ? '<script src="/__test/app.js"></script>' : '');
+  return examples;
+}
+
+/** The person signed in to `ex`'s site: its storage as Il Conto's harness sets it (or emptied). */
+export async function signedIn(world, ex, yes = true) {
+  const tab = await world.browser.open(ex.setup.page.url);
+  const { local, session } = yes ? ex.site.storage(ex.setup.page) : { local: {}, session: {} };
+  await world.browser.evaluate(tab, `(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    for (const [k, v] of Object.entries(${JSON.stringify(local)})) localStorage.setItem(k, v);
+    for (const [k, v] of Object.entries(${JSON.stringify(session)})) sessionStorage.setItem(k, v);
+    return true;
+  })()`);
+  await world.browser.closeTab(tab);
+}
+
+/** Connects the extension to `instance`: the code, approved there, then the background's polls. */
+export async function connect(world, instance) {
+  const started = await action(world, { action: 'ilconto-connect', url: instance.url });
+  assert.match(started.user_code, /^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+  assert.equal(new URL(started.verification_uri_complete).origin, instance.url);
+  assert.equal((await action(world, { action: 'ilconto-poll' })).status, 'pending');
+  await instance.approve(started.user_code);
+  for (let i = 0; i < 30; i += 1) {
+    await sleep(started.interval * 1000 + 100);
+    if ((await action(world, { action: 'ilconto-poll' })).status === 'connected') return;
+  }
+  throw new Error('never connected');
+}
+
+/** Adds the examples as sources, each on its harness page, its first export from the harness's day. */
+export async function addSources(world, examples) {
+  for (const ex of examples) {
+    await action(world, { action: 'export-source-add', adapter: { kind: 'bundled', id: ex.manifest.id }, url: ex.setup.page.url, from: ex.setup.since });
+  }
+}
+
+/** Source `key`'s files as "Save files" gets them: each asked for part by part, then whole. */
+export async function savedFiles(world, k) {
+  const files = await action(world, { action: 'export-files', key: k });
+  const out = [];
+  for (const [index, file] of files.entries()) {
+    const parts = [];
+    for (let part = 0; part < file.parts; part += 1) parts.push(await action(world, { action: 'export-file-part', key: k, index, part }));
+    out.push({ name: file.name, type: file.type, [file.encoding]: parts.join('') });
+  }
+  return out;
+}
+
+/** Until `fn()` answers something truthy (or 10 s). */
+export async function until(fn) {
+  for (let i = 0; i < 100; i += 1) {
+    const value = await fn();
+    if (value) return value;
+    await sleep(100);
+  }
+  return fn();
+}
+
+/** Runs "Export all" (or those `keys` name) and waits for its end. */
+export async function exportAll(world, options) {
+  await action(world, { action: 'export-all', ...options });
+  for (let i = 0; i < 600; i += 1) {
+    const state = await action(world, { action: 'export-state' });
+    if (!state.running) return state;
+    await sleep(500);
+  }
+  throw new Error('the export never ended');
+}
+
+export const key = (ex) => `bundled:${ex.manifest.id}`;
