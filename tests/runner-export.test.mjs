@@ -184,7 +184,11 @@ test('sources: added for bundled, local and recipe adapters on their own pages, 
     ['community', 'local.my-bank', 'My Bank (local)', 'https://bank.example/'],
   ]);
   const added = await w.exporter.add({ kind: 'bundled', id: 'example.example-bank' }, 'https://bank.example/accounts');
-  assert.deepEqual(added, { key: 'bundled:example.example-bank', kind: 'bundled', name: 'Example Bank', url: 'https://bank.example/accounts', from: null, last: { ilconto: null, files: null }, gone: false });
+  assert.deepEqual(added, {
+    key: 'bundled:example.example-bank', kind: 'bundled', adapter_id: 'example.example-bank', name: 'Example Bank', url: 'https://bank.example/accounts', from: null, last: { ilconto: null, files: null }, gone: false,
+    // Its row on the sources page, the shared pages' input (ADR-1041): no sign-in page of its own, so its start page.
+    row: { key: 'bundled:example.example-bank', name: 'Example Bank', kind: 'adapter', outputs: ['accounts', 'transactions', 'balances', 'statements'], countries: ['CA'], places: ['extension'], sign_in_url: 'https://bank.example/accounts', last_run: null, updating: false },
+  });
   assert.equal((await w.exporter.add({ kind: 'bundled', id: 'example.example-broker' }, 'https://broker.example/', '2026-09-01')).from, '2026-09-01');
   await w.exporter.remove('bundled:example.example-broker');
   for (const bad of ['2026-9-1', '2026-13-45', 'soon']) {
@@ -194,6 +198,7 @@ test('sources: added for bundled, local and recipe adapters on their own pages, 
   const recipe = await w.exporter.add({ kind: 'recipe', entry: RECIPE }, 'https://bank.example/');
   assert.equal(recipe.key, 'recipe:recipe.bank.example');
   assert.equal(recipe.name, 'Recipe Bank');
+  assert.equal(recipe.row.kind, 'recipe');
   assert.deepEqual((await w.exporter.choices()).map((c) => c.id), ['example.example-broker', 'example.example-store']);
   // Added again: replaced, not doubled.
   await w.exporter.add({ kind: 'bundled', id: 'example.example-bank' }, 'https://cdn.bank.example/');
@@ -498,10 +503,46 @@ test('signed out, site changed, failed, skipped, partial: said per source; only 
   // A partial run's data still goes; nothing else's.
   assert.deepEqual(w.sent.map((s) => s[0]), ['batch', 'grants']);
   assert.deepEqual((await w.exporter.sources()).map((s) => s.last.ilconto), [null, null, null, null, null]);
+  // Each source's last run, for its row (ADR-1041): how it ended, and why when the run said.
+  assert.deepEqual((await w.exporter.sources()).map((s) => [s.row.last_run.outcome, s.row.last_run.reason, s.row.last_run.at]), [
+    ['signed_out', null, '2026-11-24T10:00:00.000Z'],
+    ['partial', null, '2026-11-24T10:00:00.000Z'],
+    ['skipped', null, '2026-11-24T10:00:00.000Z'],
+    ['failed', null, '2026-11-24T10:00:00.000Z'],
+    ['site_changed', null, '2026-11-24T10:00:00.000Z'],
+  ]);
+  assert.equal(w.exporter.state().one, false, 'Export all, not one source');
   // "Sign in": the source's page, in a tab of the person's own.
   await w.exporter.signIn('bundled:example.example-bank');
   assert.deepEqual(w.opened, ['https://bank.example/accounts']);
   await assert.rejects(w.exporter.signIn('bundled:nope'), (e) => e.code === 'no_source');
+});
+
+test("one source run alone: its row says it runs now, then how it ended and why; its source gone meanwhile keeps nothing", async () => {
+  let during = null;
+  const w = world({
+    ends: {
+      'example.example-bank': async (r) => {
+        during = await w.exporter.sources();
+        return { ...reportOf(r.adapter, 'failed'), result: { outcome: 'failed', reason: 'timeout', accounts: [], refusals: [], counts: {} } };
+      },
+      'example.example-broker': async (r) => {
+        await w.exporter.remove('bundled:example.example-broker');
+        return reportOf(r.adapter);
+      },
+    },
+  });
+  await withSources(w, ['example.example-bank', 'example.example-broker']);
+  await w.exporter.start({ keys: ['bundled:example.example-bank'], files: true });
+  assert.equal(w.exporter.state().one, true);
+  await w.exporter.settled();
+  assert.deepEqual(during.map((s) => s.row.updating), [true, false]);
+  const [bank] = await w.exporter.sources();
+  assert.deepEqual([bank.row.updating, bank.row.last_run.outcome, bank.row.last_run.reason], [false, 'failed', 'timeout']);
+  assert.equal(w.exporter.state().results[0].reason, 'timeout');
+  await w.exporter.start({ keys: ['bundled:example.example-broker'], files: true });
+  await w.exporter.settled();
+  assert.deepEqual((await w.exporter.sources()).map((s) => s.key), ['bundled:example.example-bank']);
 });
 
 test('"Sign in" opens the adapter\'s sign-in page when its manifest names one (ADR-1037), else the source\'s page', async () => {

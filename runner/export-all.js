@@ -21,9 +21,11 @@
 // - "Export to Il Conto" sends what each run read to the person's Il Conto
 //   (runner/ilconto.js) as soon as its run ended (the run's guard is gone by
 //   then), with the adapter's provenance and the run's network report
-//   (ADR-1037); "Save files" keeps the run's files
-//   (runner/formats.js) for the export page to save, one part of a file per
-//   message (a message holds 64 MiB at most in Chrome). Both may be chosen.
+//   (ADR-1037); "Save files" keeps the run's files (the shared source
+//   pages' formats, vendor/ilconto/source-pages.js, ADR-1041) for the
+//   sources page to save, one part of a file per message (a message holds
+//   64 MiB at most in Chrome). Both may be chosen;
+// - each source's last run (when, how it ended, why), for its row.
 // One export at a time, and no run by hand while it goes on (from the moment
 // it is asked for: two clicks start one).
 (function (root, factory) {
@@ -177,7 +179,7 @@
    */
   function createExporter(env) {
     const { formats } = env;
-    let state = { running: false, destinations: null, started_at: null, results: [] };
+    let state = { running: false, one: false, destinations: null, started_at: null, results: [] };
     let done = Promise.resolve();
     /** Set from the moment an export is asked for until it runs (or is refused). */
     let starting = false;
@@ -209,16 +211,36 @@
 
     const keyOf = (kind, id) => `${kind}:${id}`;
 
+    /**
+     * A source as the sources page shows it: its own fields, and `row`, the
+     * shared pages' input for its row (ADR-1041: what it is and reads, for
+     * which countries, where it runs (the extension), its sign-in page, its
+     * last run, whether it runs now).
+     */
     async function view(source) {
       const manifest = await manifestOf(source.adapter);
+      const name = manifest === null ? `${source.name} (no longer installed)` : manifest.name;
+      const result = state.running ? state.results.find((r) => r.key === source.key) : undefined;
       return {
         key: source.key,
         kind: source.adapter.kind,
-        name: manifest === null ? `${source.name} (no longer installed)` : manifest.name,
+        adapter_id: manifest === null ? null : manifest.id,
+        name,
         url: source.url,
         from: source.from || null,
         last: { ilconto: (source.last && source.last.ilconto) || null, files: (source.last && source.last.files) || null },
         gone: manifest === null,
+        row: {
+          key: source.key,
+          name,
+          kind: source.adapter.kind === 'recipe' ? 'recipe' : 'adapter',
+          outputs: (manifest && manifest.outputs) || [],
+          countries: (manifest && manifest.countries) || [],
+          places: ['extension'],
+          sign_in_url: (manifest && manifest.sign_in_url) || source.url,
+          last_run: source.last_run || null,
+          updating: result !== undefined && result.status === 'running',
+        },
       };
     }
 
@@ -268,7 +290,11 @@
         return;
       }
       const at = new Date(env.now()).toISOString();
-      Object.assign(result, ended(report), { counts: (report.result && report.result.counts) || {}, notice: report.notice ? report.notice.text : null });
+      Object.assign(result, ended(report), {
+        reason: (report.result && report.result.reason) || null,
+        counts: (report.result && report.result.counts) || {},
+        notice: report.notice ? report.notice.text : null,
+      });
       if (!READ.has(result.status)) return;
       const runSource = formats.runSource(manifest.id, await env.sha256(manifest.id));
       const files = formats.files(report, manifest, at, runSource);
@@ -408,10 +434,22 @@
     }
     const contentOf = (file) => (file.text === undefined ? file.base64 : file.text);
 
+    /** Source `key`'s run ended as `result` says: its last run, for its row. */
+    async function ran(key, result) {
+      const list = await kept();
+      const found = list.find((s) => s.key === key);
+      if (found === undefined) return;
+      found.last_run = { at: new Date(env.now()).toISOString(), outcome: result.status, reason: result.reason || null };
+      await keep(list);
+    }
+
     async function exportThese(list, destinations) {
       const stop = { error: null };
       try {
-        for (const source of list) await exportSource(source, destinations, stop);
+        for (const source of list) {
+          await exportSource(source, destinations, stop);
+          await ran(source.key, state.results.find((r) => r.key === source.key));
+        }
       } finally {
         state.running = false;
         state.ended_at = new Date(env.now()).toISOString();
@@ -515,9 +553,11 @@
           reports.clear();
           state = {
             running: true,
+            // A run of one source asked for alone (its row's "Run"), not "Export all".
+            one: keys !== undefined && list.length === 1,
             destinations: { ilconto: Boolean(ilconto), files: Boolean(files) },
             started_at: new Date(env.now()).toISOString(),
-            results: names.map((v) => ({ key: v.key, name: v.name, status: 'waiting', message: '', counts: {}, files: 0, saved: false, sent: null, sent_line: null, send_error: null, notice: null })),
+            results: names.map((v) => ({ key: v.key, name: v.name, status: 'waiting', reason: null, message: '', counts: {}, files: 0, saved: false, sent: null, sent_line: null, send_error: null, notice: null })),
           };
           done = exportThese(list, state.destinations);
         } finally {

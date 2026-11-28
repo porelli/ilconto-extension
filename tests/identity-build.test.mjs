@@ -23,12 +23,9 @@ function pngSize(file) {
   return [b.readUInt32BE(16), b.readUInt32BE(20)];
 }
 
-// Every file a manifest points at, relative to its folder, with the content
-// scripts the background registers (content/scripts.json, ADR-1002).
-function referenced(m, root) {
+// Every file a manifest points at, relative to its folder.
+function referenced(m) {
   const files = new Set(Object.values(m.icons));
-  files.add('content/scripts.json');
-  for (const c of JSON.parse(read('content/scripts.json', root)).scripts) for (const js of c.js) files.add(js);
   for (const w of m.web_accessible_resources) {
     // A pattern (runner/adapters/*.page.js) names files a build may not have.
     for (const r of (typeof w === 'string' ? [w] : w.resources)) if (!r.includes('*')) files.add(r);
@@ -113,7 +110,7 @@ for (const [file, target, version] of [['manifests/firefox.json', 'firefox', 2],
       assert.match(html, /<footer class="be-build" id="be-build"><\/footer>\n\s*<script/, page);
       assert.match(html, /<script src="(\.\.\/runner\/)?build-info\.js"><\/script>\n<\/body>/, page);
     }
-    for (const f of referenced(JSON.parse(read(file)), dir)) assert.ok(fs.existsSync(path.join(dir, f)), `${target}: ${f}`);
+    for (const f of referenced(JSON.parse(read(file)))) assert.ok(fs.existsSync(path.join(dir, f)), `${target}: ${f}`);
     assert.ok(fs.existsSync(path.join(dir, 'LICENSE')), `${target}: LICENSE`);
     assert.ok(fs.existsSync(path.join(dir, 'lib/LICENSE-pdf.js.txt')), `${target}: pdf.js licence`);
     // Every adapter of adapters/ is bundled, wrapped (scripts/build-adapters.mjs).
@@ -134,7 +131,8 @@ test('the panel shows the name, with Il Conto\'s icon', () => {
   const html = read('sidepanel/panel.html');
   assert.match(html, /<title>Il Conto extension<\/title>/);
   assert.match(html, /<h2 id="be-title"[^>]*>Il Conto extension<\/h2>/);
-  assert.match(read('sidepanel/panel.js'), /els\.title\.textContent = 'Il Conto extension'/);
+  // The sources and the three things, the sources page's (runner/export-page.js, ADR-1041).
+  for (const id of ['be-src-list', 'be-export-all', 'be-to-ilconto', 'be-to-files', 'be-results']) assert.match(html, new RegExp(`id="${id}"`), id);
   assert.match(read('sidepanel/panel.css'), /\.be-logo \{[^}]*url\(\.\.\/icons\/icon\.svg\)/);
   const svg = read('icons/icon.svg');
   assert.match(svg, /fill="#00796b"/, 'Il Conto\'s teal');
@@ -162,8 +160,7 @@ test('licensed AGPL-3.0-or-later, pdf.js keeping its Apache-2.0 notice', () => {
 test('the tree holds no private data: no capture folders, no statement or export files', () => {
   const files = treeFiles();
   assert.ok(files.includes('manifests/firefox.json'));
-  // Allowed data files: the manifests and lock, the content scripts' list,
-  // the icons, adapters' manifests, a bundled adapter's harness setup,
+  // Allowed data files: the manifests and lock, the icons, adapters' manifests, a bundled adapter's harness setup,
   // expectation and synthetic pages (each page one its site serves and
   // small, tests/adapters-*.test.mjs), the catalogue's empty synthetic index
   // signed by Il Conto's minisign crate (its content checked below), and Il
@@ -171,7 +168,7 @@ test('the tree holds no private data: no capture folders, no statement or export
   // (vendor/ilconto/PIN.json, scripts/check-pin.mjs).
   const allowed = (f) => ['manifests/firefox.json', 'manifests/chrome.json', 'package.json', 'package-lock.json',
     'lib/LICENSE-pdf.js.txt', 'icons/icon16.png', 'icons/icon48.png', 'icons/icon128.png',
-    'vendor/ilconto/PIN.json', 'content/scripts.json', 'tests/fixtures/catalogue/rsign/index.json'].includes(f)
+    'vendor/ilconto/PIN.json', 'tests/fixtures/catalogue/rsign/index.json'].includes(f)
     || /^(adapters|tests\/browser\/adapters)\/[^/]+\/adapter\.json$/.test(f)
     || /^adapters\/[^/]+\/(harness|expected)\.json$/.test(f) || /^adapters\/[^/]+\/pages\//.test(f)
     || f.startsWith('tests/fixtures/ilconto/');

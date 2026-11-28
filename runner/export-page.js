@@ -1,19 +1,32 @@
-// Il Conto extension: the export page (ADR-1005).
+// Il Conto extension: the sources page, in the export page and the side
+// panel (ADR-1005, ADR-1041).
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Connects the extension to the person's Il Conto (the device grant: a code
 // to approve on the instance's own page, runner/ilconto.js), keeps the
 // person's sources (the adapters "Export all" runs, each with the page it
-// starts on), runs "Export all" or one source, and shows each source's end:
-// what it read, what Il Conto did with it, "Sign in" and "Export again" where
-// the site signed the person out, and "Save files"; "Export everything again"
-// (ADR-1052) forgets one source's last exports, once the person confirms, so
-// its next export sends its whole history. The files are saved from
-// this page (the background has no downloads of its own), each asked for in
-// parts. While an export is followed, only a source whose line changed is
-// drawn again, so a button the person is on keeps its focus. Under the log,
-// the Network section (runner/activity-ui.js, ADR-1002 decision 17): the
-// domains of the export's runs, live, one part per adapter when several ran.
+// starts on), and does the three things (Il Conto's ADR-1038): "Export all"
+// over every source, "Export to Il Conto", and "Save files".
+//
+// The sources list and a run's progress are Il Conto's shared source pages
+// (`@ilconto/source-pages`, vendor/ilconto/source-pages.js): each source's
+// row (its name, what it is and reads, where it runs, for which countries,
+// its last run, "Sign in", "Details" and "Run") and the progress of the run
+// of one source or all, to Il Conto or to files, in the shared words, drawn
+// by runner/source-pages-ui.js. What only the extension has follows each
+// row (the page a run starts on, when it last reached each destination,
+// "Export everything again" (ADR-1052), confirmed first, and "Remove") and
+// each progress line (what it read, what Il Conto did with it, a notice,
+// "Sign in" and "Export again" where the site signed the person out, and
+// "Save files").
+//
+// The files are saved from this page (the background has no downloads of
+// its own), each asked for in parts. While an export is followed, only a
+// source whose line changed is drawn again, so a button the person is on
+// keeps its focus. Under it, the Network section (runner/activity-ui.js,
+// ADR-1002 decision 17): the domains of the export's runs, live, one part
+// per adapter when several ran; before any, the page's own (the side
+// panel's: the active tab's site's last run).
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -26,6 +39,10 @@
   /** What the Network section says before any export, and before the export's first run. */
   const NO_EXPORT = "The domains of an export's runs show here once it starts.";
   const NOT_RUN = 'Nothing has run yet in this export.';
+  /** The outputs a run's count of rows adds up (its accounts are not rows). */
+  const ROWS = ['transactions', 'investments', 'balances', 'grants', 'receipts'];
+  /** The ends after which a run has what it read (its files among it). */
+  const READ = ['complete', 'partial'];
 
   /** When a source last reached each destination, said plainly. */
   function lastText(last) {
@@ -41,18 +58,42 @@
     return `The next export of ${name} reads and sends its whole history again, ${start}. Il Conto drops the rows it already has; saved files hold all of it.`;
   }
 
-  /** A file of the background's as bytes. */
-  function bytesOf(file) {
-    if (file.text !== undefined) return new TextEncoder().encode(file.text);
-    return Uint8Array.from(atob(file.base64), (c) => c.charCodeAt(0));
+  /** The rows a run read, from its counts (none before it ended). */
+  function rowsOf(counts) {
+    if (!counts || Object.keys(counts).length === 0) return null;
+    return ROWS.reduce((n, k) => n + (counts[k] || 0), 0);
+  }
+
+  /**
+   * The shared progress model's input for export `state`: to Il Conto when
+   * it sends there (its files, if saved too, counted on each line), else to
+   * files; of one source when it was asked for one.
+   */
+  function progressInput(state) {
+    const files = Boolean(state.destinations && state.destinations.files);
+    return {
+      destination: state.destinations && state.destinations.ilconto ? 'ilconto' : 'files',
+      one: state.one === true,
+      sources: state.results.map((r) => ({
+        key: r.key,
+        name: r.name,
+        state: r.status,
+        reason: r.reason || null,
+        rows: rowsOf(r.counts),
+        // Files only of a run that read: one that didn't saved none.
+        files: files && READ.includes(r.status) ? r.files : null,
+      })),
+    };
   }
 
   /**
    * The page over `doc`, talking to the background through `api`; `env` is
    * { setTimeout, Blob, createObjectURL, revokeObjectURL, baseUrl, originPattern,
+   * pages (vendor/ilconto/source-pages.js), pagesUi (runner/source-pages-ui.js),
    * network (runner/activity-ui.js's Network section, or none), runsOf }.
    */
   function createPage(doc, api, env) {
+    const { pages, pagesUi } = env;
     const $ = (id) => doc.getElementById(id);
     const ask = async (message) => {
       const answer = await api.runtime.sendMessage(message);
@@ -69,12 +110,16 @@
       b.addEventListener('click', onClick);
       return b;
     };
+    const language = () => pagesUi.languageOf();
     let server = { connected: false, url: null, pending: null };
     let choices = [];
     const saved = new Set();
     let following = false;
-    /** The results drawn: each source's line and what it was drawn from, in order. */
-    let drawn = [];
+    /** The progress drawn: its sources' keys, its parts, and each line with what it was drawn from. */
+    let drawn = null;
+    /** What the Network section shows before any export (the side panel's own), or none. */
+    let idle = null;
+    let results = 0;
 
     function said(text) {
       $('be-ex-status').textContent = text;
@@ -161,14 +206,30 @@
       await loadServer();
     }
 
+    /** Source `s`'s Details page (its adapter's, runner/adapter-details.html), else the adapters page. */
+    function openDetails(s) {
+      const page = s.adapter_id ? `runner/adapter-details.html?id=${encodeURIComponent(s.adapter_id)}` : 'runner/adapters.html';
+      return api.tabs.create({ url: api.runtime.getURL(page) });
+    }
+
+    /** Source `s`'s row: the shared one, then what only the extension has. */
+    function sourceItem(s) {
+      const row = pages.sourceRow(language(), s.row, pagesUi.timeZone());
+      return pagesUi.rowNode(doc, row, {
+        signIn: guarded(() => ask({ action: 'export-sign-in', key: s.key })),
+        details: guarded(() => openDetails(s)),
+        run: guarded(() => exportThese([s.key])),
+      }, [
+        el('div', { className: 'be-adapter-meta be-source-extra', textContent: `${s.url} · ${lastText(s.last)}` }),
+        el('div', { className: 'be-source-more' },
+          button(`Export everything again from ${s.name}`, () => askAgain(s)),
+          button(`Remove ${s.name}`, guarded(() => remove(s.key)))),
+      ]);
+    }
+
     function renderSources(sources) {
       $('be-src-empty').hidden = sources.length > 0;
-      $('be-src-list').replaceChildren(...sources.map((s) => el('li', { className: 'be-adapter' },
-        el('div', { className: 'be-adapter-name', textContent: s.name }),
-        el('div', { className: 'be-adapter-meta', textContent: `${s.url} · ${lastText(s.last)}` }),
-        button(`Export ${s.name}`, guarded(() => exportThese([s.key]))),
-        button(`Export everything again from ${s.name}`, () => askAgain(s)),
-        button(`Remove ${s.name}`, guarded(() => remove(s.key))))));
+      $('be-src-list').replaceChildren(...sources.map(sourceItem));
       $('be-src-choice').replaceChildren(...choices.map((c, i) => el('option', { value: String(i), textContent: c.name })));
       $('be-src-add').disabled = choices.length === 0;
       chose();
@@ -224,9 +285,9 @@
       await loadSources();
     }
 
-    /** One result's line: its end, what Il Conto did, and what the person may do next. */
-    function resultItem(r) {
-      const lines = [el('div', { className: 'be-adapter-name', textContent: `${r.name}: ${r.status.replace('_', ' ')}` })];
+    /** What the extension adds under a source's progress line: its own words, what Il Conto did, and what to do next. */
+    function resultExtra(r) {
+      const lines = [];
       if (r.message) lines.push(el('div', { className: 'be-adapter-meta', textContent: r.message }));
       if (r.sent_line) lines.push(el('div', { className: 'be-adapter-meta', textContent: r.sent_line }));
       if (r.send_error) lines.push(el('div', { className: 'be-adapter-meta be-error', textContent: `Not sent to Il Conto: ${r.send_error}` }));
@@ -236,48 +297,66 @@
         lines.push(button(`Export ${r.name} again`, guarded(() => exportThese([r.key]))));
       }
       if (r.files > 0) lines.push(button(`Save ${r.name}'s files`, guarded(() => saveFiles(r.key))));
-      return el('li', { className: 'be-adapter' }, ...lines);
+      return lines;
     }
 
     /** What a result's line is drawn from. */
-    const drawnFrom = (r) => JSON.stringify([r.key, r.name, r.status, r.message, r.sent_line, r.send_error, r.notice, r.files]);
+    const drawnFrom = (line, r) => JSON.stringify([line, r.message, r.sent_line, r.send_error, r.notice, r.files]);
 
     /**
-     * The results: the list drawn again when its sources changed (another
-     * export), else only the lines that changed, in place.
+     * The export's progress, the shared view: drawn again whole when its
+     * sources changed (another export), else its title, count and end set
+     * and only the lines that changed drawn again, in place.
      */
-    function renderResults(results) {
-      const list = $('be-results');
-      const same = drawn.length === results.length && drawn.every((d, i) => d.key === results[i].key);
-      if (!same) {
-        drawn = results.map((r) => ({ key: r.key, from: drawnFrom(r), node: resultItem(r) }));
-        list.replaceChildren(...drawn.map((d) => d.node));
-        return;
+    function renderProgress(state) {
+      const host = $('be-results');
+      results = state.results.length;
+      if (state.results.length === 0) {
+        drawn = null;
+        host.replaceChildren();
+        return null;
       }
-      results.forEach((r, i) => {
-        const from = drawnFrom(r);
-        if (drawn[i].from === from) return;
-        const node = resultItem(r);
-        drawn[i].node.replaceWith(node);
-        drawn[i] = { key: r.key, from, node };
+      const model = pages.progress(language(), progressInput(state));
+      const fresh = pagesUi.progressNode(doc, model, { prefix: 'be-progress', extra: (line, i) => resultExtra(state.results[i]) });
+      // Taken out before any moves (an element's children are live).
+      const [title, counted, list, ended] = Array.from(fresh.children);
+      const lines = Array.from(list.children);
+      const keys = JSON.stringify(state.results.map((r) => r.key));
+      const froms = model.lines.map((line, i) => drawnFrom(line, state.results[i]));
+      if (drawn === null || drawn.keys !== keys) {
+        host.replaceChildren(fresh);
+        drawn = { keys, section: fresh, title, counted, ended: ended || null, lines: lines.map((node, i) => ({ node, from: froms[i] })) };
+        return model;
+      }
+      drawn.title.textContent = model.title;
+      drawn.counted.textContent = model.counted;
+      if (drawn.ended !== null) drawn.ended.remove();
+      drawn.ended = ended || null;
+      if (ended) drawn.section.appendChild(ended);
+      froms.forEach((from, i) => {
+        if (drawn.lines[i].from === from) return;
+        const node = lines[i];
+        drawn.lines[i].node.replaceWith(node);
+        drawn.lines[i] = { node, from };
       });
+      return model;
     }
 
-    /** The Network section: the runs of the export's adapters, from its start. */
+    /** The Network section: the runs of the export's adapters, from its start; before any export, the page's own. */
     function showNetwork(state) {
       if (!env.network) return;
+      if (state.results.length === 0 && idle !== null) {
+        idle();
+        return;
+      }
       const ids = state.results.map((r) => r.key.slice(r.key.indexOf(':') + 1));
       const empty = state.results.length === 0 ? NO_EXPORT : NOT_RUN;
       env.network.select((kept) => env.runsOf(kept, ids, state.started_at), empty);
     }
 
     async function renderState(state) {
-      const done = state.results.filter((r) => !['waiting', 'running'].includes(r.status)).length;
-      $('be-ex-state').textContent = state.running
-        ? `Exporting: ${done} of ${state.results.length} done.`
-        : state.results.length === 0 ? '' : `Done: ${state.results.length} source${state.results.length === 1 ? '' : 's'}.`;
       $('be-export-all').disabled = state.running;
-      renderResults(state.results);
+      renderProgress(state);
       showNetwork(state);
       // Files saved as each source ends, when the person chose them; once (the background remembers).
       if (state.destinations && state.destinations.files) {
@@ -307,6 +386,7 @@
     }
 
     async function exportThese(keys) {
+      $('be-ex-state').textContent = '';
       const message = { action: 'export-all', ilconto: $('be-to-ilconto').checked, files: $('be-to-files').checked };
       if (keys !== undefined) message.keys = keys;
       await ask(message);
@@ -320,7 +400,7 @@
         const parts = [];
         for (let part = 0; part < file.parts; part += 1) parts.push(await ask({ action: 'export-file-part', key, index, part }));
         const content = parts.join('');
-        const bytes = bytesOf(file.encoding === 'base64' ? { base64: content } : { text: content });
+        const bytes = pages.bytesOf(file.encoding === 'base64' ? { base64: content } : { text: content });
         const url = env.createObjectURL(new env.Blob([bytes], { type: file.type }));
         const a = el('a', { href: url, download: file.name });
         doc.body.appendChild(a);
@@ -344,6 +424,14 @@
 
     return {
       loadServer, loadSources, connect, follow, disconnect, addSource, remove, askAgain, exportThese, track, saveFiles, renderState,
+      /** What the Network section shows before any export (`fn()` shows it): the side panel's own. */
+      setIdle(fn) {
+        idle = fn;
+      },
+      /** Whether an export (the last one, or one going on) is shown. */
+      get exported() {
+        return results > 0;
+      },
       /** Everything, as the page opens; an export going on is followed. */
       async show() {
         await loadServer();
@@ -368,12 +456,15 @@
       revokeObjectURL: (url) => root.setTimeout(() => root.URL.revokeObjectURL(url), 10_000),
       baseUrl: root.IlContoServer.baseUrl,
       originPattern: root.IlContoServer.originPattern,
+      pages: root.IlContoSourcePages,
+      pagesUi: root.IlContoSourcePagesUi,
       network,
       runsOf: root.IlContoActivityUi.runsOf,
     });
     root.IlContoExportPage = page;
+    root.IlContoExportNetwork = network;
     return page.show();
   }
 
-  return { FOLLOW_MS, NO_EXPORT, NOT_RUN, lastText, againText, bytesOf, createPage, start };
+  return { FOLLOW_MS, NO_EXPORT, NOT_RUN, ROWS, lastText, againText, rowsOf, progressInput, createPage, start };
 });
