@@ -14,7 +14,7 @@ const page = load('runner/export-page.js');
 const server = load('runner/ilconto.js');
 
 const IDS = ['be-ic-state', 'be-ic-connect', 'be-ic-url', 'be-ic-go', 'be-ic-pending', 'be-ic-code', 'be-ic-open', 'be-ic-cancel', 'be-ic-disconnect',
-  'be-src-empty', 'be-src-list', 'be-src-choice', 'be-src-url', 'be-src-from', 'be-src-add', 'be-to-ilconto', 'be-to-files', 'be-export-all', 'be-ex-state', 'be-results', 'be-ex-status', 'be-network-host',
+  'be-src-empty', 'be-src-list', 'be-src-choice', 'be-src-url', 'be-src-from', 'be-src-add', 'be-to-ilconto', 'be-to-files', 'be-to-ilconto-label', 'be-to-ilconto-hint', 'be-to-files-label', 'be-to-files-hint', 'be-export-all', 'be-ex-state', 'be-results', 'be-ex-status', 'be-network-host',
   'be-again', 'be-again-text', 'be-again-yes', 'be-again-no'];
 
 /** Just enough DOM: elements by id, children (and their parent), text, events, the body. */
@@ -84,9 +84,10 @@ const FILES = {
 };
 
 const RESULTS = [
-  { key: 'bundled:example.example-bank', name: 'Example Bank', status: 'signed_out', message: 'Signed out of the site: sign in there, then export it again.', files: 0, sent_line: null, send_error: null, notice: null },
-  { key: 'bundled:example.example-broker', name: 'Example Broker', status: 'complete', message: 'Read 3 transactions.', files: 2, sent_line: 'Sent to Il Conto: 3 rows.', send_error: null, notice: 'During this run, something on the page tried to reach evil.example. It was blocked.' },
-  { key: 'bundled:example.example-store', name: 'Example Store', status: 'complete', message: 'Read 2 receipts.', files: 1, sent_line: null, send_error: 'your Il Conto signed the extension out', notice: null },
+  { key: 'bundled:example.example-bank', name: 'Example Bank', status: 'signed_out', reason: 'auth_required', detail: null, read: false, files: 0, sent_line: null, send_error: null, notice: null },
+  { key: 'bundled:example.example-broker', name: 'Example Broker', status: 'complete', reason: null, detail: null, read: true, files: 2, sent_line: 'Sent to Il Conto: 3 rows.', send_error: null, notice: 'During this run, something on the page tried to reach evil.example. It was blocked.' },
+  // Read, but not sent: failed, as Il Conto's own browsers say it (import_failed), its files still saved.
+  { key: 'bundled:example.example-store', name: 'Example Store', status: 'failed', reason: 'import_failed', detail: null, read: true, files: 1, sent_line: null, send_error: 'your Il Conto signed the extension out', notice: null },
 ];
 
 /** The background, faked: its answers, what it was sent; the person's grants. */
@@ -132,7 +133,7 @@ function fakeApi({ connected = false, pending = null, granted = true } = {}) {
     'export-state': () => {
       exportPolls += 1;
       if (exportPolls === 1) return { running: false, destinations: null, results: [] };
-      if (exportPolls === 2) return { running: true, started_at: 's', destinations: { ilconto: true, files: true }, results: [{ ...RESULTS[0], status: 'running' }, { ...RESULTS[1], status: 'waiting', files: 0 }] };
+      if (exportPolls === 2) return { running: true, started_at: 's', destinations: { ilconto: true, files: true }, results: [{ ...RESULTS[0], status: 'running', reason: null }, { ...RESULTS[1], status: 'waiting', read: false, files: 0 }] };
       return { running: false, started_at: 's', destinations: { ilconto: true, files: true }, results: RESULTS };
     },
     'export-files': (m) => FILES[m.key].map((f) => ({ name: f.name, type: f.type, encoding: f.encoding, parts: f.parts.length })),
@@ -388,18 +389,20 @@ test('Export all: followed to its end in the shared progress view, each source s
   // The shared lines (as Il Conto's run of the same sources shows them), then the extension's own under each.
   assert.deepEqual(lines(byId['be-results']), [
     'Update all: to Il Conto', '3 of 3 done',
-    'Example Bank', 'signed out',
+    'Example Bank', 'signed out · the site asked to sign in',
     'Example Broker', 'complete · 2 files to save',
-    'Example Store', 'complete · 1 file to save',
-    'Done: 1 signed out, 2 complete',
+    'Example Store', "failed · Il Conto couldn't import it · 1 file to save",
+    'Done: 1 signed out, 1 complete, 1 failed',
   ]);
   assert.equal(byId['be-export-all'].disabled, false);
   const { items } = progressOf(byId);
   const [bank, broker, store] = items;
   assert.equal(bank.className, 'be-adapter be-progress-line be-tone-error');
-  assert.match(bank.textContent, /^Example Bank signed out Signed out of the site/);
+  // The extension adds only what the shared line doesn't say: no second wording of how each ended.
+  assert.equal(bank.textContent, 'Example Bank signed out · the site asked to sign in Sign in to Example Bank Export Example Bank again');
   assert.match(broker.textContent, /Sent to Il Conto: 3 rows\. During this run, something on the page tried to reach evil\.example/);
-  assert.match(store.textContent, /Not sent to Il Conto: your Il Conto signed the extension out/);
+  assert.match(store.textContent, /import it · 1 file to save Not sent to Il Conto: your Il Conto signed the extension out Export Example Store again/);
+  assert.equal(store.className, 'be-adapter be-progress-line be-tone-error');
   // The files of each source that has some were saved, once: three downloads.
   const downloads = added.map((a) => [a.download, a.href, a.removed]);
   assert.deepEqual(downloads, [['broker-transactions.csv', 'blob:0', true], ['broker-2026-10.pdf', 'blob:2', true], ['store-receipts.json', 'blob:4', true]]);
@@ -445,7 +448,7 @@ test('Export all: followed to its end in the shared progress view, each source s
   assert.deepEqual(lines(byId['be-results']).slice(0, 2), ['Run Example Broker: to Il Conto', '1 of 1 done']);
   await p.renderState({ running: false, destinations: null, results: [] });
   assert.deepEqual(byId['be-results'].children, []);
-  await p.renderState({ running: false, destinations: { ilconto: false, files: true }, results: [{ ...RESULTS[1], message: '', sent_line: null, notice: null }] });
+  await p.renderState({ running: false, destinations: { ilconto: false, files: true }, results: [{ ...RESULTS[1], sent_line: null, notice: null }] });
   assert.deepEqual(lines(byId['be-results']), ['Update all: save files', '1 of 1 done', 'Example Broker', 'complete · 2 files to save', 'Done: 1 complete']);
   // A refusal of the background's is said.
   api.answers['export-all'] = () => { throw new Error('connect the extension to your Il Conto first'); };
@@ -484,7 +487,7 @@ test('while an export is followed, only the sources whose line changed are drawn
   const p = page.createPage(doc, api, fakeEnv());
   const running = (results) => ({ running: true, started_at: 's', destinations: { ilconto: true, files: false }, results });
   const bank = { ...RESULTS[0] };
-  const broker = { ...RESULTS[1], status: 'running', files: 0, sent_line: null, notice: null };
+  const broker = { ...RESULTS[1], status: 'running', read: false, files: 0, sent_line: null, notice: null };
   await p.renderState(running([bank, broker]));
   const { section, items: [bankLine, brokerLine] } = progressOf(byId);
   const signIn = buttons(bankLine)['Sign in to Example Bank'];
@@ -494,14 +497,14 @@ test('while an export is followed, only the sources whose line changed are drawn
   assert.equal(progressOf(byId).items[0], bankLine);
   assert.equal(progressOf(byId).items[1], brokerLine);
   // The broker ended: its line alone is new; the bank's "Sign in" is the same button; the count and the end follow.
-  await p.renderState({ ...running([{ ...bank }, { ...broker, status: 'complete', message: 'Read 3 transactions.' }]), running: false });
+  await p.renderState({ ...running([{ ...bank }, { ...broker, status: 'partial', detail: '1 account not read: chq-1.' }]), running: false });
   assert.equal(progressOf(byId).section, section);
   assert.equal(progressOf(byId).items[0], bankLine);
   assert.equal(buttons(progressOf(byId).items[0])['Sign in to Example Bank'], signIn);
   assert.notEqual(progressOf(byId).items[1], brokerLine);
-  assert.match(progressOf(byId).items[1].textContent, /^Example Broker complete Read 3 transactions\./);
+  assert.match(progressOf(byId).items[1].textContent, /^Example Broker partial 1 account not read: chq-1\./);
   assert.equal(brokerLine.parent, undefined, 'the old line is gone');
-  assert.deepEqual([section.children[1].textContent, section.children.at(-1).textContent], ['2 of 2 done', 'Done: 1 signed out, 1 complete']);
+  assert.deepEqual([section.children[1].textContent, section.children.at(-1).textContent], ['2 of 2 done', 'Done: 1 signed out, 1 partial']);
   // The same sources exported again: the end goes until they end again.
   await p.renderState(running([{ ...bank, status: 'waiting' }, { ...broker }]));
   assert.equal(progressOf(byId).section, section);
@@ -542,4 +545,71 @@ test("Network: the runs of the export's adapters from its start, one part each w
   const bare = page.createPage(dom().doc, fakeApi({ connected: true }), fakeEnv());
   await bare.renderState({ running: false, started_at: null, destinations: null, results: [] });
   assert.equal(asked.length, 3);
+});
+
+/** A source of the background's, as `export-sources` lists it. */
+const listedSource = (id) => {
+  const key = `bundled:${id}`;
+  return {
+    key, adapter_id: id, name: id, url: `https://${id}/`, last: { ilconto: null, files: null },
+    row: { key, name: id, kind: 'adapter', outputs: ['transactions'], countries: [], places: ['extension'], sign_in_url: null, last_run: null, updating: false },
+  };
+};
+
+test("while an export goes on, the source it runs says so in its row and no row's Run can be pressed; opened mid-export too", async () => {
+  const { byId, doc } = dom();
+  const api = fakeApi({ connected: true });
+  api.sources.push(listedSource('example.example-bank'), listedSource('example.example-broker'));
+  const brokerRunning = { running: true, started_at: 's', destinations: { ilconto: false, files: true }, results: [{ ...RESULTS[0] }, { ...RESULTS[1], status: 'running', read: false, files: 0 }] };
+  const states = [
+    { running: true, started_at: 's', destinations: { ilconto: false, files: true }, results: [{ ...RESULTS[0], status: 'running', reason: null }, { ...RESULTS[1], status: 'waiting', read: false, files: 0 }] },
+    brokerRunning,
+  ];
+  api.answers['export-state'] = () => states.shift() || { running: false, started_at: 's', destinations: { ilconto: false, files: true }, results: [{ ...RESULTS[0] }, { ...RESULTS[1], files: 0 }] };
+  const env = fakeEnv();
+  const p = page.createPage(doc, api, env);
+  // Opened while the export runs the bank.
+  await p.show();
+  const row = (i) => byId['be-src-list'].children[i];
+  const runOf = (i) => buttons(row(i)).Run;
+  assert.deepEqual(lines(row(0)).slice(0, 3), ['E', 'example.example-bank', 'Running now']);
+  assert.equal(lines(row(1)).includes('Running now'), false);
+  assert.deepEqual([runOf(0).attrs.disabled, runOf(1).attrs.disabled], ['', ''], 'one export at a time: every Run off');
+  const brokerRow = row(1);
+  // Followed: the broker runs now; its row says so, the bank's no longer.
+  await env.run();
+  assert.equal(lines(row(0)).includes('Running now'), false);
+  assert.deepEqual(lines(row(1)).slice(0, 3), ['E', 'example.example-broker', 'Running now']);
+  assert.notEqual(row(1), brokerRow);
+  assert.deepEqual([runOf(0).attrs.disabled, runOf(1).attrs.disabled], ['', '']);
+  // A poll with nothing new draws no row again.
+  const bankRow = row(0);
+  await p.renderState(brokerRunning);
+  assert.equal(row(0), bankRow);
+  // Ended: no badge, every Run on.
+  await env.run();
+  assert.equal(lines(byId['be-src-list']).includes('Running now'), false);
+  assert.deepEqual([runOf(0).attrs.disabled, runOf(1).attrs.disabled], [undefined, undefined]);
+});
+
+test('where it goes, in the shared words and their language: To Il Conto and Save files, each with its hint', async () => {
+  const english = dom();
+  page.createPage(english.doc, fakeApi(), fakeEnv());
+  const said = (byId) => ['be-to-ilconto-label', 'be-to-ilconto-hint', 'be-to-files-label', 'be-to-files-hint'].map((id) => [byId[id].textContent, byId[id].attrs.lang]);
+  assert.deepEqual(said(english.byId), [
+    ['To Il Conto', 'en'], [pages.say('en', 'outputsChoice.ilcontoHint'), 'en'],
+    ['Save files', 'en'], [pages.say('en', 'outputsChoice.filesHint'), 'en'],
+  ]);
+  // A French browser: the choices, the rows and the progress in French, each marked so.
+  const french = dom();
+  const api = fakeApi({ connected: true });
+  api.sources.push(listedSource('example.example-bank'));
+  const p = page.createPage(french.doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => 'fr' } });
+  assert.deepEqual(said(french.byId).filter((_, i) => i % 2 === 0), [['Vers Il Conto', 'fr'], ['Enregistrer les fichiers', 'fr']]);
+  await p.loadSources();
+  const [item] = french.byId['be-src-list'].children;
+  assert.equal(buttons(item)['Exécuter'].attrs.lang, 'fr');
+  await p.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [{ ...RESULTS[1], files: 0 }] });
+  const { section } = progressOf(french.byId);
+  assert.deepEqual([section.children[0].textContent, section.children[0].attrs.lang], ['Tout mettre à jour : vers Il Conto', 'fr']);
 });

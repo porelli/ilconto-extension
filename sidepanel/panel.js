@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // The panel is the sources page (runner/export-page.js, loaded first): the
-// person's sources in the shared rows, "Export all" with "Export to Il
-// Conto" and "Save files", the export's progress, their Il Conto. Around
+// person's sources in the shared rows, "Update all" with "To Il Conto"
+// and "Save files", the export's progress, their Il Conto. Around
 // it: the pause on the active tab's site (runner/pause-ui.js), the active
 // tab's domains while the person browses a supported site (ADR-1021), the
 // theme, and the Network section, which shows the export's runs once one

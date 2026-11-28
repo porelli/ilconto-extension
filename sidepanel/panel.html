@@ -54,10 +54,21 @@
     </section>
 
     <section class="be-panel be-section" aria-labelledby="be-ex-title">
-      <div class="be-section-title"><span id="be-ex-title">Export all</span></div>
-      <label><input type="checkbox" id="be-to-ilconto"> Export to Il Conto</label>
-      <label><input type="checkbox" id="be-to-files"> Save files</label>
-      <button class="be-action-btn primary" id="be-export-all" type="button">Export all</button>
+      <div class="be-section-title"><span id="be-ex-title">Update all</span></div>
+      <!-- Where it goes, in the shared pages' words (their outputsChoice), set by runner/export-page.js -->
+      <fieldset class="be-outputs" aria-labelledby="be-ex-title">
+        <div class="be-output">
+          <input type="checkbox" id="be-to-ilconto" aria-describedby="be-to-ilconto-hint">
+          <label for="be-to-ilconto" id="be-to-ilconto-label"></label>
+          <p class="be-note" id="be-to-ilconto-hint"></p>
+        </div>
+        <div class="be-output">
+          <input type="checkbox" id="be-to-files" aria-describedby="be-to-files-hint">
+          <label for="be-to-files" id="be-to-files-label"></label>
+          <p class="be-note" id="be-to-files-hint"></p>
+        </div>
+      </fieldset>
+      <button class="be-action-btn primary" id="be-export-all" type="button">Update all</button>
       <p class="be-note" id="be-ex-state" role="status" aria-live="polite"></p>
       <!-- The export's progress, the shared pages' view (runner/source-pages-ui.js) -->
       <div id="be-results"></div>

@@ -10,7 +10,10 @@
 // adapters page. Each line a model gives is one element marked `data-line`,
 // in the model's order, so the conformance fixtures (the same cases Il
 // Conto's web app is held to) hold this renderer too: what a page adds of
-// its own (a control, a time, a badge) carries no `data-line`.
+// its own (a control, a time, a badge) carries no `data-line`. Each line
+// says its language (`lang`, the model's: the browser's when the shared
+// pages speak it), so a screen reader reads French lines as French beside
+// the extension's English (WCAG 3.1.2).
 (function (root, factory) {
   const api = factory(root);
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -29,9 +32,13 @@
   /** The person's time zone, for the dates the shared pages write. */
   const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
-  /** An element of `doc`: `props` as attributes (`text` its text, `class` its class), then `kids`. */
-  function maker(doc) {
-    return (tag, props = {}, ...kids) => {
+  /**
+   * An element of `doc`: `props` as attributes (`text` its text, `class`
+   * its class), then `kids`; `lang`, the language of the lines it makes
+   * (`line`), if given.
+   */
+  function maker(doc, lang = null) {
+    const make = (tag, props = {}, ...kids) => {
       const node = doc.createElement(tag);
       for (const [k, v] of Object.entries(props)) {
         if (v === undefined || v === null) continue;
@@ -42,10 +49,12 @@
       for (const kid of kids) node.appendChild(kid);
       return node;
     };
+    make.lang = lang;
+    return make;
   }
 
-  /** A line of a model's: `tag` with `text`, marked as a line. */
-  const line = (el, tag, text, props = {}) => el(tag, { ...props, 'data-line': '', text });
+  /** A line of a model's: `tag` with `text`, marked as a line, in the model's language. */
+  const line = (el, tag, text, props = {}) => el(tag, { ...props, 'data-line': '', lang: el.lang, text });
 
   /** A model's button: its label a line; `onClick` on a click; `label` its accessible name, when given. */
   function lineButton(el, text, onClick, { className = 'be-link', label, disabled = false } = {}) {
@@ -60,14 +69,15 @@
    * `rowLines`' order: its logo (or its initials), name, badge, what it
    * is, what it reads, where it runs, for which countries, its last run,
    * then "Sign in", "Details" and "Run", each a button calling `actions`'
-   * `signIn(row)`, `details(row)` and `run(row)`; `extra` (nodes) after.
+   * `signIn(row)`, `details(row)` and `run(row)`; `extra` (nodes) after;
+   * `lang` the model's language (the browser's, by default).
    */
-  function rowNode(doc, row, actions = {}, extra = []) {
-    const el = maker(doc);
+  function rowNode(doc, row, actions = {}, extra = [], { lang = languageOf() } = {}) {
+    const el = maker(doc, lang);
     const none = () => {};
     const head = el('div', { class: 'be-source-head' },
       row.logo
-        ? el('img', { class: 'be-source-logo', src: row.logo, alt: row.logoAlt })
+        ? el('img', { class: 'be-source-logo', src: row.logo, alt: row.logoAlt, lang })
         : line(el, 'span', row.initials, { class: 'be-source-initials', 'aria-hidden': 'true' }),
       line(el, 'span', row.name, { class: 'be-adapter-name' }));
     if (row.badge) head.appendChild(line(el, 'span', row.badge, { class: 'be-tag' }));
@@ -93,10 +103,11 @@
    * `progressLines`' order: its title (`h<level>`), how many are done (a
    * status), each source's name and how it stands (its tone a class),
    * then how they ended; `extra(line, i)` answers nodes of the page's own
-   * under source `i`'s line.
+   * under source `i`'s line; `lang` the model's language (the browser's,
+   * by default).
    */
-  function progressNode(doc, progress, { level = 3, prefix = 'be-progress', extra = () => [] } = {}) {
-    const el = maker(doc);
+  function progressNode(doc, progress, { level = 3, prefix = 'be-progress', extra = () => [], lang = languageOf() } = {}) {
+    const el = maker(doc, lang);
     const items = progress.lines.map((l, i) => el('li', { class: `be-adapter be-progress-line be-tone-${l.tone}`, 'data-key': l.key },
       line(el, 'div', l.name, { class: 'be-adapter-name' }),
       line(el, 'div', l.text, { class: `be-adapter-meta be-outcome-${l.outcome}` }),
@@ -117,10 +128,11 @@
    * line's title, what it is and its detail, then what past the caps, or
    * that it has none; `extra(line, i)` answers nodes of the page's own
    * under line `i` (a time, a badge, "Who owns it?"), `rowClass(line, i)`
-   * a class of its own for the line's row.
+   * a class of its own for the line's row; `lang` the model's language (the
+   * browser's, by default).
    */
-  function groupNode(doc, group, { level = 4, prefix = 'be-network', extra = () => [], rowClass = () => '' } = {}) {
-    const el = maker(doc);
+  function groupNode(doc, group, { level = 4, prefix = 'be-network', extra = () => [], rowClass = () => '', lang = languageOf() } = {}) {
+    const el = maker(doc, lang);
     const id = `${prefix}-${group.id.replace('_', '-')}`;
     const head = `${id}-title`;
     const box = el('section', { class: `be-group be-tone-${TONES[group.id]}`, 'data-group': group.id, 'aria-labelledby': head },
@@ -164,9 +176,10 @@
    */
   function drawCase(doc, c) {
     const pages = shared();
-    if (c.part === 'source') return rowNode(doc, pages.sourceRow(c.language, c.input, c.timeZone));
-    if (c.part === 'progress') return progressNode(doc, pages.progress(c.language, c.input));
-    return networkNode(doc, pages.networkGroups(c.language, c.input));
+    const lang = c.language;
+    if (c.part === 'source') return rowNode(doc, pages.sourceRow(lang, c.input, c.timeZone), {}, [], { lang });
+    if (c.part === 'progress') return progressNode(doc, pages.progress(lang, c.input), { lang });
+    return networkNode(doc, pages.networkGroups(lang, c.input), { lang });
   }
 
   return { shared, languageOf, timeZone, maker, rowNode, progressNode, groupNode, networkNode, linesOf, drawCase, TONES };

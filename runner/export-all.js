@@ -88,26 +88,88 @@
   /** The page a source starts on by default: its first host, at its root. */
   const startPage = (manifest) => `https://${hostNames(manifest)[0].replace(/^\*\./, '')}/`;
 
-  /** What a run's report says of its source, plainly. */
-  function ended(report) {
-    if (report.skipped) return { status: 'skipped', message: report.skipped.message };
-    const { outcome, reason } = report.result;
-    const counts = report.result.counts || {};
-    const read = Object.entries(counts).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k}`).join(', ');
+  /**
+   * The runner's codes that mean the extension couldn't run the source here
+   * (its setup: a permission, user scripts, a tab, a pause), each said in the
+   * shared words as "it couldn't run here", what to do in the extension's.
+   */
+  const SETUP = new Set(['user_scripts_off', 'permission_missing', 'tab_not_on_hosts', 'url_invalid', 'privacy_locked', 'approval_missing', 'network', 'not_running']);
+  /** The runner's codes the shared pages have words for under another code (Il Conto's REASONS). */
+  const SHARED_AS = { paused: 'interrupted', aborted: 'interrupted', adapter_unknown: 'gone' };
+  /**
+   * The runner's codes that mean the adapter asked for what its manifest
+   * doesn't declare, or broke its contract: it needs an update (as Il
+   * Conto's web says of the same codes, its BY_ADAPTER_UPDATE).
+   */
+  const BY_ADAPTER_UPDATE = new Set([
+    'request_blocked', 'host_not_declared', 'header_not_declared', 'storage_key_not_declared', 'output_not_declared', 'output_invalid',
+    'capability_missing', 'method_not_allowed', 'op_unknown', 'pdf_layout_unknown', 'file_unknown', 'files_too_large', 'recipe_invalid', 'status_invalid',
+  ]);
+  /** What the extension says, in its own words, of the runner's codes the shared line can't say. */
+  const SETUP_TEXT = {
+    network: "the site couldn't be reached: check the connection, then export it again",
+    not_running: 'the run had already ended',
+  };
+
+  /** A sentence of `text`: its first letter capitalised, a full stop at its end. */
+  const sentence = (text) => {
+    const t = String(text).trim();
+    if (t === '') return null;
+    const s = t[0].toUpperCase() + t.slice(1);
+    return /[.!?]$/.test(s) ? s : `${s}.`;
+  };
+
+  /**
+   * Why a run ended as it did, in the shared pages' codes (`shared`, one of
+   * `reasons`, else null) with what the extension adds that the shared line
+   * can't say (`detail`, its own words, else null): the runner's codes
+   * mapped, an adapter's code the shared pages don't know said once, in the
+   * detail, never twice. `message` is the refusal's own (what to do).
+   */
+  function reasonOf(code, message, reasons) {
+    if (code === null || code === undefined || code === '') return { shared: null, detail: message ? sentence(message) : null };
+    const text = String(code);
+    if (reasons.includes(text)) return { shared: text, detail: null };
+    if (Object.prototype.hasOwnProperty.call(SHARED_AS, text)) return { shared: SHARED_AS[text], detail: message ? sentence(message) : null };
+    if (SETUP.has(text)) return { shared: 'unavailable', detail: sentence(message || SETUP_TEXT[text] || text) };
+    if (BY_ADAPTER_UPDATE.has(text)) return { shared: null, detail: `The adapter needs an update: ${sentence(message || text)}` };
+    // Not a code (a word or more with spaces): what went wrong, said as it is.
+    if (/\s/.test(text)) return { shared: null, detail: sentence(text) };
+    return { shared: null, detail: `Its adapter said: ${text}.` };
+  }
+
+  /**
+   * How a run's report ended, for its line: its status, its reason in the
+   * shared pages' codes (`pages`' REASONS, vendor/ilconto/source-pages.js), and the
+   * extension's own detail, which says only what the shared line doesn't
+   * (the accounts a partial run didn't read, what to do), else null. Its
+   * counts are the shared line's.
+   */
+  function ended(report, pages) {
+    const reasons = pages.REASONS;
+    if (report.skipped) return { status: 'skipped', reason: null, detail: sentence(report.skipped.message) };
+    const { outcome } = report.result;
+    const refusal = (report.result.refusals || []).find((r) => r.code === report.result.reason);
+    const why = reasonOf(report.result.reason, refusal ? refusal.message : null, reasons);
     switch (outcome) {
       case 'complete':
-        return { status: 'complete', message: read ? `Read ${read}.` : 'Nothing new.' };
+        return { status: 'complete', reason: null, detail: null };
       case 'partial': {
         const accounts = report.result.accounts || [];
-        const why = accounts.map((a) => `${a.account_id}: ${a.reason}`).join('; ');
-        return { status: 'partial', message: `Read ${read || 'nothing'}; ${accounts.length} account${accounts.length === 1 ? '' : 's'} not read${why ? ` (${why})` : ''}.` };
+        const each = accounts.map((a) => {
+          if (!a.reason) return a.account_id;
+          const r = reasonOf(a.reason, null, reasons);
+          return `${a.account_id} (${r.shared === null ? a.reason : pages.reasonText('en', r.shared)})`;
+        });
+        const not = accounts.length === 0 ? null : `${accounts.length} account${accounts.length === 1 ? '' : 's'} not read: ${each.join(', ')}.`;
+        return { status: 'partial', reason: why.shared, detail: [not, why.detail].filter(Boolean).join(' ') || null };
       }
       case 'signed_out':
-        return { status: 'signed_out', message: `Signed out of the site${reason ? ` (${reason})` : ''}: sign in there, then export it again.` };
+        return { status: 'signed_out', reason: why.shared, detail: why.detail };
       case 'site_changed':
-        return { status: 'site_changed', message: `The site changed${reason ? ` (${reason})` : ''}: the adapter needs an update.` };
+        return { status: 'site_changed', reason: why.shared, detail: ['The adapter needs an update.', why.detail].filter(Boolean).join(' ') };
       default:
-        return { status: 'failed', message: `Failed${reason ? `: ${reason}` : ''}.` };
+        return { status: 'failed', reason: why.shared, detail: why.detail };
     }
   }
 
@@ -189,7 +251,24 @@
     async function kept() {
       return (await env.local.get(SOURCES))[SOURCES] || [];
     }
-    const keep = (list) => env.local.set({ [SOURCES]: list });
+    /** The writes to the sources list, one after the other. */
+    let writes = Promise.resolve();
+    /**
+     * Changes the sources list with `fn(list)` (it changes `list` in place,
+     * or answers the list to keep; a throw keeps nothing), each change read
+     * and written before the next one reads: the background's `ran()` and
+     * the page's `saved()` (both destinations chosen) never drop each
+     * other's change.
+     */
+    function change(fn) {
+      const done = writes.then(async () => {
+        const list = await kept();
+        const out = fn(list);
+        await env.local.set({ [SOURCES]: out === undefined ? list : out });
+      });
+      writes = done.catch(() => undefined);
+      return done;
+    }
 
     /** A source's adapter: its checked manifest (null if it is gone). */
     async function manifestOf(adapter) {
@@ -270,13 +349,22 @@
       return tab === undefined ? { url: source.url } : { tabId: tab.id };
     }
 
+    /**
+     * What a source whose data didn't reach Il Conto says: the run failed,
+     * as Il Conto's own browsers say it (`import_failed`, Il Conto's S-6),
+     * with why in the extension's words; what it read is still its files.
+     */
+    function notSent(result, why) {
+      Object.assign(result, { status: 'failed', reason: 'import_failed', send_error: why });
+    }
+
     /** One source's run, then its data out: its result line. */
     async function exportSource(source, destinations, stop) {
       const result = state.results.find((r) => r.key === source.key);
       result.status = 'running';
       const manifest = await manifestOf(source.adapter);
       if (manifest === null) {
-        Object.assign(result, { status: 'failed', message: 'Its adapter is no longer installed: remove the source, or add the adapter again.' });
+        Object.assign(result, { status: 'failed', reason: 'gone', detail: 'Its adapter is no longer installed: remove the source, or add the adapter again.' });
         return;
       }
       let report;
@@ -286,16 +374,17 @@
           result.progress = p;
         });
       } catch (error) {
-        Object.assign(result, { status: 'failed', message: `Failed: ${error.message}.` });
+        const why = reasonOf(error.code, error.message, formats.REASONS);
+        Object.assign(result, { status: 'failed', reason: why.shared, detail: why.detail });
         return;
       }
       const at = new Date(env.now()).toISOString();
-      Object.assign(result, ended(report), {
-        reason: (report.result && report.result.reason) || null,
+      Object.assign(result, ended(report, formats), {
         counts: (report.result && report.result.counts) || {},
         notice: report.notice ? report.notice.text : null,
       });
       if (!READ.has(result.status)) return;
+      result.read = true;
       const runSource = formats.runSource(manifest.id, await env.sha256(manifest.id));
       const files = formats.files(report, manifest, at, runSource);
       // Its files count for its last export to files once saved, if the run was for files.
@@ -303,27 +392,27 @@
       result.files = files.length;
       if (!destinations.ilconto) return;
       if (stop.error !== null) {
-        result.send_error = stop.error;
+        notSent(result, stop.error);
         return;
       }
+      const complete = result.status === 'complete';
       try {
         result.sent = await send(report, manifest, source, at, runSource);
         result.sent_line = sentLine(result.sent);
       } catch (error) {
-        result.send_error = error.message;
+        notSent(result, error.message);
         if (STOPS.has(error.code)) stop.error = error.message;
         return;
       }
-      if (result.status === 'complete') await exported(source.key, 'ilconto', at);
+      if (complete) await exported(source.key, 'ilconto', at);
     }
 
     /** Source `key` got everything since its run's day at `destination`, as of `at`. */
-    async function exported(key, destination, at) {
-      const list = await kept();
-      const found = list.find((s) => s.key === key);
-      if (found === undefined) return;
-      found.last = { ...found.last, [destination]: at };
-      await keep(list);
+    function exported(key, destination, at) {
+      return change((list) => {
+        const found = list.find((s) => s.key === key);
+        if (found !== undefined) found.last = { ...found.last, [destination]: at };
+      });
     }
 
     /**
@@ -435,12 +524,11 @@
     const contentOf = (file) => (file.text === undefined ? file.base64 : file.text);
 
     /** Source `key`'s run ended as `result` says: its last run, for its row. */
-    async function ran(key, result) {
-      const list = await kept();
-      const found = list.find((s) => s.key === key);
-      if (found === undefined) return;
-      found.last_run = { at: new Date(env.now()).toISOString(), outcome: result.status, reason: result.reason || null };
-      await keep(list);
+    function ran(key, result) {
+      return change((list) => {
+        const found = list.find((s) => s.key === key);
+        if (found !== undefined) found.last_run = { at: new Date(env.now()).toISOString(), outcome: result.status, reason: result.reason || null };
+      });
     }
 
     async function exportThese(list, destinations) {
@@ -501,11 +589,10 @@
           throw new ExportError('date_invalid', 'the first export starts on a day: YYYY-MM-DD');
         }
         const key = keyOf(adapter.kind, manifest.id);
-        const list = (await kept()).filter((s) => s.key !== key);
         const stored = adapter.kind === 'recipe' ? { kind: 'recipe', entry: adapter.entry } : { kind: adapter.kind, id: manifest.id };
-        list.push({ key, adapter: stored, url: page.href, name: manifest.name, from: from || null, last: { ilconto: null, files: null } });
-        await keep(list);
-        return view(list[list.length - 1]);
+        const added = { key, adapter: stored, url: page.href, name: manifest.name, from: from || null, last: { ilconto: null, files: null } };
+        await change((list) => [...list.filter((s) => s.key !== key), added]);
+        return view(added);
       },
 
       /**
@@ -516,16 +603,17 @@
        */
       async again(key) {
         if (starting || state.running) throw new ExportError('busy', 'an export is going on: wait for it to end');
-        const list = await kept();
-        const found = list.find((s) => s.key === key);
-        if (found === undefined) throw new ExportError('no_source', 'no such source');
-        found.last = { ilconto: null, files: null };
-        await keep(list);
+        let found;
+        await change((list) => {
+          found = list.find((s) => s.key === key);
+          if (found === undefined) throw new ExportError('no_source', 'no such source');
+          found.last = { ilconto: null, files: null };
+        });
         return view(found);
       },
 
       async remove(key) {
-        await keep((await kept()).filter((s) => s.key !== key));
+        await change((list) => list.filter((s) => s.key !== key));
         reports.delete(key);
       },
 
@@ -557,7 +645,7 @@
             one: keys !== undefined && list.length === 1,
             destinations: { ilconto: Boolean(ilconto), files: Boolean(files) },
             started_at: new Date(env.now()).toISOString(),
-            results: names.map((v) => ({ key: v.key, name: v.name, status: 'waiting', reason: null, message: '', counts: {}, files: 0, saved: false, sent: null, sent_line: null, send_error: null, notice: null })),
+            results: names.map((v) => ({ key: v.key, name: v.name, status: 'waiting', reason: null, detail: null, read: false, counts: {}, files: 0, saved: false, sent: null, sent_line: null, send_error: null, notice: null })),
           };
           done = exportThese(list, state.destinations);
         } finally {
@@ -612,5 +700,5 @@
     };
   }
 
-  return { SOURCES, OVERLAP_DAYS, PART_CHARS, WAITING_BECAUSE, ExportError, sinceOf, sinceFor, startPage, ended, countsOf, sentLine, createExporter };
+  return { SOURCES, OVERLAP_DAYS, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, ExportError, sinceOf, sinceFor, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
 });
