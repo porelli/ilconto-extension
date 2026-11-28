@@ -292,6 +292,7 @@ test('with a PDF reader: the statements\' rows and balances since the last impor
   ]);
   assert.equal(report.outputs.statements.length, 2, 'still saved as files');
   assert.deepEqual(report.result.refusals, []);
+  // After a last import, no balance is where the history starts.
 });
 
 test('with a PDF reader: where the API and a statement both cover a period, the API\'s rows win', async () => {
@@ -311,9 +312,20 @@ test('with a PDF reader: where the API and a statement both cover a period, the 
   assert.deepEqual(fromStatements(report).map((t) => [t.date, t.amount]), [
     ['2025-11-20', '316.45'], ['2025-12-18', '650.00'], ['2025-12-24', '-48.20'], ['2025-12-29', '-92.35'], ['2026-01-02', '-4.00'],
   ]);
-  assert.deepEqual(report.outputs.balances.map((b) => [b.account_id, b.date, b.amount]), [
-    ['0451 7720-118', '2025-11-15', '2000.00'], ['0451 7720-118', '2025-12-15', '2316.45'], ['0451 7720-118', '2026-01-15', '2821.90'], ['0451 7720-118', '2026-02-15', '2896.90'],
+  // A full run whose earliest statement reaches before the API's first row: its opening balance starts the history (ADR-1052).
+  assert.deepEqual(report.outputs.balances.map((b) => [b.account_id, b.date, b.amount, b.opening === true]), [
+    ['0451 7720-118', '2025-11-15', '2000.00', true], ['0451 7720-118', '2025-12-15', '2316.45', false], ['0451 7720-118', '2026-01-15', '2821.90', false], ['0451 7720-118', '2026-02-15', '2896.90', false],
   ]);
+  // An API row before the earliest statement: the history starts before it, so no opening.
+  const earlier = answering(pkg, (m, url, body) => {
+    if (url.includes('dummyParams=st-2025-12')) return { status: 200, type: 'application/pdf', body: DECEMBER };
+    const d = details(body);
+    if (url !== DETAILS || d.accountIndex !== '0' || d.filterFromDate === '2026-11-19') return undefined;
+    const txns = d.filterFromDate === '2025-11-24' ? [{ txnDate: '2025-11-01', code: 'PR', txnAmount: '-1.00', descr: 'Synthetic' }] : [];
+    return ok('GetBankAccountDetailsRs', { bankAccountDetails: {}, bankAccountTransactions: txns });
+  });
+  const before = await run({ site: earlier, pdf: reader({ 'file-1': statement('2025-12-15'), 'file-2': statement('2026-01-15'), 'file-3': statement('2026-02-15') }).pdf, setup: { since: undefined } });
+  assert.equal(before.outputs.balances.some((b) => b.opening), false);
 });
 
 test('with a PDF reader: a statement that doesn\'t add up or doesn\'t read fails its account, never the run, and the others are used', async () => {

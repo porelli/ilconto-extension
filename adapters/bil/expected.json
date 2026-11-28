@@ -5,7 +5,7 @@
     "refusals": [],
     "counts": {
       "accounts": 3,
-      "balances": 4,
+      "balances": 5,
       "transactions": 19,
       "statements": 4
     }
@@ -53,6 +53,15 @@
         "date": "2026-11-19",
         "amount": "310.50",
         "currency": "USD"
+      },
+      {
+        "institution_name": "BIL",
+        "account_id": "0f3c2a10-0000-4000-8000-00000000e001",
+        "source": "bil",
+        "date": "2026-07-31",
+        "amount": "600.00",
+        "currency": "EUR",
+        "opening": true
       },
       {
         "institution_name": "BIL",

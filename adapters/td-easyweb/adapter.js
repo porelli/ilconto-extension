@@ -517,6 +517,10 @@ async function statementRows(ctx, reader, account, card, files, before, used) {
   const balances = new Map();
   const problems = [];
   const since = ctx.since;
+  // On a full run, the earliest statement starts the account's history when
+  // it reaches before the API's first row: its opening balance is marked so
+  // (ADR-1052).
+  const earliest = since === undefined ? files.filter((f) => f.covers !== null).map((f) => f.covers.end).sort()[0] : undefined;
   for (const { file, covers } of files) {
     const label = covers === null ? file.name : `of ${covers.end}`;
     let answer;
@@ -553,9 +557,11 @@ async function statementRows(ctx, reader, account, card, files, before, used) {
         source: STATEMENTS,
       });
     }
-    for (const { date, cents: amount } of [read.opening, read.closing]) {
+    const first = covers !== null && covers.end === earliest && (before === undefined || read.opening.date < before);
+    for (const balance of [read.opening, read.closing]) {
+      const { date, cents: amount } = balance;
       if ((since !== undefined && date < since) || balances.has(date)) continue;
-      balances.set(date, { institution_name: BANK, account_id: account.account_id, source: STATEMENTS, date, amount: money(amount), currency: account.currency });
+      balances.set(date, { institution_name: BANK, account_id: account.account_id, source: STATEMENTS, date, amount: money(amount), currency: account.currency, ...(first && balance === read.opening ? { opening: true } : {}) });
     }
   }
   return { records, balances: [...balances.values()], problems };

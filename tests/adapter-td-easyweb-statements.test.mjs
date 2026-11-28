@@ -89,6 +89,22 @@ test("the statements' rows before the API's first, their balances, each statemen
   assert.deepEqual(report.result.refusals, []);
 });
 
+test("a full run: an account's earliest statement's opening balance starts its history, when it reaches before the API's rows (ADR-1052)", async () => {
+  // The Visa's API rows reach 2026-08-28, before its statement's opening (2026-09-08): its history starts earlier.
+  const full = await runPackage(pkg, { pdf: reader().read, setup: { since: undefined } });
+  assert.deepEqual(full.outputs.balances.filter((b) => b.source === 'td_estatement').map((b) => [b.account_id, b.date, b.opening === true]), [['tdk-c4', '2026-09-08', false], ['tdk-c4', '2026-10-08', false]]);
+  // Its API rows from 2026-09-14 on: the statement's opening balance starts it.
+  const later = { transactions: { authorized: [], posted: [{ transactionId: 'tdcc-8977', postedDt: '2026-09-14', debit: { amt: 61.45 }, merchant: { name: 'Lumen Pharmacy' } }] } };
+  const site = answering({ 'https://easyweb.td.com/waw/api/account/creditcard/transactions?accountKey=tdk-c4&cycleId=1': { status: 200, body: later } });
+  const report = await runPackage(pkg, { site, pdf: reader().read, setup: { since: undefined } });
+  assert.deepEqual(report.outputs.balances.filter((b) => b.source === 'td_estatement').map((b) => [b.account_id, b.date, b.amount, b.opening === true]), [
+    ['tdk-c4', '2026-09-08', '-17.30', true],
+    ['tdk-c4', '2026-10-08', '-68.45', false],
+  ]);
+  // After a last import (the harness's), none is.
+  assert.equal((await runPackage(pkg, { site, pdf: reader().read })).outputs.balances.some((b) => b.opening), false);
+});
+
 test("a runner that reads no PDFs (pdf_unavailable) or no ctx.pdf: the statements are files only, and the log says so once", async () => {
   // A runner with ctx.pdf and no reader answers pdf_unavailable, as Il Conto's apps do.
   const unavailable = await runPackage(pkg, { pdf: null });

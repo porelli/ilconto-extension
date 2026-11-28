@@ -101,6 +101,8 @@ test("a statement's records: transactions with stable ids and its closing balanc
   assert.deepEqual(out.transactions[0], { account_id: 'acc-eur', institution_name: 'BIL', source: 'bil', currency: 'EUR', status: 'posted', sub_type: null, canonical_id: 'bil_pdf_g1_1', date: '2015-12-28', activity_type: 'PAIEMENT CARTE DE DEBIT', amount: '-10.00', description: out.transactions[0].description });
   assert.deepEqual(out.balances, [{ institution_name: 'BIL', account_id: 'acc-eur', source: 'bil', date: '2016-01-31', amount: '2104.06', currency: 'EUR' }]);
   assert.deepEqual([out.opening, out.closing], [100000, 210406]);
+  // Its opening balance, for when it is its account's first statement: the end of the day before its period (ADR-1052).
+  assert.deepEqual(out.opening_balance, { institution_name: 'BIL', account_id: 'acc-eur', source: 'bil', date: '2015-12-31', amount: '1000.00', currency: 'EUR', opening: true });
 });
 
 test('the statement that straddles the API keeps only its rows before the API, and no balance', () => {
@@ -156,7 +158,11 @@ test('reading a run: records of every statement, a missing statement, an unreada
   const read_ = await readStatements(read, saved, [EUR, CARD_ACC]);
   const got = { ...plain({ transactions: read_.transactions, balances: read_.balances }), problems: plain([...read_.problems]) };
   assert.equal(got.transactions.length, 3 + 3 + 3 + 4);
-  assert.deepEqual(got.balances.map((b) => b.date), ['2016-01-31', '2016-02-29', '2016-04-30']);
+  // The account's first statement's opening balance starts its history; the card's statements have none.
+  assert.deepEqual(got.balances.map((b) => [b.date, b.opening === true]), [['2015-12-31', true], ['2016-01-31', false], ['2016-02-29', false], ['2016-04-30', false]]);
+  // A first statement left out: the next one read starts the history.
+  const later = await readStatements(read, [saved[6], saved[1]], [EUR]);
+  assert.deepEqual(plain(later.balances).map((b) => [b.date, b.amount, b.opening === true]), [['2016-01-31', '2104.06', true], ['2016-02-29', '3208.12', false]]);
   assert.deepEqual(got.problems, [
     ['acc-eur', ['a statement is missing before the one of 2016-04-30', "the statement of 2016-01-31 doesn't add up, so it was left out"]],
     ['acc-eur-card-4321', ["the statement of 2016-01-20 couldn't be read (not a PDF)"]],
@@ -193,7 +199,7 @@ test("a full run with ctx.pdf reads its statements into transactions and balance
   await run(ctx);
   assert.equal(out.statements.length, 3);
   assert.deepEqual(out.transactions.filter((t) => t.canonical_id.startsWith('bil_pdf_')).map((t) => t.canonical_id), ['bil_pdf_c1_1', 'bil_pdf_c1_2', 'bil_pdf_c1_3', 'bil_pdf_c1_payment', 'bil_pdf_g1_1', 'bil_pdf_g1_2', 'bil_pdf_g1_3']);
-  assert.deepEqual(out.balances.map((b) => b.date), ['2026-11-19', '2016-01-31']);
+  assert.deepEqual(out.balances.map((b) => [b.date, b.opening === true]), [['2026-11-19', false], ['2015-12-31', true], ['2016-01-31', false]]);
   assert.deepEqual(out.failed, [['acc-eur-card-4321', "the statement of 2016-02-20 couldn't be read (not a PDF)"]]);
   // Without ctx.pdf the run only saves them.
   const before = out.transactions.length;

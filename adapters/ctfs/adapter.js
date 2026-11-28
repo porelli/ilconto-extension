@@ -147,7 +147,7 @@ async function readCard(ctx, post, card, account, since, saved) {
     saved.count += 1;
     const file = await ctx.saveFile({ name: `ctfs-statement-${saved.count}-${date}.pdf`, media_type: "application/pdf", base64: pdf.data });
     const statement = await readStatement(saved.reader, file, date, problems);
-    if (statement !== null) read.push(statement);
+    if (statement !== null) read.push({ ...statement, billing: date });
     statements.push({
       account_id: account.account_id,
       institution_name: BANK,
@@ -167,10 +167,13 @@ async function readCard(ctx, post, card, account, since, saved) {
   const filled = read.flatMap((s) => s.transactions.map((t) => record(t, account, false)))
     .filter((r) => first === undefined || r.date < first);
   const records = [...api, ...filled].filter((r) => since === undefined || r.date >= since);
+  // On a full run, the earliest billing date's statement, read, starts the
+  // card's history: its opening balance is marked so (ADR-1052).
+  const earliest = since === undefined ? [...dates].sort()[0] : undefined;
   const balances = read.filter((s) => s.opening !== null).flatMap((s) => [
-    [addDays(s.period_start, -1), s.opening],
-    [s.period_end, s.closing],
-  ]).map(([date, amount]) => ({ institution_name: BANK, account_id: account.account_id, source: SOURCE, date, amount, currency: "CAD" }));
+    [addDays(s.period_start, -1), s.opening, s.billing === earliest],
+    [s.period_end, s.closing, false],
+  ]).map(([date, amount, opening]) => ({ institution_name: BANK, account_id: account.account_id, source: SOURCE, date, amount, currency: "CAD", ...(opening ? { opening: true } : {}) }));
   return { records, statements, balances, problems };
 }
 

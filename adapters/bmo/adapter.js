@@ -533,6 +533,10 @@ async function statementRows(ctx, reader, account, saved, before) {
   const problems = [];
   const used = new Set();
   const since = (date) => ctx.since === undefined || date >= ctx.since;
+  // On a full run, the earliest statement starts the account's history when
+  // it reaches before the API's first row: its opening balance is marked so
+  // (ADR-1052).
+  const earliest = ctx.since === undefined ? saved.map((s) => s.period_end).sort()[0] : undefined;
   for (const statement of saved) {
     let read;
     try {
@@ -565,6 +569,7 @@ async function statementRows(ctx, reader, account, saved, before) {
         source: STATEMENTS,
       });
     }
+    const first = statement.period_end === earliest && (before === null || read.opening.date < before);
     for (const balance of [read.opening, read.closing]) {
       if (!since(balance.date) || balances.has(balance.date)) continue;
       balances.set(balance.date, {
@@ -574,6 +579,7 @@ async function statementRows(ctx, reader, account, saved, before) {
         date: balance.date,
         amount: money(balance.cents),
         currency: account.currency,
+        ...(first && balance === read.opening ? { opening: true } : {}),
       });
     }
   }

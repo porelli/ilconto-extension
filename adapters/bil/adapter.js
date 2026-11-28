@@ -12,7 +12,9 @@
 // `ctx.download`; none is marked as read. With `ctx.pdf` the run reads
 // them too (the `pdf` capability): the statements' rows become
 // transactions and their closing balances balances, each statement
-// checked (opening + rows = closing; a card's rows = its total) and left
+// checked (opening + rows = closing; a card's rows = its total; each
+// account's first statement's opening balance a balance marked `opening`,
+// where its history starts, ADR-1052) and left
 // out, failing its account, when it doesn't add up or doesn't read; the
 // API's rows win where both cover a day. A run without a PDF reader (no
 // `ctx.pdf`, or a runner answering `pdf_unavailable`, as Il Conto's apps
@@ -435,7 +437,10 @@ function statementRecords(p, lines, account) {
       .map((r, i) => ({ ...common, canonical_id: `bil_pdf_${p.gduid}_${i + 1}`, date: r.date, activity_type: r.label, amount: money(r.cents), description: [r.label, ...kept(r.details)].join(" · ") }))
       .filter((t) => !p.before || t.date < p.before);
     const balances = p.before && st.closing.date >= p.before ? [] : [{ institution_name: BANK, account_id: p.account_id, source: SOURCE, date: st.closing.date, amount: money(st.closing.cents), currency: account.currency }];
-    return { transactions, balances, opening: st.opening.cents, closing: st.closing.cents };
+    // Where the account's history starts when this is its first statement
+    // (ADR-1052): the balance at the end of the day before its period.
+    const opening = { institution_name: BANK, account_id: p.account_id, source: SOURCE, date: st.opening.date, amount: money(st.opening.cents), currency: account.currency, opening: true };
+    return { transactions, balances, opening: st.opening.cents, closing: st.closing.cents, opening_balance: opening };
   }
   const st = cardStatement(lines);
   if (st === null) return { skipped: true };
@@ -480,6 +485,8 @@ async function readStatements(read, saved, accounts) {
     }
     if (out.opening !== undefined) {
       if (closings.has(p.account_id) && closings.get(p.account_id) !== out.opening) problem(p.account_id, `a statement is missing before the one of ${p.date}`);
+      // The account's first statement read (they come oldest first): its opening balance starts its history.
+      if (!closings.has(p.account_id)) balances.push(out.opening_balance);
       closings.set(p.account_id, out.closing);
     }
     transactions.push(...out.transactions);

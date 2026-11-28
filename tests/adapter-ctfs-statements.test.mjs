@@ -232,6 +232,8 @@ test("the API's rows win where both cover a day; without a last import, every ro
   const own = await runWithPdf({ statements: { [NAMES.october]: OCTOBER } });
   assert.ok(!own.outputs.transactions.some((t) => t.canonical_id.startsWith('ctfs_pdf_')));
   assert.equal(own.outputs.balances.length, 2);
+  // After a last import, no balance is where the history starts (ADR-1052).
+  assert.equal(own.outputs.balances.some((b) => b.opening), false);
   // An API with no rows: every statement row, the August one too without a last import.
   const none = answering(pkg, (method, url, body) => {
     if (url === TXNS) return { status: 200, body: { transactions: [] } };
@@ -242,6 +244,17 @@ test("the API's rows win where both cover a day; without a last import, every ro
   const ids = all.outputs.transactions.map((t) => t.canonical_id);
   assert.equal(ids.length, 10);
   assert.ok(ids.includes('ctfs_pdf_20260830_ANNUALFEEREBATE_500'));
+  // September's statement prints no balances: the history starts before any balance read, so none is its opening.
+  assert.equal(all.outputs.balances.some((b) => b.opening), false);
+  // The earliest billing date's statement read with its balances: its opening balance starts the card's history (ADR-1052).
+  const two = answering(pkg, (method, url, body) => {
+    if (url === TXNS) return { status: 200, body: { transactions: [] } };
+    if (url === 'https://www.ctfs.com/dash/v1/account/retrieveBillingDates') return { status: 200, body: { dates: ['2026-10-14', '2026-09-14'] } };
+    if (url === STATEMENT && body.statementDate === '2026-09-14') return { status: 200, body: PDF };
+    return undefined;
+  });
+  const first = await runWithPdf({ site: two, since: undefined, statements: { [NAMES.october]: OCTOBER, [NAMES.september]: OCTOBER } });
+  assert.deepEqual(first.outputs.balances.filter((b) => b.opening), [{ institution_name: 'CTFS', account_id: '4417', source: 'ctfs', date: '2026-09-14', amount: '1240.18', currency: 'CAD', opening: true }]);
 });
 
 test("a statement that can't be read or doesn't add up fails its card, saying why; the rest is used", async () => {
