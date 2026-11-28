@@ -12,7 +12,9 @@
 //   grant's refresh token rotating on its own;
 // - `realIlConto(bin)`: Il Conto's own release binary (ILCONTO_BIN), on a
 //   fresh data directory (SQLite), set up through its first-run API, the
-//   way Il Conto's own end-to-end tests start it (web/e2e/support/server.ts).
+//   way Il Conto's own end-to-end tests start it (web/e2e/support/server.ts);
+//   it also answers its data directory and an upload with the first user's
+//   session.
 // Both answer { url, approve(userCode), close() }; synthetic data only.
 
 import { spawn } from 'node:child_process';
@@ -230,6 +232,14 @@ export async function realIlConto(bin) {
     url: base,
     port,
     api,
+    /** Its data directory, for a test that looks at what it kept. */
+    dataDir,
+    /** `form` (a FormData) posted to `p` with the first user's session: an upload. */
+    async upload(p, form) {
+      const response = await fetch(`${base}${p}`, { method: 'POST', headers: { ...CSRF, cookie }, body: form });
+      const text = await response.text();
+      return { status: response.status, body: text ? JSON.parse(text) : null };
+    },
     async approve(userCode) {
       const decided = await api('POST', '/api/v1/oauth/device/decision', { user_code: userCode, approve: true });
       if (decided.status !== 204) throw new Error(`the device wasn't approved: HTTP ${decided.status} ${JSON.stringify(decided.body)}`);

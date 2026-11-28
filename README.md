@@ -56,8 +56,13 @@ npm run coverage          # the same, with the gate: 100% of the runner's, its s
 npm run lint              # ESLint on the runner, the bundled adapters and their tooling
 npm run test:browser      # Chromium (npx playwright-core install chromium) and Firefox
 ILCONTO_BIN=<Il Conto's release binary> npm run test:browser   # also exports to a real Il Conto
+ILCONTO_BIN=<Il Conto's release binary> npm test             # also Costco, from the signed catalogue, imported by a real Il Conto
 npm run check:pin         # Il Conto's pinned files are as vendor/ilconto/PIN.json pins them
 ```
+
+Il Conto keeps no real bank's or store's adapter, not even as test data (its ADR-0980): the
+check that this catalogue's adapters install and import there is this repository's
+(`tests/catalogue-costco.test.mjs`, on the Il Conto it pins).
 
 Tests use synthetic fixtures only. Never commit real statements, exports, page captures or
 tokens: `.playwright-mcp/`, `.superpowers/` and `dist/` stay ignored, and a test fails if a
