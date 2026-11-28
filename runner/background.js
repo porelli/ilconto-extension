@@ -13,9 +13,8 @@
 // - the realm page's port, for the run that opened it;
 // - tabs: one closed ends its run, one opened from the run's tab closes with
 //   it.
-// It keeps the existing content scripts registered as the pause asks
-// (runner/injection.js), the toolbar badge saying where the extension is
-// paused (or that a run's notice is waiting), the run's last notice, and
+// It keeps the toolbar badge saying where the extension is paused (or that
+// a run's notice is waiting), the run's last notice, and
 // each adapter's last run's domains (runner/activity.js: live while a run
 // goes on, written at most every ACTIVITY_MS, at once when it ends), and
 // each tab's domains while the person browses a supported site
@@ -235,10 +234,6 @@
       ownTab,
       closeTab: (tabId) => api.tabs.remove(tabId),
       quiet: () => root.IlContoPrivacy.quiet(api, firefox),
-      scripts: async () => {
-        if (env.scriptList === undefined) env.scriptList = (await packaged(root.IlContoInjection.FILE)).scripts;
-        return env.scriptList;
-      },
       permitted: (origins) => api.permissions.contains({ origins }),
       injectAgent: (tabId) => (mv3
         ? api.scripting.executeScript({ target: { tabId, frameIds: [0] }, files: ['runner/agent.js'] })
@@ -340,9 +335,9 @@
   /**
    * The supported site of a page on `host` with its adapters' manifests
    * (`{site, manifests}`), for a tab's domains while the person browses
-   * (ADR-1021), or null: a site no adapter supports (a content script's
-   * only, or none). The sites are read again after `SITES_MS` at most, so
-   * an adapter added or removed counts soon.
+   * (ADR-1021), or null: a site no adapter supports. The sites are read
+   * again after `SITES_MS` at most, so an adapter added or removed counts
+   * soon.
    */
   function siteReader(env, Pause) {
     let cache = null;
@@ -377,18 +372,16 @@
 
   /**
    * The sites the extension supports, for the pause: each adapter's
-   * institution (with the adapter's id and name, for its Details link), each
-   * content script's site.
+   * institution (with the adapter's id and name, for its Details link).
    */
   async function siteGroups(env, manifests = null) {
-    const { injection } = env;
     // A manifest names one institution at least (the runtime's schema).
     const adapters = (manifests || await adapterManifests(env)).map((m) => ({
       label: m.institutions[0].name,
       domains: [...new Set([...m.institutions.map((i) => i.domain), ...m.hosts.map((h) => (typeof h === 'string' ? h : h.host))])],
       adapter: { id: m.id, name: m.name },
     }));
-    return [...adapters, ...injection.groups(await env.scripts())];
+    return adapters;
   }
 
   /**
@@ -431,15 +424,10 @@
     env.community = root.IlContoCommunity.createCommunity(env);
     env.catalogue = root.IlContoCatalogue.createCatalogue(env);
     env.pause = Pause.createPause({ api, now: env.ms });
-    env.injection = { ...root.IlContoInjection, ...root.IlContoInjection.createInjection(env) };
     env.onActivity = activityWriter(env);
     env.onNotice = (notice, adapter) => {
       api.storage.local.set({ [NOTICE]: { notice, adapter, at: env.now(), seen: false } }).then(() => badges(), () => {});
     };
-    /** Runs `fn` for a request unless a pause holds where it goes or comes from (the existing header captures). */
-    env.whenNotPaused = (details, fn) => env.pause.ready.then(() => {
-      if (!env.pause.pausedRequest(details)) fn();
-    });
     const runner = root.IlContoRuns.createRunner(env);
     env.server = root.IlContoServer.createServer({
       fetch: (url, init) => root.fetch(url, init),
@@ -463,7 +451,8 @@
     env.exporter = root.IlContoExport.createExporter({
       runner,
       server: env.server,
-      formats: root.IlContoFormats,
+      // Its files and import bodies: the shared source pages' formats (Il Conto's ADR-1038, ADR-1041).
+      formats: root.IlContoSourcePages,
       activity: env.activity,
       runtime: env.runtime,
       recipes: env.recipes,
@@ -525,17 +514,14 @@
 
     /**
      * What the pause asks for, applied: a run going on stops first, then
-     * the registrations (tried twice), the badge and the next timed end,
+     * the badge, the tabs' domains and the next timed end,
      * each whatever the others did. Throws the first failure, once all were
      * tried; the next `settled()` applies it all again.
      */
     async function applied() {
       runner.pauseChanged();
-      const { everywhere, sites } = env.pause.view();
-      const sync = () => env.injection.sync(sites.flatMap((s) => s.domains), everywhere !== null);
       const end = env.pause.nextEnd();
       const parts = [
-        () => sync().catch(() => sync()),
         badges,
         // A paused site's tabs keep none of their domains (ADR-1021): once
         // the tabs' domains are read, which waits for this start.

@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { event, fakeDom, inBrowser, load, plain, tick } from './helpers/runner.mjs';
+import './helpers/source-pages.mjs';
 
 const activity = load('runner/activity.js');
 const ui = load('runner/activity-ui.js');
@@ -92,8 +93,9 @@ test("a blocked write the manifest knows the page sends is kept with its entry, 
   assert.equal(text(inNode(node, 'k-summary')), '0 contacted · 5 not contacted · 2 blocked');
   const list = inNode(node, 'k-blocked');
   const row = list.children[0].children.map(text);
-  assert.deepEqual(row.slice(0, 2), ['www.bank.example', 'blocked, as expected'], 'known page writes: a muted badge, no write blocked');
-  assert.match(row[3], /^2 requests, /);
+  // The shared line (the domain, what it is, its counts), then the card's own: a muted badge, no write blocked.
+  assert.deepEqual(row.slice(0, 4), ['www.bank.example', 'Example Bank', '2 writes', 'blocked, as expected'], 'known page writes: a muted badge, no write blocked');
+  assert.match(row[4], /^\d\d:\d\d:01 to \d\d:\d\d:02$/);
   assert.equal(row.at(-1), "POST https://www.bank.example/rb_{id}: The bank's synthetic beacon, not needed, blocked (2 times, stopped nothing)");
   assert.equal(list.children[0].getAttribute('class') || list.children[0].className, 'be-activity-row');
   assert.equal(ui.knownWriteText({ ...beacon, count: 1 }), "POST https://www.bank.example/rb_{id}: The bank's synthetic beacon, not needed, blocked (1 time, stopped nothing)");
@@ -103,7 +105,7 @@ test("a blocked write the manifest knows the page sends is kept with its entry, 
   assert.equal(more.writeBlocked, true);
   const m = ui.section(doc, more, 'm');
   assert.match(text(inNode(m, 'm-summary')), / · 2 blocked, 1 with a write$/);
-  assert.deepEqual(inNode(m, 'm-blocked').children[0].children.map(text).slice(0, 3), ['www.bank.example', '1 write blocked', 'blocked, as expected']);
+  assert.deepEqual(inNode(m, 'm-blocked').children[0].children.map(text).slice(0, 5), ['www.bank.example', 'Example Bank', '3 writes', '1 write blocked', 'blocked, as expected']);
 });
 
 test('a run is counted by host: reads and writes, first and last time, live until it ends', () => {
@@ -303,10 +305,11 @@ test("the section: a heading, the summary as a status, each group's heading with
   assert.deepEqual(summary.children.filter((c) => c.className.startsWith('be-count be-tone')).map((c) => c.className), ['be-count be-tone-ok', 'be-count be-tone-idle', 'be-count be-tone-bad']);
   // The adapter's own requests apart: none told.
   assert.equal(text(inNode(node, 'be-activity-requests-title')), "The adapter's own requests (0)");
-  assert.equal(text(inNode(node, 'be-activity-requests')), 'None recorded.');
+  assert.equal(text(inNode(node, 'be-activity-requests')), 'Nothing in this group');
   // The three groups, each a box of its own with its tone, its heading and its list.
   const boxes = all(node, (n) => n.tagName === 'SECTION' && n.className.startsWith('be-group '));
-  assert.deepEqual(boxes.map((b) => b.className), ['be-group be-tone-ok', 'be-group be-tone-idle', 'be-group be-tone-bad']);
+  assert.deepEqual(boxes.map((b) => b.className), ['be-group be-tone-own be-requests', 'be-group be-tone-ok', 'be-group be-tone-idle', 'be-group be-tone-bad']);
+  boxes.shift();
   const headings = boxes.map((b) => b.children[0]);
   assert.deepEqual(headings.map(text), ['Contacted (3)', 'Not contacted (2)', 'Blocked (4)']);
   assert.deepEqual(headings.map((h) => h.tagName), ['H4', 'H4', 'H4']);
@@ -315,14 +318,20 @@ test("the section: a heading, the summary as a status, each group's heading with
   assert.deepEqual(lists.map((l) => l.getAttribute('aria-labelledby')), headings.map((h) => h.id));
   const rows = (list) => list.children.map((li) => li.children.map(text));
   const [contacted, notContacted, blocked] = lists.map(rows);
-  assert.deepEqual(contacted[0].slice(0, 3), ['www.bank.example', '1 write', "Example Bank's own site"], 'a write is a badge');
-  assert.match(contacted[0][3], /^3 requests, \d\d:\d\d:01 to \d\d:\d\d:03$/);
-  assert.match(contacted[1][2], /^1 request, at \d\d:\d\d:04$/);
-  assert.deepEqual(notContacted[0], ['api.bank.example', "Example Bank's own site"], 'no counts for what nothing reached');
-  assert.deepEqual(blocked[0].slice(0, 3), ['tracker.example', '1 write blocked', activity.UNLISTED]);
-  assert.match(blocked[0][3], /^2 requests, /);
-  assert.match(blocked[3][2], /^4 requests \(method not seen\), /);
-  assert.equal(lists[0].children[0].children[2].className, 'be-activity-what be-what-institution');
+  // Each row: the shared line (the domain, what it is, its counts), then the card's own (a write a badge, when).
+  assert.deepEqual(contacted[0].slice(0, 4), ['www.bank.example', 'Example Bank', '2 reads · 1 write', '1 write'], 'a write is a badge');
+  assert.match(contacted[0][4], /^\d\d:\d\d:01 to \d\d:\d\d:03$/);
+  assert.deepEqual(contacted[1].slice(0, 2), ['a.cdn.example', '1 read'], 'one of its hosts says nothing more');
+  assert.match(contacted[1][2], /^at \d\d:\d\d:04$/);
+  assert.deepEqual(contacted[2].slice(0, 3), ['auth.idp.example', 'Signs you in', '1 read']);
+  assert.deepEqual(notContacted[0], ['api.bank.example', 'Example Bank'], 'no counts for what nothing reached');
+  // A domain none of the adapter's lists names: the card says so.
+  assert.deepEqual(blocked[0].slice(0, 4), ['tracker.example', '1 read · 1 write', activity.UNLISTED, '1 write blocked']);
+  assert.deepEqual(blocked[3].slice(0, 3), ['pixel.test', '4 unseen', activity.UNLISTED]);
+  assert.equal(lists[0].children[0].children[1].className, 'be-activity-what');
+  assert.equal(lists[2].children[0].children[2].className, 'be-activity-what be-what-unlisted');
+  // Every shared line is marked as one, the card's own are not (ADR-1041).
+  assert.deepEqual(lists[0].children[0].children.map((c) => c.getAttribute('data-line') !== null), [true, true, true, false, false]);
   // No explanation unless asked: behind "What's this?".
   assert.equal(all(node, (n) => n.className === 'be-note').length, 0);
   const explain = inNode(node, 'be-activity-explain');
@@ -330,14 +339,14 @@ test("the section: a heading, the summary as a status, each group's heading with
   assert.equal(text(explain.children[0]), "What's this?");
   assert.deepEqual(explain.children[1].children.filter((c) => c.tagName === 'DT').map(text), ["The adapter's own requests", 'By domain', 'Contacted', 'Not contacted', 'Blocked']);
   // Live, and an empty group.
-  const live = ui.section(doc, { ...v, live: true, ended: null, contacted: [], blocked: [] }, 'p');
+  const live = ui.section(doc, activity.view({ ...r.snapshot(), live: true, ended: null, contacted: [], blocked: [] }), 'p');
   assert.equal(text(live.children[0].children[0]), 'Domains during this run');
   assert.match(text(inNode(live, 'p-meta')), /^Test Bank · from \d\d:\d\d:00 · Running$/);
-  assert.equal(text(inNode(live, 'p-summary')), '0 contacted · 2 not contacted · 0 blocked');
+  assert.equal(text(inNode(live, 'p-summary')), '0 contacted · 5 not contacted · 0 blocked', 'nothing reached: every host not contacted');
   assert.equal(inNode(live, 'p-summary').getAttribute('aria-live'), 'off', 'not announced at each change while live');
-  assert.equal(text(inNode(live, 'p-requests')), 'None yet.');
+  assert.equal(text(inNode(live, 'p-requests')), 'Nothing in this group');
   const none = all(live, (c) => c.className === 'be-activity-none' && c.getAttribute('id') !== 'p-requests');
-  assert.deepEqual(none.map(text), ['None.', 'None.']);
+  assert.deepEqual(none.map(text), ['Nothing in this group', 'Nothing in this group']);
   assert.equal(none[0].id, 'p-contacted');
 });
 
@@ -356,13 +365,12 @@ test("a card's header says how the run ended; the adapter's own requests are lis
   assert.match(text(inNode(node, 'x-meta')), / · Failed: a write its manifest doesn't declare was sent during the run and blocked \(see Blocked\): its author needs to update it$/);
   assert.equal(text(inNode(node, 'x-requests-title')), "The adapter's own requests (5)");
   assert.deepEqual(inNode(node, 'x-requests').children.map((li) => li.children.map(text)), [
-    ['GET www.bank.example/accounts', '200 · 2.1 kB'],
-    ['GET www.bank.example/statements/1.pdf', 'download', '200 · 3.4 MB'],
-    ['POST api.bank.example/graphql', 'failed'],
-    ['GET www.bank.example/tiny', '204 · 12 B'],
-    ['GET www.bank.example/big', '200 · 45 kB'],
+    ['GET www.bank.example/accounts', '200, 2.1 kB'],
+    ['GET www.bank.example/statements/1.pdf', '200, 3.4 MB', 'download'],
+    ['POST api.bank.example/graphql', 'no answer'],
+    ['GET www.bank.example/tiny', '204, 12 B'],
+    ['GET www.bank.example/big', '200, 45 kB'],
   ]);
-  assert.equal(inNode(node, 'x-requests').children[2].className, 'be-request be-request-failed');
   // How each outcome reads.
   const said = (outcome) => ui.outcomeOf({ live: false, outcome }).text;
   assert.deepEqual(['complete', 'partial', 'signed_out', 'site_changed', 'skipped'].map((o) => said({ outcome: o, reason: null })), ['Complete', 'Partial', 'Signed out', 'Site changed', 'Skipped']);
@@ -375,12 +383,12 @@ test("a card's header says how the run ended; the adapter's own requests are lis
   for (const words of Object.values(ui.REASONS)) assert.doesNotMatch(words, /_/, words);
   assert.deepEqual(ui.outcomeOf({ live: false, outcome: { outcome: 'complete', reason: null } }).tone, 'ok');
   // Past the caps: counted, said.
-  const many = { ...v, requestsMore: 3, more: 2 };
+  const many = activity.view({ ...r.snapshot(), requests_more: 3, more: 2 });
   const capped = ui.section(doc, many, 'y');
   assert.equal(text(inNode(capped, 'y-requests-title')), "The adapter's own requests (8)");
-  assert.equal(text(inNode(capped, 'y-requests-more')), 'And 3 more, not listed.');
-  assert.equal(text(inNode(capped, 'y-more')), 'And 2 more domains, not listed.');
-  assert.equal(ui.sizeText(999), '999 B');
+  assert.equal(text(inNode(capped, 'y-requests-more')), 'and 3 more requests');
+  assert.equal(text(inNode(capped, 'y-contacted-more')), 'and 2 more hosts');
+  assert.equal(text(inNode(capped, 'y-contacted-title')), 'Contacted (5)', 'hosts past the caps count with the contacted ones');
 });
 
 test('the latest run in the popup and the side panel, shown again as it changes; hidden before any', async () => {
@@ -439,12 +447,12 @@ test("one adapter's last run on the adapters page, or that it hasn't run", async
 test('in a page, the latest run in #be-activity-host', async () => {
   const { r } = recorded();
   const { doc } = fakeDom(['be-activity-host']);
-  const ctx = inBrowser(['runner/activity.js', 'runner/activity-ui.js'], { document: doc, chrome: fakeApi(activity.keep(undefined, r.snapshot())) });
+  const ctx = inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js'], { document: doc, chrome: fakeApi(activity.keep(undefined, r.snapshot())) });
   const { ui: mounted, ready } = ctx.IlContoActivityUi.mount(ctx);
   await ready;
   await tick();
   assert.equal(mounted.shown.name, 'Test Bank');
-  const broken = inBrowser(['runner/activity.js', 'runner/activity-ui.js'], { document: fakeDom(['be-activity-host']).doc, browser: { storage: { local: { get: async () => { throw new Error('aborted'); } }, onChanged: event() } } });
+  const broken = inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js'], { document: fakeDom(['be-activity-host']).doc, browser: { storage: { local: { get: async () => { throw new Error('aborted'); } }, onChanged: event() } } });
   assert.equal(await broken.IlContoActivityUi.mount(broken).ready, null, 'a read that failed shows nothing');
   assert.equal(ui.clock('2026-11-25T10:00:00.000Z').length, 8);
   assert.equal(ui.when('2026-11-25T10:00:00.000Z', '2026-11-25T10:00:00.000Z').startsWith('at '), true);

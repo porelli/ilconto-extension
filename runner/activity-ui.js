@@ -3,6 +3,12 @@
 // request of 2026-11-25).
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
+// A run's groups and the adapter's own requests are the shared source
+// pages' (Il Conto's network report model and its words, ADR-1038, drawn
+// by runner/source-pages-ui.js, ADR-1041): the same lines Il Conto's pages
+// show for the run's report; the card adds what only the extension knows
+// (times, badges, certificates, "Who owns it?").
+//
 // Each run is a card (the user's feedback of 2026-11-27, ADR-1037): a
 // header with the source (a link to its Details page,
 // runner/adapter-details.html), when it ran and how it ended (or that it is
@@ -34,11 +40,14 @@
 // a contacted domain's certificate is issued to. The popup and the adapters
 // page look nothing up and link nowhere outside the extension.
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.IlContoActivityUi = api;
-})(globalThis, () => {
+})(globalThis, (root) => {
   'use strict';
+
+  /** The shared source pages' DOM renderer (runner/source-pages-ui.js), loaded first. */
+  const pages = () => root.IlContoSourcePagesUi;
 
   const pad = (n) => String(n).padStart(2, '0');
   /** A time of the run, as the person's clock says it. */
@@ -49,9 +58,6 @@
   /** When something happened: once, or from its first to its last time. */
   const when = (first, last) => (first === last ? `at ${clock(first)}` : `${clock(first)} to ${clock(last)}`);
   const requests = (n) => `${n} request${n === 1 ? '' : 's'}`;
-
-  /** What a contacted domain's row says of its requests (its writes are a badge of their own). */
-  const contactedText = (e) => `${requests(e.count)}, ${when(e.first, e.last)}`;
 
   /** A blocked write the manifest knows the page sends (ADR-1011's amendment of 2026-11-27), as its row says it. */
   const knownWriteText = (k) => `${k.method} ${k.url}: ${k.note} (${k.count} time${k.count === 1 ? '' : 's'}, stopped nothing)`;
@@ -64,18 +70,6 @@
 
   /** Of a blocked domain's writes, those the manifest knows the page sends. */
   const knownWrites = (e) => (e.known_writes || []).reduce((n, k) => n + k.count, 0);
-
-  /** A size in bytes, as a person reads it (decimal units). */
-  function sizeText(n) {
-    if (n < 1000) return `${n} B`;
-    const [value, unit] = n < 1e6 ? [n / 1e3, 'kB'] : [n / 1e6, 'MB'];
-    return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${unit}`;
-  }
-
-  /** One of the adapter's own requests (ADR-1037): what it asked for, never a query value. */
-  const requestLine = (r) => `${r.method} ${r.host}${r.path}`;
-  /** Its answer: the status and size, or that it failed. */
-  const requestMeta = (r) => (r.status === null ? 'failed' : `${r.status}${r.size === null ? '' : ` · ${sizeText(r.size)}`}`);
 
   /** How a run ended, as its header says it: words and a tone. */
   const OUTCOMES = {
@@ -139,15 +133,15 @@
   }
 
   /**
-   * The three groups, in order: id, heading, what the group is (behind
-   * "What's this?"), its rows' text, its tone (Contacted green, Not
-   * contacted grey, Blocked red, each with an icon as well: never colour
-   * alone; the user's feedback of 2026-11-27).
+   * The three groups of a run, in order: id, heading, what the group is
+   * (behind "What's this?"). Their boxes are the shared pages' (Contacted
+   * green, Not contacted grey, Blocked red, each with an icon as well:
+   * never colour alone; the user's feedback of 2026-11-27).
    */
   const GROUPS = [
-    ['contacted', 'Contacted', 'Allowed domains reached during the run.', contactedText, 'ok'],
-    ['not-contacted', 'Not contacted', 'Allowed domains nothing reached during the run.', null, 'idle'],
-    ['blocked', 'Blocked', 'Domains the guard refused during the run, and requests of the adapter\'s own its manifest doesn\'t allow.', blockedText, 'bad'],
+    ['contacted', 'Contacted', 'Allowed domains reached during the run.'],
+    ['not-contacted', 'Not contacted', 'Allowed domains nothing reached during the run.'],
+    ['blocked', 'Blocked', 'Domains the guard refused during the run, and requests of the adapter\'s own its manifest doesn\'t allow.'],
   ];
 
   /** What the adapter's own requests are, behind "What's this?". */
@@ -213,18 +207,16 @@
   }
 
   /**
-   * Each group as a box of its own (a column where there is room), its
-   * heading (`h<level>`, its icon by its tone, its count) and list (or
-   * "None."), into `node`; a row gets `lookup.node(row)` when there is one.
-   * `spec` is the groups (a run's, GROUPS; a tab's, TAB_GROUPS: then
-   * `view` holds each one's rows by its id).
+   * A tab's groups (TAB_GROUPS, ADR-1021), each a box of its own (a column
+   * where there is room), its heading (`h<level>`, its icon by its tone,
+   * its count) and list (or "None."), into `node`; `view` holds each one's
+   * rows by its id; a row gets `lookup.node(row)` when there is one.
    */
-  function groups(doc, node, view, prefix, level = 4, lookup = null, spec = GROUPS) {
+  function groups(doc, node, view, prefix, level = 4, lookup = null, spec = TAB_GROUPS) {
     const el = maker(doc);
-    const lists = spec === GROUPS ? { contacted: view.contacted, 'not-contacted': view.notContacted, blocked: view.blocked } : view;
     const boxes = el('div', { class: 'be-groups' });
     for (const [id, heading, , text, tone] of spec) {
-      const rows = lists[id];
+      const rows = view[id];
       const head = `${prefix}-${id}-title`;
       const box = el('section', { class: `be-group be-tone-${tone}`, 'aria-labelledby': head },
         el(`h${level}`, { class: 'be-activity-group', id: head, text: `${heading} (${rows.length})` }));
@@ -233,19 +225,60 @@
         boxes.appendChild(box);
         continue;
       }
-      const row = (r) => {
-        const expected = id === 'blocked' && r.what.kind === 'known-blocked' && r.writes - knownWrites(r) <= 0;
-        return el('li', { class: `be-activity-row${expected ? ' be-row-expected' : ''}` },
-          el('span', { class: 'be-activity-host', text: r.host }),
-          ...badges(doc, r, id),
-          el('span', { class: `be-activity-what be-what-${r.what.kind}`, text: r.what.text }),
-          ...(text === null ? [] : [el('span', { class: 'be-activity-count', text: text(r) })]),
-          ...(r.certificate === undefined ? [] : [el('span', { class: 'be-activity-certificate', text: certificateText(r.certificate) })]),
-          ...(r.known_writes || []).map((k) => el('span', { class: 'be-activity-known', text: knownWriteText(k) })),
-          ...(lookup === null ? [] : [lookup.node(r, `${prefix}-${id}`)]));
-      };
+      const row = (r) => el('li', { class: 'be-activity-row' },
+        el('span', { class: 'be-activity-host', text: r.host }),
+        ...badges(doc, r, id),
+        el('span', { class: `be-activity-what be-what-${r.what.kind}`, text: r.what.text }),
+        el('span', { class: 'be-activity-count', text: text(r) }),
+        ...(lookup === null ? [] : [lookup.node(r, `${prefix}-${id}`)]));
       box.appendChild(el('ul', { class: 'be-activity-list', id: `${prefix}-${id}`, 'aria-labelledby': head }, ...rows.map(row)));
       boxes.appendChild(box);
+    }
+    node.appendChild(boxes);
+    return node;
+  }
+
+  /**
+   * What the card adds to row `r` of run group `id` (the shared line says
+   * the domain, what it is and its counts): its badges, when it was
+   * reached, a certificate, the known writes, and "Who owns it?".
+   */
+  function rowExtra(doc, r, id, prefix, lookup) {
+    const el = maker(doc);
+    const times = r.first === undefined ? [] : [el('span', { class: 'be-activity-when', text: when(r.first, r.last) })];
+    // What the shared line can't say of a domain no list of the adapter's names.
+    const unnamed = ['unlisted', 'unknown', 'known'].includes(r.what.kind) ? [el('span', { class: `be-activity-what be-what-${r.what.kind}`, text: r.what.text })] : [];
+    return [
+      ...unnamed,
+      ...badges(doc, r, id),
+      ...times,
+      ...(r.certificate === undefined ? [] : [el('span', { class: 'be-activity-certificate', text: certificateText(r.certificate) })]),
+      ...(r.known_writes || []).map((k) => el('span', { class: 'be-activity-known', text: knownWriteText(k) })),
+      ...(lookup === null ? [] : [lookup.node(r, `${prefix}-${id}`)]),
+    ];
+  }
+
+  /** The view's rows of each shared group, in the report's order (runner/activity.js gives both from one record). */
+  const VIEW_ROWS = { contacted: 'contacted', not_contacted: 'notContacted', blocked: 'blocked' };
+
+  /**
+   * A run's three groups by domain, the shared ones (Contacted, Not
+   * contacted, Blocked: `networkGroups` of the run's report), each a box,
+   * into `node`; each row with what the card adds.
+   */
+  function runGroups(doc, node, view, report, prefix, level, lookup) {
+    const el = maker(doc);
+    const boxes = el('div', { class: 'be-groups' });
+    for (const group of report.filter((g) => g.id !== 'requests')) {
+      const rows = view[VIEW_ROWS[group.id]];
+      const ids = { contacted: 'contacted', not_contacted: 'not-contacted', blocked: 'blocked' };
+      boxes.appendChild(pages().groupNode(doc, group, {
+        level,
+        prefix,
+        extra: (line, i) => rowExtra(doc, rows[i], ids[group.id], prefix, lookup),
+        // A known blocked host, nothing else blocked with it: blocked as expected, muted.
+        rowClass: (line, i) => (group.id === 'blocked' && rows[i].what.kind === 'known-blocked' && rows[i].writes - knownWrites(rows[i]) <= 0 ? 'be-row-expected' : ''),
+      }));
     }
     node.appendChild(boxes);
     return node;
@@ -281,26 +314,19 @@
   }
 
   /**
-   * The adapter's own requests of `view` (ADR-1037), ids from `prefix`,
-   * apart from the domains: "GET bank.example/api/accounts · 200 · 2.1 kB",
-   * a download said, those past the cap counted.
+   * The adapter's own requests of `view` (ADR-1037), the shared group
+   * (`group`), ids from `prefix`, apart from the domains: "GET
+   * bank.example/api/accounts" with its status and size, a download said,
+   * those past the cap counted.
    */
-  function requestsPart(doc, view, prefix, level) {
+  function requestsPart(doc, view, group, prefix, level) {
     const el = maker(doc);
-    const head = `${prefix}-requests-title`;
-    const total = view.requests.length + view.requestsMore;
-    const node = el('section', { class: 'be-requests', 'aria-labelledby': head },
-      el(`h${level}`, { class: 'be-activity-group', id: head, text: `The adapter's own requests (${total})` }));
-    if (view.requests.length === 0) {
-      node.appendChild(el('p', { class: 'be-activity-none', id: `${prefix}-requests`, text: view.live ? 'None yet.' : 'None recorded.' }));
-      return node;
-    }
-    const row = (r) => el('li', { class: `be-request${r.status === null ? ' be-request-failed' : ''}` },
-      el('span', { class: 'be-request-line', text: requestLine(r) }),
-      ...(r.kind === 'download' ? [el('span', { class: 'be-badge be-badge-download', text: 'download' })] : []),
-      el('span', { class: 'be-request-meta', text: requestMeta(r) }));
-    node.appendChild(el('ul', { class: 'be-request-list', id: `${prefix}-requests`, 'aria-labelledby': head }, ...view.requests.map(row)));
-    if (view.requestsMore > 0) node.appendChild(el('p', { class: 'be-note', id: `${prefix}-requests-more`, text: `And ${view.requestsMore} more, not listed.` }));
+    const node = pages().groupNode(doc, group, {
+      level,
+      prefix,
+      extra: (line, i) => (view.requests[i].kind === 'download' ? [el('span', { class: 'be-badge be-badge-download', text: 'download' })] : []),
+    });
+    node.className = `${node.className} be-requests`;
     return node;
   }
 
@@ -311,11 +337,11 @@
    */
   function runBody(doc, node, view, prefix, level, lookup) {
     const el = maker(doc);
+    const report = pages().shared().networkGroups(pages().languageOf(), view.report);
     node.appendChild(countsLine(doc, view, prefix));
-    node.appendChild(requestsPart(doc, view, prefix, level));
+    node.appendChild(requestsPart(doc, view, report.find((g) => g.id === 'requests'), prefix, level));
     node.appendChild(el('p', { class: 'be-groups-title', text: 'Every request of the run, by domain' }));
-    groups(doc, node, view, prefix, level, lookup);
-    if (view.more > 0) node.appendChild(el('p', { class: 'be-note', id: `${prefix}-more`, text: `And ${view.more} more domains, not listed.` }));
+    runGroups(doc, node, view, report, prefix, level, lookup);
     node.appendChild(explain(doc, `${prefix}-explain`, [
       ["The adapter's own requests", REQUESTS_NOTE],
       ['By domain', DOMAINS_NOTE],
@@ -782,8 +808,8 @@
   }
 
   return {
-    GROUPS, TAB_GROUPS, TAB_FULL, FAILED, OUTCOMES, REQUESTS_NOTE, DOMAINS_NOTE, clock, when, contactedText, knownWriteText, blockedText, allowedText, outsideText, sizeText, requestLine,
-    requestMeta, REASONS, reasonText, outcomeOf, span, summary, tabSummary, tabEmpty, title, detailsLink, maker, certificateText, explain, badges, groups, adapterLink, countsLine, requestsPart, runBody,
+    GROUPS, TAB_GROUPS, TAB_FULL, FAILED, OUTCOMES, REQUESTS_NOTE, DOMAINS_NOTE, clock, when, knownWriteText, blockedText, allowedText, outsideText,
+    REASONS, reasonText, outcomeOf, span, summary, tabSummary, tabEmpty, title, detailsLink, maker, certificateText, explain, badges, groups, rowExtra, runGroups, adapterLink, countsLine, requestsPart, runBody,
     metaLine, section, tabSection, ownerLines, failedText, createLookups, slug, network, createNetworkUi, runsOf, runFor, createActivityUi, createTabUi, mountTab, mount,
   };
 });

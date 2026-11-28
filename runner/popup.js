@@ -23,7 +23,7 @@
       if (firefox) await api.sidebarAction.open();
       else await api.sidePanel.open({ windowId: pause.tab.windowId });
     }
-    /** The export page: "Export all", "Export to Il Conto", "Save files" (ADR-1005). */
+    /** The sources page: "Update all", to Il Conto or as files (ADR-1005, ADR-1041). */
     const openExport = () => api.tabs.create({ url: api.runtime.getURL('runner/export.html') });
 
     $('be-open-panel').addEventListener('click', () => openPanel());

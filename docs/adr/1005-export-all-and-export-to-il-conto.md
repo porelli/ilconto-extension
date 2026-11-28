@@ -1,7 +1,7 @@
 # ADR-1005: Export all, Export to Il Conto, Save files
 
 - Status: Proposed
-- Date: 2026-11-24; amended 2026-11-28 (several browsers linked to one Il Conto, below)
+- Date: 2026-11-24; amended 2026-11-28 (several browsers linked to one Il Conto, below; decisions 6 and 7 by ADR-1041)
 - Builds on ADR-1002 (the runner in the extension), Il Conto's ADR-0050 (the OAuth server, the `ilconto-extension` client), ADR-0051 and ADR-0585 (the import API's batches and balances), ADR-0661 (review batches and per-source trust), ADR-0991 (provenance of pushed data), ADR-0952/0953 (`ilconto.receipts` and its import) and ADR-0984 (the grants import); stream X-5 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md`, the bank-adapters design's goals 4 and 5 and Decision 6
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 
@@ -102,13 +102,19 @@ adapter's kind, id and version) that is the extension's to send or save.
    let go when the next export starts; the page asks for them one part per message (8 Mi
    characters, a multiple of 4 of base64), since Chrome refuses a message over 64 MiB and a
    run's files may hold 64 MiB (85 MiB as base64). The background remembers which sources'
-   files were saved, so opening the page again doesn't save them again.
+   files were saved, so opening the page again doesn't save them again. (Amended by
+   ADR-1041, 2026-11-28: `runner/formats.js` is deleted; the files and the import bodies come
+   from Il Conto's shared source pages, `vendor/ilconto/source-pages.js`, the same files Il
+   Conto's browsers save.)
 7. **The export page** (`runner/export.html`, from the toolbar popup and the panel): the
    connection, the sources (add with the page and the first day, export one, remove),
    "Export all" with "Export to Il Conto" and "Save files" (both may be chosen), each
    source's end with its next steps, and the run's notice (ADR-1002) where there was one.
    While it follows an export, only a source whose line changed is drawn again, so a button
-   the person moved to (by keyboard or a screen reader) keeps its focus.
+   the person moved to (by keyboard or a screen reader) keeps its focus. (Amended by
+   ADR-1041, 2026-11-28: the page, and the side panel, draw the shared source pages' rows and
+   progress; the action is "Update all", its choices "To Il Conto" and "Save files" in the
+   shared words; a source whose data didn't reach Il Conto ends failed, `import_failed`.)
 
 Also, a fix of ADR-1002's header capture found by these tests: the browser tells the
 background of the page's own request a moment after the page sent it, sometimes after the page

@@ -37,14 +37,16 @@ runs.
 ## Using it
 
 - **The toolbar button** opens the popup: what the extension does on the current tab's site,
-  the pause, the last run's domains, "Open the panel" and "Export all".
+  the pause, the last run's domains, "Open the panel" and "Update all".
 - **An adapter's details** (the domains it may reach, what it may send and do, its code): in
   the popup and the side panel, "Details of <adapter>" under "On this site" when the tab's
   site has an adapter, and "Adapters and their details" below it, which opens the adapters
   page; there each adapter has a "Details" button. After a run, the adapter's name in its
   domains opens its Details too. In the side panel the ⚙ also opens the adapters page.
-- **The side panel** (Chrome) or **sidebar** (Firefox): the banks and stores, and exporting
-  from the one on the tab; ⇪ opens Export all, ☰ the catalogue.
+- **The side panel** (Chrome) or **sidebar** (Firefox): your sources, each with what it is and
+  reads, its last run, Sign in, Details and Run; Update all with To Il Conto and Save files;
+  your Il Conto; the domains of the export's runs, else of the tab's site's last run (the
+  same sources page as Update all's in the toolbar popup, ADR-1041). ⇪ opens it in a tab, ☰ the catalogue.
 
 ## Tests
 
@@ -106,15 +108,16 @@ run it on its pages with Il Conto's runtime and compare `expected.json`, and its
 (`tests/browser/bundled-<stream>.e2e.mjs`, `stores.e2e.mjs`) runs the same in both browsers, the
 pages served at the adapter's own hosts by the tests' proxy. Every site is ported (ADR-1003,
 "The ports finished"); CTFS runs in the extension only until Il Conto's read-only rules take
-its profile call. The existing content scripts keep the panel's CSV export until each ported
-adapter is checked on its live site.
+its profile call. The content scripts the extension had before are gone (ADR-1041): every
+site runs as its adapter, under the guard.
 
-## Export all and Export to Il Conto
+## Update all, to Il Conto or as files
 
-The export page (Export all, in the toolbar popup and the panel) keeps your sources: the
-adapters to export, each with the page its export starts on. Export all runs them one after
-the other, each in a tab of its own, and says per source what it read, or that the site signed
-you out (Sign in opens it for you; then Export again). Export to Il Conto sends what each read
+The sources page (the side panel, and Update all in the toolbar popup) keeps your sources: the
+adapters to export, each with the page its export starts on. Update all (once "Export all")
+runs them one after the other, each in a tab of its own, and says per source how it ended, in
+the words Il Conto's Sources page uses, or that the site signed you out (Sign in opens it for
+you; then Export again); the source running says so in its row. To Il Conto sends what each read
 to your Il Conto, once you connected the extension there (Connect shows a code to approve on
 your Il Conto; it may only import, `import:write`): rows and balances wait for you in Il
 Conto's import review and account mapping, with the adapter that read them. Connect it in
@@ -125,7 +128,7 @@ the files instead, or as well; each source remembers when it last reached Il Con
 and its next export starts a week before the earlier of the two you chose
 ([docs/adr/1005-export-all-and-export-to-il-conto.md](docs/adr/1005-export-all-and-export-to-il-conto.md)).
 Each source says what Il Conto did with its rows ("1 new, 791 already imported, 0 waiting for
-review", and why rows wait), and "Export everything again" (on the export page, and on the
+review", and why rows wait), or ends failed when Il Conto couldn't import it (and why), and "Export everything again" (on the export page, and on the
 adapter's Details page) makes its next export send its whole history, once you confirm
 ([docs/adr/1052-export-everything-again-counts-and-opening-balances.md](docs/adr/1052-export-everything-again-counts-and-opening-balances.md)).
 

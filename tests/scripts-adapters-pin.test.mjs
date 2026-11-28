@@ -132,7 +132,7 @@ function fakeExec({ commit = 'a'.repeat(40), recipe = 'R', runtime = 'RT' } = {}
       return '';
     }
     if (cmd === 'npm') return '';
-    if (cmd === 'node') return JSON.stringify([runtime, 'RA']);
+    if (cmd === 'node') return JSON.stringify([runtime, 'RA', 'SP']);
     throw new Error(`unexpected ${cmd}`);
   };
   return { exec, ran };
@@ -148,8 +148,9 @@ test('the pin builds the vendored files and fixtures from one Il Conto commit, a
   assert.equal(fs.readFileSync(path.join(out, 'vendor/ilconto/adapter-runtime.js'), 'utf8'), `${pin.runtimeHeader(made.commit)}RT`);
   assert.equal(fs.readFileSync(path.join(out, 'vendor/ilconto/recipe-runner.js'), 'utf8'), `${pin.recipesHeader(made.commit)}R`);
   assert.equal(fs.readFileSync(path.join(out, 'vendor/ilconto/recipe-adapter.js'), 'utf8'), `${pin.recipeAdapterHeader(made.commit)}RA`);
+  assert.equal(fs.readFileSync(path.join(out, 'vendor/ilconto/source-pages.js'), 'utf8'), `${pin.sourcePagesHeader(made.commit)}SP`);
   assert.ok(fs.lstatSync(path.join(out, 'tests/fixtures/ilconto', pin.FIXTURES[1], 'linked.html')).isSymbolicLink());
-  assert.equal(Object.keys(made.built).length, 3);
+  assert.equal(Object.keys(made.built).length, 4);
   assert.equal(logs[0], `Il Conto ${made.commit}: exporting`);
   assert.deepEqual(check.problems(out), [], 'what it built is in step with its PIN.json');
   assert.ok(!fs.existsSync(path.join(os.tmpdir(), 'ilconto-pin-build')), 'its work folder is gone');

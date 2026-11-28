@@ -5,9 +5,9 @@
 // extension, without turning it off (the user's addition of 2026-11-24):
 // "Pause on this site" (the institution's domains) or "Pause everywhere",
 // until they resume, for an hour, or until the browser restarts. While a
-// site is paused nothing of the extension runs on its pages: no content
-// script or user script goes in (runner/injection.js), no guard rule or
-// header capture applies, no run starts, and a run going on there stops.
+// site is paused nothing of the extension runs on its pages: no watcher or
+// user script goes in, no guard rule or header capture applies, no run
+// starts, and a run going on there stops.
 //
 // The pauses are kept in the extension's own storage only, never synced:
 // `storage.local`, and `storage.session` for the ones that end when the
@@ -50,7 +50,7 @@
 
   /**
    * The site a page on `host` belongs to, among `groups` ({label, domains}:
-   * the adapters' institutions and hosts, the existing content scripts'):
+   * the adapters' institutions and hosts):
    * every group naming the host, its domains together, and the adapters
    * among them (a group's `adapter`, {id, name}: their Details links). Null
    * for a site the extension doesn't support.
@@ -106,12 +106,6 @@
       return site ? { scope: 'site', id: site.id, label: site.label, until: site.until } : null;
     }
 
-    /** Whether a request is paused: its URL's host, or the page it came from. */
-    function pausedRequest(details) {
-      return [details.url, details.initiator, details.documentUrl, details.originUrl]
-        .map(hostOf).some((host) => host !== null && paused(host) !== null);
-    }
-
     const untilOf = (until) => {
       if (!UNTIL.includes(until)) throw new Error(`a pause lasts until ${UNTIL.join(', ')}`);
       return until === 'hour' ? env.now() + HOUR_MS : until;
@@ -133,7 +127,6 @@
       },
       view,
       paused,
-      pausedRequest,
       /** Pauses `site` ({label, domains}) for `until`: answers its id. */
       async pauseSite(site, until) {
         await load();

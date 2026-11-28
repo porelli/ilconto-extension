@@ -7,11 +7,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { createRequire } from 'node:module';
+import { adapter, bundled, changed, run, runtime } from './helpers/harness-x3c.mjs';
+import { pages as formats } from './helpers/source-pages.mjs';
 
-import { adapter, bundled, changed, ROOT, run, runtime } from './helpers/harness-x3c.mjs';
-
-const formats = createRequire(import.meta.url)(path.join(ROOT, 'runner/formats.js'));
 
 const json = (value, status = 200) => ({ status, type: 'application/json', body: Buffer.from(JSON.stringify(value)) });
 const op = (body) => (body ? JSON.parse(body).operationName : undefined);

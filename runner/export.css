@@ -3,3 +3,8 @@
 #be-ic-url, #be-src-url, #be-src-from, #be-src-choice { display: block; width: 100%; box-sizing: border-box; margin: 0 0 10px; padding: 6px 8px; font-size: 13px; }
 .be-section label { display: block; font-size: 13px; margin: 0 0 6px; }
 .be-error { color: var(--error); }
+/* Where Update all goes: each choice, its label beside it, its hint under it */
+.be-outputs { border: 0; margin: 0 0 8px; padding: 0; }
+.be-output { display: grid; grid-template-columns: auto 1fr; column-gap: 6px; align-items: baseline; margin: 0 0 6px; }
+.be-output label { margin: 0; }
+.be-output .be-note { grid-column: 2; margin: 0; font-size: 12px; color: var(--muted); }

@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- Il Conto extension: the side panel. SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Il Conto extension: the side panel, the sources and the three things (ADR-1041).
+     SPDX-License-Identifier: AGPL-3.0-or-later -->
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -7,22 +8,19 @@
   <title>Il Conto extension</title>
   <script src="theme.js"></script>
   <link rel="stylesheet" href="panel.css">
+  <link rel="stylesheet" href="../runner/adapters.css">
+  <link rel="stylesheet" href="../runner/export.css">
 </head>
-<body>
+<body class="be-side">
   <header class="be-header" id="be-header">
     <div class="be-brand">
       <div class="be-logo" aria-hidden="true"></div>
-      <h2 id="be-title" title="Il Conto extension v1.0.0">Il Conto extension</h2>
+      <h2 id="be-title">Il Conto extension</h2>
     </div>
-    <nav class="be-tabs" role="tablist">
-      <button class="be-tab" id="be-tab-banks" role="tab" type="button" aria-controls="be-view-banks">Banks</button>
-      <button class="be-tab" id="be-tab-export" role="tab" type="button" aria-controls="be-view-export">Export</button>
-    </nav>
-    <a class="be-icon-btn" id="be-export-page" href="../runner/export.html" target="_blank" title="Export all" aria-label="Export all">⇪</a>
+    <a class="be-icon-btn" id="be-export-page" href="../runner/export.html" target="_blank" title="The sources page, in a tab" aria-label="The sources page, in a tab">⇪</a>
     <a class="be-icon-btn" id="be-catalogue" href="../runner/catalogue.html" target="_blank" title="Catalogue" aria-label="Catalogue">☰</a>
     <a class="be-icon-btn" id="be-adapters" href="../runner/adapters.html" target="_blank" title="Adapters" aria-label="Adapters">⚙</a>
     <button class="be-icon-btn" id="be-theme" type="button" title="Theme: system" aria-label="Theme: system">◐</button>
-    <div class="be-busy-bar" aria-hidden="true"></div>
   </header>
 
   <main class="be-body">
@@ -31,83 +29,81 @@
     <!-- This tab's domains while you browse a supported site, live (runner/activity-ui.js, ADR-1021) -->
     <div id="be-browsing-host" hidden></div>
 
-    <!-- Bank directory -->
-    <section class="be-view" id="be-view-banks" role="tabpanel" aria-labelledby="be-tab-banks">
-      <div class="be-search">
-        <span class="be-search-icon" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
-        <input type="search" id="be-bank-search" placeholder="Search banks and supermarkets…" autocomplete="off" aria-label="Search banks and supermarkets">
+    <!-- The sources and the three things, as the export page has them (runner/export-page.js) -->
+    <section class="be-panel be-section" aria-labelledby="be-src-title">
+      <div class="be-section-title"><span id="be-src-title">Your sources</span></div>
+      <p class="be-note" id="be-src-empty" hidden>No sources yet: add the banks, brokers and stores to export.</p>
+      <ul class="be-adapter-list" id="be-src-list"></ul>
+      <!-- "Export everything again" (ADR-1052): confirmed before a source's last exports are forgotten -->
+      <div class="be-confirm" id="be-again" role="alertdialog" aria-labelledby="be-again-title" aria-describedby="be-again-text" hidden>
+        <p class="be-adapter-name" id="be-again-title">Export everything again?</p>
+        <p class="be-note" id="be-again-text"></p>
+        <button class="be-action-btn primary" id="be-again-yes" type="button">Export everything again</button>
+        <button class="be-link" id="be-again-no" type="button">Cancel</button>
       </div>
-      <div id="be-bank-groups"></div>
+      <details class="be-add-source">
+        <summary>Add a source</summary>
+        <label class="be-note" for="be-src-choice">Its adapter</label>
+        <select id="be-src-choice"></select>
+        <label class="be-note" for="be-src-url">The page its export starts on</label>
+        <input type="url" id="be-src-url">
+        <label class="be-note" for="be-src-from">Its first export starts on (optional; later ones carry on from the last)</label>
+        <input type="date" id="be-src-from">
+        <button class="be-action-btn secondary" id="be-src-add" type="button">Add</button>
+      </details>
     </section>
 
-    <!-- Export for the bank on the active tab -->
-    <section class="be-view" id="be-view-export" role="tabpanel" aria-labelledby="be-tab-export" hidden>
-      <div class="be-empty" id="be-export-empty" hidden>
-        <p class="be-empty-title">No supported bank on this tab</p>
-        <p>Open a bank from the directory, log in, and this panel picks it up.</p>
-        <button class="be-action-btn primary" id="be-goto-banks" type="button">Choose a bank</button>
-      </div>
-
-      <div id="be-export-main">
-        <div class="be-status" id="be-status"></div>
-        <div class="be-hint" id="be-hint"></div>
-
-        <div class="be-panel be-section">
-          <div class="be-section-title">
-            <span>Accounts</span>
-            <button class="be-link" id="be-select-all" type="button">Select all</button>
-          </div>
-          <ul class="be-account-list" id="be-account-list"></ul>
-          <button class="be-action-btn secondary" id="be-fetch-accounts" type="button">Fetch accounts</button>
+    <section class="be-panel be-section" aria-labelledby="be-ex-title">
+      <div class="be-section-title"><span id="be-ex-title">Update all</span></div>
+      <!-- Where it goes, in the shared pages' words (their outputsChoice), set by runner/export-page.js -->
+      <fieldset class="be-outputs" aria-labelledby="be-ex-title">
+        <div class="be-output">
+          <input type="checkbox" id="be-to-ilconto" aria-describedby="be-to-ilconto-hint">
+          <label for="be-to-ilconto" id="be-to-ilconto-label"></label>
+          <p class="be-note" id="be-to-ilconto-hint"></p>
         </div>
-
-        <div class="be-panel be-section">
-          <div class="be-section-title"><span>Timeframe</span></div>
-          <div class="be-timeframe" id="be-timeframe">
-            <div class="be-seg" role="radiogroup">
-              <label><input type="radio" name="be-timeframe" value="since"><span>Since last</span></label>
-              <label><input type="radio" name="be-timeframe" value="full"><span>Full</span></label>
-              <label><input type="radio" name="be-timeframe" value="custom"><span>Custom</span></label>
-            </div>
-            <div class="be-timeframe-custom" id="be-timeframe-custom" hidden>
-              <label>From <input type="date" id="be-range-from"></label>
-              <label>To <input type="date" id="be-range-to"></label>
-            </div>
-          </div>
-          <div class="be-progress" id="be-progress">
-            <span class="be-progress-spinner"></span>
-            <span class="be-progress-text" id="be-progress-text"></span>
-            <span class="be-progress-elapsed" id="be-progress-elapsed"></span>
-          </div>
-          <button class="be-action-btn primary" id="be-fetch-txns" type="button" disabled>Fetch transactions</button>
-          <button class="be-action-btn secondary" id="be-download-csv" type="button" disabled>Download CSV</button>
+        <div class="be-output">
+          <input type="checkbox" id="be-to-files" aria-describedby="be-to-files-hint">
+          <label for="be-to-files" id="be-to-files-label"></label>
+          <p class="be-note" id="be-to-files-hint"></p>
         </div>
-      </div>
-
-      <div class="be-panel be-section be-log-panel" id="be-log-panel">
-        <div class="be-section-title">
-          <span>Log</span>
-          <span class="be-log-actions">
-            <button class="be-link" id="be-expand-log" type="button">Expand</button>
-            <button class="be-link be-copy-log" id="be-copy-log" type="button">Copy</button>
-            <button class="be-link" id="be-save-log" type="button">Save</button>
-            <button class="be-link" id="be-clear-log" type="button">Clear</button>
-          </span>
-        </div>
-        <div class="be-log" id="be-log"></div>
-      </div>
-      <!-- Network: the domains of this site's adapter's run, live, else its last one (runner/activity-ui.js, ADR-1002 decision 17) -->
-      <div id="be-network-host"></div>
+      </fieldset>
+      <button class="be-action-btn primary" id="be-export-all" type="button">Update all</button>
+      <p class="be-note" id="be-ex-state" role="status" aria-live="polite"></p>
+      <!-- The export's progress, the shared pages' view (runner/source-pages-ui.js) -->
+      <div id="be-results"></div>
     </section>
+    <p class="be-status" id="be-ex-status" role="status"></p>
+
+    <section class="be-panel be-section" aria-labelledby="be-ic-title">
+      <div class="be-section-title"><span id="be-ic-title">Your Il Conto</span></div>
+      <p id="be-ic-state" role="status"></p>
+      <div id="be-ic-connect">
+        <label class="be-note" for="be-ic-url">Your Il Conto's address</label>
+        <input type="url" id="be-ic-url" placeholder="https://money.example.com" autocomplete="url">
+        <button class="be-action-btn primary" id="be-ic-go" type="button">Connect</button>
+      </div>
+      <div id="be-ic-pending" hidden>
+        <p>On your Il Conto, approve the extension with this code:</p>
+        <p class="be-code" id="be-ic-code"></p>
+        <button class="be-action-btn secondary" id="be-ic-open" type="button">Open the approval page</button>
+        <button class="be-link" id="be-ic-cancel" type="button">Cancel</button>
+      </div>
+      <button class="be-action-btn secondary" id="be-ic-disconnect" type="button" hidden>Disconnect</button>
+    </section>
+
+    <!-- Network: the domains of the export's runs, live; before any, of the active tab's site's adapter's last run (runner/activity-ui.js, ADR-1002 decision 17) -->
+    <div id="be-network-host"></div>
   </main>
   <footer class="be-build" id="be-build"></footer>
 
   <script src="../runner/pause-ui.js"></script>
+  <script src="../vendor/ilconto/source-pages.js"></script>
+  <script src="../runner/source-pages-ui.js"></script>
   <script src="../runner/activity.js"></script>
   <script src="../runner/activity-ui.js"></script>
-  <script src="timeframe.js"></script>
-  <script src="panel-storage.js"></script>
-  <script src="banks.js"></script>
+  <script src="../runner/ilconto.js"></script>
+  <script src="../runner/export-page.js"></script>
   <script src="panel.js"></script>
   <script src="../runner/build-info.js"></script>
 </body>

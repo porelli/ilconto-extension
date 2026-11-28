@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The kill switch in both browsers (ADR-1002, the user's addition of
-// 2026-11-24): a site the person paused gets no content script and no guard
+// 2026-11-24): a site the person paused gets no watcher (ADR-1021) and no guard
 // rule (its page's requests pass untouched), no run starts there (by hand
 // it is refused; scheduled or "Update all" it is skipped and reported as
 // paused by the person), a run going on there stops at once, and Resume
@@ -52,7 +52,7 @@ for (const name of BROWSERS) {
     };
     const mark = (tab) => world.browser.evaluate(tab, 'document.documentElement.dataset.ilcontoInjected || null');
     /**
-     * A page of `url`, and whether a content script went into it: waited
+     * A page of `url`, and whether the watcher went into it: waited
      * for where one is expected (`want`), a while where none is.
      */
     async function visit(url, want = true) {
@@ -75,7 +75,7 @@ for (const name of BROWSERS) {
     };
     const evil = async (tab) => world.browser.evaluate(tab, "fetch('https://evil.example/from-paused').then((r) => r.status, () => 'blocked')");
 
-    test('the examples\' sites get the content script when nothing is paused', async () => {
+    test('the examples\' sites get the watcher when nothing is paused', async () => {
       assert.equal(await send({ ilcontoTest: 'ready' }), true);
       for (const host of MARKED) assert.equal(await injected(`https://${host}/`, true), true, host);
     });
@@ -88,19 +88,15 @@ for (const name of BROWSERS) {
         const state = await act({ action: 'pause-state', tabId: page.id });
         assert.equal(state.paused.scope, 'site');
         assert.equal(state.paused.label, 'Example Bank');
-        // The open page loaded again, without the content script.
+        // The open page loaded again, without the watcher.
         await wait(500);
         assert.equal(await badge(page.id, 'off'), 'off');
         assert.equal(await world.browser.evaluate(page.tab, 'document.documentElement.dataset.ilcontoInjected || null'), null);
       } finally {
         await world.browser.closeTab(page.tab);
       }
-      assert.equal(await injected(URL_, false), false, 'paused: no content script');
+      assert.equal(await injected(URL_, false), false, 'paused: no watcher');
       assert.equal(await injected('https://broker.example/', true), true, 'another site is not paused');
-      if (name === 'chromium') {
-        const registered = await send({ ilcontoTest: 'registered' });
-        assert.ok(registered.every((r) => r.excludeMatches.includes('https://bank.example/*')));
-      }
       // No run starts there; no rule applies; the page's requests pass untouched.
       const paused = await visit(URL_, false);
       try {
@@ -117,7 +113,7 @@ for (const name of BROWSERS) {
       } finally {
         await world.browser.closeTab(paused.tab);
       }
-      // Resumed: the content script, and the runs with their guard.
+      // Resumed: the watcher, and the runs with their guard.
       assert.equal(await injected(URL_, true), true);
       const ex = example('example-bank');
       try {
@@ -190,7 +186,6 @@ for (const name of BROWSERS) {
         const refused = await world.browser.send({ ilcontoTest: 'run', tabId: page.id, adapter: { kind: 'bundled', id: 'test.page-bypass' } });
         assert.match(refused.error, /you paused the extension everywhere/);
         assert.equal(await badge(page.id, 'off'), 'off');
-        if (name === 'chromium') assert.deepEqual(await send({ ilcontoTest: 'registered' }), []);
         await act({ action: 'resume', id: 'everywhere' });
       } finally {
         await world.browser.closeTab(page.tab);

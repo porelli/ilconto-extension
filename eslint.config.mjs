@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ESLint for the runner, the bundled adapters and their tooling and tests
-// (ADR-1002, ADR-1003): the code the coverage gate holds to 100%. The
-// content scripts and the panel predate it.
+// (ADR-1002, ADR-1003): the code the coverage gate holds to 100%. The side
+// panel's glue and the background's entry predate it.
 import js from '@eslint/js';
 import globals from 'globals';
 
@@ -46,7 +46,7 @@ export default [
     languageOptions: { ecmaVersion: 2023, sourceType: 'script', globals: globals.browser },
   },
   {
-    files: ['scripts/**/*.mjs', 'tests/browser/**/*.mjs', 'tests/runner-*.test.mjs', 'tests/scripts-*.test.mjs', 'tests/adapter*.test.mjs', 'tests/helpers/runner.mjs', 'tests/helpers/harness-*.mjs', 'tests/helpers/pages.mjs', 'tests/helpers/bundled.mjs', 'eslint.config.mjs'],
+    files: ['scripts/**/*.mjs', 'tests/browser/**/*.mjs', 'tests/runner-*.test.mjs', 'tests/scripts-*.test.mjs', 'tests/adapter*.test.mjs', 'tests/helpers/runner.mjs', 'tests/helpers/source-pages.mjs', 'tests/helpers/harness-*.mjs', 'tests/helpers/pages.mjs', 'tests/helpers/bundled.mjs', 'eslint.config.mjs'],
     ...js.configs.recommended,
     languageOptions: { ecmaVersion: 2023, sourceType: 'module', globals: { ...globals.node, ...shared } },
   },
@@ -56,7 +56,7 @@ export default [
     languageOptions: { ecmaVersion: 2023, sourceType: 'commonjs', globals: globals.node },
   },
   {
-    files: ['runner/**/*.js', 'adapters/**/*.js', 'scripts/**/*.mjs', 'tests/browser/**', 'tests/runner-*.test.mjs', 'tests/scripts-*.test.mjs', 'tests/adapter*.test.mjs', 'tests/helpers/runner.mjs', 'tests/helpers/harness-*.mjs', 'tests/helpers/pages.mjs', 'tests/helpers/bundled.mjs', 'tests/helpers/*.cjs'],
+    files: ['runner/**/*.js', 'adapters/**/*.js', 'scripts/**/*.mjs', 'tests/browser/**', 'tests/runner-*.test.mjs', 'tests/scripts-*.test.mjs', 'tests/adapter*.test.mjs', 'tests/helpers/runner.mjs', 'tests/helpers/source-pages.mjs', 'tests/helpers/harness-*.mjs', 'tests/helpers/pages.mjs', 'tests/helpers/bundled.mjs', 'tests/helpers/*.cjs'],
     rules: {
       'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' }],
     },

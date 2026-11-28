@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<!-- Il Conto extension: Export all, Export to Il Conto, Save files (ADR-1005).
+<!-- Il Conto extension: the sources and the three things, Update all, to Il Conto and Save files (ADR-1005, ADR-1041).
      SPDX-License-Identifier: AGPL-3.0-or-later -->
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Il Conto extension: export all</title>
+  <title>Il Conto extension: your sources</title>
   <script src="../sidepanel/theme.js"></script>
   <link rel="stylesheet" href="../sidepanel/panel.css">
   <link rel="stylesheet" href="adapters.css">
@@ -15,7 +15,7 @@
   <header class="be-header">
     <div class="be-brand">
       <div class="be-logo" aria-hidden="true"></div>
-      <h2>Il Conto extension: export all</h2>
+      <h2>Il Conto extension: your sources</h2>
     </div>
   </header>
   <main class="be-body">
@@ -57,18 +57,32 @@
     </section>
 
     <section class="be-panel be-section" aria-labelledby="be-ex-title">
-      <div class="be-section-title"><span id="be-ex-title">Export all</span></div>
-      <label><input type="checkbox" id="be-to-ilconto"> Export to Il Conto</label>
-      <label><input type="checkbox" id="be-to-files"> Save files</label>
-      <button class="be-action-btn primary" id="be-export-all" type="button">Export all</button>
+      <div class="be-section-title"><span id="be-ex-title">Update all</span></div>
+      <!-- Where it goes, in the shared pages' words (their outputsChoice), set by runner/export-page.js -->
+      <fieldset class="be-outputs" aria-labelledby="be-ex-title">
+        <div class="be-output">
+          <input type="checkbox" id="be-to-ilconto" aria-describedby="be-to-ilconto-hint">
+          <label for="be-to-ilconto" id="be-to-ilconto-label"></label>
+          <p class="be-note" id="be-to-ilconto-hint"></p>
+        </div>
+        <div class="be-output">
+          <input type="checkbox" id="be-to-files" aria-describedby="be-to-files-hint">
+          <label for="be-to-files" id="be-to-files-label"></label>
+          <p class="be-note" id="be-to-files-hint"></p>
+        </div>
+      </fieldset>
+      <button class="be-action-btn primary" id="be-export-all" type="button">Update all</button>
       <p class="be-note" id="be-ex-state" role="status" aria-live="polite"></p>
-      <ul class="be-adapter-list" id="be-results"></ul>
+      <!-- The export's progress, the shared pages' view (runner/source-pages-ui.js) -->
+      <div id="be-results"></div>
     </section>
     <!-- Network: the domains of the export's runs, live (runner/activity-ui.js, ADR-1002 decision 17) -->
     <div id="be-network-host"></div>
     <p class="be-status" id="be-ex-status" role="status"></p>
   </main>
   <script src="activity.js"></script>
+  <script src="../vendor/ilconto/source-pages.js"></script>
+  <script src="source-pages-ui.js"></script>
   <script src="activity-ui.js"></script>
   <script src="ilconto.js"></script>
   <script src="export-page.js"></script>

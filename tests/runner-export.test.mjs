@@ -10,10 +10,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { load, ROOT } from './helpers/runner.mjs';
+import { pages as formats } from './helpers/source-pages.mjs';
 
 const exporter = load('runner/export-all.js');
 const activity = load('runner/activity.js');
-const formats = load('runner/formats.js');
 const runtime = load('tests/helpers/ilconto-runtime.cjs');
 
 const EXAMPLES = path.join(ROOT, 'tests', 'fixtures', 'ilconto', 'adapters', 'examples');
@@ -137,19 +137,42 @@ test('the day a run starts from, the default page, what a report says', () => {
   assert.equal(exporter.sinceOf(null, '2026-10-01'), '2026-10-01');
   assert.equal(exporter.sinceOf('2026-11-24T10:00:00Z', '2026-10-01'), '2026-11-17');
   assert.equal(exporter.startPage({ hosts: ['*.bank.example', 'x'] }), 'https://bank.example/');
-  const r = (result) => exporter.ended({ result });
-  assert.deepEqual(r({ outcome: 'complete', counts: { accounts: 2, balances: 0 } }), { status: 'complete', message: 'Read 2 accounts.' });
-  assert.deepEqual(r({ outcome: 'complete' }), { status: 'complete', message: 'Nothing new.' });
-  assert.deepEqual(r({ outcome: 'partial', counts: { transactions: 3 }, accounts: [{ account_id: 'chq-1', reason: 'site_changed' }] }), { status: 'partial', message: 'Read 3 transactions; 1 account not read (chq-1: site_changed).' });
-  assert.deepEqual(r({ outcome: 'partial', counts: {}, accounts: [] }), { status: 'partial', message: 'Read nothing; 0 accounts not read.' });
-  assert.deepEqual(r({ outcome: 'partial', counts: {} }), { status: 'partial', message: 'Read nothing; 0 accounts not read.' });
-  assert.deepEqual(r({ outcome: 'signed_out' }), { status: 'signed_out', message: 'Signed out of the site: sign in there, then export it again.' });
-  assert.equal(r({ outcome: 'signed_out', reason: 'no session' }).message, 'Signed out of the site (no session): sign in there, then export it again.');
-  assert.deepEqual(r({ outcome: 'site_changed', reason: 'step 2: accounts' }), { status: 'site_changed', message: 'The site changed (step 2: accounts): the adapter needs an update.' });
-  assert.deepEqual(r({ outcome: 'site_changed' }), { status: 'site_changed', message: 'The site changed: the adapter needs an update.' });
-  assert.deepEqual(r({ outcome: 'failed', reason: 'timeout' }), { status: 'failed', message: 'Failed: timeout.' });
-  assert.deepEqual(r({ outcome: 'failed' }), { status: 'failed', message: 'Failed.' });
-  assert.deepEqual(exporter.ended({ skipped: { message: 'paused by you in the extension' } }), { status: 'skipped', message: 'paused by you in the extension' });
+  // How a run ended: its status, its reason in the shared pages' codes, and only what the shared line can't say.
+  const r = (result) => exporter.ended({ result }, formats);
+  assert.deepEqual(r({ outcome: 'complete', counts: { accounts: 2, balances: 0 } }), { status: 'complete', reason: null, detail: null });
+  assert.deepEqual(r({ outcome: 'partial', counts: { transactions: 3 }, accounts: [{ account_id: 'chq-1', reason: 'site_changed' }, { account_id: 'sav-2', reason: 'locked_out' }, { account_id: 'tfsa' }] }), {
+    status: 'partial', reason: null, detail: '3 accounts not read: chq-1 (the site no longer matches), sav-2 (locked_out), tfsa.',
+  });
+  assert.deepEqual(r({ outcome: 'partial', counts: {}, accounts: [] }), { status: 'partial', reason: null, detail: null });
+  assert.deepEqual(r({ outcome: 'partial', reason: 'timeout', counts: {} }), { status: 'partial', reason: 'timeout', detail: null });
+  assert.deepEqual(r({ outcome: 'partial', reason: 'odd', accounts: [{ account_id: 'chq-1', reason: 'timeout' }] }), { status: 'partial', reason: null, detail: '1 account not read: chq-1 (it took too long). Its adapter said: odd.' });
+  assert.deepEqual(r({ outcome: 'signed_out' }), { status: 'signed_out', reason: null, detail: null });
+  assert.deepEqual(r({ outcome: 'signed_out', reason: 'auth_required' }), { status: 'signed_out', reason: 'auth_required', detail: null });
+  assert.deepEqual(r({ outcome: 'signed_out', reason: 'no session' }), { status: 'signed_out', reason: null, detail: 'No session.' });
+  assert.deepEqual(r({ outcome: 'site_changed', reason: 'step 2: accounts' }), { status: 'site_changed', reason: null, detail: 'The adapter needs an update. Step 2: accounts.' });
+  assert.deepEqual(r({ outcome: 'site_changed' }), { status: 'site_changed', reason: null, detail: 'The adapter needs an update.' });
+  assert.deepEqual(r({ outcome: 'failed', reason: 'timeout' }), { status: 'failed', reason: 'timeout', detail: null });
+  assert.deepEqual(r({ outcome: 'failed' }), { status: 'failed', reason: null, detail: null });
+  // The runner's own codes: in the shared words where they have some, with what to do in the extension's.
+  const refused = (code, message) => r({ outcome: 'failed', reason: code, refusals: [{ code, message }] });
+  assert.deepEqual(refused('host_not_declared', 'the guard blocked tracker.example'), { status: 'failed', reason: null, detail: 'The adapter needs an update: The guard blocked tracker.example.' });
+  assert.deepEqual(r({ outcome: 'failed', reason: 'output_invalid' }), { status: 'failed', reason: null, detail: 'The adapter needs an update: Output_invalid.' });
+  assert.deepEqual(refused('user_scripts_off', 'allow user scripts on the adapters page first'), { status: 'failed', reason: 'unavailable', detail: 'Allow user scripts on the adapters page first.' });
+  assert.deepEqual(r({ outcome: 'failed', reason: 'network' }), { status: 'failed', reason: 'unavailable', detail: "The site couldn't be reached: check the connection, then export it again." });
+  assert.deepEqual(r({ outcome: 'failed', reason: 'tab_not_on_hosts' }), { status: 'failed', reason: 'unavailable', detail: 'Tab_not_on_hosts.' });
+  assert.deepEqual(refused('paused', 'resume it from the toolbar button!'), { status: 'failed', reason: 'interrupted', detail: 'Resume it from the toolbar button!' });
+  assert.deepEqual(r({ outcome: 'failed', reason: 'paused' }), { status: 'failed', reason: 'interrupted', detail: null });
+  assert.deepEqual(r({ outcome: 'failed', reason: 'write_blocked' }), { status: 'failed', reason: 'write_blocked', detail: null });
+  assert.deepEqual(r({ outcome: 'failed', reason: 'the tab closed' }), { status: 'failed', reason: null, detail: 'The tab closed.' });
+  assert.deepEqual(r({ outcome: 'failed', reason: 'mystery' }), { status: 'failed', reason: null, detail: 'Its adapter said: mystery.' });
+  assert.deepEqual(exporter.reasonOf(null, '  ', formats.REASONS), { shared: null, detail: null });
+  assert.deepEqual(exporter.reasonOf(undefined, 'it stopped', formats.REASONS), { shared: null, detail: 'It stopped.' });
+  assert.deepEqual(exporter.ended({ skipped: { message: 'paused by you in the extension' } }, formats), { status: 'skipped', reason: null, detail: 'Paused by you in the extension.' });
+  // Every code a row or a line is given is one the shared pages have words for.
+  for (const code of ['paused', 'aborted', 'adapter_unknown', 'network', ...exporter.BY_ADAPTER_UPDATE]) {
+    const { shared } = exporter.reasonOf(code, null, formats.REASONS);
+    assert.ok(shared === null || formats.REASONS.includes(shared), code);
+  }
   assert.equal(exporter.sentLine({ records: null, balances: 0, grants: null, receipts: null }), 'Nothing to send.');
   const records = (r) => ({ new: 0, duplicates: 0, refused: 0, unmapped: 0, waiting: 0, waiting_because: [], ...r });
   assert.equal(
@@ -184,7 +207,11 @@ test('sources: added for bundled, local and recipe adapters on their own pages, 
     ['community', 'local.my-bank', 'My Bank (local)', 'https://bank.example/'],
   ]);
   const added = await w.exporter.add({ kind: 'bundled', id: 'example.example-bank' }, 'https://bank.example/accounts');
-  assert.deepEqual(added, { key: 'bundled:example.example-bank', kind: 'bundled', name: 'Example Bank', url: 'https://bank.example/accounts', from: null, last: { ilconto: null, files: null }, gone: false });
+  assert.deepEqual(added, {
+    key: 'bundled:example.example-bank', kind: 'bundled', adapter_id: 'example.example-bank', name: 'Example Bank', url: 'https://bank.example/accounts', from: null, last: { ilconto: null, files: null }, gone: false,
+    // Its row on the sources page, the shared pages' input (ADR-1041): no sign-in page of its own, so its start page.
+    row: { key: 'bundled:example.example-bank', name: 'Example Bank', kind: 'adapter', outputs: ['accounts', 'transactions', 'balances', 'statements'], countries: ['CA'], places: ['extension'], sign_in_url: 'https://bank.example/accounts', last_run: null, updating: false },
+  });
   assert.equal((await w.exporter.add({ kind: 'bundled', id: 'example.example-broker' }, 'https://broker.example/', '2026-09-01')).from, '2026-09-01');
   await w.exporter.remove('bundled:example.example-broker');
   for (const bad of ['2026-9-1', '2026-13-45', 'soon']) {
@@ -194,6 +221,7 @@ test('sources: added for bundled, local and recipe adapters on their own pages, 
   const recipe = await w.exporter.add({ kind: 'recipe', entry: RECIPE }, 'https://bank.example/');
   assert.equal(recipe.key, 'recipe:recipe.bank.example');
   assert.equal(recipe.name, 'Recipe Bank');
+  assert.equal(recipe.row.kind, 'recipe');
   assert.deepEqual((await w.exporter.choices()).map((c) => c.id), ['example.example-broker', 'example.example-store']);
   // Added again: replaced, not doubled.
   await w.exporter.add({ kind: 'bundled', id: 'example.example-bank' }, 'https://cdn.bank.example/');
@@ -238,7 +266,8 @@ test('Export all to Il Conto and files: every source in turn, its data sent with
     ['https://www.store.example/orders', 'example.example-store', '2026-10-01', 'all'],
   ]);
   const [bank, broker, store] = state.results;
-  assert.deepEqual([bank.status, bank.message], ['complete', 'Read 4 accounts, 4 balances, 14 transactions, 3 statements.']);
+  assert.deepEqual([bank.status, bank.reason, bank.detail, bank.read], ['complete', null, null, true]);
+  assert.deepEqual(bank.counts, { accounts: 4, balances: 4, transactions: 14, statements: 3 });
   assert.equal(bank.files, 4);
   assert.equal(bank.progress.step, 'reading');
   assert.match(bank.sent_line, /^Sent to Il Conto: 0 new, 0 already imported, 0 waiting for review, 14 waiting for their account to be mapped/);
@@ -494,14 +523,51 @@ test('signed out, site changed, failed, skipped, partial: said per source; only 
   await w.exporter.settled();
   const results = w.exporter.state().results;
   assert.deepEqual(results.map((r) => r.status), ['signed_out', 'partial', 'skipped', 'failed', 'site_changed']);
-  assert.equal(results[3].message, 'Failed: the extension may not reach bank.example.');
+  assert.deepEqual([results[3].reason, results[3].detail], ['unavailable', 'The extension may not reach bank.example.']);
+  assert.deepEqual(results.map((r) => r.read), [false, true, false, false, false]);
   // A partial run's data still goes; nothing else's.
   assert.deepEqual(w.sent.map((s) => s[0]), ['batch', 'grants']);
   assert.deepEqual((await w.exporter.sources()).map((s) => s.last.ilconto), [null, null, null, null, null]);
+  // Each source's last run, for its row (ADR-1041): how it ended, and why when the run said.
+  assert.deepEqual((await w.exporter.sources()).map((s) => [s.row.last_run.outcome, s.row.last_run.reason, s.row.last_run.at]), [
+    ['signed_out', null, '2026-11-24T10:00:00.000Z'],
+    ['partial', null, '2026-11-24T10:00:00.000Z'],
+    ['skipped', null, '2026-11-24T10:00:00.000Z'],
+    ['failed', 'unavailable', '2026-11-24T10:00:00.000Z'],
+    ['site_changed', null, '2026-11-24T10:00:00.000Z'],
+  ]);
+  assert.equal(w.exporter.state().one, false, 'Export all, not one source');
   // "Sign in": the source's page, in a tab of the person's own.
   await w.exporter.signIn('bundled:example.example-bank');
   assert.deepEqual(w.opened, ['https://bank.example/accounts']);
   await assert.rejects(w.exporter.signIn('bundled:nope'), (e) => e.code === 'no_source');
+});
+
+test("one source run alone: its row says it runs now, then how it ended and why; its source gone meanwhile keeps nothing", async () => {
+  let during = null;
+  const w = world({
+    ends: {
+      'example.example-bank': async (r) => {
+        during = await w.exporter.sources();
+        return { ...reportOf(r.adapter, 'failed'), result: { outcome: 'failed', reason: 'timeout', accounts: [], refusals: [], counts: {} } };
+      },
+      'example.example-broker': async (r) => {
+        await w.exporter.remove('bundled:example.example-broker');
+        return reportOf(r.adapter);
+      },
+    },
+  });
+  await withSources(w, ['example.example-bank', 'example.example-broker']);
+  await w.exporter.start({ keys: ['bundled:example.example-bank'], files: true });
+  assert.equal(w.exporter.state().one, true);
+  await w.exporter.settled();
+  assert.deepEqual(during.map((s) => s.row.updating), [true, false]);
+  const [bank] = await w.exporter.sources();
+  assert.deepEqual([bank.row.updating, bank.row.last_run.outcome, bank.row.last_run.reason], [false, 'failed', 'timeout']);
+  assert.equal(w.exporter.state().results[0].reason, 'timeout');
+  await w.exporter.start({ keys: ['bundled:example.example-broker'], files: true });
+  await w.exporter.settled();
+  assert.deepEqual((await w.exporter.sources()).map((s) => s.key), ['bundled:example.example-bank']);
 });
 
 test('"Sign in" opens the adapter\'s sign-in page when its manifest names one (ADR-1037), else the source\'s page', async () => {
@@ -637,7 +703,7 @@ test("an adapter no longer installed fails its source, and its source says so", 
   w.env.bundled = async () => { throw new Error('unreadable'); };
   await w.exporter.start({ files: true });
   await w.exporter.settled();
-  assert.match(w.exporter.state().results[0].message, /no longer installed/);
+  assert.deepEqual([w.exporter.state().results[0].reason, w.exporter.state().results[0].detail], ['gone', 'Its adapter is no longer installed: remove the source, or add the adapter again.']);
   assert.deepEqual(w.runs, []);
 });
 
@@ -659,7 +725,9 @@ test("Il Conto's refusals: said for the source; a connection that stopped stops 
   assert.equal(broker.send_error, 'your Il Conto signed the extension out: connect it again');
   assert.equal(store.send_error, 'your Il Conto signed the extension out: connect it again');
   assert.equal(store.files, 1, 'its files are still there');
-  assert.deepEqual((await w.exporter.sources()).map((s) => s.last.ilconto), [null, null, null]);
+  // Not sent: failed, as Il Conto's own browsers say it, though each read; its last run too.
+  assert.deepEqual([bank, broker, store].map((r) => [r.status, r.reason, r.read]), [['failed', 'import_failed', true], ['failed', 'import_failed', true], ['failed', 'import_failed', true]]);
+  assert.deepEqual((await w.exporter.sources()).map((s) => [s.last.ilconto, s.row.last_run.outcome, s.row.last_run.reason]), [[null, 'failed', 'import_failed'], [null, 'failed', 'import_failed'], [null, 'failed', 'import_failed']]);
 });
 
 test('too many grant tranches are refused before anything is sent of them', async () => {
@@ -700,4 +768,50 @@ test("a recipe's rows go as unreviewed, whatever its entry says of itself", asyn
     const [[, batch]] = w.sent;
     assert.deepEqual(batch.provenance, { adapter_id: 'recipe.bank.example', adapter_name: 'Recipe Bank', adapter_version: '2.0.0', review: 'unreviewed' });
   }
+});
+
+test("the page's saved files and the background's run end, at once, never drop each other's change to the sources list", async () => {
+  let armed = false;
+  let saving;
+  const w = world({
+    server: {
+      reviewBatch: async (batch) => {
+        armed = true;
+        return { accepted: false, summary: { held: batch.records.length }, results: [], balances: { kept: 0, results: [] }, review_run_id: null, run_id: null };
+      },
+    },
+  });
+  // A storage slow enough that two read-then-writes interleave unless they wait for each other.
+  const slow = () => new Promise((resolve) => setImmediate(resolve));
+  const { get, set } = w.env.local;
+  w.env.local.get = async (key) => {
+    // Once the bank's data went to Il Conto, the background reads the list to keep that; the page
+    // saves the bank's files (both destinations) at that moment.
+    if (armed) {
+      armed = false;
+      saving = w.exporter.saved('bundled:example.example-bank', w.exporter.state().started_at);
+    }
+    await slow();
+    // A copy, as the browser's storage gives.
+    const got = structuredClone(await get(key));
+    await slow();
+    return got;
+  };
+  w.env.local.set = async (values) => {
+    for (let i = 0; i < 4; i += 1) await slow();
+    await set(values);
+  };
+  await withSources(w, ['example.example-bank', 'example.example-store']);
+  await w.exporter.start({ keys: ['bundled:example.example-bank'], ilconto: true, files: true });
+  await w.exporter.settled();
+  await saving;
+  // Then, at once: a source removed and another added, as two pages might.
+  await Promise.all([w.exporter.remove('bundled:example.example-store'), w.exporter.add({ kind: 'bundled', id: 'example.example-broker' }, 'https://broker.example/')]);
+  const [bank, ...others] = (await w.exporter.sources());
+  assert.deepEqual([bank.last.ilconto, bank.last.files, bank.row.last_run.outcome], ['2026-11-24T10:00:00.000Z', '2026-11-24T10:00:00.000Z', 'complete']);
+  assert.deepEqual(others.map((s) => s.key), ['bundled:example.example-broker']);
+  // A change that fails keeps nothing, and the next one still goes.
+  await assert.rejects(w.exporter.again('bundled:nope'), (e) => e.code === 'no_source');
+  await w.exporter.again('bundled:example.example-bank');
+  assert.deepEqual((await w.exporter.sources())[0].last, { ilconto: null, files: null });
 });

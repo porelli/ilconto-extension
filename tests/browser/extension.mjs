@@ -5,9 +5,9 @@
 // the synthetic *.example sites (never to *.test, the hosts the extension
 // may not reach) and to the export tests' Il Conto on 127.0.0.1 (unless
 // `loopback` is false: then the export page asks the browser for it, as for
-// a person's instance, ADR-1005), a content
-// script of its own on the examples' sites (which marks the pages it went
-// into, as the existing content scripts would go in), a fixed Firefox
+// a person's instance, ADR-1005), a mark the watcher leaves in the pages
+// it went into (runner/watch.js, ADR-1021: what the extension puts in a
+// supported site's page, which a paused site gets none of), a fixed Firefox
 // add-on id, and the faults a test asks for in the background's reads of
 // the extension's own files (tests/browser/driver/faults.js).
 
@@ -24,9 +24,10 @@ export const TEST_ADAPTERS = path.join(ROOT, 'tests', 'browser', 'adapters');
 export const FIREFOX_ID = 'ilconto-extension-tests@ilconto.test';
 
 const DRIVER = { matches: ['https://driver.example/*'], js: ['tests-driver/content.js'], run_at: 'document_idle' };
-/** The test's content script, one per example site, as content/scripts.json lists the existing ones. */
+/** The examples' sites, which the watcher goes into (their adapters are bundled in the test build). */
 export const MARKED = ['bank.example', 'broker.example', 'www.store.example'];
-const MARKERS = MARKED.map((h) => ({ site: `${h} (tests)`, matches: [`https://${h}/*`], js: ['tests-driver/marker.js'], run_at: 'document_idle' }));
+/** What the test build's watcher leaves in a page it went into: a mark a test reads from the page. */
+const MARK = "\n// Tests only: the page's mark that the watcher went in.\nif (typeof document !== 'undefined') document.documentElement.dataset.ilcontoInjected = '1';\n";
 
 /** Where the test build reads IANA's RDAP bootstrap: the synthetic one the sites serve (tests/browser/network.e2e.mjs). */
 export const TEST_BOOTSTRAP = 'https://rdap-bootstrap.example/rdap/dns.json';
@@ -49,10 +50,7 @@ export function buildTestExtension({ loopback = true } = {}) {
     const file = path.join(dir, 'manifest.json');
     const m = JSON.parse(fs.readFileSync(file, 'utf8'));
     m.content_scripts = [...(m.content_scripts || []), DRIVER];
-    const scripts = path.join(dir, 'content', 'scripts.json');
-    const listed = JSON.parse(fs.readFileSync(scripts, 'utf8'));
-    listed.scripts.push(...MARKERS);
-    fs.writeFileSync(scripts, JSON.stringify(listed, null, 2));
+    fs.appendFileSync(path.join(dir, 'runner', 'watch.js'), MARK);
     if (target === 'chrome') {
       // And the export tests' Il Conto, on this computer.
       m.host_permissions.push('https://*.example/*', ...(loopback ? ['http://127.0.0.1/*'] : []));

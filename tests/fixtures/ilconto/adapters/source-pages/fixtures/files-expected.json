@@ -1,0 +1,37 @@
+[
+  {
+    "name": "example-example-store-2026-11-27-transactions.csv",
+    "type": "text/csv",
+    "text": "canonical_id,date,account_id,activity_type,sub_type,amount,currency,status,description,e_transfer_name,institution_name,source,registered_type\nt1,2026-10-02,chq-1001,debit,,-12.50,CAD,posted,\"COFFEE, \"\"BEANS\"\"\",,Example Bank,plugin_example_example-store,\nt2,2026-10-03,chq-1001,,,100.00,CAD,,\"PAY\nROLL\",,Example Bank,plugin_example_example-store,"
+  },
+  {
+    "name": "example-example-store-2026-11-27-investments.csv",
+    "type": "text/csv",
+    "text": "canonical_id,date,account_id,institution_name,registered_type,activity_type,security_name,symbol,isin,quantity,price,amount,fee,withholding,balance,currency,memo,tranche_id\ni1,2026-10-05,tfsa-1,Example Broker,,buy,Example Fund,EXF,CA0000000001,10,50.00,-500.00,0,,,CAD,Buy,\ni2,2026-10-06,tfsa-1,,,dividend,,,,,,1.00,,,,CAD,,"
+  },
+  {
+    "name": "example-example-store-2026-11-27-grants.csv",
+    "type": "text/csv",
+    "text": "grant_id,tranche_id,account_id,institution_name,plan_type,grant_date,security_name,symbol,isin,vest_date,units,status,vested_units,strike,currency,grant_fmv,memo\ng1,g1-1,eq-1,Example Broker,rsu,2026-01-15,Example Corp,EXC,,2027-01-15,25,unvested,,,USD,,"
+  },
+  {
+    "name": "example-example-store-2026-11-27-receipts.json",
+    "type": "application/json",
+    "text": "{\n \"format\": \"ilconto.receipts\",\n \"version\": 1,\n \"source\": \"store.example\",\n \"exported_at\": \"2026-11-27T10:00:00.000Z\",\n \"receipts\": [\n  {\n   \"id\": \"r0\",\n   \"date\": \"2026-10-11\",\n   \"time\": \"09:00\",\n   \"merchant\": \"Example Store\",\n   \"currency\": \"CAD\",\n   \"lines\": [],\n   \"total\": \"3.00\"\n  },\n  {\n   \"id\": \"r1\",\n   \"date\": \"2026-10-12\",\n   \"merchant\": \"Example Store\",\n   \"currency\": \"CAD\",\n   \"lines\": [],\n   \"total\": \"2.00\"\n  },\n  {\n   \"id\": \"r2\",\n   \"date\": \"2026-10-12\",\n   \"time\": \"14:32\",\n   \"merchant\": \"Example Store\",\n   \"currency\": \"CAD\",\n   \"lines\": [],\n   \"total\": \"1.00\"\n  }\n ]\n}"
+  },
+  {
+    "name": "example-example-store-2026-11-27-Statement_Oct_2026.pdf",
+    "type": "application/pdf",
+    "base64": "JVBERi0xLjQK"
+  },
+  {
+    "name": "example-example-store-2026-11-27-_hidden",
+    "type": "text/csv",
+    "base64": "YSxi"
+  },
+  {
+    "name": "example-example-store-2026-11-27-_",
+    "type": "application/octet-stream",
+    "base64": "AA=="
+  }
+]

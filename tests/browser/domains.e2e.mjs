@@ -37,7 +37,7 @@ for (const name of BROWSERS) {
       return answer.value;
     };
     const text = (page, id) => world.browser.evaluate(page, `(document.getElementById(${JSON.stringify(id)}) || { textContent: null }).textContent`);
-    /** The rows of one group: each row's host, what it is, its counts and its badges (ADR-1037's card). */
+    /** The rows of one group: each row's host, its counts, what it is and its badges (ADR-1037's card, its lines the shared pages', ADR-1041). */
     const rows = (page, id) => world.browser.evaluate(page, `[...(document.getElementById(${JSON.stringify(id)}) || { children: [] }).children].map((li) => {
       const one = (c) => (li.querySelector(':scope > .' + c) || { textContent: null }).textContent;
       return [one('be-activity-host'), one('be-activity-count'), one('be-activity-what'), [...li.querySelectorAll(':scope > .be-badge')].map((b) => b.textContent)];
@@ -111,34 +111,35 @@ for (const name of BROWSERS) {
         assert.equal(await text(popup, 'be-activity-not-contacted-title'), 'Not contacted (2)');
         assert.equal(await text(popup, 'be-activity-requests-title'), "The adapter's own requests (1)");
         assert.deepEqual(await plainRows(popup, 'be-activity-requests'), [['GET bank.example/accounts', (await plainRows(popup, 'be-activity-requests'))[0][1]]]);
-        assert.match((await plainRows(popup, 'be-activity-requests'))[0][1], /^200 · \d+(\.\d)? (B|kB)$/);
+        assert.match((await plainRows(popup, 'be-activity-requests'))[0][1], /^200, \d+(\.\d)? (B|kB)$/);
         const [bankRow] = await rows(popup, 'be-activity-contacted');
         assert.equal(bankRow[0], 'bank.example');
-        assert.match(bankRow[1], /^\d+ requests, \d\d:\d\d:\d\d to \d\d:\d\d:\d\d$/);
-        assert.equal(bankRow[2], "Example Bank's own site");
+        assert.match(bankRow[1], /^\d+ reads$/);
+        assert.equal(bankRow[2], 'Example Bank');
+        assert.match(await world.browser.evaluate(popup, "document.querySelector('#be-activity-contacted .be-activity-when').textContent"), /^\d\d:\d\d:\d\d to \d\d:\d\d:\d\d$/);
         // Each group its colour and icon: the boxes' tones.
         assert.deepEqual(await world.browser.evaluate(popup, "[...document.querySelectorAll('#be-activity .be-group')].map((g) => [g.className, getComputedStyle(g.querySelector('h4'), '::before').content !== 'none'])"),
-          [['be-group be-tone-ok', true], ['be-group be-tone-idle', true], ['be-group be-tone-bad', true]]);
+          [['be-group be-tone-own be-requests', false], ['be-group be-tone-ok', true], ['be-group be-tone-idle', true], ['be-group be-tone-bad', true]]);
         // No explanation unless asked.
         assert.equal(await world.browser.evaluate(popup, "document.getElementById('be-activity-explain').open"), false);
         assert.deepEqual(await unused(popup, 'be-activity-not-contacted'), [
-          ['api.bank.example', "Example Bank's own site"],
-          ['auth.idp.example', "Signs you in to Example Bank (from Test Domains's list of domains)"],
+          ['api.bank.example', 'Example Bank'],
+          ['auth.idp.example', 'Signs you in to Example Bank'],
         ]);
         const shown = Object.fromEntries((await rows(popup, 'be-activity-blocked')).map((r) => [r[0], r]));
-        assert.match(shown['tracker.example'][1], /^2 requests, /);
+        assert.equal(shown['tracker.example'][1], '2 reads');
         assert.equal(shown['tracker.example'][2], NOTE, 'a known blocked host says its note instead of the fallback');
         assert.deepEqual(shown['tracker.example'][3], ['blocked, as expected']);
-        assert.match(shown['unlisted.test'][1], /^\d+ requests? \(method not seen\)/);
+        assert.match(shown['unlisted.test'][1], /^\d+ unseen$/);
         assert.equal(shown['unlisted.test'][2], UNLISTED, 'one the manifest names nothing of, the fallback');
         // The run's notice, in the popup: the known host with its note.
         await world.browser.evaluate(popup, `IlContoPopup.show({ id: ${found}, windowId: 0 }).then(() => true)`);
         assert.match(await text(popup, 'be-notice-hosts'), new RegExp(`tracker\\.example \\(${NOTE}\\): GET at \\d\\d:\\d\\d:\\d\\d`));
         assert.match(await text(popup, 'be-notice-hosts'), /unlisted\.test: a request at /);
-        assert.match(shown['bank.example'][1], /^1 request, at /);
+        assert.equal(shown['bank.example'][1], '1 write');
         assert.deepEqual(shown['bank.example'][3], ['1 write blocked'], 'a write is a badge of its own');
-        assert.equal(shown['bank.example'][2], "Example Bank's own site");
-        assert.equal(shown['cdn.bank.example'][2], "Example Bank's own site", "the page's own CDN, not declared, is the bank's");
+        assert.equal(shown['bank.example'][2], 'Example Bank');
+        assert.equal(shown['cdn.bank.example'][2], 'Example Bank', "the page's own CDN, not declared, is the bank's");
         // Nothing links out: the adapter's name links to its Details page, the extension's own.
         assert.deepEqual(await world.browser.evaluate(popup, "[...document.querySelectorAll('#be-activity a')].map((a) => [a.textContent, a.protocol.startsWith('http'), new URL(a.href).pathname + new URL(a.href).search])"),
           [['Test Domains', false, '/runner/adapter-details.html?id=test.domains']]);

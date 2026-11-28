@@ -14,7 +14,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-SRC=(background content icons lib runner sidepanel vendor LICENSE)
+SRC=(background icons lib runner sidepanel vendor LICENSE)
 OUT=${OUT:-dist}
 
 build() {

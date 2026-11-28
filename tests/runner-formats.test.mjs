@@ -1,5 +1,9 @@
-// What a run gives, as files and as Il Conto's import API takes it
-// (runner/formats.js), on Il Conto's example adapters' expected outputs.
+// What a run gives, as files and as Il Conto's import API takes it: the
+// shared source pages' formats (Il Conto's adapters/source-pages, pinned as
+// vendor/ilconto/source-pages.js, ADR-1041; the extension's own
+// runner/formats.js moved there, Il Conto's ADR-1038), as the background
+// loads them, on Il Conto's example adapters' expected outputs and the
+// shared pages' synthetic run.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,9 +11,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { load, ROOT } from './helpers/runner.mjs';
-
-const formats = load('runner/formats.js');
+import { ROOT } from './helpers/runner.mjs';
+import { fixture, pages as formats } from './helpers/source-pages.mjs';
 
 const EXAMPLES = path.join(ROOT, 'tests', 'fixtures', 'ilconto', 'adapters', 'examples');
 const example = (name) => ({
@@ -41,6 +44,14 @@ function rows(text) {
   const [head, ...body] = text.split('\n').map(parse);
   return body.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i]])));
 }
+
+test("Save files writes what the extension wrote for the same run, byte for byte (the shared pages' fixture)", () => {
+  const manifest = { id: 'example.example-store', institutions: [{ name: 'Example Store', domain: 'Store.Example' }] };
+  const source = formats.runSource(manifest.id, 'ab'.repeat(32));
+  const files = formats.files(fixture('files-report.json'), manifest, '2026-11-27T10:00:00.000Z', source);
+  assert.deepEqual(JSON.parse(JSON.stringify(files)), fixture('files-expected.json'));
+  assert.deepEqual([...formats.bytesOf({ name: 'a', type: 'text/csv', text: 'é' })], [0xc3, 0xa9]);
+});
 
 test('a CSV field is quoted only when it must be', () => {
   assert.equal(formats.field(null), '');
