@@ -81,51 +81,6 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "lib/pdf.worker.min.js",
-        "content/ws-page-auth.js",
-        "content/ing-page.js",
-        "content/canadalife-page.js",
-        "content/vanguard-page.js",
-        "content/page-fetch-bridge.js"
-      ],
-      "matches": [
-        "https://my.wealthsimple.com/*",
-        "https://easyweb.td.com/*",
-        "https://webbroker.td.com/*",
-        "https://www1.bmo.com/*",
-        "https://secure.tangerine.ca/*",
-        "https://www.tangerine.ca/*",
-        "https://www.ctfs.com/*",
-        "https://www.ubank.com.au/*",
-        "https://netbank.web.commbank.com.au/*",
-        "https://www.ing.com.au/*",
-        "https://my.canadalife.com/*",
-        "https://bilnet.lu.bil.com/*",
-        "https://api.bilnet.lu.bil.com/*",
-        "https://external-sso-prd.bil.com/*",
-        "https://funds.previnet.it/*",
-        "https://secure.selfwealth.com.au/*",
-        "https://www.bitstamp.net/*",
-        "https://www.vanguard.com.au/*",
-        "https://portal.australiansuper.com/*",
-        "https://www.costco.ca/*",
-        "https://www.loblaws.ca/*",
-        "https://www.nofrills.ca/*",
-        "https://www.yourindependentgrocer.ca/*",
-        "https://www.provigo.ca/*",
-        "https://www.realcanadiansuperstore.ca/*",
-        "https://www.zehrs.ca/*",
-        "https://www.valumart.ca/*",
-        "https://www.fortinos.ca/*",
-        "https://www.maxi.ca/*",
-        "https://www.wholesaleclub.ca/*",
-        "https://www.independentcitymarket.ca/*",
-        "https://www.atlanticsuperstore.ca/*",
-        "https://www.dominionstores.ca/*"
-      ]
-    },
-    {
-      "resources": [
         "runner/page-world.js",
         "runner/adapters/*.page.js"
       ],

@@ -73,7 +73,6 @@
       "runner/activity.js",
       "runner/privacy.js",
       "runner/pause.js",
-      "runner/injection.js",
       "runner/capture.js",
       "runner/community.js",
       "runner/minisign.js",
@@ -101,12 +100,6 @@
     "default_popup": "runner/popup.html"
   },
   "web_accessible_resources": [
-    "lib/pdf.worker.min.js",
-    "content/ws-page-auth.js",
-    "content/ing-page.js",
-    "content/canadalife-page.js",
-    "content/vanguard-page.js",
-    "content/page-fetch-bridge.js",
     "runner/page-world.js",
     "runner/adapters/*.page.js"
   ],

@@ -169,11 +169,11 @@ for (const name of BROWSERS) {
       }
     });
 
-    test("the background's start failed, its read of the content scripts' list aborted: the pause still shows with Resume, nothing raw is said, and Resume works", async () => {
+    test("the background's start failed, its read of the adapters' list aborted: the pause still shows with Resume, nothing raw is said, and Resume works", async () => {
       const page = await bankPage();
       try {
         await act({ action: 'pause', scope: 'site', tabId: page.id, until: 'resume' });
-        await send({ ilcontoTest: 'faults', faults: { 'content/scripts.json': 3 } });
+        await send({ ilcontoTest: 'faults', faults: { 'runner/adapters/bundled.json': 3 } });
         await world.browser.restartBackground();
         const { popup, panel, close } = await both(page.id);
         try {

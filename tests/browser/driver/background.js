@@ -65,8 +65,6 @@
           return (api.action || api.browserAction).getBadgeText({ tabId: message.tabId });
         case 'action':
           return action(message.message);
-        case 'registered':
-          return api.scripting ? (await api.scripting.getRegisteredContentScripts()).map((s) => ({ id: s.id, excludeMatches: s.excludeMatches || [] })) : null;
         case 'rules':
           return api.declarativeNetRequest.getSessionRules();
         case 'open-page':
