@@ -1,0 +1,40 @@
+{
+  "not_found": "not-found.html",
+  "routes": [
+    {
+      "method": "GET",
+      "url": "https://www.bitstamp.net/dashboard/",
+      "file": "dashboard.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.bitstamp.net/api-internal/users/me/balances/?counter=EUR",
+      "file": "balances.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.bitstamp.net/account/transactions/csv/export/?fromDate=2026-01-01&toDate=2026-11-20&useRfc4180=true&buy=true&sell=true&convert=true&deposit=true&crypto_deposit_revert=true&withdrawal=true&ach_deposit=true&earn=true&rewards=true&subaccount_transfer=true&inter_account_transfer=true&transfer=true&rdeposit=true&rpayment=true&xrpsale=true&intercash=true&gold_withdrawal=true&rfq=true&conversion=true&offexchange_custody=true&onexchange_credit=true&otc=true&settlement=true&perp_position_settlement=true&collateral_liquidation=true&insurance_fund_claim=true",
+      "file": "export.csv"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.bitstamp.net/api-internal/users/me/history-transactions/?limit=1000&type=all&from_date=2026-08-23&to_date=2026-11-20&currency=all&tradeAccount=all&sort_by=datetime&sort=desc",
+      "file": "history-empty.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.bitstamp.net/api-internal/users/me/history-transactions/?limit=1000&type=all&from_date=2026-05-25&to_date=2026-08-22&currency=all&tradeAccount=all&sort_by=datetime&sort=desc",
+      "file": "history-empty.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.bitstamp.net/api-internal/users/me/history-transactions/?limit=1000&type=all&from_date=2026-02-24&to_date=2026-05-24&currency=all&tradeAccount=all&sort_by=datetime&sort=desc",
+      "file": "history-empty.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.bitstamp.net/api-internal/users/me/history-transactions/?limit=1000&type=all&from_date=2026-01-01&to_date=2026-02-23&currency=all&tradeAccount=all&sort_by=datetime&sort=desc",
+      "file": "history-4.json"
+    }
+  ]
+}

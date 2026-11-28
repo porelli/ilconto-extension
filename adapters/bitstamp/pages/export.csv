@@ -1,0 +1,11 @@
+ID,Account,Type,Subtype,Datetime,Amount,Amount currency,Value,Value currency,Rate,Rate currency,Fee,Fee currency,Order ID
+1001,Main Account,Deposit,,2026-01-05T08:00:00Z,930.00,EUR,,,,,,,
+1002,Main Account,Market,Buy,2026-04-02T09:00:00Z,0.02000000,BTC,1000.00,EUR,50000.00,EUR,5.00000,EUR,9001
+1003,Main Account,Market,Buy,2026-04-03T09:00:00Z,100.00000000,XRP,0.01000000,BTC,0.00010000,BTC,0.00002000,BTC,9002
+1004,Main Account,Deposit,,2026-04-01T08:00:00Z,150.00000000,FLR,,,,,,,
+1005,Main Account,Inter Account Transfer,,2026-03-20T08:00:00Z,-12.50000000,SGB,,,,,,,
+1006,Savings,Sub Account Transfer,,2026-09-01T10:00:00Z,0.00100000,BTC,,,,,,,
+1007,Main Account,Market,Sell,2026-10-01T10:00:00Z,0.00500000,BTC,300.00,EUR,60000.00,EUR,1.50000,EUR,9003
+1008,Main Account,Market,Buy,2026-10-02T10:00:00Z,0.00100000,BTC,60.00,EUR,60000.00,EUR,0.00001000,BTC,9004
+1009,Main Account,Withdrawal,,2026-10-05T10:00:00Z,50.00,EUR,,,,,1.00,EUR,
+1010,Main Account,Rewards,,2026-10-10T10:00:00Z,0.50000000,FLR,,,,,,,

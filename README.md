@@ -13,7 +13,7 @@ form on a site for you.
 Supported today: Wealthsimple, TD EasyWeb, TD WebBroker, BMO, Tangerine, Canadian Tire Bank,
 Canada Life (Canada); ubank, CommBank, ING, Vanguard, AustralianSuper (Australia); Morgan
 Stanley at Work, Fidelity NetBenefits (United States); BIL (Luxembourg); Eurorisparmio, a
-pension fund on Previnet's portal (Italy); Selfwealth (Australia); Costco and the Loblaw (PC Express) banners
+pension fund on Previnet's portal (Italy); Selfwealth (Australia); Bitstamp (crypto); Costco and the Loblaw (PC Express) banners
 (receipts).
 
 ## Build and load
@@ -70,7 +70,7 @@ Il Conto's adapters run in the extension under the guard its design asks for
 ([docs/adr/1002-the-runner-in-the-extension.md](docs/adr/1002-the-runner-in-the-extension.md)):
 bundled ones from `adapters/` (ported from the clients above so far: Tangerine, TD EasyWeb,
 TD WebBroker and BMO; ubank, ING, CommBank, Vanguard, AustralianSuper and Canada Life;
-Wealthsimple, [ADR-1003](docs/adr/1003-the-adapters-ported.md); BIL, Eurorisparmio and Selfwealth,
+Wealthsimple, [ADR-1003](docs/adr/1003-the-adapters-ported.md); BIL, Eurorisparmio, Selfwealth and Bitstamp,
 written for the runner from the start; Costco's and the Loblaw
 banners' receipts, [ADR-1004](docs/adr/1004-costco-and-loblaw-receipts.md); each with its
 synthetic pages and the run they give, `ILCONTO_BLESS=1 node --test tests/adapters-*.test.mjs

@@ -1,0 +1,11 @@
+{ "data": {
+  "total": [
+    { "code": "BTC", "balance": "0.00597000", "counter": { "code": "EUR", "balance": "358.20" }, "isCrypto": true, "value": "358.20", "migrationStatus": null },
+    { "code": "XRP", "balance": "100.00000000", "counter": { "code": "EUR", "balance": "50.00" }, "isCrypto": true, "value": "50.00", "migrationStatus": null },
+    { "code": "FLR", "balance": "150.50000000", "counter": { "code": "EUR", "balance": "3.01" }, "isCrypto": true, "value": "3.01", "migrationStatus": null },
+    { "code": "ETH", "balance": "0.00000000", "counter": { "code": "EUR", "balance": "0.00" }, "isCrypto": true, "value": "0.00", "migrationStatus": null },
+    { "code": "EUR", "balance": "308.50", "counter": { "code": "EUR", "balance": "308.50" }, "isCrypto": false, "value": "308.50", "migrationStatus": null },
+    { "code": "USD", "balance": "10.00", "counter": { "code": "EUR", "balance": "9.20" }, "isCrypto": false, "value": "9.20", "migrationStatus": null }
+  ],
+  "accounts": [{ "account": "main", "balances": [] }]
+} }

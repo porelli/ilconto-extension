@@ -159,7 +159,8 @@ export async function runAdapter(dir, options = {}) {
     }
     const answer = (options.answer && options.answer(method, url, body, headers)) || a.site.respond(method, url, body, headers.authorization);
     log(answer.status);
-    return { status: answer.status, url: url.href, headers: { 'content-type': answer.type }, body: new Uint8Array(answer.body) };
+    // An answer may say where a redirect ended (`url`), as a browser's fetch does.
+    return { status: answer.status, url: answer.url ?? url.href, headers: { 'content-type': answer.type }, body: new Uint8Array(answer.body) };
   };
 
   const stored = (area, key) => {

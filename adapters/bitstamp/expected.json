@@ -1,0 +1,274 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "accounts": 1,
+      "investments": 7,
+      "transactions": 3,
+      "balances": 1
+    }
+  },
+  "outputs": {
+    "accounts": [
+      {
+        "account_id": "bitstamp",
+        "institution_name": "Bitstamp",
+        "source": "bitstamp",
+        "name": "Bitstamp",
+        "currency": "EUR",
+        "kind": "investment"
+      }
+    ],
+    "investments": [
+      {
+        "canonical_id": "bitstamp_1002",
+        "date": "2026-04-02",
+        "account_id": "bitstamp",
+        "status": "posted",
+        "institution_name": "Bitstamp",
+        "source": "bitstamp",
+        "activity_type": "buy",
+        "amount": "-1005.00",
+        "currency": "EUR",
+        "description": "Buy 0.02000000 BTC",
+        "investment": {
+          "kind": "buy",
+          "security": {
+            "symbol": "BTC",
+            "name": "BTC",
+            "asset_kind": "crypto"
+          },
+          "quantity": "0.02",
+          "price": "50000.00",
+          "fee": "5.00"
+        }
+      },
+      {
+        "canonical_id": "bitstamp_1003",
+        "date": "2026-04-03",
+        "account_id": "bitstamp",
+        "status": "posted",
+        "institution_name": "Bitstamp",
+        "source": "bitstamp",
+        "activity_type": "conversion",
+        "amount": "0.00",
+        "currency": "EUR",
+        "description": "Buy 100.00000000 XRP for 0.01000000 BTC (fee 0.00002000 BTC)",
+        "investment": {
+          "kind": "conversion",
+          "security": {
+            "symbol": "BTC",
+            "name": "BTC",
+            "asset_kind": "crypto"
+          },
+          "quantity": "0.01002",
+          "target": {
+            "symbol": "XRP",
+            "name": "XRP",
+            "asset_kind": "crypto"
+          },
+          "target_quantity": "100",
+          "price": null
+        }
+      },
+      {
+        "canonical_id": "bitstamp_1004",
+        "date": "2026-04-01",
+        "account_id": "bitstamp",
+        "status": "posted",
+        "institution_name": "Bitstamp",
+        "source": "bitstamp",
+        "activity_type": "transfer_in",
+        "amount": "0.00",
+        "currency": "EUR",
+        "description": "Deposit: 150 FLR",
+        "investment": {
+          "kind": "transfer_in",
+          "security": {
+            "symbol": "FLR",
+            "name": "FLR",
+            "asset_kind": "crypto"
+          },
+          "quantity": "150",
+          "price": null
+        }
+      },
+      {
+        "canonical_id": "bitstamp_1005",
+        "date": "2026-03-20",
+        "account_id": "bitstamp",
+        "status": "posted",
+        "institution_name": "Bitstamp",
+        "source": "bitstamp",
+        "activity_type": "transfer_out",
+        "amount": "0.00",
+        "currency": "EUR",
+        "description": "Inter Account Transfer: 12.5 SGB",
+        "investment": {
+          "kind": "transfer_out",
+          "security": {
+            "symbol": "SGB",
+            "name": "SGB",
+            "asset_kind": "crypto"
+          },
+          "quantity": "12.5",
+          "price": null
+        }
+      },
+      {
+        "canonical_id": "bitstamp_1007",
+        "date": "2026-10-01",
+        "account_id": "bitstamp",
+        "status": "posted",
+        "institution_name": "Bitstamp",
+        "source": "bitstamp",
+        "activity_type": "sell",
+        "amount": "298.50",
+        "currency": "EUR",
+        "description": "Sell 0.00500000 BTC",
+        "investment": {
+          "kind": "sell",
+          "security": {
+            "symbol": "BTC",
+            "name": "BTC",
+            "asset_kind": "crypto"
+          },
+          "quantity": "0.005",
+          "price": "60000.00",
+          "fee": "1.50"
+        }
+      },
+      {
+        "canonical_id": "bitstamp_1008",
+        "date": "2026-10-02",
+        "account_id": "bitstamp",
+        "status": "posted",
+        "institution_name": "Bitstamp",
+        "source": "bitstamp",
+        "activity_type": "buy",
+        "amount": "-60.00",
+        "currency": "EUR",
+        "description": "Buy 0.00100000 BTC (fee 0.00001000 BTC)",
+        "investment": {
+          "kind": "buy",
+          "security": {
+            "symbol": "BTC",
+            "name": "BTC",
+            "asset_kind": "crypto"
+          },
+          "quantity": "0.00099",
+          "price": "60000.00",
+          "fee": "0.00"
+        }
+      },
+      {
+        "canonical_id": "bitstamp_1010",
+        "date": "2026-10-10",
+        "account_id": "bitstamp",
+        "status": "posted",
+        "institution_name": "Bitstamp",
+        "source": "bitstamp",
+        "activity_type": "transfer_in",
+        "amount": "0.00",
+        "currency": "EUR",
+        "description": "Rewards: 0.5 FLR",
+        "investment": {
+          "kind": "transfer_in",
+          "security": {
+            "symbol": "FLR",
+            "name": "FLR",
+            "asset_kind": "crypto"
+          },
+          "quantity": "0.5",
+          "price": null
+        }
+      }
+    ],
+    "transactions": [
+      {
+        "canonical_id": "bitstamp_1001",
+        "date": "2026-01-05",
+        "account_id": "bitstamp",
+        "status": "posted",
+        "institution_name": "Bitstamp",
+        "source": "bitstamp",
+        "activity_type": "cash_deposit",
+        "sub_type": null,
+        "amount": "930.00",
+        "currency": "EUR",
+        "description": "Deposit"
+      },
+      {
+        "canonical_id": "bitstamp_1009",
+        "date": "2026-10-05",
+        "account_id": "bitstamp",
+        "status": "posted",
+        "institution_name": "Bitstamp",
+        "source": "bitstamp",
+        "activity_type": "cash_withdrawal",
+        "sub_type": null,
+        "amount": "-51.00",
+        "currency": "EUR",
+        "description": "Withdrawal"
+      },
+      {
+        "canonical_id": "bitstamp_card_1769932800_200.00EUR",
+        "date": "2026-02-01",
+        "account_id": "bitstamp",
+        "status": "posted",
+        "institution_name": "Bitstamp",
+        "source": "bitstamp",
+        "activity_type": "cash_deposit",
+        "sub_type": "card",
+        "amount": "196.00",
+        "currency": "EUR",
+        "description": "Card purchase (net of its 4.00 EUR fee)"
+      }
+    ],
+    "balances": [
+      {
+        "institution_name": "Bitstamp",
+        "account_id": "bitstamp",
+        "source": "bitstamp",
+        "date": "2026-11-20",
+        "amount": "308.50",
+        "currency": "EUR",
+        "positions": [
+          {
+            "security": {
+              "symbol": "BTC",
+              "name": "BTC",
+              "asset_kind": "crypto"
+            },
+            "quantity": "0.00597000",
+            "price": "60000",
+            "value": "358.20"
+          },
+          {
+            "security": {
+              "symbol": "XRP",
+              "name": "XRP",
+              "asset_kind": "crypto"
+            },
+            "quantity": "100.00000000",
+            "price": "0.5",
+            "value": "50.00"
+          },
+          {
+            "security": {
+              "symbol": "FLR",
+              "name": "FLR",
+              "asset_kind": "crypto"
+            },
+            "quantity": "150.50000000",
+            "price": "0.019999999999999997",
+            "value": "3.01"
+          }
+        ]
+      }
+    ]
+  },
+  "files": []
+}
