@@ -7,7 +7,7 @@
 const QUERY = `query Receipts($from: Date!) {
   receipts(from: $from) {
     items { barcode channel date time warehouse { number name }
-      items { itemNumber description quantity unitPrice amount }
+      items { itemNumber upc description quantity unitPrice amount }
       subtotal taxes { code amount } total tenders { type last4 amount } }
   }
 }`;
@@ -26,6 +26,7 @@ function receipt(item) {
     lines: item.items.map((line, i) => ({
       line_no: i + 1,
       item_code: line.itemNumber,
+      ...(line.upc ? { gtin: line.upc } : {}),
       description: line.description,
       quantity: line.quantity,
       unit_price: line.unitPrice,

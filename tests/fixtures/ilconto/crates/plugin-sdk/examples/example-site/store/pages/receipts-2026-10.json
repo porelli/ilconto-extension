@@ -11,6 +11,7 @@
           "items": [
             {
               "itemNumber": "1160552",
+              "upc": "400000002019",
               "description": "OAT MILK 6PK",
               "quantity": "1",
               "unitPrice": "11.49",
@@ -45,6 +46,7 @@
           "items": [
             {
               "itemNumber": "1473301",
+              "upc": "400000002026",
               "description": "Cedar Planter Box, 2-pack",
               "quantity": "1",
               "unitPrice": "64.99",
