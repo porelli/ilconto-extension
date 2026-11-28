@@ -1,0 +1,152 @@
+{
+  "//": "SPDX-License-Identifier: AGPL-3.0-or-later. What the catalogue says of each bundled adapter (scripts/build-catalogue.mjs, ADR-1016): its description and each version's change, newest first, in English and French. A new version of an adapter adds its change here, or the catalogue isn't built.",
+  "adapters": {
+    "ilconto.australiansuper": {
+      "description": {
+        "en": "Your AustralianSuper account: its balance and its transactions.",
+        "fr": "Votre compte AustralianSuper : son solde et ses opérations."
+      },
+      "changes": [
+        { "version": "1.0.0", "summary": { "en": "First version in Il Conto's adapter format.", "fr": "Première version au format d'adaptateur d'Il Conto." } }
+      ]
+    },
+    "ilconto.bmo": {
+      "description": {
+        "en": "BMO bank accounts and cards: their transactions and eStatements.",
+        "fr": "Comptes et cartes BMO : leurs opérations et leurs relevés électroniques."
+      },
+      "changes": [
+        { "version": "1.0.0", "summary": { "en": "First version in Il Conto's adapter format.", "fr": "Première version au format d'adaptateur d'Il Conto." } }
+      ]
+    },
+    "ilconto.canada-life": {
+      "description": {
+        "en": "Canada Life group plans: their holdings, activity and balances.",
+        "fr": "Régimes collectifs Canada Vie : leurs placements, leurs opérations et leurs soldes."
+      },
+      "changes": [
+        { "version": "1.1.0", "summary": { "en": "Its one write names the three calls it makes and the site's route check; its host says what it is for.", "fr": "Sa seule écriture nomme les trois appels qu'il fait et la vérification de route du site ; son hôte dit à quoi il sert." } },
+        { "version": "1.0.0", "summary": { "en": "First version in Il Conto's adapter format.", "fr": "Première version au format d'adaptateur d'Il Conto." } }
+      ]
+    },
+    "ilconto.commbank": {
+      "description": {
+        "en": "CommBank accounts: their transactions and balances.",
+        "fr": "Comptes CommBank : leurs opérations et leurs soldes."
+      },
+      "changes": [
+        { "version": "1.1.0", "summary": { "en": "Its export's server action is named; a site release with another one ends the run as a changed site.", "fr": "L'action serveur de son export est nommée ; une version du site qui en a une autre termine l'exécution comme site modifié." } },
+        { "version": "1.0.0", "summary": { "en": "First version in Il Conto's adapter format.", "fr": "Première version au format d'adaptateur d'Il Conto." } }
+      ]
+    },
+    "ilconto.costco": {
+      "description": {
+        "en": "Costco warehouse receipts, line by line.",
+        "fr": "Reçus d'entrepôt Costco, ligne par ligne."
+      },
+      "changes": [
+        { "version": "1.0.0", "summary": { "en": "First version in Il Conto's adapter format.", "fr": "Première version au format d'adaptateur d'Il Conto." } }
+      ]
+    },
+    "ilconto.ctfs": {
+      "description": {
+        "en": "CTFS cards: posted, pending and statemented transactions, and statements.",
+        "fr": "Cartes CTFS : opérations comptabilisées, en attente et relevées, et relevés."
+      },
+      "changes": [
+        { "version": "1.0.0", "summary": { "en": "First version in Il Conto's adapter format.", "fr": "Première version au format d'adaptateur d'Il Conto." } }
+      ]
+    },
+    "ilconto.fidelity": {
+      "description": {
+        "en": "Fidelity NetBenefits: plan holdings, activity, balances, and equity grants with their vests.",
+        "fr": "Fidelity NetBenefits : placements des régimes, opérations, soldes, et attributions d'actions avec leurs acquisitions."
+      },
+      "changes": [
+        { "version": "1.0.0", "summary": { "en": "First version in Il Conto's adapter format.", "fr": "Première version au format d'adaptateur d'Il Conto." } }
+      ]
+    },
+    "ilconto.ing-au": {
+      "description": {
+        "en": "ING Australia accounts: their transactions and balances.",
+        "fr": "Comptes ING Australie : leurs opérations et leurs soldes."
+      },
+      "changes": [
+        { "version": "1.0.0", "summary": { "en": "First version in Il Conto's adapter format.", "fr": "Première version au format d'adaptateur d'Il Conto." } }
+      ]
+    },
+    "ilconto.loblaw": {
+      "description": {
+        "en": "PC Express orders from Loblaw's stores, line by line, as receipts.",
+        "fr": "Commandes PC Express des magasins Loblaw, ligne par ligne, comme reçus."
+      },
+      "changes": [
+        { "version": "1.0.0", "summary": { "en": "First version in Il Conto's adapter format.", "fr": "Première version au format d'adaptateur d'Il Conto." } }
+      ]
+    },
+    "ilconto.morgan-stanley": {
+      "description": {
+        "en": "Morgan Stanley at Work: holdings, activity, balances, and equity grants with their releases.",
+        "fr": "Morgan Stanley at Work : placements, opérations, soldes, et attributions d'actions avec leurs libérations."
+      },
+      "changes": [
+        { "version": "1.0.0", "summary": { "en": "First version in Il Conto's adapter format.", "fr": "Première version au format d'adaptateur d'Il Conto." } }
+      ]
+    },
+    "ilconto.tangerine": {
+      "description": {
+        "en": "Tangerine accounts and their transactions.",
+        "fr": "Comptes Tangerine et leurs opérations."
+      },
+      "changes": [
+        { "version": "1.0.0", "summary": { "en": "First version in Il Conto's adapter format.", "fr": "Première version au format d'adaptateur d'Il Conto." } }
+      ]
+    },
+    "ilconto.td-easyweb": {
+      "description": {
+        "en": "TD EasyWeb bank accounts and cards: their transactions, balances and eStatements.",
+        "fr": "Comptes et cartes TD EasyWeb : leurs opérations, leurs soldes et leurs relevés électroniques."
+      },
+      "changes": [
+        { "version": "1.1.0", "summary": { "en": "Reads bank accounts' history in the site's 60-day windows, and saves their eStatements.", "fr": "Lit l'historique des comptes bancaires par fenêtres de 60 jours, comme le site, et enregistre leurs relevés électroniques." } },
+        { "version": "1.0.0", "summary": { "en": "First version in Il Conto's adapter format: accounts and cards.", "fr": "Première version au format d'adaptateur d'Il Conto : comptes et cartes." } }
+      ]
+    },
+    "ilconto.td-webbroker": {
+      "description": {
+        "en": "TD WebBroker accounts and their activity.",
+        "fr": "Comptes TD Courtage Web et leurs opérations."
+      },
+      "changes": [
+        { "version": "1.0.0", "summary": { "en": "First version in Il Conto's adapter format.", "fr": "Première version au format d'adaptateur d'Il Conto." } }
+      ]
+    },
+    "ilconto.ubank": {
+      "description": {
+        "en": "ubank accounts: their transactions and balances.",
+        "fr": "Comptes ubank : leurs opérations et leurs soldes."
+      },
+      "changes": [
+        { "version": "1.0.0", "summary": { "en": "First version in Il Conto's adapter format.", "fr": "Première version au format d'adaptateur d'Il Conto." } }
+      ]
+    },
+    "ilconto.vanguard-au": {
+      "description": {
+        "en": "Vanguard Australia: holdings, transactions and balances.",
+        "fr": "Vanguard Australie : placements, opérations et soldes."
+      },
+      "changes": [
+        { "version": "1.0.0", "summary": { "en": "First version in Il Conto's adapter format.", "fr": "Première version au format d'adaptateur d'Il Conto." } }
+      ]
+    },
+    "ilconto.wealthsimple": {
+      "description": {
+        "en": "Wealthsimple accounts: their transactions and balances.",
+        "fr": "Comptes Wealthsimple : leurs opérations et leurs soldes."
+      },
+      "changes": [
+        { "version": "1.0.0", "summary": { "en": "First version in Il Conto's adapter format.", "fr": "Première version au format d'adaptateur d'Il Conto." } }
+      ]
+    }
+  }
+}

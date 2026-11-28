@@ -166,12 +166,15 @@ test('the tree holds no private data: no capture folders, no statement or export
   // the icons, adapters' manifests, a bundled adapter's harness setup,
   // expectation and synthetic pages (each page one its site serves and
   // small, tests/adapters-*.test.mjs), the catalogue's empty synthetic index
-  // signed by Il Conto's minisign crate (its content checked below), and Il
+  // signed by Il Conto's minisign crate (its content checked below), the
+  // catalogue's descriptions and changes of the bundled adapters (words only,
+  // one entry per adapter: scripts/build-catalogue.mjs, ADR-1016), and Il
   // Conto's synthetic fixtures, pinned file by file to its commit
   // (vendor/ilconto/PIN.json, scripts/check-pin.mjs).
   const allowed = (f) => ['manifests/firefox.json', 'manifests/chrome.json', 'package.json', 'package-lock.json',
     'lib/LICENSE-pdf.js.txt', 'icons/icon16.png', 'icons/icon48.png', 'icons/icon128.png',
-    'vendor/ilconto/PIN.json', 'content/scripts.json', 'tests/fixtures/catalogue/rsign/index.json'].includes(f)
+    'vendor/ilconto/PIN.json', 'content/scripts.json', 'tests/fixtures/catalogue/rsign/index.json',
+    'catalogue/adapters.json'].includes(f)
     || /^(adapters|tests\/browser\/adapters)\/[^/]+\/adapter\.json$/.test(f)
     || /^adapters\/[^/]+\/(harness|expected)\.json$/.test(f) || /^adapters\/[^/]+\/pages\//.test(f)
     || f.startsWith('tests/fixtures/ilconto/');

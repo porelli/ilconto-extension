@@ -8,9 +8,14 @@
 // waits, the approved version still running, until the person approves it;
 // an index the repository's key didn't sign changes nothing; and "Copy as a
 // new adapter" adds a local, unreviewed copy and saves its files with the
-// package an admin uploads. Synthetic sites and packs only.
+// package an admin uploads; the release's catalogue, as
+// scripts/build-catalogue.mjs builds and signs it (ADR-1016), verifies in the
+// browser, its packs' adapter.js digests those the bundled adapters' Details
+// show. Synthetic sites and packs only.
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
@@ -19,8 +24,22 @@ import { parseTar } from 'nanotar';
 
 import { BROWSERS, CASES, example, expectedOf, readJson, rustRecords, runOn, Site, suite, FIXTURES } from './harness.mjs';
 import { adapterPack, minisignKeys, recipePack, repositoryFiles } from '../helpers/catalogue.mjs';
+import { build as buildCatalogue, readSecretKey } from '../../scripts/build-catalogue.mjs';
+import { ROOT } from '../helpers/runner.mjs';
 
 const BASE = 'https://catalogue.example/adapters/';
+/** Where the release's catalogue is served: built by scripts/build-catalogue.mjs with the rsign fixture key. */
+const RELEASE = 'https://catalogue.example/ilconto-extension/';
+const RSIGN = path.join(ROOT, 'tests/fixtures/catalogue/rsign-key');
+let release;
+after(() => release && fs.rmSync(path.dirname(release.out), { recursive: true, force: true }));
+function releaseCatalogue() {
+  if (release) return release;
+  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ilconto-release-catalogue-')), 'catalogue');
+  const key = readSecretKey(fs.readFileSync(path.join(RSIGN, 'test.key'), 'utf8'));
+  release = { out, ...buildCatalogue({ out, key, maintainers: ['a-maintainer'], reviewers: ['a-reviewer'] }) };
+  return release;
+}
 /** Il Conto's Example Bank, as the catalogue offers it (an id of its own: the test build bundles the example). */
 const ID = 'catalogue.example-bank';
 const bankPack = (manifest = {}) => adapterPack('example-bank', { manifest: { id: ID, ...manifest } });
@@ -206,6 +225,39 @@ for (const name of BROWSERS) {
         assert.match(await world.browser.evaluate(adapters, `document.querySelector('[data-id="copy.catalogue.example-bank"]').textContent`), /Example Bank \(copy\) 0\.1\.0.*Local, unreviewed/);
       } finally {
         await world.browser.closeTab(adapters);
+      }
+    });
+
+    test("the release's catalogue, as scripts/build-catalogue.mjs signs it, verifies here; its digests are the bundled adapters'", async () => {
+      const { out, index, packs } = releaseCatalogue();
+      for (const f of fs.readdirSync(out, { recursive: true })) {
+        const full = path.join(out, f);
+        if (fs.statSync(full).isFile()) world.sites.state.pages.set(new URL(f.split(path.sep).join('/'), RELEASE).href, { status: 200, type: 'application/json', body: fs.readFileSync(full) });
+      }
+      const page = await world.browser.page('runner/catalogue.html');
+      try {
+        await until(async () => (await world.browser.evaluate(page, "document.getElementById('be-repos').children.length")) > 0);
+        await world.browser.evaluate(page, `(async () => {
+          document.getElementById('be-repo-name').value = "Il Conto's extension";
+          document.getElementById('be-repo-url').value = ${JSON.stringify(RELEASE)};
+          document.getElementById('be-repo-key').value = ${JSON.stringify(fs.readFileSync(path.join(RSIGN, 'test.pub'), 'utf8'))};
+          return IlContoCataloguePage.addRepository();
+        })()`);
+        assert.equal(await text(world.browser, page, 'be-repo-status'), `Il Conto's extension: ${index.packs.length} entries, the signature checked.`);
+        const costco = await world.browser.evaluate(page, `[...document.querySelectorAll('#be-entries [data-id="ilconto.costco"]')].map((e) => e.textContent).join('|')`);
+        assert.match(costco, /Costco 1\.0\.0/);
+        assert.match(costco, /Reviewed by a-reviewer/);
+        assert.match(costco, /Maintained by a-maintainer · from Il Conto's extension/);
+      } finally {
+        await world.browser.closeTab(page);
+      }
+      // The bundled Costco's Details: its adapter.js's SHA-256 is the signed pack's.
+      const shown = await world.browser.page('runner/adapter-details.html?id=ilconto.costco');
+      try {
+        await until(async () => world.browser.evaluate(shown, "Boolean(document.getElementById('be-sum-code')) && document.getElementById('be-details').hidden === false"));
+        assert.equal(await text(world.browser, shown, 'be-sum-code'), packs['ilconto.costco'].sha256);
+      } finally {
+        await world.browser.closeTab(shown);
       }
     });
   });

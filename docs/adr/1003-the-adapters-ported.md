@@ -47,6 +47,15 @@ conformance cases are unchanged, the runtime adds `known_blocked` and
 changes since `eq/a-3`: D-1's receipts schema, the recipe engine's, and the
 engine's Example Bank pages, moved to `crates/plugin-sdk/examples/example-site/engine`
 (the fixtures list follows; the conformance cases serve them from there).
+**Since 2026-11-26 the pin is `main` at `219270fef`** (ADR-1016, which also pins Il
+Conto's catalogue schemas): `main` was rewritten for the sign-off, so `5b3154a28` is no
+longer on it. The runtime adds the guard's report of a refused request's host
+(`host.network.refused`, optional, which the extension doesn't give); its `ilconto.receipts`
+schema and both compiled validators take `source_notes` (at most 20 notes of 1 to 500
+characters, Il Conto's amendment of 2026-11-23), so a receipt with notes now passes where it
+was refused; and the broker `tranche` field's description names `grant_id:tranche_id`
+(ADR-0984), a description only. Every bundled adapter passes as it was; Costco and Loblaw
+still leave the notes out (ADR-1004, decision 5) until they are changed to write them.
 
 ### The runner
 

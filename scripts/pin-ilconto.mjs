@@ -42,6 +42,11 @@ export const FIXTURES = [
   'docs/site-recipes/template/broker.example',
   // ctx.pdf.read's synthetic statement and what each layout answers for it (ADR-1045).
   'docs/adapters/fixtures/pdf-read',
+  // The catalogue's formats (ADR-0996), which scripts/build-catalogue.mjs's
+  // index and packs are held to, and Il Conto's own synthetic pack.
+  'crates/datapacks/schema/index.schema.json',
+  'crates/datapacks/schema/adapters.schema.json',
+  'crates/datapacks/tests/fixtures/adapters/example.example-bank.json',
 ];
 
 export const RUNTIME = 'adapter-runtime.js';

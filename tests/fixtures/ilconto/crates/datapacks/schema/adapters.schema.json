@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ilconto.invalid/schema/datapacks/adapters.schema.json",
+  "title": "Il Conto adapters pack: one code adapter for the catalogue",
+  "description": "The whole pack file is at most 4 MiB (4194304 bytes), its JSON escapes counted: the code's 2 MiB, the fixtures' 1 MiB and the logo fit with room to spare.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "type",
+    "id",
+    "version",
+    "licence",
+    "manifest",
+    "code",
+    "sha256",
+    "description",
+    "review",
+    "changes",
+    "maintainers"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "type": {
+      "const": "adapters"
+    },
+    "id": {
+      "$ref": "#/$defs/adapterId"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"
+    },
+    "licence": {
+      "type": "string",
+      "minLength": 1,
+      "description": "An SPDX licence expression."
+    },
+    "manifest": {
+      "type": "object",
+      "description": "adapter.json (docs/adapters/adapter-manifest.schema.json): its id and version are the pack's."
+    },
+    "code": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2097152,
+      "description": "adapter.js, at most 2 MiB."
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "The SHA-256 of the code's UTF-8 bytes."
+    },
+    "description": {
+      "$ref": "#/$defs/localText"
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "reviewed",
+            "unreviewed"
+          ]
+        },
+        "reviewers": {
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^\\S{1,64}$"
+          }
+        }
+      },
+      "description": "Whether the repository's reviewers read this version: a reviewed one names its reviewers, an unreviewed one none."
+    },
+    "changes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "summary"
+        ],
+        "properties": {
+          "version": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"
+          },
+          "summary": {
+            "$ref": "#/$defs/localText"
+          }
+        }
+      },
+      "description": "What changed in each version, newest first; this version's among them."
+    },
+    "maintainers": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^\\S{1,64}$"
+      },
+      "description": "The forge accounts that own the adapter's folder (CODEOWNERS)."
+    },
+    "source_repository": {
+      "$ref": "#/$defs/httpsUrl"
+    },
+    "logo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "media_type",
+        "data"
+      ],
+      "properties": {
+        "media_type": {
+          "enum": [
+            "image/png",
+            "image/webp",
+            "image/svg+xml"
+          ]
+        },
+        "data": {
+          "type": "string",
+          "contentEncoding": "base64"
+        }
+      },
+      "description": "The institution's logo, at most 64 KiB decoded."
+    },
+    "fixtures": {
+      "type": "object",
+      "maxProperties": 64,
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*){0,7}$",
+        "not": {
+          "anyOf": [
+            {
+              "enum": [
+                "adapter.json",
+                "adapter.js",
+                "README.md",
+                "SHA256SUMS"
+              ]
+            },
+            {
+              "pattern": "\\.ilconto-adapter$"
+            }
+          ]
+        }
+      },
+      "additionalProperties": {
+        "type": "string",
+        "maxLength": 262144
+      },
+      "description": "Synthetic fixture files by relative path, for a copy to test against: at most 1 MiB together. The names a copy writes itself (adapter.json, adapter.js, README.md, SHA256SUMS, *.ilconto-adapter) are taken."
+    }
+  },
+  "$defs": {
+    "adapterId": {
+      "type": "string",
+      "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$",
+      "minLength": 3,
+      "maxLength": 64,
+      "description": "The adapter's id (example.example-bank), also its file name."
+    },
+    "localText": {
+      "type": "object",
+      "required": [
+        "en"
+      ],
+      "propertyNames": {
+        "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "httpsUrl": {
+      "type": "string",
+      "pattern": "^https://[^\\s]+$"
+    }
+  }
+}

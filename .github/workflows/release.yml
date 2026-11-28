@@ -1,0 +1,155 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: Release
+
+# A tag vX.Y.Z (the extension's version, package.json's and both
+# manifests') releases the extension (ADR-1016):
+# - newest: the tag is the highest v* tag, or nothing runs: the catalogue on
+#   Pages is the newest release's, never rolled back by an older tag or a
+#   re-run of one;
+# - checks: the whole of CI (ci.yml) on the tagged commit;
+# - build: both loadable builds (scripts/build.sh), zipped, with their
+#   SHA256SUMS, and the catalogue (scripts/build-catalogue.mjs): one signed
+#   `adapters` pack per bundled adapter and index.json, signed with minisign
+#   by the catalogue's key; the catalogue uploaded for Pages, then the tag's
+#   GitHub release made as a draft with the builds and the signed index;
+# - pages: the catalogue published as static files on the repository's
+#   GitHub Pages, which Il Conto's instances and the extension's catalogue
+#   page add as a repository with the key's public half. Pages, not the
+#   release's assets: one address from release to release, and an asset's
+#   download redirects to another host, which the extension's catalogue
+#   refuses (it follows no redirect);
+# - publish: the draft release made public, only once Pages serves its
+#   catalogue (a failed deploy leaves a draft, never a public index whose
+#   packs aren't served).
+#
+# What the repository must hold before a tag (the organisation's, which
+# waits for the project's GitHub organisation, Il Conto's plan call B2):
+# - the `release` environment's secret CATALOGUE_MINISIGN_KEY: the secret
+#   key's file (`minisign -G -W`, or `node scripts/build-catalogue.mjs
+#   --new-key catalogue`), and CATALOGUE_MINISIGN_PASSWORD if it is
+#   encrypted; never in the repository;
+# - the repository variable CATALOGUE_REVIEWERS: the forge accounts that
+#   review what merges (comma-separated), which every pack names as its
+#   reviewers (a bundled adapter ships reviewed with the release, ADR-1005);
+#   CATALOGUE_MAINTAINERS if not the repository's owner;
+# - GitHub Pages set to deploy from Actions.
+# Actions are pinned to commits, as ci.yml pins them.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  newest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: The tag is the newest release
+        run: |
+          newest=$(git tag --list 'v*' | sort -V | tail -n 1)
+          if [ "$newest" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::$GITHUB_REF_NAME isn't the newest tag ($newest is): its catalogue would replace the newer one on Pages"
+            exit 1
+          fi
+
+  checks:
+    needs: newest
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: The tag is the extension's version
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          test "$version" = "$(jq -r .version package.json)"
+          test "$version" = "$(jq -r .version manifests/firefox.json)"
+          test "$version" = "$(jq -r .version manifests/chrome.json)"
+      - name: Both builds
+        run: scripts/build.sh
+      - name: The catalogue, signed
+        env:
+          ILCONTO_CATALOGUE_KEY: ${{ secrets.CATALOGUE_MINISIGN_KEY }}
+          ILCONTO_CATALOGUE_KEY_PASSWORD: ${{ secrets.CATALOGUE_MINISIGN_PASSWORD }}
+          MAINTAINERS: ${{ vars.CATALOGUE_MAINTAINERS || github.repository_owner }}
+          REVIEWERS: ${{ vars.CATALOGUE_REVIEWERS }}
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          if [ -z "$REVIEWERS" ]; then
+            echo "::error::Set the repository variable CATALOGUE_REVIEWERS to the accounts that review what merges"
+            exit 1
+          fi
+          node scripts/build-catalogue.mjs --out dist/catalogue \
+            --maintainers "$MAINTAINERS" --reviewers "$REVIEWERS" --source-repository "$SOURCE"
+      - name: The builds, zipped, and their SHA256SUMS
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          mkdir dist/release
+          for target in chrome firefox; do
+            (cd "dist/$target" && zip -q -X -r "../release/ilconto-extension-$target-$version.zip" .)
+          done
+          cp dist/catalogue/index.json dist/catalogue/index.json.minisig dist/release/
+          (cd dist/release && sha256sum -- * > SHA256SUMS)
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: dist/catalogue
+      - name: The release, a draft until Pages serves its catalogue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A full re-run finds its own draft: made again. A published release stays as it is.
+          if draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [ "$draft" != true ]; then
+              echo "::error::$GITHUB_REF_NAME is already released"
+              exit 1
+            fi
+            gh release delete "$GITHUB_REF_NAME" --yes
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/release/* --draft --verify-tag --title "$GITHUB_REF_NAME" \
+            --notes "Il Conto extension $GITHUB_REF_NAME: both builds, and the catalogue's signed index (its packs are on the repository's GitHub Pages)."
+
+  pages:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  publish:
+    needs: pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: The release, public now that Pages serves its catalogue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false
