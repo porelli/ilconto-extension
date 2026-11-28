@@ -416,6 +416,7 @@ test("the export page's actions: the person's Il Conto, their sources, Export al
     const added = await ask({ action: 'export-source-add', adapter: { kind: 'bundled', id: 'test.bundled' }, url: 'https://bank.example/accounts' });
     assert.equal(added.value.key, 'bundled:test.bundled');
     assert.equal((await ask({ action: 'export-sources' })).value.length, 1);
+    assert.deepEqual((await ask({ action: 'export-source-again', key: 'bundled:test.bundled' })).value.last, { ilconto: null, files: null });
     assert.equal((await ask({ action: 'export-state' })).value.running, false);
     assert.equal((await ask({ action: 'export-files', key: 'bundled:test.bundled' })).error.code, 'no_files');
     assert.equal((await ask({ action: 'export-file-part', key: 'bundled:test.bundled', index: 0, part: 0 })).error.code, 'no_files');

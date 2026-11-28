@@ -23,7 +23,11 @@
 // - what it produces;
 // - its code, read-only, with line numbers and a Copy button: shown as text,
 //   never run here;
-// - its last run's domains (runner/activity-ui.js) and the last run's notice.
+// - its last run's domains (runner/activity-ui.js) and the last run's notice;
+// - when it is one of the person's export sources, when each last reached
+//   Il Conto and files, with "Export everything again" (ADR-1052): once the
+//   person confirms, the source's last exports are forgotten, so its next
+//   export sends its whole history.
 // Everything comes from the background (`adapter-details`), which reads the
 // extension's own files and storage; the digests are made here, with the
 // browser's Web Crypto. Nothing loads from the network, nothing is looked up.
@@ -328,6 +332,23 @@
     };
   }
 
+  /** When an export source last reached each destination, said plainly (as the export page says it). */
+  function lastText(last) {
+    const parts = [];
+    if (last.ilconto) parts.push(`sent to Il Conto ${last.ilconto.slice(0, 10)}`);
+    if (last.files) parts.push(`saved as files ${last.files.slice(0, 10)}`);
+    return parts.length === 0 ? 'Not exported yet' : `Last ${parts.join(', ')}`;
+  }
+
+  /** The person's export sources that run adapter `id` (a source's key is `<kind>:<id>`). */
+  const sourcesOf = (sources, id) => sources.filter((s) => s.key.slice(s.key.indexOf(':') + 1) === id);
+
+  /** What "Export everything again" does to a source, said before the person confirms it. */
+  function againText(name, from) {
+    const start = from ? `from ${from}, the day you chose for its first export` : 'from as far back as the site goes';
+    return `The next export of ${name} reads and sends its whole history again, ${start}. Il Conto drops the rows it already has; saved files hold all of it.`;
+  }
+
   /**
    * The page over `doc`, adapter `id`, asking the background through `api`:
    * `activity` (runner/activity.js), `activityUi` (runner/activity-ui.js),
@@ -427,6 +448,53 @@
       return true;
     }
 
+    /** The source "Export everything again" waits to be confirmed for. */
+    let again = null;
+
+    /** Its export sources, each with "Export everything again"; the section hidden when it is none. */
+    async function renderSources() {
+      let sources;
+      try {
+        sources = sourcesOf(await ask({ action: 'export-sources' }), id);
+      } catch {
+        sources = [];
+      }
+      $('be-export').hidden = sources.length === 0;
+      $('be-export-list').replaceChildren(...sources.map((source) => {
+        const button = el('button', { type: 'button', class: 'be-link', text: `Export everything again from ${source.name}` });
+        button.addEventListener('click', () => askAgain(source));
+        return el('li', { class: 'be-adapter' },
+          el('div', { class: 'be-adapter-meta', text: `${source.url} · ${lastText(source.last)}` }),
+          button);
+      }));
+      return sources;
+    }
+
+    function askAgain(source) {
+      again = source.key;
+      $('be-again-text').textContent = againText(source.name, source.from);
+      $('be-again').hidden = false;
+      $('be-again-yes').focus();
+    }
+
+    function closeAgain() {
+      again = null;
+      $('be-again').hidden = true;
+    }
+
+    /** Confirmed: the source's last exports forgotten. */
+    async function confirmAgain() {
+      const key = again;
+      closeAgain();
+      try {
+        const source = await ask({ action: 'export-source-again', key });
+        $('be-export-status').textContent = `${source.name}'s next export sends its whole history.`;
+      } catch (error) {
+        $('be-export-status').textContent = `Not done: ${error.message}.`;
+      }
+      return renderSources();
+    }
+
     /** Reads the adapter and shows it, with its last run; answers what it showed, or null. */
     async function load() {
       if (!id) {
@@ -452,6 +520,7 @@
       runs = kept[activity.KEY];
       ui.render(runs);
       renderNotice();
+      await renderSources();
       return { model: shown, sums };
     }
 
@@ -465,7 +534,9 @@
       if (shown !== null && (has(changes, NOTICE) || has(changes, activity.KEY))) renderNotice();
     });
     $('be-code-copy').addEventListener('click', () => copy());
-    return { load, copy, renderNotice, get shown() { return shown; } };
+    $('be-again-yes').addEventListener('click', () => confirmAgain());
+    $('be-again-no').addEventListener('click', closeAgain);
+    return { load, copy, renderNotice, renderSources, askAgain, confirmAgain, get shown() { return shown; } };
   }
 
   function start(root) {
@@ -481,5 +552,5 @@
     return page;
   }
 
-  return { NOTICE, NOT_RUN, OUTPUTS, BLOCKED, KNOWN, KNOWN_WRITES, originText, who, domains, known, knownWrites, writeText, writes, capabilities, outputs, codeLines, sha256, checksums, model, clock, noticeView, createPage, start };
+  return { NOTICE, NOT_RUN, OUTPUTS, BLOCKED, KNOWN, KNOWN_WRITES, lastText, sourcesOf, againText, originText, who, domains, known, knownWrites, writeText, writes, capabilities, outputs, codeLines, sha256, checksums, model, clock, noticeView, createPage, start };
 });

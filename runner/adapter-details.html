@@ -84,6 +84,19 @@
         <p id="be-notice-text"></p>
         <ul class="be-plain" id="be-notice-hosts" aria-label="What was blocked" hidden></ul>
       </section>
+
+      <!-- One of the person's export sources: "Export everything again" (ADR-1052) -->
+      <section class="be-panel be-section" id="be-export" aria-labelledby="be-export-title" hidden>
+        <h2 class="be-section-title" id="be-export-title">Its exports</h2>
+        <ul class="be-adapter-list" id="be-export-list" aria-labelledby="be-export-title"></ul>
+        <div class="be-confirm" id="be-again" role="alertdialog" aria-labelledby="be-again-title" aria-describedby="be-again-text" hidden>
+          <p class="be-adapter-name" id="be-again-title">Export everything again?</p>
+          <p class="be-note" id="be-again-text"></p>
+          <button class="be-action-btn primary" id="be-again-yes" type="button">Export everything again</button>
+          <button class="be-link" id="be-again-no" type="button">Cancel</button>
+        </div>
+        <p class="be-note" id="be-export-status" role="status" aria-live="polite"></p>
+      </section>
     </div>
   </main>
   <footer class="be-build" id="be-build"></footer>

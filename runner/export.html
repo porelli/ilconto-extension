@@ -40,6 +40,13 @@
       <div class="be-section-title"><span id="be-src-title">Sources</span></div>
       <p class="be-note" id="be-src-empty" hidden>No sources yet: add the banks, brokers and stores to export.</p>
       <ul class="be-adapter-list" id="be-src-list"></ul>
+      <!-- "Export everything again" (ADR-1052): confirmed before a source's last exports are forgotten -->
+      <div class="be-confirm" id="be-again" role="alertdialog" aria-labelledby="be-again-title" aria-describedby="be-again-text" hidden>
+        <p class="be-adapter-name" id="be-again-title">Export everything again?</p>
+        <p class="be-note" id="be-again-text"></p>
+        <button class="be-action-btn primary" id="be-again-yes" type="button">Export everything again</button>
+        <button class="be-link" id="be-again-no" type="button">Cancel</button>
+      </div>
       <label class="be-note" for="be-src-choice">Add a source</label>
       <select id="be-src-choice"></select>
       <label class="be-note" for="be-src-url">The page its export starts on</label>

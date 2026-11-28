@@ -272,6 +272,66 @@ for (const name of BROWSERS) {
       }
     });
 
+    test('"Export everything again" from the export page: confirmed, the source\'s last exports forgotten, its next export sends it all', async () => {
+      const bankEx = examples[0];
+      assert.notEqual((await action(world, { action: 'export-sources' })).find((s) => s.key === key(bankEx)).last.ilconto, null);
+      const page = await world.browser.page('runner/export.html');
+      try {
+        const mark = (label, id) => world.browser.evaluate(page, `(() => {
+          const b = [...document.querySelectorAll('#be-src-list button')].find((x) => x.textContent === ${JSON.stringify(label)});
+          if (b) b.id = ${JSON.stringify(id)};
+          return Boolean(b);
+        })()`);
+        let found = false;
+        for (let i = 0; i < 50 && !found; i += 1) {
+          found = await mark('Export everything again from Example Bank', 'test-again');
+          if (!found) await sleep(100);
+        }
+        assert.ok(found, 'the button, on its source');
+        // A person's click, the button scrolled into view first (Firefox's pointer stays in the viewport).
+        const click = async (selector) => {
+          await world.browser.evaluate(page, `document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: 'center' })`);
+          await world.browser.click(page, selector);
+        };
+        const hidden = () => world.browser.evaluate(page, "document.getElementById('be-again').hidden");
+        // Asked first: Cancel forgets nothing.
+        await click('#test-again');
+        assert.equal(await hidden(), false);
+        assert.match(await world.browser.evaluate(page, "document.getElementById('be-again-text').textContent"), /^The next export of Example Bank reads and sends its whole history again/);
+        assert.equal(await world.browser.evaluate(page, "document.activeElement.id"), 'be-again-yes');
+        await click('#be-again-no');
+        assert.equal(await hidden(), true);
+        assert.notEqual((await action(world, { action: 'export-sources' })).find((s) => s.key === key(bankEx)).last.ilconto, null);
+        // Confirmed: this source's last exports go, the others' stay.
+        await mark('Export everything again from Example Bank', 'test-again');
+        await click('#test-again');
+        await click('#be-again-yes');
+        let sources = [];
+        for (let i = 0; i < 50; i += 1) {
+          sources = await action(world, { action: 'export-sources' });
+          if (sources.find((s) => s.key === key(bankEx)).last.ilconto === null) break;
+          await sleep(100);
+        }
+        assert.deepEqual(sources.find((s) => s.key === key(bankEx)).last, { ilconto: null, files: null });
+        assert.ok(sources.filter((s) => s.key !== key(bankEx)).every((s) => s.last.ilconto !== null));
+        let said = '';
+        for (let i = 0; i < 50 && !/whole history/.test(said); i += 1) {
+          said = await world.browser.evaluate(page, "document.getElementById('be-ex-state').textContent");
+          if (!/whole history/.test(said)) await sleep(100);
+        }
+        assert.equal(said, "Example Bank's next export sends its whole history.");
+        assert.match(await world.browser.evaluate(page, "document.getElementById('be-src-list').textContent"), /Not exported yet/);
+      } finally {
+        await world.browser.closeTab(page);
+      }
+      // The next export sends it all again, and says what Il Conto did with each row.
+      const out = await exportAll(world, { ilconto: true, files: false, keys: [key(bankEx)] });
+      assert.equal(out.results[0].status, 'complete');
+      assert.deepEqual(ilconto.sent('/api/v1/import/review-batches').at(-1).records, formats.sourced(bankEx.expected.outputs.transactions, 'plugin_example_example-bank'));
+      const rows = bankEx.expected.outputs.transactions.length;
+      assert.match(out.results[0].sent_line, new RegExp(`^Sent to Il Conto: 0 new, 0 already imported, 0 waiting for review, ${rows} waiting for their account to be mapped`));
+    });
+
     test('disconnect: the refresh token revoked at Il Conto, the connection forgotten', async () => {
       await action(world, { action: 'ilconto-disconnect' });
       const revoke = ilconto.requests.filter((r) => r.path === '/oauth/revoke').at(-1);

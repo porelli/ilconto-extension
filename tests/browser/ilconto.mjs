@@ -87,6 +87,7 @@ export async function fakeIlConto() {
         return json(res, 200, {
           accepted: false,
           summary: { inserted: 0, duplicates: 0, attached: 0, replaced: 0, held, invalid: 0, forbidden: 0, review: 0 },
+          counts: { new: 0, duplicates: 0, refused: 0, unmapped: held, waiting: 0, waiting_because: [] },
           results: value.records.map((_, index) => ({ index, status: 'held' })),
           balances: { kept: value.balances.length, results: value.balances.map((_, index) => ({ index, status: 'kept' })) },
           review_run_id: null,

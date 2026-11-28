@@ -104,7 +104,7 @@ for (const name of BROWSERS) {
         assert.match(await text(adapters, 'be-activity-host'), /It has not run in this browser yet\./);
 
         // Headings per section; the code block labelled, and reached by the keyboard.
-        assert.deepEqual(await evaluate(adapters, "[...document.querySelectorAll('#be-details > section')].map((s) => document.getElementById(s.getAttribute('aria-labelledby')).tagName)"), ['H2', 'H2', 'H2', 'H2', 'H2', 'H2', 'H2', 'H2', 'H2']);
+        assert.deepEqual(await evaluate(adapters, "[...document.querySelectorAll('#be-details > section')].map((s) => document.getElementById(s.getAttribute('aria-labelledby')).tagName)"), Array(10).fill('H2'));
         assert.equal(await evaluate(adapters, "document.getElementById(document.getElementById('be-code').getAttribute('aria-labelledby')).textContent"), 'Its code: adapter.js');
         await world.browser.front(adapters);
         let focused = null;
@@ -242,6 +242,46 @@ for (const name of BROWSERS) {
         await world.browser.closeTab(popup);
         await world.browser.closeTab(panel);
         await world.browser.closeTab(site);
+      }
+    });
+
+    test('an export source\'s Details: "Export everything again", confirmed first (ADR-1052)', async () => {
+      const ask = async (message) => {
+        const answer = await world.browser.send({ ilcontoTest: 'action', message });
+        assert.equal(answer.ok, true, JSON.stringify(answer));
+        return answer.value;
+      };
+      await ask({ action: 'export-source-add', adapter: { kind: 'bundled', id: ID }, url: 'https://bank.example/accounts' });
+      const page = await world.browser.page(`runner/${PAGE}${ID}`);
+      // A person's click, the button scrolled into view first (Firefox's pointer stays in the viewport).
+      const click = async (selector) => {
+        await evaluate(page, `document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: 'center' })`);
+        await world.browser.click(page, selector);
+      };
+      try {
+        await shown(page);
+        for (let i = 0; i < 50 && (await evaluate(page, "document.getElementById('be-export').hidden")); i += 1) await wait(100);
+        assert.equal(await evaluate(page, "document.getElementById('be-export').hidden"), false);
+        assert.match(await text(page, 'be-export-list'), /https:\/\/bank\.example\/accounts · Not exported yet/);
+        assert.equal(await evaluate(page, "(() => { const b = document.querySelector('#be-export-list button'); b.id = 'test-again'; return b.textContent; })()"), 'Export everything again from Example Bank');
+        await click('#test-again');
+        assert.equal(await evaluate(page, "document.getElementById('be-again').hidden"), false);
+        assert.match(await text(page, 'be-again-text'), /^The next export of Example Bank reads and sends its whole history again, from as far back as the site goes\./);
+        await click('#be-again-no');
+        assert.equal(await evaluate(page, "document.getElementById('be-again').hidden"), true);
+        assert.equal(await text(page, 'be-export-status'), '');
+        await click('#test-again');
+        await click('#be-again-yes');
+        let said = '';
+        for (let i = 0; i < 50 && said === ''; i += 1) {
+          said = await text(page, 'be-export-status');
+          if (said === '') await wait(100);
+        }
+        assert.equal(said, "Example Bank's next export sends its whole history.");
+        assert.deepEqual((await ask({ action: 'export-sources' })).find((s) => s.key === `bundled:${ID}`).last, { ilconto: null, files: null });
+      } finally {
+        await world.browser.closeTab(page);
+        await ask({ action: 'export-source-remove', key: `bundled:${ID}` });
       }
     });
 

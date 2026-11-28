@@ -11,7 +11,8 @@ const page = load('runner/export-page.js');
 const server = load('runner/ilconto.js');
 
 const IDS = ['be-ic-state', 'be-ic-connect', 'be-ic-url', 'be-ic-go', 'be-ic-pending', 'be-ic-code', 'be-ic-open', 'be-ic-cancel', 'be-ic-disconnect',
-  'be-src-empty', 'be-src-list', 'be-src-choice', 'be-src-url', 'be-src-from', 'be-src-add', 'be-to-ilconto', 'be-to-files', 'be-export-all', 'be-ex-state', 'be-results', 'be-ex-status', 'be-network-host'];
+  'be-src-empty', 'be-src-list', 'be-src-choice', 'be-src-url', 'be-src-from', 'be-src-add', 'be-to-ilconto', 'be-to-files', 'be-export-all', 'be-ex-state', 'be-results', 'be-ex-status', 'be-network-host',
+  'be-again', 'be-again-text', 'be-again-yes', 'be-again-no'];
 
 /** Just enough DOM: elements by id, children (and their parent), text, events, the body. */
 function dom() {
@@ -36,15 +37,18 @@ function dom() {
       addEventListener: (type, fn) => { (el.listeners[type] ||= []).push(fn); },
       click: () => Promise.all((el.listeners.click || []).map((fn) => fn())),
       remove: () => { el.removed = true; },
+      focus: () => { focused.at = el; },
       attrs: {},
       setAttribute: (k, v) => { el.attrs[k] = String(v); },
       getAttribute: (k) => (k in el.attrs ? el.attrs[k] : null),
     };
     return el;
   };
+  const focused = { at: null };
   const byId = Object.fromEntries(IDS.map((id) => [id, make()]));
+  byId['be-again'].hidden = true;
   const body = make('body');
-  return { byId, body, doc: { getElementById: (id) => byId[id], createElement: make, body } };
+  return { byId, body, focused, doc: { getElementById: (id) => byId[id], createElement: make, body } };
 }
 
 /** Every button under `el`, by its text. */
@@ -99,6 +103,11 @@ function fakeApi({ connected = false, pending = null, granted = true } = {}) {
     'export-source-add': (m) => {
       sources.push({ key: `${m.adapter.kind}:${m.adapter.id}`, name: m.adapter.id, url: m.url, last: { ilconto: null, files: null } });
       return sources.at(-1);
+    },
+    'export-source-again': (m) => {
+      const found = sources.find((s) => s.key === m.key);
+      found.last = { ilconto: null, files: null };
+      return found;
     },
     'export-source-remove': (m) => {
       sources.splice(sources.findIndex((s) => s.key === m.key), 1);
@@ -258,8 +267,8 @@ test('connect: a bad address, a permission refused, a refusal while waiting, a c
   await assert.rejects(page.createPage(dom().doc, silent, fakeEnv()).show(), /the extension didn't answer/);
 });
 
-test('sources: added from the choices with their page, listed, exported alone, removed', async () => {
-  const { byId, doc } = dom();
+test('sources: added from the choices with their page, listed, exported alone, exported everything again, removed', async () => {
+  const { byId, doc, focused } = dom();
   const api = fakeApi({ connected: true });
   const env = fakeEnv();
   const p = page.createPage(doc, api, env);
@@ -281,7 +290,29 @@ test('sources: added from the choices with their page, listed, exported alone, r
   byId['be-to-ilconto'].checked = true;
   await b['Export example.example-store'].click();
   assert.deepEqual(api.sent.find((m) => m.action === 'export-all'), { action: 'export-all', ilconto: true, files: true, keys: ['bundled:example.example-store'] });
-  await b['Remove example.example-store'].click();
+  // "Export everything again": asked first, Cancel forgets nothing; confirmed, the source's last exports go.
+  api.sources[0].last = { ilconto: '2026-11-24T10:00:00Z', files: null };
+  api.sources[0].from = '2026-10-01';
+  await b['Export everything again from example.example-store'].click();
+  assert.equal(byId['be-again'].hidden, false);
+  assert.equal(focused.at, byId['be-again-yes']);
+  assert.equal(byId['be-again-text'].textContent, page.againText('example.example-store', '2026-10-01'));
+  assert.match(page.againText('X', null), /^The next export of X reads and sends its whole history again, from as far back as the site goes\. Il Conto drops the rows it already has/);
+  await byId['be-again-no'].click();
+  assert.equal(byId['be-again'].hidden, true);
+  assert.equal(api.sent.some((m) => m.action === 'export-source-again'), false);
+  await b['Export everything again from example.example-store'].click();
+  await byId['be-again-yes'].click();
+  assert.deepEqual(api.sent.filter((m) => m.action === 'export-source-again'), [{ action: 'export-source-again', key: 'bundled:example.example-store' }]);
+  assert.equal(byId['be-again'].hidden, true);
+  assert.equal(byId['be-ex-state'].textContent, "example.example-store's next export sends its whole history.");
+  assert.match(byId['be-src-list'].children[0].textContent, / · Not exported yet/);
+  // Refused (an export going on): said.
+  api.answers['export-source-again'] = () => { throw new Error('an export is going on: wait for it to end'); };
+  p.askAgain(api.sources[0]);
+  await byId['be-again-yes'].click();
+  assert.equal(byId['be-ex-status'].textContent, 'an export is going on: wait for it to end');
+  await buttons(byId['be-src-list'])['Remove example.example-store'].click();
   assert.equal(byId['be-src-list'].children.length, 0);
   // No choices left: nothing to add.
   api.answers['export-choices'] = () => [];

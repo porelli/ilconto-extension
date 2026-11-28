@@ -6,7 +6,9 @@
 // person's sources (the adapters "Export all" runs, each with the page it
 // starts on), runs "Export all" or one source, and shows each source's end:
 // what it read, what Il Conto did with it, "Sign in" and "Export again" where
-// the site signed the person out, and "Save files". The files are saved from
+// the site signed the person out, and "Save files"; "Export everything again"
+// (ADR-1052) forgets one source's last exports, once the person confirms, so
+// its next export sends its whole history. The files are saved from
 // this page (the background has no downloads of its own), each asked for in
 // parts. While an export is followed, only a source whose line changed is
 // drawn again, so a button the person is on keeps its focus. Under the log,
@@ -31,6 +33,12 @@
     if (last.ilconto) parts.push(`sent to Il Conto ${last.ilconto.slice(0, 10)}`);
     if (last.files) parts.push(`saved as files ${last.files.slice(0, 10)}`);
     return parts.length === 0 ? 'Not exported yet' : `Last ${parts.join(', ')}`;
+  }
+
+  /** What "Export everything again" does to a source, said before the person confirms it (ADR-1052). */
+  function againText(name, from) {
+    const start = from ? `from ${from}, the day you chose for its first export` : 'from as far back as the site goes';
+    return `The next export of ${name} reads and sends its whole history again, ${start}. Il Conto drops the rows it already has; saved files hold all of it.`;
   }
 
   /** A file of the background's as bytes. */
@@ -159,6 +167,7 @@
         el('div', { className: 'be-adapter-name', textContent: s.name }),
         el('div', { className: 'be-adapter-meta', textContent: `${s.url} · ${lastText(s.last)}` }),
         button(`Export ${s.name}`, guarded(() => exportThese([s.key]))),
+        button(`Export everything again from ${s.name}`, () => askAgain(s)),
         button(`Remove ${s.name}`, guarded(() => remove(s.key))))));
       $('be-src-choice').replaceChildren(...choices.map((c, i) => el('option', { value: String(i), textContent: c.name })));
       $('be-src-add').disabled = choices.length === 0;
@@ -183,6 +192,31 @@
       await ask({ action: 'export-source-add', adapter: { kind: choice.kind, id: choice.id }, url: $('be-src-url').value, from: $('be-src-from').value });
       $('be-src-from').value = '';
       await loadSources();
+    }
+
+    /** The source "Export everything again" waits to be confirmed for. */
+    let again = null;
+
+    /** "Export everything again": what it does, said, for the person to confirm. */
+    function askAgain(source) {
+      again = source.key;
+      $('be-again-text').textContent = againText(source.name, source.from);
+      $('be-again').hidden = false;
+      $('be-again-yes').focus();
+    }
+
+    function closeAgain() {
+      again = null;
+      $('be-again').hidden = true;
+    }
+
+    /** Confirmed: the source's last exports forgotten. */
+    async function confirmAgain() {
+      const key = again;
+      closeAgain();
+      const source = await ask({ action: 'export-source-again', key });
+      await loadSources();
+      $('be-ex-state').textContent = `${source.name}'s next export sends its whole history.`;
     }
 
     async function remove(key) {
@@ -304,10 +338,12 @@
     $('be-src-choice').addEventListener('change', chose);
     $('be-src-add').addEventListener('click', guarded(addSource));
     $('be-export-all').addEventListener('click', guarded(() => exportThese(undefined)));
+    $('be-again-yes').addEventListener('click', guarded(confirmAgain));
+    $('be-again-no').addEventListener('click', closeAgain);
     $('be-to-files').checked = true;
 
     return {
-      loadServer, loadSources, connect, follow, disconnect, addSource, remove, exportThese, track, saveFiles, renderState,
+      loadServer, loadSources, connect, follow, disconnect, addSource, remove, askAgain, exportThese, track, saveFiles, renderState,
       /** Everything, as the page opens; an export going on is followed. */
       async show() {
         await loadServer();
@@ -339,5 +375,5 @@
     return page.show();
   }
 
-  return { FOLLOW_MS, NO_EXPORT, NOT_RUN, lastText, bytesOf, createPage, start };
+  return { FOLLOW_MS, NO_EXPORT, NOT_RUN, lastText, againText, bytesOf, createPage, start };
 });

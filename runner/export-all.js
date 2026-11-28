@@ -110,18 +110,55 @@
   const add = (into, from, keys) => {
     for (const k of keys) into[k] = (into[k] || 0) + (from[k] || 0);
   };
-  const RECORD_KEYS = ['inserted', 'duplicates', 'attached', 'replaced', 'held', 'invalid', 'forbidden', 'review'];
   const GRANT_KEYS = ['grants_added', 'grants_updated', 'tranches_added', 'tranches_updated', 'tranches_unchanged', 'tranches_missing', 'invalid', 'unmapped_accounts'];
   const RECEIPT_KEYS = ['added', 'updated', 'unchanged', 'edited_here', 'not_yours'];
+
+  /** What Il Conto's review batch did with its rows (ADR-1051), each kind counted. */
+  const COUNT_KEYS = ['new', 'duplicates', 'refused', 'unmapped', 'waiting'];
+  /** Why a source's rows wait for review, in plain words (Il Conto's `waiting_because`). */
+  const WAITING_BECAUSE = {
+    unreviewed_adapter: 'its adapter is local or nobody reviewed it',
+    not_trusted: "you haven't let this source's clean runs in without review",
+    flagged: 'some rows look unusual',
+    balance_differs: "a balance doesn't agree with your books",
+    unchecked: 'an account had no balance to check',
+    dropped: 'pending rows the bank no longer lists would be deleted',
+    needs_answer: 'some rows may be transactions you already have',
+    refused: 'some rows were refused',
+  };
+  const because = (code) => (Object.prototype.hasOwnProperty.call(WAITING_BECAUSE, code) ? WAITING_BECAUSE[code] : code);
+
+  /**
+   * A review batch's counts: its `counts`, or, from an Il Conto that gives
+   * none, what its summary says.
+   */
+  function countsOf(answer) {
+    if (answer.counts) return answer.counts;
+    const s = answer.summary || {};
+    const n = (k) => s[k] || 0;
+    return {
+      new: n('inserted') + n('attached') + n('replaced'),
+      duplicates: n('duplicates'),
+      refused: n('invalid') + n('forbidden'),
+      unmapped: n('held'),
+      waiting: n('review'),
+      waiting_because: [],
+    };
+  }
 
   /** What Il Conto did with a source's data, in one line. */
   function sentLine(sent) {
     const parts = [];
     const r = sent.records;
     if (r) {
-      const n = RECORD_KEYS.reduce((sum, k) => sum + r[k], 0);
-      const why = sent.refused && sent.refused.length > 0 ? ` (${sent.refused.join(', ')})` : '';
-      if (n > 0) parts.push(`${n} rows: ${r.review} to review, ${r.held} waiting for their account to be mapped, ${r.inserted} added, ${r.duplicates} already there${r.invalid ? `, ${r.invalid} refused${why}` : ''}`);
+      const n = COUNT_KEYS.reduce((sum, k) => sum + r[k], 0);
+      if (n > 0) {
+        const why = r.waiting_because && r.waiting_because.length > 0 ? ` (${r.waiting_because.map(because).join('; ')})` : '';
+        const rows = [`${r.new} new`, `${r.duplicates} already imported`, `${r.waiting} waiting for review${r.waiting > 0 ? why : ''}`];
+        if (r.unmapped) rows.push(`${r.unmapped} waiting for their account to be mapped`);
+        if (r.refused) rows.push(`${r.refused} refused${sent.refused && sent.refused.length > 0 ? ` (${sent.refused.join(', ')})` : ''}`);
+        parts.push(rows.join(', '));
+      }
     }
     if (sent.balances) parts.push(`${sent.balances} balances kept`);
     if (sent.grants) parts.push(`grants: ${sent.grants.grants_added} added, ${sent.grants.grants_updated} updated${sent.grants.unmapped_accounts ? `, ${sent.grants.unmapped_accounts} accounts to map` : ''}`);
@@ -277,8 +314,12 @@
       };
       for (const batch of formats.reviewBatches(report, provenance, runSource)) {
         const answer = await env.server.reviewBatch(batch);
-        sent.records ||= {};
-        add(sent.records, answer.summary, RECORD_KEYS);
+        sent.records ||= { waiting_because: [] };
+        const counts = countsOf(answer);
+        add(sent.records, counts, COUNT_KEYS);
+        for (const code of counts.waiting_because || []) {
+          if (!sent.records.waiting_because.includes(code)) sent.records.waiting_because.push(code);
+        }
         // Balances of mapped accounts ride the run; the others are kept at once.
         sent.balances += batch.balances.length - answer.balances.results.filter((b) => b.status !== 'kept').length;
         refused(answer.results);
@@ -374,6 +415,22 @@
         return view(list[list.length - 1]);
       },
 
+      /**
+       * "Export everything again" (ADR-1052): forgets source `key`'s last
+       * exports, so its next run starts from its first day (the one the
+       * person chose, else the adapter's own) and sends its whole history;
+       * Il Conto drops what it already has. Not while an export goes on.
+       */
+      async again(key) {
+        if (starting || state.running) throw new ExportError('busy', 'an export is going on: wait for it to end');
+        const list = await kept();
+        const found = list.find((s) => s.key === key);
+        if (found === undefined) throw new ExportError('no_source', 'no such source');
+        found.last = { ilconto: null, files: null };
+        await keep(list);
+        return view(found);
+      },
+
       async remove(key) {
         await keep((await kept()).filter((s) => s.key !== key));
         reports.delete(key);
@@ -455,5 +512,5 @@
     };
   }
 
-  return { SOURCES, OVERLAP_DAYS, PART_CHARS, ExportError, sinceOf, sinceFor, startPage, ended, sentLine, createExporter };
+  return { SOURCES, OVERLAP_DAYS, PART_CHARS, WAITING_BECAUSE, ExportError, sinceOf, sinceFor, startPage, ended, countsOf, sentLine, createExporter };
 });

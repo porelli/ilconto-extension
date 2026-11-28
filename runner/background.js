@@ -622,6 +622,7 @@
       'export-choices': () => env.exporter.choices(),
       'export-source-add': (m) => env.exporter.add(m.adapter, m.url, m.from),
       'export-source-remove': (m) => env.exporter.remove(m.key),
+      'export-source-again': (m) => env.exporter.again(m.key),
       'export-state': () => env.exporter.state(),
       'export-all': (m) => env.exporter.start({ keys: m.keys, ilconto: m.ilconto, files: m.files }),
       // One file's part per answer: a message holds 64 MiB at most in Chrome.

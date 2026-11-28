@@ -302,15 +302,16 @@ test("the last run's notice, when it is this adapter's, or why there is none", (
 });
 
 const IDS = ['be-title', 'be-state', 'be-back', 'be-details', 'be-who', 'be-sums', 'be-hosts', 'be-institutions', 'be-known-note', 'be-known', 'be-known-none', 'be-known-writes-note', 'be-known-writes', 'be-known-writes-none', 'be-writes', 'be-writes-blocked', 'be-caps', 'be-outputs',
-  'be-code-title', 'be-code-note', 'be-code-copy', 'be-code-status', 'be-code-text', 'be-activity-host', 'be-notice-text', 'be-notice-hosts'];
+  'be-code-title', 'be-code-note', 'be-code-copy', 'be-code-status', 'be-code-text', 'be-activity-host', 'be-notice-text', 'be-notice-hosts',
+  'be-export', 'be-export-list', 'be-again', 'be-again-text', 'be-again-yes', 'be-again-no', 'be-export-status'];
 
-/** The background's answer for `adapter-details`, the storage, the clipboard. */
-function fakeApi(answer, stored = {}) {
+/** The background's answer for `adapter-details` (and `others`' for other actions; none else), the storage, the clipboard. */
+function fakeApi(answer, stored = {}, others = {}) {
   const sent = [];
   return {
     sent,
     stored,
-    runtime: { getURL: (f) => `chrome-extension://ext/${f}`, sendMessage: async (m) => { sent.push(m); return answer; } },
+    runtime: { getURL: (f) => `chrome-extension://ext/${f}`, sendMessage: async (m) => { sent.push(m); return m.action === 'adapter-details' ? answer : others[m.action] && others[m.action](m); } },
     tabs: { create: async () => {} },
     storage: { local: { get: async (keys) => Object.fromEntries([].concat(keys).map((k) => [k, stored[k]])) }, onChanged: event() },
   };
@@ -335,7 +336,9 @@ test('the page shows the adapter as installed: each section, the code read-only 
   assert.equal(page.shown, null);
   assert.equal(await page.copy(), false, 'nothing to copy yet');
   const shown = await page.load();
-  assert.deepEqual(api.sent, [{ action: 'adapter-details', id: 'ilconto.bmo' }]);
+  assert.deepEqual(api.sent, [{ action: 'adapter-details', id: 'ilconto.bmo' }, { action: 'export-sources' }]);
+  // Not a source (the background didn't answer): no exports section.
+  assert.equal(byId('be-export').hidden, true);
   assert.equal(doc.title, 'Il Conto extension: BMO');
   assert.equal(text(byId('be-title')), 'BMO 1.1.0');
   assert.equal(byId('be-state').hidden, true);
@@ -392,6 +395,59 @@ test('the page shows the adapter as installed: each section, the code read-only 
   api.storage.onChanged.fire({ [details.NOTICE]: { newValue: NOTICE } }, 'sync');
   api.storage.onChanged.fire({ unrelated: { newValue: 1 } }, 'local');
   assert.equal(text(byId('be-notice-text')), details.NOT_RUN);
+});
+
+test('"Export everything again" for its export sources: confirmed first, one source at a time', async () => {
+  assert.equal(details.lastText({ ilconto: null, files: null }), 'Not exported yet');
+  assert.equal(details.lastText({ ilconto: '2026-11-24T10:00:00Z', files: '2026-11-20T10:00:00Z' }), 'Last sent to Il Conto 2026-11-24, saved as files 2026-11-20');
+  assert.match(details.againText('BMO', null), /whole history again, from as far back as the site goes\. Il Conto drops the rows it already has/);
+  assert.match(details.againText('BMO', '2026-01-01'), /from 2026-01-01, the day you chose for its first export/);
+  const sources = [
+    { key: 'bundled:ilconto.bmo', name: 'BMO', url: 'https://www1.bmo.com/', from: null, last: { ilconto: '2026-11-24T10:00:00Z', files: null } },
+    { key: 'bundled:ilconto.td', name: 'TD', url: 'https://td.example/', from: null, last: { ilconto: null, files: null } },
+  ];
+  let refuse = false;
+  const others = {
+    'export-sources': () => ({ ok: true, value: sources }),
+    'export-source-again': (m) => {
+      if (refuse) return { ok: false, error: { message: 'an export is going on: wait for it to end' } };
+      const found = sources.find((s) => s.key === m.key);
+      found.last = { ilconto: null, files: null };
+      return { ok: true, value: found };
+    },
+  };
+  const { doc, byId } = fakeDom(IDS);
+  byId('be-again').hidden = true;
+  const api = fakeApi({ ok: true, value: BUNDLED }, {}, others);
+  const page = details.createPage(doc, api, { id: 'ilconto.bmo', activity, activityUi, subtle, clipboard: {} });
+  await page.load();
+  // Only this adapter's source.
+  assert.equal(byId('be-export').hidden, false);
+  const [item] = byId('be-export-list').children;
+  assert.equal(byId('be-export-list').children.length, 1);
+  assert.equal(text(item.children[0]), 'https://www1.bmo.com/ · Last sent to Il Conto 2026-11-24');
+  const button = item.children[1];
+  assert.equal(text(button), 'Export everything again from BMO');
+  // Asked first: nothing forgotten until the person confirms; Cancel forgets nothing.
+  assert.equal(byId('be-again').hidden, true);
+  await button.click();
+  assert.equal(byId('be-again').hidden, false);
+  assert.equal(doc.activeElement, byId('be-again-yes'));
+  assert.equal(text(byId('be-again-text')), details.againText('BMO', null));
+  await byId('be-again-no').click();
+  assert.equal(byId('be-again').hidden, true);
+  assert.equal(api.sent.some((m) => m.action === 'export-source-again'), false);
+  await button.click();
+  await byId('be-again-yes').click();
+  assert.deepEqual(api.sent.filter((m) => m.action === 'export-source-again'), [{ action: 'export-source-again', key: 'bundled:ilconto.bmo' }]);
+  assert.equal(byId('be-again').hidden, true);
+  assert.equal(text(byId('be-export-status')), "BMO's next export sends its whole history.");
+  assert.equal(text(byId('be-export-list').children[0].children[0]), 'https://www1.bmo.com/ · Not exported yet');
+  // Refused (an export going on): said.
+  refuse = true;
+  page.askAgain(sources[0]);
+  await page.confirmAgain();
+  assert.equal(text(byId('be-export-status')), 'Not done: an export is going on: wait for it to end.');
 });
 
 test('the page lists the known blocked hosts with their notes, as text', async () => {
@@ -455,7 +511,7 @@ test("in its page: the adapter of the address's id, read and shown", async () =>
   });
   await ctx.IlContoAdapterDetails.ready;
   await tick();
-  assert.deepEqual(plain(api.sent), [{ action: 'adapter-details', id: 'catalogue.broker' }]);
+  assert.deepEqual(plain(api.sent), [{ action: 'adapter-details', id: 'catalogue.broker' }, { action: 'export-sources' }]);
   assert.equal(text(byId('be-title')), 'Example Broker 2.1.0');
   assert.equal(text(byId('be-sum-code')), hex(CODE));
   assert.match(text(byId('be-sums')), /It matches the catalogue's signed entry\./);
@@ -467,8 +523,9 @@ test('the page loads only its own scripts and styles, nothing from the network, 
   assert.deepEqual(sources, ['../sidepanel/theme.js', '../sidepanel/panel.css', 'adapters.css', 'adapters.html', 'adapters.html', 'activity.js', 'activity-ui.js', 'adapter-details.js', 'build-info.js']);
   assert.doesNotMatch(html, /https?:\/\//);
   for (const id of IDS) assert.match(html, new RegExp(`id="${id}"`), id);
-  assert.equal([...html.matchAll(/<section /g)].length, 9);
-  assert.equal([...html.matchAll(/<h2 /g)].length, 9, 'a heading per section');
+  assert.equal([...html.matchAll(/<section /g)].length, 10);
+  assert.equal([...html.matchAll(/<h2 /g)].length, 10, 'a heading per section');
+  assert.match(html, /id="be-again" role="alertdialog" aria-labelledby="be-again-title" aria-describedby="be-again-text" hidden/);
   // The code block: labelled by its heading, reachable by the keyboard.
   assert.match(html, /<pre class="be-code" id="be-code" tabindex="0" role="region" aria-labelledby="be-code-title">/);
 });
