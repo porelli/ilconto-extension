@@ -245,7 +245,9 @@ for (const name of BROWSERS) {
         })()`);
         assert.equal(await text(world.browser, page, 'be-repo-status'), `Il Conto's extension: ${index.packs.length} entries, the signature checked.`);
         const costco = await world.browser.evaluate(page, `[...document.querySelectorAll('#be-entries [data-id="ilconto.costco"]')].map((e) => e.textContent).join('|')`);
-        assert.match(costco, /Costco 1\.0\.0/);
+        // The bundled adapter's own version, whichever it is now.
+        const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'adapters/costco/adapter.json'), 'utf8'));
+        assert.ok(costco.includes(`Costco ${version}`), costco);
         assert.match(costco, /Reviewed by a-reviewer/);
         assert.match(costco, /Maintained by a-maintainer · from Il Conto's extension/);
       } finally {
