@@ -58,7 +58,7 @@ for (const name of BROWSERS) {
     test('Export all: every example read, and sent to Il Conto with its provenance', async () => {
       await addSources(world, examples);
       const state = await exportAll(world, { ilconto: true, files: true });
-      assert.deepEqual(state.results.map((r) => [r.name, r.status, r.send_error]), [['Example Bank', 'complete', null], ['Example Broker', 'complete', null], ['Example Store', 'complete', null]], JSON.stringify(state.results.map((r) => r.message)));
+      assert.deepEqual(state.results.map((r) => [r.name, r.status, r.send_error]), [['Example Bank', 'complete', null], ['Example Broker', 'complete', null], ['Example Store', 'complete', null]], JSON.stringify(state.results.map((r) => [r.reason, r.detail])));
       const [bank, broker, store] = examples.map((e) => e.expected.outputs);
       // Rows and balances: one review batch per source, each with its adapter's provenance.
       const batches = ilconto.sent('/api/v1/import/review-batches');
@@ -137,7 +137,8 @@ for (const name of BROWSERS) {
       await action(world, { action: 'export-source-add', adapter: { kind: 'bundled', id: bankEx.manifest.id }, url: bankEx.setup.page.url, from: bankEx.setup.since });
       const before = ilconto.sent('/api/v1/import/review-batches').length;
       const out = await exportAll(world, { ilconto: true, files: false, keys: [key(bankEx)] });
-      assert.deepEqual(out.results.map((r) => [r.status, r.message]), [['signed_out', 'Signed out of the site (the page holds no session): sign in there, then export it again.']]);
+      // The shared line says "signed out"; the adapter's words, not a shared code, once under it.
+      assert.deepEqual(out.results.map((r) => [r.status, r.reason, r.detail]), [['signed_out', null, 'The page holds no session.']]);
       assert.equal(ilconto.sent('/api/v1/import/review-batches').length, before, 'nothing sent');
       const tabsBefore = (await world.browser.send({ ilcontoTest: 'tabs' })).value.length;
       await action(world, { action: 'export-sign-in', key: key(bankEx) });
@@ -299,7 +300,7 @@ for (const name of BROWSERS) {
       await connect(world, ilconto);
       await addSources(world, examples);
       const state = await exportAll(world, { ilconto: true, files: false });
-      assert.deepEqual(state.results.map((r) => [r.name, r.status, r.send_error]), [['Example Bank', 'complete', null], ['Example Broker', 'complete', null], ['Example Store', 'complete', null]], JSON.stringify(state.results.map((r) => r.message)));
+      assert.deepEqual(state.results.map((r) => [r.name, r.status, r.send_error]), [['Example Bank', 'complete', null], ['Example Broker', 'complete', null], ['Example Store', 'complete', null]], JSON.stringify(state.results.map((r) => [r.reason, r.detail])));
       const [bank, broker, store] = state.results;
       // Nobody mapped the accounts yet: every row waits in the inbox.
       assert.equal(bank.sent.records.held, examples[0].expected.outputs.transactions.length, JSON.stringify(bank.sent));
