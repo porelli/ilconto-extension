@@ -7,7 +7,7 @@
       "accounts": 4,
       "balances": 4,
       "transactions": 14,
-      "statements": 3
+      "statements": 4
     }
   },
   "outputs": {
@@ -273,6 +273,29 @@
         "file": "file-3",
         "period_start": "2026-08-01",
         "period_end": "2026-08-31"
+      },
+      {
+        "account_id": "sav-3003",
+        "institution_name": "Example Bank",
+        "source": "example.example-bank",
+        "period_start": "2026-10-01",
+        "period_end": "2026-10-31",
+        "closing_balance": "10229.52",
+        "currency": "CAD",
+        "lines": [
+          {
+            "date": "2026-10-01",
+            "description": "Monthly interest",
+            "amount": "20.94",
+            "running_balance": "9866.77"
+          },
+          {
+            "date": "2026-10-15",
+            "description": "Transfer from chequing",
+            "amount": "362.75",
+            "running_balance": "10229.52"
+          }
+        ]
       }
     ]
   },

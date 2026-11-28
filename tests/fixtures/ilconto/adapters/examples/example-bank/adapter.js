@@ -2,8 +2,10 @@
 // Example Bank (synthetic, bank.example): accounts and balances from its
 // accounts page, transactions from its token API (the bearer the page keeps
 // in localStorage), its card API (paged by cursor) and its GraphQL
-// (a declared write that takes queries only), and statements downloaded
-// from its CDN. A starting point for a bank's adapter (ADR-0987).
+// (a declared write that takes queries only), statements downloaded from
+// its CDN, and the savings account's statement read whole from its page,
+// line by line (ADR-1028). A starting point for a bank's adapter
+// (ADR-0987).
 
 const SOURCE = "example.example-bank";
 const BANK = "Example Bank";
@@ -174,6 +176,36 @@ async function statements(ctx, account) {
   await ctx.output.statements(saved);
 }
 
+/** The savings account's last statement, read whole from its page: its
+ * lines and closing balance, reconciled line by line (ADR-1028). */
+async function savingsStatement(ctx, account) {
+  const response = await ctx.fetch(`https://bank.example/accounts/${account.account_id}/statement`);
+  if (!response.ok) return;
+  const doc = new DOMParser().parseFromString(response.text(), "text/html");
+  const [start, end] = [...doc.querySelectorAll("p.period time")].map((t) =>
+    t.getAttribute("datetime"),
+  );
+  const lines = [...doc.querySelectorAll("table.statement tbody tr.line")].map((row) => ({
+    date: row.querySelector("time").getAttribute("datetime"),
+    description: row.querySelectorAll("td")[1].textContent.trim(),
+    amount: plain(text(row, "td.amount")),
+    running_balance: plain(text(row, "td.balance")),
+  }));
+  if (lines.length === 0) return;
+  await ctx.output.statements([
+    {
+      account_id: account.account_id,
+      institution_name: BANK,
+      source: SOURCE,
+      period_start: start,
+      period_end: end,
+      closing_balance: plain(text(doc, "p.closing .amount")),
+      currency: account.currency,
+      lines,
+    },
+  ]);
+}
+
 defineAdapter(async (ctx) => {
   const session = await ctx.storage.get("eb_session");
   const bearer = session === null ? undefined : JSON.parse(session).access_token;
@@ -226,6 +258,7 @@ defineAdapter(async (ctx) => {
     }
     if (problem !== null) ctx.accountFailed(account.account_id, problem);
     else if (account.account_id === "chq-1001") await statements(ctx, account);
+    else if (account.kind === "savings") await savingsStatement(ctx, account);
   }
   ctx.progress({ done: accounts.length, total: accounts.length });
 });

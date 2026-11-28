@@ -95,6 +95,11 @@
       "file": "savings-history.html"
     },
     {
+      "method": "GET",
+      "url": "https://bank.example/accounts/sav-3003/statement",
+      "file": "savings-statement.html"
+    },
+    {
       "method": "POST",
       "url": "https://bank.example/api/activity/search",
       "match": {

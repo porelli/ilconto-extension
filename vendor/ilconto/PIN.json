@@ -1,15 +1,16 @@
 {
   "about": "Il Conto files pinned by scripts/pin-ilconto.mjs (ADR-1002): rerun it to move the pin; scripts/check-pin.mjs holds the tree to this file.",
-  "commit": "55bcb9e8a5df460484720a6a19ed528e2ca95f08",
+  "commit": "b6cbb4372e7e7524036f9cf96b8f1562732b77f7",
   "built": {
-    "adapter-runtime.js": "2fe197cbdf37667a67c3042f38366ddf1700d79177416da9f1f35f63be801124",
-    "recipe-runner.js": "d28b51ead07199338925c35772da8230918040eec4e3afcafd52afc474b61197",
-    "recipe-adapter.js": "ad550623edeea9b4491be14f66323af99b6b38b298cf3ae60446cfb3c53ff2b1"
+    "adapter-runtime.js": "948f837b4d9f0498021ca6df7c92a2b15ac734c46d8985805cd4418a3ba97cba",
+    "recipe-runner.js": "0753a90e71213fd181259d6e67c5d55bb7dd7c19e629f6f6b68837c75e852e83",
+    "recipe-adapter.js": "2bf12d8fa7a54d7c8640f8d9b7d622cc014c0e104c64fd34464eb5a7bbd2ea5e",
+    "source-pages.js": "b2bdf1b53ee37864a4f42a8c911ad8fd3b8d45ad0cf2d17b10a8865bd8242cfd"
   },
   "fixtures": {
-    "adapters/examples/example-bank/adapter.js": "ea3233344855857d38a931e96a1b5fcb822a0a0c",
+    "adapters/examples/example-bank/adapter.js": "4be3c831727a4a17152c4d176ee582566d81833e",
     "adapters/examples/example-bank/adapter.json": "2b2920906231fcc05acaf7655cd48ac93a6eabe5",
-    "adapters/examples/example-bank/expected.json": "661b96b07d72a97c05274eb80b02c58c28f3e709",
+    "adapters/examples/example-bank/expected.json": "c17a74264ba7a363c17c29640894f5b7be8616f1",
     "adapters/examples/example-bank/harness.json": "26a1331e348d4a232b607bb088494dfc2e0bc1f2",
     "adapters/examples/example-broker/adapter.js": "f7968687cf3f856e8013241bd86ef0561b0de872",
     "adapters/examples/example-broker/adapter.json": "e51bffae849d473bde621806c55f5d0942c8f200",
@@ -22,7 +23,7 @@
     "crates/plugin-sdk/examples/example-site/pages/accounts.html": "53fd0b95d66ae637cc027a723273493bdd491369",
     "crates/plugin-sdk/examples/example-site/pages/activity-search.json": "2c810e03ebc78579c99b2438006ae44ceaee1b21",
     "crates/plugin-sdk/examples/example-site/pages/api-v2-chequing-transactions.json": "7b5b16195f97af7dbeba2bc763add73ca1d374fd",
-    "crates/plugin-sdk/examples/example-site/pages/canaries.json": "5893130ffffc8c1004b646f3aeb2f13954248c89",
+    "crates/plugin-sdk/examples/example-site/pages/canaries.json": "a76480279b644e612f3403ae890043e83be05ef7",
     "crates/plugin-sdk/examples/example-site/pages/card-2026-10.pdf": "9f36eb8e5272192d8a187020a6cc7bd7d92d895f",
     "crates/plugin-sdk/examples/example-site/pages/card-activity.html": "ec75b0165b2ca7493ffc16a665fd8369f3e67c25",
     "crates/plugin-sdk/examples/example-site/pages/card-statements.html": "3ecf3ca0988c6295a62b57b449763513b199afe8",
@@ -80,9 +81,10 @@
     "crates/plugin-sdk/examples/example-site/pages/savings-2026-11.json": "20c3f9009518dc334d056ef8d9486dc9e1739ebf",
     "crates/plugin-sdk/examples/example-site/pages/savings-activity.html": "fb154e6bcd56aa7573f2a109d256c660cd1541b6",
     "crates/plugin-sdk/examples/example-site/pages/savings-history.html": "5ff7f257bdf28c3115225b192a595a307e75e935",
+    "crates/plugin-sdk/examples/example-site/pages/savings-statement.html": "731f46cecc2588a6dcd9c4a883f3bbee58ae0f1f",
     "crates/plugin-sdk/examples/example-site/pages/sign-in.html": "8211a513fd1b7962435c6eef33d7205e2741f54e",
     "crates/plugin-sdk/examples/example-site/pages/site.css": "8d2989bcd0ce36b8943c587b2d5ae82ae6a971cc",
-    "crates/plugin-sdk/examples/example-site/pages/site.json": "345c6d32ddc05aaf5f02dd0730e31cf852a050a7",
+    "crates/plugin-sdk/examples/example-site/pages/site.json": "4d08021f99195131173d0454b908b1996dbcb997",
     "crates/plugin-sdk/examples/example-site/pages/usd-activity.html": "f5a30a1fdb5582660fb0996a5f86e4182d2b54a9",
     "crates/plugin-sdk/examples/example-site/pages/usd-statements.html": "d51a70f5f585f65ab4cd4f587a7597252f6efbf3",
     "crates/plugin-sdk/examples/example-site/recipe.json": "e850c604f8b45858b1c8e46559207e6d33928f6c",
@@ -187,6 +189,13 @@
     "docs/site-recipes/template/broker.example/recipe.json": "a1a47567baa008049bdd96967c92386a1cb4aa6c",
     "docs/adapters/fixtures/pdf-read/statement.cells.json": "f2d4e970f22ecf1c982c0cf001ea5ddfe6e660ba",
     "docs/adapters/fixtures/pdf-read/statement.lines.json": "e3edd735632bfa3fb1a40b9fcb48ec863a26dfa9",
-    "docs/adapters/fixtures/pdf-read/statement.pdf": "1041dff44506fd7b9ab4591f83910b804804639a"
+    "docs/adapters/fixtures/pdf-read/statement.pdf": "1041dff44506fd7b9ab4591f83910b804804639a",
+    "crates/datapacks/schema/index.schema.json": "c8c278ca5c14c3d6dbb06f235851fece2903635d",
+    "crates/datapacks/schema/adapters.schema.json": "dd819300879c5186b64729650582a995f84abf45",
+    "crates/datapacks/tests/fixtures/adapters/example.example-bank.json": "2070e0b6b033f8dd6b8ea53161be9bae259b8c21",
+    "adapters/source-pages/fixtures/cases.json": "7f39981fc158ad9d6b60c154cd83a3816664f647",
+    "adapters/source-pages/fixtures/conformance.json": "b79237a0d4004f8c1b44588f6cdb2625fce65c04",
+    "adapters/source-pages/fixtures/files-expected.json": "3c2e2eb61553df4354c979478cb93b546838e49e",
+    "adapters/source-pages/fixtures/files-report.json": "6f33468bdcbf01852c2ebcda850bf352f3d63f89"
   }
 }
