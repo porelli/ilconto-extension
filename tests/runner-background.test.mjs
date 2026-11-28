@@ -92,7 +92,7 @@ function browserApis(firefox, over = {}) {
     contentScripts: { register: async (d) => { calls.push(['contentScripts', d]); return { unregister: async () => {} }; } },
     alarms: { onAlarm: event(), create: (name, d) => calls.push(['alarm', name, d]), clear: async (name) => calls.push(['alarm-clear', name]) },
     privacy: { network: { webRTCIPHandlingPolicy: setting('default'), peerConnectionEnabled: setting(true), networkPredictionEnabled: setting(true) } },
-    webRequest: { onErrorOccurred: event(), onBeforeRequest: event(), onBeforeSendHeaders: event(), onBeforeRedirect: event() },
+    webRequest: { onErrorOccurred: event(), onBeforeRequest: event(), onBeforeSendHeaders: event(), onResponseStarted: event(), onBeforeRedirect: event() },
     ...(firefox ? { browserAction: action } : { action }),
     permissions: { contains: async ({ origins }) => origins.every((o) => o.includes('.example')) },
     storage: {
@@ -602,6 +602,8 @@ test("the background's start failed (the browser aborted its reads): every ask s
     aborts = { 'runner/adapters/bundled.json': 2 };
     const fresh = background.install(root);
     await fresh.env.ready;
+    // The open tabs' domains are watched first (their sites read once).
+    await fresh.env.browsingStarted;
     const ask2 = (message) => new Promise((resolve) => {
       api.runtime.onMessage.listeners.at(-1)(message, { id: 'ext', url: api.runtime.getURL('runner/popup.html') }, resolve);
     }).then((a) => plain(a));
@@ -865,4 +867,101 @@ test("who owns a domain, from the extension's pages only: the background's looku
   // A hint that isn't text is no hint; a name that isn't a domain is refused.
   assert.equal(plain(await ask({ action: 'rdap-lookup', host: 'x.y.bank.example', hint: 7 })).value.result.domain, 'bank.example');
   assert.equal(plain(await ask({ action: 'rdap-lookup', host: 'localhost' })).error.code, 'no_domain');
+});
+
+test("each tab's domains while the person browses (ADR-1021): webRequest observed, the watcher put in and heard, its state for the popup", async () => {
+  const activity = load('runner/activity.js');
+  for (const firefox of [false, true]) {
+    const { api, bg, ask } = await installed(firefox);
+    await bg.env.browsingStarted;
+    // The open tab on a supported site got the watcher, once it was read; the others nothing.
+    const injected = api.calls.filter((c) => (c[0] === 'scripting' && c[1].files[0] === 'runner/watch.js') || (c[0] === 'executeScript' && c[2].file === '/runner/watch.js'));
+    assert.deepEqual(injected, firefox
+      ? [['executeScript', 1, { file: '/runner/watch.js', frameId: 0 }]]
+      : [['scripting', { target: { tabId: 1, frameIds: [0] }, files: ['runner/watch.js'] }]]);
+    // Observing listeners only (no 'blocking'), for every URL.
+    for (const name of ['onResponseStarted', 'onBeforeRedirect']) assert.equal(api.webRequest[name].listeners.length, 1, name);
+    api.webRequest.onResponseStarted.fire({ tabId: 1, url: 'https://bank.example/a', method: 'GET', type: 'xmlhttprequest', timeStamp: 1000 });
+    api.webRequest.onBeforeRedirect.fire({ tabId: 1, url: 'https://bank.example/b', method: 'POST', type: 'xmlhttprequest', timeStamp: 2000 });
+    api.webRequest.onErrorOccurred.fire({ tabId: 1, url: 'https://tracker.example/c', method: 'GET', error: 'net::ERR_BLOCKED_BY_CLIENT', timeStamp: 3000 });
+    // The watcher's hosts: from a tab's top frame of this extension only.
+    const said = { ilcontoWatch: 'hosts', entries: [{ host: 'pixel.test', first: 1000, last: 1000, count: 1 }] };
+    const tab = { id: 1, url: 'https://bank.example/accounts' };
+    for (const [message, sender] of [
+      [said, { id: 'other', tab, frameId: 0, url: tab.url }],
+      [said, { id: 'ext', frameId: 0, url: tab.url }],
+      [said, { id: 'ext', tab, frameId: 2, url: tab.url }],
+      [{ ilcontoWatch: 'other' }, { id: 'ext', tab, frameId: 0, url: tab.url }],
+      [null, { id: 'ext', tab, frameId: 0, url: tab.url }],
+    ]) assert.equal(api.runtime.onMessage.listeners.map((fn) => fn(message, sender, () => {})).includes(true), false);
+    api.runtime.onMessage.fire(said, { id: 'ext', tab, frameId: 0, url: tab.url }, () => {});
+    await bg.env.browsing.flush();
+    const state = await ask({ action: 'browsing-state', tabId: 1 });
+    assert.equal(state.value.site, 'Example Bank');
+    assert.equal(state.value.paused, false);
+    assert.deepEqual(state.value.record.seen.map((e) => [e.host, e.status, e.reads, e.writes, e.unknown]), [
+      ['bank.example', 'allowed', 1, 1, 0],
+      ['pixel.test', 'outside', 0, 0, 1],
+    ], 'no run: the error is no block');
+    assert.equal((await ask({ action: 'browsing-state', tabId: 2 })).value.site, null, 'a site no adapter supports');
+    assert.equal((await ask({ action: 'browsing-state', tabId: 3 })).value.site, null, 'a page of no site');
+    // The tab goes elsewhere: its domains go; back, and loaded: watched again.
+    api.tabs.onUpdated.fire(1, { url: 'https://elsewhere.example/' }, { id: 1, url: 'https://elsewhere.example/' });
+    await bg.env.browsing.flush();
+    assert.equal(bg.env.browsing.record(1), null);
+    api.tabs.onUpdated.fire(1, { status: 'complete' }, { id: 1, url: 'https://bank.example/accounts' });
+    api.tabs.onUpdated.fire(1, { status: 'complete' }, undefined);
+    await bg.env.browsing.flush();
+    assert.notEqual(bg.env.browsing.record(1), null);
+    // Paused on the site: the tab keeps nothing.
+    await ask({ action: 'pause', scope: 'site', tabId: 1, until: 'resume' });
+    await bg.env.browsing.flush();
+    assert.equal(bg.env.browsing.record(1), null);
+    assert.equal((await ask({ action: 'browsing-state', tabId: 1 })).value.paused, true);
+    await ask({ action: 'resume', id: 'bank.example' });
+    api.tabs.onUpdated.fire(1, { status: 'complete' }, { id: 1, url: 'https://bank.example/accounts' });
+    await bg.env.browsing.flush();
+    assert.notEqual(bg.env.browsing.record(1), null);
+    // Closed.
+    api.tabs.onRemoved.fire(1);
+    await bg.env.browsing.flush();
+    assert.equal(bg.env.browsing.record(1), null);
+    assert.equal(typeof activity.BROWSING, 'string');
+  }
+});
+
+test("the supported sites for a tab's domains: read again after a while, a failed read not kept, a content script's site none", async () => {
+  const { bg } = await installed(false);
+  let now = 0;
+  const env = { ...bg.env, ms: () => now };
+  let reads = 0;
+  const bundled = env.bundled;
+  env.bundled = async () => {
+    reads += 1;
+    if (reads === 2) throw new Error('aborted');
+    return bundled();
+  };
+  const site = background.siteReader(env, load('runner/pause.js'));
+  const found = await site('bank.example');
+  assert.deepEqual([found.site.label, found.manifests.map((m) => m.id)], ['Example Bank', ['test.bundled']]);
+  assert.equal(await site('old.example'), null, "a content script's site only");
+  assert.equal(await site('nowhere.example'), null);
+  assert.equal(reads, 1, 'read once meanwhile');
+  now = load('runner/activity.js').SITES_MS + 1;
+  await assert.rejects(site('bank.example'));
+  assert.equal((await site('bank.example')).site.label, 'Example Bank', 'read again after a failure');
+  assert.equal(reads, 3);
+  assert.deepEqual((await background.adapterManifests(bg.env)).map((m) => m.id), ['test.bundled']);
+});
+
+test("where the guard holds a request, for a tab's domains: the running adapter's hosts when its guard covers it, else nothing", () => {
+  const guard = { hosts: ['bank.example'], covered: (d) => d.tabId === 7 };
+  const runner = { current: null };
+  const guarded = background.guardedBy(runner);
+  assert.equal(guarded({ tabId: 7 }), null, 'no run');
+  runner.current = { guard: undefined };
+  assert.equal(guarded({ tabId: 7 }), null, 'its guard not on yet');
+  runner.current = { guard };
+  assert.deepEqual(guarded({ tabId: 7 }), ['bank.example']);
+  assert.equal(guarded({ tabId: 1 }), null, 'a tab it leaves out');
 });

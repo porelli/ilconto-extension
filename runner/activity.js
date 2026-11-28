@@ -7,8 +7,22 @@
 // write (by its method, or the guard's verdict), how many, and the first and
 // last time. Nothing else: no path, no query, no body, no header. The
 // counts are the whole run's, never one script's: nothing tells the page's
-// requests from the adapter's (ADR-1002), so nothing here says who sent
-// what.
+// requests from the adapter's (ADR-1002), so the domains don't say who sent
+// what. A request of the adapter's own the runtime refused (a host its
+// manifest doesn't declare) never left: the runtime says so, and it counts
+// as blocked.
+//
+// Apart from them, the adapter's own requests (ADR-1037, Il Conto's
+// ADR-1031): each `ctx.fetch` and `ctx.download`, as the background
+// brokered it once answered or failed (runner/runs.js: the runtime's word,
+// `Host.network.requested`, only says which segments held a secret), by
+// method, host and path, with its status and size; checked again here (one
+// of the manifest's hosts, a method, a path cut before its query, a segment
+// holding a header the run captured withheld, then cut to PATH), at most
+// REQUESTS a run, the rest counted. Never
+// a query value, a body, a header or a token. `report` gives a run's record
+// as Il Conto's network report, which the export sends with what the run
+// read.
 //
 // A run's record groups as the person reads it:
 // - Contacted: the allowed domains reached during the run, with their counts;
@@ -35,6 +49,18 @@
 // The background keeps the last run of each adapter (`storage.local`, KEY);
 // the toolbar popup, the side panel and the adapters page show them
 // (runner/activity-ui.js).
+//
+// While the person browses a supported site (ADR-1021: a page on a site an
+// installed adapter's institutions or hosts name, as the pause knows it),
+// with no run: each tab's domains, as webRequest's observing listeners and
+// the page's own timing (runner/watch.js) see them, each host of a page
+// from one of the two, chosen once: allowed (the site's adapters' hosts; a
+// request the guard holds, the running adapter's), outside the list (not
+// blocked: outside a run the list only explains), or blocked (a request
+// the guard holds, by the guard's own scope), each with its counts and
+// first and last time. Kept per tab in `storage.session`
+// (BROWSING) while it stays on the site, cleared when it leaves or closes,
+// and nothing on a paused site; never a path, query or header.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -46,6 +72,17 @@
   const KEY = 'ilconto.activity';
   /** The most domains a run's record keeps in each of its lists. */
   const HOSTS = 200;
+  /** The most of the adapter's own requests a run's record keeps (Il Conto's MAX_REQUESTS). */
+  const REQUESTS = 500;
+  /** The longest path a request keeps, in characters: a longer one is cut, ending with CUT. */
+  const PATH = 512;
+  const CUT = '\u2026';
+  /** What stands for a path segment that held a token. */
+  const WITHHELD = '{withheld}';
+  /** A method, as Il Conto's report takes one. */
+  const METHOD = /^[A-Z]{1,16}$/;
+  /** A host, as a request's URL gives it. */
+  const HOST = /^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/;
   const READS = ['GET', 'HEAD', 'OPTIONS'];
   /** What a domain in none of the adapter's lists is, with no known list bundled. */
   const UNLISTED = "Not one of this adapter's domains; not in a known list";
@@ -66,6 +103,52 @@
   /** A manifest host's pattern: a string, or `{host, purpose}` (ADR-1009). */
   const hostName = (entry) => (typeof entry === 'string' ? entry : entry.host);
 
+  /**
+   * `asked` as a run keeps a request's path: from its `/`, cut before a
+   * query or fragment, at most PATH characters (a longer one cut, ending
+   * with CUT); null when it doesn't start with `/` (Il Conto's
+   * `network::path`).
+   */
+  function reportPath(asked) {
+    const path = bare(asked);
+    return path === null ? null : cut(path);
+  }
+
+  /** `asked` from its `/`, cut before a query or fragment; null when it doesn't start with `/`. */
+  function bare(asked) {
+    const text = String(asked);
+    const end = text.search(/[?#]/);
+    const path = end < 0 ? text : text.slice(0, end);
+    return path.startsWith('/') ? path : null;
+  }
+
+  /** `path` at most PATH characters: a longer one cut, ending with CUT. */
+  function cut(path) {
+    const chars = [...path];
+    return chars.length <= PATH ? path : `${chars.slice(0, PATH - 1).join('')}${CUT}`;
+  }
+
+  /**
+   * `path` with each segment `held` says holds a secret, as written or
+   * percent-decoded, withheld; the whole path when a secret spans its
+   * segments (a base64 token holds `/`), so no segment shows it alone (Il
+   * Conto's `domains::withhold`).
+   */
+  function withhold(path, held) {
+    const holds = (text) => {
+      let decoded = text;
+      try {
+        decoded = decodeURIComponent(text);
+      } catch {
+        // Kept as written: a lone `%` is no escape.
+      }
+      return held(text) || held(decoded);
+    };
+    if (!holds(path)) return path;
+    const shown = path.split('/').map((segment) => (segment !== '' && holds(segment) ? WITHHELD : segment)).join('/');
+    return holds(shown) ? `/${WITHHELD}` : shown;
+  }
+
   /** The purposes a manifest gives its hosts: [{host, purpose}] (a pattern each). */
   const hostPurposes = (manifest) => manifest.hosts
     .filter((h) => typeof h !== 'string' && typeof h.purpose === 'string')
@@ -83,6 +166,12 @@
     const started = now();
     const contacted = new Map();
     const blocked = new Map();
+    // Hosts past HOSTS in a list, counted only (once each).
+    const past = new Set();
+    // The adapter's own requests, in the order they were answered.
+    const requests = [];
+    let requestsMore = 0;
+    let outcome = null;
     // Firefox: the organisation each contacted host's certificate names (decision 17).
     const certificates = new Map();
     // The hosts the page's own timing lists, which the guard blocked out of webRequest's sight.
@@ -95,7 +184,10 @@
     function count(list, host, kind, at, known) {
       let entry = list.get(host);
       if (entry === undefined) {
-        if (list.size >= HOSTS) return;
+        if (list.size >= HOSTS) {
+          past.add(`${list === contacted ? 'c' : 'b'} ${host}`);
+          return;
+        }
         entry = { host, reads: 0, writes: 0, unknown: 0, first: at, last: at, known: new Map() };
         list.set(host, entry);
       }
@@ -156,15 +248,63 @@
         page = entries.filter((e) => !patterns.some((p) => covers(p, e.host)));
         onChange();
       },
-      /** The run ended. */
-      end() {
+      /**
+       * A request of the adapter's own the runtime refused (a host its
+       * manifest doesn't declare: it never left), as the runtime tells it:
+       * blocked, by its method. Answers whether it was counted (a host and
+       * method that read as such).
+       */
+      refused(host, method, at) {
+        const name = String(host).toLowerCase();
+        const verb = String(method).toUpperCase();
+        if (!HOST.test(name) || !METHOD.test(verb)) return false;
+        count(blocked, name, kindOf(verb), at);
+        return true;
+      },
+      /**
+       * One of the adapter's own requests, answered or failed, as the
+       * background brokered it (`{kind, method, host, path, status, size}`,
+       * runner/runs.js, its path's segments the runtime withheld already
+       * WITHHELD): checked again, and kept by method, host and path; a segment `held`
+       * says holds a header the run captured withheld. Answers whether it
+       * was kept (or counted past REQUESTS); one that doesn't read as a
+       * request of the manifest's hosts is dropped.
+       */
+      requested(message, held = () => false) {
+        if (!message || (message.kind !== 'fetch' && message.kind !== 'download')) return false;
+        const method = String(message.method).toUpperCase();
+        const host = String(message.host).toLowerCase();
+        if (!METHOD.test(method) || !HOST.test(host) || !patterns.some((p) => covers(p, host))) return false;
+        const path = bare(message.path);
+        if (path === null) return false;
+        const status = Number.isInteger(message.status) && message.status >= 100 && message.status <= 599 ? message.status : null;
+        const size = status !== null && Number.isSafeInteger(message.size) && message.size >= 0 ? message.size : null;
+        // Withheld first, then cut: a short secret's segment grows into
+        // WITHHELD, and a path cut before would grow past PATH (which Il
+        // Conto refuses, the whole report with it).
+        if (requests.length >= REQUESTS) requestsMore += 1;
+        else requests.push({ kind: message.kind, method, host, path: cut(withhold(path, held)), status, size, at: iso(now()) });
+        onChange();
+        return true;
+      },
+      /** The run ended, with its `result` ({outcome, reason}) when it said one. */
+      end(result = null) {
         ended = now();
+        if (result && typeof result.outcome === 'string') {
+          outcome = { outcome: result.outcome, reason: typeof result.reason === 'string' ? result.reason : null };
+        }
       },
       /** The run's record, as kept: the adapter, its domains, the counts. */
       snapshot() {
         const fromPage = new Map();
+        // The hosts past HOSTS, with the page's timing's counted too (once each).
+        const over = new Set(past);
         for (const e of page) {
-          if (blocked.has(e.host) || fromPage.size + blocked.size >= HOSTS) continue;
+          if (blocked.has(e.host)) continue;
+          if (!fromPage.has(e.host) && fromPage.size + blocked.size >= HOSTS) {
+            over.add(`b ${e.host}`);
+            continue;
+          }
           const first = Date.parse(e.at);
           fromPage.set(e.host, { host: e.host, reads: 0, writes: 0, unknown: e.count, first, last: Date.parse(e.last) });
         }
@@ -177,8 +317,12 @@
           started: iso(started),
           ended: ended === null ? null : iso(ended),
           live: ended === null,
+          outcome,
           contacted: [...contacted.values()].map((e) => out(e, false)),
           blocked: [...blocked.values(), ...fromPage.values()].map((e) => out(e, true)),
+          more: over.size,
+          requests: requests.map((r) => ({ ...r })),
+          requests_more: requestsMore,
         };
       },
     };
@@ -205,16 +349,22 @@
    * A record kept before hosts had purposes has none.
    */
   function purposeOf(record, host) {
+    const own = hostPurposeOf(record, host);
+    if (own !== null) return own;
+    const domain = domainOf(host);
+    const party = record.third_parties.find((t) => under(domain, t.domain));
+    return party === undefined ? null : party.purpose;
+  }
+
+  /** The purpose the manifest gives `host` itself (its most specific entry naming it), or null. */
+  function hostPurposeOf(record, host) {
     let best = null;
     let bestScore = 0;
     for (const e of record.host_purposes || []) {
       const score = closeness(e.host, host);
       if (score > bestScore) [best, bestScore] = [e, score];
     }
-    if (best !== null) return best.purpose;
-    const domain = domainOf(host);
-    const party = record.third_parties.find((t) => under(domain, t.domain));
-    return party === undefined ? null : party.purpose;
+    return best === null ? null : best.purpose;
   }
 
   /**
@@ -272,11 +422,59 @@
       live: record.live,
       started: record.started,
       ended: record.ended,
+      outcome: record.outcome || null,
       contacted,
       notContacted,
       blocked,
+      more: record.more || 0,
+      requests: (record.requests || []).map((r) => ({ ...r })),
+      requestsMore: record.requests_more || 0,
       writeBlocked: blocked.some((e) => unknownWrites(e) > 0),
     };
+  }
+
+  /**
+   * What `host` is, as Il Conto's network report says it (its
+   * `domains::what`): a known blocked host's note, the purpose the
+   * manifest gives the host, its institution's own site, a declared third
+   * party's purpose, one of the manifest's hosts, or none of those.
+   */
+  function reportWhat(record, host, note) {
+    if (typeof note === 'string') return { kind: 'known', note };
+    const purpose = hostPurposeOf(record, host);
+    if (purpose !== null) return { kind: 'host_purpose', purpose };
+    const institution = record.institutions.find((i) => under(host, i.domain));
+    if (institution !== undefined) return { kind: 'institution', name: institution.name };
+    const party = record.third_parties.find((t) => under(host, t.domain));
+    if (party !== undefined) return { kind: 'third_party', purpose: party.purpose };
+    return record.hosts.some((p) => covers(p, host)) ? { kind: 'declared' } : { kind: 'other' };
+  }
+
+  /**
+   * A run's record as Il Conto's network report (its `RunDomains`, ADR-1031),
+   * the one the export sends with what the run read: the domains contacted,
+   * not contacted and blocked, each with what it is, the manifest's hosts,
+   * and the adapter's own requests. Nothing Il Conto's model hasn't (no
+   * certificate, no times of the run).
+   */
+  function report(record) {
+    const host = (e) => ({ host: e.host, what: reportWhat(record, e.host, e.note), reads: e.reads, writes: e.writes, unseen: e.unknown || 0, first: e.first, last: e.last });
+    const blocked = (e) => (e.known_writes && e.known_writes.length > 0
+      ? { ...host(e), known_writes: e.known_writes.map((k) => ({ method: k.method, url: k.url, note: k.note, count: k.count })) }
+      : host(e));
+    const out = {
+      contacted: record.contacted.map(host),
+      not_contacted: record.hosts
+        .filter((p) => !record.contacted.some((e) => covers(p, e.host)))
+        .map((p) => ({ host: p, what: reportWhat(record, domainOf(p)) })),
+      blocked: record.blocked.map(blocked),
+      allowed: [...record.hosts],
+    };
+    if (record.more > 0) out.more = record.more;
+    const requests = record.requests || [];
+    if (requests.length > 0) out.requests = requests.map((r) => ({ ...r }));
+    if (record.requests_more > 0) out.requests_more = record.requests_more;
+    return out;
   }
 
   /** A blocked domain's writes the manifest doesn't know the page sends. */
@@ -308,5 +506,315 @@
     return changed ? { ...kept, runs } : null;
   }
 
-  return { KEY, HOSTS, READS, UNLISTED, UNKNOWN, under, covers, domainOf, hostName, hostPurposes, createRecorder, purposeOf, registrable, classify, unknownWrites, view, keep, settle };
+  // While the person browses a supported site (ADR-1021): each tab's
+  // domains, kept apart from the runs' records.
+
+  /**
+   * Where the background keeps each tab's domains while it is on a
+   * supported site: `storage.session`, so nothing outlives the browser's
+   * session.
+   */
+  const BROWSING = 'ilconto.browsing';
+  /** How often a tab's live domains are written while they change. */
+  const BROWSING_MS = 500;
+  /** How long the supported sites, once read, are used before they are read again. */
+  const SITES_MS = 2000;
+  const PROTOCOLS = /^(?:https?|wss?):$/;
+  /** The most pages and hosts whose source a tab's record keeps. */
+  const SOURCES = 4 * HOSTS;
+
+  const uniqueBy = (items, key) => [...new Map(items.map((i) => [key(i), i])).values()];
+
+  /**
+   * A tab's record on `site` (runner/pause.js's `siteFor`: its label and
+   * domains), a page of it on `page`, for the site's adapters' `manifests`:
+   * their hosts (the list), institutions, purposes and third parties
+   * together, and no domain yet; begun at `at` (ms).
+   */
+  function tabRecord(site, page, manifests, at) {
+    const iso = new Date(at).toISOString();
+    return {
+      site: { label: site.label, domains: [...site.domains] },
+      page,
+      adapters: manifests.map((m) => ({ id: m.id, name: m.name, hosts: m.hosts.map(hostName) })),
+      institutions: uniqueBy(manifests.flatMap((m) => m.institutions.map((i) => ({ name: i.name, domain: i.domain }))), (i) => i.domain),
+      hosts: [...new Set(manifests.flatMap((m) => m.hosts.map(hostName)))],
+      host_purposes: uniqueBy(manifests.flatMap(hostPurposes), (h) => h.host),
+      third_parties: uniqueBy(manifests.flatMap((m) => (m.third_parties || []).map((t) => ({ domain: t.domain, purpose: t.purpose }))), (t) => t.domain),
+      started: iso,
+      updated: iso,
+      seen: [],
+      // Which source counts each host of each page ("<page> <host>": true
+      // for webRequest, false for the page's timing), chosen once.
+      sources: {},
+      // The watcher found the page's timing full when it went in: hosts may be missing.
+      full: false,
+    };
+  }
+
+  /** Whether the list of the tab's site's adapters (their hosts) holds `host`. */
+  const listed = (record, host) => record.hosts.some((p) => covers(p, host));
+
+  /**
+   * Counts `n` requests to `host` in a tab's `record` as `status`
+   * ('allowed', 'outside' or 'blocked'), of `kind` ('reads', 'writes', or
+   * 'unknown': method not seen), from `first` to `last` (ms). Answers
+   * whether it was counted (a full list takes no new host).
+   */
+  function tally(record, host, status, kind, { first, last = first, n = 1 }) {
+    let entry = record.seen.find((e) => e.host === host && e.status === status);
+    const [from, to] = [new Date(first).toISOString(), new Date(last).toISOString()];
+    if (entry === undefined) {
+      if (record.seen.length >= HOSTS) return false;
+      entry = { host, status, reads: 0, writes: 0, unknown: 0, first: from, last: to };
+      record.seen.push(entry);
+    }
+    entry[kind] += n;
+    if (from < entry.first) entry.first = from;
+    if (to > entry.last) entry.last = to;
+    if (to > record.updated) record.updated = to;
+    return true;
+  }
+
+  /**
+   * A tab's record grouped as the person reads it: allowed (in the list of
+   * the site's adapters), outside the list (not blocked: outside a run the
+   * list only explains), blocked (the guard's, during a run), each domain
+   * with its counts and what it is, as a run's (`classify`; "One of
+   * <adapter>'s domains" names the adapter that lists it).
+   */
+  function tabView(record, known = null) {
+    const by = (host) => record.adapters.find((a) => a.hosts.some((p) => covers(p, host))) || record.adapters[0];
+    const rows = (status) => record.seen.filter((e) => e.status === status).map((e) => ({
+      host: e.host,
+      reads: e.reads,
+      writes: e.writes,
+      unknown: e.unknown,
+      count: e.reads + e.writes + e.unknown,
+      first: e.first,
+      last: e.last,
+      what: classify({ ...record, adapter: { name: by(e.host).name } }, e.host, known),
+      domain: e.host,
+      hint: registrable(record, e.host),
+    }));
+    return {
+      site: record.site.label,
+      adapters: record.adapters.map((a) => ({ id: a.id, name: a.name })),
+      started: record.started,
+      updated: record.updated,
+      allowed: rows('allowed'),
+      outside: rows('outside'),
+      blocked: rows('blocked'),
+      full: record.full,
+    };
+  }
+
+  /** A page's host, for a page or request URL the network carries (null for any other). */
+  function hostOfUrl(url) {
+    try {
+      const parsed = new URL(url);
+      return PROTOCOLS.test(parsed.protocol) ? parsed.hostname : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** The page a request came from: its own host for a page, else its initiator's (Chrome's initiator, Firefox's document or origin), else `page`. */
+  function pageOf(details, page) {
+    if (details.type === 'main_frame') return hostOfUrl(details.url);
+    return hostOfUrl(details.initiator || details.documentUrl || details.originUrl || '') || page;
+  }
+
+  /** What the watcher said (runner/watch.js), as kept: hosts, times and counts only, so many at most. */
+  function pageEntries(entries) {
+    if (!Array.isArray(entries)) return [];
+    const ok = (e) => e !== null && typeof e === 'object' && typeof e.host === 'string' && /^[a-z0-9.-]{1,253}$/i.test(e.host)
+      && Number.isFinite(e.first) && Number.isFinite(e.last) && e.last >= e.first && Number.isInteger(e.count) && e.count > 0;
+    return entries.filter(ok).slice(0, HOSTS).map((e) => ({ host: e.host.toLowerCase(), first: e.first, last: e.last, count: e.count }));
+  }
+
+  /**
+   * Each tab's domains while it is on a supported site (ADR-1021), over
+   * `env`: `session` (storage.session), `ready` (a promise: the pause read),
+   * `site(host)` (the supported site of a page on `host` and its adapters'
+   * manifests, `{site, manifests}`, or null), `paused(host)`,
+   * `guarded(details)` (the hosts of the running adapter when the guard
+   * holds a request, `{tabId, initiator | documentUrl | originUrl}`, as its
+   * own scope says; else null), `blockedErrors` (the guard's), `sees(page,
+   * host)` (a promise: whether webRequest sees a request from `page` to
+   * `host`, the extension may reach both), `inject(tabId)` (the watcher
+   * into the tab's page), `now()` (ms), `setTimeout`. Nothing is blocked here, and
+   * nothing but hosts, kinds of method, counts and times is kept. Every
+   * change goes in order, one at a time; the tabs are written at most every
+   * BROWSING_MS.
+   */
+  function createBrowsing(env) {
+    let tabs = {};
+    let timer = null;
+    const kindOf = (method) => (READS.includes(String(method).toUpperCase()) ? 'reads' : 'writes');
+    const ready = Promise.all([
+      env.session.get(BROWSING).then((got) => {
+        const kept = got[BROWSING];
+        if (kept && kept.tabs) tabs = kept.tabs;
+      }, () => {}),
+      env.ready,
+    ]).then(() => {});
+    let chain = ready;
+    const write = () => {
+      timer = null;
+      return env.session.set({ [BROWSING]: { tabs } }).catch(() => {});
+    };
+    const changed = () => {
+      if (timer === null) timer = env.setTimeout(write, BROWSING_MS);
+    };
+    /** `fn` once every change before it is done; a failure is none of the next one's. */
+    const serial = (fn) => {
+      chain = chain.then(fn).catch(() => {});
+      return chain;
+    };
+    const drop = (tabId) => {
+      if (tabs[tabId] === undefined) return;
+      delete tabs[tabId];
+      changed();
+    };
+    /** The site's id: its domains (sorted, as the pause keeps them). */
+    const idOf = (site) => site.domains.join(' ');
+
+    /**
+     * Tab `tabId` is on `url`: its record kept on the same site, begun on a
+     * supported one, else none (a page of no site, a paused one). Answers
+     * the record, or null.
+     */
+    async function enter(tabId, url) {
+      const host = hostOfUrl(url);
+      const found = host === null || env.paused(host) !== null ? null : await env.site(host);
+      if (found === null) {
+        drop(tabId);
+        return null;
+      }
+      const was = tabs[tabId];
+      if (was !== undefined && idOf(was.site) === idOf(found.site)) {
+        was.page = host;
+        return was;
+      }
+      tabs[tabId] = tabRecord(found.site, host, found.manifests, env.now());
+      changed();
+      return tabs[tabId];
+    }
+
+    /** Whether a tab's page on `host` is one of its record's site. */
+    const ofSite = (record, host) => host !== null && record.site.domains.some((d) => covers(d, host));
+
+    /**
+     * Whether webRequest counts the requests from `page` to `host` in
+     * `record` (else the page's timing does): asked once per page and host
+     * and kept, so a host is never counted by both nor by one, then the
+     * other (SOURCES pairs at most kept; past them, asked each time).
+     */
+    async function byRequest(record, page, host) {
+      const key = `${page} ${host}`;
+      if (Object.prototype.hasOwnProperty.call(record.sources, key)) return record.sources[key];
+      const sees = await env.sees(page, host).then((yes) => yes === true, () => false);
+      if (Object.keys(record.sources).length < SOURCES) {
+        record.sources[key] = sees;
+        changed();
+      }
+      return sees;
+    }
+
+    /** Whether `host` is in the list for a request the guard holds (`held`, its hosts) or not (null: the site's adapters'). */
+    const inList = (record, held, host) => (held === null ? listed(record, host) : held.some((p) => covers(p, host)));
+
+    const browsing = {
+      ready,
+      /**
+       * A request of a tab reached its host (webRequest's onResponseStarted,
+       * onBeforeRedirect; from the browser's cache too, as the page's timing
+       * counts it): allowed when the list holds it (the running adapter's,
+       * for a request the guard holds) and webRequest is its source.
+       */
+      reached(details) {
+        return serial(async () => {
+          const host = hostOfUrl(details.url);
+          if (details.tabId < 0 || host === null) return;
+          const record = details.type === 'main_frame' ? await enter(details.tabId, details.url) : tabs[details.tabId];
+          if (!record || !inList(record, env.guarded(details), host) || !(await byRequest(record, pageOf(details, record.page), host))) return;
+          if (tally(record, host, 'allowed', kindOf(details.method), { first: details.timeStamp })) changed();
+        });
+      },
+      /**
+       * A request of a tab failed (onErrorOccurred): blocked when it is one
+       * the guard holds (its own scope: never a tab it leaves out) and
+       * failed as the guard's refusals do, webRequest its source.
+       */
+      failed(details) {
+        return serial(async () => {
+          const host = hostOfUrl(details.url);
+          const record = tabs[details.tabId];
+          if (record === undefined || host === null || !env.blockedErrors.includes(details.error) || env.guarded(details) === null) return;
+          if (!(await byRequest(record, pageOf(details, record.page), host))) return;
+          if (tally(record, host, 'blocked', kindOf(details.method), { first: details.timeStamp })) changed();
+        });
+      },
+      /**
+       * What the page's timing listed since the watcher last said
+       * (runner/watch.js), for the tab's top document at `url`, its hosts
+       * webRequest doesn't count (in Chrome it sees a request only when the
+       * extension may reach the page too): one in the list is allowed,
+       * method not seen; one outside it is outside the list, or blocked
+       * when the guard holds the page's requests. `full`: the page's timing
+       * was full when the watcher went in.
+       */
+      page(tabId, url, entries, full = false) {
+        return serial(async () => {
+          const record = tabs[tabId] || await enter(tabId, url);
+          const top = hostOfUrl(url);
+          if (record === null || !ofSite(record, top)) return;
+          const held = env.guarded({ tabId, initiator: url });
+          let any = false;
+          if (full === true && !record.full) {
+            record.full = true;
+            any = true;
+          }
+          for (const e of pageEntries(entries)) {
+            let status = 'outside';
+            if (inList(record, held, e.host)) status = 'allowed';
+            else if (held !== null) status = 'blocked';
+            if (status !== 'outside' && await byRequest(record, top, e.host)) continue;
+            any = tally(record, e.host, status, 'unknown', { first: e.first, last: e.last, n: e.count }) || any;
+          }
+          if (any) changed();
+        });
+      },
+      /** Tab `tabId` went to `url` (tabs.onUpdated): the same site keeps its record, leaving it clears it. */
+      navigated: (tabId, url) => serial(() => enter(tabId, url)),
+      /** Tab `tabId` loaded `url`: the watcher goes into a supported site's page. */
+      loaded(tabId, url) {
+        return serial(async () => {
+          if ((await enter(tabId, url)) !== null) await env.inject(tabId).catch(() => {});
+        });
+      },
+      /** Tab `tabId` closed. */
+      closed: (tabId) => serial(async () => drop(tabId)),
+      /** After a pause changed: a tab on a paused site keeps nothing. */
+      prune: () => serial(async () => {
+        for (const [tabId, record] of Object.entries(tabs)) if (env.paused(record.page) !== null) drop(tabId);
+      }),
+      /** The background started: the open tabs (`list`, tabs.query's) watched, closed ones' records gone. */
+      start: (list) => serial(async () => {
+        const open = new Set(list.map((t) => String(t.id)));
+        for (const tabId of Object.keys(tabs)) if (!open.has(tabId)) drop(tabId);
+      }).then(() => Promise.all(list.filter((t) => typeof t.url === 'string').map((t) => browsing.loaded(t.id, t.url)))),
+      /** Tab `tabId`'s record, or null. */
+      record: (tabId) => tabs[tabId] || null,
+      /** Writes the tabs now (the next timed write is then nothing new). */
+      flush: () => serial(write),
+    };
+    return browsing;
+  }
+
+  return {
+    KEY, HOSTS, REQUESTS, PATH, CUT, WITHHELD, READS, UNLISTED, UNKNOWN, BROWSING, BROWSING_MS, SITES_MS, SOURCES, under, covers, domainOf, hostName, hostPurposes,
+    reportPath, withhold, createRecorder, purposeOf, hostPurposeOf, registrable, classify, unknownWrites, view, reportWhat, report, keep, settle, tabRecord, listed, tally, tabView, hostOfUrl, pageOf, pageEntries, createBrowsing,
+  };
 });

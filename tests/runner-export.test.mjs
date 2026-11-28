@@ -12,6 +12,7 @@ import path from 'node:path';
 import { load, ROOT } from './helpers/runner.mjs';
 
 const exporter = load('runner/export-all.js');
+const activity = load('runner/activity.js');
 const formats = load('runner/formats.js');
 const runtime = load('tests/helpers/ilconto-runtime.cjs');
 
@@ -38,7 +39,21 @@ function reportOf(adapter, outcome = 'complete') {
     progress: [],
     logs: [],
     notice: null,
+    network: null,
   };
+}
+
+/** A run's domains as the runner keeps them (runner/activity.js), for adapter `id` of `manifest`: a page's read, a tracker blocked, two of its own requests. */
+function networkOf(manifest) {
+  const at = Date.parse('2026-11-24T10:00:00Z');
+  const r = activity.createRecorder(manifest, { kind: 'bundled', id: manifest.id, version: manifest.version }, { now: () => at });
+  const host = manifest.hosts.map((h) => (typeof h === 'string' ? h : h.host)).find((h) => !h.startsWith('*.'));
+  r.contacted(host, 'GET', at);
+  r.blocked('tracker.example', 'GET', at, false);
+  r.requested({ kind: 'fetch', method: 'GET', host, path: '/api/accounts?token=SYNTHETIC-QUERY', status: 200, size: 120 });
+  r.requested({ kind: 'fetch', method: 'GET', host, path: '/api/accounts/chq-1001/transactions', status: 200, size: 2400 });
+  r.end({ outcome: 'complete' });
+  return r.snapshot();
 }
 
 /** The exporter over fakes: `ends` maps an adapter id to its run's report (or a function of the request). */
@@ -47,6 +62,7 @@ function world({ ends = {}, connected = true, server = {} } = {}) {
   const runs = [];
   const sent = [];
   const opened = [];
+  let exports = 0;
   let clock = Date.parse('2026-11-24T10:00:00Z');
   const runner = {
     current: null,
@@ -73,15 +89,20 @@ function world({ ends = {}, connected = true, server = {} } = {}) {
         balances: { kept: batch.balances.length, results: batch.balances.map((_, index) => ({ index, status: index === 0 && batch.balances.length > 2 ? 'invalid' : 'kept' })) },
         review_run_id: n > 20 ? 'run-r' : null,
         run_id: n > 20 ? 'run-c' : null,
+        source_run_id: `source-${sent.length}`,
       };
     },
-    async grants(rows) {
-      sent.push(['grants', rows]);
-      return { grants_added: 2, grants_updated: 0, tranches_added: rows.length, tranches_updated: 0, tranches_unchanged: 0, tranches_missing: 0, invalid: 0, issues: [], unmapped_accounts: 1 };
+    async grants(body) {
+      sent.push(['grants', body]);
+      return { grants_added: 2, grants_updated: 0, tranches_added: body.rows.length, tranches_updated: 0, tranches_unchanged: 0, tranches_missing: 0, invalid: 0, issues: [], unmapped_accounts: 1, run_id: 'run-g' };
     },
-    async receipts(text) {
-      sent.push(['receipts', JSON.parse(text)]);
-      return { source: 'store.example', added: 2, updated: 0, unchanged: 0, edited_here: 0, not_yours: 0, receipts: [] };
+    async receipts(text, query) {
+      sent.push(['receipts', JSON.parse(text), query]);
+      return { source: 'store.example', run_id: 'run-s', added: 2, updated: 0, unchanged: 0, edited_here: 0, not_yours: 0, receipts: [] };
+    },
+    async network(id, report) {
+      sent.push(['network', id, report]);
+      return null;
     },
     ...server,
   };
@@ -89,6 +110,7 @@ function world({ ends = {}, connected = true, server = {} } = {}) {
     runner,
     server: fakeServer,
     formats,
+    activity,
     runtime,
     recipes: runtime.recipes,
     bundled: async () => BUNDLED,
@@ -97,6 +119,10 @@ function world({ ends = {}, connected = true, server = {} } = {}) {
     now: () => clock,
     openTab: async (url) => opened.push(url),
     sha256: async (text) => createHash('sha256').update(text).digest('hex'),
+    uuid: () => {
+      exports += 1;
+      return `00000000-0000-4000-8000-${String(exports).padStart(12, '0')}`;
+    },
   };
   return { env, kept, runs, sent, opened, exporter: exporter.createExporter(env), tick: (ms) => { clock += ms; } };
 }
@@ -227,12 +253,19 @@ test('Export all to Il Conto and files: every source in turn, its data sent with
   assert.deepEqual(broker.sent.review_run_ids, []);
   assert.equal(broker.sent.balances, 2, 'one of three balances refused');
   assert.deepEqual(broker.sent.refused, ['invalid'], 'what Il Conto refused, by its code');
-  // Grants, then receipts.
+  // Grants, then receipts, each with the adapter's provenance under its run source.
   const grants = w.sent.find((s) => s[0] === 'grants')[1];
-  assert.equal(grants.length, 4);
+  assert.equal(grants.rows.length, 4);
+  assert.deepEqual(grants.provenance, { adapter_id: 'example.example-broker', adapter_name: 'Example Broker', adapter_version: '1.0.0', review: 'reviewed' });
+  assert.equal(grants.run_source, 'plugin_example_example-broker');
+  assert.equal('with_run' in grants, false, 'its rows waited for mapping: no run to come with');
   assert.match(broker.sent_line, /grants: 2 added, 0 updated, 1 accounts to map/);
-  const receipts = w.sent.find((s) => s[0] === 'receipts')[1];
+  const [, receipts, query] = w.sent.find((s) => s[0] === 'receipts');
   assert.deepEqual([receipts.format, receipts.source, receipts.receipts.length], ['ilconto.receipts', 'store.example', 2]);
+  assert.deepEqual(query, { run_source: 'plugin_example_example-store', adapter_id: 'example.example-store', adapter_name: 'Example Store', adapter_version: '1.0.0', adapter_review: 'reviewed' });
+  // No run kept a network report here: none sent.
+  assert.equal(w.sent.some((s) => s[0] === 'network' || 'network_report' in s[1]), false);
+  assert.deepEqual([bank.sent.network, bank.sent.source_run_ids], ['none', ['source-1']]);
   assert.match(store.sent_line, /receipts: 2 added/);
   // Each source's last export to Il Conto is now; to files, once the page saved them.
   const NOW = '2026-11-24T10:00:00.000Z';
@@ -413,6 +446,35 @@ test('a run with more than one batch: the runs Il Conto made are listed', async 
   const n = formats.LIMITS.records + 30;
   assert.deepEqual(bank.sent.records, { new: 2, duplicates: n - 6, refused: 0, unmapped: 0, waiting: 4, waiting_because: ['flagged', 'mystery'] });
   assert.equal(bank.sent_line, `Sent to Il Conto: 2 new, ${n - 6} already imported, 4 waiting for review (some rows look unusual; mystery).`);
+  // One export: the batches name it alike, so Il Conto makes them one source run (ADR-0996).
+  const batches = w.sent.filter((s) => s[0] === 'batch').map((s) => s[1]);
+  assert.equal(batches.length, 2);
+  assert.equal(batches[0].export, batches[1].export);
+  assert.match(batches[0].export, /^[0-9a-f-]{36}$/);
+  // The next export is another.
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  assert.notEqual(w.sent.filter((s) => s[0] === 'batch').at(-1)[1].export, batches[0].export);
+});
+
+test("a run's report goes with its first batch only: its batches are one source run", async () => {
+  const many = (r) => {
+    const report = reportOf(r.adapter);
+    report.outputs = { transactions: Array.from({ length: formats.LIMITS.records + 30 }, (_, i) => ({ canonical_id: `t${i}`, source: 'example.example-bank' })) };
+    report.network = networkOf(BUNDLED[r.adapter.id].manifest);
+    return report;
+  };
+  const w = world({ ends: { 'example.example-bank': many } });
+  // Il Conto's one source run of the export, for each of its batches.
+  const post = w.env.server.reviewBatch;
+  w.env.server.reviewBatch = async (batch) => ({ ...(await post(batch)), source_run_id: 'source-1' });
+  await withSources(w, ['example.example-bank']);
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  const batches = w.sent.filter((s) => s[0] === 'batch').map((s) => s[1]);
+  assert.deepEqual(batches.map((b) => b.network_report === undefined), [false, true]);
+  const [bank] = w.exporter.state().results;
+  assert.deepEqual([bank.sent.network, bank.sent.source_run_ids], ['kept', ['source-1']]);
 });
 
 test('signed out, site changed, failed, skipped, partial: said per source; only a complete one moves its last export', async () => {
@@ -440,6 +502,131 @@ test('signed out, site changed, failed, skipped, partial: said per source; only 
   await w.exporter.signIn('bundled:example.example-bank');
   assert.deepEqual(w.opened, ['https://bank.example/accounts']);
   await assert.rejects(w.exporter.signIn('bundled:nope'), (e) => e.code === 'no_source');
+});
+
+test('"Sign in" opens the adapter\'s sign-in page when its manifest names one (ADR-1037), else the source\'s page', async () => {
+  const signIn = { ...BUNDLED['example.example-bank'], manifest: { ...BUNDLED['example.example-bank'].manifest, sign_in_url: 'https://bank.example/login?next=accounts' } };
+  const w = world();
+  w.env.bundled = async () => ({ ...BUNDLED, 'example.example-bank': signIn });
+  const again = exporter.createExporter(w.env);
+  await again.add({ kind: 'bundled', id: 'example.example-bank' }, 'https://bank.example/accounts');
+  await again.signIn('bundled:example.example-bank');
+  assert.deepEqual(w.opened, ['https://bank.example/login?next=accounts']);
+  // An adapter gone since: its source's page.
+  w.env.bundled = async () => ({});
+  await again.signIn('bundled:example.example-bank');
+  assert.deepEqual(w.opened.at(-1), 'https://bank.example/accounts');
+});
+
+test("the run's network report goes once with what it read (ADR-1037): with the batches, else the grants, else after a receipts file", async () => {
+  const withNetwork = (r) => ({ ...reportOf(r.adapter), network: networkOf(BUNDLED[r.adapter.id].manifest) });
+  const w = world({ ends: { 'example.example-bank': withNetwork, 'example.example-broker': withNetwork, 'example.example-store': withNetwork } });
+  await withSources(w);
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  const [bank, broker, store] = w.exporter.state().results;
+  // The batch carries it: Il Conto's report, the adapter's paths without their query.
+  const [batch] = w.sent.filter((s) => s[0] === 'batch').map((s) => s[1]);
+  const report = batch.network_report;
+  assert.deepEqual(report, activity.report(networkOf(BUNDLED['example.example-bank'].manifest)));
+  assert.deepEqual(report.requests.map((r) => `${r.method} ${r.host}${r.path} ${r.status}`), ['GET bank.example/api/accounts 200', 'GET bank.example/api/accounts/chq-1001/transactions 200']);
+  assert.doesNotMatch(JSON.stringify(w.sent), /SYNTHETIC-QUERY/);
+  assert.deepEqual(report.blocked.map((b) => [b.host, b.what]), [['tracker.example', { kind: 'other' }]]);
+  assert.equal(bank.sent.network, 'kept');
+  // The broker's batch kept it, its records held for mapping (no run for
+  // the grants to come with): the grants go without it, or the run history
+  // would show the same requests twice.
+  const brokerBatch = w.sent.filter((s) => s[0] === 'batch')[1][1];
+  assert.deepEqual(brokerBatch.network_report.allowed, BUNDLED['example.example-broker'].manifest.hosts.map((h) => (typeof h === 'string' ? h : h.host)));
+  assert.equal(w.sent.find((s) => s[0] === 'grants')[1].network_report, undefined);
+  assert.equal(broker.sent.network, 'kept');
+  // The store's receipts file has no room: sent after, with the file's run.
+  const put = w.sent.filter((s) => s[0] === 'network');
+  assert.deepEqual(put.map((s) => s[1]), ['run-s']);
+  assert.equal(put[0][2].requests[0].host, 'www.store.example');
+  assert.equal(store.sent.network, 'kept');
+  assert.doesNotMatch(store.sent_line, /network/);
+
+  // A batch that made a run: the grants and receipts come with it, and nothing is sent after.
+  const big = (r) => {
+    const base = withNetwork(r);
+    const tx = base.outputs.transactions[0];
+    return { ...base, outputs: { ...base.outputs, transactions: Array.from({ length: 25 }, (_, i) => ({ ...tx, external_id: `t-${i}` })), receipts: reportOf({ kind: 'bundled', id: 'example.example-store' }).outputs.receipts } };
+  };
+  const v = world({ ends: { 'example.example-broker': big } });
+  await withSources(v, ['example.example-broker']);
+  await v.exporter.start({ ilconto: true });
+  await v.exporter.settled();
+  assert.equal(v.sent.find((s) => s[0] === 'grants')[1].with_run, 'run-r');
+  assert.equal(v.sent.find((s) => s[0] === 'receipts')[2].with_run, 'run-r');
+  assert.equal(v.sent.some((s) => s[0] === 'network'), false, 'the records\' run kept it already');
+
+  // Grants alone: they carry it.
+  const grantsOnly = (r) => {
+    const base = withNetwork(r);
+    return { ...base, outputs: { grants: base.outputs.grants } };
+  };
+  const g = world({ ends: { 'example.example-broker': grantsOnly } });
+  await withSources(g, ['example.example-broker']);
+  await g.exporter.start({ ilconto: true });
+  await g.exporter.settled();
+  assert.deepEqual(g.sent.map((s) => s[0]), ['grants']);
+  assert.equal(g.sent[0][1].network_report.requests.length, 2);
+  assert.equal(g.exporter.state().results[0].sent.network, 'kept');
+
+  // A report Il Conto wouldn't keep: the export goes on, and says so.
+  const x = world({ ends: { 'example.example-store': withNetwork }, server: { network: async () => { throw new Error('Il Conto answered 404'); } } });
+  await withSources(x, ['example.example-store']);
+  await x.exporter.start({ ilconto: true });
+  await x.exporter.settled();
+  const [only] = x.exporter.state().results;
+  assert.deepEqual([only.status, only.send_error, only.sent.network], ['complete', null, 'not kept: Il Conto answered 404']);
+  assert.match(only.sent_line, /; its network report not kept: Il Conto answered 404\.$/);
+  // An Il Conto that gave the receipts no run: nothing to keep it with.
+  const y = world({ ends: { 'example.example-store': withNetwork }, server: { receipts: async () => ({ added: 1, updated: 0, unchanged: 0 }) } });
+  await withSources(y, ['example.example-store']);
+  await y.exporter.start({ ilconto: true });
+  await y.exporter.settled();
+  assert.equal(y.exporter.state().results[0].sent.network, null);
+});
+
+test("a report Il Conto refuses (its network_report) never fails the export: what it came with goes again without it", async () => {
+  const withNetwork = (r) => ({ ...reportOf(r.adapter), network: networkOf(BUNDLED[r.adapter.id].manifest) });
+  const refusing = (post) => async (body) => {
+    if (body.network_report !== undefined) throw Object.assign(new Error('Il Conto answered 400: a run\'s network report'), { code: 'invalid', field: 'network_report' });
+    return post(body);
+  };
+  // The batches refuse it: sent again without it, and nothing else carries it.
+  const w = world({ ends: { 'example.example-broker': withNetwork } });
+  w.env.server.reviewBatch = refusing(w.env.server.reviewBatch);
+  w.env.server.grants = refusing(w.env.server.grants);
+  await withSources(w, ['example.example-broker']);
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  const [broker] = w.exporter.state().results;
+  assert.deepEqual([broker.status, broker.send_error], ['complete', null]);
+  assert.equal(broker.sent.network, "not kept: Il Conto answered 400: a run's network report");
+  assert.match(broker.sent_line, /its network report not kept: Il Conto answered 400/);
+  assert.deepEqual(w.sent.map((s) => [s[0], s[1].network_report]), [['batch', undefined], ['grants', undefined]]);
+  assert.equal(broker.sent.grants.grants_added, 2);
+  // The grants refuse it: sent again without it.
+  const grantsOnly = (r) => {
+    const base = withNetwork(r);
+    return { ...base, outputs: { grants: base.outputs.grants } };
+  };
+  const g = world({ ends: { 'example.example-broker': grantsOnly } });
+  g.env.server.grants = refusing(g.env.server.grants);
+  await withSources(g, ['example.example-broker']);
+  await g.exporter.start({ ilconto: true });
+  await g.exporter.settled();
+  assert.match(g.exporter.state().results[0].sent.network, /^not kept: /);
+  assert.equal(g.sent.length, 1);
+  // Any other refusal still fails the send.
+  const v = world({ ends: { 'example.example-bank': withNetwork }, server: { reviewBatch: async () => { throw Object.assign(new Error('Il Conto answered 400: one source per review batch'), { code: 'invalid', field: 'records' }); } } });
+  await withSources(v, ['example.example-bank']);
+  await v.exporter.start({ ilconto: true });
+  await v.exporter.settled();
+  assert.equal(v.exporter.state().results[0].send_error, 'Il Conto answered 400: one source per review batch');
 });
 
 test("an adapter no longer installed fails its source, and its source says so", async () => {

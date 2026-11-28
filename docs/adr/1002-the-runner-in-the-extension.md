@@ -294,7 +294,8 @@ already selected the adapter" (decision 17).
    one with a compatible licence goes in with its licence file, its version and a refresh
    script; none is used now. Here (the popup, the adapters page) nothing is looked up outside
    the browser and no row links anywhere; the export page's and the side panel's Network
-   section (17) adds a lookup the person asks for.
+   section (17) adds a lookup the person asks for. While the person browses a supported site,
+   with no run, each tab's domains are recorded and shown too, with the lookup (ADR-1021).
 
 15. **An adapter's Details page** (`runner/adapter-details.html?id=<id>`, `adapter-details.js`;
    the user's request of 2026-11-25), for every adapter the adapters page lists (bundled, a

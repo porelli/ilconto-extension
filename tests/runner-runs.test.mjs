@@ -823,3 +823,79 @@ test("the run's domains: counted while it goes on (the guard, the page's timing 
   assert.equal(ended.result.reason, 'permission_missing');
   assert.deepEqual(refused, []);
 });
+
+test("the adapter's own requests go into the run's domains as the background brokered them (ADR-1037); the runtime only says what to withhold", async () => {
+  const activity = load('runner/activity.js');
+  const kept = [];
+  const world = fakes({
+    activity,
+    onActivity: (record, final) => kept.push([record, final]),
+    capture: { start: () => ({ captured: async () => 'Bearer SYNTHETIC-CAPTURED', holds: (text) => text.includes('SYNTHETIC-CAPTURED'), stop: () => {} }) },
+  });
+  const agentOf = world.env.sendAgent;
+  world.env.sendAgent = async (tabId, m) => (m.request && m.request.url.endsWith('/fail') ? { ok: false, error: { code: 'network', message: 'Failed to fetch' } } : agentOf(tabId, m));
+  const { say, report } = await started(world, { adapter: { kind: 'bundled', id: 'test.bank' } });
+  const fetch = (id, url) => say({ id, op: 'fetch', request: { method: 'GET', url, headers: {}, body: null } });
+  const told = (m) => say({ id: 0, op: 'requested', kind: 'fetch', method: 'GET', host: 'bank.example', status: 200, size: 1, ...m });
+  // Its status and size are the background's own (the agent's answer: "ok", 2 bytes), never the realm's word.
+  await fetch(1, 'https://bank.example/accounts?token=SYNTHETIC-QUERY');
+  await told({ path: '/accounts', status: 500, size: 99 });
+  // A captured header's segment, withheld by the background even when the runtime didn't.
+  await fetch(2, 'https://bank.example/s/SYNTHETIC-CAPTURED/x');
+  await told({ path: '/s/SYNTHETIC-CAPTURED/x' });
+  // A secret only the runtime knows (one the adapter read): its segment withheld as it says.
+  await fetch(3, 'https://bank.example/t/SYNTHETIC-READ/y');
+  await told({ path: '/t/{withheld}/y' });
+  await fetch(4, 'https://bank.example/whole/SYNTHETIC-READ');
+  await told({ method: 'get', host: 'BANK.example', path: '/{withheld}' });
+  // Words for requests the background never sent are dropped: another path, another host, none at all.
+  await fetch(5, 'https://bank.example/real');
+  await told({ path: '/other' });
+  await told({ path: '/fake' });
+  await told({ host: 'evil.example', path: '/x' });
+  await told({ kind: 'download', path: '/real' });
+  // One that failed, and a download the runtime never told of: kept as the run ends.
+  await fetch(6, 'https://bank.example/fail');
+  await say({ id: 7, op: 'download', request: { method: 'GET', url: 'https://bank.example/s.pdf', headers: {}, body: null } });
+  await say({ id: 0, op: 'refused', method: 'get', host: 'evil.example' });
+  assert.equal(kept.at(-1)[1], false, 'live');
+  assert.deepEqual(kept.at(-1)[0].requests.map((r) => r.path), ['/accounts', '/s/{withheld}/x', '/t/{withheld}/y', '/{withheld}']);
+  await say({ id: 0, op: 'done', result: { outcome: 'partial', accounts: [], refusals: [], counts: {} } });
+  const got = await report;
+  assert.deepEqual(got.network.requests.map((r) => `${r.kind} ${r.method} ${r.host}${r.path} ${r.status} ${r.size}`), [
+    'fetch GET bank.example/accounts 200 2',
+    'fetch GET bank.example/s/{withheld}/x 200 2',
+    'fetch GET bank.example/t/{withheld}/y 200 2',
+    'fetch GET bank.example/{withheld} 200 2',
+    'fetch GET bank.example/real 200 2',
+    'fetch GET bank.example/fail null null',
+    'download GET bank.example/s.pdf 200 4',
+  ]);
+  assert.doesNotMatch(JSON.stringify(got.network), /SYNTHETIC-(QUERY|CAPTURED)/);
+  assert.deepEqual(got.network.blocked.map((b) => [b.host, b.reads]), [['evil.example', 1]], 'refused by the runtime: blocked');
+  assert.deepEqual(got.network.outcome, { outcome: 'partial', reason: null });
+  assert.deepEqual(kept.at(-1), [got.network, true]);
+  // A download's answer with its own status.
+  const statused = fakes({ activity, onActivity: () => {}, capture: { start: () => ({ captured: async () => 'x', holds: () => false, stop: () => {} }) } });
+  const downloadOf = statused.env.sendAgent;
+  statused.env.sendAgent = async (tabId, m) => (m.ilcontoAgent === 'download' ? { ok: true, value: { name: 's.pdf', media_type: 'application/pdf', bytes: b64('%PDF-1'), status: 206 } } : downloadOf(tabId, m));
+  const fourth = await started(statused, { adapter: { kind: 'bundled', id: 'test.bank' } });
+  await fourth.say({ id: 1, op: 'download', request: { method: 'GET', url: 'https://bank.example/s.pdf', headers: {}, body: null } });
+  await fourth.say({ id: 0, op: 'requested', kind: 'download', method: 'GET', host: 'bank.example', path: '/s.pdf', status: 200, size: 4 });
+  await fourth.say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+  assert.deepEqual((await fourth.report).network.requests.map((r) => [r.status, r.size]), [[206, 6]]);
+  // Without a recorder (no activity kept), the same messages change nothing; no capture, nothing held.
+  const bare = fakes();
+  const second = await started(bare, { adapter: { kind: 'bundled', id: 'test.plain' } });
+  await second.say({ id: 1, op: 'fetch', request: { method: 'GET', url: 'https://bank.example/a', headers: {}, body: null } });
+  await second.say({ id: 0, op: 'requested', kind: 'fetch', method: 'GET', host: 'bank.example', path: '/a', status: 200, size: 1 });
+  await second.say({ id: 0, op: 'refused', method: 'GET', host: 'evil.example' });
+  await second.say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+  assert.equal((await second.report).network, null);
+  const third = fakes({ activity, onActivity: () => {} });
+  const plain = await started(third, { adapter: { kind: 'bundled', id: 'test.plain' } });
+  await plain.say({ id: 1, op: 'fetch', request: { method: 'GET', url: 'https://bank.example/a/SYNTHETIC-CAPTURED', headers: {}, body: null } });
+  await plain.say({ id: 0, op: 'requested', kind: 'fetch', method: 'GET', host: 'bank.example', path: '/a/SYNTHETIC-CAPTURED', status: 200, size: 1 });
+  await plain.say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+  assert.deepEqual((await plain.report).network.requests.map((r) => r.path), ['/a/SYNTHETIC-CAPTURED'], 'nothing captured in that run');
+});

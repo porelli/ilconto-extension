@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.loblaw",
   "name": "Loblaw (PC Express)",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [
@@ -38,6 +38,7 @@
     "www.dominionstores.ca",
     "api.pcexpress.ca"
   ],
+  "sign_in_url": "https://www.loblaws.ca/en/order-dashboard",
   "outputs": ["receipts"],
   "capabilities": {
     "capture_header": {

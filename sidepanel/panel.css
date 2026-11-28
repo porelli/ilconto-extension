@@ -288,29 +288,89 @@ button:disabled { cursor: not-allowed; }
 .be-notice-hosts { margin: 6px 0 8px 18px; font-size: 12px; word-break: break-word; }
 
 /* ---------- A run's domains (runner/activity-ui.js: the popup's, the panel's, the adapters page's) ---------- */
+/* The user's feedback of 2026-11-27: each run a card; three counts and three
+   boxes, Contacted green, Not contacted grey, Blocked red, each with an icon
+   as well (never colour alone); a write a badge; the adapter's own requests
+   apart; explanations folded behind "What's this?"; "Who owns it?" light. */
+
+:root { --tone-ok: #047857; --tone-ok-bg: #ecfdf5; --tone-idle: #4b5563; --tone-idle-bg: #f3f4f6; --tone-bad: #b91c1c; --tone-bad-bg: #fef2f2; --tone-bad-muted: #9f5050; --tone-muted: #4b5563; }
+:root[data-theme="dark"] { --tone-ok: #34d399; --tone-ok-bg: #0f2a22; --tone-idle: #b5bccb; --tone-idle-bg: #22262f; --tone-bad: #f87171; --tone-bad-bg: #2d1416; --tone-bad-muted: #d4a0a0; --tone-muted: #9aa3b2; }
+
+.be-run-card { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface); }
+article.be-run-card { margin-top: 10px; }
+.be-run-head { margin: 0 0 6px; }
+.be-run-head .be-section-title, .be-run-head .be-network-adapter-title { margin: 0 0 2px; }
+.be-run-meta { margin: 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.be-outcome { font-weight: 650; }
+.be-outcome-ok { color: var(--tone-ok); }
+.be-outcome-warn { color: var(--due); }
+.be-outcome-bad { color: var(--tone-bad); }
+.be-outcome-live { color: var(--accent-ink); }
+.be-outcome-ok::before { content: "\2713\00a0"; content: "\2713\00a0" / ""; }
+.be-outcome-bad::before { content: "\2715\00a0"; content: "\2715\00a0" / ""; }
+.be-outcome-live::before { content: "\25cf\00a0"; content: "\25cf\00a0" / ""; }
 
 .be-activity-summary { margin: 0 0 6px; line-height: 1.45; }
-.be-activity-group { margin: 10px 0 2px; font-size: 13px; font-weight: 650; }
-.be-activity .be-note { display: block; margin: 0 0 4px; font-size: 12px; color: var(--muted); }
-.be-activity-list { list-style: none; margin: 0; padding: 0; }
+.be-counts { font-weight: 600; }
+.be-count { white-space: nowrap; }
+.be-count-sep { color: var(--muted); }
+.be-count-writes { color: var(--tone-bad); }
+.be-tone-ok.be-count, .be-tone-ok > .be-activity-group { color: var(--tone-ok); }
+.be-tone-idle.be-count, .be-tone-idle > .be-activity-group { color: var(--tone-idle); }
+.be-tone-bad.be-count, .be-tone-bad > .be-activity-group { color: var(--tone-bad); }
+.be-tone-ok.be-count::before, .be-tone-ok > .be-activity-group::before { content: "\2713\00a0"; content: "\2713\00a0" / ""; }
+.be-tone-idle.be-count::before, .be-tone-idle > .be-activity-group::before { content: "\25cb\00a0"; content: "\25cb\00a0" / ""; }
+.be-tone-bad.be-count::before, .be-tone-bad > .be-activity-group::before { content: "\2298\00a0"; content: "\2298\00a0" / ""; }
+
+.be-groups-title { margin: 10px 0 4px; font-size: 12px; font-weight: 650; color: var(--muted); }
+.be-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+/* The muted grey is under 4.5:1 on the boxes' tints at 11-12px: a darker one in them (WCAG AA). */
+.be-group { min-width: 0; border: 1px solid var(--border-soft); border-left-width: 4px; border-radius: 8px; padding: 6px 8px; --muted: var(--tone-muted); }
+.be-group.be-tone-ok { border-left-color: var(--tone-ok); background: var(--tone-ok-bg); }
+.be-group.be-tone-idle { border-left-color: var(--tone-idle); background: var(--tone-idle-bg); }
+.be-group.be-tone-bad { border-left-color: var(--tone-bad); background: var(--tone-bad-bg); }
+.be-activity-group { margin: 0 0 4px; font-size: 13px; font-weight: 650; }
+.be-requests .be-activity-group { margin-top: 6px; }
+.be-activity .be-note { display: block; margin: 4px 0; font-size: 12px; color: var(--muted); }
+.be-activity-list, .be-request-list { list-style: none; margin: 0; padding: 0; }
 .be-activity-row { padding: 5px 0; border-top: 1px solid var(--border-soft); overflow-wrap: anywhere; }
 .be-activity-row:first-child { border-top: 0; }
 .be-activity-row > span { display: block; }
-.be-activity-host { font-weight: 600; }
+.be-activity-row > .be-badge { display: inline-block; margin: 2px 4px 0 0; }
+.be-activity-host { font-weight: 650; }
 .be-activity-count, .be-activity-what { font-size: 12px; }
-.be-activity-what { color: var(--muted); }
-.be-activity-none { margin: 0; font-size: 12px; }
+.be-activity-what, .be-activity-count { color: var(--muted); }
+.be-activity-none { margin: 0; font-size: 12px; color: var(--muted); }
 .be-activity-certificate { font-size: 12px; }
-.be-activity-known { font-size: 12px; overflow-wrap: anywhere; }
+.be-activity-known { font-size: 12px; overflow-wrap: anywhere; color: var(--tone-bad-muted); }
+.be-row-expected .be-activity-host { font-weight: 600; color: var(--tone-bad-muted); }
+
+.be-badge { padding: 1px 6px; border-radius: 999px; font-size: 11px; font-weight: 650; line-height: 1.5; border: 1px solid currentColor; }
+.be-badge-write { color: var(--due); }
+.be-badge-write-blocked { color: var(--on-accent); background: var(--tone-bad); border-color: var(--tone-bad); }
+.be-badge-expected { color: var(--tone-bad-muted); font-weight: 500; }
+.be-badge-download { color: var(--accent-ink); }
+
+.be-request { padding: 3px 0; border-top: 1px solid var(--border-soft); overflow-wrap: anywhere; font-size: 12px; }
+.be-request:first-child { border-top: 0; }
+.be-request-line { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; margin-right: 6px; }
+.be-request-meta { color: var(--muted); }
+.be-request > .be-badge { margin-right: 6px; }
+.be-request-failed .be-request-meta { color: var(--tone-bad); }
+
+.be-explain { margin: 8px 0 0; font-size: 12px; }
+.be-explain > summary { cursor: pointer; color: var(--accent-ink); width: max-content; max-width: 100%; }
+.be-explain > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.be-explain-list { margin: 4px 0 0; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.be-explain-list dt { font-weight: 650; }
+.be-explain-list dd { margin: 0 0 4px; color: var(--muted); }
 
 /* Network (the export page's and the side panel's, under their log): who owns each domain, on a click */
 .be-network-details { margin: 0 0 6px; font-size: 12px; }
-.be-network-adapter { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border); }
-.be-network-adapter:first-of-type { border-top: 0; padding-top: 0; }
 .be-network-adapter-title { margin: 0 0 4px; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
 .be-activity-adapter { color: var(--accent-ink); overflow-wrap: anywhere; }
 .be-owner { margin-top: 2px; }
-.be-owner .be-owner-button, .be-owner .be-owner-no { min-height: 24px; min-width: 24px; padding: 3px 6px; font-size: 12px; text-align: left; }
+.be-owner .be-owner-button, .be-owner .be-owner-no { min-height: 24px; min-width: 24px; padding: 3px 6px; font-size: 11px; font-weight: 500; color: var(--muted); text-align: left; }
 .be-owner .be-owner-yes { width: auto; max-width: 100%; margin: 4px 8px 0 0; padding: 6px 10px; overflow-wrap: anywhere; white-space: normal; }
 .be-owner-said:empty { display: none; }
 .be-owner-said p, .be-owner-lines { margin: 4px 0 0; font-size: 12px; }

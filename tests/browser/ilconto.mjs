@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The Il Conto the export tests send to, on this computer (loopback only):
 // - `fakeIlConto()`: a small stand-in speaking Il Conto's device grant and
-//   import API as Il Conto's OpenAPI document has them, which records every
-//   request (so a test sees exactly what the extension sent, and that no
-//   cookie went with it);
+//   import API as Il Conto's OpenAPI document has them (with the network
+//   reports of ADR-1031: a batch's and the grants' field, a source run's
+//   PUT), which records every request (so a test sees exactly what the
+//   extension sent, and that no cookie went with it);
 // - `realIlConto(bin)`: Il Conto's own release binary (ILCONTO_BIN), on a
 //   fresh data directory (SQLite), set up through its first-run API, the
 //   way Il Conto's own end-to-end tests start it (web/e2e/support/server.ts).
@@ -45,7 +46,7 @@ export async function fakeIlConto() {
     const body = await read(req);
     const url = new URL(req.url, base);
     const form = req.headers['content-type'] === 'application/x-www-form-urlencoded' ? Object.fromEntries(new URLSearchParams(body)) : null;
-    const entry = { method: req.method, path: url.pathname, headers: req.headers, body, form };
+    const entry = { method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), headers: req.headers, body, form };
     requests.push(entry);
     if (req.method === 'POST' && url.pathname === '/oauth/device_authorization') {
       if (form.client_id !== 'ilconto-extension' || form.scope !== 'import:write') return json(res, 400, { error: 'invalid_request' });
@@ -77,7 +78,7 @@ export async function fakeIlConto() {
       tokens.refresh.delete(form.token);
       return json(res, 200, {});
     }
-    if (url.pathname.startsWith('/api/v1/import/')) {
+    if (url.pathname.startsWith('/api/v1/import/') || url.pathname.startsWith('/api/v1/source-runs/')) {
       const bearer = (req.headers.authorization || '').replace(/^Bearer /, '');
       if (!tokens.access.has(bearer)) return json(res, 401, { error: 'unauthorized', message: 'sign in' });
       const value = JSON.parse(body);
@@ -92,13 +93,18 @@ export async function fakeIlConto() {
           balances: { kept: value.balances.length, results: value.balances.map((_, index) => ({ index, status: 'kept' })) },
           review_run_id: null,
           run_id: null,
+          source_run_id: `00000000-0000-4000-8000-${String(requests.length).padStart(12, '0')}`,
         });
       }
       if (url.pathname === '/api/v1/import/grants') {
-        return json(res, 200, { grants_added: new Set(value.rows.map((r) => r.grant_id)).size, grants_updated: 0, tranches_added: value.rows.length, tranches_updated: 0, tranches_unchanged: 0, tranches_missing: 0, invalid: 0, issues: [], unmapped_accounts: 0 });
+        return json(res, 200, { run_id: `00000000-0000-4000-8000-${String(requests.length).padStart(12, '0')}`, grants_added: new Set(value.rows.map((r) => r.grant_id)).size, grants_updated: 0, tranches_added: value.rows.length, tranches_updated: 0, tranches_unchanged: 0, tranches_missing: 0, invalid: 0, issues: [], unmapped_accounts: 0 });
       }
       if (url.pathname === '/api/v1/import/receipts') {
-        return json(res, 200, { source: value.source, added: value.receipts.length, updated: 0, unchanged: 0, edited_here: 0, not_yours: 0, receipts: [] });
+        return json(res, 200, { source: value.source, run_id: `00000000-0000-4000-8000-${String(requests.length).padStart(12, '0')}`, added: value.receipts.length, updated: 0, unchanged: 0, edited_here: 0, not_yours: 0, receipts: [] });
+      }
+      if (req.method === 'PUT' && /^\/api\/v1\/source-runs\/[0-9a-f-]+\/network$/.test(url.pathname)) {
+        res.writeHead(204);
+        return res.end();
       }
     }
     return json(res, 404, { error: 'not_found' });
@@ -115,8 +121,10 @@ export async function fakeIlConto() {
       if (!device) throw new Error(`no device waits with ${userCode}`);
       device.approved = true;
     },
-    /** What the extension sent to `path`, parsed. */
-    sent: (p) => requests.filter((r) => r.path === p && r.json !== undefined).map((r) => r.json),
+    /** What the extension sent to `path` (a string, or a regular expression), parsed. */
+    sent: (p) => requests.filter((r) => (typeof p === 'string' ? r.path === p : p.test(r.path)) && r.json !== undefined).map((r) => r.json),
+    /** The requests to `path`, as recorded (with their query). */
+    to: (p) => requests.filter((r) => (typeof p === 'string' ? r.path === p : p.test(r.path))),
     close: () => new Promise((resolve) => {
       server.closeAllConnections();
       server.close(resolve);
@@ -149,9 +157,10 @@ export async function realIlConto(bin) {
     ILCONTO_LISTEN_ADDR: `127.0.0.1:${port}`,
     ILCONTO_PUBLIC_URL: base,
     ILCONTO_LOG_LEVEL: 'warn',
-    // No test reaches a real market data provider or the ECB.
-    ILCONTO_MARKET_DATA__ENABLED: 'false',
-    ILCONTO_FX_FEED_MIRROR: 'http://127.0.0.1:9/',
+    // No test reaches a real market data provider or the ECB: the bundled
+    // price providers price only the sources a test chooses, and the ECB's
+    // rates stay off unless switched on (as Il Conto's own end-to-end tests
+    // start it; the old `market_data.enabled` and `fx_feed_mirror` are gone).
   });
   const child = spawn(bin, ['serve'], { env, stdio: ['ignore', 'ignore', 'pipe'] });
   let log = '';

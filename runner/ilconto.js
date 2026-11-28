@@ -14,7 +14,10 @@
 //   redirect, and opens only that origin's verification page;
 // - what a run read goes to the import API: records and balances as review
 //   batches with the adapter's provenance (ADR-0991), grants to the grants
-//   import, receipts as `ilconto.receipts` files.
+//   import, receipts as `ilconto.receipts` files, each with the adapter's
+//   provenance and the run's network report (ADR-1037), once: a field of a
+//   batch or the grants, a receipts file's after it, with its source run (a
+//   refusal names the field at fault, so a refused report is told apart).
 // The tokens are kept in the extension's local storage; "Disconnect"
 // revokes the refresh token and forgets both. While an adapter runs, the
 // guard blocks every request of the extension's outside a tab, these too: a
@@ -38,12 +41,13 @@
   const EARLY_MS = 60_000;
   const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
-  /** An error of the connection's, with a stable code. */
+  /** An error of the connection's, with a stable code, and the input field Il Conto named, if any. */
   class ServerError extends Error {
-    constructor(code, message) {
+    constructor(code, message, field = null) {
       super(message);
       this.name = 'ServerError';
       this.code = code;
+      this.field = field;
     }
   }
 
@@ -176,7 +180,7 @@
       if (response.status === 403 && body && body.code === 'unreviewed_source') {
         throw new ServerError('unreviewed_source', 'your Il Conto refuses data from adapters nobody reviewed (Admin › Imports)');
       }
-      throw new ServerError((body && body.code) || 'failed', said(response.status, body));
+      throw new ServerError((body && body.code) || 'failed', said(response.status, body), (body && typeof body.field === 'string') ? body.field : null);
     }
 
     const postJson = (path, value) => call(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) });
@@ -286,10 +290,22 @@
 
       /** The import API's review batch (records and balances of one source). */
       reviewBatch: (batch) => postJson('/api/v1/import/review-batches', batch),
-      /** The import API's grants. */
-      grants: (rows) => postJson('/api/v1/import/grants', { rows }),
-      /** An `ilconto.receipts` file, as it is. */
-      receipts: (text) => call('/api/v1/import/receipts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: text }),
+      /** The import API's grants: `{rows}`, with the adapter's provenance, run source, records' run and network report. */
+      grants: (body) => postJson('/api/v1/import/grants', body),
+      /**
+       * An `ilconto.receipts` file, as it is; `from` its query (the run
+       * source, the adapter's provenance, the records' run it came with).
+       */
+      receipts(text, from = {}) {
+        const query = new URLSearchParams(Object.entries(from).filter(([, v]) => v !== undefined && v !== null)).toString();
+        return call(`/api/v1/import/receipts${query ? `?${query}` : ''}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: text });
+      },
+      /**
+       * A run's network report (ADR-1037), kept with its source run `id`:
+       * for a run whose outputs went as a receipts file, which has no room
+       * for one (Il Conto's ADR-1031).
+       */
+      network: (id, report) => call(`/api/v1/source-runs/${encodeURIComponent(id)}/network`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(report) }),
     };
   }
 

@@ -9,7 +9,7 @@ import { event, fakeDom, inBrowser, load, plain, tick } from './helpers/runner.m
 const popup = load('runner/popup.js');
 const pauseUi = load('runner/pause-ui.js');
 
-const IDS = ['be-pause-host', 'be-activity-host', 'be-open-panel', 'be-open-export'];
+const IDS = ['be-pause-host', 'be-browsing-host', 'be-activity-host', 'be-open-panel', 'be-open-export'];
 const STATE = { host: 'bank.example', site: { label: 'Example Bank', domains: ['bank.example'] }, paused: null, notice: null };
 
 /** The browser, faked: the background's answer, what it was sent. */
@@ -76,6 +76,9 @@ test('in its page the file shows the active tab, and tells Firefox from Chrome',
   // The run's domains: none yet, so their place stays hidden.
   assert.equal(ctx.IlContoPopupActivity.shown, null);
   assert.equal(byId('be-activity-host').hidden, true);
+  // The tab's domains (ADR-1021): asked of the background for the active tab.
+  assert.deepEqual(plain(api.sent.find((m) => m.action === 'browsing-state')), { action: 'browsing-state', tabId: 7 });
+  assert.equal(typeof ctx.IlContoPopupBrowsing.show, 'function');
   assert.equal(api.tabs.onActivated.listeners.length, 0, "the popup's tab doesn't change");
   assert.equal(popup.isFirefox({ browser: { runtime: { getBrowserInfo() {} } } }), true);
   assert.equal(popup.isFirefox({ browser: { runtime: {} } }), false);

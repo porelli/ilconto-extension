@@ -192,11 +192,22 @@ test("the import API's routes, with the access token; refreshed when it is near 
       sent.push(['receipts', r.init.body, r.init.headers['content-type']]);
       return [200, { added: 1 }];
     },
+    'PUT /api/v1/source-runs/run%2F1/network': (r) => {
+      sent.push(['network', JSON.parse(r.init.body), r.init.headers['content-type']]);
+      return [204, null];
+    },
   });
   assert.deepEqual(await w.conn.reviewBatch({ records: [] }), { summary: {}, results: [], balances: { kept: 0, results: [] } });
   assert.deepEqual(sent.at(-1), ['batch', 'Bearer ilca_1', { records: [] }]);
-  assert.deepEqual(await w.conn.grants([{ grant_id: 'G' }]), { grants_added: 1 });
-  assert.deepEqual(sent.at(-1), ['grants', { rows: [{ grant_id: 'G' }] }]);
+  assert.deepEqual(await w.conn.grants({ rows: [{ grant_id: 'G' }], run_source: 'plugin_x' }), { grants_added: 1 });
+  assert.deepEqual(sent.at(-1), ['grants', { rows: [{ grant_id: 'G' }], run_source: 'plugin_x' }]);
+  // A receipts file's provenance goes in its query (the file stays as it is); what is left out isn't sent.
+  assert.deepEqual(await w.conn.receipts('{"format":"ilconto.receipts"}', { run_source: 'plugin_x', adapter_id: 'a b', with_run: null, adapter_review: undefined }), { added: 1 });
+  assert.equal(w.requests.at(-1).url, `${BASE}/api/v1/import/receipts?run_source=plugin_x&adapter_id=a+b`);
+  // A run's network report, kept with its source run (ADR-1037): its id a path segment.
+  assert.equal(await w.conn.network('run/1', { contacted: [] }), null);
+  assert.deepEqual(sent.at(-1), ['network', { contacted: [] }, 'application/json']);
+  assert.equal(w.requests.at(-1).init.method, 'PUT');
   assert.deepEqual(await w.conn.receipts('{"format":"ilconto.receipts"}'), { added: 1 });
   assert.deepEqual(sent.at(-1), ['receipts', '{"format":"ilconto.receipts"}', 'application/json']);
   const request = w.requests.at(-1);
@@ -235,10 +246,13 @@ test("the import API's refusals, plainly", async () => {
     'POST /api/v1/import/review-batches': () => [403, { error: 'forbidden', code: 'unreviewed_source', message: 'refused' }],
     'POST /api/v1/import/grants': () => [400, { error: 'invalid', code: 'too_many', message: 'more than 5,000 rows' }],
     'POST /api/v1/import/receipts': () => [500, undefined],
+    'PUT /api/v1/source-runs/run-1/network': () => [400, { error: 'invalid', field: 'network_report', message: "a run's network report" }],
   });
   await assert.rejects(w.conn.reviewBatch({}), (e) => e.code === 'unreviewed_source' && /refuses data from adapters nobody reviewed/.test(e.message));
-  await assert.rejects(w.conn.grants([]), (e) => e.code === 'too_many' && e.message === 'Il Conto answered 400: more than 5,000 rows');
+  await assert.rejects(w.conn.grants([]), (e) => e.code === 'too_many' && e.message === 'Il Conto answered 400: more than 5,000 rows' && e.field === null);
   await assert.rejects(w.conn.receipts('{}'), (e) => e.code === 'failed' && e.message === 'Il Conto answered 500');
+  // The field at fault, as Il Conto names it: a refused network report is told apart.
+  await assert.rejects(w.conn.network('run-1', {}), (e) => e.field === 'network_report' && e.message === "Il Conto answered 400: a run's network report");
   // The person took the extension's permission for the instance back.
   w.env.permitted = async () => false;
   await assert.rejects(w.conn.grants([]), (e) => e.code === 'permission_missing');

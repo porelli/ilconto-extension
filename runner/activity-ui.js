@@ -3,21 +3,32 @@
 // request of 2026-11-25).
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Three lists with headings that carry their counts: Contacted (the allowed
-// domains reached during the run, with how many requests), Not contacted
-// (the adapter's allowed domains nothing reached) and Blocked (what the
-// guard refused, how many, and whether any was a write), each domain with
-// what it is (runner/activity.js). A summary line, a status, says the
-// counts, the adapter's name a link to its Details page
-// (runner/adapter-details.html). Live while a run goes on, then the last
-// run, as the background keeps them (`storage.local`): every copy shows a
-// change at once. Never says who sent a request: the run is guarded whole
-// (ADR-1002).
+// Each run is a card (the user's feedback of 2026-11-27, ADR-1037): a
+// header with the source (a link to its Details page,
+// runner/adapter-details.html), when it ran and how it ended (or that it is
+// running); one line of three counts, a status (not announced at each
+// change while live); the adapter's own requests apart, by method, domain
+// and path with their status and size ("GET bank.example/accounts · 200 ·
+// 2.1 kB", never a query value); then every request of the run by domain
+// in three separate boxes, Contacted (green), Not contacted (grey) and
+// Blocked (red), each with an icon as well as its colour, each domain with
+// what it is in one line (runner/activity.js), a write a badge of its own,
+// a known page write or known blocked host "blocked, as expected", muted.
+// The explanations are folded behind "What's this?". Live while a run goes
+// on, then the last run, as the background keeps them (`storage.local`):
+// every copy shows a change at once. The domains never say who sent a
+// request: the run is guarded whole (ADR-1002).
+//
+// While the person browses a supported site (ADR-1021), the popup and the
+// side panel also show the tab's domains, live (`createTabUi`): Allowed,
+// Outside the list (not blocked) and Blocked (the guard's, during a run),
+// each with its counts and "Who owns it?"; or why there are none (not a
+// supported site, paused there, nothing yet).
 //
 // The export page and the side panel show a Network section under their
-// log (`createNetworkUi`, decision 17): the same groups for the run of the
-// adapter chosen there (one part per adapter when "Export all" runs
-// several), each domain with a "Who owns it?" that asks the domain's
+// log (`createNetworkUi`, decision 17): the same card for the run of the
+// adapter chosen there (a card per adapter when "Export all" runs
+// several), each domain with a small "Who owns it?" that asks the domain's
 // registry over RDAP through the background (runner/rdap.js), only when
 // the person clicks, saying first, once, whom it asks; and in Firefox what
 // a contacted domain's certificate is issued to. The popup and the adapters
@@ -39,38 +50,110 @@
   const when = (first, last) => (first === last ? `at ${clock(first)}` : `${clock(first)} to ${clock(last)}`);
   const requests = (n) => `${n} request${n === 1 ? '' : 's'}`;
 
-  /** What a contacted domain's row says of its requests. */
-  function contactedText(e) {
-    const writes = e.writes > 0 ? `, ${e.writes} of them a write the manifest allows` : '';
-    return `${requests(e.count)}${writes}, ${when(e.first, e.last)}`;
-  }
+  /** What a contacted domain's row says of its requests (its writes are a badge of their own). */
+  const contactedText = (e) => `${requests(e.count)}, ${when(e.first, e.last)}`;
 
   /** A blocked write the manifest knows the page sends (ADR-1011's amendment of 2026-11-27), as its row says it. */
   const knownWriteText = (k) => `${k.method} ${k.url}: ${k.note} (${k.count} time${k.count === 1 ? '' : 's'}, stopped nothing)`;
 
-  /** What a blocked domain's row says of its requests. */
+  /** What a blocked domain's row says of its requests (its writes are a badge of their own). */
   function blockedText(e) {
-    const known = (e.known_writes || []).reduce((n, k) => n + k.count, 0);
-    const pages = known > 0 ? `, ${known} of them known to the adapter as the page's own` : '';
-    const writes = e.writes > 0 ? `, ${e.writes} of them a write${pages}` : '';
     const method = e.unknown === e.count ? ' (method not seen)' : '';
-    return `${requests(e.count)} blocked${writes}${method}, ${when(e.first, e.last)}`;
+    return `${requests(e.count)}${method}, ${when(e.first, e.last)}`;
   }
 
-  /** The summary line: the run, when, and the counts. */
+  /** Of a blocked domain's writes, those the manifest knows the page sends. */
+  const knownWrites = (e) => (e.known_writes || []).reduce((n, k) => n + k.count, 0);
+
+  /** A size in bytes, as a person reads it (decimal units). */
+  function sizeText(n) {
+    if (n < 1000) return `${n} B`;
+    const [value, unit] = n < 1e6 ? [n / 1e3, 'kB'] : [n / 1e6, 'MB'];
+    return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${unit}`;
+  }
+
+  /** One of the adapter's own requests (ADR-1037): what it asked for, never a query value. */
+  const requestLine = (r) => `${r.method} ${r.host}${r.path}`;
+  /** Its answer: the status and size, or that it failed. */
+  const requestMeta = (r) => (r.status === null ? 'failed' : `${r.status}${r.size === null ? '' : ` · ${sizeText(r.size)}`}`);
+
+  /** How a run ended, as its header says it: words and a tone. */
+  const OUTCOMES = {
+    complete: ['Complete', 'ok'],
+    partial: ['Partial', 'warn'],
+    signed_out: ['Signed out', 'warn'],
+    site_changed: ['Site changed', 'warn'],
+    skipped: ['Skipped', 'warn'],
+    failed: ['Failed', 'bad'],
+  };
+  /** What the adapter's author does about a run it stopped. */
+  const AUTHOR = "its author needs to update it";
+  /**
+   * A failed run's reason code (the runtime's or the runner's), in plain
+   * words with what to do next (the actionable-states rule).
+   */
+  const REASONS = {
+    host_not_declared: `the adapter asked for a domain its manifest doesn't list, and was stopped: ${AUTHOR}`,
+    write_not_declared: `the adapter tried to send something its manifest doesn't allow, and was stopped: ${AUTHOR}`,
+    write_blocked: `a write its manifest doesn't declare was sent during the run and blocked (see Blocked): ${AUTHOR}`,
+    request_blocked: `the guard blocked one of the adapter's requests (see Blocked): ${AUTHOR}`,
+    method_not_allowed: `the adapter asked for something its manifest doesn't declare: ${AUTHOR}`,
+    capability_missing: `the adapter asked for something its manifest doesn't declare: ${AUTHOR}`,
+    header_not_declared: `the adapter asked for something its manifest doesn't declare: ${AUTHOR}`,
+    storage_key_not_declared: `the adapter asked for something its manifest doesn't declare: ${AUTHOR}`,
+    output_not_declared: `the adapter gave data its manifest doesn't declare: ${AUTHOR}`,
+    output_invalid: `the adapter gave data Il Conto can't read: ${AUTHOR}`,
+    secret_in_output: `the adapter's data held a sign-in token, and the run was stopped: ${AUTHOR}`,
+    files_too_large: 'the run saved more files than the extension keeps: export a shorter period',
+    timeout: 'the run took too long and was stopped: run it again',
+    network: 'a request failed in the page (the network or the site): run it again',
+    tab_not_on_hosts: "the tab wasn't on the adapter's site: open the site, then run it again",
+    user_scripts_off: 'user scripts are off: allow them on the adapters page, then run it again',
+  };
+  /** A reason in words: a known code's, an unknown code's generic, a message as said. */
+  function reasonText(reason) {
+    if (Object.prototype.hasOwnProperty.call(REASONS, reason)) return REASONS[reason];
+    return /^[a-z][a-z0-9_]*$/.test(reason) ? `the adapter stopped with an error: run it again, and if it fails again ${AUTHOR}` : reason;
+  }
+  function outcomeOf(v) {
+    if (v.live) return { text: 'Running', tone: 'live' };
+    if (!v.outcome) return { text: 'Ended', tone: 'none' };
+    const [text, tone] = OUTCOMES[v.outcome.outcome] || OUTCOMES.failed;
+    return { text: tone === 'bad' && v.outcome.reason ? `${text}: ${reasonText(v.outcome.reason)}` : text, tone };
+  }
+
+  /** When the run went: from its start while it goes on, else from its start to its end. */
+  const span = (v) => (v.ended === null ? `from ${clock(v.started)}` : `${clock(v.started)} to ${clock(v.ended)}`);
+
+  /** The domains that had a write blocked the manifest doesn't know the page sends. */
+  const writesBlocked = (v) => v.blocked.filter((e) => e.writes - knownWrites(e) > 0).length;
+
+  /**
+   * The one-line summary, three counts (each drawn in its group's colour,
+   * with its icon): contacted, not contacted, blocked, and how many blocked
+   * domains had a write.
+   */
   function summary(v) {
-    const span = v.ended === null ? `from ${clock(v.started)}, still running` : `${clock(v.started)} to ${clock(v.ended)}`;
-    const writes = v.blocked.reduce((n, e) => n + (e.writes - (e.known_writes || []).reduce((k, w) => k + w.count, 0) > 0 ? 1 : 0), 0);
-    const blocked = `${v.blocked.length} blocked${writes > 0 ? `, ${writes} with a write` : ''}`;
-    return `${v.name}, ${span}: ${v.contacted.length} contacted, ${v.notContacted.length} not contacted, ${blocked}.`;
+    const writes = writesBlocked(v);
+    return `${v.contacted.length} contacted · ${v.notContacted.length} not contacted · ${v.blocked.length} blocked${writes > 0 ? `, ${writes} with a write` : ''}`;
   }
 
-  /** The three groups, in order: id, heading, what the group is, its rows' text. */
+  /**
+   * The three groups, in order: id, heading, what the group is (behind
+   * "What's this?"), its rows' text, its tone (Contacted green, Not
+   * contacted grey, Blocked red, each with an icon as well: never colour
+   * alone; the user's feedback of 2026-11-27).
+   */
   const GROUPS = [
-    ['contacted', 'Contacted', 'Allowed domains reached during the run.', contactedText],
-    ['not-contacted', 'Not contacted', 'Allowed domains nothing reached during the run.', null],
-    ['blocked', 'Blocked', 'Domains the guard refused during the run.', blockedText],
+    ['contacted', 'Contacted', 'Allowed domains reached during the run.', contactedText, 'ok'],
+    ['not-contacted', 'Not contacted', 'Allowed domains nothing reached during the run.', null, 'idle'],
+    ['blocked', 'Blocked', 'Domains the guard refused during the run, and requests of the adapter\'s own its manifest doesn\'t allow.', blockedText, 'bad'],
   ];
+
+  /** What the adapter's own requests are, behind "What's this?". */
+  const REQUESTS_NOTE = "What the adapter itself asked for (its ctx.fetch and downloads), by method, domain and path, with the answer's status and size. Never a query, a body, a header or a token: a part of a path holding one shows as {withheld}.";
+  /** What the groups are together, behind "What's this?". */
+  const DOMAINS_NOTE = "Every request of the run by domain, the page's and the adapter's alike: the guard can't tell them apart.";
 
   /** The section's title. */
   const title = (v) => (v.live ? 'Domains during this run' : 'Domains during the last run');
@@ -99,30 +182,72 @@
   const certificateText = (organisation) => `Certificate issued to ${organisation}`;
 
   /**
-   * Each group's heading (`h<level>`, with its count), note and list (or
-   * "None."), into `node`; a row gets `lookup.node(row)` when there is one.
+   * "What's this?": the explanations, folded (the user's feedback: less
+   * text), each `[term, what it is]`.
    */
-  function groups(doc, node, view, prefix, level = 4, lookup = null) {
+  function explain(doc, id, items) {
     const el = maker(doc);
-    const lists = { contacted: view.contacted, 'not-contacted': view.notContacted, blocked: view.blocked };
-    for (const [id, heading, note, text] of GROUPS) {
+    const list = el('dl', { class: 'be-explain-list' });
+    for (const [term, said] of items) {
+      list.appendChild(el('dt', { text: term }));
+      list.appendChild(el('dd', { text: said }));
+    }
+    return el('details', { class: 'be-explain', id }, el('summary', { text: "What's this?" }), list);
+  }
+
+  /** A row's badges: a write, a write blocked, or blocked as the manifest expects. */
+  function badges(doc, r, group) {
+    const el = maker(doc);
+    const out = [];
+    const plural = (n) => (n === 1 ? '' : 's');
+    if (group === 'contacted' || group === 'allowed') {
+      if (r.writes > 0) out.push(el('span', { class: 'be-badge be-badge-write', text: `${r.writes} write${plural(r.writes)}` }));
+      return out;
+    }
+    if (group !== 'blocked') return out;
+    const known = knownWrites(r);
+    const unknown = r.writes - known;
+    if (unknown > 0) out.push(el('span', { class: 'be-badge be-badge-write-blocked', text: `${unknown} write${plural(unknown)} blocked` }));
+    if (known > 0 || (r.what && r.what.kind === 'known-blocked')) out.push(el('span', { class: 'be-badge be-badge-expected', text: 'blocked, as expected' }));
+    return out;
+  }
+
+  /**
+   * Each group as a box of its own (a column where there is room), its
+   * heading (`h<level>`, its icon by its tone, its count) and list (or
+   * "None."), into `node`; a row gets `lookup.node(row)` when there is one.
+   * `spec` is the groups (a run's, GROUPS; a tab's, TAB_GROUPS: then
+   * `view` holds each one's rows by its id).
+   */
+  function groups(doc, node, view, prefix, level = 4, lookup = null, spec = GROUPS) {
+    const el = maker(doc);
+    const lists = spec === GROUPS ? { contacted: view.contacted, 'not-contacted': view.notContacted, blocked: view.blocked } : view;
+    const boxes = el('div', { class: 'be-groups' });
+    for (const [id, heading, , text, tone] of spec) {
       const rows = lists[id];
       const head = `${prefix}-${id}-title`;
-      node.appendChild(el(`h${level}`, { class: 'be-activity-group', id: head, text: `${heading} (${rows.length})` }));
-      node.appendChild(el('p', { class: 'be-note', text: note }));
+      const box = el('section', { class: `be-group be-tone-${tone}`, 'aria-labelledby': head },
+        el(`h${level}`, { class: 'be-activity-group', id: head, text: `${heading} (${rows.length})` }));
       if (rows.length === 0) {
-        node.appendChild(el('p', { class: 'be-activity-none', id: `${prefix}-${id}`, text: 'None.' }));
+        box.appendChild(el('p', { class: 'be-activity-none', id: `${prefix}-${id}`, text: 'None.' }));
+        boxes.appendChild(box);
         continue;
       }
-      const row = (r) => el('li', { class: 'be-activity-row' },
-        el('span', { class: 'be-activity-host', text: r.host }),
-        ...(text === null ? [] : [el('span', { class: 'be-activity-count', text: text(r) })]),
-        el('span', { class: `be-activity-what be-what-${r.what.kind}`, text: r.what.text }),
-        ...(r.certificate === undefined ? [] : [el('span', { class: 'be-activity-certificate', text: certificateText(r.certificate) })]),
-        ...(r.known_writes || []).map((k) => el('span', { class: 'be-activity-known', text: knownWriteText(k) })),
-        ...(lookup === null ? [] : [lookup.node(r, `${prefix}-${id}`)]));
-      node.appendChild(el('ul', { class: 'be-activity-list', id: `${prefix}-${id}`, 'aria-labelledby': head }, ...rows.map(row)));
+      const row = (r) => {
+        const expected = id === 'blocked' && r.what.kind === 'known-blocked' && r.writes - knownWrites(r) <= 0;
+        return el('li', { class: `be-activity-row${expected ? ' be-row-expected' : ''}` },
+          el('span', { class: 'be-activity-host', text: r.host }),
+          ...badges(doc, r, id),
+          el('span', { class: `be-activity-what be-what-${r.what.kind}`, text: r.what.text }),
+          ...(text === null ? [] : [el('span', { class: 'be-activity-count', text: text(r) })]),
+          ...(r.certificate === undefined ? [] : [el('span', { class: 'be-activity-certificate', text: certificateText(r.certificate) })]),
+          ...(r.known_writes || []).map((k) => el('span', { class: 'be-activity-known', text: knownWriteText(k) })),
+          ...(lookup === null ? [] : [lookup.node(r, `${prefix}-${id}`)]));
+      };
+      box.appendChild(el('ul', { class: 'be-activity-list', id: `${prefix}-${id}`, 'aria-labelledby': head }, ...rows.map(row)));
+      boxes.appendChild(box);
     }
+    node.appendChild(boxes);
     return node;
   }
 
@@ -137,23 +262,100 @@
   }
 
   /**
-   * The section for `view` (runner/activity.js's), ids from `prefix`: a
-   * heading, the summary (the adapter's name a link to `link`, its Details
-   * page, unless null), and each group's heading, note and list.
+   * The summary line of `view`, ids from `prefix`: its three counts, each
+   * in its group's colour with its icon, as a status; while the run goes
+   * on, not announced at each change.
+   */
+  function countsLine(doc, view, prefix) {
+    const el = maker(doc);
+    const writes = writesBlocked(view);
+    const line = el('p', { class: 'be-activity-summary be-counts', id: `${prefix}-summary`, role: 'status' },
+      el('span', { class: 'be-count be-tone-ok', text: `${view.contacted.length} contacted` }),
+      el('span', { class: 'be-count-sep', text: ' · ' }),
+      el('span', { class: 'be-count be-tone-idle', text: `${view.notContacted.length} not contacted` }),
+      el('span', { class: 'be-count-sep', text: ' · ' }),
+      el('span', { class: 'be-count be-tone-bad', text: `${view.blocked.length} blocked` }),
+      ...(writes > 0 ? [el('span', { class: 'be-count-writes', text: `, ${writes} with a write` })] : []));
+    if (view.live) line.setAttribute('aria-live', 'off');
+    return line;
+  }
+
+  /**
+   * The adapter's own requests of `view` (ADR-1037), ids from `prefix`,
+   * apart from the domains: "GET bank.example/api/accounts · 200 · 2.1 kB",
+   * a download said, those past the cap counted.
+   */
+  function requestsPart(doc, view, prefix, level) {
+    const el = maker(doc);
+    const head = `${prefix}-requests-title`;
+    const total = view.requests.length + view.requestsMore;
+    const node = el('section', { class: 'be-requests', 'aria-labelledby': head },
+      el(`h${level}`, { class: 'be-activity-group', id: head, text: `The adapter's own requests (${total})` }));
+    if (view.requests.length === 0) {
+      node.appendChild(el('p', { class: 'be-activity-none', id: `${prefix}-requests`, text: view.live ? 'None yet.' : 'None recorded.' }));
+      return node;
+    }
+    const row = (r) => el('li', { class: `be-request${r.status === null ? ' be-request-failed' : ''}` },
+      el('span', { class: 'be-request-line', text: requestLine(r) }),
+      ...(r.kind === 'download' ? [el('span', { class: 'be-badge be-badge-download', text: 'download' })] : []),
+      el('span', { class: 'be-request-meta', text: requestMeta(r) }));
+    node.appendChild(el('ul', { class: 'be-request-list', id: `${prefix}-requests`, 'aria-labelledby': head }, ...view.requests.map(row)));
+    if (view.requestsMore > 0) node.appendChild(el('p', { class: 'be-note', id: `${prefix}-requests-more`, text: `And ${view.requestsMore} more, not listed.` }));
+    return node;
+  }
+
+  /**
+   * A run's card body into `node`: its counts, the adapter's own requests,
+   * then every request by domain in three boxes, and "What's this?"; ids
+   * from `prefix`, headings `h<level>`.
+   */
+  function runBody(doc, node, view, prefix, level, lookup) {
+    const el = maker(doc);
+    node.appendChild(countsLine(doc, view, prefix));
+    node.appendChild(requestsPart(doc, view, prefix, level));
+    node.appendChild(el('p', { class: 'be-groups-title', text: 'Every request of the run, by domain' }));
+    groups(doc, node, view, prefix, level, lookup);
+    if (view.more > 0) node.appendChild(el('p', { class: 'be-note', id: `${prefix}-more`, text: `And ${view.more} more domains, not listed.` }));
+    node.appendChild(explain(doc, `${prefix}-explain`, [
+      ["The adapter's own requests", REQUESTS_NOTE],
+      ['By domain', DOMAINS_NOTE],
+      ...GROUPS.map(([, heading, note]) => [heading, note]),
+    ]));
+    return node;
+  }
+
+  /**
+   * The header line of a run's card: the source (a link to its Details page
+   * unless `link` is null; left out when `link` is false, the card's heading
+   * naming it), when, how it ended.
+   */
+  function metaLine(doc, view, id, link, linkId) {
+    const el = maker(doc);
+    const ended = outcomeOf(view);
+    const source = link === false ? [] : [
+      link === null ? el('span', { class: 'be-run-source', text: view.name }) : adapterLink(doc, view, link, linkId),
+      el('span', { class: 'be-count-sep', text: ' · ' }),
+    ];
+    return el('p', { class: 'be-run-meta', id },
+      ...source,
+      el('span', { class: 'be-run-when', text: span(view) }),
+      el('span', { class: 'be-count-sep', text: ' · ' }),
+      el('span', { class: `be-outcome be-outcome-${ended.tone}`, text: ended.text }));
+  }
+
+  /**
+   * The card for `view` (runner/activity.js's), ids from `prefix`: a
+   * heading, its header line (the source, a link to `link`, its Details
+   * page, unless null; when; how it ended), its counts, the adapter's own
+   * requests, and each group.
    */
   function section(doc, view, prefix, link = null) {
     const el = maker(doc);
-    const said = summary(view);
-    const line = el('p', { class: 'be-activity-summary', id: `${prefix}-summary`, role: 'status' });
-    if (link === null) line.textContent = said;
-    else {
-      line.appendChild(adapterLink(doc, view, link, `${prefix}-adapter`));
-      line.appendChild(el('span', { text: said.slice(view.name.length) }));
-    }
-    const node = el('section', { class: 'be-panel be-activity', id: prefix, 'aria-labelledby': `${prefix}-title` },
-      el('h3', { class: 'be-section-title' }, el('span', { id: `${prefix}-title`, text: title(view) })),
-      line);
-    return groups(doc, node, view, prefix);
+    const node = el('section', { class: 'be-panel be-activity be-run-card', id: prefix, 'aria-labelledby': `${prefix}-title` },
+      el('header', { class: 'be-run-head' },
+        el('h3', { class: 'be-section-title' }, el('span', { id: `${prefix}-title`, text: title(view) })),
+        metaLine(doc, view, `${prefix}-meta`, link, `${prefix}-adapter`)));
+    return runBody(doc, node, view, prefix, 4, null);
   }
 
   /** What a lookup's answer says, line by line (runner/rdap.js's result). */
@@ -293,32 +495,27 @@
 
   /**
    * The Network section of `views` (runner/activity.js's), ids from
-   * `prefix`: one adapter's groups (its summary, and a "Details of" link),
-   * or a part per adapter, each headed by its name (a link to its Details
-   * page); `empty` when there is none.
+   * `prefix`: a card per run (one adapter's ids are the section's own; with
+   * several, each its adapter's), each headed by the source's name (a link
+   * to its Details page), when and how it ended; `empty` when there is none.
    */
   function network(doc, views, prefix, { api, lookup = null, empty }) {
     const el = maker(doc);
     const node = el('section', { class: 'be-panel be-section be-activity be-network', id: prefix, 'aria-labelledby': `${prefix}-title` },
       el('h3', { class: 'be-section-title' }, el('span', { id: `${prefix}-title`, text: 'Network' })),
-      el('p', { class: 'be-note', text: "The domains each run reached, didn't reach and the guard blocked. \"Who owns it?\" asks the domain's registry, only when you click it." }));
+      explain(doc, `${prefix}-about`, [['Network', "Each run's requests: the adapter's own, and every domain it reached, didn't reach and the guard blocked. \"Who owns it?\" asks the domain's registry, only when you click it."]]));
     if (views.length === 0) {
       node.appendChild(el('p', { class: 'be-note be-network-empty', id: `${prefix}-empty`, text: empty }));
       return node;
     }
-    if (views.length === 1) {
-      const [view] = views;
-      node.appendChild(el('p', { class: 'be-activity-summary', id: `${prefix}-summary`, role: 'status', text: summary(view) }));
-      node.appendChild(el('p', { class: 'be-network-details' }, adapterLink(doc, view, detailsLink(api, view.id), `${prefix}-details`, `Details of ${view.name}`)));
-      return groups(doc, node, view, prefix, 4, lookup);
-    }
     for (const view of views) {
-      const part = `${prefix}-${slug(view.id)}`;
-      const head = el('h4', { class: 'be-network-adapter-title', id: `${part}-title` }, adapterLink(doc, view, detailsLink(api, view.id), `${part}-adapter`));
-      const said = summary(view);
-      const sub = el('section', { class: 'be-network-adapter', id: part, 'aria-labelledby': `${part}-title` },
-        head, el('p', { class: 'be-activity-summary', id: `${part}-summary`, role: 'status', text: said }));
-      node.appendChild(groups(doc, sub, view, part, 5, lookup));
+      const part = views.length === 1 ? prefix : `${prefix}-${slug(view.id)}`;
+      const link = detailsLink(api, view.id);
+      const card = el('article', { class: 'be-run-card be-network-adapter', id: `${part}-card`, 'aria-labelledby': `${part}-card-title` },
+        el('header', { class: 'be-run-head' },
+          el('h4', { class: 'be-network-adapter-title', id: `${part}-card-title` }, adapterLink(doc, view, link, `${part}-adapter`)),
+          metaLine(doc, view, `${part}-meta`, false)));
+      node.appendChild(runBody(doc, card, view, part, 5, lookup));
     }
     return node;
   }
@@ -437,6 +634,146 @@
     return { render, refresh, get shown() { return shown; } };
   }
 
+  /** What an allowed domain's row says of its requests, on a tab while browsing (its writes a badge). */
+  function allowedText(e) {
+    const method = e.unknown === e.count ? ' (method not seen)' : '';
+    return `${requests(e.count)}${method}, ${when(e.first, e.last)}`;
+  }
+
+  /** What an outside domain's row says of its requests (the page's timing: no method). */
+  const outsideText = (e) => `${requests(e.count)}, not blocked, ${when(e.first, e.last)}`;
+
+  /** A tab's groups while the person browses (ADR-1021), in order: id, heading, what the group is, its rows' text, its tone. */
+  const TAB_GROUPS = [
+    ['allowed', 'Allowed', "Domains this site's adapters list (during a run, the running adapter's), reached on this tab.", allowedText, 'ok'],
+    ['outside', 'Outside the list', 'Domains no adapter of this site lists. Not blocked: outside a run the list only explains.', outsideText, 'idle'],
+    ['blocked', 'Blocked', 'Domains the guard refused on this tab during a run.', blockedText, 'bad'],
+  ];
+
+  /** A tab's summary line: its site, since when, the counts. */
+  const tabSummary = (v) => `${v.site}, since ${clock(v.started)}: ${v.allowed.length} allowed, ${v.outside.length} outside the list, ${v.blocked.length} blocked.`;
+
+  /** What a tab with no domains to show says: off a supported site, paused there, or nothing yet. */
+  function tabEmpty(state) {
+    if (state === null) return "The extension didn't say what this tab reached. Open this again to see it.";
+    if (state.site === null) return "This tab isn't on a site an installed adapter supports, so nothing is recorded here. \"Adapters and their details\" lists the sites they support.";
+    if (state.paused) return `Paused on ${state.site}: nothing is recorded here while the extension is paused. Resume to see this tab's domains.`;
+    return `Nothing recorded on ${state.site} yet: its domains show here as the page loads.`;
+  }
+
+  /** What a tab says when the page's timing was full before the watcher went in (ADR-1021's known limits). */
+  const TAB_FULL = 'This page loaded more than its timing keeps before the extension looked: domains it reached early may be missing here.';
+
+  /**
+   * A tab's section (runner/activity.js's `tabView`), ids from `prefix`: a
+   * heading, the summary as a status, that domains may be missing (when
+   * the page's timing was full), the three groups.
+   */
+  function tabSection(doc, view, prefix, lookup = null) {
+    const el = maker(doc);
+    const node = el('section', { class: 'be-panel be-activity be-browsing', id: prefix, 'aria-labelledby': `${prefix}-title` },
+      el('h3', { class: 'be-section-title' }, el('span', { id: `${prefix}-title`, text: "This tab's domains" })),
+      el('p', { class: 'be-activity-summary', id: `${prefix}-summary`, role: 'status', text: tabSummary(view) }));
+    if (view.full) node.appendChild(el('p', { class: 'be-note', id: `${prefix}-full`, text: TAB_FULL }));
+    groups(doc, node, view, prefix, 4, lookup, TAB_GROUPS);
+    node.appendChild(explain(doc, `${prefix}-explain`, TAB_GROUPS.map(([, heading, note]) => [heading, note])));
+    return node;
+  }
+
+  /**
+   * A tab's domains while the person browses (ADR-1021) in `host` of `doc`,
+   * over `api`: `show(tabId)` asks the background for the tab's state
+   * (`browsing-state`), then the section follows `storage.session` as the
+   * background writes it, live; drawn again only when what it shows
+   * changed, the focus kept. Each row has a "Who owns it?" unless `lookups`
+   * is false.
+   */
+  function createTabUi(doc, host, api, { prefix = 'be-browsing', lookups = true, activity = globalThis.IlContoActivity } = {}) {
+    let tabId = null;
+    let state = null;
+    let record = null;
+    let asked = 0;
+    let drawn = null;
+    let shown = null;
+    let lookup = null;
+
+    function draw() {
+      shown = record === null ? null : activity.tabView(record);
+      const signature = JSON.stringify([shown, shown === null ? tabEmpty(state) : null, lookup === null ? 0 : lookup.version]);
+      if (signature === drawn) return shown;
+      drawn = signature;
+      const focus = lookup === null ? null : lookup.focused();
+      if (shown === null) host.replaceChildren(maker(doc)('p', { class: 'be-note be-browsing-empty', id: `${prefix}-empty`, text: tabEmpty(state) }));
+      else host.replaceChildren(tabSection(doc, shown, prefix, lookup));
+      host.hidden = false;
+      if (lookup !== null) lookup.restore(focus);
+      return shown;
+    }
+    if (lookups) lookup = createLookups(doc, api, draw);
+
+    /** Shows tab `id`'s domains: what it shows (null if a newer ask came first). */
+    async function show(id) {
+      tabId = id;
+      asked += 1;
+      const mine = asked;
+      let answer;
+      try {
+        answer = await api.runtime.sendMessage({ action: 'browsing-state', tabId: id });
+      } catch {
+        answer = null;
+      }
+      if (mine !== asked) return null;
+      state = answer && answer.ok ? answer.value : null;
+      record = state === null ? null : state.record;
+      return draw();
+    }
+
+    api.storage.onChanged.addListener((changes, area) => {
+      if (area !== 'session' || tabId === null || !Object.prototype.hasOwnProperty.call(changes, activity.BROWSING)) return;
+      const value = changes[activity.BROWSING].newValue;
+      record = (value && value.tabs && value.tabs[tabId]) || null;
+      draw();
+    });
+    return {
+      show,
+      get tabId() {
+        return tabId;
+      },
+      get shown() {
+        return shown;
+      },
+      get lookups() {
+        return lookup;
+      },
+    };
+  }
+
+  /**
+   * In a page: the active tab's domains in `#be-browsing-host`; with
+   * `follow`, the window's active tab as it changes (never `own`'s, the
+   * page's own tab when the panel is opened in one), shown again when it
+   * goes to another page.
+   */
+  function mountTab(root, { follow = false } = {}) {
+    const api = root.browser || root.chrome;
+    const ui = createTabUi(root.document, root.document.getElementById('be-browsing-host'), api);
+    const ready = (async () => {
+      const own = follow && api.tabs.getCurrent ? await api.tabs.getCurrent() : undefined;
+      if (follow) {
+        const windowId = api.windows ? (await api.windows.getCurrent()).id : null;
+        api.tabs.onActivated.addListener((info) => {
+          if ((windowId === null || info.windowId === windowId) && (!own || info.tabId !== own.id)) ui.show(info.tabId);
+        });
+        api.tabs.onUpdated.addListener((tabId, info) => {
+          if (tabId === ui.tabId && (typeof info.url === 'string' || info.status === 'complete')) ui.show(tabId);
+        });
+      }
+      const [active] = await api.tabs.query({ active: true, currentWindow: true });
+      return active && (!own || active.id !== own.id) ? ui.show(active.id) : null;
+    })().catch(() => null);
+    return { ui, ready };
+  }
+
   /** In a page: the latest run's domains in `#be-activity-host`. */
   function mount(root) {
     const api = root.browser || root.chrome;
@@ -444,5 +781,9 @@
     return { ui, ready: ui.refresh().catch(() => null) };
   }
 
-  return { GROUPS, FAILED, clock, when, contactedText, knownWriteText, blockedText, summary, title, detailsLink, maker, certificateText, groups, adapterLink, section, ownerLines, failedText, createLookups, slug, network, createNetworkUi, runsOf, runFor, createActivityUi, mount };
+  return {
+    GROUPS, TAB_GROUPS, TAB_FULL, FAILED, OUTCOMES, REQUESTS_NOTE, DOMAINS_NOTE, clock, when, contactedText, knownWriteText, blockedText, allowedText, outsideText, sizeText, requestLine,
+    requestMeta, REASONS, reasonText, outcomeOf, span, summary, tabSummary, tabEmpty, title, detailsLink, maker, certificateText, explain, badges, groups, adapterLink, countsLine, requestsPart, runBody,
+    metaLine, section, tabSection, ownerLines, failedText, createLookups, slug, network, createNetworkUi, runsOf, runFor, createActivityUi, createTabUi, mountTab, mount,
+  };
 });

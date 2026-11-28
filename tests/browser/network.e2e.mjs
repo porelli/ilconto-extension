@@ -56,7 +56,13 @@ for (const name of BROWSERS) {
       return answer.value;
     };
     const text = (page, id) => world.browser.evaluate(page, `(document.getElementById(${JSON.stringify(id)}) || { textContent: null }).textContent`);
-    const rows = (page, id) => world.browser.evaluate(page, `[...(document.getElementById(${JSON.stringify(id)}) || { children: [] }).children].map((li) => [...li.querySelectorAll(':scope > span')].map((s) => s.textContent))`);
+    /** A group's rows: host, counts, what it is, then anything else said (a certificate), its badges last (ADR-1037's card). */
+    const rows = (page, id) => world.browser.evaluate(page, `[...(document.getElementById(${JSON.stringify(id)}) || { children: [] }).children].map((li) => {
+      const one = (c) => (li.querySelector(':scope > .' + c) || { textContent: null }).textContent;
+      const rest = [...li.querySelectorAll(':scope > .be-activity-certificate, :scope > .be-activity-known')].map((x) => x.textContent);
+      return [one('be-activity-host'), one('be-activity-count'), one('be-activity-what'), ...rest].filter((x) => x !== null);
+    })`);
+    const badges = (page, id, host) => world.browser.evaluate(page, `[...document.getElementById(${JSON.stringify(id)}).children].filter((li) => li.querySelector('.be-activity-host').textContent === ${JSON.stringify(host)}).flatMap((li) => [...li.querySelectorAll(':scope > .be-badge')].map((b) => b.textContent))`);
     const until = async (fn, what, tries = 150) => {
       for (let i = 0; i < tries; i += 1) {
         const value = await fn();
@@ -83,7 +89,8 @@ for (const name of BROWSERS) {
       return world.browser.evaluate(page, `(() => {
         const section = document.getElementById('be-network');
         const right = section.getBoundingClientRect().right + 0.5;
-        const wide = [...section.querySelectorAll('*')].filter((n) => n.getBoundingClientRect().right > right).map((n) => n.className || n.tagName);
+        // What the person sees: a folded "What's this?" holds its text out of sight (Firefox still lays it out).
+        const wide = [...section.querySelectorAll('*')].filter((n) => n.checkVisibility() && n.getBoundingClientRect().right > right).map((n) => n.className || n.tagName);
         return { wide, scroll: document.scrollingElement.scrollWidth <= document.scrollingElement.clientWidth };
       })()`);
     };
@@ -102,16 +109,20 @@ for (const name of BROWSERS) {
         await until(() => world.browser.evaluate(page, `(document.querySelector(${JSON.stringify(go)}) || {}).textContent === 'Export Test Domains'`), 'the source listed');
         await click(page, go);
         // Live: still running, the tracker blocked already.
-        await until(async () => /still running/.test((await text(page, 'be-network-summary')) || '') && /tracker\.example/.test((await text(page, 'be-network-blocked')) || ''), 'the run live');
+        await until(async () => / · Running$/.test((await text(page, 'be-network-meta')) || '') && /tracker\.example/.test((await text(page, 'be-network-blocked')) || ''), 'the run live');
         assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-summary').getAttribute('role')"), 'status');
         // While the run goes on the lookup waits for its end: nothing goes out.
         await click(page, ask('blocked', 'tracker.example'));
         assert.match(await until(() => said(page, 'blocked', 'tracker.example'), 'busy said'), /Ask again once the run has ended/);
         assert.deepEqual(registry(from), []);
         // The run ends; the three groups, what each domain is.
-        await until(async () => /^Test Domains, \d\d:\d\d:\d\d to \d\d:\d\d:\d\d: 1 contacted, 2 not contacted, \d+ blocked, 1 with a write\.$/.test((await text(page, 'be-network-summary')) || ''), 'the run ended');
-        assert.equal(await text(page, 'be-network-details'), 'Details of Test Domains');
-        assert.equal(await world.browser.evaluate(page, "new URL(document.getElementById('be-network-details').href).pathname + new URL(document.getElementById('be-network-details').href).search"), '/runner/adapter-details.html?id=test.domains');
+        await until(async () => /^\d\d:\d\d:\d\d to \d\d:\d\d:\d\d · Failed: a write its manifest doesn't declare was sent during the run and blocked \(see Blocked\): its author needs to update it$/.test((await text(page, 'be-network-meta')) || ''), 'the run ended');
+        assert.match(await text(page, 'be-network-summary'), /^1 contacted · 2 not contacted · \d+ blocked, 1 with a write$/);
+        assert.equal(await text(page, 'be-network-adapter'), 'Test Domains');
+        assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-adapter').getAttribute('aria-label')"), 'Details of Test Domains');
+        assert.equal(await world.browser.evaluate(page, "new URL(document.getElementById('be-network-adapter').href).pathname + new URL(document.getElementById('be-network-adapter').href).search"), '/runner/adapter-details.html?id=test.domains');
+        // The adapter's own request, apart from the domains.
+        assert.match(await text(page, 'be-network-requests'), /^GET bank\.example\/accounts200 · /);
         assert.deepEqual([await text(page, 'be-network-contacted-title'), await text(page, 'be-network-not-contacted-title')], ['Contacted (1)', 'Not contacted (2)']);
         assert.match(await text(page, 'be-network-blocked-title'), /^Blocked \(\d+\)$/);
         const [bank] = await rows(page, 'be-network-contacted');
@@ -120,13 +131,20 @@ for (const name of BROWSERS) {
         if (name === 'firefox') assert.equal(bank[3], 'Certificate issued to Il Conto Test Sites', "Firefox: the organisation the sites' certificate names");
         else assert.equal(bank.length, 3, 'Chrome has no such API: nothing said');
         const blocked = Object.fromEntries((await rows(page, 'be-network-blocked')).map((r) => [r[0], r]));
-        assert.match(blocked['tracker.example'][1], /^2 requests blocked, /);
-        assert.match(blocked['bank.example'][1], /1 of them a write/);
+        assert.match(blocked['tracker.example'][1], /^2 requests, /);
+        assert.deepEqual(await badges(page, 'be-network-blocked', 'bank.example'), ['1 write blocked']);
+        assert.deepEqual(await badges(page, 'be-network-blocked', 'tracker.example'), ['blocked, as expected']);
         assert.match(blocked['unlisted.test'][1], /method not seen/);
         // A known blocked host (ADR-1011) says its note; one the manifest doesn't know, the fallback.
         assert.equal(blocked['tracker.example'][2], 'A synthetic tracker the page loads, not needed, blocked');
         assert.equal(blocked['unlisted.test'][2], "Not one of this adapter's domains; not in a known list");
         assert.deepEqual(await rows(page, 'be-network-not-contacted'), [['api.bank.example', "Example Bank's own site"], ['auth.idp.example', 'Signs you in to Example Bank (from Test Domains\'s list of domains)']]);
+        // "Who owns it?" is a small action, lighter than the domain.
+        assert.ok(await world.browser.evaluate(page, `(() => {
+          const b = document.querySelector(${JSON.stringify(ask('blocked', 'tracker.example'))});
+          const host = b.closest('li').querySelector('.be-activity-host');
+          return parseFloat(getComputedStyle(b).fontSize) < parseFloat(getComputedStyle(host).fontSize) && Number(getComputedStyle(b).fontWeight) < Number(getComputedStyle(host).fontWeight);
+        })()`));
 
         // "Who owns it?" on a blocked domain: first, whom it asks; nothing asked of the registry yet.
         const before = world.sites.log.length;
@@ -174,6 +192,11 @@ for (const name of BROWSERS) {
         assert.deepEqual(await fits(page, 340, 700), { wide: [], scroll: true });
         assert.deepEqual(await fits(page, 640, 400), { wide: [], scroll: true });
         assert.deepEqual(await fits(page, 320, 600), { wide: [], scroll: true });
+        // "What's this?" opened: its explanations fit too.
+        await click(page, '#be-network-explain > summary');
+        assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-explain').open"), true);
+        assert.match(await world.browser.evaluate(page, "document.getElementById('be-network-explain').innerText"), /Allowed domains reached during the run\./);
+        assert.deepEqual(await fits(page, 320, 600), { wide: [], scroll: true });
       } finally {
         await world.browser.closeTab(page);
       }
@@ -190,6 +213,7 @@ for (const name of BROWSERS) {
         await until(() => text(page, 'be-network-test-page-trackers-adapter'), 'its part');
         assert.equal(await text(page, 'be-network-test-domains-adapter'), 'Test Domains');
         assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-test-domains-adapter').parentElement.tagName"), 'H4');
+        assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-test-domains-card').tagName"), 'ARTICLE', 'each run a card of its own');
         assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-test-domains-adapter').getAttribute('aria-label')"), 'Details of Test Domains');
         assert.match(await text(page, 'be-network-test-page-trackers-blocked-title'), /^Blocked \(\d+\)$/);
         assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-test-page-trackers-blocked-title').tagName"), 'H5');
@@ -208,9 +232,9 @@ for (const name of BROWSERS) {
         assert.equal(await world.browser.evaluate(panel, "document.getElementById('be-log-panel').nextElementSibling.id"), 'be-network-host', 'right under the log');
         tab = await world.browser.open(URL_);
         // The latest run on the bank's site (Export all's last: the trackers' page).
-        await until(async () => /^Test: /.test((await text(panel, 'be-network-summary')) || '') || /^Test Domains/.test((await text(panel, 'be-network-summary')) || ''), 'the bank\'s run');
+        await until(async () => /^Test/.test((await text(panel, 'be-network-adapter')) || ''), 'the bank\'s run');
         assert.match(await text(panel, 'be-network-contacted-title'), /^Contacted \(\d+\)$/);
-        assert.match(await text(panel, 'be-network-details'), /^Details of /);
+        assert.match(await world.browser.evaluate(panel, "document.getElementById('be-network-adapter').getAttribute('aria-label')"), /^Details of /);
         assert.equal(await world.browser.evaluate(panel, `!!document.querySelector('[data-focus^="be-network-blocked tracker.example"]')`), true, 'with its "Who owns it?"');
       } finally {
         if (tab) await world.browser.closeTab(tab);

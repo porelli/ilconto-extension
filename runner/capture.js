@@ -49,6 +49,23 @@
    * on tab `tabId`. Answers `{captured(name, hosts, path), stop()}`. `env` is
    * `{api, mv3, ms(), setTimeout(fn, ms), clearTimeout(timer)}`.
    */
+  /** The shortest form of a captured value `holds` looks for. */
+  const MIN_SECRET = 8;
+
+  /** A captured value's forms, lower case: itself, its credential after a scheme, and their base64 and base64url (no padding). */
+  function secretForms(value) {
+    const values = [value];
+    const scheme = /^[A-Za-z][A-Za-z0-9+.-]*\s+(\S.*)$/.exec(value);
+    if (scheme !== null) values.push(scheme[1]);
+    const forms = [];
+    for (const v of values) {
+      forms.push(v);
+      const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(v))).replace(/=+$/, '');
+      forms.push(b64, b64.replaceAll('+', '-').replaceAll('/', '_'));
+    }
+    return forms.filter((f) => f.length >= MIN_SECRET).map((f) => f.toLowerCase());
+  }
+
   function start(env, capture, tabId) {
     const { api, mv3 } = env;
     const paths = capture.paths || [];
@@ -108,6 +125,17 @@
           waiter.timer = env.setTimeout(() => settle(waiter, null), left);
         });
       },
+      /**
+       * Whether `text` (a request's path or one of its segments) holds a
+       * value captured so far, ASCII case aside: the value, the credential
+       * after its scheme (`Bearer <token>`), or either in base64 or
+       * base64url; forms shorter than MIN_SECRET are none (Il Conto's
+       * `holds_secret`, ADR-1009).
+       */
+      holds(text) {
+        const haystack = String(text).toLowerCase();
+        return [...seen.values()].some(({ value }) => secretForms(value).some((form) => haystack.includes(form)));
+      },
       stop() {
         api.webRequest.onSendHeaders.removeListener(listener);
         seen.clear();
@@ -116,5 +144,5 @@
     };
   }
 
-  return { WAIT_MS, patterns, matches, placeOf, start };
+  return { WAIT_MS, MIN_SECRET, patterns, matches, placeOf, secretForms, start };
 });
