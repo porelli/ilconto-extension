@@ -13,6 +13,12 @@
 //   Firefox, where a pref answers the prompt; left waiting for the person in
 //   Chromium, whose prompt nothing answers), the background refusing until
 //   it is granted, then the device grant, also at [::1] in Firefox;
+// - two installations of the extension (two profiles of the browser, each
+//   its own storage) linked to one Il Conto (2026-11-28): each named for its
+//   browser and system and its own grant there; both keep exporting and
+//   refreshing their tokens after the other linked, the same installation
+//   linked again replaces only its own grant, one disconnected leaves the
+//   other linked; against the stand-in and, with ILCONTO_BIN, Il Conto;
 // - against Il Conto's own release binary when ILCONTO_BIN names one (it
 //   needs an Il Conto with the import API's provenance, grants and receipts):
 //   rows reach the account-mapping inbox and then review with their
@@ -126,6 +132,11 @@ async function exportAll(world, options) {
 
 const key = (ex) => `bundled:${ex.manifest.id}`;
 
+/** The name an installation in browser `name` gives itself on this computer: "<browser> on <OS>". */
+const SYSTEM = { linux: 'Linux', darwin: 'macOS', win32: 'Windows', openbsd: 'OpenBSD', android: 'Android' }[process.platform];
+const NAMED = (name) => new RegExp(`^${name === 'firefox' ? 'Firefox' : '(Chromium|Chrome|Edge|Brave|Opera)'}${SYSTEM ? ` on ${SYSTEM}` : ''}$`);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
 for (const name of BROWSERS) {
   describe(`Export all in ${name}`, { concurrency: false }, () => {
     let world;
@@ -149,7 +160,12 @@ for (const name of BROWSERS) {
       const state = await action(world, { action: 'ilconto-state' });
       assert.deepEqual([state.connected, state.url, state.pending], [true, ilconto.url, null]);
       const device = ilconto.requests.find((r) => r.path === '/oauth/device_authorization');
-      assert.deepEqual(device.form, { client_id: 'ilconto-extension', scope: 'import:write' });
+      // Besides the client and its scope, only this installation's id and its name: the browser's and the system's.
+      assert.deepEqual(Object.keys(device.form).sort(), ['client_id', 'installation_id', 'installation_name', 'scope']);
+      assert.deepEqual([device.form.client_id, device.form.scope], ['ilconto-extension', 'import:write']);
+      assert.match(device.form.installation_name, NAMED(name));
+      assert.match(device.form.installation_id, UUID);
+      assert.equal(device.form.installation_id, (await world.browser.send({ ilcontoTest: 'installation' })).value);
     });
 
     test('Export all: every example read, and sent to Il Conto with its provenance', async () => {
@@ -338,6 +354,8 @@ for (const name of BROWSERS) {
       assert.match(revoke.form.token, /^ilcr_fake/);
       assert.equal((await action(world, { action: 'ilconto-state' })).connected, false);
       await assert.rejects(action(world, { action: 'export-all', ilconto: true }), /connect the extension to your Il Conto first/);
+      // Its id stays: linked again, this browser is the same installation.
+      assert.equal((await world.browser.send({ ilcontoTest: 'installation' })).value, ilconto.requests.find((r) => r.path === '/oauth/device_authorization').form.installation_id);
     });
 
     test('no rule of the guard is left once the exports end', async () => {
@@ -397,6 +415,102 @@ for (const name of BROWSERS) {
       assert.deepEqual(waiting.body.run.provenance, { adapter_id: 'example.example-bank', adapter_name: 'Example Bank', adapter_version: '1.0.0', review: 'reviewed' });
     });
   });
+}
+
+// Two installations (two profiles of the browser, each its own storage) linked to one Il Conto.
+const INSTANCES = [['the stand-in', fakeIlConto, false], ["Il Conto's release binary", () => realIlConto(BIN), BIN ? false : 'set ILCONTO_BIN to an Il Conto release binary']];
+for (const name of BROWSERS) {
+  for (const [label, start, skip] of INSTANCES) {
+    describe(`Two installations in ${name} linked to ${label}: each its own grant`, { concurrency: false, skip }, () => {
+      const fake = start === fakeIlConto;
+      let ilconto;
+      let worlds;
+      let bank;
+      before(async () => {
+        ilconto = await start();
+        worlds = [];
+        for (let i = 0; i < 2; i += 1) {
+          const world = await suite(name);
+          worlds.push(world);
+          world.sites.state.loopback.add(ilconto.port);
+          [bank] = serve(world);
+          await signedIn(world, bank);
+          await addSources(world, [bank]);
+        }
+      });
+      after(async () => {
+        for (const world of worlds) await world.close();
+        await ilconto.close();
+      });
+
+      /** Each world's export of the bank to Il Conto, its token refreshed first when `aged`. */
+      async function exportsBoth(aged) {
+        for (const world of worlds) {
+          if (aged) await world.browser.send({ ilcontoTest: 'ilconto-age' });
+          const out = await exportAll(world, { ilconto: true, files: false, keys: [key(bank)] });
+          assert.deepEqual([out.results[0].status, out.results[0].send_error], ['complete', null], JSON.stringify(out.results[0]));
+          assert.equal((await action(world, { action: 'ilconto-state' })).connected, true);
+        }
+      }
+      const ids = async () => Promise.all(worlds.map(async (w) => (await w.browser.send({ ilcontoTest: 'installation' })).value));
+      /** Il Conto's grants to the extension, as its Settings › Extension lists them (the release binary's). */
+      const listed = async () => (await ilconto.api('GET', '/api/v1/oauth/extension')).body.grants;
+
+      test('both link, each named for its browser and system, each its own grant', async () => {
+        for (const world of worlds) await connect(world, ilconto);
+        const [a, b] = await ids();
+        assert.match(a, UUID);
+        assert.match(b, UUID);
+        assert.notEqual(a, b, 'each profile, its own installation');
+        if (fake) {
+          const sent = ilconto.requests.filter((r) => r.path === '/oauth/device_authorization').map((r) => r.form);
+          assert.deepEqual(sent.map((f) => f.installation_id), [a, b]);
+          for (const f of sent) assert.match(f.installation_name, NAMED(name));
+          assert.deepEqual(ilconto.grants().map((g) => [g.installation_id, g.live]), [[a, true], [b, true]]);
+        } else {
+          const grants = await listed();
+          assert.equal(grants.length, 2, JSON.stringify(grants));
+          for (const g of grants) assert.match(g.name, NAMED(name));
+        }
+      });
+
+      test('both export after the other linked, and refresh their own tokens', async () => {
+        await exportsBoth(false);
+        await exportsBoth(true);
+        if (fake) {
+          // The second link signed the first out of nothing: each call came on its own grant.
+          ilconto.expire();
+          for (const [i, world] of worlds.entries()) {
+            await exportAll(world, { ilconto: true, files: false, keys: [key(bank)] });
+            assert.equal(ilconto.grantOf('/api/v1/import/review-batches'), ilconto.grants()[i].id);
+          }
+        }
+      });
+
+      test('the same installation linked again replaces only its own grant', async () => {
+        const [a, b] = await ids();
+        await connect(worlds[0], ilconto);
+        assert.equal((await ids())[0], a, 'the same id');
+        if (fake) {
+          assert.deepEqual(ilconto.grants().map((g) => [g.installation_id, g.live]), [[a, false], [b, true], [a, true]]);
+        } else {
+          assert.equal((await listed()).length, 2);
+        }
+        await exportsBoth(true);
+      });
+
+      test('one disconnected, the other stays linked and keeps exporting', async () => {
+        await action(worlds[0], { action: 'ilconto-disconnect' });
+        assert.equal((await action(worlds[0], { action: 'ilconto-state' })).connected, false);
+        if (fake) assert.deepEqual(ilconto.grants().map((g) => g.live), [false, true, false]);
+        else assert.equal((await listed()).length, 1);
+        await worlds[1].browser.send({ ilcontoTest: 'ilconto-age' });
+        const out = await exportAll(worlds[1], { ilconto: true, files: false, keys: [key(bank)] });
+        assert.deepEqual([out.results[0].status, out.results[0].send_error], ['complete', null]);
+        assert.equal((await action(worlds[1], { action: 'ilconto-state' })).connected, true);
+      });
+    });
+  }
 }
 
 // Connecting as a person does: no permission for the instance up front.

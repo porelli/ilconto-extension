@@ -4,8 +4,10 @@
 // gives the tests the runner (with a fixed clock for the conformance cases;
 // a run can be started and awaited apart), the session rules, the tabs, the
 // browser's privacy settings and the pause (as the popup asks for it); the
-// faults in its reads of its own files (faults.js) and, in Firefox, its
-// background started again.
+// faults in its reads of its own files (faults.js), in Firefox, its
+// background started again, and the connection to Il Conto's access token
+// aged to its end (so the next call refreshes it) and this installation's
+// kept id.
 (function () {
   'use strict';
   const api = globalThis.browser || globalThis.chrome;
@@ -98,6 +100,15 @@
         case 'reload-extension':
           setTimeout(() => api.runtime.reload(), 100);
           return true;
+        // The kept access token at its end: the next call to Il Conto refreshes it first.
+        case 'ilconto-age': {
+          const key = 'ilconto.server';
+          const kept = (await api.storage.local.get(key))[key];
+          await api.storage.local.set({ [key]: { ...kept, expires_at: 0 } });
+          return true;
+        }
+        case 'installation':
+          return (await api.storage.local.get('ilconto.installation'))['ilconto.installation'] || null;
         default:
           throw new Error(`no test command ${message.ilcontoTest}`);
       }

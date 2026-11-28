@@ -1,7 +1,7 @@
 # ADR-1005: Export all, Export to Il Conto, Save files
 
 - Status: Proposed
-- Date: 2026-11-24
+- Date: 2026-11-24; amended 2026-11-28 (several browsers linked to one Il Conto, below)
 - Builds on ADR-1002 (the runner in the extension), Il Conto's ADR-0050 (the OAuth server, the `ilconto-extension` client), ADR-0051 and ADR-0585 (the import API's batches and balances), ADR-0661 (review batches and per-source trust), ADR-0991 (provenance of pushed data), ADR-0952/0953 (`ilconto.receipts` and its import) and ADR-0984 (the grants import); stream X-5 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md`, the bank-adapters design's goals 4 and 5 and Decision 6
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 
@@ -116,6 +116,38 @@ loaded, so `ctx.headers.captured` waits for a header no request carried yet. X-3
 same for single-page apps that sign their calls after the load and made the wait one deadline,
 15 s from the run's first ask (ADR-1003, X-3b decision 8); X-5's own 3 s poll was folded into it
 when the streams were merged.
+
+### Amendment, 2026-11-28: several browsers linked to one Il Conto
+
+The user links the extension in more than one browser (other machines, other profiles), and
+Il Conto kept one grant of `ilconto-extension` per person, so each link signed the other
+browser out. Il Conto now keeps one grant per installation of the extension (its change of the same
+day): Settings › Extension lists each with its name and signs
+each out alone (`GET /api/v1/oauth/extension` answers `grants`, a list; the extension doesn't
+call it).
+
+8. **Each installation names itself when it connects.** The device authorization request
+   (`POST /oauth/device_authorization`) sends, besides `client_id` and `scope`:
+   - `installation_id`: a random id (`crypto.randomUUID()`, lowercase, 36 characters) the
+     installation makes at its first connect and keeps in `storage.local` under a key of its
+     own, `ilconto.installation`. A disconnect and a sign-out by Il Conto forget the connection
+     only, never the id, so the same browser linked again is the same installation: Il Conto
+     replaces that installation's earlier grant (revoking its tokens) and no other. Another
+     browser, profile or machine makes its own id, and gets its own grant (its own refresh
+     tokens, rotated apart).
+   - `installation_name`: the name Il Conto lists it under, "<browser> on <OS>" ("Firefox on
+     macOS", "Chrome on Windows"): the browser from `runtime.getBrowserInfo()`'s `name` in
+     Firefox (letters, digits and spaces, else "Firefox"), else from
+     `navigator.userAgentData`'s brands (Edge, Chrome, Brave, Opera, else Chromium), else
+     "Browser"; the system from `runtime.getPlatformInfo()`'s `os` (macOS, Windows, Linux,
+     ChromeOS, Android, OpenBSD, Fuchsia), left out when unknown. Nothing else of the browser
+     is sent: no version, no host name, no user agent. A browser that won't say is "Browser";
+     the person renames it in Il Conto.
+   Both come from the client's environment (`randomUUID`, `platform`), the background giving
+   the browser's APIs, so the unit tests drive every name. Tested in both browsers with two
+   profiles linked to one Il Conto (the stand-in, and the release binary with `ILCONTO_BIN`):
+   each its name and grant, both exporting and refreshing after the other linked, one linked
+   again replacing only its own grant, one disconnected leaving the other linked.
 
 ## Alternatives considered
 

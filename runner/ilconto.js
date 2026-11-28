@@ -15,6 +15,14 @@
 // - what a run read goes to the import API: records and balances as review
 //   batches with the adapter's provenance (ADR-0991), grants to the grants
 //   import, receipts as `ilconto.receipts` files.
+// - several browsers link to one Il Conto, each its own grant (2026-11-28):
+//   every connect sends `installation_id`, a random id this installation
+//   makes once (crypto.randomUUID) and keeps in its local storage
+//   (`ilconto.installation`, kept through a disconnect or a sign-out), so
+//   linking the same browser again replaces its own grant there and no other;
+//   and `installation_name`, "<browser> on <OS>" (such as "Firefox on macOS"),
+//   the name Il Conto lists it under: the browser's and the system's names
+//   only, no version, host name or user agent.
 // The tokens are kept in the extension's local storage; "Disconnect"
 // revokes the refresh token and forgets both. While an adapter runs, the
 // guard blocks every request of the extension's outside a tab, these too: a
@@ -37,6 +45,13 @@
   /** A token this close to its end is refreshed before it is used. */
   const EARLY_MS = 60_000;
   const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
+  /** This installation's id, made once and never forgotten (not by a disconnect, nor a sign-out). */
+  const INSTALLATION = 'ilconto.installation';
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  /** Chromium's brands (navigator.userAgentData), the first one present naming the browser. */
+  const BRANDS = [['Microsoft Edge', 'Edge'], ['Google Chrome', 'Chrome'], ['Brave', 'Brave'], ['Opera', 'Opera']];
+  /** runtime.getPlatformInfo()'s `os`, named. */
+  const SYSTEMS = { mac: 'macOS', win: 'Windows', linux: 'Linux', cros: 'ChromeOS', android: 'Android', openbsd: 'OpenBSD', fuchsia: 'Fuchsia' };
 
   /** An error of the connection's, with a stable code. */
   class ServerError extends Error {
@@ -77,6 +92,26 @@
     return `${url.protocol}//${url.hostname}/*`;
   };
 
+  /**
+   * The name Il Conto lists this installation under, "<browser> on <OS>",
+   * from `platform`: { firefox (getBrowserInfo exists), name (its `name`),
+   * brands (userAgentData's brand names), os (getPlatformInfo's) }. Only
+   * those names: a Firefox's own name is kept to letters, digits and spaces.
+   */
+  function installationName(platform) {
+    const { firefox, name, brands, os } = platform || {};
+    let browser = 'Browser';
+    if (firefox) {
+      const plain = String(name || '').replace(/[^A-Za-z0-9 ]/g, '').trim().slice(0, 40);
+      browser = plain || 'Firefox';
+    } else if (Array.isArray(brands) && brands.length > 0) {
+      const known = BRANDS.find(([brand]) => brands.includes(brand));
+      browser = known ? known[1] : 'Chromium';
+    }
+    const system = Object.hasOwn(SYSTEMS, os) ? SYSTEMS[os] : null;
+    return system === null ? browser : `${browser} on ${system}`;
+  }
+
   /** An answer's JSON, or null. */
   async function json(response) {
     try {
@@ -95,11 +130,30 @@
   /**
    * The connection over `env`: { fetch, local (get/set/remove), session
    * (get/set/remove), permitted(origins), now() (ms), busy() (an adapter
-   * runs) }.
+   * runs), randomUUID(), platform() (the browser's and system's names, as
+   * installationName takes them) }.
    */
   function createServer(env) {
     async function kept() {
       return (await env.local.get(KEY))[KEY] || null;
+    }
+
+    /** This installation's id: the kept one, else a new one, kept. */
+    async function installationId() {
+      const id = (await env.local.get(INSTALLATION))[INSTALLATION];
+      if (typeof id === 'string' && UUID.test(id)) return id;
+      const made = String(env.randomUUID()).toLowerCase();
+      await env.local.set({ [INSTALLATION]: made });
+      return made;
+    }
+
+    /** This installation's name; "Browser" when the browser won't say. */
+    async function name() {
+      try {
+        return installationName(await env.platform());
+      } catch {
+        return installationName(null);
+      }
     }
 
     /** A request to the instance: no cookie, no redirect, a timeout. */
@@ -208,7 +262,8 @@
         const base = baseUrl(input);
         if (env.busy()) throw new ServerError('busy', 'an adapter is running, and the extension reaches nothing else meanwhile: connect once it ends');
         await allowed(base);
-        const response = await send(`${base}/oauth/device_authorization`, form({ client_id: CLIENT_ID, scope: SCOPE }));
+        const installation = { installation_id: await installationId(), installation_name: await name() };
+        const response = await send(`${base}/oauth/device_authorization`, form({ client_id: CLIENT_ID, scope: SCOPE, ...installation }));
         const body = await json(response);
         if (!response.ok || body === null) throw new ServerError('failed', said(response.status, body));
         const origin = new URL(base).origin;
@@ -293,5 +348,5 @@
     };
   }
 
-  return { CLIENT_ID, SCOPE, DEVICE_GRANT, KEY, PENDING, EARLY_MS, ServerError, baseUrl, originPattern, said, createServer };
+  return { CLIENT_ID, SCOPE, DEVICE_GRANT, KEY, PENDING, INSTALLATION, EARLY_MS, ServerError, baseUrl, originPattern, said, installationName, createServer };
 });

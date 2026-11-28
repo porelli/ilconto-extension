@@ -3,7 +3,11 @@
 // - `fakeIlConto()`: a small stand-in speaking Il Conto's device grant and
 //   import API as Il Conto's OpenAPI document has them, which records every
 //   request (so a test sees exactly what the extension sent, and that no
-//   cookie went with it);
+//   cookie went with it), and keeps one grant per installation of the
+//   extension as Il Conto does (2026-11-28): a link names its installation
+//   (`installation_id`, `installation_name`), a second installation's link
+//   makes a second grant, the same installation's link again replaces its
+//   own (its tokens revoked), each grant's refresh token rotating on its own;
 // - `realIlConto(bin)`: Il Conto's own release binary (ILCONTO_BIN), on a
 //   fresh data directory (SQLite), set up through its first-run API, the
 //   way Il Conto's own end-to-end tests start it (web/e2e/support/server.ts).
@@ -27,19 +31,36 @@ const read = (req) => new Promise((resolve) => {
 export async function fakeIlConto() {
   const requests = [];
   const devices = new Map();
-  const tokens = { access: new Set(), refresh: new Set() };
+  /** The grants, by id: { id, installation_id, installation_name, live }. */
+  const grants = new Map();
+  /** Each live token's grant. */
+  const tokens = { access: new Map(), refresh: new Map() };
   let n = 0;
   let base = '';
   const json = (res, status, body) => {
     res.writeHead(status, { 'content-type': 'application/json' });
     res.end(JSON.stringify(body));
   };
-  const issue = () => {
+  const issue = (grant) => {
     n += 1;
     const pair = { access_token: `ilca_fake${n}`, refresh_token: `ilcr_fake${n}`, token_type: 'Bearer', expires_in: 3600, scope: 'import:write' };
-    tokens.access.add(pair.access_token);
-    tokens.refresh.add(pair.refresh_token);
+    tokens.access.set(pair.access_token, grant.id);
+    tokens.refresh.set(pair.refresh_token, grant.id);
     return pair;
+  };
+  /** Grant `id` revoked: its tokens no longer work. */
+  const revoke = (id) => {
+    grants.get(id).live = false;
+    for (const kind of [tokens.access, tokens.refresh]) for (const [t, g] of kind) if (g === id) kind.delete(t);
+  };
+  /** A device approved: a new grant, replacing its installation's live one. */
+  const grantFor = (device) => {
+    if (device.installation_id) {
+      for (const g of grants.values()) if (g.live && g.installation_id === device.installation_id) revoke(g.id);
+    }
+    const grant = { id: `grant-${grants.size + 1}`, installation_id: device.installation_id || null, installation_name: device.installation_name || null, live: true };
+    grants.set(grant.id, grant);
+    return grant;
   };
   const server = http.createServer(async (req, res) => {
     const body = await read(req);
@@ -49,7 +70,8 @@ export async function fakeIlConto() {
     requests.push(entry);
     if (req.method === 'POST' && url.pathname === '/oauth/device_authorization') {
       if (form.client_id !== 'ilconto-extension' || form.scope !== 'import:write') return json(res, 400, { error: 'invalid_request' });
-      const device = { device_code: `dc-${devices.size + 1}`, user_code: `BCDF-GH${devices.size + 10}`, approved: false };
+      const made = requests.filter((r) => r.path === '/oauth/device_authorization').length;
+      const device = { device_code: `dc-${made}`, user_code: `BCDF-GH${made + 10}`, approved: false, installation_id: form.installation_id, installation_name: form.installation_name };
       devices.set(device.device_code, device);
       // Its pages at the address it was asked at (127.0.0.1, or [::1] through the proxy).
       const at = `http://${req.headers.host}`;
@@ -68,13 +90,18 @@ export async function fakeIlConto() {
         if (!device) return json(res, 400, { error: 'invalid_grant' });
         if (!device.approved) return json(res, 400, { error: 'authorization_pending' });
         devices.delete(form.device_code);
-        return json(res, 200, issue());
+        return json(res, 200, issue(grantFor(device)));
       }
-      if (form.grant_type === 'refresh_token' && tokens.refresh.delete(form.refresh_token)) return json(res, 200, issue());
+      if (form.grant_type === 'refresh_token' && tokens.refresh.has(form.refresh_token)) {
+        const grant = grants.get(tokens.refresh.get(form.refresh_token));
+        tokens.refresh.delete(form.refresh_token);
+        return json(res, 200, issue(grant));
+      }
       return json(res, 400, { error: 'invalid_grant' });
     }
     if (req.method === 'POST' && url.pathname === '/oauth/revoke') {
-      tokens.refresh.delete(form.token);
+      // Revoking a refresh token revokes its grant, as Il Conto does.
+      if (tokens.refresh.has(form.token)) revoke(tokens.refresh.get(form.token));
       return json(res, 200, {});
     }
     if (url.pathname.startsWith('/api/v1/import/')) {
@@ -82,6 +109,7 @@ export async function fakeIlConto() {
       if (!tokens.access.has(bearer)) return json(res, 401, { error: 'unauthorized', message: 'sign in' });
       const value = JSON.parse(body);
       entry.json = value;
+      entry.grant = tokens.access.get(bearer);
       if (url.pathname === '/api/v1/import/review-batches') {
         const held = value.records.length;
         return json(res, 200, {
@@ -114,6 +142,15 @@ export async function fakeIlConto() {
       const device = [...devices.values()].find((d) => d.user_code === userCode);
       if (!device) throw new Error(`no device waits with ${userCode}`);
       device.approved = true;
+    },
+    /** The grants made, oldest first: { id, installation_id, installation_name, live }. */
+    grants: () => [...grants.values()].map((g) => ({ ...g })),
+    /** Every access token ends now, as an hour does: the next call refreshes. */
+    expire: () => tokens.access.clear(),
+    /** The grant the access token sent to `path` last belongs to. */
+    grantOf: (p) => {
+      const sent = requests.filter((r) => r.path === p && r.json !== undefined).at(-1);
+      return sent ? sent.grant : null;
     },
     /** What the extension sent to `path`, parsed. */
     sent: (p) => requests.filter((r) => r.path === p && r.json !== undefined).map((r) => r.json),

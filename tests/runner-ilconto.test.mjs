@@ -1,6 +1,7 @@
 // The person's Il Conto (runner/ilconto.js): the instance's address, the
 // device grant, tokens refreshed and forgotten, the import API's routes and
-// its refusals, over a fake Il Conto (synthetic only).
+// its refusals, this installation's id and name, over a fake Il Conto
+// (synthetic only).
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -34,7 +35,10 @@ const answer = (status, body) => ({ ok: status >= 200 && status < 300, status, j
 function world(routes = {}, over = {}) {
   const requests = [];
   let clock = 1_000_000;
+  let ids = 0;
   const env = {
+    randomUUID: () => `00000000-0000-4000-8000-${String((ids += 1)).padStart(12, '0')}`,
+    platform: async () => ({ firefox: true, name: 'Firefox', brands: null, os: 'linux' }),
     local: area(),
     session: area(),
     permitted: async (origins) => origins.every((o) => o.startsWith(BASE) || o.startsWith('http://127.0.0.1')),
@@ -99,12 +103,15 @@ test('the device grant: the code, the approval page, waiting, slowing down, conn
   const started = await w.conn.connect(`${BASE}/`);
   assert.deepEqual(started, { user_code: 'BCDF-GHJK', verification_uri: `${BASE}/oauth/device`, verification_uri_complete: `${BASE}/oauth/device?user_code=BCDF-GHJK`, interval: 5 });
   const [device] = w.requests;
-  assert.deepEqual(device.form, { client_id: 'ilconto-extension', scope: 'import:write' });
+  assert.deepEqual(device.form, {
+    client_id: 'ilconto-extension', scope: 'import:write',
+    installation_id: '00000000-0000-4000-8000-000000000001', installation_name: 'Firefox on Linux',
+  });
   assert.deepEqual({ credentials: device.init.credentials, redirect: device.init.redirect }, { credentials: 'omit', redirect: 'error' });
   assert.equal((await w.conn.state()).pending.user_code, 'BCDF-GHJK');
   assert.equal((await w.conn.state()).url, BASE);
-  // The device code is this session's only, never in local storage.
-  assert.deepEqual(Object.keys(w.env.local.kept), []);
+  // The device code is this session's only, never in local storage (only this installation's id is).
+  assert.deepEqual(Object.keys(w.env.local.kept), [server.INSTALLATION]);
   assert.deepEqual(await w.conn.poll(), { status: 'pending', interval: 5 });
   assert.deepEqual(w.requests[1].form, { grant_type: 'urn:ietf:params:oauth:grant-type:device_code', device_code: 'dc-1', client_id: 'ilconto-extension' });
   assert.deepEqual(await w.conn.poll(), { status: 'pending', interval: 10 });
@@ -265,4 +272,74 @@ test('disconnect: the refresh token revoked at the instance, both forgotten', as
   await waiting.conn.connect(BASE);
   await waiting.conn.disconnect();
   assert.equal((await waiting.conn.state()).pending, null);
+});
+
+test("this installation's id: made once, sent on every connect, kept through a disconnect, a sign-out and a new connect", async () => {
+  const w = world({
+    'POST /oauth/device_authorization': DEVICE,
+    'POST /oauth/token': (r) => (r.form.grant_type === 'refresh_token' ? [400, { error: 'invalid_grant' }] : TOKENS(1)),
+    'POST /oauth/revoke': () => [200, {}],
+  });
+  const sentIds = () => w.requests.filter((r) => r.path === '/oauth/device_authorization').map((r) => r.form.installation_id);
+  // Nothing made before a connect is sent; a connect refused for permission makes none either.
+  await assert.rejects(w.conn.connect('https://elsewhere.example'), (e) => e.code === 'permission_missing');
+  assert.deepEqual(w.env.local.kept, {});
+  await w.conn.connect(BASE);
+  await w.conn.poll();
+  const id = w.env.local.kept[server.INSTALLATION];
+  assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+  // Disconnected: the connection forgotten, the id kept.
+  await w.conn.disconnect();
+  assert.deepEqual(Object.keys(w.env.local.kept), [server.INSTALLATION]);
+  await w.conn.connect(BASE);
+  await w.conn.poll();
+  // Signed out by the instance: the same.
+  w.tick(3_600_000);
+  await assert.rejects(w.conn.grants([]), (e) => e.code === 'signed_out');
+  assert.deepEqual(Object.keys(w.env.local.kept), [server.INSTALLATION]);
+  await w.conn.connect(BASE);
+  assert.deepEqual(sentIds(), [id, id, id]);
+  // Another installation (its own storage) has its own id.
+  const other = world({ 'POST /oauth/device_authorization': DEVICE }, { randomUUID: () => 'AAAAAAAA-0000-4000-8000-00000000000B' });
+  await other.conn.connect(BASE);
+  assert.equal(other.requests[0].form.installation_id, 'aaaaaaaa-0000-4000-8000-00000000000b');
+  assert.notEqual(other.requests[0].form.installation_id, id);
+  // A kept value that isn't an id is replaced by a new one.
+  const odd = world({ 'POST /oauth/device_authorization': DEVICE });
+  odd.env.local.kept[server.INSTALLATION] = 'not-an-id';
+  await odd.conn.connect(BASE);
+  assert.equal(odd.requests[0].form.installation_id, '00000000-0000-4000-8000-000000000001');
+  assert.equal(odd.env.local.kept[server.INSTALLATION], '00000000-0000-4000-8000-000000000001');
+});
+
+test("this installation's name: the browser's and the system's names, nothing else", async () => {
+  const chromium = (...brands) => ({ firefox: false, name: null, brands: ['Not=A?Brand', 'Chromium', ...brands], os: 'linux' });
+  const cases = [
+    [{ firefox: true, name: 'Firefox', brands: null, os: 'mac' }, 'Firefox on macOS'],
+    [{ firefox: true, name: undefined, os: 'win' }, 'Firefox on Windows'],
+    [{ firefox: true, name: 'Firefox <Nightly> 2.0/x', os: 'linux' }, 'Firefox Nightly 20x on Linux'],
+    [{ firefox: true, name: '!!!', os: 'android' }, 'Firefox on Android'],
+    [{ ...chromium('Google Chrome'), os: 'win' }, 'Chrome on Windows'],
+    [{ ...chromium('Microsoft Edge'), os: 'mac' }, 'Edge on macOS'],
+    [{ ...chromium('Brave'), os: 'cros' }, 'Brave on ChromeOS'],
+    [{ ...chromium('Opera'), os: 'openbsd' }, 'Opera on OpenBSD'],
+    [{ ...chromium(), os: 'fuchsia' }, 'Chromium on Fuchsia'],
+    [chromium(), 'Chromium on Linux'],
+    [{ firefox: false, brands: [], os: 'linux' }, 'Browser on Linux'],
+    [{ firefox: false, brands: null, os: 'toaster' }, 'Browser'],
+    [{ ...chromium('Google Chrome'), os: undefined }, 'Chrome'],
+    [{ firefox: false, brands: ['Chromium'], os: 'hasOwnProperty' }, 'Chromium'],
+    [null, 'Browser'],
+  ];
+  for (const [platform, named] of cases) assert.equal(server.installationName(platform), named, JSON.stringify(platform));
+  assert.ok(server.installationName({ firefox: true, name: 'x'.repeat(500), os: 'linux' }).length <= 100);
+  // Sent as is, and only it and the id besides the client and scope; a browser that won't say is "Browser".
+  for (const [platform, named] of [[async () => chromium('Google Chrome'), 'Chrome on Linux'], [async () => { throw new Error('no'); }, 'Browser']]) {
+    const w = world({ 'POST /oauth/device_authorization': DEVICE }, { platform });
+    await w.conn.connect(BASE);
+    const { form, init } = w.requests[0];
+    assert.deepEqual(Object.keys(form).sort(), ['client_id', 'installation_id', 'installation_name', 'scope']);
+    assert.equal(form.installation_name, named);
+    assert.deepEqual(Object.keys(init.headers), ['content-type']);
+  }
 });

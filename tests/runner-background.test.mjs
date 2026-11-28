@@ -53,7 +53,8 @@ function browserApis(firefox, over = {}) {
       getURL: (f) => `${firefox ? 'moz' : 'chrome'}-extension://ext/${f}`,
       onConnect: event(),
       onMessage: event(),
-      ...(firefox ? { getBrowserInfo: async () => ({}) } : {}),
+      ...(firefox ? { getBrowserInfo: async () => ({ name: 'Firefox', version: '999.0', vendor: 'Mozilla', buildID: '1' }) } : {}),
+      getPlatformInfo: async () => ({ os: 'linux', arch: 'x86-64' }),
     },
     tabs: {
       onUpdated: tabsUpdated,
@@ -382,12 +383,16 @@ test('the background listens for runs and the adapters page, from its own pages 
 test("the export page's actions: the person's Il Conto, their sources, Export all; no run by hand meanwhile", async () => {
   for (const firefox of [false, true]) {
     const { root, api } = rootFor(firefox);
+    // Chrome's service worker has userAgentData (brands and more); Firefox's background, none.
+    if (!firefox) root.navigator = { userAgentData: { brands: [{ brand: 'Not=A?Brand', version: '24' }, { brand: 'Google Chrome', version: '999' }], platform: 'Linux', mobile: false } };
+    const devices = [];
     const opened = [];
     api.tabs.create = async (d) => { opened.push(d); return { id: 62 }; };
     root.fetch = async (url, init) => {
       api.calls.push(['fetch', url, init && init.method]);
       if (url.endsWith('runner/adapters/bundled.json')) return { json: async () => ({ adapters: { 'test.bundled': { manifest: { ...MANIFEST, id: 'test.bundled' }, file: 'runner/adapters/test.bundled.js', page: null } } }) };
       if (url.endsWith('/oauth/device_authorization')) {
+        devices.push(Object.fromEntries(new URLSearchParams(init.body)));
         return { ok: true, status: 200, json: async () => ({ device_code: 'd', user_code: 'BCDF-GHJK', verification_uri: 'https://money.example/oauth/device', verification_uri_complete: 'https://money.example/oauth/device?user_code=BCDF-GHJK', expires_in: 600, interval: 5 }) };
       }
       if (url.endsWith('/oauth/token')) return { ok: false, status: 400, json: async () => ({ error: 'authorization_pending' }) };
@@ -402,6 +407,10 @@ test("the export page's actions: the person's Il Conto, their sources, Export al
     assert.deepEqual((await ask({ action: 'ilconto-state' })).value.connected, false);
     assert.deepEqual((await ask({ action: 'ilconto-connect', url: 'https://money.example' })).value.user_code, 'BCDF-GHJK');
     assert.deepEqual((await ask({ action: 'ilconto-poll' })).value, { status: 'pending', interval: 5 });
+    // This installation's id (the browser's own randomUUID, kept) and its name: the browser's and the system's, no version.
+    assert.equal(devices[0].installation_name, firefox ? 'Firefox on Linux' : 'Chrome on Linux');
+    assert.match(devices[0].installation_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    assert.equal(api.store['ilconto.installation'], devices[0].installation_id);
     // While an adapter runs, the connection asks nothing of the instance (the guard would block it).
     const fetched = api.calls.filter((c) => c[0] === 'fetch').length;
     const idle = Object.getOwnPropertyDescriptor(installed.runner, 'current');

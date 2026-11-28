@@ -398,6 +398,17 @@
       permitted: env.permitted,
       now: env.ms,
       busy: () => runner.current !== null,
+      randomUUID: () => root.crypto.randomUUID(),
+      // The names this installation is listed under in Il Conto: the browser's and the system's only.
+      platform: async () => {
+        const agent = root.navigator && root.navigator.userAgentData;
+        return {
+          firefox: env.firefox,
+          name: env.firefox ? (await api.runtime.getBrowserInfo()).name : null,
+          brands: agent && Array.isArray(agent.brands) ? agent.brands.map((b) => b.brand) : null,
+          os: (await api.runtime.getPlatformInfo()).os,
+        };
+      },
     });
     env.exporter = root.IlContoExport.createExporter({
       runner,

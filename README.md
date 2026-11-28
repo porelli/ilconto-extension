@@ -117,7 +117,10 @@ the other, each in a tab of its own, and says per source what it read, or that t
 you out (Sign in opens it for you; then Export again). Export to Il Conto sends what each read
 to your Il Conto, once you connected the extension there (Connect shows a code to approve on
 your Il Conto; it may only import, `import:write`): rows and balances wait for you in Il
-Conto's import review and account mapping, with the adapter that read them. Save files saves
+Conto's import review and account mapping, with the adapter that read them. Connect it in
+each browser you use: each is listed in Il Conto (Settings › Extension) under its own name,
+such as "Firefox on macOS", and signed out there on its own; connecting the same browser again
+replaces only its own link (amendment of 2026-11-28). Save files saves
 the files instead, or as well; each source remembers when it last reached Il Conto and files,
 and its next export starts a week before the earlier of the two you chose
 ([docs/adr/1005-export-all-and-export-to-il-conto.md](docs/adr/1005-export-all-and-export-to-il-conto.md)).
