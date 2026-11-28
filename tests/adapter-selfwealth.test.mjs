@@ -116,3 +116,16 @@ test('an answer that is not JSON fails the run', async () => {
   const report = await runAdapter(DIR, { answer: on(PORTFOLIOS, () => text('{nope')) });
   assert.equal(report.result.outcome, 'failed');
 });
+
+test('a full run sends where the cash account starts; a partial or later one, and an empty one, none', async () => {
+  const rows = [row('BPAY deposit', 50, null, '2021-02-01 10:00:00', 250), row('BPAY deposit', 100, null, '2021-01-01 09:00:00', 200)];
+  const full = await runAdapter(DIR, { since: undefined, answer: on(CASH, () => json({ Data: rows, MoreRequired: false })) });
+  const opening = full.outputs.balances.filter((b) => b.opening);
+  assert.deepEqual(opening.map((b) => [b.date, b.amount, b.currency]), [['2020-12-31', '100.00', 'AUD']]);
+  const later = await runAdapter(DIR, { since: '2021-01-01', answer: on(CASH, () => json({ Data: rows, MoreRequired: false })) });
+  assert.ok(!later.outputs.balances.some((b) => b.opening));
+  const empty = await runAdapter(DIR, { since: undefined, answer: on(CASH, () => json({ Data: [], MoreRequired: false })) });
+  assert.ok(!empty.outputs.balances.some((b) => b.opening));
+  const cut = await runAdapter(DIR, { since: undefined, answer: on(CASH, () => json({ Data: rows, MoreRequired: true })) });
+  assert.ok(!(cut.outputs.balances ?? []).some((b) => b.opening));
+});

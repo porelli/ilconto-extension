@@ -70,6 +70,9 @@ Designer's calls, decided by the orchestrator on 2026-11-27.
    - **CTFS**: the opening balance of the statement of the earliest billing date, when that
      statement is read with its balances (a billing date without a readable statement means
      the history starts before any balance read).
+   - **Selfwealth** (added 2026-11-28): on a full run that read its whole cash account, the
+     balance before the account's first row (its running balance less its amount), dated
+     the day before.
    Not changed: CommBank's statement reading sends no balance from its statements, and the
    adapters reading only an API (Tangerine, Wealthsimple, ING, ubank, Vanguard,
    AustralianSuper, Fidelity, Morgan Stanley, TD WebBroker, the stores) know no balance at
@@ -79,7 +82,7 @@ Designer's calls, decided by the orchestrator on 2026-11-27.
 
 ## Consequences
 
-- The person's first full export of BIL, BMO, TD EasyWeb or CTFS lets Il Conto's mapping
+- The person's first full export of BIL, BMO, TD EasyWeb, CTFS or Selfwealth lets Il Conto's mapping
   inbox create the account with the right opening balance; an existing account is only
   offered it.
 - "Export everything again" is the one way to resend a source's history, without losing the

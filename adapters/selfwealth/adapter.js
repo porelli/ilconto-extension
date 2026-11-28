@@ -13,7 +13,10 @@
 // description. Securities are named from the portfolio's orders. The
 // balance is the portfolio's cash today, with an empty holdings snapshot
 // when Selfwealth holds no shares for it (its holdings aren't read yet
-// otherwise).
+// otherwise). A full run (no `since`) that read the whole cash account
+// also sends where its history starts (ADR-1052): the balance before its
+// first row (that row's running balance less its amount), dated the day
+// before, marked `opening`.
 
 const SOURCE = "selfwealth";
 const INSTITUTION = "Selfwealth";
@@ -146,6 +149,13 @@ defineAdapter(async (ctx) => {
         }
         if (investments.length > 0) await ctx.output.investments(investments);
         if (transactions.length > 0) await ctx.output.transactions(transactions);
+        const first = ledger.reduce((a, r) => (a === null || String(r.TransactionDate ?? "") < String(a.TransactionDate ?? "") ? r : a), null);
+        if (ctx.since === undefined && problems.length === 0 && first !== null) {
+          const before = new Date(`${String(first.TransactionDate).slice(0, 10)}T00:00:00Z`);
+          before.setUTCDate(before.getUTCDate() - 1);
+          const opening = cents(first.RunningBalanceAmount) - (cents(first.CreditAmount) - cents(first.DebitAmount));
+          await ctx.output.balances({ institution_name: INSTITUTION, account_id: account.account_id, source: SOURCE, date: day(before), amount: money(opening), currency: account.currency, opening: true });
+        }
         const balances = p.PortfolioMarketBalances ?? [];
         const cash = balances.reduce((s, m) => s + cents(m.TotalCashBalance), 0);
         const held = balances.some((m) => cents(m.HoldingsValue) !== 0);
