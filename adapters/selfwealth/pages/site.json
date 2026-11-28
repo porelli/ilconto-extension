@@ -1,0 +1,10 @@
+{
+  "not_found": "not-found.html",
+  "routes": [
+    { "method": "GET", "url": "https://secure.selfwealth.com.au/", "file": "dashboard.html" },
+    { "method": "GET", "url": "https://secure.selfwealth.com.au/api/portfolio/getalluserportfolios?UserId=sw.SYNTHETIC-user-0a1", "file": "portfolios.json" },
+    { "method": "GET", "url": "https://secure.selfwealth.com.au/api/cash/searchtradingtransactions?portfolioId=00000000-0000-4000-8000-00000000b0b0&productMarketGroupId=1&pageNumber=1&rowsPerPage=100", "file": "cash-1.json" },
+    { "method": "GET", "url": "https://secure.selfwealth.com.au/api/cash/searchtradingtransactions?portfolioId=00000000-0000-4000-8000-00000000b0b0&productMarketGroupId=1&pageNumber=2&rowsPerPage=100", "file": "cash-2.json" },
+    { "method": "GET", "url": "https://secure.selfwealth.com.au/api/orders/search?portfolioId=00000000-0000-4000-8000-00000000b0b0&startDate=2000-01-01&endDate=2026-11-20&side=&productMarketGroup=&type=&searchText=&pageNumber=1&rowsPerPage=100", "file": "orders.json" }
+  ]
+}

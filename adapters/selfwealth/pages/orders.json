@@ -1,0 +1,2 @@
+{ "Data": [{ "SubId": 7, "OrderSideDescription": "Buy", "Quantity": 500, "Unfilled": 0, "OrderStatusDescription": "Filled", "OrderTypeDescription": "Limit", "Price": 1.99, "AveragePrice": 1.99, "ProductCode": "SYN", "ProductName": "SYNTHETIC MINING LIMITED", "CurrencyDisplayText": "AUD", "ModifiedAt": "2020-05-12 11:02:03" }],
+  "MoreRequired": false, "TotalRows": 1, "NonDataRowsCounts": 0 }

@@ -1,0 +1,102 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "accounts": 1,
+      "investments": 1,
+      "transactions": 3,
+      "balances": 1
+    }
+  },
+  "outputs": {
+    "accounts": [
+      {
+        "account_id": "00000000-0000-4000-8000-00000000b0b0",
+        "institution_name": "Selfwealth",
+        "source": "selfwealth",
+        "name": "Selfwealth Shares",
+        "currency": "AUD",
+        "kind": "investment"
+      }
+    ],
+    "investments": [
+      {
+        "canonical_id": "sw_00000000-0000-4000-8000-00000000b0b0_20200512110203_-100550_9450",
+        "date": "2020-05-12",
+        "account_id": "00000000-0000-4000-8000-00000000b0b0",
+        "amount": "-1005.50",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Order 7: Buy 500 SYN @ $1.990",
+        "institution_name": "Selfwealth",
+        "source": "selfwealth",
+        "activity_type": "buy",
+        "investment": {
+          "kind": "buy",
+          "security": {
+            "symbol": "SYN",
+            "name": "SYNTHETIC MINING LIMITED"
+          },
+          "quantity": "500",
+          "price": "1.99",
+          "fee": "10.50"
+        }
+      }
+    ],
+    "transactions": [
+      {
+        "canonical_id": "sw_00000000-0000-4000-8000-00000000b0b0_20230301100000_1240_10190",
+        "date": "2023-03-01",
+        "account_id": "00000000-0000-4000-8000-00000000b0b0",
+        "amount": "12.40",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "CHESS SYN Selfwealth Market",
+        "institution_name": "Selfwealth",
+        "source": "selfwealth",
+        "activity_type": "cash_deposit",
+        "sub_type": null
+      },
+      {
+        "canonical_id": "sw_00000000-0000-4000-8000-00000000b0b0_20220715093000_-500_8950",
+        "date": "2022-07-15",
+        "account_id": "00000000-0000-4000-8000-00000000b0b0",
+        "amount": "-5.00",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "Close account",
+        "institution_name": "Selfwealth",
+        "source": "selfwealth",
+        "activity_type": "cash_withdrawal",
+        "sub_type": null
+      },
+      {
+        "canonical_id": "sw_00000000-0000-4000-8000-00000000b0b0_20200501080000_110000_110000",
+        "date": "2020-05-01",
+        "account_id": "00000000-0000-4000-8000-00000000b0b0",
+        "amount": "1100.00",
+        "currency": "AUD",
+        "status": "posted",
+        "description": "investment",
+        "institution_name": "Selfwealth",
+        "source": "selfwealth",
+        "activity_type": "cash_deposit",
+        "sub_type": null
+      }
+    ],
+    "balances": [
+      {
+        "institution_name": "Selfwealth",
+        "account_id": "00000000-0000-4000-8000-00000000b0b0",
+        "source": "selfwealth",
+        "date": "2026-11-20",
+        "amount": "101.90",
+        "currency": "AUD",
+        "positions": []
+      }
+    ]
+  },
+  "files": []
+}

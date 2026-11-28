@@ -1,0 +1,13 @@
+{
+  "manifest_version": 1,
+  "id": "ilconto.selfwealth",
+  "name": "Selfwealth",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": { "name": "Il Conto contributors" },
+  "institutions": [{ "name": "Selfwealth", "domain": "selfwealth.com.au" }],
+  "countries": ["AU"],
+  "hosts": [{ "host": "secure.selfwealth.com.au", "purpose": "Your portfolios, their cash account, trades and balances" }],
+  "outputs": ["accounts", "transactions", "investments", "balances"],
+  "capabilities": { "read_storage": { "keys": ["luid"] } }
+}

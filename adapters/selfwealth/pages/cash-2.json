@@ -1,0 +1,4 @@
+{ "Data": [
+  { "TransactionDate": "2020-05-12 11:02:03", "CreditAmount": null, "DebitAmount": 1005.5, "Comment": "Order 7: Buy 500 SYN @ $1.990", "RunningBalanceAmount": 94.5 },
+  { "TransactionDate": "2020-05-01 08:00:00", "CreditAmount": 1100.0, "DebitAmount": null, "Comment": "investment", "RunningBalanceAmount": 1100.0 }
+], "MoreRequired": false, "TotalRows": 4, "NonDataRowsCounts": 0 }

@@ -1,0 +1,4 @@
+{ "Data": [
+  { "TransactionDate": "2023-03-01 10:00:00", "CreditAmount": 12.4, "DebitAmount": null, "Comment": "CHESS SYN Selfwealth Market", "RunningBalanceAmount": 101.9 },
+  { "TransactionDate": "2022-07-15 09:30:00", "CreditAmount": null, "DebitAmount": 5.0, "Comment": "Close account", "RunningBalanceAmount": 89.5 }
+], "MoreRequired": true, "TotalRows": 4, "NonDataRowsCounts": 0 }

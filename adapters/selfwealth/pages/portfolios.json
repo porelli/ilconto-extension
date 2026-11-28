@@ -1,0 +1,2 @@
+[{ "PortfolioId": "00000000-0000-4000-8000-00000000b0b0", "SubId": 1, "Name": "SYNTHETIC HOLDER", "Nickname": "Shares", "Active": true, "UserId": "sw.SYNTHETIC-user-0a1",
+   "PortfolioMarketBalances": [{ "ProductMarketGroupId": 1, "PortfolioValue": 101.9, "AvailableCashBalance": 101.9, "TotalCashBalance": 101.9, "CurrencyDisplayText": "AUD", "MarketDescription": "Aus Market", "FXRate": 1, "ReservedCashBalance": 0, "HoldingsValue": 0 }] }]
