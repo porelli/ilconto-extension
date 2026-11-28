@@ -121,6 +121,10 @@ Conto's import review and account mapping, with the adapter that read them. Save
 the files instead, or as well; each source remembers when it last reached Il Conto and files,
 and its next export starts a week before the earlier of the two you chose
 ([docs/adr/1005-export-all-and-export-to-il-conto.md](docs/adr/1005-export-all-and-export-to-il-conto.md)).
+Each source says what Il Conto did with its rows ("1 new, 791 already imported, 0 waiting for
+review", and why rows wait), and "Export everything again" (on the export page, and on the
+adapter's Details page) makes its next export send its whole history, once you confirm
+([docs/adr/1052-export-everything-again-counts-and-opening-balances.md](docs/adr/1052-export-everything-again-counts-and-opening-balances.md)).
 
 ## Design
 
