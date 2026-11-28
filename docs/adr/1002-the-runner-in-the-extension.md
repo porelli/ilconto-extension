@@ -1,7 +1,7 @@
 # ADR-1002: The adapter runner in the extension
 
 - Status: Proposed
-- Date: 2026-11-24 (decisions 14 to 18: 2026-11-25; amended 2026-11-27, below)
+- Date: 2026-11-24 (decisions 14 to 18: 2026-11-25; amended 2026-11-27, below; decisions 12 and 17 amended by ADR-1041, 2026-11-28)
 - Builds on Il Conto's ADR-0987 (the adapter package, manifest and runtime), ADR-0988 (recipes on the runtime through jco) and ADR-0989 (the remote browser's runner); stream X-2 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md`, calls 13, 17 and 18, design Decisions 1, 2 and 5, the user's two additions to X-2 of 2026-11-24 and their request of 2026-11-25 (below)
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 
@@ -228,6 +228,9 @@ already selected the adapter" (decision 17).
    order had it): the manifests' `content_scripts` can't be held back for a paused site.
    Chrome `scripting.registerContentScripts` (kept across sessions, changed only where the
    pause changed them), Firefox `contentScripts.register` (each time its background starts).
+   (Retired by ADR-1041, 2026-11-28: the content scripts, `content/scripts.json` and
+   `runner/injection.js` are gone; every site is an adapter run under the guard, and the pause
+   still holds every run, the guard and the watcher.)
 13. **The kill switch** (`runner/pause.js`, the toolbar popup): "Pause on <site>" (every
    adapter's and content script's domains for the site the tab is on) and "Pause everywhere",
    until the person resumes, for an hour (an alarm ends it) or until the browser restarts.
@@ -352,7 +355,11 @@ already selected the adapter" (decision 17).
    `Extensions.loadUnpacked`, Firefox's BiDi `webExtension.install`).
 
 17. **Network, under the export logs** (`createNetworkUi` in `runner/activity-ui.js`,
-   `runner/rdap.js`; the user's request of 2026-11-25, above). **Where**: a section titled
+   `runner/rdap.js`; the user's request of 2026-11-25, above). (Amended by ADR-1041,
+   2026-11-28: the side panel has no log or Export view any more; it is the sources page, and
+   its Network section is at its foot, showing the export's runs while one goes on or was asked
+   for from the panel, else the active tab's site's adapter's last run. The three groups and
+   the adapter's requests are the shared pages' `networkGroups`, in their words.) **Where**: a section titled
    "Network" right under the log, on the export page (under "Export all"'s results) and in the
    side panel (under its Log, in its Export view; the side panel's copy of 14 at its top goes,
    the popup keeps its own). It shows the run of the adapter chosen there: on the export page the

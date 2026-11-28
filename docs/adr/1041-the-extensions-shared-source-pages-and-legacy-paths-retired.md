@@ -50,8 +50,10 @@ close-out re-pins to Il Conto's main once S-6 is merged.
    its title with its count, each line's title, what it is and detail, what past the caps,
    or that it has none). Each line a model gives is one element marked `data-line`, in the
    model's order; what a page adds of its own carries none. The language is the browser's
-   when the shared pages speak it, else English; dates in the person's time zone. The rest
-   of the extension's pages stay in English.
+   when the shared pages speak it, else English; dates in the person's time zone. Each line
+   says its language (`lang` on its element), so a screen reader reads a French line as
+   French beside the extension's English (WCAG 3.1.2). The rest of the extension's pages stay
+   in English.
 3. **The conformance fixtures hold it** in Node (`tests/runner-source-pages-ui.test.mjs`)
    and in both browsers with their own `Intl` (`tests/browser/sources.e2e.mjs`), every case
    in both languages: the lines Il Conto's web app is held to.
@@ -60,12 +62,14 @@ close-out re-pins to Il Conto's main once S-6 is merged.
    manifest's `sign_in_url`, else the source's page, ADR-1037; "Details" the adapter's
    Details page; "Run" exports that source alone), each followed by what only the extension
    has (the page a run starts on, when it last reached each destination, "Export everything
-   again" (ADR-1052), confirmed first, and "Remove"); "Export all" with "Export to Il Conto"
-   and "Save files" (both may be chosen: R4 of ADR-1038, one action); and the export's
+   again" (ADR-1052), confirmed first, and "Remove"); "Update all" (ADR-1005's "Export all",
+   named as Il Conto's Sources and the shared progress title name it) with its choices "To Il
+   Conto" and "Save files", each with its hint, in the shared words (`outputsChoice`; both may
+   be chosen: R4 of ADR-1038, one action); and the export's
    progress in the shared view (to Il Conto when it sends there, its files counted on each
    line when saved too; "Run <name>" when one source was asked for alone), each line
-   followed by the extension's own words (what it read, what Il Conto did with its rows, a
-   notice, "Sign in", "Export again", "Save files"). While an export is followed only a line
+   followed by the extension's own words, only what the shared line doesn't say (decision
+   9), what Il Conto did with its rows, a notice, "Sign in", "Export again", "Save files"). While an export is followed only a line
    that changed is drawn again, so a button the person is on keeps its focus. The exporter
    (`runner/export-all.js`) gives each source its row's input (`row`: kind, outputs,
    countries, places `extension`, sign-in page, last run, running now) and keeps each
@@ -100,6 +104,25 @@ close-out re-pins to Il Conto's main once S-6 is merged.
    (ADR-1021) doesn't go in. ADR-1003's "kept until checked on the live site" notes are
    closed by this decision: an adapter not yet checked on its live site is still said so
    (its Known limits), and the person's live check is what confirms it.
+
+9. **A run's end, said once, in the shared codes** (the review of 2026-11-28). The exporter
+   gives each source's line and last run a reason in the shared pages' codes (their
+   `REASONS`): an adapter's code they know as it is; the runner's codes mapped (a pause or an
+   aborted page is `interrupted`, an adapter gone is `gone`, what the extension's setup
+   stopped, a permission, user scripts, a tab, the network, is `unavailable`); none for a
+   code they have no words for (an adapter asking for what its manifest doesn't declare, as
+   Il Conto's web names them, `BY_ADAPTER_UPDATE`). Under the line the extension says only
+   what it doesn't: the accounts a partial run didn't read, what to do ("allow user scripts on
+   the adapters page first", "the adapter needs an update: ..."), an adapter's own code once;
+   never the outcome or the counts again. A source whose data didn't reach Il Conto (refused,
+   or a connection that stopped) ends `failed`, `import_failed`, as Il Conto's S-6 ends the
+   same run, its files still saved, why under it ("Not sent to Il Conto: ..."); its last run
+   too. While an export goes on, the source it runs says "Running now" in its row and no
+   row's "Run" can be pressed (one export at a time), the rows following the export as its
+   progress does, only a row that changed drawn again. Every change to the saved sources
+   list (a run's end, files saved, a destination reached, a source added, exported again or
+   removed) is read and written one after the other, so the page's "files saved" and the
+   background's run end never drop each other's change.
 
 ## Alternatives considered
 
