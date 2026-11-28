@@ -6,7 +6,7 @@
 // run into tests/fixtures/ilconto/ (ADR-1002, plan call 13: "a pinned git
 // dependency with a sync check").
 //
-//   ILCONTO_REPO=../finance node scripts/pin-ilconto.mjs [--rev <commit>] [--check]
+//   ILCONTO_REPO=../ilconto node scripts/pin-ilconto.mjs [--rev <commit>] [--check]
 //
 // From an Il Conto checkout (only read: `git archive` of one commit into a
 // temporary folder), it installs the adapters' npm workspace from its lock,
