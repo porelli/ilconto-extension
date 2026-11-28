@@ -10,6 +10,7 @@ import path from 'node:path';
 import { blake2b } from '@noble/hashes/blake2.js';
 
 import { event, inBrowser, load, plain, port, ROOT, tick } from './helpers/runner.mjs';
+import { pages } from './helpers/source-pages.mjs';
 import { adapterPack, minisignKeys, recipePack, repositoryFiles } from './helpers/catalogue.mjs';
 import { makePdf, pdfjs } from './helpers/pdf.mjs';
 
@@ -136,7 +137,7 @@ function rootFor(firefox, over = {}) {
     IlContoPause: load('runner/pause.js'),
     IlContoInjection: load('runner/injection.js'),
     IlContoPrivacy: load('runner/privacy.js'),
-    IlContoFormats: load('runner/formats.js'),
+    IlContoSourcePages: pages,
     IlContoServer: load('runner/ilconto.js'),
     IlContoExport: load('runner/export-all.js'),
     IlContoRdap: load('runner/rdap.js'),
@@ -447,10 +448,10 @@ test('in the background the file builds the runner only once the runtime is ther
   const { root } = rootFor(false);
   const without = inBrowser(['runner/background.js'], { chrome: root.chrome });
   assert.equal(without.IlContoRunner, undefined);
-  const files = ['scope', 'host', 'guard', 'privacy', 'pause', 'injection', 'capture', 'community', 'minisign', 'catalogue', 'runs', 'formats', 'ilconto', 'export-all', 'background'].map((f) => `runner/${f}.js`);
+  const files = ['vendor/ilconto/source-pages.js', ...['scope', 'host', 'guard', 'privacy', 'pause', 'injection', 'capture', 'community', 'minisign', 'catalogue', 'runs', 'ilconto', 'export-all', 'background'].map((f) => `runner/${f}.js`)];
   const withIt = inBrowser(files, {
     ...root, IlContoGuard: undefined, IlContoCapture: undefined, IlContoRuns: undefined, IlContoCommunity: undefined, IlContoPause: undefined, IlContoInjection: undefined, IlContoPrivacy: undefined,
-    IlContoFormats: undefined, IlContoServer: undefined, IlContoExport: undefined,
+    IlContoSourcePages: undefined, IlContoServer: undefined, IlContoExport: undefined,
     IlContoCatalogue: undefined, IlContoMinisign: undefined,
   });
   assert.equal(typeof withIt.IlContoCatalogue.createCatalogue, 'function');
@@ -459,7 +460,7 @@ test('in the background the file builds the runner only once the runtime is ther
   assert.equal(typeof withIt.IlContoScope.adapterScope, 'function');
   assert.equal(typeof withIt.IlContoHost.createHost, 'function');
   assert.equal(typeof withIt.IlContoRunner.env.exporter.start, 'function');
-  assert.equal(typeof withIt.IlContoFormats.files, 'function');
+  assert.equal(typeof withIt.IlContoSourcePages.files, 'function');
 });
 
 test("the run's own tab: a copy of the person's, or a new one at a page, guarded before it loads", async () => {

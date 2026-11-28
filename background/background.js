@@ -42,7 +42,7 @@ if (typeof IlContoAdapterRuntime === 'undefined' && typeof importScripts === 'fu
     '/runner/catalogue.js',
     '/runner/pdf.js',
     '/runner/runs.js',
-    '/runner/formats.js',
+    '/vendor/ilconto/source-pages.js',
     '/runner/ilconto.js',
     '/runner/export-all.js',
     '/runner/rdap.js',

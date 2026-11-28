@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { event, fakeDom, inBrowser, load, plain, tick } from './helpers/runner.mjs';
+import './helpers/source-pages.mjs';
 
 const activity = load('runner/activity.js');
 const ui = load('runner/activity-ui.js');
@@ -609,7 +610,7 @@ test("in a page: the active tab's domains in #be-browsing-host; the side panel f
   // The popup: its active tab, once.
   const api = tabApi();
   const { doc, byId } = fakeDom(['be-browsing-host']);
-  const ctx = inBrowser(['runner/activity.js', 'runner/activity-ui.js'], { document: doc, chrome: api });
+  const ctx = inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js'], { document: doc, chrome: api });
   const popup = ctx.IlContoActivityUi.mountTab(ctx);
   await popup.ready;
   assert.deepEqual(plain(api.sent), [{ action: 'browsing-state', tabId: 4 }]);
@@ -619,7 +620,7 @@ test("in a page: the active tab's domains in #be-browsing-host; the side panel f
   const panelApi = tabApi();
   panelApi.tabs.getCurrent = async () => ({ id: 4 });
   panelApi.windows = { getCurrent: async () => ({ id: 3 }) };
-  const panelCtx = inBrowser(['runner/activity.js', 'runner/activity-ui.js'], { document: fakeDom(['be-browsing-host']).doc, browser: panelApi });
+  const panelCtx = inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js'], { document: fakeDom(['be-browsing-host']).doc, browser: panelApi });
   const panel = panelCtx.IlContoActivityUi.mountTab(panelCtx, { follow: true });
   assert.equal(await panel.ready, null, 'its own tab is never shown');
   assert.equal(panelApi.sent.length, 0);
@@ -636,7 +637,7 @@ test("in a page: the active tab's domains in #be-browsing-host; the side panel f
   assert.equal(panelApi.sent.length, 3);
   // A sidebar (Firefox's): no tab of its own, any window's tab followed.
   const sidebar = tabApi();
-  const sideCtx = inBrowser(['runner/activity.js', 'runner/activity-ui.js'], { document: fakeDom(['be-browsing-host']).doc, browser: sidebar });
+  const sideCtx = inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js'], { document: fakeDom(['be-browsing-host']).doc, browser: sidebar });
   await sideCtx.IlContoActivityUi.mountTab(sideCtx, { follow: true }).ready;
   sidebar.tabs.onActivated.fire({ tabId: 9, windowId: 1 });
   await tick();
@@ -644,7 +645,7 @@ test("in a page: the active tab's domains in #be-browsing-host; the side panel f
   // No active tab, or a failure: nothing shown, nothing thrown.
   const empty = tabApi();
   empty.tabs.query = async () => [];
-  const emptyCtx = inBrowser(['runner/activity.js', 'runner/activity-ui.js'], { document: fakeDom(['be-browsing-host']).doc, chrome: empty });
+  const emptyCtx = inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js'], { document: fakeDom(['be-browsing-host']).doc, chrome: empty });
   assert.equal(await emptyCtx.IlContoActivityUi.mountTab(emptyCtx).ready, null);
   empty.tabs.query = async () => { throw new Error('aborted'); };
   assert.equal(await emptyCtx.IlContoActivityUi.mountTab(emptyCtx).ready, null);

@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { event, inBrowser, load, tick } from './helpers/runner.mjs';
+import './helpers/source-pages.mjs';
 
 const page = load('runner/adapters.js');
 
@@ -264,13 +265,13 @@ test("each adapter shows its last run's domains, or that it hasn't run, and foll
   const { byId, doc } = dom(IDS);
   const api = fakeApi('on');
   api.storage = { local: { get: async (key) => ({ [key]: kept }) }, onChanged: event() };
-  const ctx = inBrowser(['runner/activity.js', 'runner/activity-ui.js', 'runner/adapters.js'], { document: doc, chrome: api, navigator: { userAgent: 'Chrome/145.0' } });
+  const ctx = inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/adapters.js'], { document: doc, chrome: api, navigator: { userAgent: 'Chrome/145.0' } });
   await tick();
   await tick();
   const [shipped, local] = byId['be-list'].children;
   const details = (li) => li.children.find((c) => c.className === 'be-adapter-activity');
   assert.equal(details(shipped).children[0].textContent, "Domains in Shipped's last run");
-  assert.match(details(shipped).textContent, /Contacted \(1\).*bank\.example.*Example Bank's own site.*Blocked \(1\).*tracker\.example/);
+  assert.match(details(shipped).textContent, /Contacted \(1\).*bank\.example.*Example Bank.*Blocked \(1\).*tracker\.example/);
   assert.equal(details(local).children[1].textContent, page.NOT_RUN);
   // One listener for the page; a run of the local adapter shows at once.
   assert.equal(api.storage.onChanged.listeners.length, 1);

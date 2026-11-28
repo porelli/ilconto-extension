@@ -452,7 +452,8 @@
     env.exporter = root.IlContoExport.createExporter({
       runner,
       server: env.server,
-      formats: root.IlContoFormats,
+      // Its files and import bodies: the shared source pages' formats (Il Conto's ADR-1038, ADR-1041).
+      formats: root.IlContoSourcePages,
       activity: env.activity,
       runtime: env.runtime,
       recipes: env.recipes,

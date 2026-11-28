@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { inBrowser, load, plain, tick } from './helpers/runner.mjs';
+import './helpers/source-pages.mjs';
 
 const page = load('runner/export-page.js');
 const server = load('runner/ilconto.js');
@@ -399,7 +400,7 @@ test('in its page the file shows everything, with the browser\'s own blobs and t
   const api = fakeApi({ connected: true });
   const revoked = [];
   const created = [];
-  const ctx = inBrowser(['runner/activity.js', 'runner/activity-ui.js', 'runner/ilconto.js', 'runner/export-page.js'], {
+  const ctx = inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/ilconto.js', 'runner/export-page.js'], {
     document: doc,
     chrome: api,
     Blob: class { constructor(parts) { this.parts = parts; } },

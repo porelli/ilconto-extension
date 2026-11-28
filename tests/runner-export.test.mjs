@@ -10,10 +10,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { load, ROOT } from './helpers/runner.mjs';
+import { pages as formats } from './helpers/source-pages.mjs';
 
 const exporter = load('runner/export-all.js');
 const activity = load('runner/activity.js');
-const formats = load('runner/formats.js');
 const runtime = load('tests/helpers/ilconto-runtime.cjs');
 
 const EXAMPLES = path.join(ROOT, 'tests', 'fixtures', 'ilconto', 'adapters', 'examples');

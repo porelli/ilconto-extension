@@ -400,7 +400,8 @@
   /**
    * A run's record grouped as the person reads it: contacted, not
    * contacted, blocked, each domain with its counts and what it is (a
-   * blocked one with a known note, ADR-1011: its note, as written).
+   * blocked one with a known note, ADR-1011: its note, as written), and the
+   * run's report, the shared pages' model of the same groups.
    */
   function view(record, known = null) {
     const what = (host) => classify(record, host, known);
@@ -430,6 +431,8 @@
       requests: (record.requests || []).map((r) => ({ ...r })),
       requestsMore: record.requests_more || 0,
       writeBlocked: blocked.some((e) => unknownWrites(e) > 0),
+      // Il Conto's network report of the run, which the card's groups are drawn from (ADR-1041).
+      report: report(record),
     };
   }
 

@@ -25,9 +25,8 @@ import { after, before, describe, test } from 'node:test';
 import { BROWSERS, example, suite } from './harness.mjs';
 import { fakeIlConto, realIlConto } from './ilconto.mjs';
 import { Sites } from './sites.mjs';
-import { load } from '../helpers/runner.mjs';
+import { pages as formats } from '../helpers/source-pages.mjs';
 
-const formats = load('runner/formats.js');
 
 const STRICT = "default-src 'self' https://*.example; script-src 'self'; object-src 'none'";
 const NAMES = ['example-bank', 'example-broker', 'example-store'];

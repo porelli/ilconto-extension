@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { event, fakeDom, inBrowser, load, plain, tick } from './helpers/runner.mjs';
+import './helpers/source-pages.mjs';
 
 const popup = load('runner/popup.js');
 const pauseUi = load('runner/pause-ui.js');
@@ -68,7 +69,7 @@ test('the export page opens in a tab of its own', async () => {
 test('in its page the file shows the active tab, and tells Firefox from Chrome', async () => {
   const { doc, byId } = fakeDom(IDS);
   const api = fakeApi();
-  const ctx = inBrowser(['runner/pause-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/popup.js'], { document: doc, chrome: api });
+  const ctx = inBrowser(['runner/pause-ui.js', 'vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/popup.js'], { document: doc, chrome: api });
   await tick();
   assert.equal(byId('be-pause-state').textContent, 'The extension runs on Example Bank.');
   assert.deepEqual(plain(api.sent[0]), { action: 'pause-state', tabId: 7 });
