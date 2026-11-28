@@ -8,6 +8,18 @@
   "institutions": [{ "name": "Selfwealth", "domain": "selfwealth.com.au" }],
   "countries": ["AU"],
   "hosts": [{ "host": "secure.selfwealth.com.au", "purpose": "Your portfolios, their cash account, trades and balances" }],
+  "known_blocked": [
+    { "host": "*.pendo.io", "note": "Pendo's product analytics, not needed, blocked" },
+    { "host": "www.googletagmanager.com", "note": "Google Tag Manager, which loads analytics, not needed, blocked" },
+    { "host": "use.typekit.net", "note": "Adobe Fonts (Typekit), the page's fonts, not needed, blocked" },
+    { "host": "p.typekit.net", "note": "Adobe Fonts' (Typekit) usage counter, not needed, blocked" },
+    { "host": "*.zendesk.com", "note": "Zendesk, the help and chat widget, not needed, blocked" },
+    { "host": "*.zdassets.com", "note": "Zendesk's widget scripts, not needed, blocked" },
+    { "host": "secure.ewaypayments.com", "note": "eWAY's payment scripts, for card payments, not needed, blocked" },
+    { "host": "api.ewaypayments.com", "note": "eWAY's payment API, for card payments, not needed, blocked" },
+    { "host": "fonts.googleapis.com", "note": "Google Fonts' style sheets, not needed, blocked" },
+    { "host": "fonts.gstatic.com", "note": "Google Fonts' font files, not needed, blocked" }
+  ],
   "outputs": ["accounts", "transactions", "investments", "balances"],
   "capabilities": { "read_storage": { "keys": ["luid"] } }
 }
