@@ -186,9 +186,9 @@ export async function realIlConto(bin) {
     ILCONTO_LISTEN_ADDR: `127.0.0.1:${port}`,
     ILCONTO_PUBLIC_URL: base,
     ILCONTO_LOG_LEVEL: 'warn',
-    // No test reaches a real market data provider or the ECB.
-    ILCONTO_MARKET_DATA__ENABLED: 'false',
-    ILCONTO_FX_FEED_MIRROR: 'http://127.0.0.1:9/',
+    // Nothing else: Il Conto's defaults reach no market data provider and
+    // leave the ECB's rates off (its own web/e2e/support/server.ts), and it
+    // refuses settings it no longer has (market_data.enabled is gone).
   });
   const child = spawn(bin, ['serve'], { env, stdio: ['ignore', 'ignore', 'pipe'] });
   let log = '';

@@ -389,9 +389,10 @@ for (const name of BROWSERS) {
       const state = await exportAll(world, { ilconto: true, files: false });
       assert.deepEqual(state.results.map((r) => [r.name, r.status, r.send_error]), [['Example Bank', 'complete', null], ['Example Broker', 'complete', null], ['Example Store', 'complete', null]], JSON.stringify(state.results.map((r) => r.message)));
       const [bank, broker, store] = state.results;
-      // Nobody mapped the accounts yet: every row waits in the inbox.
-      assert.equal(bank.sent.records.held, examples[0].expected.outputs.transactions.length, JSON.stringify(bank.sent));
-      assert.equal(broker.sent.records.held, examples[1].expected.outputs.transactions.length + examples[1].expected.outputs.investments.length);
+      // Nobody mapped the accounts yet: every row waits in the inbox, counted
+      // as unmapped (Il Conto's ADR-1051).
+      assert.equal(bank.sent.records.unmapped, examples[0].expected.outputs.transactions.length, JSON.stringify(bank.sent));
+      assert.equal(broker.sent.records.unmapped, examples[1].expected.outputs.transactions.length + examples[1].expected.outputs.investments.length);
       assert.ok(broker.sent.grants, 'the grants import answered');
       assert.equal(store.sent.receipts.added, examples[2].expected.outputs.receipts.length);
       const inbox = await ilconto.api('GET', '/api/v1/import/external-accounts');
