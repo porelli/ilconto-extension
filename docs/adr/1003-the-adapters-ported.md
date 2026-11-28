@@ -287,7 +287,7 @@ and Il Conto's runtime at its main (`ctx.pdf`, ADR-1045):
   new or changed adapters was run against its live site (no real page may be
   used here): the user checks each once, with their own session, and CommBank's
   server action id and CTFS's statement dates come from that check.
-- The content scripts stay until X-5's switch, as before.
+- The content scripts stay until X-5's switch, as before. (Retired by ADR-1041, 2026-11-28.)
 - The pin moved to Il Conto's `main` (`5b3154a28`) once `feat/adapter-manifest-2` was merged.
 
 ## X-3a: Tangerine, TD EasyWeb, TD WebBroker, BMO
@@ -349,7 +349,8 @@ first.
      a write it doesn't declare reaches nothing and fails the run (`write_blocked`).
 4. **The content scripts stay** until X-5 (Save files from a run, "Export all"): the panel
    exports through them, and they still read the statements' PDFs the adapters can't
-   (below). They never share a world with a run (ADR-1002 decision 4).
+   (below). They never share a world with a run (ADR-1002 decision 4). (Retired by
+   ADR-1041, 2026-11-28: the adapters read the PDFs, ADR-1045, and the side panel runs them.)
 5. **The build's page functions leave methods out** (`scripts/build-adapters.mjs`): a
    class's or object's method has a source (`name() {...}`) that isn't an expression, and
    page code is a function, so a bundled adapter may use classes.
@@ -546,7 +547,9 @@ blocking anything outside its manifest.
    "Export to Il Conto"): today only the runner's messages start a run, and the user exports
    from the panel daily. X-5 removes each ported adapter's content script, page script,
    background header capture and tests with the panel's switch; until then both exist and
-   never share a run (ADR-1002 decision 12).
+   never share a run (ADR-1002 decision 12). (Done by ADR-1041, 2026-11-28: every content
+   script, page script, header capture and their tests are gone; the side panel is the
+   sources list with Export all, Export to Il Conto and Save files.)
 10. **Synthetic only**: each adapter's pages are the routes of its `site.json`, no file larger
    than 16 KiB, every account, name and token made up (`*.SYNTHETIC-*` for the tokens, which a
    test checks are in no output, log or progress line). The tree check

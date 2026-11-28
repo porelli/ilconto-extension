@@ -43,8 +43,10 @@ runs.
   site has an adapter, and "Adapters and their details" below it, which opens the adapters
   page; there each adapter has a "Details" button. After a run, the adapter's name in its
   domains opens its Details too. In the side panel the ⚙ also opens the adapters page.
-- **The side panel** (Chrome) or **sidebar** (Firefox): the banks and stores, and exporting
-  from the one on the tab; ⇪ opens Export all, ☰ the catalogue.
+- **The side panel** (Chrome) or **sidebar** (Firefox): your sources, each with what it is and
+  reads, its last run, Sign in, Details and Run; Export all with Export to Il Conto and Save
+  files; your Il Conto; the domains of the export's runs, else of the tab's site's last run
+  (the same sources page as Export all's, ADR-1041). ⇪ opens it in a tab, ☰ the catalogue.
 
 ## Tests
 
@@ -106,12 +108,12 @@ run it on its pages with Il Conto's runtime and compare `expected.json`, and its
 (`tests/browser/bundled-<stream>.e2e.mjs`, `stores.e2e.mjs`) runs the same in both browsers, the
 pages served at the adapter's own hosts by the tests' proxy. Every site is ported (ADR-1003,
 "The ports finished"); CTFS runs in the extension only until Il Conto's read-only rules take
-its profile call. The existing content scripts keep the panel's CSV export until each ported
-adapter is checked on its live site.
+its profile call. The content scripts the extension had before are gone (ADR-1041): every
+site runs as its adapter, under the guard.
 
 ## Export all and Export to Il Conto
 
-The export page (Export all, in the toolbar popup and the panel) keeps your sources: the
+The sources page (the side panel, and Export all in the toolbar popup) keeps your sources: the
 adapters to export, each with the page its export starts on. Export all runs them one after
 the other, each in a tab of its own, and says per source what it read, or that the site signed
 you out (Sign in opens it for you; then Export again). Export to Il Conto sends what each read

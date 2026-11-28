@@ -335,9 +335,9 @@
   /**
    * The supported site of a page on `host` with its adapters' manifests
    * (`{site, manifests}`), for a tab's domains while the person browses
-   * (ADR-1021), or null: a site no adapter supports (a content script's
-   * only, or none). The sites are read again after `SITES_MS` at most, so
-   * an adapter added or removed counts soon.
+   * (ADR-1021), or null: a site no adapter supports. The sites are read
+   * again after `SITES_MS` at most, so an adapter added or removed counts
+   * soon.
    */
   function siteReader(env, Pause) {
     let cache = null;

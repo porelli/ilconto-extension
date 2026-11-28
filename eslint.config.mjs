@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // ESLint for the runner, the bundled adapters and their tooling and tests
-// (ADR-1002, ADR-1003): the code the coverage gate holds to 100%. The
-// content scripts and the panel predate it.
+// (ADR-1002, ADR-1003): the code the coverage gate holds to 100%. The side
+// panel's glue and the background's entry predate it.
 import js from '@eslint/js';
 import globals from 'globals';
 

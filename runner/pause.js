@@ -50,7 +50,7 @@
 
   /**
    * The site a page on `host` belongs to, among `groups` ({label, domains}:
-   * the adapters' institutions and hosts, the existing content scripts'):
+   * the adapters' institutions and hosts):
    * every group naming the host, its domains together, and the adapters
    * among them (a group's `adapter`, {id, name}: their Details links). Null
    * for a site the extension doesn't support.
