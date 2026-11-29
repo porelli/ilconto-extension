@@ -251,6 +251,8 @@ for (const name of BROWSERS) {
         world.sites.state.pages.delete(AWAY);
         await signedIn(world, bankEx);
       }
+      // Signed in again, the source's last export is a complete one, as the tests after it expect.
+      assert.equal((await exportAll(world, { ilconto: false, files: true, keys: [key(bankEx)] })).results[0].status, 'complete');
     });
 
     test('the export page shows the connection, the sources and the last export', async () => {
