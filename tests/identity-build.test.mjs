@@ -135,7 +135,7 @@ for (const [file, target, version] of [['manifests/firefox.json', 'firefox', 2],
 test('the panel shows the name, with Il Conto\'s icon', () => {
   const html = read('sidepanel/panel.html');
   assert.match(html, /<title>Il Conto extension<\/title>/);
-  assert.match(html, /<h2 id="be-title"[^>]*>Il Conto extension<\/h2>/);
+  assert.match(html, /<h1 id="be-title"[^>]*>Il Conto extension<\/h1>/, "the page's one level-one heading");
   // The sources and the three things, the sources page's (runner/export-page.js, ADR-1041).
   for (const id of ['be-src-list', 'be-export-all', 'be-to-ilconto', 'be-to-files', 'be-results']) assert.match(html, new RegExp(`id="${id}"`), id);
   assert.match(read('sidepanel/panel.css'), /\.be-logo \{[^}]*url\(\.\.\/icons\/icon\.svg\)/);

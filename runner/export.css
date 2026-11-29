@@ -5,6 +5,10 @@
 .be-error { color: var(--error); }
 /* Where Update all goes: each choice, its label beside it, its hint under it */
 .be-outputs { border: 0; margin: 0 0 8px; padding: 0; }
-.be-output { display: grid; grid-template-columns: auto 1fr; column-gap: 6px; align-items: baseline; margin: 0 0 6px; }
+.be-output { display: grid; grid-template-columns: auto 1fr; column-gap: 6px; align-items: center; margin: 0 0 6px; }
 .be-output label { margin: 0; }
+/* A box 20 px square, its label 6 px off: with the spacing, a 24 px target (WCAG 2.5.8). */
+.be-output input[type="checkbox"] { width: 20px; height: 20px; margin: 0; align-self: center; }
 .be-output .be-note { grid-column: 2; margin: 0; font-size: 12px; color: var(--muted); }
+/* Under the last source's buttons, a gap: each box keeps its 24 px target's spacing (WCAG 2.5.8). */
+#be-here .be-outputs { margin-top: 10px; }

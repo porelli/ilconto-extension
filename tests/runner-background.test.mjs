@@ -489,6 +489,8 @@ test("the export page's actions: the person's Il Conto, their sources, Export al
     assert.deepEqual((await ask({ action: 'export-all', files: true })).value, { running: true });
     assert.deepEqual((await ask({ action: 'adapter-run', tabId: 1, adapter: { kind: 'bundled', id: 'test.bundled' } })).error, { code: 'busy', message: 'an export is going on: wait for it to end' });
     assert.deepEqual(await ask({ action: 'export-source-remove', key: 'bundled:test.bundled' }), { ok: true, value: null });
+    // And put back, as the sources page's Undo asks.
+    assert.equal((await ask({ action: 'export-source-restore', key: 'bundled:test.bundled' })).value.key, 'bundled:test.bundled');
     // The connection's requests go through the browser's fetch.
     assert.ok(api.calls.some((c) => c[0] === 'fetch' && c[1] === 'https://money.example/oauth/token' && c[2] === 'POST'));
   }

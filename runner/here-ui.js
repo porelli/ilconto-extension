@@ -23,28 +23,30 @@
   /** What the block says, in the shared pages' languages. */
   const WORDS = {
     en: {
-      title: 'On this site',
+      title: 'Export this site',
       none: "The extension has no adapter for this page's site. Open a bank, broker or store it supports in this window to export it from here.",
       source: 'One of your sources',
       notSource: 'Not one of your sources yet',
       exportNow: 'Export now',
-      exportLabel: (name) => `Export ${name} now`,
+      exportLabel: (name) => `Export now: ${name}`,
       add: 'Add as a source',
-      addLabel: (name) => `Add ${name} as a source`,
+      addLabel: (name) => `Add as a source: ${name}`,
       added: (name) => `${name} is one of your sources now: Update all exports it next time.`,
       started: (name) => `Exporting ${name} from this tab.`,
+      connectFirst: 'Off until the extension is connected: connect it under "Your Il Conto".',
     },
     fr: {
-      title: 'Sur ce site',
+      title: 'Exporter ce site',
       none: 'L’extension n’a pas d’adaptateur pour le site de cette page. Ouvrez dans cette fenêtre une banque, un courtier ou un magasin qu’elle prend en charge pour l’exporter d’ici.',
       source: 'Une de vos sources',
       notSource: 'Pas encore une de vos sources',
       exportNow: 'Exporter maintenant',
-      exportLabel: (name) => `Exporter ${name} maintenant`,
+      exportLabel: (name) => `Exporter maintenant : ${name}`,
       add: 'Ajouter comme source',
-      addLabel: (name) => `Ajouter ${name} comme source`,
+      addLabel: (name) => `Ajouter comme source : ${name}`,
       added: (name) => `${name} fait maintenant partie de vos sources : la prochaine mise à jour de toutes l’exportera.`,
       started: (name) => `Export de ${name} depuis cet onglet.`,
+      connectFirst: 'Indisponible tant que l’extension n’est pas connectée : connectez-la sous « Your Il Conto ».',
     },
   };
 
@@ -83,10 +85,11 @@
       box.addEventListener('change', () => {
         chosen[name] = box.checked;
       });
+      const hint = el('p', { class: 'be-note', id: `${id}-hint`, text: pages.say(language(), `outputsChoice.${name}Hint`) });
       const node = el('div', { class: 'be-output' }, box,
         el('label', { for: id, id: `${id}-label`, text: pages.say(language(), `outputsChoice.${name}`) }),
-        el('p', { class: 'be-note', id: `${id}-hint`, text: pages.say(language(), `outputsChoice.${name}Hint`) }));
-      return { box, node };
+        hint);
+      return { box, node, hint };
     }
 
     function draw(state) {
@@ -120,6 +123,8 @@
         if (!page.connected) {
           ilconto.box.checked = false;
           chosen.ilconto = false;
+          // Off: says why, and where it is turned on.
+          ilconto.hint.textContent = w.connectFirst;
         }
         section.appendChild(list);
         section.appendChild(el('fieldset', { class: 'be-outputs', 'aria-labelledby': 'be-here-title' }, ilconto.node, files.node));

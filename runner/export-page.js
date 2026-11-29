@@ -61,6 +61,36 @@
       button: 'Recharger l’extension',
     },
   };
+  /**
+   * The page's own lines that say what to do next (the usability
+   * assessment of 2026-11-29), in the shared pages' languages: Il Conto
+   * not answering, a site that changed (who updates its adapter), a source
+   * removed (with Undo), Update all with no source, To Il Conto off until
+   * the extension is connected, and a code waiting for approval.
+   */
+  const WORDS = {
+    en: {
+      unreachable: (url, name) => `Not sent to Il Conto: ${url} didn't answer. Check that your Il Conto is running and that this computer reaches it, then press "Export ${name} again". Its files are kept.`,
+      siteChanged: (name) => `Only the adapter's maintainer can fix this: ${name}'s Details page says who that is and which version you have. Until it is updated, export this site by hand.`,
+      details: (name) => `Details of ${name}`,
+      removed: (name) => `Removed ${name}.`,
+      undo: (name) => `Undo: put ${name} back`,
+      noSources: 'You have no sources yet: add one under "Add a source" first, or export the site you are on.',
+      connectFirst: 'Off until the extension is connected: connect it under "Your Il Conto".',
+      waiting: (url) => `Waiting for you to approve the extension on ${url}, with this code. This page carries on by itself once you have.`,
+    },
+    fr: {
+      unreachable: (url, name) => `Non envoyé à Il Conto : ${url} n’a pas répondu. Vérifiez que votre Il Conto fonctionne et que cet ordinateur l’atteint, puis appuyez sur « Exporter ${name} à nouveau ». Ses fichiers sont gardés.`,
+      siteChanged: (name) => `Seul le mainteneur de l’adaptateur peut corriger cela : la page Détails de ${name} dit qui c’est et quelle version vous avez. D’ici sa mise à jour, exportez ce site à la main.`,
+      details: (name) => `Détails de ${name}`,
+      removed: (name) => `${name} retiré.`,
+      undo: (name) => `Annuler : remettre ${name}`,
+      noSources: 'Vous n’avez encore aucune source : ajoutez-en une sous « Add a source », ou exportez le site où vous êtes.',
+      connectFirst: 'Indisponible tant que l’extension n’est pas connectée : connectez-la sous « Your Il Conto ».',
+      waiting: (url) => `En attente de votre approbation de l’extension sur ${url}, avec ce code. Cette page continue d’elle-même une fois que c’est fait.`,
+    },
+  };
+
   /** The outputs a run's count of rows adds up (its accounts are not rows). */
   const ROWS = ['transactions', 'investments', 'balances', 'grants', 'receipts'];
 
@@ -132,6 +162,12 @@
       return b;
     };
     const language = () => pagesUi.languageOf();
+    const words = () => WORDS[language()] || WORDS.en;
+    /** `node` says `text` in the page's own words' language. */
+    const inWords = (node) => {
+      node.setAttribute('lang', WORDS[language()] ? language() : 'en');
+      return node;
+    };
     let server = { connected: false, url: null, pending: null };
     let choices = [];
     const saved = new Set();
@@ -192,9 +228,15 @@
 
     function renderServer() {
       const { connected, url, pending } = server;
-      $('be-ic-state').textContent = connected
-        ? `Connected to ${url}. Update all sends what each source read there, for you to review.`
-        : 'Not connected. Connect the extension to send what it reads to your Il Conto.';
+      if (pending !== null) {
+        $('be-ic-state').textContent = words().waiting(url);
+        inWords($('be-ic-state'));
+      } else {
+        $('be-ic-state').textContent = connected
+          ? `Connected to ${url}. Update all sends what each source read there, for you to review.`
+          : 'Not connected. Connect the extension to send what it reads to your Il Conto.';
+        $('be-ic-state').setAttribute('lang', 'en');
+      }
       $('be-ic-connect').hidden = connected || pending !== null;
       $('be-ic-pending').hidden = pending === null;
       $('be-ic-code').textContent = pending === null ? '' : pending.user_code;
@@ -203,6 +245,10 @@
       const box = $('be-to-ilconto');
       box.disabled = !connected;
       if (!connected) box.checked = false;
+      // Off: the hint says why, and where it is turned on.
+      const hint = $('be-to-ilconto-hint');
+      hint.textContent = connected ? pages.say(language(), 'outputsChoice.ilcontoHint') : words().connectFirst;
+      hint.setAttribute('lang', connected || WORDS[language()] ? language() : 'en');
     }
 
     async function loadServer() {
@@ -282,14 +328,20 @@
         el('div', { className: 'be-adapter-meta be-source-extra', textContent: `${s.url} · ${lastText(s.last)}` }),
         el('div', { className: 'be-source-more' },
           button(`Export everything again from ${s.name}`, () => askAgain(s)),
-          button(`Remove ${s.name}`, guarded(() => remove(s.key)))),
+          button(`Remove ${s.name}`, guarded(() => remove(s)))),
       ], { lang: language() });
     }
 
     /** What source `s`'s row is drawn from. */
     const rowFrom = (s) => JSON.stringify([s, busy.running, busy.running && busy.key === s.key]);
 
+    /** What the list was last drawn from: the same sources and choices aren't drawn again (a button keeps its focus, a typed page its text). */
+    let sourcesFrom = null;
+
     function renderSources(sources) {
+      const from = JSON.stringify([sources, choices, busy]);
+      if (from === sourcesFrom) return;
+      sourcesFrom = from;
       listed = sources;
       $('be-src-empty').hidden = sources.length > 0;
       const items = sources.map(sourceItem);
@@ -345,8 +397,20 @@
       $('be-ex-state').textContent = `${source.name}'s next export sends its whole history.`;
     }
 
-    async function remove(key) {
-      await ask({ action: 'export-source-remove', key });
+    /** Removes source `s`, saying so with an Undo that puts it back as it was. */
+    async function remove(s) {
+      await ask({ action: 'export-source-remove', key: s.key });
+      await loadSources();
+      const w = words();
+      const undo = button(w.undo(s.name), guarded(() => restore(s)));
+      $('be-src-status').replaceChildren(inWords(el('span', { textContent: `${w.removed(s.name)} ` })), inWords(undo));
+      undo.focus();
+    }
+
+    /** Undo: source `s` back, its page, first day and last exports as they were. */
+    async function restore(s) {
+      $('be-src-status').replaceChildren();
+      await ask({ action: 'export-source-restore', key: s.key });
       await loadSources();
     }
 
@@ -377,7 +441,16 @@
       const lines = [];
       if (r.detail) lines.push(el('div', { className: 'be-adapter-meta', textContent: r.detail }));
       if (r.sent_line) lines.push(el('div', { className: 'be-adapter-meta', textContent: r.sent_line }));
-      if (r.send_error) lines.push(el('div', { className: 'be-adapter-meta be-error', textContent: `Not sent to Il Conto: ${r.send_error}` }));
+      if (r.send_error && r.send_code === 'unreachable') {
+        lines.push(inWords(el('div', { className: 'be-adapter-meta be-error', textContent: words().unreachable(server.url || 'Il Conto', r.name) })));
+      } else if (r.send_error) {
+        lines.push(el('div', { className: 'be-adapter-meta be-error', textContent: `Not sent to Il Conto: ${r.send_error}` }));
+      }
+      if (r.status === 'site_changed') {
+        lines.push(inWords(el('div', { className: 'be-adapter-meta', textContent: words().siteChanged(r.name) })));
+        const source = listed.find((x) => x.key === r.key);
+        lines.push(inWords(button(words().details(r.name), guarded(() => openDetails(source || { adapter_id: r.key.slice(r.key.indexOf(':') + 1) })))));
+      }
       if (r.notice) lines.push(el('div', { className: 'be-adapter-meta', textContent: r.notice }));
       if (r.status === 'signed_out') lines.push(button(`Sign in to ${r.name}`, guarded(() => ask({ action: 'export-sign-in', key: r.key }))));
       if (['signed_out', 'failed', 'site_changed', 'partial'].includes(r.status) || r.send_error) {
@@ -388,7 +461,7 @@
     }
 
     /** What a result's line is drawn from. */
-    const drawnFrom = (line, r) => JSON.stringify([line, r.detail, r.sent_line, r.send_error, r.notice, r.files]);
+    const drawnFrom = (line, r) => JSON.stringify([line, r.detail, r.sent_line, r.send_error, r.send_code, r.notice, r.files]);
 
     /**
      * The export's progress, the shared view: drawn again whole when its
@@ -495,11 +568,18 @@
 
     async function exportThese(keys) {
       $('be-ex-state').textContent = '';
+      $('be-ex-state').setAttribute('lang', 'en');
       askedHere = true;
       const message = { action: 'export-all', ilconto: $('be-to-ilconto').checked, files: $('be-to-files').checked };
       if (keys !== undefined) message.keys = keys;
       await ask(message);
-      if (!following) await track();
+      if (following) return;
+      const state = await track();
+      // Nothing to update: said, with where sources come from.
+      if (keys === undefined && state.results.length === 0) {
+        $('be-ex-state').textContent = words().noSources;
+        inWords($('be-ex-state'));
+      }
     }
 
     /** Saves source `key`'s files, one download each, each asked for part by part. */
@@ -540,7 +620,7 @@
     }
 
     return {
-      checkBuild, loadServer, loadSources, connect, follow, disconnect, addSource, remove, askAgain, exportThese, track, saveFiles, renderState,
+      checkBuild, loadServer, loadSources, connect, follow, disconnect, addSource, remove, restore, askAgain, exportThese, track, saveFiles, renderState,
       exportHere: guarded(exportHere),
       /** Asks the background for `message`'s answer (the extension's own actions). */
       ask,
@@ -608,5 +688,5 @@
     return page.show();
   }
 
-  return { FOLLOW_MS, NO_EXPORT, NOT_RUN, STALE, ROWS, lastText, againText, rowsOf, progressInput, createPage, start };
+  return { FOLLOW_MS, NO_EXPORT, NOT_RUN, STALE, WORDS, ROWS, lastText, againText, rowsOf, progressInput, createPage, start };
 });

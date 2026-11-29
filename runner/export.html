@@ -15,7 +15,7 @@
   <header class="be-header">
     <div class="be-brand">
       <div class="be-logo" aria-hidden="true"></div>
-      <h2>Il Conto extension: your sources</h2>
+      <h1>Il Conto extension: your sources</h1>
     </div>
   </header>
   <main class="be-body">
@@ -52,6 +52,8 @@
         <button class="be-action-btn primary" id="be-again-yes" type="button">Export everything again</button>
         <button class="be-link" id="be-again-no" type="button">Cancel</button>
       </div>
+      <!-- A source removed: said, with Undo (runner/export-page.js) -->
+      <p class="be-note" id="be-src-status" role="status" aria-live="polite"></p>
       <label class="be-note" for="be-src-choice">Add a source</label>
       <select id="be-src-choice"></select>
       <label class="be-note" for="be-src-url">The page its export starts on</label>

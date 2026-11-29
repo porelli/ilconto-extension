@@ -235,6 +235,22 @@ test('sources: added for bundled, local and recipe adapters on their own pages, 
   assert.deepEqual(w.kept[exporter.SOURCES][1].adapter, { kind: 'recipe', entry: RECIPE });
   await w.exporter.remove('community:local.my-bank');
   assert.equal((await w.exporter.sources()).length, 2);
+  // Undone: back in its place, as it was (its page, first day and last exports); once only.
+  await w.exporter.remove('recipe:recipe.bank.example');
+  const back = await w.exporter.restore('recipe:recipe.bank.example');
+  assert.deepEqual([back.key, back.url], ['recipe:recipe.bank.example', 'https://bank.example/']);
+  assert.deepEqual((await w.exporter.sources()).map((s) => s.key), ['recipe:recipe.bank.example', 'bundled:example.example-bank']);
+  await assert.rejects(w.exporter.restore('recipe:recipe.bank.example'), (e) => e.code === 'restore_gone' && /add it again under Add a source/.test(e.message));
+  // Its place kept even when the list got shorter meanwhile.
+  await w.exporter.remove('bundled:example.example-bank');
+  await w.exporter.remove('recipe:recipe.bank.example');
+  await w.exporter.restore('bundled:example.example-bank');
+  assert.deepEqual((await w.exporter.sources()).map((s) => s.key), ['bundled:example.example-bank']);
+  await w.exporter.restore('recipe:recipe.bank.example');
+  assert.deepEqual((await w.exporter.sources()).map((s) => s.key), ['recipe:recipe.bank.example', 'bundled:example.example-bank']);
+  // Removing one that isn't listed keeps nothing to undo.
+  await w.exporter.remove('bundled:nope');
+  await assert.rejects(w.exporter.restore('bundled:nope'), (e) => e.code === 'restore_gone');
   for (const [adapter, url, code] of [
     [{ kind: 'bundled', id: 'nope' }, 'https://bank.example/', 'adapter_unknown'],
     [{ kind: 'community', id: 'nope' }, 'https://bank.example/', 'adapter_unknown'],
@@ -758,6 +774,8 @@ test("Il Conto's refusals: said for the source; a connection that stopped stops 
   assert.equal(broker.send_error, 'your Il Conto signed the extension out: connect it again');
   assert.equal(store.send_error, 'your Il Conto signed the extension out: connect it again');
   assert.equal(store.files, 1, 'its files are still there');
+  // With its code, for the page's own words: the stop's, for the sources after it.
+  assert.deepEqual([bank, broker, store].map((r) => r.send_code), ['unreviewed_source', 'signed_out', 'signed_out']);
   // Not sent: failed, as Il Conto's own browsers say it, though each read; its last run too.
   assert.deepEqual([bank, broker, store].map((r) => [r.status, r.reason, r.read]), [['failed', 'import_failed', true], ['failed', 'import_failed', true], ['failed', 'import_failed', true]]);
   assert.deepEqual((await w.exporter.sources()).map((s) => [s.last.ilconto, s.row.last_run.outcome, s.row.last_run.reason]), [[null, 'failed', 'import_failed'], [null, 'failed', 'import_failed'], [null, 'failed', 'import_failed']]);

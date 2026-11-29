@@ -13,13 +13,15 @@
     "test:browser": "node --test --test-concurrency=1 \"tests/browser/*.e2e.mjs\"",
     "lint": "eslint .",
     "check:pin": "node scripts/check-pin.mjs",
-    "build": "bash scripts/build.sh"
+    "build": "bash scripts/build.sh",
+    "usability": "node tests/browser/usability/run.mjs && node tests/browser/usability/report.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
     "@noble/hashes": "2.4.0",
     "acorn": "8.19.0",
     "ajv": "8.20.0",
+    "axe-core": "4.14.1",
     "esbuild": "0.28.2",
     "eslint": "9.39.5",
     "fflate": "0.8.3",

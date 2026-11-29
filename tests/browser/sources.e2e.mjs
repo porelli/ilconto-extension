@@ -189,14 +189,14 @@ for (const name of BROWSERS) {
           window.__ilcontoTestKept = 'still here';
           return true;
         })()`);
-        assert.equal(await until(async () => (await text('be-here-title')) === 'On this site' && /Example Bank/.test(await item())), true);
+        assert.equal(await until(async () => (await text('be-here-title')) === 'Export this site' && /Example Bank/.test(await item())), true);
         assert.match(await item(), /^Example BankNot one of your sources yet/);
         // Its buttons are buttons, named for what they do, reached by the keyboard.
         assert.deepEqual(await world.browser.evaluate(panel, `[...document.querySelectorAll('#be-here [data-key="${key(bankEx)}"] button')].map((b) => [b.type, b.getAttribute('aria-label'), b.tabIndex])`),
-          [['button', 'Export Example Bank now', 0], ['button', 'Add Example Bank as a source', 0]]);
+          [['button', 'Export now: Example Bank', 0], ['button', 'Add as a source: Example Bank', 0]]);
         // Export now, as files: on this tab, which stays on its page, signed in, never loaded again.
         await world.browser.evaluate(panel, "(() => { const f = document.getElementById('be-here-to-files'); if (!f.checked) f.click(); const i = document.getElementById('be-here-to-ilconto'); if (i.checked) i.click(); return true; })()");
-        assert.equal(await clickOn('Export Example Bank now'), true);
+        assert.equal(await clickOn('Export now: Example Bank'), true);
         const done = await until(async () => {
           const shown = await world.browser.evaluate(panel, "[...document.getElementById('be-results').querySelectorAll('[data-line]')].map((n) => n.textContent)");
           // This export's, not the last one's still shown.
@@ -209,7 +209,7 @@ for (const name of BROWSERS) {
         // Its last run, once the export ended.
         assert.match(await until(async () => /Last run/.test(await item()) && item()), /Last run .*complete/);
         // Add as a source: this tab's page, so Update all exports it next time.
-        assert.equal(await clickOn('Add Example Bank as a source'), true);
+        assert.equal(await clickOn('Add as a source: Example Bank'), true);
         assert.match(await until(async () => /now: Update all/.test(await text('be-here-status')) && text('be-here-status')), /^Example Bank is one of your sources now: Update all exports it next time\.$/);
         const added = (await action(world, { action: 'export-sources' })).find((s) => s.key === key(bankEx));
         assert.equal(added.url, bankEx.setup.page.url);
@@ -219,6 +219,32 @@ for (const name of BROWSERS) {
         assert.equal(await until(async () => /no adapter for this page's site/.test(await text('be-here'))), true);
       } finally {
         await world.browser.closeTab(tab);
+        await world.browser.closeTab(panel);
+      }
+    });
+
+    test('Remove a source, then Undo from a click: it is back as it was, its page, first day and last exports (the usability assessment of 2026-11-29)', async () => {
+      const store = examples[2];
+      const before = (await action(world, { action: 'export-sources' })).find((s) => s.key === key(store));
+      assert.ok(before, 'the store is a source');
+      const panel = await world.browser.page('sidepanel/panel.html', { window: true });
+      const click = async (selector) => {
+        await world.browser.evaluate(panel, `document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: 'center' })`);
+        await world.browser.click(panel, selector);
+      };
+      try {
+        const remove = `#be-src-list li[data-key="${key(store)}"] .be-source-more button:last-child`;
+        assert.equal(await until(() => world.browser.evaluate(panel, `(document.querySelector(${JSON.stringify(remove)}) || {}).textContent || null`)), 'Remove Example Store');
+        await click(remove);
+        const said = await until(() => world.browser.evaluate(panel, "(() => { const n = document.getElementById('be-src-status'); return n.querySelector('button') ? [n.textContent, n.getAttribute('role'), document.activeElement === n.querySelector('button')] : null; })()"));
+        assert.deepEqual(said, ['Removed Example Store. Undo: put Example Store back', 'status', true]);
+        assert.equal((await action(world, { action: 'export-sources' })).some((s) => s.key === key(store)), false);
+        await click('#be-src-status button');
+        await until(async () => (await action(world, { action: 'export-sources' })).some((s) => s.key === key(store)));
+        const back = (await action(world, { action: 'export-sources' })).find((s) => s.key === key(store));
+        assert.deepEqual([back.url, back.from, back.last], [before.url, before.from, before.last]);
+        assert.equal(await until(() => world.browser.evaluate(panel, `Boolean(document.querySelector('#be-src-list li[data-key="${key(store)}"]')) && document.getElementById('be-src-status').textContent === ''`)), true);
+      } finally {
         await world.browser.closeTab(panel);
       }
     });

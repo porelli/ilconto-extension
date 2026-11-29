@@ -254,6 +254,8 @@
       return (await env.local.get(SOURCES))[SOURCES] || [];
     }
     /** The writes to the sources list, one after the other. */
+    /** The sources removed here, for an undo: each key's source and its place in the list. */
+    const removed = new Map();
     let writes = Promise.resolve();
     /**
      * Changes the sources list with `fn(list)` (it changes `list` in place,
@@ -362,10 +364,12 @@
     /**
      * What a source whose data didn't reach Il Conto says: the run failed,
      * as Il Conto's own browsers say it (`import_failed`, Il Conto's S-6),
-     * with why in the extension's words; what it read is still its files.
+     * with why in the extension's words and its code (`send_code`, so a
+     * page can say what to do in its own language); what it read is still
+     * its files.
      */
-    function notSent(result, why) {
-      Object.assign(result, { status: 'failed', reason: 'import_failed', send_error: why });
+    function notSent(result, why, code) {
+      Object.assign(result, { status: 'failed', reason: 'import_failed', send_error: why, send_code: code || null });
     }
 
     /** One source's run, then its data out: its result line. */
@@ -403,7 +407,7 @@
       result.files = files.length;
       if (!destinations.ilconto) return;
       if (stop.error !== null) {
-        notSent(result, stop.error);
+        notSent(result, stop.error, stop.code);
         return;
       }
       const complete = result.status === 'complete';
@@ -411,8 +415,8 @@
         result.sent = await send(report, manifest, source, at, runSource);
         result.sent_line = sentLine(result.sent);
       } catch (error) {
-        notSent(result, error.message);
-        if (STOPS.has(error.code)) stop.error = error.message;
+        notSent(result, error.message, error.code);
+        if (STOPS.has(error.code)) Object.assign(stop, { error: error.message, code: error.code });
         return;
       }
       if (complete) await exported(source.key, 'ilconto', at);
@@ -572,7 +576,7 @@
     }
 
     async function exportThese(list, destinations) {
-      const stop = { error: null };
+      const stop = { error: null, code: null };
       try {
         for (const source of list) {
           await exportSource(source, destinations, stop);
@@ -687,9 +691,31 @@
         return view(found);
       },
 
+      /**
+       * Removes source `key`, kept aside (in this background, until it
+       * starts again) so the person can undo it (`restore`): its page,
+       * first day and last exports, in its place in the list.
+       */
       async remove(key) {
-        await change((list) => list.filter((s) => s.key !== key));
+        await change((list) => {
+          const at = list.findIndex((s) => s.key === key);
+          if (at >= 0) removed.set(key, { source: list[at], at });
+          return list.filter((s) => s.key !== key);
+        });
         reports.delete(key);
+      },
+
+      /** Puts back source `key` as it was before it was removed here (its view), or says it can't. */
+      async restore(key) {
+        const gone = removed.get(key);
+        if (gone === undefined) throw new ExportError('restore_gone', "it can't be put back any more: add it again under Add a source");
+        removed.delete(key);
+        await change((list) => {
+          const out = list.filter((s) => s.key !== key);
+          out.splice(Math.min(gone.at, out.length), 0, gone.source);
+          return out;
+        });
+        return view(gone.source);
       },
 
       /** The export going on, or the last one: each source's result. */
@@ -721,7 +747,7 @@
             one: (keys !== undefined || here !== undefined) && list.length === 1,
             destinations: { ilconto: Boolean(ilconto), files: Boolean(files) },
             started_at: new Date(env.now()).toISOString(),
-            results: names.map((v) => ({ key: v.key, name: v.name, status: 'waiting', reason: null, detail: null, read: false, counts: {}, files: 0, saved: false, sent: null, sent_line: null, send_error: null, notice: null })),
+            results: names.map((v) => ({ key: v.key, name: v.name, status: 'waiting', reason: null, detail: null, read: false, counts: {}, files: 0, saved: false, sent: null, sent_line: null, send_error: null, send_code: null, notice: null })),
           };
           done = exportThese(list, state.destinations);
         } finally {

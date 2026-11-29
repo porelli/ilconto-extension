@@ -15,7 +15,7 @@ const server = load('runner/ilconto.js');
 
 const IDS = ['be-ic-state', 'be-ic-connect', 'be-ic-url', 'be-ic-go', 'be-ic-pending', 'be-ic-code', 'be-ic-open', 'be-ic-cancel', 'be-ic-disconnect',
   'be-src-empty', 'be-src-list', 'be-src-choice', 'be-src-url', 'be-src-from', 'be-src-add', 'be-to-ilconto', 'be-to-files', 'be-to-ilconto-label', 'be-to-ilconto-hint', 'be-to-files-label', 'be-to-files-hint', 'be-export-all', 'be-ex-state', 'be-results', 'be-ex-status', 'be-network-host',
-  'be-again', 'be-again-text', 'be-again-yes', 'be-again-no', 'be-stale', 'be-stale-text', 'be-stale-reload'];
+  'be-again', 'be-again-text', 'be-again-yes', 'be-again-no', 'be-stale', 'be-stale-text', 'be-stale-reload', 'be-src-status'];
 
 /** Just enough DOM: elements by id, children (and their parent), text, events, the body. */
 function dom() {
@@ -708,4 +708,121 @@ test('"Export now" from the side panel\'s "On this site": asked of the backgroun
   const offline = page.createPage(dom().doc, fakeApi(), fakeEnv());
   await offline.show();
   assert.equal(offline.connected, false);
+});
+
+test('what to do next (the usability assessment of 2026-11-29): To Il Conto off until connected says where; a code waiting says so; in English and French', async () => {
+  for (const lang of ['en', 'fr']) {
+    const { byId, doc } = dom();
+    const api = fakeApi();
+    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang } });
+    await p.show();
+    assert.deepEqual([byId['be-to-ilconto'].disabled, byId['be-to-ilconto-hint'].textContent, byId['be-to-ilconto-hint'].attrs.lang], [true, page.WORDS[lang].connectFirst, lang]);
+    api.serverState = { connected: false, url: 'https://money.example', pending: { user_code: 'X', verification_uri_complete: 'https://money.example/oauth/device?user_code=X', interval: 5 } };
+    await p.loadServer();
+    assert.deepEqual([byId['be-ic-state'].textContent, byId['be-ic-state'].attrs.lang], [page.WORDS[lang].waiting('https://money.example'), lang]);
+    api.serverState = { connected: true, url: 'https://money.example', pending: null };
+    await p.loadServer();
+    assert.deepEqual([byId['be-to-ilconto-hint'].textContent, byId['be-ic-state'].attrs.lang], [pages.say(lang, 'outputsChoice.ilcontoHint'), 'en']);
+  }
+  assert.match(page.WORDS.en.waiting('https://m.example'), /^Waiting for you to approve the extension on https:\/\/m\.example/);
+  assert.match(page.WORDS.en.connectFirst, /connect it under "Your Il Conto"/);
+});
+
+test('Il Conto not answering says what to check and what to press; a site that changed says who fixes it, with its Details; in both languages', async () => {
+  const unreachable = { ...RESULTS[2], send_error: "Il Conto at https://money.example didn't answer (Failed to fetch)", send_code: 'unreachable' };
+  const changed = { key: 'bundled:example.example-bank', name: 'Example Bank', status: 'site_changed', reason: null, detail: 'The adapter needs an update. The accounts table is gone.', read: false, files: 0, sent_line: null, send_error: null, send_code: null, notice: null };
+  for (const lang of ['en', 'fr']) {
+    const { byId, doc } = dom();
+    const api = fakeApi({ connected: true });
+    api.sources.push(listedSource('example.example-bank'));
+    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang } });
+    await p.show();
+    await p.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [unreachable, changed] });
+    const [store, bank] = progressOf(byId).items;
+    const words = page.WORDS[lang];
+    assert.ok(store.textContent.includes(words.unreachable('https://money.example', 'Example Store')), store.textContent);
+    assert.doesNotMatch(store.textContent, /Failed to fetch/, "never the browser's own words");
+    assert.ok(bank.textContent.includes(words.siteChanged('Example Bank')), bank.textContent);
+    // Its Details, from the line: the adapter's page.
+    await buttons(bank)[words.details('Example Bank')].click();
+    assert.deepEqual(api.sent.at(-1), ['tab', { url: 'chrome-extension://ext/runner/adapter-details.html?id=example.example-bank' }]);
+  }
+  // A source no longer listed: its Details by its key.
+  const { byId, doc } = dom();
+  const api = fakeApi({ connected: true });
+  const p = page.createPage(doc, api, fakeEnv());
+  await p.show();
+  await p.renderState({ running: false, started_at: 's', destinations: { ilconto: false, files: true }, results: [{ ...changed, key: 'bundled:example.example-gone', name: 'Gone' }] });
+  await buttons(progressOf(byId).items[0])['Details of Gone'].click();
+  assert.deepEqual(api.sent.at(-1), ['tab', { url: 'chrome-extension://ext/runner/adapter-details.html?id=example.example-gone' }]);
+  // Without a connection's address, "Il Conto".
+  const none = dom();
+  const quiet = page.createPage(none.doc, fakeApi(), fakeEnv());
+  await quiet.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [unreachable] });
+  assert.ok(progressOf(none.byId).items[0].textContent.includes(page.WORDS.en.unreachable('Il Conto', 'Example Store')));
+});
+
+test('Remove says so with an Undo that puts the source back as it was; Update all with no source says where sources come from', async () => {
+  for (const lang of ['en', 'fr']) {
+    const { byId, doc, focused } = dom();
+    const api = fakeApi({ connected: true });
+    let restored = null;
+    api.answers['export-source-restore'] = (m) => {
+      restored = m.key;
+      api.sources.push(listedSource('example.example-bank'));
+      return api.sources.at(-1);
+    };
+    api.sources.push(listedSource('example.example-bank'));
+    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang } });
+    await p.show();
+    const name = api.sources[0].name;
+    await buttons(byId['be-src-list'])[`Remove ${name}`].click();
+    assert.deepEqual(byId['be-src-list'].children, []);
+    const words = page.WORDS[lang];
+    assert.equal(byId['be-src-status'].textContent, `${words.removed(name)}  ${words.undo(name)}`);
+    const undo = buttons(byId['be-src-status'])[words.undo(name)];
+    assert.equal(focused.at, undo, 'the focus on Undo');
+    assert.equal(undo.attrs.lang, lang);
+    await undo.click();
+    assert.equal(restored, 'bundled:example.example-bank');
+    assert.equal(byId['be-src-list'].children.length, 1);
+    assert.equal(byId['be-src-status'].children.length, 0);
+  }
+  // Nothing listed: Update all says where sources come from; a source's own Run never does.
+  for (const lang of ['en', 'fr']) {
+    const { byId, doc } = dom();
+    const api = fakeApi({ connected: true });
+    api.answers['export-state'] = () => ({ running: false, destinations: null, results: [] });
+    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang } });
+    await p.show();
+    await byId['be-export-all'].click();
+    assert.deepEqual([byId['be-ex-state'].textContent, byId['be-ex-state'].attrs.lang], [page.WORDS[lang].noSources, lang]);
+    await p.exportThese(['bundled:example.example-bank']);
+    assert.deepEqual([byId['be-ex-state'].textContent, byId['be-ex-state'].attrs.lang], ['', 'en']);
+  }
+});
+
+test('the page\'s own words: every one in English and French', () => {
+  assert.deepEqual(Object.keys(page.WORDS.fr).sort(), Object.keys(page.WORDS.en).sort());
+  for (const [k, v] of Object.entries(page.WORDS.fr)) {
+    const said = typeof v === 'function' ? v('X', 'Y') : v;
+    assert.notEqual(said, typeof page.WORDS.en[k] === 'function' ? page.WORDS.en[k]('X', 'Y') : page.WORDS.en[k], k);
+    if (typeof v === 'function') assert.match(said, /X/, k);
+  }
+});
+
+test('the list is drawn again only when it changed: a button keeps its node (and focus), a typed page its text', async () => {
+  const { byId, doc } = dom();
+  const api = fakeApi({ connected: true });
+  api.sources.push(listedSource('example.example-bank'));
+  const p = page.createPage(doc, api, fakeEnv());
+  await p.show();
+  const [item] = byId['be-src-list'].children;
+  byId['be-src-url'].value = 'https://bank.example/typed';
+  await p.loadSources();
+  assert.equal(byId['be-src-list'].children[0], item, 'the same row');
+  assert.equal(byId['be-src-url'].value, 'https://bank.example/typed');
+  api.sources[0].url = 'https://bank.example/other';
+  await p.loadSources();
+  assert.notEqual(byId['be-src-list'].children[0], item, 'changed: drawn again');
 });

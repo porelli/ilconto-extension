@@ -13,6 +13,7 @@
 //   await browser.front(tab);                      // the tab brought to the front, focused
 //   await browser.press(tab, 'Tab');               // a person's key (trusted input)
 //   await browser.viewport(tab, 340, 600);         // the page's viewport, in CSS pixels
+//   await browser.screenshot(tab, 'file.png');     // the whole page, as a PNG (the usability harness's evidence)
 //   await browser.find('adapter-details.html?id=');  // a tab the extension opened, by part of its URL, or null
 //   await browser.restartBackground();             // Chrome's worker stopped, Firefox's page loaded again
 //   await browser.close();
@@ -37,13 +38,14 @@ const SEND = `window.__send = (message) => new Promise((resolve) => {
   window.postMessage({ toExtension: true, n, message }, window.location.origin);
 });`;
 
-async function chromium({ extension, proxyPort }) {
+async function chromium({ extension, proxyPort, locale }) {
   const { chromium: browserType } = await import('playwright-core');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ilconto-ext-chromium-'));
   const context = await browserType.launchPersistentContext(profile, {
     channel: 'chromium',
     headless: true,
     timezoneId: 'UTC',
+    ...(locale ? { locale } : {}),
     ignoreHTTPSErrors: true,
     args: [
       `--disable-extensions-except=${extension}`,
@@ -73,6 +75,7 @@ async function chromium({ extension, proxyPort }) {
     press: (page, key) => page.keyboard.press(key),
     front: (page) => page.bringToFront(),
     viewport: (page, width, height) => page.setViewportSize({ width, height }),
+    screenshot: (page, file) => page.screenshot({ path: file, fullPage: true }),
     reload: (page) => page.reload(),
     find: async (part) => context.pages().find((p) => p.url().includes(part)) || null,
     evaluate: (page, expression) => page.evaluate(expression),
@@ -273,6 +276,10 @@ async function firefox({ extension, proxyPort, prefs = {} }) {
       await bidi('input.releaseActions', { context });
     },
     viewport: (context, width, height) => bidi('browsingContext.setViewport', { context, viewport: { width, height } }),
+    async screenshot(context, file) {
+      const { data } = await bidi('browsingContext.captureScreenshot', { context, origin: 'document' });
+      fs.writeFileSync(file, Buffer.from(data, 'base64'));
+    },
     front: (context) => bidi('browsingContext.activate', { context }),
     open,
     navigate,

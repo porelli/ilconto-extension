@@ -13,15 +13,19 @@
   <header class="be-header">
     <div class="be-brand">
       <div class="be-logo" aria-hidden="true"></div>
-      <h2>Il Conto extension</h2>
+      <h1>Il Conto extension</h1>
     </div>
   </header>
   <main class="be-body">
     <div id="be-pause-host"></div>
+    <!-- Right after the pause: what a person opens the popup for, never below the domains (the usability assessment of 2026-11-29) -->
+    <div class="be-popup-actions">
+      <button class="be-action-btn primary" id="be-open-panel" type="button">Open the panel</button>
+      <button class="be-action-btn secondary" id="be-open-export" type="button">Update all…</button>
+    </div>
     <div id="be-browsing-host" hidden></div>
+    <!-- The last run of the tab's site's adapter, else the latest of any (runner/activity-ui.js) -->
     <div id="be-activity-host" hidden></div>
-    <button class="be-action-btn primary" id="be-open-panel" type="button">Open the panel</button>
-    <button class="be-action-btn secondary" id="be-open-export" type="button">Update all</button>
   </main>
   <footer class="be-build" id="be-build"></footer>
   <script src="pause-ui.js"></script>

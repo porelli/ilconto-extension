@@ -63,12 +63,12 @@ test('on a supported site: each adapter, whether it is a source, its last run, E
   const [section] = host.children;
   assert.equal(section.getAttribute('aria-labelledby'), 'be-here-title');
   assert.equal(section.getAttribute('lang'), 'en');
-  assert.equal(text(doc.getElementById('be-here-title')), 'On this site');
+  assert.equal(text(doc.getElementById('be-here-title')), 'Export this site');
   const [bank, store] = doc.getElementById('be-here-list').children;
   assert.deepEqual(bank.children.slice(0, 3).map(text), ['Example Bank', 'Not one of your sources yet', 'Not run yet']);
   assert.deepEqual(store.children.slice(0, 3).map(text), ['Local Store', 'One of your sources', pages.lastRun('en', STORE.last_run, 'UTC').text]);
   // Export now on each, Add as a source only where it isn't one; named for screen readers.
-  assert.deepEqual(buttonsOf(bank).map((b) => [text(b), b.getAttribute('aria-label')]), [['Export now', 'Export Example Bank now'], ['Add as a source', 'Add Example Bank as a source']]);
+  assert.deepEqual(buttonsOf(bank).map((b) => [text(b), b.getAttribute('aria-label')]), [['Export now', 'Export now: Example Bank'], ['Add as a source', 'Add as a source: Example Bank']]);
   assert.deepEqual(buttonsOf(store).map(text), ['Export now']);
   // The destinations, in the shared words: files by default, Il Conto once chosen.
   assert.equal(text(doc.getElementById('be-here-to-ilconto-label')), pages.say('en', 'outputsChoice.ilconto'));
@@ -102,6 +102,8 @@ test('Add as a source: this tab\'s page, the sources reloaded, the block drawn a
   await ui.show(3);
   // Not connected: Il Conto can't be chosen.
   assert.deepEqual([doc.getElementById('be-here-to-ilconto').disabled, doc.getElementById('be-here-to-ilconto').checked, ui.chosen.ilconto], [true, false, false]);
+  // And says why, and where it is turned on.
+  assert.equal(text(doc.getElementById('be-here-to-ilconto-hint')), here.WORDS.en.connectFirst);
   const [, add] = buttonsOf(doc.getElementById('be-here-list'));
   await add.click();
   assert.deepEqual(page.asked[1], { action: 'export-source-add', adapter: { kind: 'bundled', id: 'example.example-bank' }, url: 'https://bank.example/accounts' });
@@ -150,19 +152,23 @@ test('in French where the browser speaks it', async () => {
   const { ui, doc, host } = mount(page, 'fr');
   await ui.show(1);
   assert.equal(host.children[0].getAttribute('lang'), 'fr');
-  assert.equal(text(doc.getElementById('be-here-title')), 'Sur ce site');
-  assert.deepEqual(buttonsOf(doc.getElementById('be-here-list')).map((b) => [text(b), b.getAttribute('aria-label')]), [['Exporter maintenant', 'Exporter Example Bank maintenant'], ['Ajouter comme source', 'Ajouter Example Bank comme source']]);
+  assert.equal(text(doc.getElementById('be-here-title')), 'Exporter ce site');
+  assert.deepEqual(buttonsOf(doc.getElementById('be-here-list')).map((b) => [text(b), b.getAttribute('aria-label')]), [['Exporter maintenant', 'Exporter maintenant : Example Bank'], ['Ajouter comme source', 'Ajouter comme source : Example Bank']]);
   await ui.show(null);
   assert.match(text(doc.getElementById('be-here-none')), /^L’extension n’a pas d’adaptateur/);
   assert.deepEqual(Object.keys(here.WORDS), ['en', 'fr']);
   for (const lang of ['en', 'fr']) {
     const w = here.WORDS[lang];
     for (const fn of ['exportLabel', 'addLabel', 'added', 'started']) assert.match(w[fn]('X'), /X/);
+    // A button's name starts with the words it shows (WCAG 2.5.3).
+    assert.ok(w.exportLabel('X').startsWith(w.exportNow) && w.addLabel('X').startsWith(w.add), lang);
+    assert.deepEqual(Object.keys(w), Object.keys(here.WORDS.en));
   }
+  assert.notEqual(here.WORDS.fr.connectFirst, here.WORDS.en.connectFirst);
   // A language the block doesn't speak: English.
   const other = mount(fakePage(), 'de');
   await other.ui.show(null);
-  assert.equal(text(other.doc.getElementById('be-here-title')), 'On this site');
+  assert.equal(text(other.doc.getElementById('be-here-title')), 'Export this site');
 });
 
 test('in its page the file gives the panel IlContoHereUi', () => {

@@ -216,11 +216,11 @@ for (const name of BROWSERS) {
         await until(async () => /^Done: /.test((await text(page, 'be-progress-ended')) || '') && (await text(page, 'be-progress-counted')) === '2 of 2 done', 'the export ended', 900);
         await until(() => text(page, 'be-network-test-page-trackers-adapter'), 'its part');
         assert.equal(await text(page, 'be-network-test-domains-adapter'), 'Test Domains');
-        assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-test-domains-adapter').parentElement.tagName"), 'H4');
+        assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-test-domains-adapter').parentElement.tagName"), 'H3');
         assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-test-domains-card').tagName"), 'ARTICLE', 'each run a card of its own');
         assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-test-domains-adapter').getAttribute('aria-label')"), 'Details of Test Domains');
         assert.match(await text(page, 'be-network-test-page-trackers-blocked-title'), /^Blocked \(\d+\)$/);
-        assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-test-page-trackers-blocked-title').tagName"), 'H5');
+        assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-test-page-trackers-blocked-title').tagName"), 'H4');
         assert.equal(await text(page, 'be-network-summary'), null, 'no single summary');
         assert.deepEqual(await fits(page, 340, 700), { wide: [], scroll: true });
       } finally {
