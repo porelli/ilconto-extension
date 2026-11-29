@@ -15,7 +15,7 @@ export const STREAMS = {
   x3a: ['bmo', 'ctfs', 'tangerine', 'td-easyweb', 'td-webbroker'],
   x3b: ['australiansuper', 'bil', 'bitstamp', 'canada-life', 'commbank', 'eurorisparmio', 'ing-au', 'selfwealth', 'ubank', 'vanguard-au'],
   x3c: ['fidelity', 'morgan-stanley', 'wealthsimple'],
-  x4: ['amazon-ca', 'amazon-com', 'amazon-com-au', 'amazon-de', 'amazon-fr', 'amazon-it', 'costco', 'loblaw'],
+  x4: ['aliexpress', 'amazon-ca', 'amazon-com', 'amazon-com-au', 'amazon-de', 'amazon-fr', 'amazon-it', 'costco', 'loblaw'],
 };
 
 /** Every bundled adapter's folder name, sorted. */

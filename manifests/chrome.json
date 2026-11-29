@@ -62,7 +62,9 @@
     "https://www.amazon.com.au/*",
     "https://www.amazon.de/*",
     "https://www.amazon.fr/*",
-    "https://www.amazon.it/*"
+    "https://www.amazon.it/*",
+    "https://www.aliexpress.com/*",
+    "https://acs.aliexpress.com/*"
   ],
   "optional_host_permissions": [
     "https://*/*",

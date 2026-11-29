@@ -1,0 +1,380 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "receipts": 6
+    }
+  },
+  "outputs": {
+    "receipts": [
+      {
+        "id": "aliexpress_81700000_00000104",
+        "kind": "online",
+        "date": "2025-07-04",
+        "time": "15:15",
+        "merchant": "AliExpress",
+        "store_id": null,
+        "store_name": "Synthetic Gadget Store",
+        "store_address": null,
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "10050000_00000009",
+            "description": "Synthetic Keychain",
+            "quantity": "1",
+            "unit_price": "3.21",
+            "amount": "3.21",
+            "tax_codes": [],
+            "product": {
+              "name": "Synthetic Keychain",
+              "brand": null,
+              "size": null,
+              "gtins": [],
+              "image_url": "https://ae-pic-a1.aliexpress-media.com/kf/SYNTHETIC0009.jpg",
+              "url": "https://www.aliexpress.com/item/1005000000000009.html",
+              "weighted": false
+            }
+          }
+        ],
+        "subtotal": "3.21",
+        "taxes": [],
+        "total": "3.21",
+        "amount_charged": null,
+        "tenders": [],
+        "return_of": null,
+        "url": null
+      },
+      {
+        "id": "aliexpress_81700000_00000103",
+        "kind": "online",
+        "date": "2025-08-20",
+        "time": "07:30",
+        "merchant": "AliExpress",
+        "store_id": null,
+        "store_name": "Example Lighting Shop",
+        "store_address": null,
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "10050000_00000008",
+            "description": "Example Desk Lamp",
+            "quantity": "1",
+            "unit_price": "15.00",
+            "amount": "15.00",
+            "tax_codes": [],
+            "product": {
+              "name": "Example Desk Lamp",
+              "brand": null,
+              "size": null,
+              "gtins": [],
+              "image_url": "https://ae-pic-a1.aliexpress-media.com/kf/SYNTHETIC0008.jpg",
+              "url": "https://www.aliexpress.com/item/1005000000000008.html",
+              "weighted": false
+            }
+          }
+        ],
+        "subtotal": "15.00",
+        "taxes": [
+          {
+            "code": null,
+            "label": "Tax",
+            "rate": null,
+            "amount": "1.95"
+          }
+        ],
+        "total": "16.95",
+        "amount_charged": "16.95",
+        "tenders": [
+          {
+            "method": "card",
+            "card_brand": "VISA",
+            "card_last4": "4444",
+            "amount": "16.95"
+          }
+        ],
+        "return_of": null,
+        "url": null
+      },
+      {
+        "id": "aliexpress_81700000_00000114",
+        "kind": "online",
+        "date": "2026-02-10",
+        "time": "12:00",
+        "merchant": "AliExpress",
+        "store_id": null,
+        "store_name": "Synthetic Gadget Store",
+        "store_address": null,
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "10050000_00000006",
+            "description": "Synthetic Screen Protector for 4000, 1234, 5678, 9017 (Model: 40005555_66667775)",
+            "quantity": "1",
+            "unit_price": "6.00",
+            "amount": "6.00",
+            "tax_codes": [],
+            "product": {
+              "name": "Synthetic Screen Protector for 4000, 1234, 5678, 9017",
+              "brand": null,
+              "size": "Model: 40005555_66667775",
+              "gtins": [],
+              "image_url": "https://ae-pic-a1.aliexpress-media.com/kf/SYNTHETIC0006.jpg",
+              "url": "https://www.aliexpress.com/item/1005000000000006.html",
+              "weighted": false
+            }
+          }
+        ],
+        "subtotal": "6.00",
+        "taxes": [
+          {
+            "code": null,
+            "label": "Tax",
+            "rate": null,
+            "amount": "0.78"
+          }
+        ],
+        "total": "6.78",
+        "amount_charged": "6.83",
+        "tenders": [
+          {
+            "method": "card",
+            "card_brand": "VISA",
+            "card_last4": "4444",
+            "amount": "6.83"
+          }
+        ],
+        "return_of": null,
+        "url": null
+      },
+      {
+        "id": "aliexpress_81700000_00000102",
+        "kind": "online",
+        "date": "2026-07-01",
+        "time": "19:40",
+        "merchant": "AliExpress",
+        "store_id": null,
+        "store_name": "Synthetic Gadget Store",
+        "store_address": null,
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "10050000_00000004",
+            "description": "Synthetic LED Strip",
+            "quantity": "1",
+            "unit_price": null,
+            "amount": "5.56",
+            "tax_codes": [],
+            "product": {
+              "name": "Synthetic LED Strip",
+              "brand": null,
+              "size": null,
+              "gtins": [],
+              "image_url": "https://ae-pic-a1.aliexpress-media.com/kf/SYNTHETIC0004.jpg",
+              "url": "https://www.aliexpress.com/item/1005000000000004.html",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 2,
+            "kind": "item",
+            "item_code": "10050000_00000005",
+            "description": "Example Cable Ties",
+            "quantity": "1",
+            "unit_price": null,
+            "amount": "4.44",
+            "tax_codes": [],
+            "product": {
+              "name": "Example Cable Ties",
+              "brand": null,
+              "size": null,
+              "gtins": [],
+              "image_url": "https://ae-pic-a1.aliexpress-media.com/kf/SYNTHETIC0005.jpg",
+              "url": null,
+              "weighted": false
+            }
+          }
+        ],
+        "subtotal": "10.00",
+        "taxes": [
+          {
+            "code": null,
+            "label": "Tax",
+            "rate": null,
+            "amount": "1.30"
+          }
+        ],
+        "total": "11.30",
+        "amount_charged": "11.30",
+        "tenders": [
+          {
+            "method": "card",
+            "card_brand": "MASTERCARD",
+            "card_last4": "1234",
+            "amount": "11.30"
+          }
+        ],
+        "return_of": null,
+        "url": "https://www.aliexpress.com/p/order/detail.html?orderId=8170000000000102"
+      },
+      {
+        "id": "aliexpress_81700000_00000101",
+        "kind": "online",
+        "date": "2026-09-14",
+        "time": "08:05",
+        "merchant": "AliExpress",
+        "store_id": null,
+        "store_name": "Example Kitchen Shop",
+        "store_address": null,
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "10050000_00000003",
+            "description": "Example Silicone Spatula",
+            "quantity": "3",
+            "unit_price": "4.00",
+            "amount": "12.00",
+            "tax_codes": [],
+            "product": {
+              "name": "Example Silicone Spatula",
+              "brand": null,
+              "size": null,
+              "gtins": [],
+              "image_url": "https://ae-pic-a1.aliexpress-media.com/kf/SYNTHETIC0003.jpg",
+              "url": null,
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 2,
+            "kind": "discount",
+            "item_code": null,
+            "description": "Coupon",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "-1.50",
+            "tax_codes": []
+          }
+        ],
+        "subtotal": "10.50",
+        "taxes": [
+          {
+            "code": null,
+            "label": "Tax",
+            "rate": null,
+            "amount": "1.37"
+          }
+        ],
+        "total": "11.87",
+        "amount_charged": "11.87",
+        "tenders": [],
+        "return_of": null,
+        "url": "https://www.aliexpress.com/p/order/detail.html?orderId=8170000000000101"
+      },
+      {
+        "id": "aliexpress_81700000_00000106",
+        "kind": "online",
+        "date": "2026-11-03",
+        "time": "10:22",
+        "merchant": "AliExpress",
+        "store_id": null,
+        "store_name": "Synthetic Gadget Store",
+        "store_address": null,
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "10050000_00000001",
+            "description": "Synthetic USB-C Hub, 4 Ports (Color: Grey)",
+            "quantity": "1",
+            "unit_price": "12.34",
+            "amount": "12.34",
+            "tax_codes": [],
+            "product": {
+              "name": "Synthetic USB-C Hub, 4 Ports",
+              "brand": null,
+              "size": "Color: Grey",
+              "gtins": [],
+              "image_url": "https://ae-pic-a1.aliexpress-media.com/kf/SYNTHETIC0001.jpg",
+              "url": "https://www.aliexpress.com/item/1005000000000001.html",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 2,
+            "kind": "item",
+            "item_code": "10050000_00000002",
+            "description": "Example Braided Cable (Length: 1 m)",
+            "quantity": "2",
+            "unit_price": "3.99",
+            "amount": "7.98",
+            "tax_codes": [],
+            "product": {
+              "name": "Example Braided Cable",
+              "brand": null,
+              "size": "Length: 1 m",
+              "gtins": [],
+              "image_url": "https://ae-pic-a1.aliexpress-media.com/kf/SYNTHETIC0002.jpg",
+              "url": "https://www.aliexpress.com/item/1005000000000002.html",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 3,
+            "kind": "fee",
+            "item_code": null,
+            "description": "Shipping",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "2.50",
+            "tax_codes": []
+          },
+          {
+            "line_no": 4,
+            "kind": "discount",
+            "item_code": null,
+            "description": "Store discount",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "-1.00",
+            "tax_codes": []
+          }
+        ],
+        "subtotal": "21.82",
+        "taxes": [
+          {
+            "code": null,
+            "label": "HST",
+            "rate": null,
+            "amount": "2.85"
+          }
+        ],
+        "total": "24.67",
+        "amount_charged": "24.67",
+        "tenders": [
+          {
+            "method": "card",
+            "card_brand": "VISA",
+            "card_last4": "4444",
+            "amount": "24.67"
+          }
+        ],
+        "return_of": null,
+        "url": null
+      }
+    ]
+  },
+  "files": []
+}

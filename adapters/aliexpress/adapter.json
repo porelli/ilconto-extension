@@ -1,0 +1,24 @@
+{
+  "manifest_version": 1,
+  "id": "ilconto.aliexpress",
+  "name": "AliExpress",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": { "name": "Il Conto contributors" },
+  "institutions": [{ "name": "AliExpress", "domain": "aliexpress.com" }],
+  "countries": ["CA", "AU", "US"],
+  "hosts": [
+    { "host": "www.aliexpress.com", "purpose": "Your orders page, whose own app asks for your orders" },
+    { "host": "acs.aliexpress.com", "purpose": "The orders page's API: the list of your orders and each order's details" }
+  ],
+  "sign_in_url": "https://www.aliexpress.com/p/order/index.html",
+  "third_parties": [
+    { "domain": "assets.alicdn.com", "purpose": "the orders page's app, whose client asks for your orders" },
+    { "domain": "assets.aliexpress-media.com", "purpose": "the site's scripts, its security check among them" }
+  ],
+  "outputs": ["receipts"],
+  "capabilities": { "page_script": true },
+  "writes": [
+    { "method": "POST", "url": "https://acs.aliexpress.com/h5/mtop.aliexpress.trade.buyer.order.list/1.0/" }
+  ]
+}

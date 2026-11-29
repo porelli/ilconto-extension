@@ -1,0 +1,77 @@
+{
+  "//": "Synthetic: AliExpress's My Orders page, its app and its client's answers (mtop on acs.aliexpress.com) as the adapter reads them, with made-up orders, people and numbers (ADR-1004). SPDX-License-Identifier: AGPL-3.0-or-later",
+  "not_found": "not-found.json",
+  "routes": [
+    {
+      "method": "GET",
+      "url": "https://www.aliexpress.com/p/order/index.html",
+      "file": "index.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://assets.aliexpress-media.com/g/ae-fe/sec/lzd_sec.js",
+      "file": "lzd_sec.js"
+    },
+    {
+      "method": "GET",
+      "url": "https://assets.alicdn.com/g/ae-fe/order-list/app.js",
+      "file": "app.js"
+    },
+    {
+      "method": "GET",
+      "url": "https://acs.aliexpress.com/h5/mtop.aliexpress.trade.buyer.order.list/1.0/?jsv=2.7.2&appKey=SYNTHETIC&api=mtop.aliexpress.trade.buyer.order.list&v=1.0&type=originaljson&dataType=json&data=%7B%22statusTab%22%3Anull%2C%22renderType%22%3A%22init%22%2C%22clientPlatform%22%3A%22pc%22%2C%22shipToCountry%22%3A%22CA%22%2C%22_lang%22%3A%22en_US%22%2C%22timeZone%22%3A%22GMT%2B0000%22%7D",
+      "file": "list-1.json"
+    },
+    {
+      "method": "POST",
+      "url": "https://acs.aliexpress.com/h5/mtop.aliexpress.trade.buyer.order.list/1.0/?jsv=2.7.2&appKey=SYNTHETIC&api=mtop.aliexpress.trade.buyer.order.list&v=1.0&type=originaljson&dataType=json",
+      "match": {
+        "/data": "{\"params\":\"{\\\"data\\\":\\\"{\\\\\\\"pc_om_list_body_1\\\\\\\":{\\\\\\\"type\\\\\\\":\\\\\\\"pc_om_list_body\\\\\\\",\\\\\\\"fields\\\\\\\":{\\\\\\\"hasMore\\\\\\\":true,\\\\\\\"pageIndex\\\\\\\":2,\\\\\\\"pageSize\\\\\\\":3,\\\\\\\"statusTab\\\\\\\":\\\\\\\"all\\\\\\\"}},\\\\\\\"pc_om_list_header_action_1\\\\\\\":{\\\\\\\"type\\\\\\\":\\\\\\\"pc_om_list_header_action\\\\\\\",\\\\\\\"fields\\\\\\\":{\\\\\\\"statusTab\\\\\\\":\\\\\\\"all\\\\\\\",\\\\\\\"searchText\\\\\\\":\\\\\\\"\\\\\\\"}}}\\\",\\\"linkage\\\":\\\"{\\\\\\\"common\\\\\\\":{\\\\\\\"compress\\\\\\\":true,\\\\\\\"queryParams\\\\\\\":\\\\\\\"SYNTHETIC-query-1\\\\\\\",\\\\\\\"submitParams\\\\\\\":\\\\\\\"SYNTHETIC-submit\\\\\\\"},\\\\\\\"signature\\\\\\\":\\\\\\\"SYNTHETIC-signature-1\\\\\\\"}\\\",\\\"hierarchy\\\":\\\"{\\\\\\\"structure\\\\\\\":{\\\\\\\"root\\\\\\\":[\\\\\\\"pc_om_list_order_8170000000000106\\\\\\\",\\\\\\\"pc_om_list_order_8170000000000101\\\\\\\",\\\\\\\"pc_om_list_order_8170000000000102\\\\\\\",\\\\\\\"pc_om_list_body_1\\\\\\\",\\\\\\\"pc_om_list_header_action_1\\\\\\\"]}}\\\",\\\"endpoint\\\":\\\"{\\\\\\\"mode\\\\\\\":\\\\\\\"pc\\\\\\\",\\\\\\\"osVersion\\\\\\\":\\\\\\\"SYNTHETIC\\\\\\\",\\\\\\\"protocolVersion\\\\\\\":\\\\\\\"3.0\\\\\\\",\\\\\\\"ultronage\\\\\\\":\\\\\\\"true\\\\\\\"}\\\",\\\"operator\\\":\\\"pc_om_list_body_1\\\"}\",\"shipToCountry\":\"CA\",\"_lang\":\"en_US\"}"
+      },
+      "file": "list-2.json"
+    },
+    {
+      "method": "POST",
+      "url": "https://acs.aliexpress.com/h5/mtop.aliexpress.trade.buyer.order.list/1.0/?jsv=2.7.2&appKey=SYNTHETIC&api=mtop.aliexpress.trade.buyer.order.list&v=1.0&type=originaljson&dataType=json",
+      "match": {
+        "/data": "{\"params\":\"{\\\"data\\\":\\\"{\\\\\\\"pc_om_list_body_1\\\\\\\":{\\\\\\\"type\\\\\\\":\\\\\\\"pc_om_list_body\\\\\\\",\\\\\\\"fields\\\\\\\":{\\\\\\\"hasMore\\\\\\\":true,\\\\\\\"pageIndex\\\\\\\":3,\\\\\\\"pageSize\\\\\\\":3,\\\\\\\"statusTab\\\\\\\":\\\\\\\"all\\\\\\\"}},\\\\\\\"pc_om_list_header_action_1\\\\\\\":{\\\\\\\"type\\\\\\\":\\\\\\\"pc_om_list_header_action\\\\\\\",\\\\\\\"fields\\\\\\\":{\\\\\\\"statusTab\\\\\\\":\\\\\\\"all\\\\\\\",\\\\\\\"searchText\\\\\\\":\\\\\\\"\\\\\\\"}}}\\\",\\\"linkage\\\":\\\"{\\\\\\\"common\\\\\\\":{\\\\\\\"compress\\\\\\\":true,\\\\\\\"queryParams\\\\\\\":\\\\\\\"SYNTHETIC-query-2\\\\\\\",\\\\\\\"submitParams\\\\\\\":\\\\\\\"SYNTHETIC-submit\\\\\\\"},\\\\\\\"signature\\\\\\\":\\\\\\\"SYNTHETIC-signature-2\\\\\\\"}\\\",\\\"hierarchy\\\":\\\"{\\\\\\\"structure\\\\\\\":{\\\\\\\"root\\\\\\\":[\\\\\\\"pc_om_list_order_8170000000000114\\\\\\\",\\\\\\\"pc_om_list_order_8170000000000103\\\\\\\",\\\\\\\"pc_om_list_body_1\\\\\\\",\\\\\\\"pc_om_list_header_action_1\\\\\\\"]}}\\\",\\\"endpoint\\\":\\\"{\\\\\\\"mode\\\\\\\":\\\\\\\"pc\\\\\\\",\\\\\\\"osVersion\\\\\\\":\\\\\\\"SYNTHETIC\\\\\\\",\\\\\\\"protocolVersion\\\\\\\":\\\\\\\"3.0\\\\\\\",\\\\\\\"ultronage\\\\\\\":\\\\\\\"true\\\\\\\"}\\\",\\\"operator\\\":\\\"pc_om_list_body_1\\\"}\",\"shipToCountry\":\"CA\",\"_lang\":\"en_US\"}"
+      },
+      "file": "list-3.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://acs.aliexpress.com/h5/mtop.aliexpress.trade.buyer.order.detail/1.0/?jsv=2.7.2&appKey=SYNTHETIC&api=mtop.aliexpress.trade.buyer.order.detail&v=1.0&type=originaljson&dataType=json&data=%7B%22tradeOrderId%22%3A%228170000000000106%22%2C%22clientPlatform%22%3A%22pc%22%2C%22shipToCountry%22%3A%22CA%22%2C%22_lang%22%3A%22en_US%22%2C%22timeZone%22%3A%22GMT%2B0000%22%7D",
+      "file": "detail-8170000000000106.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://acs.aliexpress.com/h5/mtop.aliexpress.trade.buyer.order.detail/1.0/?jsv=2.7.2&appKey=SYNTHETIC&api=mtop.aliexpress.trade.buyer.order.detail&v=1.0&type=originaljson&dataType=json&data=%7B%22tradeOrderId%22%3A%228170000000000101%22%2C%22clientPlatform%22%3A%22pc%22%2C%22shipToCountry%22%3A%22CA%22%2C%22_lang%22%3A%22en_US%22%2C%22timeZone%22%3A%22GMT%2B0000%22%7D",
+      "file": "detail-8170000000000101.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://acs.aliexpress.com/h5/mtop.aliexpress.trade.buyer.order.detail/1.0/?jsv=2.7.2&appKey=SYNTHETIC&api=mtop.aliexpress.trade.buyer.order.detail&v=1.0&type=originaljson&dataType=json&data=%7B%22tradeOrderId%22%3A%228170000000000102%22%2C%22clientPlatform%22%3A%22pc%22%2C%22shipToCountry%22%3A%22CA%22%2C%22_lang%22%3A%22en_US%22%2C%22timeZone%22%3A%22GMT%2B0000%22%7D",
+      "file": "detail-8170000000000102.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://acs.aliexpress.com/h5/mtop.aliexpress.trade.buyer.order.detail/1.0/?jsv=2.7.2&appKey=SYNTHETIC&api=mtop.aliexpress.trade.buyer.order.detail&v=1.0&type=originaljson&dataType=json&data=%7B%22tradeOrderId%22%3A%228170000000000114%22%2C%22clientPlatform%22%3A%22pc%22%2C%22shipToCountry%22%3A%22CA%22%2C%22_lang%22%3A%22en_US%22%2C%22timeZone%22%3A%22GMT%2B0000%22%7D",
+      "file": "detail-8170000000000114.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://acs.aliexpress.com/h5/mtop.aliexpress.trade.buyer.order.detail/1.0/?jsv=2.7.2&appKey=SYNTHETIC&api=mtop.aliexpress.trade.buyer.order.detail&v=1.0&type=originaljson&dataType=json&data=%7B%22tradeOrderId%22%3A%228170000000000103%22%2C%22clientPlatform%22%3A%22pc%22%2C%22shipToCountry%22%3A%22CA%22%2C%22_lang%22%3A%22en_US%22%2C%22timeZone%22%3A%22GMT%2B0000%22%7D",
+      "file": "detail-8170000000000103.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://acs.aliexpress.com/h5/mtop.aliexpress.trade.buyer.order.detail/1.0/?jsv=2.7.2&appKey=SYNTHETIC&api=mtop.aliexpress.trade.buyer.order.detail&v=1.0&type=originaljson&dataType=json&data=%7B%22tradeOrderId%22%3A%228170000000000104%22%2C%22clientPlatform%22%3A%22pc%22%2C%22shipToCountry%22%3A%22CA%22%2C%22_lang%22%3A%22en_US%22%2C%22timeZone%22%3A%22GMT%2B0000%22%7D",
+      "file": "detail-8170000000000104.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://acs.aliexpress.com/h5/mtop.aliexpress.trade.buyer.order.detail/1.0/?jsv=2.7.2&appKey=SYNTHETIC&api=mtop.aliexpress.trade.buyer.order.detail&v=1.0&type=originaljson&dataType=json&data=%7B%22tradeOrderId%22%3A%228170000000000105%22%2C%22clientPlatform%22%3A%22pc%22%2C%22shipToCountry%22%3A%22CA%22%2C%22_lang%22%3A%22en_US%22%2C%22timeZone%22%3A%22GMT%2B0000%22%7D",
+      "file": "detail-8170000000000105.json"
+    }
+  ]
+}

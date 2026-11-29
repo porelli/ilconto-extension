@@ -1,7 +1,7 @@
 # ADR-1004: Costco and Loblaw receipts as adapters
 
 - Status: Proposed
-- Date: 2026-11-24; amended 2026-11-26 (the user's import of 2026-11-25, "What the user's import found" below) and 2026-11-29 ("Loblaw's quantities of 0", "Loblaw's order-level amounts")
+- Date: 2026-11-24; amended 2026-11-26 (the user's import of 2026-11-25, "What the user's import found" below) and 2026-11-29 ("Loblaw's quantities of 0", "Loblaw's order-level amounts", "AliExpress through the page's own client")
 - Builds on Il Conto's ADR-0987 (the adapter package, manifest and runtime) and this repository's ADR-1002 (the runner in the extension); the receipts format of Il Conto's stream W1-6 (`docs/receipts/ilconto.receipts.md`, `ilconto.receipts` version 1); stream X-4 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md`, design Decision 7 ("Costco and Loblaw receipts are new adapters") and the spikes' per-site facts (`notes/2026-11-23-spike-adapters-as-recipes.md`, `notes/2026-11-23-spike2-all-adapters.md`)
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 
@@ -270,6 +270,63 @@ entry cancelled, total 0) are in `pages/` and `expected.json`;
 discounts add up to its subtotal but `40002`'s, whose order has no field for
 its gap, and every field, shape and choice above; `tests/browser/stores.e2e.mjs`
 the same `expected.json` in both browsers.
+
+## AliExpress through the page's own client (2026-11-29)
+
+The user asked for an AliExpress importer. The operator wrote the adapter and ran it live
+(163 orders from 2014 to 2026 added, none flagged, no security check in about 360 calls).
+`adapters/aliexpress` (`ilconto.aliexpress`, 1.0.0, receipts only):
+
+- **The page's own client, as the page asks** (`page_script`). AliExpress's My Orders page
+  asks for the orders through its app's client, `lib.mtop` (the "mtop" API on
+  `acs.aliexpress.com`), which signs every request and adds the site's security to it. The
+  adapter calls that client, in the page, for exactly what the page asks:
+  `mtop.aliexpress.trade.buyer.order.list` (a GET with `renderType: "init"`, then each next
+  page as the "View orders" button sends it: a POST carrying the last answer's state with the
+  next page index, until an order placed before `since`), then
+  `mtop.aliexpress.trade.buyer.order.detail` for each order (a GET of its `tradeOrderId`), one
+  at a time, 400 ms apart. It never signs, builds or replays a request, a token or a security
+  answer itself, and reads nothing of the page but that client. When the answer's `ret` says
+  AliExpress wants to confirm the person (`RGV587`, `USER_VALIDATE`, a punish or captcha page),
+  the run stops, failed, asking the person to open My Orders and answer it there; nothing
+  answers or avoids it. An expired session, or a page whose app never booted, ends it
+  `signed_out`.
+- **Read-only.** The one non-GET is the list's next page, a read, declared in `writes`
+  (`POST https://acs.aliexpress.com/h5/mtop.aliexpress.trade.buyer.order.list/1.0/`); the
+  guard blocks every other write, the details and any order action (cancel, confirm) included.
+- **Hosts and third parties** (ADR-1002 decision 31, the user's rule "why don't we simply
+  allow these sites?"): `www.aliexpress.com` (the page) and `acs.aliexpress.com` (its API) are
+  hosts, granted in both builds. The page's scripts come from `assets.alicdn.com` (its app
+  and client) and `assets.aliexpress-media.com` (its scripts, the security SDK `lzd_sec`
+  among them), declared as third parties, scripts only; the adapter itself reaches neither.
+- **Ids that never read as a card.** An order number and a product id are 16 digits, which
+  pass the card check digit about once in ten: ids are written in groups of eight joined by
+  `_` (`aliexpress_81700000_00000106`), a link that would still read as a card is left out,
+  and a title's or option's digits that would read as one are parted (groups by commas, a
+  run of 13 digits or more in groups of eight). A card is named by its last four digits; the
+  address, the buyer's name and the full card number are never read into a receipt.
+- **Amounts as printed.** The order's shipping, discounts, coupons and fees are lines, its
+  taxes taxes; items whose prices don't make the order's own subtotal share it (by largest
+  remainder, without unit prices); a total more than 2 cents from the lines and taxes is
+  kept as printed, for Il Conto to flag; an old order that shows no total any more is its
+  items at the prices shown, without what was charged. The run's log counts each.
+
+The review of the operator's code changed three things: a title's or option's unbroken run
+of card-like digits (a model number) is now parted too (it only parted groups split by spaces
+or dashes, so Il Conto would have refused the file); a protocol-relative image address
+(`//...`) is left out rather than written with `https:` (the runtime takes a long string the
+page answered for a token and would refuse the receipt, failing the run); and a price row
+without a label is written "Discount" or "Charge" (the format refuses an empty description).
+
+Tested on a synthetic site (`pages/`): the My Orders page boots its app from the two third
+parties' scripts, its synthetic `lib.mtop` asks `acs.aliexpress.com` and answers the list's
+three pages and seven orders' details. `tests/adapter-aliexpress.test.mjs` (harness-x4, which
+now runs page code in the start page with its scripts loaded under the guard's rules, its
+`fetch` through the same network layer) covers each path at 100% of lines; and
+`tests/browser/stores.e2e.mjs`, in both browsers, that the run gives the same
+`expected.json` with every API request from the page's own origin, and that an undeclared
+third party, a lookalike of a declared host and a declared script host's fetch and write
+stay blocked.
 
 ## Alternatives considered
 

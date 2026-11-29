@@ -11,7 +11,18 @@
 // clock), `expected.json` (what `expectedOf` gives for the run) and its
 // pages (`site.json`, `canaries.json`). A route of `site.json` may name
 // `headers` the request must carry (else `401`), for sites whose token isn't
-// a bearer `Authorization`.
+// a bearer `Authorization`, and `match` a form's field as `/<name>`, as the
+// browser tests' sites do (tests/browser/sites.mjs).
+//
+// Page code (`page_script`) runs as harness-x3c runs it, in a page of its
+// own: the start page (harness.json's `page.url`, served by the site) with
+// its scripts run as a browser would under the runner's guard (ADR-1002
+// decisions 29 and 31): those of the institutions' own domains and of the
+// manifest's `third_parties` that may load scripts, the others blocked. The
+// page's `fetch` goes through the same network layer as `ctx.fetch`, so its
+// requests are the guard's too; its timers don't wait (`browser.pauses`
+// holds what they asked). Each page function runs as a script placed where
+// it is in adapter.js, so coverage counts its lines.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -44,10 +55,11 @@ function pointer(value, at) {
 }
 
 function parsed(body) {
+  const text = body === undefined ? '' : decoder.decode(body);
   try {
-    return JSON.parse(decoder.decode(body));
+    return JSON.parse(text);
   } catch {
-    return undefined;
+    return /^[^=&]+=[^&]*(&[^=&]+=[^&]*)*$/.test(text) ? Object.fromEntries(new URLSearchParams(text)) : undefined;
   }
 }
 
@@ -107,10 +119,14 @@ export class Site {
  * a test may change while the run goes on.
  */
 export class FakeBrowser {
-  constructor(site, manifest, page, answer) {
+  constructor(site, manifest, page, answer, code = {}) {
     this.site = site;
     this.manifest = manifest;
     this.answer = answer;
+    this.code = code;
+    this.startUrl = page.url;
+    this.pauses = [];
+    this.window = null;
     this.local = { ...(page.local_storage || {}) };
     this.requests = [];
     this.outputs = {};
@@ -127,7 +143,7 @@ export class FakeBrowser {
         throw new Error('the harness downloads nothing');
       },
     };
-    this.page = { run: async () => { throw new Error('the harness runs no page code'); } };
+    this.page = { run: async (source, args) => this.pageRun(source, args) };
     this.storage = { get: async (key) => (Object.hasOwn(this.local, key) ? this.local[key] : (page.session_storage || {})[key] ?? null) };
     this.sink = {
       output: (kind, items) => {
@@ -141,10 +157,66 @@ export class FakeBrowser {
     };
   }
 
+  /**
+   * The page, loaded once per run: its start page's scripts run in a
+   * context of its own whose `window` is its global, as a browser would
+   * load them under the guard. Answers its context.
+   */
+  boot() {
+    if (this.window) return this.window;
+    const context = vm.createContext({
+      URL, URLSearchParams, TextEncoder, TextDecoder,
+      fetch: (url, init = {}) => this.pageFetch(url, init),
+      setTimeout: (fn, ms) => {
+        this.pauses.push(ms);
+        setImmediate(fn);
+        return this.pauses.length;
+      },
+    });
+    vm.runInContext('globalThis.window = globalThis', context);
+    this.window = context;
+    const page = new URL(this.startUrl);
+    const html = this.site.respond({ method: 'GET', url: page.href, headers: {} });
+    this.requests.push({ method: 'GET', url: page.href, headers: {}, body: null, status: html.status, initiator: 'page' });
+    const doc = new DOMParser().parseFromString(decoder.decode(html.body), 'text/html');
+    const own = this.manifest.institutions.map((i) => i.domain);
+    const parties = (this.manifest.third_parties || []).filter((p) => (p.may || ['scripts']).includes('scripts')).map((p) => p.domain);
+    for (const script of doc.querySelectorAll('script[src]')) {
+      const src = new URL(script.getAttribute('src'), page);
+      const allowed = src.protocol === 'https:' && (own.some((d) => src.hostname === d || src.hostname.endsWith(`.${d}`)) || runtime.hostAllowed(parties, src.hostname));
+      if (!allowed) {
+        this.requests.push({ method: 'GET', url: src.href, headers: {}, body: null, status: 0, blocked: 'third_party', initiator: 'page' });
+        continue;
+      }
+      const served = this.site.respond({ method: 'GET', url: src.href, headers: {} });
+      this.requests.push({ method: 'GET', url: src.href, headers: {}, body: null, status: served.status, initiator: 'page' });
+      if (served.status === 200) vm.runInContext(decoder.decode(served.body), context, { filename: src.href });
+    }
+    return this.window;
+  }
+
+  /** The page's `fetch`: the same network layer, answered as a browser's Response. */
+  async pageFetch(url, init) {
+    const headers = Object.fromEntries(Object.entries(init.headers || {}).map(([k, v]) => [k.toLowerCase(), v]));
+    const body = init.body === undefined ? undefined : new TextEncoder().encode(init.body);
+    const answer = this.send({ method: init.method || 'GET', url: String(url), headers, body }, 'page');
+    const text = decoder.decode(answer.body);
+    return { status: answer.status, ok: answer.status >= 200 && answer.status < 300, url: answer.url, text: async () => text, json: async () => JSON.parse(text) };
+  }
+
+  /** `ctx.page.run`: the function of `source` called with `args` in the page. */
+  async pageRun(source, args) {
+    const context = this.boot();
+    const [code, placed] = pageScript(source, this.code.source, this.code.file);
+    const fn = vm.runInContext(code, context, placed);
+    const value = await fn(...args);
+    return JSON.parse(JSON.stringify(value === undefined ? null : value));
+  }
+
   /** The network layer: blocks what the guard blocks, else the site answers. */
-  send(request) {
+  send(request, initiator) {
     const url = new URL(request.url);
-    const log = (status, blocked) => this.requests.push({ method: request.method, url: request.url, headers: request.headers, body: request.body === undefined ? null : decoder.decode(request.body), status, ...(blocked ? { blocked } : {}) });
+    const log = (status, blocked) => this.requests.push({ method: request.method, url: request.url, headers: request.headers, body: request.body === undefined ? null : decoder.decode(request.body), status, ...(blocked ? { blocked } : {}), ...(initiator ? { initiator } : {}) });
     if (!runtime.hostAllowed(this.manifest.hosts, url.hostname)) {
       log(0, 'host');
       throw new TypeError(`network: ${url.hostname} is blocked`);
@@ -157,6 +229,23 @@ export class FakeBrowser {
     log(served.status);
     return { status: served.status, url: request.url, headers: { 'content-type': served.mediaType }, body: served.body };
   }
+}
+
+/**
+ * A page function's source as a script of adapter.js (as harness-x3c has
+ * it): the rest of the file blanked, the function where it is, assigned on
+ * the first line, so its lines are adapter.js's.
+ */
+function pageScript(source, adapterSource, file) {
+  const fn = source.slice(1, -1);
+  const at = adapterSource.indexOf(fn);
+  if (at < 0) throw new Error('the page function isn\'t in adapter.js');
+  // The assignment over the file's first line, blanked: every line keeps its number.
+  const lead = 'globalThis.__ilcontoPageFunction=';
+  const blank = (text) => text.replace(/[^\n]/g, ' ');
+  const before = blank(adapterSource.slice(0, at));
+  if (before.indexOf('\n') < lead.length) throw new Error('adapter.js\'s first line is too short to place a page function');
+  return [`${lead}${before.slice(lead.length)}${fn}${blank(adapterSource.slice(at + fn.length))};globalThis.__ilcontoPageFunction`, { filename: file }];
 }
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -191,7 +280,7 @@ export async function run(a, { site = a.site, since = a.setup.since, today = a.s
     if (today !== undefined) context.Date = fixedDate(vm.runInContext('Date', context), Date.parse(`${today}T12:00:00Z`));
     new vm.Script(a.source, { filename: a.file }).runInContext(context);
   });
-  const browser = new FakeBrowser(site, a.manifest, { ...a.setup.page, ...page }, answer);
+  const browser = new FakeBrowser(site, a.manifest, { ...a.setup.page, ...page }, answer, { file: a.file, source: a.source });
   const result = await runtime.runAdapter(a.manifest, run, browser, since === undefined || since === null ? {} : { since });
   return {
     result: JSON.parse(JSON.stringify(result)),

@@ -1,0 +1,54 @@
+{
+  "api": "mtop.aliexpress.trade.buyer.order.detail",
+  "v": "1.0",
+  "ret": [
+    "SUCCESS::调用成功"
+  ],
+  "data": {
+    "data": {
+      "detail_simple_order_info_component_1": {
+        "type": "detail_simple_order_info_component",
+        "fields": {
+          "orderId": "8170000000000105",
+          "orderCreatTime": "Mar 2, 2019 09:00:00",
+          "paymentMethod": "",
+          "orderStatus": "Completed"
+        }
+      },
+      "detail_address_block_1": {
+        "type": "detail_address_block",
+        "fields": {
+          "contactPerson": "Juniper Oakhart",
+          "address": "100 Example Way, Riverside BC V0V 0V0",
+          "phone": "+1 555 0100",
+          "cardHolder": "Juniper Oakhart",
+          "cardNumber": "4000 0000 0000 4444"
+        }
+      },
+      "detail_product_block_1": {
+        "type": "detail_product_block",
+        "fields": {
+          "sellerVO": {
+            "storeName": "Synthetic Gadget Store"
+          },
+          "productVOList": [
+            {
+              "productId": "1005000000000010",
+              "itemTitle": "Example Phone Stand",
+              "itemPriceText": "US $2.50",
+              "quantity": 1,
+              "skuAttrs": [],
+              "itemImgUrl": "https://ae-pic-a1.aliexpress-media.com/kf/SYNTHETIC0010.jpg"
+            }
+          ]
+        }
+      },
+      "detail_order_price_block_1": {
+        "type": "detail_order_price_block",
+        "fields": {
+          "priceDetails": []
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,370 @@
+// Il Conto extension: the AliExpress adapter (adapters/aliexpress, ADR-1004)
+// on its synthetic site, as Il Conto's harness runs adapters: its My Orders
+// page boots its app from its declared third parties' scripts, and the
+// adapter asks that app's own client (lib.mtop) for the orders, as the page
+// does (page_script). The synthetic client sends to acs.aliexpress.com
+// through the same network layer as `ctx.fetch`, under the guard.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { adapter, canariesIn, expectedOf, hasCardNumber, run, runtime, scanned } from './helpers/harness-x4.mjs';
+
+const ali = adapter('aliexpress');
+const LIST = 'mtop.aliexpress.trade.buyer.order.list';
+const DETAIL = 'mtop.aliexpress.trade.buyer.order.detail';
+const ACS = 'https://acs.aliexpress.com/h5/';
+// The synthetic orders, newest first: three on the first page, two on the second, two on the third.
+const [A, B, C, D, E, F, G] = ['8170000000000106', '8170000000000101', '8170000000000102', '8170000000000114', '8170000000000103', '8170000000000104', '8170000000000105'];
+const CHECK = "AliExpress asked to confirm it's you: open My Orders on aliexpress.com, answer it there, then run it again";
+const SIGN_IN = 'AliExpress: sign in to aliexpress.com and open My Orders, then run it again';
+const cents = (v) => Math.round(Number(v) * 100);
+const idOf = (order) => `aliexpress_${order.slice(0, 8)}_${order.slice(8)}`;
+const byId = (report, order) => report.outputs.receipts.find((r) => r.id === idOf(order));
+const page = (file) => JSON.parse(fs.readFileSync(path.join(ali.setup.pages, file), 'utf8'));
+const json = (value, status = 200) => ({ status, mediaType: 'application/json', body: new TextEncoder().encode(JSON.stringify(value)) });
+const outcome = (report) => [report.result.outcome, report.result.reason];
+
+/** What a request to the client's API asks: its API and its data (the query's, or the form's). */
+function called(request) {
+  const url = new URL(request.url);
+  if (!url.href.startsWith(ACS)) return { api: null, data: null };
+  // A request as the site sees it (its body bytes) or as the run logged it (its body's text).
+  const body = request.body === undefined || request.body === null || typeof request.body === 'string' ? request.body : new TextDecoder().decode(request.body);
+  const form = body ? new URLSearchParams(body).get('data') : null;
+  return { api: url.searchParams.get('api'), data: JSON.parse(url.searchParams.get('data') ?? form) };
+}
+
+/** An answer for the details of `order` changed by `change(answer)`, the rest as the site has it. */
+const detail = (order, change) => (request) => {
+  const { api, data } = called(request);
+  return api === DETAIL && data.tradeOrderId === order ? json(change(page(`detail-${order}.json`))) : undefined;
+};
+const component = (answer, type) => Object.values(answer.data.data).find((v) => v.type === type).fields;
+
+test('AliExpress gives what its expected.json holds', async () => {
+  const report = await run(ali);
+  if (process.env.ILCONTO_BLESS === '1') fs.writeFileSync(path.join(ali.dir, 'expected.json'), `${JSON.stringify(expectedOf(report), null, 2)}\n`);
+  assert.deepEqual(expectedOf(report), ali.expected);
+  assert.equal(report.result.outcome, 'complete');
+  // Oldest first; the order placed before `since` ended the list, unasked.
+  assert.deepEqual(report.outputs.receipts.map((r) => [r.id, r.kind, r.date, r.time, r.currency]), [
+    [idOf(F), 'online', '2025-07-04', '15:15', 'CAD'],
+    [idOf(E), 'online', '2025-08-20', '07:30', 'CAD'],
+    [idOf(D), 'online', '2026-02-10', '12:00', 'CAD'],
+    [idOf(C), 'online', '2026-07-01', '19:40', 'CAD'],
+    [idOf(B), 'online', '2026-09-14', '08:05', 'CAD'],
+    [idOf(A), 'online', '2026-11-03', '10:22', 'CAD'],
+  ]);
+});
+
+test("the page boots its app from its declared third parties' scripts; an undeclared one and a lookalike stay blocked", async () => {
+  const loads = (report) => report.requests.filter((r) => !r.url.startsWith(ACS)).map((r) => [r.url, r.status, r.blocked ?? null]);
+  assert.deepEqual(loads(await run(ali)), [
+    ['https://www.aliexpress.com/p/order/index.html', 200, null],
+    ['https://assets.aliexpress-media.com/g/ae-fe/sec/lzd_sec.js', 200, null],
+    ['https://assets.alicdn.com/g/ae-fe/order-list/app.js', 200, null],
+  ]);
+  const tagged = await run(ali, { site: ali.site.withChange('index.tagged.html') });
+  assert.deepEqual(expectedOf(tagged), ali.expected);
+  assert.deepEqual(loads(tagged).slice(3), [
+    ['https://tags.undeclared.example/aliexpress/tag.js', 0, 'third_party'],
+    ['https://assets.alicdn.com.evil.example/x.js', 0, 'third_party'],
+  ]);
+});
+
+test("only the page's own client asks, as the page does: the list (its first page, then each next as \"View orders\" sends it), then each order's details, 400 ms apart", async () => {
+  const report = await run(ali);
+  const asked = report.requests.filter((r) => r.url.startsWith(ACS));
+  // No request of the adapter's own: every one is the page's, through the guard.
+  assert.ok(report.requests.every((r) => r.initiator === 'page'));
+  assert.deepEqual(asked.map((r) => [r.method, called(r).api, r.status]), [
+    ['GET', LIST, 200], ['POST', LIST, 200], ['POST', LIST, 200],
+    ...[A, B, C, D, E, F].map(() => ['GET', DETAIL, 200]),
+  ]);
+  assert.deepEqual(asked.filter((r) => called(r).api === DETAIL).map((r) => called(r).data.tradeOrderId), [A, B, C, D, E, F]);
+  const base = { clientPlatform: 'pc', shipToCountry: 'CA', _lang: 'en_US', timeZone: 'GMT+0000' };
+  assert.deepEqual(called(asked[0]).data, { statusTab: null, renderType: 'init', ...base });
+  assert.deepEqual(called(asked[3]).data, { tradeOrderId: A, ...base });
+  // The next page: the last answer's state sent back, its body component at the next page index.
+  const first = page('list-1.json').data;
+  const next = called(asked[1]).data;
+  assert.deepEqual(Object.keys(next), ['params', 'shipToCountry', '_lang']);
+  const params = JSON.parse(next.params);
+  assert.equal(params.operator, 'pc_om_list_body_1');
+  assert.deepEqual(JSON.parse(params.data), {
+    pc_om_list_body_1: { ...first.data.pc_om_list_body_1, fields: { ...first.data.pc_om_list_body_1.fields, pageIndex: 2 } },
+    pc_om_list_header_action_1: first.data.pc_om_list_header_action_1,
+  });
+  assert.deepEqual(JSON.parse(params.linkage), { common: first.linkage.common, signature: first.linkage.signature });
+  assert.deepEqual(JSON.parse(params.hierarchy), { structure: first.hierarchy.structure });
+  assert.deepEqual(JSON.parse(params.endpoint), first.endpoint);
+  assert.equal(JSON.parse(JSON.parse(called(asked[2]).data.params).data).pc_om_list_body_1.fields.pageIndex, 3);
+  // A pause before each request after the first, as a person reading would leave.
+  assert.deepEqual(report.browser.pauses, Array(8).fill(400));
+});
+
+test("its one write is the list's next page, a read the manifest declares: the guard takes it, and no other", async () => {
+  assert.deepEqual(ali.manifest.writes, [{ method: 'POST', url: `${ACS}${LIST}/1.0/` }]);
+  const rules = runtime.writeRules(ali.manifest);
+  assert.ok(runtime.findWrite(rules, new URL(`${ACS}${LIST}/1.0/?jsv=2.7.2&api=${LIST}`)));
+  assert.equal(runtime.findWrite(rules, new URL(`${ACS}${DETAIL}/1.0/`)), undefined);
+  assert.equal(runtime.findWrite(rules, new URL(`${ACS}mtop.aliexpress.trade.buyer.order.cancel/1.0/`)), undefined);
+  // The same network layer the page's client sends through blocks any other POST, and every host but the two.
+  const { browser } = await run(ali);
+  assert.throws(() => browser.send({ method: 'POST', url: `${ACS}mtop.aliexpress.trade.buyer.order.cancel/1.0/`, headers: {}, body: new Uint8Array() }, 'page'), /is blocked/);
+  assert.throws(() => browser.send({ method: 'GET', url: 'https://assets.alicdn.com/g/ae-fe/order-list/app.js', headers: {} }, 'page'), /is blocked/);
+  assert.deepEqual(browser.requests.slice(-2).map((r) => r.blocked), ['write', 'host']);
+});
+
+test("a request the network fails leaves that order out, partial, said in the log", async () => {
+  const report = await run(ali, { answer: (request) => {
+    if (called(request).api !== DETAIL || called(request).data.tradeOrderId !== A) return undefined;
+    throw new TypeError('Failed to fetch');
+  } });
+  assert.deepEqual(outcome(report), ['partial', '1 of 6 AliExpress orders couldn\'t be read']);
+  assert.ok(report.logs.includes('AliExpress: order 1 of 6 couldn\'t be read: left out'));
+});
+
+test('the manifest: its pages and their API as hosts, the page\'s app and security scripts as third parties, page code', () => {
+  assert.equal(ali.manifest.id, 'ilconto.aliexpress');
+  assert.equal(ali.manifest.version, '1.0.0');
+  assert.deepEqual(ali.manifest.hosts.map((h) => h.host), ['www.aliexpress.com', 'acs.aliexpress.com']);
+  assert.deepEqual(ali.manifest.third_parties.map((p) => [p.domain, p.may ?? ['scripts']]), [['assets.alicdn.com', ['scripts']], ['assets.aliexpress-media.com', ['scripts']]]);
+  assert.deepEqual(ali.manifest.capabilities, { page_script: true });
+  assert.deepEqual(ali.manifest.outputs, ['receipts']);
+});
+
+test('its receipts make a valid ilconto.receipts file, each adding up', async () => {
+  const { outputs } = await run(ali);
+  const file = runtime.receiptsFile('aliexpress.com', outputs.receipts, '2026-11-20T12:00:00Z');
+  assert.equal(file.receipts.length, 6);
+  for (const r of outputs.receipts) {
+    assert.equal(r.lines.reduce((s, l) => s + cents(l.amount), 0), cents(r.subtotal), r.id);
+    assert.equal(cents(r.subtotal) + r.taxes.reduce((s, t) => s + cents(t.amount), 0), cents(r.total), r.id);
+    assert.equal(r.merchant, 'AliExpress');
+    assert.equal(r.store_address, null);
+  }
+});
+
+test('items keep their product, options and quantity; the order\'s shipping, discounts and coupons are lines, its taxes taxes; a card by its last four', async () => {
+  const report = await run(ali);
+  const a = byId(report, A);
+  assert.deepEqual(a.lines.map((l) => [l.kind, l.item_code, l.description, l.quantity, l.unit_price, l.amount]), [
+    ['item', '10050000_00000001', 'Synthetic USB-C Hub, 4 Ports (Color: Grey)', '1', '12.34', '12.34'],
+    ['item', '10050000_00000002', 'Example Braided Cable (Length: 1 m)', '2', '3.99', '7.98'],
+    ['fee', null, 'Shipping', null, null, '2.50'],
+    ['discount', null, 'Store discount', null, null, '-1.00'],
+  ]);
+  assert.deepEqual(a.lines[0].product, {
+    name: 'Synthetic USB-C Hub, 4 Ports', brand: null, size: 'Color: Grey', gtins: [],
+    image_url: 'https://ae-pic-a1.aliexpress-media.com/kf/SYNTHETIC0001.jpg', url: 'https://www.aliexpress.com/item/1005000000000001.html', weighted: false,
+  });
+  assert.deepEqual([a.store_name, a.subtotal, a.taxes.map((t) => [t.label, t.amount]), a.total, a.amount_charged], ['Synthetic Gadget Store', '21.82', [['HST', '2.85']], '24.67', '24.67']);
+  assert.deepEqual(a.tenders, [{ method: 'card', card_brand: 'VISA', card_last4: '4444', amount: '24.67' }]);
+  // Its order number passes the card check digit: its link is left out; another's is kept.
+  assert.equal(a.url, null);
+  assert.equal(byId(report, B).url, `https://www.aliexpress.com/p/order/detail.html?orderId=${B}`);
+  // A coupon printed as a positive amount is a discount; free shipping is no line; PayPal no card.
+  const b = byId(report, B);
+  assert.deepEqual(b.lines.map((l) => [l.kind, l.description, l.quantity, l.unit_price, l.amount]), [['item', 'Example Silicone Spatula', '3', '4.00', '12.00'], ['discount', 'Coupon', null, null, '-1.50']]);
+  assert.deepEqual([b.total, b.tenders], ['11.87', []]);
+  assert.deepEqual(byId(report, C).tenders, [{ method: 'card', card_brand: 'MASTERCARD', card_last4: '1234', amount: '11.30' }]);
+});
+
+test("items that don't make the order's own subtotal share it; a total off by more than 2 cents is kept; an unpriced item and an old order's missing total are said in the log", async () => {
+  const report = await run(ali);
+  // C$5.55 and C$4.44 against a subtotal of C$10.00: by largest remainder, without unit prices.
+  assert.deepEqual(byId(report, C).lines.map((l) => [l.amount, l.unit_price]), [['5.56', null], ['4.44', null]]);
+  assert.deepEqual([byId(report, D).total, byId(report, D).amount_charged], ['6.78', '6.83']);
+  assert.deepEqual(byId(report, E).lines.map((l) => l.description), ['Example Desk Lamp']);
+  // An old order: its items at the prices shown, its currency from them, nothing charged.
+  const f = byId(report, F);
+  assert.deepEqual([f.currency, f.total, f.amount_charged, f.tenders, f.taxes], ['CAD', '3.21', null, [], []]);
+  assert.deepEqual(report.logs, [
+    "AliExpress: 1 orders' items, at the prices shown, don't make the order's own subtotal: their lines share it, without a unit price",
+    "AliExpress: 1 orders' total is more than 2 cents from what their lines and taxes make: kept as AliExpress prints it, for Il Conto to flag",
+    'AliExpress: 1 items had no name or price: left out of their receipt',
+    'AliExpress: 1 old orders show no total any more: their receipts hold their items at the prices shown, without what was charged',
+  ]);
+});
+
+test('no number reads as a card: order and product ids in groups of eight, a link that would read as one left out, a title\'s card-like digits parted', async () => {
+  const report = await run(ali);
+  // Two order numbers and a product id pass the card check digit, as real ones do about once in ten;
+  // the adapter's own check, stricter, also takes a product id holding 13 digits or more that do.
+  assert.deepEqual([A, D, '1005000000000003', '1005000000000005'].map(hasCardNumber), [true, true, true, false]);
+  assert.equal(scanned(report.outputs).some(hasCardNumber), false);
+  assert.deepEqual([byId(report, B).lines[0].product.url, byId(report, C).lines[1].product.url], [null, null]);
+  const d = byId(report, D).lines[0];
+  assert.equal(hasCardNumber('Synthetic Screen Protector for 4000 1234 5678 9017 (Model: 4000555566667775)'), true);
+  assert.deepEqual([d.description, d.product.name, d.product.size], [
+    'Synthetic Screen Protector for 4000, 1234, 5678, 9017 (Model: 40005555_66667775)',
+    'Synthetic Screen Protector for 4000, 1234, 5678, 9017',
+    'Model: 40005555_66667775',
+  ]);
+  runtime.receiptsFile('aliexpress.com', report.outputs.receipts, '2026-11-20T12:00:00Z');
+});
+
+test('no holder, address, phone or card in any output; nothing of the answers in logs or progress', async () => {
+  const report = await run(ali);
+  const out = JSON.stringify(report.outputs);
+  assert.deepEqual(canariesIn(ali.canaries, out, ['holder', 'addresses', 'account_numbers', 'secrets']), []);
+  // The answers do hold them: the check is real.
+  const pages = ali.site.files().map((f) => fs.readFileSync(path.join(ali.site.dir, f), 'utf8')).join('\n');
+  assert.equal(canariesIn(ali.canaries, pages, ['holder', 'addresses', 'account_numbers', 'secrets']).length, 9);
+  assert.deepEqual(canariesIn(ali.canaries, JSON.stringify([report.logs, report.progress, report.result]), ['holder', 'addresses', 'account_numbers', 'payees', 'amounts', 'secrets']), []);
+  assert.deepEqual(report.progress.at(-1), { message: 'AliExpress: orders', done: 6, total: 6 });
+});
+
+test("AliExpress's security check stops the run at once, asking the person to answer it on the site; nothing is sent past it", async () => {
+  const report = await run(ali, { site: ali.site.withChange('list-1.check.json') });
+  assert.deepEqual(outcome(report), ['failed', CHECK]);
+  assert.equal(report.requests.filter((r) => r.url.startsWith(ACS)).length, 1);
+  assert.equal(report.outputs.receipts, undefined);
+});
+
+test('the security check partway through the orders stops the run there, keeping the receipts read before it', async () => {
+  const report = await run(ali, { site: ali.site.withChange(`detail-${C}.check.json`) });
+  assert.deepEqual(outcome(report), ['failed', CHECK]);
+  assert.deepEqual(report.outputs.receipts.map((r) => r.id), [idOf(A), idOf(B)]);
+  assert.equal(report.requests.filter((r) => called(r).api === DETAIL).length, 3);
+});
+
+test('signed out: an expired session, at once or partway, ends the run signed out', async () => {
+  const report = await run(ali, { site: ali.site.withChange('list-1.signed-out.json') });
+  assert.deepEqual(outcome(report), ['signed_out', SIGN_IN]);
+  const partway = await run(ali, { answer: detail(B, (a) => ({ ...a, ret: ['FAIL_SYS_TOKEN_EXOIRED::synthetic: token expired'] })) });
+  assert.deepEqual(outcome(partway), ['signed_out', SIGN_IN]);
+  assert.deepEqual(partway.outputs.receipts.map((r) => r.id), [idOf(A)]);
+});
+
+test("a page without its app (its client never booted) ends the run signed out; nothing is asked", async () => {
+  const report = await run(ali, { site: ali.site.withChange('index.no-app.html') });
+  assert.deepEqual(outcome(report), ['signed_out', SIGN_IN]);
+  assert.deepEqual(report.requests.map((r) => r.url), ['https://www.aliexpress.com/p/order/index.html']);
+});
+
+test("a list page the API no longer answers as it did ends the run, the site changed", async () => {
+  const report = await run(ali, { site: ali.site.withChange('list-2.changed.json') });
+  assert.deepEqual(outcome(report), ['site_changed', "AliExpress's orders changed or failed: its answer wasn't one it gives"]);
+  assert.equal(report.outputs.receipts, undefined);
+});
+
+test('without a last import it reads every page to the end, the oldest order in its own currency', async () => {
+  const report = await run(ali, { since: null });
+  assert.equal(report.result.outcome, 'complete');
+  assert.equal(report.requests.filter((r) => called(r).api === DETAIL).length, 7);
+  const g = byId(report, G);
+  assert.deepEqual([g.date, g.currency, g.total, g.amount_charged], ['2019-03-02', 'USD', '2.50', null]);
+  assert.ok(report.logs.includes('AliExpress: 2 old orders show no total any more: their receipts hold their items at the prices shown, without what was charged'));
+});
+
+test('an order it can\'t read is left out, partial: no date, no items, no currency', async () => {
+  const dateless = (a) => {
+    component(a, 'detail_simple_order_info_component').orderCreatTime = 'some day';
+    return a;
+  };
+  // Its list entry has no date either: listed all the same, then left out.
+  const list = (request) => {
+    if (request.method !== 'GET' || called(request).api !== LIST) return undefined;
+    const answer = page('list-1.json');
+    delete answer.data.data[`pc_om_list_order_${A}`].fields.orderDateText;
+    return json(answer);
+  };
+  const noDate = await run(ali, { answer: (request) => list(request) || detail(A, dateless)(request) });
+  assert.deepEqual(outcome(noDate), ['partial', '1 of 6 AliExpress orders couldn\'t be read']);
+  assert.equal(byId(noDate, A), undefined);
+  const noItems = await run(ali, { answer: detail(B, (a) => {
+    component(a, 'detail_product_block').productVOList = [{ itemTitle: ' ', itemPriceText: 'C$1.00' }];
+    return a;
+  }) });
+  assert.equal(noItems.result.outcome, 'partial');
+  assert.ok(noItems.logs.includes('AliExpress: 2 items had no name or price: left out of their receipt'));
+  const noCurrency = await run(ali, { answer: detail(C, (a) => {
+    const prices = component(a, 'detail_order_price_block');
+    prices.totalPrice = { value: '11.30' };
+    for (const p of component(a, 'detail_product_block').productVOList) p.itemPriceText = p.itemPriceText.replace('C$', '');
+    return a;
+  }) });
+  assert.equal(noCurrency.result.outcome, 'partial');
+  assert.ok(noCurrency.logs.includes('AliExpress: 1 orders say no currency: left out'));
+});
+
+test('every price, label, payment and shape AliExpress gives', async () => {
+  const report = await run(ali, { answer: detail(A, (a) => {
+    const products = component(a, 'detail_product_block');
+    products.productVOList = [
+      // A price only in its formatted info, a quantity it doesn't say, an image without its scheme (left out).
+      { productId: 'not-a-number', itemTitle: 'Synthetic Hub', formatPriceInfo: 'US $1,234.5|tail', quantity: 0, skuAttrs: [{ text: ' ' }, { text: 'Size:  L' }], itemImgUrl: '//ae-pic-a1.aliexpress-media.com/kf/S.jpg' },
+      { itemTitle: `${'Synthetic title '.repeat(40)}`, itemPriceText: 'US $2', quantity: '2' },
+    ];
+    delete products.sellerVO;
+    const prices = component(a, 'detail_order_price_block');
+    prices.totalPrice = { value: 'US $1,244.52', currencyCode: 'USD' };
+    prices.priceDetails = [
+      { title: 'Items subtotal', value: 'US $1,238.50' }, { title: 'Nothing', value: 'US $0.00' }, { title: 'No amount', value: 'n/a' },
+      { title: 'Store credit', value: 'US $1.00' }, { title: 'Handling fee', value: '−US $0.50' }, { title: 'GST', value: 'US $3.00' }, { title: 'PST', value: 'US $3.52' }, { value: 'US $1.00' },
+    ];
+    component(a, 'detail_simple_order_info_component').paymentMethod = 'American Express ending in 0005';
+    component(a, 'detail_simple_order_info_component').orderCreatTime = 'September 9 2026';
+    return a;
+  }) });
+  const a = byId(report, A);
+  assert.deepEqual([a.date, a.time, a.currency, a.store_name], ['2026-09-09', null, 'USD', 'Synthetic Gadget Store']);
+  assert.deepEqual(a.lines.map((l) => [l.kind, l.item_code, l.quantity, l.unit_price, l.amount]), [
+    ['item', null, '1', '1234.50', '1234.50'], ['item', null, '2', '2.00', '4.00'],
+    ['discount', null, null, null, '-1.00'], ['discount', null, null, null, '-0.50'], ['fee', null, null, null, '1.00'],
+  ]);
+  assert.deepEqual(a.lines.slice(2).map((l) => l.description), ['Store credit', 'Handling fee', 'Charge']);
+  assert.deepEqual([a.lines[0].description, a.lines[0].product.size, a.lines[0].product.url, a.lines[0].product.image_url], ['Synthetic Hub (Size: L)', 'Size: L', null, null]);
+  assert.deepEqual([[...a.lines[1].description].length, a.lines[1].description.endsWith('…')], [500, true]);
+  assert.deepEqual(a.taxes.map((t) => [t.label, t.amount]), [['GST', '3.00'], ['PST', '3.52']]);
+  assert.deepEqual(a.tenders, [{ method: 'card', card_brand: 'AMERICANEXPRESS', card_last4: '0005', amount: '1244.52' }]);
+  runtime.receiptsFile('aliexpress.com', report.outputs.receipts, '2026-11-20T12:00:00Z');
+  // A detail without its product block: the list's own lines, its own total and currency.
+  const listed = await run(ali, { answer: detail(B, (a) => {
+    delete a.data.data.detail_product_block_1;
+    delete a.data.data.detail_order_price_block_1;
+    return a;
+  }) });
+  const b = byId(listed, B);
+  assert.deepEqual([b.store_name, b.lines.map((l) => [l.description, l.amount]), b.total, b.amount_charged], ['Example Kitchen Shop', [['Example Silicone Spatula', '12.00']], '12.00', '11.87']);
+  // Items at nothing take no share of a subtotal.
+  const free = await run(ali, { answer: detail(C, (a) => {
+    for (const p of component(a, 'detail_product_block').productVOList) p.itemPriceText = 'C$0.00';
+    return a;
+  }) });
+  assert.deepEqual(byId(free, C).lines.map((l) => l.amount), ['0.00', '0.00']);
+  // Details that say nothing: the receipt is the list's entry, its lines and total.
+  const empty = await run(ali, { answer: detail(C, (a) => ({ ret: a.ret })) });
+  assert.deepEqual([byId(empty, C).lines.map((l) => l.amount), byId(empty, C).amount_charged, byId(empty, C).time], [['5.55', '4.44'], '11.30', null]);
+});
+
+test("a list with no next page, or one the page can't ask for, ends there; an order listed twice is read once", async () => {
+  const twice = (request) => {
+    const { api } = called(request);
+    if (request.method !== 'POST' || api !== LIST) return undefined;
+    const answer = page('list-2.json');
+    answer.data.data[`pc_om_list_order_${A}`] = page('list-1.json').data.data[`pc_om_list_order_${A}`];
+    delete answer.data.linkage;
+    return json(answer);
+  };
+  const report = await run(ali, { answer: twice });
+  assert.equal(report.result.outcome, 'complete');
+  assert.deepEqual(report.requests.filter((r) => called(r).api === LIST).map((r) => r.method), ['GET', 'POST']);
+  assert.deepEqual(report.requests.filter((r) => called(r).api === DETAIL).map((r) => called(r).data.tradeOrderId), [A, B, C, D, E]);
+  // A first page without the header component, or without its page index: still asked as the page asks.
+  const bare = await run(ali, { answer: (request) => {
+    if (request.method !== 'GET' || called(request).api !== LIST) return undefined;
+    const answer = page('list-1.json');
+    delete answer.data.data.pc_om_list_header_action_1;
+    delete answer.data.data.pc_om_list_body_1.fields.pageIndex;
+    return json(answer);
+  } });
+  const post = bare.requests.find((r) => r.method === 'POST');
+  assert.deepEqual(Object.keys(JSON.parse(JSON.parse(called(post).data.params).data)), ['pc_om_list_body_1']);
+  assert.equal(JSON.parse(JSON.parse(called(post).data.params).data).pc_om_list_body_1.fields.pageIndex, 2);
+});

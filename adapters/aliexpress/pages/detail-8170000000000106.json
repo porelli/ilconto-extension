@@ -1,0 +1,91 @@
+{
+  "api": "mtop.aliexpress.trade.buyer.order.detail",
+  "v": "1.0",
+  "ret": [
+    "SUCCESS::调用成功"
+  ],
+  "data": {
+    "data": {
+      "detail_simple_order_info_component_1": {
+        "type": "detail_simple_order_info_component",
+        "fields": {
+          "orderId": "8170000000000106",
+          "orderCreatTime": "Nov 3, 2026 10:22:05",
+          "paymentMethod": "Visa ending in 4444",
+          "orderStatus": "Completed"
+        }
+      },
+      "detail_address_block_1": {
+        "type": "detail_address_block",
+        "fields": {
+          "contactPerson": "Juniper Oakhart",
+          "address": "100 Example Way, Riverside BC V0V 0V0",
+          "phone": "+1 555 0100",
+          "cardHolder": "Juniper Oakhart",
+          "cardNumber": "4000 0000 0000 4444"
+        }
+      },
+      "detail_product_block_1": {
+        "type": "detail_product_block",
+        "fields": {
+          "sellerVO": {
+            "storeName": "Synthetic Gadget Store"
+          },
+          "productVOList": [
+            {
+              "productId": "1005000000000001",
+              "itemTitle": "Synthetic USB-C Hub, 4 Ports",
+              "itemPriceText": "C$12.34",
+              "quantity": 1,
+              "skuAttrs": [
+                {
+                  "text": "Color: Grey"
+                }
+              ],
+              "itemImgUrl": "https://ae-pic-a1.aliexpress-media.com/kf/SYNTHETIC0001.jpg"
+            },
+            {
+              "productId": "1005000000000002",
+              "itemTitle": "Example Braided Cable",
+              "itemPriceText": "C$3.99",
+              "quantity": 2,
+              "skuAttrs": [
+                {
+                  "text": "Length: 1 m"
+                }
+              ],
+              "itemImgUrl": "https://ae-pic-a1.aliexpress-media.com/kf/SYNTHETIC0002.jpg"
+            }
+          ]
+        }
+      },
+      "detail_order_price_block_1": {
+        "type": "detail_order_price_block",
+        "fields": {
+          "totalPrice": {
+            "value": "C$24.67",
+            "currencyCode": "CAD"
+          },
+          "priceDetails": [
+            {
+              "title": "Subtotal",
+              "value": "C$20.32"
+            },
+            {
+              "title": "Shipping",
+              "value": "C$2.50"
+            },
+            {
+              "title": "Store discount",
+              "value": "-C$1.00"
+            },
+            {
+              "title": "HST",
+              "value": "C$2.85"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

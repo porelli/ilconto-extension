@@ -772,6 +772,11 @@ designer's calls, but decisions 26, 29 and 31, the user's.
    party's style sheet at the connection (Chromium at a closed port of the test computer,
    Firefox at the tests' proxy), both said refused by your network, the third party's script
    blocked as before; and Loblaw's app boots with its font host refusing.
+   *AliExpress* (1.0.0, ADR-1004): its orders page's scripts come from `assets.alicdn.com`
+   (its app and API client) and `assets.aliexpress-media.com` (the security SDK `lzd_sec`
+   among them), declared as third parties, scripts only; its API host `acs.aliexpress.com`
+   is one of its hosts, and the adapter asks the page's own client (`page_script`), never
+   the API itself.
 
 ## Alternatives considered
 

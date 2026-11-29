@@ -17,9 +17,16 @@
 // (fonts.googleapis.com, `may: ["styles"]`) and that style sheet's font
 // (fonts.gstatic.com, `may: ["fonts"]`, Loblaw 1.0.5): it boots with them,
 // and their other files and Google Tag Manager stay blocked. A third party
-// that may read is held by the guard itself, on a tab.
+// that may read is held by the guard itself, on a tab. AliExpress's orders
+// page boots its app from two third parties its manifest declares (scripts
+// only: assets.alicdn.com, assets.aliexpress-media.com with the site's
+// security SDK), and the adapter asks that app's own client (page_script)
+// for the orders: every request to acs.aliexpress.com is the page's, its
+// one POST the declared read; an undeclared third party, a lookalike and a
+// declared script host's fetch and write stay blocked.
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
@@ -29,6 +36,7 @@ import { STREAMS } from '../helpers/bundled.mjs';
 import { action, exportAll } from './exporting.mjs';
 
 const STORES = {
+  aliexpress: { clock: { now: Date.parse('2026-11-20T12:00:00Z') } },
   ...Object.fromEntries(['amazon-ca', 'amazon-com', 'amazon-com-au', 'amazon-de', 'amazon-fr', 'amazon-it'].map((id) => [id, { clock: { now: Date.parse('2026-11-20T12:00:00Z') } }])),
   costco: { clock: { now: Date.parse('2026-11-20T12:00:00Z') } },
   loblaw: {},
@@ -139,8 +147,11 @@ for (const name of BROWSERS) {
           const own = hosts.includes(new URL(origin).hostname);
           const apis = world.sites.log.slice(from).filter((e) => e.url && !e.proxied && !e.url.includes('/__test/') && (own || new URL(e.url).origin !== origin));
           assert.ok(apis.length > 0);
+          // The third parties the site can't run without: their scripts only (ADR-1002 decision 31).
+          const parties = (s.manifest.third_parties || []).map((p) => p.domain);
           for (const e of apis) {
             const url = new URL(e.url);
+            if (parties.includes(url.hostname) && e.method === 'GET') continue;
             assert.ok(hosts.includes(url.hostname), e.url);
             assert.ok(['GET', 'OPTIONS'].includes(e.method) || (s.manifest.writes || []).some((w) => w.url === `${url.origin}${url.pathname}`), `${e.method} ${e.url}`);
           }
@@ -150,6 +161,68 @@ for (const name of BROWSERS) {
         }
       });
     }
+
+    test("AliExpress's orders page boots its app from its declared third parties' scripts and the run goes through the page's own client; an undeclared third party, a lookalike and a script host's fetch and write stay blocked", async () => {
+      const s = store('aliexpress');
+      const origin = new URL(s.setup.page.url).origin;
+      // A declared script host's script that tries what that host may not: a fetch and a write;
+      // an undeclared third party's and a lookalike's. Never cached, so the run's copy of the
+      // person's tab asks for them again (Firefox's copy would take them from its cache).
+      const fresh = (type, body) => ({ status: 200, type, body: Buffer.from(body), headers: { 'cache-control': 'no-store' } });
+      world.sites.state.pages.set(s.setup.page.url, fresh('text/html', fs.readFileSync(path.join(s.site.dir, 'index.html'))));
+      world.sites.state.pages.set('https://assets.alicdn.com/__test/probe.js', fresh('text/javascript', [
+        "fetch('https://assets.alicdn.com/__test/read', { mode: 'no-cors' }).catch(() => {});",
+        "fetch('https://assets.alicdn.com/__test/collect', { method: 'POST', mode: 'no-cors', body: 'x' }).catch(() => {});",
+      ].join('\n')));
+      for (const url of ['https://assets.alicdn.com/__test/read', 'https://assets.alicdn.com/__test/collect', 'https://tags.undeclared.example/__test/tag.js', 'https://assets.alicdn.com.evil.example/__test/x.js']) {
+        world.sites.state.pages.set(url, fresh('text/javascript', ''));
+      }
+      world.sites.state.inject = (url) => (url.origin === origin ? [
+        '<script src="https://assets.alicdn.com/__test/probe.js"></script>',
+        '<script src="https://tags.undeclared.example/__test/tag.js"></script>',
+        '<script src="https://assets.alicdn.com.evil.example/__test/x.js"></script>',
+      ].join('') : '');
+      world.sites.state.hosts = new Set(s.site.hosts());
+      world.sites.state.site = s.site;
+      // The person's tab, which the guard leaves alone, loads the page first: what it asks isn't the run's.
+      const tab = await world.browser.open(s.setup.page.url);
+      try {
+        const found = await world.browser.send({ ilcontoTest: 'tab', prefix: s.setup.page.url });
+        const from = world.sites.log.length;
+        const ran = await world.browser.send({ ilcontoTest: 'run', tabId: found.value, adapter: { kind: 'bundled', id: s.manifest.id }, since: s.setup.since, clock: STORES.aliexpress.clock });
+        assert.ok(ran.ok, ran.error);
+        const report = ran.value;
+        // The app booted from its third parties' scripts, and its client read every order.
+        assert.deepEqual(expectedOf(report), s.expected, JSON.stringify(report.result));
+        const reached = (test) => world.sites.log.slice(from).filter((e) => e.url && !e.proxied && test(new URL(e.url)));
+        const seen = (host) => [...new Set(reached((u) => u.hostname === host).map((e) => `${e.method} ${new URL(e.url).pathname}`))].sort();
+        // Of the declared script hosts only their scripts came (the app's and the SDK's may come
+        // from the browser's cache, as the person's tab loaded them): the probe, never its fetch or write.
+        const app = ['GET /g/ae-fe/order-list/app.js', 'GET /g/ae-fe/sec/lzd_sec.js'];
+        assert.deepEqual(seen('assets.alicdn.com').filter((r) => !app.includes(r)), ['GET /__test/probe.js']);
+        assert.deepEqual(seen('assets.aliexpress-media.com').filter((r) => !app.includes(r)), []);
+        const contacted = new Set(report.network.contacted.map((c) => c.host));
+        for (const host of ['assets.alicdn.com', 'assets.aliexpress-media.com', 'acs.aliexpress.com']) assert.ok(contacted.has(host), `${host}: ${[...contacted].join()}`);
+        assert.deepEqual(reached((u) => ['tags.undeclared.example', 'assets.alicdn.com.evil.example'].includes(u.hostname)), []);
+        // Every request to the API is the page's own client's (from the page's origin), its only POST the list's next page.
+        const api = reached((u) => u.hostname === 'acs.aliexpress.com');
+        assert.deepEqual(api.map((e) => `${e.method} ${new URL(e.url).pathname}`), [
+          'GET /h5/mtop.aliexpress.trade.buyer.order.list/1.0/',
+          'POST /h5/mtop.aliexpress.trade.buyer.order.list/1.0/',
+          'POST /h5/mtop.aliexpress.trade.buyer.order.list/1.0/',
+          ...Array(6).fill('GET /h5/mtop.aliexpress.trade.buyer.order.detail/1.0/'),
+        ]);
+        for (const e of api) assert.equal(e.headers.origin, origin, e.url);
+        const blocked = new Set(report.notice.blocked.map((b) => b.host));
+        for (const host of ['tags.undeclared.example', 'assets.alicdn.com.evil.example', 'assets.alicdn.com']) assert.ok(blocked.has(host), `${host}: ${[...blocked].join()}`);
+        assert.deepEqual(report.network.third_parties, s.manifest.third_parties.map((p) => ({ ...p, may: ['scripts'] })));
+      } finally {
+        await world.browser.closeTab(tab);
+        for (const url of [s.setup.page.url, 'https://assets.alicdn.com/__test/probe.js']) world.sites.state.pages.delete(url);
+        world.sites.state.inject = null;
+        world.sites.state.hosts = null;
+      }
+    });
 
     test("Loblaw's app boots from its own domain's files and reads, and its API call is captured; an undeclared third party, a write there and a lookalike stay blocked", async () => {
       const s = store('loblaw');
