@@ -105,6 +105,17 @@ for (const [file, target, version] of [['manifests/firefox.json', 'firefox', 2],
     if (m.sidebar_action) assert.equal(msg(m.sidebar_action.default_title), PAGES);
   });
 
+  test(`${file} grants exactly the bundled adapters' hosts, so none of them runs without its permission`, () => {
+    // A run refuses as permission_missing a host the build isn't granted (runner/runs.js):
+    // Amazon's six stores came without theirs, and every run of them failed so.
+    const m = JSON.parse(read(file));
+    const granted = (version === 3 ? m.host_permissions : m.permissions.filter((p) => p.includes('://')))
+      .map((p) => /^https:\/\/([^/*]+)\/\*$/.exec(p)?.[1] || p).sort();
+    const hosts = new Set();
+    for (const id of ALL) for (const h of JSON.parse(read(`adapters/${id}/adapter.json`)).hosts) hosts.add(typeof h === 'string' ? h : h.host);
+    assert.deepEqual(granted, [...hosts].sort());
+  });
+
   test(`the ${target} build has its manifest and every file it names`, () => {
     const dir = builds()[target];
     // Its manifest, its version <version>.<build> (Chrome's with the build's stamp as version_name), and the stamp (scripts/build-info.mjs).
