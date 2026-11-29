@@ -21,11 +21,11 @@ const [A, B, C, D, E, F, G] = ['8170000000000106', '8170000000000101', '81700000
 // Paid with A in one checkout (another seller): their payment references share 22 digits.
 const H = '8170000000000107';
 const CHECKOUT = 'aliexpress_checkout_26110300_00000000_000000';
-/** The site, with A and H (another seller) one checkout: the first list page as checkout-list-1.json, H's details; then `more`. */
+/** The site, with A and H (another seller) one checkout: the first list page as changed/list-1.checkout.json, H's details; then `more`. */
 const paired = (more) => (request, browser) => {
   const { api, data } = called(request);
-  if (api === LIST && data?.renderType === 'init') return json(page('checkout-list-1.json'));
-  if (api === DETAIL && data.tradeOrderId === H) return json(page(`checkout-detail-${H}.json`));
+  if (api === LIST && data?.renderType === 'init') return json(page('changed/list-1.checkout.json'));
+  if (api === DETAIL && data.tradeOrderId === H) return json(page('changed/detail-8170000000000101.checkout-h.json'));
   return more ? more(request, browser) : undefined;
 };
 const CHECK = "AliExpress asked to confirm it's you: open My Orders on aliexpress.com, answer it there, then run it again";
@@ -397,7 +397,7 @@ test('a checkout split by seller is one receipt: every seller\'s items, their ch
   // More than a cent an order apart: no rounding written, kept for Il Conto to flag.
   const far = await run(ali, { answer: (request, browser) => {
     const { api, data } = called(request);
-    if (api === DETAIL && data.tradeOrderId === H) { const a = page(`checkout-detail-${H}.json`); component(a, 'detail_order_price_block').totalPrice.value = 'C$5.70'; return json(a); }
+    if (api === DETAIL && data.tradeOrderId === H) { const a = page('changed/detail-8170000000000101.checkout-h.json'); component(a, 'detail_order_price_block').totalPrice.value = 'C$5.70'; return json(a); }
     return paired()(request, browser);
   } });
   const f = far.outputs.receipts.find((x) => x.id === CHECKOUT);
