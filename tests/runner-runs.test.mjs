@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { load, port, tick } from './helpers/runner.mjs';
 
 const runs = load('runner/runs.js');
+const captureModule = load('runner/capture.js');
 const runtime = load('tests/helpers/ilconto-runtime.cjs');
 
 const MANIFEST = {
@@ -77,7 +78,7 @@ function fakes(over = {}) {
         };
       },
     },
-    capture: { start: (e, c, tabId) => { calls.push(['capture', tabId]); return { captured: async (name, hosts, path) => `Bearer for ${name} on ${hosts.join()}${path === undefined ? '' : ` under ${path}`}`, stop: log('uncapture') }; } },
+    capture: { summaryLine: captureModule.summaryLine, start: (e, c, tabId, origin) => { calls.push(['capture', tabId, origin]); return { captured: async (name, hosts, path) => `Bearer for ${name} on ${hosts.join()}${path === undefined ? '' : ` under ${path}`}`, summary: () => null, stop: log('uncapture') }; } },
     guardEnv: {},
     captureEnv: {},
     bundled: async () => ({
@@ -172,6 +173,8 @@ test('a bundled adapter runs: guard, capture, agent, realm, its operations, its 
   assert.deepEqual(world.calls[0].slice(1), [[1, 9], 1_000_000 + 1000]);
   assert.deepEqual(world.calls[2][1], { from: 9 });
   assert.deepEqual([world.calls[3][1], world.calls[4][1], world.calls[5][1], world.calls[6][1], world.calls[7][3]], [OWN, OWN, OWN, OWN, OWN]);
+  // The capture is on the run's own tab (the copy, never the person's 9), which loads again under it; its workers by the page's origin.
+  assert.deepEqual(world.calls[4].slice(1), [OWN, 'https://bank.example']);
   assert.deepEqual(world.calls[7][2].page, ['runner/adapters/test.bank.page.js']);
 
   await say({ id: 1, op: 'fetch', request: { method: 'GET', url: 'https://bank.example/a', headers: {}, body: null } });
@@ -874,7 +877,7 @@ test("the adapter's own requests go into the run's domains as the background bro
   const world = fakes({
     activity,
     onActivity: (record, final) => kept.push([record, final]),
-    capture: { start: () => ({ captured: async () => 'Bearer SYNTHETIC-CAPTURED', holds: (text) => text.includes('SYNTHETIC-CAPTURED'), stop: () => {} }) },
+    capture: { summaryLine: captureModule.summaryLine, start: () => ({ captured: async () => 'Bearer SYNTHETIC-CAPTURED', holds: (text) => text.includes('SYNTHETIC-CAPTURED'), summary: () => null, stop: () => {} }) },
   });
   const agentOf = world.env.sendAgent;
   world.env.sendAgent = async (tabId, m) => (m.request && m.request.url.endsWith('/fail') ? { ok: false, error: { code: 'network', message: 'Failed to fetch' } } : agentOf(tabId, m));
@@ -923,7 +926,7 @@ test("the adapter's own requests go into the run's domains as the background bro
   assert.deepEqual(got.network.outcome, { outcome: 'partial', reason: null });
   assert.deepEqual(kept.at(-1), [got.network, true]);
   // A download's answer with its own status.
-  const statused = fakes({ activity, onActivity: () => {}, capture: { start: () => ({ captured: async () => 'x', holds: () => false, stop: () => {} }) } });
+  const statused = fakes({ activity, onActivity: () => {}, capture: { summaryLine: captureModule.summaryLine, start: () => ({ captured: async () => 'x', holds: () => false, summary: () => null, stop: () => {} }) } });
   const downloadOf = statused.env.sendAgent;
   statused.env.sendAgent = async (tabId, m) => (m.ilcontoAgent === 'download' ? { ok: true, value: { name: 's.pdf', media_type: 'application/pdf', bytes: b64('%PDF-1'), status: 206 } } : downloadOf(tabId, m));
   const fourth = await started(statused, { adapter: { kind: 'bundled', id: 'test.bank' } });
@@ -945,4 +948,17 @@ test("the adapter's own requests go into the run's domains as the background bro
   await plain.say({ id: 0, op: 'requested', kind: 'fetch', method: 'GET', host: 'bank.example', path: '/a/SYNTHETIC-CAPTURED', status: 200, size: 1 });
   await plain.say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
   assert.deepEqual((await plain.report).network.requests.map((r) => r.path), ['/a/SYNTHETIC-CAPTURED'], 'nothing captured in that run');
+});
+
+test("a header the adapter asked for never came: the run's log says where the page's requests to the capture hosts came from, by count and header name (ADR-1002 decision 30)", async () => {
+  const summary = { hosts: ['bank.example'], tab: { requests: 0, headers: [] }, workers: { requests: 12, headers: ['authorization'] } };
+  const world = fakes({ capture: { summaryLine: captureModule.summaryLine, start: () => ({ captured: async () => null, holds: () => false, summary: () => summary, stop: () => {} }) } });
+  const { say, report } = await started(world, { adapter: { kind: 'bundled', id: 'test.bank' } });
+  await say({ id: 0, op: 'log', line: 'adapter: signed out' });
+  await say({ id: 0, op: 'done', result: { outcome: 'signed_out', reason: 'no token', accounts: [], refusals: [], counts: {} } });
+  const got = await report;
+  assert.deepEqual(got.logs, [
+    'adapter: signed out',
+    "Captured headers: a header the adapter asked for never came. The page's requests to bank.example during the run: 0 from the run's tab (a copy of yours, loaded again), 12 from the site's workers (authorization).",
+  ]);
 });

@@ -18,6 +18,7 @@ import { after, before, describe, test } from 'node:test';
 import { BROWSERS, expectedOf, readJson, runOn, Site, suite } from './harness.mjs';
 import { ROOT } from './extension.mjs';
 import { STREAMS } from '../helpers/bundled.mjs';
+import { action, exportAll } from './exporting.mjs';
 
 const STORES = {
   costco: { clock: { now: Date.parse('2026-11-20T12:00:00Z') } },
@@ -140,6 +141,41 @@ for (const name of BROWSERS) {
           await world.browser.closeTab(popup);
         }
       } finally {
+        world.sites.state.inject = null;
+        world.sites.state.hosts = null;
+      }
+    });
+
+    test("Export all, as live: the person's only Loblaw tab, signed in on its order history, copied; the copy loads again under the capture and its app calls the API late; the person's tab left as it is", async () => {
+      const s = store('loblaw');
+      const PAGE = 'https://www.loblaws.ca/en/account/order-history';
+      const sent = s.setup.page.sent_headers;
+      const page = (type, body) => ({ status: 200, type, body: Buffer.from(body) });
+      world.sites.state.pages.set(PAGE, page('text/html', '<!doctype html><html><head><title>Order history</title></head><body>Orders</body></html>'));
+      // The app, from the site's own asset host, signs its API calls a while after the page loaded.
+      world.sites.state.pages.set('https://assets.loblaws.ca/__test/spa.js', page('text/javascript',
+        `setTimeout(() => fetch(${JSON.stringify(`https://${sent[0].host}/pcx-bff/api/v1/ecommerce/v2/loblaw/customers/orders`)}, { headers: ${JSON.stringify(Object.fromEntries(sent.map((h) => [h.name, h.value])))} }).catch(() => {}), 1500);`));
+      world.sites.state.inject = (url) => (url.href === PAGE ? '<script src="https://assets.loblaws.ca/__test/spa.js"></script>' : '');
+      world.sites.state.hosts = new Set([...s.site.hosts(), 'assets.loblaws.ca']);
+      world.sites.state.site = s.site;
+      const k = `bundled:${s.manifest.id}`;
+      await action(world, { action: 'export-source-add', adapter: { kind: 'bundled', id: s.manifest.id }, url: PAGE, from: s.setup.since });
+      const tab = await world.browser.open(PAGE);
+      try {
+        await world.browser.evaluate(tab, "(() => { window.__ilcontoTestKept = 'still here'; return true; })()");
+        const from = world.sites.log.length;
+        const done = await exportAll(world, { ilconto: false, files: true, keys: [k] });
+        assert.equal(done.results[0].status, 'complete', JSON.stringify(done.results[0]));
+        // The page loaded again (in the copy: the person's tab wasn't), and its late API call came with the headers.
+        const reached = world.sites.log.slice(from).filter((e) => e.url && !e.proxied);
+        assert.ok(reached.some((e) => e.url === PAGE), 'the copy loaded the page again');
+        const call = reached.find((e) => e.method === 'GET' && e.url.endsWith('/customers/orders'));
+        assert.equal(call.headers.authorization, sent[0].value);
+        const left = await world.browser.evaluate(tab, 'JSON.stringify({ href: location.href, kept: window.__ilcontoTestKept || null })');
+        assert.deepEqual(JSON.parse(left), { href: PAGE, kept: 'still here' });
+      } finally {
+        await world.browser.closeTab(tab);
+        await action(world, { action: 'export-source-remove', key: k }).catch(() => {});
         world.sites.state.inject = null;
         world.sites.state.hosts = null;
       }

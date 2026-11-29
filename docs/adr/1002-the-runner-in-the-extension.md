@@ -631,6 +631,27 @@ designer's calls, but decisions 26 and 29, the user's.
    fetch to `assets.loblaws.ca` and a script from `loblaws.ca.evil.example` never reach the
    test sites and the notice names them. "Who owns it?" (17) still finds its domain as it did,
    without the list.
+30. **A capture that never got its header says where the page's requests went** (decision 2 and
+   ADR-1003 decision 8; the designer's call). The live retry of 2026-11-29 (build 1.0.0.231)
+   still ended `signed_out`, "nor any of x-apikey, ...", while the operator's CDP watch saw no
+   request in the person's tab during the run, and a `location.reload()` there sent the API
+   its 12 signed GETs that the capture didn't see. Both watched the person's tab, which a run
+   never touches: a run works in a copy of it (`tabs.duplicate`, decisions 22 and 25), its
+   guard, its capture and the capture's reload on the copy's id, and the person's tab is
+   left out of the guard. Decision 25 doesn't stop that reload: it is the copy's, as before.
+   The browser tests now export Loblaw as live (Export all, the person's only Loblaw tab
+   signed in on `/en/account/order-history`, the source's page, the app from
+   `assets.loblaws.ca` signing its API call a while after the load): the copy loads again,
+   its call is captured, the export ends complete and the person's tab is as it was, in both
+   browsers. So what the live page does in the guarded copy is not yet known; the run now
+   says it. When a header the adapter asked for never came, the run's log ends with the
+   requests to the capture hosts from the run's tab (the copy) and from the site's workers
+   (no tab, from the run page's origin: a site's service worker), each with the declared
+   header names they carried: "0 from the run's tab (a copy of yours, loaded again), 12
+   from the site's workers (authorization)". Names and counts only; a worker's values are
+   never read or kept, since a site's worker serves all its tabs, the person's too. With the
+   run's blocked domains (14) that tells a page that never called its API (a host it needs
+   blocked) from one whose calls go through its worker, or without its headers.
 
 ## Alternatives considered
 

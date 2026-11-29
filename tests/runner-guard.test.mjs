@@ -568,6 +568,60 @@ test("capture waits for a header the page hasn't sent yet, until one deadline fr
   assert.equal(timers.size, 0);
 });
 
+test("when a header never came, capture says where the page's requests to its hosts came from: the run's tab, the site's workers, by count and header name, never a value (ADR-1002 decision 30)", async () => {
+  const api = { webRequest: { onSendHeaders: event() } };
+  const filters = [];
+  api.webRequest.onSendHeaders.addListener = (fn, filter, extra) => {
+    filters.push({ filter, extra });
+    api.webRequest.onSendHeaders.listeners.push(fn);
+  };
+  let now = 0;
+  const timers = [];
+  const env = { api, mv3: true, ms: () => now, setTimeout: (fn) => timers.push(fn), clearTimeout: () => {} };
+  const c = capture.start(env, { headers: ['authorization', 'x-apikey'], hosts: ['api.store.example'] }, 4, 'https://www.store.example');
+  // The workers' listener: no tab, the same hosts, read for names only.
+  assert.deepEqual(filters.map((f) => f.filter), [{ urls: ['https://api.store.example/*'], tabId: 4 }, { urls: ['https://api.store.example/*'], tabId: -1 }]);
+  assert.deepEqual(filters[1].extra, ['requestHeaders', 'extraHeaders']);
+  const send = (details) => api.webRequest.onSendHeaders.fire({ url: 'https://api.store.example/orders', ...details });
+  // The site's service worker (no tab, from the page's origin): counted, never captured.
+  send({ tabId: -1, initiator: 'https://www.store.example', requestHeaders: [{ name: 'Authorization', value: 'Bearer SYNTHETIC-worker' }, { name: 'Accept', value: '*/*' }] });
+  send({ tabId: -1, originUrl: 'https://www.store.example/sw.js', requestHeaders: [] });
+  // Another site's worker, one of unknown origin, another tab: nothing.
+  send({ tabId: -1, initiator: 'https://evil.example', requestHeaders: [{ name: 'x-apikey', value: 'k' }] });
+  send({ tabId: -1, requestHeaders: [{ name: 'x-apikey', value: 'k' }] });
+  send({ tabId: 5, requestHeaders: [{ name: 'x-apikey', value: 'k' }] });
+  // The run's tab: a request with its key, none with the bearer.
+  send({ tabId: 4, requestHeaders: [{ name: 'X-ApiKey', value: 'SYNTHETIC-key' }] });
+  send({ tabId: 4 });
+  assert.equal(c.summary(), null, 'nothing missed yet');
+  const bearer = c.captured('authorization', ['api.store.example']);
+  timers.shift()();
+  assert.equal(await bearer, null);
+  assert.equal(await c.captured('x-apikey', ['api.store.example']), 'SYNTHETIC-key');
+  const summary = c.summary();
+  assert.deepEqual(summary, { hosts: ['api.store.example'], tab: { requests: 2, headers: ['x-apikey'] }, workers: { requests: 2, headers: ['authorization'] } });
+  assert.doesNotMatch(JSON.stringify(summary), /SYNTHETIC/);
+  assert.equal(capture.summaryLine(summary), "Captured headers: a header the adapter asked for never came. The page's requests to api.store.example during the run: 2 from the run's tab (a copy of yours, loaded again) (x-apikey), 2 from the site's workers (authorization).");
+  assert.equal(capture.summaryLine({ hosts: ['a.example', 'b.example'], tab: { requests: 0, headers: [] }, workers: { requests: 1, headers: [] } }), "Captured headers: a header the adapter asked for never came. The page's requests to a.example, b.example during the run: 0 from the run's tab (a copy of yours, loaded again), 1 from the site's workers (none of its headers).");
+  assert.equal(capture.summaryLine(null), null);
+  c.stop();
+  assert.equal(api.webRequest.onSendHeaders.listeners.length, 0, 'both listeners go');
+  // Past the deadline an ask is missed at once; without the page's origin, no worker is counted.
+  now = capture.WAIT_MS + 1;
+  const late = capture.start({ ...env, ms: () => now }, { headers: ['authorization'], hosts: ['api.store.example'] }, 4);
+  api.webRequest.onSendHeaders.fire({ tabId: -1, initiator: 'https://www.store.example', url: 'https://api.store.example/x', requestHeaders: [] });
+  now = 0;
+  const first = late.captured('authorization', ['api.store.example']);
+  timers.shift()();
+  assert.equal(await first, null);
+  now = 2 * capture.WAIT_MS;
+  assert.equal(await late.captured('authorization', ['api.store.example']), null);
+  assert.deepEqual(late.summary().workers, { requests: 0, headers: [] });
+  late.stop();
+  assert.equal(capture.initiatorOrigin({ documentUrl: 'https://a.example/p' }), 'https://a.example');
+  assert.equal(capture.initiatorOrigin({}), null);
+});
+
 /** One of the browser's privacy settings, faked: its value and who holds it. */
 function setting(value, levelOfControl = 'controllable_by_this_extension') {
   const s = {

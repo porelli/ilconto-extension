@@ -505,6 +505,9 @@
         network = run.activity.snapshot();
         env.onActivity(network, true);
       }
+      // A header the adapter asked for never came: where the page's requests went, by name and count (decision 30).
+      const caught = run.capture ? capture.summaryLine(run.capture.summary()) : null;
+      if (caught !== null) run.logs.push(caught);
       const { outputs, files, progress, logs } = run;
       const report = run.paused
         ? { adapter: run.about, skipped: { reason: 'paused', message: SKIPPED }, result: null, outputs: {}, files: [], progress, logs, notice, network }
@@ -606,7 +609,7 @@
       });
       alive(run);
       const caps = capabilities(run);
-      if (caps.capture_header) run.capture = await hold(run, () => capture.start(env.captureEnv, caps.capture_header, run.tabId), (c) => c.stop());
+      if (caps.capture_header) run.capture = await hold(run, () => capture.start(env.captureEnv, caps.capture_header, run.tabId, new URL(url).origin), (c) => c.stop());
       // A local adapter's world (Firefox loads the page again for it), or a
       // fresh load of the page under the capture for captured headers.
       let reloaded = false;

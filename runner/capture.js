@@ -12,6 +12,13 @@
 // waited for, up to WAIT_MS from the run's first ask (ADR-1003), and the
 // asks after that one wait only until the same deadline.
 //
+// What it saw is counted for the run's log when a header never came
+// (`summary`, ADR-1002 decision 30): the requests to the capture hosts from
+// the run's tab, and those the site's workers sent (no tab, from the run
+// page's origin), each with the declared header names they carried. Names
+// and counts only: a worker's values are never read or kept (a site's
+// service worker serves all its tabs, the person's too).
+//
 // With `paths` (ADR-1009), a value is kept apart per host and the longest
 // declared path prefix of the request's path, and a request under no prefix
 // gives nothing: one host's several tokens (Morgan Stanley's three APIs) stay
@@ -66,10 +73,23 @@
     return forms.filter((f) => f.length >= MIN_SECRET).map((f) => f.toLowerCase());
   }
 
-  function start(env, capture, tabId) {
+  /** The origin of a request's initiator (Chrome's initiator, Firefox's document or origin URL), or null. */
+  function initiatorOrigin(details) {
+    try {
+      return new URL(details.initiator || details.documentUrl || details.originUrl).origin;
+    } catch {
+      return null;
+    }
+  }
+
+  function start(env, capture, tabId, origin = null) {
     const { api, mv3 } = env;
     const paths = capture.paths || [];
     const seen = new Map(); // `${pattern}\n${place}\n${name}` -> value
+    // For the run's log (`summary`): requests and the declared header names they carried, never a value.
+    const counts = { tab: { requests: 0, headers: new Set() }, workers: { requests: 0, headers: new Set() } };
+    let missed = false;
+    const named = (details) => (details.requestHeaders || []).map((h) => h.name.toLowerCase()).filter((name) => capture.headers.includes(name));
     const waiting = new Set(); // {name, hosts, place, resolve, timer}
     let deadline = null;
     let order = 0;
@@ -87,7 +107,10 @@
       waiter.resolve(value);
     };
     const listener = (details) => {
-      if (details.tabId !== tabId || !details.requestHeaders) return;
+      if (details.tabId !== tabId) return;
+      counts.tab.requests += 1;
+      for (const name of named(details)) counts.tab.headers.add(name);
+      if (!details.requestHeaders) return;
       const url = new URL(details.url);
       const pattern = capture.hosts.find((p) => matches(p, url.hostname));
       const place = placeOf(paths, url.pathname);
@@ -104,8 +127,15 @@
         if (value !== null) settle(waiter, value);
       }
     };
+    // The site's workers' requests (no tab) from the run page's origin: counted, their header names only.
+    const workers = (details) => {
+      if (details.tabId !== -1 || origin === null || initiatorOrigin(details) !== origin) return;
+      counts.workers.requests += 1;
+      for (const name of named(details)) counts.workers.headers.add(name);
+    };
     const extra = mv3 ? ['requestHeaders', 'extraHeaders'] : ['requestHeaders'];
     api.webRequest.onSendHeaders.addListener(listener, { urls: patterns(capture.hosts), tabId }, extra);
+    api.webRequest.onSendHeaders.addListener(workers, { urls: patterns(capture.hosts), tabId: -1 }, extra);
     return {
       /**
        * The latest value of `name` from any of `hosts` (capture hosts), under
@@ -118,12 +148,29 @@
         if (value !== null) return value;
         if (deadline === null) deadline = env.ms() + WAIT_MS;
         const left = deadline - env.ms();
-        if (left <= 0) return null;
+        if (left <= 0) {
+          missed = true;
+          return null;
+        }
         return new Promise((resolve) => {
-          const waiter = { name, hosts, place, resolve };
+          const waiter = { name, hosts, place, resolve: (got) => {
+            if (got === null) missed = true;
+            resolve(got);
+          } };
           waiting.add(waiter);
           waiter.timer = env.setTimeout(() => settle(waiter, null), left);
         });
+      },
+      /**
+       * What the capture saw, once a header asked for never came (else
+       * null): the requests to its hosts from the run's tab and from the
+       * site's workers, each with the declared header names they carried
+       * (sorted). Names and counts only.
+       */
+      summary() {
+        if (!missed) return null;
+        const out = (c) => ({ requests: c.requests, headers: [...c.headers].sort() });
+        return { hosts: [...capture.hosts], tab: out(counts.tab), workers: out(counts.workers) };
       },
       /**
        * Whether `text` (a request's path or one of its segments) holds a
@@ -138,11 +185,23 @@
       },
       stop() {
         api.webRequest.onSendHeaders.removeListener(listener);
+        api.webRequest.onSendHeaders.removeListener(workers);
         seen.clear();
         for (const waiter of [...waiting]) settle(waiter, null);
       },
     };
   }
 
-  return { WAIT_MS, MIN_SECRET, patterns, matches, placeOf, secretForms, start };
+  /**
+   * The run's log line of a capture's `summary` (null for none): where the
+   * page's requests to its hosts came from, and the declared headers they
+   * carried, by name.
+   */
+  function summaryLine(summary) {
+    if (summary === null) return null;
+    const part = (c, where) => `${c.requests} from ${where}${c.requests > 0 ? ` (${c.headers.length === 0 ? 'none of its headers' : c.headers.join(', ')})` : ''}`;
+    return `Captured headers: a header the adapter asked for never came. The page's requests to ${summary.hosts.join(', ')} during the run: ${part(summary.tab, "the run's tab (a copy of yours, loaded again)")}, ${part(summary.workers, "the site's workers")}.`;
+  }
+
+  return { WAIT_MS, MIN_SECRET, patterns, matches, placeOf, secretForms, initiatorOrigin, start, summaryLine };
 });
