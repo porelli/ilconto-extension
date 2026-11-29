@@ -681,3 +681,31 @@ test('in its page the build compared is the page\'s build-info.json\'s id; none 
     assert.equal(byId['be-stale'].hidden, !stale);
   }
 });
+
+test('"Export now" from the side panel\'s "On this site": asked of the background, followed as any export, its end told', async () => {
+  const { byId, doc } = dom();
+  const api = fakeApi({ connected: true });
+  api.answers['export-here'] = () => ({ running: true });
+  const env = fakeEnv();
+  const p = page.createPage(doc, api, env);
+  await p.show();
+  assert.equal(p.connected, true);
+  const ends = [];
+  p.onEnded((state) => ends.push(state.running));
+  await p.exportHere({ tabId: 7, adapter: { kind: 'bundled', id: 'example.example-bank' }, ilconto: false, files: true });
+  assert.deepEqual(plain(api.sent.find((m) => m.action === 'export-here')), { action: 'export-here', tabId: 7, adapter: { kind: 'bundled', id: 'example.example-bank' }, ilconto: false, files: true });
+  // Followed to its end, which is told.
+  while (env.timers.length > 0) await env.run();
+  assert.deepEqual(ends, [false]);
+  // The page's status line and its asks, for the block.
+  p.said('x');
+  assert.equal(byId['be-ex-status'].textContent, 'x');
+  assert.deepEqual(await p.ask({ action: 'export-sources' }), []);
+  // A refusal is said, not thrown.
+  api.answers['export-here'] = () => { throw new Error('choose where it goes: your Il Conto, files, or both'); };
+  await p.exportHere({ tabId: 7, adapter: { kind: 'bundled', id: 'example.example-bank' }, ilconto: false, files: false });
+  assert.equal(byId['be-ex-status'].textContent, 'choose where it goes: your Il Conto, files, or both');
+  const offline = page.createPage(dom().doc, fakeApi(), fakeEnv());
+  await offline.show();
+  assert.equal(offline.connected, false);
+});

@@ -431,6 +431,27 @@ test("the export page's actions: the person's Il Conto, their sources, Export al
     assert.deepEqual(await ask({ action: 'export-files-saved', key: 'bundled:test.bundled', started_at: null }), { ok: true, value: null });
     assert.deepEqual(await ask({ action: 'export-sign-in', key: 'bundled:test.bundled' }), { ok: true, value: null });
     assert.deepEqual(opened, [{ url: 'https://bank.example/accounts', active: true }]);
+    // "On this site" (ADR-1002 decision 28): what serves the tab, the last run of one that isn't a source from this browser's runs.
+    const here = (await ask({ action: 'export-here-state', tabId: 4 })).value;
+    assert.deepEqual([here.tabId, here.url, here.host, here.adapters.map((a) => [a.id, a.source])], [4, 'https://bank.example/accounts', 'bank.example', [['test.bundled', true]]]);
+    await ask({ action: 'export-source-remove', key: 'bundled:test.bundled' });
+    api.store[installed.env.activity.KEY] = { latest: 'test.bundled', runs: { 'test.bundled': { ended: '2026-11-28T10:00:00.000Z', outcome: { outcome: 'partial', reason: null } } } };
+    assert.deepEqual((await ask({ action: 'export-here-state', tabId: 4 })).value.adapters[0].last_run, { at: '2026-11-28T10:00:00.000Z', outcome: 'partial', reason: null });
+    api.store[installed.env.activity.KEY] = { latest: 'test.bundled', runs: { 'test.bundled': { ended: null, outcome: null } } };
+    assert.equal((await ask({ action: 'export-here-state', tabId: 4 })).value.adapters[0].last_run, null, 'a run still going says nothing yet');
+    delete api.store[installed.env.activity.KEY];
+    const tabOf = api.tabs.get;
+    api.tabs.get = async () => { throw new Error('No tab with id: 4'); };
+    assert.deepEqual((await ask({ action: 'export-here-state', tabId: 4 })).value, { tabId: null, url: null, host: null, adapters: [] });
+    assert.equal((await ask({ action: 'export-here', tabId: 4, adapter: { kind: 'bundled', id: 'test.bundled' }, files: true })).error.code, 'tab_gone');
+    api.tabs.get = tabOf;
+    const asked = [];
+    const startOf = installed.env.exporter.start;
+    installed.env.exporter.start = async (m) => { asked.push(m); return { running: true }; };
+    assert.deepEqual((await ask({ action: 'export-here', tabId: 4, adapter: { kind: 'bundled', id: 'test.bundled' }, ilconto: false, files: true })).value, { running: true });
+    assert.deepEqual(asked, [{ here: { tabId: 4, url: 'https://bank.example/accounts', adapter: { kind: 'bundled', id: 'test.bundled' } }, ilconto: false, files: true }]);
+    installed.env.exporter.start = startOf;
+    await ask({ action: 'export-source-add', adapter: { kind: 'bundled', id: 'test.bundled' }, url: 'https://bank.example/accounts' });
     // While "Export all" goes on, a run by hand is refused.
     installed.env.exporter.start = async () => ({ running: true });
     Object.defineProperty(installed.env.exporter, 'running', { value: true });

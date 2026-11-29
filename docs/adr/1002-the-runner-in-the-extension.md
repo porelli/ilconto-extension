@@ -576,6 +576,22 @@ designer's calls, but decision 26, the user's.
    runtime takes (a test runs each against both, with its two writes' `{client}` of any shape,
    with a query or not); so the blocked POST, `write_blocked` and not `request_blocked`, was
    the page's own, which 26 lets the run past and this names.
+28. **"On this site" in the side panel** (the user's request of 2026-11-29: "if I'm on the
+   website I cannot run an export using the side panel"; since ADR-1041 the panel was the
+   sources list and "Update all" only). At the panel's top (`runner/here-ui.js`), for the
+   window's active tab: each bundled or installed adapter whose hosts hold its `https` page
+   (`export-here-state`), by name, whether it is one of the person's sources, and its last
+   run (its source's, else its last run's in this browser, in the shared pages' words), with
+   **Export now** to Il Conto and/or files (chosen in the block, the shared words; Il Conto
+   only once connected) and, for one that isn't a source, **Add as a source** (its page the
+   tab's, so "Update all" exports it next time; the focus moves to its "Export now"). Export
+   now (`export-here`) is an export of that one adapter on that tab, as the popup's run and
+   decision 25 run it: never navigating it; a source's export carries on from its last days
+   and moves them, one that isn't a source reads from as far back as the adapter goes and
+   keeps nothing; its progress, files and Network are the panel's, as any export's. Off a
+   supported site the block says so. Its words are in English and French; its buttons are
+   buttons named for their adapter. The browser tests export a bank that isn't a source from
+   its tab (which stays on its page, signed in), add it, and see a page off the site.
 
 ## Alternatives considered
 

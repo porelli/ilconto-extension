@@ -846,3 +846,52 @@ test("the page's saved files and the background's run end, at once, never drop e
   await w.exporter.again('bundled:example.example-bank');
   assert.deepEqual((await w.exporter.sources())[0].last, { ilconto: null, files: null });
 });
+
+test('what serves a tab ("On this site", ADR-1002 decision 28): each bundled or installed adapter on its hosts, a source or not, with its last run', async () => {
+  const w = world();
+  assert.deepEqual(await w.exporter.here('http://bank.example/'), { host: null, adapters: [] }, 'an https page only');
+  assert.deepEqual(await w.exporter.here('not a url'), { host: null, adapters: [] });
+  assert.deepEqual(await w.exporter.here(null), { host: null, adapters: [] });
+  assert.deepEqual(await w.exporter.here('https://elsewhere.example/'), { host: 'elsewhere.example', adapters: [] });
+  // The bank's: its bundled adapter and the local copy, neither a source yet.
+  assert.deepEqual((await w.exporter.here('https://bank.example/accounts')).adapters, [
+    { kind: 'bundled', id: 'example.example-bank', key: 'bundled:example.example-bank', name: 'Example Bank', source: false, last_run: null },
+    { kind: 'community', id: 'local.my-bank', key: 'community:local.my-bank', name: 'My Bank', source: false, last_run: null },
+  ]);
+  await withSources(w, ['example.example-bank']);
+  await w.exporter.start({ files: true });
+  await w.exporter.settled();
+  const [bank] = (await w.exporter.here('https://bank.example/accounts')).adapters;
+  assert.deepEqual([bank.source, bank.last_run.outcome], [true, 'complete']);
+  // A manifest that no longer reads serves nothing.
+  w.env.community.all = async () => ({ broken: { manifest: { id: 'broken' } } });
+  assert.deepEqual((await w.exporter.here('https://bank.example/')).adapters.map((a) => a.id), ['example.example-bank']);
+});
+
+test('"Export now" on the person\'s tab: on that tab as it is, a source or not, alone; its source\'s days move, a non-source keeps nothing', async () => {
+  const w = world();
+  // Not a source: run on the tab, from as far back as the adapter goes, its data out; no source kept.
+  const one = await w.exporter.start({ here: { tabId: 7, url: 'https://bank.example/accounts', adapter: { kind: 'bundled', id: 'example.example-bank' } }, files: true });
+  assert.equal(one.one, true);
+  await w.exporter.settled();
+  assert.deepEqual(w.runs.map((r) => [r.tabId, r.url, r.since, r.trigger]), [[7, undefined, undefined, 'all']]);
+  assert.equal(w.exporter.state().results[0].status, 'complete');
+  assert.equal(w.exporter.files('bundled:example.example-bank').length > 0, true, 'its files, for Save files');
+  assert.deepEqual(await w.exporter.sources(), [], 'Export now adds no source');
+  // A source: its own days, run on the tab given (never another of its site's).
+  await withSources(w, ['example.example-bank']);
+  w.env.tabs = async () => [{ id: 9, url: 'https://bank.example/home', active: true }];
+  await w.exporter.start({ here: { tabId: 7, url: 'https://bank.example/accounts', adapter: { kind: 'bundled', id: 'example.example-bank' } }, ilconto: true });
+  await w.exporter.settled();
+  assert.deepEqual(w.runs.at(-1).tabId, 7);
+  const [source] = await w.exporter.sources();
+  assert.notEqual(source.last.ilconto, null, 'its last export to Il Conto moved');
+  assert.equal(source.url, 'https://bank.example/accounts');
+  assert.equal(Object.prototype.hasOwnProperty.call((await w.env.local.get(exporter.SOURCES))[exporter.SOURCES][0], 'tabId'), false, 'the tab is never kept');
+  // Refused: no such adapter (or a recipe), no tab.
+  for (const adapter of [{ kind: 'bundled', id: 'nope' }, { kind: 'recipe', entry: RECIPE }, null]) {
+    await assert.rejects(w.exporter.start({ here: { tabId: 7, url: 'https://bank.example/', adapter }, files: true }), (e) => e.code === 'adapter_unknown');
+  }
+  await assert.rejects(w.exporter.start({ here: { tabId: undefined, url: 'https://bank.example/', adapter: { kind: 'bundled', id: 'example.example-bank' } }, files: true }), (e) => e.code === 'tab_gone');
+  assert.equal(w.exporter.running, false);
+});

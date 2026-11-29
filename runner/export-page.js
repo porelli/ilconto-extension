@@ -473,8 +473,24 @@
       } else {
         following = false;
         await loadSources();
+        for (const fn of ended) await fn(state);
       }
       return state;
+    }
+
+    /** What is told when an export followed here has ended (the side panel's "On this site"). */
+    const ended = [];
+
+    /**
+     * "Export now" of `adapter` on the person's tab `tabId` (the side
+     * panel's "On this site", ADR-1002 decision 28), to `ilconto` and
+     * `files`: followed here as any export is.
+     */
+    async function exportHere({ tabId, adapter, ilconto, files }) {
+      $('be-ex-state').textContent = '';
+      askedHere = true;
+      await ask({ action: 'export-here', tabId, adapter, ilconto, files });
+      if (!following) await track();
     }
 
     async function exportThese(keys) {
@@ -525,6 +541,19 @@
 
     return {
       checkBuild, loadServer, loadSources, connect, follow, disconnect, addSource, remove, askAgain, exportThese, track, saveFiles, renderState,
+      exportHere: guarded(exportHere),
+      /** Asks the background for `message`'s answer (the extension's own actions). */
+      ask,
+      /** Says `text` in the page's status line, as an error ('' clears it). */
+      said,
+      /** `fn(state)` is called each time an export followed here has ended. */
+      onEnded(fn) {
+        ended.push(fn);
+      },
+      /** Whether the person may send to Il Conto (connected). */
+      get connected() {
+        return server.connected === true;
+      },
       /** What the Network section shows when no export is followed here (`fn()` shows it): the side panel's own. */
       setIdle(fn) {
         idle = fn;

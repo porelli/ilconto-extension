@@ -720,6 +720,23 @@
       'export-file-part': (m) => env.exporter.filePart(m.key, m.index, m.part),
       'export-files-saved': (m) => env.exporter.saved(m.key, m.started_at),
       'export-sign-in': (m) => env.exporter.signIn(m.key),
+      // The side panel's "On this site" (ADR-1002 decision 28): what serves tab `tabId`, each
+      // adapter's last run (its source's, else its last run's in this browser); and "Export now" there.
+      async 'export-here-state'(m) {
+        const tab = await api.tabs.get(m.tabId).catch(() => null);
+        const here = await env.exporter.here(tab ? tab.url : null);
+        const runs = ((await api.storage.local.get(env.activity.KEY))[env.activity.KEY] || { runs: {} }).runs;
+        for (const a of here.adapters) {
+          const record = runs[a.id];
+          if (a.last_run === null && record && record.ended && record.outcome) a.last_run = { at: record.ended, outcome: record.outcome.outcome, reason: record.outcome.reason };
+        }
+        return { tabId: tab ? tab.id : null, url: tab ? tab.url : null, ...here };
+      },
+      async 'export-here'(m) {
+        const tab = await api.tabs.get(m.tabId).catch(() => null);
+        if (tab === null) throw new root.IlContoRuns.Refusal('tab_gone', 'the tab closed');
+        return env.exporter.start({ here: { tabId: tab.id, url: tab.url, adapter: m.adapter }, ilconto: m.ilconto, files: m.files });
+      },
       async 'adapters-list'() {
         const bundled = await env.bundled();
         const local = await env.community.all();

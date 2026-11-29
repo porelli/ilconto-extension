@@ -142,6 +142,8 @@
         line(el, 'span', l.title, { class: group.id === 'requests' ? 'be-request-line' : 'be-activity-host' }),
         ...(l.what ? [line(el, 'span', l.what, { class: 'be-activity-what' })] : []),
         ...(l.detail ? [line(el, 'span', l.detail, { class: 'be-activity-count' })] : []),
+        // A blocked host's writes, each by method, host and path (ADR-1002 decision 27).
+        ...(l.writes || []).map((w) => line(el, 'span', w, { class: 'be-activity-write' })),
         ...extra(l, i)));
       box.appendChild(el('ul', { class: 'be-activity-list', id, 'aria-labelledby': head }, ...rows));
     }

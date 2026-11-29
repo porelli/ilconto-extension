@@ -9,7 +9,9 @@
 // theme, and the Network section, which shows the export's runs once one
 // started, else the last run of the active tab's site's adapter (ADR-1002,
 // decision 17), following the window's active tab (never the panel's own,
-// when it is opened in a tab).
+// when it is opened in a tab). At the top, "On this site" (runner/here-ui.js,
+// ADR-1002 decision 28): the active tab's adapters, "Export now" and "Add as
+// a source".
 'use strict';
 
 (function () {
@@ -62,6 +64,14 @@
     if (!page.exported) showSite();
   }
   page.setIdle(showSite);
+  // On this site: the active tab's adapters, followed as the Network section is.
+  const here = IlContoHereUi.createHere(document, document.getElementById('be-here-host'), {
+    page,
+    pages: IlContoSourcePages,
+    pagesUi: IlContoSourcePagesUi,
+    timeZone: IlContoSourcePagesUi.timeZone,
+  });
+  globalThis.IlContoPanelHere = here;
   (async () => {
     const own = ext.tabs.getCurrent ? await ext.tabs.getCurrent() : undefined;
     const windowId = ext.windows ? (await ext.windows.getCurrent()).id : null;
@@ -69,16 +79,25 @@
     const follow = async (tabId) => {
       followed = tabId;
       const tab = await ext.tabs.get(tabId).catch(() => null);
-      if (tab && followed === tabId) showNetworkFor(tab.url || '');
+      if (tab && followed === tabId) {
+        showNetworkFor(tab.url || '');
+        await here.show(tabId);
+      }
     };
     ext.tabs.onActivated.addListener((info) => {
       if ((windowId === null || info.windowId === windowId) && (!own || info.tabId !== own.id)) follow(info.tabId);
     });
     ext.tabs.onUpdated.addListener((tabId, info) => {
-      if (tabId === followed && typeof info.url === 'string') showNetworkFor(info.url);
+      if (tabId === followed && typeof info.url === 'string') {
+        showNetworkFor(info.url);
+        here.show(tabId).catch(() => null);
+      }
     });
     const [active] = await ext.tabs.query({ active: true, currentWindow: true });
     if (active && (!own || active.id !== own.id)) await follow(active.id);
-    else showNetworkFor('');
+    else {
+      showNetworkFor('');
+      await here.show(null);
+    }
   })().catch(() => null);
 })();

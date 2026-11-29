@@ -377,7 +377,8 @@
       }
       let report;
       try {
-        const where = await whereFrom(source, manifest);
+        // "Export now" on the side panel's tab runs on that tab (ADR-1002 decision 28); a source, on one of its site's.
+        const where = source.tabId !== undefined ? { tabId: source.tabId } : await whereFrom(source, manifest);
         report = await env.runner.start({ ...where, adapter: source.adapter, since: sinceFor(source, destinations), trigger: 'all' }, (p) => {
           result.progress = p;
         });
@@ -544,6 +545,23 @@
       });
     }
 
+    /**
+     * "Export now" of `adapter` ({kind, id}) on the person's tab `tabId` at
+     * `url` (ADR-1002 decision 28): its source when it is one (so its next
+     * run carries on from this one), else one kept for this export only,
+     * from as far back as the adapter goes; either runs on that tab as it is.
+     */
+    async function hereSource({ tabId, url, adapter }, all) {
+      const kind = adapter && (adapter.kind === 'bundled' || adapter.kind === 'community') ? adapter.kind : null;
+      const manifest = kind === null ? null : await manifestOf({ kind, id: adapter.id });
+      if (manifest === null) throw new ExportError('adapter_unknown', 'no such adapter');
+      if (!Number.isInteger(tabId)) throw new ExportError('tab_gone', 'the tab closed');
+      const key = keyOf(kind, manifest.id);
+      const stored = all.find((s) => s.key === key);
+      const source = stored || { key, adapter: { kind, id: manifest.id }, url: String(url), name: manifest.name, from: null, last: { ilconto: null, files: null } };
+      return { ...source, tabId };
+    }
+
     async function exportThese(list, destinations) {
       const stop = { error: null };
       try {
@@ -566,6 +584,41 @@
       /** The person's sources, as the export page lists them. */
       async sources() {
         return Promise.all((await kept()).map(view));
+      },
+
+      /**
+       * What serves the page at `url` (the side panel's tab, ADR-1002
+       * decision 28): each bundled or installed adapter whose hosts hold its
+       * https page, with whether it is a source already and that source's
+       * last run. None off such a page.
+       */
+      async here(url) {
+        let page = null;
+        try {
+          page = new URL(String(url));
+        } catch {
+          // Not a page's address: nothing serves it.
+        }
+        if (page === null || page.protocol !== 'https:') return { host: null, adapters: [] };
+        const sources = await kept();
+        const candidates = [
+          ...Object.entries(await env.bundled()).map(([id, a]) => ({ kind: 'bundled', id, manifest: a.manifest })),
+          ...Object.entries(await env.community.all()).map(([id, a]) => ({ kind: 'community', id, manifest: a.manifest })),
+        ];
+        const adapters = [];
+        for (const c of candidates) {
+          let manifest;
+          try {
+            manifest = env.runtime.readManifest(c.manifest);
+          } catch {
+            continue;
+          }
+          if (!env.runtime.hostAllowed(manifest.hosts, page.hostname)) continue;
+          const key = keyOf(c.kind, manifest.id);
+          const source = sources.find((s) => s.key === key);
+          adapters.push({ kind: c.kind, id: manifest.id, key, name: manifest.name, source: source !== undefined, last_run: (source && source.last_run) || null });
+        }
+        return { host: page.hostname, adapters };
       },
 
       /** The adapters a source may be added for: bundled and local ones, with their default page. */
@@ -639,7 +692,7 @@
        * Answers at once; `state()` follows it. The files of the export
        * before it are let go.
        */
-      async start({ keys, ilconto, files }) {
+      async start({ keys, ilconto, files, here }) {
         // Taken before anything is awaited: a second "Export all" meanwhile is refused.
         if (starting || state.running) throw new ExportError('busy', 'an export is going on: wait for it to end');
         if (env.runner.current !== null) throw new ExportError('busy', 'an adapter is running: wait for it to end');
@@ -648,14 +701,15 @@
         try {
           if (ilconto && !(await env.server.state()).connected) throw new ExportError('not_connected', 'connect the extension to your Il Conto first');
           const all = await kept();
-          const list = keys === undefined ? all : all.filter((s) => keys.includes(s.key));
+          let list = keys === undefined ? all : all.filter((s) => keys.includes(s.key));
+          if (here !== undefined) list = [await hereSource(here, all)];
           if (list.length === 0) throw new ExportError('no_sources', 'add a source first');
           const names = await Promise.all(list.map(view));
           reports.clear();
           state = {
             running: true,
-            // A run of one source asked for alone (its row's "Run"), not "Export all".
-            one: keys !== undefined && list.length === 1,
+            // A run of one source asked for alone (its row's "Run", or "Export now"), not "Export all".
+            one: (keys !== undefined || here !== undefined) && list.length === 1,
             destinations: { ilconto: Boolean(ilconto), files: Boolean(files) },
             started_at: new Date(env.now()).toISOString(),
             results: names.map((v) => ({ key: v.key, name: v.name, status: 'waiting', reason: null, detail: null, read: false, counts: {}, files: 0, saved: false, sent: null, sent_line: null, send_error: null, notice: null })),
