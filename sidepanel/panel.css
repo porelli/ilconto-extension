@@ -138,7 +138,7 @@ button:disabled { cursor: not-allowed; }
 }
 .be-link:hover { background: var(--accent-soft); }
 /* A link-style button, or a header's link, and every fold's summary: a target 24 px tall at least (WCAG 2.5.8). */
-button.be-link, .be-header a.be-link { display: inline-flex; align-items: center; min-height: 24px; }
+button.be-link, .be-header a.be-link, a.be-activity-adapter { display: inline-flex; align-items: center; min-height: 24px; }
 summary { min-height: 24px; padding-block: 4px; }
 
 /* ---------- Buttons ---------- */

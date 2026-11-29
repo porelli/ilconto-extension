@@ -131,10 +131,10 @@
     els.choose = el('div', { id: 'be-pause-choose', class: 'be-pause-choose' },
       el('label', { class: 'be-note', for: 'be-until', text: 'For how long' }), els.until, els.site, els.all);
     els.notice = el('section', { class: 'be-panel be-pause', id: 'be-notice', 'aria-labelledby': 'be-notice-title', hidden: true },
-      el('h3', { class: 'be-section-title' }, el('span', { id: 'be-notice-title', text: 'The last run' })),
+      el('h2', { class: 'be-section-title' }, el('span', { id: 'be-notice-title', text: 'The last run' })),
       els.noticeText, els.hosts, els.seen);
     host.appendChild(el('section', { class: 'be-panel be-pause', id: 'be-pause', 'aria-labelledby': 'be-pause-title' },
-      el('h3', { class: 'be-section-title' }, el('span', { id: 'be-pause-title', text: 'On this site' })),
+      el('h2', { class: 'be-section-title' }, el('span', { id: 'be-pause-title', text: 'On this site' })),
       els.state, els.resume, els.choose, els.status, els.details));
     host.appendChild(els.notice);
     els.adapters = el('a', { id: 'be-open-adapters', class: 'be-adapters-link', text: 'Adapters and their details' });

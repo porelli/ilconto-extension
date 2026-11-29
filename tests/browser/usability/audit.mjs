@@ -48,7 +48,8 @@ const FOCUSED = `(() => {
 export async function audit(browser, page, { name, dir, width, height, theme = 'light', tabs = 25 }) {
   await browser.viewport(page, width, height);
   await browser.evaluate(page, `(() => { document.documentElement.dataset.theme = ${JSON.stringify(theme)}; return true; })()`);
-  await new Promise((r) => setTimeout(r, 300));
+  // Past the theme's transitions (a colour read mid-way fails contrast that doesn't).
+  await new Promise((r) => setTimeout(r, 700));
   const shot = `${name}.png`;
   // The whole page in the picture: the side panel scrolls inside its body, so the viewport is made as tall as it, then put back.
   const tall = await browser.evaluate(page, "(() => { const b = document.querySelector('.be-body'); const h = document.querySelector('.be-header'); const f = document.querySelector('.be-build'); return Math.ceil((b ? b.scrollHeight : 0) + (h ? h.offsetHeight : 0) + (f ? f.offsetHeight : 0) + 8); })()");
