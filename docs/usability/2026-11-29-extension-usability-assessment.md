@@ -47,7 +47,7 @@ user to approve.
 
 | Task | Surface | Chromium actions | Chromium s | Firefox actions | Firefox s | Notes |
 |---|---|---|---|---|---|---|
-| T1 Connect to Il Conto (pairing) | side panel | 4 | 5.2 | 4 | 10.5 | Address, Connect, approve there; while waiting it still says "Not connected" |
+| T1 Connect to Il Conto (pairing) | side panel | 3 | 5.2 | 3 | 10.5 | Address, Connect, approve there; while waiting it still says "Not connected" |
 | T5 Add the site you're on as a source | side panel | 1 | 0.7 | 1 | 0.7 | "Add as a source" under On this site |
 | T5b Add two sources by the form | side panel | 9 (3 clicks, 6 fields) | 0.9 | 9 | 0.9 | Adapter, page, first day each |
 | T3 Export the site you're on, to Il Conto | side panel | 3 | 1.3 | 3 | 1.3 | Two boxes set, Export now |
@@ -66,7 +66,7 @@ user to approve.
 | T9e Recover from a stale build | side panel | 0 | 2.6 | 0 | 3.0 | Said in the panel and the sources page, not the popup |
 | T10 Undo removing a source | side panel | 6 (no undo) | 1.1 | 6 | 1.0 | Remove has no confirm and no undo: added again by hand |
 
-Surfaces: axe found on every page `page-has-heading-one` (titles are `h2`), the build line's
+Altogether the 18 tasks took 55 actions in each browser. Surfaces: axe found on every page `page-has-heading-one` (titles are `h2`), the build line's
 contrast 4.47:1 (popup, panel, Details), "label in name" on Export now, Add as a source and Who
 owns it? (WCAG 2.5.3), two landmarks named "On this site" in the panel and the Network groups'
 names repeated per adapter, and a 17 px "Cancel" under the pairing code (2.5.8). Targets under
@@ -165,8 +165,88 @@ browser test; English and French for every new or changed string of a component 
 speaks both, and both for the new lines of the others (`runner/export-page.js`'s `WORDS`,
 `runner/popup.js`).
 
-(Filled in as the fixes land.)
+- **Sources** (`runner/export-page.js`, `runner/export-all.js`, `runner/background.js`; the
+  panel's and the sources page's `be-src-status`): Il Conto not answering says what to check
+  and what to press, by the send failure's code (`send_code`), never the browser's words; a
+  site that changed says only its adapter's maintainer fixes it, with "Details of <adapter>";
+  Remove says so with "Undo: put <source> back" (the focus on it), which puts the source back
+  as it was, its page, first day and last exports, in its place (`export-source-restore`); To
+  Il Conto, off until connected, says where it is turned on; a code waiting for approval says
+  so; Update all with no source says where sources come from. Unit tests
+  (`runner-export-page`, `runner-export`, `runner-background`), browser test: Remove then Undo
+  (`sources.e2e.mjs`).
+- **Export this site** (`runner/here-ui.js`): the panel's export block no longer shares "On
+  this site" with the pause; its buttons are named "Export now: <adapter>" and "Add as a
+  source: <adapter>" (WCAG 2.5.3); To Il Conto off says why. (`runner-here-ui`,
+  `sources.e2e.mjs`.)
+- **Popup** (`runner/popup.js`, `popup.html`, `popup.css`, `runner/activity-ui.js`): the run
+  card shows the last run of the tab's site's adapter, else the latest of any (`forSite`);
+  Open the panel and "Update all…" (titled "Opens your sources in a tab, to update them all")
+  right after the pause. (`runner-popup`, `runner-activity`; browser tests in `details.e2e.mjs`
+  and the keyboard order in `pause.e2e.mjs`.)
+- **Accessibility** (`sidepanel/panel.css`, `runner/export.css`, the pages' HTML,
+  `runner/pause-ui.js`, `runner/activity-ui.js`, `runner/adapter-details.html`): every page's
+  title an `h1` and its headings in order (the pause h2, Network h2, its cards h3, their boxes
+  h4); "Who owns it? <domain>" and "Not now: don't ask about <domain>"; each run's boxes named
+  with their run (no two landmarks of one name); the code block a named group, not a second
+  landmark; link-style buttons, header links, run links and every summary 24 px tall, the
+  destination boxes 20 px with their spacing; the build line 4.5:1.
+
+Not done, and why: #14 (Firefox's popup 12 px sideways) only shows in a fixed 340 px
+viewport; a real popup sizes itself to its content, so the fix couldn't be checked there; #15
+(the stale notice in the popup) wants the stale check shared out of `runner/export-page.js`
+first, with Design A's word tables.
 
 ## After the fixes
 
-(Filled in by the re-measure.)
+The same run on the branch (`usability-results/after/`), both browsers.
+
+| Task | Before → after (both browsers) | What changed |
+|---|---|---|
+| T1 Connect to Il Conto | 3 → 3 | while waiting it says "Waiting for you to approve the extension on <address>" |
+| T5, T5b Add sources | 1 → 1, 9 → 9 | |
+| T3, T3b Export the site you're on | 3 → 3 | To Il Conto, when off, says where to connect |
+| T4 Update all | 2 → 2 | with no source it says where sources come from |
+| T6 Contacted, blocked, who owns it | 2 → 2 | in the popup, now the tab's site's run (it showed another site's) |
+| T2, T2b, T2k Pause and resume | 3, 3, 4 keys → the same | |
+| T7 Read an adapter's details | 1 → 1 | |
+| T8 Approve an update adding a domain | 3 → 3 | |
+| T9a Signed out | 4 → 4 | |
+| T9b Site changed | 1 → 1 | now says only the adapter's maintainer fixes it, with its Details |
+| T9c Il Conto not answering | 2 → 2 | now says what to check and to press "Export <source> again", no "Failed to fetch" |
+| T9d Il Conto too old | 5 → 5 | |
+| T9e Stale build | 0 → 0 | still not said in the popup (#15) |
+| **T10 Undo removing a source** | **6 → 2** | Remove, Undo: its page, first day and last exports back |
+
+Altogether 55 → 51 actions in each browser; the rest of the gap is in the large designs.
+Seconds are within the script's noise but for the tasks that audit a surface on the way (T2,
+T6, T7, T8), which take 0.4 s more each for the audit's longer wait past the theme's
+transitions.
+
+Surfaces, the same 48 states in each browser:
+
+| | Before | After |
+|---|---|---|
+| States with an axe finding (Chromium / Firefox) | 48 / 48 | **0** / 5 |
+| axe findings (Chromium / Firefox) | 110 / 111 | **0** / 5 |
+| Visible targets under 24 px (Chromium) | 554 | 74 |
+| Focus not seen, of controls tabbed (Chromium / Firefox) | 0 of 161 / 7 of 153 | 0 of 163 / 7 of 155 |
+| States scrolling sideways (Chromium / Firefox) | 0 / 8 | 0 / 8 |
+
+Firefox's five are the contrast readings taken while the theme switched (a light text on a
+dark ground, in two states), as in the baseline's caveat; its seven unseen focuses are the
+seven controls of one state, whose page wasn't the focused one when tabbed (the same controls
+show their focus in Chromium and in Firefox's other states). The 74 targets left under 24 px:
+the destination checkboxes (20 px, with the spacing that passes WCAG 2.5.8; axe finds none),
+the file input of "Add a local adapter" and the catalogue's two text fields (21 px). The 8
+sideways states are the Firefox popup's 12 px (#14).
+
+One more fix came from the re-measure: the sources page drew its list twice as it opened and
+again at each export's end, so a Run button a person had reached could lose its element (the
+Network browser test failed 2 runs in 3 in Firefox on this branch, 0 in 3 on main), and a page
+typed under Add a source went back to the adapter's own. It now draws the list again only when
+it changed (`runner/export-page.js`, a unit test).
+
+Gates on the branch: `npm run lint`, `npm run check:pin`, `npm run coverage` (752 tests, 100%
+of lines), `npm run build`, and the full browser suite in Chromium and Firefox (415 tests, 414
+pass, 1 skipped: the real Il Conto's, without `ILCONTO_BIN`).
