@@ -356,6 +356,8 @@ for (const name of BROWSERS) {
       assert.equal(inbox.status, 200);
       const chequing = inbox.body.find((a) => a.external_account_id === 'chq-1001');
       assert.ok(chequing && chequing.held_records > 0, 'Example Bank\'s chequing waits for its mapping');
+      // Its country suggested from the one its adapter's manifest names, which the provenance carries (Il Conto's ADR-1056).
+      assert.equal(chequing.source_country, 'CA', JSON.stringify(chequing));
       // Mapped: its held rows become a run that says which adapter sent them.
       const mapped = await ilconto.api('POST', `/api/v1/import/external-accounts/${chequing.id}/map`, { new_account: { name: 'Everyday Chequing', kind: 'asset', currency: 'CAD' } });
       assert.equal(mapped.status, 200, JSON.stringify(mapped.body));
