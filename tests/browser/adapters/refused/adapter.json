@@ -1,0 +1,13 @@
+{
+  "manifest_version": 1,
+  "id": "test.refused",
+  "name": "Test Refused",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": { "name": "Il Conto contributors" },
+  "institutions": [{ "name": "Example Bank", "domain": "bank.example" }],
+  "hosts": ["bank.example", "api.refused.example"],
+  "third_parties": [{ "domain": "styles.refused.example", "purpose": "a synthetic style host", "may": ["styles"] }],
+  "outputs": ["accounts"],
+  "capabilities": { "page_script": true }
+}

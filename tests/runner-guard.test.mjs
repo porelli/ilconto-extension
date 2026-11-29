@@ -571,6 +571,7 @@ test("the run's domains: each host a request reached and each one blocked, with 
   const record = {
     contacted: (...a) => seen.push(['contacted', ...a]),
     blocked: (...a) => seen.push(['blocked', ...a]),
+    refusedByNetwork: (...a) => seen.push(['refused', ...a]),
   };
   const g = await guard.install({ api, runtime, firefox: false, extension: 'e', first: 0, sleep: async () => {}, record }, MANIFEST, [1]);
   await g.addTab(3);
@@ -590,6 +591,19 @@ test("the run's domains: each host a request reached and each one blocked, with 
   api.webRequest.onErrorOccurred.fire({ requestId: 'b2', error: 'net::ERR_BLOCKED_BY_CLIENT', method: 'POST', url: 'https://bank.example/transfers?amount=1', timeStamp: at + 4, tabId: 3 });
   // A tracker's beacon: a write by its method, its path kept too.
   api.webRequest.onErrorOccurred.fire({ requestId: 'b3', error: 'net::ERR_BLOCKED_BY_CLIENT', method: 'POST', url: 'https://tracker.example/collect', timeStamp: at + 5, tabId: 3 });
+  // Let through, then refused by the person's network (each browser's words, once per request):
+  // never blocked; the person's tab and an error of the page's own (a reset) aren't counted.
+  for (const [id, error] of [['n1', 'net::ERR_CONNECTION_REFUSED'], ['n1', 'net::ERR_CONNECTION_REFUSED'], ['n2', 'NS_ERROR_UNKNOWN_HOST'], ['n3', 'net::ERR_ADDRESS_INVALID']]) {
+    api.webRequest.onErrorOccurred.fire({ requestId: id, error, method: 'get', url: 'https://cdn.bank.example/font.woff2', timeStamp: at + 6, tabId: 3 });
+  }
+  api.webRequest.onErrorOccurred.fire({ requestId: 'n4', error: 'net::ERR_CONNECTION_REFUSED', method: 'GET', url: 'https://bank.example/', timeStamp: at + 6, tabId: 1, initiator: 'https://bank.example' });
+  api.webRequest.onErrorOccurred.fire({ requestId: 'n5', error: 'net::ERR_CONNECTION_RESET', method: 'GET', url: 'https://bank.example/', timeStamp: at + 6, tabId: 3 });
+  assert.deepEqual(seen.filter(([kind]) => kind === 'refused'), [
+    ['refused', 'cdn.bank.example', 'get', at + 6],
+    ['refused', 'cdn.bank.example', 'get', at + 6],
+    ['refused', 'cdn.bank.example', 'get', at + 6],
+  ]);
+  seen.splice(seen.findIndex(([kind]) => kind === 'refused'));
   assert.deepEqual(seen, [
     ['contacted', 'bank.example', 'GET', at],
     ['contacted', 'a.cdn.example', 'GET', at + 1],

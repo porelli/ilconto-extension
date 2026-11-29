@@ -85,6 +85,19 @@
   const OVERRIDES = ['x-http-method', 'x-http-method-override', 'x-method-override'];
   /** What the browsers name a request they blocked for an extension. */
   const BLOCKED_ERRORS = ['net::ERR_BLOCKED_BY_CLIENT', 'NS_ERROR_ABORT'];
+  /**
+   * What the browsers name a request that failed at the connection, never
+   * the guard's: refused, its name not resolved (a DNS blocker's answer),
+   * an address it can't use (a blocker's `0.0.0.0`), or a proxy that
+   * refused it. The person's network or computer stopped it, not the guard
+   * (decision 31, amended 2026-11-29: the live run's
+   * `net::ERR_CONNECTION_REFUSED`).
+   */
+  const NETWORK_ERRORS = [
+    'net::ERR_CONNECTION_REFUSED', 'net::ERR_NAME_NOT_RESOLVED', 'net::ERR_NAME_RESOLUTION_FAILED', 'net::ERR_ADDRESS_INVALID',
+    'net::ERR_ADDRESS_UNREACHABLE', 'net::ERR_TUNNEL_CONNECTION_FAILED', 'net::ERR_PROXY_CONNECTION_FAILED',
+    'NS_ERROR_CONNECTION_REFUSED', 'NS_ERROR_UNKNOWN_HOST', 'NS_ERROR_PROXY_CONNECTION_REFUSED', 'NS_ERROR_UNKNOWN_PROXY_HOST', 'NS_ERROR_PROXY_FORBIDDEN',
+  ];
   /** The most blocked requests a run keeps for its notice. */
   const RECORDS = 200;
   /**
@@ -565,6 +578,14 @@
       return from !== null && wanted.some((d) => under(from, d));
     };
     const onError = (details) => {
+      if (NETWORK_ERRORS.includes(details.error)) {
+        // Let through by the guard, stopped by the person's network: said as such, never as blocked.
+        if (record && covered(details) && !seen.has(details.requestId)) {
+          seen.add(details.requestId);
+          record.refusedByNetwork(new URL(details.url).hostname, details.method, details.timeStamp);
+        }
+        return;
+      }
       if (!BLOCKED_ERRORS.includes(details.error) || !covered(details) || seen.has(details.requestId)) return;
       seen.add(details.requestId);
       const host = new URL(details.url).hostname;
@@ -727,7 +748,7 @@
   }
 
   return {
-    FIRST_ID, RUN_IDS, READS, RESOURCE_TYPES, FILE_TYPES, OWN_TYPES, MAY, MAY_DEFAULT, MAY_TYPES, BLOCKED_ERRORS, RECORDS, SETTLE_MS, OVERRIDE_PARAMETER, QUERY_WRITE,
+    FIRST_ID, RUN_IDS, READS, RESOURCE_TYPES, FILE_TYPES, OWN_TYPES, MAY, MAY_DEFAULT, MAY_TYPES, BLOCKED_ERRORS, NETWORK_ERRORS, RECORDS, SETTLE_MS, OVERRIDE_PARAMETER, QUERY_WRITE,
     SEGMENT, hostName, hostNames, pathPattern, placeholders, uncalled, narrowed, headerMap,
     resourceTypes, hostPattern, readFilter, hostFilter, writeFilter, writeConditions, domains, under, ownDomains, filesOf, httpsGet, ownFile, partyCovers, thirdParties, partyTypes, partyRequest, thirdPartyProblems, problemsText, partiesOf, headerDomains, scopeRules, rules, tabRules,
     bodyText, verdict, overrides, initiatorHost, subjectOrganisation, certificateOrganisation, whereOf, isWrite, install, clear,

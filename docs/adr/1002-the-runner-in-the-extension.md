@@ -744,6 +744,34 @@ designer's calls, but decisions 26, 29 and 31, the user's.
    (`"may": ["styles"]`, "the site's fonts") and `fonts.gstatic.com` (`"may": ["fonts"]`,
    "the site's fonts"), not Google Tag Manager (its `dataLayer` errors are harmless), but
    `may` waits for the re-pin above: the pinned runtime refuses the manifest with it.
+   *Amended again the same day* (the re-pin to Il Conto's main at `9c3db32cb`, which carries
+   its side above and its ADR-0987 amendment of 2026-11-29): the pinned runtime takes `may`.
+   **Loblaw** (1.0.5) declares `fonts.googleapis.com` (`"may": ["styles"]`) and
+   `fonts.gstatic.com` (`"may": ["fonts"]`), "the site's fonts"; no Google Tag Manager. Il
+   Conto's network report has the kind `own_files` (`{"kind": "own_files", "domain": ...}`)
+   for a contacted host the guard let the page's own files come from (29), which the run's
+   report sends where it sent `institution`; the shared lines say "The site's own files
+   (<domain>)" and "Allowed by the adapter: <purpose>", which the card no longer repeats.
+   **Refused by your network**: a request the guard let through that fails at the connection
+   (`net::ERR_CONNECTION_REFUSED`, `ERR_NAME_NOT_RESOLVED`, `ERR_NAME_RESOLUTION_FAILED`,
+   `ERR_ADDRESS_INVALID` and `ERR_ADDRESS_UNREACHABLE`, as a blocker's `0.0.0.0` answer gives,
+   a proxy's `ERR_TUNNEL_CONNECTION_FAILED` or `ERR_PROXY_CONNECTION_FAILED`; Firefox's
+   `NS_ERROR_CONNECTION_REFUSED`, `NS_ERROR_UNKNOWN_HOST`, `NS_ERROR_PROXY_CONNECTION_REFUSED`,
+   `NS_ERROR_UNKNOWN_PROXY_HOST` and `NS_ERROR_PROXY_FORBIDDEN`; `guard.js`'s
+   `NETWORK_ERRORS`) is the person's network's, not the guard's: the run keeps it apart
+   (`network_refused`, by host, counted as the others) and its card shows it in a box of its
+   own after the three, "Refused by your network (n)", each row "refused by your network" with
+   what the domain is, and the count in the summary line; never contacted (the page's timing,
+   which lists a refused request too, doesn't count it) nor blocked. Il Conto's report has no
+   such kind: there a refused declared host stays not contacted, another is in no group. The
+   extension hears of a request only where `webRequest` shows it one: a host it may reach (the
+   manifest's hosts, granted). A third party's host it holds no permission for (Google's font
+   hosts, the bot check) it doesn't hear of: such a refusal still shows nothing, or "contacted"
+   by the page's timing. Hearing of those would take a host permission for each third party,
+   not decided. The browser tests (both browsers) refuse a declared host's read and a third
+   party's style sheet at the connection (Chromium at a closed port of the test computer,
+   Firefox at the tests' proxy), both said refused by your network, the third party's script
+   blocked as before; and Loblaw's app boots with its font host refusing.
 
 ## Alternatives considered
 

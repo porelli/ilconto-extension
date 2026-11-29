@@ -128,9 +128,14 @@
    */
   function summary(v) {
     const writes = writesBlocked(v);
+    const refused = refusedOf(v).length;
     const counts = t()('activity_summary', { contacted: v.contacted.length, not: v.notContacted.length, blocked: v.blocked.length });
-    return writes > 0 ? `${counts}${t()('activity_with_writes', { n: writes })}` : counts;
+    const more = refused > 0 ? `${counts} · ${t()('activity_count_refused_network', { n: refused })}` : counts;
+    return writes > 0 ? `${more}${t()('activity_with_writes', { n: writes })}` : more;
   }
+
+  /** The domains the guard let a request through to that the person's network refused (none in a view kept before). */
+  const refusedOf = (v) => v.refusedByNetwork || [];
 
   /**
    * The three groups of a run, in order: id, heading, what the group is
@@ -271,6 +276,32 @@
     return node;
   }
 
+  /**
+   * The domains of `view` the guard let through that the person's network
+   * refused (a refused connection, a name not resolved, a blocker's
+   * `0.0.0.0`), a box of their own after the shared three, only when there
+   * are some: neither contacted nor blocked, each said "refused by your
+   * network" (ADR-1002 decision 31, amended 2026-11-29). Il Conto's report
+   * has no such group: there such a host is in none of them, or not
+   * contacted when it is one of the manifest's hosts.
+   */
+  function refusedPart(doc, view, prefix, level, lookup, owner = null) {
+    const el = maker(doc);
+    const rows = refusedOf(view);
+    const id = `${prefix}-refused-network`;
+    const head = `${id}-title`;
+    const box = el('section', { class: 'be-group be-tone-idle', 'data-group': 'refused_network', 'aria-labelledby': owner === null ? head : `${head} ${owner}` },
+      el(`h${level}`, { class: 'be-activity-group', id: head, text: t()('activity_group_count', { group: t()('activity_group_refused_network'), n: rows.length }) }));
+    box.appendChild(el('ul', { class: 'be-activity-list', id, 'aria-labelledby': head }, ...rows.map((r) => el('li', { class: 'be-activity-row' },
+      el('span', { class: 'be-activity-host', text: r.host }),
+      el('span', { class: 'be-activity-what be-what-refused-network', text: t()('activity_refused_network') }),
+      el('span', { class: `be-activity-what be-what-${r.what.kind}`, text: r.what.text }),
+      el('span', { class: 'be-activity-count', text: requests(r.count) }),
+      el('span', { class: 'be-activity-when', text: when(r.first, r.last) }),
+      ...(lookup === null ? [] : [lookup.node(r, id)])))));
+    return box;
+  }
+
   /** The view's rows of each shared group, in the report's order (runner/activity.js gives both from one record). */
   const VIEW_ROWS = { contacted: 'contacted', not_contacted: 'notContacted', blocked: 'blocked' };
 
@@ -293,6 +324,7 @@
         rowClass: (line, i) => (group.id === 'blocked' && rows[i].what.kind === 'known-blocked' && rows[i].writes - knownWrites(rows[i]) <= 0 ? 'be-row-expected' : ''),
       }), owner));
     }
+    if (refusedOf(view).length > 0) boxes.appendChild(refusedPart(doc, view, prefix, level, lookup, owner));
     node.appendChild(boxes);
     return node;
   }
@@ -321,6 +353,10 @@
       el('span', { class: 'be-count be-tone-idle', text: t()('activity_count_not_contacted', { n: view.notContacted.length }) }),
       el('span', { class: 'be-count-sep', text: ' · ' }),
       el('span', { class: 'be-count be-tone-bad', text: t()('activity_count_blocked', { n: view.blocked.length }) }),
+      ...(refusedOf(view).length > 0 ? [
+        el('span', { class: 'be-count-sep', text: ' · ' }),
+        el('span', { class: 'be-count be-tone-idle', text: t()('activity_count_refused_network', { n: refusedOf(view).length }) }),
+      ] : []),
       ...(writes > 0 ? [el('span', { class: 'be-count-writes', text: t()('activity_with_writes', { n: writes }) })] : []));
     if (view.live) line.setAttribute('aria-live', 'off');
     return line;
@@ -359,6 +395,7 @@
       [t()('activity_own_requests'), t()(REQUESTS_NOTE)],
       [t()('activity_by_domain'), t()(DOMAINS_NOTE)],
       ...GROUPS.map(([, heading, note]) => [t()(heading), t()(note)]),
+      ...(refusedOf(view).length > 0 ? [[t()('activity_group_refused_network'), t()('activity_group_refused_network_note')]] : []),
     ]));
     return node;
   }

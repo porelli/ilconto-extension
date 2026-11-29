@@ -172,6 +172,7 @@ test('a run is counted by host: reads and writes, first and last time, live unti
     requests: [],
     requests_more: 0,
     own_domains: [],
+    network_refused: [],
     contacted: [
       { host: 'www.bank.example', reads: 2, writes: 1, first: '2026-11-25T10:00:01.000Z', last: '2026-11-25T10:00:03.000Z' },
       { host: 'a.cdn.example', reads: 1, writes: 0, first: '2026-11-25T10:00:04.000Z', last: '2026-11-25T10:00:04.000Z' },
@@ -192,7 +193,7 @@ test('nothing but hosts, kinds of method, counts and times is kept: no path, que
   r.blocked('evil.example', 'DELETE', 2, false);
   r.page([{ host: 'pixel.test', at: '1970-01-01T00:00:00.003Z', last: '1970-01-01T00:00:00.003Z', count: 1, path: '/secret?token=SYNTHETIC' }]);
   const kept = r.snapshot();
-  assert.deepEqual(Object.keys(kept).sort(), ['adapter', 'blocked', 'contacted', 'ended', 'host_purposes', 'hosts', 'institutions', 'live', 'more', 'outcome', 'own_domains', 'requests', 'requests_more', 'started', 'third_parties']);
+  assert.deepEqual(Object.keys(kept).sort(), ['adapter', 'blocked', 'contacted', 'ended', 'host_purposes', 'hosts', 'institutions', 'live', 'more', 'network_refused', 'outcome', 'own_domains', 'requests', 'requests_more', 'started', 'third_parties']);
   assert.deepEqual(kept.requests, [], 'the adapter told of no request of its own');
   assert.deepEqual(Object.keys(kept.adapter).sort(), ['id', 'kind', 'name', 'version']);
   assert.deepEqual(kept.third_parties, []);
@@ -351,6 +352,61 @@ test("the page's own files the guard let through (ADR-1002 decision 29) are cont
   full.page([], [{ host: 'assets.bank.example', at, last: at, count: 1 }]);
   const over = full.snapshot();
   assert.deepEqual([over.contacted.length, over.more], [activity.HOSTS, 1]);
+});
+
+test("a request the guard let through that the network refused (ADR-1002 decision 31, amended 2026-11-29) is its own group, refused by your network: neither contacted nor blocked", () => {
+  const manifest = { ...MANIFEST, third_parties: [...MANIFEST.third_parties, { domain: 'fonts.example', purpose: "the site's fonts", may: ['fonts'] }] };
+  const r = activity.createRecorder(manifest, ABOUT, { now: () => T(0) });
+  r.own(['bank.example']);
+  r.contacted('www.bank.example', 'GET', T(1));
+  r.refusedByNetwork('api.bank.example', 'GET', T(2));
+  r.refusedByNetwork('fonts.example', 'get', T(3));
+  r.refusedByNetwork('fonts.example', 'GET', T(4));
+  r.refusedByNetwork('Assets.Bank.example', 'GET', T(5));
+  const at = '2026-11-25T10:00:05.000Z';
+  // The page's timing lists the refused files too, and one that came: only that one contacted.
+  r.page([], [{ host: 'assets.bank.example', at, last: at, count: 2 }, { host: 'fonts.example', at, last: at, count: 2 }]);
+  const kept = r.snapshot();
+  assert.deepEqual(kept.network_refused.map((e) => [e.host, e.reads, e.writes, e.first, e.last]), [
+    ['api.bank.example', 1, 0, '2026-11-25T10:00:02.000Z', '2026-11-25T10:00:02.000Z'],
+    ['fonts.example', 2, 0, '2026-11-25T10:00:03.000Z', '2026-11-25T10:00:04.000Z'],
+    ['assets.bank.example', 1, 0, '2026-11-25T10:00:05.000Z', '2026-11-25T10:00:05.000Z'],
+  ]);
+  assert.deepEqual(kept.contacted.map((e) => [e.host, e.reads]), [['www.bank.example', 1], ['assets.bank.example', 1]]);
+  assert.deepEqual(kept.blocked, []);
+  const v = activity.view(kept);
+  assert.deepEqual(v.refusedByNetwork.map((e) => [e.host, e.count, e.what.kind, e.what.text]), [
+    ['api.bank.example', 1, 'institution', "Example Bank's own site"],
+    ['fonts.example', 2, 'third-party-allowed', "Allowed by the adapter: the site's fonts"],
+    ['assets.bank.example', 1, 'own-files', "The site's own files (bank.example)"],
+  ]);
+  // Il Conto's report has no such group: a refused declared host is not contacted there, the rest in none.
+  assert.deepEqual(v.report.not_contacted.map((e) => e.host).includes('api.bank.example'), true);
+  assert.equal([...v.report.contacted, ...v.report.blocked].some((e) => ['api.bank.example', 'fonts.example'].includes(e.host)), false);
+  // The card: a box of its own after the three, counted in the summary, explained.
+  const { doc } = fakeDom();
+  const node = ui.section(doc, v, 'be-activity');
+  assert.equal(text(inNode(node, 'be-activity-summary')), '2 contacted · 4 not contacted · 0 blocked · 3 refused by your network');
+  assert.equal(ui.summary(v), '2 contacted · 4 not contacted · 0 blocked · 3 refused by your network');
+  const [box] = all(node, (n) => n.getAttribute && n.getAttribute('data-group') === 'refused_network');
+  assert.equal(box.className, 'be-group be-tone-idle');
+  assert.equal(box.getAttribute('aria-labelledby'), 'be-activity-refused-network-title be-activity-title', "named by its heading and its run's");
+  assert.equal(text(inNode(node, 'be-activity-refused-network-title')), 'Refused by your network (3)');
+  const rows = inNode(node, 'be-activity-refused-network').children.map((li) => li.children.map(text));
+  assert.deepEqual(rows[1].slice(0, 4), ['fonts.example', 'refused by your network', "Allowed by the adapter: the site's fonts", '2 requests']);
+  assert.match(rows[1][4], /^\d\d:\d\d:03 to \d\d:\d\d:04$/);
+  assert.match(text(inNode(node, 'be-activity-explain')), /Refused by your network.*your network or computer refused/);
+  // None refused: no box, no count; a record kept before has none.
+  const quiet = ui.section(fakeDom().doc, activity.view({ ...kept, network_refused: [] }), 'be-activity');
+  assert.equal(inNode(quiet, 'be-activity-refused-network-title'), undefined);
+  assert.doesNotMatch(text(inNode(quiet, 'be-activity-summary')), /refused/);
+  const { network_refused: _n, ...older } = kept;
+  assert.deepEqual(activity.view(older).refusedByNetwork, []);
+  // So many hosts, no more: past them, counted only.
+  const full = activity.createRecorder(MANIFEST, ABOUT, { now: () => 0 });
+  for (let i = 0; i <= activity.HOSTS; i += 1) full.refusedByNetwork(`h${i}.bank.example`, 'GET', i);
+  const over = full.snapshot();
+  assert.deepEqual([over.network_refused.length, over.more], [activity.HOSTS, 1]);
 });
 
 test("the third parties the guard let the page fetch from (ADR-1002 decision 31) are contacted, said as allowed by the adapter; what of them stayed blocked says what they may", () => {

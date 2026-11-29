@@ -141,7 +141,8 @@ function certificate() {
  */
 export async function startSites() {
   const log = [];
-  const state = { site: null, pages: new Map(), csp: null, cors: true, hosts: new Set(), loopback: new Set() };
+  // `refused`: hosts the proxy refuses as a person's network can (a proxy, a firewall), whatever they are.
+  const state = { site: null, pages: new Map(), csp: null, cors: true, hosts: new Set(), loopback: new Set(), refused: new Set() };
   const server = https.createServer(certificate(), (req, res) => {
     const chunks = [];
     req.on('data', (c) => chunks.push(c));
@@ -210,7 +211,7 @@ export async function startSites() {
     // hosts (tests/browser/bundled*.e2e.mjs), here only: nothing is ever
     // forwarded, so no request reaches the real site.
     const served = (state.site !== null && state.site.hosts().includes(host)) || (state.hosts !== null && state.hosts.has(host));
-    if (!host.endsWith('.example') && !host.endsWith('.test') && !served) {
+    if (state.refused.has(host) || (!host.endsWith('.example') && !host.endsWith('.test') && !served)) {
       log.push({ refused: req.url });
       socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
       return;

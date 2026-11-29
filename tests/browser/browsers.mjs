@@ -38,7 +38,7 @@ const SEND = `window.__send = (message) => new Promise((resolve) => {
   window.postMessage({ toExtension: true, n, message }, window.location.origin);
 });`;
 
-async function chromium({ extension, proxyPort, locale }) {
+async function chromium({ extension, proxyPort, locale, args = [] }) {
   const { chromium: browserType } = await import('playwright-core');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ilconto-ext-chromium-'));
   const context = await browserType.launchPersistentContext(profile, {
@@ -52,6 +52,7 @@ async function chromium({ extension, proxyPort, locale }) {
       `--load-extension=${extension}`,
       `--proxy-server=http://127.0.0.1:${proxyPort}`,
       '--ignore-certificate-errors',
+      ...args,
     ],
     env: { ...process.env, TZ: 'UTC' },
   });

@@ -23,7 +23,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
-import { BROWSERS, expectedOf, readJson, runOn, Site, suite } from './harness.mjs';
+import { BROWSERS, expectedOf, FIXTURES, readJson, runOn, Site, suite } from './harness.mjs';
 import { ROOT } from './extension.mjs';
 import { STREAMS } from '../helpers/bundled.mjs';
 import { action, exportAll } from './exporting.mjs';
@@ -446,6 +446,63 @@ for (const name of BROWSERS) {
     test('no rule of the guard is left once the runs end', async () => {
       const rules = await world.browser.send({ ilcontoTest: 'rules' });
       assert.deepEqual(rules.value, []);
+    });
+  });
+}
+
+// A request the guard lets through that the person's network refuses
+// (ADR-1002 decision 31, amended 2026-11-29: the live run's
+// `net::ERR_CONNECTION_REFUSED`) is said "refused by your network", never
+// blocked or contacted. Chromium reaches the refusing hosts directly, at a
+// closed port of this computer (net::ERR_CONNECTION_REFUSED); Firefox
+// through the tests' proxy, which refuses them as a person's proxy can
+// (NS_ERROR_PROXY_FORBIDDEN). Nothing leaves this machine. The extension
+// hears of a request only where it may see its host (webRequest): in these
+// tests the synthetic `.example` hosts, not Google's font host.
+const REFUSING = ['api.refused.example', 'styles.refused.example', 'fonts.gstatic.com'];
+for (const name of BROWSERS) {
+  describe(`hosts the network refuses, in ${name}`, { concurrency: false }, () => {
+    let world;
+    before(async () => {
+      world = await suite(name, { args: [`--proxy-bypass-list=${REFUSING.join(';')}`, `--host-resolver-rules=${REFUSING.map((h) => `MAP ${h} 127.0.0.1:9`).join(', ')}`] });
+      for (const host of REFUSING) world.sites.state.refused.add(host);
+    });
+    after(() => world.close());
+
+    test('a declared host and a third party that refuse the connection: said refused by your network, neither contacted nor blocked; what the guard blocked stays blocked', async () => {
+      const bank = new Site(path.join(FIXTURES, 'crates/plugin-sdk/examples/example-site/pages'));
+      const from = world.sites.log.length;
+      const report = await runOn(world, { site: bank, url: 'https://bank.example/accounts', adapter: { kind: 'bundled', id: 'test.refused' } });
+      assert.deepEqual(JSON.parse(report.logs.at(-1)), { read: 'failed', styles: 'failed', script: 'failed' });
+      assert.deepEqual(world.sites.log.slice(from).filter((e) => e.url && !e.proxied && REFUSING.includes(new URL(e.url).hostname)), []);
+      assert.deepEqual(report.network.network_refused.map((e) => [e.host, e.reads, e.writes]).sort(), [['api.refused.example', 1, 0], ['styles.refused.example', 1, 0]]);
+      assert.equal(report.network.contacted.some((e) => REFUSING.includes(e.host)), false);
+      // The third party's script, which it may not load: the guard's, blocked.
+      assert.deepEqual(report.network.blocked.filter((e) => REFUSING.includes(e.host)).map((e) => [e.host, e.reads]), [['styles.refused.example', 1]]);
+      const popup = await world.browser.page('runner/popup.html');
+      try {
+        assert.match(await popupRow(world, popup, 'refused-network', 'api.refused.example') || '', /^api\.refused\.examplerefused by your networkOne of Test Refused's domains/);
+        assert.match(await popupRow(world, popup, 'refused-network', 'styles.refused.example') || '', /^styles\.refused\.examplerefused by your networkAllowed by the adapter: a synthetic style host/);
+        assert.equal(await world.browser.evaluate(popup, "document.getElementById('be-activity-refused-network-title').textContent"), 'Refused by your network (2)');
+        assert.match(await world.browser.evaluate(popup, "document.getElementById('be-activity-summary').textContent"), / · 2 refused by your network/);
+      } finally {
+        await world.browser.closeTab(popup);
+      }
+    });
+
+    test("Loblaw's font host refuses the connection: the app boots and is captured all the same", async () => {
+      const { s, undo } = fontsApp(world, false);
+      const from = world.sites.log.length;
+      try {
+        const report = await runOn(world, { site: s.site, url: s.setup.page.url, setup: s.setup.page, adapter: { kind: 'bundled', id: s.manifest.id }, since: s.setup.since });
+        // A font that never came breaks nothing: the style sheet loaded, the app called its API.
+        assert.deepEqual(expectedOf(report), s.expected, JSON.stringify(report.result));
+        const reached = (host) => world.sites.log.slice(from).filter((e) => e.url && !e.proxied && new URL(e.url).hostname === host);
+        assert.deepEqual(reached('fonts.gstatic.com'), []);
+        assert.ok(reached('fonts.googleapis.com').length > 0);
+      } finally {
+        undo();
+      }
     });
   });
 }
