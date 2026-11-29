@@ -114,4 +114,26 @@ export function pathsSuite(copy, ca) {
     assert.deepEqual([[...line.description].length, line.description.endsWith('…'), line.product.name === line.description, [...line.department].length, line.product.image_url], [500, true, true, 50, null]);
     runtime.receiptsFile('amazon.ca', long.outputs.receipts, '2026-11-20T12:00:00Z');
   });
+
+  test(`${name}'s code: the summary is the truth: a subtotal the items don't make, VAT only in the total, a promotion after it`, async () => {
+    const li = (label, amount) => `<li><span class="a-list-item"><div class="a-row od-line-item-row"><div class="a-column a-span7"><span><span>${label}:</span></span></div><div class="a-column a-span5"><span>${amount}</span></div></div></span></li>`;
+    const summary = (rows) => (request) => (request.url === ONE ? html(page('details-111-0000001-0000001.html').replace(/<ul class="a-unordered-list a-nostyle">[\s\S]*?<\/ul>/, `<ul class="a-unordered-list a-nostyle">${rows.map(([l, a]) => li(l, a)).join('')}</ul>`)) : undefined);
+    const one = (report) => report.outputs.receipts.find((r) => r.id === 'amazon_111_0000001_0000001');
+    const shape = (r) => [r.lines.map((l) => [l.kind, l.amount, l.unit_price ?? null]), r.subtotal, r.taxes.map((t) => [t.label, t.amount]), r.total, r.amount_charged, r.tenders.map((t) => [t.method, t.amount])];
+    // Items shown at 12.98 and 14.99 (27.97), the order's own item subtotal 26.97: they share it, by largest remainder.
+    const shared = await run({ ...ca, source: copy.source, file: copy.file }, { answer: summary([['Item(s) Subtotal', '$26.97'], ['Employee Discount', '-$2.80'], ['Subscribe & Save', '-$0.75'], ['Total before tax', '$23.42'], ['Estimated GST/HST', '$1.17'], ['Grand Total', '$24.59']]) });
+    assert.deepEqual(shape(one(shared)), [[['item', '12.52', null], ['item', '14.45', null], ['discount', '-2.80', null], ['discount', '-0.75', null]], '23.42', [['Estimated GST/HST', '1.17']], '24.59', '24.59', []]);
+    assert.ok(shared.logs.includes("Amazon.ca: 1 orders' items, at the prices their page shows, don't make the order's own item subtotal (today's prices, another country's tax, or before tax): their lines share that subtotal, without a unit price"));
+    // A total before VAT, no VAT row: the VAT is what the total adds; a promotion after the total is a voucher; a charge there has no place.
+    const vat = await run({ ...ca, source: copy.source, file: copy.file }, { answer: summary([['Item(s) Subtotal', '$27.97'], ['Employee Discount', '-$2.80'], ['Subscribe & Save', '-$0.75'], ['Total Before VAT', '$24.42'], ['Total', '$26.69'], ['Promotion Applied', '-$1.00'], ['Late Fee', '$0.50'], ['Grand Total', '$25.69']]) });
+    assert.deepEqual(shape(one(vat)), [[['item', '12.98', '6.49'], ['item', '14.99', '14.99'], ['discount', '-2.80', null], ['discount', '-0.75', null]], '24.42', [['VAT', '2.27']], '26.69', '25.69', [['voucher', '1.00']]]);
+    assert.ok(vat.logs.includes('Amazon.ca: 1 charges after an order\'s total had no place on its receipt: left out'));
+    // What was charged isn't what its lines, taxes and gift cards make: kept as printed, said in the log.
+    const uneven = await run({ ...ca, source: copy.source, file: copy.file }, { answer: summary([['Item(s) Subtotal', '$27.97'], ['Total before tax', '$27.97'], ['Estimated GST/HST', '$1.40'], ['Grand Total', '$30.00']]) });
+    assert.deepEqual([one(uneven).total, one(uneven).amount_charged], ['29.37', '30.00']);
+    assert.ok(uneven.logs.includes("Amazon.ca: 1 orders' summary charged other than its lines, taxes and gift cards make: kept as Amazon prints it, for Il Conto to flag"));
+    // Items shown at nothing don't take a share of a subtotal.
+    const free = await run({ ...ca, source: copy.source, file: copy.file }, { answer: (request) => (request.url === ONE ? html(page('details-111-0000001-0000001.html').replaceAll('$6.49', '$0.00').replaceAll('$14.99', '$0.00')) : undefined) });
+    assert.deepEqual(one(free).lines.slice(0, 2).map((l) => l.amount), ['0.00', '0.00']);
+  });
 }

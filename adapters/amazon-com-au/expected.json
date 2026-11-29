@@ -28,8 +28,8 @@
             "description_alt": null,
             "department": "Amazon EU",
             "quantity": "1",
-            "unit_price": "14.99",
-            "amount": "14.99",
+            "unit_price": null,
+            "amount": "13.63",
             "tax_codes": [],
             "product": {
               "name": "Example Phone Stand",
@@ -42,8 +42,15 @@
             }
           }
         ],
-        "subtotal": "14.99",
-        "taxes": [],
+        "subtotal": "13.63",
+        "taxes": [
+          {
+            "code": null,
+            "label": "GST",
+            "rate": null,
+            "amount": "1.36"
+          }
+        ],
         "total": "14.99",
         "amount_charged": "9.99",
         "tenders": [
@@ -76,8 +83,8 @@
             "description_alt": null,
             "department": "Amazon EU",
             "quantity": "2",
-            "unit_price": "19.95",
-            "amount": "39.90",
+            "unit_price": null,
+            "amount": "36.28",
             "tax_codes": [],
             "product": {
               "name": "Synthetic Water Bottle 1 L",
@@ -97,8 +104,8 @@
             "description_alt": null,
             "department": "Amazon EU",
             "quantity": "1",
-            "unit_price": "12.50",
-            "amount": "12.50",
+            "unit_price": null,
+            "amount": "11.36",
             "tax_codes": [],
             "product": {
               "name": "Example Tea Towels, 3 Pack",
@@ -117,25 +124,29 @@
             "description": "Delivery",
             "quantity": null,
             "unit_price": null,
-            "amount": "5.99",
-            "tax_codes": []
-          },
-          {
-            "line_no": 4,
-            "kind": "discount",
-            "item_code": null,
-            "description": "Promotion(s) Applied",
-            "quantity": null,
-            "unit_price": null,
-            "amount": "-5.99",
+            "amount": "5.45",
             "tax_codes": []
           }
         ],
-        "subtotal": "52.40",
-        "taxes": [],
-        "total": "52.40",
+        "subtotal": "53.09",
+        "taxes": [
+          {
+            "code": null,
+            "label": "GST",
+            "rate": null,
+            "amount": "5.31"
+          }
+        ],
+        "total": "58.40",
         "amount_charged": "52.40",
-        "tenders": [],
+        "tenders": [
+          {
+            "method": "voucher",
+            "card_brand": null,
+            "card_last4": null,
+            "amount": "6.00"
+          }
+        ],
         "return_of": null,
         "url": "https://www.amazon.com.au/your-orders/order-details?orderID=201%2D0000001%2D0000001"
       }

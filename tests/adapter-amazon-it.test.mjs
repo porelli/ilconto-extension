@@ -17,12 +17,12 @@ storeSuite(store, {
         [
           "item",
           "Esempio Quaderno A5",
-          "10.50"
+          "9.75"
         ]
       ],
       "taxes": [],
-      "total": "10.50",
-      "charged": "10.50",
+      "total": "9.75",
+      "charged": "9.75",
       "tenders": []
     },
     {
@@ -49,5 +49,5 @@ storeSuite(store, {
       "tenders": []
     }
   ],
-  logs: ["Amazon.it: 1 orders were refunded in part or in full after they were paid: each receipt is the order as paid, the refund comes in as its own transaction"],
+  logs: ["Amazon.it: 1 orders' items, at the prices their page shows, don't make the order's own item subtotal (today's prices, another country's tax, or before tax): their lines share that subtotal, without a unit price", "Amazon.it: 1 orders were refunded in part or in full after they were paid: each receipt is the order as paid, the refund comes in as its own transaction"],
 });

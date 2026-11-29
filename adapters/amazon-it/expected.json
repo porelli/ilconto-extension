@@ -28,8 +28,8 @@
             "description_alt": null,
             "department": "Amazon EU",
             "quantity": "3",
-            "unit_price": "3.50",
-            "amount": "10.50",
+            "unit_price": null,
+            "amount": "9.75",
             "tax_codes": [],
             "product": {
               "name": "Esempio Quaderno A5",
@@ -42,10 +42,10 @@
             }
           }
         ],
-        "subtotal": "10.50",
+        "subtotal": "9.75",
         "taxes": [],
-        "total": "10.50",
-        "amount_charged": "10.50",
+        "total": "9.75",
+        "amount_charged": "9.75",
         "tenders": [],
         "return_of": null,
         "url": "https://www.amazon.it/your-orders/order-details?orderID=201%2D0000002%2D0000002"

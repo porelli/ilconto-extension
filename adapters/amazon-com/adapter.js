@@ -21,17 +21,14 @@
 // or avoids it. Nothing here writes to Amazon.
 
 const FIRST_YEAR = 2010;
-// Each store by its domain: its name on a receipt, its currency, and whether
-// its prices include the tax (VAT, Australia's GST). ilconto.receipts v1 has
-// no tax included in the prices: such a store's receipt lists no taxes, its
-// lines at the prices paid.
+// Each store by its domain: its name on a receipt and its currency.
 const SITES = {
-  "amazon.ca": { merchant: "Amazon.ca", currency: "CAD", taxIncluded: false },
-  "amazon.com": { merchant: "Amazon.com", currency: "USD", taxIncluded: false },
-  "amazon.com.au": { merchant: "Amazon.com.au", currency: "AUD", taxIncluded: true },
-  "amazon.it": { merchant: "Amazon.it", currency: "EUR", taxIncluded: true },
-  "amazon.de": { merchant: "Amazon.de", currency: "EUR", taxIncluded: true },
-  "amazon.fr": { merchant: "Amazon.fr", currency: "EUR", taxIncluded: true },
+  "amazon.ca": { merchant: "Amazon.ca", currency: "CAD" },
+  "amazon.com": { merchant: "Amazon.com", currency: "USD" },
+  "amazon.com.au": { merchant: "Amazon.com.au", currency: "AUD" },
+  "amazon.it": { merchant: "Amazon.it", currency: "EUR" },
+  "amazon.de": { merchant: "Amazon.de", currency: "EUR" },
+  "amazon.fr": { merchant: "Amazon.fr", currency: "EUR" },
 };
 const ID_PREFIX = "amazon_";
 const ORDER_ID = /^\d{3}-\d{7}-\d{7}$/;
@@ -162,28 +159,92 @@ const REFUND = /(refund|rembours|rimborso|erstattung)/i;
 const CONVERTED = /^payment (grand )?total/i;
 
 /**
+ * Each of `lines` (items) given its share of `target` cents, in proportion
+ * to its amount, by largest remainder; its unit price left out, since its
+ * amount is no longer its quantity times the price shown.
+ */
+function share(lines, target) {
+  const sum = lines.reduce((s, l) => s + cents(l.amount), 0);
+  if (sum === 0) return;
+  const parts = lines.map((l) => (cents(l.amount) * target) / sum);
+  const floors = parts.map(Math.floor);
+  let left = target - floors.reduce((s, v) => s + v, 0);
+  const order = parts.map((p, i) => [p - floors[i], i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  for (const [, i] of order) {
+    if (left <= 0) break;
+    floors[i]++;
+    left--;
+  }
+  lines.forEach((l, i) => {
+    l.amount = money(floors[i]);
+    l.unit_price = null;
+  });
+}
+
+/**
  * The receipt of order `id`'s details page `doc` at store `site`; null when
- * it isn't an order's page. The summary's rows, in order: its discounts and
- * fees, as lines; "total before tax" and the taxes (none written where the
- * prices include them); the total. Europe's stores print a second total
- * after a gift card or a promotion: the promotion is a line, the gift card
- * a tender, the last total what was charged. Refunds come after: left out.
+ * it isn't an order's page. The order's own summary is what Amazon charged,
+ * so it is what the receipt holds:
+ * - the items, at the prices the page shows them; when those don't make the
+ *   summary's own item subtotal (an old order shown at today's prices, an EU
+ *   order charged the destination country's VAT, Amazon.com.au's subtotal
+ *   before GST), they share that subtotal in proportion (`share`);
+ * - its discounts and fees before "total before tax", as lines;
+ * - when the lines make "total before tax", the summary is before tax: its
+ *   taxes are the receipt's (or, with none printed, what the total adds to
+ *   it), and a promotion after the total is a voucher, as it is paid after
+ *   tax; else the prices include the tax (v1 has no tax included in them),
+ *   and a promotion after the total is a line;
+ * - a gift card or points, a tender; the last total, what was charged;
+ *   refunds after it, left out.
  */
 function receiptOf(id, doc, odd, site) {
   const date = dateOf(textOf(component(doc, "orderDate")));
   if (date === null) return null;
-  const lines = [];
+  const items = [];
   const blocks = [...doc.querySelectorAll("[data-component='itemTitle']")].map((t) => t.closest(".a-fixed-left-grid") ?? t.parentElement);
   for (const block of blocks) {
-    const line = itemLine(block, lines.length + 1, odd, site.origin);
-    if (line) lines.push(line);
+    const item = itemLine(block, items.length + 1, odd, site.origin);
+    if (item) items.push(item);
   }
-  if (lines.length === 0) return null;
-  const taxes = [];
-  const tenders = [];
-  let grand = null;
+  if (items.length === 0) return null;
+  let itemSubtotal = null;
   let beforeTax = null;
-  let taxing = false;
+  const before = [];
+  const taxRows = [];
+  const after = [];
+  const tenders = [];
+  const totals = [];
+  for (const row of summaryRows(doc)) {
+    if (totals.length > 0 && REFUND.test(row.label)) {
+      if (row.cents !== 0) odd.refunded++;
+    } else if (CONVERTED.test(row.label)) {
+      odd.converted++;
+    } else if (SUBTOTAL.test(row.label)) {
+      itemSubtotal = row.cents;
+    } else if (GRAND.test(row.label)) {
+      totals.push(row.cents);
+    } else if (TENDER.test(row.label)) {
+      tenders.push({ method: "gift_card", card_brand: null, card_last4: null, amount: money(Math.abs(row.cents)) });
+    } else if (BEFORE_TAX.test(row.label)) {
+      beforeTax = row.cents;
+    } else if (row.cents === 0) {
+      continue;
+    } else if (totals.length > 0) {
+      after.push(row);
+    } else if (beforeTax !== null || TAX.test(row.label)) {
+      taxRows.push(row);
+    } else {
+      before.push(row);
+    }
+  }
+  const live = items.filter((l) => l.status !== "cancelled");
+  const itemSum = live.reduce((s, l) => s + cents(l.amount), 0);
+  if (itemSubtotal !== null && itemSubtotal !== itemSum) {
+    share(live, itemSubtotal);
+    odd.shared++;
+  }
+  const lines = [...items];
   const line = (row) => lines.push({
     line_no: lines.length + 1,
     kind: row.cents < 0 ? "discount" : "fee",
@@ -194,33 +255,30 @@ function receiptOf(id, doc, odd, site) {
     amount: money(row.cents),
     tax_codes: [],
   });
-  for (const row of summaryRows(doc)) {
-    if (grand !== null && REFUND.test(row.label)) {
-      if (row.cents !== 0) odd.refunded++;
-    } else if (CONVERTED.test(row.label)) {
-      odd.converted++;
-    } else if (SUBTOTAL.test(row.label)) {
-      continue;
-    } else if (GRAND.test(row.label)) {
-      grand = row.cents;
-    } else if (TENDER.test(row.label)) {
-      tenders.push({ method: "gift_card", card_brand: null, card_last4: null, amount: money(Math.abs(row.cents)) });
-    } else if (BEFORE_TAX.test(row.label)) {
-      beforeTax = row.cents;
-      taxing = true;
-    } else if (grand === null && (taxing || TAX.test(row.label))) {
-      if (!site.taxIncluded && row.cents !== 0) taxes.push({ code: null, label: row.label.slice(0, 100), rate: null, amount: money(row.cents) });
-    } else if (row.cents !== 0) {
-      line(row);
+  before.forEach(line);
+  const sum = () => lines.filter((l) => l.status !== "cancelled").reduce((s, l) => s + cents(l.amount), 0);
+  const taxes = [];
+  let subtotal;
+  if (beforeTax !== null && sum() === beforeTax) {
+    subtotal = beforeTax;
+    for (const row of taxRows) taxes.push({ code: null, label: row.label.slice(0, 100), rate: null, amount: money(row.cents) });
+    if (taxRows.length === 0 && totals.length > 0 && totals[0] - tenders.reduce((s, t) => s + cents(t.amount), 0) !== beforeTax) {
+      // A total before VAT and no VAT row: the VAT is what the total adds to it.
+      const paidBefore = totals.length > 1 ? 0 : tenders.reduce((s, t) => s + cents(t.amount), 0);
+      taxes.push({ code: null, label: "VAT", rate: null, amount: money(totals[0] + paidBefore - beforeTax) });
     }
+    for (const row of after) {
+      if (row.cents < 0) tenders.push({ method: "voucher", card_brand: null, card_last4: null, amount: money(-row.cents) });
+      else odd.unplaced++;
+    }
+  } else {
+    after.forEach(line);
+    subtotal = sum();
   }
-  const lineSum = lines.filter((l) => l.status !== "cancelled").reduce((s, l) => s + cents(l.amount), 0);
-  const sub = site.taxIncluded || beforeTax === null ? lineSum : beforeTax;
+  const total = subtotal + taxes.reduce((s, t) => s + cents(t.amount), 0);
   const paidOther = tenders.reduce((s, t) => s + cents(t.amount), 0);
-  const taxSum = taxes.reduce((s, t) => s + cents(t.amount), 0);
-  // The last total is what was left to pay, after gift cards and points.
-  const charged = grand ?? sub + taxSum - paidOther;
-  const total = charged + paidOther;
+  const charged = totals.length > 0 ? totals[totals.length - 1] : total - paidOther;
+  if (total - paidOther !== charged) odd.uneven++;
   return {
     id: `${ID_PREFIX}${id.replaceAll("-", "_")}`,
     kind: "online",
@@ -232,7 +290,7 @@ function receiptOf(id, doc, odd, site) {
     store_address: null,
     currency: site.currency,
     lines,
-    subtotal: money(sub),
+    subtotal: money(subtotal),
     taxes,
     total: money(total),
     amount_charged: money(charged),
@@ -240,13 +298,6 @@ function receiptOf(id, doc, odd, site) {
     return_of: null,
     url: `${site.origin}/your-orders/order-details?orderID=${id.replaceAll("-", "%2D")}`,
   };
-}
-
-/** Whether `receipt` adds up as the format says. */
-function addsUp(receipt) {
-  const lines = receipt.lines.filter((l) => l.status !== "cancelled").reduce((s, l) => s + cents(l.amount), 0);
-  const taxes = receipt.taxes.reduce((s, t) => s + cents(t.amount), 0);
-  return lines === cents(receipt.subtotal) && cents(receipt.subtotal) + taxes === cents(receipt.total);
 }
 
 defineAdapter(async (ctx) => {
@@ -298,9 +349,8 @@ defineAdapter(async (ctx) => {
 
   const receipts = [];
   let missed = 0;
-  let uneven = 0;
   let early = 0;
-  const odd = { unread: 0, cancelled: 0, refunded: 0, converted: 0 };
+  const odd = { unread: 0, cancelled: 0, refunded: 0, converted: 0, shared: 0, uneven: 0, unplaced: 0 };
   for (const [i, id] of ids.entries()) {
     ctx.progress({ message: `${site.merchant}: orders`, done: i, total: ids.length });
     const answer = await get(`/your-orders/order-details?orderID=${encodeURIComponent(id)}`);
@@ -319,11 +369,12 @@ defineAdapter(async (ctx) => {
       early++;
       continue;
     }
-    if (!addsUp(receipt)) uneven++;
     receipts.push(receipt);
   }
   ctx.progress({ message: `${site.merchant}: orders`, done: ids.length, total: ids.length });
-  if (uneven) ctx.log(`${site.merchant}: ${uneven} of ${receipts.length} orders don't add up as their summary prints; kept as Amazon gives them, for Il Conto to flag`);
+  if (odd.uneven) ctx.log(`${site.merchant}: ${odd.uneven} orders' summary charged other than its lines, taxes and gift cards make: kept as Amazon prints it, for Il Conto to flag`);
+  if (odd.shared) ctx.log(`${site.merchant}: ${odd.shared} orders' items, at the prices their page shows, don't make the order's own item subtotal (today's prices, another country's tax, or before tax): their lines share that subtotal, without a unit price`);
+  if (odd.unplaced) ctx.log(`${site.merchant}: ${odd.unplaced} charges after an order's total had no place on its receipt: left out`);
   if (odd.unread) ctx.log(`${site.merchant}: ${odd.unread} items had no name or price on their order's page: left out of their receipt`);
   if (odd.cancelled) ctx.log(`${site.merchant}: ${odd.cancelled} items were cancelled: written as cancelled`);
   if (odd.refunded) ctx.log(`${site.merchant}: ${odd.refunded} orders were refunded in part or in full after they were paid: each receipt is the order as paid, the refund comes in as its own transaction`);

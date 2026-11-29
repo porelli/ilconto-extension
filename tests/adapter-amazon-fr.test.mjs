@@ -17,17 +17,19 @@ storeSuite(store, {
         [
           "item",
           "Example Notebook Set",
-          "8.99"
+          "7.49"
         ],
         [
           "fee",
           "Delivery & Handling",
-          "2.99"
+          "2.49"
         ]
       ],
-      "taxes": [],
-      "total": "11.98",
-      "charged": "11.98",
+      "taxes": [
+        "1.70"
+      ],
+      "total": "11.68",
+      "charged": "11.68",
       "tenders": []
     },
     {
@@ -44,5 +46,5 @@ storeSuite(store, {
       "tenders": []
     }
   ],
-  logs: ["Amazon.fr: 1 orders were refunded in part or in full after they were paid: each receipt is the order as paid, the refund comes in as its own transaction"],
+  logs: ["Amazon.fr: 1 orders' items, at the prices their page shows, don't make the order's own item subtotal (today's prices, another country's tax, or before tax): their lines share that subtotal, without a unit price", "Amazon.fr: 1 orders were refunded in part or in full after they were paid: each receipt is the order as paid, the refund comes in as its own transaction"],
 });

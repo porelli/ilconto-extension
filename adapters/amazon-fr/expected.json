@@ -28,8 +28,8 @@
             "description_alt": null,
             "department": "Amazon EU",
             "quantity": "1",
-            "unit_price": "8.99",
-            "amount": "8.99",
+            "unit_price": null,
+            "amount": "7.49",
             "tax_codes": [],
             "product": {
               "name": "Example Notebook Set",
@@ -48,14 +48,21 @@
             "description": "Delivery & Handling",
             "quantity": null,
             "unit_price": null,
-            "amount": "2.99",
+            "amount": "2.49",
             "tax_codes": []
           }
         ],
-        "subtotal": "11.98",
-        "taxes": [],
-        "total": "11.98",
-        "amount_charged": "11.98",
+        "subtotal": "9.98",
+        "taxes": [
+          {
+            "code": null,
+            "label": "VAT",
+            "rate": null,
+            "amount": "1.70"
+          }
+        ],
+        "total": "11.68",
+        "amount_charged": "11.68",
         "tenders": [],
         "return_of": null,
         "url": "https://www.amazon.fr/your-orders/order-details?orderID=201%2D0000002%2D0000002"

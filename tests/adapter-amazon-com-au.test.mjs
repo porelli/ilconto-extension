@@ -17,10 +17,12 @@ storeSuite(store, {
         [
           "item",
           "Example Phone Stand",
-          "14.99"
+          "13.63"
         ]
       ],
-      "taxes": [],
+      "taxes": [
+        "1.36"
+      ],
       "total": "14.99",
       "charged": "9.99",
       "tenders": [
@@ -32,29 +34,28 @@ storeSuite(store, {
         [
           "item",
           "Synthetic Water Bottle 1 L",
-          "39.90"
+          "36.28"
         ],
         [
           "item",
           "Example Tea Towels, 3 Pack",
-          "12.50"
+          "11.36"
         ],
         [
           "fee",
           "Delivery",
-          "5.99"
-        ],
-        [
-          "discount",
-          "Promotion(s) Applied",
-          "-5.99"
+          "5.45"
         ]
       ],
-      "taxes": [],
-      "total": "52.40",
+      "taxes": [
+        "5.31"
+      ],
+      "total": "58.40",
       "charged": "52.40",
-      "tenders": []
+      "tenders": [
+        "6.00"
+      ]
     }
   ],
-  logs: ["Amazon.com.au: 1 orders were refunded in part or in full after they were paid: each receipt is the order as paid, the refund comes in as its own transaction"],
+  logs: ["Amazon.com.au: 2 orders' items, at the prices their page shows, don't make the order's own item subtotal (today's prices, another country's tax, or before tax): their lines share that subtotal, without a unit price", "Amazon.com.au: 1 orders were refunded in part or in full after they were paid: each receipt is the order as paid, the refund comes in as its own transaction"],
 });
