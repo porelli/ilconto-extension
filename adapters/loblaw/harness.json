@@ -23,6 +23,11 @@
         "host": "api.pcexpress.ca",
         "name": "x-application-type",
         "value": "Web"
+      },
+      {
+        "host": "api.pcexpress.ca",
+        "name": "x-loblaw-tenant-id",
+        "value": "SYNTHETIC-tenant-0042"
       }
     ]
   },

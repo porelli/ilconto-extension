@@ -125,7 +125,7 @@ test('GETs of the API only, with the headers the page sends it and no cookie', a
     assert.ok(r.url.startsWith(`${BASE}`));
     assert.deepEqual(r.headers, {
       accept: 'application/json, text/plain, */*', 'accept-language': 'en', 'site-banner': 'loblaw',
-      authorization: auth, 'x-apikey': key, 'business-user-agent': 'PCXWEB', 'x-application-type': 'Web',
+      authorization: auth, 'x-apikey': key, 'business-user-agent': 'PCXWEB', 'x-application-type': 'Web', 'x-loblaw-tenant-id': 'SYNTHETIC-tenant-0042',
     });
   }
 });
@@ -142,12 +142,27 @@ test('no token, key or person in any output; nothing of the pages in logs or pro
 test('signed out: the page hasn\'t called its API, or the API refuses it', async () => {
   const none = await run(loblaw, { page: { sent_headers: [] } });
   assert.deepEqual([none.result.outcome, none.requests], ['signed_out', []]);
-  assert.match(none.result.reason, /hasn't called its API yet/);
+  // Which headers it didn't see, by name (never a value).
+  assert.equal(none.result.reason, "Loblaw: the page hasn't called its API yet (no authorization header on its requests to api.pcexpress.ca, nor any of x-apikey, business-user-agent, x-application-type, x-loblaw-tenant-id): sign in on your banner's site and open your orders page, then run it again");
+  const sent = loblaw.setup.page.sent_headers;
+  const some = await run(loblaw, { page: { sent_headers: sent.filter((h) => ['x-apikey', 'x-application-type'].includes(h.name)) } });
+  assert.deepEqual([some.result.outcome, some.requests], ['signed_out', []]);
+  assert.match(some.result.reason, /^Loblaw: the page hasn't called its API yet \(no authorization header on its requests to api\.pcexpress\.ca, only x-apikey, x-application-type\): sign in/);
+  assert.deepEqual(canariesIn(loblaw.canaries, JSON.stringify([none.result, some.result])), []);
   for (const answer of [only(BASE, json({}, 401)), only(`${BASE}/60004`, json({}, 403))]) {
     const refused = await run(loblaw, { answer });
     assert.deepEqual([refused.result.outcome, refused.outputs], ['signed_out', {}]);
     assert.match(refused.result.reason, /Loblaw refused the session/);
   }
+});
+
+test('a page that sends fewer of its headers: asked without those, which the log names', async () => {
+  const sent = loblaw.setup.page.sent_headers.filter((h) => !['business-user-agent', 'x-loblaw-tenant-id'].includes(h.name));
+  const report = await run(loblaw, { page: { sent_headers: sent } });
+  assert.equal(report.result.outcome, 'complete');
+  assert.equal(report.logs[0], "Loblaw: the page's requests to api.pcexpress.ca didn't carry business-user-agent, x-loblaw-tenant-id: asked without them");
+  assert.ok(report.requests.every((r) => r.headers['x-loblaw-tenant-id'] === undefined && r.headers['business-user-agent'] === undefined));
+  assert.deepEqual(canariesIn(loblaw.canaries, JSON.stringify(report.logs)), []);
 });
 
 test('the page changed or failed: the list, or a receipt, no longer reads', async () => {

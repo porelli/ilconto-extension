@@ -216,10 +216,16 @@ defineAdapter(async (ctx) => {
     const value = await ctx.headers.captured(name, API);
     if (value !== null) headers[name] = value;
   }
+  // Which of its headers the page's requests to the API carried, and which
+  // not: by name only, never a value.
+  const seen = CAPTURED.filter((name) => headers[name] !== undefined);
+  const missing = CAPTURED.filter((name) => headers[name] === undefined);
   if (headers.authorization === undefined) {
-    ctx.status("signed_out", { reason: `Loblaw: the page hasn't called its API yet: ${SIGN_IN}` });
+    const sent = seen.length === 0 ? `nor any of ${missing.slice(1).join(", ")}` : `only ${seen.join(", ")}`;
+    ctx.status("signed_out", { reason: `Loblaw: the page hasn't called its API yet (no authorization header on its requests to ${API}, ${sent}): ${SIGN_IN}` });
     return;
   }
+  if (missing.length > 0) ctx.log(`Loblaw: the page's requests to ${API} didn't carry ${missing.join(", ")}: asked without them`);
 
   /** A GET of the API: `{ json }` (undefined when not JSON), `{ status }` when refused or failed. */
   async function get(url) {
