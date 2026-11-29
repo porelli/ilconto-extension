@@ -335,7 +335,13 @@
     /** What source `s`'s row is drawn from. */
     const rowFrom = (s) => JSON.stringify([s, busy.running, busy.running && busy.key === s.key]);
 
+    /** What the list was last drawn from: the same sources and choices aren't drawn again (a button keeps its focus, a typed page its text). */
+    let sourcesFrom = null;
+
     function renderSources(sources) {
+      const from = JSON.stringify([sources, choices, busy]);
+      if (from === sourcesFrom) return;
+      sourcesFrom = from;
       listed = sources;
       $('be-src-empty').hidden = sources.length > 0;
       const items = sources.map(sourceItem);

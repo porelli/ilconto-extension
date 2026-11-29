@@ -810,3 +810,19 @@ test('the page\'s own words: every one in English and French', () => {
     if (typeof v === 'function') assert.match(said, /X/, k);
   }
 });
+
+test('the list is drawn again only when it changed: a button keeps its node (and focus), a typed page its text', async () => {
+  const { byId, doc } = dom();
+  const api = fakeApi({ connected: true });
+  api.sources.push(listedSource('example.example-bank'));
+  const p = page.createPage(doc, api, fakeEnv());
+  await p.show();
+  const [item] = byId['be-src-list'].children;
+  byId['be-src-url'].value = 'https://bank.example/typed';
+  await p.loadSources();
+  assert.equal(byId['be-src-list'].children[0], item, 'the same row');
+  assert.equal(byId['be-src-url'].value, 'https://bank.example/typed');
+  api.sources[0].url = 'https://bank.example/other';
+  await p.loadSources();
+  assert.notEqual(byId['be-src-list'].children[0], item, 'changed: drawn again');
+});
