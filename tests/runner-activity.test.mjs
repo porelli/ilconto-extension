@@ -633,6 +633,8 @@ test('Network: one adapter\'s groups with a "Details of" link; a part per adapte
   const network = ui.createNetworkUi(doc, byId('net'), api, { prefix: 'n', activity, empty: 'Nothing yet.', select: () => [] });
   assert.deepEqual(await network.refresh(), []);
   assert.equal(text(byId('n-title')), 'Network');
+  // A page's section (h2, under its h1): its cards h3, their boxes h4, no level skipped.
+  assert.equal(byId('net').children[0].children[0].tagName, 'H2');
   assert.equal(text(byId('n-empty')), 'Nothing yet.');
   // What the section is, behind "What's this?".
   assert.equal(byId('n-about').tagName, 'DETAILS');
@@ -645,10 +647,10 @@ test('Network: one adapter\'s groups with a "Details of" link; a part per adapte
   assert.equal(byId('n-summary').getAttribute('role'), 'status');
   const details = byId('n-adapter');
   assert.deepEqual([details.tagName, text(details), details.getAttribute('aria-label'), details.getAttribute('href')], ['A', 'Test Bank', 'Details of Test Bank', 'chrome-extension://ext/runner/adapter-details.html?id=test.bank']);
-  assert.equal(byId('n-card-title').tagName, 'H4');
+  assert.equal(byId('n-card-title').tagName, 'H3');
   await details.listeners.click[0]({ preventDefault: () => {} });
   assert.deepEqual(api.opened.at(-1), { url: details.getAttribute('href') });
-  assert.deepEqual(['n-requests-title', 'n-contacted-title', 'n-not-contacted-title', 'n-blocked-title'].map((id) => [byId(id).tagName, text(byId(id))]), [['H5', "The adapter's own requests (0)"], ['H5', 'Contacted (3)'], ['H5', 'Not contacted (2)'], ['H5', 'Blocked (4)']]);
+  assert.deepEqual(['n-requests-title', 'n-contacted-title', 'n-not-contacted-title', 'n-blocked-title'].map((id) => [byId(id).tagName, text(byId(id))]), [['H4', "The adapter's own requests (0)"], ['H4', 'Contacted (3)'], ['H4', 'Not contacted (2)'], ['H4', 'Blocked (4)']]);
   // Each row has its "Who owns it?", named for its domain.
   const ask = byFocus(byId('n'), 'n-blocked tracker.example ask');
   assert.deepEqual([text(ask), ask.getAttribute('aria-label')], ['Who owns it?', 'Who owns it? tracker.example']);
@@ -657,8 +659,8 @@ test('Network: one adapter\'s groups with a "Details of" link; a part per adapte
   assert.equal(byId('n-summary'), null);
   assert.equal(text(byId('n-test-other-x-adapter')), 'Other Bank');
   assert.equal(byId('n-test-other-x-adapter').getAttribute('aria-label'), 'Details of Other Bank');
-  assert.equal(byId('n-test-bank-card-title').tagName, 'H4');
-  assert.equal(byId('n-test-bank-contacted-title').tagName, 'H5');
+  assert.equal(byId('n-test-bank-card-title').tagName, 'H3');
+  assert.equal(byId('n-test-bank-contacted-title').tagName, 'H4');
   assert.match(text(byId('n-test-other-x-meta')), /^\d\d:\d\d:00 to \d\d:\d\d:20 · Ended$/);
   assert.equal(text(byId('n-test-other-x-summary')), '3 contacted · 2 not contacted · 4 blocked, 2 with a write');
   // Runs before the export's start are not its; none kept at all.

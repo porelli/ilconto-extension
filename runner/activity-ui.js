@@ -540,7 +540,7 @@
   function network(doc, views, prefix, { api, lookup = null, empty }) {
     const el = maker(doc);
     const node = el('section', { class: 'be-panel be-section be-activity be-network', id: prefix, 'aria-labelledby': `${prefix}-title` },
-      el('h3', { class: 'be-section-title' }, el('span', { id: `${prefix}-title`, text: 'Network' })),
+      el('h2', { class: 'be-section-title' }, el('span', { id: `${prefix}-title`, text: 'Network' })),
       explain(doc, `${prefix}-about`, [['Network', "Each run's requests: the adapter's own, and every domain it reached, didn't reach and the guard blocked. \"Who owns it?\" asks the domain's registry, only when you click it."]]));
     if (views.length === 0) {
       node.appendChild(el('p', { class: 'be-note be-network-empty', id: `${prefix}-empty`, text: empty }));
@@ -551,9 +551,10 @@
       const link = detailsLink(api, view.id);
       const card = el('article', { class: 'be-run-card be-network-adapter', id: `${part}-card`, 'aria-labelledby': `${part}-card-title` },
         el('header', { class: 'be-run-head' },
-          el('h4', { class: 'be-network-adapter-title', id: `${part}-card-title` }, adapterLink(doc, view, link, `${part}-adapter`)),
+          el('h3', { class: 'be-network-adapter-title', id: `${part}-card-title` }, adapterLink(doc, view, link, `${part}-adapter`)),
           metaLine(doc, view, `${part}-meta`, false)));
-      node.appendChild(runBody(doc, card, view, part, 5, lookup, `${part}-card-title`));
+      // Its headings one level under the card's (h2 Network, h3 the card, h4 its boxes: never a level skipped).
+      node.appendChild(runBody(doc, card, view, part, 4, lookup, `${part}-card-title`));
     }
     return node;
   }
