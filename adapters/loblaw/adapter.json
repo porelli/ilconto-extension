@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.loblaw",
   "name": "Loblaw (PC Express)",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [

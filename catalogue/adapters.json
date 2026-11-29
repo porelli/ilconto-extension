@@ -411,6 +411,13 @@
       },
       "changes": [
         {
+          "version": "1.0.7",
+          "summary": {
+            "en": "For each receipt whose lines don't reach Loblaw's subtotal, the run log says how its order is shaped, without a value, name or code: the types and keys of its points, vouchers, discounts, tax fields and entries' prices, whether its fees divide by the quantity, how far it is short, and which of the order's amounts the difference matches.",
+            "fr": "Pour chaque reçu dont les lignes n'arrivent pas au sous-total de Loblaw, le journal de l'exécution dit la forme de sa commande, sans montant, nom ni code : les types et clés de ses points, bons, remises, champs de taxe et prix des articles, si ses frais se divisent par la quantité, de combien il est court, et à quel montant de la commande correspond l'écart."
+          }
+        },
+        {
           "version": "1.0.6",
           "summary": {
             "en": "Receipts read the fields Loblaw's orders really have: the order's discounts and vouchers, an item's reduced price, its carbon, electronic, hazardous and sugar fees, and its aisle as the line's department; PC Optimum points and gift cards are how the receipt was paid, and the card is charged the rest.",

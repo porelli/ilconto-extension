@@ -313,6 +313,76 @@ const fieldNames = (keys, into) => {
   for (const k of keys) into.add(FIELD_NAME.test(k) ? k : "a field it can't name");
 };
 
+// What the log may say of an order's shapes (gapShape): names of letters
+// only, so the line holds no digit but its ratio and percentage.
+const SHAPE_NAME = /^[A-Za-z][A-Za-z_]{0,40}$/;
+const shapeName = (k) => (SHAPE_NAME.test(k) ? k : "a field it can't name");
+const keysOf = (v) => [...new Set(Object.keys(v).map(shapeName))].sort().join(", ");
+
+/**
+ * What `v` is, never its value: absent, null, its type, an object and its
+ * keys, an array (and, unless `inner`, its first element's shape).
+ */
+function shapeOf(v, inner = false) {
+  if (v === undefined) return "absent";
+  if (v === null) return "null";
+  if (Array.isArray(v)) return inner ? "array" : v.length === 0 ? "empty array" : `array of ${shapeOf(v[0], true)}`;
+  if (typeof v === "object") return `object {${keysOf(v)}}`;
+  return typeof v;
+}
+
+const SHAPE_FEES = ["carbonFee", "electronicFee", "hazardousFee", "sugarFee"];
+const SHAPE_ENTRY_FIELDS = ["promoSavingsBadgesForCartEntry", "originalTotalPrice", "activePrice", "dynamicPrice"];
+const near = (a, b) => (Math.abs(a - b) <= 1 ? "yes" : Math.abs(a + b) <= 1 ? "yes (negated)" : "no");
+
+/**
+ * One log line on order `d` whose `lines` don't reach its subtotal (the run
+ * of 1.0.6: 8 of 307): types, keys, yes or no, a ratio to 2 decimals and a
+ * percentage, never a value, name, code or id.
+ */
+function gapShape(d, entries, lines) {
+  const subtotal = cents(amountOf(d.subTotal));
+  const gap = subtotal - lines.reduce((sum, l) => sum + cents(l.amount), 0);
+  const side = gap > 0 ? "short of" : "over";
+  const share = subtotal === 0 ? `${side} a subtotal of zero` : `${side} its subtotal by ${Math.round((Math.abs(gap) / Math.abs(subtotal)) * 100)}% of it`;
+  const points = amountOf(d.totalPointsToRedeem);
+  const total = amountOf(d.totalPriceWithTax);
+  const ratio = points === null || total === null || total === 0 ? "no ratio to totalPriceWithTax" : `${(points / total).toFixed(2)} times totalPriceWithTax`;
+  const voucher = (Array.isArray(d.appliedVouchers) ? d.appliedVouchers : []).find((v) => v !== null && typeof v === "object" && !Array.isArray(v));
+  const vouchers = voucher === undefined
+    ? `appliedVouchers ${shapeOf(d.appliedVouchers)}`
+    : `a voucher's fields: ${[...new Set(Object.keys(voucher).map((k) => `${shapeName(k)} ${shapeOf(voucher[k], true)}`))].sort().join(", ") || "none"}`;
+  const objects = entries.filter((e) => e !== null && typeof e === "object");
+  const fees = [];
+  for (const e of objects) {
+    const quantity = amountOf(e.quantity);
+    for (const name of SHAPE_FEES) {
+      const fee = cents(amountOf(e[name]));
+      if (!fee) continue;
+      const whole = !(quantity > 0 && Number.isInteger(quantity)) ? "no quantity" : fee % quantity !== 0 ? "no" : quantity === 1 ? "yes (one item)" : "yes";
+      fees.push(`${name} ${whole}`);
+    }
+  }
+  const off = subtotal - objects.reduce((t, e) => t + cents(amountOf(e.totalPrice)), 0);
+  const entryFees = objects.reduce((t, e) => t + ENTRY_FEES.reduce((f, fee) => f + fee.amount(e), 0), 0);
+  const discounts = objects.reduce((t, e) => {
+    const without = amountOf(e.totalPriceWithoutDiscount);
+    return without === null ? t : t + cents(without) - cents(amountOf(e.totalPrice));
+  }, 0);
+  const checks = [["totalDiscounts", cents(amountOf(d.totalDiscounts))], ["the entries' fees", entryFees], ["their totalPriceWithoutDiscount less totalPrice", discounts]].map(([what, v]) => [what, near(off, v)]);
+  const sums = `${checks.map(([what, is]) => `${what} ${is}`).join(", ")}${checks.every(([, is]) => is === "no") ? " (none of them)" : ""}`;
+  const entryShapes = SHAPE_ENTRY_FIELDS.map((f) => `${f} ${[...new Set(objects.map((e) => shapeOf(e[f])))].sort().join(" or ") || "absent"}`);
+  return [
+    `Loblaw: a receipt's lines ${share}`,
+    `totalPointsToRedeem ${shapeOf(d.totalPointsToRedeem)}, ${ratio}`,
+    vouchers,
+    `fees over their entry's quantity in whole cents: ${fees.join(", ") || "no carbon, electronic, hazardous or sugar fee"}`,
+    `subTotal less the entries' totalPrice, within a cent, is ${sums}`,
+    `order fields: ${["totalDiscounts", "taxSavings", "taxEntries"].map((f) => `${f} ${shapeOf(d[f])}`).join(", ")}`,
+    `entry fields: ${entryShapes.join(", ")}`,
+  ].join("; ");
+}
+
 /**
  * The order's own discount lines after its entries' `lines`, whose
  * discounts `sums` adds up. The order discount is `totalDiscounts` less the
@@ -415,6 +485,7 @@ function receiptOf(item, d, odd) {
     fieldNames(Object.keys(d), odd.gapOrder);
     for (const e of entries) if (e !== null && typeof e === "object") fieldNames(Object.keys(e), odd.gapEntries);
     for (const v of Array.isArray(d.appliedVouchers) ? d.appliedVouchers : []) if (v !== null && typeof v === "object") fieldNames(Object.keys(v), odd.gapVouchers);
+    odd.gapShapes.push(gapShape(d, entries, lines));
   }
   const { tenders, charged } = tendersOf(d, cents(total), odd);
   return {
@@ -511,7 +582,7 @@ defineAdapter(async (ctx) => {
   // their price, receipts with tenders, and tenders it couldn't write.
   const odd = {
     unnamed: 0, described: 0, cancelled: 0, workedOut: 0, unknown: 0, units: new Set(),
-    orderLines: 0, orderFields: new Set(), cancelledOrders: 0, gaps: 0, gapOrder: new Set(), gapEntries: new Set(), gapVouchers: new Set(),
+    orderLines: 0, orderFields: new Set(), cancelledOrders: 0, gaps: 0, gapOrder: new Set(), gapEntries: new Set(), gapVouchers: new Set(), gapShapes: [],
     reduced: { discount: 0, "price reduction": 0 }, tendered: 0, unreadTenders: 0,
   };
   for (const [i, order] of wanted.entries()) {
@@ -547,6 +618,8 @@ defineAdapter(async (ctx) => {
   if (odd.tendered) ctx.log(`Loblaw: ${odd.tendered} receipts paid in part with PC Optimum points or a gift card: written as tenders, what was charged the rest`);
   if (odd.unreadTenders) ctx.log(`Loblaw: ${odd.unreadTenders} PC Optimum points or gift card amounts read as neither a whole number of points nor an amount within the receipt's total: not written`);
   if (odd.gaps) ctx.log(`Loblaw: ${odd.gaps} receipts' lines don't reach Loblaw's subtotal, the gap left for Il Conto to show; their orders' fields: ${[...odd.gapOrder].sort().join(", ")}; their entries' fields: ${[...odd.gapEntries].sort().join(", ")}${odd.gapVouchers.size ? `; their vouchers' fields: ${[...odd.gapVouchers].sort().join(", ")}` : ""}`);
+  // One line per such order, its shapes only (gapShape).
+  for (const line of odd.gapShapes) ctx.log(line);
   if (odd.cancelledOrders) ctx.log(`Loblaw: ${odd.cancelledOrders} orders had every item cancelled and nothing charged: left out`);
   if (odd.units.size) ctx.log(`Loblaw: weighed lines in units the adapter doesn't know (${[...odd.units].sort().join(", ")}): read by their other units, else as counts`);
   receipts.sort((a, b) => `${a.date} ${a.time ?? ""}`.localeCompare(`${b.date} ${b.time ?? ""}`));

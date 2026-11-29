@@ -44,6 +44,7 @@ test('Loblaw gives what its expected.json holds', async () => {
     'Loblaw: 3 order-level discounts written as lines of their own, from appliedVouchers, totalDiscounts',
     'Loblaw: 1 receipts paid in part with PC Optimum points or a gift card: written as tenders, what was charged the rest',
     "Loblaw: 1 receipts' lines don't reach Loblaw's subtotal, the gap left for Il Conto to show; their orders' fields: bannerName, booking, entries, subTotal, totalPrice, totalPriceWithTax, totalTax; their entries' fields: depositFee1, depositFee2, ecologyFee, product, quantity, totalEcologyFee, totalPrice, totalPriceWithoutDiscount, unitPrice, weight",
+    "Loblaw: a receipt's lines short of its subtotal by 17% of it; totalPointsToRedeem absent, no ratio to totalPriceWithTax; appliedVouchers absent; fees over their entry's quantity in whole cents: no carbon, electronic, hazardous or sugar fee; subTotal less the entries' totalPrice, within a cent, is totalDiscounts no, the entries' fees no, their totalPriceWithoutDiscount less totalPrice no (none of them); order fields: totalDiscounts absent, taxSavings absent, taxEntries absent; entry fields: promoSavingsBadgesForCartEntry absent, originalTotalPrice absent, activePrice absent, dynamicPrice absent",
     'Loblaw: 1 orders had every item cancelled and nothing charged: left out',
     'Loblaw: weighed lines in units the adapter doesn\'t know (BNDL): read by their other units, else as counts',
   ]);
@@ -163,6 +164,61 @@ test('order-level discounts: totalDiscounts less the entries\' own, each voucher
   assert.equal(gap, "Loblaw: 4 receipts' lines don't reach Loblaw's subtotal, the gap left for Il Conto to show; their orders' fields: appliedVouchers, bannerName, booking, entries, subTotal, totalDiscounts, totalPriceWithTax, totalTax; their entries' fields: product, quantity, totalPrice, unitPrice; their vouchers' fields: appliedValue, name");
   assert.ok(report.logs.includes('Loblaw: 17 order-level discounts written as lines of their own, from appliedVouchers, totalDiscounts'), report.logs.join('\n'));
   assert.equal(report.logs.some((l) => /every item cancelled/.test(l)), false);
+});
+
+test('an order short of its subtotal: one log line of its shapes, types, keys, yes or no, a ratio and a share, never a value (1.0.6\'s 8 of 307)', async () => {
+  const base = page('detail-50001.json').orderDetails;
+  const list = page('list.json').orderHistory[0];
+  const item = (amount, more = {}) => ({ product: { productName: 'Synthetic Secret Item', articleNumber: '20999_EA' }, quantity: 1, unitPrice: amount, totalPrice: amount, ...more });
+  const orders = {
+    // Points as a number, a voucher of every shape, each fee over a quantity:
+    // whole (of one item, of two), not whole, no quantity; the gap the fees.
+    s1: {
+      entries: [
+        item(10, { quantity: 2, unitPrice: 5, carbonFee: 0.2, electronicFee: 0.1, promoSavingsBadgesForCartEntry: [{ text: 'SYNTHETIC badge 42', amount: 1 }], activePrice: { value: 4.25, 'currency-2': 'CAD' } }),
+        item(3, { quantity: 3, unitPrice: 1, sugarFee: 0.1, originalTotalPrice: 3, dynamicPrice: null }),
+        item(1, { hazardousFee: 0.05, activePrice: 1 }),
+        item(2, { quantity: 0, unitPrice: 2, hazardousFee: { value: 0.07 }, promoSavingsBadgesForCartEntry: [] }),
+      ],
+      subTotal: 16.53, totalPriceWithTax: 28.77, totalPointsToRedeem: 10000,
+      appliedVouchers: [{ name: 'Synthetic Secret Voucher', 'code-2': 'SYNTHETIC-VCHR-0042', appliedValue: { value: 0.01 }, tags: ['x'], absolute: true }],
+      taxSavings: { value: 0.13 }, taxEntries: [{ code: 'SYNTHETIC-HST', value: 1.21 }], totalDiscounts: 0,
+    },
+    // totalDiscounts the gap, negated; points as text, the total 0; vouchers not objects.
+    s2: { entries: [item(10)], subTotal: 9.01, totalDiscounts: 1, totalPriceWithTax: 0, totalPointsToRedeem: '5000', appliedVouchers: [1, 2], taxEntries: [] },
+    // totalDiscounts the gap as Loblaw signs it; an empty voucher, vouchers in an array.
+    s3: { entries: [item(10)], subTotal: 9.01, totalDiscounts: -1, appliedVouchers: [[{ name: 'Nested' }], {}] },
+    // The entries' own discounts the gap; over a subtotal of zero; over a subtotal.
+    s4: { entries: [item(10, { totalPriceWithoutDiscount: 11 })], subTotal: 11.01, appliedVouchers: [] },
+    s5: { entries: [item(1)], subTotal: 0 },
+    s6: { entries: [item(10)], subTotal: 8 },
+  };
+  const ids = Object.keys(orders);
+  const answer = (request) => {
+    if (request.url === BASE) return json({ orderHistory: ids.map((id, i) => ({ ...list, id, placed: `2026-06-${String(i + 1).padStart(2, '0')}T12:00:00.000Z` })) });
+    const id = request.url.split('/').pop();
+    const { bannerName, booking } = base;
+    return json({ orderDetails: { bannerName, booking, totalTax: 0, totalPriceWithTax: orders[id].subTotal, ...orders[id] } });
+  };
+  const report = await run(loblaw, { since: null, answer });
+  assert.equal(report.result.outcome, 'complete');
+  const shapes = report.logs.filter((l) => l.startsWith("Loblaw: a receipt's lines"));
+  assert.deepEqual(shapes, [
+    "Loblaw: a receipt's lines short of its subtotal by 0% of it; totalPointsToRedeem number, 347.58 times totalPriceWithTax; a voucher's fields: a field it can't name string, absolute boolean, appliedValue object {value}, name string, tags array; fees over their entry's quantity in whole cents: carbonFee yes, electronicFee yes, sugarFee no, hazardousFee yes (one item), hazardousFee no quantity; subTotal less the entries' totalPrice, within a cent, is totalDiscounts no, the entries' fees yes, their totalPriceWithoutDiscount less totalPrice no; order fields: totalDiscounts number, taxSavings object {value}, taxEntries array of object {code, value}; entry fields: promoSavingsBadgesForCartEntry absent or array of object {amount, text} or empty array, originalTotalPrice absent or number, activePrice absent or number or object {a field it can't name, value}, dynamicPrice absent or null",
+    "Loblaw: a receipt's lines over its subtotal by 11% of it; totalPointsToRedeem string, no ratio to totalPriceWithTax; appliedVouchers array of number; fees over their entry's quantity in whole cents: no carbon, electronic, hazardous or sugar fee; subTotal less the entries' totalPrice, within a cent, is totalDiscounts yes (negated), the entries' fees no, their totalPriceWithoutDiscount less totalPrice no; order fields: totalDiscounts number, taxSavings absent, taxEntries empty array; entry fields: promoSavingsBadgesForCartEntry absent, originalTotalPrice absent, activePrice absent, dynamicPrice absent",
+    "Loblaw: a receipt's lines over its subtotal by 11% of it; totalPointsToRedeem absent, no ratio to totalPriceWithTax; a voucher's fields: none; fees over their entry's quantity in whole cents: no carbon, electronic, hazardous or sugar fee; subTotal less the entries' totalPrice, within a cent, is totalDiscounts yes, the entries' fees no, their totalPriceWithoutDiscount less totalPrice no; order fields: totalDiscounts number, taxSavings absent, taxEntries absent; entry fields: promoSavingsBadgesForCartEntry absent, originalTotalPrice absent, activePrice absent, dynamicPrice absent",
+    "Loblaw: a receipt's lines short of its subtotal by 9% of it; totalPointsToRedeem absent, no ratio to totalPriceWithTax; appliedVouchers empty array; fees over their entry's quantity in whole cents: no carbon, electronic, hazardous or sugar fee; subTotal less the entries' totalPrice, within a cent, is totalDiscounts no, the entries' fees no, their totalPriceWithoutDiscount less totalPrice yes; order fields: totalDiscounts absent, taxSavings absent, taxEntries absent; entry fields: promoSavingsBadgesForCartEntry absent, originalTotalPrice absent, activePrice absent, dynamicPrice absent",
+    "Loblaw: a receipt's lines over a subtotal of zero; totalPointsToRedeem absent, no ratio to totalPriceWithTax; appliedVouchers absent; fees over their entry's quantity in whole cents: no carbon, electronic, hazardous or sugar fee; subTotal less the entries' totalPrice, within a cent, is totalDiscounts no, the entries' fees no, their totalPriceWithoutDiscount less totalPrice no (none of them); order fields: totalDiscounts absent, taxSavings absent, taxEntries absent; entry fields: promoSavingsBadgesForCartEntry absent, originalTotalPrice absent, activePrice absent, dynamicPrice absent",
+    "Loblaw: a receipt's lines over its subtotal by 25% of it; totalPointsToRedeem absent, no ratio to totalPriceWithTax; appliedVouchers absent; fees over their entry's quantity in whole cents: no carbon, electronic, hazardous or sugar fee; subTotal less the entries' totalPrice, within a cent, is totalDiscounts no, the entries' fees no, their totalPriceWithoutDiscount less totalPrice no (none of them); order fields: totalDiscounts absent, taxSavings absent, taxEntries absent; entry fields: promoSavingsBadgesForCartEntry absent, originalTotalPrice absent, activePrice absent, dynamicPrice absent",
+  ]);
+  // One line per order short of its subtotal; no digit but the ratio and the
+  // share, no value, name or code of the orders, and no token or person.
+  assert.equal(shapes.length, Number(report.logs.find((l) => l.includes("don't reach")).match(/^Loblaw: (\d+) /)[1]));
+  for (const line of shapes) {
+    assert.doesNotMatch(line.replace(/-?\d+\.\d{2} times totalPriceWithTax/, '').replace(/by \d+% of it/, ''), /\d/, line);
+    for (const value of ['Synthetic', 'Secret', 'SYNTHETIC', 'CAD', 'Nested', 'badge', 'HST', 'VCHR', 'Item']) assert.equal(line.includes(value), false, `${value} in ${line}`);
+  }
+  assert.deepEqual(canariesIn(loblaw.canaries, JSON.stringify(report.logs)), []);
 });
 
 test('an entry\'s reduced price, fees and aisle: as Loblaw gives them, only when they say so', async () => {

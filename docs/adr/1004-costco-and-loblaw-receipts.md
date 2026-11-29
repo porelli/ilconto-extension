@@ -296,6 +296,21 @@ fee of its own, nor rounding. The adapter (1.0.6) reads only these:
   counted in the log's cancelled items; the log counts such orders. An order
   with every item cancelled and something charged stays a receipt.
 
+**1.0.6 changed nothing live** (2026-11-29: the same 8 of 307 receipts short).
+The page reads the API from a worker, so only the adapter sees the orders: 1.0.7
+logs one line per order whose lines don't reach the subtotal, types, keys, yes
+or no, `totalPointsToRedeem` over `totalPriceWithTax` to 2 decimals and the gap
+as a whole percentage of the subtotal, never a value, name, code or id (names
+of letters only, so the line holds no other digit): `totalPointsToRedeem`'s
+type; one voucher's keys and their types; for each carbon, electronic,
+hazardous or sugar fee whether it over the entry's quantity is whole cents
+(per item or the entry's total); whether `subTotal` less the entries'
+`totalPrice` is, within a cent, `totalDiscounts`, the entries' fees or their
+`totalPriceWithoutDiscount` less `totalPrice`; and the shapes of
+`totalDiscounts`, `taxSavings`, `taxEntries` and the entries'
+`promoSavingsBadgesForCartEntry`, `originalTotalPrice`, `activePrice` and
+`dynamicPrice`.
+
 The synthetic orders `90007` (two entries at 5.00, `totalDiscounts` 4.00 of
 which a named voucher of 1.00, subtotal 6.00), `91008` (every entry fee, a price
 reduced by `originalTotalPrice`, by `activePrice` and by
