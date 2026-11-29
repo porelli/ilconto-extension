@@ -986,3 +986,12 @@ test("a run's own files go in its report as `own_files` only to an Il Conto that
   }
   assert.equal(exporter.CAPABILITIES.ownFiles, 'network.own_files');
 });
+
+test("each source's result holds its run's log (names and counts), for the export page's driver and the operator; none before it ran", async () => {
+  const w = world({ ends: { 'example.example-bank': (r) => ({ ...reportOf(r.adapter), logs: ['Example Bank: 2 accounts read', "Example Bank: 1 statement couldn't be read"] }) } });
+  await withSources(w, ['example.example-bank', 'example.example-broker']);
+  const started = await w.exporter.start({ files: true });
+  assert.deepEqual(started.results.map((r) => r.logs), [[], []]);
+  await w.exporter.settled();
+  assert.deepEqual(w.exporter.state().results.map((r) => r.logs), [['Example Bank: 2 accounts read', "Example Bank: 1 statement couldn't be read"], []]);
+});

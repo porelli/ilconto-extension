@@ -91,6 +91,9 @@
   /** The longest path a request keeps, in characters: a longer one is cut, ending with CUT. */
   const PATH = 512;
   const CUT = '\u2026';
+  /** The most log lines a run's record keeps, and the longest one, in characters (cut, ending with CUT). */
+  const LOGS = 200;
+  const LOG_LINE = 1000;
   /** The most blocked writes a blocked host keeps by method and path (Il Conto's MAX_BLOCKED_WRITES). */
   const BLOCKED_WRITES = 50;
   /** What stands for a path segment that held a token. */
@@ -206,6 +209,9 @@
     // The adapter's own requests, in the order they were answered.
     const requests = [];
     let requestsMore = 0;
+    // The adapter's log, as the runtime let it through (names and counts, never a value), and the run's own lines.
+    const logs = [];
+    let logsMore = 0;
     let outcome = null;
     // Firefox: the organisation each contacted host's certificate names (decision 17).
     const certificates = new Map();
@@ -365,6 +371,13 @@
         onChange();
         return true;
       },
+      /** A line of the run's log: kept as written (cut past LOG_LINE), past LOGS counted only. */
+      log(line) {
+        const chars = [...String(line)];
+        if (logs.length >= LOGS) logsMore += 1;
+        else logs.push(chars.length <= LOG_LINE ? chars.join('') : `${chars.slice(0, LOG_LINE - 1).join('')}${CUT}`);
+        onChange();
+      },
       /** The run ended, with its `result` ({outcome, reason}) when it said one. */
       end(result = null) {
         ended = now();
@@ -415,6 +428,8 @@
           more: over.size,
           requests: requests.map((r) => ({ ...r })),
           requests_more: requestsMore,
+          logs: [...logs],
+          logs_more: logsMore,
         };
       },
     };
@@ -548,6 +563,7 @@
     return {
       id: record.adapter.id,
       name: record.adapter.name,
+      version: record.adapter.version || null,
       live: record.live,
       started: record.started,
       ended: record.ended,
@@ -559,6 +575,9 @@
       more: record.more || 0,
       requests: (record.requests || []).map((r) => ({ ...r })),
       requestsMore: record.requests_more || 0,
+      // The run's log (none in a record kept before it had one).
+      logs: [...(record.logs || [])],
+      logsMore: record.logs_more || 0,
       writeBlocked: blocked.some((e) => unknownWrites(e) > 0),
       // Il Conto's network report of the run, which the card's groups are drawn from (ADR-1041).
       report: report(record),
@@ -957,7 +976,7 @@
   }
 
   return {
-    KEY, HOSTS, REQUESTS, BLOCKED_WRITES, PATH, CUT, WITHHELD, READS, UNLISTED, UNKNOWN, BROWSING, BROWSING_MS, SITES_MS, SOURCES, under, covers, domainOf, hostName, hostPurposes,
+    KEY, HOSTS, REQUESTS, LOGS, LOG_LINE, BLOCKED_WRITES, PATH, CUT, WITHHELD, READS, UNLISTED, UNKNOWN, BROWSING, BROWSING_MS, SITES_MS, SOURCES, under, covers, domainOf, hostName, hostPurposes,
     OWN_FILES, ALLOWED, MAY_TEXT, partyOf, allowedPartyOf, reportPath, withhold, createRecorder, ownFilesOf, purposeOf, hostPurposeOf, registrable, classify, unknownWrites, view, reportWhat, report, keep, settle, tabRecord, listed, tally, tabView, hostOfUrl, pageOf, pageEntries, createBrowsing,
   };
 });

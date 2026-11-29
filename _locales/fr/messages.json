@@ -70,6 +70,9 @@
       }
     }
   },
+  "activity_copy_log": {
+    "message": "Copier le journal"
+  },
   "activity_count_blocked": {
     "message": "$n$ bloqués",
     "placeholders": {
@@ -192,6 +195,34 @@
         "content": "$4"
       }
     }
+  },
+  "activity_log_copied": {
+    "message": "Journal copié"
+  },
+  "activity_log_copy_failed": {
+    "message": "Le journal n’a pas pu être copié : sélectionnez ses lignes et copiez-les"
+  },
+  "activity_log_more_one": {
+    "message": "…et $n$ ligne de plus, non gardée",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_log_more_other": {
+    "message": "…et $n$ lignes de plus, non gardées",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_log_note": {
+    "message": "Ce que l’adaptateur a écrit pendant l’exécution : des nombres et des noms de champs, jamais vos données. Copiez-le pour l’envoyer avec une question sur l’exécution."
+  },
+  "activity_log_title": {
+    "message": "Le journal de l’adaptateur"
   },
   "activity_lookup_ask": {
     "message": "Demander à $server$",
@@ -1630,6 +1661,17 @@
         "content": "$1"
       },
       "which": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_sent_to_host": {
+    "message": "le site vous a envoyé sur $host$, que $name$ n’atteint pas : connectez-vous à $name$ dans ce navigateur, puis relancez-le",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      },
+      "name": {
         "content": "$2"
       }
     }

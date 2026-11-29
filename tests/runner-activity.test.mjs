@@ -171,6 +171,8 @@ test('a run is counted by host: reads and writes, first and last time, live unti
     more: 0,
     requests: [],
     requests_more: 0,
+    logs: [],
+    logs_more: 0,
     own_domains: [],
     network_refused: [],
     contacted: [
@@ -193,7 +195,7 @@ test('nothing but hosts, kinds of method, counts and times is kept: no path, que
   r.blocked('evil.example', 'DELETE', 2, false);
   r.page([{ host: 'pixel.test', at: '1970-01-01T00:00:00.003Z', last: '1970-01-01T00:00:00.003Z', count: 1, path: '/secret?token=SYNTHETIC' }]);
   const kept = r.snapshot();
-  assert.deepEqual(Object.keys(kept).sort(), ['adapter', 'blocked', 'contacted', 'ended', 'host_purposes', 'hosts', 'institutions', 'live', 'more', 'network_refused', 'outcome', 'own_domains', 'requests', 'requests_more', 'started', 'third_parties']);
+  assert.deepEqual(Object.keys(kept).sort(), ['adapter', 'blocked', 'contacted', 'ended', 'host_purposes', 'hosts', 'institutions', 'live', 'logs', 'logs_more', 'more', 'network_refused', 'outcome', 'own_domains', 'requests', 'requests_more', 'started', 'third_parties']);
   assert.deepEqual(kept.requests, [], 'the adapter told of no request of its own');
   assert.deepEqual(Object.keys(kept.adapter).sort(), ['id', 'kind', 'name', 'version']);
   assert.deepEqual(kept.third_parties, []);
@@ -1066,4 +1068,54 @@ test("in a French browser the run card's own words are French (the word tables, 
     if (before) Object.defineProperty(globalThis, 'navigator', before);
     else delete globalThis.navigator;
   }
+});
+
+test("the run's log is kept with its record, live, and shown in its card with Copy log; past LOGS counted, a long line cut", async () => {
+  const changes = [];
+  const r = activity.createRecorder(MANIFEST, ABOUT, { now: () => T(0), onChange: () => changes.push(1) });
+  r.log('Loblaw: 1 receipts\' lines don\'t reach Loblaw\'s subtotal; their orders\' fields: bagFee, subTotal');
+  r.log(42);
+  assert.equal(changes.length, 2, 'said live');
+  assert.deepEqual(r.snapshot().logs, ["Loblaw: 1 receipts' lines don't reach Loblaw's subtotal; their orders' fields: bagFee, subTotal", '42']);
+  const v = activity.view(r.snapshot());
+  assert.deepEqual([v.logs.length, v.logsMore, v.version], [2, 0, '1.0.0']);
+  const { doc } = fakeDom();
+  const node = ui.section(doc, v, 'k');
+  assert.equal(text(inNode(node, 'k-log-title')), "The adapter's log");
+  assert.deepEqual(inNode(node, 'k-log-lines').children.map(text), v.logs);
+  // Copied: the adapter and its version, then its lines.
+  const copied = [];
+  globalThis.navigator ??= {};
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { value: { clipboard: { writeText: async (s) => copied.push(s) } }, configurable: true, writable: true });
+  try {
+    await inNode(node, 'k-copy-log').click();
+    assert.deepEqual(copied, [`Test Bank 1.0.0 (test.bank)\n${v.logs.join('\n')}`]);
+    assert.equal(text(inNode(node, 'k-log-status')), 'Log copied');
+    // A clipboard that refuses, and none: said, never thrown.
+    globalThis.navigator = { clipboard: { writeText: async () => { throw new Error('denied'); } } };
+    await inNode(node, 'k-copy-log').click();
+    assert.equal(text(inNode(node, 'k-log-status')), "The log couldn't be copied: select its lines and copy them");
+    globalThis.navigator = {};
+    await inNode(node, 'k-copy-log').click();
+    assert.equal(text(inNode(node, 'k-log-status')), "The log couldn't be copied: select its lines and copy them");
+    // So many lines, no more: the rest counted, a long line cut, the copy saying how many weren't kept.
+    const many = activity.createRecorder(MANIFEST, ABOUT, { now: () => T(0) });
+    many.log('x'.repeat(activity.LOG_LINE + 5));
+    for (let i = 1; i < activity.LOGS + 3; i += 1) many.log(`line ${i}`);
+    const kept = many.snapshot();
+    assert.deepEqual([kept.logs.length, kept.logs_more, [...kept.logs[0]].length, kept.logs[0].endsWith(activity.CUT)], [activity.LOGS, 3, activity.LOG_LINE, true]);
+    const mv = activity.view({ ...kept, adapter: { ...kept.adapter, version: undefined } });
+    const card = ui.section(fakeDom().doc, mv, 'm');
+    assert.equal(all(card, (n) => n.className === 'be-log-more').map(text)[0], '…and 3 more lines, not kept');
+    globalThis.navigator = { clipboard: { writeText: async (s) => copied.push(s) } };
+    await inNode(card, 'm-copy-log').click();
+    assert.match(copied.at(-1), /^Test Bank \(test\.bank\)\n/);
+    assert.match(copied.at(-1), /\n…and 3 more lines, not kept$/);
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'navigator', before);
+  }
+  // A run that wrote nothing, and a record kept before logs: no log part.
+  const none = ui.section(fakeDom().doc, activity.view({ ...r.snapshot(), logs: undefined, logs_more: undefined }), 'n');
+  assert.equal(inNode(none, 'n-log'), undefined);
 });

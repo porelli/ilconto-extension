@@ -440,6 +440,8 @@
       }
       if (message.op === 'log') {
         run.logs.push(String(message.line));
+        // Live in the run's card too, where the person reads it (and copies it).
+        if (run.activity) run.activity.log(String(message.line));
         return;
       }
       // The runtime refused a request of the adapter's own (it never left):
@@ -519,6 +521,12 @@
         : { ...result, outcome: 'failed', reason: refusal.code, refusals: [...(result.refusals || []), refusal] };
       // The run's domains, as they ended (the guard's last events are in),
       // with how it ended; kept with its report, for the export to send.
+      // A header the adapter asked for never came: where the page's requests went, by name and count (decision 30).
+      const caught = run.capture ? capture.summaryLine(run.capture.summary()) : null;
+      if (caught !== null) {
+        run.logs.push(caught);
+        if (run.activity) run.activity.log(caught);
+      }
       let network = null;
       if (run.activity && run.guard) {
         // The requests the runtime never told of, kept as the background sent them.
@@ -528,9 +536,6 @@
         network = run.activity.snapshot();
         env.onActivity(network, true);
       }
-      // A header the adapter asked for never came: where the page's requests went, by name and count (decision 30).
-      const caught = run.capture ? capture.summaryLine(run.capture.summary()) : null;
-      if (caught !== null) run.logs.push(caught);
       const { outputs, files, progress, logs } = run;
       const report = run.paused
         ? { adapter: run.about, skipped: { reason: 'paused', message: SKIPPED, words: SKIPPED_WORDS }, result: null, outputs: {}, files: [], progress, logs, notice, network }

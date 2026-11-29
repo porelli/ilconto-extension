@@ -379,20 +379,60 @@
     return node;
   }
 
+  /** The clipboard the page may write to (navigator.clipboard), or null. */
+  const clipboard = () => (root.navigator && root.navigator.clipboard) || null;
+
+  /** The text "Copy log" copies: the adapter, its version, the log's lines, and how many weren't kept. */
+  const logText = (view) => [
+    view.version === null ? `${view.name} (${view.id})` : `${view.name} ${view.version} (${view.id})`,
+    ...view.logs,
+    ...(view.logsMore > 0 ? [t().plural('activity_log_more', view.logsMore)] : []),
+  ].join('\n');
+
+  /**
+   * The run's log (the adapter's lines, as the runtime let them through:
+   * names and counts, never a value), ids from `prefix`, its heading
+   * `h<level>`, with "Copy log"; null when it wrote none.
+   */
+  function logPart(doc, view, prefix, level) {
+    if (view.logs.length === 0 && view.logsMore === 0) return null;
+    const el = maker(doc);
+    const status = el('span', { class: 'be-log-status', id: `${prefix}-log-status`, role: 'status' });
+    const button = el('button', { type: 'button', class: 'be-copy-log', id: `${prefix}-copy-log`, text: t()('activity_copy_log') });
+    button.addEventListener('click', async () => {
+      const board = clipboard();
+      try {
+        if (board === null) throw new Error('no clipboard');
+        await board.writeText(logText(view));
+        status.textContent = t()('activity_log_copied');
+      } catch {
+        status.textContent = t()('activity_log_copy_failed');
+      }
+    });
+    return el('section', { class: 'be-run-log', id: `${prefix}-log`, 'aria-labelledby': `${prefix}-log-title` },
+      el(`h${level}`, { class: 'be-groups-title', id: `${prefix}-log-title`, text: t()('activity_log_title') }),
+      el('ol', { class: 'be-log-lines', id: `${prefix}-log-lines` }, ...view.logs.map((line) => el('li', { class: 'be-log-line', 'data-line': 'log', text: line }))),
+      ...(view.logsMore > 0 ? [el('p', { class: 'be-log-more', text: t().plural('activity_log_more', view.logsMore) })] : []),
+      el('p', { class: 'be-log-actions' }, button, status));
+  }
+
   /**
    * A run's card body into `node`: its counts, the adapter's own requests,
-   * then every request by domain in three boxes, and "What's this?"; ids
-   * from `prefix`, headings `h<level>`.
+   * its log, then every request by domain in three boxes, and "What's
+   * this?"; ids from `prefix`, headings `h<level>`.
    */
   function runBody(doc, node, view, prefix, level, lookup, owner = null) {
     const el = maker(doc);
     const report = pages().shared().networkGroups(pages().languageOf(), view.report);
     node.appendChild(countsLine(doc, view, prefix));
     node.appendChild(named(requestsPart(doc, view, report.find((g) => g.id === 'requests'), prefix, level), owner));
+    const log = logPart(doc, view, prefix, level);
+    if (log !== null) node.appendChild(log);
     node.appendChild(el('p', { class: 'be-groups-title', text: t()('activity_by_domain_title') }));
     runGroups(doc, node, view, report, prefix, level, lookup, owner);
     node.appendChild(explain(doc, `${prefix}-explain`, [
       [t()('activity_own_requests'), t()(REQUESTS_NOTE)],
+      ...(log !== null ? [[t()('activity_log_title'), t()('activity_log_note')]] : []),
       [t()('activity_by_domain'), t()(DOMAINS_NOTE)],
       ...GROUPS.map(([, heading, note]) => [t()(heading), t()(note)]),
       ...(refusedOf(view).length > 0 ? [[t()('activity_group_refused_network'), t()('activity_group_refused_network_note')]] : []),

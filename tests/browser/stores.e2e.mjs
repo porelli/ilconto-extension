@@ -142,6 +142,25 @@ for (const name of BROWSERS) {
           });
           assert.deepEqual(expectedOf(report), s.expected);
           assert.deepEqual(report.adapter, { kind: 'bundled', id: s.manifest.id, version: s.manifest.version });
+          if (id === 'loblaw') {
+            // Its log, where the person reads it: the run's card on its Details page, with "Copy log";
+            // the fields its orders have when a gap remains (Loblaw 1.0.5) among its lines.
+            const gap = report.logs.find((l) => l.includes("don't reach Loblaw's subtotal"));
+            assert.match(gap, /their orders' fields: .*subTotal/);
+            const details = await world.browser.page(`runner/adapter-details.html?id=${s.manifest.id}`);
+            try {
+              const lines = () => world.browser.evaluate(details, "JSON.stringify([...document.querySelectorAll('#be-activity-log-lines li')].map((li) => li.textContent))");
+              let shown = [];
+              for (let i = 0; i < 100 && shown.length === 0; i += 1) {
+                shown = JSON.parse(await lines());
+                if (shown.length === 0) await new Promise((r) => setTimeout(r, 100));
+              }
+              assert.deepEqual(shown, report.logs);
+              assert.equal(await world.browser.evaluate(details, "document.getElementById('be-activity-copy-log').textContent"), 'Copy log');
+            } finally {
+              await world.browser.closeTab(details);
+            }
+          }
           // A manifest's host is a name or `{ host, purpose }`; Amazon.ca reads its pages on the page's own host.
           const hosts = s.manifest.hosts.map((h) => (typeof h === 'string' ? h : h.host));
           const own = hosts.includes(new URL(origin).hostname);
@@ -161,6 +180,32 @@ for (const name of BROWSERS) {
         }
       });
     }
+
+    test("Loblaw's app calls its API from a blob worker, as the live page does (2026-11-29): its headers are captured all the same and the run gives what the harness gives", async () => {
+      const s = store('loblaw');
+      const origin = new URL(s.setup.page.url).origin;
+      const sent = s.setup.page.sent_headers;
+      // The page's code starts a worker from a blob of its own, and the worker calls the API with the headers.
+      const call = `fetch(${JSON.stringify(`https://${sent[0].host}/__test/ping`)}, { headers: ${JSON.stringify(Object.fromEntries(sent.map((h) => [h.name, h.value])))} }).catch(() => {});`;
+      world.sites.state.pages.set(`${origin}/__test/worker-app.js`, {
+        status: 200,
+        type: 'text/javascript',
+        body: Buffer.from(`window.__ilcontoWorker = new Worker(URL.createObjectURL(new Blob([${JSON.stringify(call)}], { type: 'text/javascript' })));`),
+      });
+      world.sites.state.inject = (url) => (url.origin === origin ? '<script src="/__test/worker-app.js"></script>' : '');
+      world.sites.state.hosts = new Set(s.site.hosts());
+      const from = world.sites.log.length;
+      try {
+        const report = await runOn(world, { site: s.site, url: s.setup.page.url, setup: s.setup.page, adapter: { kind: 'bundled', id: s.manifest.id }, since: s.setup.since });
+        const pinged = world.sites.log.slice(from).filter((e) => e.url && !e.proxied && e.method === 'GET' && e.url.endsWith('/__test/ping'));
+        assert.ok(pinged.length > 0, 'the worker called the API');
+        assert.equal(pinged[0].headers.authorization, sent[0].value);
+        assert.deepEqual(expectedOf(report), s.expected, JSON.stringify([report.result, report.logs]));
+      } finally {
+        world.sites.state.inject = null;
+        world.sites.state.hosts = null;
+      }
+    });
 
     test("AliExpress's orders page boots its app from its declared third parties' scripts and the run goes through the page's own client; an undeclared third party, a lookalike and a script host's fetch and write stay blocked", async () => {
       const s = store('aliexpress');

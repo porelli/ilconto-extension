@@ -70,6 +70,9 @@
       }
     }
   },
+  "activity_copy_log": {
+    "message": "Copy log"
+  },
   "activity_count_blocked": {
     "message": "$n$ blocked",
     "placeholders": {
@@ -192,6 +195,34 @@
         "content": "$4"
       }
     }
+  },
+  "activity_log_copied": {
+    "message": "Log copied"
+  },
+  "activity_log_copy_failed": {
+    "message": "The log couldn't be copied: select its lines and copy them"
+  },
+  "activity_log_more_one": {
+    "message": "…and $n$ more line, not kept",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_log_more_other": {
+    "message": "…and $n$ more lines, not kept",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_log_note": {
+    "message": "What the adapter wrote as it ran: counts and the names of fields, never your data. Copy it to send it with a question about the run."
+  },
+  "activity_log_title": {
+    "message": "The adapter's log"
   },
   "activity_lookup_ask": {
     "message": "Ask $server$",
@@ -3638,6 +3669,17 @@
         "content": "$1"
       },
       "which": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_sent_to_host": {
+    "message": "the site sent you to $host$, which $name$ doesn't reach: sign in to $name$ in this browser, then run it again",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      },
+      "name": {
         "content": "$2"
       }
     }

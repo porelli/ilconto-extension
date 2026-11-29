@@ -421,6 +421,8 @@
         counts: (report.result && report.result.counts) || {},
         // The notice's words, coded (runner/runs.js), else its text.
         notice: report.notice ? (report.notice.words || report.notice.text) : null,
+        // Its log, as the runtime let it through (names and counts, never a value), for whoever looks into the run.
+        logs: [...(report.logs || [])],
       });
       if (!READ.has(result.status)) return;
       result.read = true;
@@ -772,7 +774,7 @@
             one: (keys !== undefined || here !== undefined) && list.length === 1,
             destinations: { ilconto: Boolean(ilconto), files: Boolean(files) },
             started_at: new Date(env.now()).toISOString(),
-            results: names.map((v) => ({ key: v.key, name: v.name, status: 'waiting', reason: null, detail: null, read: false, counts: {}, files: 0, saved: false, sent: null, sent_line: null, send_error: null, send_code: null, notice: null })),
+            results: names.map((v) => ({ key: v.key, name: v.name, status: 'waiting', reason: null, detail: null, read: false, counts: {}, files: 0, saved: false, sent: null, sent_line: null, send_error: null, send_code: null, notice: null, logs: [] })),
           };
           done = exportThese(list, state.destinations);
         } finally {
