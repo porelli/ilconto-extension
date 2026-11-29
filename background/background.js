@@ -38,6 +38,8 @@ if (typeof importScripts === 'function') {
       '/vendor/ilconto/recipe-adapter.js',
       '/vendor/ilconto/source-pages.js',
       '/vendor/libs/libs.js',
+      '/runner/locales.js',
+      '/runner/i18n.js',
       '/runner/guard.js',
       '/runner/activity.js',
       '/runner/privacy.js',

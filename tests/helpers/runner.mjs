@@ -12,10 +12,23 @@ const require = createRequire(import.meta.url);
 /** A runner script as a CommonJS module. */
 export const load = (file) => require(path.join(ROOT, file));
 
+/** Every word table (`_locales/<lang>/messages.json`), as the build's runner/locales.js gives them. */
+export function locales() {
+  const dir = path.join(ROOT, '_locales');
+  return Object.fromEntries(fs.readdirSync(dir).sort().map((lang) => [lang, JSON.parse(fs.readFileSync(path.join(dir, lang, 'messages.json'), 'utf8'))]));
+}
+
+// The word tables and their lookup, as every page and the background have
+// them before the extension's other scripts (runner/i18n.js).
+globalThis.IlContoLocales = locales();
+globalThis.IlContoI18n = load('runner/i18n.js');
+
 /**
  * Scripts run as the browser runs them: in a context of their own (its own
  * JavaScript built-ins, the host's few APIs and `globals`), named for
  * coverage. Values from it have its built-ins: compare them as `plain`.
+ * The word tables and their lookup (runner/i18n.js) load first, as every
+ * page and the background load them.
  */
 export function inBrowser(files, globals = {}) {
   // `globals` itself becomes the global (a page's window is its own global).
@@ -23,7 +36,12 @@ export function inBrowser(files, globals = {}) {
   for (const [name, value] of Object.entries(host)) if (!(name in globals)) globals[name] = value;
   const context = vm.isContext(globals) ? globals : vm.createContext(globals);
   context.globalThis = context;
-  for (const file of [].concat(files)) {
+  const list = [].concat(files);
+  if (!context.IlContoI18n && !list.includes('runner/i18n.js')) {
+    if (!context.IlContoLocales) context.IlContoLocales = locales();
+    list.unshift('runner/i18n.js');
+  }
+  for (const file of list) {
     const full = path.join(ROOT, file);
     vm.runInContext(fs.readFileSync(full, 'utf8'), context, { filename: full });
   }

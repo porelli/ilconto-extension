@@ -88,10 +88,21 @@ for (const [file, target, version] of [['manifests/firefox.json', 'firefox', 2],
     const m = JSON.parse(read(file));
     assert.equal(m.manifest_version, version);
     assert.equal(m.name, NAME);
-    assert.equal(m.description, SUBTITLE);
-    assert.ok(m.description.length <= 132, 'stores cut descriptions at 132 characters');
-    assert.equal((m.browser_action || m.action).default_title, PAGES);
-    if (m.sidebar_action) assert.equal(m.sidebar_action.default_title, PAGES);
+    // Its words from the word tables (`__MSG_<key>__`, English the default, ADR-1096).
+    assert.equal(m.default_locale, 'en');
+    const en = JSON.parse(read('_locales/en/messages.json'));
+    const msg = (v) => {
+      const key = /^__MSG_([A-Za-z0-9_]+)__$/.exec(v);
+      assert.ok(key && en[key[1]], `${v} is a word of the English table`);
+      return en[key[1]].message;
+    };
+    assert.equal(msg(m.description), SUBTITLE);
+    for (const lang of fs.readdirSync(path.join(ROOT, '_locales'))) {
+      const table = JSON.parse(read(`_locales/${lang}/messages.json`));
+      assert.ok((table.ext_description || en.ext_description).message.length <= 132, `stores cut descriptions at 132 characters (${lang})`);
+    }
+    assert.equal(msg((m.browser_action || m.action).default_title), PAGES);
+    if (m.sidebar_action) assert.equal(msg(m.sidebar_action.default_title), PAGES);
   });
 
   test(`the ${target} build has its manifest and every file it names`, () => {

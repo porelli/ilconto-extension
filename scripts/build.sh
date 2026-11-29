@@ -26,6 +26,7 @@ build() {
   cp "$manifest" "$out/manifest.json"
   node scripts/build-adapters.mjs "$out"
   node scripts/build-libs.mjs "$out"
+  node scripts/build-locales.mjs "$out"
   echo "Built $out"
 }
 

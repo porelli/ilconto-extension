@@ -10,6 +10,17 @@ import assert from 'node:assert/strict';
 import { inBrowser, load, plain, tick } from './helpers/runner.mjs';
 import { pages, pagesUi } from './helpers/source-pages.mjs';
 
+const I18n = load('runner/i18n.js');
+
+/** The page's own lines that say what to do next, in `lang` (the word tables', runner/i18n.js). */
+const wordsOf = (lang) => ({
+  unreachable: (url, name) => I18n.say(lang, 'sources_unreachable', { url, name }),
+  siteChanged: (name) => I18n.say(lang, 'sources_site_changed', { name }),
+  details: (name) => I18n.say(lang, 'sources_details', { name }),
+  removed: (name) => I18n.say(lang, 'sources_removed', { name }),
+  undo: (name) => I18n.say(lang, 'sources_undo', { name }),
+});
+
 const page = load('runner/export-page.js');
 const server = load('runner/ilconto.js');
 
@@ -624,7 +635,7 @@ test('"Reload the extension" when the background runs another build than the pag
     api.runtime.reload = () => { reloaded += 1; };
     if (answer instanceof Error) api.answers['build-id'] = () => { throw answer; };
     else if (answer !== undefined) api.answers['build-id'] = () => answer;
-    const env = { ...fakeEnv(), buildId: async () => mine, pagesUi: { ...pagesUi, languageOf: () => pages.language(lang) } };
+    const env = { ...fakeEnv(), buildId: async () => mine, pagesUi: { ...pagesUi, languageOf: () => pages.language(lang) }, language: () => I18n.language(lang) };
     const p = page.createPage(doc, api, env);
     await p.show();
     return { byId, api, reload: async () => { await byId['be-stale-reload'].click(); return reloaded; } };
@@ -660,7 +671,6 @@ test('"Reload the extension" when the background runs another build than the pag
   const unbuilt = await at({ mine: null, answer: 'bbbb000011112222' });
   assert.equal(unbuilt.byId['be-stale'].hidden, true);
   assert.equal(unbuilt.api.sent.some((m) => m.action === 'build-id'), false);
-  assert.deepEqual(Object.keys(page.STALE), ['en', 'fr']);
 });
 
 test('in its page the build compared is the page\'s build-info.json\'s id; none when it has none', async () => {
@@ -714,18 +724,18 @@ test('what to do next (the usability assessment of 2026-11-29): To Il Conto off 
   for (const lang of ['en', 'fr']) {
     const { byId, doc } = dom();
     const api = fakeApi();
-    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang } });
+    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
     await p.show();
-    assert.deepEqual([byId['be-to-ilconto'].disabled, byId['be-to-ilconto-hint'].textContent, byId['be-to-ilconto-hint'].attrs.lang], [true, page.WORDS[lang].connectFirst, lang]);
+    assert.deepEqual([byId['be-to-ilconto'].disabled, byId['be-to-ilconto-hint'].textContent, byId['be-to-ilconto-hint'].attrs.lang], [true, I18n.say(lang, 'sources_connect_first'), lang]);
     api.serverState = { connected: false, url: 'https://money.example', pending: { user_code: 'X', verification_uri_complete: 'https://money.example/oauth/device?user_code=X', interval: 5 } };
     await p.loadServer();
-    assert.deepEqual([byId['be-ic-state'].textContent, byId['be-ic-state'].attrs.lang], [page.WORDS[lang].waiting('https://money.example'), lang]);
+    assert.deepEqual([byId['be-ic-state'].textContent, byId['be-ic-state'].attrs.lang], [I18n.say(lang, 'sources_waiting', { url: 'https://money.example' }), lang]);
     api.serverState = { connected: true, url: 'https://money.example', pending: null };
     await p.loadServer();
     assert.deepEqual([byId['be-to-ilconto-hint'].textContent, byId['be-ic-state'].attrs.lang], [pages.say(lang, 'outputsChoice.ilcontoHint'), 'en']);
   }
-  assert.match(page.WORDS.en.waiting('https://m.example'), /^Waiting for you to approve the extension on https:\/\/m\.example/);
-  assert.match(page.WORDS.en.connectFirst, /connect it under "Your Il Conto"/);
+  assert.match(I18n.say('en', 'sources_waiting', { url: 'https://m.example' }), /^Waiting for you to approve the extension on https:\/\/m\.example/);
+  assert.match(I18n.say('en', 'sources_connect_first'), /connect it under "Your Il Conto"/);
 });
 
 test('Il Conto not answering says what to check and what to press; a site that changed says who fixes it, with its Details; in both languages', async () => {
@@ -735,11 +745,11 @@ test('Il Conto not answering says what to check and what to press; a site that c
     const { byId, doc } = dom();
     const api = fakeApi({ connected: true });
     api.sources.push(listedSource('example.example-bank'));
-    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang } });
+    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
     await p.show();
     await p.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [unreachable, changed] });
     const [store, bank] = progressOf(byId).items;
-    const words = page.WORDS[lang];
+    const words = wordsOf(lang);
     assert.ok(store.textContent.includes(words.unreachable('https://money.example', 'Example Store')), store.textContent);
     assert.doesNotMatch(store.textContent, /Failed to fetch/, "never the browser's own words");
     assert.ok(bank.textContent.includes(words.siteChanged('Example Bank')), bank.textContent);
@@ -759,7 +769,7 @@ test('Il Conto not answering says what to check and what to press; a site that c
   const none = dom();
   const quiet = page.createPage(none.doc, fakeApi(), fakeEnv());
   await quiet.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [unreachable] });
-  assert.ok(progressOf(none.byId).items[0].textContent.includes(page.WORDS.en.unreachable('Il Conto', 'Example Store')));
+  assert.ok(progressOf(none.byId).items[0].textContent.includes(wordsOf('en').unreachable('Il Conto', 'Example Store')));
 });
 
 test('Remove says so with an Undo that puts the source back as it was; Update all with no source says where sources come from', async () => {
@@ -773,12 +783,12 @@ test('Remove says so with an Undo that puts the source back as it was; Update al
       return api.sources.at(-1);
     };
     api.sources.push(listedSource('example.example-bank'));
-    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang } });
+    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
     await p.show();
     const name = api.sources[0].name;
     await buttons(byId['be-src-list'])[`Remove ${name}`].click();
     assert.deepEqual(byId['be-src-list'].children, []);
-    const words = page.WORDS[lang];
+    const words = wordsOf(lang);
     assert.equal(byId['be-src-status'].textContent, `${words.removed(name)}  ${words.undo(name)}`);
     const undo = buttons(byId['be-src-status'])[words.undo(name)];
     assert.equal(focused.at, undo, 'the focus on Undo');
@@ -793,21 +803,12 @@ test('Remove says so with an Undo that puts the source back as it was; Update al
     const { byId, doc } = dom();
     const api = fakeApi({ connected: true });
     api.answers['export-state'] = () => ({ running: false, destinations: null, results: [] });
-    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang } });
+    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
     await p.show();
     await byId['be-export-all'].click();
-    assert.deepEqual([byId['be-ex-state'].textContent, byId['be-ex-state'].attrs.lang], [page.WORDS[lang].noSources, lang]);
+    assert.deepEqual([byId['be-ex-state'].textContent, byId['be-ex-state'].attrs.lang], [I18n.say(lang, 'sources_no_sources'), lang]);
     await p.exportThese(['bundled:example.example-bank']);
     assert.deepEqual([byId['be-ex-state'].textContent, byId['be-ex-state'].attrs.lang], ['', 'en']);
-  }
-});
-
-test('the page\'s own words: every one in English and French', () => {
-  assert.deepEqual(Object.keys(page.WORDS.fr).sort(), Object.keys(page.WORDS.en).sort());
-  for (const [k, v] of Object.entries(page.WORDS.fr)) {
-    const said = typeof v === 'function' ? v('X', 'Y') : v;
-    assert.notEqual(said, typeof page.WORDS.en[k] === 'function' ? page.WORDS.en[k]('X', 'Y') : page.WORDS.en[k], k);
-    if (typeof v === 'function') assert.match(said, /X/, k);
   }
 });
 

@@ -31,13 +31,14 @@
 // per adapter when several ran; before any, the page's own (the side
 // panel's: the active tab's site's last run). Above everything, when the
 // background runs another build than the page's (their ids differ, or the
-// background knows no `build-id`), "Reload the extension", in English or
-// French, which reloads it (ADR-1002, amendment of 2026-11-29).
+// background knows no `build-id`), "Reload the extension", which reloads it
+// (ADR-1002, amendment of 2026-11-29). The page's own words are the
+// extension's tables' (runner/i18n.js), in the page's language.
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root.IlContoI18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else api.start(root);
-})(globalThis, () => {
+})(globalThis, (I18n) => {
   'use strict';
 
   /** How often the page asks how the export goes. */
@@ -45,52 +46,6 @@
   /** What the Network section says before any export, and before the export's first run. */
   const NO_EXPORT = "The domains of an export's runs show here once it starts.";
   const NOT_RUN = 'Nothing has run yet in this export.';
-  /**
-   * What the page says when the background runs another build than its own
-   * (a rebuilt extension whose service worker kept the old scripts,
-   * 2026-11-29), in the shared pages' languages: reloading the extension
-   * starts its background again on the build the page is.
-   */
-  const STALE = {
-    en: {
-      text: "This page and the extension's background run different builds of the extension, so runs may fail: reload the extension to run the build you loaded.",
-      button: 'Reload the extension',
-    },
-    fr: {
-      text: 'Cette page et l’arrière-plan de l’extension n’exécutent pas la même version de l’extension, donc les exécutions peuvent échouer : rechargez l’extension pour exécuter la version que vous avez chargée.',
-      button: 'Recharger l’extension',
-    },
-  };
-  /**
-   * The page's own lines that say what to do next (the usability
-   * assessment of 2026-11-29), in the shared pages' languages: Il Conto
-   * not answering, a site that changed (who updates its adapter), a source
-   * removed (with Undo), Update all with no source, To Il Conto off until
-   * the extension is connected, and a code waiting for approval.
-   */
-  const WORDS = {
-    en: {
-      unreachable: (url, name) => `Not sent to Il Conto: ${url} didn't answer. Check that your Il Conto is running and that this computer reaches it, then press "Export ${name} again". Its files are kept.`,
-      siteChanged: (name) => `Only the adapter's maintainer can fix this: ${name}'s Details page says who that is and which version you have. Until it is updated, export this site by hand.`,
-      details: (name) => `Details of ${name}`,
-      removed: (name) => `Removed ${name}.`,
-      undo: (name) => `Undo: put ${name} back`,
-      noSources: 'You have no sources yet: add one under "Add a source" first, or export the site you are on.',
-      connectFirst: 'Off until the extension is connected: connect it under "Your Il Conto".',
-      waiting: (url) => `Waiting for you to approve the extension on ${url}, with this code. This page carries on by itself once you have.`,
-    },
-    fr: {
-      unreachable: (url, name) => `Non envoyé à Il Conto : ${url} n’a pas répondu. Vérifiez que votre Il Conto fonctionne et que cet ordinateur l’atteint, puis appuyez sur « Exporter ${name} à nouveau ». Ses fichiers sont gardés.`,
-      siteChanged: (name) => `Seul le mainteneur de l’adaptateur peut corriger cela : la page Détails de ${name} dit qui c’est et quelle version vous avez. D’ici sa mise à jour, exportez ce site à la main.`,
-      details: (name) => `Détails de ${name}`,
-      removed: (name) => `${name} retiré.`,
-      undo: (name) => `Annuler : remettre ${name}`,
-      noSources: 'Vous n’avez encore aucune source : ajoutez-en une sous « Add a source », ou exportez le site où vous êtes.',
-      connectFirst: 'Indisponible tant que l’extension n’est pas connectée : connectez-la sous « Your Il Conto ».',
-      waiting: (url) => `En attente de votre approbation de l’extension sur ${url}, avec ce code. Cette page continue d’elle-même une fois que c’est fait.`,
-    },
-  };
-
   /** The outputs a run's count of rows adds up (its accounts are not rows). */
   const ROWS = ['transactions', 'investments', 'balances', 'grants', 'receipts'];
 
@@ -141,7 +96,8 @@
    * { setTimeout, Blob, createObjectURL, revokeObjectURL, baseUrl, originPattern,
    * pages (vendor/ilconto/source-pages.js), pagesUi (runner/source-pages-ui.js),
    * network (runner/activity-ui.js's Network section, or none), runsOf,
-   * buildId() (the page's build's id, or null) }.
+   * buildId() (the page's build's id, or null), language() (the extension's
+   * words': the browser's by default) }.
    */
   function createPage(doc, api, env) {
     const { pages, pagesUi } = env;
@@ -162,10 +118,10 @@
       return b;
     };
     const language = () => pagesUi.languageOf();
-    const words = () => WORDS[language()] || WORDS.en;
-    /** `node` says `text` in the page's own words' language. */
-    const inWords = (node) => {
-      node.setAttribute('lang', WORDS[language()] ? language() : 'en');
+    const words = () => I18n.words(env.language ? env.language() : I18n.here());
+    /** `node` says the words of `key`, in their language. */
+    const inWords = (node, key) => {
+      node.setAttribute('lang', words().langOf(key));
       return node;
     };
     let server = { connected: false, url: null, pending: null };
@@ -218,10 +174,10 @@
         }
       }
       const stale = mine !== null && !(theirs && theirs.ok && theirs.value === mine);
-      const words = STALE[language()] || STALE.en;
-      $('be-stale-text').textContent = words.text;
-      $('be-stale-reload').textContent = words.button;
-      $('be-stale').setAttribute('lang', STALE[language()] ? language() : 'en');
+      const t = words();
+      $('be-stale-text').textContent = t('stale_text');
+      $('be-stale-reload').textContent = t('stale_button');
+      $('be-stale').setAttribute('lang', t.langOf('stale_text'));
       $('be-stale').hidden = !stale;
       return stale;
     }
@@ -229,8 +185,8 @@
     function renderServer() {
       const { connected, url, pending } = server;
       if (pending !== null) {
-        $('be-ic-state').textContent = words().waiting(url);
-        inWords($('be-ic-state'));
+        $('be-ic-state').textContent = words()('sources_waiting', { url });
+        inWords($('be-ic-state'), 'sources_waiting');
       } else {
         $('be-ic-state').textContent = connected
           ? `Connected to ${url}. Update all sends what each source read there, for you to review.`
@@ -247,8 +203,8 @@
       if (!connected) box.checked = false;
       // Off: the hint says why, and where it is turned on.
       const hint = $('be-to-ilconto-hint');
-      hint.textContent = connected ? pages.say(language(), 'outputsChoice.ilcontoHint') : words().connectFirst;
-      hint.setAttribute('lang', connected || WORDS[language()] ? language() : 'en');
+      hint.textContent = connected ? pages.say(language(), 'outputsChoice.ilcontoHint') : words()('sources_connect_first');
+      hint.setAttribute('lang', connected ? language() : words().langOf('sources_connect_first'));
     }
 
     async function loadServer() {
@@ -401,9 +357,9 @@
     async function remove(s) {
       await ask({ action: 'export-source-remove', key: s.key });
       await loadSources();
-      const w = words();
-      const undo = button(w.undo(s.name), guarded(() => restore(s)));
-      $('be-src-status').replaceChildren(inWords(el('span', { textContent: `${w.removed(s.name)} ` })), inWords(undo));
+      const t = words();
+      const undo = button(t('sources_undo', { name: s.name }), guarded(() => restore(s)));
+      $('be-src-status').replaceChildren(inWords(el('span', { textContent: `${t('sources_removed', { name: s.name })} ` }), 'sources_removed'), inWords(undo, 'sources_undo'));
       undo.focus();
     }
 
@@ -442,14 +398,14 @@
       if (r.detail) lines.push(el('div', { className: 'be-adapter-meta', textContent: r.detail }));
       if (r.sent_line) lines.push(el('div', { className: 'be-adapter-meta', textContent: r.sent_line }));
       if (r.send_error && r.send_code === 'unreachable') {
-        lines.push(inWords(el('div', { className: 'be-adapter-meta be-error', textContent: words().unreachable(server.url || 'Il Conto', r.name) })));
+        lines.push(inWords(el('div', { className: 'be-adapter-meta be-error', textContent: words()('sources_unreachable', { url: server.url || 'Il Conto', name: r.name }) }), 'sources_unreachable'));
       } else if (r.send_error) {
         lines.push(el('div', { className: 'be-adapter-meta be-error', textContent: `Not sent to Il Conto: ${r.send_error}` }));
       }
       if (r.status === 'site_changed') {
-        lines.push(inWords(el('div', { className: 'be-adapter-meta', textContent: words().siteChanged(r.name) })));
+        lines.push(inWords(el('div', { className: 'be-adapter-meta', textContent: words()('sources_site_changed', { name: r.name }) }), 'sources_site_changed'));
         const source = listed.find((x) => x.key === r.key);
-        lines.push(inWords(button(words().details(r.name), guarded(() => openDetails(source || { adapter_id: r.key.slice(r.key.indexOf(':') + 1) })))));
+        lines.push(inWords(button(words()('sources_details', { name: r.name }), guarded(() => openDetails(source || { adapter_id: r.key.slice(r.key.indexOf(':') + 1) }))), 'sources_details'));
       }
       if (r.notice) lines.push(el('div', { className: 'be-adapter-meta', textContent: r.notice }));
       if (r.status === 'signed_out') lines.push(button(`Sign in to ${r.name}`, guarded(() => ask({ action: 'export-sign-in', key: r.key }))));
@@ -577,8 +533,8 @@
       const state = await track();
       // Nothing to update: said, with where sources come from.
       if (keys === undefined && state.results.length === 0) {
-        $('be-ex-state').textContent = words().noSources;
-        inWords($('be-ex-state'));
+        $('be-ex-state').textContent = words()('sources_no_sources');
+        inWords($('be-ex-state'), 'sources_no_sources');
       }
     }
 
@@ -688,5 +644,5 @@
     return page.show();
   }
 
-  return { FOLLOW_MS, NO_EXPORT, NOT_RUN, STALE, WORDS, ROWS, lastText, againText, rowsOf, progressInput, createPage, start };
+  return { FOLLOW_MS, NO_EXPORT, NOT_RUN, ROWS, lastText, againText, rowsOf, progressInput, createPage, start };
 });

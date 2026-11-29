@@ -1,0 +1,127 @@
+{
+  "ext_description": {
+    "message": "Il Conto browser extension: export your banks, investments and receipts to Il Conto"
+  },
+  "ext_title": {
+    "message": "Il Conto extension"
+  },
+  "here_add": {
+    "message": "Add as a source"
+  },
+  "here_add_label": {
+    "message": "Add as a source: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_added": {
+    "message": "$name$ is one of your sources now: Update all exports it next time.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_export_label": {
+    "message": "Export now: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_export_now": {
+    "message": "Export now"
+  },
+  "here_none": {
+    "message": "The extension has no adapter for this page's site. Open a bank, broker or store it supports in this window to export it from here."
+  },
+  "here_not_source": {
+    "message": "Not one of your sources yet"
+  },
+  "here_source": {
+    "message": "One of your sources"
+  },
+  "here_started": {
+    "message": "Exporting $name$ from this tab.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_title": {
+    "message": "Export this site"
+  },
+  "popup_update": {
+    "message": "Update all…"
+  },
+  "popup_update_hint": {
+    "message": "Opens your sources in a tab, to update them all"
+  },
+  "sources_connect_first": {
+    "message": "Off until the extension is connected: connect it under \"Your Il Conto\"."
+  },
+  "sources_details": {
+    "message": "Details of $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_no_sources": {
+    "message": "You have no sources yet: add one under \"Add a source\" first, or export the site you are on."
+  },
+  "sources_removed": {
+    "message": "Removed $name$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_site_changed": {
+    "message": "Only the adapter's maintainer can fix this: $name$'s Details page says who that is and which version you have. Until it is updated, export this site by hand.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_undo": {
+    "message": "Undo: put $name$ back",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_unreachable": {
+    "message": "Not sent to Il Conto: $url$ didn't answer. Check that your Il Conto is running and that this computer reaches it, then press \"Export $name$ again\". Its files are kept.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_waiting": {
+    "message": "Waiting for you to approve the extension on $url$, with this code. This page carries on by itself once you have.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "stale_button": {
+    "message": "Reload the extension"
+  },
+  "stale_text": {
+    "message": "This page and the extension's background run different builds of the extension, so runs may fail: reload the extension to run the build you loaded."
+  }
+}

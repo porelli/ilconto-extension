@@ -1,0 +1,127 @@
+{
+  "ext_description": {
+    "message": "Extension de navigateur Il Conto : exportez vos banques, placements et reçus vers Il Conto"
+  },
+  "ext_title": {
+    "message": "Extension Il Conto"
+  },
+  "here_add": {
+    "message": "Ajouter comme source"
+  },
+  "here_add_label": {
+    "message": "Ajouter comme source : $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_added": {
+    "message": "$name$ fait maintenant partie de vos sources : la prochaine mise à jour de toutes l’exportera.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_export_label": {
+    "message": "Exporter maintenant : $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_export_now": {
+    "message": "Exporter maintenant"
+  },
+  "here_none": {
+    "message": "L’extension n’a pas d’adaptateur pour le site de cette page. Ouvrez dans cette fenêtre une banque, un courtier ou un magasin qu’elle prend en charge pour l’exporter d’ici."
+  },
+  "here_not_source": {
+    "message": "Pas encore une de vos sources"
+  },
+  "here_source": {
+    "message": "Une de vos sources"
+  },
+  "here_started": {
+    "message": "Export de $name$ depuis cet onglet.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_title": {
+    "message": "Exporter ce site"
+  },
+  "popup_update": {
+    "message": "Tout mettre à jour…"
+  },
+  "popup_update_hint": {
+    "message": "Ouvre vos sources dans un onglet, pour toutes les mettre à jour"
+  },
+  "sources_connect_first": {
+    "message": "Indisponible tant que l’extension n’est pas connectée : connectez-la sous « Your Il Conto »."
+  },
+  "sources_details": {
+    "message": "Détails de $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_no_sources": {
+    "message": "Vous n’avez encore aucune source : ajoutez-en une sous « Add a source », ou exportez le site où vous êtes."
+  },
+  "sources_removed": {
+    "message": "$name$ retiré.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_site_changed": {
+    "message": "Seul le mainteneur de l’adaptateur peut corriger cela : la page Détails de $name$ dit qui c’est et quelle version vous avez. D’ici sa mise à jour, exportez ce site à la main.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_undo": {
+    "message": "Annuler : remettre $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_unreachable": {
+    "message": "Non envoyé à Il Conto : $url$ n’a pas répondu. Vérifiez que votre Il Conto fonctionne et que cet ordinateur l’atteint, puis appuyez sur « Exporter $name$ à nouveau ». Ses fichiers sont gardés.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_waiting": {
+    "message": "En attente de votre approbation de l’extension sur $url$, avec ce code. Cette page continue d’elle-même une fois que c’est fait.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "stale_button": {
+    "message": "Recharger l’extension"
+  },
+  "stale_text": {
+    "message": "Cette page et l’arrière-plan de l’extension n’exécutent pas la même version de l’extension, donc les exécutions peuvent échouer : rechargez l’extension pour exécuter la version que vous avez chargée."
+  }
+}
