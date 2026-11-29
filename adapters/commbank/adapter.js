@@ -211,7 +211,14 @@ function parseCsv(text) {
 // "Debit" and a credit under "Credit". A row's description may wrap over
 // several lines and carry over a page break; lines between a break and
 // the next page's header (page numbers, account details) are skipped, and
-// so is all after the closing balance (the summary block).
+// so is all after the closing balance (the summary block). A row may print
+// no date: it is the day of the row before (an account's busy day lists one
+// date and many lines). A statement with no closing balance row closes in
+// its summary ("Opening balance - Total debits + Total credits = Closing
+// balance", then "Nil $debits $credits $closing CR"), which also says its
+// opening; an account's first statement opens at `Nil` (0.00), in its
+// opening row and its summary. The "Total" line after the summary (counts
+// and fees) is no row.
 
 const MONTHS = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
 const ROW_DATE = /^(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b\s*/;
@@ -245,6 +252,21 @@ function parseBalance(texts) {
   return m ? toCents(m[1]) * (m[2] === "DR" ? -1 : 1) : null;
 }
 
+/**
+ * The summary's values ("Nil $0.00 $100.00 $100.00 CR": opening, total
+ * debits, total credits, closing) as `{opening, closing}` in cents, or null
+ * for a line that isn't them.
+ */
+function summaryValues(texts) {
+  const words = texts.join(" ").split(/\s+/).filter(Boolean);
+  const values = [];
+  for (const [i, w] of words.entries()) {
+    if (/^Nil$/i.test(w)) values.push(0);
+    else if (AMOUNT.test(w)) values.push(toCents(w) * (words[i + 1] === "DR" ? -1 : 1));
+  }
+  return values.length === 4 ? { opening: values[0], closing: values[3] } : null;
+}
+
 /** The reader's cells layout (`{pages: [{page, rows: [{y, cells}]}]}`) as lines in order. */
 function statementLines(read) {
   if (!read || !Array.isArray(read.pages)) throw new Error("the PDF reader answered no pages");
@@ -261,7 +283,20 @@ function parseStatement(lines, period) {
   let cols = null;
   let cur = null;
   let prev = null;
+  // The summary's heading seen: its next line says the opening and closing balances.
+  let summary = false;
+  let summed = null;
   for (const line of lines) {
+    const texts = line.cells.map((c) => String(c.text).trim());
+    if (summary) {
+      summed = summaryValues(texts);
+      if (summed !== null) break;
+      continue;
+    }
+    if (texts.some((t) => /^Opening balance$/i.test(t)) && texts.some((t) => /^Closing balance$/i.test(t))) {
+      summary = true;
+      continue;
+    }
     if (cols && line.page !== cols.page) cols.waiting = true;
     const find = (t) => line.cells.find((c) => c.text === t);
     const debit = find("Debit");
@@ -288,6 +323,8 @@ function parseStatement(lines, period) {
       .map((c) => ({ ...c, text: c.x < MARGIN_X ? stripMargin(String(c.text)) : String(c.text) }))
       .filter((c) => c.text);
     const first = cells[0];
+    // The fees' and counts' "Total" line: never a row.
+    if (first && /^Total\b/i.test(first.text)) continue;
     const dated = first && first.x < cols.dateMaxX ? ROW_DATE.exec(first.text) : null;
     if (dated) cur = { date: dateInPeriod(Number(dated[1]), dated[2], period.startDate, period.endDate), words: [] };
     if (!cur) continue;
@@ -303,14 +340,16 @@ function parseStatement(lines, period) {
         if (AMOUNT.test(t)) amount = toCents(t) * (c.end <= cols.split ? -1 : 1);
       } else cur.words.push(t);
     }
-    const balance = balanceTexts.length > 0 ? parseBalance(balanceTexts) : null;
+    let balance = balanceTexts.length > 0 ? parseBalance(balanceTexts) : null;
+    const description = cur.words.join(" ").replace(/\s+/g, " ").trim();
+    // The opening row's "Nil" (an account's first statement), wherever the reader put it.
+    if (balance === null && amount === null && /OPENING BALANCE/i.test(description) && texts.some((t) => /^Nil$/i.test(t))) balance = 0;
     if (balance === null && amount === null) continue; // a line of the description
 
-    const description = cur.words.join(" ").replace(/\s+/g, " ").trim();
     if (/OPENING BALANCE/i.test(description)) {
       out.opening = balance;
       prev = balance;
-      cur = null;
+      cur = { date: cur.date, words: [] };
       continue;
     }
     if (/CLOSING BALANCE/i.test(description)) {
@@ -334,7 +373,13 @@ function parseStatement(lines, period) {
     }
     out.rows.push({ date: cur.date, description, amount: row, balance: after });
     prev = after;
-    cur = null;
+    // The next line without a date is the same day's.
+    cur = { date: cur.date, words: [] };
+  }
+  if (summed !== null) {
+    if (out.opening === null) out.opening = summed.opening;
+    else if (summed.opening !== out.opening) out.errors.push(`its summary opens at ${money(summed.opening)}, its opening row at ${money(out.opening)}`);
+    if (out.closing === null) out.closing = summed.closing;
   }
   if (!cols) out.errors.push("no transaction table found");
   else if (out.opening === null) out.errors.push("no opening balance found");

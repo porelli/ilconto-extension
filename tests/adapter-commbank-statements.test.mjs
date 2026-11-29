@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
-import { STATEMENTS as FIXTURES } from './fixtures/commbank-statements.mjs';
+import { FIRST, STATEMENTS as FIXTURES } from './fixtures/commbank-statements.mjs';
 import { ADAPTERS, runAdapter, text } from './helpers/harness-x3b.mjs';
 
 const DIR = path.join(ADAPTERS, 'commbank');
@@ -49,6 +49,47 @@ test('a statement: opening, rows wrapped and carried over a page break, closing;
     { date: '2019-09-30', description: 'Transfer From Synthetic Saver Rent share', amount: 100550, balance: 109550 },
   ]);
   assert.equal(statementProblem(r), null);
+});
+
+test("an account's first statement: Nil opening in its row and summary, pages without carried lines, undated rows of the day before, closed by its summary, its Total line no row", () => {
+  const r = parse(structuredClone(FIRST), '2026-07-01', '2026-09-30');
+  assert.deepEqual([r.opening, r.closing, r.errors, r.warnings], [0, 123456, [], []]);
+  assert.deepEqual(r.rows.map((x) => [x.date, x.description, x.amount, x.balance]), [
+    ['2026-07-15', 'Synthetic Salary', 200000, 200000],
+    ['2026-07-15', 'Synthetic Grocer', -4510, 195490],
+    ['2026-07-15', 'Synthetic Transport Card xx0000', -490, 195000],
+    ['2026-07-15', 'Synthetic Pharmacy', -2000, 193000],
+    ['2026-08-01', 'Synthetic Rent', -90000, 103000],
+    ['2026-08-01', 'Synthetic Phone', -3000, 100000],
+    ['2026-08-01', 'Synthetic Refund', 1544, 101544],
+    ['2026-09-15', 'Synthetic Salary', 200000, 301544],
+    ['2026-09-15', 'Synthetic Transfer Out', -178088, 123456],
+  ]);
+  assert.equal(statementProblem(r), null);
+  // Its opening "Nil" wherever the reader put it on its row (here, under Credit), never a later line's balance.
+  const moved = structuredClone(FIRST);
+  moved.pages[0].rows[2].cells[2] = { x: 425, end: 436, text: 'Nil' };
+  assert.deepEqual([parse(moved, '2026-07-01', '2026-09-30').opening, statementProblem(parse(moved, '2026-07-01', '2026-09-30'))], [0, null]);
+  // With no opening row, the summary's; a summary that disagrees with the row is said.
+  const noRow = structuredClone(FIRST);
+  noRow.pages[0].rows.splice(2, 1);
+  assert.deepEqual([parse(noRow, '2026-07-01', '2026-09-30').opening, statementProblem(parse(noRow, '2026-07-01', '2026-09-30'))], [0, null]);
+  const other = structuredClone(FIRST);
+  other.pages[2].rows[5].cells[0].text = '$5.00';
+  assert.match(statementProblem(parse(other, '2026-07-01', '2026-09-30')), /^its summary opens at 5\.00, its opening row at 0\.00$/);
+  // A DR closing in the summary.
+  const owed = structuredClone(FIRST);
+  owed.pages[2].rows[5].cells[3].text = '$1,234.56 DR';
+  assert.equal(parse(owed, '2026-07-01', '2026-09-30').closing, -123456);
+});
+
+test("an account's first statement with a wrong line still fails its check, with the difference", () => {
+  const wrong = structuredClone(FIRST);
+  // One amount misread (45.10 as 45.01), its balance unchanged: the row doesn't follow, and the total is off.
+  wrong.pages[0].rows[4].cells[1].text = '45.01';
+  const r = parse(wrong, '2026-07-01', '2026-09-30');
+  assert.match(statementProblem(r), /^its opening balance 0\.00 and its lines make 1234\.65, its closing balance is 1234\.56 \(a difference of -0\.09\)$/);
+  assert.ok(r.errors.includes("2026-07-15: its balance doesn't follow from the row before"));
 });
 
 test('across the new year: $ amounts, a balance split from its CR, DR, Nil, an amount from the balance change', () => {
