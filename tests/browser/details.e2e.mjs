@@ -130,6 +130,31 @@ for (const name of BROWSERS) {
       }
     });
 
+    test("the popup over a site shows that site's adapter's last run, not another site's run since (the usability assessment of 2026-11-29)", async () => {
+      const broker = { ...RECORD, adapter: { kind: 'bundled', id: 'example.example-broker', version: '1.0.0', name: 'Example Broker' }, institutions: [{ name: 'Example Broker', domain: 'broker.example' }], hosts: ['broker.example'], started: '2026-11-25T11:00:00.000Z', ended: '2026-11-25T11:00:10.000Z' };
+      const popup = await world.browser.page('runner/popup.html');
+      const tab = await world.browser.open('https://bank.example/accounts');
+      try {
+        await evaluate(popup, `(globalThis.browser || globalThis.chrome).storage.local.set(${JSON.stringify({ 'ilconto.activity': { latest: 'example.example-broker', runs: { [ID]: RECORD, 'example.example-broker': broker } } })}).then(() => true)`);
+        const tabs = (await world.browser.send({ ilcontoTest: 'tabs' })).value;
+        const bankTab = tabs.filter((t) => t.url === 'https://bank.example/accounts').sort((a, b) => b.id - a.id)[0].id;
+        const meta = () => evaluate(popup, "(document.getElementById('be-activity-meta') || { textContent: '' }).textContent");
+        await evaluate(popup, `IlContoPopup.show({ id: ${bankTab}, windowId: 0 }).then(() => true)`);
+        assert.match(await meta(), /^Example Bank · /, "over the bank: the bank's run, though the broker ran since");
+        // Over a page no adapter serves: the latest run of any.
+        const driver = tabs.find((t) => t.url.startsWith('https://driver.example/')).id;
+        await evaluate(popup, `IlContoPopup.show({ id: ${driver}, windowId: 0 }).then(() => true, () => true)`);
+        assert.match(await meta(), /^Example Broker · /);
+        // "Update all…" says it leads on to the sources, and sits right after the pause, before the domains.
+        assert.deepEqual(await evaluate(popup, "(() => { const u = document.getElementById('be-open-export'); const a = document.getElementById('be-activity-host'); return [u.textContent, u.title, Boolean(u.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING)]; })()"),
+          ['Update all…', 'Opens your sources in a tab, to update them all', true]);
+      } finally {
+        await evaluate(popup, "(globalThis.browser || globalThis.chrome).storage.local.remove(['ilconto.activity']).then(() => true)");
+        await world.browser.closeTab(tab);
+        await world.browser.closeTab(popup);
+      }
+    });
+
     test("from a run's domains: the adapter's name opens its Details, which shows that run and its notice", async () => {
       const popup = await world.browser.page('runner/popup.html');
       let details = null;

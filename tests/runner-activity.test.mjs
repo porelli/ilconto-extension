@@ -403,7 +403,8 @@ test("the section: a heading, the summary as a status, each group's heading with
   const headings = boxes.map((b) => b.children[0]);
   assert.deepEqual(headings.map(text), ['Contacted (3)', 'Not contacted (2)', 'Blocked (4)']);
   assert.deepEqual(headings.map((h) => h.tagName), ['H4', 'H4', 'H4']);
-  assert.deepEqual(boxes.map((b) => b.getAttribute('aria-labelledby')), headings.map((h) => h.id));
+  // Each box named by its heading and its run's, so two runs' boxes never share a name.
+  assert.deepEqual(boxes.map((b) => b.getAttribute('aria-labelledby')), headings.map((h) => `${h.id} be-activity-title`));
   const lists = groupLists(node);
   assert.deepEqual(lists.map((l) => l.getAttribute('aria-labelledby')), headings.map((h) => h.id));
   const rows = (list) => list.children.map((li) => li.children.map(text));
@@ -650,7 +651,7 @@ test('Network: one adapter\'s groups with a "Details of" link; a part per adapte
   assert.deepEqual(['n-requests-title', 'n-contacted-title', 'n-not-contacted-title', 'n-blocked-title'].map((id) => [byId(id).tagName, text(byId(id))]), [['H5', "The adapter's own requests (0)"], ['H5', 'Contacted (3)'], ['H5', 'Not contacted (2)'], ['H5', 'Blocked (4)']]);
   // Each row has its "Who owns it?", named for its domain.
   const ask = byFocus(byId('n'), 'n-blocked tracker.example ask');
-  assert.deepEqual([text(ask), ask.getAttribute('aria-label')], ['Who owns it?', 'Who owns tracker.example?']);
+  assert.deepEqual([text(ask), ask.getAttribute('aria-label')], ['Who owns it?', 'Who owns it? tracker.example']);
   // Several (Export all): a card per adapter, its name a link to its Details page.
   network.select((k) => ui.runsOf(k, ['test.bank', 'test.other x', 'gone']));
   assert.equal(byId('n-summary'), null);
@@ -910,4 +911,20 @@ test("a run's record as Il Conto's network report (ADR-1031's RunDomains): what 
   const page = activity.createRecorder(manifest, ABOUT, { now: () => T(0) });
   page.page([{ host: 'late.test', at: '2026-11-25T10:00:05.000Z', last: '2026-11-25T10:00:05.000Z', count: 2 }]);
   assert.equal(activity.report(page.snapshot()).blocked[0].unseen, 2);
+});
+
+test("the popup over a site: that site's adapter's last run, not another site's; the latest of any off a site with none", async () => {
+  const { r } = recorded();
+  const bank = r.snapshot();
+  const other = { ...bank, adapter: { ...bank.adapter, id: 'test.other', name: 'Test Other' }, institutions: [{ name: 'Other', domain: 'other.example' }], hosts: ['other.example'], started: '2026-11-25T11:00:00.000Z' };
+  const kept = activity.keep(activity.keep(undefined, bank), other);
+  assert.equal(kept.latest, 'test.other');
+  const { doc, byId } = fakeDom(['be-activity-host']);
+  const view = ui.createActivityUi(doc, byId('be-activity-host'), fakeApi(kept), { activity });
+  assert.equal((await view.refresh()).name, 'Test Other', 'no site yet: the latest');
+  assert.equal((await view.forSite('www.bank.example')).name, 'Test Bank', "the bank's, though another ran since");
+  assert.equal((await view.forSite('elsewhere.example')).name, 'Test Other', 'a site with no run: the latest');
+  assert.equal((await view.forSite(null)).name, 'Test Other');
+  assert.equal(view.render(null), null);
+  assert.equal(view.render({ latest: null, runs: {} }), null);
 });

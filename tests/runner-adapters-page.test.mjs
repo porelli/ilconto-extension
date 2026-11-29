@@ -22,6 +22,7 @@ function dom(ids) {
       addEventListener: (type, fn) => { (el.listeners[type] ||= []).push(fn); },
       attributes: {},
       setAttribute: (name, value) => { el.attributes[name] = String(value); },
+      getAttribute: (name) => (name in el.attributes ? el.attributes[name] : null),
       click: () => (el.listeners.click || []).map((fn) => fn()),
     };
     return el;

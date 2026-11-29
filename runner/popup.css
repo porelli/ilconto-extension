@@ -15,7 +15,8 @@
   line-height: 1.4;
 }
 .be-popup .be-body { overflow: visible; padding: 12px 14px 14px; }
-.be-popup .be-header h2 { font-size: 15px; }
+.be-popup .be-header h1 { font-size: 15px; }
+.be-popup .be-popup-actions { margin: 0 0 10px; }
 .be-popup .be-section-title { font-size: 12px; }
 .be-popup .be-action-btn { font-size: 14px; padding: 10px 12px; }
 .be-popup .be-pause .be-note, .be-popup .be-notice-hosts { font-size: 13px; }

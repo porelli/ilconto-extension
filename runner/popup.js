@@ -14,9 +14,50 @@
 })(globalThis, () => {
   'use strict';
 
-  /** The popup over `doc`: the pause's controls `pause` (runner/pause-ui.js), the panel and the export page through `api`. */
-  function createPopup(doc, api, firefox, pause) {
+  /**
+   * The popup's own words, in the shared pages' languages: "Update all…"
+   * opens the sources page (it updates nothing itself, so its name says it
+   * leads on, the usability assessment of 2026-11-29).
+   */
+  const WORDS = {
+    en: { update: 'Update all…', updateHint: 'Opens your sources in a tab, to update them all' },
+    fr: { update: 'Tout mettre à jour…', updateHint: 'Ouvre vos sources dans un onglet, pour toutes les mettre à jour' },
+  };
+
+  /**
+   * The popup over `doc`: the pause's controls `pause` (runner/pause-ui.js),
+   * the panel and the export page through `api`, in `language`; `domains`
+   * (runner/activity-ui.js's run card, or none) shows the last run of the
+   * site of the tab it is over.
+   */
+  function createPopup(doc, api, firefox, pause, { language = 'en', domains = null } = {}) {
     const $ = (id) => doc.getElementById(id);
+    const words = WORDS[language] || WORDS.en;
+    const update = $('be-open-export');
+    update.textContent = words.update;
+    update.setAttribute('title', words.updateHint);
+    update.setAttribute('lang', WORDS[language] ? language : 'en');
+
+    /** The run card follows the tab's site (its address from the browser; none when it has gone). */
+    async function follow(tab) {
+      if (domains === null || !tab) return null;
+      let host = null;
+      try {
+        host = new URL((await api.tabs.get(tab.id)).url).hostname || null;
+      } catch {
+        // No such tab, or no address: the latest run of any site.
+      }
+      await domains.forSite(host);
+      return host;
+    }
+    /** The tab the popup is over: its pause and its site's last run. */
+    async function show(tab) {
+      try {
+        return await pause.show(tab);
+      } finally {
+        await follow(tab);
+      }
+    }
 
     /** The panel: Chrome's side panel for the window, Firefox's sidebar. */
     async function openPanel() {
@@ -28,7 +69,7 @@
 
     $('be-open-panel').addEventListener('click', () => openPanel());
     $('be-open-export').addEventListener('click', () => openExport());
-    return { show: pause.show, render: pause.render, pause: pause.pause, resume: pause.resume, seen: pause.seen, openPanel, openExport };
+    return { show, follow, render: pause.render, pause: pause.pause, resume: pause.resume, seen: pause.seen, openPanel, openExport };
   }
 
   /** Firefox (Chrome has a `browser` namespace too, without getBrowserInfo). */
@@ -38,11 +79,12 @@
     const { ui, ready } = root.IlContoPauseUi.mount(root);
     const domains = root.IlContoActivityUi.mount(root);
     const tab = root.IlContoActivityUi.mountTab(root);
-    root.IlContoPopup = createPopup(root.document, root.browser || root.chrome, isFirefox(root), ui);
+    const language = root.IlContoSourcePagesUi.languageOf();
+    root.IlContoPopup = createPopup(root.document, root.browser || root.chrome, isFirefox(root), ui, { language, domains: domains.ui });
     root.IlContoPopupActivity = domains.ui;
     root.IlContoPopupBrowsing = tab.ui;
-    return Promise.all([ready, domains.ready, tab.ready]);
+    return Promise.all([ready.then(() => root.IlContoPopup.follow(ui.tab)), domains.ready, tab.ready]);
   }
 
-  return { createPopup, isFirefox, start };
+  return { WORDS, createPopup, isFirefox, start };
 });

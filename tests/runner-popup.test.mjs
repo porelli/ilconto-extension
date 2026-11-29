@@ -84,3 +84,26 @@ test('in its page the file shows the active tab, and tells Firefox from Chrome',
   assert.equal(popup.isFirefox({ browser: { runtime: { getBrowserInfo() {} } } }), true);
   assert.equal(popup.isFirefox({ browser: { runtime: {} } }), false);
 });
+
+test('"Update all…" says it opens the sources, in English or French; the run card follows the tab\'s site', async () => {
+  for (const [language, want] of [['en', popup.WORDS.en], ['fr', popup.WORDS.fr], ['de', popup.WORDS.en]]) {
+    const { doc, byId } = fakeDom(IDS);
+    const api = fakeApi();
+    popup.createPopup(doc, api, false, pauseUi.createPauseUi(doc, byId('be-pause-host'), api), { language });
+    assert.deepEqual([byId('be-open-export').textContent, byId('be-open-export').getAttribute('title'), byId('be-open-export').getAttribute('lang')], [want.update, want.updateHint, language === 'de' ? 'en' : language]);
+  }
+  assert.deepEqual(Object.keys(popup.WORDS.fr), Object.keys(popup.WORDS.en));
+  // Over a tab of broker.example: its site's last run, asked by its host.
+  const { doc, byId } = fakeDom(IDS);
+  const api = fakeApi();
+  api.tabs.get = async (id) => (id === 7 ? { id, url: 'https://broker.example/portfolio' } : Promise.reject(new Error('No tab')));
+  const sites = [];
+  const domains = { forSite: async (host) => sites.push(host) };
+  const p = popup.createPopup(doc, api, false, pauseUi.createPauseUi(doc, byId('be-pause-host'), api), { domains });
+  assert.equal((await p.show({ id: 7, windowId: 3 })).text, 'The extension runs on Example Bank.');
+  assert.equal(await p.follow({ id: 8 }), null, 'a tab gone: the latest of any site');
+  assert.equal(await p.follow(null), null);
+  assert.deepEqual(sites, ['broker.example', null]);
+  // Without a run card, nothing to follow.
+  assert.equal(await made().p.follow({ id: 7 }), null);
+});

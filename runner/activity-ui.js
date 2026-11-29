@@ -212,13 +212,13 @@
    * its count) and list (or "None."), into `node`; `view` holds each one's
    * rows by its id; a row gets `lookup.node(row)` when there is one.
    */
-  function groups(doc, node, view, prefix, level = 4, lookup = null, spec = TAB_GROUPS) {
+  function groups(doc, node, view, prefix, level = 4, lookup = null, spec = TAB_GROUPS, owner = null) {
     const el = maker(doc);
     const boxes = el('div', { class: 'be-groups' });
     for (const [id, heading, , text, tone] of spec) {
       const rows = view[id];
       const head = `${prefix}-${id}-title`;
-      const box = el('section', { class: `be-group be-tone-${tone}`, 'aria-labelledby': head },
+      const box = el('section', { class: `be-group be-tone-${tone}`, 'aria-labelledby': owner === null ? head : `${head} ${owner}` },
         el(`h${level}`, { class: 'be-activity-group', id: head, text: `${heading} (${rows.length})` }));
       if (rows.length === 0) {
         box.appendChild(el('p', { class: 'be-activity-none', id: `${prefix}-${id}`, text: 'None.' }));
@@ -259,6 +259,17 @@
     ];
   }
 
+  /**
+   * `node` (a group's or the requests' box) named also by `owner`'s
+   * heading (the run's or the tab's), so a page with several runs has no
+   * two landmarks of one name ("Contacted (1)"); as it is with none.
+   */
+  function named(node, owner) {
+    const by = node.getAttribute('aria-labelledby');
+    if (owner !== null && by) node.setAttribute('aria-labelledby', `${by} ${owner}`);
+    return node;
+  }
+
   /** The view's rows of each shared group, in the report's order (runner/activity.js gives both from one record). */
   const VIEW_ROWS = { contacted: 'contacted', not_contacted: 'notContacted', blocked: 'blocked' };
 
@@ -267,19 +278,19 @@
    * contacted, Blocked: `networkGroups` of the run's report), each a box,
    * into `node`; each row with what the card adds.
    */
-  function runGroups(doc, node, view, report, prefix, level, lookup) {
+  function runGroups(doc, node, view, report, prefix, level, lookup, owner = null) {
     const el = maker(doc);
     const boxes = el('div', { class: 'be-groups' });
     for (const group of report.filter((g) => g.id !== 'requests')) {
       const rows = view[VIEW_ROWS[group.id]];
       const ids = { contacted: 'contacted', not_contacted: 'not-contacted', blocked: 'blocked' };
-      boxes.appendChild(pages().groupNode(doc, group, {
+      boxes.appendChild(named(pages().groupNode(doc, group, {
         level,
         prefix,
         extra: (line, i) => rowExtra(doc, rows[i], ids[group.id], prefix, lookup),
         // A known blocked host, nothing else blocked with it: blocked as expected, muted.
         rowClass: (line, i) => (group.id === 'blocked' && rows[i].what.kind === 'known-blocked' && rows[i].writes - knownWrites(rows[i]) <= 0 ? 'be-row-expected' : ''),
-      }));
+      }), owner));
     }
     node.appendChild(boxes);
     return node;
@@ -336,13 +347,13 @@
    * then every request by domain in three boxes, and "What's this?"; ids
    * from `prefix`, headings `h<level>`.
    */
-  function runBody(doc, node, view, prefix, level, lookup) {
+  function runBody(doc, node, view, prefix, level, lookup, owner = null) {
     const el = maker(doc);
     const report = pages().shared().networkGroups(pages().languageOf(), view.report);
     node.appendChild(countsLine(doc, view, prefix));
-    node.appendChild(requestsPart(doc, view, report.find((g) => g.id === 'requests'), prefix, level));
+    node.appendChild(named(requestsPart(doc, view, report.find((g) => g.id === 'requests'), prefix, level), owner));
     node.appendChild(el('p', { class: 'be-groups-title', text: 'Every request of the run, by domain' }));
-    runGroups(doc, node, view, report, prefix, level, lookup);
+    runGroups(doc, node, view, report, prefix, level, lookup, owner);
     node.appendChild(explain(doc, `${prefix}-explain`, [
       ["The adapter's own requests", REQUESTS_NOTE],
       ['By domain', DOMAINS_NOTE],
@@ -382,7 +393,7 @@
       el('header', { class: 'be-run-head' },
         el('h3', { class: 'be-section-title' }, el('span', { id: `${prefix}-title`, text: title(view) })),
         metaLine(doc, view, `${prefix}-meta`, link, `${prefix}-adapter`)));
-    return runBody(doc, node, view, prefix, 4, null);
+    return runBody(doc, node, view, prefix, 4, null, `${prefix}-title`);
   }
 
   /** What a lookup's answer says, line by line (runner/rdap.js's result). */
@@ -476,14 +487,14 @@
       if (state.phase === 'consent') {
         said.appendChild(el('p', { class: 'be-owner-consent', text: `This asks ${state.server} who registered ${state.domain}. The bank isn't told.` }));
         said.appendChild(button(key('yes'), `Ask ${state.server}`, `Ask ${state.server} who registered ${state.domain}`, () => ask(row, true, where), 'be-action-btn secondary be-owner-yes'));
-        said.appendChild(button(key('no'), 'Not now', `Don't ask about ${state.domain}`, () => set(row.domain, { phase: 'idle' }), 'be-link be-owner-no'));
+        said.appendChild(button(key('no'), 'Not now', `Not now: don't ask about ${state.domain}`, () => set(row.domain, { phase: 'idle' }), 'be-link be-owner-no'));
       }
       if (state.phase === 'done') {
         said.appendChild(el('ul', { class: 'be-owner-lines' }, ...ownerLines(state.result).map((line) => el('li', { text: line }))));
         said.appendChild(el('a', { class: 'be-owner-raw', href: state.result.url, target: '_blank', rel: 'noopener noreferrer', text: `The registry's answer for ${state.result.domain} (RDAP)` }));
       }
       if (state.phase === 'failed') said.appendChild(el('p', { class: 'be-owner-failed', text: failedText(state.code) }));
-      const asking = button(key('ask'), 'Who owns it?', `Who owns ${row.domain}?`, () => ask(row, false, where));
+      const asking = button(key('ask'), 'Who owns it?', `Who owns it? ${row.domain}`, () => ask(row, false, where));
       if (state.phase === 'asking') asking.setAttribute('aria-busy', 'true');
       return el('div', { class: 'be-owner' }, asking, said);
     }
@@ -542,7 +553,7 @@
         el('header', { class: 'be-run-head' },
           el('h4', { class: 'be-network-adapter-title', id: `${part}-card-title` }, adapterLink(doc, view, link, `${part}-adapter`)),
           metaLine(doc, view, `${part}-meta`, false)));
-      node.appendChild(runBody(doc, card, view, part, 5, lookup));
+      node.appendChild(runBody(doc, card, view, part, 5, lookup, `${part}-card-title`));
     }
     return node;
   }
@@ -633,11 +644,21 @@
   function createActivityUi(doc, host, api, { adapter = null, prefix = 'be-activity', empty = null, listen = true, details = true, activity = globalThis.IlContoActivity } = {}) {
     const { KEY, view } = activity;
     let shown = null;
+    /** The site of the tab the popup is over (`forSite`): its adapter's last run first. */
+    let site = null;
+
+    /** The record to show of `kept`: `adapter`'s; else the last run on `site`, else the latest of any. */
+    function pick(kept) {
+      if (!kept) return undefined;
+      if (adapter !== null) return kept.runs[adapter];
+      const [mine] = site === null ? [] : runFor(kept, site, activity);
+      if (mine !== undefined) return mine;
+      return kept.latest === null || kept.latest === undefined ? undefined : kept.runs[kept.latest];
+    }
 
     /** Shows `kept` (the background's {latest, runs}, or none). */
     function render(kept) {
-      const id = adapter === null ? kept && kept.latest : adapter;
-      const record = kept && id !== null && id !== undefined ? kept.runs[id] : undefined;
+      const record = pick(kept);
       shown = record === undefined ? null : view(record);
       if (shown === null) {
         host.replaceChildren(...(empty === null ? [] : [Object.assign(doc.createElement('p'), { className: 'be-note', textContent: empty })]));
@@ -658,7 +679,17 @@
         if (area === 'local' && Object.prototype.hasOwnProperty.call(changes, KEY)) render(changes[KEY].newValue);
       });
     }
-    return { render, refresh, get shown() { return shown; } };
+    /**
+     * The popup over a tab of `host` (null: none): the last run of that
+     * site's adapter, when it has one, rather than another site's (the
+     * usability assessment of 2026-11-29); the latest of any otherwise.
+     */
+    function forSite(hostName) {
+      site = hostName || null;
+      return refresh();
+    }
+
+    return { render, refresh, forSite, get shown() { return shown; } };
   }
 
   /** What an allowed domain's row says of its requests, on a tab while browsing (its writes a badge). */
@@ -702,7 +733,7 @@
       el('h3', { class: 'be-section-title' }, el('span', { id: `${prefix}-title`, text: "This tab's domains" })),
       el('p', { class: 'be-activity-summary', id: `${prefix}-summary`, role: 'status', text: tabSummary(view) }));
     if (view.full) node.appendChild(el('p', { class: 'be-note', id: `${prefix}-full`, text: TAB_FULL }));
-    groups(doc, node, view, prefix, 4, lookup, TAB_GROUPS);
+    groups(doc, node, view, prefix, 4, lookup, TAB_GROUPS, `${prefix}-title`);
     node.appendChild(explain(doc, `${prefix}-explain`, TAB_GROUPS.map(([, heading, note]) => [heading, note])));
     return node;
   }
