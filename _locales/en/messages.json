@@ -1,4 +1,758 @@
 {
+  "details_adapters_link": {
+    "message": "Adapters"
+  },
+  "details_again_all": {
+    "message": "The next export of $name$ reads and sends its whole history again, from as far back as the site goes. Il Conto drops the rows it already has; saved files hold all of it.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_again_button": {
+    "message": "Export everything again from $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_again_done": {
+    "message": "$name$'s next export sends its whole history.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_again_from": {
+    "message": "The next export of $name$ reads and sends its whole history again, from $from$, the day you chose for its first export. Il Conto drops the rows it already has; saved files hold all of it.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "from": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_again_title": {
+    "message": "Export everything again?"
+  },
+  "details_again_yes": {
+    "message": "Export everything again"
+  },
+  "details_back": {
+    "message": "Open the Adapters page"
+  },
+  "details_cancel": {
+    "message": "Cancel"
+  },
+  "details_cap_capture_header": {
+    "message": "Reads headers the page sends"
+  },
+  "details_cap_capture_header_paths_text": {
+    "message": "It reads the headers $headers$ that the page itself sends to $hosts$, each kept apart for the addresses under $paths$. Needs trust: such headers often hold your session, so it can make requests as you there, held to its domains and writes.",
+    "placeholders": {
+      "headers": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      },
+      "paths": {
+        "content": "$3"
+      }
+    }
+  },
+  "details_cap_capture_header_text": {
+    "message": "It reads the headers $headers$ that the page itself sends to $hosts$. Needs trust: such headers often hold your session, so it can make requests as you there, held to its domains and writes.",
+    "placeholders": {
+      "headers": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_cap_download": {
+    "message": "Downloads files"
+  },
+  "details_cap_download_bytes": {
+    "message": "Saves files from what the site answers"
+  },
+  "details_cap_download_bytes_text": {
+    "message": "It saves files the site sends inside its answers, such as statements sent as JSON: $types$, up to $size$ each. Never a token it read.",
+    "placeholders": {
+      "types": {
+        "content": "$1"
+      },
+      "size": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_cap_download_text": {
+    "message": "It downloads files the site offers, such as statements, from its domains."
+  },
+  "details_cap_none": {
+    "message": "Nothing more"
+  },
+  "details_cap_none_text": {
+    "message": "It asks for no capability beyond reading the site's pages and their APIs."
+  },
+  "details_cap_page_script": {
+    "message": "Runs code in the page"
+  },
+  "details_cap_page_script_text": {
+    "message": "It runs code inside the bank's page, for keys and tokens the page holds in memory. Needs trust: the guard can't see what it does inside the page."
+  },
+  "details_cap_pdf": {
+    "message": "Reads PDF statements"
+  },
+  "details_cap_pdf_text": {
+    "message": "It reads the PDF statements this run saved; makes no request. Their text only, as lines or positioned cells: never a file it didn't save, and no images (no OCR)."
+  },
+  "details_cap_read_storage": {
+    "message": "Reads the page's storage"
+  },
+  "details_cap_read_storage_text": {
+    "message": "It reads these keys of the page's storage: $keys$. They may hold your session's tokens.",
+    "placeholders": {
+      "keys": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_caps_title": {
+    "message": "What it may do"
+  },
+  "details_code_adapter": {
+    "message": "Its code: adapter.js"
+  },
+  "details_code_lines_one": {
+    "message": "$n$ line.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_code_lines_other": {
+    "message": "$n$ lines.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_code_note": {
+    "message": "Read-only, as installed: shown here as text, never run here."
+  },
+  "details_code_recipe": {
+    "message": "Its recipe"
+  },
+  "details_code_recipe_label": {
+    "message": "the recipe"
+  },
+  "details_code_recipe_note": {
+    "message": "A recipe is data: it runs on Il Conto's recipe engine. Shown here as text, read-only; nothing here runs it."
+  },
+  "details_code_show_one": {
+    "message": "Show its $n$ line",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_code_show_other": {
+    "message": "Show its $n$ lines",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_code_title": {
+    "message": "Its code"
+  },
+  "details_copied": {
+    "message": "Copied $label$.",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_copy": {
+    "message": "Copy"
+  },
+  "details_copy_failed": {
+    "message": "Couldn't copy: select the code and copy it instead."
+  },
+  "details_copy_label": {
+    "message": "Copy $label$",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_export_title": {
+    "message": "Its exports"
+  },
+  "details_gone": {
+    "message": "No adapter $id$ is in this browser: it may have been removed. The Adapters page lists those you have.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_heading": {
+    "message": "Adapter details"
+  },
+  "details_host_no_reason": {
+    "message": "The manifest gives no reason for it."
+  },
+  "details_host_own": {
+    "message": "$name$'s own site",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_host_own_purpose": {
+    "message": "$own$: $purpose$",
+    "placeholders": {
+      "own": {
+        "content": "$1"
+      },
+      "purpose": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_host_scope": {
+    "message": "Any host under $domain$.",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_hosts_note": {
+    "message": "The guard blocks every other domain during its runs."
+  },
+  "details_hosts_title": {
+    "message": "Domains it may reach"
+  },
+  "details_institution_domain": {
+    "message": "$domain$ is $name$'s own domain: the hosts under it are marked \"$own$\".",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      },
+      "own": {
+        "content": "$3"
+      }
+    }
+  },
+  "details_institutions_label": {
+    "message": "The institutions' own domains"
+  },
+  "details_known_none": {
+    "message": "It names none: a blocked host's run says only that it isn't one of the adapter's domains."
+  },
+  "details_known_note": {
+    "message": "Hosts its institutions' pages are known to load that it doesn't need, each with the adapter's note. They stay blocked: listing them allows nothing."
+  },
+  "details_known_title": {
+    "message": "Known blocked hosts"
+  },
+  "details_known_writes_none": {
+    "message": "It names none: a write the page sends that it doesn't declare stops its run."
+  },
+  "details_known_writes_note": {
+    "message": "Writes its institutions' pages are known to send on their own that it doesn't need, each with the adapter's note. They stay blocked, and don't stop a run: listing them allows nothing."
+  },
+  "details_known_writes_title": {
+    "message": "Known page writes"
+  },
+  "details_last": {
+    "message": "Last $parts$",
+    "placeholders": {
+      "parts": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_last_files": {
+    "message": "saved as files $day$",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_last_ilconto": {
+    "message": "sent to Il Conto $day$",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_last_none": {
+    "message": "Not exported yet"
+  },
+  "details_list_and": {
+    "message": "$items$ and $last$",
+    "placeholders": {
+      "items": {
+        "content": "$1"
+      },
+      "last": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_may_fonts": {
+    "message": "fonts"
+  },
+  "details_may_only": {
+    "message": "Its $may$ only.",
+    "placeholders": {
+      "may": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_may_reads": {
+    "message": "reads (fetch, XHR)"
+  },
+  "details_may_scripts": {
+    "message": "scripts"
+  },
+  "details_may_styles": {
+    "message": "style sheets"
+  },
+  "details_needs_trust": {
+    "message": "Needs trust"
+  },
+  "details_no_id": {
+    "message": "This page's address names no adapter: open Details from the Adapters page."
+  },
+  "details_not_done": {
+    "message": "Not done: $reason$.",
+    "placeholders": {
+      "reason": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_not_given": {
+    "message": "Not given"
+  },
+  "details_not_run": {
+    "message": "It has not run in this browser yet."
+  },
+  "details_notice_a_request": {
+    "message": "a request"
+  },
+  "details_notice_blocked": {
+    "message": "$host$: $what$ at $at$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      },
+      "what": {
+        "content": "$2"
+      },
+      "at": {
+        "content": "$3"
+      }
+    }
+  },
+  "details_notice_gone": {
+    "message": "Its last run's notice isn't kept any more: the extension keeps the latest run's only. What the guard blocked is listed above, under Blocked."
+  },
+  "details_notice_hosts_label": {
+    "message": "What was blocked"
+  },
+  "details_notice_nothing": {
+    "message": "The guard blocked nothing during its last run, so it has no notice."
+  },
+  "details_notice_title": {
+    "message": "The last run's notice"
+  },
+  "details_origin_bundled": {
+    "message": "Shipped with the extension (bundled): its code is part of this release of the extension."
+  },
+  "details_origin_local": {
+    "message": "Local, unreviewed: you added it from its files. It runs as a user script, held to its domains."
+  },
+  "details_origin_recipe": {
+    "message": "A recipe from the catalogue repository $repo$ ($url$): data, run on Il Conto's recipe engine.",
+    "placeholders": {
+      "repo": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_origin_reviewed": {
+    "message": "From the catalogue repository $repo$ ($url$), reviewed by $reviewers$. It runs as a user script, held to its domains.",
+    "placeholders": {
+      "repo": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      },
+      "reviewers": {
+        "content": "$3"
+      }
+    }
+  },
+  "details_origin_unreviewed": {
+    "message": "From the catalogue repository $repo$ ($url$), unreviewed. It runs as a user script, held to its domains.",
+    "placeholders": {
+      "repo": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_output_accounts": {
+    "message": "Accounts: their names, kinds and balances, as the site shows them"
+  },
+  "details_output_balances": {
+    "message": "Balances"
+  },
+  "details_output_grants": {
+    "message": "Equity grants and their vesting"
+  },
+  "details_output_investments": {
+    "message": "Investments: holdings and their values"
+  },
+  "details_output_receipts": {
+    "message": "Store receipts, line by line"
+  },
+  "details_output_statements": {
+    "message": "Statements, as the files the site offers"
+  },
+  "details_output_transactions": {
+    "message": "Transactions"
+  },
+  "details_outputs_title": {
+    "message": "What it produces"
+  },
+  "details_page_named": {
+    "message": "Il Conto extension: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_page_title": {
+    "message": "Il Conto extension: adapter details"
+  },
+  "details_parties_none": {
+    "message": "It names none: every host outside its domains stays blocked, but its institutions' own files."
+  },
+  "details_parties_note": {
+    "message": "Hosts outside its institutions' domains that the site can't run without, each with why. During a run the page may load from each only what it says, by GET: never a frame or a write."
+  },
+  "details_parties_title": {
+    "message": "Third parties the site needs"
+  },
+  "details_party_allowed": {
+    "message": "Allowed by the adapter: $purpose$",
+    "placeholders": {
+      "purpose": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_produces_accounts": {
+    "message": "accounts"
+  },
+  "details_produces_balances": {
+    "message": "balances"
+  },
+  "details_produces_grants": {
+    "message": "equity grants"
+  },
+  "details_produces_investments": {
+    "message": "investments"
+  },
+  "details_produces_receipts": {
+    "message": "store receipts"
+  },
+  "details_produces_statements": {
+    "message": "statements"
+  },
+  "details_produces_transactions": {
+    "message": "transactions"
+  },
+  "details_reading": {
+    "message": "Reading the adapter..."
+  },
+  "details_run_title": {
+    "message": "Its last run"
+  },
+  "details_size_kib": {
+    "message": "$n$ KiB",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_size_mib": {
+    "message": "$n$ MiB",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_sum_code_bundled": {
+    "message": "The code the extension runs: compare it with sha256sum of the adapter's adapter.js in the extension's source repository."
+  },
+  "details_sum_code_local": {
+    "message": "Compare it with sha256sum of the adapter.js you chose."
+  },
+  "details_sum_json_bundled": {
+    "message": "The file shipped with the extension: compare it with the repository's adapter.json."
+  },
+  "details_sum_json_canonical": {
+    "message": "The catalogue keeps the manifest inside its pack: this is its SHA-256 as JSON with two-space indents and a last line end, as Copy as a new adapter writes adapter.json."
+  },
+  "details_sum_json_local": {
+    "message": "The adapter.json you chose."
+  },
+  "details_sum_matches": {
+    "message": "It matches the catalogue's signed entry."
+  },
+  "details_sum_mismatch": {
+    "message": "It doesn't match the catalogue's signed entry, $expected$.",
+    "placeholders": {
+      "expected": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_sum_pack": {
+    "message": "Its pack, $path$",
+    "placeholders": {
+      "path": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_sum_pack_note": {
+    "message": "As the repository's signed index.json gives it for version $version$, checked when it was added.",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_sum_recipe": {
+    "message": "The recipe, as shown"
+  },
+  "details_sum_recipe_note": {
+    "message": "The recipe as JSON with two-space indents, as this page shows it."
+  },
+  "details_summary_domains_one": {
+    "message": "$n$ domain",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_summary_domains_other": {
+    "message": "$n$ domains",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_summary_reads": {
+    "message": "Reads $produces$ from $institutions$, reaching only $reach$.",
+    "placeholders": {
+      "produces": {
+        "content": "$1"
+      },
+      "institutions": {
+        "content": "$2"
+      },
+      "reach": {
+        "content": "$3"
+      }
+    }
+  },
+  "details_summary_run_link": {
+    "message": "Its domains during that run"
+  },
+  "details_summary_run_title": {
+    "message": "Its last run"
+  },
+  "details_summary_sends_none": {
+    "message": "It sends nothing: it only reads."
+  },
+  "details_summary_sends_one": {
+    "message": "It may send one kind of request, to $hosts$.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_summary_sends_other": {
+    "message": "It may send $n$ kinds of request, to $hosts$.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_summary_title": {
+    "message": "What it does"
+  },
+  "details_summary_trust": {
+    "message": "It needs your trust for: $capabilities$.",
+    "placeholders": {
+      "capabilities": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_summary_trust_none": {
+    "message": "It asks for nothing that needs your trust."
+  },
+  "details_sums_title": {
+    "message": "SHA-256, as installed"
+  },
+  "details_toc_code": {
+    "message": "Its code"
+  },
+  "details_toc_title": {
+    "message": "On this page"
+  },
+  "details_toc_who": {
+    "message": "Who made it"
+  },
+  "details_unreadable": {
+    "message": "The extension couldn't read this adapter just now: reload the page to try again."
+  },
+  "details_who_added": {
+    "message": "Added"
+  },
+  "details_who_countries": {
+    "message": "Countries"
+  },
+  "details_who_id": {
+    "message": "Id"
+  },
+  "details_who_institutions": {
+    "message": "Institutions"
+  },
+  "details_who_licence": {
+    "message": "Licence"
+  },
+  "details_who_maintainer": {
+    "message": "Maintainer"
+  },
+  "details_who_name": {
+    "message": "Name"
+  },
+  "details_who_origin": {
+    "message": "Where it came from"
+  },
+  "details_who_title": {
+    "message": "Who made it, and where it came from"
+  },
+  "details_who_version": {
+    "message": "Version"
+  },
+  "details_write_aura": {
+    "message": "only the Aura actions $actions$",
+    "placeholders": {
+      "actions": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_write_graphql": {
+    "message": "GraphQL queries only, no mutation"
+  },
+  "details_write_operations": {
+    "message": "operations $operations$",
+    "placeholders": {
+      "operations": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_write_refresh": {
+    "message": "the site's own token refresh"
+  },
+  "details_write_server": {
+    "message": "only the server actions $actions$",
+    "placeholders": {
+      "actions": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_write_slots_one": {
+    "message": "$slots$ is one part of the address, of letters, digits and . _ ~ - only",
+    "placeholders": {
+      "slots": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_write_slots_other": {
+    "message": "$slots$ are each one part of the address, of letters, digits and . _ ~ - only",
+    "placeholders": {
+      "slots": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_writes_blocked": {
+    "message": "Everything else that writes is blocked: any other method or address, a method override and a GraphQL mutation. A blocked write ends the run."
+  },
+  "details_writes_narrowed": {
+    "message": "Chrome can't see a request's body or headers: there, the page's own requests to a write limited to named actions are held to its address only (Firefox and the adapter's own requests are held to the actions)."
+  },
+  "details_writes_none": {
+    "message": "It declares no write: it only reads (GET, HEAD and OPTIONS)."
+  },
+  "details_writes_title": {
+    "message": "What it may send"
+  },
   "error_busy": {
     "message": "an export is going on: wait for it to end"
   },

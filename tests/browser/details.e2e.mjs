@@ -104,7 +104,13 @@ for (const name of BROWSERS) {
         assert.match(await text(adapters, 'be-activity-host'), /It has not run in this browser yet\./);
 
         // Headings per section; the code block labelled, and reached by the keyboard.
-        assert.deepEqual(await evaluate(adapters, "[...document.querySelectorAll('#be-details > section')].map((s) => document.getElementById(s.getAttribute('aria-labelledby')).tagName)"), Array(11).fill('H2'));
+        assert.deepEqual(await evaluate(adapters, "[...document.querySelectorAll('#be-details > section')].map((s) => document.getElementById(s.getAttribute('aria-labelledby')).tagName)"), Array(12).fill('H2'));
+        // Its code is folded (design B): opened, its block is reached by the keyboard.
+        assert.equal(await evaluate(adapters, "document.getElementById('be-code-fold').open"), false);
+        await evaluate(adapters, "document.getElementById('be-code-show').scrollIntoView({ block: 'center' })");
+        await world.browser.click(adapters, '#be-code-show');
+        assert.equal(await evaluate(adapters, "document.getElementById('be-code-fold').open"), true);
+        await evaluate(adapters, 'window.scrollTo(0, 0); document.activeElement && document.activeElement.blur(); true');
         assert.equal(await evaluate(adapters, "document.getElementById(document.getElementById('be-code').getAttribute('aria-labelledby')).textContent"), 'Its code: adapter.js');
         await world.browser.front(adapters);
         let focused = null;
@@ -127,6 +133,58 @@ for (const name of BROWSERS) {
         }
       } finally {
         await world.browser.closeTab(adapters);
+      }
+    });
+
+    test('design B: what it does and its last run first, "On this page" links each section, the code folded with Copy outside (approved 2026-11-29)', async () => {
+      const page = await world.browser.page(`runner/${PAGE}${ID}`);
+      try {
+        await evaluate(page, `(globalThis.browser || globalThis.chrome).storage.local.set(${JSON.stringify({ 'ilconto.activity': { latest: ID, runs: { [ID]: RECORD } } })}).then(() => true)`);
+        await world.browser.reload(page);
+        await shown(page);
+        for (let i = 0; i < 50 && !(await text(page, 'be-summary-run')).includes('contacted'); i += 1) await wait(100);
+        assert.match(await text(page, 'be-summary-reads'), /^Reads .+ from Example Bank, reaching only 2 domains\.$/);
+        assert.equal(await text(page, 'be-summary-sends'), 'It may send one kind of request, to bank.example.');
+        assert.match(await text(page, 'be-summary-run'), / · 1 contacted · 1 not contacted · 1 blocked · Its domains during that run$/);
+        // Its words are the tables', the page's own included (no English left in the HTML).
+        assert.equal(await evaluate(page, 'document.title'), 'Il Conto extension: Example Bank');
+        assert.equal(await text(page, 'be-toc-title'), 'On this page');
+        // The order: what it does, the links, ... its last run before who made it and its code.
+        const top = (id) => evaluate(page, `document.getElementById(${JSON.stringify(id)}).getBoundingClientRect().top`);
+        const order = await Promise.all(['be-s-summary', 'be-toc', 'be-s-hosts', 'be-s-run', 'be-s-who', 'be-s-code'].map(top));
+        assert.deepEqual([...order].sort((a, b) => a - b), order, 'in that order down the page');
+        // What it reaches and produces in the first screen, at 1280 and at 320 px.
+        for (const [w, h] of [[1280, 800], [320, 640]]) {
+          await world.browser.viewport(page, w, h);
+          await evaluate(page, 'window.scrollTo(0, 0); true');
+          assert.ok(await evaluate(page, "document.getElementById('be-summary-trust').getBoundingClientRect().bottom") <= h, `${w}px: the summary in the first screen`);
+          assert.ok(await evaluate(page, "document.getElementById('be-summary-run').getBoundingClientRect().bottom") <= h * 1.5, `${w}px: its last run near the top`);
+        }
+        // The code folded; Copy outside the fold, seen without opening it.
+        assert.deepEqual(await evaluate(page, "(() => { const f = document.getElementById('be-code-fold'); const c = document.getElementById('be-code-copy'); return [f.open, f.contains(c), c.checkVisibility(), document.getElementById('be-code').checkVisibility()]; })()"), [false, false, true, false]);
+        assert.match(await text(page, 'be-code-show'), /^Show its \d+ lines$/);
+        // Each "On this page" link goes to its section.
+        const links = await evaluate(page, "[...document.querySelectorAll('#be-toc a')].filter((a) => a.offsetParent !== null).map((a) => a.getAttribute('href'))");
+        assert.deepEqual(links, ['#be-s-hosts', '#be-s-parties', '#be-s-known', '#be-s-known-writes', '#be-s-writes', '#be-s-caps', '#be-s-outputs', '#be-s-run', '#be-s-who', '#be-s-code']);
+        // At 320 px, where the page is longer than the screen.
+        await world.browser.viewport(page, 320, 640);
+        await evaluate(page, "window.scrollTo(0, 0); document.querySelector('#be-toc a[href=\\x22#be-s-code\\x22]').scrollIntoView({ block: 'center' }); true");
+        await world.browser.click(page, '#be-toc a[href="#be-s-code"]');
+        for (let i = 0; i < 20 && !(await evaluate(page, "location.hash === '#be-s-code'")); i += 1) await wait(50);
+        assert.equal(await evaluate(page, 'location.hash'), '#be-s-code');
+        // Scrolled down to it, by the page's own scroller (the last section may not reach the top: the page ends).
+        const scrolled = "Math.max(window.scrollY, document.querySelector('main').scrollTop)";
+        assert.ok(await evaluate(page, scrolled) > 0 && await top('be-s-code') >= -1 && await top('be-s-code') < 640, 'scrolled to its code');
+        // The last run's link goes down to its domains.
+        await evaluate(page, "window.scrollTo(0, 0); document.getElementById('be-summary-run-link').scrollIntoView({ block: 'center' }); true");
+        await world.browser.click(page, '#be-summary-run-link');
+        for (let i = 0; i < 20 && !(await evaluate(page, "location.hash === '#be-s-run'")); i += 1) await wait(50);
+        assert.ok(Math.abs(await top('be-s-run') - await evaluate(page, "document.querySelector('main').getBoundingClientRect().top")) < 50, 'scrolled to its last run');
+        // Every link and the fold 24 px tall at least (WCAG 2.5.8).
+        assert.deepEqual(await evaluate(page, "[...document.querySelectorAll('#be-toc a, #be-summary-run-link, #be-code-show')].filter((a) => a.offsetParent !== null && a.getBoundingClientRect().height < 24).map((a) => a.id || a.getAttribute('href'))"), []);
+      } finally {
+        await evaluate(page, "(globalThis.browser || globalThis.chrome).storage.local.remove(['ilconto.activity']).then(() => true)");
+        await world.browser.closeTab(page);
       }
     });
 
