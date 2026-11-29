@@ -187,16 +187,29 @@ for (const name of BROWSERS) {
           localStorage.clear();
           sessionStorage.clear();
           for (const [k, v] of Object.entries(${JSON.stringify(kept)})) sessionStorage.setItem(k, v);
+          // Gone if the page loads again: the person's tab is never navigated nor reloaded.
+          window.__ilcontoTestKept = 'still here';
           return true;
         })()`);
         const copied = await exportAll(world, { ilconto: false, files: true, keys: [key(bankEx)] });
         assert.equal(copied.results[0].status, 'complete', JSON.stringify(copied.results[0]));
+        // The person's own tab is still signed in, on its page, as it was (BIL's session lives in sessionStorage).
+        const after = await world.browser.evaluate(tab, `JSON.stringify({ href: location.href, kept: window.__ilcontoTestKept || null, session: Object.fromEntries(Object.keys(${JSON.stringify(kept)}).map((k) => [k, sessionStorage.getItem(k)])) })`);
+        assert.deepEqual(JSON.parse(after), { href: bankEx.setup.page.url, kept: 'still here', session: kept });
       } finally {
         await world.browser.closeTab(tab);
       }
-      // No tab of its site open: a fresh one at its page, with no session.
-      const fresh = await exportAll(world, { ilconto: false, files: true, keys: [key(bankEx)] });
-      assert.equal(fresh.results[0].status, 'signed_out');
+      // Only another site's tab open: it is left alone, and the source's page opens in a new tab, with no session.
+      const other = await world.browser.open(examples[1].setup.page.url);
+      try {
+        await world.browser.evaluate(other, "(() => { window.__ilcontoTestKept = 'still here'; return true; })()");
+        const fresh = await exportAll(world, { ilconto: false, files: true, keys: [key(bankEx)] });
+        assert.equal(fresh.results[0].status, 'signed_out');
+        const left = await world.browser.evaluate(other, 'JSON.stringify({ href: location.href, kept: window.__ilcontoTestKept || null })');
+        assert.deepEqual(JSON.parse(left), { href: examples[1].setup.page.url, kept: 'still here' });
+      } finally {
+        await world.browser.closeTab(other);
+      }
       await signedIn(world, bankEx);
       const back = await exportAll(world, { ilconto: true, files: false, keys: [key(bankEx)] });
       assert.equal(back.results[0].status, 'complete');

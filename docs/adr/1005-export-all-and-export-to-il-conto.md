@@ -32,9 +32,10 @@ adapter's kind, id and version) that is the extension's to send or save.
    export page saved them (from a run that was for files).
 2. **Export all** runs every source, or the ones named, one after the other, through the
    runner with `trigger: 'all'`: each in a copy of a tab of the person's open on the source's
-   site (an `https` page of one of its hosts, its page's host first), as the popup's run copies
-   its tab, so a sign-in kept in the tab's `sessionStorage` goes with it (amended 2026-11-27,
-   ADR-1002 decision 22); else in a new background tab the runner owns at the source's page
+   site (an `https` page of one of its hosts, its page's host first, then the active tab, then
+   the one used last), as the popup's run copies its tab, so a sign-in kept in the tab's
+   `sessionStorage` goes with it, never navigating that tab (amended 2026-11-27 and 2026-11-29,
+   ADR-1002 decisions 22 and 25); else in a new background tab the runner owns at the source's page
    (ADR-1002's scheduled-run path), so the person's session in the browser goes with it.
    A source ends `complete`, `partial` (each account's reason), `signed_out` (with the
    adapter's reason), `site_changed`, `failed`, or `skipped` (paused by the person, ADR-1002

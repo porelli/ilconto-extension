@@ -435,6 +435,36 @@ test("Export all copies a tab of the person's open on a source's site, as the po
   assert.deepEqual(w.runs.map((r) => [r.tabId, r.url]), [[1, undefined], [undefined, 'https://bank.example/accounts']]);
 });
 
+test("Export all never navigates a tab already on a source's site: of several, the one on its page's host, then the active one, then the last used", async () => {
+  const w = world();
+  await withSources(w, ['example.example-bank']);
+  const runOf = async (tabs) => {
+    w.runs.length = 0;
+    w.env.tabs = async () => tabs;
+    await w.exporter.start({ files: true });
+    await w.exporter.settled();
+    return w.runs.map((r) => [r.tabId, r.url]);
+  };
+  // The page's host wins over another host of the site, whatever is active.
+  assert.deepEqual(await runOf([
+    { id: 1, url: 'https://cdn.bank.example/x', active: true, lastAccessed: 9 },
+    { id: 2, url: 'https://bank.example/old', lastAccessed: 1 },
+  ]), [[2, undefined]]);
+  // Then the active one, then the one used last; a tab without a time counts as never used.
+  assert.deepEqual(await runOf([
+    { id: 1, url: 'https://bank.example/a', lastAccessed: 5 },
+    { id: 2, url: 'https://bank.example/b', active: true, lastAccessed: 1 },
+    { id: 3, url: 'https://bank.example/c', lastAccessed: 7 },
+  ]), [[2, undefined]]);
+  assert.deepEqual(await runOf([
+    { id: 1, url: 'https://bank.example/a' },
+    { id: 2, url: 'https://bank.example/b', lastAccessed: 3 },
+    { id: 3, url: 'https://bank.example/c', lastAccessed: 2 },
+  ]), [[2, undefined]]);
+  // Another site's tab, signed in or not, is never used: the source's page in a new tab.
+  assert.deepEqual(await runOf([{ id: 1, url: 'https://broker.example/portfolio', active: true }]), [[undefined, 'https://bank.example/accounts']]);
+});
+
 test('two "Export all" at once: the second is refused, and runs by hand too, from the first click', async () => {
   let release;
   const gate = new Promise((r) => { release = r; });

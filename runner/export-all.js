@@ -325,8 +325,11 @@
 
     /**
      * Where a source's run starts: a tab of the person's open on its site
-     * (an https page of one of its hosts, the one on its page's host first),
-     * which the runner copies, else its page in a new tab.
+     * (an https page of one of its hosts), which the runner copies as the
+     * popup's run does (its sessionStorage with it), never navigating it;
+     * else its page in a new tab, never another site's tab. Of several, one
+     * on its page's host first, then the one the person is on (active), then
+     * the one they used last.
      */
     async function whereFrom(source, manifest) {
       let tabs = [];
@@ -344,8 +347,13 @@
           return null;
         }
       };
-      const open = tabs.filter((t) => typeof t.id === 'number' && on(t) !== null);
-      const tab = open.find((t) => on(t) === home) || open[0];
+      const rank = (t) => [on(t) === home ? 1 : 0, t.active === true ? 1 : 0, Number.isFinite(t.lastAccessed) ? t.lastAccessed : 0];
+      const before = (a, b) => {
+        const [x, y] = [rank(a), rank(b)];
+        const i = x.findIndex((v, k) => v !== y[k]);
+        return i < 0 ? 0 : y[i] - x[i];
+      };
+      const [tab] = tabs.filter((t) => typeof t.id === 'number' && on(t) !== null).sort(before);
       return tab === undefined ? { url: source.url } : { tabId: tab.id };
     }
 
