@@ -2,14 +2,14 @@
   "manifest_version": 1,
   "id": "ilconto.wealthsimple",
   "name": "Wealthsimple",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [{ "name": "Wealthsimple", "domain": "wealthsimple.com" }],
   "countries": ["CA"],
   "hosts": ["my.wealthsimple.com"],
   "sign_in_url": "https://my.wealthsimple.com/app/login",
-  "outputs": ["accounts", "transactions", "balances"],
+  "outputs": ["accounts", "transactions", "investments", "balances"],
   "capabilities": {
     "capture_header": { "headers": ["authorization", "x-ws-identity-id"], "hosts": ["my.wealthsimple.com"] }
   },

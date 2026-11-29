@@ -601,6 +601,13 @@
       },
       "changes": [
         {
+          "version": "1.1.0",
+          "summary": {
+            "en": "Investment accounts from their monthly statements: every contribution, trade, dividend and fee, and today's holdings with their cash.",
+            "fr": "Les comptes de placement depuis leurs relevés mensuels : chaque cotisation, opération, dividende et frais, et les avoirs du jour avec leurs liquidités."
+          }
+        },
+        {
           "version": "1.0.2",
           "summary": {
             "en": "Il Conto takes what it sends: its rows keep the sources the extension's earlier exporter gave them.",

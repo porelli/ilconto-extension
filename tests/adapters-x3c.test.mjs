@@ -144,7 +144,8 @@ describe('wealthsimple', () => {
     }
     assert.deepEqual(report.requests.map((r) => op(r.body)), [
       'FetchAllAccounts', 'FetchAllAccounts', 'FetchActivityFeedItems', 'FetchActivityFeedItems',
-      'SpendTransactions', 'SpendTransactions', 'FetchCashBalance', 'FetchCashBalance',
+      'SpendTransactions', 'SpendTransactions', 'FetchMonthlyStatementWithTransactions', 'FetchCashBalance', 'FetchCashBalance',
+      'FetchAccountCurrentFinancialPositions',
     ]);
     const feed = JSON.parse(report.requests[2].body).variables.condition;
     assert.deepEqual(feed, {
@@ -165,7 +166,12 @@ describe('wealthsimple', () => {
       },
     });
     assert.equal(report.result.outcome, 'complete');
-    assert.deepEqual(report.outputs.transactions.map((t) => t.canonical_id), ['cashback_spend-SYNTH-1', 'cashback_spend-SYNTH-4']);
+    // The TFSA's statements from the month it opened (one with lines), then the card's cashback.
+    assert.deepEqual(report.outputs.transactions.map((t) => t.canonical_id), [
+      'wsst_tfsa-SYNTH03_2026-10-02_CONT_500.00_500.00_0', 'wsst_tfsa-SYNTH03_2026-10-31_BUY_-5.00_445.75_0', 'cashback_spend-SYNTH-1', 'cashback_spend-SYNTH-4',
+    ]);
+    const periods = report.requests.filter((r) => op(r.body) === 'FetchMonthlyStatementWithTransactions').map((r) => JSON.parse(r.body).variables.period);
+    assert.deepEqual([periods.length, periods[0], periods.at(-1)], [34, '2024-01-01', '2026-10-01']);
   });
 
   test('no open account: the accounts, nothing more', async () => {
@@ -211,7 +217,7 @@ describe('wealthsimple', () => {
     assert.equal(report.result.outcome, 'partial');
     assert.deepEqual(report.result.accounts, [{ account_id: MSB, reason: 'its card transactions couldn\'t be read (SpendTransactions: FORBIDDEN)' }]);
     assert.equal(report.outputs.transactions.length, 14);
-    assert.equal(report.outputs.balances.length, 2);
+    assert.equal(report.outputs.balances.length, 3);
   });
 
   test('a balance it can\'t read fails its account, saying why: partial', async () => {
@@ -227,7 +233,8 @@ describe('wealthsimple', () => {
       { account_id: MSB, reason: 'its balance couldn\'t be read (FetchCashBalance answered HTTP 500)' },
       { account_id: 'ca-cash-owz-SYNTH02', reason: 'Wealthsimple gave no balance for it' },
     ]);
-    assert.equal(report.outputs.balances, undefined);
+    // Only the TFSA's, from its holdings.
+    assert.deepEqual(report.outputs.balances.map((b) => b.account_id), ['tfsa-SYNTH03']);
     assert.equal(report.outputs.transactions.length, adapter(NAME).expected.outputs.transactions.length);
     assert.deepEqual(leaks(adapter(NAME), report), []);
   });
@@ -242,7 +249,65 @@ describe('wealthsimple', () => {
     });
     assert.equal(report.result.outcome, 'partial');
     assert.deepEqual(report.result.accounts, [{ account_id: MSB, reason: 'Wealthsimple gave no balance for it' }]);
-    assert.deepEqual(report.outputs.balances.map((b) => b.account_id), ['ca-cash-owz-SYNTH02']);
+    assert.deepEqual(report.outputs.balances.map((b) => b.account_id), ['ca-cash-owz-SYNTH02', 'tfsa-SYNTH03']);
+  });
+
+  test("an investment account's monthly statement: its trades, dividends and fees as investments, the rest as cash; the feed only after it", async () => {
+    const report = await run(NAME);
+    const tfsa = (list) => (list || []).filter((x) => x.account_id === 'tfsa-SYNTH03');
+    assert.deepEqual(tfsa(report.outputs.investments).map((l) => [l.date, l.investment.kind, l.amount, l.investment.quantity ?? null, l.investment.price ?? null, l.investment.security?.symbol ?? null, l.source]), [
+      ['2026-10-05', 'buy', '-70.00', '3.5', '20.000000', 'SYLVU', 'wealthsimple_statement'],
+      ['2026-10-15', 'dividend', '1.25', null, null, 'SYLVU', 'wealthsimple_statement'],
+      ['2026-10-20', 'sell', '21.00', '1', '21.000000', 'SYLVU', 'wealthsimple_statement'],
+      ['2026-10-30', 'fee', '-1.50', null, null, null, 'wealthsimple_statement'],
+      ['2026-10-30', 'fee', '-1.50', null, null, null, 'wealthsimple_statement'],
+    ]);
+    // Two identical lines of a day stay two; the executed-at note leaves the description.
+    const fees = tfsa(report.outputs.investments).filter((l) => l.investment.kind === 'fee').map((l) => l.canonical_id);
+    assert.deepEqual(fees, ['wsst_tfsa-SYNTH03_2026-10-30_FEE_-1.50_450.75_0', 'wsst_tfsa-SYNTH03_2026-10-30_FEE_-1.50_450.75_1']);
+    assert.equal(tfsa(report.outputs.investments)[0].description, 'SYLVU - Synthetic Sylvan Fund: Bought 3.5000 shares');
+    // A contribution, and a buy that says no share count, stay cash.
+    assert.deepEqual(tfsa(report.outputs.transactions).map((t) => [t.activity_type, t.amount]), [['CONT', '500.00'], ['BUY', '-5.00']]);
+    // The feed's own TFSA lines fall in the stated month: left to the statement.
+    assert.equal(tfsa(report.outputs.transactions).some((t) => !t.canonical_id.startsWith('wsst_')), false);
+    // Today's holdings: its cash (a currency position) as the balance, its fund with its price; a position without a symbol left out.
+    assert.deepEqual(tfsa(report.outputs.balances), [{
+      institution_name: 'Wealthsimple', account_id: 'tfsa-SYNTH03', source: 'wealthsimple', date: '2026-11-24', amount: '445.75', currency: 'CAD',
+      positions: [{ security: { symbol: 'SYLVU', name: 'Synthetic Sylvan Fund' }, quantity: '2.5', price: '21.000000', value: '52.50' }],
+    }]);
+  });
+
+  test("after the last stated month, the feed's own trades, dividends and fees are investments; its other lines cash", async () => {
+    const TFSA = 'tfsa-SYNTH03';
+    const node = (i, type, extra = {}) => ({ node: { accountId: TFSA, canonicalId: `nov-${i}`, occurredAt: '2026-11-10T10:00:00.000000+00:00', amount: '10', type, unifiedStatus: 'COMPLETED', currency: 'CAD', ...extra } });
+    const site = changed(NAME, 'feed-2.json', (d) => {
+      d.data.activityFeedItems.edges = [
+        node(1, 'DIY_BUY', { assetSymbol: 'SYLVU', assetQuantity: '0.5', amountSign: 'negative' }),
+        node(2, 'DIY_SELL', { assetSymbol: 'SYLVU', assetQuantity: '0', amountSign: 'positive' }),
+        node(3, 'DIVIDEND', { assetSymbol: 'SYLVU', amountSign: 'positive' }),
+        node(4, 'FEE', { amountSign: 'negative' }),
+        node(5, 'DEPOSIT'),
+      ];
+      return d;
+    });
+    const report = await run(NAME, { site });
+    const nov = (list) => (list || []).filter((x) => x.canonical_id.startsWith('nov-')).map((x) => [x.canonical_id, x.investment?.kind ?? null, x.investment?.price ?? null, x.source]);
+    assert.deepEqual(nov(report.outputs.investments), [['nov-1', 'buy', '20.000000', 'feed'], ['nov-3', 'dividend', null, 'feed'], ['nov-4', 'fee', null, 'feed']]);
+    // A sale of no units, and a deposit, stay cash lines.
+    assert.deepEqual(nov(report.outputs.transactions), [['nov-2', null, null, 'feed'], ['nov-5', null, null, 'feed']]);
+  });
+
+  test("a statement or the holdings it can't read fail the account, saying why: partial; refused, signed out", async () => {
+    const statement = await run(NAME, { respond: (method, url, body) => (op(body) === 'FetchMonthlyStatementWithTransactions' ? json({ errors: [{ message: 'NOT_READY' }] }) : null) });
+    assert.equal(statement.result.outcome, 'partial');
+    assert.deepEqual(statement.result.accounts, [{ account_id: 'tfsa-SYNTH03', reason: 'its statement of 2026-10 couldn\'t be read (FetchMonthlyStatementWithTransactions: NOT_READY)' }]);
+    const holdings = await run(NAME, { respond: (method, url, body) => (op(body) === 'FetchAccountCurrentFinancialPositions' ? json({}, 500) : null) });
+    assert.deepEqual(holdings.result.accounts, [{ account_id: 'tfsa-SYNTH03', reason: 'its holdings couldn\'t be read (FetchAccountCurrentFinancialPositions answered HTTP 500)' }]);
+    assert.deepEqual(holdings.outputs.balances.map((b) => b.account_id), [MSB, 'ca-cash-owz-SYNTH02']);
+    for (const at of ['FetchMonthlyStatementWithTransactions', 'FetchAccountCurrentFinancialPositions']) {
+      const report = await run(NAME, { respond: (method, url, body) => (op(body) === at ? json({}, 401) : null) });
+      assert.equal(report.result.outcome, 'signed_out', at);
+    }
   });
 
   test('an account without a nickname is named by its kind', async () => {

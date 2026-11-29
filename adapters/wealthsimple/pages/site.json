@@ -93,6 +93,36 @@
       },
       "file": "balance-owz.json",
       "bearer": true
+    },
+    {
+      "method": "POST",
+      "url": "https://my.wealthsimple.com/graphql",
+      "match": {
+        "/operationName": "FetchMonthlyStatementWithTransactions",
+        "/variables/accountId": "tfsa-SYNTH03",
+        "/variables/period": "2026-10-01"
+      },
+      "file": "statement-tfsa-2026-10.json",
+      "bearer": true
+    },
+    {
+      "method": "POST",
+      "url": "https://my.wealthsimple.com/graphql",
+      "match": {
+        "/operationName": "FetchMonthlyStatementWithTransactions"
+      },
+      "file": "statement-none.json",
+      "bearer": true
+    },
+    {
+      "method": "POST",
+      "url": "https://my.wealthsimple.com/graphql",
+      "match": {
+        "/operationName": "FetchAccountCurrentFinancialPositions",
+        "/variables/id": "tfsa-SYNTH03"
+      },
+      "file": "positions-tfsa.json",
+      "bearer": true
     }
   ]
 }
