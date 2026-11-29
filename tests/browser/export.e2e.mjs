@@ -32,6 +32,7 @@ import { BROWSERS, suite } from './harness.mjs';
 import { fakeIlConto, realIlConto } from './ilconto.mjs';
 import { action, addSources, connect, exportAll, key, savedFiles, serve, signedIn, sleep, until } from './exporting.mjs';
 import { pages as formats } from '../helpers/source-pages.mjs';
+import '../helpers/runner.mjs';
 
 
 
@@ -119,7 +120,8 @@ for (const name of BROWSERS) {
       const [file] = ilconto.sent('/api/v1/import/receipts');
       assert.deepEqual([file.format, file.version, file.source], ['ilconto.receipts', 1, 'store.example']);
       assert.deepEqual(file.receipts.map((r) => r.id).sort(), store.receipts.map((r) => r.id).sort());
-      assert.match(state.results[2].sent_line, /receipts: 2 added/);
+      // What Il Conto did is coded (runner/i18n.js): in English, its receipts.
+      assert.match(globalThis.IlContoI18n.word('en', state.results[2].sent_line), /receipts: 2 added/);
       // Never a cookie, always the token.
       for (const r of ilconto.requests) assert.equal(r.headers.cookie, undefined, r.path);
       for (const r of ilconto.requests.filter((q) => q.path.startsWith('/api/') && q.path !== '/api/v1/version')) assert.match(r.headers.authorization, /^Bearer ilca_fake/);
@@ -294,7 +296,7 @@ for (const name of BROWSERS) {
       assert.equal(out.results[0].status, 'complete');
       assert.deepEqual(ilconto.sent('/api/v1/import/review-batches').at(-1).records, formats.sourced(bankEx.expected.outputs.transactions, 'plugin_example_example-bank'));
       const rows = bankEx.expected.outputs.transactions.length;
-      assert.match(out.results[0].sent_line, new RegExp(`^Sent to Il Conto: 0 new, 0 already imported, 0 waiting for review, ${rows} waiting for their account to be mapped`));
+      assert.match(globalThis.IlContoI18n.word('en', out.results[0].sent_line), new RegExp(`^Sent to Il Conto: 0 new, 0 already imported, 0 waiting for review, ${rows} waiting for their account to be mapped`));
     });
 
     test("an Il Conto from before the capabilities list: no field it doesn't know is sent, and the export goes through", async () => {
