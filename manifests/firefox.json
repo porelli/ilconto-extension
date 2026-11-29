@@ -51,7 +51,13 @@
     "https://www.independentcitymarket.ca/*",
     "https://www.atlanticsuperstore.ca/*",
     "https://www.dominionstores.ca/*",
-    "https://api.pcexpress.ca/*"
+    "https://api.pcexpress.ca/*",
+    "https://www.amazon.ca/*",
+    "https://www.amazon.com/*",
+    "https://www.amazon.com.au/*",
+    "https://www.amazon.de/*",
+    "https://www.amazon.fr/*",
+    "https://www.amazon.it/*"
   ],
   "optional_permissions": [
     "https://*/*",
