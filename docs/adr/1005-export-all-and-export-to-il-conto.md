@@ -83,7 +83,10 @@ adapter's kind, id and version) that is the extension's to send or save.
      reviewed with the release), `unreviewed` for a recipe, whatever its entry says of itself
      (the entry is data a message gave and storage keeps; only the signed catalogue may say a
      recipe was reviewed, so X-6 looks the state up there when it sends), `local` for a local
-     adapter;
+     adapter; and the countries its manifest names (`countries`, when it names any; amended
+     2026-11-29): Il Conto suggests the one country for an account it doesn't know yet (its
+     ADR-1056's `source_country`) and has no pack of a bundled adapter to read them from, so
+     Selfwealth's inbox row had none;
    - grants to `POST /api/v1/import/grants` (one request: a provider's rows are its whole list,
      so more than Il Conto's 5,000 are refused, not split);
    - receipts as `ilconto.receipts` files to `POST /api/v1/import/receipts`, the store's

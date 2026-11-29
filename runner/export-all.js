@@ -431,11 +431,16 @@
      */
     async function send(report, manifest, source, at, runSource) {
       const about = report.adapter;
+      // With the countries its manifest names, which Il Conto suggests for
+      // an account it doesn't know yet (its ADR-1056): it has no pack of a
+      // bundled adapter to read them from (Selfwealth's inbox row had none, 2026-11-29).
+      const countries = Array.isArray(manifest.countries) ? manifest.countries : [];
       const provenance = {
         adapter_id: about.id,
         adapter_name: manifest.name,
         adapter_version: about.version,
         review: formats.review(about.kind),
+        ...(countries.length > 0 ? { countries } : {}),
       };
       const network = report.network && env.activity ? env.activity.report(report.network) : null;
       const sent = { records: null, balances: 0, refused: [], review_run_ids: [], run_ids: [], source_run_ids: [], grants: null, receipts: null, network: network === null ? 'none' : null };

@@ -274,7 +274,8 @@ test('Export all to Il Conto and files: every source in turn, its data sent with
   // Rows and balances as one review batch, with the adapter's provenance.
   const batches = w.sent.filter((s) => s[0] === 'batch').map((s) => s[1]);
   assert.equal(batches.length, 2);
-  assert.deepEqual(batches[0].provenance, { adapter_id: 'example.example-bank', adapter_name: 'Example Bank', adapter_version: '1.0.0', review: 'reviewed' });
+  // The countries its manifest names go with it: Il Conto suggests them for an account it doesn't know yet (its ADR-1056).
+  assert.deepEqual(batches[0].provenance, { adapter_id: 'example.example-bank', adapter_name: 'Example Bank', adapter_version: '1.0.0', review: 'reviewed', countries: ['CA'] });
   assert.equal(batches[0].records.length, 14);
   assert.equal(batches[0].balances.length, 4);
   // Under the source Il Conto's own runners give the adapter's rows.
@@ -285,7 +286,7 @@ test('Export all to Il Conto and files: every source in turn, its data sent with
   // Grants, then receipts, each with the adapter's provenance under its run source.
   const grants = w.sent.find((s) => s[0] === 'grants')[1];
   assert.equal(grants.rows.length, 4);
-  assert.deepEqual(grants.provenance, { adapter_id: 'example.example-broker', adapter_name: 'Example Broker', adapter_version: '1.0.0', review: 'reviewed' });
+  assert.deepEqual(grants.provenance, { adapter_id: 'example.example-broker', adapter_name: 'Example Broker', adapter_version: '1.0.0', review: 'reviewed', countries: ['CA'] });
   assert.equal(grants.run_source, 'plugin_example_example-broker');
   assert.equal('with_run' in grants, false, 'its rows waited for mapping: no run to come with');
   assert.match(broker.sent_line, /grants: 2 added, 0 updated, 1 accounts to map/);
