@@ -5,7 +5,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Il Conto extension: adapter details</title>
+  <!-- Its words are the word tables' (data-i18n keys, runner/i18n.js, ADR-1096), filled as the page starts -->
+  <title data-i18n="details_page_title"></title>
   <script src="../sidepanel/theme.js"></script>
   <link rel="stylesheet" href="../sidepanel/panel.css">
   <link rel="stylesheet" href="adapters.css">
@@ -14,99 +15,135 @@
   <header class="be-header">
     <div class="be-brand">
       <div class="be-logo" aria-hidden="true"></div>
-      <span class="be-brand-title">Il Conto extension</span>
+      <span class="be-brand-title" data-i18n="ext_title"></span>
     </div>
-    <a class="be-link" href="adapters.html">Adapters</a>
+    <a class="be-link" href="adapters.html" data-i18n="details_adapters_link"></a>
   </header>
   <main class="be-body">
-    <h1 id="be-title" class="be-details-title">Adapter details</h1>
-    <p id="be-state" role="status">Reading the adapter...</p>
-    <p id="be-back" hidden><a class="be-link" href="adapters.html">Open the Adapters page</a></p>
+    <div id="be-waiting-host" hidden></div>
+    <h1 id="be-title" class="be-details-title" data-i18n="details_heading"></h1>
+    <p id="be-state" role="status" data-i18n="details_reading"></p>
+    <p id="be-back" hidden><a class="be-link" href="adapters.html" data-i18n="details_back"></a></p>
     <div id="be-details" hidden>
-      <section class="be-panel be-section" aria-labelledby="be-who-title">
-        <h2 class="be-section-title" id="be-who-title">Who made it, and where it came from</h2>
-        <dl class="be-who" id="be-who"></dl>
-        <h3 class="be-details-sub" id="be-sums-title">SHA-256, as installed</h3>
-        <ul class="be-sums" id="be-sums" aria-labelledby="be-sums-title"></ul>
+      <!-- What it does first, then its last run in short (the usability assessment's design B, approved 2026-11-29) -->
+      <section class="be-panel be-section be-summary" id="be-s-summary" aria-labelledby="be-summary-title">
+        <h2 class="be-section-title" id="be-summary-title" data-i18n="details_summary_title"></h2>
+        <p class="be-summary-line" id="be-summary-reads"></p>
+        <p class="be-summary-line" id="be-summary-sends"></p>
+        <p class="be-summary-line" id="be-summary-trust"></p>
+        <h3 class="be-details-sub" id="be-summary-run-title" data-i18n="details_summary_run_title"></h3>
+        <p class="be-run-meta" id="be-summary-run"></p>
       </section>
 
-      <section class="be-panel be-section" aria-labelledby="be-hosts-title">
-        <h2 class="be-section-title" id="be-hosts-title">Domains it may reach</h2>
-        <p class="be-note">The guard blocks every other domain during its runs.</p>
+      <nav class="be-toc" id="be-toc" aria-labelledby="be-toc-title">
+        <p class="be-details-sub" id="be-toc-title" data-i18n="details_toc_title"></p>
+        <ul class="be-toc-list">
+          <li><a class="be-link" href="#be-s-hosts" data-i18n="details_hosts_title"></a></li>
+          <li><a class="be-link" href="#be-s-parties" data-i18n="details_parties_title"></a></li>
+          <li><a class="be-link" href="#be-s-known" data-i18n="details_known_title"></a></li>
+          <li><a class="be-link" href="#be-s-known-writes" data-i18n="details_known_writes_title"></a></li>
+          <li><a class="be-link" href="#be-s-writes" data-i18n="details_writes_title"></a></li>
+          <li><a class="be-link" href="#be-s-caps" data-i18n="details_caps_title"></a></li>
+          <li><a class="be-link" href="#be-s-outputs" data-i18n="details_outputs_title"></a></li>
+          <li><a class="be-link" href="#be-s-run" data-i18n="details_run_title"></a></li>
+          <li id="be-toc-export" hidden><a class="be-link" href="#be-export" data-i18n="details_export_title"></a></li>
+          <li><a class="be-link" href="#be-s-who" data-i18n="details_toc_who"></a></li>
+          <li><a class="be-link" href="#be-s-code" data-i18n="details_toc_code"></a></li>
+        </ul>
+      </nav>
+
+      <section class="be-panel be-section" id="be-s-hosts" aria-labelledby="be-hosts-title">
+        <h2 class="be-section-title" id="be-hosts-title" data-i18n="details_hosts_title"></h2>
+        <p class="be-note" data-i18n="details_hosts_note"></p>
         <ul class="be-hosts" id="be-hosts" aria-labelledby="be-hosts-title"></ul>
-        <ul class="be-plain" id="be-institutions" aria-label="The institutions' own domains"></ul>
+        <ul class="be-plain" id="be-institutions" data-i18n-aria-label="details_institutions_label"></ul>
       </section>
 
-      <section class="be-panel be-section" aria-labelledby="be-parties-title">
-        <h2 class="be-section-title" id="be-parties-title">Third parties the site needs</h2>
+      <section class="be-panel be-section" id="be-s-parties" aria-labelledby="be-parties-title">
+        <h2 class="be-section-title" id="be-parties-title" data-i18n="details_parties_title"></h2>
         <p class="be-note" id="be-parties-note"></p>
         <ul class="be-hosts" id="be-parties" aria-labelledby="be-parties-title"></ul>
         <p class="be-note" id="be-parties-none" hidden></p>
       </section>
 
-      <section class="be-panel be-section" aria-labelledby="be-known-title">
-        <h2 class="be-section-title" id="be-known-title">Known blocked hosts</h2>
+      <section class="be-panel be-section" id="be-s-known" aria-labelledby="be-known-title">
+        <h2 class="be-section-title" id="be-known-title" data-i18n="details_known_title"></h2>
         <p class="be-note" id="be-known-note"></p>
         <ul class="be-hosts" id="be-known" aria-labelledby="be-known-title"></ul>
         <p class="be-note" id="be-known-none" hidden></p>
       </section>
 
-      <section class="be-panel be-section" aria-labelledby="be-known-writes-title">
-        <h2 class="be-section-title" id="be-known-writes-title">Known page writes</h2>
+      <section class="be-panel be-section" id="be-s-known-writes" aria-labelledby="be-known-writes-title">
+        <h2 class="be-section-title" id="be-known-writes-title" data-i18n="details_known_writes_title"></h2>
         <p class="be-note" id="be-known-writes-note"></p>
         <ul class="be-hosts" id="be-known-writes" aria-labelledby="be-known-writes-title"></ul>
         <p class="be-note" id="be-known-writes-none" hidden></p>
       </section>
 
-      <section class="be-panel be-section" aria-labelledby="be-writes-title">
-        <h2 class="be-section-title" id="be-writes-title">What it may send</h2>
+      <section class="be-panel be-section" id="be-s-writes" aria-labelledby="be-writes-title">
+        <h2 class="be-section-title" id="be-writes-title" data-i18n="details_writes_title"></h2>
         <ul class="be-plain" id="be-writes" aria-labelledby="be-writes-title"></ul>
         <p class="be-note" id="be-writes-blocked"></p>
       </section>
 
-      <section class="be-panel be-section" aria-labelledby="be-caps-title">
-        <h2 class="be-section-title" id="be-caps-title">What it may do</h2>
+      <section class="be-panel be-section" id="be-s-caps" aria-labelledby="be-caps-title">
+        <h2 class="be-section-title" id="be-caps-title" data-i18n="details_caps_title"></h2>
         <ul class="be-caps" id="be-caps" aria-labelledby="be-caps-title"></ul>
       </section>
 
-      <section class="be-panel be-section" aria-labelledby="be-outputs-title">
-        <h2 class="be-section-title" id="be-outputs-title">What it produces</h2>
+      <section class="be-panel be-section" id="be-s-outputs" aria-labelledby="be-outputs-title">
+        <h2 class="be-section-title" id="be-outputs-title" data-i18n="details_outputs_title"></h2>
         <ul class="be-plain" id="be-outputs" aria-labelledby="be-outputs-title"></ul>
       </section>
 
-      <section class="be-panel be-section" aria-labelledby="be-code-title">
-        <h2 class="be-section-title" id="be-code-title">Its code</h2>
-        <p class="be-note" id="be-code-note"></p>
-        <div class="be-row">
-          <button class="be-action-btn secondary" id="be-code-copy" type="button">Copy</button>
-        </div>
-        <p class="be-note" id="be-code-status" role="status" aria-live="polite"></p>
-        <pre class="be-code" id="be-code" tabindex="0" role="group" aria-labelledby="be-code-title"><code id="be-code-text"></code></pre>
-      </section>
-
-      <section class="be-panel be-section" aria-labelledby="be-run-title">
-        <h2 class="be-section-title" id="be-run-title">Its last run</h2>
+      <section class="be-panel be-section" id="be-s-run" aria-labelledby="be-run-title">
+        <h2 class="be-section-title" id="be-run-title" data-i18n="details_run_title"></h2>
         <div id="be-activity-host"></div>
-        <h3 class="be-details-sub" id="be-notice-title">The last run's notice</h3>
+        <h3 class="be-details-sub" id="be-notice-title" data-i18n="details_notice_title"></h3>
         <p id="be-notice-text"></p>
-        <ul class="be-plain" id="be-notice-hosts" aria-label="What was blocked" hidden></ul>
+        <ul class="be-plain" id="be-notice-hosts" data-i18n-aria-label="details_notice_hosts_label" hidden></ul>
       </section>
 
       <!-- One of the person's export sources: "Export everything again" (ADR-1052) -->
       <section class="be-panel be-section" id="be-export" aria-labelledby="be-export-title" hidden>
-        <h2 class="be-section-title" id="be-export-title">Its exports</h2>
+        <h2 class="be-section-title" id="be-export-title" data-i18n="details_export_title"></h2>
         <ul class="be-adapter-list" id="be-export-list" aria-labelledby="be-export-title"></ul>
         <div class="be-confirm" id="be-again" role="alertdialog" aria-labelledby="be-again-title" aria-describedby="be-again-text" hidden>
-          <p class="be-adapter-name" id="be-again-title">Export everything again?</p>
+          <p class="be-adapter-name" id="be-again-title" data-i18n="details_again_title"></p>
           <p class="be-note" id="be-again-text"></p>
-          <button class="be-action-btn primary" id="be-again-yes" type="button">Export everything again</button>
-          <button class="be-link" id="be-again-no" type="button">Cancel</button>
+          <button class="be-action-btn primary" id="be-again-yes" type="button" data-i18n="details_again_yes"></button>
+          <button class="be-link" id="be-again-no" type="button" data-i18n="details_cancel"></button>
         </div>
         <p class="be-note" id="be-export-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <!-- Who made it and the digests, beside its code (design B) -->
+      <section class="be-panel be-section" id="be-s-who" aria-labelledby="be-who-title">
+        <h2 class="be-section-title" id="be-who-title" data-i18n="details_who_title"></h2>
+        <dl class="be-who" id="be-who"></dl>
+        <h3 class="be-details-sub" id="be-sums-title" data-i18n="details_sums_title"></h3>
+        <ul class="be-sums" id="be-sums" aria-labelledby="be-sums-title"></ul>
+      </section>
+
+      <!-- Its code, folded; Copy outside the fold -->
+      <section class="be-panel be-section" id="be-s-code" aria-labelledby="be-code-title">
+        <h2 class="be-section-title" id="be-code-title" data-i18n="details_code_title"></h2>
+        <p class="be-note" id="be-code-note"></p>
+        <div class="be-row">
+          <button class="be-action-btn secondary" id="be-code-copy" type="button" data-i18n="details_copy"></button>
+        </div>
+        <p class="be-note" id="be-code-status" role="status" aria-live="polite"></p>
+        <details class="be-code-fold" id="be-code-fold">
+          <summary id="be-code-show"></summary>
+          <pre class="be-code" id="be-code" tabindex="0" role="group" aria-labelledby="be-code-title"><code id="be-code-text"></code></pre>
+        </details>
       </section>
     </div>
   </main>
   <footer class="be-build" id="be-build"></footer>
+  <script src="locales.js"></script>
+  <script src="i18n.js"></script>
+  <script src="waiting-ui.js"></script>
   <script src="activity.js"></script>
   <script src="../vendor/ilconto/source-pages.js"></script>
   <script src="source-pages-ui.js"></script>

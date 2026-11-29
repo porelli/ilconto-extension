@@ -1,0 +1,1980 @@
+{
+  "activity_and": {
+    "message": "$list$ et $last$",
+    "placeholders": {
+      "list": {
+        "content": "$1"
+      },
+      "last": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_at": {
+    "message": "à $time$",
+    "placeholders": {
+      "time": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_badge_download": {
+    "message": "téléchargement"
+  },
+  "activity_badge_expected": {
+    "message": "bloqué, comme prévu"
+  },
+  "activity_badge_writes_blocked_one": {
+    "message": "$n$ écriture bloquée",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_badge_writes_blocked_other": {
+    "message": "$n$ écritures bloquées",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_badge_writes_one": {
+    "message": "$n$ écriture",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_badge_writes_other": {
+    "message": "$n$ écritures",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_by_domain": {
+    "message": "Par domaine"
+  },
+  "activity_by_domain_title": {
+    "message": "Chaque requête de l’exécution, par domaine"
+  },
+  "activity_certificate": {
+    "message": "Certificat délivré à $organisation$",
+    "placeholders": {
+      "organisation": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_count_blocked": {
+    "message": "$n$ bloqués",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_count_contacted": {
+    "message": "$n$ contactés",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_count_not_contacted": {
+    "message": "$n$ non contactés",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_details_of": {
+    "message": "Détails de $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_domains_note": {
+    "message": "Chaque requête de l’exécution par domaine, celles de la page comme celles de l’adaptateur : la garde ne peut pas les distinguer."
+  },
+  "activity_ended": {
+    "message": "Terminée"
+  },
+  "activity_group_blocked": {
+    "message": "Bloqués"
+  },
+  "activity_group_blocked_note": {
+    "message": "Domaines que la garde a refusés pendant l’exécution, et requêtes de l’adaptateur lui-même que son manifeste ne permet pas."
+  },
+  "activity_group_contacted": {
+    "message": "Contactés"
+  },
+  "activity_group_contacted_note": {
+    "message": "Domaines autorisés atteints pendant l’exécution."
+  },
+  "activity_group_count": {
+    "message": "$group$ ($n$)",
+    "placeholders": {
+      "group": {
+        "content": "$1"
+      },
+      "n": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_group_not_contacted": {
+    "message": "Non contactés"
+  },
+  "activity_group_not_contacted_note": {
+    "message": "Domaines autorisés que rien n’a atteints pendant l’exécution."
+  },
+  "activity_its": {
+    "message": "ses $what$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_known_write_one": {
+    "message": "$method$ $url$ : $note$ ($n$ fois, n’a rien arrêté)",
+    "placeholders": {
+      "method": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      },
+      "note": {
+        "content": "$3"
+      },
+      "n": {
+        "content": "$4"
+      }
+    }
+  },
+  "activity_known_write_other": {
+    "message": "$method$ $url$ : $note$ ($n$ fois, n’a rien arrêté)",
+    "placeholders": {
+      "method": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      },
+      "note": {
+        "content": "$3"
+      },
+      "n": {
+        "content": "$4"
+      }
+    }
+  },
+  "activity_lookup_ask": {
+    "message": "Demander à $server$",
+    "placeholders": {
+      "server": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_lookup_ask_label": {
+    "message": "Demander à $server$ qui a enregistré $domain$",
+    "placeholders": {
+      "server": {
+        "content": "$1"
+      },
+      "domain": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_lookup_asking": {
+    "message": "Interrogation du registre…"
+  },
+  "activity_lookup_bootstrap": {
+    "message": "La liste des registres de l’IANA n’a pas pu être lue. Réessayez plus tard."
+  },
+  "activity_lookup_busy": {
+    "message": "Demandez à nouveau une fois l’exécution terminée : l’extension n’envoie rien d’elle-même pendant une exécution."
+  },
+  "activity_lookup_consent": {
+    "message": "Ceci demande à $server$ qui a enregistré $domain$. La banque n’en est pas informée.",
+    "placeholders": {
+      "server": {
+        "content": "$1"
+      },
+      "domain": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_lookup_failed": {
+    "message": "Le registre a répondu par une erreur. Réessayez plus tard."
+  },
+  "activity_lookup_no_domain": {
+    "message": "Ce n’est pas un domaine que tient un registre, il n’y a donc personne à interroger."
+  },
+  "activity_lookup_no_registry": {
+    "message": "Aucun registre ne publie qui enregistre des domaines comme celui-ci : la liste de l’IANA n’en nomme aucun pour sa terminaison."
+  },
+  "activity_lookup_not_allowed": {
+    "message": "Ce serveur n’est pas l’un de ceux que nomme la liste de l’IANA, il n’a donc pas été interrogé."
+  },
+  "activity_lookup_not_found": {
+    "message": "Le registre n’a aucune fiche de ce domaine."
+  },
+  "activity_lookup_not_now": {
+    "message": "Pas maintenant"
+  },
+  "activity_lookup_not_now_label": {
+    "message": "Pas maintenant : ne pas demander pour $domain$",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_lookup_not_rdap": {
+    "message": "La réponse du registre n’a pas pu être lue."
+  },
+  "activity_lookup_other": {
+    "message": "La recherche a échoué. Réessayez plus tard."
+  },
+  "activity_lookup_raw": {
+    "message": "La réponse du registre pour $domain$ (RDAP)",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_lookup_timeout": {
+    "message": "Le registre n’a pas répondu en 10 secondes. Réessayez plus tard."
+  },
+  "activity_lookup_too_large": {
+    "message": "La réponse du registre était trop grande pour être lue."
+  },
+  "activity_lookup_unreachable": {
+    "message": "Le registre n’a pas pu être atteint. Réessayez plus tard."
+  },
+  "activity_lookup_who": {
+    "message": "À qui est-il ?"
+  },
+  "activity_lookup_who_label": {
+    "message": "À qui est-il ? $domain$",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_may_fonts": {
+    "message": "polices"
+  },
+  "activity_may_reads": {
+    "message": "lectures"
+  },
+  "activity_may_scripts": {
+    "message": "scripts"
+  },
+  "activity_may_styles": {
+    "message": "feuilles de style"
+  },
+  "activity_network": {
+    "message": "Réseau"
+  },
+  "activity_network_note": {
+    "message": "Les requêtes de chaque exécution : celles de l’adaptateur lui-même, et chaque domaine qu’elle a atteint, pas atteint et que la garde a bloqué. « À qui est-il ? » interroge le registre du domaine, seulement quand vous cliquez."
+  },
+  "activity_none": {
+    "message": "Aucun."
+  },
+  "activity_nothing_yet": {
+    "message": "Rien ne s’est encore exécuté."
+  },
+  "activity_outcome_complete": {
+    "message": "Terminée"
+  },
+  "activity_outcome_failed": {
+    "message": "Échouée"
+  },
+  "activity_outcome_partial": {
+    "message": "Partielle"
+  },
+  "activity_outcome_signed_out": {
+    "message": "Déconnecté"
+  },
+  "activity_outcome_site_changed": {
+    "message": "Site modifié"
+  },
+  "activity_outcome_skipped": {
+    "message": "Sautée"
+  },
+  "activity_outcome_why": {
+    "message": "$outcome$ : $why$",
+    "placeholders": {
+      "outcome": {
+        "content": "$1"
+      },
+      "why": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_outside_text": {
+    "message": "$requests$, non bloquées, $when$",
+    "placeholders": {
+      "requests": {
+        "content": "$1"
+      },
+      "when": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_own_requests": {
+    "message": "Les requêtes de l’adaptateur lui-même"
+  },
+  "activity_owner_asked": {
+    "message": "$server$ interrogé sur $domain$ à $time$",
+    "placeholders": {
+      "server": {
+        "content": "$1"
+      },
+      "domain": {
+        "content": "$2"
+      },
+      "time": {
+        "content": "$3"
+      }
+    }
+  },
+  "activity_owner_date": {
+    "message": "Enregistré le $date$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_owner_no_date": {
+    "message": "Date d’enregistrement : non indiquée"
+  },
+  "activity_owner_no_registrar": {
+    "message": "Bureau d’enregistrement : non indiqué"
+  },
+  "activity_owner_redacted": {
+    "message": "Qui l’a enregistré est caché : le registre le masque, comme la plupart pour la vie privée"
+  },
+  "activity_owner_registrant": {
+    "message": "Enregistré au nom de $who$",
+    "placeholders": {
+      "who": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_owner_registrar": {
+    "message": "Bureau d’enregistrement : $who$",
+    "placeholders": {
+      "who": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_owner_unpublished": {
+    "message": "Le registre ne publie pas qui l’a enregistré"
+  },
+  "activity_reason_files_too_large": {
+    "message": "l’exécution a enregistré plus de fichiers que l’extension n’en garde : exportez une période plus courte"
+  },
+  "activity_reason_host_not_declared": {
+    "message": "l’adaptateur a demandé un domaine que son manifeste ne liste pas, et a été arrêté : son auteur doit le mettre à jour"
+  },
+  "activity_reason_network": {
+    "message": "une requête a échoué dans la page (le réseau ou le site) : relancez-la"
+  },
+  "activity_reason_not_declared": {
+    "message": "l’adaptateur a demandé quelque chose que son manifeste ne déclare pas : son auteur doit le mettre à jour"
+  },
+  "activity_reason_other": {
+    "message": "l’adaptateur s’est arrêté sur une erreur : relancez-le, et s’il échoue encore son auteur doit le mettre à jour"
+  },
+  "activity_reason_output_invalid": {
+    "message": "l’adaptateur a donné des données qu’Il Conto ne sait pas lire : son auteur doit le mettre à jour"
+  },
+  "activity_reason_output_not_declared": {
+    "message": "l’adaptateur a donné des données que son manifeste ne déclare pas : son auteur doit le mettre à jour"
+  },
+  "activity_reason_request_blocked": {
+    "message": "la garde a bloqué une des requêtes de l’adaptateur (voir Bloqués) : son auteur doit le mettre à jour"
+  },
+  "activity_reason_secret_in_output": {
+    "message": "les données de l’adaptateur contenaient un jeton de connexion, et l’exécution a été arrêtée : son auteur doit le mettre à jour"
+  },
+  "activity_reason_tab_not_on_hosts": {
+    "message": "l’onglet n’était pas sur le site de l’adaptateur : ouvrez le site, puis relancez"
+  },
+  "activity_reason_timeout": {
+    "message": "l’exécution a pris trop de temps et a été arrêtée : relancez-la"
+  },
+  "activity_reason_user_scripts_off": {
+    "message": "les scripts utilisateur sont désactivés : autorisez-les sur la page des adaptateurs, puis relancez"
+  },
+  "activity_reason_write_blocked": {
+    "message": "une écriture que son manifeste ne déclare pas a été envoyée pendant l’exécution et bloquée (voir Bloqués) : son auteur doit le mettre à jour"
+  },
+  "activity_reason_write_not_declared": {
+    "message": "l’adaptateur a essayé d’envoyer quelque chose que son manifeste ne permet pas, et a été arrêté : son auteur doit le mettre à jour"
+  },
+  "activity_requests_note": {
+    "message": "Ce que l’adaptateur lui-même a demandé (son ctx.fetch et ses téléchargements), par méthode, domaine et chemin, avec le statut et la taille de la réponse. Jamais une requête, un corps, un en-tête ou un jeton : une partie de chemin qui en contient un s’affiche comme {withheld}."
+  },
+  "activity_requests_one": {
+    "message": "$n$ requête",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_requests_other": {
+    "message": "$n$ requêtes",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_requests_when": {
+    "message": "$requests$, $when$",
+    "placeholders": {
+      "requests": {
+        "content": "$1"
+      },
+      "when": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_requests_when_no_method": {
+    "message": "$requests$ (méthode non vue), $when$",
+    "placeholders": {
+      "requests": {
+        "content": "$1"
+      },
+      "when": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_running": {
+    "message": "En cours"
+  },
+  "activity_since": {
+    "message": "depuis $time$",
+    "placeholders": {
+      "time": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_span": {
+    "message": "de $from$ à $to$",
+    "placeholders": {
+      "from": {
+        "content": "$1"
+      },
+      "to": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_summary": {
+    "message": "$contacted$ contactés · $not$ non contactés · $blocked$ bloqués",
+    "placeholders": {
+      "contacted": {
+        "content": "$1"
+      },
+      "not": {
+        "content": "$2"
+      },
+      "blocked": {
+        "content": "$3"
+      }
+    }
+  },
+  "activity_tab_allowed": {
+    "message": "Autorisés"
+  },
+  "activity_tab_allowed_note": {
+    "message": "Domaines que listent les adaptateurs de ce site (pendant une exécution, ceux de l’adaptateur en cours), atteints sur cet onglet."
+  },
+  "activity_tab_blocked_note": {
+    "message": "Domaines que la garde a refusés sur cet onglet pendant une exécution."
+  },
+  "activity_tab_full": {
+    "message": "Cette page a chargé plus que ce que garde son minutage avant que l’extension regarde : des domaines atteints tôt peuvent manquer ici."
+  },
+  "activity_tab_nothing": {
+    "message": "Rien d’enregistré sur $site$ pour l’instant : ses domaines s’affichent ici à mesure que la page se charge.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_tab_outside": {
+    "message": "Hors de la liste"
+  },
+  "activity_tab_outside_note": {
+    "message": "Domaines qu’aucun adaptateur de ce site ne liste. Non bloqués : hors d’une exécution la liste ne fait qu’expliquer."
+  },
+  "activity_tab_paused": {
+    "message": "En pause sur $site$ : rien n’est enregistré ici tant que l’extension est en pause. Reprenez pour voir les domaines de cet onglet.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_tab_summary": {
+    "message": "$site$, depuis $time$ : $allowed$ autorisés, $outside$ hors de la liste, $blocked$ bloqués.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "time": {
+        "content": "$2"
+      },
+      "allowed": {
+        "content": "$3"
+      },
+      "outside": {
+        "content": "$4"
+      },
+      "blocked": {
+        "content": "$5"
+      }
+    }
+  },
+  "activity_tab_title": {
+    "message": "Les domaines de cet onglet"
+  },
+  "activity_tab_unknown": {
+    "message": "L’extension n’a pas dit ce que cet onglet a atteint. Rouvrez ceci pour le voir."
+  },
+  "activity_tab_unsupported": {
+    "message": "Cet onglet n’est pas sur un site que prend en charge un adaptateur installé, donc rien n’est enregistré ici. « Adapters and their details » liste les sites qu’ils prennent en charge."
+  },
+  "activity_title_last": {
+    "message": "Domaines pendant la dernière exécution"
+  },
+  "activity_title_live": {
+    "message": "Domaines pendant cette exécution"
+  },
+  "activity_what_allowed": {
+    "message": "Autorisé par l’adaptateur : $purpose$",
+    "placeholders": {
+      "purpose": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_what_allowed_host": {
+    "message": "Un des domaines de $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_what_institution": {
+    "message": "Le site de $name$ lui-même",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_what_institution_purpose": {
+    "message": "Le site de $name$ lui-même : $purpose$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "purpose": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_what_known": {
+    "message": "$organisation$ : $category$",
+    "placeholders": {
+      "organisation": {
+        "content": "$1"
+      },
+      "category": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_what_own_files": {
+    "message": "Les fichiers du site lui-même ($domain$)",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_what_party_blocked": {
+    "message": "$allowed$ ($may$ seulement ; le reste reste bloqué)",
+    "placeholders": {
+      "allowed": {
+        "content": "$1"
+      },
+      "may": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_what_purpose": {
+    "message": "$purpose$ (de la liste de domaines de $name$)",
+    "placeholders": {
+      "purpose": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_what_unknown": {
+    "message": "Inconnu"
+  },
+  "activity_what_unlisted": {
+    "message": "Pas un des domaines de cet adaptateur ; dans aucune liste connue"
+  },
+  "activity_whats_this": {
+    "message": "Qu’est-ce que c’est ?"
+  },
+  "activity_with_writes": {
+    "message": ", $n$ avec une écriture",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_line": {
+    "message": "Version $version$ · $commit$ · $date$",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      },
+      "commit": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
+      }
+    }
+  },
+  "build_unknown": {
+    "message": "Version inconnue : construisez l’extension avec scripts/build.sh et chargez dist/chrome ou dist/firefox."
+  },
+  "error_adapter_running": {
+    "message": "un adaptateur est en cours : attendez qu’il se termine"
+  },
+  "error_another_running": {
+    "message": "un autre adaptateur est en cours : attendez qu’il se termine"
+  },
+  "error_approve_domains": {
+    "message": "approuvez d’abord les domaines que $id$ peut atteindre : $domains$",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      },
+      "domains": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_busy": {
+    "message": "une exportation est en cours : attendez qu’elle se termine"
+  },
+  "error_catalogue_added": {
+    "message": "$name$ $version$ est déjà ajouté",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_catalogue_already": {
+    "message": "$base$ est déjà un dépôt",
+    "placeholders": {
+      "base": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_catalogue_approve": {
+    "message": "approuvez d’abord ce qu’il peut faire"
+  },
+  "error_catalogue_changed": {
+    "message": "$name$ a changé depuis que vous l’avez examiné : actualisez et examinez-le à nouveau",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_catalogue_copy": {
+    "message": "seul un adaptateur de code peut être copié comme nouvel adaptateur"
+  },
+  "error_catalogue_elsewhere": {
+    "message": "$id$ est déjà ajouté depuis ailleurs : confirmez son remplacement",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_catalogue_https": {
+    "message": "l’adresse doit être en https, sans utilisateur, mot de passe, requête ni fragment"
+  },
+  "error_catalogue_index_json": {
+    "message": "index.json n’est pas du JSON"
+  },
+  "error_catalogue_late": {
+    "message": "$what$ n’est pas arrivé en $seconds$ secondes",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      },
+      "seconds": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_catalogue_lists_no": {
+    "message": "le dépôt ne liste aucun $id$ : actualisez-le",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_catalogue_name": {
+    "message": "donnez au dépôt un nom de 80 caractères au plus"
+  },
+  "error_catalogue_no_longer": {
+    "message": "le dépôt ne liste plus $id$ : actualisez-le",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_catalogue_no_repository": {
+    "message": "aucun dépôt de ce nom : ajoutez-le à nouveau"
+  },
+  "error_catalogue_not_url": {
+    "message": "l’adresse n’est pas une URL"
+  },
+  "error_catalogue_pack": {
+    "message": "$label$ : $what$",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      },
+      "what": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_catalogue_signature": {
+    "message": "la signature de l’index ne se vérifie pas avec la clé de ce dépôt : $why$",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_catalogue_status": {
+    "message": "$what$ a répondu $status$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      },
+      "status": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_catalogue_too_large": {
+    "message": "$what$ fait plus de $limit$ octets",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      },
+      "limit": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_catalogue_unfetched": {
+    "message": "$what$ n’a pas pu être récupéré ($why$)",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      },
+      "why": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_first_day": {
+    "message": "le premier export commence un jour : AAAA-MM-JJ"
+  },
+  "error_local_empty": {
+    "message": "adapter.js est vide"
+  },
+  "error_local_too_large": {
+    "message": "adapter.js fait plus de 1 Mio"
+  },
+  "error_no_adapter": {
+    "message": "aucun adaptateur de ce nom"
+  },
+  "error_no_bundled_adapter": {
+    "message": "aucun adaptateur intégré $id$",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_no_destination": {
+    "message": "choisissez où cela va : votre Il Conto, des fichiers, ou les deux"
+  },
+  "error_no_file": {
+    "message": "aucun fichier de ce nom"
+  },
+  "error_no_files": {
+    "message": "exportez-le d’abord : les fichiers sont gardés jusqu’au redémarrage de l’extension"
+  },
+  "error_no_local_adapter": {
+    "message": "aucun adaptateur local $id$",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_no_recipe": {
+    "message": "aucune recette $id$ : ajoutez-la depuis le catalogue",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_no_source": {
+    "message": "aucune source de ce nom"
+  },
+  "error_no_sources": {
+    "message": "ajoutez d’abord une source"
+  },
+  "error_not_connected": {
+    "message": "connectez d’abord l’extension à votre Il Conto"
+  },
+  "error_not_supported": {
+    "message": "l’extension ne s’exécute pas sur $host$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_not_supported_page": {
+    "message": "l’extension ne s’exécute pas sur cette page"
+  },
+  "error_page_not_reloaded": {
+    "message": "la page ne s’est pas rechargée"
+  },
+  "error_paused_everywhere": {
+    "message": "vous avez mis l’extension en pause partout : reprenez-la depuis le bouton de l’extension dans la barre d’outils pour exécuter $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_paused_on": {
+    "message": "vous avez mis l’extension en pause sur $site$ : reprenez-la depuis le bouton de l’extension dans la barre d’outils pour exécuter $name$",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_rdap_bootstrap_invalid": {
+    "message": "la liste des registres de l’IANA n’a pas pu être lue"
+  },
+  "error_rdap_bootstrap_status": {
+    "message": "la liste de l’IANA a répondu $status$",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_rdap_busy": {
+    "message": "une exécution est en cours : demandez une fois qu’elle est terminée"
+  },
+  "error_rdap_no_domain": {
+    "message": "$host$ n’est pas un domaine que tient un registre",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_rdap_no_registry": {
+    "message": "la liste de l’IANA ne nomme aucun serveur RDAP pour .$tld$",
+    "placeholders": {
+      "tld": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_rdap_not_allowed": {
+    "message": "$url$ n’est pas l’un des serveurs que nomme la liste de l’IANA",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_rdap_not_domain": {
+    "message": "la réponse du registre n’est pas un domaine RDAP"
+  },
+  "error_rdap_not_found": {
+    "message": "le registre n’a aucune fiche de $domain$",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_rdap_not_json": {
+    "message": "la réponse n’est pas du JSON"
+  },
+  "error_rdap_status": {
+    "message": "le registre a répondu $status$",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_rdap_timeout": {
+    "message": "pas de réponse en $seconds$ s",
+    "placeholders": {
+      "seconds": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_rdap_too_large": {
+    "message": "la réponse fait plus de $limit$ octets",
+    "placeholders": {
+      "limit": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_rdap_unreachable": {
+    "message": "le serveur n’a pas pu être atteint"
+  },
+  "error_request_blocked": {
+    "message": "la garde a bloqué la requête vers $host$, ou là où elle a été redirigée",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_restore_gone": {
+    "message": "elle ne peut plus être remise : ajoutez-la à nouveau sous Ajouter une source"
+  },
+  "error_run_https": {
+    "message": "une exécution démarre sur une page https des hôtes de $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_run_names": {
+    "message": "une exécution nomme un adaptateur intégré, une recette ou un adaptateur local"
+  },
+  "error_run_page_not_loaded": {
+    "message": "la page de l’exécution ne s’est pas chargée"
+  },
+  "error_run_permission": {
+    "message": "l’extension n’a pas le droit d’atteindre $hosts$ : autorisez-le sur la page de l’adaptateur",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_server_address_only": {
+    "message": "tapez seulement l’adresse de votre Il Conto, sans requête ni identifiant"
+  },
+  "error_server_answered": {
+    "message": "Il Conto a répondu $status$",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_server_answered_said": {
+    "message": "Il Conto a répondu $status$ : $message$",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      },
+      "message": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_server_busy": {
+    "message": "un adaptateur est en cours, et l’extension n’atteint rien d’autre pendant ce temps : connectez-vous une fois qu’il a fini"
+  },
+  "error_server_expired": {
+    "message": "le code a expiré avant d’être approuvé : connectez-vous à nouveau"
+  },
+  "error_server_not_address": {
+    "message": "ce n’est pas une adresse : tapez celle de votre Il Conto, comme https://money.example.com"
+  },
+  "error_server_not_connecting": {
+    "message": "commencez d’abord à vous connecter"
+  },
+  "error_server_not_https": {
+    "message": "Il Conto doit être en https (ou en http sur cet ordinateur)"
+  },
+  "error_server_off_origin": {
+    "message": "Il Conto a indiqué une page hors de $origin$ pour approuver l’extension",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_server_permission": {
+    "message": "l’extension n’a pas le droit d’atteindre $origin$ : autorisez-le quand vous vous connectez",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_server_refused": {
+    "message": "l’extension a été refusée sur votre Il Conto"
+  },
+  "error_server_signed_out": {
+    "message": "votre Il Conto a déconnecté l’extension : connectez-la à nouveau"
+  },
+  "error_server_unreachable": {
+    "message": "Il Conto à $origin$ n’a pas répondu ($why$)",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      },
+      "why": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_server_unreviewed": {
+    "message": "votre Il Conto refuse les données d’adaptateurs que personne n’a examinés (Admin › Imports)"
+  },
+  "error_shipped": {
+    "message": "$id$ est un adaptateur fourni avec l’extension",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_sites_unknown": {
+    "message": "l’extension n’a pas pu lire les sites qu’elle prend en charge"
+  },
+  "error_start_page": {
+    "message": "la page où démarre une exécution est une page https de $hosts$",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_tab_closed": {
+    "message": "l’onglet s’est fermé"
+  },
+  "error_tab_not_on_hosts": {
+    "message": "l’onglet est sur $host$, pas sur l’un des hôtes de $name$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_third_parties": {
+    "message": "les tiers de $name$ : $problems$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "problems": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_too_many_grants": {
+    "message": "$n$ tranches d’attribution, c’est plus qu’Il Conto n’en prend à la fois ($most$)",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "most": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_user_scripts_off": {
+    "message": "un adaptateur local s’exécute comme script utilisateur : autorisez d’abord les scripts utilisateur sur la page des adaptateurs"
+  },
+  "error_write_blocked": {
+    "message": "la garde a bloqué $writes$, de l’adaptateur lui-même : une écriture que son manifeste ne déclare pas, ou là où elle a été redirigée",
+    "placeholders": {
+      "writes": {
+        "content": "$1"
+      }
+    }
+  },
+  "ext_description": {
+    "message": "Extension de navigateur Il Conto : exportez vos banques, placements et reçus vers Il Conto"
+  },
+  "ext_title": {
+    "message": "Extension Il Conto"
+  },
+  "here_add": {
+    "message": "Ajouter comme source"
+  },
+  "here_add_label": {
+    "message": "Ajouter comme source : $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_added": {
+    "message": "$name$ fait maintenant partie de vos sources : la prochaine mise à jour de toutes l’exportera.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_export_label": {
+    "message": "Exporter maintenant : $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_export_now": {
+    "message": "Exporter maintenant"
+  },
+  "here_none": {
+    "message": "L’extension n’a pas d’adaptateur pour le site de cette page. Ouvrez dans cette fenêtre une banque, un courtier ou un magasin qu’elle prend en charge pour l’exporter d’ici."
+  },
+  "here_not_source": {
+    "message": "Pas encore une de vos sources"
+  },
+  "here_source": {
+    "message": "Une de vos sources"
+  },
+  "here_started": {
+    "message": "Export de $name$ depuis cet onglet.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_title": {
+    "message": "Exporter ce site"
+  },
+  "pause_adapters": {
+    "message": "Les adaptateurs et leurs détails"
+  },
+  "pause_blocked_line": {
+    "message": "$host$ : $what$ à $time$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      },
+      "what": {
+        "content": "$2"
+      },
+      "time": {
+        "content": "$3"
+      }
+    }
+  },
+  "pause_blocked_list": {
+    "message": "Ce qui a été bloqué"
+  },
+  "pause_blocked_query": {
+    "message": "$path$ avec une requête",
+    "placeholders": {
+      "path": {
+        "content": "$1"
+      }
+    }
+  },
+  "pause_blocked_request": {
+    "message": "une requête"
+  },
+  "pause_details": {
+    "message": "Détails de $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "pause_dismiss": {
+    "message": "Fermer"
+  },
+  "pause_everywhere": {
+    "message": "Mettre en pause partout"
+  },
+  "pause_failed": {
+    "message": "Cela n’a pas marché. Réessayez dans un instant."
+  },
+  "pause_for_hour": {
+    "message": "Pendant 1 heure"
+  },
+  "pause_for_restart": {
+    "message": "Jusqu’au redémarrage du navigateur"
+  },
+  "pause_for_resume": {
+    "message": "Jusqu’à ce que je reprenne"
+  },
+  "pause_how_long": {
+    "message": "Pour combien de temps"
+  },
+  "pause_notice_title": {
+    "message": "La dernière exécution"
+  },
+  "pause_on": {
+    "message": "Mettre en pause sur $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
+  "pause_paused_everywhere": {
+    "message": "En pause partout, $until$. Rien de l’extension ne s’exécute sur aucun site.",
+    "placeholders": {
+      "until": {
+        "content": "$1"
+      }
+    }
+  },
+  "pause_paused_on": {
+    "message": "En pause sur $site$, $until$. Rien de l’extension ne s’y exécute.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "until": {
+        "content": "$2"
+      }
+    }
+  },
+  "pause_resume": {
+    "message": "Reprendre"
+  },
+  "pause_said_no_answer": {
+    "message": "L’extension n’a pas répondu. Réessayez dans un instant."
+  },
+  "pause_said_not_supported": {
+    "message": "L’extension ne s’exécute pas sur cette page : il n’y a rien à mettre en pause ici."
+  },
+  "pause_said_sites_unknown": {
+    "message": "L’extension n’a pas pu vérifier cette page pour l’instant. Réessayez, ou mettez en pause partout."
+  },
+  "pause_said_tab_gone": {
+    "message": "Cet onglet s’est fermé."
+  },
+  "pause_state_none": {
+    "message": "L’extension ne s’exécute pas sur cette page."
+  },
+  "pause_state_runs": {
+    "message": "L’extension s’exécute sur $site$.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
+  "pause_state_unknown": {
+    "message": "L’extension n’a pas pu vérifier cette page pour l’instant."
+  },
+  "pause_title": {
+    "message": "Sur ce site"
+  },
+  "pause_unfinished": {
+    "message": "C’est fait, mais l’extension n’a pas encore pu l’appliquer à toutes les pages ouvertes. Elle réessaie d’elle-même ; rechargez les pages pour en être sûr."
+  },
+  "pause_until_restart": {
+    "message": "jusqu’au redémarrage du navigateur"
+  },
+  "pause_until_resume": {
+    "message": "jusqu’à ce que vous repreniez"
+  },
+  "pause_until_time": {
+    "message": "jusqu’à $time$",
+    "placeholders": {
+      "time": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_open_panel": {
+    "message": "Ouvrir le panneau"
+  },
+  "popup_update": {
+    "message": "Tout mettre à jour…"
+  },
+  "popup_update_hint": {
+    "message": "Ouvre vos sources dans un onglet, pour toutes les mettre à jour"
+  },
+  "run_aborted": {
+    "message": "la page de l’exécution a été rechargée ou fermée avant la fin de l’exécution"
+  },
+  "run_account_why": {
+    "message": "$account$ ($why$)",
+    "placeholders": {
+      "account": {
+        "content": "$1"
+      },
+      "why": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_accounts_not_read_one": {
+    "message": "$n$ compte non lu : $accounts$.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "accounts": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_accounts_not_read_other": {
+    "message": "$n$ comptes non lus : $accounts$.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "accounts": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_adapter_gone": {
+    "message": "Son adaptateur n’est plus installé : retirez la source, ou ajoutez à nouveau l’adaptateur."
+  },
+  "run_adapter_said": {
+    "message": "Son adaptateur a dit : $text$.",
+    "placeholders": {
+      "text": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_because_balance_differs": {
+    "message": "un solde ne correspond pas à vos comptes"
+  },
+  "run_because_dropped": {
+    "message": "des lignes en attente que la banque ne liste plus seraient supprimées"
+  },
+  "run_because_flagged": {
+    "message": "certaines lignes semblent inhabituelles"
+  },
+  "run_because_needs_answer": {
+    "message": "certaines lignes sont peut-être des transactions que vous avez déjà"
+  },
+  "run_because_not_trusted": {
+    "message": "vous n’avez pas laissé entrer sans examen les exécutions sans problème de cette source"
+  },
+  "run_because_refused": {
+    "message": "certaines lignes ont été refusées"
+  },
+  "run_because_unchecked": {
+    "message": "un compte n’avait pas de solde à vérifier"
+  },
+  "run_because_unreviewed_adapter": {
+    "message": "son adaptateur est local ou personne ne l’a examiné"
+  },
+  "run_failed_in_page": {
+    "message": "la requête a échoué dans la page (CORS ou réseau)"
+  },
+  "run_list_comma": {
+    "message": ", "
+  },
+  "run_list_semicolon": {
+    "message": " ; "
+  },
+  "run_needs_update": {
+    "message": "L’adaptateur doit être mis à jour."
+  },
+  "run_needs_update_because": {
+    "message": "L’adaptateur doit être mis à jour : $why$",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_notice_known_writes": {
+    "message": "Une partie était des écritures que $name$ sait que la page envoie d’elle-même et dont il n’a pas besoin : elles restent bloquées, et n’ont pas arrêté l’exécution.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_notice_may_reach": {
+    "message": "$name$ ne peut atteindre que $hosts$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_notice_page_writes": {
+    "message": "Les écritures de la page elle-même vers $hosts$ restent bloquées, et n’ont pas arrêté l’exécution.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_notice_tried": {
+    "message": "Pendant cette exécution, quelque chose sur la page a essayé d’atteindre $hosts$. Cela a été bloqué.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent": {
+    "message": "Envoyé à Il Conto : $parts$.",
+    "placeholders": {
+      "parts": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_balances": {
+    "message": "$n$ soldes gardés",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_duplicates": {
+    "message": "$n$ déjà importées",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_grants": {
+    "message": "attributions : $added$ ajoutées, $updated$ mises à jour",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_sent_grants_unmapped": {
+    "message": "attributions : $added$ ajoutées, $updated$ mises à jour, $unmapped$ comptes à associer",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unmapped": {
+        "content": "$3"
+      }
+    }
+  },
+  "run_sent_network_not_kept": {
+    "message": "son rapport réseau non gardé : $why$",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_new": {
+    "message": "$n$ nouvelles",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_nothing": {
+    "message": "Rien à envoyer."
+  },
+  "run_sent_receipts": {
+    "message": "reçus : $added$ ajoutés, $updated$ mis à jour, $unchanged$ inchangés",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      }
+    }
+  },
+  "run_sent_refused": {
+    "message": "$n$ refusées",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_refused_which": {
+    "message": "$n$ refusées ($which$)",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "which": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_sent_unmapped": {
+    "message": "$n$ en attente de l’association de leur compte",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_waiting": {
+    "message": "$n$ en attente d’examen",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_waiting_because": {
+    "message": "$n$ en attente d’examen ($why$)",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "why": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_setup_network": {
+    "message": "Le site n’a pas pu être atteint : vérifiez la connexion, puis exportez-le à nouveau."
+  },
+  "run_setup_not_running": {
+    "message": "L’exécution était déjà terminée."
+  },
+  "run_skipped_paused": {
+    "message": "mis en pause par vous dans l’extension"
+  },
+  "sources_add": {
+    "message": "Ajouter"
+  },
+  "sources_add_adapter": {
+    "message": "Son adaptateur"
+  },
+  "sources_add_from": {
+    "message": "Son premier export commence le (facultatif ; les suivants reprennent du dernier)"
+  },
+  "sources_add_page": {
+    "message": "La page où commence son export"
+  },
+  "sources_add_title": {
+    "message": "Ajouter une source"
+  },
+  "sources_again_all": {
+    "message": "Le prochain export de $name$ relit et renvoie tout son historique, aussi loin que le site remonte. Il Conto écarte les lignes qu’il a déjà ; les fichiers enregistrés contiennent tout.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_again_button": {
+    "message": "Tout exporter à nouveau depuis $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_again_done": {
+    "message": "Le prochain export de $name$ envoie tout son historique.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_again_from": {
+    "message": "Le prochain export de $name$ relit et renvoie tout son historique, depuis le $from$, le jour choisi pour son premier export. Il Conto écarte les lignes qu’il a déjà ; les fichiers enregistrés contiennent tout.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "from": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_again_title": {
+    "message": "Tout exporter à nouveau ?"
+  },
+  "sources_again_yes": {
+    "message": "Tout exporter à nouveau"
+  },
+  "sources_approve_code": {
+    "message": "Sur votre Il Conto, approuvez l’extension avec ce code :"
+  },
+  "sources_cancel": {
+    "message": "Annuler"
+  },
+  "sources_connect": {
+    "message": "Connecter"
+  },
+  "sources_connect_first": {
+    "message": "Indisponible tant que l’extension n’est pas connectée : connectez-la sous « Votre Il Conto »."
+  },
+  "sources_connected": {
+    "message": "Connectée à $url$. Tout mettre à jour y envoie ce que chaque source a lu, pour que vous le vérifiiez.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_connected_short": {
+    "message": "Connectée à $url$.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_details": {
+    "message": "Détails de $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_disconnect": {
+    "message": "Déconnecter"
+  },
+  "sources_empty": {
+    "message": "Pas encore de sources : ajoutez les banques, courtiers et magasins à exporter."
+  },
+  "sources_export_again": {
+    "message": "Exporter $name$ à nouveau",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_ilconto_address": {
+    "message": "L’adresse de votre Il Conto"
+  },
+  "sources_ilconto_title": {
+    "message": "Votre Il Conto"
+  },
+  "sources_last_both": {
+    "message": "Dernier envoi à Il Conto le $ilconto$, en fichiers le $files$",
+    "placeholders": {
+      "ilconto": {
+        "content": "$1"
+      },
+      "files": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_last_files": {
+    "message": "Dernier enregistrement en fichiers le $date$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_last_ilconto": {
+    "message": "Dernier envoi à Il Conto le $date$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_last_none": {
+    "message": "Pas encore exporté"
+  },
+  "sources_list_title": {
+    "message": "Sources"
+  },
+  "sources_network_none": {
+    "message": "Les domaines des exécutions d’un export s’affichent ici dès qu’il commence."
+  },
+  "sources_network_not_run": {
+    "message": "Rien ne s’est encore exécuté dans cet export."
+  },
+  "sources_no_answer": {
+    "message": "l’extension n’a pas répondu"
+  },
+  "sources_no_sources": {
+    "message": "Vous n’avez encore aucune source : ajoutez-en une sous « Ajouter une source », ou exportez le site où vous êtes."
+  },
+  "sources_not_connected": {
+    "message": "Non connectée. Connectez l’extension pour envoyer ce qu’elle lit à votre Il Conto."
+  },
+  "sources_not_sent": {
+    "message": "Non envoyé à Il Conto : $why$",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_open_approval": {
+    "message": "Ouvrir la page d’approbation"
+  },
+  "sources_page_title": {
+    "message": "Extension Il Conto : vos sources"
+  },
+  "sources_permission": {
+    "message": "l’extension a besoin de votre permission pour atteindre $origin$",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_remove": {
+    "message": "Retirer $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_removed": {
+    "message": "$name$ retiré.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_run_where": {
+    "message": "Exécuter $name$ : où l’envoyer",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_save_files": {
+    "message": "Enregistrer les fichiers de $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_sign_in": {
+    "message": "Se connecter à $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_site_changed": {
+    "message": "Seul le mainteneur de l’adaptateur peut corriger cela : la page Détails de $name$ dit qui c’est et quelle version vous avez. D’ici sa mise à jour, exportez ce site à la main.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_title": {
+    "message": "Vos sources"
+  },
+  "sources_undo": {
+    "message": "Annuler : remettre $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_unreachable": {
+    "message": "Non envoyé à Il Conto : $url$ n’a pas répondu. Vérifiez que votre Il Conto fonctionne et que cet ordinateur l’atteint, puis appuyez sur « Exporter $name$ à nouveau ». Ses fichiers sont gardés.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_update_all": {
+    "message": "Tout mettre à jour"
+  },
+  "sources_waiting": {
+    "message": "En attente de votre approbation de l’extension sur $url$, avec ce code. Cette page continue d’elle-même une fois que c’est fait.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "stale_button": {
+    "message": "Recharger l’extension"
+  },
+  "stale_text": {
+    "message": "Cette page et l’arrière-plan de l’extension n’exécutent pas la même version de l’extension, donc les exécutions peuvent échouer : rechargez l’extension pour exécuter la version que vous avez chargée."
+  },
+  "updates_badge_title_one": {
+    "message": "Extension Il Conto : 1 mise à jour d’adaptateur attend votre approbation"
+  },
+  "updates_badge_title_other": {
+    "message": "Extension Il Conto : $n$ mises à jour d’adaptateurs attendent votre approbation",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "updates_count_one": {
+    "message": "1 mise à jour d’adaptateur attend votre approbation : $names$.",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      }
+    }
+  },
+  "updates_count_other": {
+    "message": "$n$ mises à jour d’adaptateurs attendent votre approbation : $names$.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "names": {
+        "content": "$2"
+      }
+    }
+  },
+  "updates_review": {
+    "message": "Examiner"
+  },
+  "updates_review_label": {
+    "message": "Examiner : $names$",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      }
+    }
+  },
+  "updates_this": {
+    "message": "Une mise à jour de $name$ attend votre approbation : la version $version$ demande plus que la $installed$, celle que vous avez approuvée, qui reste utilisée d’ici là.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "installed": {
+        "content": "$3"
+      }
+    }
+  }
+}

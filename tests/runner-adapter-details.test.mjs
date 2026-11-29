@@ -13,6 +13,8 @@ import { event, fakeDom, inBrowser, load, plain, ROOT, tick } from './helpers/ru
 import './helpers/source-pages.mjs';
 
 const details = load('runner/adapter-details.js');
+const I18n = load('runner/i18n.js');
+const say = (key, params) => I18n.say('en', key, params);
 const activity = load('runner/activity.js');
 const activityUi = load('runner/activity-ui.js');
 const { subtle } = crypto.webcrypto;
@@ -140,6 +142,25 @@ test('the capability sentences say what each lets the adapter do and why it matt
   });
 });
 
+test('what it does, first (design B): what it reads and from whom, how many domains, what it may send, what needs trust', () => {
+  const bmo = details.summaryOf(BUNDLED.manifest);
+  assert.deepEqual(bmo, {
+    reads: 'Reads accounts, transactions, balances and statements from BMO, reaching only 1 domain.',
+    sends: 'It may send 4 kinds of request, to www1.bmo.com.',
+    trust: 'It needs your trust for: runs code in the page and reads headers the page sends.',
+  });
+  const broker = details.summaryOf(CATALOGUE_MANIFEST);
+  assert.equal(broker.reads, 'Reads accounts, investments and something-new from Example Broker, reaching only 4 domains.');
+  assert.equal(broker.sends, 'It may send 2 kinds of request, to www.broker.example and auth.idp.example.');
+  assert.equal(broker.trust, 'It asks for nothing that needs your trust.');
+  const local = details.summaryOf(LOCAL_MANIFEST);
+  assert.deepEqual([local.reads, local.sends], ['Reads store receipts from Corner Shop, reaching only 1 domain.', 'It sends nothing: it only reads.']);
+  // One write, to an address with a placeholder; one not an address at all.
+  assert.equal(details.summaryOf({ ...LOCAL_MANIFEST, writes: [{ method: 'POST', url: 'https://shop.example/a/{id}' }] }).sends, 'It may send one kind of request, to shop.example.');
+  assert.equal(details.summaryOf({ ...LOCAL_MANIFEST, writes: [{ method: 'POST', url: 'not an address' }] }).sends, 'It may send one kind of request, to not an address.');
+  assert.equal(details.model(BUNDLED, activity).summary.reads, bmo.reads);
+});
+
 test('a catalogue adapter: where it came from, reviewed or not, each domain with its reason, and its writes with what holds them', () => {
   const m = details.model(CATALOGUE, activity);
   const who = Object.fromEntries(m.who);
@@ -154,11 +175,11 @@ test('a catalogue adapter: where it came from, reviewed or not, each domain with
     { host: 'api.other.example', reason: { kind: 'none', text: 'The manifest gives no reason for it.' }, scope: null },
   ]);
   assert.deepEqual(m.known, {
-    text: details.KNOWN,
+    text: say('details_known_note'),
     hosts: [{ host: 'analytics.example', note: 'Synthetic analytics, not needed, blocked' }, { host: '*.ads.example', note: '<b>Synthetic</b> ads' }],
     none: null,
   }, 'the known blocked hosts, each note as written (ADR-1011)');
-  assert.match(details.KNOWN, /They stay blocked: listing them allows nothing\.$/);
+  assert.match(say('details_known_note'), /They stay blocked: listing them allows nothing\.$/);
   assert.deepEqual(m.writes.lines, [
     'POST https://www.broker.example/graphql (GraphQL queries only, no mutation; operations Accounts, Holdings)',
     "POST https://auth.idp.example/token (the site's own token refresh)",
@@ -296,7 +317,7 @@ test("the last run's notice, when it is this adapter's, or why there is none", (
   assert.deepEqual(said.blocked.map((l) => l.replace(/\d\d:\d\d:\d\d/, 'T')), ['tracker.example (A synthetic tracker, not needed, blocked): GET at T', 'pixel.test: a request at T']);
   const beacon = { ...NOTICE, notice: { ...NOTICE.notice, blocked: [{ host: 'www1.bmo.com', method: 'POST', at: '2026-11-25T10:00:07.000Z', note: 'A synthetic beacon', known: { method: 'POST', url: 'https://www1.bmo.com/rb_{id}' } }] } };
   assert.deepEqual(details.noticeView(beacon, 'ilconto.bmo', undefined).blocked.map((l) => l.replace(/\d\d:\d\d:\d\d/, 'T')), ['www1.bmo.com (A synthetic beacon): POST https://www1.bmo.com/rb_{id} at T']);
-  assert.deepEqual(details.noticeView(null, 'ilconto.bmo', undefined), { text: details.NOT_RUN, blocked: [] });
+  assert.deepEqual(details.noticeView(null, 'ilconto.bmo', undefined), { text: say('details_not_run'), blocked: [] });
   assert.deepEqual(details.noticeView(NOTICE, 'other', { blocked: [] }), { text: 'The guard blocked nothing during its last run, so it has no notice.', blocked: [] });
   assert.match(details.noticeView({ notice: NOTICE.notice }, 'other', { blocked: [{ host: 'x.example' }] }).text, /^Its last run's notice isn't kept any more/);
   assert.equal(details.clock('2026-11-25T10:00:00.000Z').length, 8);
@@ -304,7 +325,8 @@ test("the last run's notice, when it is this adapter's, or why there is none", (
 
 const IDS = ['be-title', 'be-state', 'be-back', 'be-details', 'be-who', 'be-sums', 'be-hosts', 'be-institutions', 'be-parties-note', 'be-parties', 'be-parties-none', 'be-known-note', 'be-known', 'be-known-none', 'be-known-writes-note', 'be-known-writes', 'be-known-writes-none', 'be-writes', 'be-writes-blocked', 'be-caps', 'be-outputs',
   'be-code-title', 'be-code-note', 'be-code-copy', 'be-code-status', 'be-code-text', 'be-activity-host', 'be-notice-text', 'be-notice-hosts',
-  'be-export', 'be-export-list', 'be-again', 'be-again-text', 'be-again-yes', 'be-again-no', 'be-export-status'];
+  'be-export', 'be-export-list', 'be-again', 'be-again-text', 'be-again-yes', 'be-again-no', 'be-export-status',
+  'be-summary-reads', 'be-summary-sends', 'be-summary-trust', 'be-summary-run', 'be-code-show', 'be-toc-export'];
 
 /** The background's answer for `adapter-details` (and `others`' for other actions; none else), the storage, the clipboard. */
 function fakeApi(answer, stored = {}, others = {}) {
@@ -342,6 +364,14 @@ test('the page shows the adapter as installed: each section, the code read-only 
   assert.equal(byId('be-export').hidden, true);
   assert.equal(doc.title, 'Il Conto extension: BMO');
   assert.equal(text(byId('be-title')), 'BMO 1.1.1');
+  // What it does, at the top, and its last run in short, with a link down to its domains.
+  assert.equal(text(byId('be-summary-reads')), 'Reads accounts, transactions, balances and statements from BMO, reaching only 1 domain.');
+  assert.match(text(byId('be-summary-trust')), /^It needs your trust for: runs code in the page/);
+  assert.match(text(byId('be-summary-run')), /^\d\d:\d\d:\d\d to \d\d:\d\d:\d\d · .+ · 1 contacted · 0 not contacted · 1 blocked · Its domains during that run$/);
+  assert.equal(byId('be-summary-run').children.at(-1).getAttribute('href'), '#be-s-run');
+  // Its code folded: the fold says how many lines it holds.
+  assert.equal(text(byId('be-code-show')), `Show its ${BMO_LINES} lines`);
+  assert.equal(byId('be-toc-export').hidden, true, 'not a source: no link to its exports');
   assert.equal(byId('be-state').hidden, true);
   assert.equal(byId('be-back').hidden, true);
   assert.equal(byId('be-details').hidden, false);
@@ -353,18 +383,18 @@ test('the page shows the adapter as installed: each section, the code read-only 
   assert.equal(text(byId('be-hosts')), "www1.bmo.com BMO's own site");
   assert.match(text(byId('be-institutions')), /^bmo\.com is BMO's own domain/);
   // Nor a third party (ADR-1002 decision 31): the section says so.
-  assert.equal(text(byId('be-parties-note')), details.PARTIES);
+  assert.equal(text(byId('be-parties-note')), say('details_parties_note'));
   assert.deepEqual([byId('be-parties').hidden, byId('be-parties').children.length], [true, 0]);
   assert.deepEqual([byId('be-parties-none').hidden, text(byId('be-parties-none'))], [false, "It names none: every host outside its domains stays blocked, but its institutions' own files."]);
   // A bundled adapter starts with no known blocked host (ADR-1011): the section says so.
-  assert.equal(text(byId('be-known-note')), details.KNOWN);
+  assert.equal(text(byId('be-known-note')), say('details_known_note'));
   assert.deepEqual([byId('be-known').hidden, byId('be-known').children.length], [true, 0]);
   assert.deepEqual([byId('be-known-none').hidden, text(byId('be-known-none'))], [false, "It names none: a blocked host's run says only that it isn't one of the adapter's domains."]);
-  assert.equal(text(byId('be-known-writes-note')), details.KNOWN_WRITES);
+  assert.equal(text(byId('be-known-writes-note')), say('details_known_writes_note'));
   assert.deepEqual([byId('be-known-writes').hidden, byId('be-known-writes').children.length], [true, 0]);
   assert.deepEqual([byId('be-known-writes-none').hidden, text(byId('be-known-writes-none'))], [false, "It names none: a write the page sends that it doesn't declare stops its run."]);
   assert.equal(byId('be-writes').children.length, 4);
-  assert.equal(text(byId('be-writes-blocked')), details.BLOCKED);
+  assert.equal(text(byId('be-writes-blocked')), say('details_writes_blocked'));
   const caps = byId('be-caps').children;
   assert.equal(caps.length, 4);
   assert.deepEqual(caps[0].children.map(text).slice(0, 2), ['Runs code in the page', 'Needs trust']);
@@ -394,12 +424,13 @@ test('the page shows the adapter as installed: each section, the code read-only 
   assert.match(text(byId('be-activity-host')), /Blocked \(0\)/);
   api.storage.onChanged.fire({ [details.NOTICE]: { newValue: undefined } }, 'local');
   api.storage.onChanged.fire({ [activity.KEY]: { newValue: undefined } }, 'local');
-  assert.equal(text(byId('be-notice-text')), details.NOT_RUN);
-  assert.equal(text(byId('be-activity-host')), details.NOT_RUN);
+  assert.equal(text(byId('be-notice-text')), say('details_not_run'));
+  assert.equal(text(byId('be-activity-host')), say('details_not_run'));
+  assert.equal(text(byId('be-summary-run')), say('details_not_run'), 'no run: said at the top too');
   // Changes elsewhere aren't its.
   api.storage.onChanged.fire({ [details.NOTICE]: { newValue: NOTICE } }, 'sync');
   api.storage.onChanged.fire({ unrelated: { newValue: 1 } }, 'local');
-  assert.equal(text(byId('be-notice-text')), details.NOT_RUN);
+  assert.equal(text(byId('be-notice-text')), say('details_not_run'));
 });
 
 test('"Export everything again" for its export sources: confirmed first, one source at a time', async () => {
@@ -428,6 +459,7 @@ test('"Export everything again" for its export sources: confirmed first, one sou
   await page.load();
   // Only this adapter's source.
   assert.equal(byId('be-export').hidden, false);
+  assert.equal(byId('be-toc-export').hidden, false, 'its link in "On this page" too');
   const [item] = byId('be-export-list').children;
   assert.equal(byId('be-export-list').children.length, 1);
   assert.equal(text(item.children[0]), 'https://www1.bmo.com/ · Last sent to Il Conto 2026-11-24');
@@ -453,6 +485,11 @@ test('"Export everything again" for its export sources: confirmed first, one sou
   page.askAgain(sources[0]);
   await page.confirmAgain();
   assert.equal(text(byId('be-export-status')), 'Not done: an export is going on: wait for it to end.');
+  // A coded refusal is worded by the page, from its key (runner/i18n.js).
+  others['export-source-again'] = () => ({ ok: false, error: { code: 'busy', message: 'x', word: 'error_busy', params: {} } });
+  page.askAgain(sources[0]);
+  await page.confirmAgain();
+  assert.equal(text(byId('be-export-status')), `Not done: ${say('error_busy')}.`);
 });
 
 test('the page lists the known blocked hosts with their notes, as text', async () => {
@@ -488,7 +525,7 @@ test('the third parties the site needs, in words (ADR-1002 decision 31): what ea
       { domain: 'fonts.example', purpose: 'its fonts', may: ['fonts', 'styles'] },
     ],
   });
-  assert.equal(m.text, details.PARTIES);
+  assert.equal(m.text, say('details_parties_note'));
   assert.equal(m.none, null);
   assert.deepEqual(m.parties, [
     { host: 'p11.techlab-cdn.com', text: "Allowed by the adapter: the site's bot check", may: 'Its scripts only.', scope: null },
@@ -526,36 +563,55 @@ test("a copy the browser refuses says how to copy instead; a local adapter's pag
   const page = details.createPage(doc, api, { id: 'local.shop', activity, activityUi, subtle, clipboard: { writeText: async () => { throw new Error('denied'); } } });
   await page.load();
   assert.equal(text(byId('be-code-note')), 'Read-only, as installed: shown here as text, never run here. 1 line.');
+  assert.equal(text(byId('be-code-show')), 'Show its 1 line');
   assert.equal(await page.copy(), false);
   assert.equal(text(byId('be-code-status')), "Couldn't copy: select the code and copy it instead.");
-  assert.equal(text(byId('be-notice-text')), details.NOT_RUN);
-  assert.equal(text(byId('be-activity-host')), details.NOT_RUN);
-  assert.equal(page.renderNotice().text, details.NOT_RUN);
+  assert.equal(text(byId('be-notice-text')), say('details_not_run'));
+  assert.equal(text(byId('be-activity-host')), say('details_not_run'));
+  assert.equal(page.renderNotice().text, say('details_not_run'));
 });
 
 test("in its page: the adapter of the address's id, read and shown", async () => {
-  const { doc, byId } = fakeDom(IDS);
+  const { doc, byId } = fakeDom([...IDS, 'be-waiting-host']);
   const api = fakeApi({ ok: true, value: CATALOGUE });
-  const ctx = inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/adapter-details.js'], {
-    document: doc, chrome: api, location: { search: '?id=catalogue.broker' }, crypto: crypto.webcrypto, navigator: { clipboard: { writeText: async () => {} } },
+  const ctx = inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/waiting-ui.js', 'runner/adapter-details.js'], {
+    document: Object.assign(doc, { querySelectorAll: () => [] }), chrome: api, location: { search: '?id=catalogue.broker' }, crypto: crypto.webcrypto, navigator: { language: 'fr-FR', clipboard: { writeText: async () => {} } },
   });
   await ctx.IlContoAdapterDetails.ready;
   await tick();
-  assert.deepEqual(plain(api.sent), [{ action: 'adapter-details', id: 'catalogue.broker' }, { action: 'export-sources' }]);
+  // Its own update waiting for approval, if one does (runner/waiting-ui.js, Design C), then the adapter.
+  assert.deepEqual(plain(api.sent), [{ action: 'updates-waiting' }, { action: 'adapter-details', id: 'catalogue.broker' }, { action: 'export-sources' }]);
+  assert.equal(ctx.IlContoDetailsWaiting.shown.length, 0);
   assert.equal(text(byId('be-title')), 'Example Broker 2.1.0');
+  // In French where the browser speaks it: its words English until they have French ones.
+  assert.equal(text(byId('be-summary-sends')), 'It may send 2 kinds of request, to www.broker.example and auth.idp.example.');
   assert.equal(text(byId('be-sum-code')), hex(CODE));
   assert.match(text(byId('be-sums')), /It matches the catalogue's signed entry\./);
 });
 
 test('the page loads only its own scripts and styles, nothing from the network, with a heading per section', () => {
   const html = read('runner/adapter-details.html');
-  const sources = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(sources, ['../sidepanel/theme.js', '../sidepanel/panel.css', 'adapters.css', 'adapters.html', 'adapters.html', 'activity.js', '../vendor/ilconto/source-pages.js', 'source-pages-ui.js', 'activity-ui.js', 'adapter-details.js', 'build-info.js']);
+  const sources = [...html.matchAll(/(?:src|href)="([^"#][^"]*)"/g)].map((m) => m[1]);
+  assert.deepEqual(sources, ['../sidepanel/theme.js', '../sidepanel/panel.css', 'adapters.css', 'adapters.html', 'adapters.html', 'locales.js', 'i18n.js', 'waiting-ui.js', 'activity.js', '../vendor/ilconto/source-pages.js', 'source-pages-ui.js', 'activity-ui.js', 'adapter-details.js', 'build-info.js']);
   assert.doesNotMatch(html, /https?:\/\//);
   for (const id of IDS) assert.match(html, new RegExp(`id="${id}"`), id);
-  assert.equal([...html.matchAll(/<section /g)].length, 11);
-  assert.equal([...html.matchAll(/<h2 /g)].length, 11, 'a heading per section');
+  assert.equal([...html.matchAll(/<section /g)].length, 12);
+  assert.equal([...html.matchAll(/<h2 /g)].length, 12, 'a heading per section');
   assert.match(html, /id="be-again" role="alertdialog" aria-labelledby="be-again-title" aria-describedby="be-again-text" hidden/);
+  // Design B (approved 2026-11-29): what it does and its last run first, the
+  // sections as they were, then who made it and its digests beside its code,
+  // which is folded, its Copy outside the fold; "On this page" links each.
+  const order = [...html.matchAll(/<section [^>]*id="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(order, ['be-s-summary', 'be-s-hosts', 'be-s-parties', 'be-s-known', 'be-s-known-writes', 'be-s-writes', 'be-s-caps', 'be-s-outputs', 'be-s-run', 'be-export', 'be-s-who', 'be-s-code']);
+  const links = [...html.matchAll(/href="#([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(links, order.slice(1), 'a link to each section after the summary');
+  assert.match(html, /<nav class="be-toc" id="be-toc" aria-labelledby="be-toc-title">/);
+  assert.ok(html.indexOf('id="be-code-copy"') < html.indexOf('<details class="be-code-fold"'), 'Copy outside the fold');
+  assert.match(html, /<details class="be-code-fold" id="be-code-fold">\s*<summary id="be-code-show"><\/summary>\s*<pre class="be-code"/);
+  assert.match(html, /<main class="be-body">\n {4}<div id="be-waiting-host" hidden><\/div>\n/, 'the place for an update waiting for approval, first');
+  // No words of its own: each element's are its key's (runner/i18n.js).
+  const body = html.slice(html.indexOf('<body'));
+  assert.deepEqual([...body.matchAll(/>([^<>]*[A-Za-z][^<>]*)</g)].map((m) => m[1]).filter((x) => !/^\s*$/.test(x)), [], 'no English left in the page itself');
   // The code block: labelled by its heading, reachable by the keyboard.
   assert.match(html, /<pre class="be-code" id="be-code" tabindex="0" role="group" aria-labelledby="be-code-title">/, "a named group, not a second landmark of the section's name");
 });

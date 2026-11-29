@@ -1,0 +1,3988 @@
+{
+  "activity_and": {
+    "message": "$list$ and $last$",
+    "placeholders": {
+      "list": {
+        "content": "$1"
+      },
+      "last": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_at": {
+    "message": "at $time$",
+    "placeholders": {
+      "time": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_badge_download": {
+    "message": "download"
+  },
+  "activity_badge_expected": {
+    "message": "blocked, as expected"
+  },
+  "activity_badge_writes_blocked_one": {
+    "message": "$n$ write blocked",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_badge_writes_blocked_other": {
+    "message": "$n$ writes blocked",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_badge_writes_one": {
+    "message": "$n$ write",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_badge_writes_other": {
+    "message": "$n$ writes",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_by_domain": {
+    "message": "By domain"
+  },
+  "activity_by_domain_title": {
+    "message": "Every request of the run, by domain"
+  },
+  "activity_certificate": {
+    "message": "Certificate issued to $organisation$",
+    "placeholders": {
+      "organisation": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_count_blocked": {
+    "message": "$n$ blocked",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_count_contacted": {
+    "message": "$n$ contacted",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_count_not_contacted": {
+    "message": "$n$ not contacted",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_details_of": {
+    "message": "Details of $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_domains_note": {
+    "message": "Every request of the run by domain, the page's and the adapter's alike: the guard can't tell them apart."
+  },
+  "activity_ended": {
+    "message": "Ended"
+  },
+  "activity_group_blocked": {
+    "message": "Blocked"
+  },
+  "activity_group_blocked_note": {
+    "message": "Domains the guard refused during the run, and requests of the adapter's own its manifest doesn't allow."
+  },
+  "activity_group_contacted": {
+    "message": "Contacted"
+  },
+  "activity_group_contacted_note": {
+    "message": "Allowed domains reached during the run."
+  },
+  "activity_group_count": {
+    "message": "$group$ ($n$)",
+    "placeholders": {
+      "group": {
+        "content": "$1"
+      },
+      "n": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_group_not_contacted": {
+    "message": "Not contacted"
+  },
+  "activity_group_not_contacted_note": {
+    "message": "Allowed domains nothing reached during the run."
+  },
+  "activity_its": {
+    "message": "its $what$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_known_write_one": {
+    "message": "$method$ $url$: $note$ ($n$ time, stopped nothing)",
+    "placeholders": {
+      "method": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      },
+      "note": {
+        "content": "$3"
+      },
+      "n": {
+        "content": "$4"
+      }
+    }
+  },
+  "activity_known_write_other": {
+    "message": "$method$ $url$: $note$ ($n$ times, stopped nothing)",
+    "placeholders": {
+      "method": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      },
+      "note": {
+        "content": "$3"
+      },
+      "n": {
+        "content": "$4"
+      }
+    }
+  },
+  "activity_lookup_ask": {
+    "message": "Ask $server$",
+    "placeholders": {
+      "server": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_lookup_ask_label": {
+    "message": "Ask $server$ who registered $domain$",
+    "placeholders": {
+      "server": {
+        "content": "$1"
+      },
+      "domain": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_lookup_asking": {
+    "message": "Asking the registry…"
+  },
+  "activity_lookup_bootstrap": {
+    "message": "IANA's list of registries couldn't be read. Try again later."
+  },
+  "activity_lookup_busy": {
+    "message": "Ask again once the run has ended: the extension sends nothing of its own while a run goes on."
+  },
+  "activity_lookup_consent": {
+    "message": "This asks $server$ who registered $domain$. The bank isn't told.",
+    "placeholders": {
+      "server": {
+        "content": "$1"
+      },
+      "domain": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_lookup_failed": {
+    "message": "The registry answered with an error. Try again later."
+  },
+  "activity_lookup_no_domain": {
+    "message": "This isn't a domain a registry holds, so there is no one to ask."
+  },
+  "activity_lookup_no_registry": {
+    "message": "No registry publishes who registered domains like this one: IANA's list names none for its ending."
+  },
+  "activity_lookup_not_allowed": {
+    "message": "That server isn't one IANA's list names, so it wasn't asked."
+  },
+  "activity_lookup_not_found": {
+    "message": "The registry has no record of this domain."
+  },
+  "activity_lookup_not_now": {
+    "message": "Not now"
+  },
+  "activity_lookup_not_now_label": {
+    "message": "Not now: don't ask about $domain$",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_lookup_not_rdap": {
+    "message": "The registry's answer couldn't be read."
+  },
+  "activity_lookup_other": {
+    "message": "The lookup failed. Try again later."
+  },
+  "activity_lookup_raw": {
+    "message": "The registry's answer for $domain$ (RDAP)",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_lookup_timeout": {
+    "message": "The registry didn't answer within 10 seconds. Try again later."
+  },
+  "activity_lookup_too_large": {
+    "message": "The registry's answer was too large to read."
+  },
+  "activity_lookup_unreachable": {
+    "message": "The registry couldn't be reached. Try again later."
+  },
+  "activity_lookup_who": {
+    "message": "Who owns it?"
+  },
+  "activity_lookup_who_label": {
+    "message": "Who owns it? $domain$",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_may_fonts": {
+    "message": "fonts"
+  },
+  "activity_may_reads": {
+    "message": "reads"
+  },
+  "activity_may_scripts": {
+    "message": "scripts"
+  },
+  "activity_may_styles": {
+    "message": "style sheets"
+  },
+  "activity_network": {
+    "message": "Network"
+  },
+  "activity_network_note": {
+    "message": "Each run's requests: the adapter's own, and every domain it reached, didn't reach and the guard blocked. \"Who owns it?\" asks the domain's registry, only when you click it."
+  },
+  "activity_none": {
+    "message": "None."
+  },
+  "activity_nothing_yet": {
+    "message": "Nothing has run yet."
+  },
+  "activity_outcome_complete": {
+    "message": "Complete"
+  },
+  "activity_outcome_failed": {
+    "message": "Failed"
+  },
+  "activity_outcome_partial": {
+    "message": "Partial"
+  },
+  "activity_outcome_signed_out": {
+    "message": "Signed out"
+  },
+  "activity_outcome_site_changed": {
+    "message": "Site changed"
+  },
+  "activity_outcome_skipped": {
+    "message": "Skipped"
+  },
+  "activity_outcome_why": {
+    "message": "$outcome$: $why$",
+    "placeholders": {
+      "outcome": {
+        "content": "$1"
+      },
+      "why": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_outside_text": {
+    "message": "$requests$, not blocked, $when$",
+    "placeholders": {
+      "requests": {
+        "content": "$1"
+      },
+      "when": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_own_requests": {
+    "message": "The adapter's own requests"
+  },
+  "activity_owner_asked": {
+    "message": "Asked $server$ about $domain$ at $time$",
+    "placeholders": {
+      "server": {
+        "content": "$1"
+      },
+      "domain": {
+        "content": "$2"
+      },
+      "time": {
+        "content": "$3"
+      }
+    }
+  },
+  "activity_owner_date": {
+    "message": "Registered on $date$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_owner_no_date": {
+    "message": "Registration date: not given"
+  },
+  "activity_owner_no_registrar": {
+    "message": "Registrar: not given"
+  },
+  "activity_owner_redacted": {
+    "message": "Who registered it is hidden: the registry redacts it, as most do for privacy"
+  },
+  "activity_owner_registrant": {
+    "message": "Registered to $who$",
+    "placeholders": {
+      "who": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_owner_registrar": {
+    "message": "Registrar: $who$",
+    "placeholders": {
+      "who": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_owner_unpublished": {
+    "message": "Who registered it isn't published by the registry"
+  },
+  "activity_reason_files_too_large": {
+    "message": "the run saved more files than the extension keeps: export a shorter period"
+  },
+  "activity_reason_host_not_declared": {
+    "message": "the adapter asked for a domain its manifest doesn't list, and was stopped: its author needs to update it"
+  },
+  "activity_reason_network": {
+    "message": "a request failed in the page (the network or the site): run it again"
+  },
+  "activity_reason_not_declared": {
+    "message": "the adapter asked for something its manifest doesn't declare: its author needs to update it"
+  },
+  "activity_reason_other": {
+    "message": "the adapter stopped with an error: run it again, and if it fails again its author needs to update it"
+  },
+  "activity_reason_output_invalid": {
+    "message": "the adapter gave data Il Conto can't read: its author needs to update it"
+  },
+  "activity_reason_output_not_declared": {
+    "message": "the adapter gave data its manifest doesn't declare: its author needs to update it"
+  },
+  "activity_reason_request_blocked": {
+    "message": "the guard blocked one of the adapter's requests (see Blocked): its author needs to update it"
+  },
+  "activity_reason_secret_in_output": {
+    "message": "the adapter's data held a sign-in token, and the run was stopped: its author needs to update it"
+  },
+  "activity_reason_tab_not_on_hosts": {
+    "message": "the tab wasn't on the adapter's site: open the site, then run it again"
+  },
+  "activity_reason_timeout": {
+    "message": "the run took too long and was stopped: run it again"
+  },
+  "activity_reason_user_scripts_off": {
+    "message": "user scripts are off: allow them on the adapters page, then run it again"
+  },
+  "activity_reason_write_blocked": {
+    "message": "a write its manifest doesn't declare was sent during the run and blocked (see Blocked): its author needs to update it"
+  },
+  "activity_reason_write_not_declared": {
+    "message": "the adapter tried to send something its manifest doesn't allow, and was stopped: its author needs to update it"
+  },
+  "activity_requests_note": {
+    "message": "What the adapter itself asked for (its ctx.fetch and downloads), by method, domain and path, with the answer's status and size. Never a query, a body, a header or a token: a part of a path holding one shows as {withheld}."
+  },
+  "activity_requests_one": {
+    "message": "$n$ request",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_requests_other": {
+    "message": "$n$ requests",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_requests_when": {
+    "message": "$requests$, $when$",
+    "placeholders": {
+      "requests": {
+        "content": "$1"
+      },
+      "when": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_requests_when_no_method": {
+    "message": "$requests$ (method not seen), $when$",
+    "placeholders": {
+      "requests": {
+        "content": "$1"
+      },
+      "when": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_running": {
+    "message": "Running"
+  },
+  "activity_since": {
+    "message": "from $time$",
+    "placeholders": {
+      "time": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_span": {
+    "message": "$from$ to $to$",
+    "placeholders": {
+      "from": {
+        "content": "$1"
+      },
+      "to": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_summary": {
+    "message": "$contacted$ contacted · $not$ not contacted · $blocked$ blocked",
+    "placeholders": {
+      "contacted": {
+        "content": "$1"
+      },
+      "not": {
+        "content": "$2"
+      },
+      "blocked": {
+        "content": "$3"
+      }
+    }
+  },
+  "activity_tab_allowed": {
+    "message": "Allowed"
+  },
+  "activity_tab_allowed_note": {
+    "message": "Domains this site's adapters list (during a run, the running adapter's), reached on this tab."
+  },
+  "activity_tab_blocked_note": {
+    "message": "Domains the guard refused on this tab during a run."
+  },
+  "activity_tab_full": {
+    "message": "This page loaded more than its timing keeps before the extension looked: domains it reached early may be missing here."
+  },
+  "activity_tab_nothing": {
+    "message": "Nothing recorded on $site$ yet: its domains show here as the page loads.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_tab_outside": {
+    "message": "Outside the list"
+  },
+  "activity_tab_outside_note": {
+    "message": "Domains no adapter of this site lists. Not blocked: outside a run the list only explains."
+  },
+  "activity_tab_paused": {
+    "message": "Paused on $site$: nothing is recorded here while the extension is paused. Resume to see this tab's domains.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_tab_summary": {
+    "message": "$site$, since $time$: $allowed$ allowed, $outside$ outside the list, $blocked$ blocked.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "time": {
+        "content": "$2"
+      },
+      "allowed": {
+        "content": "$3"
+      },
+      "outside": {
+        "content": "$4"
+      },
+      "blocked": {
+        "content": "$5"
+      }
+    }
+  },
+  "activity_tab_title": {
+    "message": "This tab's domains"
+  },
+  "activity_tab_unknown": {
+    "message": "The extension didn't say what this tab reached. Open this again to see it."
+  },
+  "activity_tab_unsupported": {
+    "message": "This tab isn't on a site an installed adapter supports, so nothing is recorded here. \"Adapters and their details\" lists the sites they support."
+  },
+  "activity_title_last": {
+    "message": "Domains during the last run"
+  },
+  "activity_title_live": {
+    "message": "Domains during this run"
+  },
+  "activity_what_allowed": {
+    "message": "Allowed by the adapter: $purpose$",
+    "placeholders": {
+      "purpose": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_what_allowed_host": {
+    "message": "One of $name$'s domains",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_what_institution": {
+    "message": "$name$'s own site",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_what_institution_purpose": {
+    "message": "$name$'s own site: $purpose$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "purpose": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_what_known": {
+    "message": "$organisation$: $category$",
+    "placeholders": {
+      "organisation": {
+        "content": "$1"
+      },
+      "category": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_what_own_files": {
+    "message": "The site's own files ($domain$)",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_what_party_blocked": {
+    "message": "$allowed$ ($may$ only; the rest stays blocked)",
+    "placeholders": {
+      "allowed": {
+        "content": "$1"
+      },
+      "may": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_what_purpose": {
+    "message": "$purpose$ (from $name$'s list of domains)",
+    "placeholders": {
+      "purpose": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_what_unknown": {
+    "message": "Unknown"
+  },
+  "activity_what_unlisted": {
+    "message": "Not one of this adapter's domains; not in a known list"
+  },
+  "activity_whats_this": {
+    "message": "What's this?"
+  },
+  "activity_with_writes": {
+    "message": ", $n$ with a write",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_add": {
+    "message": "Add"
+  },
+  "adapters_add_note": {
+    "message": "Choose its adapter.json and adapter.js. A local adapter is unreviewed: it runs as a user script, held to the hosts its manifest declares."
+  },
+  "adapters_add_title": {
+    "message": "Add a local adapter"
+  },
+  "adapters_added": {
+    "message": "Added $id$.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_adds": {
+    "message": "It adds domains or third parties, which need your approval: $added$.",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_adds_none": {
+    "message": "It adds no domain."
+  },
+  "adapters_approve_add": {
+    "message": "Approve and add"
+  },
+  "adapters_approve_title": {
+    "message": "Before you add it, read what it may do:"
+  },
+  "adapters_approve_update": {
+    "message": "Approve and update"
+  },
+  "adapters_calls_aura": {
+    "message": " (only the Aura actions $actions$)",
+    "placeholders": {
+      "actions": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_calls_server": {
+    "message": " (only the server actions $actions$)",
+    "placeholders": {
+      "actions": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_catalogue": {
+    "message": "Catalogue"
+  },
+  "adapters_check_again": {
+    "message": "Check again"
+  },
+  "adapters_choose_files": {
+    "message": "Choose one adapter.json and one adapter.js."
+  },
+  "adapters_details": {
+    "message": "Details"
+  },
+  "adapters_downloads": {
+    "message": "It downloads files from those domains."
+  },
+  "adapters_files_label": {
+    "message": "The adapter's files (adapter.json and adapter.js)"
+  },
+  "adapters_host_purpose": {
+    "message": "$host$: $purpose$.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      },
+      "purpose": {
+        "content": "$2"
+      }
+    }
+  },
+  "adapters_known_blocked": {
+    "message": "Hosts the site's pages are known to load that it doesn't need, each with its note. They stay blocked: listing them allows nothing."
+  },
+  "adapters_known_writes": {
+    "message": "Writes the site's pages are known to send on their own that it doesn't need, each with its note. They stay blocked, and don't stop a run: listing them allows nothing."
+  },
+  "adapters_last_run_domains": {
+    "message": "Domains in $name$'s last run",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_list_title": {
+    "message": "Adapters"
+  },
+  "adapters_may_send": {
+    "message": "It may send: $writes$.",
+    "placeholders": {
+      "writes": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_meta": {
+    "message": "$review$ · by $maintainer$ · reaches only $hosts$",
+    "placeholders": {
+      "review": {
+        "content": "$1"
+      },
+      "maintainer": {
+        "content": "$2"
+      },
+      "hosts": {
+        "content": "$3"
+      }
+    }
+  },
+  "adapters_needs_permission": {
+    "message": "The adapter needs to reach $hosts$: allow it to add the adapter.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_no_answer": {
+    "message": "the extension didn't answer"
+  },
+  "adapters_no_hosts": {
+    "message": "$file$ declares no hosts.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_none": {
+    "message": "No adapters yet."
+  },
+  "adapters_not_added": {
+    "message": "Not added: $why$",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_not_json": {
+    "message": "$file$ isn't JSON.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_not_run": {
+    "message": "It has not run in this browser yet."
+  },
+  "adapters_only_reads": {
+    "message": "Only reads"
+  },
+  "adapters_party": {
+    "message": "Allowed by the adapter: $purpose$. During a run the page may load its $may$ (GET only) from $host$; nothing else, no frame, no write.",
+    "placeholders": {
+      "purpose": {
+        "content": "$1"
+      },
+      "may": {
+        "content": "$2"
+      },
+      "host": {
+        "content": "$3"
+      }
+    }
+  },
+  "adapters_pdf": {
+    "message": "It reads the PDF statements this run saved; makes no request."
+  },
+  "adapters_reaches": {
+    "message": "$name$ may reach only: $hosts$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      }
+    }
+  },
+  "adapters_remove": {
+    "message": "Remove"
+  },
+  "adapters_remove_label": {
+    "message": "Remove $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_review_local": {
+    "message": "Local, unreviewed"
+  },
+  "adapters_review_recipe": {
+    "message": "Recipe from $repository$",
+    "placeholders": {
+      "repository": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_review_reviewed": {
+    "message": "From $repository$, reviewed by $reviewers$",
+    "placeholders": {
+      "repository": {
+        "content": "$1"
+      },
+      "reviewers": {
+        "content": "$2"
+      }
+    }
+  },
+  "adapters_review_shipped": {
+    "message": "Shipped with the extension"
+  },
+  "adapters_review_unreviewed": {
+    "message": "From $repository$, unreviewed",
+    "placeholders": {
+      "repository": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_sends": {
+    "message": "Sends $writes$",
+    "placeholders": {
+      "writes": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_sends_nothing": {
+    "message": "It sends nothing: it only reads."
+  },
+  "adapters_storage": {
+    "message": "It reads the page's storage: $keys$.",
+    "placeholders": {
+      "keys": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_title": {
+    "message": "Il Conto extension: adapters"
+  },
+  "adapters_trust_capture_header": {
+    "message": "reads headers the page sends"
+  },
+  "adapters_trust_flag": {
+    "message": "$what$: needs trust",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_trust_line": {
+    "message": "It $what$: this needs your trust.",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_trust_page_script": {
+    "message": "runs code in the page"
+  },
+  "adapters_updated": {
+    "message": "Updated $id$.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_updates": {
+    "message": "This updates $name$ $from$ to $to$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "from": {
+        "content": "$2"
+      },
+      "to": {
+        "content": "$3"
+      }
+    }
+  },
+  "adapters_us_allow": {
+    "message": "Local adapters run as user scripts, which Chrome asks you to allow once for the extension."
+  },
+  "adapters_us_developer": {
+    "message": "Local adapters run as user scripts, which Chrome $chrome$ allows only in Developer mode.",
+    "placeholders": {
+      "chrome": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_us_on": {
+    "message": "User scripts are allowed: local adapters can run."
+  },
+  "adapters_us_on_firefox": {
+    "message": "Firefox runs local adapters as user scripts: there is nothing to switch on."
+  },
+  "adapters_us_open_details": {
+    "message": "Open Il Conto's details"
+  },
+  "adapters_us_open_extensions": {
+    "message": "Open the extensions page"
+  },
+  "adapters_us_step_allow": {
+    "message": "Switch on Allow User Scripts."
+  },
+  "adapters_us_step_back": {
+    "message": "Come back here and press Check again."
+  },
+  "adapters_us_step_developer": {
+    "message": "Switch on Developer mode, at the top right."
+  },
+  "adapters_us_step_open_details": {
+    "message": "Press Open Il Conto's details (or open chrome://extensions and choose Details under Il Conto)."
+  },
+  "adapters_us_step_open_extensions": {
+    "message": "Press Open the extensions page (or open chrome://extensions)."
+  },
+  "adapters_us_title": {
+    "message": "User scripts"
+  },
+  "adapters_us_unsupported_chrome": {
+    "message": "This version of Chrome can't run user scripts, so local adapters can't run: update Chrome (135 or later)."
+  },
+  "adapters_us_unsupported_firefox": {
+    "message": "This version of Firefox can't run user scripts, so local adapters can't run: update Firefox."
+  },
+  "adapters_write_graphql": {
+    "message": " (GraphQL queries only)"
+  },
+  "adapters_write_refresh": {
+    "message": " (token refresh)"
+  },
+  "build_line": {
+    "message": "Build $version$ · $commit$ · $date$",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      },
+      "commit": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
+      }
+    }
+  },
+  "build_unknown": {
+    "message": "Build unknown: build the extension with scripts/build.sh and load dist/chrome or dist/firefox."
+  },
+  "catalogue_action_label": {
+    "message": "$action$: $name$",
+    "placeholders": {
+      "action": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_adapters_link": {
+    "message": "Adapters"
+  },
+  "catalogue_add": {
+    "message": "Add"
+  },
+  "catalogue_added_capability": {
+    "message": "It now $what$.",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_capability_trust": {
+    "message": "It now $what$: this needs your trust.",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_capture_hosts": {
+    "message": "It reads headers sent to more hosts: $hosts$.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_capture_paths": {
+    "message": "It reads headers sent under more addresses: $paths$.",
+    "placeholders": {
+      "paths": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_file_size": {
+    "message": "It saves larger files from the site's answers, up to $bytes$ bytes.",
+    "placeholders": {
+      "bytes": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_file_types": {
+    "message": "It saves more kinds of file from the site's answers: $types$.",
+    "placeholders": {
+      "types": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_headers": {
+    "message": "It reads more headers: $headers$.",
+    "placeholders": {
+      "headers": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_hosts": {
+    "message": "It adds domains: $hosts$.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_storage": {
+    "message": "It reads more of the page's storage: $keys$.",
+    "placeholders": {
+      "keys": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_third_parties": {
+    "message": "It lets the page load more from third parties: $parties$.",
+    "placeholders": {
+      "parties": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_writes": {
+    "message": "It may send more: $writes$.",
+    "placeholders": {
+      "writes": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_approve_add": {
+    "message": "Approve and add"
+  },
+  "catalogue_approve_title": {
+    "message": "Before you add it, read what it may do"
+  },
+  "catalogue_approve_update": {
+    "message": "Approve and update"
+  },
+  "catalogue_asks_more": {
+    "message": "It asks for more, which needs your approval:"
+  },
+  "catalogue_asks_nothing": {
+    "message": "It asks for nothing new."
+  },
+  "catalogue_calls_aura": {
+    "message": "(only the Aura actions $actions$)",
+    "placeholders": {
+      "actions": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_calls_server": {
+    "message": "(only the server actions $actions$)",
+    "placeholders": {
+      "actions": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_cancel": {
+    "message": "Cancel"
+  },
+  "catalogue_cap_download": {
+    "message": "downloads files"
+  },
+  "catalogue_cap_pdf": {
+    "message": "reads the PDF statements this run saved; makes no request"
+  },
+  "catalogue_cap_read_storage": {
+    "message": "reads the page's storage"
+  },
+  "catalogue_changes": {
+    "message": "Changes per version"
+  },
+  "catalogue_copy": {
+    "message": "Copy as a new adapter"
+  },
+  "catalogue_copy_add": {
+    "message": "Approve and add the copy"
+  },
+  "catalogue_copy_added": {
+    "message": "Added $id$, local and unreviewed: find it on the Adapters page.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_copy_intro": {
+    "message": "$name$ $version$, id $id$: a local, unreviewed adapter of yours, made from $from$ $from_version$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "id": {
+        "content": "$3"
+      },
+      "from": {
+        "content": "$4"
+      },
+      "from_version": {
+        "content": "$5"
+      }
+    }
+  },
+  "catalogue_copy_label": {
+    "message": "Copy $name$ as a new adapter",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_copy_needs_reach": {
+    "message": "The copy needs to reach $hosts$: allow it to add it.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_copy_replaces": {
+    "message": "It replaces your copy $version$.",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_copy_save": {
+    "message": "Save the copy's files"
+  },
+  "catalogue_copy_title": {
+    "message": "A copy of your own"
+  },
+  "catalogue_done_added": {
+    "message": "Added $name$ $version$. Sign in to $institution$ to use it.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "institution": {
+        "content": "$3"
+      }
+    }
+  },
+  "catalogue_done_updated": {
+    "message": "Updated $name$ $version$. Sign in to $institution$ to use it.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "institution": {
+        "content": "$3"
+      }
+    }
+  },
+  "catalogue_downloads": {
+    "message": "It downloads files from those domains."
+  },
+  "catalogue_elsewhere": {
+    "message": "Already added from $where$",
+    "placeholders": {
+      "where": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_entries_empty": {
+    "message": "Nothing listed yet: add a repository below, then refresh it."
+  },
+  "catalogue_entries_title": {
+    "message": "Banks and stores"
+  },
+  "catalogue_entry_adapter": {
+    "message": "Code adapter for $institutions$",
+    "placeholders": {
+      "institutions": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_entry_adapter_in": {
+    "message": "Code adapter for $institutions$ ($countries$)",
+    "placeholders": {
+      "institutions": {
+        "content": "$1"
+      },
+      "countries": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_entry_from": {
+    "message": "$name$ $version$, from $repository$. $review$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "repository": {
+        "content": "$3"
+      },
+      "review": {
+        "content": "$4"
+      }
+    }
+  },
+  "catalogue_entry_recipe": {
+    "message": "Recipe for $institutions$",
+    "placeholders": {
+      "institutions": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_entry_recipe_in": {
+    "message": "Recipe for $institutions$ ($countries$)",
+    "placeholders": {
+      "institutions": {
+        "content": "$1"
+      },
+      "countries": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_fetches": {
+    "message": "Fetches $outputs$",
+    "placeholders": {
+      "outputs": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_installed": {
+    "message": "Added, version $version$",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_it": {
+    "message": "It $what$.",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_known_blocked": {
+    "message": "Hosts the site's pages are known to load that it doesn't need, each with its note. They stay blocked: listing them allows nothing."
+  },
+  "catalogue_known_writes": {
+    "message": "Writes the site's pages are known to send on their own that it doesn't need, each with its note. They stay blocked, and don't stop a run: listing them allows nothing."
+  },
+  "catalogue_left_out": {
+    "message": "Left out: $problems$.",
+    "placeholders": {
+      "problems": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_list_and": {
+    "message": "$rest$ and $last$",
+    "placeholders": {
+      "rest": {
+        "content": "$1"
+      },
+      "last": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_maintained": {
+    "message": "Maintained by $maintainers$ · from $repository$",
+    "placeholders": {
+      "maintainers": {
+        "content": "$1"
+      },
+      "repository": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_may_fonts": {
+    "message": "fonts"
+  },
+  "catalogue_may_reads": {
+    "message": "reads"
+  },
+  "catalogue_may_scripts": {
+    "message": "scripts"
+  },
+  "catalogue_may_send": {
+    "message": "It may send: $writes$.",
+    "placeholders": {
+      "writes": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_may_styles": {
+    "message": "style sheets"
+  },
+  "catalogue_needs_reach": {
+    "message": "$name$ needs to reach $hosts$: allow it to add it.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_needs_trust": {
+    "message": "It $what$: this needs your trust.",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_no_answer": {
+    "message": "the extension didn't answer"
+  },
+  "catalogue_not_added": {
+    "message": "Not added: $error$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_not_copied": {
+    "message": "Not copied: $error$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_not_refreshed": {
+    "message": "$name$ wasn't refreshed: $error$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "error": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_output_accounts": {
+    "message": "accounts"
+  },
+  "catalogue_output_balances": {
+    "message": "balances"
+  },
+  "catalogue_output_grants": {
+    "message": "equity grants"
+  },
+  "catalogue_output_investments": {
+    "message": "investments"
+  },
+  "catalogue_output_receipts": {
+    "message": "receipts"
+  },
+  "catalogue_output_statements": {
+    "message": "statements"
+  },
+  "catalogue_output_transactions": {
+    "message": "transactions"
+  },
+  "catalogue_page_title": {
+    "message": "Il Conto extension: catalogue"
+  },
+  "catalogue_party": {
+    "message": "$domain$ isn't $owner$'s. Allowed by the adapter: $purpose$. During a run the page may load $may$ from it; nothing else, no frame, no write.",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      },
+      "owner": {
+        "content": "$2"
+      },
+      "purpose": {
+        "content": "$3"
+      },
+      "may": {
+        "content": "$4"
+      }
+    }
+  },
+  "catalogue_party_may": {
+    "message": "its $may$ (GET only)",
+    "placeholders": {
+      "may": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_reach_only": {
+    "message": "It may reach only: $hosts$.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_reaches": {
+    "message": "Reaches only $hosts$",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_reads_headers": {
+    "message": "It reads the headers $headers$ sent to $hosts$.",
+    "placeholders": {
+      "headers": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_reads_storage": {
+    "message": "It reads the page's storage: $keys$.",
+    "placeholders": {
+      "keys": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_refresh": {
+    "message": "Refresh"
+  },
+  "catalogue_refresh_label": {
+    "message": "Refresh $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_refreshed_one": {
+    "message": "$name$: $n$ entry, the signature checked.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "n": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_refreshed_other": {
+    "message": "$name$: $n$ entries, the signature checked.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "n": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_remove": {
+    "message": "Remove"
+  },
+  "catalogue_remove_label": {
+    "message": "Remove $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_replaces": {
+    "message": "It replaces $what$.",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_repo_add": {
+    "message": "Add the repository"
+  },
+  "catalogue_repo_added": {
+    "message": "Added $name$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_repo_key": {
+    "message": "$url$ · key $key$",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "key": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_repo_key_label": {
+    "message": "Minisign public key"
+  },
+  "catalogue_repo_name": {
+    "message": "Name"
+  },
+  "catalogue_repo_not_url": {
+    "message": "Not added: the address is not a URL."
+  },
+  "catalogue_repo_permission": {
+    "message": "The extension needs to reach $host$ to read the repository: allow it to add the repository.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_repo_removed": {
+    "message": "Removed $name$. What you added from it stays, at the version you approved.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_repo_url": {
+    "message": "Address (https)"
+  },
+  "catalogue_repos_empty": {
+    "message": "No repository yet."
+  },
+  "catalogue_repos_note": {
+    "message": "The catalogue lists what signed repositories offer. Each is an https address and its minisign public key: its index must carry that key's signature, or nothing of it is listed."
+  },
+  "catalogue_repos_title": {
+    "message": "Repositories"
+  },
+  "catalogue_review_recipe": {
+    "message": "A recipe: data only, run on Il Conto's recipe engine"
+  },
+  "catalogue_review_reviewed": {
+    "message": "Reviewed by $reviewers$",
+    "placeholders": {
+      "reviewers": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_review_unreviewed": {
+    "message": "Unreviewed: nobody has reviewed this version"
+  },
+  "catalogue_review_update": {
+    "message": "Review the update"
+  },
+  "catalogue_sends_nothing": {
+    "message": "It sends nothing: it only reads."
+  },
+  "catalogue_sign_in": {
+    "message": "Sign in to $institution$",
+    "placeholders": {
+      "institution": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_trust_badge": {
+    "message": "$what$: needs trust",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_trust_capture_header": {
+    "message": "reads headers the page sends"
+  },
+  "catalogue_trust_page_script": {
+    "message": "runs code in the page"
+  },
+  "catalogue_updated": {
+    "message": "Updated $name$ from $from$ to $to$: it asks for nothing new.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "from": {
+        "content": "$2"
+      },
+      "to": {
+        "content": "$3"
+      }
+    }
+  },
+  "catalogue_updated_unreviewed": {
+    "message": "Nobody has reviewed $to$: it runs unreviewed now.",
+    "placeholders": {
+      "to": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_updated_unreviewed_was": {
+    "message": "Nobody has reviewed $to$, unlike $from$: it runs unreviewed now.",
+    "placeholders": {
+      "to": {
+        "content": "$1"
+      },
+      "from": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_updates": {
+    "message": "This updates $name$ $from$ to $to$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "from": {
+        "content": "$2"
+      },
+      "to": {
+        "content": "$3"
+      }
+    }
+  },
+  "catalogue_user_script": {
+    "message": "It runs as a user script, held to those domains."
+  },
+  "catalogue_waits": {
+    "message": "Added, version $installed$. Version $version$ waits for your approval: $added$",
+    "placeholders": {
+      "installed": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "added": {
+        "content": "$3"
+      }
+    }
+  },
+  "catalogue_waits_nothing": {
+    "message": "Added, version $installed$. Version $version$ waits for your approval.",
+    "placeholders": {
+      "installed": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_write_graphql": {
+    "message": "(GraphQL queries only)"
+  },
+  "catalogue_write_refresh": {
+    "message": "(token refresh)"
+  },
+  "details_adapters_link": {
+    "message": "Adapters"
+  },
+  "details_again_all": {
+    "message": "The next export of $name$ reads and sends its whole history again, from as far back as the site goes. Il Conto drops the rows it already has; saved files hold all of it.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_again_button": {
+    "message": "Export everything again from $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_again_done": {
+    "message": "$name$'s next export sends its whole history.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_again_from": {
+    "message": "The next export of $name$ reads and sends its whole history again, from $from$, the day you chose for its first export. Il Conto drops the rows it already has; saved files hold all of it.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "from": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_again_title": {
+    "message": "Export everything again?"
+  },
+  "details_again_yes": {
+    "message": "Export everything again"
+  },
+  "details_back": {
+    "message": "Open the Adapters page"
+  },
+  "details_cancel": {
+    "message": "Cancel"
+  },
+  "details_cap_capture_header": {
+    "message": "Reads headers the page sends"
+  },
+  "details_cap_capture_header_paths_text": {
+    "message": "It reads the headers $headers$ that the page itself sends to $hosts$, each kept apart for the addresses under $paths$. Needs trust: such headers often hold your session, so it can make requests as you there, held to its domains and writes.",
+    "placeholders": {
+      "headers": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      },
+      "paths": {
+        "content": "$3"
+      }
+    }
+  },
+  "details_cap_capture_header_text": {
+    "message": "It reads the headers $headers$ that the page itself sends to $hosts$. Needs trust: such headers often hold your session, so it can make requests as you there, held to its domains and writes.",
+    "placeholders": {
+      "headers": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_cap_download": {
+    "message": "Downloads files"
+  },
+  "details_cap_download_bytes": {
+    "message": "Saves files from what the site answers"
+  },
+  "details_cap_download_bytes_text": {
+    "message": "It saves files the site sends inside its answers, such as statements sent as JSON: $types$, up to $size$ each. Never a token it read.",
+    "placeholders": {
+      "types": {
+        "content": "$1"
+      },
+      "size": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_cap_download_text": {
+    "message": "It downloads files the site offers, such as statements, from its domains."
+  },
+  "details_cap_none": {
+    "message": "Nothing more"
+  },
+  "details_cap_none_text": {
+    "message": "It asks for no capability beyond reading the site's pages and their APIs."
+  },
+  "details_cap_page_script": {
+    "message": "Runs code in the page"
+  },
+  "details_cap_page_script_text": {
+    "message": "It runs code inside the bank's page, for keys and tokens the page holds in memory. Needs trust: the guard can't see what it does inside the page."
+  },
+  "details_cap_pdf": {
+    "message": "Reads PDF statements"
+  },
+  "details_cap_pdf_text": {
+    "message": "It reads the PDF statements this run saved; makes no request. Their text only, as lines or positioned cells: never a file it didn't save, and no images (no OCR)."
+  },
+  "details_cap_read_storage": {
+    "message": "Reads the page's storage"
+  },
+  "details_cap_read_storage_text": {
+    "message": "It reads these keys of the page's storage: $keys$. They may hold your session's tokens.",
+    "placeholders": {
+      "keys": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_caps_title": {
+    "message": "What it may do"
+  },
+  "details_code_adapter": {
+    "message": "Its code: adapter.js"
+  },
+  "details_code_lines_one": {
+    "message": "$n$ line.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_code_lines_other": {
+    "message": "$n$ lines.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_code_note": {
+    "message": "Read-only, as installed: shown here as text, never run here."
+  },
+  "details_code_recipe": {
+    "message": "Its recipe"
+  },
+  "details_code_recipe_label": {
+    "message": "the recipe"
+  },
+  "details_code_recipe_note": {
+    "message": "A recipe is data: it runs on Il Conto's recipe engine. Shown here as text, read-only; nothing here runs it."
+  },
+  "details_code_show_one": {
+    "message": "Show its $n$ line",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_code_show_other": {
+    "message": "Show its $n$ lines",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_code_title": {
+    "message": "Its code"
+  },
+  "details_copied": {
+    "message": "Copied $label$.",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_copy": {
+    "message": "Copy"
+  },
+  "details_copy_failed": {
+    "message": "Couldn't copy: select the code and copy it instead."
+  },
+  "details_copy_label": {
+    "message": "Copy $label$",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_export_title": {
+    "message": "Its exports"
+  },
+  "details_gone": {
+    "message": "No adapter $id$ is in this browser: it may have been removed. The Adapters page lists those you have.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_heading": {
+    "message": "Adapter details"
+  },
+  "details_host_no_reason": {
+    "message": "The manifest gives no reason for it."
+  },
+  "details_host_own": {
+    "message": "$name$'s own site",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_host_own_purpose": {
+    "message": "$own$: $purpose$",
+    "placeholders": {
+      "own": {
+        "content": "$1"
+      },
+      "purpose": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_host_scope": {
+    "message": "Any host under $domain$.",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_hosts_note": {
+    "message": "The guard blocks every other domain during its runs."
+  },
+  "details_hosts_title": {
+    "message": "Domains it may reach"
+  },
+  "details_institution_domain": {
+    "message": "$domain$ is $name$'s own domain: the hosts under it are marked \"$own$\".",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      },
+      "own": {
+        "content": "$3"
+      }
+    }
+  },
+  "details_institutions_label": {
+    "message": "The institutions' own domains"
+  },
+  "details_known_none": {
+    "message": "It names none: a blocked host's run says only that it isn't one of the adapter's domains."
+  },
+  "details_known_note": {
+    "message": "Hosts its institutions' pages are known to load that it doesn't need, each with the adapter's note. They stay blocked: listing them allows nothing."
+  },
+  "details_known_title": {
+    "message": "Known blocked hosts"
+  },
+  "details_known_writes_none": {
+    "message": "It names none: a write the page sends that it doesn't declare stops its run."
+  },
+  "details_known_writes_note": {
+    "message": "Writes its institutions' pages are known to send on their own that it doesn't need, each with the adapter's note. They stay blocked, and don't stop a run: listing them allows nothing."
+  },
+  "details_known_writes_title": {
+    "message": "Known page writes"
+  },
+  "details_last": {
+    "message": "Last $parts$",
+    "placeholders": {
+      "parts": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_last_files": {
+    "message": "saved as files $day$",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_last_ilconto": {
+    "message": "sent to Il Conto $day$",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_last_none": {
+    "message": "Not exported yet"
+  },
+  "details_list_and": {
+    "message": "$items$ and $last$",
+    "placeholders": {
+      "items": {
+        "content": "$1"
+      },
+      "last": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_may_fonts": {
+    "message": "fonts"
+  },
+  "details_may_only": {
+    "message": "Its $may$ only.",
+    "placeholders": {
+      "may": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_may_reads": {
+    "message": "reads (fetch, XHR)"
+  },
+  "details_may_scripts": {
+    "message": "scripts"
+  },
+  "details_may_styles": {
+    "message": "style sheets"
+  },
+  "details_needs_trust": {
+    "message": "Needs trust"
+  },
+  "details_no_id": {
+    "message": "This page's address names no adapter: open Details from the Adapters page."
+  },
+  "details_not_done": {
+    "message": "Not done: $reason$.",
+    "placeholders": {
+      "reason": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_not_given": {
+    "message": "Not given"
+  },
+  "details_not_run": {
+    "message": "It has not run in this browser yet."
+  },
+  "details_notice_a_request": {
+    "message": "a request"
+  },
+  "details_notice_blocked": {
+    "message": "$host$: $what$ at $at$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      },
+      "what": {
+        "content": "$2"
+      },
+      "at": {
+        "content": "$3"
+      }
+    }
+  },
+  "details_notice_gone": {
+    "message": "Its last run's notice isn't kept any more: the extension keeps the latest run's only. What the guard blocked is listed above, under Blocked."
+  },
+  "details_notice_hosts_label": {
+    "message": "What was blocked"
+  },
+  "details_notice_nothing": {
+    "message": "The guard blocked nothing during its last run, so it has no notice."
+  },
+  "details_notice_title": {
+    "message": "The last run's notice"
+  },
+  "details_origin_bundled": {
+    "message": "Shipped with the extension (bundled): its code is part of this release of the extension."
+  },
+  "details_origin_local": {
+    "message": "Local, unreviewed: you added it from its files. It runs as a user script, held to its domains."
+  },
+  "details_origin_recipe": {
+    "message": "A recipe from the catalogue repository $repo$ ($url$): data, run on Il Conto's recipe engine.",
+    "placeholders": {
+      "repo": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_origin_reviewed": {
+    "message": "From the catalogue repository $repo$ ($url$), reviewed by $reviewers$. It runs as a user script, held to its domains.",
+    "placeholders": {
+      "repo": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      },
+      "reviewers": {
+        "content": "$3"
+      }
+    }
+  },
+  "details_origin_unreviewed": {
+    "message": "From the catalogue repository $repo$ ($url$), unreviewed. It runs as a user script, held to its domains.",
+    "placeholders": {
+      "repo": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_output_accounts": {
+    "message": "Accounts: their names, kinds and balances, as the site shows them"
+  },
+  "details_output_balances": {
+    "message": "Balances"
+  },
+  "details_output_grants": {
+    "message": "Equity grants and their vesting"
+  },
+  "details_output_investments": {
+    "message": "Investments: holdings and their values"
+  },
+  "details_output_receipts": {
+    "message": "Store receipts, line by line"
+  },
+  "details_output_statements": {
+    "message": "Statements, as the files the site offers"
+  },
+  "details_output_transactions": {
+    "message": "Transactions"
+  },
+  "details_outputs_title": {
+    "message": "What it produces"
+  },
+  "details_page_named": {
+    "message": "Il Conto extension: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_page_title": {
+    "message": "Il Conto extension: adapter details"
+  },
+  "details_parties_none": {
+    "message": "It names none: every host outside its domains stays blocked, but its institutions' own files."
+  },
+  "details_parties_note": {
+    "message": "Hosts outside its institutions' domains that the site can't run without, each with why. During a run the page may load from each only what it says, by GET: never a frame or a write."
+  },
+  "details_parties_title": {
+    "message": "Third parties the site needs"
+  },
+  "details_party_allowed": {
+    "message": "Allowed by the adapter: $purpose$",
+    "placeholders": {
+      "purpose": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_produces_accounts": {
+    "message": "accounts"
+  },
+  "details_produces_balances": {
+    "message": "balances"
+  },
+  "details_produces_grants": {
+    "message": "equity grants"
+  },
+  "details_produces_investments": {
+    "message": "investments"
+  },
+  "details_produces_receipts": {
+    "message": "store receipts"
+  },
+  "details_produces_statements": {
+    "message": "statements"
+  },
+  "details_produces_transactions": {
+    "message": "transactions"
+  },
+  "details_reading": {
+    "message": "Reading the adapter..."
+  },
+  "details_run_title": {
+    "message": "Its last run"
+  },
+  "details_size_kib": {
+    "message": "$n$ KiB",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_size_mib": {
+    "message": "$n$ MiB",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_sum_code_bundled": {
+    "message": "The code the extension runs: compare it with sha256sum of the adapter's adapter.js in the extension's source repository."
+  },
+  "details_sum_code_local": {
+    "message": "Compare it with sha256sum of the adapter.js you chose."
+  },
+  "details_sum_json_bundled": {
+    "message": "The file shipped with the extension: compare it with the repository's adapter.json."
+  },
+  "details_sum_json_canonical": {
+    "message": "The catalogue keeps the manifest inside its pack: this is its SHA-256 as JSON with two-space indents and a last line end, as Copy as a new adapter writes adapter.json."
+  },
+  "details_sum_json_local": {
+    "message": "The adapter.json you chose."
+  },
+  "details_sum_matches": {
+    "message": "It matches the catalogue's signed entry."
+  },
+  "details_sum_mismatch": {
+    "message": "It doesn't match the catalogue's signed entry, $expected$.",
+    "placeholders": {
+      "expected": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_sum_pack": {
+    "message": "Its pack, $path$",
+    "placeholders": {
+      "path": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_sum_pack_note": {
+    "message": "As the repository's signed index.json gives it for version $version$, checked when it was added.",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_sum_recipe": {
+    "message": "The recipe, as shown"
+  },
+  "details_sum_recipe_note": {
+    "message": "The recipe as JSON with two-space indents, as this page shows it."
+  },
+  "details_summary_domains_one": {
+    "message": "$n$ domain",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_summary_domains_other": {
+    "message": "$n$ domains",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_summary_reads": {
+    "message": "Reads $produces$ from $institutions$, reaching only $reach$.",
+    "placeholders": {
+      "produces": {
+        "content": "$1"
+      },
+      "institutions": {
+        "content": "$2"
+      },
+      "reach": {
+        "content": "$3"
+      }
+    }
+  },
+  "details_summary_run_link": {
+    "message": "Its domains during that run"
+  },
+  "details_summary_run_title": {
+    "message": "Its last run"
+  },
+  "details_summary_sends_none": {
+    "message": "It sends nothing: it only reads."
+  },
+  "details_summary_sends_one": {
+    "message": "It may send one kind of request, to $hosts$.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_summary_sends_other": {
+    "message": "It may send $n$ kinds of request, to $hosts$.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_summary_title": {
+    "message": "What it does"
+  },
+  "details_summary_trust": {
+    "message": "It needs your trust for: $capabilities$.",
+    "placeholders": {
+      "capabilities": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_summary_trust_none": {
+    "message": "It asks for nothing that needs your trust."
+  },
+  "details_sums_title": {
+    "message": "SHA-256, as installed"
+  },
+  "details_toc_code": {
+    "message": "Its code"
+  },
+  "details_toc_title": {
+    "message": "On this page"
+  },
+  "details_toc_who": {
+    "message": "Who made it"
+  },
+  "details_unreadable": {
+    "message": "The extension couldn't read this adapter just now: reload the page to try again."
+  },
+  "details_who_added": {
+    "message": "Added"
+  },
+  "details_who_countries": {
+    "message": "Countries"
+  },
+  "details_who_id": {
+    "message": "Id"
+  },
+  "details_who_institutions": {
+    "message": "Institutions"
+  },
+  "details_who_licence": {
+    "message": "Licence"
+  },
+  "details_who_maintainer": {
+    "message": "Maintainer"
+  },
+  "details_who_name": {
+    "message": "Name"
+  },
+  "details_who_origin": {
+    "message": "Where it came from"
+  },
+  "details_who_title": {
+    "message": "Who made it, and where it came from"
+  },
+  "details_who_version": {
+    "message": "Version"
+  },
+  "details_write_aura": {
+    "message": "only the Aura actions $actions$",
+    "placeholders": {
+      "actions": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_write_graphql": {
+    "message": "GraphQL queries only, no mutation"
+  },
+  "details_write_operations": {
+    "message": "operations $operations$",
+    "placeholders": {
+      "operations": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_write_refresh": {
+    "message": "the site's own token refresh"
+  },
+  "details_write_server": {
+    "message": "only the server actions $actions$",
+    "placeholders": {
+      "actions": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_write_slots_one": {
+    "message": "$slots$ is one part of the address, of letters, digits and . _ ~ - only",
+    "placeholders": {
+      "slots": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_write_slots_other": {
+    "message": "$slots$ are each one part of the address, of letters, digits and . _ ~ - only",
+    "placeholders": {
+      "slots": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_writes_blocked": {
+    "message": "Everything else that writes is blocked: any other method or address, a method override and a GraphQL mutation. A blocked write ends the run."
+  },
+  "details_writes_narrowed": {
+    "message": "Chrome can't see a request's body or headers: there, the page's own requests to a write limited to named actions are held to its address only (Firefox and the adapter's own requests are held to the actions)."
+  },
+  "details_writes_none": {
+    "message": "It declares no write: it only reads (GET, HEAD and OPTIONS)."
+  },
+  "details_writes_title": {
+    "message": "What it may send"
+  },
+  "error_adapter_running": {
+    "message": "an adapter is running: wait for it to end"
+  },
+  "error_another_running": {
+    "message": "another adapter is running: wait for it to end"
+  },
+  "error_approve_domains": {
+    "message": "approve the domains $id$ may reach first: $domains$",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      },
+      "domains": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_busy": {
+    "message": "an export is going on: wait for it to end"
+  },
+  "error_catalogue_added": {
+    "message": "$name$ $version$ is already added",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_catalogue_already": {
+    "message": "$base$ is already a repository",
+    "placeholders": {
+      "base": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_catalogue_approve": {
+    "message": "approve what it may do first"
+  },
+  "error_catalogue_changed": {
+    "message": "$name$ changed since you reviewed it: refresh and review it again",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_catalogue_copy": {
+    "message": "only a code adapter can be copied as a new adapter"
+  },
+  "error_catalogue_elsewhere": {
+    "message": "$id$ is already added from elsewhere: confirm replacing it",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_catalogue_https": {
+    "message": "the address must be https, without a user, password, query or fragment"
+  },
+  "error_catalogue_index_json": {
+    "message": "index.json isn't JSON"
+  },
+  "error_catalogue_index_schema": {
+    "message": "index.json isn't an index this extension reads (schema_version 1, packs)"
+  },
+  "error_catalogue_late": {
+    "message": "$what$ didn't arrive within $seconds$ seconds",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      },
+      "seconds": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_catalogue_lists_no": {
+    "message": "the repository lists no $id$: refresh it",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_catalogue_name": {
+    "message": "give the repository a name of 80 characters at most"
+  },
+  "error_catalogue_no_longer": {
+    "message": "the repository no longer lists $id$: refresh it",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_catalogue_no_repository": {
+    "message": "no such repository: add it again"
+  },
+  "error_catalogue_not_url": {
+    "message": "the address is not a URL"
+  },
+  "error_catalogue_pack": {
+    "message": "$label$: $what$",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      },
+      "what": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_catalogue_signature": {
+    "message": "the index's signature doesn't verify with this repository's key: $why$",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_catalogue_status": {
+    "message": "$what$ answered $status$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      },
+      "status": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_catalogue_too_large": {
+    "message": "$what$ is larger than $limit$ bytes",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      },
+      "limit": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_catalogue_unfetched": {
+    "message": "$what$ couldn't be fetched ($why$)",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      },
+      "why": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_download_get": {
+    "message": "a download is a GET, not $method$",
+    "placeholders": {
+      "method": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_file_too_large": {
+    "message": "the file is larger than download_bytes.max_bytes"
+  },
+  "error_file_unknown": {
+    "message": "$file$ isn't a file this run saved",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_files_too_large": {
+    "message": "the run's files are larger than the extension keeps"
+  },
+  "error_first_day": {
+    "message": "the first export starts on a day: YYYY-MM-DD"
+  },
+  "error_header_hosts": {
+    "message": "header $name$ isn't declared for those hosts",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_header_path": {
+    "message": "header $name$ isn't captured under that path",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_local_empty": {
+    "message": "adapter.js is empty"
+  },
+  "error_local_text": {
+    "message": "adapter.json's text isn't its manifest"
+  },
+  "error_local_third_parties": {
+    "message": "adapter.json's third parties: $problems$",
+    "placeholders": {
+      "problems": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_local_too_large": {
+    "message": "adapter.js is larger than 1 MiB"
+  },
+  "error_media_type": {
+    "message": "$type$ isn't one of download_bytes.media_types",
+    "placeholders": {
+      "type": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_needs_download": {
+    "message": "a download needs the download capability"
+  },
+  "error_needs_download_bytes": {
+    "message": "a file saved from bytes needs the download_bytes capability"
+  },
+  "error_needs_page_script": {
+    "message": "page code needs the page_script capability"
+  },
+  "error_needs_pdf": {
+    "message": "reading a PDF needs the pdf capability"
+  },
+  "error_no_adapter": {
+    "message": "no such adapter"
+  },
+  "error_no_bundled_adapter": {
+    "message": "no bundled adapter $id$",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_no_destination": {
+    "message": "choose where it goes: your Il Conto, files, or both"
+  },
+  "error_no_file": {
+    "message": "no such file"
+  },
+  "error_no_files": {
+    "message": "export it first: the files are kept until the extension restarts"
+  },
+  "error_no_local_adapter": {
+    "message": "no local adapter $id$",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_no_recipe": {
+    "message": "no recipe $id$: add it from the catalogue",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_no_source": {
+    "message": "no such source"
+  },
+  "error_no_sources": {
+    "message": "add a source first"
+  },
+  "error_not_connected": {
+    "message": "connect the extension to your Il Conto first"
+  },
+  "error_not_supported": {
+    "message": "the extension doesn't run on $host$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_not_supported_page": {
+    "message": "the extension doesn't run on this page"
+  },
+  "error_op_unknown": {
+    "message": "$op$ isn't an operation",
+    "placeholders": {
+      "op": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_output_not_declared": {
+    "message": "$kind$ isn't one of the manifest's outputs",
+    "placeholders": {
+      "kind": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_page_not_reloaded": {
+    "message": "the page didn't load again"
+  },
+  "error_pause_until": {
+    "message": "a pause lasts until $untils$",
+    "placeholders": {
+      "untils": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_paused_everywhere": {
+    "message": "you paused the extension everywhere: resume it from the extension's toolbar button to run $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_paused_on": {
+    "message": "you paused the extension on $site$: resume it from the extension's toolbar button to run $name$",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_pdf_layout": {
+    "message": "a PDF reads as 'lines' or 'cells', not $layout$",
+    "placeholders": {
+      "layout": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_rdap_bootstrap_invalid": {
+    "message": "IANA's list of registries didn't read"
+  },
+  "error_rdap_bootstrap_status": {
+    "message": "IANA's list answered $status$",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_rdap_busy": {
+    "message": "a run is going on: ask once it has ended"
+  },
+  "error_rdap_no_domain": {
+    "message": "$host$ isn't a domain a registry holds",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_rdap_no_registry": {
+    "message": "IANA's list names no RDAP server for .$tld$",
+    "placeholders": {
+      "tld": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_rdap_not_allowed": {
+    "message": "$url$ is not one of the servers IANA's list names",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_rdap_not_domain": {
+    "message": "the registry's answer isn't an RDAP domain"
+  },
+  "error_rdap_not_found": {
+    "message": "the registry has no record of $domain$",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_rdap_not_json": {
+    "message": "the answer isn't JSON"
+  },
+  "error_rdap_status": {
+    "message": "the registry answered $status$",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_rdap_timeout": {
+    "message": "no answer within $seconds$ s",
+    "placeholders": {
+      "seconds": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_rdap_too_large": {
+    "message": "the answer is larger than $limit$ bytes",
+    "placeholders": {
+      "limit": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_rdap_unreachable": {
+    "message": "the server couldn't be reached"
+  },
+  "error_request_blocked": {
+    "message": "the guard blocked the request to $host$, or where it was redirected",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_restore_gone": {
+    "message": "it can't be put back any more: add it again under Add a source"
+  },
+  "error_run_https": {
+    "message": "a run starts on an https page of $name$'s hosts",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_run_names": {
+    "message": "a run names a bundled adapter, a recipe or a local adapter"
+  },
+  "error_run_page_not_loaded": {
+    "message": "the run's page didn't load"
+  },
+  "error_run_permission": {
+    "message": "the extension may not reach $hosts$: allow it on the adapter's page",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_server_address_only": {
+    "message": "type only the address of your Il Conto, without a query or a sign-in"
+  },
+  "error_server_answered": {
+    "message": "Il Conto answered $status$",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_server_answered_said": {
+    "message": "Il Conto answered $status$: $message$",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      },
+      "message": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_server_busy": {
+    "message": "an adapter is running, and the extension reaches nothing else meanwhile: connect once it ends"
+  },
+  "error_server_expired": {
+    "message": "the code expired before it was approved: connect again"
+  },
+  "error_server_not_address": {
+    "message": "that isn't an address: type your Il Conto's, such as https://money.example.com"
+  },
+  "error_server_not_connecting": {
+    "message": "start connecting first"
+  },
+  "error_server_not_https": {
+    "message": "Il Conto must be on https (or http on this computer)"
+  },
+  "error_server_off_origin": {
+    "message": "Il Conto named a page off $origin$ to approve the extension at",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_server_permission": {
+    "message": "the extension may not reach $origin$: allow it when you connect",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_server_refused": {
+    "message": "the extension was refused on your Il Conto"
+  },
+  "error_server_signed_out": {
+    "message": "your Il Conto signed the extension out: connect it again"
+  },
+  "error_server_unreachable": {
+    "message": "Il Conto at $origin$ didn't answer ($why$)",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      },
+      "why": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_server_unreviewed": {
+    "message": "your Il Conto refuses data from adapters nobody reviewed (Admin › Imports)"
+  },
+  "error_shipped": {
+    "message": "$id$ is an adapter the extension ships",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_sites_unknown": {
+    "message": "the extension couldn't read the sites it supports"
+  },
+  "error_start_page": {
+    "message": "the page a run starts on is an https page of $hosts$",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_storage_key": {
+    "message": "storage key $key$ isn't declared",
+    "placeholders": {
+      "key": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_tab_closed": {
+    "message": "the tab closed"
+  },
+  "error_tab_not_on_hosts": {
+    "message": "the tab is on $host$, not on one of $name$'s hosts",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_third_parties": {
+    "message": "$name$'s third parties: $problems$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "problems": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_too_many_grants": {
+    "message": "$n$ grant tranches are more than Il Conto takes at once ($most$)",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "most": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_user_scripts_off": {
+    "message": "a local adapter runs as a user script: allow user scripts on the adapters page first"
+  },
+  "error_write_blocked": {
+    "message": "the guard blocked the adapter's own $writes$: a write its manifest doesn't declare, or where it was redirected",
+    "placeholders": {
+      "writes": {
+        "content": "$1"
+      }
+    }
+  },
+  "ext_description": {
+    "message": "Il Conto browser extension: export your banks, investments and receipts to Il Conto"
+  },
+  "ext_title": {
+    "message": "Il Conto extension"
+  },
+  "here_add": {
+    "message": "Add as a source"
+  },
+  "here_add_label": {
+    "message": "Add as a source: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_added": {
+    "message": "$name$ is one of your sources now: Update all exports it next time.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_export_label": {
+    "message": "Export now: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_export_now": {
+    "message": "Export now"
+  },
+  "here_none": {
+    "message": "The extension has no adapter for this page's site. Open a bank, broker or store it supports in this window to export it from here."
+  },
+  "here_not_source": {
+    "message": "Not one of your sources yet"
+  },
+  "here_source": {
+    "message": "One of your sources"
+  },
+  "here_started": {
+    "message": "Exporting $name$ from this tab.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_title": {
+    "message": "Export this site"
+  },
+  "panel_adapters": {
+    "message": "Adapters"
+  },
+  "panel_catalogue": {
+    "message": "Catalogue"
+  },
+  "panel_network_no_site": {
+    "message": "Open a bank in this window: the domains of its last run show here."
+  },
+  "panel_network_none": {
+    "message": "No adapter for this site has run in this browser yet."
+  },
+  "panel_sources_page": {
+    "message": "The sources page, in a tab"
+  },
+  "panel_theme_dark": {
+    "message": "Theme: dark"
+  },
+  "panel_theme_light": {
+    "message": "Theme: light"
+  },
+  "panel_theme_system": {
+    "message": "Theme: system"
+  },
+  "pause_adapters": {
+    "message": "Adapters and their details"
+  },
+  "pause_blocked_line": {
+    "message": "$host$: $what$ at $time$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      },
+      "what": {
+        "content": "$2"
+      },
+      "time": {
+        "content": "$3"
+      }
+    }
+  },
+  "pause_blocked_list": {
+    "message": "What was blocked"
+  },
+  "pause_blocked_query": {
+    "message": "$path$ with a query",
+    "placeholders": {
+      "path": {
+        "content": "$1"
+      }
+    }
+  },
+  "pause_blocked_request": {
+    "message": "a request"
+  },
+  "pause_details": {
+    "message": "Details of $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "pause_dismiss": {
+    "message": "Dismiss"
+  },
+  "pause_everywhere": {
+    "message": "Pause everywhere"
+  },
+  "pause_failed": {
+    "message": "That didn't work. Try again in a moment."
+  },
+  "pause_for_hour": {
+    "message": "For 1 hour"
+  },
+  "pause_for_restart": {
+    "message": "Until the browser restarts"
+  },
+  "pause_for_resume": {
+    "message": "Until I resume"
+  },
+  "pause_how_long": {
+    "message": "For how long"
+  },
+  "pause_notice_title": {
+    "message": "The last run"
+  },
+  "pause_on": {
+    "message": "Pause on $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
+  "pause_paused_everywhere": {
+    "message": "Paused everywhere, $until$. Nothing of the extension runs on any site.",
+    "placeholders": {
+      "until": {
+        "content": "$1"
+      }
+    }
+  },
+  "pause_paused_on": {
+    "message": "Paused on $site$, $until$. Nothing of the extension runs there.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "until": {
+        "content": "$2"
+      }
+    }
+  },
+  "pause_resume": {
+    "message": "Resume"
+  },
+  "pause_said_no_answer": {
+    "message": "The extension didn't answer. Try again in a moment."
+  },
+  "pause_said_not_supported": {
+    "message": "The extension doesn't run on this page, so there is nothing to pause here."
+  },
+  "pause_said_sites_unknown": {
+    "message": "The extension couldn't check this page just now. Try again, or pause everywhere."
+  },
+  "pause_said_tab_gone": {
+    "message": "That tab has closed."
+  },
+  "pause_state_none": {
+    "message": "The extension doesn't run on this page."
+  },
+  "pause_state_runs": {
+    "message": "The extension runs on $site$.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
+  "pause_state_unknown": {
+    "message": "The extension couldn't check this page just now."
+  },
+  "pause_title": {
+    "message": "On this site"
+  },
+  "pause_unfinished": {
+    "message": "Done, but the extension could not yet apply it to every open page. It tries again by itself; reload the pages to be sure."
+  },
+  "pause_until_restart": {
+    "message": "until the browser restarts"
+  },
+  "pause_until_resume": {
+    "message": "until you resume"
+  },
+  "pause_until_time": {
+    "message": "until $time$",
+    "placeholders": {
+      "time": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_open_panel": {
+    "message": "Open the panel"
+  },
+  "popup_update": {
+    "message": "Update all…"
+  },
+  "popup_update_hint": {
+    "message": "Opens your sources in a tab, to update them all"
+  },
+  "run_aborted": {
+    "message": "the run's page was loaded again or closed before the run was done"
+  },
+  "run_account_why": {
+    "message": "$account$ ($why$)",
+    "placeholders": {
+      "account": {
+        "content": "$1"
+      },
+      "why": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_accounts_not_read_one": {
+    "message": "$n$ account not read: $accounts$.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "accounts": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_accounts_not_read_other": {
+    "message": "$n$ accounts not read: $accounts$.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "accounts": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_adapter_gone": {
+    "message": "Its adapter is no longer installed: remove the source, or add the adapter again."
+  },
+  "run_adapter_said": {
+    "message": "Its adapter said: $text$.",
+    "placeholders": {
+      "text": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_because_balance_differs": {
+    "message": "a balance doesn't agree with your books"
+  },
+  "run_because_dropped": {
+    "message": "pending rows the bank no longer lists would be deleted"
+  },
+  "run_because_flagged": {
+    "message": "some rows look unusual"
+  },
+  "run_because_needs_answer": {
+    "message": "some rows may be transactions you already have"
+  },
+  "run_because_not_trusted": {
+    "message": "you haven't let this source's clean runs in without review"
+  },
+  "run_because_refused": {
+    "message": "some rows were refused"
+  },
+  "run_because_unchecked": {
+    "message": "an account had no balance to check"
+  },
+  "run_because_unreviewed_adapter": {
+    "message": "its adapter is local or nobody reviewed it"
+  },
+  "run_failed_in_page": {
+    "message": "the request failed in the page (CORS or network)"
+  },
+  "run_list_comma": {
+    "message": ", "
+  },
+  "run_list_semicolon": {
+    "message": "; "
+  },
+  "run_needs_update": {
+    "message": "The adapter needs an update."
+  },
+  "run_needs_update_because": {
+    "message": "The adapter needs an update: $why$",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_notice_known_writes": {
+    "message": "Some of it was writes $name$ knows the page sends on its own and doesn't need: they stay blocked, and didn't stop the run.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_notice_may_reach": {
+    "message": "$name$ may reach only $hosts$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_notice_page_writes": {
+    "message": "The page's own writes to $hosts$ stay blocked, and didn't stop the run.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_notice_tried": {
+    "message": "During this run, something on the page tried to reach $hosts$. It was blocked.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent": {
+    "message": "Sent to Il Conto: $parts$.",
+    "placeholders": {
+      "parts": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_balances": {
+    "message": "$n$ balances kept",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_duplicates": {
+    "message": "$n$ already imported",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_grants": {
+    "message": "grants: $added$ added, $updated$ updated",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_sent_grants_unmapped": {
+    "message": "grants: $added$ added, $updated$ updated, $unmapped$ accounts to map",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unmapped": {
+        "content": "$3"
+      }
+    }
+  },
+  "run_sent_network_not_kept": {
+    "message": "its network report not kept: $why$",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_new": {
+    "message": "$n$ new",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_nothing": {
+    "message": "Nothing to send."
+  },
+  "run_sent_receipts": {
+    "message": "receipts: $added$ added, $updated$ updated, $unchanged$ unchanged",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      }
+    }
+  },
+  "run_sent_refused": {
+    "message": "$n$ refused",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_refused_which": {
+    "message": "$n$ refused ($which$)",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "which": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_sent_unmapped": {
+    "message": "$n$ waiting for their account to be mapped",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_waiting": {
+    "message": "$n$ waiting for review",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_waiting_because": {
+    "message": "$n$ waiting for review ($why$)",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "why": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_setup_network": {
+    "message": "The site couldn't be reached: check the connection, then export it again."
+  },
+  "run_setup_not_running": {
+    "message": "The run had already ended."
+  },
+  "run_skipped_paused": {
+    "message": "paused by you in the extension"
+  },
+  "sources_add": {
+    "message": "Add"
+  },
+  "sources_add_adapter": {
+    "message": "Its adapter"
+  },
+  "sources_add_from": {
+    "message": "Its first export starts on (optional; later ones carry on from the last)"
+  },
+  "sources_add_page": {
+    "message": "The page its export starts on"
+  },
+  "sources_add_title": {
+    "message": "Add a source"
+  },
+  "sources_again_all": {
+    "message": "The next export of $name$ reads and sends its whole history again, from as far back as the site goes. Il Conto drops the rows it already has; saved files hold all of it.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_again_button": {
+    "message": "Export everything again from $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_again_done": {
+    "message": "$name$'s next export sends its whole history.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_again_from": {
+    "message": "The next export of $name$ reads and sends its whole history again, from $from$, the day you chose for its first export. Il Conto drops the rows it already has; saved files hold all of it.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "from": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_again_title": {
+    "message": "Export everything again?"
+  },
+  "sources_again_yes": {
+    "message": "Export everything again"
+  },
+  "sources_approve_code": {
+    "message": "On your Il Conto, approve the extension with this code:"
+  },
+  "sources_cancel": {
+    "message": "Cancel"
+  },
+  "sources_connect": {
+    "message": "Connect"
+  },
+  "sources_connect_first": {
+    "message": "Off until the extension is connected: connect it under \"Your Il Conto\"."
+  },
+  "sources_connected": {
+    "message": "Connected to $url$. Update all sends what each source read there, for you to review.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_connected_short": {
+    "message": "Connected to $url$.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_details": {
+    "message": "Details of $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_disconnect": {
+    "message": "Disconnect"
+  },
+  "sources_empty": {
+    "message": "No sources yet: add the banks, brokers and stores to export."
+  },
+  "sources_export_again": {
+    "message": "Export $name$ again",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_ilconto_address": {
+    "message": "Your Il Conto's address"
+  },
+  "sources_ilconto_title": {
+    "message": "Your Il Conto"
+  },
+  "sources_last_both": {
+    "message": "Last sent to Il Conto $ilconto$, saved as files $files$",
+    "placeholders": {
+      "ilconto": {
+        "content": "$1"
+      },
+      "files": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_last_files": {
+    "message": "Last saved as files $date$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_last_ilconto": {
+    "message": "Last sent to Il Conto $date$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_last_none": {
+    "message": "Not exported yet"
+  },
+  "sources_list_title": {
+    "message": "Sources"
+  },
+  "sources_network_none": {
+    "message": "The domains of an export's runs show here once it starts."
+  },
+  "sources_network_not_run": {
+    "message": "Nothing has run yet in this export."
+  },
+  "sources_no_answer": {
+    "message": "the extension didn't answer"
+  },
+  "sources_no_sources": {
+    "message": "You have no sources yet: add one under \"Add a source\" first, or export the site you are on."
+  },
+  "sources_not_connected": {
+    "message": "Not connected. Connect the extension to send what it reads to your Il Conto."
+  },
+  "sources_not_sent": {
+    "message": "Not sent to Il Conto: $why$",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_open_approval": {
+    "message": "Open the approval page"
+  },
+  "sources_page_title": {
+    "message": "Il Conto extension: your sources"
+  },
+  "sources_permission": {
+    "message": "the extension needs your permission to reach $origin$",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_remove": {
+    "message": "Remove $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_removed": {
+    "message": "Removed $name$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_run_where": {
+    "message": "Run $name$: where it sends",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_save_files": {
+    "message": "Save $name$'s files",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_sign_in": {
+    "message": "Sign in to $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_site_changed": {
+    "message": "Only the adapter's maintainer can fix this: $name$'s Details page says who that is and which version you have. Until it is updated, export this site by hand.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_title": {
+    "message": "Your sources"
+  },
+  "sources_undo": {
+    "message": "Undo: put $name$ back",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_unreachable": {
+    "message": "Not sent to Il Conto: $url$ didn't answer. Check that your Il Conto is running and that this computer reaches it, then press \"Export $name$ again\". Its files are kept.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_update_all": {
+    "message": "Update all"
+  },
+  "sources_waiting": {
+    "message": "Waiting for you to approve the extension on $url$, with this code. This page carries on by itself once you have.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "stale_button": {
+    "message": "Reload the extension"
+  },
+  "stale_text": {
+    "message": "This page and the extension's background run different builds of the extension, so runs may fail: reload the extension to run the build you loaded."
+  },
+  "updates_badge_title_one": {
+    "message": "Il Conto extension: 1 adapter update waits for your approval"
+  },
+  "updates_badge_title_other": {
+    "message": "Il Conto extension: $n$ adapter updates wait for your approval",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "updates_count_one": {
+    "message": "1 adapter update waits for your approval: $names$.",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      }
+    }
+  },
+  "updates_count_other": {
+    "message": "$n$ adapter updates wait for your approval: $names$.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "names": {
+        "content": "$2"
+      }
+    }
+  },
+  "updates_review": {
+    "message": "Review"
+  },
+  "updates_review_label": {
+    "message": "Review: $names$",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      }
+    }
+  },
+  "updates_this": {
+    "message": "An update of $name$ waits for your approval: version $version$ asks for more than $installed$, the one you approved, which runs until you approve it.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "installed": {
+        "content": "$3"
+      }
+    }
+  }
+}

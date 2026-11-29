@@ -8,23 +8,25 @@
 // person sees which code the browser runs: a "-dirty" commit is a build of
 // uncommitted changes. Read from the extension's own files only.
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root.IlContoI18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else api.start(root);
-})(globalThis, () => {
+})(globalThis, (I18n) => {
   'use strict';
 
   /** The build's file, beside its manifest (scripts/build-info.mjs's FILE). */
   const FILE = 'build-info.json';
-  /** What the line says when the build has no stamp it can read. */
-  const MISSING = 'Build unknown: build the extension with scripts/build.sh and load dist/chrome or dist/firefox.';
+  /** What the line says when the build has no stamp it can read (its key, runner/i18n.js). */
+  const MISSING = 'build_unknown';
+  /** The page's words, in its language. */
+  const t = () => I18n.words(I18n.here());
 
   const isText = (v) => typeof v === 'string' && v !== '';
 
-  /** The line for a stamp, or MISSING when it isn't one. */
+  /** The line for a stamp, or MISSING's words when it isn't one. */
   function line(info) {
-    if (info === null || typeof info !== 'object' || ![info.version, info.commit, info.date].every(isText) || !Number.isSafeInteger(info.build)) return MISSING;
-    return `Build ${info.version}.${info.build} · ${info.commit} · ${info.date}`;
+    if (info === null || typeof info !== 'object' || ![info.version, info.commit, info.date].every(isText) || !Number.isSafeInteger(info.build)) return t()(MISSING);
+    return t()('build_line', { version: `${info.version}.${info.build}`, commit: info.commit, date: info.date });
   }
 
   /** The build's stamp, read with `fetchFile` from the extension's files through `api`; null if it can't be. */

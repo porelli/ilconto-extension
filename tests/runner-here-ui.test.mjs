@@ -10,6 +10,7 @@ import { fakeDom, inBrowser, load } from './helpers/runner.mjs';
 import { pages, pagesUi } from './helpers/source-pages.mjs';
 
 const here = load('runner/here-ui.js');
+const I18n = load('runner/i18n.js');
 
 const BANK = { kind: 'bundled', id: 'example.example-bank', key: 'bundled:example.example-bank', name: 'Example Bank', source: false, last_run: null };
 const STORE = { kind: 'community', id: 'local.store', key: 'community:local.store', name: 'Local Store', source: true, last_run: { at: '2026-11-28T10:00:00Z', outcome: 'complete', reason: null } };
@@ -50,7 +51,7 @@ function fakePage({ connected = true, answers = {} } = {}) {
 function mount(page, lang = 'en') {
   const { doc, body } = fakeDom(['be-here-host']);
   const host = doc.getElementById('be-here-host');
-  const ui = here.createHere(doc, host, { page, pages, pagesUi: { ...pagesUi, languageOf: () => pages.language(lang) }, timeZone: () => 'UTC' });
+  const ui = here.createHere(doc, host, { page, pages, pagesUi: { ...pagesUi, languageOf: () => pages.language(lang) }, language: () => I18n.language(lang), timeZone: () => 'UTC' });
   return { doc, body, host, ui };
 }
 
@@ -103,7 +104,7 @@ test('Add as a source: this tab\'s page, the sources reloaded, the block drawn a
   // Not connected: Il Conto can't be chosen.
   assert.deepEqual([doc.getElementById('be-here-to-ilconto').disabled, doc.getElementById('be-here-to-ilconto').checked, ui.chosen.ilconto], [true, false, false]);
   // And says why, and where it is turned on.
-  assert.equal(text(doc.getElementById('be-here-to-ilconto-hint')), here.WORDS.en.connectFirst);
+  assert.equal(text(doc.getElementById('be-here-to-ilconto-hint')), I18n.say('en', 'sources_connect_first'));
   const [, add] = buttonsOf(doc.getElementById('be-here-list'));
   await add.click();
   assert.deepEqual(page.asked[1], { action: 'export-source-add', adapter: { kind: 'bundled', id: 'example.example-bank' }, url: 'https://bank.example/accounts' });
@@ -156,15 +157,13 @@ test('in French where the browser speaks it', async () => {
   assert.deepEqual(buttonsOf(doc.getElementById('be-here-list')).map((b) => [text(b), b.getAttribute('aria-label')]), [['Exporter maintenant', 'Exporter maintenant : Example Bank'], ['Ajouter comme source', 'Ajouter comme source : Example Bank']]);
   await ui.show(null);
   assert.match(text(doc.getElementById('be-here-none')), /^L’extension n’a pas d’adaptateur/);
-  assert.deepEqual(Object.keys(here.WORDS), ['en', 'fr']);
   for (const lang of ['en', 'fr']) {
-    const w = here.WORDS[lang];
-    for (const fn of ['exportLabel', 'addLabel', 'added', 'started']) assert.match(w[fn]('X'), /X/);
+    const t = I18n.words(lang);
+    for (const key of ['here_export_label', 'here_add_label', 'here_added', 'here_started']) assert.match(t(key, { name: 'X' }), /X/);
     // A button's name starts with the words it shows (WCAG 2.5.3).
-    assert.ok(w.exportLabel('X').startsWith(w.exportNow) && w.addLabel('X').startsWith(w.add), lang);
-    assert.deepEqual(Object.keys(w), Object.keys(here.WORDS.en));
+    assert.ok(t('here_export_label', { name: 'X' }).startsWith(t('here_export_now')) && t('here_add_label', { name: 'X' }).startsWith(t('here_add')), lang);
   }
-  assert.notEqual(here.WORDS.fr.connectFirst, here.WORDS.en.connectFirst);
+  assert.notEqual(I18n.say('fr', 'sources_connect_first'), I18n.say('en', 'sources_connect_first'));
   // A language the block doesn't speak: English.
   const other = mount(fakePage(), 'de');
   await other.ui.show(null);
@@ -174,4 +173,12 @@ test('in French where the browser speaks it', async () => {
 test('in its page the file gives the panel IlContoHereUi', () => {
   const ctx = inBrowser(['runner/here-ui.js'], {});
   assert.equal(typeof ctx.IlContoHereUi.createHere, 'function');
+});
+
+test('a part of the panel\'s one "On this site" block (Design D): a section under the pause, its title an h3', async () => {
+  const page = fakePage({ answers: { 'export-here-state': () => ({ tabId: 1, url: 'https://bank.example/', host: 'bank.example', adapters: [BANK] }) } });
+  const { ui, host } = mount(page);
+  await ui.show(1);
+  const [section] = host.children;
+  assert.deepEqual([section.tagName, section.getAttribute('class'), section.children[0].tagName], ['SECTION', 'be-here be-subsection', 'H3']);
 });

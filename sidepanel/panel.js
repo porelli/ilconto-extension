@@ -16,8 +16,11 @@
 
 (function () {
   const ext = globalThis.browser || chrome;
+  // The panel's words (runner/i18n.js); its static ones were worded by runner/export-page.js.
+  const words = IlContoI18n.words();
   const themeButton = document.getElementById('be-theme');
   const THEME_ICON = { system: '◐', light: '☀', dark: '☾' };
+  const THEME_WORDS = { system: 'panel_theme_system', light: 'panel_theme_light', dark: 'panel_theme_dark' };
   let theme = 'system';
 
   // theme.js applied the cached choice before first paint; this applies
@@ -27,8 +30,8 @@
     PanelTheme.apply(t);
     PanelTheme.writeCache(t);
     themeButton.textContent = THEME_ICON[t];
-    themeButton.title = `Theme: ${t}`;
-    themeButton.setAttribute('aria-label', `Theme: ${t}`);
+    themeButton.title = words(THEME_WORDS[t]);
+    themeButton.setAttribute('aria-label', words(THEME_WORDS[t]));
   }
   themeButton.addEventListener('click', () => {
     const next = { system: 'light', light: 'dark', dark: 'system' }[theme];
@@ -39,8 +42,11 @@
   applyTheme(PanelTheme.readCache());
   ext.storage.local.get('theme').then((got) => applyTheme(['light', 'dark'].includes(got.theme) ? got.theme : 'system'), () => null);
 
-  // The pause, as in the toolbar popup, on the active tab as it changes.
-  globalThis.IlContoPanelPause = IlContoPauseUi.mount(globalThis, { follow: true }).ui;
+  // The catalogue updates waiting for approval, with Review (runner/waiting-ui.js, Design C).
+  globalThis.IlContoPanelWaiting = IlContoWaitingUi.mount(globalThis).ui;
+  // The pause, as in the toolbar popup, on the active tab as it changes: the
+  // start of the panel's one "On this site" block (Design D, 2026-11-29).
+  globalThis.IlContoPanelPause = IlContoPauseUi.mount(globalThis, { follow: true, embedded: true }).ui;
   // The active tab's domains while you browse a supported site, live (ADR-1021).
   globalThis.IlContoPanelBrowsing = IlContoActivityUi.mountTab(globalThis, { follow: true }).ui;
 
@@ -48,8 +54,8 @@
   const page = globalThis.IlContoExportPage;
   const network = globalThis.IlContoExportNetwork;
   globalThis.IlContoPanelNetwork = network;
-  const NO_SITE = 'Open a bank in this window: the domains of its last run show here.';
-  const NONE = 'No adapter for this site has run in this browser yet.';
+  const NO_SITE = words('panel_network_no_site');
+  const NONE = words('panel_network_none');
   let networkHost = null;
   function showSite() {
     network.select((kept) => IlContoActivityUi.runFor(kept, networkHost), networkHost === null ? NO_SITE : NONE);

@@ -2,7 +2,8 @@
   "manifest_version": 3,
   "name": "Il Conto",
   "version": "1.0.0",
-  "description": "Il Conto browser extension: export your banks, investments and receipts to Il Conto",
+  "description": "__MSG_ext_description__",
+  "default_locale": "en",
   "permissions": [
     "sidePanel",
     "activeTab",
@@ -75,7 +76,7 @@
     "default_path": "sidepanel/panel.html"
   },
   "action": {
-    "default_title": "Il Conto extension",
+    "default_title": "__MSG_ext_title__",
     "default_popup": "runner/popup.html"
   },
   "web_accessible_resources": [

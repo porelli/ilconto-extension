@@ -4,7 +4,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Il Conto extension</title>
+  <title data-i18n="ext_title"></title>
   <script src="../sidepanel/theme.js"></script>
   <link rel="stylesheet" href="../sidepanel/panel.css">
   <link rel="stylesheet" href="popup.css">
@@ -13,21 +13,26 @@
   <header class="be-header">
     <div class="be-brand">
       <div class="be-logo" aria-hidden="true"></div>
-      <h1>Il Conto extension</h1>
+      <h1 data-i18n="ext_title"></h1>
     </div>
   </header>
   <main class="be-body">
     <div id="be-pause-host"></div>
+    <!-- Catalogue updates waiting for approval, with Review (runner/waiting-ui.js): a state to act on, said before the actions, as the pause is -->
+    <div id="be-waiting-host" hidden></div>
     <!-- Right after the pause: what a person opens the popup for, never below the domains (the usability assessment of 2026-11-29) -->
     <div class="be-popup-actions">
-      <button class="be-action-btn primary" id="be-open-panel" type="button">Open the panel</button>
-      <button class="be-action-btn secondary" id="be-open-export" type="button">Update all…</button>
+      <button class="be-action-btn primary" id="be-open-panel" type="button" data-i18n="popup_open_panel"></button>
+      <button class="be-action-btn secondary" id="be-open-export" type="button"></button>
     </div>
     <div id="be-browsing-host" hidden></div>
     <!-- The last run of the tab's site's adapter, else the latest of any (runner/activity-ui.js) -->
     <div id="be-activity-host" hidden></div>
   </main>
   <footer class="be-build" id="be-build"></footer>
+  <script src="locales.js"></script>
+  <script src="i18n.js"></script>
+  <script src="waiting-ui.js"></script>
   <script src="pause-ui.js"></script>
   <script src="activity.js"></script>
   <script src="../vendor/ilconto/source-pages.js"></script>

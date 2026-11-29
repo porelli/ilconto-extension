@@ -102,12 +102,15 @@ for (const name of BROWSERS) {
         assert.equal(await until(() => text(page, 'be-network-title'), 'the section'), 'Network');
         assert.match(await text(page, 'be-network-empty'), /once it starts/);
         const from = world.sites.log.length;
-        // The person's click: its row's "Run" (files only).
+        // The person's clicks: its row's "Run", then "Save files".
         await world.browser.evaluate(page, "document.getElementById('be-to-files').checked = true; true");
         // (The list is drawn again as the page loads: its one source's first button, found afresh.)
         const go = '#be-src-list li:first-child .be-source-run';
         await until(() => world.browser.evaluate(page, `(document.querySelector(${JSON.stringify(go)}) || {}).getAttribute?.('aria-label') === 'Run: Test Domains'`), 'the source listed');
         await click(page, go);
+        // Its menu: Save files (Design D).
+        await world.browser.evaluate(page, `(() => { const b = document.querySelector(${JSON.stringify(go)}); document.getElementById(b.getAttribute('aria-controls')).querySelector('[data-to="files"]').id = 'test-run-files'; return true; })()`);
+        await click(page, '#test-run-files');
         // Live: still running, the tracker blocked already.
         await until(async () => / · Running$/.test((await text(page, 'be-network-meta')) || '') && /tracker\.example/.test((await text(page, 'be-network-blocked')) || ''), 'the run live');
         assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-summary').getAttribute('role')"), 'status');
@@ -233,7 +236,8 @@ for (const name of BROWSERS) {
       let tab;
       try {
         assert.match(await until(() => text(panel, 'be-network-empty'), 'nothing for the panel\'s own page'), /Open a bank|No adapter/);
-        assert.equal(await world.browser.evaluate(panel, "document.querySelector('main').lastElementChild.id"), 'be-network-host', 'at its foot');
+        // At its foot: only the one line of a connected Il Conto after it (Design D).
+        assert.deepEqual(await world.browser.evaluate(panel, "[...document.querySelector('main').children].slice(-2).map((n) => n.id)"), ['be-network-host', 'be-ic-foot'], 'at its foot');
         tab = await world.browser.open(URL_);
         // The latest run on the bank's site (Export all's last: the trackers' page).
         await until(async () => /^Test/.test((await text(panel, 'be-network-adapter')) || ''), 'the bank\'s run');

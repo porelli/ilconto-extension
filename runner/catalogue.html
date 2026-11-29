@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <!-- Il Conto extension: the catalogue, as Il Conto's (stream X-6; Il Conto's ADR-0996).
+     Its words are the word tables' (data-i18n, runner/i18n.js), put in as it loads.
      SPDX-License-Identifier: AGPL-3.0-or-later -->
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Il Conto extension: catalogue</title>
+  <title data-i18n="catalogue_page_title"></title>
   <script src="../sidepanel/theme.js"></script>
   <link rel="stylesheet" href="../sidepanel/panel.css">
   <link rel="stylesheet" href="adapters.css">
@@ -14,32 +15,32 @@
   <header class="be-header">
     <div class="be-brand">
       <div class="be-logo" aria-hidden="true"></div>
-      <h1>Il Conto extension: catalogue</h1>
+      <h1 data-i18n="catalogue_page_title"></h1>
     </div>
-    <a class="be-link" href="adapters.html">Adapters</a>
+    <a class="be-link" href="adapters.html" data-i18n="catalogue_adapters_link"></a>
   </header>
   <main class="be-body">
     <section class="be-panel be-section" aria-labelledby="be-entries-title">
-      <div class="be-section-title"><span id="be-entries-title">Banks and stores</span></div>
-      <p class="be-note" id="be-entries-empty" hidden>Nothing listed yet: add a repository below, then refresh it.</p>
+      <div class="be-section-title"><span id="be-entries-title" data-i18n="catalogue_entries_title"></span></div>
+      <p class="be-note" id="be-entries-empty" data-i18n="catalogue_entries_empty" hidden></p>
       <ul class="be-adapter-list" id="be-entries"></ul>
     </section>
 
     <section class="be-panel be-section" id="be-approve" aria-labelledby="be-approve-title" hidden>
-      <div class="be-section-title"><span id="be-approve-title">Before you add it, read what it may do</span></div>
+      <div class="be-section-title"><span id="be-approve-title" data-i18n="catalogue_approve_title"></span></div>
       <ul id="be-approve-lines" aria-labelledby="be-approve-title"></ul>
       <div class="be-row">
-        <button class="be-action-btn primary" id="be-approve-ok" type="button">Approve and add</button>
-        <button class="be-action-btn secondary" id="be-approve-cancel" type="button">Cancel</button>
+        <button class="be-action-btn primary" id="be-approve-ok" type="button" data-i18n="catalogue_approve_add"></button>
+        <button class="be-action-btn secondary" id="be-approve-cancel" type="button" data-i18n="catalogue_cancel"></button>
       </div>
     </section>
 
     <section class="be-panel be-section" id="be-copy" aria-labelledby="be-copy-title" hidden>
-      <div class="be-section-title"><span id="be-copy-title">A copy of your own</span></div>
+      <div class="be-section-title"><span id="be-copy-title" data-i18n="catalogue_copy_title"></span></div>
       <ul id="be-copy-lines" aria-labelledby="be-copy-title"></ul>
       <div class="be-row">
-        <button class="be-action-btn primary" id="be-copy-add" type="button">Approve and add the copy</button>
-        <button class="be-action-btn secondary" id="be-copy-save" type="button">Save the copy's files</button>
+        <button class="be-action-btn primary" id="be-copy-add" type="button" data-i18n="catalogue_copy_add"></button>
+        <button class="be-action-btn secondary" id="be-copy-save" type="button" data-i18n="catalogue_copy_save"></button>
       </div>
     </section>
 
@@ -47,21 +48,22 @@
     <button class="be-action-btn primary" id="be-signin" type="button" hidden></button>
 
     <section class="be-panel be-section" aria-labelledby="be-repos-title">
-      <div class="be-section-title"><span id="be-repos-title">Repositories</span></div>
-      <p class="be-note">The catalogue lists what signed repositories offer. Each is an https address and
-        its minisign public key: its index must carry that key's signature, or nothing of it is listed.</p>
-      <p class="be-note" id="be-repos-empty" hidden>No repository yet.</p>
+      <div class="be-section-title"><span id="be-repos-title" data-i18n="catalogue_repos_title"></span></div>
+      <p class="be-note" data-i18n="catalogue_repos_note"></p>
+      <p class="be-note" id="be-repos-empty" data-i18n="catalogue_repos_empty" hidden></p>
       <ul class="be-adapter-list" id="be-repos"></ul>
-      <label class="be-note" for="be-repo-name">Name</label>
+      <label class="be-note" for="be-repo-name" data-i18n="catalogue_repo_name"></label>
       <input type="text" id="be-repo-name" maxlength="80" autocomplete="off">
-      <label class="be-note" for="be-repo-url">Address (https)</label>
+      <label class="be-note" for="be-repo-url" data-i18n="catalogue_repo_url"></label>
       <input type="url" id="be-repo-url" placeholder="https://" autocomplete="off">
-      <label class="be-note" for="be-repo-key">Minisign public key</label>
+      <label class="be-note" for="be-repo-key" data-i18n="catalogue_repo_key_label"></label>
       <textarea id="be-repo-key" rows="2" spellcheck="false"></textarea>
-      <button class="be-action-btn secondary" id="be-repo-add" type="button">Add the repository</button>
+      <button class="be-action-btn secondary" id="be-repo-add" type="button" data-i18n="catalogue_repo_add"></button>
       <div class="be-status" id="be-repo-status" role="status" aria-live="polite"></div>
     </section>
   </main>
+  <script src="locales.js"></script>
+  <script src="i18n.js"></script>
   <script src="../vendor/libs/libs.js"></script>
   <script src="catalogue-page.js"></script>
 </body>

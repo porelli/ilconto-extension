@@ -13,6 +13,11 @@ import { load, ROOT } from './helpers/runner.mjs';
 import { pages as formats } from './helpers/source-pages.mjs';
 
 const exporter = load('runner/export-all.js');
+const I18n = globalThis.IlContoI18n;
+/** A line the exporter gives, coded (runner/i18n.js), in English. */
+const en = (v) => (v === null || v === undefined ? v : I18n.word('en', v));
+/** A run's end, its detail in English. */
+const worded = (x) => ({ ...x, detail: en(x.detail) });
 const activity = load('runner/activity.js');
 const runtime = load('tests/helpers/ilconto-runtime.cjs');
 
@@ -140,7 +145,7 @@ test('the day a run starts from, the default page, what a report says', () => {
   assert.equal(exporter.sinceOf('2026-11-24T10:00:00Z', '2026-10-01'), '2026-11-17');
   assert.equal(exporter.startPage({ hosts: ['*.bank.example', 'x'] }), 'https://bank.example/');
   // How a run ended: its status, its reason in the shared pages' codes, and only what the shared line can't say.
-  const r = (result) => exporter.ended({ result }, formats);
+  const r = (result) => worded(exporter.ended({ result }, formats));
   assert.deepEqual(r({ outcome: 'complete', counts: { accounts: 2, balances: 0 } }), { status: 'complete', reason: null, detail: null });
   assert.deepEqual(r({ outcome: 'partial', counts: { transactions: 3 }, accounts: [{ account_id: 'chq-1', reason: 'site_changed' }, { account_id: 'sav-2', reason: 'locked_out' }, { account_id: 'tfsa' }] }), {
     status: 'partial', reason: null, detail: '3 accounts not read: chq-1 (the site no longer matches), sav-2 (locked_out), tfsa.',
@@ -167,33 +172,33 @@ test('the day a run starts from, the default page, what a report says', () => {
   assert.deepEqual(r({ outcome: 'failed', reason: 'write_blocked' }), { status: 'failed', reason: 'write_blocked', detail: null });
   assert.deepEqual(r({ outcome: 'failed', reason: 'the tab closed' }), { status: 'failed', reason: null, detail: 'The tab closed.' });
   assert.deepEqual(r({ outcome: 'failed', reason: 'mystery' }), { status: 'failed', reason: null, detail: 'Its adapter said: mystery.' });
-  assert.deepEqual(exporter.reasonOf(null, '  ', formats.REASONS), { shared: null, detail: null });
-  assert.deepEqual(exporter.reasonOf(undefined, 'it stopped', formats.REASONS), { shared: null, detail: 'It stopped.' });
-  assert.deepEqual(exporter.ended({ skipped: { message: 'paused by you in the extension' } }, formats), { status: 'skipped', reason: null, detail: 'Paused by you in the extension.' });
+  assert.deepEqual(worded(exporter.reasonOf(null, '  ', formats.REASONS)), { shared: null, detail: null });
+  assert.deepEqual(worded(exporter.reasonOf(undefined, 'it stopped', formats.REASONS)), { shared: null, detail: 'It stopped.' });
+  assert.deepEqual(worded(exporter.ended({ skipped: { message: 'paused by you in the extension' } }, formats)), { status: 'skipped', reason: null, detail: 'Paused by you in the extension.' });
   // Every code a row or a line is given is one the shared pages have words for.
   for (const code of ['paused', 'aborted', 'adapter_unknown', 'network', ...exporter.BY_ADAPTER_UPDATE]) {
     const { shared } = exporter.reasonOf(code, null, formats.REASONS);
     assert.ok(shared === null || formats.REASONS.includes(shared), code);
   }
-  assert.equal(exporter.sentLine({ records: null, balances: 0, grants: null, receipts: null }), 'Nothing to send.');
+  assert.equal(en(exporter.sentLine({ records: null, balances: 0, grants: null, receipts: null })), 'Nothing to send.');
   const records = (r) => ({ new: 0, duplicates: 0, refused: 0, unmapped: 0, waiting: 0, waiting_because: [], ...r });
   assert.equal(
-    exporter.sentLine({ records: records({ new: 1, duplicates: 791, unmapped: 3, refused: 1 }), balances: 2, grants: { grants_added: 1, grants_updated: 2, unmapped_accounts: 0 }, receipts: { added: 1, updated: 0, unchanged: 3 } }),
+    en(exporter.sentLine({ records: records({ new: 1, duplicates: 791, unmapped: 3, refused: 1 }), balances: 2, grants: { grants_added: 1, grants_updated: 2, unmapped_accounts: 0 }, receipts: { added: 1, updated: 0, unchanged: 3 } })),
     'Sent to Il Conto: 1 new, 791 already imported, 0 waiting for review, 3 waiting for their account to be mapped, 1 refused; 2 balances kept; grants: 1 added, 2 updated; receipts: 1 added, 0 updated, 3 unchanged.',
   );
-  assert.equal(exporter.sentLine({ records: records({}), balances: 0 }), 'Nothing to send.');
+  assert.equal(en(exporter.sentLine({ records: records({}), balances: 0 })), 'Nothing to send.');
   assert.equal(
-    exporter.sentLine({ records: records({ refused: 2 }), refused: ['bad_date', 'bad_amount'], balances: 0 }),
+    en(exporter.sentLine({ records: records({ refused: 2 }), refused: ['bad_date', 'bad_amount'], balances: 0 })),
     'Sent to Il Conto: 0 new, 0 already imported, 0 waiting for review, 2 refused (bad_date, bad_amount).',
   );
   // Why rows wait, in plain words; a code it doesn't know, as it is.
   assert.equal(
-    exporter.sentLine({ records: records({ waiting: 4, waiting_because: ['unreviewed_adapter', 'balance_differs', 'something_new'] }), balances: 0 }),
+    en(exporter.sentLine({ records: records({ waiting: 4, waiting_because: ['unreviewed_adapter', 'balance_differs', 'something_new'] }), balances: 0 })),
     "Sent to Il Conto: 0 new, 0 already imported, 4 waiting for review (its adapter is local or nobody reviewed it; a balance doesn't agree with your books; something_new).",
   );
-  assert.equal(exporter.sentLine({ records: records({ new: 2, waiting_because: ['flagged'] }), balances: 0 }), 'Sent to Il Conto: 2 new, 0 already imported, 0 waiting for review.');
+  assert.equal(en(exporter.sentLine({ records: records({ new: 2, waiting_because: ['flagged'] }), balances: 0 })), 'Sent to Il Conto: 2 new, 0 already imported, 0 waiting for review.');
   for (const code of Object.keys(exporter.WAITING_BECAUSE)) {
-    assert.doesNotMatch(exporter.sentLine({ records: records({ waiting: 1, waiting_because: [code] }) }), new RegExp(`\\(${code}\\)`));
+    assert.doesNotMatch(en(exporter.sentLine({ records: records({ waiting: 1, waiting_because: [code] }) })), new RegExp(`\\(${code}\\)`));
   }
   // From an Il Conto without `counts`: its summary, counted the same way.
   assert.deepEqual(exporter.countsOf({ summary: { inserted: 1, duplicates: 2, attached: 1, replaced: 1, held: 3, invalid: 1, forbidden: 1, review: 4 } }), { new: 3, duplicates: 2, refused: 2, unmapped: 3, waiting: 4, waiting_because: [] });
@@ -284,11 +289,11 @@ test('Export all to Il Conto and files: every source in turn, its data sent with
     ['https://www.store.example/orders', 'example.example-store', '2026-10-01', 'all'],
   ]);
   const [bank, broker, store] = state.results;
-  assert.deepEqual([bank.status, bank.reason, bank.detail, bank.read], ['complete', null, null, true]);
+  assert.deepEqual([bank.status, bank.reason, en(bank.detail), bank.read], ['complete', null, null, true]);
   assert.deepEqual(bank.counts, { accounts: 4, balances: 4, transactions: 14, statements: 4 });
   assert.equal(bank.files, 4);
   assert.equal(bank.progress.step, 'reading');
-  assert.match(bank.sent_line, /^Sent to Il Conto: 0 new, 0 already imported, 0 waiting for review, 14 waiting for their account to be mapped/);
+  assert.match(en(bank.sent_line), /^Sent to Il Conto: 0 new, 0 already imported, 0 waiting for review, 14 waiting for their account to be mapped/);
   // Rows and balances as one review batch, with the adapter's provenance.
   const batches = w.sent.filter((s) => s[0] === 'batch').map((s) => s[1]);
   assert.equal(batches.length, 2);
@@ -307,14 +312,14 @@ test('Export all to Il Conto and files: every source in turn, its data sent with
   assert.deepEqual(grants.provenance, { adapter_id: 'example.example-broker', adapter_name: 'Example Broker', adapter_version: '1.0.0', review: 'reviewed', countries: ['CA'] });
   assert.equal(grants.run_source, 'plugin_example_example-broker');
   assert.equal('with_run' in grants, false, 'its rows waited for mapping: no run to come with');
-  assert.match(broker.sent_line, /grants: 2 added, 0 updated, 1 accounts to map/);
+  assert.match(en(broker.sent_line), /grants: 2 added, 0 updated, 1 accounts to map/);
   const [, receipts, query] = w.sent.find((s) => s[0] === 'receipts');
   assert.deepEqual([receipts.format, receipts.source, receipts.receipts.length], ['ilconto.receipts', 'store.example', 2]);
   assert.deepEqual(query, { run_source: 'plugin_example_example-store', adapter_id: 'example.example-store', adapter_name: 'Example Store', adapter_version: '1.0.0', adapter_review: 'reviewed' });
   // No run kept a network report here: none sent.
   assert.equal(w.sent.some((s) => s[0] === 'network' || 'network_report' in s[1]), false);
   assert.deepEqual([bank.sent.network, bank.sent.source_run_ids], ['none', ['source-1']]);
-  assert.match(store.sent_line, /receipts: 2 added/);
+  assert.match(en(store.sent_line), /receipts: 2 added/);
   // Each source's last export to Il Conto is now; to files, once the page saved them.
   const NOW = '2026-11-24T10:00:00.000Z';
   assert.deepEqual((await w.exporter.sources()).map((s) => s.last), Array(3).fill({ ilconto: NOW, files: null }));
@@ -523,7 +528,7 @@ test('a run with more than one batch: the runs Il Conto made are listed', async 
   // Each batch's counts, added up; why its rows wait, each reason once.
   const n = formats.LIMITS.records + 30;
   assert.deepEqual(bank.sent.records, { new: 2, duplicates: n - 6, refused: 0, unmapped: 0, waiting: 4, waiting_because: ['flagged', 'mystery'] });
-  assert.equal(bank.sent_line, `Sent to Il Conto: 2 new, ${n - 6} already imported, 4 waiting for review (some rows look unusual; mystery).`);
+  assert.equal(en(bank.sent_line), `Sent to Il Conto: 2 new, ${n - 6} already imported, 4 waiting for review (some rows look unusual; mystery).`);
   // One export: the batches name it alike, so Il Conto makes them one source run (ADR-0996).
   const batches = w.sent.filter((s) => s[0] === 'batch').map((s) => s[1]);
   assert.equal(batches.length, 2);
@@ -572,7 +577,7 @@ test('signed out, site changed, failed, skipped, partial: said per source; only 
   await w.exporter.settled();
   const results = w.exporter.state().results;
   assert.deepEqual(results.map((r) => r.status), ['signed_out', 'partial', 'skipped', 'failed', 'site_changed']);
-  assert.deepEqual([results[3].reason, results[3].detail], ['unavailable', 'The extension may not reach bank.example.']);
+  assert.deepEqual([results[3].reason, en(results[3].detail)], ['unavailable', 'The extension may not reach bank.example.']);
   assert.deepEqual(results.map((r) => r.read), [false, true, false, false, false]);
   // A partial run's data still goes; nothing else's.
   assert.deepEqual(w.sent.map((s) => s[0]), ['batch', 'grants']);
@@ -660,7 +665,7 @@ test("the run's network report goes once with what it read (ADR-1037): with the 
   assert.deepEqual(put.map((s) => s[1]), ['run-s']);
   assert.equal(put[0][2].requests[0].host, 'www.store.example');
   assert.equal(store.sent.network, 'kept');
-  assert.doesNotMatch(store.sent_line, /network/);
+  assert.doesNotMatch(en(store.sent_line), /network/);
 
   // A batch that made a run: the grants and receipts come with it, and nothing is sent after.
   const big = (r) => {
@@ -695,8 +700,8 @@ test("the run's network report goes once with what it read (ADR-1037): with the 
   await x.exporter.start({ ilconto: true });
   await x.exporter.settled();
   const [only] = x.exporter.state().results;
-  assert.deepEqual([only.status, only.send_error, only.sent.network], ['complete', null, 'not kept: Il Conto answered 404']);
-  assert.match(only.sent_line, /; its network report not kept: Il Conto answered 404\.$/);
+  assert.deepEqual([only.status, en(only.send_error), only.sent.network], ['complete', null, 'not kept: Il Conto answered 404']);
+  assert.match(en(only.sent_line), /; its network report not kept: Il Conto answered 404\.$/);
   // An Il Conto that gave the receipts no run: nothing to keep it with.
   const y = world({ ends: { 'example.example-store': withNetwork }, server: { receipts: async () => ({ added: 1, updated: 0, unchanged: 0 }) } });
   await withSources(y, ['example.example-store']);
@@ -719,9 +724,9 @@ test("a report Il Conto refuses (its network_report) never fails the export: wha
   await w.exporter.start({ ilconto: true });
   await w.exporter.settled();
   const [broker] = w.exporter.state().results;
-  assert.deepEqual([broker.status, broker.send_error], ['complete', null]);
+  assert.deepEqual([broker.status, en(broker.send_error)], ['complete', null]);
   assert.equal(broker.sent.network, "not kept: Il Conto answered 400: a run's network report");
-  assert.match(broker.sent_line, /its network report not kept: Il Conto answered 400/);
+  assert.match(en(broker.sent_line), /its network report not kept: Il Conto answered 400/);
   assert.deepEqual(w.sent.map((s) => [s[0], s[1].network_report]), [['batch', undefined], ['grants', undefined]]);
   assert.equal(broker.sent.grants.grants_added, 2);
   // The grants refuse it: sent again without it.
@@ -741,7 +746,7 @@ test("a report Il Conto refuses (its network_report) never fails the export: wha
   await withSources(v, ['example.example-bank']);
   await v.exporter.start({ ilconto: true });
   await v.exporter.settled();
-  assert.equal(v.exporter.state().results[0].send_error, 'Il Conto answered 400: one source per review batch');
+  assert.equal(en(v.exporter.state().results[0].send_error), 'Il Conto answered 400: one source per review batch');
 });
 
 test("an adapter no longer installed fails its source, and its source says so", async () => {
@@ -752,7 +757,7 @@ test("an adapter no longer installed fails its source, and its source says so", 
   w.env.bundled = async () => { throw new Error('unreadable'); };
   await w.exporter.start({ files: true });
   await w.exporter.settled();
-  assert.deepEqual([w.exporter.state().results[0].reason, w.exporter.state().results[0].detail], ['gone', 'Its adapter is no longer installed: remove the source, or add the adapter again.']);
+  assert.deepEqual([w.exporter.state().results[0].reason, en(w.exporter.state().results[0].detail)], ['gone', 'Its adapter is no longer installed: remove the source, or add the adapter again.']);
   assert.deepEqual(w.runs, []);
 });
 
@@ -770,9 +775,9 @@ test("Il Conto's refusals: said for the source; a connection that stopped stops 
   await w.exporter.start({ ilconto: true, files: true });
   await w.exporter.settled();
   const [bank, broker, store] = w.exporter.state().results;
-  assert.equal(bank.send_error, 'your Il Conto refuses data from adapters nobody reviewed');
-  assert.equal(broker.send_error, 'your Il Conto signed the extension out: connect it again');
-  assert.equal(store.send_error, 'your Il Conto signed the extension out: connect it again');
+  assert.equal(en(bank.send_error), 'your Il Conto refuses data from adapters nobody reviewed');
+  assert.equal(en(broker.send_error), 'your Il Conto signed the extension out: connect it again');
+  assert.equal(en(store.send_error), 'your Il Conto signed the extension out: connect it again');
   assert.equal(store.files, 1, 'its files are still there');
   // With its code, for the page's own words: the stop's, for the sources after it.
   assert.deepEqual([bank, broker, store].map((r) => r.send_code), ['unreviewed_source', 'signed_out', 'signed_out']);
@@ -786,7 +791,7 @@ test('too many grant tranches are refused before anything is sent of them', asyn
   await withSources(w, ['example.example-broker']);
   await w.exporter.start({ ilconto: true });
   await w.exporter.settled();
-  assert.match(w.exporter.state().results[0].send_error, /5001 grant tranches are more than Il Conto takes at once/);
+  assert.match(en(w.exporter.state().results[0].send_error), /5001 grant tranches are more than Il Conto takes at once/);
 });
 
 test('an export needs a destination, a connection for Il Conto, sources, and no run going on', async () => {

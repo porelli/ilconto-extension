@@ -32,10 +32,10 @@
 // connect is refused, saying so, and a sign-in waiting for approval isn't
 // asked about until the run ends (it stays pending).
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root.IlContoI18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.IlContoServer = api;
-})(globalThis, () => {
+})(globalThis, (I18n) => {
   'use strict';
 
   const CLIENT_ID = 'ilconto-extension';
@@ -56,10 +56,15 @@
   /** runtime.getPlatformInfo()'s `os`, named. */
   const SYSTEMS = { mac: 'macOS', win: 'Windows', linux: 'Linux', cros: 'ChromeOS', android: 'Android', openbsd: 'OpenBSD', fuchsia: 'Fuchsia' };
 
-  /** An error of the connection's, with a stable code, and the input field Il Conto named, if any. */
+  /**
+   * An error of the connection's, with a stable code, and the input field Il
+   * Conto named, if any; `message` its words (runner/i18n.js's coded
+   * message: a page words it in its language), its message English.
+   */
   class ServerError extends Error {
     constructor(code, message, field = null) {
-      super(message);
+      super(I18n.word(I18n.BASE, message));
+      if (I18n.isCoded(message)) Object.assign(this, { word: message.word, params: message.params });
       this.name = 'ServerError';
       this.code = code;
       this.field = field;
@@ -75,14 +80,14 @@
     try {
       url = new URL(String(input).trim());
     } catch {
-      throw new ServerError('url_invalid', "that isn't an address: type your Il Conto's, such as https://money.example.com");
+      throw new ServerError('url_invalid', I18n.coded('error_server_not_address'));
     }
     const loopback = LOOPBACK.has(url.hostname);
     if (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback)) {
-      throw new ServerError('url_invalid', 'Il Conto must be on https (or http on this computer)');
+      throw new ServerError('url_invalid', I18n.coded('error_server_not_https'));
     }
     if (url.username || url.password || url.search || url.hash) {
-      throw new ServerError('url_invalid', 'type only the address of your Il Conto, without a query or a sign-in');
+      throw new ServerError('url_invalid', I18n.coded('error_server_address_only'));
     }
     return `${url.origin}${url.pathname.replace(/\/+$/, '')}`;
   }
@@ -128,7 +133,8 @@
   /** What an error answer of Il Conto's says, plainly. */
   function said(status, body) {
     const message = body && (body.message || body.error_description || body.error);
-    return message ? `Il Conto answered ${status}: ${message}` : `Il Conto answered ${status}`;
+    // Il Conto's own words, as it gave them.
+    return message ? I18n.coded('error_server_answered_said', { status, message: String(message) }) : I18n.coded('error_server_answered', { status });
   }
 
   /**
@@ -166,7 +172,7 @@
       try {
         response = await env.fetch(url, { ...init, credentials: 'omit', redirect: 'error', cache: 'no-store' });
       } catch (error) {
-        throw new ServerError('unreachable', `Il Conto at ${new URL(url).origin} didn't answer (${error.message})`);
+        throw new ServerError('unreachable', I18n.coded('error_server_unreachable', { origin: new URL(url).origin, why: error.message }));
       }
       return response;
     }
@@ -179,7 +185,7 @@
 
     async function allowed(base) {
       if (!(await env.permitted([originPattern(base)]))) {
-        throw new ServerError('permission_missing', `the extension may not reach ${new URL(base).origin}: allow it when you connect`);
+        throw new ServerError('permission_missing', I18n.coded('error_server_permission', { origin: new URL(base).origin }));
       }
     }
 
@@ -199,7 +205,7 @@
     /** A fresh access token: the kept one, else refreshed (the refresh token rotates). */
     async function token(force) {
       const connection = await kept();
-      if (connection === null) throw new ServerError('not_connected', 'connect the extension to your Il Conto first');
+      if (connection === null) throw new ServerError('not_connected', I18n.coded('error_not_connected'));
       if (!force && connection.expires_at - EARLY_MS > env.now()) return connection;
       await allowed(connection.url);
       const response = await send(`${connection.url}/oauth/token`, form({ grant_type: 'refresh_token', refresh_token: connection.refresh_token, client_id: CLIENT_ID }));
@@ -208,7 +214,7 @@
         // Revoked, expired or rotated elsewhere: sign in again.
         if (response.status === 400 || response.status === 401) {
           await env.local.remove(KEY);
-          throw new ServerError('signed_out', 'your Il Conto signed the extension out: connect it again');
+          throw new ServerError('signed_out', I18n.coded('error_server_signed_out'));
         }
         throw new ServerError('failed', said(response.status, body));
       }
@@ -229,10 +235,10 @@
       if (response.ok) return body;
       if (response.status === 401) {
         await env.local.remove(KEY);
-        throw new ServerError('signed_out', 'your Il Conto signed the extension out: connect it again');
+        throw new ServerError('signed_out', I18n.coded('error_server_signed_out'));
       }
       if (response.status === 403 && body && body.code === 'unreviewed_source') {
-        throw new ServerError('unreviewed_source', 'your Il Conto refuses data from adapters nobody reviewed (Admin › Imports)');
+        throw new ServerError('unreviewed_source', I18n.coded('error_server_unreviewed'));
       }
       throw new ServerError((body && body.code) || 'failed', said(response.status, body), (body && typeof body.field === 'string') ? body.field : null);
     }
@@ -264,7 +270,7 @@
        */
       async connect(input) {
         const base = baseUrl(input);
-        if (env.busy()) throw new ServerError('busy', 'an adapter is running, and the extension reaches nothing else meanwhile: connect once it ends');
+        if (env.busy()) throw new ServerError('busy', I18n.coded('error_server_busy'));
         await allowed(base);
         const installation = { installation_id: await installationId(), installation_name: await name() };
         const response = await send(`${base}/oauth/device_authorization`, form({ client_id: CLIENT_ID, scope: SCOPE, ...installation }));
@@ -278,7 +284,7 @@
           } catch {
             at = null;
           }
-          if (at !== origin) throw new ServerError('failed', `Il Conto named a page off ${origin} to approve the extension at`);
+          if (at !== origin) throw new ServerError('failed', I18n.coded('error_server_off_origin', { origin }));
         }
         const pending = {
           url: base,
@@ -300,10 +306,10 @@
        */
       async poll() {
         const pending = (await env.session.get(PENDING))[PENDING] || null;
-        if (pending === null) throw new ServerError('not_connecting', 'start connecting first');
+        if (pending === null) throw new ServerError('not_connecting', I18n.coded('error_server_not_connecting'));
         if (pending.expires_at <= env.now()) {
           await env.session.remove(PENDING);
-          throw new ServerError('expired', 'the code expired before it was approved: connect again');
+          throw new ServerError('expired', I18n.coded('error_server_expired'));
         }
         // Asked again once the run ends.
         if (env.busy()) return { status: 'pending', interval: pending.interval };
@@ -323,8 +329,8 @@
           return { status: 'pending', interval: slower.interval };
         }
         await env.session.remove(PENDING);
-        if (error === 'access_denied') throw new ServerError('access_denied', 'the extension was refused on your Il Conto');
-        if (error === 'expired_token') throw new ServerError('expired', 'the code expired before it was approved: connect again');
+        if (error === 'access_denied') throw new ServerError('access_denied', I18n.coded('error_server_refused'));
+        if (error === 'expired_token') throw new ServerError('expired', I18n.coded('error_server_expired'));
         throw new ServerError('failed', said(response.status, body));
       },
 

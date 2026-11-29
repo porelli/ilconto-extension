@@ -56,11 +56,11 @@
   /** A line of a model's: `tag` with `text`, marked as a line, in the model's language. */
   const line = (el, tag, text, props = {}) => el(tag, { ...props, 'data-line': '', lang: el.lang, text });
 
-  /** A model's button: its label a line; `onClick` on a click; `label` its accessible name, when given. */
+  /** A model's button: its label a line; `onClick(button)` on a click; `label` its accessible name, when given. */
   function lineButton(el, text, onClick, { className = 'be-link', label, disabled = false } = {}) {
     const b = line(el, 'button', text, { type: 'button', class: className, 'aria-label': label });
     if (disabled) b.setAttribute('disabled', '');
-    b.addEventListener('click', onClick);
+    b.addEventListener('click', () => onClick(b));
     return b;
   }
 
@@ -69,10 +69,12 @@
    * `rowLines`' order: its logo (or its initials), name, badge, what it
    * is, what it reads, where it runs, for which countries, its last run,
    * then "Sign in", "Details" and "Run", each a button calling `actions`'
-   * `signIn(row)`, `details(row)` and `run(row)`; `extra` (nodes) after;
-   * `lang` the model's language (the browser's, by default).
+   * `signIn(row)`, `details(row)` and `run(row, button)`; `extra` (nodes)
+   * after; `lang` the model's language (the browser's, by default); `menu`,
+   * the id of the page's own menu "Run" opens (the extension's: where the
+   * run sends, Design D), which "Run" then says it opens and controls.
    */
-  function rowNode(doc, row, actions = {}, extra = [], { lang = languageOf() } = {}) {
+  function rowNode(doc, row, actions = {}, extra = [], { lang = languageOf(), menu = null } = {}) {
     const el = maker(doc, lang);
     const none = () => {};
     const head = el('div', { class: 'be-source-head' },
@@ -90,11 +92,16 @@
       buttons.appendChild(lineButton(el, row.signIn.label, () => (actions.signIn || none)(row), { label: `${row.signIn.label}: ${row.name}` }));
     }
     buttons.appendChild(lineButton(el, row.details.label, () => (actions.details || none)(row), { label: `${row.details.label}: ${row.name}` }));
-    buttons.appendChild(lineButton(el, row.run.label, () => (actions.run || none)(row), {
+    const run = lineButton(el, row.run.label, (b) => (actions.run || none)(row, b), {
       className: 'be-action-btn secondary be-source-run',
       label: `${row.run.label}: ${row.name}`,
       disabled: row.run.disabled,
-    }));
+    });
+    if (menu !== null) {
+      run.setAttribute('aria-expanded', 'false');
+      run.setAttribute('aria-controls', menu);
+    }
+    buttons.appendChild(run);
     return el('li', { class: 'be-adapter be-source', 'data-key': row.key }, head, ...lines, buttons, ...extra);
   }
 

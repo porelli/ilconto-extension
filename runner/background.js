@@ -56,7 +56,7 @@
         let loading = false;
         const timer = root.setTimeout(() => {
           api.tabs.onUpdated.removeListener(updated);
-          reject(new Error("the page didn't load again"));
+          reject(root.IlContoI18n.fail('failed', 'error_page_not_reloaded'));
         }, RELOAD_MS);
         const updated = (id, info) => {
           if (id !== tabId) return;
@@ -85,7 +85,7 @@
           root.clearTimeout(timer);
           fn(value);
         };
-        timer = root.setTimeout(() => done(reject, new Error("the run's page didn't load")), RELOAD_MS);
+        timer = root.setTimeout(() => done(reject, root.IlContoI18n.fail('failed', 'error_run_page_not_loaded')), RELOAD_MS);
         api.tabs.onUpdated.addListener(updated);
         api.tabs.get(tabId).then((tab) => ready(tab) && done(resolve), (error) => done(reject, error));
       });
@@ -494,13 +494,26 @@
       return (await api.storage.local.get(NOTICE))[NOTICE] || null;
     }
 
-    /** The toolbar badge, per tab: "off" where a pause holds, "!" for a notice not seen yet. */
+    /** How many catalogue updates wait for the person's approval (none when the catalogue can't be read). */
+    const updatesWaiting = () => env.catalogue.waiting().then((list) => list.length, () => 0);
+
+    /**
+     * The toolbar badge, per tab: "off" where a pause holds, "!" for a
+     * notice not seen yet, else the number of catalogue updates waiting for
+     * approval ("9+" past nine; Design C, ADR-1095): a number, not a dot,
+     * so it can't be taken for the notice's "!", and it says how many to
+     * review. A pause and a notice come first: they say what the extension
+     * does now; the updates wait until the person reviews them.
+     */
     async function badges() {
       const seen = await notice();
       const waiting = seen !== null && !seen.seen;
+      const updates = await updatesWaiting();
       const { everywhere } = env.pause.view();
-      const text = everywhere ? 'off' : waiting ? '!' : '';
-      const title = everywhere ? 'Il Conto extension: paused everywhere' : 'Il Conto extension';
+      const count = updates > 9 ? '9+' : updates > 0 ? String(updates) : '';
+      const text = everywhere ? 'off' : waiting ? '!' : count;
+      const t = root.IlContoI18n.words();
+      const title = everywhere ? 'Il Conto extension: paused everywhere' : updates > 0 ? t.plural('updates_badge_title', updates) : 'Il Conto extension';
       await action.setBadgeText({ text });
       await action.setTitle({ title });
       for (const tab of await api.tabs.query({})) {
@@ -697,15 +710,22 @@
     const answer = (promise, sendResponse) => {
       promise.then(
         (value) => sendResponse({ ok: true, value: value === undefined ? null : value }),
-        (error) => sendResponse({ ok: false, error: { code: codeOf(error), message: String(error && error.message) } }),
+        // Its words' key and values too, when it has them (runner/i18n.js's `fail`): the page words it in its language.
+        (error) => sendResponse({ ok: false, error: { code: codeOf(error), message: String(error && error.message), ...(error && error.word ? { word: error.word, params: error.params || {} } : {}) } }),
       );
       return true;
+    };
+    /** `promise`'s value, once the badge was drawn again after it (whatever the badge did). */
+    const badged = async (promise) => {
+      const value = await promise;
+      await badges().catch(() => {});
+      return value;
     };
     const ACTIONS = {
       // The build this background runs (background/background.js's id), for the sources page to compare with its own.
       'build-id': () => (typeof root.IlContoBuild === 'string' ? root.IlContoBuild : null),
       'adapter-run': (m) => {
-        if (env.exporter.running) throw new root.IlContoRuns.Refusal('busy', 'an export is going on: wait for it to end');
+        if (env.exporter.running) throw root.IlContoI18n.fail('busy', 'error_busy');
         return runner.start({ tabId: m.tabId, adapter: m.adapter, since: m.since });
       },
       // The person's Il Conto (ADR-1005).
@@ -741,7 +761,7 @@
       },
       async 'export-here'(m) {
         const tab = await api.tabs.get(m.tabId).catch(() => null);
-        if (tab === null) throw new root.IlContoRuns.Refusal('tab_gone', 'the tab closed');
+        if (tab === null) throw new root.IlContoRuns.Refusal('tab_gone', root.IlContoI18n.coded('error_tab_closed'));
         return env.exporter.start({ here: { tabId: tab.id, url: tab.url, adapter: m.adapter }, ilconto: m.ilconto, files: m.files });
       },
       async 'adapters-list'() {
@@ -767,16 +787,20 @@
       async 'adapter-remove'(m) {
         await env.community.remove(m.id);
         await env.catalogue.remove(m.id);
+        await badges().catch(() => {});
         return null;
       },
       // The catalogue (runner/catalogue.js, its page runner/catalogue.html).
       'catalogue-repositories': () => env.catalogue.repositories(),
       'catalogue-repository-add': (m) => env.catalogue.addRepository(m.name, m.url, m.publicKey),
-      'catalogue-repository-remove': async (m) => env.catalogue.removeRepository(m.id, await env.bundled()),
-      'catalogue-refresh': (m) => env.catalogue.refresh(m.id),
+      'catalogue-repository-remove': async (m) => badged(env.catalogue.removeRepository(m.id, await env.bundled())),
+      // A refresh may bring an update to approve, an install approve one: the badge says how many wait.
+      'catalogue-refresh': (m) => badged(env.catalogue.refresh(m.id)),
       'catalogue-entries': () => env.catalogue.entries(),
       'catalogue-review': async (m) => env.catalogue.review(m.repository, m.id, await env.bundled()),
-      'catalogue-install': async (m) => env.catalogue.install(m.repository, m.id, m.approved, await env.bundled(), m.replace === true),
+      'catalogue-install': async (m) => badged(env.catalogue.install(m.repository, m.id, m.approved, await env.bundled(), m.replace === true)),
+      // The catalogue updates waiting for approval (Design C): the popup, the side panel and Details show them.
+      'updates-waiting': () => env.catalogue.waiting(),
       'catalogue-copy': (m) => env.catalogue.copy(m.repository, m.id),
       'user-scripts-state': () => env.userScripts(),
       /**
@@ -803,9 +827,9 @@
           return { done: await changed(null) };
         }
         const { host, site, gone } = await siteOfTab(m.tabId);
-        if (gone) throw new root.IlContoRuns.Refusal('tab_gone', 'the tab closed');
-        if (site === undefined) throw new root.IlContoRuns.Refusal('sites_unknown', "the extension couldn't read the sites it supports");
-        if (site === null) throw new root.IlContoRuns.Refusal('not_supported', `the extension doesn't run on ${host || 'this page'}`);
+        if (gone) throw new root.IlContoRuns.Refusal('tab_gone', root.IlContoI18n.coded('error_tab_closed'));
+        if (site === undefined) throw new root.IlContoRuns.Refusal('sites_unknown', root.IlContoI18n.coded('error_sites_unknown'));
+        if (site === null) throw new root.IlContoRuns.Refusal('not_supported', host ? root.IlContoI18n.coded('error_not_supported', { host }) : root.IlContoI18n.coded('error_not_supported_page'));
         await env.pause.pauseSite({ label: site.label, domains: site.domains }, m.until);
         return { done: await changed(site.domains) };
       },

@@ -8,35 +8,28 @@
 // browses a supported site (ADR-1021), live; and the run's domains
 // (runner/activity-ui.js), live while a run goes on.
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root.IlContoI18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else api.start(root);
-})(globalThis, () => {
+})(globalThis, (I18n) => {
   'use strict';
-
-  /**
-   * The popup's own words, in the shared pages' languages: "Update all…"
-   * opens the sources page (it updates nothing itself, so its name says it
-   * leads on, the usability assessment of 2026-11-29).
-   */
-  const WORDS = {
-    en: { update: 'Update all…', updateHint: 'Opens your sources in a tab, to update them all' },
-    fr: { update: 'Tout mettre à jour…', updateHint: 'Ouvre vos sources dans un onglet, pour toutes les mettre à jour' },
-  };
 
   /**
    * The popup over `doc`: the pause's controls `pause` (runner/pause-ui.js),
    * the panel and the export page through `api`, in `language`; `domains`
    * (runner/activity-ui.js's run card, or none) shows the last run of the
-   * site of the tab it is over.
+   * site of the tab it is over. Its words are the extension's tables'
+   * (runner/i18n.js): "Update all…" opens the sources page (it updates
+   * nothing itself, so its name says it leads on, the usability assessment
+   * of 2026-11-29).
    */
   function createPopup(doc, api, firefox, pause, { language = 'en', domains = null } = {}) {
     const $ = (id) => doc.getElementById(id);
-    const words = WORDS[language] || WORDS.en;
+    const t = I18n.words(I18n.language(language));
     const update = $('be-open-export');
-    update.textContent = words.update;
-    update.setAttribute('title', words.updateHint);
-    update.setAttribute('lang', WORDS[language] ? language : 'en');
+    update.textContent = t('popup_update');
+    update.setAttribute('title', t('popup_update_hint'));
+    update.setAttribute('lang', t.langOf('popup_update'));
 
     /** The run card follows the tab's site (its address from the browser; none when it has gone). */
     async function follow(tab) {
@@ -79,12 +72,17 @@
     const { ui, ready } = root.IlContoPauseUi.mount(root);
     const domains = root.IlContoActivityUi.mount(root);
     const tab = root.IlContoActivityUi.mountTab(root);
-    const language = root.IlContoSourcePagesUi.languageOf();
+    const language = root.IlContoI18n.here();
+    // The popup's static words (its data-i18n keys).
+    root.IlContoI18n.localize(root.document, language);
+    // The catalogue updates waiting for approval (Design C), right under the pause.
+    const waiting = root.IlContoWaitingUi.mount(root);
+    root.IlContoPopupWaiting = waiting.ui;
     root.IlContoPopup = createPopup(root.document, root.browser || root.chrome, isFirefox(root), ui, { language, domains: domains.ui });
     root.IlContoPopupActivity = domains.ui;
     root.IlContoPopupBrowsing = tab.ui;
-    return Promise.all([ready.then(() => root.IlContoPopup.follow(ui.tab)), domains.ready, tab.ready]);
+    return Promise.all([ready.then(() => root.IlContoPopup.follow(ui.tab)), domains.ready, tab.ready, waiting.ready]);
   }
 
-  return { WORDS, createPopup, isFirefox, start };
+  return { createPopup, isFirefox, start };
 });

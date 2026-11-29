@@ -16,30 +16,38 @@
 // Resume stays first for the keyboard), "Details of <adapter>" for each
 // adapter of the tab's site, and after the notice "Adapters and their
 // details", the adapters page; each opens in a tab of its own.
+//
+// In the popup the controls are a section of their own, "On this site"; in
+// the side panel (`embedded`) they open the panel's one "On this site" block,
+// which holds the site's export too (Design D, decided with the user
+// 2026-11-29). Their words are the extension's tables' (runner/i18n.js), in
+// the page's language.
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root.IlContoI18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.IlContoPauseUi = api;
-})(globalThis, () => {
+})(globalThis, (I18n) => {
   'use strict';
 
   /** The storage the background keeps the pause and the last notice in (runner/pause.js, runner/background.js). */
   const KEYS = ['ilconto.pause', 'ilconto.notice'];
-  /** How long a pause lasts, as the person picks it (runner/pause.js's UNTIL). */
+  /** How long a pause lasts, as the person picks it (runner/pause.js's UNTIL), with its words' key. */
   const DURATIONS = [
-    ['resume', 'Until I resume'],
-    ['hour', 'For 1 hour'],
-    ['restart', 'Until the browser restarts'],
+    ['resume', 'pause_for_resume'],
+    ['hour', 'pause_for_hour'],
+    ['restart', 'pause_for_restart'],
   ];
 
   const pad = (n) => String(n).padStart(2, '0');
+  /** The words of a language (`t`), English when none is given. */
+  const english = () => I18n.words(I18n.BASE);
 
   /** How long a pause lasts, said plainly. */
-  function untilText(until) {
-    if (until === 'resume') return 'until you resume';
-    if (until === 'restart') return 'until the browser restarts';
+  function untilText(until, t = english()) {
+    if (until === 'resume') return t('pause_until_resume');
+    if (until === 'restart') return t('pause_until_restart');
     const at = new Date(until);
-    return `until ${pad(at.getHours())}:${pad(at.getMinutes())}`;
+    return t('pause_until_time', { time: `${pad(at.getHours())}:${pad(at.getMinutes())}` });
   }
 
   /**
@@ -49,33 +57,33 @@
    * no failure of the person's: it is said only if nothing changed.
    */
   const SAID = {
-    not_supported: "The extension doesn't run on this page, so there is nothing to pause here.",
-    tab_gone: 'That tab has closed.',
-    sites_unknown: "The extension couldn't check this page just now. Try again, or pause everywhere.",
-    no_answer: "The extension didn't answer. Try again in a moment.",
+    not_supported: 'pause_said_not_supported',
+    tab_gone: 'pause_said_tab_gone',
+    sites_unknown: 'pause_said_sites_unknown',
+    no_answer: 'pause_said_no_answer',
   };
-  const FAILED = "That didn't work. Try again in a moment.";
+  const FAILED = 'pause_failed';
   /** What an action that was done, but not all of it, says. */
-  const UNFINISHED = 'Done, but the extension could not yet apply it to every open page. It tries again by itself; reload the pages to be sure.';
+  const UNFINISHED = 'pause_unfinished';
 
   /** The sentence for a failed ask's error (`code` from the background). */
-  function sentence(error) {
+  function sentence(error, t = english()) {
     const code = error && error.code;
-    return Object.prototype.hasOwnProperty.call(SAID, code) ? SAID[code] : FAILED;
+    return t(Object.prototype.hasOwnProperty.call(SAID, code) ? SAID[code] : FAILED);
   }
 
   /** What the controls say of a tab's state (the background's `pause-state`). */
-  function describe(state) {
+  function describe(state, t = english()) {
     const { site, paused } = state;
     if (paused !== null && paused.scope === 'everywhere') {
-      return { text: `Paused everywhere, ${untilText(paused.until)}. Nothing of the extension runs on any site.`, resume: 'everywhere', site: false, all: false };
+      return { text: t('pause_paused_everywhere', { until: untilText(paused.until, t) }), resume: 'everywhere', site: false, all: false };
     }
     if (paused !== null) {
-      return { text: `Paused on ${paused.label}, ${untilText(paused.until)}. Nothing of the extension runs there.`, resume: paused.id, site: false, all: true };
+      return { text: t('pause_paused_on', { site: paused.label, until: untilText(paused.until, t) }), resume: paused.id, site: false, all: true };
     }
-    if (site === undefined) return { text: "The extension couldn't check this page just now.", resume: null, site: false, all: true };
-    if (site === null) return { text: "The extension doesn't run on this page.", resume: null, site: false, all: true };
-    return { text: `The extension runs on ${site.label}.`, resume: null, site: `Pause on ${site.label}`, all: true };
+    if (site === undefined) return { text: t('pause_state_unknown'), resume: null, site: false, all: true };
+    if (site === null) return { text: t('pause_state_none'), resume: null, site: false, all: true };
+    return { text: t('pause_state_runs', { site: site.label }), resume: null, site: t('pause_on', { site: site.label }), all: true };
   }
 
   /**
@@ -84,13 +92,13 @@
    * with its path, and "with a query", never the query: ADR-1002 decision
    * 27) and time.
    */
-  function blockedLine(b) {
+  function blockedLine(b, t = english()) {
     const at = new Date(b.at);
     const note = typeof b.note === 'string' ? ` (${b.note})` : '';
-    const where = typeof b.path === 'string' ? ` ${b.path}${b.query ? ' with a query' : ''}` : '';
+    const where = typeof b.path === 'string' ? ` ${b.query ? t('pause_blocked_query', { path: b.path }) : b.path}` : '';
     // A known page write (ADR-1011's amendment of 2026-11-27): its URL as the manifest writes it.
-    const what = b.known ? `${b.known.method} ${b.known.url}` : b.method ? `${b.method}${where}` : 'a request';
-    return `${b.host}${note}: ${what} at ${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())}`;
+    const what = b.known ? `${b.known.method} ${b.known.url}` : b.method ? `${b.method}${where}` : t('pause_blocked_request');
+    return t('pause_blocked_line', { host: `${b.host}${note}`, what, time: `${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())}` });
   }
 
   /** The adapters page, and adapter `id`'s Details page (runner/adapter-details.html). */
@@ -101,9 +109,12 @@
    * The controls' elements, made in `host`: the same in the popup and the
    * panel, in the order the keyboard reaches them (Resume first, then how
    * long, then what to pause, then the site's adapters' Details; the
-   * notice's Dismiss; the adapters page's link last).
+   * notice's Dismiss; the adapters page's link last), in words `t`.
+   * `embedded` (the side panel): the controls open the page's own "On this
+   * site" block, so they have no section or heading of their own, and the
+   * last run's notice is a part of that block (`h3`).
    */
-  function build(doc, host) {
+  function build(doc, host, t = english(), { embedded = false } = {}) {
     const el = (tag, props = {}, ...kids) => {
       const node = doc.createElement(tag);
       for (const [k, v] of Object.entries(props)) {
@@ -119,25 +130,27 @@
     const els = {
       state: el('p', { id: 'be-pause-state', class: 'be-pause-state', role: 'status' }),
       details: el('p', { id: 'be-site-details', class: 'be-site-details', hidden: true }),
-      resume: button('be-resume', 'primary', 'Resume', true),
-      until: el('select', { id: 'be-until', class: 'be-until' }, ...DURATIONS.map(([value, text]) => el('option', { value, text }))),
+      resume: button('be-resume', 'primary', t('pause_resume'), true),
+      until: el('select', { id: 'be-until', class: 'be-until' }, ...DURATIONS.map(([value, key]) => el('option', { value, text: t(key) }))),
       site: button('be-pause-site', 'secondary', '', true),
-      all: button('be-pause-all', 'secondary', 'Pause everywhere'),
+      all: button('be-pause-all', 'secondary', t('pause_everywhere')),
       status: el('p', { id: 'be-pause-status', class: 'be-status', role: 'alert' }),
       noticeText: el('p', { id: 'be-notice-text' }),
-      hosts: el('ul', { id: 'be-notice-hosts', class: 'be-notice-hosts', 'aria-label': 'What was blocked' }),
-      seen: el('button', { class: 'be-link', id: 'be-notice-seen', type: 'button', text: 'Dismiss' }),
+      hosts: el('ul', { id: 'be-notice-hosts', class: 'be-notice-hosts', 'aria-label': t('pause_blocked_list') }),
+      seen: el('button', { class: 'be-link', id: 'be-notice-seen', type: 'button', text: t('pause_dismiss') }),
     };
     els.choose = el('div', { id: 'be-pause-choose', class: 'be-pause-choose' },
-      el('label', { class: 'be-note', for: 'be-until', text: 'For how long' }), els.until, els.site, els.all);
-    els.notice = el('section', { class: 'be-panel be-pause', id: 'be-notice', 'aria-labelledby': 'be-notice-title', hidden: true },
-      el('h2', { class: 'be-section-title' }, el('span', { id: 'be-notice-title', text: 'The last run' })),
+      el('label', { class: 'be-note', for: 'be-until', text: t('pause_how_long') }), els.until, els.site, els.all);
+    els.notice = el('section', { class: embedded ? 'be-pause be-subsection' : 'be-panel be-pause', id: 'be-notice', 'aria-labelledby': 'be-notice-title', hidden: true },
+      el(embedded ? 'h3' : 'h2', { class: 'be-section-title' }, el('span', { id: 'be-notice-title', text: t('pause_notice_title') })),
       els.noticeText, els.hosts, els.seen);
-    host.appendChild(el('section', { class: 'be-panel be-pause', id: 'be-pause', 'aria-labelledby': 'be-pause-title' },
-      el('h2', { class: 'be-section-title' }, el('span', { id: 'be-pause-title', text: 'On this site' })),
-      els.state, els.resume, els.choose, els.status, els.details));
+    const controls = [els.state, els.resume, els.choose, els.status, els.details];
+    host.appendChild(embedded
+      ? el('div', { class: 'be-pause', id: 'be-pause' }, ...controls)
+      : el('section', { class: 'be-panel be-pause', id: 'be-pause', 'aria-labelledby': 'be-pause-title' },
+        el('h2', { class: 'be-section-title' }, el('span', { id: 'be-pause-title', text: t('pause_title') })), ...controls));
     host.appendChild(els.notice);
-    els.adapters = el('a', { id: 'be-open-adapters', class: 'be-adapters-link', text: 'Adapters and their details' });
+    els.adapters = el('a', { id: 'be-open-adapters', class: 'be-adapters-link', text: t('pause_adapters') });
     host.appendChild(el('p', { class: 'be-adapters-row' }, els.adapters));
     return els;
   }
@@ -145,10 +158,12 @@
   /**
    * The controls in `host` of `doc`, talking to the background through
    * `api`. `follow` (the side panel): show the window's active tab as it
-   * changes.
+   * changes; `embedded` (the side panel): within the page's "On this site"
+   * block; `language`: its words' (the browser's by default).
    */
-  function createPauseUi(doc, host, api, { follow = false } = {}) {
-    const els = build(doc, host);
+  function createPauseUi(doc, host, api, { follow = false, embedded = false, language = I18n.here() } = {}) {
+    const t = I18n.words(I18n.language(language));
+    const els = build(doc, host, t, { embedded });
     /** A link to the extension's page `file`, opened in a tab of its own. */
     const link = (node, file) => {
       const url = api.runtime.getURL(file);
@@ -172,7 +187,7 @@
         }
       }
       if (answer && answer.ok) return answer.value;
-      if (!answer || !answer.error) throw failure('no_answer', "the extension didn't answer");
+      if (!answer || !answer.error) throw failure('no_answer', t('pause_said_no_answer'));
       throw failure(answer.error.code || 'failed', String(answer.error.message));
     };
     let tab = null;
@@ -192,12 +207,12 @@
     function render(shown) {
       state = shown;
       const was = doc.activeElement;
-      const d = describe(shown);
+      const d = describe(shown, t);
       els.state.textContent = d.text;
       // The site's adapters, each a link to its Details page.
       const adapters = (shown.site && shown.site.adapters) || [];
       els.details.replaceChildren(...adapters.map((a) => link(Object.assign(doc.createElement('a'), {
-        className: 'be-link be-site-adapter', textContent: `Details of ${a.name}`,
+        className: 'be-link be-site-adapter', textContent: t('pause_details', { name: a.name }),
       }), detailsPage(a.id))));
       els.details.hidden = adapters.length === 0;
       els.site.hidden = d.site === false;
@@ -209,8 +224,9 @@
       const { notice } = shown;
       els.notice.hidden = notice === null || notice.seen;
       if (notice !== null) {
-        els.noticeText.textContent = notice.notice.text;
-        els.hosts.replaceChildren(...notice.notice.blocked.map((b) => Object.assign(doc.createElement('li'), { textContent: blockedLine(b) })));
+        // Its words, coded by the background (runner/runs.js), in the page's language; else its text.
+        els.noticeText.textContent = notice.notice.words ? t.word(notice.notice.words) : notice.notice.text;
+        els.hosts.replaceChildren(...notice.notice.blocked.map((b) => Object.assign(doc.createElement('li'), { textContent: blockedLine(b, t) })));
       }
       // The keyboard's place, if the control it was on went away: Resume, or what pauses.
       if ([els.site, els.all, els.resume, els.seen].includes(was) && gone(was)) [els.resume, els.site, els.all].find((node) => !gone(node)).focus();
@@ -241,7 +257,7 @@
         return d;
       },
       (error) => {
-        said(sentence(error), 'state');
+        said(sentence(error, t), 'state');
         return null;
       },
     );
@@ -274,8 +290,8 @@
       } catch (error) {
         failed ||= error;
       }
-      if (took(message) && (failed === null || d !== null)) said(done ? '' : UNFINISHED);
-      else said(sentence(failed));
+      if (took(message) && (failed === null || d !== null)) said(done ? '' : t(UNFINISHED));
+      else said(sentence(failed, t));
       return d;
     }
 
@@ -321,14 +337,14 @@
       return show(active);
     }
 
-    return { show, render, refresh, pause, resume, seen, said, start, get tab() { return tab; }, get state() { return state; } };
+    return { show, render, refresh, pause, resume, seen, said, start, words: t, get tab() { return tab; }, get state() { return state; } };
   }
 
   /** In a page: the controls in `#be-pause-host`, on the active tab (the side panel's, following it). */
   function mount(root, options) {
     const api = root.browser || root.chrome;
     const ui = createPauseUi(root.document, root.document.getElementById('be-pause-host'), api, options);
-    return { ui, ready: ui.start().catch((error) => ui.said(sentence(error), 'state')) };
+    return { ui, ready: ui.start().catch((error) => ui.said(sentence(error, ui.words), 'state')) };
   }
 
   return { KEYS, DURATIONS, SAID, FAILED, UNFINISHED, ADAPTERS, sentence, untilText, describe, blockedLine, detailsPage, build, createPauseUi, mount };

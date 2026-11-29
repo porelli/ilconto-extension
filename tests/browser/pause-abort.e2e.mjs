@@ -18,6 +18,7 @@ import { BROWSERS, FIXTURES, Site, suite } from './harness.mjs';
 const bank = () => new Site(path.join(FIXTURES, 'crates/plugin-sdk/examples/example-site/pages'));
 const URL_ = 'https://bank.example/accounts';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// What a skipped run says: its English, and its words' key for a page to word (ADR-1096).
 const SKIPPED = 'paused by you in the extension';
 const PAUSED = /^Paused on Example Bank, until you resume\. Nothing of the extension runs there\.$/;
 const RUNS = /^The extension runs on Example Bank\.$/;
@@ -94,7 +95,7 @@ for (const name of BROWSERS) {
         assert.equal(typeof running, 'number', 'the run is going on');
         await world.browser.click(popup, '#be-pause-site');
         const ended = await send({ ilcontoTest: 'run-wait', id });
-        assert.deepEqual(ended.report.skipped, { reason: 'paused', message: SKIPPED }, 'stopped because the person paused, not failed');
+        assert.deepEqual(ended.report.skipped, { reason: 'paused', message: SKIPPED, words: { word: 'run_skipped_paused', params: {} } }, 'stopped because the person paused, not failed');
         pausedWell(await shows(popup, PAUSED), 'popup');
         pausedWell(await shows(panel, PAUSED), 'panel');
       } finally {

@@ -5,7 +5,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Il Conto extension: your sources</title>
+  <title data-i18n="sources_page_title"></title>
   <script src="../sidepanel/theme.js"></script>
   <link rel="stylesheet" href="../sidepanel/panel.css">
   <link rel="stylesheet" href="adapters.css">
@@ -15,7 +15,7 @@
   <header class="be-header">
     <div class="be-brand">
       <div class="be-logo" aria-hidden="true"></div>
-      <h1>Il Conto extension: your sources</h1>
+      <h1 data-i18n="sources_page_title"></h1>
     </div>
   </header>
   <main class="be-body">
@@ -24,47 +24,47 @@
       <p class="be-note" id="be-stale-text"></p>
       <button class="be-action-btn primary" id="be-stale-reload" type="button"></button>
     </div>
-    <section class="be-panel be-section" aria-labelledby="be-ic-title">
-      <div class="be-section-title"><span id="be-ic-title">Your Il Conto</span></div>
+    <!-- Until the extension is connected, first: connect, then add, then update (Design D, 2026-11-29) -->
+    <section class="be-panel be-section" id="be-ic" aria-labelledby="be-ic-title">
+      <h2 class="be-section-title"><span id="be-ic-title" data-i18n="sources_ilconto_title"></span></h2>
       <p id="be-ic-state" role="status"></p>
       <div id="be-ic-connect">
-        <label class="be-note" for="be-ic-url">Your Il Conto's address</label>
+        <label class="be-note" for="be-ic-url" data-i18n="sources_ilconto_address"></label>
         <input type="url" id="be-ic-url" placeholder="https://money.example.com" autocomplete="url">
-        <button class="be-action-btn primary" id="be-ic-go" type="button">Connect</button>
+        <button class="be-action-btn primary" id="be-ic-go" type="button" data-i18n="sources_connect"></button>
       </div>
       <div id="be-ic-pending" hidden>
-        <p>On your Il Conto, approve the extension with this code:</p>
+        <p data-i18n="sources_approve_code"></p>
         <p class="be-code" id="be-ic-code"></p>
-        <button class="be-action-btn secondary" id="be-ic-open" type="button">Open the approval page</button>
-        <button class="be-link" id="be-ic-cancel" type="button">Cancel</button>
+        <button class="be-action-btn secondary" id="be-ic-open" type="button" data-i18n="sources_open_approval"></button>
+        <button class="be-link" id="be-ic-cancel" type="button" data-i18n="sources_cancel"></button>
       </div>
-      <button class="be-action-btn secondary" id="be-ic-disconnect" type="button" hidden>Disconnect</button>
     </section>
 
     <section class="be-panel be-section" aria-labelledby="be-src-title">
-      <div class="be-section-title"><span id="be-src-title">Sources</span></div>
-      <p class="be-note" id="be-src-empty" hidden>No sources yet: add the banks, brokers and stores to export.</p>
+      <h2 class="be-section-title"><span id="be-src-title" data-i18n="sources_list_title"></span></h2>
+      <p class="be-note" id="be-src-empty" hidden data-i18n="sources_empty"></p>
       <ul class="be-adapter-list" id="be-src-list"></ul>
       <!-- "Export everything again" (ADR-1052): confirmed before a source's last exports are forgotten -->
       <div class="be-confirm" id="be-again" role="alertdialog" aria-labelledby="be-again-title" aria-describedby="be-again-text" hidden>
-        <p class="be-adapter-name" id="be-again-title">Export everything again?</p>
+        <p class="be-adapter-name" id="be-again-title" data-i18n="sources_again_title"></p>
         <p class="be-note" id="be-again-text"></p>
-        <button class="be-action-btn primary" id="be-again-yes" type="button">Export everything again</button>
-        <button class="be-link" id="be-again-no" type="button">Cancel</button>
+        <button class="be-action-btn primary" id="be-again-yes" type="button" data-i18n="sources_again_yes"></button>
+        <button class="be-link" id="be-again-no" type="button" data-i18n="sources_cancel"></button>
       </div>
       <!-- A source removed: said, with Undo (runner/export-page.js) -->
       <p class="be-note" id="be-src-status" role="status" aria-live="polite"></p>
-      <label class="be-note" for="be-src-choice">Add a source</label>
+      <label class="be-note" for="be-src-choice" data-i18n="sources_add_title"></label>
       <select id="be-src-choice"></select>
-      <label class="be-note" for="be-src-url">The page its export starts on</label>
+      <label class="be-note" for="be-src-url" data-i18n="sources_add_page"></label>
       <input type="url" id="be-src-url">
-      <label class="be-note" for="be-src-from">Its first export starts on (optional; later ones carry on from the last)</label>
+      <label class="be-note" for="be-src-from" data-i18n="sources_add_from"></label>
       <input type="date" id="be-src-from">
-      <button class="be-action-btn secondary" id="be-src-add" type="button">Add</button>
+      <button class="be-action-btn secondary" id="be-src-add" type="button" data-i18n="sources_add"></button>
     </section>
 
     <section class="be-panel be-section" aria-labelledby="be-ex-title">
-      <div class="be-section-title"><span id="be-ex-title">Update all</span></div>
+      <h2 class="be-section-title"><span id="be-ex-title" data-i18n="sources_update_all"></span></h2>
       <!-- Where it goes, in the shared pages' words (their outputsChoice), set by runner/export-page.js -->
       <fieldset class="be-outputs" aria-labelledby="be-ex-title">
         <div class="be-output">
@@ -78,7 +78,7 @@
           <p class="be-note" id="be-to-files-hint"></p>
         </div>
       </fieldset>
-      <button class="be-action-btn primary" id="be-export-all" type="button">Update all</button>
+      <button class="be-action-btn primary" id="be-export-all" type="button" data-i18n="sources_update_all"></button>
       <p class="be-note" id="be-ex-state" role="status" aria-live="polite"></p>
       <!-- The export's progress, the shared pages' view (runner/source-pages-ui.js) -->
       <div id="be-results"></div>
@@ -86,7 +86,14 @@
     <!-- Network: the domains of the export's runs, live (runner/activity-ui.js, ADR-1002 decision 17) -->
     <div id="be-network-host"></div>
     <p class="be-status" id="be-ex-status" role="status"></p>
+    <!-- Once connected, Your Il Conto in one line: "Connected to <address>", Disconnect (runner/export-page.js) -->
+    <div class="be-ic-foot" id="be-ic-foot" hidden>
+      <p class="be-note" id="be-ic-foot-text"></p>
+      <button class="be-link" id="be-ic-disconnect" type="button" data-i18n="sources_disconnect"></button>
+    </div>
   </main>
+  <script src="locales.js"></script>
+  <script src="i18n.js"></script>
   <script src="activity.js"></script>
   <script src="../vendor/ilconto/source-pages.js"></script>
   <script src="source-pages-ui.js"></script>

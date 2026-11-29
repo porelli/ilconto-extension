@@ -48,10 +48,10 @@
 // path, and the run goes on (the user's decision of 2026-11-29, ADR-1002
 // decision 26), as the page's requests to other hosts are listed only.
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root.IlContoI18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.IlContoRuns = api;
-})(globalThis, () => {
+})(globalThis, (I18n) => {
   'use strict';
 
   /** How long a run may take, all in. */
@@ -68,14 +68,23 @@
   /** The recipe runner, wrapped as bundled adapters are (scripts/build-adapters.mjs). */
   const RECIPE_FILE = 'runner/adapters/recipe-runner.js';
 
-  /** A refusal of the background's: ends the run `failed` with its code. */
+  /**
+   * A refusal of the background's: ends the run `failed` with its code;
+   * `message` its words (a coded message, runner/i18n.js, which a page words
+   * in its language; an adapter's or the runtime's text as it is), its
+   * message English.
+   */
   class Refusal extends Error {
     constructor(code, message) {
-      super(message);
+      super(I18n.word(I18n.BASE, message));
       this.name = 'Refusal';
       this.code = code;
+      if (I18n.isCoded(message)) Object.assign(this, { word: message.word, params: message.params });
     }
   }
+
+  /** A refusal as the run's report keeps it: its code and message, and its words' key and values when it has them. */
+  const kept = (error) => ({ code: error.code, message: error.message, ...(error.word ? { word: error.word, params: error.params } : {}) });
 
   /** A run that ended while it was starting: what it took is already given back. */
   class Ended extends Error {
@@ -85,12 +94,16 @@
     }
   }
 
-  const failedRun = (reason) => ({ outcome: 'failed', reason, accounts: [], refusals: [], counts: {} });
+  /** A failed run's result; `words` what its reason says, coded, when it is the extension's own sentence. */
+  const failedRun = (reason, words) => ({ outcome: 'failed', reason, accounts: [], refusals: [], counts: {}, ...(words ? { reason_words: words } : {}) });
 
   /** What a run skipped for the person's pause reports. */
   const SKIPPED = 'paused by you in the extension';
+  /** Its words, coded (runner/i18n.js). */
+  const SKIPPED_WORDS = I18n.coded('run_skipped_paused');
   /** A run whose step the browser aborted (its page loaded again or closed under it), said plainly. */
   const ABORTED = "the run's page was loaded again or closed before the run was done";
+  const ABORTED_WORDS = I18n.coded('run_aborted');
   /** Whether `error` is a browser's abort (an AbortError, or the agent's `aborted`). */
   const aborted = (error) => Boolean(error) && (error.name === 'AbortError' || error.code === 'aborted');
 
@@ -129,8 +142,16 @@
     const pageWrites = hosts.filter((h) => h.write && !h.known && !h.own);
     const theirs = pageWrites.length > 0 ? ` ${PAGE_WRITES([...new Set(pageWrites.map((h) => h.host))])}` : '';
     const where = (r) => (r.path === undefined ? {} : { path: r.path, query: r.query });
+    // The same, coded (runner/i18n.js), for each page to word in its language.
+    const words = I18n.list([
+      I18n.coded('run_notice_tried', { hosts: names.join(', ') }),
+      knew ? I18n.coded('run_notice_known_writes', { name: manifest.name }) : null,
+      pageWrites.length > 0 ? I18n.coded('run_notice_page_writes', { hosts: [...new Set(pageWrites.map((h) => h.host))].join(', ') }) : null,
+      I18n.coded('run_notice_may_reach', { name: manifest.name, hosts: allowed.join(', ') }),
+    ].filter(Boolean));
     return {
       text: `During this run, something on the page tried to reach ${names.join(', ')}. It was blocked.${known}${theirs} ${manifest.name} may reach only ${allowed.join(', ')}.`,
+      words,
       allowed,
       blocked: hosts.map((r) => {
         const { host, method, at, known: entry } = r;
@@ -150,6 +171,7 @@
   const PAGE_WRITES = (hosts) => `The page's own writes to ${hosts.join(', ')} stay blocked, and didn't stop the run.`;
   /** A request of the adapter's that failed with no block of the guard's of its own. */
   const FAILED_IN_PAGE = 'the request failed in the page (CORS or network)';
+  const FAILED_IN_PAGE_WORDS = I18n.coded('run_failed_in_page');
 
   /** `text` (base64) decoded as UTF-8, or undefined for null. */
   function bodyOf(text) {
@@ -173,7 +195,7 @@
       if (adapter && adapter.kind === 'bundled') {
         const registry = await env.bundled();
         const found = Object.prototype.hasOwnProperty.call(registry, adapter.id) ? registry[adapter.id] : undefined;
-        if (found === undefined) throw new Refusal('adapter_unknown', `no bundled adapter ${adapter.id}`);
+        if (found === undefined) throw new Refusal('adapter_unknown', I18n.coded('error_no_bundled_adapter', { id: adapter.id }));
         return { manifest: runtime.readManifest(found.manifest), file: found.file, page: found.page, kind: 'bundled' };
       }
       if (adapter && adapter.kind === 'recipe') {
@@ -181,7 +203,7 @@
         let entry = adapter.entry;
         if (adapter.id !== undefined) {
           const kept = await env.catalogue.recipe(adapter.id);
-          if (kept === undefined) throw new Refusal('adapter_unknown', `no recipe ${adapter.id}: add it from the catalogue`);
+          if (kept === undefined) throw new Refusal('adapter_unknown', I18n.coded('error_no_recipe', { id: adapter.id }));
           entry = kept.entry;
         }
         let manifest;
@@ -194,14 +216,14 @@
       }
       if (adapter && adapter.kind === 'community') {
         const kept = await env.community.get(adapter.id);
-        if (kept === undefined) throw new Refusal('adapter_unknown', `no local adapter ${adapter.id}`);
+        if (kept === undefined) throw new Refusal('adapter_unknown', I18n.coded('error_no_local_adapter', { id: adapter.id }));
         if ((await env.userScripts()) !== 'on') {
-          throw new Refusal('user_scripts_off', 'a local adapter runs as a user script: allow user scripts on the adapters page first');
+          throw new Refusal('user_scripts_off', I18n.coded('error_user_scripts_off'));
         }
         // Its review state goes with the report, for provenance: local, or the catalogue's.
         return { manifest: runtime.readManifest(kept.manifest), source: kept.source, page: null, kind: 'community', review: kept.review };
       }
-      throw new Refusal('adapter_unknown', 'a run names a bundled adapter, a recipe or a local adapter');
+      throw new Refusal('adapter_unknown', I18n.coded('error_run_names'));
     }
 
     async function agent(run, op, fields) {
@@ -218,7 +240,7 @@
     /** The background's own check of a request the realm asks for. */
     function checked(run, request, read) {
       const method = String(request.method).toUpperCase();
-      if (read && method !== 'GET') throw new Refusal('method_not_allowed', `a download is a GET, not ${method}`);
+      if (read && method !== 'GET') throw new Refusal('method_not_allowed', I18n.coded('error_download_get', { method }));
       const body = bodyOf(request.body);
       try {
         runtime.checkRequest(run.checks, method, String(request.url), request.headers || {}, body);
@@ -244,12 +266,12 @@
         while (!run.guard.blockedFor(run.tabId, since, request.method, request.url)) {
           if (waited >= BLOCK_WAIT_MS) {
             if (aborted(error) || error.code !== 'network') throw error;
-            throw Object.assign(new Error(FAILED_IN_PAGE), { code: 'network' });
+            throw Object.assign(new Error(FAILED_IN_PAGE), { code: 'network', word: FAILED_IN_PAGE_WORDS.word, params: {} });
           }
           await env.sleep(50);
           waited += 50;
         }
-        throw new Refusal('request_blocked', `the guard blocked the request to ${new URL(request.url).hostname}, or where it was redirected`);
+        throw new Refusal('request_blocked', I18n.coded('error_request_blocked', { host: new URL(request.url).hostname }));
       }
     }
 
@@ -335,7 +357,7 @@
         return sent(run, 'fetch', m.request, () => guarded(run, 'fetch', m.request));
       },
       async download(run, m) {
-        if (!capabilities(run).download) throw new Refusal('capability_missing', 'a download needs the download capability');
+        if (!capabilities(run).download) throw new Refusal('capability_missing', I18n.coded('error_needs_download'));
         checked(run, m.request, true);
         const file = await sent(run, 'download', m.request, () => guarded(run, 'download', m.request));
         // What the run downloaded, so a file saying it is a download is one.
@@ -343,7 +365,7 @@
         return file;
       },
       async page(run, m) {
-        if (!capabilities(run).page_script) throw new Refusal('capability_missing', 'page code needs the page_script capability');
+        if (!capabilities(run).page_script) throw new Refusal('capability_missing', I18n.coded('error_needs_page_script'));
         // A local adapter's page code isn't the extension's: Chrome runs it as
         // a user script in the page's world, past the page's policy.
         if (run.kind === 'community' && env.runInPage) return env.runInPage(run.tabId, String(m.source), m.args);
@@ -351,25 +373,25 @@
       },
       async storage(run, m) {
         const keys = (capabilities(run).read_storage || { keys: [] }).keys;
-        if (!keys.includes(m.key)) throw new Refusal('storage_key_not_declared', `storage key ${String(m.key)} isn't declared`);
+        if (!keys.includes(m.key)) throw new Refusal('storage_key_not_declared', I18n.coded('error_storage_key', { key: String(m.key) }));
         return agent(run, 'storage', { key: m.key });
       },
       async captured(run, m) {
         const declared = capabilities(run).capture_header;
         const hosts = Array.isArray(m.hosts) ? m.hosts : [];
         if (!declared || !declared.headers.includes(m.name) || hosts.some((h) => !declared.hosts.includes(h))) {
-          throw new Refusal('header_not_declared', `header ${String(m.name)} isn't declared for those hosts`);
+          throw new Refusal('header_not_declared', I18n.coded('error_header_hosts', { name: String(m.name) }));
         }
         // With capture paths one of them is named, without them none (ADR-1009).
         const paths = declared.paths || [];
         if (m.path === undefined ? paths.length > 0 : !paths.includes(m.path)) {
-          throw new Refusal('header_not_declared', `header ${String(m.name)} isn't captured under that path`);
+          throw new Refusal('header_not_declared', I18n.coded('error_header_path', { name: String(m.name) }));
         }
         return run.capture.captured(m.name, hosts, m.path);
       },
       async output(run, m) {
         if (!run.manifest.outputs.includes(m.kind) || !Array.isArray(m.items)) {
-          throw new Refusal('output_not_declared', `${String(m.kind)} isn't one of the manifest's outputs`);
+          throw new Refusal('output_not_declared', I18n.coded('error_output_not_declared', { kind: String(m.kind) }));
         }
         (run.outputs[m.kind] ||= []).push(...m.items);
         return null;
@@ -382,14 +404,14 @@
         // it is (ADR-1009).
         if (!(m.file.from === 'download' && run.downloaded.has(sha256))) {
           const declared = capabilities(run).download === true ? capabilities(run).download_bytes : undefined;
-          if (!declared) throw new Refusal('capability_missing', 'a file saved from bytes needs the download_bytes capability');
+          if (!declared) throw new Refusal('capability_missing', I18n.coded('error_needs_download_bytes'));
           if (!declared.media_types.includes(String(m.file.media_type).toLowerCase())) {
-            throw new Refusal('output_invalid', `${String(m.file.media_type)} isn't one of download_bytes.media_types`);
+            throw new Refusal('output_invalid', I18n.coded('error_media_type', { type: String(m.file.media_type) }));
           }
-          if (bytes.length > declared.max_bytes) throw new Refusal('output_invalid', 'the file is larger than download_bytes.max_bytes');
+          if (bytes.length > declared.max_bytes) throw new Refusal('output_invalid', I18n.coded('error_file_too_large'));
         }
         run.fileBytes += bytes.length;
-        if (run.fileBytes > FILES_BYTES) throw new Refusal('files_too_large', 'the run\'s files are larger than the extension keeps');
+        if (run.fileBytes > FILES_BYTES) throw new Refusal('files_too_large', I18n.coded('error_files_too_large'));
         run.files.push({ id: m.file.id, name: m.file.name, media_type: m.file.media_type, size: bytes.length, sha256, bytes: m.file.bytes });
         return null;
       },
@@ -400,10 +422,10 @@
        * account with: it never fails the run.
        */
       async pdf(run, m) {
-        if (!capabilities(run).pdf) throw new Refusal('capability_missing', 'reading a PDF needs the pdf capability');
-        if (m.layout !== 'lines' && m.layout !== 'cells') throw new Refusal('pdf_layout_unknown', `a PDF reads as 'lines' or 'cells', not ${String(m.layout)}`);
+        if (!capabilities(run).pdf) throw new Refusal('capability_missing', I18n.coded('error_needs_pdf'));
+        if (m.layout !== 'lines' && m.layout !== 'cells') throw new Refusal('pdf_layout_unknown', I18n.coded('error_pdf_layout', { layout: String(m.layout) }));
         const file = run.files.find((f) => f.id === m.file);
-        if (file === undefined) throw new Refusal('file_unknown', `${String(m.file)} isn't a file this run saved`);
+        if (file === undefined) throw new Refusal('file_unknown', I18n.coded('error_file_unknown', { file: String(m.file) }));
         return env.readPdf(Uint8Array.from(atob(file.bytes), (c) => c.charCodeAt(0)), m.layout);
       },
     };
@@ -452,10 +474,10 @@
       const op = Object.prototype.hasOwnProperty.call(OPS, message.op) ? OPS[message.op] : undefined;
       let reply;
       try {
-        if (op === undefined) throw new Refusal('op_unknown', `${String(message.op)} isn't an operation`);
+        if (op === undefined) throw new Refusal('op_unknown', I18n.coded('error_op_unknown', { op: String(message.op) }));
         reply = { id: message.id, ok: true, value: await op(run, message) };
       } catch (error) {
-        if (error instanceof Refusal && run.refusal === null) run.refusal = { code: error.code, message: error.message };
+        if (error instanceof Refusal && run.refusal === null) run.refusal = kept(error);
         reply = { id: message.id, ok: false, error: { code: error.code || 'failed', message: error.message } };
       }
       if (!run.ended) run.port.postMessage(JSON.stringify(reply));
@@ -489,7 +511,8 @@
       const notice = run.guard ? noticeOf(run.manifest, run.guard.blocked(own), timing.blocked, runtime) : null;
       let refusal = run.refusal;
       if (refusal === null && notice !== null && notice.write) {
-        refusal = { code: 'write_blocked', message: `the guard blocked the adapter's own ${notice.own.join(', ')}: a write its manifest doesn't declare, or where it was redirected` };
+        const words = I18n.coded('error_write_blocked', { writes: notice.own.join(', ') });
+        refusal = { code: 'write_blocked', message: I18n.word(I18n.BASE, words), ...words };
       }
       const outcome = refusal === null
         ? result
@@ -510,7 +533,7 @@
       if (caught !== null) run.logs.push(caught);
       const { outputs, files, progress, logs } = run;
       const report = run.paused
-        ? { adapter: run.about, skipped: { reason: 'paused', message: SKIPPED }, result: null, outputs: {}, files: [], progress, logs, notice, network }
+        ? { adapter: run.about, skipped: { reason: 'paused', message: SKIPPED, words: SKIPPED_WORDS }, result: null, outputs: {}, files: [], progress, logs, notice, network }
         : { adapter: run.about, result: outcome, outputs, files, progress, logs, notice, network };
       if (notice !== null && env.onNotice) env.onNotice(notice, run.about);
       run.resolve(report);
@@ -579,17 +602,17 @@
         if (parsed.protocol !== 'https:') throw new Error('not https');
         host = parsed.hostname;
       } catch {
-        throw new Refusal('url_invalid', `a run starts on an https page of ${run.manifest.name}'s hosts`);
+        throw new Refusal('url_invalid', I18n.coded('error_run_https', { name: run.manifest.name }));
       }
       if (!runtime.hostAllowed(run.manifest.hosts, host)) {
-        throw new Refusal('tab_not_on_hosts', `the tab is on ${host}, not on one of ${run.manifest.name}'s hosts`);
+        throw new Refusal('tab_not_on_hosts', I18n.coded('error_tab_not_on_hosts', { host, name: run.manifest.name }));
       }
       // Its third parties (ADR-1002 decision 31): hosts, never a public suffix, a wildcard only over a registrable domain.
       const parties = guard.thirdPartyProblems(run.manifest, (env.guardEnv && env.guardEnv.registrable) || (() => null));
-      if (parties.length > 0) throw new Refusal('manifest_invalid', `${run.manifest.name}'s third parties: ${guard.problemsText(parties)}`);
+      if (parties.length > 0) throw new Refusal('manifest_invalid', I18n.coded('error_third_parties', { name: run.manifest.name, problems: guard.problemsText(parties) }));
       const origins = hostNames(run.manifest).map(origin);
       if (!(await env.permitted(origins))) {
-        throw new Refusal('permission_missing', `the extension may not reach ${hostNames(run.manifest).join(', ')}: allow it on the adapter's page`);
+        throw new Refusal('permission_missing', I18n.coded('error_run_permission', { hosts: hostNames(run.manifest).join(', ') }));
       }
       alive(run);
       // The guard first, before the run's tab exists: what the institution's
@@ -658,7 +681,7 @@
        * "Update all" (`trigger`), is reported as skipped.
        */
       async start(request, onProgress) {
-        if (current !== null) throw new Refusal('busy', 'another adapter is running: wait for it to end');
+        if (current !== null) throw new Refusal('busy', I18n.coded('error_another_running'));
         const resolved = await resolve(request.adapter);
         const about = { kind: resolved.kind, id: resolved.manifest.id, version: resolved.manifest.version };
         if (resolved.review !== undefined) about.review = resolved.review;
@@ -673,12 +696,13 @@
         const paused = pausedFor(resolved.manifest, host);
         if (paused !== null) {
           if ((request.trigger || 'person') === 'person') {
-            const there = paused.scope === 'everywhere' ? 'everywhere' : `on ${paused.label}`;
-            throw new Refusal('paused', `you paused the extension ${there}: resume it from the extension's toolbar button to run ${resolved.manifest.name}`);
+            throw new Refusal('paused', paused.scope === 'everywhere'
+              ? I18n.coded('error_paused_everywhere', { name: resolved.manifest.name })
+              : I18n.coded('error_paused_on', { site: paused.label, name: resolved.manifest.name }));
           }
-          return { adapter: about, skipped: { reason: 'paused', message: SKIPPED }, result: null, outputs: {}, files: [], progress: [], logs: [], notice: null };
+          return { adapter: about, skipped: { reason: 'paused', message: SKIPPED, words: SKIPPED_WORDS }, result: null, outputs: {}, files: [], progress: [], logs: [], notice: null };
         }
-        if (current !== null) throw new Refusal('busy', 'another adapter is running: wait for it to end');
+        if (current !== null) throw new Refusal('busy', I18n.coded('error_another_running'));
         seq += 1;
         const run = {
           id: `run-${seq}-${env.nonce()}`,
@@ -733,8 +757,8 @@
         // starts and is still waiting for a step.
         prepare(run).catch((error) => {
           if (error instanceof Ended) return undefined;
-          if (error instanceof Refusal || error.code === 'privacy_locked') run.refusal = { code: error.code, message: error.message };
-          return finish(run, failedRun(aborted(error) ? ABORTED : error.message));
+          if (error instanceof Refusal || error.code === 'privacy_locked') run.refusal = kept(error);
+          return finish(run, aborted(error) ? failedRun(ABORTED, ABORTED_WORDS) : failedRun(error.message, error.word ? I18n.coded(error.word, error.params) : undefined));
         });
         return report;
       },

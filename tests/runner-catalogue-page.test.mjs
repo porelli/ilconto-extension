@@ -11,6 +11,7 @@ import { createTar, parseTar } from 'nanotar';
 import { load } from './helpers/runner.mjs';
 
 const page = load('runner/catalogue-page.js');
+const I18n = load('runner/i18n.js');
 
 /** Just enough DOM for the page: elements by id, children, text, events, properties. */
 function dom(ids) {
@@ -26,12 +27,13 @@ function dom(ids) {
       setAttribute: (name, value) => { el.attributes[name] = String(value); },
       click: () => (el.listeners.click || []).map((fn) => fn()),
       remove: () => { el.removed = true; },
+      focus: () => { el.focused = true; },
     };
     return el;
   };
   const byId = Object.fromEntries(ids.map((id) => [id, make('div')]));
   const body = make('body');
-  return { byId, body, make, doc: { getElementById: (id) => byId[id], createElement: make, body } };
+  return { byId, body, make, doc: { getElementById: (id) => byId[id], createElement: make, body, querySelectorAll: () => [] } };
 }
 const IDS = ['be-repos', 'be-repos-empty', 'be-entries', 'be-entries-empty', 'be-repo-name', 'be-repo-url', 'be-repo-key', 'be-repo-add', 'be-repo-status',
   'be-approve', 'be-approve-lines', 'be-approve-ok', 'be-approve-cancel', 'be-approve-status', 'be-signin', 'be-copy', 'be-copy-lines', 'be-copy-add', 'be-copy-save'];
@@ -153,10 +155,10 @@ test('the words the page uses: review states, what an update adds, what the pers
   assert.ok(page.approval({ ...RECIPE, update: null, replaces: null }).lines.includes('It sends nothing: it only reads.'));
   // The known blocked hosts with their notes, which stay blocked (ADR-1011).
   const known = page.approval({ ...ENTRY, update: null, replaces: null, known_blocked: [{ host: 'tracker.example', note: 'A synthetic tracker, not needed, blocked' }] });
-  assert.deepEqual(known.lines.slice(3, 5), [page.KNOWN_BLOCKED, 'tracker.example: A synthetic tracker, not needed, blocked']);
+  assert.deepEqual(known.lines.slice(3, 5), [I18n.say('en', page.KNOWN_BLOCKED), 'tracker.example: A synthetic tracker, not needed, blocked']);
   // The known page writes with their notes (ADR-1011's amendment of 2026-11-27).
   const writes = page.approval({ ...ENTRY, update: null, replaces: null, known_page_writes: [{ method: 'POST', url: 'https://broker.example/rb_{id}', note: 'A synthetic beacon, not needed, blocked' }] });
-  assert.deepEqual(writes.lines.slice(3, 5), [page.KNOWN_WRITES, 'POST https://broker.example/rb_{id}: A synthetic beacon, not needed, blocked']);
+  assert.deepEqual(writes.lines.slice(3, 5), [I18n.say('en', page.KNOWN_WRITES), 'POST https://broker.example/rb_{id}: A synthetic beacon, not needed, blocked']);
   // What a refresh says of an update it put in place.
   const u = { id: 'example.example-bank', name: 'Example Bank', from: '1.0.0', to: '1.0.1', unreviewed: false, wasReviewed: false };
   assert.equal(page.updatedText(u), 'Updated Example Bank from 1.0.0 to 1.0.1: it asks for nothing new.');
@@ -418,4 +420,62 @@ test('in the browser the page starts itself, in the browser\'s language', async 
   const { inBrowser } = await import('./helpers/runner.mjs');
   const realm = inBrowser(['runner/catalogue-page.js'], { document: dom(IDS).doc, navigator: { language: 'en' }, chrome: fakeApi() });
   assert.equal(typeof realm.IlContoCataloguePage.refresh, 'function');
+});
+
+test('"Review" of an update waiting for approval (Design C): the page opens at that entry\'s approval, focused; an entry no longer listed shows the list', async () => {
+  const waiting = { ...ENTRY, installed: { version: '1.0.0' }, waiting: { version: '1.1.0', added: { ...NONE, hosts: ['api.bank.example'] } } };
+  const update = { ...ENTRY, update: { version: '1.0.0', added: { ...NONE, hosts: ['api.bank.example'] } }, replaces: null, approve: { version: '1.1.0', sha256: 'a'.repeat(64) } };
+  const { doc, byId } = dom(IDS);
+  const api = fakeApi({ 'catalogue-entries': [waiting, RECIPE], 'catalogue-review': update });
+  let scrolled = null;
+  byId['be-approve'].scrollIntoView = (o) => { scrolled = o; };
+  let focused = 0;
+  byId['be-approve-ok'].focus = () => { focused += 1; };
+  const p = page.createPage(doc, api);
+  const got = await p.openReview('repo-1', ENTRY.id);
+  assert.equal(got.id, ENTRY.id);
+  assert.equal(byId['be-approve'].hidden, false);
+  // What it adds first, then the rest.
+  assert.deepEqual(texts(byId['be-approve-lines']).slice(0, 3), ['This updates Example Bank 1.0.0 to 1.1.0.', 'It asks for more, which needs your approval:', 'It adds domains: api.bank.example.']);
+  assert.equal(byId['be-approve-ok'].textContent, 'Approve and update');
+  assert.deepEqual([scrolled, focused], [{ block: 'start' }, 1]);
+  // In a page without scrolling (none here), still opened and focused.
+  delete byId['be-approve'].scrollIntoView;
+  assert.equal((await p.openReview('repo-1', ENTRY.id)).id, ENTRY.id);
+  assert.equal(focused, 2);
+  // Not listed (another repository, or approved meanwhile): the list as it is.
+  assert.equal(await p.openReview('repo-2', ENTRY.id), null);
+  assert.equal(await p.openReview('repo-1', 'nope'), null);
+  // Its review refused: said, nothing focused.
+  api.answers['catalogue-review'] = new Error('gone');
+  assert.equal(await p.openReview('repo-1', ENTRY.id), null);
+  assert.equal(focused, 2);
+  // From its address, as the popup opens it.
+  page.setRoot(globalThis);
+  const at = { document: dom(IDS).doc, navigator: { language: 'en' }, chrome: fakeApi({ 'catalogue-entries': [waiting], 'catalogue-review': update }), location: { search: '?repository=repo-1&review=example.example-bank' } };
+  page.start(at);
+  assert.equal((await at.IlContoCataloguePage.ready).id, ENTRY.id);
+});
+
+test('the page in French: its static words from the tables, English for those without French; an error the background words, worded here', async () => {
+  const { doc, byId } = dom(IDS);
+  const marked = byId['be-approve-cancel'];
+  marked.attributes['data-i18n'] = 'catalogue_cancel';
+  marked.getAttribute = (k) => marked.attributes[k] ?? null;
+  doc.querySelectorAll = () => [marked];
+  const api = fakeApi({ 'catalogue-review': 'silent' });
+  page.start({ document: doc, navigator: { language: 'fr-FR' }, chrome: api });
+  assert.equal(marked.textContent, I18n.say('fr', 'catalogue_cancel'));
+  assert.equal(marked.attributes.lang, I18n.langOf('fr', 'catalogue_cancel'));
+  page.setRoot(globalThis);
+  // A coded error: worded by the page.
+  const shown = dom(IDS);
+  const q = page.createPage(shown.doc, { ...api, runtime: { sendMessage: async () => ({ ok: false, error: { code: 'busy', message: 'english', word: 'error_busy', params: {} } }) } }, 'fr');
+  assert.equal(await q.review(ENTRY), null);
+  assert.equal(shown.byId['be-approve-status'].textContent, I18n.say('fr', 'catalogue_not_added', { error: I18n.say('fr', 'error_busy') }));
+  // No answer at all: the page's own words.
+  const none = dom(IDS);
+  const r = page.createPage(none.doc, { ...api, runtime: { sendMessage: async () => undefined } });
+  await r.review(ENTRY);
+  assert.equal(none.byId['be-approve-status'].textContent, "Not added: the extension didn't answer");
 });

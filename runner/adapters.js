@@ -15,16 +15,19 @@
 // adapter shows the domains of its last run (runner/activity-ui.js), live
 // while it runs.
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root.IlContoI18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else api.start(root);
-})(globalThis, () => {
+})(globalThis, (I18n) => {
   'use strict';
 
   /** Where the background keeps each adapter's last run's domains (runner/activity.js's KEY). */
   const KEY = 'ilconto.activity';
   /** The first Chrome with a switch of its own for an extension's user scripts. */
   const SWITCH_CHROME = 138;
+
+  /** The page's words (runner/i18n.js), in its language. */
+  const t = () => I18n.words(I18n.here());
 
   /** Chrome's major version from its user agent, or null. */
   function chromeVersion(userAgent) {
@@ -36,42 +39,30 @@
   function guide(state, firefox, extensionId, chrome) {
     if (state === 'on') {
       return {
-        text: firefox
-          ? 'Firefox runs local adapters as user scripts: there is nothing to switch on.'
-          : 'User scripts are allowed: local adapters can run.',
+        text: firefox ? t()('adapters_us_on_firefox') : t()('adapters_us_on'),
         steps: [],
         open: false,
       };
     }
     if (state === 'unsupported') {
       return {
-        text: firefox
-          ? "This version of Firefox can't run user scripts, so local adapters can't run: update Firefox."
-          : "This version of Chrome can't run user scripts, so local adapters can't run: update Chrome (135 or later).",
+        text: firefox ? t()('adapters_us_unsupported_firefox') : t()('adapters_us_unsupported_chrome'),
         steps: [],
         open: false,
       };
     }
     if (chrome !== null && chrome !== undefined && chrome < SWITCH_CHROME) {
       return {
-        text: `Local adapters run as user scripts, which Chrome ${chrome} allows only in Developer mode.`,
-        steps: [
-          'Press Open the extensions page (or open chrome://extensions).',
-          'Switch on Developer mode, at the top right.',
-          'Come back here and press Check again.',
-        ],
-        open: 'Open the extensions page',
+        text: t()('adapters_us_developer', { chrome }),
+        steps: [t()('adapters_us_step_open_extensions'), t()('adapters_us_step_developer'), t()('adapters_us_step_back')],
+        open: t()('adapters_us_open_extensions'),
         url: 'chrome://extensions/',
       };
     }
     return {
-      text: 'Local adapters run as user scripts, which Chrome asks you to allow once for the extension.',
-      steps: [
-        "Press Open Il Conto's details (or open chrome://extensions and choose Details under Il Conto).",
-        'Switch on Allow User Scripts.',
-        'Come back here and press Check again.',
-      ],
-      open: "Open Il Conto's details",
+      text: t()('adapters_us_allow'),
+      steps: [t()('adapters_us_step_open_details'), t()('adapters_us_step_allow'), t()('adapters_us_step_back')],
+      open: t()('adapters_us_open_details'),
       url: `chrome://extensions/?id=${extensionId}`,
     };
   }
@@ -80,45 +71,47 @@
   function chosen(files) {
     const json = files.filter((f) => f.name.endsWith('.json'));
     const js = files.filter((f) => f.name.endsWith('.js'));
-    if (json.length !== 1 || js.length !== 1) return { error: 'Choose one adapter.json and one adapter.js.' };
+    if (json.length !== 1 || js.length !== 1) return { error: t()('adapters_choose_files') };
     let manifest;
     try {
       manifest = JSON.parse(json[0].text);
     } catch {
-      return { error: `${json[0].name} isn't JSON.` };
+      return { error: t()('adapters_not_json', { file: json[0].name }) };
     }
-    if (!manifest || !Array.isArray(manifest.hosts)) return { error: `${json[0].name} declares no hosts.` };
+    if (!manifest || !Array.isArray(manifest.hosts)) return { error: t()('adapters_no_hosts', { file: json[0].name }) };
     return { manifest, source: js[0].text, json: json[0].text };
   }
 
   const origins = (hosts) => hosts.map((h) => `https://${h}/*`);
 
-  const TRUST = { page_script: 'runs code in the page', capture_header: 'reads headers the page sends' };
-  /** What the pdf capability lets an adapter do, as the approval says it. */
-  const PDF = 'reads the PDF statements this run saved; makes no request';
+  /** What each capability needing trust lets an adapter do (its words' key). */
+  const TRUST = { page_script: 'adapters_trust_page_script', capture_header: 'adapters_trust_capture_header' };
 
   /** The calls a write is narrowed to (ADR-1009), in plain words. */
-  const callsText = (w) => (Array.isArray(w.aura_actions) ? ` (only the Aura actions ${w.aura_actions.join(', ')})`
-    : Array.isArray(w.server_actions) ? ` (only the server actions ${w.server_actions.join(', ')})` : '');
+  const callsText = (w) => (Array.isArray(w.aura_actions) ? t()('adapters_calls_aura', { actions: w.aura_actions.join(', ') })
+    : Array.isArray(w.server_actions) ? t()('adapters_calls_server', { actions: w.server_actions.join(', ') }) : '');
 
-  /** What the approval says above the known blocked hosts (ADR-1011). */
-  const KNOWN_BLOCKED = "Hosts the site's pages are known to load that it doesn't need, each with its note. They stay blocked: listing them allows nothing.";
-  /** What the approval says above the known page writes (ADR-1011's amendment of 2026-11-27). */
-  const KNOWN_WRITES = "Writes the site's pages are known to send on their own that it doesn't need, each with its note. They stay blocked, and don't stop a run: listing them allows nothing.";
+  /** What the approval says above the known blocked hosts (ADR-1011): its key. */
+  const KNOWN_BLOCKED = 'adapters_known_blocked';
+  /** What the approval says above the known page writes (ADR-1011's amendment of 2026-11-27): its key. */
+  const KNOWN_WRITES = 'adapters_known_writes';
 
-  /** What a third party may let the page fetch, in words (ADR-1002 decision 31). */
   /** A third party's grants (ADR-1002 decision 31) as words: "scripts", "style sheets and fonts", ... */
-  const MAY_WORDS = { scripts: 'scripts', styles: 'style sheets', fonts: 'fonts', reads: 'reads' };
+  const MAY_WORDS = { scripts: 'activity_may_scripts', styles: 'activity_may_styles', fonts: 'activity_may_fonts', reads: 'activity_may_reads' };
   const mayList = (may) => {
-    const words = ['scripts', 'styles', 'fonts', 'reads'].filter((m) => may.includes(m)).map((m) => MAY_WORDS[m]);
-    return words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+    const words = ['scripts', 'styles', 'fonts', 'reads'].filter((m) => may.includes(m)).map((m) => t()(MAY_WORDS[m]));
+    return words.length === 1 ? words[0] : t()('activity_and', { list: words.slice(0, -1).join(', '), last: words.at(-1) });
   };
-  const mayText = (may) => `its ${mayList(may)} (GET only)`;
   /** A third party the site can't run without, as the approval says it: "Allowed by the adapter: <purpose>". */
-  const partyText = (p) => `Allowed by the adapter: ${p.purpose}. During a run the page may load ${mayText(p.may)} from ${p.host}; nothing else, no frame, no write.`;
+  const partyText = (p) => t()('adapters_party', { purpose: p.purpose, may: mayList(p.may), host: p.host });
 
   /** A declared write, in plain words. */
-  const writeText = (w) => `${w.method} ${w.url}${w.graphql ? ' (GraphQL queries only)' : ''}${w.refresh ? ' (token refresh)' : ''}${callsText(w)}`;
+  const writeText = (w) => [
+    `${w.method} ${w.url}`,
+    w.graphql ? t()('adapters_write_graphql') : '',
+    w.refresh ? t()('adapters_write_refresh') : '',
+    callsText(w),
+  ].join('');
 
   /**
    * What the person approves before adding an adapter (the background's
@@ -126,44 +119,44 @@
    * for an update the domains it adds.
    */
   function approval(review) {
+    const w = t();
     const lines = [];
     if (review.update !== null) {
-      lines.push(`This updates ${review.name} ${review.update.version} to ${review.version}.`);
-      lines.push(review.update.added.length > 0
-        ? `It adds domains or third parties, which need your approval: ${review.update.added.join(', ')}.`
-        : 'It adds no domain.');
+      lines.push(w('adapters_updates', { name: review.name, from: review.update.version, to: review.version }));
+      lines.push(review.update.added.length > 0 ? w('adapters_adds', { added: review.update.added.join(', ') }) : w('adapters_adds_none'));
     }
-    lines.push(`${review.name} may reach only: ${review.hosts.join(', ')}.`);
-    for (const said of review.host_purposes) lines.push(`${said.host}: ${said.purpose}.`);
+    lines.push(w('adapters_reaches', { name: review.name, hosts: review.hosts.join(', ') }));
+    for (const said of review.host_purposes) lines.push(w('adapters_host_purpose', said));
     // The third parties the site can't run without (ADR-1002 decision 31).
     for (const party of review.third_parties) lines.push(partyText(party));
     if (review.known_blocked.length > 0) {
-      lines.push(KNOWN_BLOCKED);
+      lines.push(w(KNOWN_BLOCKED));
       for (const k of review.known_blocked) lines.push(`${k.host}: ${k.note}`);
     }
     if ((review.known_page_writes || []).length > 0) {
-      lines.push(KNOWN_WRITES);
+      lines.push(w(KNOWN_WRITES));
       for (const k of review.known_page_writes) lines.push(`${k.method} ${k.url}: ${k.note}`);
     }
-    lines.push(review.writes.length > 0 ? `It may send: ${review.writes.map(writeText).join('; ')}.` : 'It sends nothing: it only reads.');
-    for (const cap of review.trust) lines.push(`It ${TRUST[cap]}: this needs your trust.`);
-    if (review.storage.length > 0) lines.push(`It reads the page's storage: ${review.storage.join(', ')}.`);
-    if (review.reads.includes('download')) lines.push('It downloads files from those domains.');
-    if (review.reads.includes('pdf')) lines.push(`It ${PDF}.`);
-    return { lines, button: review.update !== null ? 'Approve and update' : 'Approve and add' };
+    lines.push(review.writes.length > 0 ? w('adapters_may_send', { writes: review.writes.map(writeText).join('; ') }) : w('adapters_sends_nothing'));
+    for (const cap of review.trust) lines.push(w('adapters_trust_line', { what: w(TRUST[cap]) }));
+    if (review.storage.length > 0) lines.push(w('adapters_storage', { keys: review.storage.join(', ') }));
+    if (review.reads.includes('download')) lines.push(w('adapters_downloads'));
+    if (review.reads.includes('pdf')) lines.push(w('adapters_pdf'));
+    return { lines, button: review.update !== null ? w('adapters_approve_update') : w('adapters_approve_add') };
   }
 
   /** Where an adapter comes from and how far it was reviewed, in words. */
   function reviewText(adapter) {
-    if (adapter.review === 'shipped') return 'Shipped with the extension';
-    if (adapter.review === 'local') return 'Local, unreviewed';
-    if (adapter.review === 'recipe') return `Recipe from ${adapter.repository}`;
-    if (adapter.review === 'reviewed') return `From ${adapter.repository}, reviewed by ${adapter.reviewers.join(', ')}`;
-    return `From ${adapter.repository}, unreviewed`;
+    const w = t();
+    if (adapter.review === 'shipped') return w('adapters_review_shipped');
+    if (adapter.review === 'local') return w('adapters_review_local');
+    if (adapter.review === 'recipe') return w('adapters_review_recipe', { repository: adapter.repository });
+    if (adapter.review === 'reviewed') return w('adapters_review_reviewed', { repository: adapter.repository, reviewers: adapter.reviewers.join(', ') });
+    return w('adapters_review_unreviewed', { repository: adapter.repository });
   }
 
   /** What an adapter's domains say before it ran. */
-  const NOT_RUN = 'It has not run in this browser yet.';
+  const NOT_RUN = 'adapters_not_run';
 
   /**
    * One adapter's entry in the list; `domains(host, adapter)` puts its last
@@ -179,28 +172,28 @@
     for (const cap of adapter.trust) {
       const flag = doc.createElement('span');
       flag.className = 'be-trust';
-      flag.textContent = `${TRUST[cap]}: needs trust`;
+      flag.textContent = t()('adapters_trust_flag', { what: t()(TRUST[cap]) });
       name.appendChild(flag);
     }
     const meta = doc.createElement('div');
     meta.className = 'be-adapter-meta';
     const review = reviewText(adapter);
-    meta.textContent = `${review} · by ${adapter.maintainer} · reaches only ${adapter.hosts.join(', ')}`;
+    meta.textContent = t()('adapters_meta', { review, maintainer: adapter.maintainer, hosts: adapter.hosts.join(', ') });
     const sends = doc.createElement('div');
     sends.className = 'be-adapter-meta';
-    sends.textContent = adapter.writes.length > 0 ? `Sends ${adapter.writes.map(writeText).join('; ')}` : 'Only reads';
+    sends.textContent = adapter.writes.length > 0 ? t()('adapters_sends', { writes: adapter.writes.map(writeText).join('; ') }) : t()('adapters_only_reads');
     const more = doc.createElement('a');
     // A button's look, so it is seen (the user's request of 2026-11-25); still a link.
     more.className = 'be-action-btn secondary be-adapter-details';
     more.setAttribute('href', `adapter-details.html?id=${encodeURIComponent(adapter.id)}`);
-    more.setAttribute('aria-label', `Details of ${adapter.name}`);
-    more.textContent = 'Details';
+    more.setAttribute('aria-label', t()('activity_details_of', { name: adapter.name }));
+    more.textContent = t()('adapters_details');
     li.append(name, meta, sends, more);
     if (domains !== null) {
       const details = doc.createElement('details');
       details.className = 'be-adapter-activity';
       const summary = doc.createElement('summary');
-      summary.textContent = `Domains in ${adapter.name}'s last run`;
+      summary.textContent = t()('adapters_last_run_domains', { name: adapter.name });
       const host = doc.createElement('div');
       details.append(summary, host);
       li.appendChild(details);
@@ -210,8 +203,8 @@
       const remove = doc.createElement('button');
       remove.type = 'button';
       remove.className = 'be-link';
-      remove.textContent = 'Remove';
-      remove.setAttribute('aria-label', `Remove ${adapter.name}`);
+      remove.textContent = t()('adapters_remove');
+      remove.setAttribute('aria-label', t()('adapters_remove_label', { name: adapter.name }));
       remove.addEventListener('click', () => onRemove(adapter.id));
       li.appendChild(remove);
     }
@@ -228,14 +221,17 @@
     const ask = async (message) => {
       const answer = await api.runtime.sendMessage(message);
       if (answer && answer.ok) return answer.value;
-      throw new Error((answer && answer.error && answer.error.message) || 'the extension didn\'t answer');
+      // The background's error, with its words' key and values for this page to word.
+      const error = new Error((answer && answer.error && answer.error.message) || t()('adapters_no_answer'));
+      if (answer && answer.error && answer.error.word) Object.assign(error, { word: answer.error.word, params: answer.error.params });
+      throw error;
     };
     let picked = null;
     // Each listed adapter's domains, and the runs as last read.
     let shown = [];
     let kept;
     const domains = activityUi === null ? null : (host, adapter) => {
-      const ui = activityUi.createActivityUi(doc, host, api, { adapter: adapter.id, prefix: `be-activity-${shown.length}`, empty: NOT_RUN, listen: false });
+      const ui = activityUi.createActivityUi(doc, host, api, { adapter: adapter.id, prefix: `be-activity-${shown.length}`, empty: t()(NOT_RUN), listen: false });
       ui.render(kept);
       shown.push(ui);
     };
@@ -260,7 +256,7 @@
       const box = $('be-approve');
       box.hidden = review === null;
       if (review === null) {
-        $('be-add').textContent = 'Add';
+        $('be-add').textContent = t()('adapters_add');
         return;
       }
       const said = approval(review);
@@ -298,7 +294,7 @@
         try {
           picked.review = await ask({ action: 'adapter-review', manifest: picked.manifest });
         } catch (error) {
-          picked = { error: `Not added: ${error.message}` };
+          picked = { error: t()('adapters_not_added', { why: t().word(error) }) };
         }
       }
       $('be-add').disabled = picked.error !== undefined;
@@ -313,15 +309,15 @@
       const wanted = { origins: origins(picked.review.hosts) };
       const granted = (await api.permissions.contains(wanted)) || (await api.permissions.request(wanted));
       if (!granted) {
-        status(`The adapter needs to reach ${picked.review.hosts.join(', ')}: allow it to add the adapter.`, 'error');
+        status(t()('adapters_needs_permission', { hosts: picked.review.hosts.join(', ') }), 'error');
         return false;
       }
       try {
         const id = await ask({ action: 'adapter-install', manifest: picked.manifest, source: picked.source, json: picked.json, approved: [...picked.review.hosts, ...picked.review.grants] });
-        status(`${picked.review.update !== null ? 'Updated' : 'Added'} ${id}.`, 'success');
+        status(t()(picked.review.update !== null ? 'adapters_updated' : 'adapters_added', { id }), 'success');
         showApproval(null);
       } catch (error) {
-        status(`Not added: ${error.message}`, 'error');
+        status(t()('adapters_not_added', { why: t().word(error) }), 'error');
         return false;
       }
       await refresh();
@@ -341,6 +337,8 @@
   function start(root) {
     const firefox = isFirefox(root);
     const chrome = firefox ? null : chromeVersion(root.navigator.userAgent);
+    // The page's own words (its data-i18n), in its language.
+    I18n.localize(root.document, I18n.here());
     const page = createPage(root.document, root.browser || root.chrome, firefox, chrome, root.IlContoActivityUi);
     root.IlContoAdaptersPage = page;
     page.refresh();

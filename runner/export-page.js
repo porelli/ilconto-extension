@@ -31,81 +31,39 @@
 // per adapter when several ran; before any, the page's own (the side
 // panel's: the active tab's site's last run). Above everything, when the
 // background runs another build than the page's (their ids differ, or the
-// background knows no `build-id`), "Reload the extension", in English or
-// French, which reloads it (ADR-1002, amendment of 2026-11-29).
+// background knows no `build-id`), "Reload the extension", which reloads it
+// (ADR-1002, amendment of 2026-11-29). The page's own words are the
+// extension's tables' (runner/i18n.js), in the page's language.
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root.IlContoI18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else api.start(root);
-})(globalThis, () => {
+})(globalThis, (I18n) => {
   'use strict';
 
   /** How often the page asks how the export goes. */
   const FOLLOW_MS = 700;
-  /** What the Network section says before any export, and before the export's first run. */
-  const NO_EXPORT = "The domains of an export's runs show here once it starts.";
-  const NOT_RUN = 'Nothing has run yet in this export.';
-  /**
-   * What the page says when the background runs another build than its own
-   * (a rebuilt extension whose service worker kept the old scripts,
-   * 2026-11-29), in the shared pages' languages: reloading the extension
-   * starts its background again on the build the page is.
-   */
-  const STALE = {
-    en: {
-      text: "This page and the extension's background run different builds of the extension, so runs may fail: reload the extension to run the build you loaded.",
-      button: 'Reload the extension',
-    },
-    fr: {
-      text: 'Cette page et l’arrière-plan de l’extension n’exécutent pas la même version de l’extension, donc les exécutions peuvent échouer : rechargez l’extension pour exécuter la version que vous avez chargée.',
-      button: 'Recharger l’extension',
-    },
-  };
-  /**
-   * The page's own lines that say what to do next (the usability
-   * assessment of 2026-11-29), in the shared pages' languages: Il Conto
-   * not answering, a site that changed (who updates its adapter), a source
-   * removed (with Undo), Update all with no source, To Il Conto off until
-   * the extension is connected, and a code waiting for approval.
-   */
-  const WORDS = {
-    en: {
-      unreachable: (url, name) => `Not sent to Il Conto: ${url} didn't answer. Check that your Il Conto is running and that this computer reaches it, then press "Export ${name} again". Its files are kept.`,
-      siteChanged: (name) => `Only the adapter's maintainer can fix this: ${name}'s Details page says who that is and which version you have. Until it is updated, export this site by hand.`,
-      details: (name) => `Details of ${name}`,
-      removed: (name) => `Removed ${name}.`,
-      undo: (name) => `Undo: put ${name} back`,
-      noSources: 'You have no sources yet: add one under "Add a source" first, or export the site you are on.',
-      connectFirst: 'Off until the extension is connected: connect it under "Your Il Conto".',
-      waiting: (url) => `Waiting for you to approve the extension on ${url}, with this code. This page carries on by itself once you have.`,
-    },
-    fr: {
-      unreachable: (url, name) => `Non envoyé à Il Conto : ${url} n’a pas répondu. Vérifiez que votre Il Conto fonctionne et que cet ordinateur l’atteint, puis appuyez sur « Exporter ${name} à nouveau ». Ses fichiers sont gardés.`,
-      siteChanged: (name) => `Seul le mainteneur de l’adaptateur peut corriger cela : la page Détails de ${name} dit qui c’est et quelle version vous avez. D’ici sa mise à jour, exportez ce site à la main.`,
-      details: (name) => `Détails de ${name}`,
-      removed: (name) => `${name} retiré.`,
-      undo: (name) => `Annuler : remettre ${name}`,
-      noSources: 'Vous n’avez encore aucune source : ajoutez-en une sous « Add a source », ou exportez le site où vous êtes.',
-      connectFirst: 'Indisponible tant que l’extension n’est pas connectée : connectez-la sous « Your Il Conto ».',
-      waiting: (url) => `En attente de votre approbation de l’extension sur ${url}, avec ce code. Cette page continue d’elle-même une fois que c’est fait.`,
-    },
-  };
-
+  /** What the Network section says before any export, and before the export's first run (their words' keys). */
+  const NO_EXPORT = 'sources_network_none';
+  const NOT_RUN = 'sources_network_not_run';
   /** The outputs a run's count of rows adds up (its accounts are not rows). */
   const ROWS = ['transactions', 'investments', 'balances', 'grants', 'receipts'];
 
+  /** The words of a language (`t`), English when none is given. */
+  const english = () => I18n.words(I18n.BASE);
+
   /** When a source last reached each destination, said plainly. */
-  function lastText(last) {
-    const parts = [];
-    if (last.ilconto) parts.push(`sent to Il Conto ${last.ilconto.slice(0, 10)}`);
-    if (last.files) parts.push(`saved as files ${last.files.slice(0, 10)}`);
-    return parts.length === 0 ? 'Not exported yet' : `Last ${parts.join(', ')}`;
+  function lastText(last, t = english()) {
+    const ilconto = last.ilconto ? last.ilconto.slice(0, 10) : null;
+    const files = last.files ? last.files.slice(0, 10) : null;
+    if (ilconto && files) return t('sources_last_both', { ilconto, files });
+    if (ilconto) return t('sources_last_ilconto', { date: ilconto });
+    return files ? t('sources_last_files', { date: files }) : t('sources_last_none');
   }
 
   /** What "Export everything again" does to a source, said before the person confirms it (ADR-1052). */
-  function againText(name, from) {
-    const start = from ? `from ${from}, the day you chose for its first export` : 'from as far back as the site goes';
-    return `The next export of ${name} reads and sends its whole history again, ${start}. Il Conto drops the rows it already has; saved files hold all of it.`;
+  function againText(name, from, t = english()) {
+    return from ? t('sources_again_from', { name, from }) : t('sources_again_all', { name });
   }
 
   /** The rows a run read, from its counts (none before it ended). */
@@ -141,7 +99,8 @@
    * { setTimeout, Blob, createObjectURL, revokeObjectURL, baseUrl, originPattern,
    * pages (vendor/ilconto/source-pages.js), pagesUi (runner/source-pages-ui.js),
    * network (runner/activity-ui.js's Network section, or none), runsOf,
-   * buildId() (the page's build's id, or null) }.
+   * buildId() (the page's build's id, or null), language() (the extension's
+   * words': the browser's by default) }.
    */
   function createPage(doc, api, env) {
     const { pages, pagesUi } = env;
@@ -149,7 +108,9 @@
     const ask = async (message) => {
       const answer = await api.runtime.sendMessage(message);
       if (answer && answer.ok) return answer.value;
-      throw new Error((answer && answer.error && answer.error.message) || "the extension didn't answer");
+      // The background's error: its code, and its words' key and values for this page to word.
+      if (!answer || !answer.error) throw I18n.fail('no_answer', 'sources_no_answer');
+      throw Object.assign(new Error(answer.error.message), { code: answer.error.code, word: answer.error.word, params: answer.error.params });
     };
     const el = (tag, props = {}, ...kids) => {
       const node = Object.assign(doc.createElement(tag), props);
@@ -162,10 +123,10 @@
       return b;
     };
     const language = () => pagesUi.languageOf();
-    const words = () => WORDS[language()] || WORDS.en;
-    /** `node` says `text` in the page's own words' language. */
-    const inWords = (node) => {
-      node.setAttribute('lang', WORDS[language()] ? language() : 'en');
+    const words = () => I18n.words(env.language ? env.language() : I18n.here());
+    /** `node` says the words of `key`, in their language. */
+    const inWords = (node, key) => {
+      node.setAttribute('lang', words().langOf(key));
       return node;
     };
     let server = { connected: false, url: null, pending: null };
@@ -182,6 +143,8 @@
     /** The sources listed, and each row drawn with what it was drawn from. */
     let listed = [];
     let rows = new Map();
+    /** Where the export shown sent (its destinations), for its lines' "Export again". */
+    let sentTo;
     /** Whether an export goes on, and the source it runs now (its key), as last followed. */
     let busy = { running: false, key: null };
 
@@ -196,7 +159,7 @@
         said('');
         return await fn(...args);
       } catch (error) {
-        said(error.message);
+        said(words().word(error));
         return undefined;
       }
     };
@@ -218,10 +181,10 @@
         }
       }
       const stale = mine !== null && !(theirs && theirs.ok && theirs.value === mine);
-      const words = STALE[language()] || STALE.en;
-      $('be-stale-text').textContent = words.text;
-      $('be-stale-reload').textContent = words.button;
-      $('be-stale').setAttribute('lang', STALE[language()] ? language() : 'en');
+      const t = words();
+      $('be-stale-text').textContent = t('stale_text');
+      $('be-stale-reload').textContent = t('stale_button');
+      $('be-stale').setAttribute('lang', t.langOf('stale_text'));
       $('be-stale').hidden = !stale;
       return stale;
     }
@@ -229,26 +192,31 @@
     function renderServer() {
       const { connected, url, pending } = server;
       if (pending !== null) {
-        $('be-ic-state').textContent = words().waiting(url);
-        inWords($('be-ic-state'));
+        $('be-ic-state').textContent = words()('sources_waiting', { url });
+        inWords($('be-ic-state'), 'sources_waiting');
       } else {
-        $('be-ic-state').textContent = connected
-          ? `Connected to ${url}. Update all sends what each source read there, for you to review.`
-          : 'Not connected. Connect the extension to send what it reads to your Il Conto.';
-        $('be-ic-state').setAttribute('lang', 'en');
+        const key = connected ? 'sources_connected' : 'sources_not_connected';
+        $('be-ic-state').textContent = words()(key, { url });
+        inWords($('be-ic-state'), key);
       }
+      // Connected: Your Il Conto folds into one line at the page's foot, with Disconnect (Design D, 2026-11-29).
+      $('be-ic').hidden = connected;
+      $('be-ic-foot').hidden = !connected;
+      $('be-ic-foot-text').textContent = connected ? words()('sources_connected_short', { url }) : '';
+      inWords($('be-ic-foot-text'), 'sources_connected_short');
       $('be-ic-connect').hidden = connected || pending !== null;
       $('be-ic-pending').hidden = pending === null;
       $('be-ic-code').textContent = pending === null ? '' : pending.user_code;
       $('be-ic-disconnect').hidden = !connected;
       if (url && !$('be-ic-url').value) $('be-ic-url').value = url;
+      redrawRows();
       const box = $('be-to-ilconto');
       box.disabled = !connected;
       if (!connected) box.checked = false;
       // Off: the hint says why, and where it is turned on.
       const hint = $('be-to-ilconto-hint');
-      hint.textContent = connected ? pages.say(language(), 'outputsChoice.ilcontoHint') : words().connectFirst;
-      hint.setAttribute('lang', connected || WORDS[language()] ? language() : 'en');
+      hint.textContent = connected ? pages.say(language(), 'outputsChoice.ilcontoHint') : words()('sources_connect_first');
+      hint.setAttribute('lang', connected ? language() : words().langOf('sources_connect_first'));
     }
 
     async function loadServer() {
@@ -285,7 +253,7 @@
     async function connect() {
       const base = env.baseUrl($('be-ic-url').value);
       const granted = await api.permissions.request({ origins: [env.originPattern(base)] });
-      if (!granted) throw new Error(`the extension needs your permission to reach ${new URL(base).origin}`);
+      if (!granted) throw I18n.fail('permission', 'sources_permission', { origin: new URL(base).origin });
       const pending = await ask({ action: 'ilconto-connect', url: base });
       server = { ...server, url: base, pending };
       renderServer();
@@ -317,29 +285,93 @@
      * time), then what only the extension has.
      */
     function sourceItem(s) {
+      const t = words();
       const updating = busy.running && busy.key === s.key;
       const row = pages.sourceRow(language(), { ...s.row, updating }, pagesUi.timeZone());
       if (busy.running) row.run = { ...row.run, disabled: true };
+      const menu = runMenu(s);
+      const again = button(t('sources_again_button', { name: s.name }), () => askAgain(s));
+      const gone = button(t('sources_remove', { name: s.name }), guarded(() => remove(s)));
+      const extra = inWords(el('div', { className: 'be-adapter-meta be-source-extra', textContent: `${s.url} · ${lastText(s.last, t)}` }), 'sources_last_none');
       return pagesUi.rowNode(doc, row, {
         signIn: guarded(() => ask({ action: 'export-sign-in', key: s.key })),
         details: guarded(() => openDetails(s)),
-        run: guarded(() => exportThese([s.key])),
+        run: (_, b) => menu.toggle(b),
       }, [
-        el('div', { className: 'be-adapter-meta be-source-extra', textContent: `${s.url} · ${lastText(s.last)}` }),
-        el('div', { className: 'be-source-more' },
-          button(`Export everything again from ${s.name}`, () => askAgain(s)),
-          button(`Remove ${s.name}`, guarded(() => remove(s)))),
-      ], { lang: language() });
+        menu.node,
+        extra,
+        el('div', { className: 'be-source-more' }, inWords(again, 'sources_again_button'), inWords(gone, 'sources_remove')),
+      ], { lang: language(), menu: menu.id });
     }
 
-    /** What source `s`'s row is drawn from. */
-    const rowFrom = (s) => JSON.stringify([s, busy.running, busy.running && busy.key === s.key]);
+    /**
+     * Source `s`'s "Run" menu (Design D, decided with the user 2026-11-29):
+     * where this one run sends, chosen before it runs, "To Il Conto" (off,
+     * saying why and where it is turned on, until the extension is
+     * connected) or "Save files", in the shared words. "Run" opens and
+     * closes it; Escape closes it, the focus back on "Run".
+     */
+    function runMenu(s) {
+      const t = words();
+      const id = `be-run-${s.key.replace(/[^A-Za-z0-9]/g, '-')}`;
+      const node = el('div', { className: 'be-run-menu', hidden: true });
+      node.setAttribute('id', id);
+      node.setAttribute('role', 'group');
+      node.setAttribute('aria-label', t('sources_run_where', { name: s.name }));
+      inWords(node, 'sources_run_where');
+      let opener = null;
+      const close = () => {
+        node.hidden = true;
+        if (opener) opener.setAttribute('aria-expanded', 'false');
+      };
+      const to = (destinations) => guarded(async () => {
+        close();
+        await exportThese([s.key], destinations);
+      });
+      const choice = (name, destinations) => {
+        const b = button(pages.say(language(), `outputsChoice.${name}`), to(destinations), 'be-action-btn secondary be-run-to');
+        b.setAttribute('lang', language());
+        b.setAttribute('data-to', name);
+        return b;
+      };
+      const ilconto = choice('ilconto', { ilconto: true, files: false });
+      const files = choice('files', { ilconto: false, files: true });
+      node.replaceChildren(ilconto, files);
+      if (!server.connected) {
+        ilconto.disabled = true;
+        const why = inWords(el('p', { className: 'be-note', textContent: t('sources_connect_first') }), 'sources_connect_first');
+        why.setAttribute('id', `${id}-off`);
+        ilconto.setAttribute('aria-describedby', `${id}-off`);
+        node.appendChild(why);
+      }
+      node.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        close();
+        opener.focus();
+      });
+      /** Opens the menu from its "Run" `b` (its first choice that can be pressed focused), or closes it. */
+      function toggle(b) {
+        opener = b;
+        if (!node.hidden) {
+          close();
+          return false;
+        }
+        node.hidden = false;
+        b.setAttribute('aria-expanded', 'true');
+        (ilconto.disabled ? files : ilconto).focus();
+        return true;
+      }
+      return { id, node, toggle };
+    }
+
+    /** What source `s`'s row is drawn from (its menu's "To Il Conto" follows the connection). */
+    const rowFrom = (s) => JSON.stringify([s, busy.running, busy.running && busy.key === s.key, server.connected]);
 
     /** What the list was last drawn from: the same sources and choices aren't drawn again (a button keeps its focus, a typed page its text). */
     let sourcesFrom = null;
 
     function renderSources(sources) {
-      const from = JSON.stringify([sources, choices, busy]);
+      const from = JSON.stringify([sources, choices, busy, server.connected]);
       if (from === sourcesFrom) return;
       sourcesFrom = from;
       listed = sources;
@@ -378,7 +410,8 @@
     /** "Export everything again": what it does, said, for the person to confirm. */
     function askAgain(source) {
       again = source.key;
-      $('be-again-text').textContent = againText(source.name, source.from);
+      $('be-again-text').textContent = againText(source.name, source.from, words());
+      inWords($('be-again-text'), 'sources_again_all');
       $('be-again').hidden = false;
       $('be-again-yes').focus();
     }
@@ -394,16 +427,17 @@
       closeAgain();
       const source = await ask({ action: 'export-source-again', key });
       await loadSources();
-      $('be-ex-state').textContent = `${source.name}'s next export sends its whole history.`;
+      $('be-ex-state').textContent = words()('sources_again_done', { name: source.name });
+      inWords($('be-ex-state'), 'sources_again_done');
     }
 
     /** Removes source `s`, saying so with an Undo that puts it back as it was. */
     async function remove(s) {
       await ask({ action: 'export-source-remove', key: s.key });
       await loadSources();
-      const w = words();
-      const undo = button(w.undo(s.name), guarded(() => restore(s)));
-      $('be-src-status').replaceChildren(inWords(el('span', { textContent: `${w.removed(s.name)} ` })), inWords(undo));
+      const t = words();
+      const undo = button(t('sources_undo', { name: s.name }), guarded(() => restore(s)));
+      $('be-src-status').replaceChildren(inWords(el('span', { textContent: `${t('sources_removed', { name: s.name })} ` }), 'sources_removed'), inWords(undo, 'sources_undo'));
       undo.focus();
     }
 
@@ -422,6 +456,11 @@
     function renderRows(state) {
       const now = state.running ? state.results.find((r) => r.status === 'running') : undefined;
       busy = { running: state.running === true, key: now === undefined ? null : now.key };
+      redrawRows();
+    }
+
+    /** Each row that changed (an export going on, the connection), drawn again in place. */
+    function redrawRows() {
       for (const s of listed) {
         const drawnRow = rows.get(s.key);
         const from = rowFrom(s);
@@ -439,24 +478,28 @@
      */
     function resultExtra(r) {
       const lines = [];
-      if (r.detail) lines.push(el('div', { className: 'be-adapter-meta', textContent: r.detail }));
-      if (r.sent_line) lines.push(el('div', { className: 'be-adapter-meta', textContent: r.sent_line }));
+      // The background's lines are coded (runner/i18n.js): worded here, in the page's language.
+      const said = (value) => words().word(value);
+      if (r.detail) lines.push(el('div', { className: 'be-adapter-meta', textContent: said(r.detail) }));
+      if (r.sent_line) lines.push(el('div', { className: 'be-adapter-meta', textContent: said(r.sent_line) }));
       if (r.send_error && r.send_code === 'unreachable') {
-        lines.push(inWords(el('div', { className: 'be-adapter-meta be-error', textContent: words().unreachable(server.url || 'Il Conto', r.name) })));
+        lines.push(inWords(el('div', { className: 'be-adapter-meta be-error', textContent: words()('sources_unreachable', { url: server.url || 'Il Conto', name: r.name }) }), 'sources_unreachable'));
       } else if (r.send_error) {
-        lines.push(el('div', { className: 'be-adapter-meta be-error', textContent: `Not sent to Il Conto: ${r.send_error}` }));
+        lines.push(el('div', { className: 'be-adapter-meta be-error', textContent: words()('sources_not_sent', { why: r.send_error }) }));
       }
       if (r.status === 'site_changed') {
-        lines.push(inWords(el('div', { className: 'be-adapter-meta', textContent: words().siteChanged(r.name) })));
+        lines.push(inWords(el('div', { className: 'be-adapter-meta', textContent: words()('sources_site_changed', { name: r.name }) }), 'sources_site_changed'));
         const source = listed.find((x) => x.key === r.key);
-        lines.push(inWords(button(words().details(r.name), guarded(() => openDetails(source || { adapter_id: r.key.slice(r.key.indexOf(':') + 1) })))));
+        lines.push(inWords(button(words()('sources_details', { name: r.name }), guarded(() => openDetails(source || { adapter_id: r.key.slice(r.key.indexOf(':') + 1) }))), 'sources_details'));
       }
-      if (r.notice) lines.push(el('div', { className: 'be-adapter-meta', textContent: r.notice }));
-      if (r.status === 'signed_out') lines.push(button(`Sign in to ${r.name}`, guarded(() => ask({ action: 'export-sign-in', key: r.key }))));
+      if (r.notice) lines.push(el('div', { className: 'be-adapter-meta', textContent: said(r.notice) }));
+      const t = words();
+      if (r.status === 'signed_out') lines.push(inWords(button(t('sources_sign_in', { name: r.name }), guarded(() => ask({ action: 'export-sign-in', key: r.key }))), 'sources_sign_in'));
       if (['signed_out', 'failed', 'site_changed', 'partial'].includes(r.status) || r.send_error) {
-        lines.push(button(`Export ${r.name} again`, guarded(() => exportThese([r.key]))));
+        // Again where that export sent it.
+        lines.push(inWords(button(t('sources_export_again', { name: r.name }), guarded(() => exportThese([r.key], sentTo))), 'sources_export_again'));
       }
-      if (r.files > 0) lines.push(button(`Save ${r.name}'s files`, guarded(() => saveFiles(r.key))));
+      if (r.files > 0) lines.push(inWords(button(t('sources_save_files', { name: r.name }), guarded(() => saveFiles(r.key))), 'sources_save_files'));
       return lines;
     }
 
@@ -514,12 +557,13 @@
         return;
       }
       const ids = state.results.map((r) => r.key.slice(r.key.indexOf(':') + 1));
-      const empty = state.results.length === 0 ? NO_EXPORT : NOT_RUN;
+      const empty = words()(state.results.length === 0 ? NO_EXPORT : NOT_RUN);
       env.network.select((kept) => env.runsOf(kept, ids, state.started_at), empty);
     }
 
     async function renderState(state) {
       $('be-export-all').disabled = state.running;
+      sentTo = state.destinations || undefined;
       renderRows(state);
       renderProgress(state);
       showNetwork(state);
@@ -566,19 +610,24 @@
       if (!following) await track();
     }
 
-    async function exportThese(keys) {
+    /**
+     * Exports sources `keys` (all: none given) to `to` ({ ilconto, files }:
+     * a row's Run menu's choice, an export's own again), else where Update
+     * all's two boxes say.
+     */
+    async function exportThese(keys, to = { ilconto: $('be-to-ilconto').checked, files: $('be-to-files').checked }) {
       $('be-ex-state').textContent = '';
-      $('be-ex-state').setAttribute('lang', 'en');
+      $('be-ex-state').setAttribute('lang', words().lang);
       askedHere = true;
-      const message = { action: 'export-all', ilconto: $('be-to-ilconto').checked, files: $('be-to-files').checked };
+      const message = { action: 'export-all', ilconto: to.ilconto === true, files: to.files === true };
       if (keys !== undefined) message.keys = keys;
       await ask(message);
       if (following) return;
       const state = await track();
       // Nothing to update: said, with where sources come from.
       if (keys === undefined && state.results.length === 0) {
-        $('be-ex-state').textContent = words().noSources;
-        inWords($('be-ex-state'));
+        $('be-ex-state').textContent = words()('sources_no_sources');
+        inWords($('be-ex-state'), 'sources_no_sources');
       }
     }
 
@@ -659,7 +708,9 @@
 
   function start(root) {
     const api = root.browser || root.chrome;
-    const network = root.IlContoActivityUi.createNetworkUi(root.document, root.document.getElementById('be-network-host'), api, { prefix: 'be-network', empty: NO_EXPORT });
+    // The page's own static words (its data-i18n keys), in its language.
+    root.IlContoI18n.localize(root.document, root.IlContoI18n.here());
+    const network = root.IlContoActivityUi.createNetworkUi(root.document, root.document.getElementById('be-network-host'), api, { prefix: 'be-network', empty: root.IlContoI18n.words()(NO_EXPORT) });
     network.refresh().catch(() => null);
     const page = createPage(root.document, api, {
       setTimeout: (fn, ms) => root.setTimeout(fn, ms),
@@ -688,5 +739,5 @@
     return page.show();
   }
 
-  return { FOLLOW_MS, NO_EXPORT, NOT_RUN, STALE, WORDS, ROWS, lastText, againText, rowsOf, progressInput, createPage, start };
+  return { FOLLOW_MS, NO_EXPORT, NOT_RUN, ROWS, lastText, againText, rowsOf, progressInput, createPage, start };
 });

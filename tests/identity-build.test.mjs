@@ -88,10 +88,21 @@ for (const [file, target, version] of [['manifests/firefox.json', 'firefox', 2],
     const m = JSON.parse(read(file));
     assert.equal(m.manifest_version, version);
     assert.equal(m.name, NAME);
-    assert.equal(m.description, SUBTITLE);
-    assert.ok(m.description.length <= 132, 'stores cut descriptions at 132 characters');
-    assert.equal((m.browser_action || m.action).default_title, PAGES);
-    if (m.sidebar_action) assert.equal(m.sidebar_action.default_title, PAGES);
+    // Its words from the word tables (`__MSG_<key>__`, English the default, ADR-1096).
+    assert.equal(m.default_locale, 'en');
+    const en = JSON.parse(read('_locales/en/messages.json'));
+    const msg = (v) => {
+      const key = /^__MSG_([A-Za-z0-9_]+)__$/.exec(v);
+      assert.ok(key && en[key[1]], `${v} is a word of the English table`);
+      return en[key[1]].message;
+    };
+    assert.equal(msg(m.description), SUBTITLE);
+    for (const lang of fs.readdirSync(path.join(ROOT, '_locales'))) {
+      const table = JSON.parse(read(`_locales/${lang}/messages.json`));
+      assert.ok((table.ext_description || en.ext_description).message.length <= 132, `stores cut descriptions at 132 characters (${lang})`);
+    }
+    assert.equal(msg((m.browser_action || m.action).default_title), PAGES);
+    if (m.sidebar_action) assert.equal(msg(m.sidebar_action.default_title), PAGES);
   });
 
   test(`the ${target} build has its manifest and every file it names`, () => {
@@ -134,8 +145,15 @@ for (const [file, target, version] of [['manifests/firefox.json', 'firefox', 2],
 
 test('the panel shows the name, with Il Conto\'s icon', () => {
   const html = read('sidepanel/panel.html');
-  assert.match(html, /<title>Il Conto extension<\/title>/);
-  assert.match(html, /<h1 id="be-title"[^>]*>Il Conto extension<\/h1>/, "the page's one level-one heading");
+  // Its title and its one level-one heading, the extension's name from the word tables (ADR-1096).
+  assert.match(html, /<title data-i18n="ext_title"><\/title>/);
+  assert.match(html, /<h1 id="be-title" data-i18n="ext_title"><\/h1>/, "the page's one level-one heading");
+  assert.equal(JSON.parse(read('_locales/en/messages.json')).ext_title.message, 'Il Conto extension');
+  // In the order of use (Design D, 2026-11-29): the site you are on, Your Il Conto, the sources, Update all, the domains, the foot.
+  const at = (id) => html.indexOf(`id="${id}"`);
+  const order = ['be-stale', 'be-site', 'be-pause-host', 'be-here-host', 'be-browsing-host', 'be-ic', 'be-src-list', 'be-export-all', 'be-network-host', 'be-ic-foot'];
+  assert.ok(order.every((id) => at(id) > 0), 'each part there');
+  assert.deepEqual([...order].sort((a, b) => at(a) - at(b)), order);
   // The sources and the three things, the sources page's (runner/export-page.js, ADR-1041).
   for (const id of ['be-src-list', 'be-export-all', 'be-to-ilconto', 'be-to-files', 'be-results']) assert.match(html, new RegExp(`id="${id}"`), id);
   assert.match(read('sidepanel/panel.css'), /\.be-logo \{[^}]*url\(\.\.\/icons\/icon\.svg\)/);
@@ -172,14 +190,16 @@ test('the tree holds no private data: no capture folders, no statement or export
   // catalogue's descriptions and changes of the bundled adapters (words only,
   // one entry per adapter: scripts/build-catalogue.mjs, ADR-1016), and Il
   // Conto's synthetic fixtures, pinned file by file to its commit
-  // (vendor/ilconto/PIN.json, scripts/check-pin.mjs).
+  // (vendor/ilconto/PIN.json, scripts/check-pin.mjs); and the extension's
+  // word tables (words only, `_locales/<lang>/messages.json`, ADR-1096).
   const allowed = (f) => ['manifests/firefox.json', 'manifests/chrome.json', 'package.json', 'package-lock.json',
     'lib/LICENSE-pdf.js.txt', 'icons/icon16.png', 'icons/icon48.png', 'icons/icon128.png',
     'vendor/ilconto/PIN.json', 'tests/fixtures/catalogue/rsign/index.json',
     'catalogue/adapters.json'].includes(f)
     || /^(adapters|tests\/browser\/adapters)\/[^/]+\/adapter\.json$/.test(f)
     || /^adapters\/[^/]+\/(harness|expected)\.json$/.test(f) || /^adapters\/[^/]+\/pages\//.test(f)
-    || f.startsWith('tests/fixtures/ilconto/');
+    || f.startsWith('tests/fixtures/ilconto/')
+    || /^_locales\/[A-Za-z_]+\/messages\.json$/.test(f);
   const forbidden = files.filter((f) =>
     /(^|\/)(\.playwright-mcp|\.superpowers|dist|node_modules)\//.test(f)
     || /\.(har|csv|ofx|qfx|qif|pdf|xlsx?|png|jpe?g|json|txt|log|zip)$/i.test(f) && !allowed(f));
