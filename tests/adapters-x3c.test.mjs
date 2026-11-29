@@ -186,7 +186,7 @@ describe('wealthsimple', () => {
     });
     const report = await run(NAME, { site });
     assert.deepEqual(report.outputs.accounts[2], {
-      account_id: 'crypto-SYNTH05', institution_name: 'Wealthsimple', source: 'ilconto.wealthsimple', name: 'crypto-SYNTH05', currency: 'CAD', kind: 'other',
+      account_id: 'crypto-SYNTH05', institution_name: 'Wealthsimple', source: 'wealthsimple', name: 'crypto-SYNTH05', currency: 'CAD', kind: 'other',
     });
   });
 
