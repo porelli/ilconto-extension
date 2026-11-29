@@ -170,6 +170,7 @@ test('a run is counted by host: reads and writes, first and last time, live unti
     more: 0,
     requests: [],
     requests_more: 0,
+    own_domains: [],
     contacted: [
       { host: 'www.bank.example', reads: 2, writes: 1, first: '2026-11-25T10:00:01.000Z', last: '2026-11-25T10:00:03.000Z' },
       { host: 'a.cdn.example', reads: 1, writes: 0, first: '2026-11-25T10:00:04.000Z', last: '2026-11-25T10:00:04.000Z' },
@@ -190,7 +191,7 @@ test('nothing but hosts, kinds of method, counts and times is kept: no path, que
   r.blocked('evil.example', 'DELETE', 2, false);
   r.page([{ host: 'pixel.test', at: '1970-01-01T00:00:00.003Z', last: '1970-01-01T00:00:00.003Z', count: 1, path: '/secret?token=SYNTHETIC' }]);
   const kept = r.snapshot();
-  assert.deepEqual(Object.keys(kept).sort(), ['adapter', 'blocked', 'contacted', 'ended', 'host_purposes', 'hosts', 'institutions', 'live', 'more', 'outcome', 'requests', 'requests_more', 'started', 'third_parties']);
+  assert.deepEqual(Object.keys(kept).sort(), ['adapter', 'blocked', 'contacted', 'ended', 'host_purposes', 'hosts', 'institutions', 'live', 'more', 'outcome', 'own_domains', 'requests', 'requests_more', 'started', 'third_parties']);
   assert.deepEqual(kept.requests, [], 'the adapter told of no request of its own');
   assert.deepEqual(Object.keys(kept.adapter).sort(), ['id', 'kind', 'name', 'version']);
   assert.deepEqual(kept.third_parties, []);
@@ -294,6 +295,54 @@ test('a run grouped: contacted with counts, not contacted, blocked with whether 
   assert.equal(quiet.writeBlocked, false);
   assert.deepEqual(quiet.notContacted.map((e) => e.host), MANIFEST.hosts);
   assert.deepEqual(quiet.notContacted[2].what, { kind: 'allowed', text: "One of Test Bank's domains" }, 'a wildcard is said of its domain');
+});
+
+test("the page's own files the guard let through (ADR-1002 decision 29) are contacted, said as the site's own files; the rest of their host's requests blocked", () => {
+  const r = activity.createRecorder(MANIFEST, ABOUT, { now: () => T(0) });
+  r.own(['bank.example']);
+  r.contacted('www.bank.example', 'GET', T(1));
+  r.contacted('seen.bank.example', 'GET', T(2));
+  const at = '2026-11-25T10:00:03.000Z';
+  // From the page's timing, split by the guard: a host webRequest saw is
+  // counted once, a declared host isn't the page's timing's.
+  r.page([{ host: 'assets.bank.example', at, last: at, count: 1 }], [
+    { host: 'assets.bank.example', at, last: '2026-11-25T10:00:04.000Z', count: 2 },
+    { host: 'seen.bank.example', at, last: at, count: 5 },
+    { host: 'www.bank.example', at, last: at, count: 5 },
+  ]);
+  const kept = r.snapshot();
+  assert.deepEqual(kept.own_domains, ['bank.example']);
+  assert.deepEqual(kept.contacted.map((e) => [e.host, e.reads, e.first, e.last]), [
+    ['www.bank.example', 1, '2026-11-25T10:00:01.000Z', '2026-11-25T10:00:01.000Z'],
+    ['seen.bank.example', 1, '2026-11-25T10:00:02.000Z', '2026-11-25T10:00:02.000Z'],
+    ['assets.bank.example', 2, at, '2026-11-25T10:00:04.000Z'],
+  ]);
+  assert.deepEqual(kept.blocked.map((e) => [e.host, e.unknown]), [['assets.bank.example', 1]]);
+  const v = activity.view(kept);
+  assert.deepEqual(v.contacted.map((e) => [e.host, e.what]), [
+    ['www.bank.example', { kind: 'institution', text: "Example Bank's own site" }],
+    ['seen.bank.example', { kind: 'own-files', text: "The site's own files (bank.example)" }],
+    ['assets.bank.example', { kind: 'own-files', text: "The site's own files (bank.example)" }],
+  ]);
+  // Blocked, its host is the institution's as before; Il Conto's report says the institution's own site.
+  assert.deepEqual(v.blocked[0].what, { kind: 'institution', text: "Example Bank's own site" });
+  assert.deepEqual(v.report.contacted.find((e) => e.host === 'assets.bank.example').what, { kind: 'institution', name: 'Example Bank' });
+  assert.equal(activity.OWN_FILES('loblaws.ca'), "The site's own files (loblaws.ca)");
+  // The card: the shared line says whose site it is, the card that the guard let its files through.
+  const { doc } = fakeDom();
+  const [contacted] = groupLists(ui.section(doc, v, 'be-activity')).map((list) => list.children.map((li) => li.children.map(text)));
+  assert.deepEqual(contacted[2].slice(0, 3), ['assets.bank.example', 'Example Bank', '2 reads']);
+  assert.equal(contacted[2][3], "The site's own files (bank.example)");
+  assert.equal(contacted[0].includes("The site's own files (bank.example)"), false, 'a declared host is one of its domains');
+  // A declared host is never one of them; a record kept before them has none.
+  assert.equal(activity.ownFilesOf(kept, 'www.bank.example'), null);
+  assert.equal(activity.ownFilesOf({ ...kept, own_domains: undefined }, 'assets.bank.example'), null);
+  // So many contacted hosts, no more: the files' past them counted only.
+  const full = activity.createRecorder(MANIFEST, ABOUT, { now: () => 0 });
+  for (let i = 0; i < activity.HOSTS; i += 1) full.contacted(`h${i}.www.bank.example`, 'GET', i);
+  full.page([], [{ host: 'assets.bank.example', at, last: at, count: 1 }]);
+  const over = full.snapshot();
+  assert.deepEqual([over.contacted.length, over.more], [activity.HOSTS, 1]);
 });
 
 test('the last run of each adapter is kept; a run left live by a stopped background ends', () => {

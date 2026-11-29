@@ -94,7 +94,11 @@ for (const name of BROWSERS) {
         assert.equal(blocked['unlisted.test'].unknown >= 1, true, "a host the extension may not reach: from the page's timing, method not seen");
         assert.equal(blocked['bank.example'].writes, 1, 'the blocked write');
         // Firefox adds what each contacted host's certificate is issued to (decision 17).
-        for (const e of run.contacted) assert.deepEqual(Object.keys(e).sort(), ['first', 'host', 'last', 'reads', 'writes', ...(name === 'firefox' ? ['certificate'] : [])].sort());
+        // Firefox adds the certificate of a host webRequest saw (decision 17); the page's own files from its CDN, let through by rule (decision 29), may be its timing's.
+        for (const e of run.contacted) assert.deepEqual(Object.keys(e).filter((k) => k !== 'certificate' || e.host !== 'cdn.bank.example').sort(), ['first', 'host', 'last', 'reads', 'writes', ...(name === 'firefox' && e.host !== 'cdn.bank.example' ? ['certificate'] : [])].sort());
+        assert.ok(contacted['cdn.bank.example'].reads >= 2, "the page's style sheet and logo from the bank's own CDN, let through (ADR-1002 decision 29)");
+        assert.equal(blocked['cdn.bank.example'], undefined);
+        assert.deepEqual(run.own_domains, ['bank.example']);
         if (name === 'firefox') assert.equal(contacted['bank.example'].certificate, 'Il Conto Test Sites');
         for (const e of run.blocked) assert.deepEqual(Object.keys(e).sort(), ['first', 'host', 'last', 'reads', 'unknown', 'writes', ...(e.host === 'tracker.example' ? ['note'] : []), ...(e.host === 'bank.example' ? ['blocked_writes'] : [])].sort());
         assert.deepEqual(blocked['bank.example'].blocked_writes, [{ method: 'POST', path: '/transfers', query: false, count: 1, refused: false }]);
@@ -108,8 +112,8 @@ for (const name of BROWSERS) {
         for (let i = 0; i < 50 && (await text(popup, 'be-activity-title')) !== 'Domains during the last run'; i += 1) await wait(100);
         assert.equal(await text(popup, 'be-activity-title'), 'Domains during the last run');
         assert.match(await text(popup, 'be-activity-meta'), /^Test Domains · \d\d:\d\d:\d\d to \d\d:\d\d:\d\d · Complete$/);
-        assert.match(await text(popup, 'be-activity-summary'), /^1 contacted · 2 not contacted · \d+ blocked, 1 with a write$/);
-        assert.equal(await text(popup, 'be-activity-contacted-title'), 'Contacted (1)');
+        assert.match(await text(popup, 'be-activity-summary'), /^2 contacted · 2 not contacted · \d+ blocked, 1 with a write$/);
+        assert.equal(await text(popup, 'be-activity-contacted-title'), 'Contacted (2)');
         assert.equal(await text(popup, 'be-activity-not-contacted-title'), 'Not contacted (2)');
         assert.equal(await text(popup, 'be-activity-requests-title'), "The adapter's own requests (1)");
         assert.deepEqual(await plainRows(popup, 'be-activity-requests'), [['GET bank.example/accounts', (await plainRows(popup, 'be-activity-requests'))[0][1]]]);
@@ -141,7 +145,10 @@ for (const name of BROWSERS) {
         assert.equal(shown['bank.example'][1], '1 write');
         assert.deepEqual(shown['bank.example'][3], ['1 write blocked'], 'a write is a badge of its own');
         assert.equal(shown['bank.example'][2], 'Example Bank');
-        assert.equal(shown['cdn.bank.example'][2], 'Example Bank', "the page's own CDN, not declared, is the bank's");
+        // The page's own CDN, not declared: the bank's, its files let through, said so (ADR-1002 decision 29).
+        const cdn = (await plainRows(popup, 'be-activity-contacted')).find((r) => r[0] === 'cdn.bank.example');
+        assert.deepEqual(cdn.slice(1, 4), ['Example Bank', cdn[2], "The site's own files (bank.example)"]);
+        assert.match(cdn[2], /^\d+ reads$/);
         // Nothing links out: the adapter's name links to its Details page, the extension's own.
         assert.deepEqual(await world.browser.evaluate(popup, "[...document.querySelectorAll('#be-activity a')].map((a) => [a.textContent, a.protocol.startsWith('http'), new URL(a.href).pathname + new URL(a.href).search])"),
           [['Test Domains', false, '/runner/adapter-details.html?id=test.domains']]);
@@ -205,7 +212,7 @@ for (const name of BROWSERS) {
             if (!mine) await wait(100);
           }
           assert.match(mine, /^Domains in Test Domains's last runDomains during the last run/);
-          assert.match(mine, /Contacted \(1\).*Not contacted \(2\).*Blocked \(\d+\)/);
+          assert.match(mine, /Contacted \(2\).*Not contacted \(2\).*Blocked \(\d+\)/);
           assert.match(await entry('test.slow'), /It has not run in this browser yet\./);
         } finally {
           await world.browser.closeTab(adapters);

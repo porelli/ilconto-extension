@@ -118,13 +118,14 @@ for (const name of BROWSERS) {
         // The run ends; the three groups, what each domain is.
         // The page's own write stays blocked and stops nothing (ADR-1002 decision 26).
         await until(async () => /^\d\d:\d\d:\d\d to \d\d:\d\d:\d\d · Complete$/.test((await text(page, 'be-network-meta')) || ''), 'the run ended');
-        assert.match(await text(page, 'be-network-summary'), /^1 contacted · 2 not contacted · \d+ blocked, 1 with a write$/);
+        // Contacted: the bank, and its own CDN, whose files the guard lets through (ADR-1002 decision 29).
+        assert.match(await text(page, 'be-network-summary'), /^2 contacted · 2 not contacted · \d+ blocked, 1 with a write$/);
         assert.equal(await text(page, 'be-network-adapter'), 'Test Domains');
         assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-adapter').getAttribute('aria-label')"), 'Details of Test Domains');
         assert.equal(await world.browser.evaluate(page, "new URL(document.getElementById('be-network-adapter').href).pathname + new URL(document.getElementById('be-network-adapter').href).search"), '/runner/adapter-details.html?id=test.domains');
         // The adapter's own request, apart from the domains.
         assert.match(await text(page, 'be-network-requests'), /^GET bank\.example\/accounts200, /);
-        assert.deepEqual([await text(page, 'be-network-contacted-title'), await text(page, 'be-network-not-contacted-title')], ['Contacted (1)', 'Not contacted (2)']);
+        assert.deepEqual([await text(page, 'be-network-contacted-title'), await text(page, 'be-network-not-contacted-title')], ['Contacted (2)', 'Not contacted (2)']);
         assert.match(await text(page, 'be-network-blocked-title'), /^Blocked \(\d+\)$/);
         const [bank] = await rows(page, 'be-network-contacted');
         assert.deepEqual(bank.slice(0, 1), ['bank.example']);

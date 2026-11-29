@@ -109,7 +109,9 @@ already selected the adapter" (decision 17).
    own pages outside a tab (the realm). In each scope, by priority: (1) everything blocked;
    (2) any method but GET, HEAD and OPTIONS to a declared host blocked, as a write; (3) GET,
    HEAD and OPTIONS allowed to each host (https, the host exactly, `*.x` for hosts under x),
-   and POST to each declared write's URL (any query; as url filters, ADR-1003); (4) a method override in the URL
+   and POST to each declared write's URL (any query; as url filters, ADR-1003), and, since
+   decision 29, GET of the page's own files (scripts, style sheets, images, fonts) from under
+   the institutions' registrable domains; (4) a method override in the URL
    (`_method`, however percent-encoded) and a GraphQL mutation or subscription in a `query`
    parameter (or one with a letter percent-encoded, which would hide the keyword) blocked, and
    the method-override headers removed from requests to the declared hosts (a `modifyHeaders`
@@ -510,7 +512,7 @@ ADR-1011 amendments of the same day (the pin at Il Conto's branch with them, the
 ### Amendment, 2026-11-29: the live runs of 2026-11-29
 
 The operator's live runs of 2026-11-29 (on the extension at `ada6b21`) found these; the
-designer's calls, but decision 26, the user's.
+designer's calls, but decisions 26 and 29, the user's.
 
 24. **Each build is a version of its own, and its background runs only its own scripts**
    (decision 16, amended). Loading a rebuilt extension at the same path, Chrome kept the
@@ -592,6 +594,43 @@ designer's calls, but decision 26, the user's.
    supported site the block says so. Its words are in English and French; its buttons are
    buttons named for their adapter. The browser tests export a bank that isn't a source from
    its tab (which stays on its page, signed in), add it, and see a page off the site.
+
+29. **The page's own files from the institution's domain are let through by rule** (decision 3,
+   amended; the user's decision of 2026-11-29, their answer "Allow the bank's own domain by
+   rule"). Loblaw's live export of 2026-11-29 (build 1.0.0.228) ended `signed_out` three
+   times, "the page hasn't called its API yet", on a signed-in order-history page whose own
+   calls to `api.pcexpress.ca` carried the bearer: in the run's tab the guard blocked every
+   host the manifest doesn't declare, and the banner's single-page app loads its code from
+   `assets.loblaws.ca` (150 scripts, 15 style sheets) and `assets-platform.loblaws.ca` (41
+   scripts), its images from `assets.shop.loblaws.ca`; the run's notice listed those with
+   `cdn.cookielaw.org` and `p11.techlab-cdn.com`. The page loaded again for the capture
+   (ADR-1003 decision 8) never got its code, so it never called its API, and nothing was
+   captured; the capture itself (its hosts, its tab, its headers, `extraHeaders`) was as
+   it should be. Now, for every adapter, in both scopes and both browsers: a GET over `https`
+   whose resource type is a script, a style sheet, an image (Firefox's `imageset` too) or a
+   font, to any host whose registrable domain is one of the manifest's `institutions[].domain`'s,
+   is allowed (a DNR rule at priority 3: `requestDomains`, `|https://`, the browser's own
+   types among those; Firefox's `webRequest` checks let the same through). The registrable
+   domain is the Public Suffix List's (tldts, MIT, bundled in `vendor/libs`, with its private
+   section): an institution whose domain is a public suffix itself (`co.uk`, `github.io`)
+   gives none, and a lookalike (`loblaws.ca.evil.example`) is another domain. Everything else
+   stays as it was: a fetch, an XHR, a frame or a write to such a host is blocked (the write
+   rule, decision 26's notice), and every other domain's files are, third parties'
+   (`cdn.cookielaw.org`) included; the method-override and mutation rules (4) still apply.
+   The run's domains show such a host as contacted, "The site's own files (loblaws.ca)" (the
+   record's `own_domains`; the page's timing counts its files, by their initiator, where
+   `webRequest` can't see the host, and the rest of that host's requests as blocked), and the
+   notice lists it only for what stayed blocked; Il Conto's network report, whose `what` has
+   no such kind, says the institution's own site. The Loblaw adapter also names what it
+   didn't see, by name only: "no authorization header on its requests to api.pcexpress.ca,
+   only x-apikey, ..." when it is signed out, and the declared headers the page's calls
+   didn't carry in its log when it goes on without them. The browser tests serve Loblaw's
+   synthetic app from `assets.loblaws.ca` (script, style sheet, font) and
+   `assets.shop.loblaws.ca` (an image): on `main` the run ended `signed_out` in both
+   browsers, as live; now it reads its receipts, while a script from `cdn.cookielaw.org`, a
+   fetch to `assets.loblaws.ca` and a script from `loblaws.ca.evil.example` never reach the
+   test sites and the notice names them. "Who owns it?" (17) still finds its domain as it did,
+   without the list.
 
 ## Alternatives considered
 
@@ -710,6 +749,12 @@ designer's calls, but decision 26, the user's.
   or frame's request to such a host isn't listed).
 - **The existing content scripts start a little later at a browser's start** in Firefox, where
   they are registered when its background starts.
+- **The page's own files (29)**: Chrome's DNR matches `requestDomains` as a domain and its
+  subdomains, so a private suffix of the Public Suffix List under an institution's own domain
+  (none of the bundled adapters' has one) would be let through there; Firefox's checks use the
+  list itself. The page's timing tells a file by its initiator (`script`, `link`, `img`,
+  `image`, `css`): a `<link rel=preload as=fetch>`, blocked, would count as a file in the run's
+  domains. While the person browses (ADR-1021) such a host stays "outside the list".
 - **Who owns a domain (17)** finds the registrable domain without a public suffix list: a
   registry that answers for a public suffix itself (not 404) would be named for it. A thin
   registry (`.com`, `.net`) publishes no registrant; the registrar's own RDAP server, which its

@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { blake2b } from '@noble/hashes/blake2.js';
+import { getDomain } from 'tldts';
 
 import { event, inBrowser, load, plain, port, ROOT, tick } from './helpers/runner.mjs';
 import { pages } from './helpers/source-pages.mjs';
@@ -127,7 +128,7 @@ function rootFor(firefox, over = {}) {
     IlContoCommunity: community,
     IlContoCatalogue: load('runner/catalogue.js'),
     IlContoMinisign: load('runner/minisign.js'),
-    IlContoLibs: { blake2b },
+    IlContoLibs: { blake2b, getDomain },
     IlContoPause: load('runner/pause.js'),
     IlContoPrivacy: load('runner/privacy.js'),
     IlContoSourcePages: pages,
@@ -155,6 +156,8 @@ test("the environment over Chrome's APIs", async () => {
   const { root, api } = rootFor(false);
   const env = background.environment(root);
   assert.deepEqual([env.mv3, env.firefox, env.guardEnv.extension], [true, false, 'ext']);
+  // The guard's registrable domains are the Public Suffix List's, its private part too (ADR-1002 decision 29).
+  assert.deepEqual(['assets.loblaws.ca', 'co.uk', 'x.github.io'].map(env.guardEnv.registrable), ['loblaws.ca', null, 'x.github.io']);
   assert.equal(Object.keys(await env.bundled())[0], 'test.bundled');
   await env.bundled();
   assert.equal(api.calls.filter((c) => c[0] === 'fetch').length, 1, 'read once');
@@ -985,4 +988,7 @@ test("where the guard holds a request, for a tab's domains: the running adapter'
   runner.current = { guard };
   assert.deepEqual(guarded({ tabId: 7 }), ['bank.example']);
   assert.equal(guarded({ tabId: 1 }), null, 'a tab it leaves out');
+  // With the domains whose files it lets the page load (ADR-1002 decision 29), each with its subdomains.
+  runner.current = { guard: { ...guard, ownDomains: ['bank.example'] } };
+  assert.deepEqual(guarded({ tabId: 7 }), ['bank.example', 'bank.example', '*.bank.example']);
 });

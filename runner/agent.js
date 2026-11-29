@@ -12,8 +12,11 @@
 // For the run's notice and its domains it tells the background the hosts the
 // page's document sent requests to (the page's resource timing: a request
 // the guard blocked is listed too), with when each was first and last tried
-// and how many times; the background keeps those the manifest doesn't
-// declare, which the guard blocked. Hosts and times only, never a path.
+// and how many times, and how many of them were files (a script, a style
+// sheet, an image or what a style sheet loads, by the entry's initiator):
+// the background keeps those the manifest doesn't declare, which the guard
+// blocked, but for the files from the institution's own domains, which it
+// let through (ADR-1002 decision 29). Hosts and times only, never a path.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -25,6 +28,12 @@
   const PAGE_MS = 60_000;
   /** The most hosts the agent lists for the notice. */
   const HOSTS = 200;
+  /**
+   * The resource timing initiators of the page's files: an element's script,
+   * style sheet (`link`) or image, and what a style sheet loads (`css`: its
+   * fonts and images).
+   */
+  const FILE_INITIATORS = ['script', 'link', 'img', 'image', 'css'];
 
   /**
    * An op's error for the background: a browser's abort (the page loading
@@ -131,7 +140,8 @@
 
     // The hosts of the document's requests, from its resource timing (all of
     // it, past the timing buffer's size, once the observer runs), each entry
-    // counted once (the buffer and the observer both list it).
+    // counted once (the buffer and the observer both list it), its files
+    // (FILE_INITIATORS) apart.
     const hosts = new Map();
     const counted = new Set();
     const perf = root.performance;
@@ -149,8 +159,9 @@
         const seen = hosts.get(host);
         if (seen === undefined && hosts.size >= HOSTS) continue;
         counted.add(key);
-        if (seen === undefined) hosts.set(host, { at, last: at, count: 1 });
-        else Object.assign(seen, { at: at < seen.at ? at : seen.at, last: at > seen.last ? at : seen.last, count: seen.count + 1 });
+        const file = FILE_INITIATORS.includes(entry.initiatorType) ? 1 : 0;
+        if (seen === undefined) hosts.set(host, { at, last: at, count: 1, files: file });
+        else Object.assign(seen, { at: at < seen.at ? at : seen.at, last: at > seen.last ? at : seen.last, count: seen.count + 1, files: seen.files + file });
       }
     };
     note(perf.getEntriesByType('resource'));
@@ -198,7 +209,7 @@
       page: (message) => pageRun(message.source, message.args),
       async blocked() {
         note(perf.getEntriesByType('resource'));
-        return [...hosts].map(([host, h]) => ({ host, at: h.at, last: h.last, count: h.count }));
+        return [...hosts].map(([host, h]) => ({ host, at: h.at, last: h.last, count: h.count, files: h.files }));
       },
       async end() {
         if (run) win.postMessage(own({ type: 'ilconto-page-end', nonce: run.nonce }), win.location.origin);

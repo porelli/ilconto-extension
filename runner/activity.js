@@ -28,7 +28,12 @@
 // - Contacted: the allowed domains reached during the run, with their counts;
 // - Not contacted: the adapter's allowed domains nothing reached;
 // - Blocked: what the guard refused, with counts and whether any was a write.
-// And says what each domain is: the institution's own site (under one of
+// A contacted domain the manifest doesn't declare is one the guard let the
+// page's own files come from (ADR-1002 decision 29: scripts, style sheets,
+// images and fonts under the institutions' registrable domains, `own_domains`),
+// said as "The site's own files (<domain>)"; the page's timing counts its
+// files there as contacted reads when webRequest can't see the host.
+// And says what each domain is otherwise: the institution's own site (under one of
 // the adapter's institutions' registrable domains, with the host's purpose
 // when the manifest gives one), what the adapter's manifest says it is for
 // (the host's own `purpose`, ADR-1009, else its declared third party's:
@@ -94,6 +99,8 @@
   const READS = ['GET', 'HEAD', 'OPTIONS'];
   /** What a domain in none of the adapter's lists is, with no known list bundled. */
   const UNLISTED = "Not one of this adapter's domains; not in a known list";
+  /** What a contacted host the guard let the page's own files come from is (decision 29). */
+  const OWN_FILES = (domain) => `The site's own files (${domain})`;
   /** What a domain a known list doesn't hold is. */
   const UNKNOWN = 'Unknown';
 
@@ -185,6 +192,9 @@
     const certificates = new Map();
     // The hosts the page's own timing lists, which the guard blocked out of webRequest's sight.
     let page = [];
+    // The page's own files it lists, which the guard let through (decision 29), and their domains.
+    let files = [];
+    let ownDomains = [];
     let ended = null;
     const patterns = manifest.hosts.map(hostName);
 
@@ -276,8 +286,14 @@
        * method not seen. Hosts the manifest allows, and those the guard
        * counted, are left out.
        */
-      page(entries) {
+      page(entries, own = []) {
         page = entries.filter((e) => !patterns.some((p) => covers(p, e.host)));
+        files = own.filter((e) => !patterns.some((p) => covers(p, e.host)));
+        onChange();
+      },
+      /** The registrable domains whose files the guard lets the page load (decision 29). */
+      own(domains) {
+        ownDomains = [...domains];
         onChange();
       },
       /**
@@ -343,9 +359,20 @@
           const first = Date.parse(e.at);
           fromPage.set(e.host, { host: e.host, reads: 0, writes: 0, unknown: e.count, first, last: Date.parse(e.last) });
         }
+        // The page's own files from hosts webRequest didn't see, as contacted reads.
+        const fromFiles = [];
+        for (const e of files) {
+          if (contacted.has(e.host)) continue;
+          if (contacted.size + fromFiles.length >= HOSTS) {
+            over.add(`c ${e.host}`);
+            continue;
+          }
+          fromFiles.push({ host: e.host, reads: e.count, writes: 0, first: Date.parse(e.at), last: Date.parse(e.last) });
+        }
         return {
           adapter: { kind: about.kind, id: about.id, version: about.version, name: manifest.name },
           institutions: manifest.institutions.map((i) => ({ name: i.name, domain: i.domain })),
+          own_domains: [...ownDomains],
           hosts: [...patterns],
           host_purposes: hostPurposes(manifest),
           third_parties: (manifest.third_parties || []).map((t) => ({ domain: t.domain, purpose: t.purpose })),
@@ -353,7 +380,7 @@
           ended: ended === null ? null : iso(ended),
           live: ended === null,
           outcome,
-          contacted: [...contacted.values()].map((e) => out(e, false)),
+          contacted: [...contacted.values(), ...fromFiles].map((e) => out(e, false)),
           blocked: [...blocked.values(), ...fromPage.values()].map((e) => out(e, true)),
           more: over.size,
           requests: requests.map((r) => ({ ...r })),
@@ -433,6 +460,17 @@
   }
 
   /**
+   * The registrable domain under which the guard let `host`, a host the
+   * manifest doesn't declare, send the page's own files (decision 29): one
+   * of the record's `own_domains` (none in a record kept before them), or null.
+   */
+  function ownFilesOf(record, host) {
+    if (record.hosts.some((p) => covers(p, host))) return null;
+    const found = (record.own_domains || []).find((d) => under(host, d));
+    return found === undefined ? null : found;
+  }
+
+  /**
    * A run's record grouped as the person reads it: contacted, not
    * contacted, blocked, each domain with its counts and what it is (a
    * blocked one with a known note, ADR-1011: its note, as written), and the
@@ -442,7 +480,11 @@
     const what = (host) => classify(record, host, known);
     // Each row's domain to ask a registry about, and the registrable one the manifest names.
     const asked = (host) => ({ domain: host, hint: registrable(record, host) });
-    const contacted = record.contacted.map((e) => ({ ...e, count: e.reads + e.writes, what: what(e.host), ...asked(e.host) }));
+    const contactedWhat = (host) => {
+      const own = ownFilesOf(record, host);
+      return own === null ? what(host) : { kind: 'own-files', text: OWN_FILES(own) };
+    };
+    const contacted = record.contacted.map((e) => ({ ...e, count: e.reads + e.writes, what: contactedWhat(e.host), ...asked(e.host) }));
     const notContacted = record.hosts
       .filter((p) => !record.contacted.some((e) => covers(p, e.host)))
       .map((p) => ({ host: p, what: classify(record, domainOf(p), known, true), ...asked(domainOf(p)) }));
@@ -855,6 +897,6 @@
 
   return {
     KEY, HOSTS, REQUESTS, BLOCKED_WRITES, PATH, CUT, WITHHELD, READS, UNLISTED, UNKNOWN, BROWSING, BROWSING_MS, SITES_MS, SOURCES, under, covers, domainOf, hostName, hostPurposes,
-    reportPath, withhold, createRecorder, purposeOf, hostPurposeOf, registrable, classify, unknownWrites, view, reportWhat, report, keep, settle, tabRecord, listed, tally, tabView, hostOfUrl, pageOf, pageEntries, createBrowsing,
+    OWN_FILES, reportPath, withhold, createRecorder, ownFilesOf, purposeOf, hostPurposeOf, registrable, classify, unknownWrites, view, reportWhat, report, keep, settle, tabRecord, listed, tally, tabView, hostOfUrl, pageOf, pageEntries, createBrowsing,
   };
 });

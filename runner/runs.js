@@ -484,7 +484,9 @@
       }
       current = null;
       const own = (method, url) => run.asked.has(askedKey(method, url));
-      const notice = run.guard ? noticeOf(run.manifest, run.guard.blocked(own), Array.isArray(page) ? page : [], runtime) : null;
+      // The page's own files the guard let through aren't blocked (ADR-1002 decision 29).
+      const timing = run.guard ? run.guard.split(page) : { blocked: [], files: [] };
+      const notice = run.guard ? noticeOf(run.manifest, run.guard.blocked(own), timing.blocked, runtime) : null;
       let refusal = run.refusal;
       if (refusal === null && notice !== null && notice.write) {
         refusal = { code: 'write_blocked', message: `the guard blocked the adapter's own ${notice.own.join(', ')}: a write its manifest doesn't declare, or where it was redirected` };
@@ -498,7 +500,7 @@
       if (run.activity && run.guard) {
         // The requests the runtime never told of, kept as the background sent them.
         for (const b of run.brokered.splice(0)) run.activity.requested(b, held(run));
-        run.activity.page(Array.isArray(page) ? page : []);
+        run.activity.page(timing.blocked, timing.files);
         run.activity.end(run.paused ? { outcome: 'skipped', reason: 'paused' } : outcome);
         network = run.activity.snapshot();
         env.onActivity(network, true);
@@ -591,6 +593,7 @@
       const first = guard.FIRST_ID + (run.seq % 1000) * guard.RUN_IDS;
       const record = run.activity || undefined;
       run.guard = await hold(run, () => guard.install({ ...env.guardEnv, first, record }, run.manifest, open), (g) => g.remove());
+      if (run.activity) run.activity.own(run.guard.ownDomains);
       await hold(run, () => env.quiet(), (restore) => restore());
       // The run's own tab (a copy of the person's, with its session, or a new
       // one at `url`), guarded before it loads anything of the run's; it and
@@ -618,7 +621,10 @@
       // What the page's timing lists, every few seconds, for the live domains.
       if (run.activity && env.every) {
         const poll = () => agent(run, 'blocked', {}).then((list) => {
-          if (!run.ended && Array.isArray(list)) run.activity.page(list);
+          if (!run.ended && Array.isArray(list)) {
+            const timing = run.guard.split(list);
+            run.activity.page(timing.blocked, timing.files);
+          }
         }, () => {});
         await hold(run, async () => env.every(poll, PAGE_POLL_MS), (stop) => stop());
       }

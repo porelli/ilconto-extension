@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Writes <out>/vendor/libs/ for one build: the maintained libraries the
-// catalogue uses (stream X-6), bundled from the locked dev dependencies with
+// catalogue and the guard use (stream X-6), bundled from the locked dev dependencies with
 // esbuild into one classic script, global `IlContoLibs`, that the background
 // and the catalogue page load:
 //
@@ -9,7 +9,10 @@
 //   (runner/minisign.js);
 // - `zipSync` and `strToU8` (fflate, MIT): "Copy as a new adapter" as a zip;
 // - `createTar` (nanotar, MIT): the package inside it, an uncompressed tar,
-//   as Il Conto's package builder writes one (its ADR-0996).
+//   as Il Conto's package builder writes one (its ADR-0996);
+// - `getDomain` (tldts and its tldts-core, MIT, with the Public Suffix
+//   List): a host's registrable domain, for the guard's rule letting the
+//   page's own files through (runner/guard.js, ADR-1002 decision 29).
 //
 // Their licences are copied beside it.
 //
@@ -27,10 +30,11 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const ENTRY = `export { blake2b } from '@noble/hashes/blake2.js';
 export { zipSync, strToU8 } from 'fflate';
 export { createTar } from 'nanotar';
+export { getDomain } from 'tldts';
 `;
 
 /** The packages bundled, whose licences go with the bundle. */
-export const PACKAGES = ['@noble/hashes', 'fflate', 'nanotar'];
+export const PACKAGES = ['@noble/hashes', 'fflate', 'nanotar', 'tldts', 'tldts-core'];
 
 /** Writes `out`/vendor/libs; answers the bundle's path. */
 export async function build(out, root = ROOT) {

@@ -246,8 +246,9 @@
   function rowExtra(doc, r, id, prefix, lookup) {
     const el = maker(doc);
     const times = r.first === undefined ? [] : [el('span', { class: 'be-activity-when', text: when(r.first, r.last) })];
-    // What the shared line can't say of a domain no list of the adapter's names.
-    const unnamed = ['unlisted', 'unknown', 'known'].includes(r.what.kind) ? [el('span', { class: `be-activity-what be-what-${r.what.kind}`, text: r.what.text })] : [];
+    // What the shared line can't say of a domain no list of the adapter's
+    // names, or of one the guard let the page's own files come from (ADR-1002 decision 29).
+    const unnamed = ['unlisted', 'unknown', 'known', 'own-files'].includes(r.what.kind) ? [el('span', { class: `be-activity-what be-what-${r.what.kind}`, text: r.what.text })] : [];
     return [
       ...unnamed,
       ...badges(doc, r, id),

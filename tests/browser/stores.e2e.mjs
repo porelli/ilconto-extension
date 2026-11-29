@@ -5,6 +5,11 @@
 // machine: each gives exactly what the harness gives (its expected.json),
 // with the page's token from its storage (Costco) or the headers its own
 // code sends the API (Loblaw), and the guard leaves only the declared reads.
+// Loblaw's single-page app also loads its code from a host of its own the
+// manifest doesn't declare (the live run of 2026-11-29: assets.loblaws.ca),
+// which the guard lets through as the site's own files (ADR-1002 decision
+// 29), while a third party's script, a fetch to that host and a lookalike
+// domain stay blocked.
 
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -75,6 +80,70 @@ for (const name of BROWSERS) {
         }
       });
     }
+
+    test("Loblaw's app boots from its own domain's files, and its API call is captured; a third party, a fetch there and a lookalike stay blocked", async () => {
+      const s = store('loblaw');
+      const origin = new URL(s.setup.page.url).origin;
+      const sent = s.setup.page.sent_headers;
+      const page = (type, body) => ({ status: 200, type, body: Buffer.from(body) });
+      const APP = 'https://assets.loblaws.ca/__test/app.js';
+      // The app's code, style sheet, font and image on hosts under loblaws.ca the manifest doesn't declare.
+      world.sites.state.pages.set(APP, page('text/javascript', [
+        `fetch(${JSON.stringify(`https://${sent[0].host}/__test/ping`)}, { headers: ${JSON.stringify(Object.fromEntries(sent.map((h) => [h.name, h.value])))} }).catch(() => {});`,
+        // A read of that host by fetch: not a file, blocked.
+        "fetch('https://assets.loblaws.ca/__test/api').catch(() => {});",
+      ].join('\n')));
+      world.sites.state.pages.set('https://assets.loblaws.ca/__test/app.css', page('text/css', "@font-face { font-family: Synthetic; src: url(https://assets.loblaws.ca/__test/font.woff2); } body { font-family: Synthetic; }"));
+      world.sites.state.pages.set('https://assets.loblaws.ca/__test/font.woff2', page('font/woff2', 'not a font'));
+      world.sites.state.pages.set('https://assets.shop.loblaws.ca/__test/logo.svg', page('image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'));
+      // A third party's script, and a lookalike domain's.
+      world.sites.state.pages.set('https://cdn.cookielaw.org/__test/banner.js', page('text/javascript', ''));
+      world.sites.state.pages.set('https://loblaws.ca.evil.example/__test/x.js', page('text/javascript', ''));
+      // Only in the run's tab: the person's tab, which the guard leaves alone, loads the page first, without the app.
+      let loads = 0;
+      world.sites.state.inject = (url) => (url.origin === origin && (loads += 1) > 1 ? [
+        '<link rel="stylesheet" href="https://assets.loblaws.ca/__test/app.css">',
+        `<script src="${APP}"></script>`,
+        '<script src="https://cdn.cookielaw.org/__test/banner.js"></script>',
+        '<script src="https://loblaws.ca.evil.example/__test/x.js"></script>',
+        '<img src="https://assets.shop.loblaws.ca/__test/logo.svg" alt="">',
+      ].join('') : '');
+      world.sites.state.hosts = new Set([...s.site.hosts(), 'assets.loblaws.ca', 'assets.shop.loblaws.ca', 'cdn.cookielaw.org']);
+      const from = world.sites.log.length;
+      try {
+        const report = await runOn(world, { site: s.site, url: s.setup.page.url, setup: s.setup.page, adapter: { kind: 'bundled', id: s.manifest.id }, since: s.setup.since });
+        // The app booted from its own domain's files and called its API: the headers were captured.
+        assert.deepEqual(expectedOf(report), s.expected, JSON.stringify(report.result));
+        const reached = (test) => world.sites.log.slice(from).filter((e) => e.url && !e.proxied && test(new URL(e.url)));
+        const paths = (host) => [...new Set(reached((u) => u.hostname === host).map((e) => new URL(e.url).pathname))].sort();
+        assert.deepEqual(paths('assets.loblaws.ca'), ['/__test/app.css', '/__test/app.js', '/__test/font.woff2']);
+        assert.deepEqual(paths('assets.shop.loblaws.ca'), ['/__test/logo.svg']);
+        assert.deepEqual(reached((u) => ['cdn.cookielaw.org', 'loblaws.ca.evil.example'].includes(u.hostname)), []);
+        // The notice names what stayed blocked: the third party, the lookalike, and the fetch to the files' host.
+        const blocked = new Set(report.notice.blocked.map((b) => b.host));
+        for (const host of ['cdn.cookielaw.org', 'loblaws.ca.evil.example', 'assets.loblaws.ca']) assert.ok(blocked.has(host), `${host}: ${[...blocked].join()}`);
+        assert.equal(blocked.has('assets.shop.loblaws.ca'), false, 'its files came, nothing of it was blocked');
+        // The run's domains: the files' hosts contacted, said as the site's own files.
+        const contacted = new Set(report.network.contacted.map((c) => c.host));
+        assert.ok(contacted.has('assets.loblaws.ca') && contacted.has('assets.shop.loblaws.ca'), [...contacted].join());
+        assert.deepEqual(report.network.own_domains.sort(), ['atlanticsuperstore.ca', 'dominionstores.ca', 'fortinos.ca', 'independentcitymarket.ca', 'loblaws.ca', 'maxi.ca', 'nofrills.ca', 'pcexpress.ca', 'provigo.ca', 'realcanadiansuperstore.ca', 'valumart.ca', 'wholesaleclub.ca', 'yourindependentgrocer.ca', 'zehrs.ca']);
+        const popup = await world.browser.page('runner/popup.html');
+        try {
+          const row = (host) => world.browser.evaluate(popup, `[...document.querySelectorAll('#be-activity-contacted li')].map((li) => li.textContent).find((t) => t.startsWith(${JSON.stringify(host)})) || null`);
+          let line = null;
+          for (let i = 0; i < 50 && line === null; i += 1) {
+            line = await row('assets.shop.loblaws.ca');
+            if (line === null) await new Promise((r) => setTimeout(r, 100));
+          }
+          assert.match(line || '', /The site's own files \(loblaws\.ca\)/);
+        } finally {
+          await world.browser.closeTab(popup);
+        }
+      } finally {
+        world.sites.state.inject = null;
+        world.sites.state.hosts = null;
+      }
+    });
 
     test('no rule of the guard is left once the runs end', async () => {
       const rules = await world.browser.send({ ilcontoTest: 'rules' });

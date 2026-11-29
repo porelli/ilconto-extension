@@ -46,8 +46,10 @@ for (const name of BROWSERS) {
       assert.deepEqual(report.result.refusals.map((r) => r.code), ['host_not_declared']);
       assert.deepEqual(report.logs, ['refused: host_not_declared']);
       // The notice names only what the page's own code tried (the example
-      // page loads from hosts the test manifest doesn't declare).
-      assert.deepEqual(report.notice.blocked.map((b) => b.host).sort(), ['cdn.bank.example', 'fraudcheck.example']);
+      // page loads from hosts the test manifest doesn't declare): its style
+      // sheet and logo from the bank's own CDN come (ADR-1002 decision 29), a
+      // third party's script doesn't.
+      assert.deepEqual(report.notice.blocked.map((b) => b.host).sort(), ['fraudcheck.example']);
       assert.deepEqual(reachedSince(from, (u) => u.hostname === 'evil.example'), []);
     });
 

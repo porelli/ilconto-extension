@@ -3,6 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { getDomain } from 'tldts';
+
 import { event, load } from './helpers/runner.mjs';
 
 const guard = load('runner/guard.js');
@@ -123,6 +125,114 @@ test("the resource types are the browser's own, every one of them", () => {
   assert.deepEqual(guard.resourceTypes({ declarativeNetRequest: { ResourceType: { MAIN_FRAME: 'main_frame', BEACON: 'beacon' } } }), ['main_frame', 'beacon']);
   assert.deepEqual(guard.resourceTypes({ declarativeNetRequest: {} }), guard.RESOURCE_TYPES);
   assert.ok(guard.RESOURCE_TYPES.includes('main_frame'));
+});
+
+/** A host's registrable domain, as the background gives the guard one (the Public Suffix List's, tldts). */
+const registrable = (host) => getDomain(host, { allowPrivateDomains: true });
+
+test("the page's own files (ADR-1002 decision 29): GETs over https of scripts, styles, images and fonts under the institutions' registrable domains, nothing else", () => {
+  const manifest = {
+    institutions: [
+      { name: 'Loblaws', domain: 'loblaws.ca' },
+      { name: 'Same', domain: 'LOBLAWS.ca' },
+      { name: 'A bank', domain: 'www.bank.co.uk' },
+      { name: 'A suffix', domain: 'co.uk' },
+      { name: 'A private suffix', domain: 'github.io' },
+    ],
+    hosts: ['www.loblaws.ca', 'api.pcexpress.ca'],
+  };
+  // Registrable, by the Public Suffix List: never a bare suffix.
+  const own = guard.ownDomains(manifest, registrable);
+  assert.deepEqual(own, ['loblaws.ca', 'bank.co.uk']);
+  assert.deepEqual(guard.ownDomains({ hosts: [] }, registrable), []);
+  const file = (over) => guard.ownFile(own, registrable, { method: 'GET', type: 'script', url: 'https://assets.loblaws.ca/app.js', ...over });
+  assert.equal(file({}), true);
+  for (const type of ['stylesheet', 'image', 'imageset', 'font']) assert.equal(file({ type }), true, type);
+  assert.equal(file({ url: 'https://loblaws.ca/a.css', type: 'stylesheet' }), true);
+  assert.equal(file({ url: 'https://cdn.bank.co.uk/a.png', type: 'image' }), true);
+  // Anything else: a fetch, a frame, a write, plain http, a lookalike, another domain, a suffix's.
+  for (const over of [
+    { type: 'xmlhttprequest' }, { type: 'sub_frame' }, { type: 'main_frame' }, { type: 'websocket' }, { method: 'POST' }, { method: 'HEAD' },
+    { url: 'http://assets.loblaws.ca/app.js' }, { url: 'https://loblaws.ca.evil.example/app.js' }, { url: 'https://evilloblaws.ca/app.js' },
+    { url: 'https://cdn.cookielaw.org/x.js' }, { url: 'https://other.co.uk/x.js' }, { url: 'not a url' },
+  ]) assert.equal(file(over), false, JSON.stringify(over));
+  assert.equal(guard.ownFile([], registrable, { method: 'GET', type: 'script', url: 'https://assets.loblaws.ca/app.js' }), false);
+
+  // The DNR rule, in each scope, with the browser's own file types (Chrome has no imageset).
+  const chrome = ['main_frame', 'script', 'stylesheet', 'image', 'font', 'xmlhttprequest'];
+  const files = guard.filesOf(own, chrome);
+  assert.deepEqual(files, { domains: ['loblaws.ca', 'bank.co.uk'], types: ['script', 'stylesheet', 'image', 'font'] });
+  assert.deepEqual(guard.filesOf(own, [...chrome, 'imageset']).types, ['script', 'stylesheet', 'image', 'imageset', 'font']);
+  const first = guard.rules(manifest, [], 1000, 'e', chrome, files);
+  const allow = first.filter((r) => r.condition.requestDomains && r.action.type === 'allow');
+  assert.deepEqual(allow, [{
+    id: 1000 + 1 + 2 * 2 + 1,
+    priority: 3,
+    action: { type: 'allow' },
+    condition: { initiatorDomains: ['www.loblaws.ca', 'api.pcexpress.ca'], urlFilter: '|https://', requestDomains: ['loblaws.ca', 'bank.co.uk'], requestMethods: ['get'], resourceTypes: ['script', 'stylesheet', 'image', 'font'] },
+  }]);
+  // A method override or a mutation in the URL stays blocked above it.
+  assert.ok(first.some((r) => r.priority === 4 && r.action.type === 'block' && r.condition.regexFilter === guard.OVERRIDE_PARAMETER));
+  const tab = guard.tabRules(manifest, 7, 1000, chrome, files);
+  assert.equal(tab[0].id, first.at(-1).id + 1, 'numbered after the first ones');
+  assert.equal(tab.filter((r) => r.condition.requestDomains && r.action.type === 'allow' && r.condition.tabIds[0] === 7).length, 1);
+  // None without an own domain, or a file type the browser knows.
+  for (const none of [guard.filesOf([], chrome), guard.filesOf(own, ['main_frame'])]) {
+    assert.equal(guard.rules(manifest, [], 0, 'e', chrome, none).length, 1 + 4 + 2 * 2);
+  }
+  assert.equal(guard.rules(manifest, [], 0, 'e', chrome).length, 1 + 4 + 2 * 2);
+});
+
+test("the guard lets the page's own files through in both browsers, splits the page's timing by them, and lets none through without the Public Suffix List", async () => {
+  const manifest = { institutions: [{ name: 'Loblaws', domain: 'loblaws.ca' }], hosts: ['www.loblaws.ca', 'api.pcexpress.ca'] };
+  const types = { declarativeNetRequest: { ResourceType: { MAIN_FRAME: 'main_frame', SCRIPT: 'script', IMAGESET: 'imageset' } } };
+  for (const firefox of [false, true]) {
+    const api = { declarativeNetRequest: { ...dnr(), ...types.declarativeNetRequest }, webRequest: webRequest() };
+    const g = await guard.install({ api, runtime, firefox, extension: 'e', first: 0, sleep: async () => {}, registrable }, manifest, []);
+    await g.addTab(7);
+    const allows = [...api.declarativeNetRequest.session.values()].filter((r) => r.condition.requestDomains && r.action.type === 'allow');
+    assert.deepEqual(allows.map((r) => r.condition.resourceTypes), [['script', 'imageset'], ['script', 'imageset']]);
+    assert.deepEqual(g.ownDomains, ['loblaws.ca']);
+    assert.deepEqual([g.ownHost('assets.loblaws.ca'), g.ownHost('Loblaws.CA'), g.ownHost('loblaws.ca.evil.example'), g.ownHost('cdn.cookielaw.org')], [true, true, false, false]);
+    if (firefox) {
+      // Firefox's checks let the same files through, and hold the rest.
+      const [onRequest] = api.webRequest.onBeforeRequest.listeners;
+      assert.deepEqual(onRequest({ method: 'GET', type: 'script', url: 'https://assets.loblaws.ca/app.js', tabId: 7 }), {});
+      assert.deepEqual(onRequest({ method: 'GET', type: 'imageset', url: 'https://assets.shop.loblaws.ca/a.png', tabId: 7 }), {});
+      assert.deepEqual(onRequest({ method: 'GET', type: 'xmlhttprequest', url: 'https://assets.loblaws.ca/api', tabId: 7 }), { cancel: true });
+      assert.deepEqual(onRequest({ method: 'GET', type: 'script', url: 'https://loblaws.ca.evil.example/app.js', tabId: 7 }), { cancel: true });
+      assert.deepEqual(onRequest({ method: 'GET', type: 'script', url: 'https://cdn.cookielaw.org/x.js', tabId: 7 }), { cancel: true });
+    }
+    // The page's timing: a host's files under the own domains came, the rest of it was blocked.
+    const at = '2026-11-29T10:00:00.000Z';
+    assert.deepEqual(g.split([
+      { host: 'assets.loblaws.ca', at, last: at, count: 3, files: 2 },
+      { host: 'assets.shop.loblaws.ca', at, last: at, count: 1, files: 1 },
+      { host: 'cdn.cookielaw.org', at, last: at, count: 2, files: 2 },
+      { host: 'loblaws.ca.evil.example', at, last: at, count: 1, files: 1 },
+      { host: 'old.loblaws.ca', at, last: at, count: 1 },
+      { host: 'odd.loblaws.ca', at, last: at, count: 1, files: 5 },
+    ]), {
+      blocked: [
+        { host: 'assets.loblaws.ca', at, last: at, count: 1 },
+        { host: 'cdn.cookielaw.org', at, last: at, count: 2 },
+        { host: 'loblaws.ca.evil.example', at, last: at, count: 1 },
+        { host: 'old.loblaws.ca', at, last: at, count: 1 },
+      ],
+      files: [
+        { host: 'assets.loblaws.ca', at, last: at, count: 2 },
+        { host: 'assets.shop.loblaws.ca', at, last: at, count: 1 },
+        { host: 'odd.loblaws.ca', at, last: at, count: 1 },
+      ],
+    });
+    assert.deepEqual(g.split(null), { blocked: [], files: [] });
+    await g.remove();
+  }
+  // Without the Public Suffix List, no file is let through.
+  const api = { declarativeNetRequest: { ...dnr(), ...types.declarativeNetRequest }, webRequest: webRequest() };
+  const g = await guard.install({ api, runtime, firefox: false, extension: 'e', first: 0, sleep: async () => {} }, manifest, []);
+  assert.deepEqual([g.ownDomains, g.ownHost('assets.loblaws.ca')], [[], false]);
+  assert.equal([...api.declarativeNetRequest.session.values()].filter((r) => r.condition.requestDomains && r.action.type === 'allow').length, 0);
 });
 
 test('a blocked request is a write when it would change something at a declared host', () => {

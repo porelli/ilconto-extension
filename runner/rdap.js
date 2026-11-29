@@ -21,8 +21,9 @@
 // The domain asked for is the registrable one: the institution's or the
 // third party's domain the manifest names when the host is under it; else
 // the host's last two labels, then three, then four, until the registry
-// knows one (a registry answers 404 for a public suffix such as co.uk). No
-// public suffix list is bundled.
+// knows one (a registry answers 404 for a public suffix such as co.uk). It
+// doesn't use the Public Suffix List the guard's rule for the page's own
+// files has (ADR-1002 decision 29).
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;

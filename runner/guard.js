@@ -25,6 +25,15 @@
 //   4 block a method override in the URL (`_method`) and a GraphQL mutation
 //     or subscription in a `query` parameter, and remove method-override
 //     headers from requests to the declared hosts.
+// And, at 3, the page's own files (ADR-1002 decision 29, the user's decision
+// of 2026-11-29, "Allow the bank's own domain by rule"): a GET over https of
+// a script, a style sheet, an image or a font from any host under one of the
+// institutions' registrable domains (the Public Suffix List's, `ownDomains`:
+// `loblaws.ca` for `assets.loblaws.ca`, never a bare suffix such as `co.uk`)
+// is allowed, as the site's single-page app loads its code from a host of
+// its own the adapter never needs (Loblaw's assets.loblaws.ca). Any other
+// request to such a host (a fetch, a frame, a write) is held as before, and
+// so is every other domain's file.
 // A write's `{name}` path segment (ADR-1009) stands for exactly one segment
 // of RFC 3986's unreserved characters (never `.` or `..`): its rule is a
 // regex, as the runtime's `findWrite` matches it (but for the length, which
@@ -75,6 +84,12 @@
    * blocked: the browser tells the extension a little after the page.
    */
   const SETTLE_MS = 250;
+  /**
+   * The resource types of the page's own files (decision 29): scripts, style
+   * sheets, images (Firefox's `imageset` too, where the browser has it) and
+   * fonts.
+   */
+  const FILE_TYPES = ['script', 'stylesheet', 'image', 'imageset', 'font'];
   /** The resource types every browser has (the rest come from its own list). */
   const RESOURCE_TYPES = ['main_frame', 'sub_frame', 'stylesheet', 'script', 'image', 'font', 'object', 'xmlhttprequest', 'ping', 'csp_report', 'media', 'websocket', 'other'];
 
@@ -169,10 +184,41 @@
   const under = (host, domain) => host === domain || host.endsWith(`.${domain}`);
 
   /**
+   * The registrable domains of the manifest's institutions, by
+   * `registrable(host)` (the Public Suffix List's: null for a public suffix
+   * itself), whose hosts' files the page may load (decision 29): none for an
+   * institution whose domain is a bare suffix.
+   */
+  function ownDomains(manifest, registrable) {
+    const found = (manifest.institutions || []).map((i) => registrable(String(i.domain).toLowerCase()));
+    return [...new Set(found.filter((d) => typeof d === 'string' && d !== ''))];
+  }
+
+  /** The page's own files' rule (`{domains, types}`), with the browser's resource types `resource`. */
+  const filesOf = (domains, resource) => ({ domains, types: FILE_TYPES.filter((t) => resource.includes(t)) });
+
+  /**
+   * Whether a request (webRequest's details) is one of the page's own files
+   * (decision 29): a GET over https of a file type from a host whose
+   * registrable domain (`registrable`) is one of `domains`.
+   */
+  function ownFile(domains, registrable, details) {
+    if (domains.length === 0 || String(details.method).toUpperCase() !== 'GET' || !FILE_TYPES.includes(details.type)) return false;
+    let url;
+    try {
+      url = new URL(details.url);
+    } catch {
+      return false;
+    }
+    return url.protocol === 'https:' && domains.includes(registrable(url.hostname));
+  }
+
+  /**
    * The rules for one scope (`{tabIds}` or `{initiatorDomains,
    * excludedTabIds}`) of a run of `manifest`; `next()` numbers them.
+   * `files` (`filesOf`) are the page's own files (decision 29).
    */
-  function scopeRules(manifest, scope, next, resource) {
+  function scopeRules(manifest, scope, next, resource, files = filesOf([], resource)) {
     const types = { resourceTypes: resource };
     const rule = (priority, action, condition) => ({ id: next(), priority, action, condition: { ...scope, ...types, ...condition } });
     const list = [rule(1, { type: 'block' }, {})];
@@ -183,6 +229,9 @@
     for (const write of manifest.writes || []) {
       for (const condition of writeConditions(write.url)) list.push(rule(3, { type: 'allow' }, { ...condition, requestMethods: ['post'] }));
     }
+    if (files.domains.length > 0 && files.types.length > 0) {
+      list.push(rule(3, { type: 'allow' }, { urlFilter: '|https://', requestDomains: files.domains, requestMethods: ['get'], resourceTypes: files.types }));
+    }
     list.push(rule(4, { type: 'block' }, { regexFilter: OVERRIDE_PARAMETER, isUrlFilterCaseSensitive: false }));
     list.push(rule(4, { type: 'block' }, { regexFilter: QUERY_WRITE, isUrlFilterCaseSensitive: false }));
     list.push(rule(4, {
@@ -192,18 +241,19 @@
     return list;
   }
 
-  /** How many rules one scope takes. */
-  const perScope = (manifest) => 4 + 2 * manifest.hosts.length
-    + (manifest.writes || []).reduce((n, write) => n + writeConditions(write.url).length, 0);
+  /** How many rules one scope takes (one more with the page's own files). */
+  const perScope = (manifest, files) => 4 + 2 * manifest.hosts.length
+    + (manifest.writes || []).reduce((n, write) => n + writeConditions(write.url).length, 0)
+    + (files.domains.length > 0 && files.types.length > 0 ? 1 : 0);
 
   /**
    * The rules a run starts with, numbered from `first`: what the
    * institution's pages start outside the tabs in `excludedTabIds`, and
    * nothing from the extension's own pages outside a tab (`extension` is its
-   * host: its id, or Firefox's internal UUID).
+   * host: its id, or Firefox's internal UUID). `files` as scopeRules takes them.
    */
-  function rules(manifest, excludedTabIds, first, extension, resource) {
-    if (2 * perScope(manifest) + 1 > RUN_IDS) throw new Error(`a manifest with more hosts and writes than a run's ${RUN_IDS} rules hold`);
+  function rules(manifest, excludedTabIds, first, extension, resource, files = filesOf([], resource)) {
+    if (2 * perScope(manifest, files) + 1 > RUN_IDS) throw new Error(`a manifest with more hosts and writes than a run's ${RUN_IDS} rules hold`);
     let id = first;
     const next = () => {
       id += 1;
@@ -213,17 +263,17 @@
     if (excludedTabIds.length > 0) scope.excludedTabIds = excludedTabIds;
     return [
       { id: next(), priority: 1, action: { type: 'block' }, condition: { tabIds: [-1], initiatorDomains: [extension], resourceTypes: resource } },
-      ...scopeRules(manifest, scope, next, resource),
+      ...scopeRules(manifest, scope, next, resource, files),
     ];
   }
 
   /** The rules for the run's tab, numbered after the run's first ones. */
-  function tabRules(manifest, tabId, first, resource) {
-    let id = first + 1 + perScope(manifest);
+  function tabRules(manifest, tabId, first, resource, files = filesOf([], resource)) {
+    let id = first + 1 + perScope(manifest, files);
     return scopeRules(manifest, { tabIds: [tabId] }, () => {
       id += 1;
       return id - 1;
-    }, resource);
+    }, resource, files);
   }
 
   /** A webRequest body as the text the runtime checks (raw bytes, or a form). */
@@ -371,13 +421,20 @@
    * `blockedFor(tabId, since, method, url)`), `covered(details)` whether it holds a
    * request (its tab, or one the institution's pages start in a tab not
    * left out), `hosts` the manifest's hosts it allows (patterns),
+   * `ownDomains` the registrable domains whose files the page may load
+   * (decision 29), `ownHost(host)` whether `host` is under one and
+   * `split(page)` the page's timing split by them,
    * `remove()` takes it all off.
-   * `env` is { api, runtime, firefox, extension, first, sleep(ms), record }:
-   * `record` (runner/activity.js's recorder, optional) counts each request
-   * of the run that reached a host and each one blocked.
+   * `env` is { api, runtime, firefox, extension, first, sleep(ms), record,
+   * registrable }: `record` (runner/activity.js's recorder, optional) counts
+   * each request of the run that reached a host and each one blocked;
+   * `registrable(host)` answers a host's registrable domain (the Public
+   * Suffix List's, null for a suffix), without which no file is let through.
    */
   async function install(env, manifest, excludedTabIds) {
-    const { api, runtime, firefox, extension, first, record } = env;
+    const { api, runtime, firefox, extension, first, record, registrable = () => null } = env;
+    const own = ownDomains(manifest, registrable);
+    const ownHost = (host) => own.includes(registrable(String(host).toLowerCase()));
     const excluded = new Set(excludedTabIds);
     const tabs = new Set();
     const wanted = domains(manifest);
@@ -429,7 +486,8 @@
     };
 
     const resource = resourceTypes(api);
-    const added = rules(manifest, excludedTabIds, first, extension, resource);
+    const files = filesOf(own, resource);
+    const added = rules(manifest, excludedTabIds, first, extension, resource, files);
     ids = added.map((r) => r.id);
     await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: ids, addRules: added });
     const listeners = [[api.webRequest.onErrorOccurred, onError], [api.webRequest.onBeforeRedirect, onRedirect]];
@@ -447,7 +505,8 @@
       // The bodies of POSTs to narrowed writes, until their headers are known.
       const bodies = new Map();
       const onRequest = (details) => {
-        if (!covered(details)) return {};
+        // The page's own files (decision 29), as the DNR rule lets them through.
+        if (!covered(details) || ownFile(own, registrable, details)) return {};
         if (!narrowed(runtime, checks, details.method, details.url)) return verdict(runtime, checks, details);
         const said = verdict(runtime, partial, details);
         if (!said.cancel) bodies.set(details.requestId, bodyText(details.requestBody) ?? '');
@@ -487,9 +546,27 @@
     return {
       covered,
       hosts: hostNames(manifest),
+      ownDomains: [...own],
+      ownHost,
+      /**
+       * The page's timing (`[{host, at, last, count, files}]`, runner/agent.js)
+       * split by the rule for the page's own files: `files`, a host's files
+       * under the institutions' own domains, which it let through; `blocked`,
+       * the rest (the hosts the manifest declares among them, left to the caller).
+       */
+      split(page) {
+        const blocked = [];
+        const files = [];
+        for (const e of Array.isArray(page) ? page : []) {
+          const n = ownHost(e.host) ? Math.min(Number(e.files) || 0, e.count) : 0;
+          if (n > 0) files.push({ host: e.host, at: e.at, last: e.last, count: n });
+          if (e.count > n) blocked.push({ host: e.host, at: e.at, last: e.last, count: e.count - n });
+        }
+        return { blocked, files };
+      },
       async addTab(tabId) {
         tabs.add(tabId);
-        const more = tabRules(manifest, tabId, first, resource);
+        const more = tabRules(manifest, tabId, first, resource, files);
         ids = [...ids, ...more.map((r) => r.id)];
         await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: more.map((r) => r.id), addRules: more });
       },
@@ -528,9 +605,9 @@
   }
 
   return {
-    FIRST_ID, RUN_IDS, READS, RESOURCE_TYPES, BLOCKED_ERRORS, RECORDS, SETTLE_MS, OVERRIDE_PARAMETER, QUERY_WRITE,
+    FIRST_ID, RUN_IDS, READS, RESOURCE_TYPES, FILE_TYPES, BLOCKED_ERRORS, RECORDS, SETTLE_MS, OVERRIDE_PARAMETER, QUERY_WRITE,
     SEGMENT, hostName, hostNames, pathPattern, placeholders, uncalled, narrowed, headerMap,
-    resourceTypes, hostPattern, readFilter, hostFilter, writeFilter, writeConditions, domains, under, scopeRules, rules, tabRules,
+    resourceTypes, hostPattern, readFilter, hostFilter, writeFilter, writeConditions, domains, under, ownDomains, filesOf, ownFile, scopeRules, rules, tabRules,
     bodyText, verdict, overrides, initiatorHost, subjectOrganisation, certificateOrganisation, whereOf, isWrite, install, clear,
   };
 });

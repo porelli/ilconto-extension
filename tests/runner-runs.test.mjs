@@ -38,6 +38,16 @@ const b64 = (text) => Buffer.from(text).toString('base64');
 /** The owned tab a run gets (the person's is 9). */
 const OWN = 50;
 
+/** The guard's split of the page's timing (runner/guard.js) where its own files' domain is `domain` (ADR-1002 decision 29). */
+const split = (domain) => (timing) => {
+  const page = Array.isArray(timing) ? timing : [];
+  const own = (e) => e.host === domain || e.host.endsWith(`.${domain}`);
+  return {
+    blocked: page.flatMap((e) => (!own(e) ? [e] : e.count > (e.files || 0) ? [{ ...e, count: e.count - (e.files || 0) }] : [])),
+    files: page.filter((e) => own(e) && e.files > 0).map((e) => ({ host: e.host, at: e.at, last: e.last, count: e.files })),
+  };
+};
+
 function fakes(over = {}) {
   const calls = [];
   const log = (name) => (...args) => {
@@ -60,6 +70,9 @@ function fakes(over = {}) {
           // As the guard's: each without its tab, time and URL, `own` where `isOwn` says.
           blocked: (isOwn = () => false) => blocked.map(({ tabId: _tab, ms: _ms, url, ...b }) => (isOwn(b.method, url) ? { ...b, own: true } : b)),
           blockedFor: (tabId, since, method, url) => blocked.some((b) => b.tabId === tabId && b.ms >= since && b.method === method && b.url === url),
+          // As the guard's (ADR-1002 decision 29): the files under bank.example came, the rest of the page's timing is blocked.
+          ownDomains: ['bank.example'],
+          split: split('bank.example'),
           remove: async () => calls.push(['unguard']),
         };
       },
@@ -787,7 +800,11 @@ test("the run's domains: counted while it goes on (the guard, the page's timing 
   const activity = load('runner/activity.js');
   const kept = [];
   const polls = [];
-  let pageList = [{ host: 'pixel.test', at: '2026-11-25T10:00:01.000Z', last: '2026-11-25T10:00:02.000Z', count: 2 }];
+  // The page's timing: a pixel, blocked; the site's own files from a host the manifest doesn't declare, let through, and a fetch there, blocked (ADR-1002 decision 29).
+  let pageList = [
+    { host: 'pixel.test', at: '2026-11-25T10:00:01.000Z', last: '2026-11-25T10:00:02.000Z', count: 2, files: 2 },
+    { host: 'assets.bank.example', at: '2026-11-25T10:00:01.000Z', last: '2026-11-25T10:00:02.000Z', count: 3, files: 2 },
+  ];
   let failPoll = false;
   const world = fakes({
     activity,
@@ -802,7 +819,7 @@ test("the run's domains: counted while it goes on (the guard, the page's timing 
       RUN_IDS: 1000,
       install: async (e) => {
         world.record = e.record;
-        return { addTab: async () => {}, blocked: () => [], blockedFor: () => false, remove: async () => {} };
+        return { addTab: async () => {}, blocked: () => [], blockedFor: () => false, ownDomains: ['bank.example'], split: split('bank.example'), remove: async () => {} };
       },
     },
     sendAgent: async (tabId, m) => {
@@ -818,7 +835,9 @@ test("the run's domains: counted while it goes on (the guard, the page's timing 
   assert.equal(kept.at(-1)[1], false);
   assert.equal(kept.at(-1)[0].live, true);
   await world.poll();
-  assert.deepEqual(kept.at(-1)[0].blocked.map((b) => b.host), ['pixel.test']);
+  assert.deepEqual(kept.at(-1)[0].blocked.map((b) => [b.host, b.unknown]), [['pixel.test', 2], ['assets.bank.example', 1]]);
+  assert.deepEqual(kept.at(-1)[0].contacted.map((c) => [c.host, c.reads]), [['bank.example', 1], ['assets.bank.example', 2]]);
+  assert.deepEqual(kept.at(-1)[0].own_domains, ['bank.example']);
   failPoll = true;
   const before = kept.length;
   await world.poll();
@@ -831,8 +850,9 @@ test("the run's domains: counted while it goes on (the guard, the page's timing 
   assert.equal(final, true);
   assert.equal(last.live, false);
   assert.deepEqual(last.adapter, { kind: 'bundled', id: 'test.known', version: '1.0.0', name: 'Test Bank' });
-  assert.deepEqual(last.contacted.map((c) => c.host), ['bank.example']);
-  assert.deepEqual(last.blocked.map((b) => [b.host, b.note]), [['pixel.test', 'A synthetic pixel, not needed, blocked'], ['late.test', undefined]], "the known host with its note (the runtime's knownNote)");
+  assert.deepEqual(last.contacted.map((c) => c.host), ['bank.example', 'assets.bank.example']);
+  assert.deepEqual(last.blocked.map((b) => [b.host, b.note]), [['pixel.test', 'A synthetic pixel, not needed, blocked'], ['assets.bank.example', undefined], ['late.test', undefined]], "the known host with its note (the runtime's knownNote)");
+  assert.deepEqual(activity.view(last).contacted.map((c) => [c.host, c.what.text]), [['bank.example', "Example Bank's own site"], ['assets.bank.example', "The site's own files (bank.example)"]]);
   assert.ok(polls.includes('stopped'), 'the polls stop with the run');
   // A poll answered after the end changes nothing.
   const count = kept.length;

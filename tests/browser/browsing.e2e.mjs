@@ -138,12 +138,13 @@ for (const name of BROWSERS) {
           return r && r.seen.some((e) => e.host === 'tracker.example' && e.status === 'blocked') ? r : null;
         }, "the tracker blocked in the run's tab");
         assert.ok(record.seen.some((e) => e.host === 'bank.example' && e.status === 'blocked' && e.writes === 1), 'the blocked write');
-        // The page's CDN only the site's other adapter lists: the guard blocks it in the run's tab, and the tab says so.
+        // The page's CDN only the site's other adapter lists: its logo, a file under the bank's own
+        // domain, the guard lets through in the run's tab (ADR-1002 decision 29), and the tab says so.
         const cdn = await until(async () => {
           const r = ((await kept(popup)) || { tabs: {} }).tabs[own];
           return r && r.seen.some((e) => e.host === 'cdn.bank.example') ? r : null;
         }, "the CDN in the run's tab");
-        assert.deepEqual(cdn.seen.filter((e) => e.host === 'cdn.bank.example').map((e) => e.status), ['blocked']);
+        assert.deepEqual(cdn.seen.filter((e) => e.host === 'cdn.bank.example').map((e) => e.status), ['allowed']);
         // A tab the person opens on the site during the run: the guard holds what its page starts, and it says what was blocked.
         const opened = await world.browser.open(URL_);
         const openedId = (await send({ ilcontoTest: 'tabs' })).filter((t) => t.url === URL_).map((t) => t.id).find((t) => t !== tabId && t !== own);

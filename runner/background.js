@@ -221,7 +221,8 @@
         return () => root.clearInterval(timer);
       },
       capture: root.IlContoCapture,
-      guardEnv: { api, runtime: root.IlContoAdapterRuntime, firefox, extension, sleep },
+      // A host's registrable domain, by the Public Suffix List (tldts, vendor/libs): the page's own files (ADR-1002 decision 29).
+      guardEnv: { api, runtime: root.IlContoAdapterRuntime, firefox, extension, sleep, registrable: (host) => root.IlContoLibs.getDomain(host, { allowPrivateDomains: true }) },
       captureEnv: { api, mv3, ms: () => Date.now(), setTimeout: (fn, ms) => root.setTimeout(fn, ms), clearTimeout: (timer) => root.clearTimeout(timer) },
       async bundled() {
         if (registry === null) registry = (await packaged('runner/adapters/bundled.json')).adapters;
@@ -360,13 +361,15 @@
    * Where the guard holds a request, as its own scope says (ADR-1021): for
    * `details` (webRequest's, or `{tabId, initiator}` of a tab's page), the
    * hosts the running adapter's guard allows when it covers the request,
+   * with the domains whose files it lets the page load (ADR-1002 decision
+   * 29, each with its subdomains: a request there that came was a file),
    * else null (no run, its guard not on yet, a tab it leaves out).
    */
   function guardedBy(runner) {
     return (details) => {
       const run = runner.current;
       const guard = run === null ? undefined : run.guard;
-      return guard && guard.covered(details) ? guard.hosts : null;
+      return guard && guard.covered(details) ? [...guard.hosts, ...(guard.ownDomains || []).flatMap((d) => [d, `*.${d}`])] : null;
     };
   }
 
