@@ -19,6 +19,11 @@
     },
     {
       "method": "GET",
+      "url": "https://bank.example/accounts/closed",
+      "file": "closed-accounts.html"
+    },
+    {
+      "method": "GET",
       "url": "https://bank.example/accounts/chq-1001/activity",
       "file": "chequing-activity-1.html"
     },

@@ -389,11 +389,13 @@ test("the third parties the guard let the page fetch from (ADR-1002 decision 31)
   // A record kept before third parties said what they may has none allowed.
   assert.equal(activity.allowedPartyOf({ ...kept, third_parties: [{ domain: 'p11.techlab-cdn.com', purpose: 'old' }] }, 'p11.techlab-cdn.com'), null);
   assert.equal(activity.allowedPartyOf(kept, 'auth.idp.example'), null, 'a declared host');
-  // The card: the shared line says its purpose, the card that the adapter allows it.
+  // The card: the shared line says the adapter allows it (Il Conto's words since the pin of
+  // ADR-0987's amendment), said once; a blocked row adds what of it stays blocked.
   const { doc } = fakeDom();
-  const [contacted] = groupLists(ui.section(doc, v, 'be-activity')).map((list) => list.children.map((li) => li.children.map(text)));
+  const [contacted, , blocked] = groupLists(ui.section(doc, v, 'be-activity')).map((list) => list.children.map((li) => li.children.map(text)));
   assert.equal(contacted[1][0], 'p11.techlab-cdn.com');
-  assert.ok(contacted[1].includes("Allowed by the adapter: the site's bot check"), contacted[1].join(' | '));
+  assert.deepEqual(contacted[1].filter((t) => t === "Allowed by the adapter: the site's bot check"), ["Allowed by the adapter: the site's bot check"], contacted[1].join(' | '));
+  assert.ok(blocked[0].includes("Allowed by the adapter: the site's bot check (its scripts only; the rest stays blocked)"), blocked[0].join(' | '));
 });
 
 test('the last run of each adapter is kept; a run left live by a stopped background ends', () => {
@@ -465,7 +467,7 @@ test("the section: a heading, the summary as a status, each group's heading with
   assert.match(contacted[0][4], /^\d\d:\d\d:01 to \d\d:\d\d:03$/);
   assert.deepEqual(contacted[1].slice(0, 2), ['a.cdn.example', '1 read'], 'one of its hosts says nothing more');
   assert.match(contacted[1][2], /^at \d\d:\d\d:04$/);
-  assert.deepEqual(contacted[2].slice(0, 3), ['auth.idp.example', 'Signs you in', '1 read']);
+  assert.deepEqual(contacted[2].slice(0, 3), ['auth.idp.example', 'Allowed by the adapter: Signs you in', '1 read']);
   assert.deepEqual(notContacted[0], ['api.bank.example', 'Example Bank'], 'no counts for what nothing reached');
   // A domain none of the adapter's lists names: the card says so.
   assert.deepEqual(blocked[0].slice(0, 4), ['tracker.example', '1 read · 1 write', globalThis.IlContoI18n.say('en', activity.UNLISTED), '1 write blocked']);

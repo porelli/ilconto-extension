@@ -4,7 +4,7 @@
     "accounts": [],
     "refusals": [],
     "counts": {
-      "accounts": 4,
+      "accounts": 5,
       "balances": 4,
       "transactions": 14,
       "statements": 4
@@ -43,6 +43,16 @@
         "name": "US Dollar Account",
         "currency": "USD",
         "kind": "chequing"
+      },
+      {
+        "account_id": "cc-0990",
+        "institution_name": "Example Bank",
+        "source": "example.example-bank",
+        "name": "Old Travel Card",
+        "currency": "CAD",
+        "kind": "credit_card",
+        "closed": true,
+        "closed_on": "2026-06-30"
       }
     ],
     "balances": [

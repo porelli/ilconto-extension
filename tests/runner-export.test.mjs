@@ -290,7 +290,7 @@ test('Export all to Il Conto and files: every source in turn, its data sent with
   ]);
   const [bank, broker, store] = state.results;
   assert.deepEqual([bank.status, bank.reason, en(bank.detail), bank.read], ['complete', null, null, true]);
-  assert.deepEqual(bank.counts, { accounts: 4, balances: 4, transactions: 14, statements: 4 });
+  assert.deepEqual(bank.counts, { accounts: 5, balances: 4, transactions: 14, statements: 4 });
   assert.equal(bank.files, 4);
   assert.equal(bank.progress.step, 'reading');
   assert.match(en(bank.sent_line), /^Sent to Il Conto: 0 new, 0 already imported, 0 waiting for review, 14 waiting for their account to be mapped/);

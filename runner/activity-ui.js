@@ -241,14 +241,15 @@
    * What the card adds to row `r` of run group `id` (the shared line says
    * the domain, what it is and its counts): its badges, when it was
    * reached, a certificate, the known writes, and "Who owns it?".
+   * `said` is what the shared line says the domain is: never said twice.
    */
-  function rowExtra(doc, r, id, prefix, lookup) {
+  function rowExtra(doc, r, id, prefix, lookup, said = null) {
     const el = maker(doc);
     const times = r.first === undefined ? [] : [el('span', { class: 'be-activity-when', text: when(r.first, r.last) })];
     // What the shared line can't say of a domain no list of the adapter's
     // names, of one the guard let the page's own files come from (ADR-1002
     // decision 29), or of a third party the adapter allows (decision 31).
-    const unnamed = ['unlisted', 'unknown', 'known', 'own-files', 'third-party-allowed'].includes(r.what.kind) ? [el('span', { class: `be-activity-what be-what-${r.what.kind}`, text: r.what.text })] : [];
+    const unnamed = ['unlisted', 'unknown', 'known', 'own-files', 'third-party-allowed'].includes(r.what.kind) && r.what.text !== said ? [el('span', { class: `be-activity-what be-what-${r.what.kind}`, text: r.what.text })] : [];
     return [
       ...unnamed,
       ...badges(doc, r, id),
@@ -287,7 +288,7 @@
       boxes.appendChild(named(pages().groupNode(doc, group, {
         level,
         prefix,
-        extra: (line, i) => rowExtra(doc, rows[i], ids[group.id], prefix, lookup),
+        extra: (line, i) => rowExtra(doc, rows[i], ids[group.id], prefix, lookup, line.what),
         // A known blocked host, nothing else blocked with it: blocked as expected, muted.
         rowClass: (line, i) => (group.id === 'blocked' && rows[i].what.kind === 'known-blocked' && rows[i].writes - knownWrites(rows[i]) <= 0 ? 'be-row-expected' : ''),
       }), owner));
