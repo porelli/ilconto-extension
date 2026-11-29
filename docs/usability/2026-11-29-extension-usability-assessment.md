@@ -250,3 +250,33 @@ it changed (`runner/export-page.js`, a unit test).
 Gates on the branch: `npm run lint`, `npm run check:pin`, `npm run coverage` (752 tests, 100%
 of lines), `npm run build`, and the full browser suite in Chromium and Firefox (415 tests, 414
 pass, 1 skipped: the real Il Conto's, without `ILCONTO_BIN`).
+
+## Designs B, C and D, and the word tables (2026-11-29)
+
+The user approved designs B, C and D on 2026-11-29 and, instead of A, asked to "prepare the
+instance to support separate language strings". Built on `feat/ux-designs`: ADR-1095 (B, C, D)
+and ADR-1096 (the extension's words in `_locales/<lang>/messages.json`). The harness gained
+three measures and two tasks for them: where the side panel's address field for Il Conto is
+(T1), where the Details page puts what an adapter reaches, its last run and its code (T7), T11
+"See and approve a catalogue update that waits for approval" (from the popup: Review, else the
+panel's ☰ and the entry's "Review the update"), and T12 "Run one source as files" (its row's
+Run, with Update all's boxes left on To Il Conto). The same harness ran on main (28d81eb,
+"before") and on the branch ("after"), both browsers.
+
+| Task | Before → after (Chromium; Firefox the same) | What changed |
+|---|---|---|
+| T1 Connect to Il Conto | 3 → 3; its address field 878 → 540 px down the panel (Firefox 958 → 580) | D: Your Il Conto right under On this site until connected |
+| T7 Read an adapter's details | 1 → 1; what it reaches at 493 → 131 px, its last run at 2,121 → 240 px (Firefox 526 → 132, 2,199 → 247) | B: both in the first 900 px screen; the code folded, at 2,552 px |
+| **T11 Approve a catalogue update that waits** | **4 → 2**, 6.1 → 2.3 s; the popup said nothing → "1 adapter update waits for your approval: Example Bank. Review" | C; the badge says "1" (Firefox; Chromium's showed the unseen notice's "!", which comes first) |
+| **T12 Run one source as files** | **3 → 2**; where it sends asked before it runs: no → yes | D: the row's Run menu, Update all's boxes untouched |
+| T9a Signed out, T9b Site changed (a source's Run) | 4 → 5, 1 → 2 | D: a source's Run asks where it sends (one press more each) |
+| The rest | the same | |
+
+Altogether 56 → 55 actions in each browser over the 20 tasks. Surfaces, the same 48 states:
+Chromium still 0 axe findings and every tabbed control's focus seen (179 reached); Firefox's
+axe findings are the same contrast readings taken while the theme switched (11, was 10: the
+pairing state's "Open the approval page" now sits where "Update all" was), and its unseen
+focuses (20 of 185, was 7 of 155) are all in two states whose page wasn't the focused one when
+tabbed (the same controls show their focus in Chromium and in Firefox's other states). T6
+("Who owns it?") couldn't find its button in either run, on main as on the branch: a harness
+selector to update, not a change of these designs.

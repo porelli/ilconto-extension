@@ -23,6 +23,7 @@ import { fakeIlConto } from '../ilconto.mjs';
 import { serve, signedIn, sleep } from '../exporting.mjs';
 import { Sites } from '../sites.mjs';
 import { audit } from './audit.mjs';
+import { adapterPack, minisignKeys, repositoryFiles } from '../../helpers/catalogue.mjs';
 
 const OUT = path.resolve(process.argv[2] || 'usability-results');
 const REGISTRY = 'https://rdap.registry.example/rdap/';
@@ -119,6 +120,20 @@ async function measure(name) {
       results.surfaces.push(await audit(browser, page, { name: `${label}-${theme}`, dir, width: w, height: h, theme, tabs: theme === 'light' ? 30 : 0, ...opts }));
     }
   };
+  /** The top of the first of `sels` on `page`, in CSS pixels from the page's top (null: none there). */
+  const topOf = (page, sels) => browser.evaluate(page, `(() => { for (const s of ${JSON.stringify(sels)}) { const n = document.querySelector(s); if (n && n.checkVisibility()) return Math.round(n.getBoundingClientRect().top + window.scrollY); } return null; })()`);
+  /**
+   * A source's own "Run" in row `row`: pressed, then, where the row's Run
+   * asks where it sends (design D), the destination `to` chosen in its menu.
+   * Answers whether it asked.
+   */
+  const runRow = async (h, page, row, to) => {
+    await h.click(page, `${row} .be-source-run`);
+    const choice = `${row} .be-run-menu [data-to="${to}"]`;
+    const asked = await until(() => browser.evaluate(page, `(() => { const n = document.querySelector(${JSON.stringify(choice)}); return Boolean(n && n.checkVisibility()); })()`), 1500);
+    if (asked) await h.click(page, choice);
+    return Boolean(asked);
+  };
   /** A task: `fn(hands)` done, its counts and time kept with `notes`. */
   const task = async (id, title, surfaceName, fn) => {
     const hands = person(browser);
@@ -194,6 +209,7 @@ async function measure(name) {
 
     // T1: connect to Il Conto from the side panel (the address typed, Connect, the code approved there).
     await task('T1', 'Connect to Il Conto (pairing)', 'side panel', async (h) => {
+      const at = await topOf(panel, ['#be-ic-url']);
       await h.type(panel, '#be-ic-url', ilconto.url);
       await h.click(panel, '#be-ic-go');
       const code = await until(() => text(panel, '#be-ic-code'));
@@ -206,7 +222,7 @@ async function measure(name) {
       const done = await until(async () => /^Connected/.test((await text(panel, '#be-ic-state')) || ''), 30000);
       const approval = await browser.find(`${ilconto.url}/`);
       if (approval) await browser.closeTab(approval);
-      return [`code ${code}`, done ? 'connected' : 'never connected', `state: ${await text(panel, '#be-ic-state')}`];
+      return [`code ${code}`, done ? 'connected' : 'never connected', `state: ${await text(panel, '#be-ic-state')}`, `its address field ${at} px down the panel`];
     });
 
     // T5: add the site you're on as a source ("On this site"), then the other two by the form.
@@ -266,6 +282,25 @@ async function measure(name) {
       return [`progress: ${end}`];
     });
     await surface(panel, 'panel-updated', PANEL);
+
+    // T12: one source's own Run, as files, with Update all's boxes left on To Il Conto (T4's).
+    await task('T12', "Run one source as files (its row's Run)", 'side panel', async (h) => {
+      const row = `#be-src-list li[data-key="bundled:${bank.manifest.id}"]`;
+      const boxes = "[document.getElementById('be-to-ilconto').checked, document.getElementById('be-to-files').checked]";
+      const kept = await browser.evaluate(panel, boxes);
+      const before = await text(panel, '#be-results');
+      // Where it sends is chosen before it runs: by its own menu (design D), else by Update all's boxes, further down.
+      const menu = await browser.evaluate(panel, `Boolean(document.querySelector(${JSON.stringify(`${row} .be-run-menu`)}))`);
+      if (!menu) {
+        if (await browser.evaluate(panel, "document.getElementById('be-to-ilconto').checked")) await h.click(panel, '#be-to-ilconto');
+        if (!(await browser.evaluate(panel, "document.getElementById('be-to-files').checked"))) await h.click(panel, '#be-to-files');
+      }
+      const asked = await runRow(h, panel, row, 'files');
+      const end = await ended(browser, panel, before);
+      // Update all's boxes as T4 left them (the next tasks' setting, not the person's).
+      await browser.evaluate(panel, `(() => { const [i, f] = ${JSON.stringify(kept)}; document.getElementById('be-to-ilconto').checked = i; document.getElementById('be-to-files').checked = f; return true; })()`);
+      return [`asked where before it ran: ${asked ? 'yes' : 'no'}`, `progress: ${end}`];
+    });
 
     // T6: what the export's runs contacted and blocked, and who owns a domain (the side panel's Network section).
     await task('T6', 'See what a run contacted and blocked, and who owns a domain', 'side panel', async (h) => {
@@ -336,7 +371,9 @@ async function measure(name) {
       await h.click(popup, '#be-site-details a, #be-site-details button');
       const details = await until(() => browser.find('adapter-details.html?id='));
       await until(() => text(details, '#be-hosts'));
-      const notes = [`hosts: ${await text(details, '#be-hosts')}`, `what it does: ${await text(details, '#be-details > section:first-of-type')}`];
+      await browser.viewport(details, ...PAGE);
+      const notes = [`hosts: ${await text(details, '#be-hosts')}`, `what it does: ${await text(details, '#be-details > section:first-of-type')}`,
+        `what it reaches at ${await topOf(details, ['#be-summary-reads', '#be-hosts'])} px, its last run at ${await topOf(details, ['#be-summary-run', '#be-activity-host'])} px, its code at ${await topOf(details, ['#be-code-fold', '#be-code'])} px (a screen is ${PAGE[1]} px)`];
       await surface(details, 'details-broker-after-run', PAGE);
       await browser.closeTab(details);
       return notes;
@@ -363,6 +400,63 @@ async function measure(name) {
       await browser.closeTab(adapters);
       return [`approval: ${lines}`, `status: ${status}`];
     });
+
+    // T11: a catalogue update that asks for more waits for approval: seen and approved from the popup.
+    // Set up as a person did before: a signed repository added, its Example Bank added, then a
+    // version 1.1.0 reaching one more domain published and the repository refreshed.
+    {
+      const BASE = 'https://catalogue.example/adapters/';
+      const keys = minisignKeys();
+      const id = 'catalogue.example-bank';
+      const pack = (manifest = {}) => adapterPack('example-bank', { manifest: { id, ...manifest } });
+      const publish = (packs) => {
+        for (const [url, body] of repositoryFiles(BASE, keys, packs).files) world.sites.state.pages.set(url, { status: 200, type: 'application/json', body });
+      };
+      publish([pack()]);
+      const cat = await browser.page('runner/catalogue.html');
+      await until(() => browser.evaluate(cat, "document.getElementById('be-repos-empty') !== null"));
+      await browser.evaluate(cat, `(async () => {
+        document.getElementById('be-repo-name').value = 'Example adapters';
+        document.getElementById('be-repo-url').value = ${JSON.stringify(BASE)};
+        document.getElementById('be-repo-key').value = ${JSON.stringify(keys.publicKey)};
+        await IlContoCataloguePage.addRepository();
+        await IlContoCataloguePage.review({ repository: { id: document.querySelector('[data-id="${id}"]').dataset.repository }, id: '${id}' });
+        await IlContoCataloguePage.approve();
+        return true;
+      })()`);
+      publish([pack({ version: '1.1.0', hosts: [...pack().manifest.hosts, 'api.bank.example'] })]);
+      await browser.evaluate(cat, "(async () => { document.querySelector('#be-repos li').children[2].click(); return true; })()");
+      await until(() => browser.evaluate(cat, `/waits for your approval/.test((document.querySelector('#be-entries [data-id="${id}"]') || { textContent: '' }).textContent)`));
+      await browser.closeTab(cat);
+      await browser.reload(popup);
+      await browser.evaluate(popup, `IlContoPopup.show({ id: ${await tabId(bankUrl)}, windowId: 0 }).then(() => true)`);
+      await sleep(600);
+      await task('T11', 'See and approve a catalogue update that waits for approval', 'popup', async (h) => {
+        const said = await until(() => browser.evaluate(popup, "(() => { const n = document.getElementById('be-waiting'); return n && n.checkVisibility() ? n.innerText.replace(/\\s+/g, ' ') : null; })()"), 3000);
+        const badge = await browser.send({ ilcontoTest: 'badge', tabId: await tabId(bankUrl) }).then((a) => (a && a.ok ? a.value : null), () => null);
+        await surface(popup, 'popup-update-waiting', POPUP, { tabs: 0 });
+        let catalogue;
+        if (said) {
+          await h.click(popup, '#be-waiting-review');
+          catalogue = await until(() => browser.find('runner/catalogue.html'));
+        } else {
+          // Nothing says one waits: the person finds it in the catalogue, from the panel's ☰.
+          await h.click(popup, '#be-open-panel');
+          const panel = await panelBeside(null);
+          await h.click(panel, '#be-catalogue');
+          catalogue = await until(() => browser.find('runner/catalogue.html'));
+          await browser.closeTab(panel);
+          const review = `#be-entries [data-id="${id}"] button`;
+          await until(() => browser.evaluate(catalogue, `[...document.querySelectorAll(${JSON.stringify(review)})].some((b) => /^Review the update/.test(b.textContent))`));
+          await browser.evaluate(catalogue, `[...document.querySelectorAll(${JSON.stringify(review)})].find((b) => /^Review the update/.test(b.textContent)).setAttribute('data-ux', 'review'), true`);
+          await h.click(catalogue, '[data-ux="review"]');
+        }
+        await h.click(catalogue, '#be-approve-ok');
+        const status = await until(async () => /^Updated/.test((await text(catalogue, '#be-approve-status')) || '') && text(catalogue, '#be-approve-status'));
+        await browser.closeTab(catalogue);
+        return [`said in the popup: ${said || 'nothing'}`, `badge: ${JSON.stringify(badge)}`, `status: ${status}`];
+      });
+    }
     await browser.closeTab(popup);
   }
 
@@ -379,7 +473,8 @@ async function measure(name) {
     /** A source's own "Run" in its row, then the export's end. */
     const runSource = async (h, ex) => {
       const before = await text(panel, '#be-results');
-      await h.click(panel, `#be-src-list li[data-key="bundled:${ex.manifest.id}"] .be-source-run`);
+      // Where Update all's boxes say (a panel opened again: Save files), or the same chosen in the row's own menu (design D).
+      await runRow(h, panel, `#be-src-list li[data-key="bundled:${ex.manifest.id}"]`, 'files');
       return ended(browser, panel, before);
     };
     await task('T9a', 'Recover from being signed out of a site (a source run)', 'side panel', async (h) => {
