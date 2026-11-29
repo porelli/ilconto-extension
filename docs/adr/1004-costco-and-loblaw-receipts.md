@@ -48,7 +48,8 @@ page; Loblaw's PC Express REST API with a bearer and an API key the page's own c
    - The list a year at a time from `since` (else 2015) to today, each barcode once, then each
      receipt's details with `documentType: warehouse`, as the content script did. The detail
      query never asks for the membership number, approval or authorization codes.
-   - A receipt as the format's "Sources seen so far" says: `id` the transaction barcode,
+   - A receipt as the format's "Sources seen so far" says: `id` the transaction barcode
+     (`costco_<barcode>` since 2026-11-29, decision 4),
      merchant "Costco Wholesale", instant savings as `discount` lines with `applies_to`,
      `department` and `tax_codes` as Costco gives them, taxes from its lettered tax block, a
      card by its last four digits only. A gas station receipt is `fuel`; the format has no unit
@@ -84,8 +85,13 @@ page; Loblaw's PC Express REST API with a bearer and an API key the page's own c
    the user had imported the content script's files, and sending the adapter's receipts made a
    second copy of 287 of them in Il Conto. An order whose prefixed id would pass the format's
    100 characters is left out, as one without an id is. `tests/adapter-loblaw.test.mjs` pins
-   the id of a synthetic order. Costco's adapter still writes the bare barcode (the content
-   script wrote `costco_<barcode>`): the same question, not yet decided.
+   the id of a synthetic order. **Amended again 2026-11-29: Costco's adapter takes the prefix
+   too** (`costco_<transaction barcode>`, the content script's `content/costco.js` before
+   `b5bc2da`), for the same reason: the receipts Il Conto holds from the content script's
+   files would otherwise be sent again as new ones. A barcode whose prefixed id would pass
+   the format's 100 characters is left out and never asked for. `tests/adapter-costco.test.mjs`
+   pins the id of a synthetic receipt and that two runs give the same ids. Both adapters now
+   write the content scripts' ids; the bare ids are no longer written by anything.
 5. **What the format can't hold isn't written.** The content scripts' `source_notes` (a
    receipt that doesn't add up as printed) isn't a field of `ilconto.receipts` v1: the
    receipts are kept as the store gives them, for Il Conto's import to flag, and the run's log

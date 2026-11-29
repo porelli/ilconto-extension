@@ -635,7 +635,16 @@ blocking anything outside its manifest.
   - Rows read from statements get ids of their own, `cbs_<account>_<date>_<cents>_<balance>`,
     distinct by construction from the CSV's `cba_...` (the content script gave statement
     rows the `cba_` form too, so those it imported aren't matched by id); each statement's
-    opening and closing balances are balances.
+    opening and closing balances are balances. **Amended 2026-11-29: statement rows take the
+    content script's `cba_` form again** (`content/commbank.js` before `b5bc2da` gave the
+    statements' rows and the CSV's one form), as Costco's and Loblaw's receipts took the
+    content scripts' ids (ADR-1004, decision 4, amended): Il Conto keys a row by its account,
+    `source` (`commbank` for both) and id, and doesn't match by content a row whose
+    transaction already has an id from that source, so each statement row the content
+    script imported would have come back as a second transaction. The two never share an
+    id: statement rows are dated before the CSV's first row and the id holds the date.
+    `tests/adapter-commbank-statements.test.mjs` pins a statement row's id and that two
+    runs give the same ids. Version 1.2.2.
   - Without `ctx.pdf` (an older runtime) the statements are only saved as files and the
     log says so. Fixtures are synthetic: the reader's cells written by hand on the
     content script's layout (`tests/fixtures/commbank-statements.mjs`), no real statement.

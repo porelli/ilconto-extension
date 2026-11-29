@@ -21,6 +21,7 @@ const CLIENT_IDENTIFIER = "481b1aec-aa3b-454b-b81b-48187e28f205";
 const FIRST_YEAR = 2015;
 const SIGN_IN = "sign in to costco.ca and open Orders & Purchases, then run it again";
 const RENEW = "open or reload costco.ca so it renews your sign-in, then run it again";
+const ID_PREFIX = "costco_";
 
 const LIST_QUERY =
   "query receiptsWithCounts($startDate: String!, $endDate: String!,$documentType:String!,$documentSubType:String!) { receiptsWithCounts(startDate: $startDate, endDate: $endDate,documentType:$documentType,documentSubType:$documentSubType) { inWarehouse gasStation carWash gasAndCarWash receipts{ warehouseName receiptType documentType transactionDateTime transactionBarcode transactionType total totalItemCount } } }";
@@ -159,8 +160,8 @@ function expiresAt(token) {
   return typeof exp === "number" && Number.isFinite(exp) ? exp * 1000 : null;
 }
 
-/** The receipt of Costco's detail `r`, with its barcode `id`; or null when it has no date or lines. Its odd lines are counted in `odd`. */
-function receiptOf(id, r, odd) {
+/** The receipt of Costco's detail `r`, with its transaction barcode `barcode`; or null when it has no date or lines. Its odd lines are counted in `odd`. */
+function receiptOf(barcode, r, odd) {
   const fuel = /gas|fuel/i.test(r.receiptType ?? "");
   const lines = [];
   for (const it of Array.isArray(r.itemArray) ? r.itemArray : []) lines.push(line(it, lines, fuel, odd));
@@ -183,7 +184,9 @@ function receiptOf(id, r, odd) {
     words(r.warehouseState, r.warehousePostalCode),
   ].filter(Boolean).join(", ");
   return {
-    id,
+    // The content script's id (`costco_<transaction barcode>`), which Il Conto
+    // already holds the user's receipts by (ADR-1004, decision 4, amended 2026-11-29).
+    id: `${ID_PREFIX}${barcode}`,
     kind: fuel ? "fuel" : "in_store",
     date,
     time: TIME.test(time) ? time : null,
@@ -284,7 +287,7 @@ defineAdapter(async (ctx) => {
     }
     for (const x of list.data.receipts) {
       const barcode = code(x?.transactionBarcode);
-      if (barcode !== null && barcode.length <= 100 && !barcodes.includes(barcode)) barcodes.push(barcode);
+      if (barcode !== null && ID_PREFIX.length + barcode.length <= 100 && !barcodes.includes(barcode)) barcodes.push(barcode);
     }
   }
 

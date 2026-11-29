@@ -25,8 +25,9 @@
 // Where both cover a period, the CSV's rows win: statements fill only
 // before the CSV's first transaction (as BMO's eStatements fill before its
 // API's windows), from the last import, and only when the run reaches back
-// before the CSV's start. Statement rows have ids of their own
-// (`cbs_...`, the CSV's are `cba_...`), stable across runs. Without a PDF
+// before the CSV's start. Statement rows have the ids content/commbank.js
+// gave them, the CSV's form (`cba_...`), stable across runs: they are
+// dated before the CSV's first row, so never one of its ids. Without a PDF
 // reader (no `ctx.pdf`, or a runner answering `pdf_unavailable`, as Il
 // Conto's apps and harness do) the statements are saved as files only,
 // and the log says so. NetBank's statements page lists only open accounts
@@ -653,11 +654,15 @@ async function statements(ctx, reader, ids, account, number, before) {
   return out;
 }
 
-/** Import records of `rows`: the CSV's with the ids content/commbank.js gave them (`cba`), the statements' apart (`cbs`). */
-function records(account, rows, prefix) {
+/**
+ * Import records of `rows`, the CSV's or a statement's, with the ids
+ * content/commbank.js gave both (`cba_...`), which Il Conto already holds
+ * the rows it imported by (ADR-1003, amended 2026-11-29).
+ */
+function records(account, rows) {
   const seen = {};
   return rows.map((r) => {
-    let id = `${prefix}_${account.account_id.slice(0, 8)}_${r.date.replaceAll("-", "")}_${r.amount}_${r.balance === null ? "x" : r.balance}`;
+    let id = `cba_${account.account_id.slice(0, 8)}_${r.date.replaceAll("-", "")}_${r.amount}_${r.balance === null ? "x" : r.balance}`;
     seen[id] = (seen[id] ?? 0) + 1;
     if (seen[id] > 1) id += `_${seen[id]}`;
     return {
@@ -717,7 +722,7 @@ defineAdapter(async (ctx) => {
         ctx.accountFailed(account.account_id, error.message);
         continue;
       }
-      const kept = records(account, read.rows, "cba").filter((r) => ctx.since === undefined || r.date >= ctx.since);
+      const kept = records(account, read.rows).filter((r) => ctx.since === undefined || r.date >= ctx.since);
       if (kept.length > 0) await ctx.output.transactions(kept);
       ctx.log(`${account.name}: ${kept.length} transactions`);
       const reasons = read.partial === null ? [] : [read.partial];
@@ -732,7 +737,7 @@ defineAdapter(async (ctx) => {
           if (error instanceof SignedOut || error instanceof SiteChanged) throw error;
           st = { rows: [], balances: [], files: [], read: 0, reasons: [`its statements didn't load (${error.message})`], seam: null };
         }
-        const rows = records(account, st.rows, "cbs");
+        const rows = records(account, st.rows);
         if (rows.length > 0) await ctx.output.transactions(rows);
         if (st.balances.length > 0) await ctx.output.balances(st.balances);
         if (st.files.length > 0) await ctx.output.statements(st.files);
