@@ -19,6 +19,8 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 
+import { DOMParser } from 'linkedom';
+
 const require = createRequire(import.meta.url);
 const { fixedDate } = require('../../runner/scope.js');
 
@@ -184,7 +186,8 @@ export function adapter(id) {
  */
 export async function run(a, { site = a.site, since = a.setup.since, today = a.setup.today, page = {}, answer } = {}) {
   const run = runtime.loadAdapter((defineAdapter) => {
-    const context = vm.createContext({ defineAdapter, URL, URLSearchParams, TextEncoder, TextDecoder });
+    // DOMParser as the extension's realm gives it (runner/scope.js), from linkedom as Il Conto's harness has it.
+    const context = vm.createContext({ defineAdapter, DOMParser, URL, URLSearchParams, TextEncoder, TextDecoder });
     if (today !== undefined) context.Date = fixedDate(vm.runInContext('Date', context), Date.parse(`${today}T12:00:00Z`));
     new vm.Script(a.source, { filename: a.file }).runInContext(context);
   });

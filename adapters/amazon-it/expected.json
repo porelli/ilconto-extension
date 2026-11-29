@@ -1,0 +1,128 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "receipts": 2
+    }
+  },
+  "outputs": {
+    "receipts": [
+      {
+        "id": "amazon_201_0000002_0000002",
+        "kind": "online",
+        "date": "2026-01-05",
+        "time": null,
+        "merchant": "Amazon.it",
+        "store_id": null,
+        "store_name": null,
+        "store_address": null,
+        "currency": "EUR",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "B0SYNTHI03",
+            "description": "Esempio Quaderno A5",
+            "description_alt": null,
+            "department": "Amazon EU",
+            "quantity": "3",
+            "unit_price": "3.50",
+            "amount": "10.50",
+            "tax_codes": [],
+            "product": {
+              "name": "Esempio Quaderno A5",
+              "brand": null,
+              "size": null,
+              "gtins": [],
+              "image_url": "https://m.media-amazon.example/images/I/B0SYNTHI03.jpg",
+              "url": "https://www.amazon.it/dp/B0SYNTHI03",
+              "weighted": false
+            }
+          }
+        ],
+        "subtotal": "10.50",
+        "taxes": [],
+        "total": "10.50",
+        "amount_charged": "10.50",
+        "tenders": [],
+        "return_of": null,
+        "url": "https://www.amazon.it/your-orders/order-details?orderID=201%2D0000002%2D0000002"
+      },
+      {
+        "id": "amazon_201_0000001_0000001",
+        "kind": "online",
+        "date": "2026-03-12",
+        "time": null,
+        "merchant": "Amazon.it",
+        "store_id": null,
+        "store_name": null,
+        "store_address": null,
+        "currency": "EUR",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "B0SYNTHI01",
+            "description": "Moka Sintetica 3 tazze",
+            "description_alt": null,
+            "department": "Amazon EU",
+            "quantity": "1",
+            "unit_price": "24.90",
+            "amount": "24.90",
+            "tax_codes": [],
+            "product": {
+              "name": "Moka Sintetica 3 tazze",
+              "brand": null,
+              "size": null,
+              "gtins": [],
+              "image_url": "https://m.media-amazon.example/images/I/B0SYNTHI01.jpg",
+              "url": "https://www.amazon.it/dp/B0SYNTHI01",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 2,
+            "kind": "item",
+            "item_code": "B0SYNTHI02",
+            "description": "Esempio Tazzine, set da 6",
+            "description_alt": null,
+            "department": "Amazon EU",
+            "quantity": "1",
+            "unit_price": "12.99",
+            "amount": "12.99",
+            "tax_codes": [],
+            "product": {
+              "name": "Esempio Tazzine, set da 6",
+              "brand": null,
+              "size": null,
+              "gtins": [],
+              "image_url": "https://m.media-amazon.example/images/I/B0SYNTHI02.jpg",
+              "url": "https://www.amazon.it/dp/B0SYNTHI02",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 3,
+            "kind": "fee",
+            "item_code": null,
+            "description": "Costi di spedizione",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "4.99",
+            "tax_codes": []
+          }
+        ],
+        "subtotal": "42.88",
+        "taxes": [],
+        "total": "42.88",
+        "amount_charged": "42.88",
+        "tenders": [],
+        "return_of": null,
+        "url": "https://www.amazon.it/your-orders/order-details?orderID=201%2D0000001%2D0000001"
+      }
+    ]
+  },
+  "files": []
+}

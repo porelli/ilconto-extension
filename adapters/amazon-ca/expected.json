@@ -1,0 +1,335 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "receipts": 4
+    }
+  },
+  "outputs": {
+    "receipts": [
+      {
+        "id": "amazon_111_0000005_0000005",
+        "kind": "online",
+        "date": "2025-07-04",
+        "time": null,
+        "merchant": "Amazon.ca",
+        "store_id": null,
+        "store_name": null,
+        "store_address": null,
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "B0SYNTH007",
+            "description": "Synthetic Dish Soap 750 mL",
+            "description_alt": null,
+            "department": "Amazon.ca",
+            "quantity": "3",
+            "unit_price": "4.00",
+            "amount": "12.00",
+            "tax_codes": [],
+            "product": {
+              "name": "Synthetic Dish Soap 750 mL",
+              "brand": null,
+              "size": null,
+              "gtins": [],
+              "image_url": "https://m.media-amazon.example/images/I/B0SYNTH007.jpg",
+              "url": "https://www.amazon.ca/dp/B0SYNTH007",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 2,
+            "kind": "discount",
+            "item_code": null,
+            "description": "Your Coupon Savings",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "-1.00",
+            "tax_codes": []
+          }
+        ],
+        "subtotal": "11.00",
+        "taxes": [
+          {
+            "code": null,
+            "label": "Estimated GST/HST",
+            "rate": null,
+            "amount": "0.55"
+          }
+        ],
+        "total": "11.55",
+        "amount_charged": "11.55",
+        "tenders": [],
+        "return_of": null,
+        "url": "https://www.amazon.ca/your-orders/order-details?orderID=111%2D0000005%2D0000005"
+      },
+      {
+        "id": "amazon_111_0000003_0000003",
+        "kind": "online",
+        "date": "2026-02-11",
+        "time": null,
+        "merchant": "Amazon.ca",
+        "store_id": null,
+        "store_name": null,
+        "store_address": null,
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "B0SYNTH004",
+            "description": "Synthetic Kettle 1.7 L",
+            "description_alt": null,
+            "department": "Amazon.ca",
+            "quantity": "1",
+            "unit_price": "39.99",
+            "amount": "39.99",
+            "tax_codes": [],
+            "product": {
+              "name": "Synthetic Kettle 1.7 L",
+              "brand": null,
+              "size": null,
+              "gtins": [],
+              "image_url": "https://m.media-amazon.example/images/I/B0SYNTH004.jpg",
+              "url": "https://www.amazon.ca/dp/B0SYNTH004",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 2,
+            "kind": "item",
+            "item_code": "B0SYNTH005",
+            "description": "Example Mug Set",
+            "description_alt": null,
+            "department": "Amazon.ca",
+            "quantity": "1",
+            "unit_price": "19.99",
+            "amount": "19.99",
+            "tax_codes": [],
+            "status": "cancelled",
+            "product": {
+              "name": "Example Mug Set",
+              "brand": null,
+              "size": null,
+              "gtins": [],
+              "image_url": "https://m.media-amazon.example/images/I/B0SYNTH005.jpg",
+              "url": "https://www.amazon.ca/dp/B0SYNTH005",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 3,
+            "kind": "fee",
+            "item_code": null,
+            "description": "Environmental Handling Fee",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "0.50",
+            "tax_codes": []
+          }
+        ],
+        "subtotal": "40.49",
+        "taxes": [
+          {
+            "code": null,
+            "label": "Estimated PST/RST/QST",
+            "rate": null,
+            "amount": "2.83"
+          },
+          {
+            "code": null,
+            "label": "Estimated GST/HST",
+            "rate": null,
+            "amount": "2.02"
+          }
+        ],
+        "total": "45.34",
+        "amount_charged": "45.34",
+        "tenders": [],
+        "return_of": null,
+        "url": "https://www.amazon.ca/your-orders/order-details?orderID=111%2D0000003%2D0000003"
+      },
+      {
+        "id": "amazon_111_0000002_0000002",
+        "kind": "online",
+        "date": "2026-09-03",
+        "time": null,
+        "merchant": "Amazon.ca",
+        "store_id": null,
+        "store_name": null,
+        "store_address": null,
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "B0SYNTH003",
+            "description": "Example USB-C Cable, 2 Pack",
+            "description_alt": null,
+            "department": "Riverside Gadgets",
+            "quantity": "1",
+            "unit_price": "11.99",
+            "amount": "11.99",
+            "tax_codes": [],
+            "product": {
+              "name": "Example USB-C Cable, 2 Pack",
+              "brand": null,
+              "size": null,
+              "gtins": [],
+              "image_url": "https://m.media-amazon.example/images/I/B0SYNTH003.jpg",
+              "url": "https://www.amazon.ca/dp/B0SYNTH003",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 2,
+            "kind": "fee",
+            "item_code": null,
+            "description": "Shipping & Handling",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "5.99",
+            "tax_codes": []
+          },
+          {
+            "line_no": 3,
+            "kind": "discount",
+            "item_code": null,
+            "description": "FREE Shipping",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "-5.99",
+            "tax_codes": []
+          }
+        ],
+        "subtotal": "11.99",
+        "taxes": [
+          {
+            "code": null,
+            "label": "Estimated PST/RST/QST",
+            "rate": null,
+            "amount": "0.84"
+          },
+          {
+            "code": null,
+            "label": "Estimated GST/HST",
+            "rate": null,
+            "amount": "0.60"
+          }
+        ],
+        "total": "13.43",
+        "amount_charged": "8.43",
+        "tenders": [
+          {
+            "method": "gift_card",
+            "card_brand": null,
+            "card_last4": null,
+            "amount": "5.00"
+          }
+        ],
+        "return_of": null,
+        "url": "https://www.amazon.ca/your-orders/order-details?orderID=111%2D0000002%2D0000002"
+      },
+      {
+        "id": "amazon_111_0000001_0000001",
+        "kind": "online",
+        "date": "2026-10-14",
+        "time": null,
+        "merchant": "Amazon.ca",
+        "store_id": null,
+        "store_name": null,
+        "store_address": null,
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "B0SYNTH001",
+            "description": "Synthetic Oat Bars, 12 Count",
+            "description_alt": null,
+            "department": "Amazon.ca",
+            "quantity": "2",
+            "unit_price": "6.49",
+            "amount": "12.98",
+            "tax_codes": [],
+            "product": {
+              "name": "Synthetic Oat Bars, 12 Count",
+              "brand": null,
+              "size": null,
+              "gtins": [],
+              "image_url": "https://m.media-amazon.example/images/I/B0SYNTH001.jpg",
+              "url": "https://www.amazon.ca/dp/B0SYNTH001",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 2,
+            "kind": "item",
+            "item_code": "B0SYNTH002",
+            "description": "Example Paper Towels, 6 Rolls",
+            "description_alt": null,
+            "department": "Amazon.ca",
+            "quantity": "1",
+            "unit_price": "14.99",
+            "amount": "14.99",
+            "tax_codes": [],
+            "product": {
+              "name": "Example Paper Towels, 6 Rolls",
+              "brand": null,
+              "size": null,
+              "gtins": [],
+              "image_url": "https://m.media-amazon.example/images/I/B0SYNTH002.jpg",
+              "url": "https://www.amazon.ca/dp/B0SYNTH002",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 3,
+            "kind": "discount",
+            "item_code": null,
+            "description": "Employee Discount",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "-2.80",
+            "tax_codes": []
+          },
+          {
+            "line_no": 4,
+            "kind": "discount",
+            "item_code": null,
+            "description": "Subscribe & Save",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "-0.75",
+            "tax_codes": []
+          }
+        ],
+        "subtotal": "24.42",
+        "taxes": [
+          {
+            "code": null,
+            "label": "Estimated PST/RST/QST",
+            "rate": null,
+            "amount": "1.05"
+          },
+          {
+            "code": null,
+            "label": "Estimated GST/HST",
+            "rate": null,
+            "amount": "1.22"
+          }
+        ],
+        "total": "26.69",
+        "amount_charged": "26.69",
+        "tenders": [],
+        "return_of": null,
+        "url": "https://www.amazon.ca/your-orders/order-details?orderID=111%2D0000001%2D0000001"
+      }
+    ]
+  },
+  "files": []
+}

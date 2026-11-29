@@ -1,0 +1,107 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "receipts": 2
+    }
+  },
+  "outputs": {
+    "receipts": [
+      {
+        "id": "amazon_201_0000002_0000002",
+        "kind": "online",
+        "date": "2026-01-05",
+        "time": null,
+        "merchant": "Amazon.fr",
+        "store_id": null,
+        "store_name": null,
+        "store_address": null,
+        "currency": "EUR",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "B0SYNTHF02",
+            "description": "Example Notebook Set",
+            "description_alt": null,
+            "department": "Amazon EU",
+            "quantity": "1",
+            "unit_price": "8.99",
+            "amount": "8.99",
+            "tax_codes": [],
+            "product": {
+              "name": "Example Notebook Set",
+              "brand": null,
+              "size": null,
+              "gtins": [],
+              "image_url": "https://m.media-amazon.example/images/I/B0SYNTHF02.jpg",
+              "url": "https://www.amazon.fr/dp/B0SYNTHF02",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 2,
+            "kind": "fee",
+            "item_code": null,
+            "description": "Delivery & Handling",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "2.99",
+            "tax_codes": []
+          }
+        ],
+        "subtotal": "11.98",
+        "taxes": [],
+        "total": "11.98",
+        "amount_charged": "11.98",
+        "tenders": [],
+        "return_of": null,
+        "url": "https://www.amazon.fr/your-orders/order-details?orderID=201%2D0000002%2D0000002"
+      },
+      {
+        "id": "amazon_201_0000001_0000001",
+        "kind": "online",
+        "date": "2026-03-12",
+        "time": null,
+        "merchant": "Amazon.fr",
+        "store_id": null,
+        "store_name": null,
+        "store_address": null,
+        "currency": "EUR",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "B0SYNTHF01",
+            "description": "Synthetic Cheese Board",
+            "description_alt": null,
+            "department": "Amazon EU",
+            "quantity": "1",
+            "unit_price": "34.99",
+            "amount": "34.99",
+            "tax_codes": [],
+            "product": {
+              "name": "Synthetic Cheese Board",
+              "brand": null,
+              "size": null,
+              "gtins": [],
+              "image_url": "https://m.media-amazon.example/images/I/B0SYNTHF01.jpg",
+              "url": "https://www.amazon.fr/dp/B0SYNTHF01",
+              "weighted": false
+            }
+          }
+        ],
+        "subtotal": "34.99",
+        "taxes": [],
+        "total": "34.99",
+        "amount_charged": "34.99",
+        "tenders": [],
+        "return_of": null,
+        "url": "https://www.amazon.fr/your-orders/order-details?orderID=201%2D0000001%2D0000001"
+      }
+    ]
+  },
+  "files": []
+}

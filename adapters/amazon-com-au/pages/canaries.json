@@ -1,0 +1,21 @@
+{
+  "//": "What the synthetic pages show (SPDX-License-Identifier: AGPL-3.0-or-later): outputs hold no holder, address or card.",
+  "holder": [
+    "Juniper Oakhart"
+  ],
+  "account_ids": [],
+  "account_numbers": [
+    "ending in 4444"
+  ],
+  "account_names": [],
+  "addresses": [
+    "100 Example Way, Riverside V0V 0V0"
+  ],
+  "payees": [
+    "Synthetic Water Bottle 1 L",
+    "Example Tea Towels, 3 Pack",
+    "Example Phone Stand"
+  ],
+  "amounts": [],
+  "secrets": []
+}

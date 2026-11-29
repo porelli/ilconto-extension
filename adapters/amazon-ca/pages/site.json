@@ -1,0 +1,126 @@
+{
+  "//": "Synthetic: Amazon.ca's Your Orders pages as the adapter reads them, with made-up orders, people and numbers (ADR-1004). SPDX-License-Identifier: AGPL-3.0-or-later",
+  "not_found": "not-found.html",
+  "routes": [
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders",
+      "file": "list-2026.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2026",
+      "file": "list-2026.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2026&startIndex=10&ref_=ppx_yo2ov_dt_b_pagination_1_2",
+      "file": "list-2026-2.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2025",
+      "file": "list-2025.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/order-details?orderID=111-0000001-0000001",
+      "file": "details-111-0000001-0000001.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/order-details?orderID=111-0000002-0000002",
+      "file": "details-111-0000002-0000002.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/order-details?orderID=111-0000003-0000003",
+      "file": "details-111-0000003-0000003.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/order-details?orderID=111-0000004-0000004",
+      "file": "details-111-0000004-0000004.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/order-details?orderID=111-0000005-0000005",
+      "file": "details-111-0000005-0000005.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2024",
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2023",
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2022",
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2021",
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2020",
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2019",
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2018",
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2017",
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2016",
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2015",
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2014",
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2013",
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2012",
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2011",
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2010",
+      "file": "list-empty.html"
+    }
+  ]
+}

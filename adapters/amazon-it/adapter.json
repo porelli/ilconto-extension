@@ -1,0 +1,31 @@
+{
+  "manifest_version": 1,
+  "id": "ilconto.amazon-it",
+  "name": "Amazon.it",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": {
+    "name": "Il Conto contributors"
+  },
+  "institutions": [
+    {
+      "name": "Amazon.it",
+      "domain": "amazon.it"
+    }
+  ],
+  "countries": [
+    "IT"
+  ],
+  "hosts": [
+    {
+      "host": "www.amazon.it",
+      "purpose": "Your orders: the list of each year and each order's details"
+    }
+  ],
+  "sign_in_url": "https://www.amazon.it/your-orders/orders",
+  "outputs": [
+    "receipts"
+  ],
+  "capabilities": {},
+  "writes": []
+}

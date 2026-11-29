@@ -1,6 +1,96 @@
 {
   "//": "SPDX-License-Identifier: AGPL-3.0-or-later. What the catalogue says of each bundled adapter (scripts/build-catalogue.mjs, ADR-1016): its description and each version's change, newest first, in English and French. A new version of an adapter adds its change here, or the catalogue isn't built.",
   "adapters": {
+    "ilconto.amazon-ca": {
+      "description": {
+        "en": "Amazon.ca orders as receipts, item by item, with each product.",
+        "fr": "Les commandes Amazon.ca en reçus, article par article, avec chaque produit."
+      },
+      "changes": [
+        {
+          "version": "1.0.0",
+          "summary": {
+            "en": "First version: each order's items, discounts, shipping and taxes, from Your Orders.",
+            "fr": "Première version : les articles, rabais, frais de livraison et taxes de chaque commande, depuis Vos commandes."
+          }
+        }
+      ]
+    },
+    "ilconto.amazon-com": {
+      "description": {
+        "en": "Amazon.com orders as receipts, item by item, with each product.",
+        "fr": "Les commandes Amazon.com en reçus, article par article, avec chaque produit."
+      },
+      "changes": [
+        {
+          "version": "1.0.0",
+          "summary": {
+            "en": "First version: each order's items, discounts, shipping and taxes, from Your Orders.",
+            "fr": "Première version : les articles, rabais, frais de livraison et taxes de chaque commande, depuis Vos commandes."
+          }
+        }
+      ]
+    },
+    "ilconto.amazon-com-au": {
+      "description": {
+        "en": "Amazon.com.au orders as receipts, item by item, with each product.",
+        "fr": "Les commandes Amazon.com.au en reçus, article par article, avec chaque produit."
+      },
+      "changes": [
+        {
+          "version": "1.0.0",
+          "summary": {
+            "en": "First version: each order's items, discounts, shipping and taxes, from Your Orders.",
+            "fr": "Première version : les articles, rabais, frais de livraison et taxes de chaque commande, depuis Vos commandes."
+          }
+        }
+      ]
+    },
+    "ilconto.amazon-de": {
+      "description": {
+        "en": "Amazon.de orders as receipts, item by item, with each product.",
+        "fr": "Les commandes Amazon.de en reçus, article par article, avec chaque produit."
+      },
+      "changes": [
+        {
+          "version": "1.0.0",
+          "summary": {
+            "en": "First version: each order's items, discounts, shipping and taxes, from Your Orders.",
+            "fr": "Première version : les articles, rabais, frais de livraison et taxes de chaque commande, depuis Vos commandes."
+          }
+        }
+      ]
+    },
+    "ilconto.amazon-fr": {
+      "description": {
+        "en": "Amazon.fr orders as receipts, item by item, with each product.",
+        "fr": "Les commandes Amazon.fr en reçus, article par article, avec chaque produit."
+      },
+      "changes": [
+        {
+          "version": "1.0.0",
+          "summary": {
+            "en": "First version: each order's items, discounts, shipping and taxes, from Your Orders.",
+            "fr": "Première version : les articles, rabais, frais de livraison et taxes de chaque commande, depuis Vos commandes."
+          }
+        }
+      ]
+    },
+    "ilconto.amazon-it": {
+      "description": {
+        "en": "Amazon.it orders as receipts, item by item, with each product.",
+        "fr": "Les commandes Amazon.it en reçus, article par article, avec chaque produit."
+      },
+      "changes": [
+        {
+          "version": "1.0.0",
+          "summary": {
+            "en": "First version: each order's items, discounts, shipping and taxes, from Your Orders.",
+            "fr": "Première version : les articles, rabais, frais de livraison et taxes de chaque commande, depuis Vos commandes."
+          }
+        }
+      ]
+    },
     "ilconto.australiansuper": {
       "description": {
         "en": "Your AustralianSuper account: its balance and its transactions.",

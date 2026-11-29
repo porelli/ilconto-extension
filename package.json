@@ -26,6 +26,7 @@
     "eslint": "9.39.5",
     "fflate": "0.8.3",
     "globals": "16.5.0",
+    "linkedom": "0.18.15",
     "nanotar": "0.3.0",
     "playwright-core": "1.58.2",
     "tldts": "7.6.3"

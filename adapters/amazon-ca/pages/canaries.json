@@ -1,0 +1,34 @@
+{
+  "//": "What the synthetic pages show (SPDX-License-Identifier: AGPL-3.0-or-later): logs and progress hold none; outputs hold no holder, address or card.",
+  "holder": [
+    "Juniper Oakhart",
+    "Juniper"
+  ],
+  "account_ids": [],
+  "account_numbers": [
+    "ending in 4444"
+  ],
+  "account_names": [],
+  "addresses": [
+    "100 Example Way, Riverside BC V0V 0V0",
+    "100 Example Way"
+  ],
+  "payees": [
+    "Synthetic Oat Bars",
+    "Example Paper Towels",
+    "Example USB-C Cable",
+    "Synthetic Kettle",
+    "Example Mug Set",
+    "Synthetic Dish Soap"
+  ],
+  "amounts": [
+    "26.69",
+    "8.43",
+    "45.34",
+    "11.55",
+    "27.97"
+  ],
+  "secrets": [
+    "SYNTHETIC"
+  ]
+}
