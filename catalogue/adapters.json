@@ -496,6 +496,13 @@
       },
       "changes": [
         {
+          "version": "1.0.2",
+          "summary": {
+            "en": "Il Conto takes what it sends: its rows keep the sources the extension's earlier exporter gave them.",
+            "fr": "Il Conto accepte ce qu'il envoie : ses lignes gardent les sources que leur donnait l'ancien exportateur de l'extension."
+          }
+        },
+        {
           "version": "1.0.1",
           "summary": {
             "en": "“Sign in” opens the institution's sign-in page.",

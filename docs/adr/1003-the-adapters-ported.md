@@ -1,7 +1,7 @@
 # ADR-1003: The extension's adapters, ported
 
 - Status: Proposed
-- Date: 2026-11-24; amended 2026-11-25 (the pin moved to Il Conto's ADR-1009, "The ports finished" below, then to Il Conto's `main` at `5b3154a28`) 2026-11-26 (Fidelity's tranches per grant, "Fidelity's tranches are per grant" below), 2026-11-27 (CTFS's statements read again, "CTFS's statements read as code" below) and 2026-11-29 (Fidelity's core fund is the cash, "Fidelity's core money-market fund is the cash" below)
+- Date: 2026-11-24; amended 2026-11-25 (the pin moved to Il Conto's ADR-1009, "The ports finished" below, then to Il Conto's `main` at `5b3154a28`) 2026-11-26 (Fidelity's tranches per grant, "Fidelity's tranches are per grant" below), 2026-11-27 (CTFS's statements read again, "CTFS's statements read as code" below) and 2026-11-29 (Fidelity's core fund is the cash, "Fidelity's core money-market fund is the cash" below; Wealthsimple's sources, X-3c decision 4)
 - Builds on ADR-1002 (the runner in the extension) and Il Conto's ADR-0987 (the adapter package, manifest and runtime); stream X-3 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md` (three streams: X-3a, X-3b, X-3c; calls 7, 13 and 14), design Decisions 1, 2 and 7
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 - One record, one part per stream, each as the stream decided it: X-3a (Tangerine, TD EasyWeb, TD WebBroker, BMO, and since 2026-11-25 CTFS, in the extension only), X-3b (ubank, ING Australia, CommBank, Vanguard Australia, AustralianSuper, Canada Life), X-3c (Wealthsimple, and since 2026-11-25 Morgan Stanley at Work and Fidelity NetBenefits). The parts below are kept as each stream wrote them; "The ports finished" says what the new pin closed and what is still open
@@ -761,7 +761,19 @@ decision 1).
    them; named by the person's nickname, else by that kind's word, "Savings" or "TFSA", never
    by the API's enum such as `CASH_SAVINGS`), the feed's posted items and cash cashback as `transactions` (the same canonical ids,
    amounts, descriptions; `status` `posted`; the date as Wealthsimple gives it; source the
-   adapter's id, institution Wealthsimple), and each cash account's balance today as
+   adapter's id, institution Wealthsimple; **amended 2026-11-29**: not the id, which Il
+   Conto refuses (a record's `source` is `[a-z0-9_-]`, at most 50 characters, its
+   import-core `staged_row` and statement balances, `bad_source`), so every row and balance
+   the adapter sent was refused; the feed's rows are `feed` and the cashback
+   `spend_cashback`, the content script's sources for the same records
+   (`content/wealthsimple.js` before `b5bc2da`), as decision 2 of X-3a keeps the other
+   ports'; the accounts and balances, which the content script never wrote, are
+   `wealthsimple`. Il Conto keys an import API row by its account, `source` and id, but the
+   content script's rows reached it only as CSV files, whose import gives every row the
+   source `csv` (`crates/importers/src/csv.rs`): those rows are found again by their
+   content, not by id, whatever source the adapter writes. `tests/adapter-sources.test.mjs` holds every bundled
+   adapter's code, its run and its signed catalogue pack to Il Conto's rule. Version 1.0.2),
+   and each cash account's balance today as
    `balances`, which replaces the content script's invented `BALANCE_ADJUSTMENT` row: Il
    Conto's reconciliation shows the gap the feed leaves, as the equity design asks for
    Fidelity's cash. `ctx.since` replaces the panel's per-account range. A card or a balance
