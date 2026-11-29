@@ -143,7 +143,7 @@ test("a request the network fails leaves that order out, partial, said in the lo
 
 test('the manifest: its pages and their API as hosts, the page\'s app and security scripts as third parties, page code', () => {
   assert.equal(ali.manifest.id, 'ilconto.aliexpress');
-  assert.equal(ali.manifest.version, '1.0.0');
+  assert.equal(ali.manifest.version, '1.0.1');
   assert.deepEqual(ali.manifest.hosts.map((h) => h.host), ['www.aliexpress.com', 'acs.aliexpress.com']);
   assert.deepEqual(ali.manifest.third_parties.map((p) => [p.domain, p.may ?? ['scripts']]), [['assets.alicdn.com', ['scripts']], ['assets.aliexpress-media.com', ['scripts']]]);
   assert.deepEqual(ali.manifest.capabilities, { page_script: true });
@@ -417,4 +417,54 @@ test('AliExpress busy: one wait of 30 s, then asked again; busy again ends the r
   // Stopped partway, a checkout read so far is still one receipt.
   const midway = await run(ali, { answer: paired(detail(B, (a) => ({ ...a, ret: ['FAIL_SYS_TOKEN_EXOIRED::synthetic: token expired'] }))) });
   assert.deepEqual(midway.outputs.receipts.map((r) => r.id), [CHECKOUT]);
+});
+
+// The live run of 2026-11-29 (orders since 2026-11-15) failed `secret_in_output`: AliExpress
+// answers an item's picture as long addresses, its list's copy protocol-relative
+// ("//ae-pic-a1..."), which the runtime takes for a token the page answered (one word of
+// letters, digits, dots and slashes), so the receipt holding the https address was refused whole.
+const LIVE_IMAGE = '//ae-pic-a1.aliexpress-media.com/kf/S8c2a1b0e4d6f4b7c9e3a5d8f1b2c4e6aQ.jpg_220x220q75.jpg_.avif';
+const PICTURE = 'https://ae-pic-a1.aliexpress-media.com/kf/S8c2a1b0e4d6f4b7c9e3a5d8f1b2c4e6aQ.jpg';
+/** The site with B's item's picture as the live answers give it: the list's copy protocol-relative, the details' https with its size and a query; `more` changes B's details further. */
+const livePictures = (more = (p) => p) => (request) => {
+  const { api, data } = called(request);
+  if (api === LIST && data?.renderType === 'init') {
+    const list = page('list-1.json');
+    const line = list.data.data[`pc_om_list_order_${B}`].fields.orderLines[0];
+    Object.assign(line, { itemImgUrl: LIVE_IMAGE, itemDetailUrl: `//www.aliexpress.com/item/${line.productId}.html` });
+    return json(list);
+  }
+  if (api === DETAIL && data.tradeOrderId === B) {
+    const a = page(`detail-${B}.json`);
+    for (const p of component(a, 'detail_product_block').productVOList) more(Object.assign(p, { itemImgUrl: `https:${LIVE_IMAGE}?width=800&height=800` }));
+    return json(a);
+  }
+  return undefined;
+};
+
+test("an item's picture as the live answers give it (long, sized, its list copy protocol-relative): the receipt keeps the picture's own address and the run completes", async () => {
+  // The cause: the runtime keeps the list's protocol-relative copy as a token, and the https address as AliExpress gives it holds it.
+  const secrets = new runtime.Secrets();
+  secrets.addRead({ itemImgUrl: LIVE_IMAGE });
+  assert.equal(secrets.holds(`https:${LIVE_IMAGE}?width=800&height=800`), true);
+  assert.equal(secrets.holds(PICTURE), false);
+  const report = await run(ali, { answer: livePictures() });
+  assert.deepEqual(outcome(report), ['complete', undefined], JSON.stringify(report.result));
+  const item = byId(report, B).lines[0];
+  assert.equal(item.product.image_url, PICTURE, 'the picture, without its size or query');
+  assert.equal(report.logs.some((l) => /links left out/.test(l)), false);
+});
+
+test("a link that still holds what the page answered as a token is left out, counted in the log: the receipt goes, never refused", async () => {
+  // The picture's file named on its own too, and a product whose id reads as no card (12 digits), its link a page value.
+  const report = await run(ali, { answer: livePictures((p) => Object.assign(p, { imgPath: '/kf/S8c2a1b0e4d6f4b7c9e3a5d8f1b2c4e6aQ.jpg', productId: '100500000001', productUrl: '//www.aliexpress.com/item/100500000001.html' })) });
+  assert.equal(report.result.outcome, 'complete', JSON.stringify(report.result));
+  const item = byId(report, B).lines[0];
+  assert.deepEqual([item.product.image_url, item.product.url], [null, null]);
+  assert.ok(report.logs.includes("AliExpress: 2 image or product links left out: AliExpress's answers hold them in a form the runtime takes for a token"), report.logs.join('\n'));
+  // A picture under a credential's key, or in a JSON text, is the runtime's token too; an address that isn't one stays out.
+  const keyed = await run(ali, { answer: livePictures((p) => Object.assign(p, { sessionToken: 'S8c2a1b0e4d6f4b7c9e3a5d8f1b2c4e6aQ', extra: JSON.stringify({ deep: [PICTURE.replace('https:', '')] }) })) });
+  assert.equal(byId(keyed, B).lines[0].product.image_url, null);
+  const odd = await run(ali, { answer: livePictures((p) => Object.assign(p, { itemImgUrl: 'ftp://ae-pic-a1.aliexpress-media.com/x.jpg' })) });
+  assert.equal(byId(odd, B).lines[0].product.image_url, null);
 });

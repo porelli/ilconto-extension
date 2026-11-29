@@ -8,6 +8,13 @@
       },
       "changes": [
         {
+          "version": "1.0.1",
+          "summary": {
+            "en": "An item's picture is its own address, without the size and query AliExpress adds, and a link that holds what AliExpress answered as a token is left out and counted, so such an address no longer fails the whole run.",
+            "fr": "L’image d’un article est sa propre adresse, sans la taille ni la requête qu’AliExpress y ajoute, et un lien qui contient ce qu’AliExpress a répondu comme un jeton est laissé de côté et compté : une telle adresse ne fait plus échouer toute l’exécution."
+          }
+        },
+        {
           "version": "1.0.0",
           "summary": {
             "en": "First version: each order's items, shipping, discounts and taxes, from My Orders, asked of the page's own app as the page asks.",

@@ -90,6 +90,92 @@
     };
   }
 
+  /**
+   * Names the output field a `secret_in_output` refusal is about (its path,
+   * "receipts[4].lines[0].product.image_url", never its value), where the
+   * runtime names only the item: `host` watched as the runtime reads the
+   * page (its page code's answers, storage, captured headers) into a
+   * `Secrets` of its own, the adapter's `ctx.output` watched for the
+   * refusal, and the run's result amended (`amend`). A token only the
+   * runtime knew (a session's refresh) leaves its words as they were.
+   */
+  function fieldNames(runtime, host) {
+    const secrets = new runtime.Secrets();
+    const named = new Map();
+    const watched = {
+      ...host,
+      page: {
+        ...host.page,
+        async run(source, args) {
+          const value = await host.page.run(source, args);
+          secrets.addRead(value);
+          return value;
+        },
+      },
+      storage: {
+        ...host.storage,
+        async get(key) {
+          const value = await host.storage.get(key);
+          if (value !== null) secrets.addRead(value, runtime.credentialKey(key));
+          return value;
+        },
+      },
+      network: {
+        ...host.network,
+        async captured(...args) {
+          const value = await host.network.captured(...args);
+          if (value !== null) secrets.addCredential(value);
+          return value;
+        },
+      },
+    };
+    /** The first field of `value` (at `at`) holding a token: its path, a key's said as one; null if none. */
+    function pathIn(value, at) {
+      if (typeof value === 'string') return secrets.holds(value) ? at : null;
+      if (value === null || typeof value !== 'object') return null;
+      for (const [key, item] of Object.entries(value)) {
+        const here = Array.isArray(value) ? `${at}[${key}]` : `${at}.${key}`;
+        if (!Array.isArray(value) && secrets.holds(key)) return `${at} (one of its keys)`;
+        const found = pathIn(item, here);
+        if (found !== null) return found;
+      }
+      return null;
+    }
+    /** Where in `items` of `kind` the runtime found a token, or null. */
+    function pathOf(kind, items) {
+      let list;
+      try {
+        list = JSON.parse(JSON.stringify(Array.isArray(items) ? items : [items]));
+      } catch {
+        return null;
+      }
+      for (const [i, item] of list.entries()) {
+        const found = pathIn(item, `${kind}[${i}]`);
+        if (found !== null) return secrets.holds(found) ? null : found;
+      }
+      return null;
+    }
+    const output = (ctx) => Object.fromEntries(Object.entries(ctx.output).map(([kind, emit]) => [kind, async (items) => {
+      try {
+        return await emit(items);
+      } catch (error) {
+        const path = error && error.code === 'secret_in_output' ? pathOf(kind, items) : null;
+        if (path !== null) named.set(error.message, `${path} holds a token the adapter read`);
+        throw error;
+      }
+    }]));
+    return {
+      host: watched,
+      wrap: (run) => (ctx) => run({ ...ctx, output: output(ctx) }),
+      amend(result) {
+        if (result && Array.isArray(result.refusals)) {
+          for (const r of result.refusals) if (named.has(r.message)) r.message = named.get(r.message);
+        }
+        return result;
+      },
+    };
+  }
+
   /** Runs one start message in `root` (the realm's global): answers the result. */
   async function start(root, message, host, relayed) {
     const { IlContoAdapterRuntime: runtime, IlContoScope: scopes, IlContoHost: hosts } = root;
@@ -101,7 +187,8 @@
       return hosts.failedRun(error.message);
     }
     const runOptions = options.since === undefined ? {} : { since: options.since };
-    if (message.relay === true) return runtime.runAdapter(checked, relayed.run, host, runOptions);
+    const names = fieldNames(runtime, host);
+    if (message.relay === true) return names.amend(await runtime.runAdapter(checked, names.wrap(relayed.run), names.host, runOptions));
     if (!FILE.test(String(file))) return hosts.failedRun(`${String(file)} isn't an adapter file of the extension`);
     const wrapped = [];
     root.__ilcontoAdapterFile = (fn) => {
@@ -126,7 +213,7 @@
     } catch (error) {
       return hosts.failedRun(`adapter.js stopped as it loaded: ${error && error.message}`);
     }
-    return runtime.runAdapter(checked, run, host, runOptions);
+    return names.amend(await runtime.runAdapter(checked, names.wrap(run), names.host, runOptions));
   }
 
   /** Connects the realm in `root` to the background and runs what it sends. */
@@ -152,5 +239,5 @@
     return port;
   }
 
-  return { FILE, load, relay, start, connect };
+  return { FILE, load, relay, fieldNames, start, connect };
 });

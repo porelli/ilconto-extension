@@ -110,11 +110,70 @@ function uncard(text) {
   return text.replace(/(\d)[ -](?=\d)/g, "$1, ").replace(/\d{13,}/g, grouped);
 }
 /**
- * `url` if it is an https address that wouldn't read as a card number. A
- * protocol-relative one ("//ae-pic-a1...") is left out: the runtime takes a
- * long string the page answered for a token, and refuses a receipt holding it.
+ * What Il Conto's runtime takes for a token among what the page answers
+ * (its `TOKENISH`): one word of 16 characters or more of letters, digits
+ * and `._~+/=-`, with a letter and a digit. A protocol-relative address
+ * ("//ae-pic-a1.aliexpress-media.com/kf/S...jpg") is one, and the runtime
+ * refuses a receipt whose text holds one (`secret_in_output`).
  */
-const safeUrl = (url) => (typeof url === "string" && /^https:\/\//.test(url) && !readsAsCard(url) ? url : null);
+const TOKENISH = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9._~+/=-]{16,}$/;
+/** The words of a key that make the runtime keep its value whole as a credential (its `credentialKey`). */
+const CREDENTIAL_WORDS = new Set(["token", "secret", "jwt", "password", "passwd", "sid", "session", "auth", "authorization", "bearer", "credential", "credentials", "cookie"]);
+const CREDENTIAL_PAIRS = new Set(["api", "access", "secret", "session", "private"]);
+function credentialKey(key) {
+  const parts = String(key).split(/[^A-Za-z0-9]+|(?<=[a-z0-9])(?=[A-Z])/).filter(Boolean).map((w) => w.toLowerCase());
+  const last = parts.at(-1) ?? "";
+  return CREDENTIAL_WORDS.has(last) || ((last === "key" || last === "id") && CREDENTIAL_PAIRS.has(parts.at(-2) ?? ""));
+}
+
+/**
+ * Adds to `tokens` (lowercase) what in `value`, an answer of the page, the
+ * runtime keeps as a token: as it reads one (a JSON text read as its value, a
+ * value under a credential's key whole), so an address that holds one is
+ * known before it goes in a receipt.
+ */
+function noteTokens(value, tokens, credential = false) {
+  if (typeof value === "string") {
+    let json;
+    try {
+      json = JSON.parse(value);
+    } catch {
+      json = undefined;
+    }
+    if (typeof json === "object" && json !== null) noteTokens(json, tokens);
+    else if ((credential && value.length >= 8) || TOKENISH.test(value)) tokens.add(value.toLowerCase());
+  } else if (Array.isArray(value)) {
+    for (const item of value) noteTokens(item, tokens, credential);
+  } else if (typeof value === "object" && value !== null) {
+    for (const [key, item] of Object.entries(value)) noteTokens(item, tokens, credentialKey(key));
+  }
+}
+
+/**
+ * `url` for a receipt, or null: an https address (a protocol-relative one
+ * made https) that wouldn't read as a card number and holds nothing the
+ * runtime took for a token in the page's answers (`read.tokens`; one that
+ * does is left out and counted, `read.left`, so one link never fails the
+ * run). An image's address is the picture itself: without its query and
+ * fragment, and without the size AliExpress's image host makes of it
+ * ("S...jpg_220x220q75.jpg_.avif" is "S...jpg"), so the page's own copies of
+ * it, which hold that size, aren't in it.
+ */
+function safeUrl(url, read, image = false) {
+  const m = typeof url === "string" ? /^(?:https:)?\/\/([A-Za-z0-9.-]+)(\/[^?#\s]*)?([?#].*)?$/.exec(url.trim()) : null;
+  if (!m) return null;
+  const [, host, path = "/", rest = ""] = m;
+  const shown = image ? `https://${host.toLowerCase()}${path.replace(/(\.(?:jpe?g|png|webp|gif|avif))_[^/]*$/i, "$1")}` : `https://${host.toLowerCase()}${path}${rest}`;
+  if (readsAsCard(shown)) return null;
+  const lower = shown.toLowerCase();
+  for (const token of read.tokens) {
+    if (lower.includes(token)) {
+      read.left++;
+      return null;
+    }
+  }
+  return shown;
+}
 
 /**
  * Page code: asks the page's own client for `api` with `data`, as the page
@@ -180,7 +239,7 @@ function nextPage(answer, base) {
 }
 
 /** The receipt of list order `o` and its details `answer`; null without a date or items. */
-function receiptOf(o, answer, odd) {
+function receiptOf(o, answer, odd, read) {
   const comps = componentsOf(answer).map(([, v]) => v);
   const info = comps.find((v) => v.type === "detail_simple_order_info_component")?.fields ?? {};
   const products = comps.find((v) => v.type === "detail_product_block")?.fields ?? {};
@@ -214,8 +273,8 @@ function receiptOf(o, answer, odd) {
         brand: null,
         size: uncard(clip(options || null, 100)),
         gtins: [],
-        image_url: safeUrl(p.itemImgUrl),
-        url: productId === null ? null : safeUrl(`https://www.aliexpress.com/item/${productId}.html`),
+        image_url: safeUrl(p.itemImgUrl, read, true),
+        url: productId === null ? null : safeUrl(`https://www.aliexpress.com/item/${productId}.html`, read),
         weighted: false,
       },
     });
@@ -260,7 +319,7 @@ function receiptOf(o, answer, odd) {
   const tenders = [];
   const card = /(visa|master ?card|amex|american express|discover|jcb|union ?pay)\D*(\d{4})\b/i.exec(String(info.paymentMethod ?? ""));
   if (card && total !== null) tenders.push({ method: "card", card_brand: card[1].toUpperCase().replace(/\s/g, ""), card_last4: card[2], amount: money(total) });
-  const orderUrl = safeUrl(`https://www.aliexpress.com/p/order/detail.html?orderId=${o.orderId}`);
+  const orderUrl = safeUrl(`https://www.aliexpress.com/p/order/detail.html?orderId=${o.orderId}`, read);
   return {
     id: `${ID_PREFIX}${grouped(o.orderId)}`,
     kind: "online",
@@ -345,13 +404,17 @@ defineAdapter(async (ctx) => {
     else ctx.status("site_changed", { reason: "AliExpress's orders changed or failed: its answer wasn't one it gives" });
   };
   const base = { clientPlatform: "pc", shipToCountry: "CA", _lang: "en_US", timeZone: "GMT+0000" };
+  // What the runtime took for a token in the page's answers, and the links left out for holding one.
+  const read = { tokens: new Set(), left: 0 };
   /** One call, waiting once when the API is busy; its verdict and answer. */
   const call = async (api, data, post) => {
     let answer = await ctx.page.run(aliCall, api, data, post, CALL_TIMEOUT_MS);
+    noteTokens(answer, read.tokens);
     if (verdict(answer) === "busy") {
       ctx.log("AliExpress said it's busy: waiting before asking again");
       await ctx.page.run(aliPause, BUSY_WAIT_MS);
       answer = await ctx.page.run(aliCall, api, data, post, CALL_TIMEOUT_MS);
+      noteTokens(answer, read.tokens);
     }
     return answer;
   };
@@ -409,7 +472,7 @@ defineAdapter(async (ctx) => {
       if (receipts.length) await ctx.output.receipts(receipts);
       return stop(v);
     }
-    const receipt = v === "ok" ? receiptOf(o, detail, odd) : null;
+    const receipt = v === "ok" ? receiptOf(o, detail, odd, read) : null;
     if (receipt === null) {
       missed++;
       ctx.log(`AliExpress: order ${i + 1} of ${orders.length} couldn't be read: left out`);
@@ -425,6 +488,7 @@ defineAdapter(async (ctx) => {
   if (odd.unread) ctx.log(`AliExpress: ${odd.unread} items had no name or price: left out of their receipt`);
   if (odd.untotalled) ctx.log(`AliExpress: ${odd.untotalled} old orders show no total any more: their receipts hold their items at the prices shown, without what was charged`);
   if (odd.noCurrency) ctx.log(`AliExpress: ${odd.noCurrency} orders say no currency: left out`);
+  if (read.left) ctx.log(`AliExpress: ${read.left} image or product links left out: AliExpress's answers hold them in a form the runtime takes for a token`);
   if (receipts.length) await ctx.output.receipts(receipts);
   if (missed) ctx.status("partial", { reason: `${missed} of ${orders.length} AliExpress orders couldn't be read` });
 });

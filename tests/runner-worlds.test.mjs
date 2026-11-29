@@ -152,7 +152,7 @@ test('the realm page connects to the background and runs the one start it sends'
   const p = port('ilconto-realm');
   const ctx = inBrowser(['runner/scope.js', 'runner/host.js', 'runner/realm.js'], {
     chrome: { runtime: { connect: () => p } },
-    IlContoAdapterRuntime: { readManifest: (m) => m, runAdapter: async () => ({ outcome: 'complete' }) },
+    IlContoAdapterRuntime: { readManifest: (m) => m, runAdapter: async () => ({ outcome: 'complete' }), Secrets: class {}, credentialKey: () => false },
   });
   assert.equal(typeof ctx.IlContoHost.createHost, 'function');
   p.onMessage.fire(JSON.stringify({ op: 'start', manifest: MANIFEST, relay: true }));
@@ -362,4 +362,66 @@ test("Firefox's user-script API opens the run's port and gives the script its tw
   globals.__ilcontoPost('out');
   assert.deepEqual(got, ['early', 'late']);
   assert.deepEqual(ports[0].posted, ['out']);
+});
+
+test("a refusal of an output holding a token the page answered names the field (its path, never the value), not only the item", async () => {
+  const RECEIPTS = { ...MANIFEST, outputs: ['accounts'] };
+  const account = (extra) => ({ account_id: 'a', institution_name: 'B', source: 's', name: 'n', currency: 'CAD', kind: 'chequing', ...extra });
+  const source = `defineAdapter(async (ctx) => {
+    const page = await ctx.page.run(() => 1);
+    const kept = await ctx.storage.get('k');
+    const header = await ctx.headers.captured('authorization');
+    await ctx.output.accounts([${JSON.stringify(account())}]);
+    try {
+      await ctx.output.accounts([${JSON.stringify(account())}, { ...${JSON.stringify(account())}, name: 'held: ' + page.picture }]);
+    } catch (e) { ctx.progress({ said: e.code }); }
+    try { await ctx.output.accounts({ ...${JSON.stringify(account())}, name: 'n ' + kept }); } catch {}
+    try { await ctx.output.accounts(${JSON.stringify(account())}); } catch {}
+  });`;
+  const { host, told } = fakeHost();
+  host.page.run = async () => ({ picture: '//cdn.bank.example/kf/S8c2a1b0e4d6f4b7c9e3a5d8f1b2c4e6aQ.jpg' });
+  host.storage.get = async () => 'SYNTHETIC-stored-0042abcd';
+  const result = await realm.start(globalThis, { manifest: RECEIPTS, file: file('names', source) }, host);
+  assert.equal(result.outcome, 'failed');
+  assert.deepEqual(plain(result.refusals.map((r) => r.message)), [
+    'accounts[1].name holds a token the adapter read',
+    'accounts[0].name holds a token the adapter read',
+  ]);
+  assert.equal(JSON.stringify(result).includes('S8c2a1b0e4d6f4b7c9e3a5d8f1b2c4e6aQ'), false, 'never the value');
+  assert.deepEqual(plain(told.filter((t) => t[0] === 'progress')), [['progress', { said: 'secret_in_output' }]]);
+});
+
+test("the field's name: a key that holds a token said as one, a token the realm didn't see (a refresh) left as the runtime said it, a path that would hold one not said", () => {
+  const runtime = globalThis.IlContoAdapterRuntime;
+  const host = { page: { run: async (s, a) => a[0] }, storage: { get: async () => null }, network: { captured: async () => null } };
+  const names = realm.fieldNames(runtime, host);
+  const seen = [];
+  const refusing = (message) => async () => { throw Object.assign(new Error(message), { code: 'secret_in_output' }); };
+  return (async () => {
+    await names.host.page.run('', ['TOKENISH0token0value00042']);
+    assert.equal(await names.host.storage.get('k'), null);
+    assert.equal(await names.host.network.captured('authorization', ['bank.example']), null);
+    const ctx = { output: { receipts: refusing('receipts[0] holds a token the adapter read'), other: async (items) => seen.push(items) } };
+    let given;
+    await names.wrap(async (c) => { given = c; })(ctx);
+    await given.output.other([1]);
+    await assert.rejects(given.output.receipts([{ ['k-TOKENISH0token0value00042']: 1 }]));
+    await assert.rejects(given.output.receipts([{ a: 'nothing' }]));
+    await assert.rejects(given.output.receipts({ TOKENISH0token0value00042: { x: 'TOKENISH0token0value00042' } }));
+    const looped = {};
+    looped.self = looped;
+    await assert.rejects(given.output.receipts([looped]));
+    // Another refusal, and a throw that isn't an error, go through as they were.
+    const odd = { output: { a: async () => { throw Object.assign(new Error('x'), { code: 'output_invalid' }); }, b: async () => { throw null; } } };
+    let other;
+    await names.wrap(async (c) => { other = c; })(odd);
+    await assert.rejects(other.output.a([{ v: 'TOKENISH0token0value00042' }]), /x/);
+    await assert.rejects(other.output.b([]), (e) => e === null);
+    const result = names.amend({ refusals: [{ code: 'secret_in_output', message: 'receipts[0] holds a token the adapter read' }, { code: 'x', message: 'y' }] });
+    // The last refusal named wins for its words: here the key's (the looped one names nothing, the second's path would hold the token).
+    assert.equal(result.refusals[0].message, 'receipts[0] (one of its keys) holds a token the adapter read');
+    assert.equal(result.refusals[1].message, 'y');
+    assert.equal(names.amend(null), null);
+    assert.deepEqual(seen, [[1]]);
+  })();
 });
