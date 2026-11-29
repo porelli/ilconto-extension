@@ -59,7 +59,7 @@ for (const name of BROWSERS) {
     /** A group's rows: host, counts, what it is, then anything else said (a certificate), its badges last (ADR-1037's card). */
     const rows = (page, id) => world.browser.evaluate(page, `[...(document.getElementById(${JSON.stringify(id)}) || { children: [] }).children].map((li) => {
       const one = (c) => (li.querySelector(':scope > .' + c) || { textContent: null }).textContent;
-      const rest = [...li.querySelectorAll(':scope > .be-activity-certificate, :scope > .be-activity-known')].map((x) => x.textContent);
+      const rest = [...li.querySelectorAll(':scope > .be-activity-certificate, :scope > .be-activity-known, :scope > .be-activity-write')].map((x) => x.textContent);
       return [one('be-activity-host'), one('be-activity-count'), one('be-activity-what'), ...rest].filter((x) => x !== null);
     })`);
     const badges = (page, id, host) => world.browser.evaluate(page, `[...document.getElementById(${JSON.stringify(id)}).children].filter((li) => li.querySelector('.be-activity-host').textContent === ${JSON.stringify(host)}).flatMap((li) => [...li.querySelectorAll(':scope > .be-badge')].map((b) => b.textContent))`);
@@ -116,7 +116,8 @@ for (const name of BROWSERS) {
         assert.match(await until(() => said(page, 'blocked', 'tracker.example'), 'busy said'), /Ask again once the run has ended/);
         assert.deepEqual(registry(from), []);
         // The run ends; the three groups, what each domain is.
-        await until(async () => /^\d\d:\d\d:\d\d to \d\d:\d\d:\d\d · Failed: a write its manifest doesn't declare was sent during the run and blocked \(see Blocked\): its author needs to update it$/.test((await text(page, 'be-network-meta')) || ''), 'the run ended');
+        // The page's own write stays blocked and stops nothing (ADR-1002 decision 26).
+        await until(async () => /^\d\d:\d\d:\d\d to \d\d:\d\d:\d\d · Complete$/.test((await text(page, 'be-network-meta')) || ''), 'the run ended');
         assert.match(await text(page, 'be-network-summary'), /^1 contacted · 2 not contacted · \d+ blocked, 1 with a write$/);
         assert.equal(await text(page, 'be-network-adapter'), 'Test Domains');
         assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-adapter').getAttribute('aria-label')"), 'Details of Test Domains');
@@ -133,6 +134,8 @@ for (const name of BROWSERS) {
         const blocked = Object.fromEntries((await rows(page, 'be-network-blocked')).map((r) => [r[0], r]));
         assert.equal(blocked['tracker.example'][1], '2 reads');
         assert.deepEqual(await badges(page, 'be-network-blocked', 'bank.example'), ['1 write blocked']);
+        // Its blocked write by method, host and path, under its host (ADR-1002 decision 27).
+        assert.ok(blocked['bank.example'].includes('POST bank.example/transfers'), JSON.stringify(blocked['bank.example']));
         assert.deepEqual(await badges(page, 'be-network-blocked', 'tracker.example'), ['blocked, as expected']);
         assert.match(blocked['unlisted.test'][1], /^\d+ unseen$/);
         // A known blocked host (ADR-1011) says its note; one the manifest doesn't know, the fallback.

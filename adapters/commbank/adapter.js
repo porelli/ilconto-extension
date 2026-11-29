@@ -29,7 +29,10 @@
 // (`cbs_...`, the CSV's are `cba_...`), stable across runs. Without a PDF
 // reader (no `ctx.pdf`, or a runner answering `pdf_unavailable`, as Il
 // Conto's apps and harness do) the statements are saved as files only,
-// and the log says so.
+// and the log says so. NetBank's statements page lists only open accounts
+// (its accounts group with `isClosedAccountsGroup` false, the operator's
+// live run of 2026-11-29): a closed account's (a closed card's) statements
+// can't be read there.
 
 const SOURCE = "commbank";
 const STATEMENT_SOURCE = "commbank_statement";

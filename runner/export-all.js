@@ -94,6 +94,8 @@
    * shared words as "it couldn't run here", what to do in the extension's.
    */
   const SETUP = new Set(['user_scripts_off', 'permission_missing', 'tab_not_on_hosts', 'url_invalid', 'privacy_locked', 'approval_missing', 'network', 'not_running']);
+  /** What a server lists in its capabilities when it takes an optional field the extension sends (Il Conto's `GET /api/v1/version`). */
+  const CAPABILITIES = { countries: 'import.provenance.countries' };
   /** The runner's codes the shared pages have words for under another code (Il Conto's REASONS). */
   const SHARED_AS = { paused: 'interrupted', aborted: 'interrupted', adapter_unknown: 'gone' };
   /**
@@ -434,8 +436,11 @@
       const about = report.adapter;
       // With the countries its manifest names, which Il Conto suggests for
       // an account it doesn't know yet (its ADR-1056): it has no pack of a
-      // bundled adapter to read them from (Selfwealth's inbox row had none, 2026-11-29).
-      const countries = Array.isArray(manifest.countries) ? manifest.countries : [];
+      // bundled adapter to read them from (Selfwealth's inbox row had none,
+      // 2026-11-29). Only to a server that says it takes them: an older one
+      // refuses the field, and with it the whole batch.
+      const takes = env.server.capabilities ? await env.server.capabilities() : [];
+      const countries = Array.isArray(manifest.countries) && takes.includes(CAPABILITIES.countries) ? manifest.countries : [];
       const provenance = {
         adapter_id: about.id,
         adapter_name: manifest.name,
@@ -767,5 +772,5 @@
     };
   }
 
-  return { SOURCES, OVERLAP_DAYS, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, ExportError, sinceOf, sinceFor, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
+  return { SOURCES, CAPABILITIES, OVERLAP_DAYS, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, ExportError, sinceOf, sinceFor, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
 });

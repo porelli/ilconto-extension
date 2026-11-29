@@ -101,6 +101,9 @@ supported-banks list.
 - Never log account numbers, BSB, balances beyond what other banks log, PDF
   text, names or addresses.
 - Tests use synthetic fixtures only (no real statement text).
+- NetBank's statements page lists only open accounts (its accounts group with
+  `isClosedAccountsGroup` false; the operator's live run of 2026-11-29): a
+  closed account's statements, a closed card's, can't be read there.
 
 ## Left to the builder
 

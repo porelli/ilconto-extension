@@ -41,6 +41,9 @@ export async function fakeIlConto() {
   const tokens = { access: new Map(), refresh: new Map() };
   let n = 0;
   let base = '';
+  // What it takes beyond the oldest shape (Il Conto's `GET /api/v1/version`), as today's Il Conto
+  // lists it; `null`, a server from before the list, which refuses a provenance field it doesn't know.
+  const shape = { capabilities: ['import.provenance.countries', 'network.blocked_writes'] };
   const json = (res, status, body) => {
     res.writeHead(status, { 'content-type': 'application/json' });
     res.end(JSON.stringify(body));
@@ -108,12 +111,19 @@ export async function fakeIlConto() {
       if (tokens.refresh.has(form.token)) revoke(tokens.refresh.get(form.token));
       return json(res, 200, {});
     }
+    if (req.method === 'GET' && url.pathname === '/api/v1/version') {
+      return json(res, 200, shape.capabilities === null ? { build: null } : { build: null, capabilities: shape.capabilities });
+    }
     if (url.pathname.startsWith('/api/v1/import/') || url.pathname.startsWith('/api/v1/source-runs/')) {
       const bearer = (req.headers.authorization || '').replace(/^Bearer /, '');
       if (!tokens.access.has(bearer)) return json(res, 401, { error: 'unauthorized', message: 'sign in' });
       const value = JSON.parse(body);
       entry.json = value;
       entry.grant = tokens.access.get(bearer);
+      // As Il Conto refuses a field it doesn't know (deny_unknown_fields), and the whole body with it.
+      const known = ['adapter_id', 'adapter_name', 'adapter_version', 'review', ...(shape.capabilities !== null && shape.capabilities.includes('import.provenance.countries') ? ['countries'] : [])];
+      const unknown = value && value.provenance ? Object.keys(value.provenance).find((k) => !known.includes(k)) : undefined;
+      if (unknown !== undefined) return json(res, 400, { code: 'invalid_body', message: `unknown field \`${unknown}\`, expected one of ${known.join(', ')}` });
       if (url.pathname === '/api/v1/import/review-batches') {
         const held = value.records.length;
         return json(res, 200, {
@@ -151,6 +161,10 @@ export async function fakeIlConto() {
       const device = [...devices.values()].find((d) => d.user_code === userCode);
       if (!device) throw new Error(`no device waits with ${userCode}`);
       device.approved = true;
+    },
+    /** Its capabilities: a list, or `null` for a server from before the list. */
+    set capabilities(list) {
+      shape.capabilities = list;
     },
     /** The grants made, oldest first: { id, installation_id, installation_name, live }. */
     grants: () => [...grants.values()].map((g) => ({ ...g })),

@@ -76,6 +76,8 @@ function world({ ends = {}, connected = true, server = {} } = {}) {
   };
   const fakeServer = {
     state: async () => ({ connected }),
+    // Today's Il Conto: it takes the provenance's countries.
+    capabilities: async () => ['import.provenance.countries'],
     async reviewBatch(batch) {
       sent.push(['batch', batch]);
       const n = batch.records.length;
@@ -894,4 +896,16 @@ test('"Export now" on the person\'s tab: on that tab as it is, a source or not, 
   }
   await assert.rejects(w.exporter.start({ here: { tabId: undefined, url: 'https://bank.example/', adapter: { kind: 'bundled', id: 'example.example-bank' } }, files: true }), (e) => e.code === 'tab_gone');
   assert.equal(w.exporter.running, false);
+});
+
+test("to an Il Conto that doesn't list it takes the provenance's countries, none are sent (an older one refuses the field, and the batch)", async () => {
+  for (const server of [{ capabilities: async () => [] }, { capabilities: undefined }]) {
+    const w = world({ server });
+    await withSources(w, ['example.example-bank']);
+    await w.exporter.start({ ilconto: true });
+    await w.exporter.settled();
+    const [[, batch]] = w.sent;
+    assert.deepEqual(batch.provenance, { adapter_id: 'example.example-bank', adapter_name: 'Example Bank', adapter_version: '1.0.0', review: 'reviewed' });
+  }
+  assert.equal(exporter.CAPABILITIES.countries, 'import.provenance.countries');
 });

@@ -343,6 +343,25 @@
         }
       },
 
+      /**
+       * What the instance says it takes beyond the oldest shape (its open
+       * `GET /api/v1/version`'s `capabilities`, Il Conto's fix/live-1129):
+       * the optional fields the extension may send it, none from a server
+       * that lists none or doesn't answer (it refuses a field it doesn't
+       * know, 2026-11-29). Asked before each source's data is sent.
+       */
+      async capabilities() {
+        const connection = await kept();
+        if (connection === null) return [];
+        try {
+          await allowed(connection.url);
+          const response = await send(`${connection.url}/api/v1/version`, { method: 'GET', headers: { accept: 'application/json' } });
+          const body = response.ok ? await json(response) : null;
+          return body && Array.isArray(body.capabilities) ? body.capabilities.filter((c) => typeof c === 'string') : [];
+        } catch {
+          return [];
+        }
+      },
       /** The import API's review batch (records and balances of one source). */
       reviewBatch: (batch) => postJson('/api/v1/import/review-batches', batch),
       /** The import API's grants: `{rows}`, with the adapter's provenance, run source, records' run and network report. */

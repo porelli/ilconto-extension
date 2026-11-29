@@ -357,3 +357,18 @@ test("this installation's name: the browser's and the system's names, nothing el
     assert.deepEqual(Object.keys(init.headers), ['content-type']);
   }
 });
+
+test("what the instance takes beyond the oldest shape: its version route's capabilities, none from one that lists none, answers no list, fails or isn't connected", async () => {
+  assert.deepEqual(await world().conn.capabilities(), [], 'not connected');
+  const listed = await connected({ 'GET /api/v1/version': () => [200, { build: null, capabilities: ['import.provenance.countries', 7, 'network.blocked_writes'] }] });
+  assert.deepEqual(await listed.conn.capabilities(), ['import.provenance.countries', 'network.blocked_writes']);
+  const asked = listed.requests.at(-1);
+  assert.deepEqual([asked.url, asked.init.method, asked.init.credentials, asked.init.headers.authorization], [`${BASE}/api/v1/version`, 'GET', 'omit', undefined], 'open, no token, no cookie');
+  const old = await connected({ 'GET /api/v1/version': () => [200, { build: null }] });
+  assert.deepEqual(await old.conn.capabilities(), [], 'a server from before the list');
+  const missing = await connected();
+  assert.deepEqual(await missing.conn.capabilities(), [], 'no such route');
+  const down = await connected();
+  down.env.fetch = async () => { throw new TypeError('Failed to fetch'); };
+  assert.deepEqual(await down.conn.capabilities(), []);
+});

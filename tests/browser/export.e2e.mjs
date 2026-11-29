@@ -79,11 +79,12 @@ for (const name of BROWSERS) {
       // Rows and balances: one review batch per source, each with its adapter's provenance.
       const batches = ilconto.sent('/api/v1/import/review-batches');
       assert.equal(batches.length, 2);
-      assert.deepEqual(batches[0].provenance, { adapter_id: 'example.example-bank', adapter_name: 'Example Bank', adapter_version: '1.0.0', review: 'reviewed' });
+      // With the countries its manifest names, for Il Conto's suggestion of an account's country (its ADR-1056).
+      assert.deepEqual(batches[0].provenance, { adapter_id: 'example.example-bank', adapter_name: 'Example Bank', adapter_version: '1.0.0', review: 'reviewed', countries: ['CA'] });
       // Under the source Il Conto's own runners give an adapter's rows.
       assert.deepEqual(batches[0].records, formats.sourced(bank.transactions, 'plugin_example_example-bank'));
       assert.deepEqual(batches[0].balances, formats.sourced(bank.balances, 'plugin_example_example-bank'));
-      assert.deepEqual(batches[1].provenance, { adapter_id: 'example.example-broker', adapter_name: 'Example Broker', adapter_version: '1.0.0', review: 'reviewed' });
+      assert.deepEqual(batches[1].provenance, { adapter_id: 'example.example-broker', adapter_name: 'Example Broker', adapter_version: '1.0.0', review: 'reviewed', countries: ['CA'] });
       assert.deepEqual(batches[1].records, formats.sourced([...broker.transactions, ...broker.investments], 'plugin_example_example-broker'));
       assert.deepEqual(batches[1].balances, formats.sourced(broker.balances, 'plugin_example_example-broker'));
       // Grants and receipts, each with the adapter's provenance under its run source.
@@ -290,6 +291,23 @@ for (const name of BROWSERS) {
       assert.deepEqual(ilconto.sent('/api/v1/import/review-batches').at(-1).records, formats.sourced(bankEx.expected.outputs.transactions, 'plugin_example_example-bank'));
       const rows = bankEx.expected.outputs.transactions.length;
       assert.match(out.results[0].sent_line, new RegExp(`^Sent to Il Conto: 0 new, 0 already imported, 0 waiting for review, ${rows} waiting for their account to be mapped`));
+    });
+
+    test("an Il Conto from before the capabilities list: no field it doesn't know is sent, and the export goes through", async () => {
+      // The live failure of 2026-11-29: an older server refused `countries` (unknown field), and the whole send with it.
+      ilconto.capabilities = null;
+      try {
+        const bankEx = examples[0];
+        const before = ilconto.sent('/api/v1/import/review-batches').length;
+        await action(world, { action: 'export-source-again', key: key(bankEx) });
+        const state = await exportAll(world, { ilconto: true, files: false, keys: [key(bankEx)] });
+        assert.deepEqual(state.results.map((r) => [r.status, r.send_error]), [['complete', null]], JSON.stringify(state.results));
+        const sent = ilconto.sent('/api/v1/import/review-batches').slice(before);
+        assert.ok(sent.length > 0);
+        for (const batch of sent) assert.deepEqual(batch.provenance, { adapter_id: 'example.example-bank', adapter_name: 'Example Bank', adapter_version: '1.0.0', review: 'reviewed' });
+      } finally {
+        ilconto.capabilities = ['import.provenance.countries', 'network.blocked_writes'];
+      }
     });
 
     test('disconnect: the refresh token revoked at Il Conto, the connection forgotten', async () => {
