@@ -7,12 +7,14 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 
 import { blake2b } from '@noble/hashes/blake2.js';
+import { getDomain } from 'tldts';
 
 import { inBrowser, load, plain } from './helpers/runner.mjs';
 import { adapterPack, minisignKeys, recipePack, repositoryFiles } from './helpers/catalogue.mjs';
 
 const catalogue = load('runner/catalogue.js');
 const community = load('runner/community.js');
+const guardModule = load('runner/guard.js');
 const minisign = load('runner/minisign.js');
 const runtime = load('tests/helpers/ilconto-runtime.cjs');
 
@@ -49,6 +51,8 @@ function world() {
       return { ok: true, status: 200, headers: { get: (h) => (h === 'content-length' ? length : null) }, body: stream };
     },
   };
+  env.guard = guardModule;
+  env.guardEnv = { registrable: (host) => getDomain(host, { allowPrivateDomains: true }) };
   env.community = community.createCommunity(env);
   const cat = catalogue.createCatalogue(env);
   return { env, store, served, fetched, cat };
@@ -67,7 +71,7 @@ async function published(packs, keys = minisignKeys()) {
   return { ...w, repo, keys, publish };
 }
 
-const approvedOf = (review) => ({ ...review.approve, hosts: review.hosts });
+const approvedOf = (review) => ({ ...review.approve, hosts: [...review.hosts, ...review.grants] });
 
 test('versions, addresses, what an update widens, a copy\'s id', () => {
   assert.equal(catalogue.compareVersions('1.2.0', '1.10.0'), -1);
@@ -99,8 +103,15 @@ test('versions, addresses, what an update widens, a copy\'s id', () => {
     fileTypes: [],
     fileSize: [],
     writes: ['POST https://a.example/g (GraphQL queries only) (token refresh)'],
+    thirdParties: [],
   });
   assert.equal(catalogue.isWider(catalogue.widened(before, after)), true);
+  // A third party the site can't run without (ADR-1002 decision 31), added or let do more, is more; the same one isn't.
+  const bot = { domain: 'p11.techlab-cdn.com', purpose: "the site's bot check" };
+  assert.deepEqual(catalogue.partyGrants({ third_parties: [bot, { ...bot, domain: 'r.example', may: ['scripts', 'reads'] }] }), ['p11.techlab-cdn.com (scripts)', 'r.example (scripts, reads)']);
+  assert.deepEqual(plain(catalogue.widened(before, { ...before, third_parties: [bot] }).thirdParties), ['p11.techlab-cdn.com (scripts)']);
+  assert.deepEqual(plain(catalogue.widened({ ...before, third_parties: [bot] }, { ...before, third_parties: [{ ...bot, may: ['scripts', 'reads'] }] }).thirdParties), ['p11.techlab-cdn.com (scripts, reads)']);
+  assert.equal(catalogue.isWider(catalogue.widened({ ...before, third_parties: [bot] }, { ...before, third_parties: [{ ...bot, purpose: 'reworded', may: ['scripts'] }] })), false);
   // ADR-1009: a capture path, reading under every path, a media type, a
   // larger size, a write's other calls (or none) are each more; a narrower
   // capture, and hosts' purposes, are not.
@@ -127,6 +138,7 @@ test('versions, addresses, what an update widens, a copy\'s id', () => {
     fileTypes: ['image/png'],
     fileSize: ['2048'],
     writes: ['POST https://a.example/aura (Aura actions apex://C/ACTION$getA, apex://C/ACTION$getB)', 'POST https://a.example/next (server actions 00ab)'],
+    thirdParties: [],
   });
   assert.deepEqual(plain(catalogue.widened(was, { ...was, capabilities: { ...was.capabilities, capture_header: paths() } }).capturePaths), ['/']);
   assert.deepEqual(plain(catalogue.widened({ ...was, capabilities: { capture_header: paths() } }, was).capturePaths), [], 'narrower');
@@ -228,6 +240,8 @@ test('each pack must be what the verified index says, and a pack Il Conto would 
     [adapterPack('example-store', { code: 'defineAdapter({});', sha256: 'f'.repeat(64) }), /adapters\/example\.example-store: adapter\.js's SHA-256 isn't the pack's/],
     [adapterPack('example-store', { id: 'example.example-store', manifest: { id: 'example.other' } }), /adapter\.json's id and version aren't the pack's/],
     [adapterPack('example-store', { manifest: { hosts: [] } }), /adapter\.json: /],
+    // A third party over a public suffix (ADR-1002 decision 31).
+    [adapterPack('example-store', { manifest: { third_parties: [{ domain: '*.co.uk', purpose: 'Synthetic' }] } }), /adapter\.json's third parties: third_parties\[0\]\.domain: `\*\.co\.uk`: a wildcard only over a registrable domain/],
     [adapterPack('example-store', { schema_version: 2 }), /schema_version 2 isn't one this extension reads/],
     [adapterPack('example-store', { licence: '' }), /no licence/],
     [adapterPack('example-store', { review: { state: 'reviewed' } }), /a reviewed version names its reviewers/],
@@ -394,6 +408,25 @@ test('an update that widens what it may do waits for approval; one asking for no
   assert.equal((await w.env.community.get('example.example-bank')).catalogue.version, '1.2.0');
   assert.equal(plain(await w.cat.entries())[0].waiting, null);
   await assert.rejects(w.cat.review(w.repo.id, 'example.example-bank', {}), (e) => e.code === 'entry_installed');
+});
+
+test("an update adding a third party the site can't run without (ADR-1002 decision 31) waits for approval; added with it, the approval names its grant", async () => {
+  const w = await published([adapterPack('example-bank')]);
+  await w.cat.refresh(w.repo.id);
+  await w.cat.install(w.repo.id, 'example.example-bank', approvedOf(await w.cat.review(w.repo.id, 'example.example-bank', {})), {});
+  const base = adapterPack('example-bank').manifest;
+  const bot = { domain: 'p11.techlab-cdn.com', purpose: "the site's bot check" };
+  w.publish([adapterPack('example-bank', { manifest: { version: '1.1.0', third_parties: [...(base.third_parties || []), bot] } })]);
+  assert.deepEqual(plain((await w.cat.refresh(w.repo.id)).updated), [], 'it waits');
+  const listed = plain(await w.cat.entries()).find((e) => e.id === 'example.example-bank');
+  assert.deepEqual(listed.waiting.added.thirdParties, ['p11.techlab-cdn.com (scripts)']);
+  assert.deepEqual(listed.third_parties.at(-1), { ...bot, may: ['scripts'] });
+  const review = plain(await w.cat.review(w.repo.id, 'example.example-bank', {}));
+  assert.ok(review.grants.includes('p11.techlab-cdn.com (scripts)'));
+  // Approving its domains alone isn't approving its third party.
+  await assert.rejects(w.cat.install(w.repo.id, 'example.example-bank', { ...review.approve, hosts: review.hosts }, {}), (e) => e.code === 'approval_missing' && /p11\.techlab-cdn\.com \(scripts\)/.test(e.message));
+  await w.cat.install(w.repo.id, 'example.example-bank', approvedOf(review), {});
+  assert.equal((await w.env.community.get('example.example-bank')).catalogue.version, '1.1.0');
 });
 
 test('an entry of an id added from elsewhere is replaced only when the person confirms it', async () => {

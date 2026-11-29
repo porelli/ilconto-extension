@@ -36,7 +36,7 @@ function dom(ids) {
 const IDS = ['be-repos', 'be-repos-empty', 'be-entries', 'be-entries-empty', 'be-repo-name', 'be-repo-url', 'be-repo-key', 'be-repo-add', 'be-repo-status',
   'be-approve', 'be-approve-lines', 'be-approve-ok', 'be-approve-cancel', 'be-approve-status', 'be-signin', 'be-copy', 'be-copy-lines', 'be-copy-add', 'be-copy-save'];
 
-const NONE = { hosts: [], capabilities: [], storage: [], headers: [], captureHosts: [], writes: [] };
+const NONE = { hosts: [], capabilities: [], storage: [], headers: [], captureHosts: [], writes: [], thirdParties: [] };
 const REPO = { id: 'repo-1', name: 'Example adapters', url: 'https://catalogue.example/', keyId: 'ABCD', added: 'now' };
 const ENTRY = {
   repository: { id: 'repo-1', name: 'Example adapters' },
@@ -52,7 +52,8 @@ const ENTRY = {
   review: { state: 'reviewed', reviewers: ['a-reviewer', 'b-reviewer'] },
   changes: [{ version: '1.1.0', summary: { en: 'More.', fr: 'Plus.' } }, { version: '1.0.0', summary: { en: 'First.' } }],
   hosts: ['bank.example', 'cdn.bank.example'],
-  third_parties: [{ domain: 'cdn.example', purpose: 'its documents' }],
+  third_parties: [{ domain: 'cdn.example', purpose: 'its documents', may: ['scripts'] }],
+  grants: ['cdn.example (scripts)'],
   trust: ['page_script', 'capture_header'],
   reads: ['read_storage', 'download'],
   storage: ['eb_session'],
@@ -80,7 +81,7 @@ function fakeApi(over = {}) {
     'catalogue-review': { ...ENTRY, update: null, replaces: null, approve: { version: '1.1.0', sha256: 'a'.repeat(64) } },
     'catalogue-install': ENTRY.id,
     'catalogue-copy': { id: 'copy.example.example-bank', folder: 'copy.example.example-bank', manifest: { id: 'copy.example.example-bank', hosts: ['bank.example'] }, source: 'code', package: 'copy.example.example-bank.ilconto-adapter', files: { 'adapter.json': '{}\n', 'adapter.js': 'code', SHA256SUMS: 'sums\n', 'pages/a.html': '<p>' } },
-    'adapter-review': { id: 'copy.example.example-bank', name: 'Example Bank (copy)', version: '0.1.0', hosts: ['bank.example'], writes: [], trust: ['page_script'], update: null },
+    'adapter-review': { id: 'copy.example.example-bank', name: 'Example Bank (copy)', version: '0.1.0', hosts: ['bank.example'], third_parties: [{ host: 'cdn.example', purpose: 'its documents', may: ['scripts', 'reads'] }], grants: ['cdn.example (scripts, reads)'], writes: [], trust: ['page_script'], update: null },
     'adapter-install': 'copy.example.example-bank',
     ...over,
   };
@@ -110,7 +111,7 @@ test('the words the page uses: review states, what an update adds, what the pers
   assert.equal(page.reviewText(RECIPE), "A recipe: data only, run on Il Conto's recipe engine");
   assert.deepEqual(page.addedLines(NONE), []);
   assert.deepEqual(page.addedLines({
-    hosts: ['api.bank.example'], capabilities: ['page_script', 'download', 'pdf'], storage: ['k'], headers: ['x-auth'], captureHosts: ['api.bank.example'], writes: ['POST https://bank.example/q'],
+    hosts: ['api.bank.example'], capabilities: ['page_script', 'download', 'pdf'], storage: ['k'], headers: ['x-auth'], captureHosts: ['api.bank.example'], writes: ['POST https://bank.example/q'], thirdParties: ['cdn.example (scripts, reads)'],
   }), [
     'It adds domains: api.bank.example.',
     'It now runs code in the page: this needs your trust.',
@@ -120,13 +121,14 @@ test('the words the page uses: review states, what an update adds, what the pers
     'It reads more headers: x-auth.',
     'It reads headers sent to more hosts: api.bank.example.',
     'It may send more: POST https://bank.example/q.',
+    'It lets the page load more from third parties: cdn.example (scripts, reads).',
   ]);
   const added = page.approval({ ...ENTRY, update: null, replaces: null });
   assert.equal(added.button, 'Approve and add');
   assert.deepEqual(added.lines, [
     'Example Bank 1.1.0, from Example adapters. Reviewed by a-reviewer, b-reviewer.',
     'It may reach only: bank.example, cdn.bank.example.',
-    "cdn.example isn't Example Bank's: its documents.",
+    "cdn.example isn't Example Bank's. Allowed by the adapter: its documents. During a run the page may load its scripts (GET only) from it; nothing else, no frame, no write.",
     'It may send: POST https://bank.example/graphql (GraphQL queries only); POST https://bank.example/search; POST https://bank.example/token (token refresh).',
     'It runs code in the page: this needs your trust.',
     'It reads headers the page sends: this needs your trust.',
@@ -306,7 +308,7 @@ test('an entry is added once the person approved what it may do, the browser all
   api.answers['catalogue-install'] = ENTRY.id;
   assert.equal(await Promise.all(byId['be-approve-ok'].click()).then((r) => r[0]), true);
   assert.deepEqual(api.sent.find((m) => m.action === 'catalogue-install'), {
-    action: 'catalogue-install', repository: 'repo-1', id: ENTRY.id, approved: { version: '1.1.0', sha256: 'a'.repeat(64), hosts: ENTRY.hosts }, replace: false,
+    action: 'catalogue-install', repository: 'repo-1', id: ENTRY.id, approved: { version: '1.1.0', sha256: 'a'.repeat(64), hosts: [...ENTRY.hosts, 'cdn.example (scripts)'] }, replace: false,
   });
   assert.equal(byId['be-approve'].hidden, true);
   assert.equal(byId['be-approve-status'].textContent, 'Added Example Bank 1.1.0. Sign in to Example Bank to use it.');
@@ -358,6 +360,7 @@ test('"Copy as a new adapter": what the local copy may do, added once approved, 
   assert.deepEqual(texts(byId['be-copy-lines']), [
     'Example Bank (copy) 0.1.0, id copy.example.example-bank: a local, unreviewed adapter of yours, made from Example Bank 1.1.0.',
     'It may reach only: bank.example.',
+    "cdn.example isn't Example Bank's. Allowed by the adapter: its documents. During a run the page may load its scripts and reads (GET only) from it; nothing else, no frame, no write.",
     'It sends nothing: it only reads.',
     'It runs code in the page: this needs your trust.',
   ]);
@@ -370,7 +373,7 @@ test('"Copy as a new adapter": what the local copy may do, added once approved, 
   assert.equal(byId['be-approve-status'].textContent, 'Not added: adapter.js is larger than 1 MiB');
   api.answers['adapter-install'] = 'copy.example.example-bank';
   assert.equal(await Promise.all(byId['be-copy-add'].click()).then((r) => r[0]), true);
-  assert.deepEqual(api.sent.find((m) => m.action === 'adapter-install'), { action: 'adapter-install', manifest: { id: 'copy.example.example-bank', hosts: ['bank.example'] }, source: 'code', json: '{}\n', approved: ['bank.example'] });
+  assert.deepEqual(api.sent.find((m) => m.action === 'adapter-install'), { action: 'adapter-install', manifest: { id: 'copy.example.example-bank', hosts: ['bank.example'] }, source: 'code', json: '{}\n', approved: ['bank.example', 'cdn.example (scripts, reads)'] });
   assert.equal(byId['be-approve-status'].textContent, 'Added copy.example.example-bank, local and unreviewed: find it on the Adapters page.');
   byId['be-copy-save'].click();
   const link = body.children[0];

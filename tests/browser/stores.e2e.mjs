@@ -8,8 +8,13 @@
 // Loblaw's single-page app also loads its code from a host of its own the
 // manifest doesn't declare (the live run of 2026-11-29: assets.loblaws.ca),
 // which the guard lets through as the site's own files (ADR-1002 decision
-// 29), while a third party's script, a fetch to that host and a lookalike
-// domain stay blocked.
+// 29), with its reads there (decision 31), while an undeclared third party's
+// script, a write to that host and a lookalike domain stay blocked. Its app
+// also waits for its bot check's script (p11.techlab-cdn.com), a third party
+// its manifest declares (decision 31, the user's decision of 2026-11-29):
+// that host's scripts come, its fetches, writes and frames, its subdomains
+// and lookalikes don't. A third party that may read (`may`, which Il Conto's
+// pinned schema has no field for yet) is held by the guard itself, on a tab.
 
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -82,7 +87,7 @@ for (const name of BROWSERS) {
       });
     }
 
-    test("Loblaw's app boots from its own domain's files, and its API call is captured; a third party, a fetch there and a lookalike stay blocked", async () => {
+    test("Loblaw's app boots from its own domain's files and reads, and its API call is captured; an undeclared third party, a write there and a lookalike stay blocked", async () => {
       const s = store('loblaw');
       const origin = new URL(s.setup.page.url).origin;
       const sent = s.setup.page.sent_headers;
@@ -91,25 +96,28 @@ for (const name of BROWSERS) {
       // The app's code, style sheet, font and image on hosts under loblaws.ca the manifest doesn't declare.
       world.sites.state.pages.set(APP, page('text/javascript', [
         `fetch(${JSON.stringify(`https://${sent[0].host}/__test/ping`)}, { headers: ${JSON.stringify(Object.fromEntries(sent.map((h) => [h.name, h.value])))} }).catch(() => {});`,
-        // A read of that host by fetch: not a file, blocked.
-        "fetch('https://assets.loblaws.ca/__test/api').catch(() => {});",
+        // A read of that host by fetch: since decision 31, let through; a write there stays blocked.
+        "fetch('https://assets.loblaws.ca/__test/api', { mode: 'no-cors' }).catch(() => {});",
+        "fetch('https://assets.loblaws.ca/__test/write', { method: 'POST', mode: 'no-cors', body: 'x' }).catch(() => {});",
       ].join('\n')));
+      world.sites.state.pages.set('https://assets.loblaws.ca/__test/api', page('application/json', '{}'));
+      world.sites.state.pages.set('https://assets.loblaws.ca/__test/write', page('application/json', '{}'));
       world.sites.state.pages.set('https://assets.loblaws.ca/__test/app.css', page('text/css', "@font-face { font-family: Synthetic; src: url(https://assets.loblaws.ca/__test/font.woff2); } body { font-family: Synthetic; }"));
       world.sites.state.pages.set('https://assets.loblaws.ca/__test/font.woff2', page('font/woff2', 'not a font'));
       world.sites.state.pages.set('https://assets.shop.loblaws.ca/__test/logo.svg', page('image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'));
-      // A third party's script, and a lookalike domain's.
-      world.sites.state.pages.set('https://cdn.cookielaw.org/__test/banner.js', page('text/javascript', ''));
+      // A third party its manifest doesn't declare, and a lookalike domain's script.
+      world.sites.state.pages.set('https://tags.undeclared.example/__test/tag.js', page('text/javascript', ''));
       world.sites.state.pages.set('https://loblaws.ca.evil.example/__test/x.js', page('text/javascript', ''));
       // Only in the run's tab: the person's tab, which the guard leaves alone, loads the page first, without the app.
       let loads = 0;
       world.sites.state.inject = (url) => (url.origin === origin && (loads += 1) > 1 ? [
         '<link rel="stylesheet" href="https://assets.loblaws.ca/__test/app.css">',
         `<script src="${APP}"></script>`,
-        '<script src="https://cdn.cookielaw.org/__test/banner.js"></script>',
+        '<script src="https://tags.undeclared.example/__test/tag.js"></script>',
         '<script src="https://loblaws.ca.evil.example/__test/x.js"></script>',
         '<img src="https://assets.shop.loblaws.ca/__test/logo.svg" alt="">',
       ].join('') : '');
-      world.sites.state.hosts = new Set([...s.site.hosts(), 'assets.loblaws.ca', 'assets.shop.loblaws.ca', 'cdn.cookielaw.org']);
+      world.sites.state.hosts = new Set([...s.site.hosts(), 'assets.loblaws.ca', 'assets.shop.loblaws.ca']);
       const from = world.sites.log.length;
       try {
         const report = await runOn(world, { site: s.site, url: s.setup.page.url, setup: s.setup.page, adapter: { kind: 'bundled', id: s.manifest.id }, since: s.setup.since });
@@ -117,12 +125,12 @@ for (const name of BROWSERS) {
         assert.deepEqual(expectedOf(report), s.expected, JSON.stringify(report.result));
         const reached = (test) => world.sites.log.slice(from).filter((e) => e.url && !e.proxied && test(new URL(e.url)));
         const paths = (host) => [...new Set(reached((u) => u.hostname === host).map((e) => new URL(e.url).pathname))].sort();
-        assert.deepEqual(paths('assets.loblaws.ca'), ['/__test/app.css', '/__test/app.js', '/__test/font.woff2']);
+        assert.deepEqual(paths('assets.loblaws.ca'), ['/__test/api', '/__test/app.css', '/__test/app.js', '/__test/font.woff2']);
         assert.deepEqual(paths('assets.shop.loblaws.ca'), ['/__test/logo.svg']);
-        assert.deepEqual(reached((u) => ['cdn.cookielaw.org', 'loblaws.ca.evil.example'].includes(u.hostname)), []);
-        // The notice names what stayed blocked: the third party, the lookalike, and the fetch to the files' host.
+        assert.deepEqual(reached((u) => ['tags.undeclared.example', 'loblaws.ca.evil.example'].includes(u.hostname)), []);
+        // The notice names what stayed blocked: the undeclared third party and the lookalike.
         const blocked = new Set(report.notice.blocked.map((b) => b.host));
-        for (const host of ['cdn.cookielaw.org', 'loblaws.ca.evil.example', 'assets.loblaws.ca']) assert.ok(blocked.has(host), `${host}: ${[...blocked].join()}`);
+        for (const host of ['tags.undeclared.example', 'loblaws.ca.evil.example']) assert.ok(blocked.has(host), `${host}: ${[...blocked].join()}`);
         assert.equal(blocked.has('assets.shop.loblaws.ca'), false, 'its files came, nothing of it was blocked');
         // The run's domains: the files' hosts contacted, said as the site's own files.
         const contacted = new Set(report.network.contacted.map((c) => c.host));
@@ -143,6 +151,144 @@ for (const name of BROWSERS) {
       } finally {
         world.sites.state.inject = null;
         world.sites.state.hosts = null;
+      }
+    });
+
+    test("Loblaw's app waits for its bot check's script, a third party its manifest declares, before it calls its API: it boots and is captured; the bot check's fetches, writes and frames, its subdomains, lookalikes and undeclared third parties stay blocked", async () => {
+      const s = store('loblaw');
+      const origin = new URL(s.setup.page.url).origin;
+      const sent = s.setup.page.sent_headers;
+      const page = (type, body) => ({ status: 200, type, body: Buffer.from(body) });
+      const BOT = 'https://p11.techlab-cdn.com/__test/bot.js';
+      // The bot check: says the page is checked, then tries what a declared script host may not.
+      world.sites.state.pages.set(BOT, page('text/javascript', [
+        'window.__ilcontoBotChecked = true;',
+        "fetch('https://p11.techlab-cdn.com/__test/read', { mode: 'no-cors' }).catch(() => {});",
+        "fetch('https://p11.techlab-cdn.com/__test/collect', { method: 'POST', mode: 'no-cors', body: 'x' }).catch(() => {});",
+        "{ const f = document.createElement('iframe'); f.src = 'https://cdn.cookielaw.org/__test/frame.html'; document.documentElement.appendChild(f); }",
+      ].join('\n')));
+      // The app, from the site's own asset host, calls its API only once the bot check has run.
+      world.sites.state.pages.set('https://assets.loblaws.ca/__test/waits.js', page('text/javascript',
+        `const go = () => (window.__ilcontoBotChecked ? fetch(${JSON.stringify(`https://${sent[0].host}/__test/ping`)}, { headers: ${JSON.stringify(Object.fromEntries(sent.map((h) => [h.name, h.value])))} }).catch(() => {}) : setTimeout(go, 50)); go();`));
+      world.sites.state.pages.set('https://cdn.cookielaw.org/__test/banner.js', page('text/javascript', ''));
+      for (const url of ['https://p11.techlab-cdn.com/__test/read', 'https://p11.techlab-cdn.com/__test/collect', 'https://cdn.cookielaw.org/__test/frame.html',
+        'https://x.p11.techlab-cdn.com/__test/x.js', 'https://p11.techlab-cdn.com.evil.example/__test/x.js', 'https://tags.undeclared.example/__test/tag.js']) {
+        world.sites.state.pages.set(url, page(url.endsWith('.html') ? 'text/html' : 'text/javascript', ''));
+      }
+      let loads = 0;
+      world.sites.state.inject = (url) => (url.origin === origin && (loads += 1) > 1 ? [
+        '<script src="https://assets.loblaws.ca/__test/waits.js"></script>',
+        `<script src="${BOT}" async></script>`,
+        '<script src="https://cdn.cookielaw.org/__test/banner.js"></script>',
+        '<script src="https://x.p11.techlab-cdn.com/__test/x.js"></script>',
+        '<script src="https://p11.techlab-cdn.com.evil.example/__test/x.js"></script>',
+        '<script src="https://tags.undeclared.example/__test/tag.js"></script>',
+      ].join('') : '');
+      world.sites.state.hosts = new Set([...s.site.hosts(), 'assets.loblaws.ca', 'p11.techlab-cdn.com', 'x.p11.techlab-cdn.com', 'cdn.cookielaw.org']);
+      const from = world.sites.log.length;
+      try {
+        const report = await runOn(world, { site: s.site, url: s.setup.page.url, setup: s.setup.page, adapter: { kind: 'bundled', id: s.manifest.id }, since: s.setup.since });
+        // The app booted once its bot check ran, and called its API: the headers were captured.
+        assert.deepEqual(expectedOf(report), s.expected, JSON.stringify(report.result));
+        const reached = (test) => world.sites.log.slice(from).filter((e) => e.url && !e.proxied && test(new URL(e.url)));
+        // Each page load asks again (the run's copy, then the capture's reload).
+        const seen = (host) => [...new Set(reached((u) => u.hostname === host).map((e) => `${e.method} ${new URL(e.url).pathname}`))].sort();
+        // Only the declared third parties' scripts came: no fetch, write or frame of theirs.
+        assert.deepEqual(seen('p11.techlab-cdn.com'), ['GET /__test/bot.js']);
+        assert.deepEqual(seen('cdn.cookielaw.org'), ['GET /__test/banner.js']);
+        // A subdomain of a declared host, a lookalike and an undeclared third party: nothing.
+        assert.deepEqual(reached((u) => ['x.p11.techlab-cdn.com', 'p11.techlab-cdn.com.evil.example', 'tags.undeclared.example'].includes(u.hostname)), []);
+        const blocked = new Set(report.notice.blocked.map((b) => b.host));
+        for (const host of ['x.p11.techlab-cdn.com', 'p11.techlab-cdn.com.evil.example', 'tags.undeclared.example', 'p11.techlab-cdn.com']) {
+          assert.ok(blocked.has(host), `${host}: ${[...blocked].join()}`);
+        }
+        // The run's domains: the bot check contacted, said as allowed by the adapter, with its purpose.
+        assert.ok(report.network.contacted.some((c) => c.host === 'p11.techlab-cdn.com'), JSON.stringify(report.network.contacted));
+        assert.deepEqual(report.network.third_parties, [
+          { domain: 'p11.techlab-cdn.com', purpose: "the site's bot check", may: ['scripts'] },
+          { domain: 'cdn.cookielaw.org', purpose: "the site's consent banner", may: ['scripts'] },
+        ]);
+        const popup = await world.browser.page('runner/popup.html');
+        try {
+          const row = (list, host) => world.browser.evaluate(popup, `(([...document.querySelectorAll(${JSON.stringify(`#be-activity-${list} li`)})].find((li) => li.firstElementChild && li.firstElementChild.textContent === ${JSON.stringify(host)})) || { textContent: null }).textContent`);
+          let line = null;
+          for (let i = 0; i < 50 && line === null; i += 1) {
+            line = await row('contacted', 'p11.techlab-cdn.com');
+            if (line === null) await new Promise((r) => setTimeout(r, 100));
+          }
+          assert.match(line || '', /Allowed by the adapter: the site's bot check/);
+          assert.match(await row('blocked', 'p11.techlab-cdn.com') || '', /Allowed by the adapter: the site's bot check \(its scripts only; the rest stays blocked\)/);
+        } finally {
+          await world.browser.closeTab(popup);
+        }
+        // Its Details page lists both, with why and what they may.
+        const details = await world.browser.page(`runner/adapter-details.html?id=${s.manifest.id}`);
+        try {
+          let parties = '';
+          for (let i = 0; i < 50 && !parties.includes('cdn.cookielaw.org'); i += 1) {
+            parties = await world.browser.evaluate(details, "document.getElementById('be-parties').textContent");
+            if (!parties.includes('cdn.cookielaw.org')) await new Promise((r) => setTimeout(r, 100));
+          }
+          assert.equal(parties, "p11.techlab-cdn.com Allowed by the adapter: the site's bot check. Its scripts only.cdn.cookielaw.org Allowed by the adapter: the site's consent banner. Its scripts only.");
+        } finally {
+          await world.browser.closeTab(details);
+        }
+      } finally {
+        world.sites.state.inject = null;
+        world.sites.state.hosts = null;
+      }
+    });
+
+    test("a third party that may read (decision 31's `may`) has its GET fetches let through, the guard on a tab; one that may only load scripts doesn't; neither takes a write, and a lookalike matches neither", async () => {
+      const PAGE = 'https://www.shop.example/__test/reads.html';
+      const page = (type, body) => ({ status: 200, type, body: Buffer.from(body) });
+      world.sites.state.pages.set(PAGE, page('text/html', '<!doctype html><html><head><title>Reads</title></head><body>Reads</body></html>'));
+      for (const url of ['https://scripts.vendor.example/__test/r', 'https://api.reader.example/__test/r', 'https://api.reader.example/__test/w', 'https://api.reader.example.evil.example/__test/r']) {
+        world.sites.state.pages.set(url, page('application/json', '{}'));
+      }
+      for (const url of ['https://scripts.vendor.example/__test/s.js', 'https://api.reader.example/__test/s.js', 'https://undeclared.example/__test/s.js']) {
+        world.sites.state.pages.set(url, page('text/javascript', ''));
+      }
+      const manifest = {
+        institutions: [{ name: 'Shop', domain: 'shop.example' }],
+        hosts: ['www.shop.example'],
+        third_parties: [
+          { domain: 'scripts.vendor.example', purpose: 'a synthetic script host' },
+          { domain: 'api.reader.example', purpose: 'a synthetic reader', may: ['scripts', 'reads'] },
+        ],
+      };
+      const tab = await world.browser.open(PAGE);
+      try {
+        const found = await world.browser.send({ ilcontoTest: 'tab', prefix: PAGE });
+        const on = await world.browser.send({ ilcontoTest: 'guard-on', manifest, tabId: found.value });
+        assert.deepEqual(on.value.map((p) => [p.host, p.may]), [['scripts.vendor.example', ['scripts']], ['api.reader.example', ['scripts', 'reads']]]);
+        const from = world.sites.log.length;
+        const said = JSON.parse(await world.browser.evaluate(tab, `(async () => {
+          const r = {};
+          const sent = async (k, url, init) => { try { await fetch(url, { mode: 'no-cors', cache: 'no-store', ...init }); r[k] = 'answered'; } catch { r[k] = 'blocked'; } };
+          const loaded = (k, src) => new Promise((done) => { const s = document.createElement('script'); s.src = src; s.onload = () => { r[k] = 'loaded'; done(); }; s.onerror = () => { r[k] = 'blocked'; done(); }; document.head.appendChild(s); });
+          await sent('scriptsHostRead', 'https://scripts.vendor.example/__test/r');
+          await sent('read', 'https://api.reader.example/__test/r');
+          await sent('write', 'https://api.reader.example/__test/w', { method: 'POST', body: 'x' });
+          await sent('lookalike', 'https://api.reader.example.evil.example/__test/r');
+          await loaded('script', 'https://scripts.vendor.example/__test/s.js');
+          await loaded('readerScript', 'https://api.reader.example/__test/s.js');
+          await loaded('undeclared', 'https://undeclared.example/__test/s.js');
+          return JSON.stringify(r);
+        })()`));
+        assert.deepEqual(said, {
+          scriptsHostRead: 'blocked', read: 'answered', write: 'blocked', lookalike: 'blocked',
+          script: 'loaded', readerScript: 'loaded', undeclared: 'blocked',
+        });
+        const reached = world.sites.log.slice(from).filter((e) => e.url && !e.proxied).map((e) => `${e.method} ${e.url}`).sort();
+        assert.deepEqual(reached, [
+          'GET https://api.reader.example/__test/r',
+          'GET https://api.reader.example/__test/s.js',
+          'GET https://scripts.vendor.example/__test/s.js',
+        ]);
+      } finally {
+        await world.browser.send({ ilcontoTest: 'guard-off' });
+        await world.browser.closeTab(tab);
       }
     });
 

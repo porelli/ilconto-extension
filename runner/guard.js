@@ -31,9 +31,16 @@
 // institutions' registrable domains (the Public Suffix List's, `ownDomains`:
 // `loblaws.ca` for `assets.loblaws.ca`, never a bare suffix such as `co.uk`)
 // is allowed, as the site's single-page app loads its code from a host of
-// its own the adapter never needs (Loblaw's assets.loblaws.ca). Any other
-// request to such a host (a fetch, a frame, a write) is held as before, and
-// so is every other domain's file.
+// its own the adapter never needs (Loblaw's assets.loblaws.ca); since
+// decision 31 (2026-11-29) so are its GETs of resource type `other` and its
+// GET fetches and XHRs (reads) there. A frame or a write to such a host is
+// held as before, and so is every other domain's file.
+// And, at 3, the third parties the site can't run without (decision 31, the
+// user's decision of 2026-11-29, "why don't we simply allow these sites?"):
+// each of the manifest's `third_parties` lets the page GET scripts over https
+// from its host, exactly as written (`*.x` only over a registrable domain x,
+// never a public suffix), and, when it says `may: ["scripts", "reads"]`, GET
+// fetches and XHRs there; never a frame, a write or anything else.
 // A write's `{name}` path segment (ADR-1009) stands for exactly one segment
 // of RFC 3986's unreserved characters (never `.` or `..`): its rule is a
 // regex, as the runtime's `findWrite` matches it (but for the length, which
@@ -90,6 +97,17 @@
    * fonts.
    */
   const FILE_TYPES = ['script', 'stylesheet', 'image', 'imageset', 'font'];
+  /**
+   * The resource types a GET to the institutions' own domains may have
+   * (decision 29, and since decision 31 the page's reads, fetch and XHR, and
+   * what the browser calls `other`).
+   */
+  const OWN_TYPES = [...FILE_TYPES, 'xmlhttprequest', 'other'];
+  /** What a declared third party may let the page fetch (decision 31), and the default. */
+  const MAY = ['scripts', 'reads'];
+  const MAY_DEFAULT = ['scripts'];
+  /** The resource types each of a third party's grants lets through. */
+  const MAY_TYPES = { scripts: ['script'], reads: ['xmlhttprequest'] };
   /** The resource types every browser has (the rest come from its own list). */
   const RESOURCE_TYPES = ['main_frame', 'sub_frame', 'stylesheet', 'script', 'image', 'font', 'object', 'xmlhttprequest', 'ping', 'csp_report', 'media', 'websocket', 'other'];
 
@@ -195,28 +213,109 @@
   }
 
   /** The page's own files' rule (`{domains, types}`), with the browser's resource types `resource`. */
-  const filesOf = (domains, resource) => ({ domains, types: FILE_TYPES.filter((t) => resource.includes(t)) });
+  const filesOf = (domains, resource) => ({ domains, types: OWN_TYPES.filter((t) => resource.includes(t)) });
+
+  /** A GET over https (webRequest's details), its URL parsed, or null. */
+  function httpsGet(details) {
+    if (String(details.method).toUpperCase() !== 'GET') return null;
+    try {
+      const url = new URL(details.url);
+      return url.protocol === 'https:' ? url : null;
+    } catch {
+      return null;
+    }
+  }
 
   /**
-   * Whether a request (webRequest's details) is one of the page's own files
-   * (decision 29): a GET over https of a file type from a host whose
-   * registrable domain (`registrable`) is one of `domains`.
+   * Whether a request (webRequest's details) is one the page may send to
+   * its own domains (decisions 29 and 31): a GET over https of a file, a
+   * read (fetch, XHR) or an `other` from a host whose registrable domain
+   * (`registrable`) is one of `domains`.
    */
   function ownFile(domains, registrable, details) {
-    if (domains.length === 0 || String(details.method).toUpperCase() !== 'GET' || !FILE_TYPES.includes(details.type)) return false;
-    let url;
-    try {
-      url = new URL(details.url);
-    } catch {
-      return false;
-    }
-    return url.protocol === 'https:' && domains.includes(registrable(url.hostname));
+    if (domains.length === 0 || !OWN_TYPES.includes(details.type)) return false;
+    const url = httpsGet(details);
+    return url !== null && domains.includes(registrable(url.hostname));
   }
+
+  /** Whether a third party's host pattern (`cdn.x.example`, `*.x.example`) covers `host`, as written. */
+  function partyCovers(pattern, host) {
+    const name = String(host).toLowerCase().replace(/\.$/, '');
+    return pattern.startsWith('*.') ? name.endsWith(pattern.slice(1)) : name === pattern;
+  }
+
+  /**
+   * The manifest's third parties (decision 31), each `{host, purpose, may}`:
+   * its host as written (the entry's `domain`), and what the page may fetch
+   * from it, `scripts` unless it says.
+   */
+  function thirdParties(manifest) {
+    return (manifest.third_parties || []).map((t) => ({ host: t.domain, purpose: t.purpose, may: Array.isArray(t.may) ? [...t.may] : [...MAY_DEFAULT] }));
+  }
+
+  /** The resource types a third party lets through (decision 31), of the browser's own `resource`. */
+  const partyTypes = (party, resource) => [...new Set(party.may.flatMap((m) => MAY_TYPES[m] || []))].filter((t) => resource.includes(t));
+
+  /**
+   * The declared third party a request (webRequest's details) may go to
+   * (decision 31): a GET over https, to a host one covers, of a type it
+   * lets through; else undefined.
+   */
+  function partyRequest(parties, details) {
+    const url = httpsGet(details);
+    if (url === null || url.port !== '') return undefined;
+    return parties.find((p) => partyCovers(p.host, url.hostname) && p.may.some((m) => (MAY_TYPES[m] || []).includes(details.type)));
+  }
+
+  /**
+   * What is wrong with the manifest's third parties (decision 31), as the
+   * runtime's problems (`[{at, what}]`): what one may do is `scripts`,
+   * `reads` or both, each once; its host is a host, never a public suffix,
+   * and a wildcard `*.x` only over a registrable domain x (`registrable`,
+   * the Public Suffix List's); and it isn't one of the known blocked hosts,
+   * which stay blocked.
+   */
+  function thirdPartyProblems(manifest, registrable) {
+    const problems = [];
+    (manifest.third_parties || []).forEach((t, i) => {
+      const at = `third_parties[${i}]`;
+      if (t.may !== undefined) {
+        const ok = Array.isArray(t.may) && t.may.length > 0 && t.may.every((m) => MAY.includes(m)) && new Set(t.may).size === t.may.length;
+        if (!ok) problems.push({ at: `${at}.may`, what: 'must be one or both of "scripts" and "reads", each once' });
+      }
+      const host = String(t.domain).toLowerCase();
+      if (host.startsWith('*.')) {
+        if (registrable(host.slice(2)) !== host.slice(2)) problems.push({ at: `${at}.domain`, what: `\`${t.domain}\`: a wildcard only over a registrable domain (\`*.example.com\`), never a public suffix or a host under one` });
+      } else if (typeof registrable(host) !== 'string' || registrable(host) === '') {
+        problems.push({ at: `${at}.domain`, what: `\`${t.domain}\` is a public suffix, not a host` });
+      }
+      if ((manifest.known_blocked || []).some((k) => partyCovers(k.host, host.replace(/^\*\./, '')) || partyCovers(host, k.host.replace(/^\*\./, '')))) {
+        problems.push({ at: `${at}.domain`, what: `\`${t.domain}\` overlaps known_blocked: a known blocked host stays blocked` });
+      }
+    });
+    return problems;
+  }
+
+  /** The words a refusal of the manifest's third parties says. */
+  const problemsText = (problems) => problems.map((p) => `${p.at}: ${p.what}`).join('; ');
+
+  /** The third parties that let something through in a browser with the resource types `resource`. */
+  const partiesOf = (manifest, resource) => thirdParties(manifest).filter((p) => partyTypes(p, resource).length > 0);
+
+  /**
+   * The domains whose method-override headers are removed: the manifest's
+   * hosts', and its third parties' that let the page read (decision 31).
+   */
+  const headerDomains = (manifest) => [...new Set([
+    ...domains(manifest),
+    ...thirdParties(manifest).filter((p) => p.may.includes('reads')).map((p) => (p.host.startsWith('*.') ? p.host.slice(2) : p.host)),
+  ])];
 
   /**
    * The rules for one scope (`{tabIds}` or `{initiatorDomains,
    * excludedTabIds}`) of a run of `manifest`; `next()` numbers them.
-   * `files` (`filesOf`) are the page's own files (decision 29).
+   * `files` (`filesOf`) are the page's own files (decision 29), and each
+   * third party's GETs of what it may (decision 31) are let through.
    */
   function scopeRules(manifest, scope, next, resource, files = filesOf([], resource)) {
     const types = { resourceTypes: resource };
@@ -232,19 +331,23 @@
     if (files.domains.length > 0 && files.types.length > 0) {
       list.push(rule(3, { type: 'allow' }, { urlFilter: '|https://', requestDomains: files.domains, requestMethods: ['get'], resourceTypes: files.types }));
     }
+    for (const party of partiesOf(manifest, resource)) {
+      list.push(rule(3, { type: 'allow' }, { regexFilter: readFilter(party.host), requestMethods: ['get'], resourceTypes: partyTypes(party, resource) }));
+    }
     list.push(rule(4, { type: 'block' }, { regexFilter: OVERRIDE_PARAMETER, isUrlFilterCaseSensitive: false }));
     list.push(rule(4, { type: 'block' }, { regexFilter: QUERY_WRITE, isUrlFilterCaseSensitive: false }));
     list.push(rule(4, {
       type: 'modifyHeaders',
       requestHeaders: OVERRIDES.map((header) => ({ header, operation: 'remove' })),
-    }, { requestDomains: domains(manifest) }));
+    }, { requestDomains: headerDomains(manifest) }));
     return list;
   }
 
-  /** How many rules one scope takes (one more with the page's own files). */
-  const perScope = (manifest, files) => 4 + 2 * manifest.hosts.length
+  /** How many rules one scope takes (one more with the page's own files, one a third party). */
+  const perScope = (manifest, files, resource) => 4 + 2 * manifest.hosts.length
     + (manifest.writes || []).reduce((n, write) => n + writeConditions(write.url).length, 0)
-    + (files.domains.length > 0 && files.types.length > 0 ? 1 : 0);
+    + (files.domains.length > 0 && files.types.length > 0 ? 1 : 0)
+    + partiesOf(manifest, resource).length;
 
   /**
    * The rules a run starts with, numbered from `first`: what the
@@ -253,7 +356,7 @@
    * host: its id, or Firefox's internal UUID). `files` as scopeRules takes them.
    */
   function rules(manifest, excludedTabIds, first, extension, resource, files = filesOf([], resource)) {
-    if (2 * perScope(manifest, files) + 1 > RUN_IDS) throw new Error(`a manifest with more hosts and writes than a run's ${RUN_IDS} rules hold`);
+    if (2 * perScope(manifest, files, resource) + 1 > RUN_IDS) throw new Error(`a manifest with more hosts and writes than a run's ${RUN_IDS} rules hold`);
     let id = first;
     const next = () => {
       id += 1;
@@ -269,7 +372,7 @@
 
   /** The rules for the run's tab, numbered after the run's first ones. */
   function tabRules(manifest, tabId, first, resource, files = filesOf([], resource)) {
-    let id = first + 1 + perScope(manifest, files);
+    let id = first + 1 + perScope(manifest, files, resource);
     return scopeRules(manifest, { tabIds: [tabId] }, () => {
       id += 1;
       return id - 1;
@@ -399,7 +502,8 @@
 
   /**
    * Whether a blocked request was a write: anything but a read to a
-   * declared host, or a read carrying a method override or a mutation.
+   * declared host (one of the hosts, or a third party's, decision 31), or a
+   * read carrying a method override or a mutation.
    */
   function isWrite(runtime, manifest, method, url) {
     let parsed;
@@ -408,7 +512,7 @@
     } catch {
       return false;
     }
-    if (!runtime.hostAllowed(manifest.hosts, parsed.hostname)) return false;
+    if (!runtime.hostAllowed([...manifest.hosts, ...thirdParties(manifest).map((p) => p.host)], parsed.hostname)) return false;
     if (!READS.includes(method.toLowerCase())) return true;
     return new RegExp(OVERRIDE_PARAMETER, 'i').test(url) || new RegExp(QUERY_WRITE, 'i').test(url);
   }
@@ -422,8 +526,10 @@
    * request (its tab, or one the institution's pages start in a tab not
    * left out), `hosts` the manifest's hosts it allows (patterns),
    * `ownDomains` the registrable domains whose files the page may load
-   * (decision 29), `ownHost(host)` whether `host` is under one and
-   * `split(page)` the page's timing split by them,
+   * (decision 29), `ownHost(host)` whether `host` is under one,
+   * `thirdParties` the declared third parties (`{host, purpose, may}`,
+   * decision 31), `party(host)` the one covering `host`, and `split(page)`
+   * the page's timing split by what it let through,
    * `remove()` takes it all off.
    * `env` is { api, runtime, firefox, extension, first, sleep(ms), record,
    * registrable }: `record` (runner/activity.js's recorder, optional) counts
@@ -435,6 +541,10 @@
     const { api, runtime, firefox, extension, first, record, registrable = () => null } = env;
     const own = ownDomains(manifest, registrable);
     const ownHost = (host) => own.includes(registrable(String(host).toLowerCase()));
+    const resource = resourceTypes(api);
+    // The third parties the site can't run without, as the browser can let them through (decision 31).
+    const parties = partiesOf(manifest, resource);
+    const party = (host) => parties.find((p) => partyCovers(p.host, host));
     const excluded = new Set(excludedTabIds);
     const tabs = new Set();
     const wanted = domains(manifest);
@@ -485,7 +595,6 @@
       record.contacted(host, details.method, details.timeStamp);
     };
 
-    const resource = resourceTypes(api);
     const files = filesOf(own, resource);
     const added = rules(manifest, excludedTabIds, first, extension, resource, files);
     ids = added.map((r) => r.id);
@@ -505,8 +614,9 @@
       // The bodies of POSTs to narrowed writes, until their headers are known.
       const bodies = new Map();
       const onRequest = (details) => {
-        // The page's own files (decision 29), as the DNR rule lets them through.
-        if (!covered(details) || ownFile(own, registrable, details)) return {};
+        // The page's own files and reads (decisions 29 and 31), and what a third party may
+        // send it (decision 31), as the DNR rules let them through.
+        if (!covered(details) || ownFile(own, registrable, details) || partyRequest(parties, details) !== undefined) return {};
         if (!narrowed(runtime, checks, details.method, details.url)) return verdict(runtime, checks, details);
         const said = verdict(runtime, partial, details);
         if (!said.cancel) bodies.set(details.requestId, bodyText(details.requestBody) ?? '');
@@ -548,17 +658,28 @@
       hosts: hostNames(manifest),
       ownDomains: [...own],
       ownHost,
+      thirdParties: parties.map((p) => ({ ...p, may: [...p.may] })),
+      party,
       /**
-       * The page's timing (`[{host, at, last, count, files}]`, runner/agent.js)
-       * split by the rule for the page's own files: `files`, a host's files
-       * under the institutions' own domains, which it let through; `blocked`,
-       * the rest (the hosts the manifest declares among them, left to the caller).
+       * The page's timing (`[{host, at, last, count, files, scripts,
+       * reads, others}]`, runner/agent.js) split by the rules for the page's
+       * own domains and its third parties: `files`, what they let through (a
+       * host's files, reads and others under the institutions' own domains,
+       * decisions 29 and 31; a third party's scripts, and reads where it may);
+       * `blocked`, the rest (the hosts the manifest declares among them, left to the caller).
        */
       split(page) {
         const blocked = [];
         const files = [];
+        const count = (e, kind) => Number(e[kind]) || 0;
+        const passed = (e) => {
+          if (ownHost(e.host)) return count(e, 'files') + count(e, 'reads') + count(e, 'others');
+          const p = party(e.host);
+          if (p === undefined) return 0;
+          return count(e, 'scripts') + (p.may.includes('reads') ? count(e, 'reads') : 0);
+        };
         for (const e of Array.isArray(page) ? page : []) {
-          const n = ownHost(e.host) ? Math.min(Number(e.files) || 0, e.count) : 0;
+          const n = Math.min(passed(e), e.count);
           if (n > 0) files.push({ host: e.host, at: e.at, last: e.last, count: n });
           if (e.count > n) blocked.push({ host: e.host, at: e.at, last: e.last, count: e.count - n });
         }
@@ -605,9 +726,9 @@
   }
 
   return {
-    FIRST_ID, RUN_IDS, READS, RESOURCE_TYPES, FILE_TYPES, BLOCKED_ERRORS, RECORDS, SETTLE_MS, OVERRIDE_PARAMETER, QUERY_WRITE,
+    FIRST_ID, RUN_IDS, READS, RESOURCE_TYPES, FILE_TYPES, OWN_TYPES, MAY, MAY_DEFAULT, MAY_TYPES, BLOCKED_ERRORS, RECORDS, SETTLE_MS, OVERRIDE_PARAMETER, QUERY_WRITE,
     SEGMENT, hostName, hostNames, pathPattern, placeholders, uncalled, narrowed, headerMap,
-    resourceTypes, hostPattern, readFilter, hostFilter, writeFilter, writeConditions, domains, under, ownDomains, filesOf, ownFile, scopeRules, rules, tabRules,
+    resourceTypes, hostPattern, readFilter, hostFilter, writeFilter, writeConditions, domains, under, ownDomains, filesOf, httpsGet, ownFile, partyCovers, thirdParties, partyTypes, partyRequest, thirdPartyProblems, problemsText, partiesOf, headerDomains, scopeRules, rules, tabRules,
     bodyText, verdict, overrides, initiatorHost, subjectOrganisation, certificateOrganisation, whereOf, isWrite, install, clear,
   };
 });

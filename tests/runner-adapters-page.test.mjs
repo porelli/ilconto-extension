@@ -55,7 +55,8 @@ function fakeApi(state, over = {}) {
         if (m.action === 'adapter-review') {
           if (m.manifest.id === 'unreadable') return { ok: false, error: { message: 'invalid adapter.json: hosts' } };
           const update = m.manifest.id === 'local.update' ? { version: '0.9', added: ['new.example'] } : null;
-          return { ok: true, value: { id: m.manifest.id, name: 'X', version: '1.0', hosts: m.manifest.hosts, host_purposes: [], known_blocked: [], writes: [], trust: [], reads: [], storage: [], update } };
+          const parties = (m.manifest.third_parties || []).map((t) => ({ host: t.domain, purpose: t.purpose, may: t.may || ['scripts'] }));
+          return { ok: true, value: { id: m.manifest.id, name: 'X', version: '1.0', hosts: m.manifest.hosts, host_purposes: [], third_parties: parties, grants: parties.map((t) => `${t.host} (${t.may.join(', ')})`), known_blocked: [], writes: [], trust: [], reads: [], storage: [], update } };
         }
         if (m.action === 'adapter-remove') return { ok: true, value: null };
         return undefined;
@@ -134,7 +135,7 @@ test('the page lists the adapters, flags what needs trust, removes a local one, 
 
 test('what the person approves: the domains, the writes, the capabilities; an update, the domains it adds', () => {
   const review = {
-    name: 'Broker', version: '1.1', hosts: ['broker.example'], host_purposes: [], known_blocked: [], trust: ['page_script'], reads: ['read_storage', 'download'], storage: ['session'],
+    name: 'Broker', version: '1.1', hosts: ['broker.example'], host_purposes: [], third_parties: [], known_blocked: [], trust: ['page_script'], reads: ['read_storage', 'download'], storage: ['session'],
     writes: [{ method: 'POST', url: 'https://broker.example/graphql', graphql: true }, { method: 'POST', url: 'https://broker.example/login', graphql: false, refresh: true }],
     update: null,
   };
@@ -150,7 +151,7 @@ test('what the person approves: the domains, the writes, the capabilities; an up
   });
   assert.equal(page.approval({ ...review, reads: ['download', 'pdf'] }).lines.at(-1), 'It reads the PDF statements this run saved; makes no request.');
   const update = page.approval({ ...review, writes: [], trust: [], reads: [], storage: [], update: { version: '1.0', added: ['api.broker.example'] } });
-  assert.deepEqual(update.lines.slice(0, 2), ['This updates Broker 1.0 to 1.1.', 'It adds domains, which need your approval: api.broker.example.']);
+  assert.deepEqual(update.lines.slice(0, 2), ['This updates Broker 1.0 to 1.1.', 'It adds domains or third parties, which need your approval: api.broker.example.']);
   assert.equal(update.lines[3], 'It sends nothing: it only reads.');
   assert.equal(update.button, 'Approve and update');
   assert.equal(page.approval({ ...review, update: { version: '1.0', added: [] } }).lines[1], 'It adds no domain.');
@@ -173,6 +174,20 @@ test('what the person approves: the domains, the writes, the capabilities; an up
   assert.ok(at > 0);
   assert.equal(writes.lines[at + 1], 'POST https://broker.example/rb_{id}: A synthetic beacon, not needed, blocked');
   assert.match(page.KNOWN_WRITES, /don't stop a run: listing them allows nothing\.$/);
+  // The third parties the site can't run without (ADR-1002 decision 31): why, and what the page may load from each.
+  const parties = page.approval({
+    ...review,
+    third_parties: [
+      { host: 'p11.techlab-cdn.com', purpose: "the site's bot check", may: ['scripts'] },
+      { host: 'reader.example', purpose: 'a reader', may: ['scripts', 'reads'] },
+      { host: 'api.reader.example', purpose: 'reads only', may: ['reads'] },
+    ],
+  });
+  assert.deepEqual(parties.lines.slice(1, 4), [
+    "Allowed by the adapter: the site's bot check. During a run the page may load its scripts (GET only) from p11.techlab-cdn.com; nothing else, no frame, no write.",
+    'Allowed by the adapter: a reader. During a run the page may load its scripts and reads (GET only) from reader.example; nothing else, no frame, no write.',
+    'Allowed by the adapter: reads only. During a run the page may load its reads (GET only) from api.reader.example; nothing else, no frame, no write.',
+  ]);
 });
 
 test('adding a local adapter asks for its hosts first, then keeps it', async () => {
@@ -203,9 +218,15 @@ test('adding a local adapter asks for its hosts first, then keeps it', async () 
   assert.deepEqual(api.sent.find((m) => m.action === 'adapter-install'), { action: 'adapter-install', manifest, source: 'defineAdapter(() => {})', json: JSON.stringify(manifest), approved: ['x.example'] });
   // An update, approved with its new domain.
   await p.pick([file('adapter.json', JSON.stringify({ id: 'local.update', hosts: ['x.example', 'new.example'] })), file('adapter.js', 'x')]);
-  assert.match(byId['be-approve-lines'].textContent, /It adds domains, which need your approval: new\.example\./);
+  assert.match(byId['be-approve-lines'].textContent, /It adds domains or third parties, which need your approval: new\.example\./);
   assert.equal(await p.add(), true);
   assert.equal(byId['be-add-status'].textContent, 'Updated local.update.');
+  // Its third parties (ADR-1002 decision 31) are approved with its domains, each with what it may.
+  const party = { id: 'local.party', hosts: ['x.example'], third_parties: [{ domain: 'p11.techlab-cdn.com', purpose: "the site's bot check" }] };
+  await p.pick([file('adapter.json', JSON.stringify(party)), file('adapter.js', 'x')]);
+  assert.match(byId['be-approve-lines'].textContent, /Allowed by the adapter: the site's bot check\./);
+  assert.equal(await p.add(), true);
+  assert.deepEqual(api.sent.filter((m) => m.action === 'adapter-install').at(-1).approved, ['x.example', 'p11.techlab-cdn.com (scripts)']);
   // One the runtime can't read: said at once, nothing to approve.
   await p.pick([file('adapter.json', JSON.stringify({ id: 'unreadable', hosts: [] })), file('adapter.js', 'x')]);
   assert.equal(byId['be-add-status'].textContent, 'Not added: invalid adapter.json: hosts');

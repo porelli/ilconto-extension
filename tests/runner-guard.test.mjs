@@ -147,29 +147,30 @@ test("the page's own files (ADR-1002 decision 29): GETs over https of scripts, s
   assert.deepEqual(guard.ownDomains({ hosts: [] }, registrable), []);
   const file = (over) => guard.ownFile(own, registrable, { method: 'GET', type: 'script', url: 'https://assets.loblaws.ca/app.js', ...over });
   assert.equal(file({}), true);
-  for (const type of ['stylesheet', 'image', 'imageset', 'font']) assert.equal(file({ type }), true, type);
+  // Since decision 31, the page's reads and others there too.
+  for (const type of ['stylesheet', 'image', 'imageset', 'font', 'xmlhttprequest', 'other']) assert.equal(file({ type }), true, type);
   assert.equal(file({ url: 'https://loblaws.ca/a.css', type: 'stylesheet' }), true);
   assert.equal(file({ url: 'https://cdn.bank.co.uk/a.png', type: 'image' }), true);
-  // Anything else: a fetch, a frame, a write, plain http, a lookalike, another domain, a suffix's.
+  // Anything else: a frame, a write, plain http, a lookalike, another domain, a suffix's.
   for (const over of [
-    { type: 'xmlhttprequest' }, { type: 'sub_frame' }, { type: 'main_frame' }, { type: 'websocket' }, { method: 'POST' }, { method: 'HEAD' },
+    { type: 'sub_frame' }, { type: 'main_frame' }, { type: 'websocket' }, { method: 'POST' }, { method: 'HEAD' },
     { url: 'http://assets.loblaws.ca/app.js' }, { url: 'https://loblaws.ca.evil.example/app.js' }, { url: 'https://evilloblaws.ca/app.js' },
     { url: 'https://cdn.cookielaw.org/x.js' }, { url: 'https://other.co.uk/x.js' }, { url: 'not a url' },
   ]) assert.equal(file(over), false, JSON.stringify(over));
   assert.equal(guard.ownFile([], registrable, { method: 'GET', type: 'script', url: 'https://assets.loblaws.ca/app.js' }), false);
 
   // The DNR rule, in each scope, with the browser's own file types (Chrome has no imageset).
-  const chrome = ['main_frame', 'script', 'stylesheet', 'image', 'font', 'xmlhttprequest'];
+  const chrome = ['main_frame', 'script', 'stylesheet', 'image', 'font', 'xmlhttprequest', 'sub_frame'];
   const files = guard.filesOf(own, chrome);
-  assert.deepEqual(files, { domains: ['loblaws.ca', 'bank.co.uk'], types: ['script', 'stylesheet', 'image', 'font'] });
-  assert.deepEqual(guard.filesOf(own, [...chrome, 'imageset']).types, ['script', 'stylesheet', 'image', 'imageset', 'font']);
+  assert.deepEqual(files, { domains: ['loblaws.ca', 'bank.co.uk'], types: ['script', 'stylesheet', 'image', 'font', 'xmlhttprequest'] });
+  assert.deepEqual(guard.filesOf(own, [...chrome, 'imageset', 'other']).types, ['script', 'stylesheet', 'image', 'imageset', 'font', 'xmlhttprequest', 'other']);
   const first = guard.rules(manifest, [], 1000, 'e', chrome, files);
   const allow = first.filter((r) => r.condition.requestDomains && r.action.type === 'allow');
   assert.deepEqual(allow, [{
     id: 1000 + 1 + 2 * 2 + 1,
     priority: 3,
     action: { type: 'allow' },
-    condition: { initiatorDomains: ['www.loblaws.ca', 'api.pcexpress.ca'], urlFilter: '|https://', requestDomains: ['loblaws.ca', 'bank.co.uk'], requestMethods: ['get'], resourceTypes: ['script', 'stylesheet', 'image', 'font'] },
+    condition: { initiatorDomains: ['www.loblaws.ca', 'api.pcexpress.ca'], urlFilter: '|https://', requestDomains: ['loblaws.ca', 'bank.co.uk'], requestMethods: ['get'], resourceTypes: ['script', 'stylesheet', 'image', 'font', 'xmlhttprequest'] },
   }]);
   // A method override or a mutation in the URL stays blocked above it.
   assert.ok(first.some((r) => r.priority === 4 && r.action.type === 'block' && r.condition.regexFilter === guard.OVERRIDE_PARAMETER));
@@ -199,7 +200,9 @@ test("the guard lets the page's own files through in both browsers, splits the p
       const [onRequest] = api.webRequest.onBeforeRequest.listeners;
       assert.deepEqual(onRequest({ method: 'GET', type: 'script', url: 'https://assets.loblaws.ca/app.js', tabId: 7 }), {});
       assert.deepEqual(onRequest({ method: 'GET', type: 'imageset', url: 'https://assets.shop.loblaws.ca/a.png', tabId: 7 }), {});
-      assert.deepEqual(onRequest({ method: 'GET', type: 'xmlhttprequest', url: 'https://assets.loblaws.ca/api', tabId: 7 }), { cancel: true });
+      assert.deepEqual(onRequest({ method: 'GET', type: 'xmlhttprequest', url: 'https://assets.loblaws.ca/api', tabId: 7 }), {});
+      assert.deepEqual(onRequest({ method: 'POST', type: 'xmlhttprequest', url: 'https://assets.loblaws.ca/api', tabId: 7 }), { cancel: true });
+      assert.deepEqual(onRequest({ method: 'GET', type: 'sub_frame', url: 'https://assets.loblaws.ca/frame', tabId: 7 }), { cancel: true });
       assert.deepEqual(onRequest({ method: 'GET', type: 'script', url: 'https://loblaws.ca.evil.example/app.js', tabId: 7 }), { cancel: true });
       assert.deepEqual(onRequest({ method: 'GET', type: 'script', url: 'https://cdn.cookielaw.org/x.js', tabId: 7 }), { cancel: true });
     }
@@ -233,6 +236,145 @@ test("the guard lets the page's own files through in both browsers, splits the p
   const g = await guard.install({ api, runtime, firefox: false, extension: 'e', first: 0, sleep: async () => {} }, manifest, []);
   assert.deepEqual([g.ownDomains, g.ownHost('assets.loblaws.ca')], [[], false]);
   assert.equal([...api.declarativeNetRequest.session.values()].filter((r) => r.condition.requestDomains && r.action.type === 'allow').length, 0);
+});
+
+/** Loblaw's third parties (ADR-1002 decision 31), synthetic: a bot check's scripts, a consent banner's, and a reader. */
+const PARTIES = {
+  institutions: [{ name: 'Loblaws', domain: 'loblaws.ca' }],
+  hosts: ['www.loblaws.ca', 'api.pcexpress.ca'],
+  third_parties: [
+    { domain: 'p11.techlab-cdn.com', purpose: "the site's bot check" },
+    { domain: 'cdn.cookielaw.org', purpose: "the site's consent banner", may: ['scripts'] },
+    { domain: '*.reader.example', purpose: 'a synthetic reader', may: ['scripts', 'reads'] },
+  ],
+};
+
+test('third parties (ADR-1002 decision 31): scripts unless they say, their hosts as written, never a public suffix, a wildcard only over a registrable domain', () => {
+  assert.deepEqual(guard.thirdParties(PARTIES), [
+    { host: 'p11.techlab-cdn.com', purpose: "the site's bot check", may: ['scripts'] },
+    { host: 'cdn.cookielaw.org', purpose: "the site's consent banner", may: ['scripts'] },
+    { host: '*.reader.example', purpose: 'a synthetic reader', may: ['scripts', 'reads'] },
+  ]);
+  assert.deepEqual(guard.thirdParties({ hosts: [] }), []);
+  // Exactly as written: no subdomain, no parent, no lookalike, case and a final dot aside.
+  assert.equal(guard.partyCovers('p11.techlab-cdn.com', 'P11.techlab-cdn.com.'), true);
+  for (const host of ['x.p11.techlab-cdn.com', 'techlab-cdn.com', 'p11.techlab-cdn.com.evil.example', 'evilp11.techlab-cdn.com']) assert.equal(guard.partyCovers('p11.techlab-cdn.com', host), false, host);
+  assert.equal(guard.partyCovers('*.reader.example', 'a.b.reader.example'), true);
+  assert.equal(guard.partyCovers('*.reader.example', 'reader.example'), false);
+  assert.equal(guard.partyCovers('*.reader.example', 'evilreader.example'), false);
+  // Resource types, of the browser's own.
+  const all = ['main_frame', 'script', 'xmlhttprequest'];
+  assert.deepEqual(guard.partyTypes({ may: ['scripts'] }, all), ['script']);
+  assert.deepEqual(guard.partyTypes({ may: ['scripts', 'reads'] }, all), ['script', 'xmlhttprequest']);
+  assert.deepEqual(guard.partyTypes({ may: ['reads', 'unknown'] }, ['main_frame']), []);
+  assert.deepEqual(guard.partiesOf(PARTIES, ['main_frame']), []);
+  assert.deepEqual(guard.partiesOf(PARTIES, all).length, 3);
+  // The method-override headers come off a reader's requests too.
+  assert.deepEqual(guard.headerDomains(PARTIES), ['www.loblaws.ca', 'api.pcexpress.ca', 'reader.example']);
+
+  assert.deepEqual(guard.thirdPartyProblems(PARTIES, registrable), []);
+  assert.deepEqual(guard.thirdPartyProblems({ hosts: [] }, registrable), []);
+  const bad = guard.thirdPartyProblems({
+    hosts: [],
+    known_blocked: [{ host: 'ads.example', note: 'Synthetic' }, { host: '*.tracker.example', note: 'Synthetic' }],
+    third_parties: [
+      { domain: '*.co.uk', purpose: 'a suffix' },
+      { domain: '*.www.techlab-cdn.com', purpose: 'not a registrable domain' },
+      { domain: 'github.io', purpose: 'a private suffix' },
+      { domain: 'ok.example', purpose: 'what it may', may: [] },
+      { domain: 'ok2.example', purpose: 'twice', may: ['scripts', 'scripts'] },
+      { domain: 'ok3.example', purpose: 'unknown', may: ['frames'] },
+      { domain: 'ok4.example', purpose: 'not a list', may: 'reads' },
+      { domain: 'ads.example', purpose: 'known blocked' },
+      { domain: 'a.tracker.example', purpose: 'under a known blocked wildcard' },
+      { domain: '*.ads.example', purpose: 'over a known blocked host' },
+    ],
+  }, registrable);
+  assert.deepEqual(bad.map((p) => p.at), [
+    'third_parties[0].domain', 'third_parties[1].domain', 'third_parties[2].domain', 'third_parties[3].may', 'third_parties[4].may',
+    'third_parties[5].may', 'third_parties[6].may', 'third_parties[7].domain', 'third_parties[8].domain', 'third_parties[9].domain',
+  ]);
+  assert.match(bad[0].what, /a wildcard only over a registrable domain/);
+  assert.match(bad[2].what, /`github\.io` is a public suffix/);
+  assert.match(bad[3].what, /one or both of "scripts" and "reads"/);
+  assert.match(bad[7].what, /overlaps known_blocked/);
+  assert.match(guard.problemsText(bad.slice(0, 2)), /^third_parties\[0\]\.domain: .*; third_parties\[1\]\.domain: /);
+  // Without the Public Suffix List every host is refused.
+  assert.equal(guard.thirdPartyProblems(PARTIES, () => null).length, 3);
+  assert.equal(guard.thirdPartyProblems(PARTIES, () => '').length, 3);
+
+  // What a request may be: a GET over https, default port, to a host one covers, of a type it lets through.
+  const parties = guard.thirdParties(PARTIES);
+  const sent = (over) => guard.partyRequest(parties, { method: 'GET', type: 'script', url: 'https://p11.techlab-cdn.com/bot.js', ...over });
+  assert.equal(sent({}).host, 'p11.techlab-cdn.com');
+  assert.equal(sent({ url: 'https://p11.techlab-cdn.com:443/bot.js' }).host, 'p11.techlab-cdn.com');
+  assert.equal(sent({ url: 'https://x.reader.example/data', type: 'xmlhttprequest' }).host, '*.reader.example');
+  for (const over of [
+    { type: 'xmlhttprequest' }, { type: 'sub_frame' }, { type: 'stylesheet' }, { type: 'image' }, { method: 'POST' }, { method: 'HEAD' },
+    { url: 'http://p11.techlab-cdn.com/bot.js' }, { url: 'https://p11.techlab-cdn.com:8443/bot.js' }, { url: 'https://p11.techlab-cdn.com.evil.example/bot.js' },
+    { url: 'https://x.p11.techlab-cdn.com/bot.js' }, { url: 'https://reader.example/x.js' }, { url: 'not a url' },
+  ]) assert.equal(sent(over), undefined, JSON.stringify(over));
+});
+
+test("the guard lets each third party's scripts through, and its reads where it may, in both browsers; frames, writes and lookalikes stay blocked", async () => {
+  const types = { declarativeNetRequest: { ResourceType: { MAIN_FRAME: 'main_frame', SCRIPT: 'script', XHR: 'xmlhttprequest', SUB_FRAME: 'sub_frame' } } };
+  const chrome = Object.values(types.declarativeNetRequest.ResourceType);
+  // The DNR rules: one allow per third party, at priority 3, its host's reads' filter, GET, its types.
+  const first = guard.rules(PARTIES, [], 0, 'e', chrome);
+  const allows = first.filter((r) => r.action.type === 'allow' && r.condition.regexFilter && r.condition.requestMethods.length === 1);
+  assert.deepEqual(allows.map((r) => [r.priority, r.condition.regexFilter, r.condition.requestMethods, r.condition.resourceTypes]), [
+    [3, guard.readFilter('p11.techlab-cdn.com'), ['get'], ['script']],
+    [3, guard.readFilter('cdn.cookielaw.org'), ['get'], ['script']],
+    [3, guard.readFilter('*.reader.example'), ['get'], ['script', 'xmlhttprequest']],
+  ]);
+  assert.equal(first.length, 1 + 4 + 2 * 2 + 3);
+  assert.equal(guard.tabRules(PARTIES, 7, 0, chrome)[0].id, first.at(-1).id + 1, 'numbered after the first ones');
+  const headers = first.find((r) => r.action.type === 'modifyHeaders');
+  assert.deepEqual(headers.condition.requestDomains, ['www.loblaws.ca', 'api.pcexpress.ca', 'reader.example']);
+  for (const firefox of [false, true]) {
+    const api = { declarativeNetRequest: { ...dnr(), ...types.declarativeNetRequest }, webRequest: webRequest() };
+    const g = await guard.install({ api, runtime, firefox, extension: 'e', first: 0, sleep: async () => {}, registrable }, PARTIES, []);
+    await g.addTab(7);
+    assert.deepEqual(g.thirdParties.map((p) => p.host), ['p11.techlab-cdn.com', 'cdn.cookielaw.org', '*.reader.example']);
+    assert.equal(g.party('P11.techlab-cdn.com').purpose, "the site's bot check");
+    assert.equal(g.party('techlab-cdn.com'), undefined);
+    if (firefox) {
+      const [onRequest] = api.webRequest.onBeforeRequest.listeners;
+      assert.deepEqual(onRequest({ method: 'GET', type: 'script', url: 'https://p11.techlab-cdn.com/bot.js', tabId: 7 }), {});
+      assert.deepEqual(onRequest({ method: 'GET', type: 'xmlhttprequest', url: 'https://a.reader.example/data', tabId: 7 }), {});
+      for (const details of [
+        { method: 'GET', type: 'xmlhttprequest', url: 'https://p11.techlab-cdn.com/api' },
+        { method: 'POST', type: 'xmlhttprequest', url: 'https://a.reader.example/data' },
+        { method: 'GET', type: 'sub_frame', url: 'https://cdn.cookielaw.org/frame' },
+        { method: 'GET', type: 'script', url: 'https://p11.techlab-cdn.com.evil.example/bot.js' },
+        { method: 'GET', type: 'script', url: 'https://undeclared.example/x.js' },
+      ]) assert.deepEqual(onRequest({ ...details, tabId: 7 }), { cancel: true }, JSON.stringify(details));
+    }
+    // The page's timing: a third party's scripts came, its reads where it may; the rest was blocked.
+    const at = '2026-11-29T10:00:00.000Z';
+    assert.deepEqual(g.split([
+      { host: 'p11.techlab-cdn.com', at, last: at, count: 3, scripts: 1, reads: 1, files: 1 },
+      { host: 'x.reader.example', at, last: at, count: 3, scripts: 1, reads: 1, others: 1 },
+      { host: 'cdn.cookielaw.org', at, last: at, count: 1, scripts: 1 },
+      { host: 'undeclared.example', at, last: at, count: 1, scripts: 1 },
+    ]), {
+      blocked: [
+        { host: 'p11.techlab-cdn.com', at, last: at, count: 2 },
+        { host: 'x.reader.example', at, last: at, count: 1 },
+        { host: 'undeclared.example', at, last: at, count: 1 },
+      ],
+      files: [
+        { host: 'p11.techlab-cdn.com', at, last: at, count: 1 },
+        { host: 'x.reader.example', at, last: at, count: 2 },
+        { host: 'cdn.cookielaw.org', at, last: at, count: 1 },
+      ],
+    });
+    await g.remove();
+  }
+  // A write to a third party's host is a write, as one to a declared host is; anything to a host it doesn't name isn't.
+  assert.equal(guard.isWrite(runtime, PARTIES, 'POST', 'https://p11.techlab-cdn.com/collect'), true);
+  assert.equal(guard.isWrite(runtime, PARTIES, 'GET', 'https://p11.techlab-cdn.com/collect'), false);
+  assert.equal(guard.isWrite(runtime, PARTIES, 'POST', 'https://x.p11.techlab-cdn.com/collect'), false);
 });
 
 test('a blocked request is a write when it would change something at a declared host', () => {

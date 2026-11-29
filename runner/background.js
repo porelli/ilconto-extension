@@ -362,14 +362,17 @@
    * `details` (webRequest's, or `{tabId, initiator}` of a tab's page), the
    * hosts the running adapter's guard allows when it covers the request,
    * with the domains whose files it lets the page load (ADR-1002 decision
-   * 29, each with its subdomains: a request there that came was a file),
-   * else null (no run, its guard not on yet, a tab it leaves out).
+   * 29, each with its subdomains: a request there that came was a file)
+   * and its third parties' hosts (decision 31: a request there that came was
+   * one they may), else null (no run, its guard not on yet, a tab it leaves out).
    */
   function guardedBy(runner) {
     return (details) => {
       const run = runner.current;
       const guard = run === null ? undefined : run.guard;
-      return guard && guard.covered(details) ? [...guard.hosts, ...(guard.ownDomains || []).flatMap((d) => [d, `*.${d}`])] : null;
+      return guard && guard.covered(details)
+        ? [...guard.hosts, ...(guard.ownDomains || []).flatMap((d) => [d, `*.${d}`]), ...(guard.thirdParties || []).map((p) => p.host)]
+        : null;
     };
   }
 

@@ -110,6 +110,25 @@
     return { hosts, institutions };
   }
 
+  /** What the page says of the third parties, above their list (ADR-1002 decision 31). */
+  const PARTIES = "Hosts outside its institutions' domains that the site can't run without, each with why. During a run the page may load from each only what it says, by GET: never a frame or a write.";
+
+  /** What a third party may let the page load, in words. */
+  const mayText = (may) => (may.includes('reads') ? (may.includes('scripts') ? 'Its scripts and reads (fetch, XHR).' : 'Its reads (fetch, XHR).') : 'Its scripts only.');
+
+  /**
+   * The third parties the site can't run without (ADR-1002 decision 31):
+   * [{host, text, may, scope}] ("Allowed by the adapter: <purpose>"), and
+   * the line when it lists none.
+   */
+  function parties(manifest) {
+    const listed = (manifest.third_parties || []).map((t) => {
+      const may = Array.isArray(t.may) ? t.may : ['scripts'];
+      return { host: t.domain, text: `Allowed by the adapter: ${t.purpose}`, may: mayText(may), scope: t.domain.startsWith('*.') ? `Any host under ${t.domain.slice(2)}.` : null };
+    });
+    return { text: PARTIES, parties: listed, none: listed.length === 0 ? 'It names none: every host outside its domains stays blocked, but its institutions\' own files.' : null };
+  }
+
   /** What the page says of the known blocked hosts, above their list. */
   const KNOWN = "Hosts its institutions' pages are known to load that it doesn't need, each with the adapter's note. They stay blocked: listing them allows nothing.";
 
@@ -287,6 +306,7 @@
       name: m.name,
       who: who(details),
       domains: domains(details, activity),
+      parties: parties(m),
       known: known(m),
       knownWrites: knownWrites(m),
       writes: writes(m),
@@ -407,6 +427,15 @@
         el('span', { class: `be-host-reason be-reason-${h.reason.kind}`, text: ` ${h.reason.text}` }),
         ...(h.scope === null ? [] : [el('span', { class: 'be-host-scope', text: ` ${h.scope}` })]))));
       $('be-institutions').replaceChildren(...m.domains.institutions.map((t) => el('li', { text: t })));
+      $('be-parties-note').textContent = m.parties.text;
+      $('be-parties').replaceChildren(...m.parties.parties.map((p) => el('li', { class: 'be-host' },
+        el('code', { class: 'be-host-name', text: p.host }),
+        el('span', { class: 'be-host-reason be-reason-third-party', text: ` ${p.text}.` }),
+        el('span', { class: 'be-host-scope', text: ` ${p.may}` }),
+        ...(p.scope === null ? [] : [el('span', { class: 'be-host-scope', text: ` ${p.scope}` })]))));
+      $('be-parties').hidden = m.parties.parties.length === 0;
+      $('be-parties-none').textContent = m.parties.none || '';
+      $('be-parties-none').hidden = m.parties.none === null;
       $('be-known-note').textContent = m.known.text;
       $('be-known').replaceChildren(...m.known.hosts.map((k) => el('li', { class: 'be-host' },
         el('code', { class: 'be-host-name', text: k.host }),
@@ -552,5 +581,5 @@
     return page;
   }
 
-  return { NOTICE, NOT_RUN, OUTPUTS, BLOCKED, KNOWN, KNOWN_WRITES, lastText, sourcesOf, againText, originText, who, domains, known, knownWrites, writeText, writes, capabilities, outputs, codeLines, sha256, checksums, model, clock, noticeView, createPage, start };
+  return { NOTICE, NOT_RUN, OUTPUTS, BLOCKED, KNOWN, KNOWN_WRITES, lastText, sourcesOf, againText, originText, who, domains, PARTIES, parties, known, knownWrites, writeText, writes, capabilities, outputs, codeLines, sha256, checksums, model, clock, noticeView, createPage, start };
 });

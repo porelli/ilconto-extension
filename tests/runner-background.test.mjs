@@ -17,6 +17,7 @@ import { makePdf, pdfjs } from './helpers/pdf.mjs';
 
 const background = load('runner/background.js');
 const community = load('runner/community.js');
+const guardModule = load('runner/guard.js');
 const runtime = load('tests/helpers/ilconto-runtime.cjs');
 
 const MANIFEST = {
@@ -255,13 +256,13 @@ test('the user-script state, as each browser tells it', async () => {
 
 test('local adapters are kept in local storage, checked, never in place of a shipped one', async () => {
   const { api } = rootFor(false);
-  const store = community.createCommunity({ api, runtime, now: () => '2026-11-24T00:00:00Z' });
+  const store = community.createCommunity({ api, runtime, guard: guardModule, guardEnv: { registrable: (host) => getDomain(host, { allowPrivateDomains: true }) }, now: () => '2026-11-24T00:00:00Z' });
   assert.deepEqual(await store.all(), {});
   await assert.rejects(store.install(MANIFEST, 'defineAdapter(() => {})', {}), (e) => e.code === 'approval_missing' && /may reach first: bank\.example/.test(e.message));
   await assert.rejects(store.install(MANIFEST, 'defineAdapter(() => {})', {}, ['other.example']), /bank\.example/);
   assert.equal((await store.review(MANIFEST, {})).update, null);
   assert.equal(await store.install(MANIFEST, 'defineAdapter(() => {})', {}, ['bank.example'], JSON.stringify(MANIFEST)), 'local.bank');
-  assert.deepEqual(await store.get('local.bank'), { manifest: MANIFEST, source: 'defineAdapter(() => {})', json: JSON.stringify(MANIFEST), review: 'local', added: '2026-11-24T00:00:00Z', approved: { hosts: ['bank.example'], at: '2026-11-24T00:00:00Z' } });
+  assert.deepEqual(await store.get('local.bank'), { manifest: MANIFEST, source: 'defineAdapter(() => {})', json: JSON.stringify(MANIFEST), review: 'local', added: '2026-11-24T00:00:00Z', approved: { hosts: ['bank.example'], third_parties: [], at: '2026-11-24T00:00:00Z' } });
   // An update that adds a domain: shown, and refused until approved.
   const wider = { ...MANIFEST, version: '1.1.0', hosts: ['bank.example', 'api.bank.example'] };
   const review = await store.review(wider, {});
@@ -309,6 +310,33 @@ test('local adapters are kept in local storage, checked, never in place of a shi
   assert.deepEqual(community.summary('local.bank', { ...MANIFEST, capabilities: { download: true, pdf: true } }, 'local').reads, ['download', 'pdf']);
   const plainManifest = { ...MANIFEST, capabilities: undefined, writes: undefined };
   assert.deepEqual([community.summary('b', plainManifest, 'bundled').review, community.summary('b', plainManifest, 'bundled').trust], ['shipped', []]);
+});
+
+test("a local adapter's third parties (ADR-1002 decision 31) are approved with its domains, each with what it may; one added or let do more waits for approval; a bad one is refused", async () => {
+  const { api } = rootFor(false);
+  const store = community.createCommunity({ api, runtime, guard: guardModule, guardEnv: { registrable: (host) => getDomain(host, { allowPrivateDomains: true }) }, now: () => '2026-11-29T00:00:00Z' });
+  const bot = { domain: 'p11.techlab-cdn.com', purpose: "the site's bot check" };
+  const party = { ...MANIFEST, third_parties: [bot] };
+  const review = await store.review(party, {});
+  assert.deepEqual([review.third_parties, review.grants], [[{ host: 'p11.techlab-cdn.com', purpose: "the site's bot check", may: ['scripts'] }], ['p11.techlab-cdn.com (scripts)']]);
+  await assert.rejects(store.install(party, 'x', {}, ['bank.example'], JSON.stringify(party)), (e) => e.code === 'approval_missing' && /p11\.techlab-cdn\.com \(scripts\)/.test(e.message));
+  assert.equal(await store.install(party, 'x', {}, ['bank.example', 'p11.techlab-cdn.com (scripts)'], JSON.stringify(party)), 'local.bank');
+  assert.deepEqual((await store.get('local.bank')).approved, { hosts: ['bank.example'], third_parties: ['p11.techlab-cdn.com (scripts)'], at: '2026-11-29T00:00:00Z' });
+  // An update adding a third party waits for it.
+  const more = { ...party, version: '1.1.0', third_parties: [bot, { domain: 'cdn.cookielaw.org', purpose: "the site's consent banner" }] };
+  assert.deepEqual((await store.review(more, {})).update, { version: '1.0.0', added: ['cdn.cookielaw.org (scripts)'] });
+  // One that lets a third party do more is new too (its may, once Il Conto's schema has it).
+  const kept = await store.get('local.bank');
+  assert.deepEqual(community.added(kept, { ...party, third_parties: [{ ...bot, may: ['scripts', 'reads'] }] }), ['p11.techlab-cdn.com (scripts, reads)']);
+  assert.deepEqual(community.added(kept, { ...party, third_parties: [{ ...bot, may: ['scripts'] }] }), []);
+  assert.deepEqual(community.added({ approved: { hosts: ['bank.example'] } }, party), ['p11.techlab-cdn.com (scripts)'], 'one approved before third parties were');
+  assert.deepEqual(community.partyGrants(MANIFEST), []);
+  // A public suffix, or a wildcard over one, is refused at review and at install.
+  for (const domain of ['github.io', '*.co.uk']) {
+    const bad = { ...MANIFEST, third_parties: [{ domain, purpose: 'Synthetic' }] };
+    await assert.rejects(store.review(bad, {}), /adapter\.json's third parties: third_parties\[0\]\.domain/);
+    await assert.rejects(store.install(bad, 'x', {}, ['bank.example', `${domain} (scripts)`], JSON.stringify(bad)), /third_parties\[0\]\.domain/);
+  }
 });
 
 test('the background listens for runs and the adapters page, from its own pages only', async () => {
@@ -991,4 +1019,7 @@ test("where the guard holds a request, for a tab's domains: the running adapter'
   // With the domains whose files it lets the page load (ADR-1002 decision 29), each with its subdomains.
   runner.current = { guard: { ...guard, ownDomains: ['bank.example'] } };
   assert.deepEqual(guarded({ tabId: 7 }), ['bank.example', 'bank.example', '*.bank.example']);
+  // And its third parties' hosts (decision 31), as written.
+  runner.current = { guard: { ...guard, thirdParties: [{ host: 'p11.techlab-cdn.com', purpose: 'a bot check', may: ['scripts'] }] } };
+  assert.deepEqual(guarded({ tabId: 7 }), ['bank.example', 'p11.techlab-cdn.com']);
 });

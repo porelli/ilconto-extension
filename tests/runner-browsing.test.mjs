@@ -75,7 +75,7 @@ test('a tab on a supported site: its record names the site, its adapters and the
   assert.deepEqual(r.hosts, ['bank.example', 'api.bank.example', '*.cdn.example', 'auth.idp.example']);
   assert.deepEqual(r.institutions, [{ name: 'Example Bank', domain: 'bank.example' }]);
   assert.deepEqual(r.host_purposes, [{ host: 'api.bank.example', purpose: 'Your accounts' }]);
-  assert.deepEqual(r.third_parties, [{ domain: 'idp.example', purpose: 'Signs you in' }]);
+  assert.deepEqual(r.third_parties, [{ domain: 'idp.example', purpose: 'Signs you in', may: ['scripts'] }]);
   assert.equal(r.started, '2026-11-26T10:00:00.000Z');
   assert.deepEqual(r.seen, []);
   assert.deepEqual([r.sources, r.full], [{}, false]);

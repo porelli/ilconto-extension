@@ -23,7 +23,9 @@
 // storage key, captured header or write the approved version lacks) replaces
 // the approved one when the repository is refreshed; one that widens any of
 // them waits, the approved version still in use, until the person approves
-// what it adds (the anti-goal "silent updates"). A version only goes up.
+// what it adds (the anti-goal "silent updates"); so does one that adds a
+// third party the site can't run without, or lets one do more (ADR-1002
+// decision 31). A version only goes up.
 // "Copy as a new adapter" makes the files of a local, unreviewed copy, and
 // the package an instance admin uploads.
 //
@@ -112,6 +114,13 @@
   /** The manifest's host patterns, without their purposes (a host may be `{host, purpose}`, ADR-1009). */
   const hostNames = (manifest) => manifest.hosts.map((h) => (typeof h === 'string' ? h : h.host));
 
+  /**
+   * What the person approves of the manifest's third parties (ADR-1002
+   * decision 31), as runner/community.js says them: each as its host and
+   * what it may, `scripts` unless it says (`p11.techlab-cdn.com (scripts)`).
+   */
+  const partyGrants = (manifest) => (manifest.third_parties || []).map((t) => `${t.domain} (${(Array.isArray(t.may) ? t.may : ['scripts']).join(', ')})`);
+
   /** Whether one of the hosts `was` covers `host` (a.x under *.x, *.a.x under *.x). */
   const covered = (host, was) => was.some((p) => p === host || (p.startsWith('*.') && host.replace(/^\*/, '').endsWith(p.slice(1))));
 
@@ -119,7 +128,8 @@
    * What `after` asks for that the approved `before` doesn't: domains,
    * capabilities, storage keys, headers, capture hosts and paths, media types
    * and a larger size for files from bytes, writes (a write's calls are part
-   * of it: one naming other calls, or none, is a new write; ADR-1009).
+   * of it: one naming other calls, or none, is a new write; ADR-1009), and
+   * third parties (one new, or one that may do more: ADR-1002 decision 31).
    */
   function widened(before, after) {
     const caps = (m) => m.capabilities || {};
@@ -145,6 +155,7 @@
       fileTypes: missing(bytes(after).media_types, bytes(before).media_types),
       fileSize: bytes(after).max_bytes > bytes(before).max_bytes && bytes(before).max_bytes > 0 ? [String(bytes(after).max_bytes)] : [],
       writes: missing(writes(after), writes(before)),
+      thirdParties: missing(partyGrants(after), partyGrants(before)),
     };
   }
 
@@ -276,7 +287,8 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
       changes: adapter ? pack.changes : [],
       hosts: hostNames(manifest),
       host_purposes: manifest.hosts.filter((h) => typeof h !== 'string').map((h) => ({ host: h.host, purpose: h.purpose })),
-      third_parties: manifest.third_parties || [],
+      third_parties: (manifest.third_parties || []).map((t) => ({ domain: t.domain, purpose: t.purpose, may: Array.isArray(t.may) ? [...t.may] : ['scripts'] })),
+      grants: partyGrants(manifest),
       known_blocked: (manifest.known_blocked || []).map((k) => ({ host: k.host, note: k.note })),
       known_page_writes: (manifest.known_page_writes || []).map((k) => ({ method: k.method, url: k.url, note: k.note })),
       trust: [caps.page_script && 'page_script', caps.capture_header && 'capture_header'].filter(Boolean),
@@ -406,6 +418,8 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
         } catch (error) {
           throw bad(`adapter.json: ${error.message}`);
         }
+        const parties = env.guard.thirdPartyProblems(manifest, env.guardEnv.registrable);
+        if (parties.length > 0) throw bad(`adapter.json's third parties: ${env.guard.problemsText(parties)}`);
         if (manifest.id !== pack.id || manifest.version !== pack.version) throw bad("adapter.json's id and version aren't the pack's");
         if ((await env.sha256(utf8(pack.code))) !== pack.sha256) throw bad("adapter.js's SHA-256 isn't the pack's");
         return { pack, manifest };
@@ -635,7 +649,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
         if (!isObject(approved)) throw new CatalogueError('approval_missing', 'approve what it may do first');
         const { repo, item, checked } = await fetchEntry(repoId, id, approved);
         const seen = Array.isArray(approved.hosts) ? approved.hosts : [];
-        const unapproved = hostNames(checked.manifest).filter((h) => !seen.includes(h));
+        const unapproved = [...hostNames(checked.manifest), ...partyGrants(checked.manifest)].filter((h) => !seen.includes(h));
         if (unapproved.length > 0) {
           throw new CatalogueError('approval_missing', `approve the domains ${id} may reach first: ${unapproved.join(', ')}`);
         }
@@ -699,7 +713,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
 
   return {
     REPOSITORIES, LISTED, RECIPES, INDEX_BYTES, PACK_BYTES, CODE_BYTES, FETCH_MS, TYPES,
-    CatalogueError, manifestText, compareVersions, baseUrl, widened, isWider, copyId, copyReadme,
+    CatalogueError, manifestText, compareVersions, baseUrl, partyGrants, widened, isWider, copyId, copyReadme,
     adapterPackProblems, recipeEntry, recipePackProblems, entryOf, createCatalogue,
   };
 });

@@ -162,7 +162,7 @@ test('a run is counted by host: reads and writes, first and last time, live unti
     institutions: [{ name: 'Example Bank', domain: 'bank.example' }],
     hosts: MANIFEST.hosts,
     host_purposes: [],
-    third_parties: [{ domain: 'idp.example', purpose: 'Signs you in' }],
+    third_parties: [{ domain: 'idp.example', purpose: 'Signs you in', may: ['scripts'] }],
     started: '2026-11-25T10:00:00.000Z',
     ended: '2026-11-25T10:00:20.000Z',
     live: false,
@@ -343,6 +343,56 @@ test("the page's own files the guard let through (ADR-1002 decision 29) are cont
   full.page([], [{ host: 'assets.bank.example', at, last: at, count: 1 }]);
   const over = full.snapshot();
   assert.deepEqual([over.contacted.length, over.more], [activity.HOSTS, 1]);
+});
+
+test("the third parties the guard let the page fetch from (ADR-1002 decision 31) are contacted, said as allowed by the adapter; what of them stayed blocked says what they may", () => {
+  const manifest = {
+    ...MANIFEST,
+    third_parties: [
+      ...MANIFEST.third_parties,
+      { domain: 'p11.techlab-cdn.com', purpose: "the site's bot check" },
+      { domain: '*.reader.example', purpose: 'a reader', may: ['scripts', 'reads'] },
+      { domain: 'api.reads.example', purpose: 'reads only', may: ['reads'] },
+    ],
+  };
+  const r = activity.createRecorder(manifest, ABOUT, { now: () => T(0) });
+  r.contacted('auth.idp.example', 'GET', T(1));
+  const at = '2026-11-25T10:00:03.000Z';
+  r.page([
+    { host: 'p11.techlab-cdn.com', at, last: at, count: 1 },
+    { host: 'x.reader.example', at, last: at, count: 1 },
+    { host: 'api.reads.example', at, last: at, count: 1 },
+    { host: 'x.p11.techlab-cdn.com', at, last: at, count: 1 },
+  ], [
+    { host: 'p11.techlab-cdn.com', at, last: at, count: 2 },
+  ]);
+  const kept = r.snapshot();
+  assert.deepEqual(kept.third_parties.slice(1).map((t) => t.may), [['scripts'], ['scripts', 'reads'], ['reads']]);
+  const v = activity.view(kept);
+  assert.deepEqual(v.contacted.map((e) => [e.host, e.what]), [
+    // A third party the hosts already cover is one of the adapter's domains, as before.
+    ['auth.idp.example', { kind: 'purpose', text: "Signs you in (from Test Bank's list of domains)" }],
+    ['p11.techlab-cdn.com', { kind: 'third-party-allowed', text: "Allowed by the adapter: the site's bot check" }],
+  ]);
+  assert.deepEqual(v.blocked.map((e) => [e.host, e.what.kind, e.what.text]), [
+    ['p11.techlab-cdn.com', 'third-party-allowed', "Allowed by the adapter: the site's bot check (its scripts only; the rest stays blocked)"],
+    ['x.reader.example', 'third-party-allowed', 'Allowed by the adapter: a reader (its scripts and reads only; the rest stays blocked)'],
+    ['api.reads.example', 'third-party-allowed', 'Allowed by the adapter: reads only (its reads only; the rest stays blocked)'],
+    // Exactly as written: a subdomain of a host isn't the host's.
+    ['x.p11.techlab-cdn.com', 'purpose', "the site's bot check (from Test Bank's list of domains)"],
+  ]);
+  // Il Conto's report says it is a third party, with its purpose.
+  assert.deepEqual(v.report.contacted.find((e) => e.host === 'p11.techlab-cdn.com').what, { kind: 'third_party', purpose: "the site's bot check" });
+  assert.equal(activity.ALLOWED('x'), 'Allowed by the adapter: x');
+  assert.deepEqual(activity.partyOf({ domain: 'a.example', purpose: 'p', may: ['reads'] }), { domain: 'a.example', purpose: 'p', may: ['reads'] });
+  // A record kept before third parties said what they may has none allowed.
+  assert.equal(activity.allowedPartyOf({ ...kept, third_parties: [{ domain: 'p11.techlab-cdn.com', purpose: 'old' }] }, 'p11.techlab-cdn.com'), null);
+  assert.equal(activity.allowedPartyOf(kept, 'auth.idp.example'), null, 'a declared host');
+  // The card: the shared line says its purpose, the card that the adapter allows it.
+  const { doc } = fakeDom();
+  const [contacted] = groupLists(ui.section(doc, v, 'be-activity')).map((list) => list.children.map((li) => li.children.map(text)));
+  assert.equal(contacted[1][0], 'p11.techlab-cdn.com');
+  assert.ok(contacted[1].includes("Allowed by the adapter: the site's bot check"), contacted[1].join(' | '));
 });
 
 test('the last run of each adapter is kept; a run left live by a stopped background ends', () => {

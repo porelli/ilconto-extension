@@ -13,10 +13,12 @@
 // page's document sent requests to (the page's resource timing: a request
 // the guard blocked is listed too), with when each was first and last tried
 // and how many times, and how many of them were files (a script, a style
-// sheet, an image or what a style sheet loads, by the entry's initiator):
-// the background keeps those the manifest doesn't declare, which the guard
-// blocked, but for the files from the institution's own domains, which it
-// let through (ADR-1002 decision 29). Hosts and times only, never a path.
+// sheet, an image or what a style sheet loads, by the entry's initiator),
+// scripts, reads (fetch, XHR) and others: the background keeps those the
+// manifest doesn't declare, which the guard blocked, but for what it let
+// through: the files, reads and others from the institution's own domains
+// (ADR-1002 decisions 29 and 31) and a declared third party's scripts, and
+// its reads where it may (decision 31). Hosts and times only, never a path.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -34,6 +36,15 @@
    * fonts and images).
    */
   const FILE_INITIATORS = ['script', 'link', 'img', 'image', 'css'];
+  /** The resource timing initiators of the page's reads: fetch() and XHR (decision 31). */
+  const READ_INITIATORS = ['fetch', 'xmlhttprequest'];
+  /** Each entry's counts by its initiator: [field, whether the entry is one]. */
+  const KINDS = [
+    ['files', (t) => FILE_INITIATORS.includes(t)],
+    ['scripts', (t) => t === 'script'],
+    ['reads', (t) => READ_INITIATORS.includes(t)],
+    ['others', (t) => t === 'other'],
+  ];
 
   /**
    * An op's error for the background: a browser's abort (the page loading
@@ -141,7 +152,7 @@
     // The hosts of the document's requests, from its resource timing (all of
     // it, past the timing buffer's size, once the observer runs), each entry
     // counted once (the buffer and the observer both list it), its files
-    // (FILE_INITIATORS) apart.
+    // (FILE_INITIATORS), scripts, reads and others apart.
     const hosts = new Map();
     const counted = new Set();
     const perf = root.performance;
@@ -159,9 +170,10 @@
         const seen = hosts.get(host);
         if (seen === undefined && hosts.size >= HOSTS) continue;
         counted.add(key);
-        const file = FILE_INITIATORS.includes(entry.initiatorType) ? 1 : 0;
-        if (seen === undefined) hosts.set(host, { at, last: at, count: 1, files: file });
-        else Object.assign(seen, { at: at < seen.at ? at : seen.at, last: at > seen.last ? at : seen.last, count: seen.count + 1, files: seen.files + file });
+        const h = seen === undefined ? { at, last: at, count: 0, files: 0, scripts: 0, reads: 0, others: 0 } : seen;
+        if (seen === undefined) hosts.set(host, h);
+        Object.assign(h, { at: at < h.at ? at : h.at, last: at > h.last ? at : h.last, count: h.count + 1 });
+        for (const [kind, is] of KINDS) if (is(entry.initiatorType)) h[kind] += 1;
       }
     };
     note(perf.getEntriesByType('resource'));
@@ -209,7 +221,7 @@
       page: (message) => pageRun(message.source, message.args),
       async blocked() {
         note(perf.getEntriesByType('resource'));
-        return [...hosts].map(([host, h]) => ({ host, at: h.at, last: h.last, count: h.count, files: h.files }));
+        return [...hosts].map(([host, h]) => ({ host, at: h.at, last: h.last, count: h.count, files: h.files, scripts: h.scripts, reads: h.reads, others: h.others }));
       },
       async end() {
         if (run) win.postMessage(own({ type: 'ilconto-page-end', nonce: run.nonce }), win.location.origin);

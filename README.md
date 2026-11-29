@@ -88,12 +88,16 @@ works in a tab of its own, closed when it ends, and its notice lists what the gu
 the toolbar popup, the panel and the adapters page show its domains, live while it runs:
 contacted, not contacted and blocked, and what each is (ADR-1002, decision 14; a blocked host
 the adapter's manifest lists as known blocked says its note, and stays blocked, decision 18).
-Beyond the manifest's `hosts`, a run lets through only the page's own files: GETs of scripts,
-style sheets, images and fonts from any host under one of the manifest's `institutions`'
-registrable domains (by the Public Suffix List; `assets.loblaws.ca` under `loblaws.ca`), shown
-as "The site's own files (loblaws.ca)" (decision 29). An adapter needn't declare its site's
-asset hosts for the page to load; it still declares every host it, or the page's calls it
-relies on, reads with fetch or XHR, and third parties' files stay blocked.
+Beyond the manifest's `hosts`, a run lets through only the page's own files and reads: GETs of
+scripts, style sheets, images, fonts, `other`s and fetches or XHRs from any host under one of
+the manifest's `institutions`' registrable domains (by the Public Suffix List;
+`assets.loblaws.ca` under `loblaws.ca`), shown as "The site's own files (loblaws.ca)"
+(decisions 29 and 31); and the third parties the site can't run without, its `third_parties`:
+GETs of scripts from each one's host exactly as written (`*.x` only over a registrable domain,
+never a public suffix), and of fetches and XHRs too where it says `"may": ["scripts",
+"reads"]`, shown as "Allowed by the adapter: the site's bot check" (decision 31). Frames and
+writes to them stay blocked, and so does every other third party. An adapter that adds a third
+party, or lets one do more, waits for your approval as one adding a domain does.
 Each adapter has a Details page (its "Details" button on the adapters page, "Details of
 <adapter>" in the popup and the side panel on its site, or its name in a run's domains): who made it and where it came from, the SHA-256 of its installed adapter.js
 and adapter.json to compare with the catalogue's signed entry or the repository's files, the

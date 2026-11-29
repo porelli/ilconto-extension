@@ -4,10 +4,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { getDomain } from 'tldts';
+
 import { load, port, tick } from './helpers/runner.mjs';
 
 const runs = load('runner/runs.js');
 const captureModule = load('runner/capture.js');
+const guardModule = load('runner/guard.js');
 const runtime = load('tests/helpers/ilconto-runtime.cjs');
 
 const MANIFEST = {
@@ -64,6 +67,8 @@ function fakes(over = {}) {
     guard: {
       FIRST_ID: 1_000_000,
       RUN_IDS: 1000,
+      thirdPartyProblems: guardModule.thirdPartyProblems,
+      problemsText: guardModule.problemsText,
       install: async (e, m, open) => {
         calls.push(['guard', open, e.first]);
         return {
@@ -419,6 +424,24 @@ test('a run on a tab that isn\'t on its hosts, or that the extension may not rea
     assert.deepEqual(got.result.refusals.map((r) => r.code), [code]);
     assert.ok(!world.calls.some((c) => c[0] === 'guard'));
   }
+  // Third parties the guard can't hold as written (ADR-1002 decision 31): a public suffix, a wildcard over one; or no Public Suffix List.
+  const registrable = (host) => getDomain(host, { allowPrivateDomains: true });
+  const party = (domain, guardEnv = { registrable }, over = {}) => fakes({
+    ...over,
+    guardEnv,
+    bundled: async () => ({ 'test.party': { manifest: { ...PLAIN, id: 'test.party', third_parties: [{ domain, purpose: 'Synthetic' }] }, file: 'runner/adapters/test.party.js', page: null } }),
+  });
+  for (const [domain, guardEnv] of [['*.co.uk', undefined], ['github.io', undefined], ['p11.techlab-cdn.com', {}]]) {
+    const world = party(domain, guardEnv);
+    const got = await world.runner.start({ tabId: 1, adapter: { kind: 'bundled', id: 'test.party' } });
+    assert.deepEqual(got.result.refusals.map((r) => r.code), ['manifest_invalid'], domain);
+    assert.match(got.result.refusals[0].message, /^Test Bank's third parties: third_parties\[0\]\.domain: /);
+    assert.ok(!world.calls.some((c) => c[0] === 'guard'));
+  }
+  // One as written goes on to the next check (here the browser's permission).
+  const fine = party('p11.techlab-cdn.com', { registrable }, { permitted: async () => false });
+  const went = await fine.runner.start({ tabId: 1, adapter: { kind: 'bundled', id: 'test.party' } });
+  assert.deepEqual(went.result.refusals.map((r) => r.code), ['permission_missing']);
   // A scheduled run names a page: an https one of the adapter's hosts.
   for (const url of ['http://bank.example/', 'not a url']) {
     const world = fakes();
@@ -820,6 +843,8 @@ test("the run's domains: counted while it goes on (the guard, the page's timing 
     guard: {
       FIRST_ID: 1_000_000,
       RUN_IDS: 1000,
+      thirdPartyProblems: guardModule.thirdPartyProblems,
+      problemsText: guardModule.problemsText,
       install: async (e) => {
         world.record = e.record;
         return { addTab: async () => {}, blocked: () => [], blockedFor: () => false, ownDomains: ['bank.example'], split: split('bank.example'), remove: async () => {} };

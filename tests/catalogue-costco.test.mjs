@@ -37,6 +37,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { blake2b } from '@noble/hashes/blake2.js';
+import { getDomain } from 'tldts';
 import { strToU8 } from 'fflate';
 import { createTar } from 'nanotar';
 
@@ -47,6 +48,7 @@ import { realIlConto } from './browser/ilconto.mjs';
 
 const catalogue = load('runner/catalogue.js');
 const community = load('runner/community.js');
+const guardModule = load('runner/guard.js');
 const minisign = load('runner/minisign.js');
 const page = load('runner/catalogue-page.js');
 const server = load('runner/ilconto.js');
@@ -91,6 +93,8 @@ function served(dir) {
       return { ok: true, status: 200, headers: { get: (h) => (h === 'content-length' ? String(body.length) : null) }, body: new Response(body).body };
     },
   };
+  env.guard = guardModule;
+  env.guardEnv = { registrable: (host) => getDomain(host, { allowPrivateDomains: true }) };
   env.community = community.createCommunity(env);
   return { env, cat: catalogue.createCatalogue(env) };
 }

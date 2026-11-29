@@ -302,7 +302,7 @@ test("the last run's notice, when it is this adapter's, or why there is none", (
   assert.equal(details.clock('2026-11-25T10:00:00.000Z').length, 8);
 });
 
-const IDS = ['be-title', 'be-state', 'be-back', 'be-details', 'be-who', 'be-sums', 'be-hosts', 'be-institutions', 'be-known-note', 'be-known', 'be-known-none', 'be-known-writes-note', 'be-known-writes', 'be-known-writes-none', 'be-writes', 'be-writes-blocked', 'be-caps', 'be-outputs',
+const IDS = ['be-title', 'be-state', 'be-back', 'be-details', 'be-who', 'be-sums', 'be-hosts', 'be-institutions', 'be-parties-note', 'be-parties', 'be-parties-none', 'be-known-note', 'be-known', 'be-known-none', 'be-known-writes-note', 'be-known-writes', 'be-known-writes-none', 'be-writes', 'be-writes-blocked', 'be-caps', 'be-outputs',
   'be-code-title', 'be-code-note', 'be-code-copy', 'be-code-status', 'be-code-text', 'be-activity-host', 'be-notice-text', 'be-notice-hosts',
   'be-export', 'be-export-list', 'be-again', 'be-again-text', 'be-again-yes', 'be-again-no', 'be-export-status'];
 
@@ -352,6 +352,10 @@ test('the page shows the adapter as installed: each section, the code read-only 
   assert.equal(shown.sums.length, 2);
   assert.equal(text(byId('be-hosts')), "www1.bmo.com BMO's own site");
   assert.match(text(byId('be-institutions')), /^bmo\.com is BMO's own domain/);
+  // Nor a third party (ADR-1002 decision 31): the section says so.
+  assert.equal(text(byId('be-parties-note')), details.PARTIES);
+  assert.deepEqual([byId('be-parties').hidden, byId('be-parties').children.length], [true, 0]);
+  assert.deepEqual([byId('be-parties-none').hidden, text(byId('be-parties-none'))], [false, "It names none: every host outside its domains stays blocked, but its institutions' own files."]);
   // A bundled adapter starts with no known blocked host (ADR-1011): the section says so.
   assert.equal(text(byId('be-known-note')), details.KNOWN);
   assert.deepEqual([byId('be-known').hidden, byId('be-known').children.length], [true, 0]);
@@ -467,6 +471,29 @@ test('the page lists the known blocked hosts with their notes, as text', async (
     ['POST https://broker.example/rb_{id}', ' The broker\'s <i>synthetic</i> beacon'],
   ]);
   assert.equal(byId('be-known-writes-none').hidden, true);
+  // Its third party (ADR-1002 decision 31): "Allowed by the adapter", what it may, as text.
+  assert.equal(byId('be-parties').hidden, false);
+  assert.deepEqual(byId('be-parties').children.map((li) => li.children.map(text)), [
+    ['idp.example', ' Allowed by the adapter: Signs you in.', ' Its scripts only.'],
+  ]);
+  assert.equal(byId('be-parties-none').hidden, true);
+});
+
+test('the third parties the site needs, in words (ADR-1002 decision 31): what each may, a wildcard its scope', () => {
+  const m = details.parties({
+    third_parties: [
+      { domain: 'p11.techlab-cdn.com', purpose: "the site's bot check" },
+      { domain: '*.reader.example', purpose: 'a reader', may: ['scripts', 'reads'] },
+      { domain: 'api.reader.example', purpose: 'reads only', may: ['reads'] },
+    ],
+  });
+  assert.equal(m.text, details.PARTIES);
+  assert.equal(m.none, null);
+  assert.deepEqual(m.parties, [
+    { host: 'p11.techlab-cdn.com', text: "Allowed by the adapter: the site's bot check", may: 'Its scripts only.', scope: null },
+    { host: '*.reader.example', text: 'Allowed by the adapter: a reader', may: 'Its scripts and reads (fetch, XHR).', scope: 'Any host under reader.example.' },
+    { host: 'api.reader.example', text: 'Allowed by the adapter: reads only', may: 'Its reads (fetch, XHR).', scope: null },
+  ]);
 });
 
 test("the page says when it can't show an adapter, and links back to the adapters page", async () => {
@@ -524,8 +551,8 @@ test('the page loads only its own scripts and styles, nothing from the network, 
   assert.deepEqual(sources, ['../sidepanel/theme.js', '../sidepanel/panel.css', 'adapters.css', 'adapters.html', 'adapters.html', 'activity.js', '../vendor/ilconto/source-pages.js', 'source-pages-ui.js', 'activity-ui.js', 'adapter-details.js', 'build-info.js']);
   assert.doesNotMatch(html, /https?:\/\//);
   for (const id of IDS) assert.match(html, new RegExp(`id="${id}"`), id);
-  assert.equal([...html.matchAll(/<section /g)].length, 10);
-  assert.equal([...html.matchAll(/<h2 /g)].length, 10, 'a heading per section');
+  assert.equal([...html.matchAll(/<section /g)].length, 11);
+  assert.equal([...html.matchAll(/<h2 /g)].length, 11, 'a heading per section');
   assert.match(html, /id="be-again" role="alertdialog" aria-labelledby="be-again-title" aria-describedby="be-again-text" hidden/);
   // The code block: labelled by its heading, reachable by the keyboard.
   assert.match(html, /<pre class="be-code" id="be-code" tabindex="0" role="region" aria-labelledby="be-code-title">/);

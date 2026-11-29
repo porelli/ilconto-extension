@@ -32,7 +32,10 @@
 // page's own files come from (ADR-1002 decision 29: scripts, style sheets,
 // images and fonts under the institutions' registrable domains, `own_domains`),
 // said as "The site's own files (<domain>)"; the page's timing counts its
-// files there as contacted reads when webRequest can't see the host.
+// files there as contacted reads when webRequest can't see the host. One of
+// the manifest's third parties the site can't run without (decision 31: its
+// scripts, and its reads where it may) is said as "Allowed by the adapter:
+// <its purpose>", with what it may when something of it was blocked.
 // And says what each domain is otherwise: the institution's own site (under one of
 // the adapter's institutions' registrable domains, with the host's purpose
 // when the manifest gives one), what the adapter's manifest says it is for
@@ -101,11 +104,18 @@
   const UNLISTED = "Not one of this adapter's domains; not in a known list";
   /** What a contacted host the guard let the page's own files come from is (decision 29). */
   const OWN_FILES = (domain) => `The site's own files (${domain})`;
+  /** What a declared third party the guard let the page fetch from is (decision 31). */
+  const ALLOWED = (purpose) => `Allowed by the adapter: ${purpose}`;
+  /** What a third party may let the page fetch, in words (decision 31). */
+  const MAY_TEXT = (may) => (may.includes('reads') ? (may.includes('scripts') ? 'its scripts and reads' : 'its reads') : 'its scripts');
   /** What a domain a known list doesn't hold is. */
   const UNKNOWN = 'Unknown';
 
   /** Whether `host` is `domain` or under it. */
   const under = (host, domain) => host === domain || host.endsWith(`.${domain}`);
+
+  /** A manifest's third party as a record keeps it: its domain, purpose and what it may (decision 31: `scripts` unless it says). */
+  const partyOf = (t) => ({ domain: t.domain, purpose: t.purpose, may: Array.isArray(t.may) ? [...t.may] : ['scripts'] });
 
   /** Whether a manifest host (`bank.example`, `*.bank.example`) covers `host`, as the guard holds it. */
   function covers(pattern, host) {
@@ -375,7 +385,7 @@
           own_domains: [...ownDomains],
           hosts: [...patterns],
           host_purposes: hostPurposes(manifest),
-          third_parties: (manifest.third_parties || []).map((t) => ({ domain: t.domain, purpose: t.purpose })),
+          third_parties: (manifest.third_parties || []).map(partyOf),
           started: iso(started),
           ended: ended === null ? null : iso(ended),
           live: ended === null,
@@ -471,6 +481,18 @@
   }
 
   /**
+   * The declared third party (decision 31) the guard let `host`, a host the
+   * manifest's hosts don't cover, send the page what it may: the record's
+   * third party whose domain, as written, covers it (`*.x` its subdomains),
+   * or null. A record kept before third parties said what they may has none.
+   */
+  function allowedPartyOf(record, host) {
+    if (record.hosts.some((p) => covers(p, host))) return null;
+    const found = record.third_parties.find((t) => Array.isArray(t.may) && covers(t.domain, host));
+    return found === undefined ? null : found;
+  }
+
+  /**
    * A run's record grouped as the person reads it: contacted, not
    * contacted, blocked, each domain with its counts and what it is (a
    * blocked one with a known note, ADR-1011: its note, as written), and the
@@ -482,7 +504,14 @@
     const asked = (host) => ({ domain: host, hint: registrable(record, host) });
     const contactedWhat = (host) => {
       const own = ownFilesOf(record, host);
-      return own === null ? what(host) : { kind: 'own-files', text: OWN_FILES(own) };
+      if (own !== null) return { kind: 'own-files', text: OWN_FILES(own) };
+      const party = allowedPartyOf(record, host);
+      return party === null ? what(host) : { kind: 'third-party-allowed', text: ALLOWED(party.purpose) };
+    };
+    // A declared third party's blocked requests: what it may, the rest stays blocked.
+    const blockedWhat = (host) => {
+      const party = allowedPartyOf(record, host);
+      return party === null ? what(host) : { kind: 'third-party-allowed', text: `${ALLOWED(party.purpose)} (${MAY_TEXT(party.may)} only; the rest stays blocked)` };
     };
     const contacted = record.contacted.map((e) => ({ ...e, count: e.reads + e.writes, what: contactedWhat(e.host), ...asked(e.host) }));
     const notContacted = record.hosts
@@ -491,7 +520,7 @@
     const blocked = record.blocked.map((e) => ({
       ...e,
       count: e.reads + e.writes + e.unknown,
-      what: typeof e.note === 'string' ? { kind: 'known-blocked', text: e.note } : what(e.host),
+      what: typeof e.note === 'string' ? { kind: 'known-blocked', text: e.note } : blockedWhat(e.host),
       ...asked(e.host),
     }));
     return {
@@ -622,7 +651,7 @@
       institutions: uniqueBy(manifests.flatMap((m) => m.institutions.map((i) => ({ name: i.name, domain: i.domain }))), (i) => i.domain),
       hosts: [...new Set(manifests.flatMap((m) => m.hosts.map(hostName)))],
       host_purposes: uniqueBy(manifests.flatMap(hostPurposes), (h) => h.host),
-      third_parties: uniqueBy(manifests.flatMap((m) => (m.third_parties || []).map((t) => ({ domain: t.domain, purpose: t.purpose }))), (t) => t.domain),
+      third_parties: uniqueBy(manifests.flatMap((m) => (m.third_parties || []).map(partyOf)), (t) => t.domain),
       started: iso,
       updated: iso,
       seen: [],
@@ -897,6 +926,6 @@
 
   return {
     KEY, HOSTS, REQUESTS, BLOCKED_WRITES, PATH, CUT, WITHHELD, READS, UNLISTED, UNKNOWN, BROWSING, BROWSING_MS, SITES_MS, SOURCES, under, covers, domainOf, hostName, hostPurposes,
-    OWN_FILES, reportPath, withhold, createRecorder, ownFilesOf, purposeOf, hostPurposeOf, registrable, classify, unknownWrites, view, reportWhat, report, keep, settle, tabRecord, listed, tally, tabView, hostOfUrl, pageOf, pageEntries, createBrowsing,
+    OWN_FILES, ALLOWED, MAY_TEXT, partyOf, allowedPartyOf, reportPath, withhold, createRecorder, ownFilesOf, purposeOf, hostPurposeOf, registrable, classify, unknownWrites, view, reportWhat, report, keep, settle, tabRecord, listed, tally, tabView, hostOfUrl, pageOf, pageEntries, createBrowsing,
   };
 });

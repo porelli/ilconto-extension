@@ -12,7 +12,10 @@
 // page shows its domains in plain text, its writes and the capabilities that
 // need trust (`review`), and the install names the domains the person saw
 // (`approved`); an update that adds a domain is refused until the person
-// approved the added ones (the user's addition of 2026-11-24).
+// approved the added ones (the user's addition of 2026-11-24). The third
+// parties the site can't run without (ADR-1002 decision 31) are approved the
+// same way, each as its host and what it may (`partyGrants`): an update that
+// adds one, or lets one do more, waits for the person's approval too.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -43,6 +46,13 @@
   function createCommunity(env) {
     const { api, runtime } = env;
     const all = async () => (await api.storage.local.get(KEY))[KEY] || {};
+    /** The runtime's checks of `manifest`, and its third parties' (decision 31, runner/guard.js). */
+    const read = (manifest) => {
+      const checked = runtime.readManifest(manifest);
+      const problems = env.guard.thirdPartyProblems(checked, env.guardEnv.registrable);
+      if (problems.length > 0) throw new Error(`adapter.json's third parties: ${env.guard.problemsText(problems)}`);
+      return checked;
+    };
 
     return {
       all,
@@ -56,7 +66,7 @@
        * replaces and the domains it adds.
        */
       async review(manifest, bundled) {
-        const checked = runtime.readManifest(manifest);
+        const checked = read(manifest);
         if (Object.prototype.hasOwnProperty.call(bundled, checked.id)) throw new Error(`${checked.id} is an adapter the extension ships`);
         const kept = await all();
         const before = Object.prototype.hasOwnProperty.call(kept, checked.id) ? kept[checked.id] : undefined;
@@ -73,18 +83,18 @@
        * text is kept, as a browser's storage may reorder an object's keys.
        */
       async install(manifest, source, bundled, approved, json) {
-        const checked = runtime.readManifest(manifest);
+        const checked = read(manifest);
         if (typeof source !== 'string' || source.length === 0) throw new Error('adapter.js is empty');
         if (new TextEncoder().encode(source).length > SOURCE_BYTES) throw new Error('adapter.js is larger than 1 MiB');
         if (Object.prototype.hasOwnProperty.call(bundled, checked.id)) throw new Error(`${checked.id} is an adapter the extension ships`);
         const seen = Array.isArray(approved) ? approved : [];
-        const unapproved = hostNames(checked).filter((h) => !seen.includes(h));
+        const unapproved = [...hostNames(checked), ...partyGrants(checked)].filter((h) => !seen.includes(h));
         if (unapproved.length > 0) {
           throw Object.assign(new Error(`approve the domains ${checked.id} may reach first: ${unapproved.join(', ')}`), { code: 'approval_missing' });
         }
         if (!sameJson(json, manifest)) throw new Error("adapter.json's text isn't its manifest");
         const kept = await all();
-        kept[checked.id] = { manifest, source, json, review: 'local', added: env.now(), approved: { hosts: hostNames(checked), at: env.now() } };
+        kept[checked.id] = { manifest, source, json, review: 'local', added: env.now(), approved: { hosts: hostNames(checked), third_parties: partyGrants(checked), at: env.now() } };
         await api.storage.local.set({ [KEY]: kept });
         return checked.id;
       },
@@ -123,9 +133,23 @@
     }
   }
 
-  /** The domains `manifest` reaches that the person didn't approve for the kept adapter `before`. */
+  /**
+   * What the person approves of the manifest's third parties (decision 31):
+   * each as its host and what it may, `scripts` unless it says
+   * (`p11.techlab-cdn.com (scripts)`), so one that may do more is new.
+   */
+  const partyGrants = (manifest) => (manifest.third_parties || []).map((t) => `${t.domain} (${(Array.isArray(t.may) ? t.may : ['scripts']).join(', ')})`);
+
+  /**
+   * The domains `manifest` reaches, and the third parties' grants, that the
+   * person didn't approve for the kept adapter `before`.
+   */
   function added(before, manifest) {
-    return hostNames(manifest).filter((h) => !before.approved.hosts.includes(h));
+    const parties = before.approved.third_parties || [];
+    return [
+      ...hostNames(manifest).filter((h) => !before.approved.hosts.includes(h)),
+      ...partyGrants(manifest).filter((g) => !parties.includes(g)),
+    ];
   }
 
   /**
@@ -143,6 +167,9 @@
       maintainer: manifest.maintainer.name,
       hosts: hostNames(manifest),
       host_purposes: manifest.hosts.filter((h) => typeof h !== 'string').map((h) => ({ host: h.host, purpose: h.purpose })),
+      // The third parties the site can't run without (decision 31), and what the person approves of them.
+      third_parties: (manifest.third_parties || []).map((t) => ({ host: t.domain, purpose: t.purpose, may: Array.isArray(t.may) ? [...t.may] : ['scripts'] })),
+      grants: partyGrants(manifest),
       known_blocked: (manifest.known_blocked || []).map((k) => ({ host: k.host, note: k.note })),
       known_page_writes: (manifest.known_page_writes || []).map((k) => ({ method: k.method, url: k.url, note: k.note })),
       outputs: manifest.outputs,
@@ -162,5 +189,5 @@
     };
   }
 
-  return { KEY, SOURCE_BYTES, userScripts, createCommunity, canonical, sameJson, added, summary, hostNames };
+  return { KEY, SOURCE_BYTES, userScripts, createCommunity, canonical, sameJson, partyGrants, added, summary, hostNames };
 });

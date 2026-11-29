@@ -106,6 +106,11 @@
   /** What the approval says above the known page writes (ADR-1011's amendment of 2026-11-27). */
   const KNOWN_WRITES = "Writes the site's pages are known to send on their own that it doesn't need, each with its note. They stay blocked, and don't stop a run: listing them allows nothing.";
 
+  /** What a third party may let the page fetch, in words (ADR-1002 decision 31). */
+  const mayText = (may) => (may.includes('reads') ? (may.includes('scripts') ? 'its scripts and reads (GET only)' : 'its reads (GET only)') : 'its scripts (GET only)');
+  /** A third party the site can't run without, as the approval says it: "Allowed by the adapter: <purpose>". */
+  const partyText = (p) => `Allowed by the adapter: ${p.purpose}. During a run the page may load ${mayText(p.may)} from ${p.host}; nothing else, no frame, no write.`;
+
   /** A declared write, in plain words. */
   const writeText = (w) => `${w.method} ${w.url}${w.graphql ? ' (GraphQL queries only)' : ''}${w.refresh ? ' (token refresh)' : ''}${callsText(w)}`;
 
@@ -119,11 +124,13 @@
     if (review.update !== null) {
       lines.push(`This updates ${review.name} ${review.update.version} to ${review.version}.`);
       lines.push(review.update.added.length > 0
-        ? `It adds domains, which need your approval: ${review.update.added.join(', ')}.`
+        ? `It adds domains or third parties, which need your approval: ${review.update.added.join(', ')}.`
         : 'It adds no domain.');
     }
     lines.push(`${review.name} may reach only: ${review.hosts.join(', ')}.`);
     for (const said of review.host_purposes) lines.push(`${said.host}: ${said.purpose}.`);
+    // The third parties the site can't run without (ADR-1002 decision 31).
+    for (const party of review.third_parties) lines.push(partyText(party));
     if (review.known_blocked.length > 0) {
       lines.push(KNOWN_BLOCKED);
       for (const k of review.known_blocked) lines.push(`${k.host}: ${k.note}`);
@@ -304,7 +311,7 @@
         return false;
       }
       try {
-        const id = await ask({ action: 'adapter-install', manifest: picked.manifest, source: picked.source, json: picked.json, approved: picked.review.hosts });
+        const id = await ask({ action: 'adapter-install', manifest: picked.manifest, source: picked.source, json: picked.json, approved: [...picked.review.hosts, ...picked.review.grants] });
         status(`${picked.review.update !== null ? 'Updated' : 'Added'} ${id}.`, 'success');
         showApproval(null);
       } catch (error) {

@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.loblaw",
   "name": "Loblaw (PC Express)",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [
@@ -39,6 +39,10 @@
     "api.pcexpress.ca"
   ],
   "sign_in_url": "https://www.loblaws.ca/en/order-dashboard",
+  "third_parties": [
+    { "domain": "p11.techlab-cdn.com", "purpose": "the site's bot check" },
+    { "domain": "cdn.cookielaw.org", "purpose": "the site's consent banner" }
+  ],
   "outputs": ["receipts"],
   "capabilities": {
     "capture_header": {

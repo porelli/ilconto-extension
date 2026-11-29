@@ -43,6 +43,15 @@
   /** The page's language, for an entry's description and changes. */
   const say = (text, lang) => (text && Object.prototype.hasOwnProperty.call(text, lang) ? text[lang] : text && text.en) || '';
 
+  /**
+   * A third party, as the approval says it (ADR-1002 decision 31): whose it
+   * isn't, why the adapter allows it, and what the page may load from it.
+   */
+  function partyText(review, party) {
+    const may = party.may.includes('reads') ? (party.may.includes('scripts') ? 'its scripts and reads (GET only)' : 'its reads (GET only)') : 'its scripts (GET only)';
+    return `${party.domain} isn't ${review.institutions[0].name}'s. Allowed by the adapter: ${party.purpose}. During a run the page may load ${may} from it; nothing else, no frame, no write.`;
+  }
+
   /** An entry's review state, in words. */
   function reviewText(entry) {
     if (entry.source === 'recipe') return "A recipe: data only, run on Il Conto's recipe engine";
@@ -62,6 +71,7 @@
     if ((added.fileTypes || []).length > 0) lines.push(`It saves more kinds of file from the site's answers: ${list(added.fileTypes)}.`);
     if ((added.fileSize || []).length > 0) lines.push(`It saves larger files from the site's answers, up to ${added.fileSize[0]} bytes.`);
     if (added.writes.length > 0) lines.push(`It may send more: ${added.writes.join('; ')}.`);
+    if (added.thirdParties.length > 0) lines.push(`It lets the page load more from third parties: ${list(added.thirdParties)}.`);
     return lines;
   }
 
@@ -80,7 +90,7 @@
     lines.push(`${review.name} ${review.version}, from ${review.repository.name}. ${reviewText(review)}.`);
     lines.push(`It may reach only: ${list(review.hosts)}.`);
     for (const said of review.host_purposes || []) lines.push(`${said.host}: ${said.purpose}.`);
-    for (const party of review.third_parties) lines.push(`${party.domain} isn't ${review.institutions[0].name}'s: ${party.purpose}.`);
+    for (const party of review.third_parties) lines.push(partyText(review, party));
     if ((review.known_blocked || []).length > 0) {
       lines.push(KNOWN_BLOCKED);
       for (const k of review.known_blocked) lines.push(`${k.host}: ${k.note}`);
@@ -311,7 +321,7 @@
           action: 'catalogue-install',
           repository: seen.repository.id,
           id: seen.id,
-          approved: { ...seen.approve, hosts: seen.hosts },
+          approved: { ...seen.approve, hosts: [...seen.hosts, ...seen.grants] },
           replace: seen.replaces !== null,
         });
       } catch (error) {
@@ -353,6 +363,7 @@
       const lines = [
         `${r.name} ${r.version}, id ${copied.id}: a local, unreviewed adapter of yours, made from ${entry.name} ${entry.version}.`,
         `It may reach only: ${list(r.hosts)}.`,
+        ...r.third_parties.map((p) => partyText(entry, { domain: p.host, purpose: p.purpose, may: p.may })),
         r.writes.length > 0 ? `It may send: ${r.writes.map(writeText).join('; ')}.` : 'It sends nothing: it only reads.',
         ...r.trust.map((cap) => `It ${TRUST[cap]}: this needs your trust.`),
       ];
@@ -371,7 +382,7 @@
         return false;
       }
       try {
-        await ask({ action: 'adapter-install', manifest: copied.manifest, source: copied.source, json: copied.files['adapter.json'], approved: r.hosts });
+        await ask({ action: 'adapter-install', manifest: copied.manifest, source: copied.source, json: copied.files['adapter.json'], approved: [...r.hosts, ...r.grants] });
       } catch (error) {
         status('be-approve-status', `Not added: ${error.message}`, 'error');
         return false;

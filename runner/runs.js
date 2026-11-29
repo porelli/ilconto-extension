@@ -584,6 +584,9 @@
       if (!runtime.hostAllowed(run.manifest.hosts, host)) {
         throw new Refusal('tab_not_on_hosts', `the tab is on ${host}, not on one of ${run.manifest.name}'s hosts`);
       }
+      // Its third parties (ADR-1002 decision 31): hosts, never a public suffix, a wildcard only over a registrable domain.
+      const parties = guard.thirdPartyProblems(run.manifest, (env.guardEnv && env.guardEnv.registrable) || (() => null));
+      if (parties.length > 0) throw new Refusal('manifest_invalid', `${run.manifest.name}'s third parties: ${guard.problemsText(parties)}`);
       const origins = hostNames(run.manifest).map(origin);
       if (!(await env.permitted(origins))) {
         throw new Refusal('permission_missing', `the extension may not reach ${hostNames(run.manifest).join(', ')}: allow it on the adapter's page`);

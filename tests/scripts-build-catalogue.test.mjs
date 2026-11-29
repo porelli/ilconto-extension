@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { blake2b } from '@noble/hashes/blake2.js';
+import { getDomain } from 'tldts';
 
 import * as cat from '../scripts/build-catalogue.mjs';
 import * as adapters from '../scripts/build-adapters.mjs';
@@ -23,6 +24,7 @@ import { minisignKeys } from './helpers/catalogue.mjs';
 
 const catalogue = load('runner/catalogue.js');
 const community = load('runner/community.js');
+const guardModule = load('runner/guard.js');
 const minisign = load('runner/minisign.js');
 const details = load('runner/adapter-details.js');
 const background = load('runner/background.js');
@@ -72,6 +74,8 @@ function served(dir, change = () => {}) {
       return { ok: true, status: 200, headers: { get: (h) => (h === 'content-length' ? String(body.length) : null) }, body: new Response(body).body };
     },
   };
+  env.guard = guardModule;
+  env.guardEnv = { registrable: (host) => getDomain(host, { allowPrivateDomains: true }) };
   env.community = community.createCommunity(env);
   return { env, files, cat: catalogue.createCatalogue(env) };
 }

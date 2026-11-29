@@ -7,11 +7,14 @@
 // faults in its reads of its own files (faults.js), in Firefox, its
 // background started again, and the connection to Il Conto's access token
 // aged to its end (so the next call refreshes it) and this installation's
-// kept id.
+// kept id; and the guard itself on a tab for a manifest the test gives
+// (runner/guard.js as a run installs it, ADR-1002 decision 31: a third party
+// that may read, which Il Conto's pinned schema has no field for yet).
 (function () {
   'use strict';
   const api = globalThis.browser || globalThis.chrome;
   const started = new Map();
+  const guards = [];
   let last = 0;
   const own = () => globalThis.IlContoRunner;
   /** One of the background's actions, as the extension's own pages send it. */
@@ -105,6 +108,17 @@
           await api.storage.local.set({ [key]: { ...kept, expires_at: 0 } });
           return true;
         }
+        // The guard for `manifest` on tab `tabId`, as a run puts it on (its rule ids past any run's).
+        case 'guard-on': {
+          const guard = globalThis.IlContoGuard;
+          const g = await guard.install({ ...own().env.guardEnv, first: guard.FIRST_ID + 999 * guard.RUN_IDS }, message.manifest, []);
+          guards.push(g);
+          await g.addTab(message.tabId);
+          return g.thirdParties;
+        }
+        case 'guard-off':
+          for (const g of guards.splice(0)) await g.remove();
+          return true;
         case 'installation':
           return (await api.storage.local.get('ilconto.installation'))['ilconto.installation'] || null;
         default:

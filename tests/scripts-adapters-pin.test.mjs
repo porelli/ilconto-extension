@@ -96,6 +96,10 @@ test('a build bundles adapters/* and the extra folders, the recipe runner, and t
   write(root, 'extra/d/adapter.json', JSON.stringify(MANIFEST('own.b')));
   write(root, 'extra/d/adapter.js', '1');
   assert.throws(() => build.build(temp(), root, 'extra/d'), /extra\/d: a second adapter own\.b/);
+  // A third party over a public suffix (ADR-1002 decision 31).
+  write(root, 'extra/e/adapter.json', JSON.stringify(MANIFEST('extra.e', { third_parties: [{ domain: '*.co.uk', purpose: 'Synthetic' }] })));
+  write(root, 'extra/e/adapter.js', '1');
+  assert.throws(() => build.build(temp(), root, 'extra/e'), /extra\/e\/adapter\.json: its third parties: third_parties\[0\]\.domain: `\*\.co\.uk`: a wildcard only over a registrable domain/);
   assert.equal(typeof build.runtime(root).readManifest, 'function');
 });
 

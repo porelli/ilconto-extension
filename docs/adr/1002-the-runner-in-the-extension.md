@@ -111,7 +111,9 @@ already selected the adapter" (decision 17).
    HEAD and OPTIONS allowed to each host (https, the host exactly, `*.x` for hosts under x),
    and POST to each declared write's URL (any query; as url filters, ADR-1003), and, since
    decision 29, GET of the page's own files (scripts, style sheets, images, fonts) from under
-   the institutions' registrable domains; (4) a method override in the URL
+   the institutions' registrable domains (and, since decision 31, its reads and `other`s
+   there), and GET of each declared third party's scripts (and reads, where it may) from its
+   host as written (decision 31); (4) a method override in the URL
    (`_method`, however percent-encoded) and a GraphQL mutation or subscription in a `query`
    parameter (or one with a letter percent-encoded, which would hide the keyword) blocked, and
    the method-override headers removed from requests to the declared hosts (a `modifyHeaders`
@@ -512,7 +514,7 @@ ADR-1011 amendments of the same day (the pin at Il Conto's branch with them, the
 ### Amendment, 2026-11-29: the live runs of 2026-11-29
 
 The operator's live runs of 2026-11-29 (on the extension at `ada6b21`) found these; the
-designer's calls, but decisions 26 and 29, the user's.
+designer's calls, but decisions 26, 29 and 31, the user's.
 
 24. **Each build is a version of its own, and its background runs only its own scripts**
    (decision 16, amended). Loading a rebuilt extension at the same path, Chrome kept the
@@ -652,6 +654,73 @@ designer's calls, but decisions 26 and 29, the user's.
    never read or kept, since a site's worker serves all its tabs, the person's too. With the
    run's blocked domains (14) that tells a page that never called its API (a host it needs
    blocked) from one whose calls go through its worker, or without its headers.
+31. **Third parties the site can't run without are allowed by the adapter** (decisions 3 and
+   29, amended; the user's decision of 2026-11-29, through the operator: "about loblaws, why
+   don't we simply allow these sites?"). Loblaw's run still ended `signed_out` with 29 in
+   place: its app never called its API. The run's domains showed no API request and no
+   service worker, and blocked `cdn.cookielaw.org` (OneTrust's consent banner),
+   `p11.techlab-cdn.com` (a bot-defence vendor), `assets.shop.loblaws.ca` (the site's own
+   domain, resource type `other`) and the page's POSTs to `www.loblaws.ca` (its own writes,
+   26). The app waits for its bot check's and its consent banner's scripts before it calls its
+   API. Now:
+   - **The manifest's `third_parties`** (Il Conto's field: `{domain, purpose}`, the purpose in
+     plain words) are the hosts outside the institutions' domains that the site can't run
+     without, and each says what it may let the page fetch during a run, `may`: `["scripts"]`
+     by default, `["scripts", "reads"]` (or `["reads"]`) when the site needs GET fetches or
+     XHRs there. Its `domain` is matched exactly as written: `cdn.cookielaw.org` is that host
+     alone (no subdomain, no parent, no lookalike); `*.x` its subdomains, only where `x` is a
+     registrable domain itself (the Public Suffix List's, tldts, as in 29); never a public
+     suffix (`github.io`, `*.co.uk`), and never one of the `known_blocked` hosts, which stay
+     blocked. The extension refuses a manifest breaking these when it builds a bundled
+     adapter, when the catalogue reads a pack, when a local adapter is reviewed or added, and
+     when a run starts (`manifest_invalid`, before the guard).
+   - **The guard** lets through, in both scopes and both browsers, a GET over `https` (the
+     default port) to such a host of resource type `script`, and with `reads` of type
+     `xmlhttprequest` (fetch and XHR): a DNR rule at priority 3 per third party (its host's
+     read filter, `requestMethods: ["get"]`, those types), and the same in Firefox's
+     `webRequest` checks. Anything else to it stays blocked by rule 1: a frame, a style sheet,
+     a write (counted as a write in the notice, as one to a declared host is), a fetch without
+     `reads`; the method-override and mutation rules (4) still apply, and the override headers
+     come off a reader's requests. `ctx.fetch` still reaches only `hosts`: a third party is
+     the page's, never the adapter's.
+   - **The institution's own domains** (29, amended): GETs of resource type `other` and the
+     page's GET fetches and XHRs from under their registrable domains pass too, never a write
+     or a frame.
+   - **Shown**: the run's domains say a third party the guard let something through from as
+     "Allowed by the adapter: the site's bot check" (contacted), and what of it stayed blocked
+     as "Allowed by the adapter: the site's bot check (its scripts only; the rest stays
+     blocked)", in the popup, the side panel and the adapters page; the page's timing counts a
+     third party's scripts, and its reads where it may, as contacted (as 29 its files), by the
+     entries' initiators; Il Conto's network report says `third_party` with its purpose. The
+     Details page lists them under "Third parties the site needs", each "Allowed by the
+     adapter: <purpose>." with "Its scripts only." (or its reads), and the approvals of the
+     adapters page and the catalogue say "Allowed by the adapter: <purpose>. During a run the
+     page may load its scripts (GET only) from <host>; nothing else, no frame, no write."
+   - **Approval**: each third party is approved as its host and what it may
+     (`p11.techlab-cdn.com (scripts)`), with the domains (`approved.third_parties` of a local
+     adapter): an update that adds one, or lets one do more (`scripts` to `scripts, reads`),
+     waits for the person's approval as a new domain does, in the adapters page's update and
+     the catalogue's (`widened(...).thirdParties`, "It lets the page load more from third
+     parties: ..."); a reworded purpose asks for nothing.
+   - **Loblaw** (1.0.2) declares `p11.techlab-cdn.com` ("the site's bot check") and
+     `cdn.cookielaw.org` ("the site's consent banner"), scripts only.
+   The browser tests (both browsers) serve Loblaw's synthetic app so that it calls its API only
+   once its bot check's script has run: it boots and its call is captured; that host's fetch,
+   its write and a frame from the consent banner's host never reach the sites, nor does a
+   subdomain of a declared host, a lookalike (`p11.techlab-cdn.com.evil.example`) or an
+   undeclared third party, and the popup and the Details page say what each allowed one is;
+   with the guard on a tab for a manifest whose third party may read (the test driver's, as the
+   pinned schema has no `may` yet), its GET fetch passes, a script host's doesn't, and neither
+   takes a POST; a local adapter's update adding a third party is refused until approved.
+   **Il Conto's side** (to carry it in a re-pin): its manifest schema's `ThirdParty` takes an
+   optional `may` (`["scripts"]` by default; `"scripts"`, `"reads"`, each once, at least one),
+   its `domain` an exact host or `*.<registrable domain>` (not only a registrable domain), with
+   the public-suffix and `known_blocked` checks above; its Rust validator no longer requires a
+   host of `hosts` on each third party nor that it be a registrable domain; its catalogue's
+   widening and its own runners' guards follow the same rules. Until that re-pin the pinned
+   runtime refuses `may` (an additional property): only scripts-only third parties, with an
+   exact host or a wildcard it accepts, load today, and Il Conto's validator refuses Loblaw's
+   two (not registrable domains, no host on them) were it uploaded there.
 
 ## Alternatives considered
 
@@ -776,6 +845,12 @@ designer's calls, but decisions 26 and 29, the user's.
   list itself. The page's timing tells a file by its initiator (`script`, `link`, `img`,
   `image`, `css`): a `<link rel=preload as=fetch>`, blocked, would count as a file in the run's
   domains. While the person browses (ADR-1021) such a host stays "outside the list".
+- **Third parties and the own domains' reads (31)**: where `webRequest` can't see a host (no
+  host permission), the page's timing tells what passed by its entries' initiators: an own
+  domain's fetch or XHR is counted as let through, so one the guard blocked as a write there
+  (a POST) shows as contacted, not blocked, in the run's domains and notice (it never reaches
+  the site); a third party's entries count as its scripts only by the `script` initiator, so
+  a script it loads another way is counted as blocked though it came.
 - **Who owns a domain (17)** finds the registrable domain without a public suffix list: a
   registry that answers for a public suffix itself (not 404) would be named for it. A thin
   registry (`.com`, `.net`) publishes no registrant; the registrar's own RDAP server, which its

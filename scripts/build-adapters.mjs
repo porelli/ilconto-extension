@@ -10,7 +10,9 @@
 //       "use strict"; <adapter.js> }).call(undefined); } });
 //
 //   checked to parse as exactly that shape (so no adapter.js can end the
-//   wrapper early), its manifest checked by Il Conto's runtime;
+//   wrapper early), its manifest checked by Il Conto's runtime and its third
+//   parties by the guard's rules (ADR-1002 decision 31, the Public Suffix
+//   List's registrable domains by tldts);
 // - for an adapter declaring page_script, <id>.page.js: every function in its
 //   adapter.js, as the page-world bridge looks them up by their source (a
 //   page whose policy forbids eval still runs them);
@@ -26,7 +28,15 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
+import { createRequire } from 'node:module';
+
 import * as acorn from 'acorn';
+import { getDomain } from 'tldts';
+
+const require = createRequire(import.meta.url);
+const guard = require('../runner/guard.js');
+/** A host's registrable domain, as the background gives the guard one. */
+const registrable = (host) => getDomain(host, { allowPrivateDomains: true });
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -140,6 +150,8 @@ export function build(out, root = ROOT, extra = process.env.ILCONTO_EXTRA_ADAPTE
     } catch (error) {
       throw new Error(`${what}/adapter.json: ${error.message}`);
     }
+    const parties = guard.thirdPartyProblems(manifest, registrable);
+    if (parties.length > 0) throw new Error(`${what}/adapter.json: its third parties: ${guard.problemsText(parties)}`);
     if (Object.prototype.hasOwnProperty.call(adapters, manifest.id)) throw new Error(`${what}: a second adapter ${manifest.id}`);
     const source = fs.readFileSync(path.join(folder, 'adapter.js'), 'utf8');
     const file = `runner/adapters/${manifest.id}.js`;
