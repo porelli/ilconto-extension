@@ -1,0 +1,124 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "receipts": 2
+    }
+  },
+  "outputs": {
+    "receipts": [
+      {
+        "id": "amazon_201_0000002_0000002",
+        "kind": "online",
+        "date": "2026-01-05",
+        "time": null,
+        "merchant": "Amazon.de",
+        "store_id": null,
+        "store_name": null,
+        "store_address": null,
+        "currency": "EUR",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "B0SYNTHD02",
+            "description": "Example Hiking Socks, 2 Pairs",
+            "description_alt": null,
+            "department": "Amazon EU",
+            "quantity": "2",
+            "unit_price": "9.99",
+            "amount": "19.98",
+            "tax_codes": [],
+            "product": {
+              "name": "Example Hiking Socks, 2 Pairs",
+              "brand": null,
+              "size": null,
+              "gtins": [],
+              "image_url": "https://m.media-amazon.example/images/I/B0SYNTHD02.jpg",
+              "url": "https://www.amazon.de/dp/B0SYNTHD02",
+              "weighted": false
+            }
+          }
+        ],
+        "subtotal": "19.98",
+        "taxes": [],
+        "total": "19.98",
+        "amount_charged": "10.00",
+        "tenders": [
+          {
+            "method": "gift_card",
+            "card_brand": null,
+            "card_last4": null,
+            "amount": "9.98"
+          }
+        ],
+        "return_of": null,
+        "url": "https://www.amazon.de/your-orders/order-details?orderID=201%2D0000002%2D0000002"
+      },
+      {
+        "id": "amazon_201_0000001_0000001",
+        "kind": "online",
+        "date": "2026-03-12",
+        "time": null,
+        "merchant": "Amazon.de",
+        "store_id": null,
+        "store_name": null,
+        "store_address": null,
+        "currency": "EUR",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "B0SYNTHD01",
+            "description": "Synthetic Bread Tin",
+            "description_alt": null,
+            "department": "Amazon EU",
+            "quantity": "1",
+            "unit_price": "15.99",
+            "amount": "15.99",
+            "tax_codes": [],
+            "product": {
+              "name": "Synthetic Bread Tin",
+              "brand": null,
+              "size": null,
+              "gtins": [],
+              "image_url": "https://m.media-amazon.example/images/I/B0SYNTHD01.jpg",
+              "url": "https://www.amazon.de/dp/B0SYNTHD01",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 2,
+            "kind": "fee",
+            "item_code": null,
+            "description": "Postage & Packing",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "3.99",
+            "tax_codes": []
+          },
+          {
+            "line_no": 3,
+            "kind": "discount",
+            "item_code": null,
+            "description": "Promotion Applied",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "-5.00",
+            "tax_codes": []
+          }
+        ],
+        "subtotal": "14.98",
+        "taxes": [],
+        "total": "14.98",
+        "amount_charged": "14.98",
+        "tenders": [],
+        "return_of": null,
+        "url": "https://www.amazon.de/your-orders/order-details?orderID=201%2D0000001%2D0000001"
+      }
+    ]
+  },
+  "files": []
+}

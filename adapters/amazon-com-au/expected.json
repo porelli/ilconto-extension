@@ -1,0 +1,145 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "receipts": 2
+    }
+  },
+  "outputs": {
+    "receipts": [
+      {
+        "id": "amazon_201_0000002_0000002",
+        "kind": "online",
+        "date": "2026-01-05",
+        "time": null,
+        "merchant": "Amazon.com.au",
+        "store_id": null,
+        "store_name": null,
+        "store_address": null,
+        "currency": "AUD",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "B0SYNTHA03",
+            "description": "Example Phone Stand",
+            "description_alt": null,
+            "department": "Amazon EU",
+            "quantity": "1",
+            "unit_price": "14.99",
+            "amount": "14.99",
+            "tax_codes": [],
+            "product": {
+              "name": "Example Phone Stand",
+              "brand": null,
+              "size": null,
+              "gtins": [],
+              "image_url": "https://m.media-amazon.example/images/I/B0SYNTHA03.jpg",
+              "url": "https://www.amazon.com.au/dp/B0SYNTHA03",
+              "weighted": false
+            }
+          }
+        ],
+        "subtotal": "14.99",
+        "taxes": [],
+        "total": "14.99",
+        "amount_charged": "9.99",
+        "tenders": [
+          {
+            "method": "gift_card",
+            "card_brand": null,
+            "card_last4": null,
+            "amount": "5.00"
+          }
+        ],
+        "return_of": null,
+        "url": "https://www.amazon.com.au/your-orders/order-details?orderID=201%2D0000002%2D0000002"
+      },
+      {
+        "id": "amazon_201_0000001_0000001",
+        "kind": "online",
+        "date": "2026-03-12",
+        "time": null,
+        "merchant": "Amazon.com.au",
+        "store_id": null,
+        "store_name": null,
+        "store_address": null,
+        "currency": "AUD",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "B0SYNTHA01",
+            "description": "Synthetic Water Bottle 1 L",
+            "description_alt": null,
+            "department": "Amazon EU",
+            "quantity": "2",
+            "unit_price": "19.95",
+            "amount": "39.90",
+            "tax_codes": [],
+            "product": {
+              "name": "Synthetic Water Bottle 1 L",
+              "brand": null,
+              "size": null,
+              "gtins": [],
+              "image_url": "https://m.media-amazon.example/images/I/B0SYNTHA01.jpg",
+              "url": "https://www.amazon.com.au/dp/B0SYNTHA01",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 2,
+            "kind": "item",
+            "item_code": "B0SYNTHA02",
+            "description": "Example Tea Towels, 3 Pack",
+            "description_alt": null,
+            "department": "Amazon EU",
+            "quantity": "1",
+            "unit_price": "12.50",
+            "amount": "12.50",
+            "tax_codes": [],
+            "product": {
+              "name": "Example Tea Towels, 3 Pack",
+              "brand": null,
+              "size": null,
+              "gtins": [],
+              "image_url": "https://m.media-amazon.example/images/I/B0SYNTHA02.jpg",
+              "url": "https://www.amazon.com.au/dp/B0SYNTHA02",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 3,
+            "kind": "fee",
+            "item_code": null,
+            "description": "Delivery",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "5.99",
+            "tax_codes": []
+          },
+          {
+            "line_no": 4,
+            "kind": "discount",
+            "item_code": null,
+            "description": "Promotion(s) Applied",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "-5.99",
+            "tax_codes": []
+          }
+        ],
+        "subtotal": "52.40",
+        "taxes": [],
+        "total": "52.40",
+        "amount_charged": "52.40",
+        "tenders": [],
+        "return_of": null,
+        "url": "https://www.amazon.com.au/your-orders/order-details?orderID=201%2D0000001%2D0000001"
+      }
+    ]
+  },
+  "files": []
+}

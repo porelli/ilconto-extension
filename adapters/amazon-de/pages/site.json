@@ -1,0 +1,26 @@
+{
+  "//": "Synthetic: an Amazon store's Your Orders pages as the adapter reads them, with made-up orders, people and numbers (ADR-1004). SPDX-License-Identifier: AGPL-3.0-or-later",
+  "not_found": "not-found.html",
+  "routes": [
+    {
+      "method": "GET",
+      "url": "https://www.amazon.de/your-orders/orders",
+      "file": "list-2026.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.de/your-orders/orders?timeFilter=year-2026",
+      "file": "list-2026.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.de/your-orders/order-details?orderID=201-0000001-0000001",
+      "file": "details-201-0000001-0000001.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.de/your-orders/order-details?orderID=201-0000002-0000002",
+      "file": "details-201-0000002-0000002.html"
+    }
+  ]
+}

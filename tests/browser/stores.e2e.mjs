@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The bundled Costco and Loblaw adapters (ADR-1004) in both browsers, under
+// The bundled Amazon stores', Costco and Loblaw adapters (ADR-1004) in both browsers, under
 // the runner's guard, on their synthetic pages (adapters/<id>/pages) served
 // for their own hosts by the local sites, which reach nothing outside this
 // machine: each gives exactly what the harness gives (its expected.json),
@@ -26,6 +26,7 @@ import { STREAMS } from '../helpers/bundled.mjs';
 import { action, exportAll } from './exporting.mjs';
 
 const STORES = {
+  ...Object.fromEntries(['amazon-ca', 'amazon-com', 'amazon-com-au', 'amazon-de', 'amazon-fr', 'amazon-it'].map((id) => [id, { clock: { now: Date.parse('2026-11-20T12:00:00Z') } }])),
   costco: { clock: { now: Date.parse('2026-11-20T12:00:00Z') } },
   loblaw: {},
 };
@@ -73,11 +74,14 @@ for (const name of BROWSERS) {
           });
           assert.deepEqual(expectedOf(report), s.expected);
           assert.deepEqual(report.adapter, { kind: 'bundled', id: s.manifest.id, version: s.manifest.version });
-          const apis = world.sites.log.slice(from).filter((e) => e.url && !e.proxied && !e.url.includes('/__test/') && new URL(e.url).origin !== origin);
+          // A manifest's host is a name or `{ host, purpose }`; Amazon.ca reads its pages on the page's own host.
+          const hosts = s.manifest.hosts.map((h) => (typeof h === 'string' ? h : h.host));
+          const own = hosts.includes(new URL(origin).hostname);
+          const apis = world.sites.log.slice(from).filter((e) => e.url && !e.proxied && !e.url.includes('/__test/') && (own || new URL(e.url).origin !== origin));
           assert.ok(apis.length > 0);
           for (const e of apis) {
             const url = new URL(e.url);
-            assert.ok(s.manifest.hosts.includes(url.hostname), e.url);
+            assert.ok(hosts.includes(url.hostname), e.url);
             assert.ok(['GET', 'OPTIONS'].includes(e.method) || (s.manifest.writes || []).some((w) => w.url === `${url.origin}${url.pathname}`), `${e.method} ${e.url}`);
           }
         } finally {

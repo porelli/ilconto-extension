@@ -1,0 +1,138 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "receipts": 2
+    }
+  },
+  "outputs": {
+    "receipts": [
+      {
+        "id": "amazon_201_0000002_0000002",
+        "kind": "online",
+        "date": "2026-01-05",
+        "time": null,
+        "merchant": "Amazon.com",
+        "store_id": null,
+        "store_name": null,
+        "store_address": null,
+        "currency": "USD",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "B0SYNTHU02",
+            "description": "Example Puzzle, 500 Pieces",
+            "description_alt": null,
+            "department": "Amazon EU",
+            "quantity": "2",
+            "unit_price": "12.00",
+            "amount": "24.00",
+            "tax_codes": [],
+            "product": {
+              "name": "Example Puzzle, 500 Pieces",
+              "brand": null,
+              "size": null,
+              "gtins": [],
+              "image_url": "https://m.media-amazon.example/images/I/B0SYNTHU02.jpg",
+              "url": "https://www.amazon.com/dp/B0SYNTHU02",
+              "weighted": false
+            }
+          }
+        ],
+        "subtotal": "24.00",
+        "taxes": [
+          {
+            "code": null,
+            "label": "Estimated tax to be collected",
+            "rate": null,
+            "amount": "1.98"
+          }
+        ],
+        "total": "25.98",
+        "amount_charged": "15.98",
+        "tenders": [
+          {
+            "method": "gift_card",
+            "card_brand": null,
+            "card_last4": null,
+            "amount": "10.00"
+          }
+        ],
+        "return_of": null,
+        "url": "https://www.amazon.com/your-orders/order-details?orderID=201%2D0000002%2D0000002"
+      },
+      {
+        "id": "amazon_201_0000001_0000001",
+        "kind": "online",
+        "date": "2026-03-12",
+        "time": null,
+        "merchant": "Amazon.com",
+        "store_id": null,
+        "store_name": null,
+        "store_address": null,
+        "currency": "USD",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "B0SYNTHU01",
+            "description": "Synthetic Desk Lamp",
+            "description_alt": null,
+            "department": "Amazon EU",
+            "quantity": "1",
+            "unit_price": "24.99",
+            "amount": "24.99",
+            "tax_codes": [],
+            "product": {
+              "name": "Synthetic Desk Lamp",
+              "brand": null,
+              "size": null,
+              "gtins": [],
+              "image_url": "https://m.media-amazon.example/images/I/B0SYNTHU01.jpg",
+              "url": "https://www.amazon.com/dp/B0SYNTHU01",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 2,
+            "kind": "fee",
+            "item_code": null,
+            "description": "Shipping & Handling",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "5.99",
+            "tax_codes": []
+          },
+          {
+            "line_no": 3,
+            "kind": "discount",
+            "item_code": null,
+            "description": "Free Shipping",
+            "quantity": null,
+            "unit_price": null,
+            "amount": "-5.99",
+            "tax_codes": []
+          }
+        ],
+        "subtotal": "24.99",
+        "taxes": [
+          {
+            "code": null,
+            "label": "Estimated tax to be collected",
+            "rate": null,
+            "amount": "2.06"
+          }
+        ],
+        "total": "27.05",
+        "amount_charged": "27.05",
+        "tenders": [],
+        "return_of": null,
+        "url": "https://www.amazon.com/your-orders/order-details?orderID=201%2D0000001%2D0000001"
+      }
+    ]
+  },
+  "files": []
+}
