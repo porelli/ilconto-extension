@@ -4,7 +4,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Il Conto extension</title>
+  <title data-i18n="ext_title"></title>
   <script src="../sidepanel/theme.js"></script>
   <link rel="stylesheet" href="../sidepanel/panel.css">
   <link rel="stylesheet" href="popup.css">
@@ -13,7 +13,7 @@
   <header class="be-header">
     <div class="be-brand">
       <div class="be-logo" aria-hidden="true"></div>
-      <h1>Il Conto extension</h1>
+      <h1 data-i18n="ext_title"></h1>
     </div>
   </header>
   <main class="be-body">
@@ -22,8 +22,8 @@
     <div id="be-waiting-host" hidden></div>
     <!-- Right after the pause: what a person opens the popup for, never below the domains (the usability assessment of 2026-11-29) -->
     <div class="be-popup-actions">
-      <button class="be-action-btn primary" id="be-open-panel" type="button">Open the panel</button>
-      <button class="be-action-btn secondary" id="be-open-export" type="button">Update all…</button>
+      <button class="be-action-btn primary" id="be-open-panel" type="button" data-i18n="popup_open_panel"></button>
+      <button class="be-action-btn secondary" id="be-open-export" type="button"></button>
     </div>
     <div id="be-browsing-host" hidden></div>
     <!-- The last run of the tab's site's adapter, else the latest of any (runner/activity-ui.js) -->

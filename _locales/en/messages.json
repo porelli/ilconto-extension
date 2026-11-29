@@ -1737,6 +1737,9 @@
       }
     }
   },
+  "popup_open_panel": {
+    "message": "Open the panel"
+  },
   "popup_update": {
     "message": "Update all…"
   },

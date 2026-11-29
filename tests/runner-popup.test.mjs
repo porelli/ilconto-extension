@@ -70,8 +70,12 @@ test('the export page opens in a tab of its own', async () => {
 test('in its page the file shows the active tab, and tells Firefox from Chrome', async () => {
   const { doc, byId } = fakeDom(IDS);
   const api = fakeApi();
+  // Its static words, from the word tables (data-i18n).
+  byId('be-open-panel').setAttribute('data-i18n', 'popup_open_panel');
+  doc.querySelectorAll = () => [byId('be-open-panel')];
   const ctx = inBrowser(['runner/pause-ui.js', 'vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/waiting-ui.js', 'runner/popup.js'], { document: doc, chrome: api });
   await tick();
+  assert.equal(byId('be-open-panel').textContent, 'Open the panel');
   assert.equal(byId('be-pause-state').textContent, 'The extension runs on Example Bank.');
   assert.deepEqual(plain(api.sent.find((m) => m.action === 'pause-state')), { action: 'pause-state', tabId: 7 });
   assert.equal(typeof ctx.IlContoPopup.pause, 'function');

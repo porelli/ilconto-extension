@@ -73,6 +73,8 @@
     const domains = root.IlContoActivityUi.mount(root);
     const tab = root.IlContoActivityUi.mountTab(root);
     const language = root.IlContoI18n.here();
+    // The popup's static words (its data-i18n keys).
+    root.IlContoI18n.localize(root.document, language);
     // The catalogue updates waiting for approval (Design C), right under the pause.
     const waiting = root.IlContoWaitingUi.mount(root);
     root.IlContoPopupWaiting = waiting.ui;

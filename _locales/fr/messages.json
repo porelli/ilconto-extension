@@ -197,6 +197,9 @@
       }
     }
   },
+  "popup_open_panel": {
+    "message": "Ouvrir le panneau"
+  },
   "popup_update": {
     "message": "Tout mettre à jour…"
   },
