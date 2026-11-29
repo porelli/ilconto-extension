@@ -6,7 +6,8 @@
     "chq-1001",
     "cc-2002",
     "sav-3003",
-    "usd-4004"
+    "usd-4004",
+    "cc-0990"
   ],
   "account_numbers": [
     "00417-2291830",
@@ -19,7 +20,8 @@
     "Everyday Chequing",
     "Example Rewards Card",
     "High Interest Savings",
-    "US Dollar Account"
+    "US Dollar Account",
+    "Old Travel Card"
   ],
   "payees": [
     "Larkspur Grocers",

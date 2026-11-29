@@ -199,6 +199,8 @@
     const started = now();
     const contacted = new Map();
     const blocked = new Map();
+    // Hosts the guard let a request through to that the person's network refused (guard.js's NETWORK_ERRORS).
+    const refusedNet = new Map();
     // Hosts past HOSTS in a list, counted only (once each).
     const past = new Set();
     // The adapter's own requests, in the order they were answered.
@@ -241,7 +243,7 @@
       let entry = list.get(host);
       if (entry === undefined) {
         if (list.size >= HOSTS) {
-          past.add(`${list === contacted ? 'c' : 'b'} ${host}`);
+          past.add(`${list === contacted ? 'c' : list === blocked ? 'b' : 'n'} ${host}`);
           return;
         }
         entry = { host, reads: 0, writes: 0, unknown: 0, first: at, last: at, known: new Map(), wrote: new Map() };
@@ -277,6 +279,14 @@
       /** A request that reached `host` (its response started, or it was redirected). */
       contacted(host, method, at) {
         count(contacted, host, kindOf(method), at);
+      },
+      /**
+       * A request to `host` the guard let through that failed at the
+       * connection (refused, its name not resolved, an address it can't
+       * use): the person's network stopped it, not the guard.
+       */
+      refusedByNetwork(host, method, at) {
+        count(refusedNet, String(host).toLowerCase(), kindOf(method), at);
       },
       /**
        * The organisation (`O`) the certificate of `host` names, as Firefox
@@ -379,12 +389,14 @@
         // The page's own files from hosts webRequest didn't see, as contacted reads.
         const fromFiles = [];
         for (const e of files) {
-          if (contacted.has(e.host)) continue;
+          // The page's timing lists a request the network refused too: not contacted.
+          const reached = e.count - (refusedNet.has(e.host) ? refusedNet.get(e.host).reads : 0);
+          if (contacted.has(e.host) || reached <= 0) continue;
           if (contacted.size + fromFiles.length >= HOSTS) {
             over.add(`c ${e.host}`);
             continue;
           }
-          fromFiles.push({ host: e.host, reads: e.count, writes: 0, first: Date.parse(e.at), last: Date.parse(e.last) });
+          fromFiles.push({ host: e.host, reads: reached, writes: 0, first: Date.parse(e.at), last: Date.parse(e.last) });
         }
         return {
           adapter: { kind: about.kind, id: about.id, version: about.version, name: manifest.name },
@@ -399,6 +411,7 @@
           outcome,
           contacted: [...contacted.values(), ...fromFiles].map((e) => out(e, false)),
           blocked: [...blocked.values(), ...fromPage.values()].map((e) => out(e, true)),
+          network_refused: [...refusedNet.values()].map((e) => out(e, false)),
           more: over.size,
           requests: requests.map((r) => ({ ...r })),
           requests_more: requestsMore,
@@ -530,6 +543,8 @@
       what: typeof e.note === 'string' ? { kind: 'known-blocked', text: e.note } : blockedWhat(e.host),
       ...asked(e.host),
     }));
+    // Let through by the guard, refused by the person's network (none in a record kept before).
+    const refusedByNetwork = (record.network_refused || []).map((e) => ({ ...e, count: e.reads + e.writes, what: contactedWhat(e.host), ...asked(e.host) }));
     return {
       id: record.adapter.id,
       name: record.adapter.name,
@@ -540,6 +555,7 @@
       contacted,
       notContacted,
       blocked,
+      refusedByNetwork,
       more: record.more || 0,
       requests: (record.requests || []).map((r) => ({ ...r })),
       requestsMore: record.requests_more || 0,
@@ -551,7 +567,8 @@
 
   /**
    * What `host` is, as Il Conto's network report says it (its
-   * `domains::what`): a known blocked host's note, the purpose the
+   * `domains::what`; a contacted host of the site's own files is its
+   * `own_files`, `report`): a known blocked host's note, the purpose the
    * manifest gives the host, its institution's own site, a declared third
    * party's purpose, one of the manifest's hosts, or none of those.
    */
@@ -574,14 +591,19 @@
    * certificate, no times of the run).
    */
   function report(record) {
-    const host = (e) => ({ host: e.host, what: reportWhat(record, e.host, e.note), reads: e.reads, writes: e.writes, unseen: e.unknown || 0, first: e.first, last: e.last });
+    const host = (e, what = reportWhat(record, e.host, e.note)) => ({ host: e.host, what, reads: e.reads, writes: e.writes, unseen: e.unknown || 0, first: e.first, last: e.last });
+    // A contacted host the guard let through as the site's own files (decision 29): Il Conto's `own_files`.
+    const contacted = (e) => {
+      const own = ownFilesOf(record, e.host);
+      return own === null ? host(e) : host(e, { kind: 'own_files', domain: own });
+    };
     const blocked = (e) => ({
       ...host(e),
       ...(e.known_writes && e.known_writes.length > 0 ? { known_writes: e.known_writes.map((k) => ({ method: k.method, url: k.url, note: k.note, count: k.count })) } : {}),
       ...(e.blocked_writes && e.blocked_writes.length > 0 ? { blocked_writes: e.blocked_writes.map((w) => ({ method: w.method, path: w.path, query: w.query, count: w.count, refused: w.refused })) } : {}),
     });
     const out = {
-      contacted: record.contacted.map(host),
+      contacted: record.contacted.map(contacted),
       not_contacted: record.hosts
         .filter((p) => !record.contacted.some((e) => covers(p, e.host)))
         .map((p) => ({ host: p, what: reportWhat(record, domainOf(p)) })),

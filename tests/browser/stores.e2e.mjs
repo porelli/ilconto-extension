@@ -13,14 +13,17 @@
 // also waits for its bot check's script (p11.techlab-cdn.com), a third party
 // its manifest declares (decision 31, the user's decision of 2026-11-29):
 // that host's scripts come, its fetches, writes and frames, its subdomains
-// and lookalikes don't. A third party that may read (`may`, which Il Conto's
-// pinned schema has no field for yet) is held by the guard itself, on a tab.
+// and lookalikes don't. Its app also needs its fonts' style sheet
+// (fonts.googleapis.com, `may: ["styles"]`) and that style sheet's font
+// (fonts.gstatic.com, `may: ["fonts"]`, Loblaw 1.0.5): it boots with them,
+// and their other files and Google Tag Manager stay blocked. A third party
+// that may read is held by the guard itself, on a tab.
 
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
-import { BROWSERS, expectedOf, readJson, runOn, Site, suite } from './harness.mjs';
+import { BROWSERS, expectedOf, FIXTURES, readJson, runOn, Site, suite } from './harness.mjs';
 import { ROOT } from './extension.mjs';
 import { STREAMS } from '../helpers/bundled.mjs';
 import { action, exportAll } from './exporting.mjs';
@@ -35,6 +38,63 @@ function store(id) {
   const dir = path.join(ROOT, 'adapters', id);
   const setup = readJson(path.join(dir, 'harness.json'));
   return { dir, setup, manifest: readJson(path.join(dir, 'adapter.json')), site: new Site(path.resolve(dir, setup.pages)), expected: readJson(path.join(dir, 'expected.json')) };
+}
+
+/** Google Fonts' two hosts, as Loblaw's app loads them (ADR-1002 decision 31, amended 2026-11-29). */
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Synthetic';
+const FONT = 'https://fonts.gstatic.com/s/synthetic/v1/f.woff2';
+
+/**
+ * Loblaw's synthetic app for `world`, in the run's tab only (the person's
+ * tab loads the page first, without it), needing its fonts' style sheet:
+ * it calls its API once that style sheet has loaded, and stops ("Loading
+ * CSS chunk failed") when it can't; the style sheet names a font on the
+ * other host. It also tries what neither host may (a script of the style
+ * host's, a style sheet of the font host's) and Google Tag Manager, which
+ * the manifest doesn't declare. `fonts`: whether the font host answers
+ * here. Answers the store and a function that undoes it.
+ */
+function fontsApp(world, fonts) {
+  const s = store('loblaw');
+  const origin = new URL(s.setup.page.url).origin;
+  const sent = s.setup.page.sent_headers;
+  const page = (type, body) => ({ status: 200, type, body: Buffer.from(body) });
+  world.sites.state.pages.set('https://assets.loblaws.ca/__test/fonts-app.js', page('text/javascript', [
+    "const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = " + JSON.stringify(FONT_CSS) + ';',
+    'l.onload = () => {',
+    "  window.__ilcontoFonts = 'loaded';",
+    // Its text in that font first (so the run sees the font's request end), then its API.
+    "  document.fonts.load('16px Synthetic').catch(() => {}).then(() => new Promise((r) => setTimeout(r, 300))).then(() =>",
+    `  fetch(${JSON.stringify(`https://${sent[0].host}/__test/ping`)}, { headers: ${JSON.stringify(Object.fromEntries(sent.map((h) => [h.name, h.value])))} }).catch(() => {}));`,
+    '};',
+    "l.onerror = () => { window.__ilcontoFonts = 'Loading CSS chunk 9999 failed'; };",
+    'document.head.appendChild(l);',
+  ].join('\n')));
+  world.sites.state.pages.set(FONT_CSS, page('text/css', `@font-face { font-family: Synthetic; src: url(${FONT}) format('woff2'); } body { font-family: Synthetic; }`));
+  // A font is fetched with CORS: its host allows any origin, as Google's does.
+  world.sites.state.pages.set(FONT, { ...page('font/woff2', 'not a font'), headers: { 'access-control-allow-origin': '*' } });
+  for (const url of ['https://fonts.googleapis.com/__test/x.js', 'https://www.googletagmanager.com/gtm.js']) world.sites.state.pages.set(url, page('text/javascript', ''));
+  world.sites.state.pages.set('https://fonts.gstatic.com/__test/x.css', page('text/css', ''));
+  let loads = 0;
+  world.sites.state.inject = (url) => (url.origin === origin && (loads += 1) > 1 ? [
+    '<script src="https://assets.loblaws.ca/__test/fonts-app.js"></script>',
+    '<script src="https://fonts.googleapis.com/__test/x.js"></script>',
+    '<link rel="stylesheet" href="https://fonts.gstatic.com/__test/x.css">',
+    '<script src="https://www.googletagmanager.com/gtm.js"></script>',
+  ].join('') : '');
+  world.sites.state.hosts = new Set([...s.site.hosts(), 'assets.loblaws.ca', 'fonts.googleapis.com', 'www.googletagmanager.com', ...(fonts ? ['fonts.gstatic.com'] : [])]);
+  return { s, undo: () => { world.sites.state.inject = null; world.sites.state.hosts = null; } };
+}
+
+/** The popup's row for `host` in its `list` box (`#be-activity-<list>`), waiting for it: its text, or null. */
+async function popupRow(world, popup, list, host) {
+  const row = () => world.browser.evaluate(popup, `(([...document.querySelectorAll(${JSON.stringify(`#be-activity-${list} li`)})].find((li) => li.firstElementChild && li.firstElementChild.textContent === ${JSON.stringify(host)})) || { textContent: null }).textContent`);
+  for (let i = 0; i < 50; i += 1) {
+    const line = await row();
+    if (line !== null) return line;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return null;
 }
 
 for (const name of BROWSERS) {
@@ -149,6 +209,13 @@ for (const name of BROWSERS) {
             if (line === null) await new Promise((r) => setTimeout(r, 100));
           }
           assert.match(line || '', /The site's own files \(loblaws\.ca\)/);
+          // Said once: by the shared line, from the report Il Conto gets, which says `own_files`.
+          assert.equal(line.split("The site's own files").length, 2, line);
+          const sent = await world.browser.evaluate(popup, `IlContoActivity.report(${JSON.stringify(report.network)}).contacted.filter((c) => c.host.startsWith('assets.')).map((c) => [c.host, c.what]).sort()`);
+          assert.deepEqual(sent, [
+            ['assets.loblaws.ca', { kind: 'own_files', domain: 'loblaws.ca' }],
+            ['assets.shop.loblaws.ca', { kind: 'own_files', domain: 'loblaws.ca' }],
+          ]);
         } finally {
           await world.browser.closeTab(popup);
         }
@@ -211,6 +278,8 @@ for (const name of BROWSERS) {
         assert.deepEqual(report.network.third_parties, [
           { domain: 'p11.techlab-cdn.com', purpose: "the site's bot check", may: ['scripts'] },
           { domain: 'cdn.cookielaw.org', purpose: "the site's consent banner", may: ['scripts'] },
+          { domain: 'fonts.googleapis.com', purpose: "the site's fonts", may: ['styles'] },
+          { domain: 'fonts.gstatic.com', purpose: "the site's fonts", may: ['fonts'] },
         ]);
         const popup = await world.browser.page('runner/popup.html');
         try {
@@ -229,17 +298,48 @@ for (const name of BROWSERS) {
         const details = await world.browser.page(`runner/adapter-details.html?id=${s.manifest.id}`);
         try {
           let parties = '';
-          for (let i = 0; i < 50 && !parties.includes('cdn.cookielaw.org'); i += 1) {
+          for (let i = 0; i < 50 && !parties.includes('fonts.gstatic.com'); i += 1) {
             parties = await world.browser.evaluate(details, "document.getElementById('be-parties').textContent");
-            if (!parties.includes('cdn.cookielaw.org')) await new Promise((r) => setTimeout(r, 100));
+            if (!parties.includes('fonts.gstatic.com')) await new Promise((r) => setTimeout(r, 100));
           }
-          assert.equal(parties, "p11.techlab-cdn.com Allowed by the adapter: the site's bot check. Its scripts only.cdn.cookielaw.org Allowed by the adapter: the site's consent banner. Its scripts only.");
+          assert.equal(parties, "p11.techlab-cdn.com Allowed by the adapter: the site's bot check. Its scripts only.cdn.cookielaw.org Allowed by the adapter: the site's consent banner. Its scripts only."
+            + "fonts.googleapis.com Allowed by the adapter: the site's fonts. Its style sheets only.fonts.gstatic.com Allowed by the adapter: the site's fonts. Its fonts only.");
         } finally {
           await world.browser.closeTab(details);
         }
       } finally {
         world.sites.state.inject = null;
         world.sites.state.hosts = null;
+      }
+    });
+
+    test("Loblaw's app needs its fonts' style sheet (fonts.googleapis.com, styles only) and that style sheet's font (fonts.gstatic.com, fonts only): it boots and is captured; their other files and Google Tag Manager stay blocked", async () => {
+      const { s, undo } = fontsApp(world, true);
+      const from = world.sites.log.length;
+      try {
+        const report = await runOn(world, { site: s.site, url: s.setup.page.url, setup: s.setup.page, adapter: { kind: 'bundled', id: s.manifest.id }, since: s.setup.since });
+        // The style sheet loaded, so the app called its API: the headers were captured.
+        assert.deepEqual(expectedOf(report), s.expected, JSON.stringify(report.result));
+        const reached = (test) => world.sites.log.slice(from).filter((e) => e.url && !e.proxied && test(new URL(e.url)));
+        const seen = (host) => [...new Set(reached((u) => u.hostname === host).map((e) => `${e.method} ${new URL(e.url).pathname}`))].sort();
+        assert.deepEqual(seen('fonts.googleapis.com'), ['GET /css2']);
+        assert.deepEqual(seen('fonts.gstatic.com'), ['GET /s/synthetic/v1/f.woff2']);
+        assert.deepEqual(seen('www.googletagmanager.com'), []);
+        const blocked = new Set(report.notice.blocked.map((b) => b.host));
+        for (const host of ['fonts.googleapis.com', 'fonts.gstatic.com', 'www.googletagmanager.com']) assert.ok(blocked.has(host), `${host}: ${[...blocked].join()}`);
+        // The run's domains: the style host contacted, said as allowed by the adapter, and what
+        // of each stayed blocked. (The synthetic font isn't one: the browsers leave a font they
+        // can't decode out of the page's timing, so only the sites' log shows it came.)
+        const popup = await world.browser.page('runner/popup.html');
+        try {
+          assert.match(await popupRow(world, popup, 'contacted', 'fonts.googleapis.com') || '', /Allowed by the adapter: the site's fonts/);
+          assert.match(await popupRow(world, popup, 'blocked', 'fonts.googleapis.com') || '', /Allowed by the adapter: the site's fonts \(its style sheets only; the rest stays blocked\)/);
+          assert.match(await popupRow(world, popup, 'blocked', 'fonts.gstatic.com') || '', /Allowed by the adapter: the site's fonts \(its fonts only; the rest stays blocked\)/);
+        } finally {
+          await world.browser.closeTab(popup);
+        }
+      } finally {
+        undo();
       }
     });
 
@@ -350,6 +450,63 @@ for (const name of BROWSERS) {
     test('no rule of the guard is left once the runs end', async () => {
       const rules = await world.browser.send({ ilcontoTest: 'rules' });
       assert.deepEqual(rules.value, []);
+    });
+  });
+}
+
+// A request the guard lets through that the person's network refuses
+// (ADR-1002 decision 31, amended 2026-11-29: the live run's
+// `net::ERR_CONNECTION_REFUSED`) is said "refused by your network", never
+// blocked or contacted. Chromium reaches the refusing hosts directly, at a
+// closed port of this computer (net::ERR_CONNECTION_REFUSED); Firefox
+// through the tests' proxy, which refuses them as a person's proxy can
+// (NS_ERROR_PROXY_FORBIDDEN). Nothing leaves this machine. The extension
+// hears of a request only where it may see its host (webRequest): in these
+// tests the synthetic `.example` hosts, not Google's font host.
+const REFUSING = ['api.refused.example', 'styles.refused.example', 'fonts.gstatic.com'];
+for (const name of BROWSERS) {
+  describe(`hosts the network refuses, in ${name}`, { concurrency: false }, () => {
+    let world;
+    before(async () => {
+      world = await suite(name, { args: [`--proxy-bypass-list=${REFUSING.join(';')}`, `--host-resolver-rules=${REFUSING.map((h) => `MAP ${h} 127.0.0.1:9`).join(', ')}`] });
+      for (const host of REFUSING) world.sites.state.refused.add(host);
+    });
+    after(() => world.close());
+
+    test('a declared host and a third party that refuse the connection: said refused by your network, neither contacted nor blocked; what the guard blocked stays blocked', async () => {
+      const bank = new Site(path.join(FIXTURES, 'crates/plugin-sdk/examples/example-site/pages'));
+      const from = world.sites.log.length;
+      const report = await runOn(world, { site: bank, url: 'https://bank.example/accounts', adapter: { kind: 'bundled', id: 'test.refused' } });
+      assert.deepEqual(JSON.parse(report.logs.at(-1)), { read: 'failed', styles: 'failed', script: 'failed' });
+      assert.deepEqual(world.sites.log.slice(from).filter((e) => e.url && !e.proxied && REFUSING.includes(new URL(e.url).hostname)), []);
+      assert.deepEqual(report.network.network_refused.map((e) => [e.host, e.reads, e.writes]).sort(), [['api.refused.example', 1, 0], ['styles.refused.example', 1, 0]]);
+      assert.equal(report.network.contacted.some((e) => REFUSING.includes(e.host)), false);
+      // The third party's script, which it may not load: the guard's, blocked.
+      assert.deepEqual(report.network.blocked.filter((e) => REFUSING.includes(e.host)).map((e) => [e.host, e.reads]), [['styles.refused.example', 1]]);
+      const popup = await world.browser.page('runner/popup.html');
+      try {
+        assert.match(await popupRow(world, popup, 'refused-network', 'api.refused.example') || '', /^api\.refused\.examplerefused by your networkOne of Test Refused's domains/);
+        assert.match(await popupRow(world, popup, 'refused-network', 'styles.refused.example') || '', /^styles\.refused\.examplerefused by your networkAllowed by the adapter: a synthetic style host/);
+        assert.equal(await world.browser.evaluate(popup, "document.getElementById('be-activity-refused-network-title').textContent"), 'Refused by your network (2)');
+        assert.match(await world.browser.evaluate(popup, "document.getElementById('be-activity-summary').textContent"), / · 2 refused by your network/);
+      } finally {
+        await world.browser.closeTab(popup);
+      }
+    });
+
+    test("Loblaw's font host refuses the connection: the app boots and is captured all the same", async () => {
+      const { s, undo } = fontsApp(world, false);
+      const from = world.sites.log.length;
+      try {
+        const report = await runOn(world, { site: s.site, url: s.setup.page.url, setup: s.setup.page, adapter: { kind: 'bundled', id: s.manifest.id }, since: s.setup.since });
+        // A font that never came breaks nothing: the style sheet loaded, the app called its API.
+        assert.deepEqual(expectedOf(report), s.expected, JSON.stringify(report.result));
+        const reached = (host) => world.sites.log.slice(from).filter((e) => e.url && !e.proxied && new URL(e.url).hostname === host);
+        assert.deepEqual(reached('fonts.gstatic.com'), []);
+        assert.ok(reached('fonts.googleapis.com').length > 0);
+      } finally {
+        undo();
+      }
     });
   });
 }

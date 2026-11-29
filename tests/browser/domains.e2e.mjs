@@ -130,7 +130,7 @@ for (const name of BROWSERS) {
         assert.equal(await world.browser.evaluate(popup, "document.getElementById('be-activity-explain').open"), false);
         assert.deepEqual(await unused(popup, 'be-activity-not-contacted'), [
           ['api.bank.example', 'Example Bank'],
-          ['auth.idp.example', 'Signs you in to Example Bank'],
+          ['auth.idp.example', 'Allowed by the adapter: Signs you in to Example Bank'],
         ]);
         const shown = Object.fromEntries((await rows(popup, 'be-activity-blocked')).map((r) => [r[0], r]));
         assert.equal(shown['tracker.example'][1], '2 reads');
@@ -145,10 +145,12 @@ for (const name of BROWSERS) {
         assert.equal(shown['bank.example'][1], '1 write');
         assert.deepEqual(shown['bank.example'][3], ['1 write blocked'], 'a write is a badge of its own');
         assert.equal(shown['bank.example'][2], 'Example Bank');
-        // The page's own CDN, not declared: the bank's, its files let through, said so (ADR-1002 decision 29).
+        // The page's own CDN, not declared: the bank's, its files let through, said so once, by the
+        // shared line from Il Conto's report (ADR-1002 decision 29; `own_files`, its ADR-0987).
         const cdn = (await plainRows(popup, 'be-activity-contacted')).find((r) => r[0] === 'cdn.bank.example');
-        assert.deepEqual(cdn.slice(1, 4), ['Example Bank', cdn[2], "The site's own files (bank.example)"]);
+        assert.deepEqual(cdn.slice(1, 3), ["The site's own files (bank.example)", cdn[2]]);
         assert.match(cdn[2], /^\d+ reads$/);
+        assert.equal(cdn.filter((t) => t === "The site's own files (bank.example)").length, 1);
         // Nothing links out: the adapter's name links to its Details page, the extension's own.
         assert.deepEqual(await world.browser.evaluate(popup, "[...document.querySelectorAll('#be-activity a')].map((a) => [a.textContent, a.protocol.startsWith('http'), new URL(a.href).pathname + new URL(a.href).search])"),
           [['Test Domains', false, '/runner/adapter-details.html?id=test.domains']]);

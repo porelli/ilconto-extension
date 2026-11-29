@@ -94,6 +94,14 @@
       }
     }
   },
+  "activity_count_refused_network": {
+    "message": "$n$ refused by your network",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "activity_details_of": {
     "message": "Details of $name$",
     "placeholders": {
@@ -136,6 +144,12 @@
   },
   "activity_group_not_contacted_note": {
     "message": "Allowed domains nothing reached during the run."
+  },
+  "activity_group_refused_network": {
+    "message": "Refused by your network"
+  },
+  "activity_group_refused_network_note": {
+    "message": "Domains the guard let the page reach that your network or computer refused: the connection was refused, the name didn't resolve, or a blocker answered 0.0.0.0. Nothing reached them; a firewall, a proxy or an ad blocker on your network does this, not the extension."
   },
   "activity_its": {
     "message": "its $what$",
@@ -436,6 +450,9 @@
   },
   "activity_reason_write_not_declared": {
     "message": "the adapter tried to send something its manifest doesn't allow, and was stopped: its author needs to update it"
+  },
+  "activity_refused_network": {
+    "message": "refused by your network"
   },
   "activity_requests_note": {
     "message": "What the adapter itself asked for (its ctx.fetch and downloads), by method, domain and path, with the answer's status and size. Never a query, a body, a header or a token: a part of a path holding one shows as {withheld}."

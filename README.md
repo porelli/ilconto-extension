@@ -103,7 +103,10 @@ the manifest's `institutions`' registrable domains (by the Public Suffix List;
 GETs of scripts from each one's host exactly as written (`*.x` only over a registrable domain,
 never a public suffix), or what else its `may` says (`styles`, `fonts`, `reads` for fetches
 and XHRs), shown as "Allowed by the adapter: the site's bot check" (decision 31). Frames and
-writes to them stay blocked, and so does every other third party. An adapter that adds a third
+writes to them stay blocked, and so does every other third party. A request the guard let
+through that the person's network refuses (a refused connection, a name a blocker didn't
+resolve, its `0.0.0.0`, a proxy's refusal) is shown apart, "Refused by your network", never as
+blocked or contacted, where the extension may see its host. An adapter that adds a third
 party, or lets one do more, waits for your approval as one adding a domain does.
 Each adapter has a Details page (its "Details" button on the adapters page, "Details of
 <adapter>" in the popup and the side panel on its site, or its name in a run's domains): who made it and where it came from, the SHA-256 of its installed adapter.js

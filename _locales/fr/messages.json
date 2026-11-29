@@ -94,6 +94,14 @@
       }
     }
   },
+  "activity_count_refused_network": {
+    "message": "$n$ refusés par votre réseau",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "activity_details_of": {
     "message": "Détails de $name$",
     "placeholders": {
@@ -136,6 +144,12 @@
   },
   "activity_group_not_contacted_note": {
     "message": "Domaines autorisés que rien n’a atteints pendant l’exécution."
+  },
+  "activity_group_refused_network": {
+    "message": "Refusés par votre réseau"
+  },
+  "activity_group_refused_network_note": {
+    "message": "Les domaines que le garde a laissé la page joindre, mais que votre réseau ou votre ordinateur a refusés : la connexion a été refusée, le nom n’a pas été résolu, ou un bloqueur a répondu 0.0.0.0. Rien ne les a atteints ; c’est le fait d’un pare-feu, d’un proxy ou d’un bloqueur de publicité de votre réseau, pas de l’extension."
   },
   "activity_its": {
     "message": "ses $what$",
@@ -436,6 +450,9 @@
   },
   "activity_reason_write_not_declared": {
     "message": "l’adaptateur a essayé d’envoyer quelque chose que son manifeste ne permet pas, et a été arrêté : son auteur doit le mettre à jour"
+  },
+  "activity_refused_network": {
+    "message": "refusé par votre réseau"
   },
   "activity_requests_note": {
     "message": "Ce que l’adaptateur lui-même a demandé (son ctx.fetch et ses téléchargements), par méthode, domaine et chemin, avec le statut et la taille de la réponse. Jamais une requête, un corps, un en-tête ou un jeton : une partie de chemin qui en contient un s’affiche comme {withheld}."

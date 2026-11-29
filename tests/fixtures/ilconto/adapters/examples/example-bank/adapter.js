@@ -4,8 +4,9 @@
 // in localStorage), its card API (paged by cursor) and its GraphQL
 // (a declared write that takes queries only), statements downloaded from
 // its CDN, and the savings account's statement read whole from its page,
-// line by line (ADR-1028). A starting point for a bank's adapter
-// (ADR-0987).
+// line by line (ADR-1028). Its closed accounts page says which accounts
+// are closed, and since when: Il Conto suggests closing them (ADR-1072).
+// A starting point for a bank's adapter (ADR-0987).
 
 const SOURCE = "example.example-bank";
 const BANK = "Example Bank";
@@ -230,7 +231,21 @@ defineAdapter(async (ctx) => {
     currency: row.getAttribute("data-currency"),
     kind: KINDS[row.getAttribute("data-kind")] ?? "other",
   }));
-  await ctx.output.accounts(accounts);
+  const closedPage = await ctx.fetch("https://bank.example/accounts/closed");
+  const closedDoc = new DOMParser().parseFromString(closedPage.text(), "text/html");
+  const closed = [...closedDoc.querySelectorAll("table.closed-accounts tbody tr.account")].map(
+    (row) => ({
+      account_id: row.getAttribute("data-id"),
+      institution_name: BANK,
+      source: SOURCE,
+      name: text(row, "td.name"),
+      currency: row.getAttribute("data-currency"),
+      kind: KINDS[row.getAttribute("data-kind")] ?? "other",
+      closed: true,
+      closed_on: row.querySelector("td.closed time").getAttribute("datetime"),
+    }),
+  );
+  await ctx.output.accounts([...accounts, ...closed]);
   await ctx.output.balances(
     rows.map((row, i) => {
       const balance = plain(text(row, "td.balance"));
