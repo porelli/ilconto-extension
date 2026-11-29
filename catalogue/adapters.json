@@ -299,6 +299,13 @@
       },
       "changes": [
         {
+          "version": "1.0.5",
+          "summary": {
+            "en": "The site's fonts load during a run (the style sheets of fonts.googleapis.com and the fonts of fonts.gstatic.com, nothing else of theirs), so its app no longer fails loading its style sheets.",
+            "fr": "Les polices du site se chargent pendant une exécution (les feuilles de style de fonts.googleapis.com et les polices de fonts.gstatic.com, rien d'autre de leur part) : son application ne bute plus sur le chargement de ses feuilles de style."
+          }
+        },
+        {
           "version": "1.0.4",
           "summary": {
             "en": "An order's own discounts and fees (an offer on the whole order, a bag fee, deposits counted at order level) are lines of their own, so its receipt adds up to Loblaw's subtotal; an order whose every item was cancelled, with nothing charged, is no longer a receipt.",
