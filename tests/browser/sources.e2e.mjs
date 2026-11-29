@@ -155,7 +155,8 @@ for (const name of BROWSERS) {
         await click('#be-export-all');
         const own = await ended('Update all: save files');
         assert.deepEqual(own.slice(0, 2), ['Update all: save files', '3 of 3 done']);
-        const more = await until(() => world.browser.evaluate(panel, `window.__saved.length >= ${files + 5} && window.__saved.slice(${files})`));
+        // Every source's files, whatever order the three runs save them in.
+        const more = await until(() => world.browser.evaluate(panel, `(() => { const f = window.__saved.slice(${files}); return f.length >= 5 && f.some((n) => /grants\\.csv$/.test(n)) && f; })()`));
         assert.ok(more.some((f) => /grants\.csv$/.test(f)), JSON.stringify(more));
         assert.equal(ilconto.requests.filter((r) => r.path.startsWith('/api/v1/import/')).length, ilconto.requests.slice(0, sent).filter((r) => r.path.startsWith('/api/v1/import/')).length, 'nothing imported');
         const sources = await action(world, { action: 'export-sources' });
