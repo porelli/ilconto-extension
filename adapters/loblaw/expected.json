@@ -4,13 +4,13 @@
     "accounts": [],
     "refusals": [],
     "counts": {
-      "receipts": 4
+      "receipts": 5
     }
   },
   "outputs": {
     "receipts": [
       {
-        "id": "40002",
+        "id": "loblaw_40002",
         "kind": "in_store",
         "date": "2024-03-02",
         "time": "14:00",
@@ -72,7 +72,7 @@
         "url": null
       },
       {
-        "id": "70005",
+        "id": "loblaw_70005",
         "kind": "in_store",
         "date": "2026-08-14",
         "time": "12:05",
@@ -177,7 +177,140 @@
         "url": null
       },
       {
-        "id": "60004",
+        "id": "loblaw_80006",
+        "kind": "in_store",
+        "date": "2026-09-20",
+        "time": "11:10",
+        "merchant": "Loblaws",
+        "store_id": "1234",
+        "store_name": "Loblaws Riverside",
+        "store_address": "100 Example Way, Riverside, ON M0M 0M0",
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "20888001_EA",
+            "gtin": null,
+            "description": "Cola 24 x 355 ml",
+            "quantity": "2",
+            "unit": null,
+            "unit_price": "11.99",
+            "amount": "23.98",
+            "tax_codes": [],
+            "product": {
+              "name": "Cola 24 x 355 ml",
+              "brand": "PC",
+              "size": "24 x 355 ml",
+              "gtins": [],
+              "image_url": "https://assets.pcexpress.example/20888001_EA.png",
+              "url": "https://www.loblaws.ca/p/20888001_EA",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 2,
+            "kind": "item",
+            "item_code": "20888005_EA",
+            "gtin": null,
+            "description": "Sparkling Water 12 x 355 ml",
+            "quantity": "3",
+            "unit": null,
+            "unit_price": "5.49",
+            "amount": "16.47",
+            "tax_codes": [],
+            "product": {
+              "name": "Sparkling Water 12 x 355 ml",
+              "brand": "PC",
+              "size": "12 x 355 ml",
+              "gtins": [],
+              "image_url": "https://assets.pcexpress.example/20888005_EA.png",
+              "url": "https://www.loblaws.ca/p/20888005_EA",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 3,
+            "kind": "deposit",
+            "item_code": null,
+            "description": "Sparkling Water 12 x 355 ml deposit",
+            "amount": "1.80",
+            "tax_codes": []
+          },
+          {
+            "line_no": 4,
+            "kind": "item",
+            "item_code": "20888002_EA",
+            "gtin": null,
+            "description": "Spring Water 24 x 500 ml",
+            "quantity": null,
+            "unit": null,
+            "unit_price": "3.33",
+            "amount": "4.99",
+            "tax_codes": [],
+            "product": {
+              "name": "Spring Water 24 x 500 ml",
+              "brand": "PC",
+              "size": "24 x 500 ml",
+              "gtins": [],
+              "image_url": "https://assets.pcexpress.example/20888002_EA.png",
+              "url": "https://www.loblaws.ca/p/20888002_EA",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 5,
+            "kind": "item",
+            "item_code": "20888003_KG",
+            "gtin": null,
+            "description": "Red Peppers",
+            "quantity": "0.62",
+            "unit": "kg",
+            "unit_price": "6.59",
+            "amount": "4.09",
+            "tax_codes": [],
+            "product": {
+              "name": "Red Peppers",
+              "brand": "PC",
+              "size": null,
+              "gtins": [],
+              "image_url": "https://assets.pcexpress.example/20888003_KG.png",
+              "url": "https://www.loblaws.ca/p/20888003_KG",
+              "weighted": true
+            }
+          },
+          {
+            "line_no": 6,
+            "kind": "item",
+            "item_code": "20888004_LB",
+            "gtin": null,
+            "description": "Loose Carrots",
+            "quantity": "1.25",
+            "unit": "lb",
+            "unit_price": "1.29",
+            "amount": "1.61",
+            "tax_codes": [],
+            "product": {
+              "name": "Loose Carrots",
+              "brand": "PC",
+              "size": null,
+              "gtins": [],
+              "image_url": "https://assets.pcexpress.example/20888004_LB.png",
+              "url": "https://www.loblaws.ca/p/20888004_LB",
+              "weighted": true
+            }
+          }
+        ],
+        "subtotal": "52.94",
+        "taxes": [],
+        "total": "52.94",
+        "amount_charged": null,
+        "tenders": [],
+        "return_of": null,
+        "url": null
+      },
+      {
+        "id": "loblaw_60004",
         "kind": "online",
         "date": "2026-10-05",
         "time": "19:30",
@@ -246,7 +379,7 @@
         "url": null
       },
       {
-        "id": "50001",
+        "id": "loblaw_50001",
         "kind": "in_store",
         "date": "2026-11-10",
         "time": "13:34",

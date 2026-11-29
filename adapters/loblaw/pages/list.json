@@ -1,5 +1,5 @@
 {
-  "offlineOrdersCount": 4,
+  "offlineOrdersCount": 5,
   "onlineOrdersCount": 1,
   "orderHistory": [
     {
@@ -17,6 +17,14 @@
       "orderType": "Online",
       "bannerName": "superstore",
       "store": "RCSS Riverside"
+    },
+    {
+      "id": "80006",
+      "total": 52.94,
+      "placed": "2026-09-20T15:10:00.000Z",
+      "orderType": "Offline",
+      "bannerName": "loblaws",
+      "store": "Loblaws Riverside"
     },
     {
       "id": "70005",

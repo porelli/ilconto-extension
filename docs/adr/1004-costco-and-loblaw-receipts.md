@@ -68,7 +68,8 @@ page; Loblaw's PC Express REST API with a bearer and an API key the page's own c
      deposit and environmental fee as lines of their own with `applies_to` on the discount,
      weighed produce's weight with `kg` or `lb` as Loblaw's `baseUnit` says; a weight in grams
      as kilograms, without the unit price (whether Loblaw's is then per gram or per 100 g isn't
-     known); a weight in any other unit has neither quantity, unit nor unit price. Loblaw
+     known); a weight in any other unit has neither quantity, unit nor unit price (amended
+     2026-11-29, below: the unit from `sellingUnit` or `formattedDisplayUOM` first). Loblaw
      gives no payment details: no tenders, `amount_charged` empty. The order's `user` block
      and the store's owner and contact are never read into a receipt.
 4. **A receipt's `id` is the format's**: Costco's bare transaction barcode, Loblaw's bare
@@ -78,7 +79,13 @@ page; Loblaw's PC Express REST API with a bearer and an API key the page's own c
    script's file and again from an adapter's would be two receipts. Il Conto's receipts
    import (W1-6) isn't on Il Conto's main yet, so no released Il Conto holds the prefixed
    ids. To confirm with the user before X-5 switches the panel's export to these adapters
-   (else the adapters take the prefixes).
+   (else the adapters take the prefixes). **Amended 2026-11-29: Loblaw's adapter takes the
+   prefix** (`loblaw_<order id>`, the content script's `content/loblaw.js` before `b5bc2da`):
+   the user had imported the content script's files, and sending the adapter's receipts made a
+   second copy of 287 of them in Il Conto. An order whose prefixed id would pass the format's
+   100 characters is left out, as one without an id is. `tests/adapter-loblaw.test.mjs` pins
+   the id of a synthetic order. Costco's adapter still writes the bare barcode (the content
+   script wrote `costco_<barcode>`): the same question, not yet decided.
 5. **What the format can't hold isn't written.** The content scripts' `source_notes` (a
    receipt that doesn't add up as printed) isn't a field of `ilconto.receipts` v1: the
    receipts are kept as the store gives them, for Il Conto's import to flag, and the run's log
@@ -137,7 +144,8 @@ adapters and the content scripts, now write what the format takes
 - **Loblaw's items with quantity 0 and amount 0** (4 receipts, ordered and not
   supplied): `status: cancelled`, the format's way, with no quantity (the
   format refuses a quantity of 0), so the line counts for nothing. A quantity of
-  0 with an amount stays as given, for Il Conto to flag.
+  0 with an amount stays as given, for Il Conto to flag (amended 2026-11-29,
+  below: no longer written).
 - **Costco's line arithmetic** (2 receipts, amounts 1.30 and 1.048 times
   quantity × unit price): Costco's item gives a quantity, a unit price and an
   amount, and no split of a charge folded into the amount (an eco fee, a
@@ -160,6 +168,40 @@ charged 13.00 and 1 × 21.99 charged 23.05), in `expected.json`, which the
 adapter tests and `tests/browser/stores.e2e.mjs` (Chromium and Firefox) check;
 `tests/loblaw.test.mjs` and `tests/costco.test.mjs` the same for the content
 scripts.
+
+## Loblaw's quantities of 0 (2026-11-29)
+
+A live run found in-store orders whose entries have `quantity: "0"` (a string;
+others have a number) with an amount, in two shapes: a count (`isWeighted` and
+`weighted` false, `weight` null, `unitPrice`, `totalPrice` and
+`totalPriceWithoutDiscount` numbers, `formattedDisplayUOM` a string,
+`numberOfItems`, `estimatedContentPerEach` and `netContent` null); and a weighed
+item (`weight` a number, `weighted` true but `isWeighted` false,
+`productTitleSizeDetail` empty) whose `baseUnit` is neither kg, lb nor g. The
+adapter (1.0.3) never writes a quantity of 0 with an amount:
+
+- **A count** takes Loblaw's quantity when it is a number other than 0; when it
+  is 0 or none and the line has an amount, the amount (before discount) over the
+  unit price, rounded, when that is within 0.5% of a whole number; else no
+  quantity (`ilconto.receipts` v1 takes `quantity: null`), the amount and unit
+  price kept. The run's log counts both kinds of line. The user checked the run's
+  10 such lines: all were bought and in the receipt's total, all water or one
+  brand's canned drinks, cases sold as one unit with a container deposit. So the
+  count is the cases, as the amount over the unit price says (never the cans
+  inside), the fallback is rare, and a deposit (`depositFee1`, `depositFee2`) stays
+  a line of its own, outside the item's amount and its count. The synthetic order
+  `80006` has two such cases, one with deposits and one without, and one that
+  doesn't divide.
+- **A weighed line** (`weighted` or `isWeighted`) takes its unit from the first
+  of `baseUnit`, `sellingUnit` and `formattedDisplayUOM` that is a weight, in
+  the forms Loblaw writes them (`KG`, `/kg`, `$/lb`, `per lb`, `100 g`, `grams`,
+  any case and spacing): kg and lb as they are, with the unit price; g and 100 g
+  as grams written as kilograms, without the unit price. None a weight (`EA`):
+  the line is a count, as above. A `baseUnit` or `sellingUnit` the adapter
+  doesn't know is named in the run's log (the unit's name only, never a value;
+  a name that isn't short letters and digits is "a unit it can't name").
+- Unverified on the live site: that `unitPrice` is per the selling unit, and
+  that a weight beside a 100 g unit is in grams (so that line has no unit price).
 
 ## Alternatives considered
 

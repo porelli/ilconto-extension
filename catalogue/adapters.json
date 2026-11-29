@@ -278,6 +278,13 @@
       },
       "changes": [
         {
+          "version": "1.0.3",
+          "summary": {
+            "en": "Receipts keep the ids the earlier exporter gave them, so sending them again adds no copies; a line Loblaw gives a quantity of 0 gets its quantity from its amount and unit price, else none, and weighed lines read their unit from Loblaw's other unit fields.",
+            "fr": "Les reçus gardent les identifiants que leur donnait l'ancien exportateur : les renvoyer n'ajoute pas de copies ; une ligne dont Loblaw donne la quantité 0 prend sa quantité de son montant et de son prix unitaire, sinon aucune, et les lignes pesées lisent leur unité dans les autres champs d'unité de Loblaw."
+          }
+        },
+        {
           "version": "1.0.2",
           "summary": {
             "en": "The site's bot check and consent banner load their scripts during a run, so its app calls its API.",

@@ -18,6 +18,7 @@ const BASE = `https://${API}/pcx-bff/api/v1/ecommerce/v2/loblaw/customers/histor
 // the runtime keeps every captured value out of outputs. The orders of all
 // banners come in one list, so the adapter names the group's own.
 const CAPTURED = ["authorization", "x-apikey", "business-user-agent", "x-application-type", "x-loblaw-tenant-id"];
+const ID_PREFIX = "loblaw_";
 const SIGN_IN = "sign in on your banner's site and open your orders page, then run it again";
 
 // Each banner's name and site, by the name Loblaw gives the order (lower case).
@@ -81,17 +82,65 @@ function productUrl(link, site) {
   return `https://${site}${link.startsWith("/") ? "" : "/"}${link}`;
 }
 
+// Loblaw's units, by the forms its `baseUnit`, `sellingUnit` and
+// `formattedDisplayUOM` take ("KG", "/kg", "$/100 g", "ea"): a weight's unit
+// as the format has it and what one of Loblaw's makes of it, or a count.
+const UNITS = {
+  kg: { unit: "kg", per: 1, perUnit: true },
+  kgm: { unit: "kg", per: 1, perUnit: true },
+  kilogram: { unit: "kg", per: 1, perUnit: true },
+  lb: { unit: "lb", per: 1, perUnit: true },
+  pound: { unit: "lb", per: 1, perUnit: true },
+  g: { unit: "kg", per: 1000, perUnit: false },
+  gram: { unit: "kg", per: 1000, perUnit: false },
+  "100g": { unit: "kg", per: 1000, perUnit: false },
+  ea: { count: true },
+  each: { count: true },
+  unit: { count: true },
+  pc: { count: true },
+};
+// A unit's name as the log may say it: short, letters, digits and the
+// punctuation units have; anything else is "a unit it can't name".
+const UNIT_NAME = /^[A-Za-z0-9 /$.%_-]{1,12}$/;
+
+/** What Loblaw's unit `v` is, from UNITS; undefined when not one of its forms, null when none is given. */
+function unitOf(v) {
+  if (typeof v !== "string" || v.trim() === "") return null;
+  const key = v.toLowerCase().replace(/\s+/g, "").replace(/^\$?(\/|per)?/, "").replace(/s$/, "");
+  return UNITS[key];
+}
+
 /**
- * A weighed line's quantity and unit for weight `w` in Loblaw's `baseUnit`:
- * kilograms and pounds as they are; grams as kilograms, without the unit
- * price (whether Loblaw's is then per gram or per 100 g isn't known); any
- * other unit neither quantity, unit nor unit price.
+ * A weighed line's quantity and unit for weight `w`: in the first of
+ * Loblaw's `baseUnit`, `sellingUnit` and `formattedDisplayUOM` that is a
+ * weight; kilograms and pounds as they are, grams (or a price per 100 g) as
+ * kilograms, without the unit price (whether Loblaw's is then per gram or
+ * per 100 g isn't known). Null when none of them is a weight: the line is a
+ * count. Units it doesn't know go in `unknown`, by name.
  */
-function weighed(w, baseUnit) {
-  const unit = String(baseUnit ?? "").toLowerCase().trim();
-  if (unit === "kg" || unit === "lb") return { quantity: w, unit, perUnit: true };
-  if (unit === "g") return { quantity: Number((w / 1000).toFixed(6)), unit: "kg", perUnit: false };
-  return { quantity: null, unit: null, perUnit: false };
+function weighed(w, p, e, unknown) {
+  const given = [p.baseUnit, p.sellingUnit, e.formattedDisplayUOM];
+  for (const [i, v] of given.entries()) {
+    const known = unitOf(v);
+    if (known === undefined && i < 2) unknown.add(UNIT_NAME.test(v.trim()) ? v.trim() : "a unit it can't name");
+    if (known?.unit) return { quantity: Number((w / known.per).toFixed(6)), unit: known.unit, perUnit: known.perUnit };
+  }
+  return null;
+}
+
+/**
+ * A count line's quantity: Loblaw's own when it is a number other than 0;
+ * when it is 0 (or none) with an amount, the amount over the unit price when
+ * that is within 0.5% of a whole number; else unknown (null), never 0.
+ */
+function counted(e, full) {
+  const given = decimal(e.quantity);
+  if (given !== null && given !== "0") return { quantity: given, from: "given" };
+  if (cents(full) === 0) return { quantity: null, from: "given" };
+  const ratio = Number(full) / Number(e.unitPrice);
+  const whole = Math.round(ratio);
+  if (Number.isFinite(ratio) && whole !== 0 && Math.abs(ratio - whole) <= Math.abs(whole) * 0.005) return { quantity: String(whole), from: "worked out" };
+  return { quantity: null, from: "unknown" };
 }
 
 /**
@@ -116,9 +165,9 @@ function nameOf(e, p) {
  */
 function entryLines(e, lines, site, odd) {
   const p = e.product ?? {};
-  const weighted = Boolean(p.isWeighted || p.weighted);
-  const weight = weighted && Number(e.weight) ? weighed(Number(e.weight), p.baseUnit) : null;
+  const weighted = Boolean(p.weighted || p.isWeighted);
   const full = e.totalPriceWithoutDiscount ?? e.totalPrice;
+  const weight = weighted && Number(e.weight) ? weighed(Number(e.weight), p, e, odd.units) : null;
   const gtins = Array.isArray(p.upcs) ? p.upcs.map(String).filter((g) => GTIN.test(g)).slice(0, 20) : [];
   const named = nameOf(e, p);
   const name = named?.from === "name" ? named.name : null;
@@ -126,6 +175,12 @@ function entryLines(e, lines, site, odd) {
   else if (named.from !== "name") odd.described++;
   const cancelled = decimal(e.quantity) === "0" && !weight && cents(e.totalPrice) === 0 && cents(full) === 0;
   if (cancelled) odd.cancelled++;
+  const count = cancelled || weight ? null : counted(e, full);
+  if (count?.from === "worked out") odd.workedOut++;
+  if (count?.from === "unknown") odd.unknown++;
+  // Never a quantity of 0 for a line with an amount (a weight too small to write).
+  const quantity = cancelled ? null : weight ? decimal(weight.quantity) : count.quantity;
+  if (quantity === "0") odd.unknown++;
   const item = lines.length + 1;
   const extra = (kind, amount, what) => ({
     line_no: lines.length + 1,
@@ -142,7 +197,7 @@ function entryLines(e, lines, site, odd) {
     item_code: words(p.articleNumber),
     gtin: gtins[0] ?? null,
     description: named?.name ?? `Item without a name on ${(site ?? API).replace(/^(www|api)\./, "")}`,
-    quantity: cancelled ? null : weight ? decimal(weight.quantity) : decimal(e.quantity),
+    quantity: quantity === "0" ? null : quantity,
     unit: weight?.unit ?? null,
     unit_price: e.unitPrice === null || e.unitPrice === undefined || weight?.perUnit === false ? null : money(e.unitPrice),
     amount: money(full),
@@ -176,7 +231,9 @@ function receiptOf(item, d, odd) {
   if (!DATE.test(date) || lines.length === 0) return null;
   const total = d.totalPriceWithTax ?? item.total;
   return {
-    id: String(item.id),
+    // The content script's id (`loblaw_<order id>`), which Il Conto already
+    // holds the user's receipts by (ADR-1004, decision 4, amended 2026-11-29).
+    id: `${ID_PREFIX}${item.id}`,
     kind: /online/i.test(item.orderType || d.orderType || "") ? "online" : "in_store",
     date,
     time,
@@ -251,17 +308,17 @@ defineAdapter(async (ctx) => {
   }
   // The list's date is the instant, the receipt's the store's day: a day either side.
   const after = ctx.since === undefined ? null : shifted(ctx.since, -1);
-  const wanted = orders.filter((o) => o && o.id !== undefined && o.id !== null && String(o.id).length <= 100
+  const wanted = orders.filter((o) => o && o.id !== undefined && o.id !== null && ID_PREFIX.length + String(o.id).length <= 100
     && (after === null || String(o.placed ?? "").slice(0, 10) >= after));
 
   const receipts = [];
   let missed = 0;
   let uneven = 0;
   // Lines without a name (described from their brand, size or article
-  // number, or said to have none) and items not supplied, counted for the log:
-  // the format has no field for an exporter's note (`source_notes` isn't in
-  // ilconto.receipts v1 yet, and the runtime refuses it).
-  const odd = { unnamed: 0, described: 0, cancelled: 0 };
+  // number, or said to have none), items not supplied, quantities Loblaw
+  // gives as 0 and units it doesn't know, counted (units named) for the log,
+  // never a value.
+  const odd = { unnamed: 0, described: 0, cancelled: 0, workedOut: 0, unknown: 0, units: new Set() };
   for (const [i, order] of wanted.entries()) {
     ctx.progress({ message: "Loblaw: receipts", done: i, total: wanted.length });
     const detail = await get(`${BASE}/${encodeURIComponent(String(order.id))}`);
@@ -284,6 +341,9 @@ defineAdapter(async (ctx) => {
   if (odd.unnamed) ctx.log(`Loblaw: ${odd.unnamed} lines have no name, code or size in Loblaw's order: described as an item without a name`);
   if (odd.described) ctx.log(`Loblaw: ${odd.described} lines have no name in Loblaw's order: described by their brand and size, or their article number`);
   if (odd.cancelled) ctx.log(`Loblaw: ${odd.cancelled} items were listed with nothing bought and nothing charged: written as cancelled`);
+  if (odd.workedOut) ctx.log(`Loblaw: ${odd.workedOut} lines have a quantity of 0 or none in Loblaw's order: their quantity worked out from the amount and unit price`);
+  if (odd.unknown) ctx.log(`Loblaw: ${odd.unknown} lines have no quantity Loblaw gives or the amount and unit price give: written without a quantity`);
+  if (odd.units.size) ctx.log(`Loblaw: weighed lines in units the adapter doesn't know (${[...odd.units].sort().join(", ")}): read by their other units, else as counts`);
   receipts.sort((a, b) => `${a.date} ${a.time ?? ""}`.localeCompare(`${b.date} ${b.time ?? ""}`));
   if (receipts.length) await ctx.output.receipts(receipts);
   if (missed) ctx.status("partial", { reason: `${missed} of ${wanted.length} Loblaw receipts couldn't be read` });
