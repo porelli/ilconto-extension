@@ -234,12 +234,16 @@ test("the guard goes on before the run's tab, then on it, and off: DNR in both, 
       failed({ requestId: 'o', url: 'https://bank.example/accounts' });
     }
     const blocked = g.blocked();
+    // A write with where it was blocked: its path, whether it had a query (never the query).
     assert.deepEqual(blocked.slice(0, 2), [
       { host: 'evil.example', method: 'GET', at: '2026-11-24T10:00:00.000Z', write: false },
-      { host: 'bank.example', method: 'POST', at: '2026-11-24T10:00:00.000Z', write: true },
+      { host: 'bank.example', method: 'POST', at: '2026-11-24T10:00:00.000Z', write: true, path: '/transfers', query: false },
     ]);
     assert.equal(blocked.length, firefox ? 3 : 2);
-    if (firefox) assert.deepEqual(blocked[2], { host: 'bank.example', method: 'GET', at: '2026-11-24T10:00:00.000Z', write: true }, 'an override header is a write');
+    if (firefox) assert.deepEqual(blocked[2], { host: 'bank.example', method: 'GET', at: '2026-11-24T10:00:00.000Z', write: true, path: '/accounts', query: false }, 'an override header is a write');
+    // The ones the background sent for the adapter, by method and the URL it started as.
+    const isOwn = (method, url) => method === 'POST' && url === 'https://bank.example/transfers';
+    assert.deepEqual(g.blocked(isOwn).map((b) => b.own === true), [false, true, ...(firefox ? [false] : [])]);
     // Only a request's own block counts: by its method and URL (no fragment), in its tab.
     const own = (tab, since, method, url) => g.blockedFor(tab, since, method, url);
     assert.equal(own(7, Date.parse('2026-11-24T10:00:00Z'), 'get', 'https://evil.example/x?secret=1#top'), true);
@@ -293,7 +297,7 @@ test('in Firefox a POST to a narrowed write waits for its headers: its body kept
   // Another tab's is none of the guard's.
   assert.deepEqual(onHeaders({ requestId: 's4', method: 'POST', url: 'https://bank.example/statements', tabId: 2, requestHeaders: [{ name: 'Next-Action', value: 'ffff' }] }), {});
   onError({ requestId: 's2', error: 'NS_ERROR_ABORT', method: 'POST', url: 'https://bank.example/statements', timeStamp: 0, tabId: 7 });
-  assert.deepEqual(g.blocked(), [{ host: 'bank.example', method: 'POST', at: '1970-01-01T00:00:00.000Z', write: true }]);
+  assert.deepEqual(g.blocked(), [{ host: 'bank.example', method: 'POST', at: '1970-01-01T00:00:00.000Z', write: true, path: '/statements', query: false }]);
   await g.remove();
 });
 
@@ -319,14 +323,18 @@ test("the run's domains: each host a request reached and each one blocked, with 
   api.webRequest.onResponseStarted.fire({ requestId: 'x', method: 'GET', url: 'chrome-extension://ext/runner/page-world.js', timeStamp: at, tabId: 3 });
   // Blocked: a tracker, a write to a declared host; past the notice's records too.
   api.webRequest.onErrorOccurred.fire({ requestId: 'b1', error: 'net::ERR_BLOCKED_BY_CLIENT', method: 'GET', url: 'https://tracker.example/p?id=1', timeStamp: at + 3, tabId: 3 });
-  api.webRequest.onErrorOccurred.fire({ requestId: 'b2', error: 'net::ERR_BLOCKED_BY_CLIENT', method: 'POST', url: 'https://bank.example/transfers', timeStamp: at + 4, tabId: 3 });
+  api.webRequest.onErrorOccurred.fire({ requestId: 'b2', error: 'net::ERR_BLOCKED_BY_CLIENT', method: 'POST', url: 'https://bank.example/transfers?amount=1', timeStamp: at + 4, tabId: 3 });
+  // A tracker's beacon: a write by its method, its path kept too.
+  api.webRequest.onErrorOccurred.fire({ requestId: 'b3', error: 'net::ERR_BLOCKED_BY_CLIENT', method: 'POST', url: 'https://tracker.example/collect', timeStamp: at + 5, tabId: 3 });
   assert.deepEqual(seen, [
     ['contacted', 'bank.example', 'GET', at],
     ['contacted', 'a.cdn.example', 'GET', at + 1],
     ['contacted', 'bank.example', 'POST', at + 2],
-    ['blocked', 'tracker.example', 'GET', at + 3, false, undefined],
-    ['blocked', 'bank.example', 'POST', at + 4, true, undefined],
+    ['blocked', 'tracker.example', 'GET', at + 3, false, undefined, undefined],
+    ['blocked', 'bank.example', 'POST', at + 4, true, undefined, { path: '/transfers', query: true }],
+    ['blocked', 'tracker.example', 'POST', at + 5, false, undefined, { path: '/collect', query: false }],
   ]);
+  assert.deepEqual(guard.whereOf('https://bank.example/a/b?x=1#f'), { path: '/a/b', query: true });
   await g.remove();
   assert.equal(api.webRequest.onResponseStarted.listeners.length, 0);
   assert.equal(api.webRequest.onBeforeRedirect.listeners.length, 0);
@@ -585,14 +593,14 @@ test('a write the manifest knows the page sends is kept with its entry; a reques
   blocked({ requestId: 'r', method: 'GET', url: 'https://elsewhere.example/landing' });
   const known = { method: 'POST', url: 'https://bank.example/rb_{id}', note: 'The bank\'s synthetic beacon, not needed, blocked' };
   assert.deepEqual(seen, [
-    ['bank.example', 'POST', 5_000, true, known],
-    ['bank.example', 'POST', 5_000, true, undefined],
-    ['tracker.example', 'GET', 5_000, false, undefined],
-    ['elsewhere.example', 'GET', 5_000, false, undefined],
+    ['bank.example', 'POST', 5_000, true, known, { path: '/rb_7f', query: true }],
+    ['bank.example', 'POST', 5_000, true, undefined, { path: '/rb_7f/x', query: false }],
+    ['tracker.example', 'GET', 5_000, false, undefined, undefined],
+    ['elsewhere.example', 'GET', 5_000, false, undefined, undefined],
   ]);
   assert.deepEqual(g.blocked().slice(0, 2), [
-    { host: 'bank.example', method: 'POST', at: '1970-01-01T00:00:05.000Z', write: true, known },
-    { host: 'bank.example', method: 'POST', at: '1970-01-01T00:00:05.000Z', write: true },
+    { host: 'bank.example', method: 'POST', at: '1970-01-01T00:00:05.000Z', write: true, known, path: '/rb_7f', query: true },
+    { host: 'bank.example', method: 'POST', at: '1970-01-01T00:00:05.000Z', write: true, path: '/rb_7f/x', query: false },
   ]);
   assert.equal(g.blockedFor(3, 0, 'GET', 'https://bank.example/api/next'), true);
   assert.equal(g.blockedFor(3, 0, 'GET', 'https://elsewhere.example/landing'), false, 'by the request it started as');

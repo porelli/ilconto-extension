@@ -72,11 +72,12 @@ for (const name of BROWSERS) {
         const ended = await send({ ilcontoTest: 'run-wait', id });
         const sent = JSON.parse(ended.report.logs[0]);
         assert.deepEqual([sent.tracker, sent.unlisted, sent.write, sent.read], ['blocked', 'blocked', 'blocked', 'answered 200']);
-        assert.equal(ended.report.result.reason, 'write_blocked');
+        // The page's own write stays blocked and stops nothing (the user's decision of 2026-11-29).
+        assert.equal(ended.report.result.outcome, 'complete', JSON.stringify(ended.report.result));
         // Nothing blocked reached a site.
         assert.deepEqual(world.sites.log.slice(from).filter((e) => e.url && !e.proxied && (new URL(e.url).hostname === 'tracker.example' || new URL(e.url).pathname === '/transfers')), []);
 
-        // The last run, as kept: hosts, kinds of method, counts and times only.
+        // The last run, as kept: hosts, kinds of method, counts and times; a blocked write's method and path.
         let record = await kept(popup);
         for (let i = 0; i < 50 && record.runs['test.domains'].live; i += 1) {
           await wait(100);
@@ -95,17 +96,18 @@ for (const name of BROWSERS) {
         // Firefox adds what each contacted host's certificate is issued to (decision 17).
         for (const e of run.contacted) assert.deepEqual(Object.keys(e).sort(), ['first', 'host', 'last', 'reads', 'writes', ...(name === 'firefox' ? ['certificate'] : [])].sort());
         if (name === 'firefox') assert.equal(contacted['bank.example'].certificate, 'Il Conto Test Sites');
-        for (const e of run.blocked) assert.deepEqual(Object.keys(e).sort(), ['first', 'host', 'last', 'reads', 'unknown', 'writes', ...(e.host === 'tracker.example' ? ['note'] : [])].sort());
+        for (const e of run.blocked) assert.deepEqual(Object.keys(e).sort(), ['first', 'host', 'last', 'reads', 'unknown', 'writes', ...(e.host === 'tracker.example' ? ['note'] : []), ...(e.host === 'bank.example' ? ['blocked_writes'] : [])].sort());
+        assert.deepEqual(blocked['bank.example'].blocked_writes, [{ method: 'POST', path: '/transfers', query: false, count: 1, refused: false }]);
         assert.equal(blocked['tracker.example'].note, NOTE, "kept with the host, as the runtime's knownNote gives it");
         // The adapter's own request, by path (ADR-1037); the page's, by domain only.
         assert.deepEqual(run.requests.map((r) => [r.kind, r.method, r.host, r.path, r.status]), [['fetch', 'GET', 'bank.example', '/accounts', 200]]);
-        assert.deepEqual(run.outcome, { outcome: 'failed', reason: 'write_blocked' });
-        assert.doesNotMatch(JSON.stringify(record), /SYNTHETIC|collect|transfers|pixel|amount/, 'no path of the page\'s, no query or body');
+        assert.deepEqual(run.outcome, { outcome: 'complete', reason: null });
+        assert.doesNotMatch(JSON.stringify(record), /SYNTHETIC|collect|pixel|amount/, 'no path of the page\'s reads, no query or body');
 
         // The popup: the three groups, their counts in the headings, what each domain is.
         for (let i = 0; i < 50 && (await text(popup, 'be-activity-title')) !== 'Domains during the last run'; i += 1) await wait(100);
         assert.equal(await text(popup, 'be-activity-title'), 'Domains during the last run');
-        assert.match(await text(popup, 'be-activity-meta'), /^Test Domains · \d\d:\d\d:\d\d to \d\d:\d\d:\d\d · Failed: a write its manifest doesn't declare was sent during the run and blocked \(see Blocked\): its author needs to update it$/);
+        assert.match(await text(popup, 'be-activity-meta'), /^Test Domains · \d\d:\d\d:\d\d to \d\d:\d\d:\d\d · Complete$/);
         assert.match(await text(popup, 'be-activity-summary'), /^1 contacted · 2 not contacted · \d+ blocked, 1 with a write$/);
         assert.equal(await text(popup, 'be-activity-contacted-title'), 'Contacted (1)');
         assert.equal(await text(popup, 'be-activity-not-contacted-title'), 'Not contacted (2)');
@@ -167,7 +169,7 @@ for (const name of BROWSERS) {
         const again = await world.browser.open(URL_);
         for (let i = 0; i < 50 && (await text(panel, 'be-network-adapter')) !== 'Test Domains'; i += 1) await wait(100);
         assert.equal(await text(panel, 'be-network-adapter'), 'Test Domains');
-        assert.match(await text(panel, 'be-network-meta'), /^\d\d:\d\d:\d\d to \d\d:\d\d:\d\d · Failed: a write its manifest doesn't declare was sent during the run and blocked \(see Blocked\): its author needs to update it$/);
+        assert.match(await text(panel, 'be-network-meta'), /^\d\d:\d\d:\d\d to \d\d:\d\d:\d\d · Complete$/);
         assert.equal(await text(panel, 'be-network-not-contacted-title'), 'Not contacted (2)');
         const inPanel = Object.fromEntries((await rows(panel, 'be-network-blocked')).map((r) => [r[0], r]));
         assert.equal(inPanel['tracker.example'][2], NOTE, "the side panel's Network section says the note too");

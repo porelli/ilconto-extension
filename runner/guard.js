@@ -39,10 +39,14 @@
 // calls.
 //
 // What the guard blocked, for the run's notice: host, method and time, never
-// the query or the body (a blocked write the manifest knows the page sends,
+// the query's values or the body (a blocked write the manifest knows the page sends,
 // its `known_page_writes`, with that entry: its method, URL as written and
 // note, ADR-1011's amendment of 2026-11-27), from webRequest (for the hosts the extension may
-// see) and from the agent in the tab (runner/agent.js). And, for the run's
+// see) and from the agent in the tab (runner/agent.js). A blocked write (a
+// method but a read, or a read the guard judged one) also keeps the path it
+// was blocked at and whether its URL had a query (ADR-1002 decision 27,
+// 2026-11-29), and whether it was a request the background sent for the
+// adapter (`blocked(isOwn)`: by its method and the URL it started as). And, for the run's
 // domains (runner/activity.js), the hosts its requests reached, with their
 // methods and times only, and in Firefox the organisation each one's TLS
 // certificate names (webRequest.getSecurityInfo, from the response the
@@ -337,6 +341,12 @@
     }
   }
 
+  /** Where a blocked write was sent: its path, and whether its URL had a query (never the query). */
+  function whereOf(url) {
+    const parsed = new URL(url);
+    return { path: parsed.pathname, query: parsed.search !== '' };
+  }
+
   /**
    * Whether a blocked request was a write: anything but a read to a
    * declared host, or a read carrying a method override or a mutation.
@@ -394,10 +404,12 @@
       const write = overridden.has(details.requestId) || isWrite(runtime, manifest, method, details.url);
       const found = write ? runtime.knownPageWrite(manifest, method, details.url) : undefined;
       const known = found === undefined ? undefined : { method: found.method, url: found.url, note: found.note };
-      if (record) record.blocked(host, method, details.timeStamp, write, known);
+      // A write's path where it was blocked (a redirect's hop), and whether it had a query: never the query itself.
+      const where = write || !READS.includes(method.toLowerCase()) ? whereOf(details.url) : undefined;
+      if (record) record.blocked(host, method, details.timeStamp, write, known, where);
       if (records.length >= RECORDS) return;
       const url = started.get(details.requestId) || details.url;
-      records.push({ host, method, at: new Date(details.timeStamp).toISOString(), tabId: details.tabId, write, known, url: bare(url) });
+      records.push({ host, method, at: new Date(details.timeStamp).toISOString(), tabId: details.tabId, write, known, where, url: bare(url) });
     };
     const onRedirect = (details) => {
       if (!started.has(details.requestId)) started.set(details.requestId, details.url);
@@ -481,9 +493,18 @@
         ids = [...ids, ...more.map((r) => r.id)];
         await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: more.map((r) => r.id), addRules: more });
       },
-      blocked: () => records.map(({ host, method, at, write, known }) => (known === undefined
-        ? { host, method, at, write }
-        : { host, method, at, write, known })),
+      /**
+       * What it blocked, each `{host, method, at, write}`, a known page
+       * write with its entry (`known`), a write with its `path` and `query`
+       * (whether it had one), and `own` when `isOwn(method, url)` (the URL
+       * it started as) says the background sent it for the adapter.
+       */
+      blocked: (isOwn = () => false) => records.map(({ host, method, at, write, known, where, url }) => ({
+        host, method, at, write,
+        ...(known === undefined ? {} : { known }),
+        ...(where === undefined ? {} : where),
+        ...(isOwn(method, url) ? { own: true } : {}),
+      })),
       /**
        * Whether the request by `method` to `url` in tab `tabId`, or a hop it
        * was redirected to, was blocked at or after `since` (ms): another
@@ -510,6 +531,6 @@
     FIRST_ID, RUN_IDS, READS, RESOURCE_TYPES, BLOCKED_ERRORS, RECORDS, SETTLE_MS, OVERRIDE_PARAMETER, QUERY_WRITE,
     SEGMENT, hostName, hostNames, pathPattern, placeholders, uncalled, narrowed, headerMap,
     resourceTypes, hostPattern, readFilter, hostFilter, writeFilter, writeConditions, domains, under, scopeRules, rules, tabRules,
-    bodyText, verdict, overrides, initiatorHost, subjectOrganisation, certificateOrganisation, isWrite, install, clear,
+    bodyText, verdict, overrides, initiatorHost, subjectOrganisation, certificateOrganisation, whereOf, isWrite, install, clear,
   };
 });

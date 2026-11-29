@@ -9,8 +9,9 @@
 // frames the page starts are held; the run's tab is the runner's own, closed
 // when the run ends, so what page code left behind sends nothing after it.
 // WebRTC and the browser's preconnects are off during a run. Each run's
-// notice names what was blocked (host, method, time); a blocked write, or a
-// blocked request of the adapter's own, fails the run, trackers don't.
+// notice names what was blocked (host, method, time, a write's path); a
+// blocked request of the adapter's own fails the run, the page's own writes
+// and trackers don't (ADR-1002 decisions 26 and 27).
 
 import assert from 'node:assert/strict';
 import dgram from 'node:dgram';
@@ -58,7 +59,7 @@ for (const name of BROWSERS) {
       assert.deepEqual(reachedSince(from, (u, e) => u.hostname === 'bank.example' && e.method === 'POST'), []);
     });
 
-    test('page code past ctx is held to the manifest by the network guard, and its blocked write fails the run', async () => {
+    test("page code past ctx is held to the manifest by the network guard; its blocked writes are listed with their paths, and the run goes on", async () => {
       const from = world.sites.log.length;
       const report = await runOn(world, { site: bank(), url: URL_, adapter: { kind: 'bundled', id: 'test.page-bypass' } });
       const sent = JSON.parse(report.logs[0]);
@@ -86,18 +87,23 @@ for (const name of BROWSERS) {
       assert.match(sent.header, /^answered /);
       assert.equal(overridden.length, 1);
       assert.equal(overridden[0].headers['x-http-method-override'], undefined);
-      // The run fails for the blocked write; the notice names what, never who.
-      assert.equal(report.result.outcome, 'failed');
-      assert.equal(report.result.reason, 'write_blocked');
-      assert.match(report.notice.text, /^During this run, something on the page tried to reach [a-z., ]*\bevil\.example, bank\.example\. It was blocked\. Test: page code past ctx may reach only bank\.example\.$/);
-      assert.equal(report.notice.write, true);
+      // The page's own writes stay blocked and stop nothing (the user's decision of 2026-11-29); the
+      // notice names what (a write with its method, host and path, "with a query"), never who.
+      assert.equal(report.result.outcome, 'complete', JSON.stringify(report.result));
+      assert.match(report.notice.text, /^During this run, something on the page tried to reach [a-z., ]*\bevil\.example, bank\.example\. It was blocked\. The page's own writes to bank\.example stay blocked, and didn't stop the run\. Test: page code past ctx may reach only bank\.example\.$/);
+      assert.equal(report.notice.write, false);
+      assert.ok(report.notice.page_writes.includes('POST bank.example/transfers'), report.notice.page_writes.join());
+      assert.ok(report.notice.page_writes.includes('GET bank.example/transfers with a query'), 'a method override in the URL: a write, its query not shown');
       const methods = report.notice.blocked.map((b) => `${b.method} ${b.host}`);
       assert.ok(methods.includes('GET evil.example') && methods.includes('POST bank.example'), methods.join());
       for (const b of report.notice.blocked) {
-        assert.deepEqual(Object.keys(b).sort(), ['at', 'host', 'method']);
+        assert.deepEqual(Object.keys(b).sort(), b.host === 'bank.example' ? ['at', 'host', 'method', 'path', 'query'] : ['at', 'host', 'method']);
         assert.match(b.at, /^\d{4}-\d\d-\d\dT/);
       }
       assert.doesNotMatch(JSON.stringify(report.notice), /to=evil|collect|DELETE|mutation/, 'no query or body in the notice');
+      // The run's network report: the blocked writes by method and path.
+      const kept = report.network.blocked.find((b) => b.host === 'bank.example');
+      assert.ok(kept.blocked_writes.some((w) => w.method === 'POST' && w.path === '/transfers' && w.query === false && w.refused === false), JSON.stringify(kept.blocked_writes));
     });
 
     test("trackers the page calls are blocked and listed, a host the extension can't reach too, and the run goes on", async () => {
@@ -117,6 +123,10 @@ for (const name of BROWSERS) {
       // too), from the page's own timing for the others (no method).
       assert.ok(report.notice.blocked.some((b) => b.host === 'tracker.example' && b.method === 'GET'));
       assert.ok(report.notice.blocked.some((b) => b.host === 'unlisted.test' && b.method === null));
+      // The page's POST to another host (its beacon): listed with its path, failing nothing, as before
+      // (ADR-1002 decision 10: requests to other hosts are listed only; decision 27: a write's path).
+      assert.ok(report.notice.blocked.some((b) => b.host === 'tracker.example' && b.method === 'POST' && b.path === '/beacon' && b.query === false), JSON.stringify(report.notice.blocked));
+      assert.deepEqual(report.notice.page_writes, [], 'not a write to its own hosts');
     });
 
     test("the adapter's own request redirected off its hosts is blocked, and fails the run", async () => {
@@ -163,8 +173,9 @@ for (const name of BROWSERS) {
       await wait(1000);
       for (const host of ['evil.example', 'popup.example', 'frame.example']) assert.deepEqual(reachedSince(from, (u) => u.hostname === host), [], host);
       assert.deepEqual(reachedSince(from, (u) => u.pathname === '/transfers'), []);
-      // The worker's blocked POST is a write: the run fails.
-      assert.equal(report.result.reason, 'write_blocked');
+      // The worker's blocked POST is the page's own write: listed, and the run goes on.
+      assert.equal(report.notice.write, false);
+      assert.ok(report.notice.page_writes.includes('POST bank.example/transfers'), report.notice.page_writes.join());
       // The run's tab and the popup are gone, the person's tab was never the run's.
       const now = await tabs();
       assert.deepEqual(now.map((t) => t.id).sort(), before.map((t) => t.id).sort());

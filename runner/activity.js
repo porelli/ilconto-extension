@@ -41,6 +41,12 @@
 // write the manifest knows the page sends (its `known_page_writes`) is kept
 // with its host as that entry, its method, URL as written, note and count:
 // it stays blocked and fails nothing (ADR-1011's amendment of 2026-11-27).
+// Each blocked write (a method but a read, or what the guard judged one),
+// and each write of the adapter's the runtime refused, is also kept with its
+// host by method and path, whether its URL had a query (never the query),
+// whether the runtime refused it, and how many times (ADR-1002 decision 27,
+// 2026-11-29): the path checked and withheld as a request's, at most
+// BLOCKED_WRITES a host, the rest counted with the host only.
 // Nothing
 // is looked up outside the browser unless the person asks who owns a
 // domain (runner/rdap.js, decision 17). In Firefox, a contacted host's TLS
@@ -77,6 +83,8 @@
   /** The longest path a request keeps, in characters: a longer one is cut, ending with CUT. */
   const PATH = 512;
   const CUT = '\u2026';
+  /** The most blocked writes a blocked host keeps by method and path (Il Conto's MAX_BLOCKED_WRITES). */
+  const BLOCKED_WRITES = 50;
   /** What stands for a path segment that held a token. */
   const WITHHELD = '{withheld}';
   /** A method, as Il Conto's report takes one. */
@@ -160,9 +168,10 @@
    * `onChange()` is called after each change (the background keeps the
    * record live while the run goes on). `knownNote(host)` answers the note
    * the manifest gives a known blocked host, or undefined (the runtime's
-   * `knownNote` on the run's manifest, ADR-1011).
+   * `knownNote` on the run's manifest, ADR-1011). `held(text)` says whether
+   * a blocked write's path holds a secret the run captured (withheld).
    */
-  function createRecorder(manifest, about, { now, onChange = () => {}, knownNote = () => undefined }) {
+  function createRecorder(manifest, about, { now, onChange = () => {}, knownNote = () => undefined, held = () => false }) {
     const started = now();
     const contacted = new Map();
     const blocked = new Map();
@@ -180,15 +189,35 @@
     const patterns = manifest.hosts.map(hostName);
 
     const iso = (ms) => new Date(ms).toISOString();
-    /** Adds one request to `list`'s count for `host` (a read, a write, or of a method not seen). */
-    function count(list, host, kind, at, known) {
+    /**
+     * A blocked write of `entry`'s, by `method` and where it went (`where`:
+     * `{path, query}`), `refused` when the runtime refused it: kept by
+     * method, path (checked, withheld, cut), query and refusal, counted.
+     */
+    function wrote(entry, method, where, refused) {
+      const path = where && typeof where.path === 'string' ? bare(where.path) : null;
+      if (path === null) return;
+      const shown = cut(withhold(path, held));
+      const query = where.query === true;
+      const key = `${method} ${shown} ${query} ${refused}`;
+      const seen = entry.wrote.get(key);
+      if (seen !== undefined) seen.count += 1;
+      else if (entry.wrote.size < BLOCKED_WRITES) entry.wrote.set(key, { method, path: shown, query, count: 1, refused });
+    }
+
+    /**
+     * Adds one request to `list`'s count for `host` (a read, a write, or of a
+     * method not seen); a blocked write with where it went (`write`:
+     * `{method, where, refused}`).
+     */
+    function count(list, host, kind, at, known, write) {
       let entry = list.get(host);
       if (entry === undefined) {
         if (list.size >= HOSTS) {
           past.add(`${list === contacted ? 'c' : 'b'} ${host}`);
           return;
         }
-        entry = { host, reads: 0, writes: 0, unknown: 0, first: at, last: at, known: new Map() };
+        entry = { host, reads: 0, writes: 0, unknown: 0, first: at, last: at, known: new Map(), wrote: new Map() };
         list.set(host, entry);
       }
       entry[kind] += 1;
@@ -198,6 +227,7 @@
         seen.count += 1;
         entry.known.set(key, seen);
       }
+      if (write && kind === 'writes') wrote(entry, write.method, write.where, write.refused);
       entry.first = Math.min(entry.first, at);
       entry.last = Math.max(entry.last, at);
       onChange();
@@ -211,6 +241,7 @@
         const note = knownNote(entry.host);
         if (note !== undefined) kept.note = note;
         if (entry.known && entry.known.size > 0) kept.known_writes = [...entry.known.values()].map((k) => ({ ...k }));
+        if (entry.wrote && entry.wrote.size > 0) kept.blocked_writes = [...entry.wrote.values()].map((w) => ({ ...w }));
       } else if (certificates.has(entry.host)) kept.certificate = certificates.get(entry.host);
       return kept;
     };
@@ -233,10 +264,11 @@
       /**
        * A request to `host` the guard blocked; `write` is the guard's verdict
        * (a write to a declared host), `known` the known page write it is
-       * ({method, url, note}), if any.
+       * ({method, url, note}), if any; `where` where a write went ({path, query}).
        */
-      blocked(host, method, at, write, known) {
-        count(blocked, host, write ? 'writes' : kindOf(method), at, write ? known : undefined);
+      blocked(host, method, at, write, known, where) {
+        const verb = String(method).toUpperCase();
+        count(blocked, host, write ? 'writes' : kindOf(method), at, write ? known : undefined, { method: verb, where, refused: false });
       },
       /**
        * What the page's own timing lists ([{host, at, last, count}], all of
@@ -250,15 +282,18 @@
       },
       /**
        * A request of the adapter's own the runtime refused (a host its
-       * manifest doesn't declare: it never left), as the runtime tells it:
-       * blocked, by its method. Answers whether it was counted (a host and
-       * method that read as such).
+       * manifest doesn't declare, a write it doesn't: it never left), as the
+       * runtime tells it: blocked, by its method, a write with its path and
+       * whether it had a query (`where`, the runtime's word, checked again,
+       * a segment `heldBy` says holds a header the run captured withheld).
+       * Answers whether it was counted (a host and method that read as such).
        */
-      refused(host, method, at) {
+      refused(host, method, at, where, heldBy = () => false) {
         const name = String(host).toLowerCase();
         const verb = String(method).toUpperCase();
         if (!HOST.test(name) || !METHOD.test(verb)) return false;
-        count(blocked, name, kindOf(verb), at);
+        const path = where && typeof where.path === 'string' ? withhold(String(where.path), heldBy) : undefined;
+        count(blocked, name, kindOf(verb), at, undefined, { method: verb, where: path === undefined ? undefined : { path, query: where.query }, refused: true });
         return true;
       },
       /**
@@ -462,9 +497,11 @@
    */
   function report(record) {
     const host = (e) => ({ host: e.host, what: reportWhat(record, e.host, e.note), reads: e.reads, writes: e.writes, unseen: e.unknown || 0, first: e.first, last: e.last });
-    const blocked = (e) => (e.known_writes && e.known_writes.length > 0
-      ? { ...host(e), known_writes: e.known_writes.map((k) => ({ method: k.method, url: k.url, note: k.note, count: k.count })) }
-      : host(e));
+    const blocked = (e) => ({
+      ...host(e),
+      ...(e.known_writes && e.known_writes.length > 0 ? { known_writes: e.known_writes.map((k) => ({ method: k.method, url: k.url, note: k.note, count: k.count })) } : {}),
+      ...(e.blocked_writes && e.blocked_writes.length > 0 ? { blocked_writes: e.blocked_writes.map((w) => ({ method: w.method, path: w.path, query: w.query, count: w.count, refused: w.refused })) } : {}),
+    });
     const out = {
       contacted: record.contacted.map(host),
       not_contacted: record.hosts
@@ -817,7 +854,7 @@
   }
 
   return {
-    KEY, HOSTS, REQUESTS, PATH, CUT, WITHHELD, READS, UNLISTED, UNKNOWN, BROWSING, BROWSING_MS, SITES_MS, SOURCES, under, covers, domainOf, hostName, hostPurposes,
+    KEY, HOSTS, REQUESTS, BLOCKED_WRITES, PATH, CUT, WITHHELD, READS, UNLISTED, UNKNOWN, BROWSING, BROWSING_MS, SITES_MS, SOURCES, under, covers, domainOf, hostName, hostPurposes,
     reportPath, withhold, createRecorder, purposeOf, hostPurposeOf, registrable, classify, unknownWrites, view, reportWhat, report, keep, settle, tabRecord, listed, tally, tabView, hostOfUrl, pageOf, pageEntries, createBrowsing,
   };
 });

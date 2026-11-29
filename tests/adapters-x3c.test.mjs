@@ -7,8 +7,27 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { createRequire } from 'node:module';
+
 import { adapter, bundled, changed, run, runtime } from './helpers/harness-x3c.mjs';
 import { pages as formats } from './helpers/source-pages.mjs';
+
+const guard = createRequire(import.meta.url)('../runner/guard.js');
+
+/**
+ * Whether the guard's rules let `method` to `url` through for `manifest`, as
+ * the browsers match its declarativeNetRequest conditions: a read to a
+ * declared host, or a POST to one of its writes' (each write's regex, or its
+ * URL filter, `|https://host/path|` or `|https://host/path?`).
+ */
+function guardAllows(manifest, method, url) {
+  if (guard.READS.includes(method.toLowerCase())) return manifest.hosts.some((h) => new RegExp(guard.readFilter(guard.hostName(h))).test(url));
+  if (method !== 'POST') return false;
+  const matches = (c) => (c.regexFilter !== undefined
+    ? new RegExp(c.regexFilter).test(url)
+    : (c.urlFilter.endsWith('|') ? url === c.urlFilter.slice(1, -1) : url.startsWith(c.urlFilter.slice(1))));
+  return (manifest.writes || []).some((w) => guard.writeConditions(w.url).some(matches));
+}
 
 
 const json = (value, status = 200) => ({ status, type: 'application/json', body: Buffer.from(JSON.stringify(value)) });
@@ -360,6 +379,30 @@ describe('fidelity', () => {
   /** The activity: `rows` in 2026, none in 2025. */
   const activity = (rows) => on('GET', ACTIVITY, (b, url) => json({ transactionList: url.searchParams.get('fromDate') === '2026-01-01' ? rows : [] }));
   const tx = (date, type, symbol, quantity, net, detail) => ({ transactionDate: date, transactionType: type, symbol, quantity: String(quantity), netAmount: String(net), ...(detail ? { transactionDetail: detail } : {}) });
+
+  test("every request it sends is one the guard lets through and the runtime takes: no write of its own is ever blocked (the live write_blocked of 2026-11-29)", async () => {
+    const { manifest } = adapter(NAME);
+    const report = await run(NAME);
+    assert.ok(report.requests.length > 10);
+    const checks = { hosts: manifest.hosts, writes: runtime.writeRules(manifest) };
+    for (const r of report.requests) {
+      assert.ok(guardAllows(manifest, r.method, r.url), `the guard lets ${r.method} ${r.url} through`);
+      assert.doesNotThrow(() => runtime.checkRequest(checks, r.method, r.url, r.headers, r.body === null ? undefined : r.body), `${r.method} ${r.url}`);
+    }
+    // The guard's rule and the runtime agree on its two writes whatever the client id, with a query or not;
+    // and both refuse what neither declares (a trailing slash, another segment, the bare host).
+    for (const client of ['81000425', '000000001234', 'A1b2-C3_d4.e5~']) {
+      for (const tail of ['grant-summary', 'plans', 'plans?view=all']) {
+        const url = `${O}/mybenefitsww/spsplanservices/stockplans/relationships/clients/${client}/${tail}`;
+        assert.ok(guardAllows(manifest, 'POST', url), url);
+        assert.notEqual(runtime.findWrite(checks.writes, new URL(url)), undefined, url);
+      }
+    }
+    for (const url of [`${O}${CLIENTS}/plans/`, `${O}${CLIENTS}/x/plans`, `${O}/`, `${O}${CLIENTS.replace('81000425', '..')}/plans`]) {
+      assert.equal(guardAllows(manifest, 'POST', url), false, url);
+      assert.equal(runtime.findWrite(checks.writes, new URL(url)), undefined, url);
+    }
+  });
 
   test("its plan and grants are POSTs to the person's client id, by the {client} placeholder (ADR-1009)", async () => {
     const report = await run(NAME);

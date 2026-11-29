@@ -57,7 +57,8 @@ function fakes(over = {}) {
         calls.push(['guard', open, e.first]);
         return {
           addTab: async (tabId) => calls.push(['guard-tab', tabId]),
-          blocked: () => blocked,
+          // As the guard's: each without its tab, time and URL, `own` where `isOwn` says.
+          blocked: (isOwn = () => false) => blocked.map(({ tabId: _tab, ms: _ms, url, ...b }) => (isOwn(b.method, url) ? { ...b, own: true } : b)),
           blockedFor: (tabId, since, method, url) => blocked.some((b) => b.tabId === tabId && b.ms >= since && b.method === method && b.url === url),
           remove: async () => calls.push(['unguard']),
         };
@@ -645,7 +646,7 @@ test('a pause stops the run going on there at once; elsewhere it goes on', async
   world.runner.pauseChanged();
 });
 
-test("the run's notice: what the guard and the page saw blocked; a blocked write fails the run, trackers don't", async () => {
+test("the run's notice: what the guard and the page saw blocked; the page's own writes and trackers fail nothing, the adapter's own blocked write fails the run", async () => {
   const world = fakes({
     sendAgent: async (tabId, m) => (m.ilcontoAgent === 'blocked'
       ? { ok: true, value: [{ host: 'bank.example', at: 't0' }, { host: 'pixel.test', at: 't1' }, { host: 'tracker.example', at: 't2' }] }
@@ -661,36 +662,59 @@ test("the run's notice: what the guard and the page saw blocked; a blocked write
     allowed: ['bank.example'],
     blocked: [{ host: 'tracker.example', method: 'GET', at: 't3' }, { host: 'pixel.test', method: null, at: 't1' }],
     write: false,
+    page_writes: [],
+    own: [],
   });
   assert.deepEqual(world.calls.find((c) => c[0] === 'notice').slice(1), [got.notice, got.adapter]);
 
+  // The page's own write to the manifest's host, and a tracker's beacon: blocked, listed with their
+  // method, host and path ("with a query", never the query), and the run goes on (the user's decision of 2026-11-29).
   const writes = fakes();
-  writes.env.blocked.push({ host: 'bank.example', method: 'POST', at: 't', write: true });
+  writes.env.blocked.push(
+    { host: 'bank.example', method: 'POST', at: 't', write: true, path: '/__page/keepalive', query: true, url: 'https://bank.example/__page/keepalive?session=SYNTHETIC' },
+    { host: 'bank.example', method: 'POST', at: 't2', write: true, path: '/__page/keepalive', query: true, url: 'https://bank.example/__page/keepalive?session=other' },
+    { host: 'tracker.example', method: 'POST', at: 't3', write: false, path: '/collect', query: false, url: 'https://tracker.example/collect' },
+  );
   const second = await started(writes, { adapter: { kind: 'bundled', id: 'test.plain' } });
   await second.say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
-  const failed = await second.report;
+  const theirs = await second.report;
+  assert.equal(theirs.result.outcome, 'complete');
+  assert.equal(theirs.notice.write, false);
+  assert.deepEqual(theirs.notice.page_writes, ['POST bank.example/__page/keepalive with a query']);
+  assert.deepEqual(theirs.notice.blocked, [
+    { host: 'bank.example', method: 'POST', at: 't', path: '/__page/keepalive', query: true },
+    { host: 'tracker.example', method: 'POST', at: 't3', path: '/collect', query: false },
+  ]);
+  assert.equal(theirs.notice.text, `During this run, something on the page tried to reach bank.example, tracker.example. It was blocked. ${runs.PAGE_WRITES(['bank.example'])} Test Bank may reach only bank.example.`);
+  assert.doesNotMatch(JSON.stringify(theirs.notice), /SYNTHETIC|session=/, 'never the query');
+
+  // A write of the adapter's own the guard blocked (a request the background sent for it): the run fails, saying which.
+  const mine = fakes({ sendAgent: async (tabId, m) => (m.ilcontoAgent === 'fetch' ? { ok: true, value: { status: 200, url: m.request.url, headers: {}, body: '' } } : { ok: true, value: null }) });
+  const ownRun = await started(mine, { adapter: { kind: 'bundled', id: 'test.bank' } });
+  // Its declared GraphQL write (a query), which the guard blocked anyway (a hop of it, or a rule that disagrees).
+  const body = Buffer.from(JSON.stringify({ query: 'query A { a }' })).toString('base64');
+  await ownRun.say({ id: 1, op: 'fetch', request: { method: 'POST', url: 'https://bank.example/graphql?token=SYNTHETIC#f', headers: {}, body } });
+  mine.env.blocked.push({ host: 'bank.example', method: 'POST', at: 't', write: true, path: '/graphql', query: true, url: 'https://bank.example/graphql?token=SYNTHETIC' });
+  await ownRun.say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+  const failed = await ownRun.report;
   assert.deepEqual([failed.result.outcome, failed.result.reason], ['failed', 'write_blocked']);
-  assert.equal(failed.notice.write, true);
+  assert.equal(failed.result.refusals.at(-1).message, "the guard blocked the adapter's own POST bank.example/graphql with a query: a write its manifest doesn't declare, or where it was redirected");
+  assert.deepEqual([failed.notice.write, failed.notice.own, failed.notice.page_writes], [true, ['POST bank.example/graphql with a query'], []]);
+  assert.equal(failed.notice.text, 'During this run, something on the page tried to reach bank.example. It was blocked. Test Bank may reach only bank.example.');
 
   // A write the manifest knows the page sends stays blocked, listed with its
-  // note, and fails nothing (ADR-1011's amendment of 2026-11-27); another beside it still does.
+  // note, and fails nothing (ADR-1011's amendment of 2026-11-27).
   const beacon = { method: 'POST', url: 'https://bank.example/rb_{id}', note: "The bank's synthetic beacon, not needed, blocked" };
   const knew = fakes();
-  knew.env.blocked.push({ host: 'bank.example', method: 'POST', at: 't', write: true, known: beacon });
+  knew.env.blocked.push({ host: 'bank.example', method: 'POST', at: 't', write: true, known: beacon, path: '/rb_7', query: false });
   const fourth = await started(knew, { adapter: { kind: 'bundled', id: 'test.plain' } });
   await fourth.say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
   const passed = await fourth.report;
   assert.equal(passed.result.outcome, 'complete');
-  assert.deepEqual(passed.notice.blocked, [{ host: 'bank.example', method: 'POST', at: 't', note: beacon.note, known: { method: 'POST', url: beacon.url } }]);
+  assert.deepEqual(passed.notice.blocked, [{ host: 'bank.example', method: 'POST', at: 't', path: '/rb_7', query: false, note: beacon.note, known: { method: 'POST', url: beacon.url } }]);
   assert.equal(passed.notice.write, false);
   assert.equal(passed.notice.text, `During this run, something on the page tried to reach bank.example. It was blocked. ${runs.KNOWN_WRITES('Test Bank')} Test Bank may reach only bank.example.`);
-  const both = fakes();
-  both.env.blocked.push({ host: 'bank.example', method: 'POST', at: 't', write: true, known: beacon }, { host: 'bank.example', method: 'POST', at: 't2', write: true });
-  const fifth = await started(both, { adapter: { kind: 'bundled', id: 'test.plain' } });
-  await fifth.say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
-  const stopped = await fifth.report;
-  assert.equal(stopped.result.reason, 'write_blocked');
-  assert.equal(stopped.notice.blocked.length, 2);
+  assert.equal(runs.writeText({ method: 'PUT', host: 'h.example', path: '/', query: false }), 'PUT h.example/');
 
   // A tab that went away has no page to tell of.
   const gone = fakes({ sendAgent: async (tabId, m) => (m.ilcontoAgent === 'blocked' ? undefined : { ok: true, value: null }) });
@@ -858,6 +882,8 @@ test("the adapter's own requests go into the run's domains as the background bro
   await fetch(6, 'https://bank.example/fail');
   await say({ id: 7, op: 'download', request: { method: 'GET', url: 'https://bank.example/s.pdf', headers: {}, body: null } });
   await say({ id: 0, op: 'refused', method: 'get', host: 'evil.example' });
+  // A write the runtime refused: with its path and whether it had a query, a captured header's segment withheld by the background too.
+  await say({ id: 0, op: 'refused', method: 'POST', host: 'bank.example', path: '/api/SYNTHETIC-CAPTURED/send', query: true });
   assert.equal(kept.at(-1)[1], false, 'live');
   assert.deepEqual(kept.at(-1)[0].requests.map((r) => r.path), ['/accounts', '/s/{withheld}/x', '/t/{withheld}/y', '/{withheld}']);
   await say({ id: 0, op: 'done', result: { outcome: 'partial', accounts: [], refusals: [], counts: {} } });
@@ -872,7 +898,8 @@ test("the adapter's own requests go into the run's domains as the background bro
     'download GET bank.example/s.pdf 200 4',
   ]);
   assert.doesNotMatch(JSON.stringify(got.network), /SYNTHETIC-(QUERY|CAPTURED)/);
-  assert.deepEqual(got.network.blocked.map((b) => [b.host, b.reads]), [['evil.example', 1]], 'refused by the runtime: blocked');
+  assert.deepEqual(got.network.blocked.map((b) => [b.host, b.reads, b.writes]), [['evil.example', 1, 0], ['bank.example', 0, 1]], 'refused by the runtime: blocked');
+  assert.deepEqual(got.network.blocked[1].blocked_writes, [{ method: 'POST', path: '/api/{withheld}/send', query: true, count: 1, refused: true }]);
   assert.deepEqual(got.network.outcome, { outcome: 'partial', reason: null });
   assert.deepEqual(kept.at(-1), [got.network, true]);
   // A download's answer with its own status.

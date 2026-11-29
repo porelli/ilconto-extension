@@ -5,7 +5,8 @@
 // holds its run to its manifest. Page code sending to a host the adapter
 // doesn't declare reaches nothing and is named in the run's notice (the run
 // goes on); page code sending a write the adapter doesn't declare reaches
-// nothing and fails the run. The synthetic sites answer at the
+// nothing and is named with its path, the run going on too (ADR-1002
+// decision 26). The synthetic sites answer at the
 // institutions' own hosts, through the test proxy only (sites.mjs): no
 // request leaves the machine.
 
@@ -128,14 +129,15 @@ for (const name of BROWSERS) {
         assert.equal(report.notice.write, false);
       });
 
-      test(`${adapter}: a write it doesn't declare reaches nothing and fails the run`, async () => {
+      test(`${adapter}: the page's own write it doesn't declare reaches nothing, is listed with its path, and the run goes on`, async () => {
         const host = hostNames(pkg.manifest)[0];
         const from = world.sites.log.length;
-        const report = await run(pkg, `fetch('https://${host}/__test/undeclared/transfers', { method: 'POST', body: 'amount=1' }).catch(() => {});`);
-        assert.equal(report.result.outcome, 'failed');
-        assert.equal(report.result.reason, 'write_blocked');
+        const report = await run(pkg, `fetch('https://${host}/__test/undeclared/transfers?amount=1', { method: 'POST', body: 'amount=1' }).catch(() => {});`);
+        assert.deepEqual(expectedOf(report), pkg.expected, 'the run goes on (the user\'s decision of 2026-11-29)');
         assert.deepEqual(reachedSince(from, (u) => u.pathname.startsWith('/__test/undeclared')), []);
-        assert.equal(report.notice.write, true);
+        assert.equal(report.notice.write, false);
+        assert.deepEqual(report.notice.page_writes, [`POST ${host}/__test/undeclared/transfers with a query`]);
+        assert.doesNotMatch(JSON.stringify(report.notice), /amount=/);
       });
     }
 

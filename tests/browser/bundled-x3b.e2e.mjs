@@ -5,7 +5,8 @@
 // (its expected.json, tests/adapters-x3b.test.mjs); and during its run the
 // guard holds the page to its manifest: page code sending to a host it
 // doesn't declare, or a POST it doesn't declare, reaches nothing, is in the
-// run's notice, and the blocked write fails the run.
+// run's notice (a write with its path), and the run goes on (ADR-1002
+// decisions 26 and 27).
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -76,7 +77,7 @@ for (const name of BROWSERS) {
         }
       });
 
-      test(`${id}: page code past its manifest reaches nothing, is in the notice, and the blocked write fails the run`, async () => {
+      test(`${id}: page code past its manifest reaches nothing, is in the notice with its write's path, and the run goes on`, async () => {
         // Only in the run's tab: the person's tab loads before the flag is set.
         const leak = `if (sessionStorage.getItem('__ilconto_leak') === '1') {
   fetch('https://tracker.test/pixel?id=1').catch(() => {});
@@ -89,9 +90,10 @@ for (const name of BROWSERS) {
         try {
           const setup = { ...a.setup.page, session_storage: { ...(a.setup.page.session_storage || {}), __ilconto_leak: '1' } };
           const report = await runOn(world, { site: a.site, url: page.href, setup, adapter: { kind: 'bundled', id }, since: a.setup.since, clock });
-          assert.equal(report.result.outcome, 'failed');
-          assert.equal(report.result.reason, 'write_blocked');
-          assert.equal(report.notice.write, true);
+          // The page's own write stays blocked and stops nothing (the user's decision of 2026-11-29).
+          assert.deepEqual(expectedOf(report), a.expected);
+          assert.equal(report.notice.write, false);
+          assert.deepEqual(report.notice.page_writes, [`POST ${hosts[0]}/__synthetic/transfer`]);
           const blocked = report.notice.blocked.map((b) => b.host);
           for (const host of ['tracker.test', hosts[0]]) assert.ok(blocked.includes(host), `${host} in ${blocked.join()}`);
           assert.doesNotMatch(JSON.stringify(report.notice), /elsewhere|pixel\?id/, 'no query or body in the notice');
@@ -123,8 +125,10 @@ for (const name of BROWSERS) {
             const report = await runOn(world, { site: a.site, url: page.href, setup, adapter: { kind: 'bundled', id }, since: a.setup.since, clock });
             const reached = world.sites.log.slice(from).filter((e) => e.url && !e.proxied && new URL(e.url).search.includes('other-call'));
             if (name === 'firefox') {
-              assert.deepEqual([report.result.outcome, report.result.reason], ['failed', 'write_blocked']);
-              assert.equal(report.notice.write, true);
+              // The page's own call is blocked, listed with its path ("with a query"), and stops nothing.
+              assert.deepEqual(expectedOf(report), a.expected);
+              assert.equal(report.notice.write, false);
+              assert.deepEqual(report.notice.page_writes, [`POST ${new URL(narrowed.url).host}${new URL(narrowed.url).pathname} with a query`]);
               assert.deepEqual(reached, [], 'the call reached nothing');
             } else {
               assert.ok(reached.length >= 1, "Chrome can't see the call: the URL is the write's");

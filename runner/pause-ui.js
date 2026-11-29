@@ -80,13 +80,16 @@
 
   /**
    * One blocked host of a notice, as the controls list it: host, the note
-   * the adapter gives a known blocked host (ADR-1011), method and time.
+   * the adapter gives a known blocked host (ADR-1011), method (a write's
+   * with its path, and "with a query", never the query: ADR-1002 decision
+   * 27) and time.
    */
   function blockedLine(b) {
     const at = new Date(b.at);
     const note = typeof b.note === 'string' ? ` (${b.note})` : '';
+    const where = typeof b.path === 'string' ? ` ${b.path}${b.query ? ' with a query' : ''}` : '';
     // A known page write (ADR-1011's amendment of 2026-11-27): its URL as the manifest writes it.
-    const what = b.known ? `${b.known.method} ${b.known.url}` : b.method || 'a request';
+    const what = b.known ? `${b.known.method} ${b.known.url}` : b.method ? `${b.method}${where}` : 'a request';
     return `${b.host}${note}: ${what} at ${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())}`;
   }
 

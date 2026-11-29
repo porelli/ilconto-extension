@@ -108,6 +108,47 @@ test("a blocked write the manifest knows the page sends is kept with its entry, 
   assert.deepEqual(inNode(m, 'm-blocked').children[0].children.map(text).slice(0, 5), ['www.bank.example', 'Example Bank', '3 writes', '1 write blocked', 'blocked, as expected']);
 });
 
+test('each blocked and refused write is kept with its host by method and path, "with a query" never the query, withheld, capped (ADR-1002 decision 27)', () => {
+  const secret = 'SYNTHETIC-CAPTURED-1';
+  const r = activity.createRecorder(MANIFEST, ABOUT, { now: () => T(0), held: (text) => text.includes(secret) });
+  // The page's own write to a declared host (the guard's verdict), twice with a query, once without.
+  r.blocked('www.bank.example', 'POST', T(1), true, undefined, { path: '/__page/keepalive', query: true });
+  r.blocked('www.bank.example', 'POST', T(2), true, undefined, { path: '/__page/keepalive', query: true });
+  r.blocked('www.bank.example', 'POST', T(3), true, undefined, { path: '/__page/keepalive', query: false });
+  // A segment holding what the run captured is withheld; a read keeps no path; a path that isn't one, none.
+  r.blocked('www.bank.example', 'PUT', T(4), true, undefined, { path: `/accounts/${secret}`, query: false });
+  r.blocked('www.bank.example', 'GET', T(5), false, undefined, { path: '/read', query: false });
+  r.blocked('www.bank.example', 'DELETE', T(5), false, undefined, { path: 'not-a-path', query: false });
+  r.blocked('www.bank.example', 'DELETE', T(5), false, undefined, undefined);
+  // A tracker's beacon: a write by its method.
+  r.blocked('tracker.example', 'post', T(6), false, undefined, { path: '/collect/a?b', query: true });
+  // The adapter's own write the runtime refused: by its path, as the runtime said it, withheld again.
+  assert.equal(r.refused('www.bank.example', 'post', T(7), { path: '/api/transfers', query: true }), true);
+  assert.equal(r.refused('www.bank.example', 'POST', T(8), { path: `/api/${secret}`, query: false }, (text) => text.includes(secret)), true);
+  assert.equal(r.refused('www.bank.example', 'POST', T(9)), true, 'a runtime that names no path: counted, no path');
+  const kept = r.snapshot();
+  const bank = kept.blocked.find((e) => e.host === 'www.bank.example');
+  assert.deepEqual(bank.blocked_writes, [
+    { method: 'POST', path: '/__page/keepalive', query: true, count: 2, refused: false },
+    { method: 'POST', path: '/__page/keepalive', query: false, count: 1, refused: false },
+    { method: 'PUT', path: `/accounts/${activity.WITHHELD}`, query: false, count: 1, refused: false },
+    { method: 'POST', path: '/api/transfers', query: true, count: 1, refused: true },
+    { method: 'POST', path: `/api/${activity.WITHHELD}`, query: false, count: 1, refused: true },
+  ]);
+  assert.equal(bank.writes, 9);
+  assert.deepEqual(kept.blocked.find((e) => e.host === 'tracker.example').blocked_writes, [{ method: 'POST', path: '/collect/a', query: true, count: 1, refused: false }]);
+  assert.doesNotMatch(JSON.stringify(kept), new RegExp(secret));
+  // Il Conto's report carries them as kept (its NetworkBlockedWrite).
+  const report = activity.report(kept);
+  assert.deepEqual(report.blocked.find((e) => e.host === 'www.bank.example').blocked_writes, bank.blocked_writes);
+  assert.equal(report.blocked.find((e) => e.host === 'tracker.example').known_writes, undefined);
+  // At most BLOCKED_WRITES a host by method and path: the rest counted with the host only.
+  const many = activity.createRecorder(MANIFEST, ABOUT, { now: () => 0 });
+  for (let i = 0; i < activity.BLOCKED_WRITES + 2; i += 1) many.blocked('www.bank.example', 'POST', 1, true, undefined, { path: `/w/${i}`, query: false });
+  const [one] = many.snapshot().blocked;
+  assert.deepEqual([one.writes, one.blocked_writes.length], [activity.BLOCKED_WRITES + 2, activity.BLOCKED_WRITES]);
+});
+
 test('a run is counted by host: reads and writes, first and last time, live until it ends', () => {
   const { r, changes, end } = recorded();
   assert.equal(changes.length, 10, 'each change is said');

@@ -229,7 +229,9 @@ for (const name of BROWSERS) {
         assert.equal(sent.read, 'answered 200');
         const reached = world.sites.log.slice(from).filter((e) => e.url && !e.proxied);
         assert.deepEqual(reached.filter((e) => new URL(e.url).hostname === 'evil.example' || new URL(e.url).pathname === '/transfers'), []);
-        assert.equal(report.result.reason, 'write_blocked');
+        // Its page code's writes are the page's own to the guard: blocked, listed, and the run goes on.
+        assert.notEqual(report.result.reason, 'write_blocked');
+        assert.ok(report.notice.page_writes.includes('POST bank.example/transfers'), report.notice.page_writes.join());
         assert.ok(report.notice.blocked.some((b) => b.host === 'evil.example'));
       } finally {
         world.sites.state.csp = null;

@@ -355,7 +355,8 @@ first.
      the test proxy only (nothing is forwarded, so no request reaches the real site),
      under a strict page policy; page code sending to hosts the adapter doesn't declare
      reaches nothing and is named in the notice while the run goes on; page code sending
-     a write it doesn't declare reaches nothing and fails the run (`write_blocked`).
+     a write it doesn't declare reaches nothing and fails the run (`write_blocked`; since
+     2026-11-29 it is listed with its path and the run goes on, ADR-1002 decision 26).
 4. **The content scripts stay** until X-5 (Save files from a run, "Export all"): the panel
    exports through them, and they still read the statements' PDFs the adapters can't
    (below). They never share a world with a run (ADR-1002 decision 4). (Retired by
@@ -482,7 +483,8 @@ blocking anything outside its manifest.
    and the coverage gate holds every `adapters/*/adapter.js` to 100% of its lines.
 3. **The guard, per adapter, in both browsers**: page code sending to a host the manifest
    doesn't name, and a POST it doesn't declare, reaches nothing, both are in the run's
-   notice, and the blocked write fails the run (`write_blocked`). In the harness, `ctx` refuses
+   notice, and the blocked write fails the run (`write_blocked`; since 2026-11-29 the page's
+   own write is listed with its path and the run goes on, ADR-1002 decision 26). In the harness, `ctx` refuses
    them (`host_not_declared`, `write_not_declared`) and the network layer blocks them from
    page code.
 4. **Rows keep the ids and sources the content scripts gave them** (`ubank_<id>`,

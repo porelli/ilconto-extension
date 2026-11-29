@@ -547,6 +547,35 @@ designer's calls, but decision 26, the user's.
    The browser tests export a source whose session lives only in its tab's
    `sessionStorage`: the person's tab is still on its page, not loaded again, still signed
    in; with only another site's tab open, that tab is left alone.
+26. **The page's own writes to the manifest's hosts stay blocked and stop nothing** (decision 10
+   and 21, amended; the user's decision of 2026-11-29, their answer "Block, notify, keep the
+   run", on Loblaw's page writing to its own hosts as it loads, which no adapter can avoid nor
+   always declare). A blocked write to one of the manifest's hosts (decision 10's) that is not
+   a request the background sent for the adapter (by its method and the URL it started as, a
+   redirect's hops its own) is the page's: it stays blocked, the notice lists it with its
+   method, host and path ("POST bank.example/__page/keepalive with a query") and says "The
+   page's own writes to <hosts> stay blocked, and didn't stop the run.", and the run goes on,
+   its data sent. What still fails the run: a write the runtime refused (`write_not_declared`
+   and the runtime's other codes, its request never sent), a request of the adapter's own the
+   guard blocked (`request_blocked`, decision 20; `write_blocked` if the guard's word came too
+   late for it, naming the write), and anything else as before. Requests of the page's to
+   other hosts are listed only, as before (decision 10). The adapter's page code
+   (`page_script`, a local adapter's user script) sends as the page does, so the guard holds
+   its writes as the page's: they stay blocked, and nothing leaves either way.
+27. **Every blocked and refused write carries its method, host and path** (decisions 10 and
+   14, amended; Fidelity's live `write_blocked` of 2026-11-29, "POST netbenefitsww.fidelity.com"
+   with no path, which no one could name). The guard keeps, for each blocked write (a method but
+   a read, or a read it judged one, on any host webRequest sees), the path it was blocked at
+   and whether its URL had a query (`query`, never the query's values: they may hold tokens);
+   the runtime's `refused` names a write's path and query too (withheld as its requests' paths
+   are, Il Conto's fix/live-1129). The notice lists them; the run's record keeps them by host
+   (`blocked_writes`: method, path, query, count and whether the runtime refused it, at most 50
+   a host, the path checked, withheld and cut as a request's), and the network report Il Conto
+   keeps has them (its `NetworkBlockedWrite`), which Network, the popup and the side panel
+   show. Fidelity's adapter's own requests are all ones the guard lets through and the
+   runtime takes (a test runs each against both, with its two writes' `{client}` of any shape,
+   with a query or not); so the blocked POST, `write_blocked` and not `request_blocked`, was
+   the page's own, which 26 lets the run past and this names.
 
 ## Alternatives considered
 

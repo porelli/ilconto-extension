@@ -41,9 +41,12 @@
 //
 // What it read is the run's report (the outputs, the files, the outcome),
 // with the run's notice of what the guard blocked: the extension's only way
-// out for it is the person's Il Conto or files. A blocked write, or a
-// blocked request of the adapter's own, fails the run; requests of the
-// page's to other hosts are listed only.
+// out for it is the person's Il Conto or files. A blocked request of the
+// adapter's own (one the background sent for it, or a hop of it) fails the
+// run, as a write the runtime refused does; the page's own writes to the
+// manifest's hosts stay blocked and are listed with their method, host and
+// path, and the run goes on (the user's decision of 2026-11-29, ADR-1002
+// decision 26), as the page's requests to other hosts are listed only.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -91,18 +94,26 @@
   /** Whether `error` is a browser's abort (an AbortError, or the agent's `aborted`). */
   const aborted = (error) => Boolean(error) && (error.name === 'AbortError' || error.code === 'aborted');
 
+  /** A blocked write as the notice and the run's refusal say it: method, host, path, and "with a query" (never the query). */
+  const writeText = (r) => `${r.method} ${r.host}${r.path}${r.query ? ' with a query' : ''}`;
+
   /**
    * The run's notice of what the guard blocked, or null: hosts, methods and
-   * times only (no query, no body), never saying who sent them; a host the
-   * manifest lists as known blocked with its note (ADR-1011). `runtime` is
-   * Il Conto's (its `hostAllowed` and `knownNote`).
+   * times (a write with its path and whether it had a query; never the
+   * query, never a body); a host the manifest lists as known blocked with
+   * its note (ADR-1011). `guarded` says which blocked requests were the
+   * adapter's own (`own`); the notice never says who sent one, but a
+   * blocked write of the adapter's own fails the run (`write`), and the
+   * page's own writes to the manifest's hosts are said to have stopped
+   * nothing (`page_writes`, ADR-1002 decision 26). `runtime` is Il Conto's
+   * (its `hostAllowed` and `knownNote`).
    */
   function noticeOf(manifest, guarded, page, runtime) {
     const { hostAllowed, knownNote } = runtime;
     const seen = new Set();
     const hosts = [];
     for (const r of [...guarded, ...page.map((p) => ({ host: p.host, method: null, at: p.at, write: false }))]) {
-      const key = `${r.host} ${r.method} ${r.known ? r.known.url : ''}`;
+      const key = `${r.host} ${r.method} ${r.known ? r.known.url : ''} ${r.path === undefined ? '' : `${r.path} ${r.query}`}`;
       if (seen.has(key) || (r.method === null && (hostAllowed(manifest.hosts, r.host) || guarded.some((g) => g.host === r.host)))) continue;
       seen.add(key);
       hosts.push(r);
@@ -111,23 +122,32 @@
     const names = [...new Set(hosts.map((h) => h.host))];
     const allowed = hostNames(manifest);
     // A write the manifest knows the page sends stays blocked and fails
-    // nothing (ADR-1011's amendment of 2026-11-27).
+    // nothing (ADR-1011's amendment of 2026-11-27); nor does any other of
+    // the page's own to the manifest's hosts (the user's decision of 2026-11-29).
     const knew = hosts.some((h) => h.known);
     const known = knew ? ` ${KNOWN_WRITES(manifest.name)}` : '';
+    const pageWrites = hosts.filter((h) => h.write && !h.known && !h.own);
+    const theirs = pageWrites.length > 0 ? ` ${PAGE_WRITES([...new Set(pageWrites.map((h) => h.host))])}` : '';
+    const where = (r) => (r.path === undefined ? {} : { path: r.path, query: r.query });
     return {
-      text: `During this run, something on the page tried to reach ${names.join(', ')}. It was blocked.${known} ${manifest.name} may reach only ${allowed.join(', ')}.`,
+      text: `During this run, something on the page tried to reach ${names.join(', ')}. It was blocked.${known}${theirs} ${manifest.name} may reach only ${allowed.join(', ')}.`,
       allowed,
-      blocked: hosts.map(({ host, method, at, known: page }) => {
-        if (page) return { host, method, at, note: page.note, known: { method: page.method, url: page.url } };
+      blocked: hosts.map((r) => {
+        const { host, method, at, known: entry } = r;
+        if (entry) return { host, method, at, ...where(r), note: entry.note, known: { method: entry.method, url: entry.url } };
         const note = knownNote(manifest, host);
-        return note === undefined ? { host, method, at } : { host, method, at, note };
+        return note === undefined ? { host, method, at, ...where(r) } : { host, method, at, ...where(r), note };
       }),
-      write: hosts.some((h) => h.write && !h.known),
+      write: hosts.some((h) => h.write && !h.known && h.own),
+      page_writes: pageWrites.map(writeText),
+      own: hosts.filter((h) => h.write && !h.known && h.own).map(writeText),
     };
   }
 
   /** What the notice says when a blocked write was one the manifest knows the page sends. */
   const KNOWN_WRITES = (name) => `Some of it was writes ${name} knows the page sends on its own and doesn't need: they stay blocked, and didn't stop the run.`;
+  /** What the notice says of the page's own writes to the manifest's hosts (`hosts`): blocked, the run went on. */
+  const PAGE_WRITES = (hosts) => `The page's own writes to ${hosts.join(', ')} stay blocked, and didn't stop the run.`;
   /** A request of the adapter's that failed with no block of the guard's of its own. */
   const FAILED_IN_PAGE = 'the request failed in the page (CORS or network)';
 
@@ -215,6 +235,8 @@
      */
     async function guarded(run, op, request) {
       const since = env.ms();
+      // Known as the adapter's own if the guard blocks it (or a hop of it), whenever it says so.
+      run.asked.add(askedKey(request.method, request.url));
       try {
         return await agent(run, op, { request });
       } catch (error) {
@@ -229,6 +251,19 @@
         }
         throw new Refusal('request_blocked', `the guard blocked the request to ${new URL(request.url).hostname}, or where it was redirected`);
       }
+    }
+
+    /** A request the background sent for the adapter, as the guard knows it: method, and URL without its fragment. */
+    function askedKey(method, url) {
+      let bare = String(url);
+      try {
+        const parsed = new URL(bare);
+        parsed.hash = '';
+        bare = parsed.href;
+      } catch {
+        // Kept as given: the guard's record is as given too.
+      }
+      return `${String(method).toUpperCase()} ${bare}`;
     }
 
     /** How many bytes `base64` holds. */
@@ -390,7 +425,7 @@
       // runtime knows of it (the background never saw it), and a word of it
       // can only add a blocked domain, never hide a request that went out.
       if (message.op === 'refused') {
-        if (run.activity) run.activity.refused(message.host, message.method, env.ms());
+        if (run.activity) run.activity.refused(message.host, message.method, env.ms(), { path: message.path, query: message.query }, held(run));
         return;
       }
       // One of the adapter's own requests, for the run's network report
@@ -448,10 +483,11 @@
         }
       }
       current = null;
-      const notice = run.guard ? noticeOf(run.manifest, run.guard.blocked(), Array.isArray(page) ? page : [], runtime) : null;
+      const own = (method, url) => run.asked.has(askedKey(method, url));
+      const notice = run.guard ? noticeOf(run.manifest, run.guard.blocked(own), Array.isArray(page) ? page : [], runtime) : null;
       let refusal = run.refusal;
       if (refusal === null && notice !== null && notice.write) {
-        refusal = { code: 'write_blocked', message: 'a write the manifest doesn\'t declare was sent during the run, and blocked' };
+        refusal = { code: 'write_blocked', message: `the guard blocked the adapter's own ${notice.own.join(', ')}: a write its manifest doesn't declare, or where it was redirected` };
       }
       const outcome = refusal === null
         ? result
@@ -657,6 +693,8 @@
           downloaded: new Set(),
           // The adapter's requests the background sent, until the runtime tells which segments to withhold.
           brokered: [],
+          // Every request the background sent for the adapter (method and URL), so a blocked one is known as its own.
+          asked: new Set(),
           progress: [],
           logs: [],
           refusal: null,
@@ -670,6 +708,8 @@
             now: env.ms,
             onChange: () => env.onActivity(run.activity.snapshot(), false),
             knownNote: (host) => runtime.knownNote(resolved.manifest, host),
+            // A blocked write's path segment holding a header the run captured is withheld.
+            held: (text) => held(run)(text),
           })
           : null;
         current = run;
@@ -758,5 +798,5 @@
     };
   }
 
-  return { RUN_MS, FILES_BYTES, BLOCK_WAIT_MS, PAGE_POLL_MS, RECIPE_FILE, SKIPPED, ABORTED, KNOWN_WRITES, FAILED_IN_PAGE, aborted, Refusal, Ended, failedRun, noticeOf, bodyOf, hostNames, createRunner };
+  return { RUN_MS, FILES_BYTES, BLOCK_WAIT_MS, PAGE_POLL_MS, RECIPE_FILE, SKIPPED, ABORTED, KNOWN_WRITES, PAGE_WRITES, FAILED_IN_PAGE, writeText, aborted, Refusal, Ended, failedRun, noticeOf, bodyOf, hostNames, createRunner };
 });

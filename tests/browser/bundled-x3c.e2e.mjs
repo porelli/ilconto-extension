@@ -4,7 +4,8 @@
 // proxy, nothing leaves the machine), gives exactly what the Node harness
 // gives (tests/adapters-x3c.test.mjs, its expected.json); and the guard holds the
 // page to the adapter's manifest while it runs: an undeclared host is
-// blocked and listed, an undeclared write blocked and the run failed, and
+// blocked and listed, the page's own undeclared writes blocked and listed with
+// their paths while the run goes on (ADR-1002 decisions 26 and 27), and
 // neither reaches a site.
 
 import assert from 'node:assert/strict';
@@ -88,7 +89,7 @@ for (const name of BROWSERS) {
         }
       });
 
-      test(`${id}: what the page sends past its manifest is blocked, and an undeclared write fails the run`, async () => {
+      test(`${id}: what the page sends past its manifest is blocked, its own writes listed with their paths, and the run goes on`, async () => {
         world.sites.state.hosts = new Set(a.site.hosts());
         const origin = new URL(a.setup.page.url).origin;
         const from = world.sites.log.length;
@@ -97,11 +98,21 @@ for (const name of BROWSERS) {
         app(world, a, `if (sessionStorage.getItem('ilconto-test-guard') === '1') {
           fetch('https://tracker.example/pixel?id=1').catch(() => {});
           fetch(${JSON.stringify(`${origin}/api/transfers`)}, { method: 'POST', body: 'amount=1' }).catch(() => {});
+          fetch(${JSON.stringify(`${origin}/__synthetic/keepalive?ts=SYNTHETIC-1`)}, { method: 'POST', keepalive: true }).catch(() => {});
         }`);
         try {
           const report = await run(world, a, { ...a.setup.page, session_storage: { 'ilconto-test-guard': '1' } });
-          assert.equal(report.result.outcome, 'failed');
-          assert.equal(report.result.reason, 'write_blocked');
+          // The page's own writes to its host (as NetBenefits' page sends one the adapter can't
+          // declare, the live write_blocked of 2026-11-29): blocked, listed with their paths, and the
+          // run goes on with what it read (the user's decision of 2026-11-29).
+          const { result, outputs } = expectedOf(report);
+          assert.deepEqual({ result, outputs }, a.expected);
+          assert.equal(report.notice.write, false);
+          const host = new URL(origin).hostname;
+          assert.deepEqual([...report.notice.page_writes].sort(), [`POST ${host}/__synthetic/keepalive with a query`, `POST ${host}/api/transfers`]);
+          const kept = report.network.blocked.find((b) => b.host === host);
+          assert.deepEqual(kept.blocked_writes.map((w) => [w.method, w.path, w.query, w.refused]).sort(), [['POST', '/__synthetic/keepalive', true, false], ['POST', '/api/transfers', false, false]]);
+          assert.doesNotMatch(JSON.stringify([report.notice, report.network]), /SYNTHETIC-1|amount=/, 'never the query or the body');
           const hosts = report.notice.blocked.map((b) => `${b.method} ${b.host}`);
           assert.ok(hosts.includes('GET tracker.example'), hosts.join());
           assert.ok(hosts.includes(`POST ${new URL(origin).hostname}`), hosts.join());

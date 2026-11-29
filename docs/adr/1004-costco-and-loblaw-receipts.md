@@ -179,6 +179,8 @@ scripts.
   declared host (ADR-1002 decision 10). If costco.ca's or a banner's page posts to its own
   host while it loads (a bot check's sensor, analytics on the same host), the run fails
   `write_blocked` and that endpoint has to be declared, or the page left out of `hosts`.
+  (Amended 2026-11-29, the user's decision, ADR-1002 decision 26: the page's own writes stay
+  blocked, are listed with their method, host and path, and stop nothing.)
 - **Costco's sign-in policy** is in the refresh URL: if Costco moves to another policy, the
   page's renewal is blocked during a run and a run past the token's life ends `signed_out`.
 - **Costco's online orders** (`getOnlineOrders`) aren't read, as the content script didn't.
