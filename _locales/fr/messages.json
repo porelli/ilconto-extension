@@ -1,4 +1,15 @@
 {
+  "activity_and": {
+    "message": "$list$ et $last$",
+    "placeholders": {
+      "list": {
+        "content": "$1"
+      },
+      "last": {
+        "content": "$2"
+      }
+    }
+  },
   "activity_at": {
     "message": "à $time$",
     "placeholders": {
@@ -125,6 +136,14 @@
   },
   "activity_group_not_contacted_note": {
     "message": "Domaines autorisés que rien n’a atteints pendant l’exécution."
+  },
+  "activity_its": {
+    "message": "ses $what$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
   },
   "activity_known_write_one": {
     "message": "$method$ $url$ : $note$ ($n$ fois, n’a rien arrêté)",
@@ -258,6 +277,18 @@
         "content": "$1"
       }
     }
+  },
+  "activity_may_fonts": {
+    "message": "polices"
+  },
+  "activity_may_reads": {
+    "message": "lectures"
+  },
+  "activity_may_scripts": {
+    "message": "scripts"
+  },
+  "activity_may_styles": {
+    "message": "feuilles de style"
   },
   "activity_network": {
     "message": "Réseau"
@@ -552,6 +583,88 @@
   "activity_title_live": {
     "message": "Domaines pendant cette exécution"
   },
+  "activity_what_allowed": {
+    "message": "Autorisé par l’adaptateur : $purpose$",
+    "placeholders": {
+      "purpose": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_what_allowed_host": {
+    "message": "Un des domaines de $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_what_institution": {
+    "message": "Le site de $name$ lui-même",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_what_institution_purpose": {
+    "message": "Le site de $name$ lui-même : $purpose$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "purpose": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_what_known": {
+    "message": "$organisation$ : $category$",
+    "placeholders": {
+      "organisation": {
+        "content": "$1"
+      },
+      "category": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_what_own_files": {
+    "message": "Les fichiers du site lui-même ($domain$)",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_what_party_blocked": {
+    "message": "$allowed$ ($may$ seulement ; le reste reste bloqué)",
+    "placeholders": {
+      "allowed": {
+        "content": "$1"
+      },
+      "may": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_what_purpose": {
+    "message": "$purpose$ (de la liste de domaines de $name$)",
+    "placeholders": {
+      "purpose": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_what_unknown": {
+    "message": "Inconnu"
+  },
+  "activity_what_unlisted": {
+    "message": "Pas un des domaines de cet adaptateur ; dans aucune liste connue"
+  },
   "activity_whats_this": {
     "message": "Qu’est-ce que c’est ?"
   },
@@ -562,6 +675,23 @@
         "content": "$1"
       }
     }
+  },
+  "build_line": {
+    "message": "Version $version$ · $commit$ · $date$",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      },
+      "commit": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
+      }
+    }
+  },
+  "build_unknown": {
+    "message": "Version inconnue : construisez l’extension avec scripts/build.sh et chargez dist/chrome ou dist/firefox."
   },
   "error_adapter_running": {
     "message": "un adaptateur est en cours : attendez qu’il se termine"

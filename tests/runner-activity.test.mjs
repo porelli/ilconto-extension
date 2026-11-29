@@ -67,7 +67,7 @@ test("a blocked host the manifest lists as known blocked says its note instead o
   assert.deepEqual(v.blocked.map((e) => e.what), [
     { kind: 'known-blocked', text: 'A synthetic tracker, not needed, blocked' },
     { kind: 'known-blocked', text: "The bank's own analytics, not needed" },
-    { kind: 'unlisted', text: activity.UNLISTED },
+    { kind: 'unlisted', text: globalThis.IlContoI18n.say('en', activity.UNLISTED) },
   ], "the note first, even for a host under the institution's domain; the fallback without one");
   // A recorder told of no note (an older record's) keeps none.
   const plainRecord = activity.createRecorder(manifest, ABOUT, { now: () => T(0) });
@@ -269,8 +269,8 @@ test('what each domain is: the institution\'s own site, the manifest\'s purpose,
   assert.deepEqual(activity.classify(record, 'bank.example'), { kind: 'institution', text: "Example Bank's own site" });
   assert.deepEqual(activity.classify(record, 'auth.idp.example'), { kind: 'purpose', text: "Signs you in (from Test Bank's list of domains)" });
   assert.deepEqual(activity.classify(record, 'a.cdn.example'), { kind: 'allowed', text: "One of Test Bank's domains" });
-  assert.deepEqual(activity.classify(record, 'evilbank.example'), { kind: 'unlisted', text: activity.UNLISTED });
-  assert.equal(activity.UNLISTED, "Not one of this adapter's domains; not in a known list");
+  assert.deepEqual(activity.classify(record, 'evilbank.example'), { kind: 'unlisted', text: globalThis.IlContoI18n.say('en', activity.UNLISTED) });
+  assert.equal(globalThis.IlContoI18n.say('en', activity.UNLISTED), "Not one of this adapter's domains; not in a known list");
   // The hook for a known list (none is bundled: ADR-1002).
   const known = (host) => (host === 'tracker.example' ? { organisation: 'Synthetic Analytics Ltd', category: 'analytics' } : null);
   assert.deepEqual(activity.classify(record, 'tracker.example', known), { kind: 'known', text: 'Synthetic Analytics Ltd: analytics' });
@@ -468,8 +468,8 @@ test("the section: a heading, the summary as a status, each group's heading with
   assert.deepEqual(contacted[2].slice(0, 3), ['auth.idp.example', 'Signs you in', '1 read']);
   assert.deepEqual(notContacted[0], ['api.bank.example', 'Example Bank'], 'no counts for what nothing reached');
   // A domain none of the adapter's lists names: the card says so.
-  assert.deepEqual(blocked[0].slice(0, 4), ['tracker.example', '1 read · 1 write', activity.UNLISTED, '1 write blocked']);
-  assert.deepEqual(blocked[3].slice(0, 3), ['pixel.test', '4 unseen', activity.UNLISTED]);
+  assert.deepEqual(blocked[0].slice(0, 4), ['tracker.example', '1 read · 1 write', globalThis.IlContoI18n.say('en', activity.UNLISTED), '1 write blocked']);
+  assert.deepEqual(blocked[3].slice(0, 3), ['pixel.test', '4 unseen', globalThis.IlContoI18n.say('en', activity.UNLISTED)]);
   assert.equal(lists[0].children[0].children[1].className, 'be-activity-what');
   assert.equal(lists[2].children[0].children[2].className, 'be-activity-what be-what-unlisted');
   // Every shared line is marked as one, the card's own are not (ADR-1041).
@@ -980,4 +980,19 @@ test("the popup over a site: that site's adapter's last run, not another site's;
   assert.equal((await view.forSite(null)).name, 'Test Other');
   assert.equal(view.render(null), null);
   assert.equal(view.render({ latest: null, runs: {} }), null);
+});
+
+test("in a French browser the run card's own words are French (the word tables, runner/i18n.js); what a domain is too", () => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { value: { language: 'fr-FR' }, configurable: true });
+  try {
+    assert.equal(ui.title({ live: false }), 'Domaines pendant la dernière exécution');
+    assert.deepEqual(ui.outcomeOf({ live: false, outcome: { outcome: 'failed', reason: 'timeout' } }), { text: 'Échouée : l’exécution a pris trop de temps et a été arrêtée : relancez-la', tone: 'bad' });
+    assert.equal(ui.failedText('busy'), I18n.say('fr', 'activity_lookup_busy'));
+    assert.equal(activity.OWN_FILES('loblaws.ca'), 'Les fichiers du site lui-même (loblaws.ca)');
+    assert.equal(activity.MAY_TEXT(['styles', 'fonts', 'reads']), 'ses feuilles de style, polices et lectures');
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'navigator', before);
+    else delete globalThis.navigator;
+  }
 });

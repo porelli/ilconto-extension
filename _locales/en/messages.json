@@ -1,4 +1,15 @@
 {
+  "activity_and": {
+    "message": "$list$ and $last$",
+    "placeholders": {
+      "list": {
+        "content": "$1"
+      },
+      "last": {
+        "content": "$2"
+      }
+    }
+  },
   "activity_at": {
     "message": "at $time$",
     "placeholders": {
@@ -125,6 +136,14 @@
   },
   "activity_group_not_contacted_note": {
     "message": "Allowed domains nothing reached during the run."
+  },
+  "activity_its": {
+    "message": "its $what$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
   },
   "activity_known_write_one": {
     "message": "$method$ $url$: $note$ ($n$ time, stopped nothing)",
@@ -258,6 +277,18 @@
         "content": "$1"
       }
     }
+  },
+  "activity_may_fonts": {
+    "message": "fonts"
+  },
+  "activity_may_reads": {
+    "message": "reads"
+  },
+  "activity_may_scripts": {
+    "message": "scripts"
+  },
+  "activity_may_styles": {
+    "message": "style sheets"
   },
   "activity_network": {
     "message": "Network"
@@ -552,6 +583,88 @@
   "activity_title_live": {
     "message": "Domains during this run"
   },
+  "activity_what_allowed": {
+    "message": "Allowed by the adapter: $purpose$",
+    "placeholders": {
+      "purpose": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_what_allowed_host": {
+    "message": "One of $name$'s domains",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_what_institution": {
+    "message": "$name$'s own site",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_what_institution_purpose": {
+    "message": "$name$'s own site: $purpose$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "purpose": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_what_known": {
+    "message": "$organisation$: $category$",
+    "placeholders": {
+      "organisation": {
+        "content": "$1"
+      },
+      "category": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_what_own_files": {
+    "message": "The site's own files ($domain$)",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_what_party_blocked": {
+    "message": "$allowed$ ($may$ only; the rest stays blocked)",
+    "placeholders": {
+      "allowed": {
+        "content": "$1"
+      },
+      "may": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_what_purpose": {
+    "message": "$purpose$ (from $name$'s list of domains)",
+    "placeholders": {
+      "purpose": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_what_unknown": {
+    "message": "Unknown"
+  },
+  "activity_what_unlisted": {
+    "message": "Not one of this adapter's domains; not in a known list"
+  },
   "activity_whats_this": {
     "message": "What's this?"
   },
@@ -562,6 +675,379 @@
         "content": "$1"
       }
     }
+  },
+  "adapters_add": {
+    "message": "Add"
+  },
+  "adapters_add_note": {
+    "message": "Choose its adapter.json and adapter.js. A local adapter is unreviewed: it runs as a user script, held to the hosts its manifest declares."
+  },
+  "adapters_add_title": {
+    "message": "Add a local adapter"
+  },
+  "adapters_added": {
+    "message": "Added $id$.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_adds": {
+    "message": "It adds domains or third parties, which need your approval: $added$.",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_adds_none": {
+    "message": "It adds no domain."
+  },
+  "adapters_approve_add": {
+    "message": "Approve and add"
+  },
+  "adapters_approve_title": {
+    "message": "Before you add it, read what it may do:"
+  },
+  "adapters_approve_update": {
+    "message": "Approve and update"
+  },
+  "adapters_calls_aura": {
+    "message": " (only the Aura actions $actions$)",
+    "placeholders": {
+      "actions": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_calls_server": {
+    "message": " (only the server actions $actions$)",
+    "placeholders": {
+      "actions": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_catalogue": {
+    "message": "Catalogue"
+  },
+  "adapters_check_again": {
+    "message": "Check again"
+  },
+  "adapters_choose_files": {
+    "message": "Choose one adapter.json and one adapter.js."
+  },
+  "adapters_details": {
+    "message": "Details"
+  },
+  "adapters_downloads": {
+    "message": "It downloads files from those domains."
+  },
+  "adapters_files_label": {
+    "message": "The adapter's files (adapter.json and adapter.js)"
+  },
+  "adapters_host_purpose": {
+    "message": "$host$: $purpose$.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      },
+      "purpose": {
+        "content": "$2"
+      }
+    }
+  },
+  "adapters_known_blocked": {
+    "message": "Hosts the site's pages are known to load that it doesn't need, each with its note. They stay blocked: listing them allows nothing."
+  },
+  "adapters_known_writes": {
+    "message": "Writes the site's pages are known to send on their own that it doesn't need, each with its note. They stay blocked, and don't stop a run: listing them allows nothing."
+  },
+  "adapters_last_run_domains": {
+    "message": "Domains in $name$'s last run",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_list_title": {
+    "message": "Adapters"
+  },
+  "adapters_may_send": {
+    "message": "It may send: $writes$.",
+    "placeholders": {
+      "writes": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_meta": {
+    "message": "$review$ · by $maintainer$ · reaches only $hosts$",
+    "placeholders": {
+      "review": {
+        "content": "$1"
+      },
+      "maintainer": {
+        "content": "$2"
+      },
+      "hosts": {
+        "content": "$3"
+      }
+    }
+  },
+  "adapters_needs_permission": {
+    "message": "The adapter needs to reach $hosts$: allow it to add the adapter.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_no_answer": {
+    "message": "the extension didn't answer"
+  },
+  "adapters_no_hosts": {
+    "message": "$file$ declares no hosts.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_none": {
+    "message": "No adapters yet."
+  },
+  "adapters_not_added": {
+    "message": "Not added: $why$",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_not_json": {
+    "message": "$file$ isn't JSON.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_not_run": {
+    "message": "It has not run in this browser yet."
+  },
+  "adapters_only_reads": {
+    "message": "Only reads"
+  },
+  "adapters_party": {
+    "message": "Allowed by the adapter: $purpose$. During a run the page may load its $may$ (GET only) from $host$; nothing else, no frame, no write.",
+    "placeholders": {
+      "purpose": {
+        "content": "$1"
+      },
+      "may": {
+        "content": "$2"
+      },
+      "host": {
+        "content": "$3"
+      }
+    }
+  },
+  "adapters_pdf": {
+    "message": "It reads the PDF statements this run saved; makes no request."
+  },
+  "adapters_reaches": {
+    "message": "$name$ may reach only: $hosts$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      }
+    }
+  },
+  "adapters_remove": {
+    "message": "Remove"
+  },
+  "adapters_remove_label": {
+    "message": "Remove $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_review_local": {
+    "message": "Local, unreviewed"
+  },
+  "adapters_review_recipe": {
+    "message": "Recipe from $repository$",
+    "placeholders": {
+      "repository": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_review_reviewed": {
+    "message": "From $repository$, reviewed by $reviewers$",
+    "placeholders": {
+      "repository": {
+        "content": "$1"
+      },
+      "reviewers": {
+        "content": "$2"
+      }
+    }
+  },
+  "adapters_review_shipped": {
+    "message": "Shipped with the extension"
+  },
+  "adapters_review_unreviewed": {
+    "message": "From $repository$, unreviewed",
+    "placeholders": {
+      "repository": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_sends": {
+    "message": "Sends $writes$",
+    "placeholders": {
+      "writes": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_sends_nothing": {
+    "message": "It sends nothing: it only reads."
+  },
+  "adapters_storage": {
+    "message": "It reads the page's storage: $keys$.",
+    "placeholders": {
+      "keys": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_title": {
+    "message": "Il Conto extension: adapters"
+  },
+  "adapters_trust_capture_header": {
+    "message": "reads headers the page sends"
+  },
+  "adapters_trust_flag": {
+    "message": "$what$: needs trust",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_trust_line": {
+    "message": "It $what$: this needs your trust.",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_trust_page_script": {
+    "message": "runs code in the page"
+  },
+  "adapters_updated": {
+    "message": "Updated $id$.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_updates": {
+    "message": "This updates $name$ $from$ to $to$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "from": {
+        "content": "$2"
+      },
+      "to": {
+        "content": "$3"
+      }
+    }
+  },
+  "adapters_us_allow": {
+    "message": "Local adapters run as user scripts, which Chrome asks you to allow once for the extension."
+  },
+  "adapters_us_developer": {
+    "message": "Local adapters run as user scripts, which Chrome $chrome$ allows only in Developer mode.",
+    "placeholders": {
+      "chrome": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_us_on": {
+    "message": "User scripts are allowed: local adapters can run."
+  },
+  "adapters_us_on_firefox": {
+    "message": "Firefox runs local adapters as user scripts: there is nothing to switch on."
+  },
+  "adapters_us_open_details": {
+    "message": "Open Il Conto's details"
+  },
+  "adapters_us_open_extensions": {
+    "message": "Open the extensions page"
+  },
+  "adapters_us_step_allow": {
+    "message": "Switch on Allow User Scripts."
+  },
+  "adapters_us_step_back": {
+    "message": "Come back here and press Check again."
+  },
+  "adapters_us_step_developer": {
+    "message": "Switch on Developer mode, at the top right."
+  },
+  "adapters_us_step_open_details": {
+    "message": "Press Open Il Conto's details (or open chrome://extensions and choose Details under Il Conto)."
+  },
+  "adapters_us_step_open_extensions": {
+    "message": "Press Open the extensions page (or open chrome://extensions)."
+  },
+  "adapters_us_title": {
+    "message": "User scripts"
+  },
+  "adapters_us_unsupported_chrome": {
+    "message": "This version of Chrome can't run user scripts, so local adapters can't run: update Chrome (135 or later)."
+  },
+  "adapters_us_unsupported_firefox": {
+    "message": "This version of Firefox can't run user scripts, so local adapters can't run: update Firefox."
+  },
+  "adapters_write_graphql": {
+    "message": " (GraphQL queries only)"
+  },
+  "adapters_write_refresh": {
+    "message": " (token refresh)"
+  },
+  "build_line": {
+    "message": "Build $version$ · $commit$ · $date$",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      },
+      "commit": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
+      }
+    }
+  },
+  "build_unknown": {
+    "message": "Build unknown: build the extension with scripts/build.sh and load dist/chrome or dist/firefox."
   },
   "error_adapter_running": {
     "message": "an adapter is running: wait for it to end"

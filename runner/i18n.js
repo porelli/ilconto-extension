@@ -141,6 +141,8 @@
    * many elements it worded.
    */
   function localize(doc, lang) {
+    // A document with no selectors (a test's small fake): nothing to word.
+    if (typeof doc.querySelectorAll !== 'function') return 0;
     let n = 0;
     for (const node of doc.querySelectorAll('[data-i18n], [data-i18n-title], [data-i18n-aria-label], [data-i18n-placeholder]')) {
       const key = node.getAttribute('data-i18n');

@@ -28,8 +28,8 @@ const ok = (body) => ({ ok: true, json: async () => body });
 
 test('the line: the version and build number, the commit and the date', () => {
   assert.equal(buildInfo.line(INFO), 'Build 1.0.0.214 · 879fd3a-dirty · 2026-11-25 05:30 UTC');
-  for (const bad of [null, 'text', {}, { ...INFO, commit: '' }, { ...INFO, date: 3 }, { ...INFO, build: undefined }, { ...INFO, build: '214' }]) assert.equal(buildInfo.line(bad), buildInfo.MISSING);
-  assert.match(buildInfo.MISSING, /scripts\/build\.sh/);
+  for (const bad of [null, 'text', {}, { ...INFO, commit: '' }, { ...INFO, date: 3 }, { ...INFO, build: undefined }, { ...INFO, build: '214' }]) assert.equal(buildInfo.line(bad), globalThis.IlContoI18n.say('en', buildInfo.MISSING));
+  assert.match(globalThis.IlContoI18n.say('en', buildInfo.MISSING), /scripts\/build\.sh/);
 });
 
 test('the stamp is read from the extension\'s own build-info.json; none if it can\'t be', async () => {
@@ -47,7 +47,7 @@ test('it shows the line in #be-build', async () => {
   assert.equal(await buildInfo.show(doc, api, fakeFetch(ok(INFO)).fetchFile), 'Build 1.0.0.214 · 879fd3a-dirty · 2026-11-25 05:30 UTC');
   assert.equal(byId('be-build').textContent, 'Build 1.0.0.214 · 879fd3a-dirty · 2026-11-25 05:30 UTC');
   await buildInfo.show(doc, api, fakeFetch({ ok: false }).fetchFile);
-  assert.equal(byId('be-build').textContent, buildInfo.MISSING);
+  assert.equal(byId('be-build').textContent, globalThis.IlContoI18n.say('en', buildInfo.MISSING));
 });
 
 test('in its page the file shows the build, through browser or chrome', async () => {

@@ -52,6 +52,7 @@ function fakeApi(state, over = {}) {
       sendMessage: async (m) => {
         sent.push(m);
         if (m.action === 'adapters-list') return { ok: true, value: listed };
+        if (m.action === 'adapter-install' && m.manifest.id === 'shipped') return { ok: false, error: { code: 'failed', message: 'shipped is an adapter the extension ships', word: 'error_shipped', params: { id: 'shipped' } } };
         if (m.action === 'adapter-install') return m.manifest.id === 'bad' ? { ok: false, error: { message: 'invalid adapter.json' } } : { ok: true, value: m.manifest.id };
         if (m.action === 'adapter-review') {
           if (m.manifest.id === 'unreadable') return { ok: false, error: { message: 'invalid adapter.json: hosts' } };
@@ -165,16 +166,16 @@ test('what the person approves: the domains, the writes, the capabilities; an up
   assert.deepEqual(said.lines.slice(0, 4), [
     'Broker may reach only: broker.example.',
     'broker.example: Its accounts.',
-    page.KNOWN_BLOCKED,
+    globalThis.IlContoI18n.say('en', page.KNOWN_BLOCKED),
     'tracker.example: A synthetic tracker, not needed, blocked',
   ]);
-  assert.match(page.KNOWN_BLOCKED, /They stay blocked: listing them allows nothing\.$/);
+  assert.match(globalThis.IlContoI18n.say('en', page.KNOWN_BLOCKED), /They stay blocked: listing them allows nothing\.$/);
   // The known page writes with their notes, which stay blocked (ADR-1011's amendment of 2026-11-27).
   const writes = page.approval({ ...review, known_page_writes: [{ method: 'POST', url: 'https://broker.example/rb_{id}', note: 'A synthetic beacon, not needed, blocked' }] });
-  const at = writes.lines.indexOf(page.KNOWN_WRITES);
+  const at = writes.lines.indexOf(globalThis.IlContoI18n.say('en', page.KNOWN_WRITES));
   assert.ok(at > 0);
   assert.equal(writes.lines[at + 1], 'POST https://broker.example/rb_{id}: A synthetic beacon, not needed, blocked');
-  assert.match(page.KNOWN_WRITES, /don't stop a run: listing them allows nothing\.$/);
+  assert.match(globalThis.IlContoI18n.say('en', page.KNOWN_WRITES), /don't stop a run: listing them allows nothing\.$/);
   // The third parties the site can't run without (ADR-1002 decision 31): why, and what the page may load from each.
   const parties = page.approval({
     ...review,
@@ -246,6 +247,10 @@ test('adding a local adapter asks for its hosts first, then keeps it', async () 
   await r.pick([file('adapter.json', JSON.stringify({ id: 'bad', hosts: ['x.example'] })), file('adapter.js', 'x')]);
   assert.equal(await r.add(), false);
   assert.equal(byId['be-add-status'].textContent, 'Not added: invalid adapter.json');
+  // The background's coded error: worded by the page, from its key and values (runner/i18n.js).
+  await r.pick([file('adapter.json', JSON.stringify({ id: 'shipped', hosts: ['x.example'] })), file('adapter.js', 'x')]);
+  assert.equal(await r.add(), false);
+  assert.equal(byId['be-add-status'].textContent, 'Not added: shipped is an adapter the extension ships');
 
   const silent = fakeApi('on');
   silent.runtime.sendMessage = async () => undefined;
@@ -294,7 +299,7 @@ test("each adapter shows its last run's domains, or that it hasn't run, and foll
   const details = (li) => li.children.find((c) => c.className === 'be-adapter-activity');
   assert.equal(details(shipped).children[0].textContent, "Domains in Shipped's last run");
   assert.match(details(shipped).textContent, /Contacted \(1\).*bank\.example.*Example Bank.*Blocked \(1\).*tracker\.example/);
-  assert.equal(details(local).children[1].textContent, page.NOT_RUN);
+  assert.equal(details(local).children[1].textContent, globalThis.IlContoI18n.say('en', page.NOT_RUN));
   // One listener for the page; a run of the local adapter shows at once.
   assert.equal(api.storage.onChanged.listeners.length, 1);
   const other = activity.createRecorder({ name: 'Broker', institutions: [{ name: 'Broker', domain: 'broker.example' }], hosts: ['broker.example', 'api.broker.example'] }, { kind: 'local', id: 'local.broker', version: '2.0' }, { now: () => 0 });

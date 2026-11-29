@@ -535,7 +535,7 @@ test("the tab's section: a heading, the summary as a status, Allowed, Outside th
   assert.match(rowTexts(lists[0])[0][3], /^2 requests, \d\d:\d\d:01 to \d\d:\d\d:02$/);
   assert.match(rowTexts(lists[0])[1][2], /^2 requests \(method not seen\), /);
   assert.match(rowTexts(lists[1])[0][2], /^1 request, not blocked, at \d\d:\d\d:05$/);
-  assert.equal(rowTexts(lists[1])[0][1], activity.UNLISTED);
+  assert.equal(rowTexts(lists[1])[0][1], globalThis.IlContoI18n.say('en', activity.UNLISTED));
   assert.deepEqual(rowTexts(lists[2])[0][1], '1 write blocked');
   assert.match(rowTexts(lists[2])[0][3], /^1 request, at /);
   // With nothing in a group: "None."

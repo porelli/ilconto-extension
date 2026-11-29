@@ -100,22 +100,23 @@
   /** A host, as a request's URL gives it. */
   const HOST = /^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/;
   const READS = ['GET', 'HEAD', 'OPTIONS'];
-  /** What a domain in none of the adapter's lists is, with no known list bundled. */
-  const UNLISTED = "Not one of this adapter's domains; not in a known list";
+  /** The extension's words (runner/i18n.js), in the page's language: what a domain is is worded where it is shown. */
+  const t = () => globalThis.IlContoI18n.words(globalThis.IlContoI18n.here());
+  /** What a domain in none of the adapter's lists is, with no known list bundled (its key). */
+  const UNLISTED = 'activity_what_unlisted';
   /** What a contacted host the guard let the page's own files come from is (decision 29). */
-  const OWN_FILES = (domain) => `The site's own files (${domain})`;
+  const OWN_FILES = (domain) => t()('activity_what_own_files', { domain });
   /** What a declared third party the guard let the page fetch from is (decision 31). */
-  const ALLOWED = (purpose) => `Allowed by the adapter: ${purpose}`;
-  /** What a third party may let the page fetch, in words (decision 31). */
+  const ALLOWED = (purpose) => t()('activity_what_allowed', { purpose });
   /** A third party's grants (ADR-1002 decision 31) as words: "scripts", "style sheets and fonts", ... */
-  const MAY_WORDS = { scripts: 'scripts', styles: 'style sheets', fonts: 'fonts', reads: 'reads' };
+  const MAY_WORDS = { scripts: 'activity_may_scripts', styles: 'activity_may_styles', fonts: 'activity_may_fonts', reads: 'activity_may_reads' };
   const mayList = (may) => {
-    const words = ['scripts', 'styles', 'fonts', 'reads'].filter((m) => may.includes(m)).map((m) => MAY_WORDS[m]);
-    return words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+    const words = ['scripts', 'styles', 'fonts', 'reads'].filter((m) => may.includes(m)).map((m) => t()(MAY_WORDS[m]));
+    return words.length === 1 ? words[0] : t()('activity_and', { list: words.slice(0, -1).join(', '), last: words.at(-1) });
   };
-  const MAY_TEXT = (may) => `its ${mayList(may)}`;
-  /** What a domain a known list doesn't hold is. */
-  const UNKNOWN = 'Unknown';
+  const MAY_TEXT = (may) => t()('activity_its', { what: mayList(may) });
+  /** What a domain a known list doesn't hold is (its key). */
+  const UNKNOWN = 'activity_what_unknown';
 
   /** Whether `host` is `domain` or under it. */
   const under = (host, domain) => host === domain || host.endsWith(`.${domain}`);
@@ -465,14 +466,14 @@
     const institution = record.institutions.find((i) => under(host, i.domain));
     const purpose = purposeOf(record, host);
     if (institution !== undefined) {
-      return { kind: 'institution', text: purpose === null ? `${institution.name}'s own site` : `${institution.name}'s own site: ${purpose}` };
+      return { kind: 'institution', text: purpose === null ? t()('activity_what_institution', { name: institution.name }) : t()('activity_what_institution_purpose', { name: institution.name, purpose }) };
     }
-    if (purpose !== null) return { kind: 'purpose', text: `${purpose} (from ${record.adapter.name}'s list of domains)` };
-    if (allowed || record.hosts.some((p) => covers(p, host))) return { kind: 'allowed', text: `One of ${record.adapter.name}'s domains` };
-    if (known === null) return { kind: 'unlisted', text: UNLISTED };
+    if (purpose !== null) return { kind: 'purpose', text: t()('activity_what_purpose', { purpose, name: record.adapter.name }) };
+    if (allowed || record.hosts.some((p) => covers(p, host))) return { kind: 'allowed', text: t()('activity_what_allowed_host', { name: record.adapter.name }) };
+    if (known === null) return { kind: 'unlisted', text: t()(UNLISTED) };
     const found = known(host);
-    if (found === null) return { kind: 'unknown', text: UNKNOWN };
-    return { kind: 'known', text: `${found.organisation}: ${found.category}` };
+    if (found === null) return { kind: 'unknown', text: t()(UNKNOWN) };
+    return { kind: 'known', text: t()('activity_what_known', found) };
   }
 
   /**
@@ -517,7 +518,7 @@
     // A declared third party's blocked requests: what it may, the rest stays blocked.
     const blockedWhat = (host) => {
       const party = allowedPartyOf(record, host);
-      return party === null ? what(host) : { kind: 'third-party-allowed', text: `${ALLOWED(party.purpose)} (${MAY_TEXT(party.may)} only; the rest stays blocked)` };
+      return party === null ? what(host) : { kind: 'third-party-allowed', text: t()('activity_what_party_blocked', { allowed: ALLOWED(party.purpose), may: MAY_TEXT(party.may) }) };
     };
     const contacted = record.contacted.map((e) => ({ ...e, count: e.reads + e.writes, what: contactedWhat(e.host), ...asked(e.host) }));
     const notContacted = record.hosts
