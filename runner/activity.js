@@ -588,13 +588,16 @@
    * the one the export sends with what the run read: the domains contacted,
    * not contacted and blocked, each with what it is, the manifest's hosts,
    * and the adapter's own requests. Nothing Il Conto's model hasn't (no
-   * certificate, no times of the run).
+   * certificate, no times of the run). `ownFiles`: whether the Il Conto it
+   * goes to knows `own_files` (its `network.own_files`); an older one
+   * refuses the kind, and with it the report, so there the site's own files
+   * say what `reportWhat` says (the institution's own site), as before.
    */
-  function report(record) {
+  function report(record, { ownFiles = true } = {}) {
     const host = (e, what = reportWhat(record, e.host, e.note)) => ({ host: e.host, what, reads: e.reads, writes: e.writes, unseen: e.unknown || 0, first: e.first, last: e.last });
     // A contacted host the guard let through as the site's own files (decision 29): Il Conto's `own_files`.
     const contacted = (e) => {
-      const own = ownFilesOf(record, e.host);
+      const own = ownFiles ? ownFilesOf(record, e.host) : null;
       return own === null ? host(e) : host(e, { kind: 'own_files', domain: own });
     };
     const blocked = (e) => ({

@@ -96,7 +96,7 @@
    */
   const SETUP = new Set(['user_scripts_off', 'permission_missing', 'tab_not_on_hosts', 'url_invalid', 'privacy_locked', 'approval_missing', 'network', 'not_running']);
   /** What a server lists in its capabilities when it takes an optional field the extension sends (Il Conto's `GET /api/v1/version`). */
-  const CAPABILITIES = { countries: 'import.provenance.countries', blockedWrites: 'network.blocked_writes' };
+  const CAPABILITIES = { countries: 'import.provenance.countries', blockedWrites: 'network.blocked_writes', ownFiles: 'network.own_files' };
   /** The runner's codes the shared pages have words for under another code (Il Conto's REASONS). */
   const SHARED_AS = { paused: 'interrupted', aborted: 'interrupted', adapter_unknown: 'gone' };
   /**
@@ -476,7 +476,8 @@
         review: formats.review(about.kind),
         ...(countries.length > 0 ? { countries } : {}),
       };
-      const full = report.network && env.activity ? env.activity.report(report.network) : null;
+      // The site's own files as `own_files` only to a server that lists it (an older one refused the kind, 2026-11-29).
+      const full = report.network && env.activity ? env.activity.report(report.network, { ownFiles: takes.includes(CAPABILITIES.ownFiles) }) : null;
       // Its blocked writes by path, only to a server that lists them (an older one never knew them).
       const network = full === null || takes.includes(CAPABILITIES.blockedWrites)
         ? full

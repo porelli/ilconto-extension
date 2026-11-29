@@ -336,6 +336,12 @@ test("the page's own files the guard let through (ADR-1002 decision 29) are cont
     ['assets.bank.example', { kind: 'own_files', domain: 'bank.example' }],
   ]);
   assert.deepEqual(v.report.blocked[0].what, { kind: 'institution', name: 'Example Bank' });
+  // For an Il Conto that doesn't know `own_files` (no `network.own_files`): the institution's own site, as before.
+  assert.deepEqual(activity.report(kept, { ownFiles: false }).contacted.map((e) => [e.host, e.what]), [
+    ['www.bank.example', { kind: 'institution', name: 'Example Bank' }],
+    ['seen.bank.example', { kind: 'institution', name: 'Example Bank' }],
+    ['assets.bank.example', { kind: 'institution', name: 'Example Bank' }],
+  ]);
   assert.equal(activity.OWN_FILES('loblaws.ca'), "The site's own files (loblaws.ca)");
   // The card: the shared line says whose site it is, the card that the guard let its files through.
   const { doc } = fakeDom();

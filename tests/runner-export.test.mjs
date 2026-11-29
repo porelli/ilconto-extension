@@ -85,6 +85,11 @@ function world({ ends = {}, connected = true, server = {} } = {}) {
     capabilities: async () => ['import.provenance.countries', 'network.blocked_writes'],
     async reviewBatch(batch) {
       sent.push(['batch', batch]);
+      // As an Il Conto without `network.own_files` refuses the kind, and the whole batch with it (live, 2026-11-29).
+      const kinds = batch.network_report ? batch.network_report.contacted.map((c) => c.what.kind) : [];
+      if (kinds.includes('own_files') && !(fakeServer.capabilities ? await fakeServer.capabilities() : []).includes('network.own_files')) {
+        throw Object.assign(new Error('Il Conto answered 400: unknown variant `own_files`'), { code: 'invalid_body' });
+      }
       const n = batch.records.length;
       // A big batch answers its counts (ADR-1051); a small one only its summary, as an older Il Conto does.
       const counts = n > 20 ? { counts: { new: 1, duplicates: n - 3, refused: 0, unmapped: 0, waiting: 2, waiting_because: ['flagged', 'mystery'] } } : {};
@@ -951,4 +956,33 @@ test("a run's blocked writes by path go in its report only to an Il Conto that l
     assert.equal('blocked_writes' in bank, kept, String(capabilities));
   }
   assert.equal(exporter.CAPABILITIES.blockedWrites, 'network.blocked_writes');
+});
+
+test("a run's own files go in its report as `own_files` only to an Il Conto that lists it; an older one gets the institution's own site, as before", async () => {
+  // The live failure of 2026-11-29: an Il Conto without the kind refused the report ("unknown variant `own_files`").
+  const withOwnFiles = (r) => {
+    const manifest = BUNDLED[r.adapter.id].manifest;
+    const network = networkOf(manifest);
+    network.own_domains = ['bank.example'];
+    network.contacted.push({ host: 'assets.bank.example', reads: 2, writes: 0, first: network.started, last: network.started });
+    return { ...reportOf(r.adapter), network };
+  };
+  const NEW = ['import.provenance.countries', 'network.blocked_writes', 'network.own_files'];
+  for (const [capabilities, what] of [
+    [NEW, { kind: 'own_files', domain: 'bank.example' }],
+    [['import.provenance.countries', 'network.blocked_writes'], { kind: 'institution', name: 'Example Bank' }],
+    [[], { kind: 'institution', name: 'Example Bank' }],
+  ]) {
+    const w = world({ ends: { 'example.example-bank': withOwnFiles }, server: { capabilities: async () => capabilities } });
+    await withSources(w, ['example.example-bank']);
+    await w.exporter.start({ ilconto: true });
+    await w.exporter.settled();
+    // The report rides the records' review batch: that batch is what an older Il Conto refused whole.
+    const [[path, batch]] = w.sent;
+    assert.equal(path, 'batch');
+    assert.deepEqual(batch.network_report.contacted.find((c) => c.host === 'assets.bank.example').what, what, String(capabilities));
+    const [result] = w.exporter.state().results;
+    assert.deepEqual([result.status, result.sent.network], ['complete', 'kept']);
+  }
+  assert.equal(exporter.CAPABILITIES.ownFiles, 'network.own_files');
 });

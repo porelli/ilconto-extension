@@ -312,7 +312,38 @@ for (const name of BROWSERS) {
         assert.ok(sent.length > 0);
         for (const batch of sent) assert.deepEqual(batch.provenance, { adapter_id: 'example.example-bank', adapter_name: 'Example Bank', adapter_version: '1.0.0', review: 'reviewed' });
       } finally {
-        ilconto.capabilities = ['import.provenance.countries', 'network.blocked_writes'];
+        ilconto.capabilities = ['import.provenance.countries', 'network.blocked_writes', 'network.own_files'];
+      }
+    });
+
+    test("the bank's page loads an image of its own domain's: the review batch's report says `own_files` to an Il Conto that lists it, the institution's own site to one that doesn't, and both import it", async () => {
+      // The live failure of 2026-11-29: an Il Conto without the kind refused the whole review batch over it.
+      const bankEx = examples[0];
+      const origin = new URL(bankEx.setup.page.url).origin;
+      const OWN = 'https://files.bank.example/__test/own.png';
+      const inject = world.sites.state.inject;
+      world.sites.state.pages.set(OWN, { status: 200, type: 'image/png', body: Buffer.from('not a picture') });
+      world.sites.state.inject = (url) => (url.origin === origin ? `<img src="${OWN}" alt="">` : inject(url));
+      try {
+        for (const [capabilities, what] of [
+          [['import.provenance.countries', 'network.blocked_writes'], { kind: 'institution', name: 'Example Bank' }],
+          [null, { kind: 'institution', name: 'Example Bank' }],
+          [['import.provenance.countries', 'network.blocked_writes', 'network.own_files'], { kind: 'own_files', domain: 'bank.example' }],
+        ]) {
+          ilconto.capabilities = capabilities;
+          const before = ilconto.sent('/api/v1/import/review-batches').length;
+          await action(world, { action: 'export-source-again', key: key(bankEx) });
+          const state = await exportAll(world, { ilconto: true, files: false, keys: [key(bankEx)] });
+          assert.deepEqual(state.results.map((r) => [r.status, r.send_error, r.sent && r.sent.network]), [['complete', null, 'kept']], JSON.stringify(state.results));
+          const batch = ilconto.sent('/api/v1/import/review-batches').slice(before).find((b) => b.network_report);
+          const own = batch.network_report.contacted.find((c) => c.host === 'files.bank.example');
+          assert.ok(own, JSON.stringify(batch.network_report.contacted));
+          assert.deepEqual(own.what, what, String(capabilities));
+        }
+      } finally {
+        world.sites.state.inject = inject;
+        world.sites.state.pages.delete(OWN);
+        ilconto.capabilities = ['import.provenance.countries', 'network.blocked_writes', 'network.own_files'];
       }
     });
 

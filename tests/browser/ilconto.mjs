@@ -43,7 +43,7 @@ export async function fakeIlConto() {
   let base = '';
   // What it takes beyond the oldest shape (Il Conto's `GET /api/v1/version`), as today's Il Conto
   // lists it; `null`, a server from before the list, which refuses a provenance field it doesn't know.
-  const shape = { capabilities: ['import.provenance.countries', 'network.blocked_writes'] };
+  const shape = { capabilities: ['import.provenance.countries', 'network.blocked_writes', 'network.own_files'] };
   const json = (res, status, body) => {
     res.writeHead(status, { 'content-type': 'application/json' });
     res.end(JSON.stringify(body));
@@ -124,6 +124,11 @@ export async function fakeIlConto() {
       const known = ['adapter_id', 'adapter_name', 'adapter_version', 'review', ...(shape.capabilities !== null && shape.capabilities.includes('import.provenance.countries') ? ['countries'] : [])];
       const unknown = value && value.provenance ? Object.keys(value.provenance).find((k) => !known.includes(k)) : undefined;
       if (unknown !== undefined) return json(res, 400, { code: 'invalid_body', message: `unknown field \`${unknown}\`, expected one of ${known.join(', ')}` });
+      // An Il Conto without `network.own_files` doesn't know the kind: it refused the whole body over it (live, 2026-11-29).
+      const kinds = value && value.network_report ? [...value.network_report.contacted, ...value.network_report.blocked].map((h) => h.what.kind) : [];
+      if (kinds.includes('own_files') && !(shape.capabilities !== null && shape.capabilities.includes('network.own_files'))) {
+        return json(res, 400, { code: 'invalid_body', message: 'unknown variant `own_files`, expected one of `known`, `host_purpose`, `institution`, `third_party`, `declared`, `other`' });
+      }
       if (url.pathname === '/api/v1/import/review-batches') {
         const held = value.records.length;
         return json(res, 200, {
