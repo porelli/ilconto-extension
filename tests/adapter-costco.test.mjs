@@ -29,9 +29,27 @@ test('Costco gives what its expected.json holds', async () => {
   assert.equal(report.result.outcome, 'complete');
   // Each barcode once, in order, the one bought before `since` left out.
   assert.deepEqual(report.outputs.receipts.map((r) => [r.id, r.kind, r.date]), [
-    [SALE, 'in_store', '2026-08-18'], [FOLDED, 'in_store', '2026-09-05'], [REFUND, 'in_store', '2026-09-20'],
-    ['21134300501122610030745', 'fuel', '2026-10-03'], [CASH, 'in_store', '2026-11-15'],
+    [`costco_${SALE}`, 'in_store', '2026-08-18'], [`costco_${FOLDED}`, 'in_store', '2026-09-05'], [`costco_${REFUND}`, 'in_store', '2026-09-20'],
+    ['costco_21134300501122610030745', 'fuel', '2026-10-03'], [`costco_${CASH}`, 'in_store', '2026-11-15'],
   ]);
+});
+
+test('a receipt\'s id is the one the earlier exporter gave it: costco_ and the transaction barcode, the same every run', async () => {
+  const [one, two] = [await run(costco), await run(costco)];
+  const ids = (report) => report.outputs.receipts.map((r) => r.id);
+  assert.deepEqual(ids(one), ids(two));
+  assert.equal(one.outputs.receipts.find((r) => r.date === '2026-08-18').id, 'costco_21134300501122608181839');
+  // The content script's scheme (content/costco.js before b5bc2da): `costco_${r.transactionBarcode}`,
+  // for any barcode the list gives; one whose id would pass the format's 100 characters is never asked for.
+  const answer = (request) => {
+    const { variables } = sent(request);
+    if (variables.startDate) return json(receipts([{ transactionBarcode: ' A-1 2 ' }, { transactionBarcode: 'x'.repeat(94) }, { transactionBarcode: 'y'.repeat(93) }]));
+    return json(receipts([detail(SALE)]));
+  };
+  const report = await run(costco, { answer });
+  assert.deepEqual(ids(report), ['costco_A-1 2', `costco_${'y'.repeat(93)}`]);
+  assert.equal(report.requests.some((r) => sent(r).variables.barcode === 'x'.repeat(94)), false);
+  runtime.receiptsFile('costco.ca', report.outputs.receipts, '2026-11-20T12:00:00Z');
 });
 
 test('its receipts make a valid ilconto.receipts file, each adding up as printed', async () => {
@@ -53,7 +71,7 @@ test('its receipts make a valid ilconto.receipts file, each adding up as printed
 
 test('an amount that isn\'t quantity times unit price keeps Costco\'s amount, without the unit price', async () => {
   const { outputs, logs } = await run(costco);
-  const r = outputs.receipts.find((x) => x.id === FOLDED);
+  const r = outputs.receipts.find((x) => x.id === `costco_${FOLDED}`);
   // 1 × 10.00 charged 13.00, 1 × 21.99 charged 23.05: Costco gives no split, so none is made.
   assert.deepEqual(r.lines.map((l) => [l.description, l.quantity, l.unit_price ?? null, l.amount]), [
     ['KS PAPER TOWEL 12 ROLLS', '1', null, '13.00'],
