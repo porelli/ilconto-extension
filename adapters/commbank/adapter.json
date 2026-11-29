@@ -19,7 +19,7 @@
     {
       "method": "POST",
       "url": "https://netbank.web.commbank.com.au/banking/accounts/statements",
-      "server_actions": ["7f3a9c0000000000000000000000000000000000c0ffee01", "7f3a9c0000000000000000000000000000000000c0ffee02"]
+      "server_actions": ["7f3a9c0000000000000000000000000000000000c0ffee01", "7f3a9c0000000000000000000000000000000000c0ffee02", "403ef7fc9146075c0b64661567ae915e5e318bd4f5", "40ed331ab863e009b7be236c52ceab623cf9b925ed"]
     }
   ]
 }
