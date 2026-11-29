@@ -5,7 +5,7 @@
     "refusals": [],
     "counts": {
       "accounts": 1,
-      "investments": 4,
+      "investments": 3,
       "transactions": 2,
       "balances": 1,
       "grants": 6
@@ -73,50 +73,24 @@
         "canonical_id": "fi_5432_20261031_interest_FYIXX_0_210",
         "date": "2026-10-31",
         "account_id": "5432-bcd3d57d",
-        "activity_type": "dividend",
+        "activity_type": "interest",
         "amount": "1.78",
         "currency": "USD",
         "status": "posted",
-        "description": "Dividend of FIDELITY TREASURY ONLY MMKT (SYNTHETIC)",
+        "description": "Interest from the core money market fund FYIXX",
         "institution_name": "Fidelity",
         "source": "fidelity",
         "registered_type": "none",
         "investment": {
-          "kind": "dividend",
-          "security": {
-            "symbol": "FYIXX",
-            "name": "FIDELITY TREASURY ONLY MMKT (SYNTHETIC)"
-          },
+          "kind": "interest",
           "withholding": "0.32"
-        }
-      },
-      {
-        "canonical_id": "fi_5432_20261031_reinvest_FYIXX_17800_-178",
-        "date": "2026-10-31",
-        "account_id": "5432-bcd3d57d",
-        "activity_type": "buy",
-        "amount": "-1.78",
-        "currency": "USD",
-        "status": "posted",
-        "description": "Reinvestment in FIDELITY TREASURY ONLY MMKT (SYNTHETIC)",
-        "institution_name": "Fidelity",
-        "source": "fidelity",
-        "registered_type": "none",
-        "investment": {
-          "kind": "buy",
-          "security": {
-            "symbol": "FYIXX",
-            "name": "FIDELITY TREASURY ONLY MMKT (SYNTHETIC)"
-          },
-          "quantity": "1.7800",
-          "price": "1.0000"
         }
       }
     ],
     "transactions": [
       {
-        "canonical_id": "fi_5432_20261001_withdrawal__0_-100000",
-        "date": "2026-10-01",
+        "canonical_id": "fi_5432_20261020_withdrawal__0_-100000",
+        "date": "2026-10-20",
         "account_id": "5432-bcd3d57d",
         "activity_type": "cash_withdrawal",
         "amount": "-1000.00",
@@ -147,7 +121,7 @@
         "account_id": "5432-bcd3d57d",
         "source": "fidelity",
         "date": "2026-11-20",
-        "amount": "3.85",
+        "amount": "552.85",
         "currency": "USD",
         "registered_type": "none",
         "positions": [
@@ -159,15 +133,6 @@
             "quantity": "42.0000",
             "price": "210.4000",
             "value": "8836.80"
-          },
-          {
-            "security": {
-              "symbol": "FYIXX",
-              "name": "FIDELITY TREASURY ONLY MMKT (SYNTHETIC)"
-            },
-            "quantity": "3.8500",
-            "price": "1.0000",
-            "value": "3.85"
           }
         ]
       }

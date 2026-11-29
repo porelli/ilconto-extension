@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.fidelity",
   "name": "Fidelity NetBenefits",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [{ "name": "Fidelity", "domain": "fidelity.com" }],

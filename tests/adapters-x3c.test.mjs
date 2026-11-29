@@ -450,10 +450,20 @@ describe('fidelity', () => {
       tx('2026-09-25', 'DISBURSEMENT', '', 0, -10),
       { transactionDate: '2026-09-26', description: 'EFT FROM BANK', netAmount: '20' },
       tx('2026-09-27', 'NON-RESIDENT TAX', 'FYIXX', 0, -0.07),
+      // Shapes Il Conto refuses, never sent: a tax adjustment or a cash row of no money, a
+      // reinvestment of no units.
+      tx('2026-09-27', 'NON-RESIDENT TAX', 'FYIXX', 0, 0),
+      tx('2026-09-27', 'JOURNALED LOCAL TAX WITHHELD', '', 0, 0),
+      tx('2026-09-27', 'REINVESTMENT', 'SYNF', 0, 0),
+      // A refund of a security's tax is that security's; the core fund's is on the cash.
+      tx('2026-09-27', 'NON-RESIDENT TAX', 'SYNW', 0, 0.4),
+      tx('2026-09-27', 'NON-RESIDENT TAX', 'SPAXX', 0, 0.2),
       tx('2026-09-28', 'REINVESTMENT', 'SYNF', 2, 0, { pricePerShare: '12.5' }),
       tx('2026-09-28', 'REINVESTMENT', 'SYNG', 3, -9),
       tx('2026-09-29', 'TRANSFERRED FROM', 'SYNW', -1, 0),
+      // The core fund's moves are the cash's: no line, whatever their units.
       tx('2026-09-30', 'EXCHANGED TO FYIXX', 'FYIXX', 1, 0),
+      tx('2026-09-30', 'REINVESTMENT', 'SPAXX', 4, -4),
       tx('2026-09-30', 'SPIN OFF 123', 'SYNW', 0, 0),
     ];
     const report = await run(NAME, {
@@ -467,25 +477,27 @@ describe('fidelity', () => {
         on('GET', '/mybenefitsww/spsaccounts/api/position', () => json({ position: [{ symbolValue: 'SYNW', quantity: '20' }] })),
       ),
     });
-    const inv = report.outputs.investments.map((r) => [r.date, r.activity_type, r.amount, r.description, r.investment.security.symbol, r.investment.price ?? null, r.investment.tranche ?? null]);
+    const inv = report.outputs.investments.map((r) => [r.date, r.activity_type, r.amount, r.description, r.investment.security?.symbol, r.investment.price ?? null, r.investment.tranche ?? null]);
     assert.deepEqual(inv, [
       ['2026-09-02', 'transfer_in', '597.00', 'RSU vest, grant RS9009', 'SYNW', '199.0000', 'X1'],
       ['2026-09-02', 'transfer_in', '796.00', "RSU vest; FMV from the same day's vest", 'SYNW', '199.0000', null],
       ['2026-09-20', 'transfer_in', '1407.00', 'RSU vest, grant grant seven', 'SYNW', '201.0000', 'X2'],
       ['2026-09-21', 'transfer_in', '1608.00', "RSU vest, grant G8; FMV from the same day's vest", 'SYNW', '201.0000', 'G8:D8'],
-      ['2026-09-22', 'transfer_in', '0.00', 'RSU vest', 'SYNW', null, null],
       ['2026-09-23', 'sell', '400.00', 'Sell SYNW', 'SYNW', '200.0000', null],
-      ['2026-09-24', 'sell', '0.00', 'Sell SYNW', 'SYNW', null, null],
+      ['2026-09-27', 'cash_tax_refund', '0.40', 'US withholding adjustment', 'SYNW', null, null],
+      ['2026-09-27', 'cash_tax_refund', '0.20', 'US withholding adjustment', undefined, null, null],
       ['2026-09-28', 'buy', '-25.00', 'Reinvestment in SYNF', 'SYNF', '12.5000', null],
-      ['2026-09-28', 'buy', '-9.00', 'Reinvestment in SYNG', 'SYNG', '1.0000', null],
+      // Without its price, at what it cost per unit.
+      ['2026-09-28', 'buy', '-9.00', 'Reinvestment in SYNG', 'SYNG', '3.0000', null],
     ]);
     assert.deepEqual(report.outputs.transactions.map((r) => [r.activity_type, r.amount, r.description]), [
       ['cash_withdrawal', '-10.00', 'Withdrawal'], ['cash_deposit', '20.00', 'Deposit'], ['cash_withdrawal', '-0.07', 'US withholding adjustment'],
     ]);
     assert.deepEqual(report.result.accounts.map((x) => x.reason.split('; ')), [[
-      'its vest of 2026-09-22 has no fair market value in the RSU history',
+      'its vest of 2026-09-22 has no fair market value in the RSU history, left out',
+      'its sale of 2026-09-24 has no units, left out',
+      'its reinvestment of 2026-09-27 has no units, left out',
       "a kind of activity it doesn't know (TRANSFERRED FROM), left out",
-      "a kind of activity it doesn't know (EXCHANGED TO FYIXX), left out",
       "a kind of activity it doesn't know (SPIN OFF #), left out",
       "the units of SYNW it holds don't match its activity: some history may be missing",
       "the units of SYNF it holds don't match its activity: some history may be missing",
@@ -494,6 +506,32 @@ describe('fidelity', () => {
     const [grant] = report.outputs.grants;
     assert.deepEqual([grant.grant_id, grant.plan_type, grant.status, grant.vested_units, grant.grant_fmv], ['G8', 'option', 'exercised', null, null]);
     assert.deepEqual(report.outputs.balances[0].positions, [{ security: { symbol: 'SYNW', name: 'SYNW' }, quantity: '20.0000', price: null, value: null }]);
+  });
+
+  test("the core money-market fund is the cash: the cash the lines move is Fidelity's core balance (the live run of 2026-11-29)", async () => {
+    // The synthetic history has the core fund's dividends with their reinvestments (FDRXX in 2025,
+    // FYIXX in October 2026) and two switches between sweep funds (FDRXX to FYIXX, FYIXX to SPAXX),
+    // and its core balance is the core fund's value, as Fidelity's pages give them.
+    const all = await run(NAME, { since: null });
+    const [balance] = all.outputs.balances;
+    const core = JSON.parse(fs.readFileSync(path.join(adapter(NAME).dir, 'pages', 'position.json'), 'utf8')).position.find((p) => p.symbolValue === 'SPAXX');
+    assert.equal(balance.amount, core.assetPositionBalance.closingMktValue.value);
+    // What each line moves in the account's cash: its signed amount, a transfer in's none.
+    const moved = (r) => (r.investment?.kind === 'transfer_in' ? 0 : Math.round(Number(r.amount) * 100));
+    const cash = [...all.outputs.investments, ...all.outputs.transactions].reduce((t, r) => t + moved(r), 0);
+    assert.equal((cash / 100).toFixed(2), balance.amount);
+    // The core fund is never a security: not a position, not a line's.
+    const MMF = /^(FYIXX|FDRXX|SPAXX)$/;
+    assert.deepEqual(balance.positions.map((p) => p.security.symbol), ['SYNW']);
+    assert.deepEqual(all.outputs.investments.filter((r) => MMF.test(r.investment.security?.symbol ?? '')), []);
+    // Its dividends are interest on the cash, net of the US tax withheld, with the content
+    // script's ids; its reinvestments and the switches give no line.
+    assert.deepEqual(all.outputs.investments.filter((r) => r.investment.kind === 'interest').map((r) => [r.canonical_id, r.amount, r.investment.withholding, r.investment.security]), [
+      ['fi_5432_20250930_interest_FDRXX_0_120', '1.02', '0.18', undefined],
+      ['fi_5432_20261031_interest_FYIXX_0_210', '1.78', '0.32', undefined],
+    ]);
+    assert.equal(all.outputs.investments.some((r) => /Reinvestment|Switch/.test(r.description)), false);
+    assert.deepEqual(all.result.accounts, []);
   });
 
   test('one distribution releasing two grants: a tranche of each, each vest naming its grant (findings of 2026-11-25)', async () => {
@@ -537,7 +575,7 @@ describe('fidelity', () => {
 
   test('without a last import, everything; with no grants and no activity, from 2015, and its plans missing said', async () => {
     const all = await run(NAME, { since: null });
-    assert.equal(all.outputs.investments.length, 16);
+    assert.equal(all.outputs.investments.length, 12);
     const asked = [];
     const report = await run(NAME, {
       respond: any(
@@ -603,7 +641,7 @@ describe("call 7: Fidelity's and Morgan Stanley's rows as Save files writes them
       const tranches = new Set(csvRows(grants.text).flatMap((g) => [g.tranche_id, `${g.grant_id}:${g.tranche_id}`]));
       for (const v of vests) assert.ok(tranches.has(v.tranche_id), `${v.tranche_id} is a tranche of the grants file`);
       if (name === 'fidelity') for (const v of vests) assert.match(v.tranche_id, /^[^:]+:[^:]+$/);
-      for (const r of rows) assert.ok(['transfer_in', 'sell', 'buy', 'dividend', 'tax_refund'].includes(r.activity_type), r.activity_type);
+      for (const r of rows) assert.ok(['transfer_in', 'sell', 'buy', 'dividend', 'interest', 'tax_refund'].includes(r.activity_type), r.activity_type);
     });
   }
 });

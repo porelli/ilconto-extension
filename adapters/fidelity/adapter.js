@@ -7,11 +7,14 @@
 // `{client}` placeholder (ADR-1009); the id is read from the page (page code:
 // the stock plan pages link it). Ported from the extension's
 // content/fidelity.js (ADR-1003), the rows as the equity design maps them
-// (ADR-1003 X-3c, decision 6), not as the content script did: the core
-// money-market fund's dividends are dividends of the fund, its reinvestments
-// buys at 1.00 and a switch between sweep funds a sell and a buy at 1.00;
-// cash the activity doesn't explain isn't invented, the core balance is the
-// balance's amount, with the holdings as its positions.
+// (ADR-1003 X-3c, decision 6), but the core money-market fund: it is the
+// account's cash (amended 2026-11-29). Fidelity's core balance is the core
+// fund's value, and the activity's cash (sales, tax, wires) settles in it
+// with no buy of its units, so its dividends are interest on the cash, its
+// reinvestments and a switch between sweep funds move no money, and it is
+// no position: the core balance is the balance's amount, with the other
+// holdings as its positions. Cash the activity doesn't explain isn't
+// invented.
 
 /* global document -- page code only: fidelityClient runs in the page (ctx.page.run) */
 
@@ -21,7 +24,7 @@ const SOURCE = "fidelity";
 const CURRENCY = "USD";
 /** No history is read from before this year, nor from before the first grant's. */
 const FIRST_YEAR = 2015;
-/** Fidelity's money-market sweep funds: the account's core position. */
+/** Fidelity's money-market sweep funds: the account's core position, its cash. */
 const MMF = /^(FYIXX|FDRXX|SPAXX|FZFXX|FDLXX)$/;
 const NO_CLIENT = "open the NetBenefits stock plan summary page, so your plan can be found, then run again";
 
@@ -165,7 +168,7 @@ async function readAccount(ctx, s, account, since, today) {
 
   const positions = (await json(ctx, "/mybenefitsww/spsaccounts/api/position")).position ?? [];
   const names = new Map(positions.map((p) => [p.symbolValue, p.secDesc || p.symbolValue]));
-  const nameOf = (sym) => names.get(sym) || (MMF.test(sym) ? `Fidelity money market fund ${sym}` : sym);
+  const nameOf = (sym) => names.get(sym) || sym;
   const security = (sym) => ({ symbol: sym, name: nameOf(sym) });
   const act = await activity(ctx, s.client, first, today);
   ctx.progress({ message: "RSU vests" });
@@ -230,12 +233,21 @@ async function readAccount(ctx, s, account, since, today) {
       registered_type: "none",
     });
     const line = (kind, rest) => ({ kind, security: security(sym), ...rest });
+    // A cash row of no money is no movement (Il Conto refuses it: zero_amount).
+    const cash = (kind, amount, description, key) => {
+      if (cents(net)) transactions.push(row(kind, amount, description, key));
+    };
 
     if (/^YOU BOUGHT RSU/i.test(type)) {
       // A vest: the gross units at the fair market value, with its tranche.
       const m = vestFmv.get(x);
       const fmv = m ? m.fmv : sameDay(d);
-      if (!fmv) problems.push(`its vest of ${d} has no fair market value in the RSU history`);
+      hold(sym, q);
+      // Without a cost Il Conto refuses a transfer in: left out, and said.
+      if (!fmv) {
+        problems.push(`its vest of ${d} has no fair market value in the RSU history, left out`);
+        continue;
+      }
       // Its tranche in the plan: the same units within five days, nearest
       // first, of the grant the RSU history names when two grants share a
       // distribution (one distribution can release shares of two grants).
@@ -247,66 +259,76 @@ async function readAccount(ctx, s, account, since, today) {
       const tranche = tr ? String(tr.t.distributionId) : m ? m.tranche : "";
       investments.push({
         // What the units cost: their value at the vest (a transfer in moves no cash).
-        ...row("transfer_in", money(q * fmv), `RSU vest${grant ? `, grant ${grant}` : ""}${m || !fmv ? "" : "; FMV from the same day's vest"}`, ["vest", sym, q, 0]),
+        ...row("transfer_in", money(q * fmv), `RSU vest${grant ? `, grant ${grant}` : ""}${m ? "" : "; FMV from the same day's vest"}`, ["vest", sym, q, 0]),
         // The tranche as `grant_id:tranche_id` (Il Conto's tranche role takes
         // it): Fidelity's distribution id is per grant, not per account.
-        investment: line("transfer_in", { quantity: units(q), price: fmv ? fmv.toFixed(4) : null, tranche: trancheOf(grant, tranche, known) }),
+        investment: line("transfer_in", { quantity: units(q), price: fmv.toFixed(4), tranche: trancheOf(grant, tranche, known) }),
       });
-      hold(sym, q);
     } else if (/^YOU SOLD/i.test(type)) {
       const qty = Math.abs(q);
+      // A sale of no units is no trade Il Conto takes: left out, and said.
+      if (!qty) {
+        problems.push(`its sale of ${d} has no units, left out`);
+        continue;
+      }
       investments.push({
         ...row("sell", money(Math.abs(net)), /VSP/i.test(type) ? "sold at vest to cover tax" : `Sell ${nameOf(sym)}`, ["sell", sym, qty, net]),
-        investment: line("sell", { quantity: units(qty), price: price ? price.toFixed(4) : qty ? (Math.abs(net) / qty).toFixed(4) : null, fee: fee ? money(fee) : null }),
+        investment: line("sell", { quantity: units(qty), price: (price || Math.abs(net) / qty).toFixed(4), fee: fee ? money(fee) : null }),
       });
       hold(sym, -qty);
     } else if (/^JOURNALED .*TAX/i.test(type)) {
-      transactions.push(row("cash_withdrawal", money(-Math.abs(net)), /federal/i.test(type) ? "tax withheld at vest (CA federal)" : "tax withheld at vest (local)", ["tax", "", 0, net]));
+      cash("cash_withdrawal", money(-Math.abs(net)), /federal/i.test(type) ? "tax withheld at vest (CA federal)" : "tax withheld at vest (local)", ["tax", "", 0, net]);
     } else if (/^WIRE TRANS FROM|^DEPOSIT|^EFT FROM/i.test(type)) {
-      transactions.push(row("cash_deposit", money(Math.abs(net)), "Deposit", ["deposit", "", 0, net]));
+      cash("cash_deposit", money(Math.abs(net)), "Deposit", ["deposit", "", 0, net]);
     } else if (/^WIRE TRANS TO|^DISBURSEMENT|^EFT TO|^WITHDRAWAL/i.test(type)) {
-      transactions.push(row("cash_withdrawal", money(-Math.abs(net)), "Withdrawal", ["withdrawal", "", 0, net]));
+      cash("cash_withdrawal", money(-Math.abs(net)), "Withdrawal", ["withdrawal", "", 0, net]);
+    } else if (MMF.test(sym) && /^(REINVESTMENT|TRANSFERRED|EXCHANGED)/i.test(type)) {
+      // The core fund is the cash: its reinvested dividends and the switch
+      // between sweep funds move no money (as a buy, Il Conto's cash fell
+      // by the reinvested total; as a sell, the switch sold more units than
+      // the reinvestments had bought and was refused).
     } else if (/^DIVIDEND RECEIVED/i.test(type)) {
-      // Of the fund, its US non-resident tax (net of the adjustments that
-      // match it) folded into its withholding.
+      // Its US non-resident tax (net of the adjustments that match it)
+      // folded into its withholding. The core fund's is interest on the
+      // cash, with no security (the content script's id: "interest").
       const wh = -(nrTax.get(`${d}|${sym}`) ?? []).reduce((t, r) => t + num(r.netAmount), 0);
+      const core = MMF.test(sym);
       investments.push({
-        ...row("dividend", money(net - wh), `Dividend of ${nameOf(sym)}`, [MMF.test(sym) ? "interest" : "dividend", sym, 0, net]),
-        investment: line("dividend", { withholding: cents(wh) ? money(wh) : null }),
+        ...row(core ? "interest" : "dividend", money(net - wh), core ? `Interest from the core money market fund ${sym}` : `Dividend of ${nameOf(sym)}`, [core ? "interest" : "dividend", sym, 0, net]),
+        investment: core ? { kind: "interest", withholding: cents(wh) ? money(wh) : null } : line("dividend", { withholding: cents(wh) ? money(wh) : null }),
       });
     } else if (/NON-RESIDENT TAX/i.test(type)) {
       // Folded into its dividend's withholding; one with no dividend to
-      // match is a refund (or a charge) of that tax.
-      if (!dividends.has(`${d}|${sym}`)) {
+      // match is a refund (or a charge) of that tax, the core fund's on
+      // the cash (no security); one of no money is nothing.
+      if (!dividends.has(`${d}|${sym}`) && cents(net)) {
         const key = ["taxadj", sym, 0, net];
-        if (net >= 0) investments.push({ ...row("cash_tax_refund", money(net), "US withholding adjustment", key), investment: line("tax_refund", {}) });
-        else transactions.push(row("cash_withdrawal", money(net), "US withholding adjustment", key));
+        if (net > 0) {
+          const refund = { kind: "tax_refund", ...(MMF.test(sym) ? {} : { security: security(sym) }) };
+          investments.push({ ...row("cash_tax_refund", money(net), "US withholding adjustment", key), investment: refund });
+        } else transactions.push(row("cash_withdrawal", money(net), "US withholding adjustment", key));
       }
     } else if (/^REINVESTMENT/i.test(type)) {
-      // A reinvested dividend: a buy of the fund (a money-market fund at 1.00).
-      const at = MMF.test(sym) ? 1 : price || 1;
+      // A reinvested dividend of a security: a buy of its units, at the
+      // price, else at what it cost per unit (one of no units is left out).
+      const qty = Math.abs(q);
+      if (!qty) {
+        problems.push(`its reinvestment of ${d} has no units, left out`);
+        continue;
+      }
+      const at = price || Math.abs(net) / qty;
       investments.push({
-        ...row("buy", money(-Math.abs(net || q * at)), `Reinvestment in ${nameOf(sym)}`, ["reinvest", sym, q, net]),
+        ...row("buy", money(-Math.abs(net || qty * at)), `Reinvestment in ${nameOf(sym)}`, ["reinvest", sym, q, net]),
         investment: line("buy", { quantity: units(q), price: at.toFixed(4) }),
       });
       hold(sym, q);
-    } else if (/^TRANSFERRED (FROM|TO)/i.test(type) && MMF.test(sym) && q) {
-      // The switch between sweep funds: a sell of one, a buy of the other, at 1.00.
-      const out = q < 0;
-      investments.push({
-        ...row(out ? "sell" : "buy", money(out ? Math.abs(q) : -Math.abs(q)), `${out ? "Switch from" : "Switch to"} ${nameOf(sym)}`, [out ? "mmf-out" : "mmf-in", sym, q, 0]),
-        investment: line(out ? "sell" : "buy", { quantity: units(q), price: "1.0000" }),
-      });
-      hold(sym, q);
-    } else if (/^EXCHANGED TO/i.test(type) && !q && !net) {
-      // The switch's row of no units and no money.
     } else {
       problems.push(`a kind of activity it doesn't know (${type.replace(/\d+/g, "#")}), left out`);
     }
   }
 
   // What it holds today: a units check, and the balance (the core balance
-  // as its amount, the holdings as its positions).
+  // as its amount, the holdings but the core fund as its positions).
   const listed = new Map(positions.map((p) => [p.symbolValue, p]));
   for (const sym of new Set([...held.keys(), ...listed.keys()])) {
     if (MMF.test(sym)) continue;
@@ -322,7 +344,7 @@ async function readAccount(ctx, s, account, since, today) {
     amount: money(core),
     currency: CURRENCY,
     registered_type: "none",
-    positions: positions.map((p) => {
+    positions: positions.filter((p) => !MMF.test(p.symbolValue)).map((p) => {
       const b = p.assetPositionBalance ?? {};
       return {
         security: security(p.symbolValue),

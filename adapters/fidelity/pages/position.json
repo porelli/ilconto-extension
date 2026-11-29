@@ -17,15 +17,15 @@
       }
     },
     {
-      "symbolValue": "FYIXX",
-      "secDesc": "FIDELITY TREASURY ONLY MMKT (SYNTHETIC)",
-      "quantity": "3.85",
+      "symbolValue": "SPAXX",
+      "secDesc": "FIDELITY GOVERNMENT MONEY MARKET (SYNTHETIC)",
+      "quantity": "552.85",
       "assetPositionBalance": {
         "closingPrice": {
           "value": "1.00"
         },
         "closingMktValue": {
-          "value": "3.85"
+          "value": "552.85"
         }
       }
     }

@@ -118,13 +118,6 @@
       "netAmount": "0.00"
     },
     {
-      "transactionDate": "2026-10-01",
-      "transactionType": "WIRE TRANS TO BANK",
-      "symbol": "",
-      "quantity": "0",
-      "netAmount": "-1,000.00"
-    },
-    {
       "transactionDate": "2026-10-15",
       "transactionType": "YOU SOLD",
       "symbol": {
@@ -135,6 +128,13 @@
       "transactionDetail": {
         "pricePerShare": "210.00"
       }
+    },
+    {
+      "transactionDate": "2026-10-20",
+      "transactionType": "WIRE TRANS TO BANK",
+      "symbol": "",
+      "quantity": "0",
+      "netAmount": "-1,000.00"
     },
     {
       "transactionDate": "2026-10-31",
@@ -169,6 +169,33 @@
       "symbol": "",
       "quantity": "0",
       "netAmount": "500.00"
+    },
+    {
+      "transactionDate": "2026-11-10",
+      "transactionType": "TRANSFERRED FROM",
+      "symbol": {
+        "symbol": "FYIXX"
+      },
+      "quantity": "-552.85",
+      "netAmount": "0.00"
+    },
+    {
+      "transactionDate": "2026-11-10",
+      "transactionType": "TRANSFERRED TO",
+      "symbol": {
+        "symbol": "SPAXX"
+      },
+      "quantity": "552.85",
+      "netAmount": "0.00"
+    },
+    {
+      "transactionDate": "2026-11-10",
+      "transactionType": "EXCHANGED TO SPAXX",
+      "symbol": {
+        "symbol": "SPAXX"
+      },
+      "quantity": "0",
+      "netAmount": "0.00"
     }
   ]
 }

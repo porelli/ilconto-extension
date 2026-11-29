@@ -1,7 +1,7 @@
 # ADR-1003: The extension's adapters, ported
 
 - Status: Proposed
-- Date: 2026-11-24; amended 2026-11-25 (the pin moved to Il Conto's ADR-1009, "The ports finished" below, then to Il Conto's `main` at `5b3154a28`) 2026-11-26 (Fidelity's tranches per grant, "Fidelity's tranches are per grant" below) and 2026-11-27 (CTFS's statements read again, "CTFS's statements read as code" below)
+- Date: 2026-11-24; amended 2026-11-25 (the pin moved to Il Conto's ADR-1009, "The ports finished" below, then to Il Conto's `main` at `5b3154a28`) 2026-11-26 (Fidelity's tranches per grant, "Fidelity's tranches are per grant" below), 2026-11-27 (CTFS's statements read again, "CTFS's statements read as code" below) and 2026-11-29 (Fidelity's core fund is the cash, "Fidelity's core money-market fund is the cash" below)
 - Builds on ADR-1002 (the runner in the extension) and Il Conto's ADR-0987 (the adapter package, manifest and runtime); stream X-3 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md` (three streams: X-3a, X-3b, X-3c; calls 7, 13 and 14), design Decisions 1, 2 and 7
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 - One record, one part per stream, each as the stream decided it: X-3a (Tangerine, TD EasyWeb, TD WebBroker, BMO, and since 2026-11-25 CTFS, in the extension only), X-3b (ubank, ING Australia, CommBank, Vanguard Australia, AustralianSuper, Canada Life), X-3c (Wealthsimple, and since 2026-11-25 Morgan Stanley at Work and Fidelity NetBenefits). The parts below are kept as each stream wrote them; "The ports finished" says what the new pin closed and what is still open
@@ -108,7 +108,54 @@ withdrawal (`(CA federal)` or `(local)` for Fidelity); Fidelity's money-market
 dividends `dividend` of the fund with the US tax as withholding, reinvestments
 `buy` at 1.00, the sweep switch a `sell` and a `buy` at 1.00; the core balance
 is the balance's amount with every position. Fidelity's canonical ids are the
-content script's, so what its files imported is found again.
+content script's, so what its files imported is found again. **Amended
+2026-11-29: Fidelity's core money-market fund is the cash** (below), as the
+content script had it.
+
+### Fidelity's core money-market fund is the cash (2026-11-29)
+
+The first live run to Il Conto (version 1.0.0) wrote the core fund's dividends as
+`dividend` lines of the fund, its reinvestments as `buy`s and the FDRXX to FYIXX
+switch as a `sell` and a `buy`, so Il Conto booked each dividend as cash in and each
+reinvestment and the switch's buy as cash out, while the balance said the core balance
+was the cash and listed the fund again as a position. The book's cash was short by the
+reinvested total, the dividends doubled 49 `interest` lines the content script's files
+had imported (same dates and amounts), and the switch's `sell` was refused
+(`activities_inconsistent`: it sold the whole core balance, of which the lines had bought
+only the reinvested dividends). The operator deleted the 99 wrong lines.
+
+How Fidelity's data marks the core position, which decides it: the account balance's
+`coreBalance` is the core fund's value (the position's `closingMktValue`), and the
+activity's cash (sales, tax journals, wires) settles in the fund with no buy of its
+units: only its dividends' reinvestments and the switches between sweep funds move its
+units. Fidelity counts it as cash. So, in 1.1.0 (decision 6 of X-3c amended for it):
+
+- the core fund (FDRXX, FYIXX, SPAXX, FZFXX, FDLXX) is no security: its **dividend** is an
+  `interest` line with no security, the US non-resident tax as its `withholding` (net of
+  the adjustments that match it) and the content script's id (`..._interest_<fund>_...`),
+  so a content script's line with its values is attached, not doubled; an adjustment with
+  no dividend to match is a `tax_refund` with no security (a charge a cash withdrawal);
+- its **reinvestments** and the **switches** between sweep funds (`TRANSFERRED FROM`/`TO`,
+  `EXCHANGED TO`) give no line: no money moves;
+- the **balance** is the core balance with the other holdings as its positions, the core
+  fund not among them; the cash the lines move is then Fidelity's core balance.
+
+Rows of shapes Il Conto refuses are no longer sent; each is left out and named in the
+account's reason (the account ends `partial`): a vest with no fair market value (a
+`transfer_in` needs its cost), a sale or a reinvestment of no units (a trade needs units
+above zero). A cash row or a tax adjustment of no money is no movement and gives no line
+(Il Conto refuses a cash record of 0.00, `zero_amount`). A reinvestment of a security
+without its price is at what it cost per unit, not at 1.00.
+
+Il Conto keeps no tombstone of a deleted transaction or activity (its source ref goes with
+it), so sending a deleted line again brings it back: the operator reruns Fidelity on 1.1.0,
+which no longer sends the deleted lines' reinvestments and switches.
+
+Tests (`tests/adapters-x3c.test.mjs`): the synthetic history has the core fund's dividends
+with their reinvestments (FDRXX, FYIXX) and two switches (FDRXX to FYIXX, FYIXX to SPAXX),
+its core balance the SPAXX position's value; the cash the whole history's lines move equals
+the balance's amount, no line or position names a core fund, and the refused shapes are
+left out and named. `expected.json` regenerated. Version 1.1.0.
 
 ### Fidelity's tranches are per grant (2026-11-26)
 
@@ -742,7 +789,9 @@ decision 1).
    (`crates/importers/tests/csv_equity.rs` on `eq/q-3`). Where the content scripts differ
    (Fidelity's treats the core money-market fund as cash: its dividends as interest, its
    reinvestments and the switch between sweep funds as no movement), the
-   ports follow the design, not the content script:
+   ports follow the design, not the content script (for Fidelity's core fund **amended
+   2026-11-29**: the content script was right, "Fidelity's core money-market fund is the
+   cash" above):
    - a **vest** is `transfer_in` of the gross units at the fair market value, with its
      `tranche_id` (Q-3's `tranche`), no cash;
    - a **sell to cover** is a `sell` of the units sold, and each tax journal a
