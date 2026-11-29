@@ -614,6 +614,25 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
         return out.sort((a, b) => a.name.localeCompare(b.name) || a.repository.name.localeCompare(b.repository.name));
       },
       /**
+       * The updates that wait for the person's approval (each asks for more
+       * than the version they approved; Design C of the usability assessment
+       * of 2026-11-29, ADR-1095): each entry's repository, id, name, the
+       * version waiting, the one in use and what it adds, in the listing's
+       * order. The popup, the side panel, the adapter's Details page and the
+       * toolbar badge show them.
+       */
+      async waiting() {
+        return (await catalogue.entries()).filter((e) => e.waiting !== null).map((e) => ({
+          repository: e.repository.id,
+          repository_name: e.repository.name,
+          id: e.id,
+          name: e.name,
+          version: e.waiting.version,
+          installed: e.installed.version,
+          added: e.waiting.added,
+        }));
+      },
+      /**
        * What the person approves before entry `id` of repository `repoId` is
        * added or updated: everything it may reach and do, the version and
        * digest they approve, and for an update what it adds.

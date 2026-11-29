@@ -575,14 +575,17 @@
   }
 
   function start(root) {
+    const id = new URLSearchParams(root.location.search).get('id');
     const page = createPage(root.document, root.browser || root.chrome, {
-      id: new URLSearchParams(root.location.search).get('id'),
+      id,
       activity: root.IlContoActivity,
       activityUi: root.IlContoActivityUi,
       subtle: root.crypto.subtle,
       clipboard: root.navigator.clipboard,
     });
     root.IlContoAdapterDetails = page;
+    // An update of this adapter waiting for approval, with Review (runner/waiting-ui.js, Design C).
+    root.IlContoDetailsWaiting = root.IlContoWaitingUi.mount(root, { adapter: id }).ui;
     page.ready = page.load();
     return page;
   }

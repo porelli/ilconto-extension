@@ -388,6 +388,11 @@ test('an update that widens what it may do waits for approval; one asking for no
   assert.deepEqual(bank.waiting.added.hosts, ['api.bank.example']);
   assert.deepEqual(bank.waiting.added.capabilities, ['page_script']);
   assert.deepEqual(listed.find((e) => e.id === 'recipe.bank.example').waiting.added.writes, ['POST https://bank.example/api/graphql (GraphQL queries only)']);
+  // The updates waiting, for the popup, the panel, Details and the badge (Design C).
+  assert.deepEqual(plain(await w.cat.waiting()).map((u) => [u.repository, u.repository_name, u.id, u.name, u.version, u.installed, u.added.hosts]), [
+    [w.repo.id, w.repo.name, 'example.example-bank', 'Example Bank', '1.1.0', '1.0.0', ['api.bank.example']],
+    [w.repo.id, w.repo.name, 'recipe.bank.example', 'Example Bank', '2026.12.0', '2026.11.0', []],
+  ]);
   const review = plain(await w.cat.review(w.repo.id, 'example.example-bank', {}));
   assert.deepEqual(review.update.version, '1.0.0');
   assert.deepEqual(review.update.added.hosts, ['api.bank.example']);
@@ -407,6 +412,7 @@ test('an update that widens what it may do waits for approval; one asking for no
   assert.deepEqual(plain((await w.cat.refresh(w.repo.id)).updated), []);
   assert.equal((await w.env.community.get('example.example-bank')).catalogue.version, '1.2.0');
   assert.equal(plain(await w.cat.entries())[0].waiting, null);
+  assert.deepEqual(plain(await w.cat.waiting()), [], 'none waits once approved, or in place');
   await assert.rejects(w.cat.review(w.repo.id, 'example.example-bank', {}), (e) => e.code === 'entry_installed');
 });
 

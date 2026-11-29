@@ -39,6 +39,8 @@
   applyTheme(PanelTheme.readCache());
   ext.storage.local.get('theme').then((got) => applyTheme(['light', 'dark'].includes(got.theme) ? got.theme : 'system'), () => null);
 
+  // The catalogue updates waiting for approval, with Review (runner/waiting-ui.js, Design C).
+  globalThis.IlContoPanelWaiting = IlContoWaitingUi.mount(globalThis).ui;
   // The pause, as in the toolbar popup, on the active tab as it changes.
   globalThis.IlContoPanelPause = IlContoPauseUi.mount(globalThis, { follow: true }).ui;
   // The active tab's domains while you browse a supported site, live (ADR-1021).

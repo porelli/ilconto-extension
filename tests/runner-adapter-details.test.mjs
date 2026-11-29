@@ -534,14 +534,16 @@ test("a copy the browser refuses says how to copy instead; a local adapter's pag
 });
 
 test("in its page: the adapter of the address's id, read and shown", async () => {
-  const { doc, byId } = fakeDom(IDS);
+  const { doc, byId } = fakeDom([...IDS, 'be-waiting-host']);
   const api = fakeApi({ ok: true, value: CATALOGUE });
-  const ctx = inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/adapter-details.js'], {
+  const ctx = inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/waiting-ui.js', 'runner/adapter-details.js'], {
     document: doc, chrome: api, location: { search: '?id=catalogue.broker' }, crypto: crypto.webcrypto, navigator: { clipboard: { writeText: async () => {} } },
   });
   await ctx.IlContoAdapterDetails.ready;
   await tick();
-  assert.deepEqual(plain(api.sent), [{ action: 'adapter-details', id: 'catalogue.broker' }, { action: 'export-sources' }]);
+  // Its own update waiting for approval, if one does (runner/waiting-ui.js, Design C), then the adapter.
+  assert.deepEqual(plain(api.sent), [{ action: 'updates-waiting' }, { action: 'adapter-details', id: 'catalogue.broker' }, { action: 'export-sources' }]);
+  assert.equal(ctx.IlContoDetailsWaiting.shown.length, 0);
   assert.equal(text(byId('be-title')), 'Example Broker 2.1.0');
   assert.equal(text(byId('be-sum-code')), hex(CODE));
   assert.match(text(byId('be-sums')), /It matches the catalogue's signed entry\./);
@@ -550,7 +552,7 @@ test("in its page: the adapter of the address's id, read and shown", async () =>
 test('the page loads only its own scripts and styles, nothing from the network, with a heading per section', () => {
   const html = read('runner/adapter-details.html');
   const sources = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(sources, ['../sidepanel/theme.js', '../sidepanel/panel.css', 'adapters.css', 'adapters.html', 'adapters.html', 'locales.js', 'i18n.js', 'activity.js', '../vendor/ilconto/source-pages.js', 'source-pages-ui.js', 'activity-ui.js', 'adapter-details.js', 'build-info.js']);
+  assert.deepEqual(sources, ['../sidepanel/theme.js', '../sidepanel/panel.css', 'adapters.css', 'adapters.html', 'adapters.html', 'locales.js', 'i18n.js', 'waiting-ui.js', 'activity.js', '../vendor/ilconto/source-pages.js', 'source-pages-ui.js', 'activity-ui.js', 'adapter-details.js', 'build-info.js']);
   assert.doesNotMatch(html, /https?:\/\//);
   for (const id of IDS) assert.match(html, new RegExp(`id="${id}"`), id);
   assert.equal([...html.matchAll(/<section /g)].length, 11);

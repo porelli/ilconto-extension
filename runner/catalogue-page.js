@@ -11,136 +11,151 @@
 // for more, and "Copy as a new adapter" (a local, unreviewed copy: added to
 // the extension once approved, and its files and package saved as a zip).
 // The checks are the background's (runner/catalogue.js); this page shows
-// and asks.
+// and asks. Opened as catalogue.html?repository=<id>&review=<id> (the
+// popup's, the side panel's and Details' "Review" of an update waiting for
+// approval, Design C), it opens that entry's approval at once. Its words
+// are the extension's tables' (runner/i18n.js), in the page's language.
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root.IlContoI18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else api.start(root);
-})(globalThis, () => {
+})(globalThis, (I18n) => {
   'use strict';
 
-  const TRUST = { page_script: 'runs code in the page', capture_header: 'reads headers the page sends' };
-  const CAPABILITY = { ...TRUST, read_storage: "reads the page's storage", download: 'downloads files', pdf: 'reads the PDF statements this run saved; makes no request' };
+  /** The words of the page's language (English in Node, where the tests choose theirs). */
+  const english = () => I18n.words(I18n.BASE);
+
+  /** What a capability that needs the person's trust does, in words. */
+  const TRUST = { page_script: 'catalogue_trust_page_script', capture_header: 'catalogue_trust_capture_header' };
+  const CAPABILITY = { ...TRUST, read_storage: 'catalogue_cap_read_storage', download: 'catalogue_cap_download', pdf: 'catalogue_cap_pdf' };
   const OUTPUTS = {
-    accounts: 'accounts',
-    transactions: 'transactions',
-    balances: 'balances',
-    investments: 'investments',
-    statements: 'statements',
-    receipts: 'receipts',
-    grants: 'equity grants',
+    accounts: 'catalogue_output_accounts',
+    transactions: 'catalogue_output_transactions',
+    balances: 'catalogue_output_balances',
+    investments: 'catalogue_output_investments',
+    statements: 'catalogue_output_statements',
+    receipts: 'catalogue_output_receipts',
+    grants: 'catalogue_output_grants',
   };
 
   const list = (items) => items.join(', ');
   /** What the approval says above the known blocked hosts (ADR-1011). */
-  const KNOWN_BLOCKED = "Hosts the site's pages are known to load that it doesn't need, each with its note. They stay blocked: listing them allows nothing.";
+  const KNOWN_BLOCKED = 'catalogue_known_blocked';
   /** What the approval says above the known page writes (ADR-1011's amendment of 2026-11-27). */
-  const KNOWN_WRITES = "Writes the site's pages are known to send on their own that it doesn't need, each with its note. They stay blocked, and don't stop a run: listing them allows nothing.";
-  const callsText = (w) => (Array.isArray(w.aura_actions) ? ` (only the Aura actions ${w.aura_actions.join(', ')})`
-    : Array.isArray(w.server_actions) ? ` (only the server actions ${w.server_actions.join(', ')})` : '');
-  const writeText = (w) => `${w.method} ${w.url}${w.graphql ? ' (GraphQL queries only)' : ''}${w.refresh ? ' (token refresh)' : ''}${callsText(w)}`;
+  const KNOWN_WRITES = 'catalogue_known_writes';
+  const callsText = (w, t) => (Array.isArray(w.aura_actions) ? ` ${t('catalogue_calls_aura', { actions: w.aura_actions.join(', ') })}`
+    : Array.isArray(w.server_actions) ? ` ${t('catalogue_calls_server', { actions: w.server_actions.join(', ') })}` : '');
+  const writeText = (w, t = english()) => `${w.method} ${w.url}${w.graphql ? ` ${t('catalogue_write_graphql')}` : ''}${w.refresh ? ` ${t('catalogue_write_refresh')}` : ''}${callsText(w, t)}`;
   const origins = (hosts) => hosts.map((h) => `https://${h}/*`);
   /** The page's language, for an entry's description and changes. */
   const say = (text, lang) => (text && Object.prototype.hasOwnProperty.call(text, lang) ? text[lang] : text && text.en) || '';
 
   /** A third party's grants (ADR-1002 decision 31) as words: "scripts", "style sheets and fonts", ... */
-  const MAY_WORDS = { scripts: 'scripts', styles: 'style sheets', fonts: 'fonts', reads: 'reads' };
-  const mayList = (may) => {
-    const words = ['scripts', 'styles', 'fonts', 'reads'].filter((m) => may.includes(m)).map((m) => MAY_WORDS[m]);
-    return words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+  const MAY_WORDS = { scripts: 'catalogue_may_scripts', styles: 'catalogue_may_styles', fonts: 'catalogue_may_fonts', reads: 'catalogue_may_reads' };
+  const mayList = (may, t) => {
+    const words = ['scripts', 'styles', 'fonts', 'reads'].filter((m) => may.includes(m)).map((m) => t(MAY_WORDS[m]));
+    return words.length === 1 ? words[0] : t('catalogue_list_and', { rest: words.slice(0, -1).join(', '), last: words.at(-1) });
   };
 
   /**
    * A third party, as the approval says it (ADR-1002 decision 31): whose it
    * isn't, why the adapter allows it, and what the page may load from it.
    */
-  function partyText(review, party) {
-    const may = `its ${mayList(party.may)} (GET only)`;
-    return `${party.domain} isn't ${review.institutions[0].name}'s. Allowed by the adapter: ${party.purpose}. During a run the page may load ${may} from it; nothing else, no frame, no write.`;
+  function partyText(review, party, t = english()) {
+    const may = t('catalogue_party_may', { may: mayList(party.may, t) });
+    return t('catalogue_party', { domain: party.domain, owner: review.institutions[0].name, purpose: party.purpose, may });
   }
 
   /** An entry's review state, in words. */
-  function reviewText(entry) {
-    if (entry.source === 'recipe') return "A recipe: data only, run on Il Conto's recipe engine";
-    if (entry.review.state === 'reviewed') return `Reviewed by ${list(entry.review.reviewers)}`;
-    return 'Unreviewed: nobody has reviewed this version';
+  function reviewText(entry, t = english()) {
+    if (entry.source === 'recipe') return t('catalogue_review_recipe');
+    if (entry.review.state === 'reviewed') return t('catalogue_review_reviewed', { reviewers: list(entry.review.reviewers) });
+    return t('catalogue_review_unreviewed');
   }
 
   /** What an update adds (catalogue.widened's), as plain lines; none when it adds nothing. */
-  function addedLines(added) {
+  function addedLines(added, t = english()) {
     const lines = [];
-    if (added.hosts.length > 0) lines.push(`It adds domains: ${list(added.hosts)}.`);
-    for (const cap of added.capabilities) lines.push(`It now ${CAPABILITY[cap]}${TRUST[cap] ? ': this needs your trust' : ''}.`);
-    if (added.storage.length > 0) lines.push(`It reads more of the page's storage: ${list(added.storage)}.`);
-    if (added.headers.length > 0) lines.push(`It reads more headers: ${list(added.headers)}.`);
-    if (added.captureHosts.length > 0) lines.push(`It reads headers sent to more hosts: ${list(added.captureHosts)}.`);
-    if ((added.capturePaths || []).length > 0) lines.push(`It reads headers sent under more addresses: ${list(added.capturePaths)}.`);
-    if ((added.fileTypes || []).length > 0) lines.push(`It saves more kinds of file from the site's answers: ${list(added.fileTypes)}.`);
-    if ((added.fileSize || []).length > 0) lines.push(`It saves larger files from the site's answers, up to ${added.fileSize[0]} bytes.`);
-    if (added.writes.length > 0) lines.push(`It may send more: ${added.writes.join('; ')}.`);
-    if (added.thirdParties.length > 0) lines.push(`It lets the page load more from third parties: ${list(added.thirdParties)}.`);
+    if (added.hosts.length > 0) lines.push(t('catalogue_added_hosts', { hosts: list(added.hosts) }));
+    for (const cap of added.capabilities) lines.push(t(TRUST[cap] ? 'catalogue_added_capability_trust' : 'catalogue_added_capability', { what: t(CAPABILITY[cap]) }));
+    if (added.storage.length > 0) lines.push(t('catalogue_added_storage', { keys: list(added.storage) }));
+    if (added.headers.length > 0) lines.push(t('catalogue_added_headers', { headers: list(added.headers) }));
+    if (added.captureHosts.length > 0) lines.push(t('catalogue_added_capture_hosts', { hosts: list(added.captureHosts) }));
+    if ((added.capturePaths || []).length > 0) lines.push(t('catalogue_added_capture_paths', { paths: list(added.capturePaths) }));
+    if ((added.fileTypes || []).length > 0) lines.push(t('catalogue_added_file_types', { types: list(added.fileTypes) }));
+    if ((added.fileSize || []).length > 0) lines.push(t('catalogue_added_file_size', { bytes: added.fileSize[0] }));
+    if (added.writes.length > 0) lines.push(t('catalogue_added_writes', { writes: added.writes.join('; ') }));
+    if (added.thirdParties.length > 0) lines.push(t('catalogue_added_third_parties', { parties: list(added.thirdParties) }));
     return lines;
   }
 
   /**
    * What the person approves before an entry is added or updated (the
-   * background's `catalogue-review`), as plain lines, and the button.
+   * background's `catalogue-review`), as plain lines, and the button. An
+   * update says first what it asks for that the approved version didn't
+   * (domains, capabilities, storage, headers, writes, third parties), then
+   * everything it may reach and do.
    */
-  function approval(review) {
+  function approval(review, t = english()) {
     const lines = [];
-    if (review.replaces !== null) lines.push(`It replaces ${review.replaces}.`);
+    if (review.replaces !== null) lines.push(t('catalogue_replaces', { what: review.replaces }));
     if (review.update !== null) {
-      lines.push(`This updates ${review.name} ${review.update.version} to ${review.version}.`);
-      const added = addedLines(review.update.added);
-      lines.push(...(added.length > 0 ? ['It asks for more, which needs your approval:', ...added] : ['It asks for nothing new.']));
+      lines.push(t('catalogue_updates', { name: review.name, from: review.update.version, to: review.version }));
+      const added = addedLines(review.update.added, t);
+      lines.push(...(added.length > 0 ? [t('catalogue_asks_more'), ...added] : [t('catalogue_asks_nothing')]));
     }
-    lines.push(`${review.name} ${review.version}, from ${review.repository.name}. ${reviewText(review)}.`);
-    lines.push(`It may reach only: ${list(review.hosts)}.`);
+    lines.push(t('catalogue_entry_from', { name: review.name, version: review.version, repository: review.repository.name, review: reviewText(review, t) }));
+    lines.push(t('catalogue_reach_only', { hosts: list(review.hosts) }));
     for (const said of review.host_purposes || []) lines.push(`${said.host}: ${said.purpose}.`);
-    for (const party of review.third_parties) lines.push(partyText(review, party));
+    for (const party of review.third_parties) lines.push(partyText(review, party, t));
     if ((review.known_blocked || []).length > 0) {
-      lines.push(KNOWN_BLOCKED);
+      lines.push(t(KNOWN_BLOCKED));
       for (const k of review.known_blocked) lines.push(`${k.host}: ${k.note}`);
     }
     if ((review.known_page_writes || []).length > 0) {
-      lines.push(KNOWN_WRITES);
+      lines.push(t(KNOWN_WRITES));
       for (const k of review.known_page_writes) lines.push(`${k.method} ${k.url}: ${k.note}`);
     }
-    lines.push(review.writes.length > 0 ? `It may send: ${review.writes.map(writeText).join('; ')}.` : 'It sends nothing: it only reads.');
-    for (const cap of review.trust) lines.push(`It ${TRUST[cap]}: this needs your trust.`);
-    if (review.capture !== null) lines.push(`It reads the headers ${list(review.capture.headers)} sent to ${list(review.capture.hosts)}.`);
-    if (review.storage.length > 0) lines.push(`It reads the page's storage: ${list(review.storage)}.`);
-    if (review.reads.includes('download')) lines.push('It downloads files from those domains.');
-    if (review.reads.includes('pdf')) lines.push(`It ${CAPABILITY.pdf}.`);
-    if (review.source === 'adapter') lines.push('It runs as a user script, held to those domains.');
-    return { lines, button: review.update !== null ? 'Approve and update' : 'Approve and add' };
+    lines.push(review.writes.length > 0 ? t('catalogue_may_send', { writes: review.writes.map((w) => writeText(w, t)).join('; ') }) : t('catalogue_sends_nothing'));
+    for (const cap of review.trust) lines.push(t('catalogue_needs_trust', { what: t(TRUST[cap]) }));
+    if (review.capture !== null) lines.push(t('catalogue_reads_headers', { headers: list(review.capture.headers), hosts: list(review.capture.hosts) }));
+    if (review.storage.length > 0) lines.push(t('catalogue_reads_storage', { keys: list(review.storage) }));
+    if (review.reads.includes('download')) lines.push(t('catalogue_downloads'));
+    if (review.reads.includes('pdf')) lines.push(t('catalogue_it', { what: t(CAPABILITY.pdf) }));
+    if (review.source === 'adapter') lines.push(t('catalogue_user_script'));
+    return { lines, button: review.update !== null ? t('catalogue_approve_update') : t('catalogue_approve_add') };
   }
 
   /** The lines of an entry in the list: what it is, fetches and reaches, who keeps it, and its state here. */
-  function entryLines(entry, lang) {
-    const where = entry.countries.length > 0 ? ` (${list(entry.countries)})` : '';
+  function entryLines(entry, lang, t = english()) {
+    const institutions = list(entry.institutions.map((i) => i.name));
+    const countries = list(entry.countries);
+    const kind = entry.source === 'adapter'
+      ? (entry.countries.length > 0 ? t('catalogue_entry_adapter_in', { institutions, countries }) : t('catalogue_entry_adapter', { institutions }))
+      : (entry.countries.length > 0 ? t('catalogue_entry_recipe_in', { institutions, countries }) : t('catalogue_entry_recipe', { institutions }));
     const lines = [
-      `${entry.source === 'adapter' ? 'Code adapter' : 'Recipe'} for ${list(entry.institutions.map((i) => i.name))}${where}`,
-      `Fetches ${list(entry.outputs.map((o) => OUTPUTS[o] || o))}`,
-      `Maintained by ${list(entry.maintainers)} · from ${entry.repository.name}`,
-      reviewText(entry),
-      `Reaches only ${list(entry.hosts)}`,
+      kind,
+      t('catalogue_fetches', { outputs: list(entry.outputs.map((o) => (OUTPUTS[o] ? t(OUTPUTS[o]) : o))) }),
+      t('catalogue_maintained', { maintainers: list(entry.maintainers), repository: entry.repository.name }),
+      reviewText(entry, t),
+      t('catalogue_reaches', { hosts: list(entry.hosts) }),
     ];
     const description = say(entry.description, lang);
     if (description !== '') lines.unshift(description);
-    if (entry.elsewhere !== null) lines.push(`Already added from ${entry.elsewhere}`);
+    if (entry.elsewhere !== null) lines.push(t('catalogue_elsewhere', { where: entry.elsewhere }));
     else if (entry.waiting !== null) {
-      const added = addedLines(entry.waiting.added);
-      lines.push(`Added, version ${entry.installed.version}. Version ${entry.waiting.version} waits for your approval${added.length > 0 ? `: ${added.join(' ')}` : '.'}`);
-    } else if (entry.installed !== null) lines.push(`Added, version ${entry.installed.version}`);
+      const added = addedLines(entry.waiting.added, t);
+      const params = { installed: entry.installed.version, version: entry.waiting.version, added: added.join(' ') };
+      lines.push(added.length > 0 ? t('catalogue_waits', params) : t('catalogue_waits_nothing', params));
+    } else if (entry.installed !== null) lines.push(t('catalogue_installed', { version: entry.installed.version }));
     return lines;
   }
 
   /** What a refresh says of an update it put in place: it asked for nothing new, and whether it is still reviewed. */
-  function updatedText(u) {
-    const line = `Updated ${u.name} from ${u.from} to ${u.to}: it asks for nothing new.`;
+  function updatedText(u, t = english()) {
+    const line = t('catalogue_updated', { name: u.name, from: u.from, to: u.to });
     if (!u.unreviewed) return line;
-    return `${line} Nobody has reviewed ${u.to}${u.wasReviewed ? `, unlike ${u.from}` : ''}: it runs unreviewed now.`;
+    return `${line} ${u.wasReviewed ? t('catalogue_updated_unreviewed_was', { to: u.to, from: u.from }) : t('catalogue_updated_unreviewed', { to: u.to })}`;
   }
 
   /**
@@ -158,15 +173,21 @@
     return out;
   }
 
-  /** The page over `doc`, talking to the background through `api`; `lang` is the page's language. */
+  /** The page over `doc`, talking to the background through `api`; `lang` is the page's language (its words' and the entries' descriptions'). */
   function createPage(doc, api, lang = 'en', libs = null) {
     const $ = (id) => doc.getElementById(id);
     const make = (tag, props = {}) => Object.assign(doc.createElement(tag), props);
+    const t = I18n.words(I18n.language(lang));
     const ask = async (message) => {
       const answer = await api.runtime.sendMessage(message);
       if (answer && answer.ok) return answer.value;
-      throw new Error((answer && answer.error && answer.error.message) || "the extension didn't answer");
+      // The background's error, with its words' key and values when it has them: worded here.
+      const error = new Error((answer && answer.error && answer.error.message) || t('catalogue_no_answer'));
+      if (answer && answer.error && answer.error.word) Object.assign(error, { word: answer.error.word, params: answer.error.params });
+      throw error;
     };
+    /** An error, in the page's words. */
+    const why = (error) => t.word(error);
     let pending = null;
     let copied = null;
 
@@ -189,9 +210,9 @@
       li.dataset.id = repo.id;
       li.append(
         make('div', { className: 'be-adapter-name', textContent: repo.name }),
-        make('div', { className: 'be-adapter-meta', textContent: `${repo.url} · key ${repo.keyId}` }),
-        button('Refresh', `Refresh ${repo.name}`, () => refreshRepository(repo)),
-        button('Remove', `Remove ${repo.name}`, () => removeRepository(repo)),
+        make('div', { className: 'be-adapter-meta', textContent: t('catalogue_repo_key', { url: repo.url, key: repo.keyId }) }),
+        button(t('catalogue_refresh'), t('catalogue_refresh_label', { name: repo.name }), () => refreshRepository(repo)),
+        button(t('catalogue_remove'), t('catalogue_remove_label', { name: repo.name }), () => removeRepository(repo)),
       );
       return li;
     }
@@ -206,12 +227,12 @@
         name.appendChild(make('img', { className: 'be-entry-logo', src: entry.logo, alt: '', width: 24, height: 24 }));
       }
       name.appendChild(make('span', { textContent: `${entry.name} ${entry.version}` }));
-      for (const cap of entry.trust) name.appendChild(make('span', { className: 'be-trust', textContent: `${TRUST[cap]}: needs trust` }));
+      for (const cap of entry.trust) name.appendChild(make('span', { className: 'be-trust', textContent: t('catalogue_trust_badge', { what: t(TRUST[cap]) }) }));
       li.appendChild(name);
-      for (const line of entryLines(entry, lang)) li.appendChild(make('div', { className: 'be-adapter-meta', textContent: line }));
+      for (const line of entryLines(entry, lang, t)) li.appendChild(make('div', { className: 'be-adapter-meta', textContent: line }));
       if (entry.changes.length > 0) {
         const changes = make('details', { className: 'be-changes' });
-        changes.appendChild(make('summary', { textContent: 'Changes per version' }));
+        changes.appendChild(make('summary', { textContent: t('catalogue_changes') }));
         const ul = make('ul');
         for (const change of entry.changes) ul.appendChild(make('li', { textContent: `${change.version}: ${say(change.summary, lang)}` }));
         changes.appendChild(ul);
@@ -219,10 +240,10 @@
       }
       const row = make('div', { className: 'be-row' });
       if (entry.installed === null || entry.waiting !== null) {
-        const text = entry.waiting !== null ? 'Review the update' : 'Add';
-        row.appendChild(button(text, `${text}: ${entry.name}`, () => review(entry)));
+        const text = entry.waiting !== null ? t('catalogue_review_update') : t('catalogue_add');
+        row.appendChild(button(text, t('catalogue_action_label', { action: text, name: entry.name }), () => review(entry)));
       }
-      if (entry.source === 'adapter') row.appendChild(button('Copy as a new adapter', `Copy ${entry.name} as a new adapter`, () => copy(entry)));
+      if (entry.source === 'adapter') row.appendChild(button(t('catalogue_copy'), t('catalogue_copy_label', { name: entry.name }), () => copy(entry)));
       li.appendChild(row);
       return li;
     }
@@ -243,23 +264,23 @@
       try {
         host = new URL(url).host;
       } catch {
-        status('be-repo-status', 'Not added: the address is not a URL.', 'error');
+        status('be-repo-status', t('catalogue_repo_not_url'), 'error');
         return false;
       }
       const wanted = { origins: [`https://${host}/*`] };
       const granted = (await api.permissions.contains(wanted)) || (await api.permissions.request(wanted));
       if (!granted) {
-        status('be-repo-status', `The extension needs to reach ${host} to read the repository: allow it to add the repository.`, 'error');
+        status('be-repo-status', t('catalogue_repo_permission', { host }), 'error');
         return false;
       }
       let repo;
       try {
         repo = await ask({ action: 'catalogue-repository-add', name: $('be-repo-name').value, url, publicKey: $('be-repo-key').value });
       } catch (error) {
-        status('be-repo-status', `Not added: ${error.message}`, 'error');
+        status('be-repo-status', t('catalogue_not_added', { error: why(error) }), 'error');
         return false;
       }
-      status('be-repo-status', `Added ${repo.name}.`, 'success');
+      status('be-repo-status', t('catalogue_repo_added', { name: repo.name }), 'success');
       await refreshRepository(repo);
       return true;
     }
@@ -267,12 +288,12 @@
     async function refreshRepository(repo) {
       try {
         const got = await ask({ action: 'catalogue-refresh', id: repo.id });
-        const parts = [`${repo.name}: ${got.entries} ${got.entries === 1 ? 'entry' : 'entries'}, the signature checked.`];
-        for (const u of got.updated) parts.push(updatedText(u));
-        if (got.problems.length > 0) parts.push(`Left out: ${got.problems.join('; ')}.`);
+        const parts = [t.plural('catalogue_refreshed', got.entries, { name: repo.name })];
+        for (const u of got.updated) parts.push(updatedText(u, t));
+        if (got.problems.length > 0) parts.push(t('catalogue_left_out', { problems: got.problems.join('; ') }));
         status('be-repo-status', parts.join(' '), got.problems.length > 0 ? 'error' : 'success');
       } catch (error) {
-        status('be-repo-status', `${repo.name} wasn't refreshed: ${error.message}`, 'error');
+        status('be-repo-status', t('catalogue_not_refreshed', { name: repo.name, error: why(error) }), 'error');
       }
       await refresh();
     }
@@ -281,7 +302,7 @@
       const { origins: release } = await ask({ action: 'catalogue-repository-remove', id: repo.id });
       // The browser's leave to reach its host goes back, unless the browser keeps it (a host the extension always reaches).
       if (release.length > 0) await api.permissions.remove({ origins: release }).catch(() => false);
-      status('be-repo-status', `Removed ${repo.name}. What you added from it stays, at the version you approved.`, 'success');
+      status('be-repo-status', t('catalogue_repo_removed', { name: repo.name }), 'success');
       await refresh();
     }
 
@@ -302,10 +323,10 @@
       } catch (error) {
         pending = null;
         showApproval(null);
-        status('be-approve-status', `Not added: ${error.message}`, 'error');
+        status('be-approve-status', t('catalogue_not_added', { error: why(error) }), 'error');
         return null;
       }
-      showApproval(approval(pending));
+      showApproval(approval(pending, t));
       status('be-approve-status', '', '');
       return pending;
     }
@@ -320,7 +341,7 @@
       if (pending === null) return false;
       const seen = pending;
       if (!(await allowed(seen.hosts))) {
-        status('be-approve-status', `${seen.name} needs to reach ${list(seen.hosts)}: allow it to add it.`, 'error');
+        status('be-approve-status', t('catalogue_needs_reach', { name: seen.name, hosts: list(seen.hosts) }), 'error');
         return false;
       }
       try {
@@ -332,15 +353,16 @@
           replace: seen.replaces !== null,
         });
       } catch (error) {
-        status('be-approve-status', `Not added: ${error.message}`, 'error');
+        status('be-approve-status', t('catalogue_not_added', { error: why(error) }), 'error');
         return false;
       }
       pending = null;
       showApproval(null);
       const institution = seen.institutions[0];
-      status('be-approve-status', `${seen.update !== null ? 'Updated' : 'Added'} ${seen.name} ${seen.version}. Sign in to ${institution.name} to use it.`, 'success');
+      const done = { name: seen.name, version: seen.version, institution: institution.name };
+      status('be-approve-status', seen.update !== null ? t('catalogue_done_updated', done) : t('catalogue_done_added', done), 'success');
       const signIn = $('be-signin');
-      signIn.textContent = `Sign in to ${institution.name}`;
+      signIn.textContent = t('catalogue_sign_in', { institution: institution.name });
       signIn.dataset.url = `https://${institution.domain}/`;
       signIn.hidden = false;
       await refresh();
@@ -363,18 +385,18 @@
       } catch (error) {
         copied = null;
         $('be-copy').hidden = true;
-        status('be-approve-status', `Not copied: ${error.message}`, 'error');
+        status('be-approve-status', t('catalogue_not_copied', { error: why(error) }), 'error');
         return null;
       }
       const r = copied.review;
       const lines = [
-        `${r.name} ${r.version}, id ${copied.id}: a local, unreviewed adapter of yours, made from ${entry.name} ${entry.version}.`,
-        `It may reach only: ${list(r.hosts)}.`,
-        ...r.third_parties.map((p) => partyText(entry, { domain: p.host, purpose: p.purpose, may: p.may })),
-        r.writes.length > 0 ? `It may send: ${r.writes.map(writeText).join('; ')}.` : 'It sends nothing: it only reads.',
-        ...r.trust.map((cap) => `It ${TRUST[cap]}: this needs your trust.`),
+        t('catalogue_copy_intro', { name: r.name, version: r.version, id: copied.id, from: entry.name, from_version: entry.version }),
+        t('catalogue_reach_only', { hosts: list(r.hosts) }),
+        ...r.third_parties.map((p) => partyText(entry, { domain: p.host, purpose: p.purpose, may: p.may }, t)),
+        r.writes.length > 0 ? t('catalogue_may_send', { writes: r.writes.map((w) => writeText(w, t)).join('; ') }) : t('catalogue_sends_nothing'),
+        ...r.trust.map((cap) => t('catalogue_needs_trust', { what: t(TRUST[cap]) })),
       ];
-      if (r.update !== null) lines.unshift(`It replaces your copy ${r.update.version}.`);
+      if (r.update !== null) lines.unshift(t('catalogue_copy_replaces', { version: r.update.version }));
       $('be-copy-lines').replaceChildren(...lines.map((l) => make('li', { textContent: l })));
       $('be-copy').hidden = false;
       status('be-approve-status', '', '');
@@ -385,16 +407,16 @@
       if (copied === null) return false;
       const { review: r } = copied;
       if (!(await allowed(r.hosts))) {
-        status('be-approve-status', `The copy needs to reach ${list(r.hosts)}: allow it to add it.`, 'error');
+        status('be-approve-status', t('catalogue_copy_needs_reach', { hosts: list(r.hosts) }), 'error');
         return false;
       }
       try {
         await ask({ action: 'adapter-install', manifest: copied.manifest, source: copied.source, json: copied.files['adapter.json'], approved: [...r.hosts, ...r.grants] });
       } catch (error) {
-        status('be-approve-status', `Not added: ${error.message}`, 'error');
+        status('be-approve-status', t('catalogue_not_added', { error: why(error) }), 'error');
         return false;
       }
-      status('be-approve-status', `Added ${copied.id}, local and unreviewed: find it on the Adapters page.`, 'success');
+      status('be-approve-status', t('catalogue_copy_added', { id: copied.id }), 'success');
       return true;
     }
 
@@ -414,23 +436,44 @@
       return zip;
     }
 
+    /**
+     * "Review" from the popup, the side panel or Details (Design C): entry
+     * `id` of repository `repository`'s approval opened, scrolled to and its
+     * button focused. Answers the review, or null when that entry isn't
+     * listed (or waits no more): then the list is shown as it is.
+     */
+    async function openReview(repository, id) {
+      const { entries } = await refresh();
+      const entry = entries.find((e) => e.id === id && e.repository.id === repository);
+      if (entry === undefined) return null;
+      const got = await review(entry);
+      if (got === null) return null;
+      const box = $('be-approve');
+      if (typeof box.scrollIntoView === 'function') box.scrollIntoView({ block: 'start' });
+      $('be-approve-ok').focus();
+      return got;
+    }
+
     $('be-repo-add').addEventListener('click', () => addRepository());
     $('be-approve-ok').addEventListener('click', () => approve());
     $('be-approve-cancel').addEventListener('click', () => cancel());
     $('be-signin').addEventListener('click', () => api.tabs.create({ url: $('be-signin').dataset.url }));
     $('be-copy-add').addEventListener('click', () => addCopy());
     $('be-copy-save').addEventListener('click', () => saveCopy());
-    return { refresh, addRepository, refreshRepository, removeRepository, review, approve, cancel, copy, addCopy, saveCopy };
+    return { refresh, openReview, addRepository, refreshRepository, removeRepository, review, approve, cancel, copy, addCopy, saveCopy };
   }
 
   let root = globalThis;
 
   function start(at) {
     root = at;
+    // The entries' own words in the browser's language when they have it; the page's in its table's, else English.
     const lang = String(at.navigator.language || 'en').split('-')[0];
+    I18n.localize(at.document, I18n.language(lang));
     const page = createPage(at.document, at.browser || at.chrome, lang, at.IlContoLibs);
     at.IlContoCataloguePage = page;
-    page.refresh();
+    const query = new URLSearchParams((at.location && at.location.search) || '');
+    page.ready = query.has('review') ? page.openReview(query.get('repository'), query.get('review')) : page.refresh();
   }
 
   return { TRUST, OUTPUTS, KNOWN_BLOCKED, KNOWN_WRITES, reviewText, addedLines, approval, entryLines, updatedText, packageOf, createPage, start, setRoot: (r) => { root = r; } };

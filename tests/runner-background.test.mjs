@@ -743,6 +743,44 @@ test("the last run's notice: kept for the popup with a badge, until it is seen",
   assert.equal(api.action.badge.filter((b) => b[0] === 'text' && b[1].tabId === undefined).at(-1)[1].text, '');
 });
 
+test('the catalogue updates waiting for approval (Design C): answered to the pages, their count on the badge after a pause and a notice', async () => {
+  const { api, bg, ask } = await installed(false);
+  await ask({ action: 'notice-seen' });
+  const list = (n) => Array.from({ length: n }, (_, i) => ({ repository: 'r', repository_name: 'Example adapters', id: `x${i}`, name: `X${i}`, version: '2', installed: '1', added: {} }));
+  let waiting = list(2);
+  bg.env.catalogue.waiting = async () => waiting;
+  assert.deepEqual((await ask({ action: 'updates-waiting' })).value, waiting);
+  const last = (kind) => api.action.badge.filter((b) => b[0] === kind && b[1].tabId === undefined).at(-1)[1];
+  await bg.badges();
+  assert.deepEqual([last('text').text, last('title').title], ['2', 'Il Conto extension: 2 adapter updates wait for your approval']);
+  // A tab's badge too, where no pause holds.
+  assert.equal(api.action.badge.filter((b) => b[0] === 'text' && b[1].tabId === 1).at(-1)[1].text, '2');
+  waiting = list(1);
+  await bg.badges();
+  assert.deepEqual([last('text').text, last('title').title], ['1', 'Il Conto extension: 1 adapter update waits for your approval']);
+  waiting = list(12);
+  await bg.badges();
+  assert.equal(last('text').text, '9+');
+  // A notice not seen comes first, then the count again.
+  bg.env.onNotice({ text: 'blocked', blocked: [], allowed: [], write: false }, { kind: 'bundled', id: 'x', version: '1' });
+  await tick(5);
+  assert.equal(last('text').text, '!');
+  await ask({ action: 'notice-seen' });
+  assert.equal(last('text').text, '9+');
+  // Removing a repository or an adapter, the badge follows.
+  bg.env.catalogue.removeRepository = async () => ({ origins: [] });
+  waiting = [];
+  assert.deepEqual((await ask({ action: 'catalogue-repository-remove', id: 'r' })).value, { origins: [] });
+  assert.deepEqual([last('text').text, last('title').title], ['', 'Il Conto extension']);
+  waiting = list(1);
+  assert.deepEqual(await ask({ action: 'adapter-remove', id: 'nope' }), { ok: true, value: null });
+  assert.equal(last('text').text, '1');
+  // A catalogue that can't be read counts none.
+  bg.env.catalogue.waiting = async () => { throw new Error('storage'); };
+  await bg.badges();
+  assert.equal(last('text').text, '');
+});
+
 test("each adapter's last run's domains: live at most every so often, the end at once and last; a run a stopped background left live ends", async () => {
   const activity = load('runner/activity.js');
   const record = (id, live, n) => ({ adapter: { kind: 'bundled', id, version: '1', name: id }, institutions: [], hosts: [], third_parties: [], started: 't', ended: live ? null : 'u', live, contacted: [{ host: `h${n}.example`, reads: n, writes: 0, first: 't', last: 't' }], blocked: [] });

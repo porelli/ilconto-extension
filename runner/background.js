@@ -494,13 +494,26 @@
       return (await api.storage.local.get(NOTICE))[NOTICE] || null;
     }
 
-    /** The toolbar badge, per tab: "off" where a pause holds, "!" for a notice not seen yet. */
+    /** How many catalogue updates wait for the person's approval (none when the catalogue can't be read). */
+    const updatesWaiting = () => env.catalogue.waiting().then((list) => list.length, () => 0);
+
+    /**
+     * The toolbar badge, per tab: "off" where a pause holds, "!" for a
+     * notice not seen yet, else the number of catalogue updates waiting for
+     * approval ("9+" past nine; Design C, ADR-1095): a number, not a dot,
+     * so it can't be taken for the notice's "!", and it says how many to
+     * review. A pause and a notice come first: they say what the extension
+     * does now; the updates wait until the person reviews them.
+     */
     async function badges() {
       const seen = await notice();
       const waiting = seen !== null && !seen.seen;
+      const updates = await updatesWaiting();
       const { everywhere } = env.pause.view();
-      const text = everywhere ? 'off' : waiting ? '!' : '';
-      const title = everywhere ? 'Il Conto extension: paused everywhere' : 'Il Conto extension';
+      const count = updates > 9 ? '9+' : updates > 0 ? String(updates) : '';
+      const text = everywhere ? 'off' : waiting ? '!' : count;
+      const t = root.IlContoI18n.words();
+      const title = everywhere ? 'Il Conto extension: paused everywhere' : updates > 0 ? t.plural('updates_badge_title', updates) : 'Il Conto extension';
       await action.setBadgeText({ text });
       await action.setTitle({ title });
       for (const tab of await api.tabs.query({})) {
@@ -702,6 +715,12 @@
       );
       return true;
     };
+    /** `promise`'s value, once the badge was drawn again after it (whatever the badge did). */
+    const badged = async (promise) => {
+      const value = await promise;
+      await badges().catch(() => {});
+      return value;
+    };
     const ACTIONS = {
       // The build this background runs (background/background.js's id), for the sources page to compare with its own.
       'build-id': () => (typeof root.IlContoBuild === 'string' ? root.IlContoBuild : null),
@@ -768,16 +787,20 @@
       async 'adapter-remove'(m) {
         await env.community.remove(m.id);
         await env.catalogue.remove(m.id);
+        await badges().catch(() => {});
         return null;
       },
       // The catalogue (runner/catalogue.js, its page runner/catalogue.html).
       'catalogue-repositories': () => env.catalogue.repositories(),
       'catalogue-repository-add': (m) => env.catalogue.addRepository(m.name, m.url, m.publicKey),
-      'catalogue-repository-remove': async (m) => env.catalogue.removeRepository(m.id, await env.bundled()),
-      'catalogue-refresh': (m) => env.catalogue.refresh(m.id),
+      'catalogue-repository-remove': async (m) => badged(env.catalogue.removeRepository(m.id, await env.bundled())),
+      // A refresh may bring an update to approve, an install approve one: the badge says how many wait.
+      'catalogue-refresh': (m) => badged(env.catalogue.refresh(m.id)),
       'catalogue-entries': () => env.catalogue.entries(),
       'catalogue-review': async (m) => env.catalogue.review(m.repository, m.id, await env.bundled()),
-      'catalogue-install': async (m) => env.catalogue.install(m.repository, m.id, m.approved, await env.bundled(), m.replace === true),
+      'catalogue-install': async (m) => badged(env.catalogue.install(m.repository, m.id, m.approved, await env.bundled(), m.replace === true)),
+      // The catalogue updates waiting for approval (Design C): the popup, the side panel and Details show them.
+      'updates-waiting': () => env.catalogue.waiting(),
       'catalogue-copy': (m) => env.catalogue.copy(m.repository, m.id),
       'user-scripts-state': () => env.userScripts(),
       /**
