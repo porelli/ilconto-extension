@@ -2,3 +2,4 @@ dist/
 .playwright-mcp/
 .superpowers/
 node_modules/
+usability-results/
