@@ -122,7 +122,11 @@ for (const name of BROWSERS) {
       assert.match(state.results[2].sent_line, /receipts: 2 added/);
       // Never a cookie, always the token.
       for (const r of ilconto.requests) assert.equal(r.headers.cookie, undefined, r.path);
-      for (const r of ilconto.requests.filter((q) => q.path.startsWith('/api/'))) assert.match(r.headers.authorization, /^Bearer ilca_fake/);
+      for (const r of ilconto.requests.filter((q) => q.path.startsWith('/api/') && q.path !== '/api/v1/version')) assert.match(r.headers.authorization, /^Bearer ilca_fake/);
+      // What it takes asked of its open version route, before each source's data: no token there.
+      const asked = ilconto.to('/api/v1/version');
+      assert.ok(asked.length >= 3, 'asked before each source');
+      assert.ok(asked.every((r) => r.headers.authorization === undefined));
       // Each source now remembers its export to Il Conto; to files once the page saved them.
       assert.ok((await action(world, { action: 'export-sources' })).every((s) => s.last.ilconto !== null && s.last.files === null));
       await action(world, { action: 'export-files-saved', key: key(examples[0]), started_at: state.started_at });
