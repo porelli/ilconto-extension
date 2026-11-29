@@ -3,7 +3,9 @@
 // cannot run an export using the side panel").
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// For the window's active tab: each bundled or installed adapter that serves
+// The export part of the panel's one "On this site" block (Design D,
+// decided with the user 2026-11-29), under the pause's controls. For the
+// window's active tab: each bundled or installed adapter that serves
 // its site, by name, whether it is one of the person's sources, and its last
 // run (its source's, else its last run's in this browser, in the shared
 // pages' words), with "Export now" (to Il Conto and/or files, chosen here
@@ -65,8 +67,9 @@
 
     function draw(state) {
       const t = words();
-      const head = el('div', { class: 'be-section-title' }, el('span', { id: 'be-here-title', text: t('here_title') }));
-      const section = el('section', { class: 'be-panel be-section', id: 'be-here', 'aria-labelledby': 'be-here-title', lang: t.langOf('here_title') }, head);
+      // A part of the panel's one "On this site" block, under the pause (Design D, 2026-11-29).
+      const head = el('h3', { class: 'be-section-title' }, el('span', { id: 'be-here-title', text: t('here_title') }));
+      const section = el('section', { class: 'be-here be-subsection', id: 'be-here', 'aria-labelledby': 'be-here-title', lang: t.langOf('here_title') }, head);
       if (state.adapters.length === 0) {
         section.appendChild(el('p', { class: 'be-note', id: 'be-here-none', text: t('here_none') }));
       } else {

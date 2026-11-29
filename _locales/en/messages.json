@@ -58,14 +58,258 @@
   "here_title": {
     "message": "Export this site"
   },
+  "panel_adapters": {
+    "message": "Adapters"
+  },
+  "panel_catalogue": {
+    "message": "Catalogue"
+  },
+  "panel_network_no_site": {
+    "message": "Open a bank in this window: the domains of its last run show here."
+  },
+  "panel_network_none": {
+    "message": "No adapter for this site has run in this browser yet."
+  },
+  "panel_sources_page": {
+    "message": "The sources page, in a tab"
+  },
+  "panel_theme_dark": {
+    "message": "Theme: dark"
+  },
+  "panel_theme_light": {
+    "message": "Theme: light"
+  },
+  "panel_theme_system": {
+    "message": "Theme: system"
+  },
+  "pause_adapters": {
+    "message": "Adapters and their details"
+  },
+  "pause_blocked_line": {
+    "message": "$host$: $what$ at $time$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      },
+      "what": {
+        "content": "$2"
+      },
+      "time": {
+        "content": "$3"
+      }
+    }
+  },
+  "pause_blocked_list": {
+    "message": "What was blocked"
+  },
+  "pause_blocked_query": {
+    "message": "$path$ with a query",
+    "placeholders": {
+      "path": {
+        "content": "$1"
+      }
+    }
+  },
+  "pause_blocked_request": {
+    "message": "a request"
+  },
+  "pause_details": {
+    "message": "Details of $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "pause_dismiss": {
+    "message": "Dismiss"
+  },
+  "pause_everywhere": {
+    "message": "Pause everywhere"
+  },
+  "pause_failed": {
+    "message": "That didn't work. Try again in a moment."
+  },
+  "pause_for_hour": {
+    "message": "For 1 hour"
+  },
+  "pause_for_restart": {
+    "message": "Until the browser restarts"
+  },
+  "pause_for_resume": {
+    "message": "Until I resume"
+  },
+  "pause_how_long": {
+    "message": "For how long"
+  },
+  "pause_notice_title": {
+    "message": "The last run"
+  },
+  "pause_on": {
+    "message": "Pause on $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
+  "pause_paused_everywhere": {
+    "message": "Paused everywhere, $until$. Nothing of the extension runs on any site.",
+    "placeholders": {
+      "until": {
+        "content": "$1"
+      }
+    }
+  },
+  "pause_paused_on": {
+    "message": "Paused on $site$, $until$. Nothing of the extension runs there.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "until": {
+        "content": "$2"
+      }
+    }
+  },
+  "pause_resume": {
+    "message": "Resume"
+  },
+  "pause_said_no_answer": {
+    "message": "The extension didn't answer. Try again in a moment."
+  },
+  "pause_said_not_supported": {
+    "message": "The extension doesn't run on this page, so there is nothing to pause here."
+  },
+  "pause_said_sites_unknown": {
+    "message": "The extension couldn't check this page just now. Try again, or pause everywhere."
+  },
+  "pause_said_tab_gone": {
+    "message": "That tab has closed."
+  },
+  "pause_state_none": {
+    "message": "The extension doesn't run on this page."
+  },
+  "pause_state_runs": {
+    "message": "The extension runs on $site$.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
+  "pause_state_unknown": {
+    "message": "The extension couldn't check this page just now."
+  },
+  "pause_title": {
+    "message": "On this site"
+  },
+  "pause_unfinished": {
+    "message": "Done, but the extension could not yet apply it to every open page. It tries again by itself; reload the pages to be sure."
+  },
+  "pause_until_restart": {
+    "message": "until the browser restarts"
+  },
+  "pause_until_resume": {
+    "message": "until you resume"
+  },
+  "pause_until_time": {
+    "message": "until $time$",
+    "placeholders": {
+      "time": {
+        "content": "$1"
+      }
+    }
+  },
   "popup_update": {
     "message": "Update all…"
   },
   "popup_update_hint": {
     "message": "Opens your sources in a tab, to update them all"
   },
+  "sources_add": {
+    "message": "Add"
+  },
+  "sources_add_adapter": {
+    "message": "Its adapter"
+  },
+  "sources_add_from": {
+    "message": "Its first export starts on (optional; later ones carry on from the last)"
+  },
+  "sources_add_page": {
+    "message": "The page its export starts on"
+  },
+  "sources_add_title": {
+    "message": "Add a source"
+  },
+  "sources_again_all": {
+    "message": "The next export of $name$ reads and sends its whole history again, from as far back as the site goes. Il Conto drops the rows it already has; saved files hold all of it.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_again_button": {
+    "message": "Export everything again from $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_again_done": {
+    "message": "$name$'s next export sends its whole history.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_again_from": {
+    "message": "The next export of $name$ reads and sends its whole history again, from $from$, the day you chose for its first export. Il Conto drops the rows it already has; saved files hold all of it.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "from": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_again_title": {
+    "message": "Export everything again?"
+  },
+  "sources_again_yes": {
+    "message": "Export everything again"
+  },
+  "sources_approve_code": {
+    "message": "On your Il Conto, approve the extension with this code:"
+  },
+  "sources_cancel": {
+    "message": "Cancel"
+  },
+  "sources_connect": {
+    "message": "Connect"
+  },
   "sources_connect_first": {
     "message": "Off until the extension is connected: connect it under \"Your Il Conto\"."
+  },
+  "sources_connected": {
+    "message": "Connected to $url$. Update all sends what each source read there, for you to review.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_connected_short": {
+    "message": "Connected to $url$.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
   },
   "sources_details": {
     "message": "Details of $name$",
@@ -75,11 +319,122 @@
       }
     }
   },
+  "sources_disconnect": {
+    "message": "Disconnect"
+  },
+  "sources_empty": {
+    "message": "No sources yet: add the banks, brokers and stores to export."
+  },
+  "sources_export_again": {
+    "message": "Export $name$ again",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_ilconto_address": {
+    "message": "Your Il Conto's address"
+  },
+  "sources_ilconto_title": {
+    "message": "Your Il Conto"
+  },
+  "sources_last_both": {
+    "message": "Last sent to Il Conto $ilconto$, saved as files $files$",
+    "placeholders": {
+      "ilconto": {
+        "content": "$1"
+      },
+      "files": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_last_files": {
+    "message": "Last saved as files $date$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_last_ilconto": {
+    "message": "Last sent to Il Conto $date$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_last_none": {
+    "message": "Not exported yet"
+  },
+  "sources_list_title": {
+    "message": "Sources"
+  },
+  "sources_network_none": {
+    "message": "The domains of an export's runs show here once it starts."
+  },
+  "sources_network_not_run": {
+    "message": "Nothing has run yet in this export."
+  },
+  "sources_no_answer": {
+    "message": "the extension didn't answer"
+  },
   "sources_no_sources": {
     "message": "You have no sources yet: add one under \"Add a source\" first, or export the site you are on."
   },
+  "sources_not_connected": {
+    "message": "Not connected. Connect the extension to send what it reads to your Il Conto."
+  },
+  "sources_open_approval": {
+    "message": "Open the approval page"
+  },
+  "sources_page_title": {
+    "message": "Il Conto extension: your sources"
+  },
+  "sources_permission": {
+    "message": "the extension needs your permission to reach $origin$",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_remove": {
+    "message": "Remove $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_removed": {
     "message": "Removed $name$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_run_where": {
+    "message": "Run $name$: where it sends",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_save_files": {
+    "message": "Save $name$'s files",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_sign_in": {
+    "message": "Sign in to $name$",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -93,6 +448,9 @@
         "content": "$1"
       }
     }
+  },
+  "sources_title": {
+    "message": "Your sources"
   },
   "sources_undo": {
     "message": "Undo: put $name$ back",
@@ -112,6 +470,9 @@
         "content": "$2"
       }
     }
+  },
+  "sources_update_all": {
+    "message": "Update all"
   },
   "sources_waiting": {
     "message": "Waiting for you to approve the extension on $url$, with this code. This page carries on by itself once you have.",

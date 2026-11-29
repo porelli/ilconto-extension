@@ -174,3 +174,11 @@ test('in its page the file gives the panel IlContoHereUi', () => {
   const ctx = inBrowser(['runner/here-ui.js'], {});
   assert.equal(typeof ctx.IlContoHereUi.createHere, 'function');
 });
+
+test('a part of the panel\'s one "On this site" block (Design D): a section under the pause, its title an h3', async () => {
+  const page = fakePage({ answers: { 'export-here-state': () => ({ tabId: 1, url: 'https://bank.example/', host: 'bank.example', adapters: [BANK] }) } });
+  const { ui, host } = mount(page);
+  await ui.show(1);
+  const [section] = host.children;
+  assert.deepEqual([section.tagName, section.getAttribute('class'), section.children[0].tagName], ['SECTION', 'be-here be-subsection', 'H3']);
+});
