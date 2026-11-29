@@ -1,0 +1,68 @@
+{
+  "data": {
+    "account": {
+      "id": "tfsa-SYNTH03",
+      "financials": {
+        "current": {
+          "id": "current-SYNTH03",
+          "positions": {
+            "totalCount": 3,
+            "edges": [
+              {
+                "node": {
+                  "id": "pos-1",
+                  "quantity": "445.75",
+                  "security": {
+                    "id": "sec-cad",
+                    "securityType": "CASH",
+                    "stock": {
+                      "name": "Canadian dollar",
+                      "symbol": "CAD"
+                    }
+                  },
+                  "totalValue": {
+                    "amount": "445.75",
+                    "currency": "CAD"
+                  }
+                }
+              },
+              {
+                "node": {
+                  "id": "pos-2",
+                  "quantity": "2.5",
+                  "security": {
+                    "id": "sec-sylvu",
+                    "securityType": "EQUITY",
+                    "stock": {
+                      "name": "Synthetic Sylvan Fund",
+                      "symbol": "SYLVU"
+                    }
+                  },
+                  "totalValue": {
+                    "amount": "52.50",
+                    "currency": "CAD"
+                  }
+                }
+              },
+              {
+                "node": {
+                  "id": "pos-3",
+                  "quantity": "0",
+                  "security": {
+                    "id": "sec-x",
+                    "securityType": "EQUITY",
+                    "stock": null
+                  },
+                  "totalValue": {
+                    "amount": "0",
+                    "currency": "CAD"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

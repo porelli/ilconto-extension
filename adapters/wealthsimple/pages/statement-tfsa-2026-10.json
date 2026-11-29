@@ -1,0 +1,70 @@
+{
+  "data": {
+    "monthlyStatement": {
+      "id": "statement-SYNTH-2026-10",
+      "statementType": "brokerage_monthly_statement",
+      "data": {
+        "__typename": "BrokerageMonthlyStatementObject",
+        "custodianAccountId": "custodian-SYNTH03",
+        "currentTransactions": [
+          {
+            "transactionDate": "2026-10-02",
+            "transactionType": "CONT",
+            "description": "Contribution (executed at 2026-10-02)",
+            "cashMovement": "500.00",
+            "balance": "500.00",
+            "unit": null
+          },
+          {
+            "transactionDate": "2026-10-05",
+            "transactionType": "BUY",
+            "description": "SYLVU - Synthetic Sylvan Fund: Bought 3.5000 shares (executed at 2026-10-05)",
+            "cashMovement": "-70.00",
+            "balance": "430.00",
+            "unit": "3.5"
+          },
+          {
+            "transactionDate": "2026-10-15",
+            "transactionType": "DIV",
+            "description": "SYLVU - Synthetic Sylvan Fund: Cash dividend distribution",
+            "cashMovement": "1.25",
+            "balance": "431.25",
+            "unit": null
+          },
+          {
+            "transactionDate": "2026-10-20",
+            "transactionType": "SELL",
+            "description": "SYLVU - Synthetic Sylvan Fund: Sold 1.0000 share (executed at 2026-10-20)",
+            "cashMovement": "21.00",
+            "balance": "452.25",
+            "unit": "1"
+          },
+          {
+            "transactionDate": "2026-10-30",
+            "transactionType": "FEE",
+            "description": "Management fee",
+            "cashMovement": "-1.50",
+            "balance": "450.75",
+            "unit": null
+          },
+          {
+            "transactionDate": "2026-10-30",
+            "transactionType": "FEE",
+            "description": "Management fee",
+            "cashMovement": "-1.50",
+            "balance": "450.75",
+            "unit": null
+          },
+          {
+            "transactionDate": "2026-10-31",
+            "transactionType": "BUY",
+            "description": "Odd entry without a share count",
+            "cashMovement": "-5.00",
+            "balance": "445.75",
+            "unit": null
+          }
+        ]
+      }
+    }
+  }
+}
