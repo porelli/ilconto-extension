@@ -15,7 +15,7 @@
   <header class="be-header" id="be-header">
     <div class="be-brand">
       <div class="be-logo" aria-hidden="true"></div>
-      <h2 id="be-title">Il Conto extension</h2>
+      <h1 id="be-title">Il Conto extension</h1>
     </div>
     <a class="be-icon-btn" id="be-export-page" href="../runner/export.html" target="_blank" title="The sources page, in a tab" aria-label="The sources page, in a tab">⇪</a>
     <a class="be-icon-btn" id="be-catalogue" href="../runner/catalogue.html" target="_blank" title="Catalogue" aria-label="Catalogue">☰</a>
@@ -48,6 +48,8 @@
         <button class="be-action-btn primary" id="be-again-yes" type="button">Export everything again</button>
         <button class="be-link" id="be-again-no" type="button">Cancel</button>
       </div>
+      <!-- A source removed: said, with Undo (runner/export-page.js) -->
+      <p class="be-note" id="be-src-status" role="status" aria-live="polite"></p>
       <details class="be-add-source">
         <summary>Add a source</summary>
         <label class="be-note" for="be-src-choice">Its adapter</label>
