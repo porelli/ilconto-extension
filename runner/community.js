@@ -17,10 +17,10 @@
 // same way, each as its host and what it may (`partyGrants`): an update that
 // adds one, or lets one do more, waits for the person's approval too.
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root.IlContoI18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.IlContoCommunity = api;
-})(globalThis, () => {
+})(globalThis, (I18n) => {
   'use strict';
 
   const KEY = 'ilconto.adapters';
@@ -50,7 +50,7 @@
     const read = (manifest) => {
       const checked = runtime.readManifest(manifest);
       const problems = env.guard.thirdPartyProblems(checked, env.guardEnv.registrable);
-      if (problems.length > 0) throw new Error(`adapter.json's third parties: ${env.guard.problemsText(problems)}`);
+      if (problems.length > 0) throw I18n.fail('failed', 'error_local_third_parties', { problems: env.guard.problemsText(problems) });
       return checked;
     };
 
@@ -67,7 +67,7 @@
        */
       async review(manifest, bundled) {
         const checked = read(manifest);
-        if (Object.prototype.hasOwnProperty.call(bundled, checked.id)) throw new Error(`${checked.id} is an adapter the extension ships`);
+        if (Object.prototype.hasOwnProperty.call(bundled, checked.id)) throw I18n.fail('failed', 'error_shipped', { id: checked.id });
         const kept = await all();
         const before = Object.prototype.hasOwnProperty.call(kept, checked.id) ? kept[checked.id] : undefined;
         return {
@@ -84,15 +84,15 @@
        */
       async install(manifest, source, bundled, approved, json) {
         const checked = read(manifest);
-        if (typeof source !== 'string' || source.length === 0) throw new Error('adapter.js is empty');
-        if (new TextEncoder().encode(source).length > SOURCE_BYTES) throw new Error('adapter.js is larger than 1 MiB');
-        if (Object.prototype.hasOwnProperty.call(bundled, checked.id)) throw new Error(`${checked.id} is an adapter the extension ships`);
+        if (typeof source !== 'string' || source.length === 0) throw I18n.fail('failed', 'error_local_empty');
+        if (new TextEncoder().encode(source).length > SOURCE_BYTES) throw I18n.fail('failed', 'error_local_too_large');
+        if (Object.prototype.hasOwnProperty.call(bundled, checked.id)) throw I18n.fail('failed', 'error_shipped', { id: checked.id });
         const seen = Array.isArray(approved) ? approved : [];
         const unapproved = [...hostNames(checked), ...partyGrants(checked)].filter((h) => !seen.includes(h));
         if (unapproved.length > 0) {
-          throw Object.assign(new Error(`approve the domains ${checked.id} may reach first: ${unapproved.join(', ')}`), { code: 'approval_missing' });
+          throw I18n.fail('approval_missing', 'error_approve_domains', { id: checked.id, domains: unapproved.join(', ') });
         }
-        if (!sameJson(json, manifest)) throw new Error("adapter.json's text isn't its manifest");
+        if (!sameJson(json, manifest)) throw I18n.fail('failed', 'error_local_text');
         const kept = await all();
         kept[checked.id] = { manifest, source, json, review: 'local', added: env.now(), approved: { hosts: hostNames(checked), third_parties: partyGrants(checked), at: env.now() } };
         await api.storage.local.set({ [KEY]: kept });

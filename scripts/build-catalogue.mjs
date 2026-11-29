@@ -51,9 +51,15 @@ import { blake2b } from '@noble/hashes/blake2.js';
 import { scrypt } from '@noble/hashes/scrypt.js';
 
 import { folders, runtime } from './build-adapters.mjs';
+import { readTables } from './build-locales.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
+// The extension's reader words its errors from the word tables (runner/i18n.js), as in the browser.
+if (!globalThis.IlContoI18n) {
+  globalThis.IlContoLocales = readTables(ROOT);
+  globalThis.IlContoI18n = require('../runner/i18n.js');
+}
 const catalogue = require('../runner/catalogue.js');
 
 /** What the catalogue says of each bundled adapter: its description, changes and logo. */

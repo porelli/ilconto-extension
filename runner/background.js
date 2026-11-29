@@ -56,7 +56,7 @@
         let loading = false;
         const timer = root.setTimeout(() => {
           api.tabs.onUpdated.removeListener(updated);
-          reject(new Error("the page didn't load again"));
+          reject(root.IlContoI18n.fail('failed', 'error_page_not_reloaded'));
         }, RELOAD_MS);
         const updated = (id, info) => {
           if (id !== tabId) return;
@@ -85,7 +85,7 @@
           root.clearTimeout(timer);
           fn(value);
         };
-        timer = root.setTimeout(() => done(reject, new Error("the run's page didn't load")), RELOAD_MS);
+        timer = root.setTimeout(() => done(reject, root.IlContoI18n.fail('failed', 'error_run_page_not_loaded')), RELOAD_MS);
         api.tabs.onUpdated.addListener(updated);
         api.tabs.get(tabId).then((tab) => ready(tab) && done(resolve), (error) => done(reject, error));
       });
@@ -761,7 +761,7 @@
       },
       async 'export-here'(m) {
         const tab = await api.tabs.get(m.tabId).catch(() => null);
-        if (tab === null) throw new root.IlContoRuns.Refusal('tab_gone', 'the tab closed');
+        if (tab === null) throw new root.IlContoRuns.Refusal('tab_gone', root.IlContoI18n.coded('error_tab_closed'));
         return env.exporter.start({ here: { tabId: tab.id, url: tab.url, adapter: m.adapter }, ilconto: m.ilconto, files: m.files });
       },
       async 'adapters-list'() {
@@ -827,9 +827,9 @@
           return { done: await changed(null) };
         }
         const { host, site, gone } = await siteOfTab(m.tabId);
-        if (gone) throw new root.IlContoRuns.Refusal('tab_gone', 'the tab closed');
-        if (site === undefined) throw new root.IlContoRuns.Refusal('sites_unknown', "the extension couldn't read the sites it supports");
-        if (site === null) throw new root.IlContoRuns.Refusal('not_supported', `the extension doesn't run on ${host || 'this page'}`);
+        if (gone) throw new root.IlContoRuns.Refusal('tab_gone', root.IlContoI18n.coded('error_tab_closed'));
+        if (site === undefined) throw new root.IlContoRuns.Refusal('sites_unknown', root.IlContoI18n.coded('error_sites_unknown'));
+        if (site === null) throw new root.IlContoRuns.Refusal('not_supported', host ? root.IlContoI18n.coded('error_not_supported', { host }) : root.IlContoI18n.coded('error_not_supported_page'));
         await env.pause.pauseSite({ label: site.label, domains: site.domains }, m.until);
         return { done: await changed(site.domains) };
       },

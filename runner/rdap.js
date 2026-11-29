@@ -25,10 +25,10 @@
 // doesn't use the Public Suffix List the guard's rule for the page's own
 // files has (ADR-1002 decision 29).
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root.IlContoI18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.IlContoRdap = api;
-})(globalThis, () => {
+})(globalThis, (I18n) => {
   'use strict';
 
   /** IANA's bootstrap file for domains (RFC 9224). The test build points this at a synthetic one. */
@@ -54,7 +54,8 @@
 
   class RdapError extends Error {
     constructor(code, message, detail = {}) {
-      super(message);
+      super(I18n.word(I18n.BASE, message));
+      if (I18n.isCoded(message)) Object.assign(this, { word: message.word, params: message.params });
       this.name = 'RdapError';
       this.code = code;
       Object.assign(this, detail);
@@ -83,7 +84,7 @@
 
   /** The bootstrap's services, checked: [[labels], [https base URLs]]. */
   function services(file) {
-    if (!file || !Array.isArray(file.services)) throw new RdapError('bootstrap_invalid', "IANA's list of registries didn't read");
+    if (!file || !Array.isArray(file.services)) throw new RdapError('bootstrap_invalid', I18n.coded('error_rdap_bootstrap_invalid'));
     return file.services
       .filter((s) => Array.isArray(s) && Array.isArray(s[0]) && Array.isArray(s[1]))
       .map(([labels, urls]) => [
@@ -155,7 +156,7 @@
    * 'absent'), the registrar's name and the registration day.
    */
   function parse(answer, asked) {
-    if (!answer || typeof answer !== 'object' || answer.objectClassName !== 'domain') throw new RdapError('not_rdap', "the registry's answer isn't an RDAP domain");
+    if (!answer || typeof answer !== 'object' || answer.objectClassName !== 'domain') throw new RdapError('not_rdap', I18n.coded('error_rdap_not_domain'));
     const all = entities(answer);
     const registrant = all.find(roleOf('registrant'));
     let organisation = null;
@@ -183,7 +184,7 @@
   /** A response's body as JSON, `limit` bytes at most. */
   async function readLimited(response, limit) {
     const length = Number(response.headers.get('content-length'));
-    if (length > limit) throw new RdapError('too_large', `the answer is larger than ${limit} bytes`);
+    if (length > limit) throw new RdapError('too_large', I18n.coded('error_rdap_too_large', { limit }));
     const reader = response.body.getReader();
     const parts = [];
     let size = 0;
@@ -193,7 +194,7 @@
       size += value.byteLength;
       if (size > limit) {
         await reader.cancel();
-        throw new RdapError('too_large', `the answer is larger than ${limit} bytes`);
+        throw new RdapError('too_large', I18n.coded('error_rdap_too_large', { limit }));
       }
       parts.push(value);
     }
@@ -206,7 +207,7 @@
     try {
       return JSON.parse(new TextDecoder().decode(bytes));
     } catch {
-      throw new RdapError('not_rdap', "the answer isn't JSON");
+      throw new RdapError('not_rdap', I18n.coded('error_rdap_not_json'));
     }
   }
 
@@ -220,7 +221,7 @@
 
     /** GET `url` if the allowlist has it: its status and its JSON (null for a status but 200). */
     async function get(url, list, limit) {
-      if (!allowed(url, list, bootstrapUrl)) throw new RdapError('not_allowed', `${url} is not one of the servers IANA's list names`);
+      if (!allowed(url, list, bootstrapUrl)) throw new RdapError('not_allowed', I18n.coded('error_rdap_not_allowed', { url }));
       const controller = new AbortController();
       const timer = env.setTimeout(() => controller.abort(), TIMEOUT_MS);
       try {
@@ -238,8 +239,8 @@
         return { status: 200, json: await readLimited(response, limit) };
       } catch (error) {
         if (error instanceof RdapError) throw error;
-        if (controller.signal.aborted) throw new RdapError('timeout', `no answer within ${TIMEOUT_MS / 1000} s`);
-        throw new RdapError('unreachable', "the server couldn't be reached");
+        if (controller.signal.aborted) throw new RdapError('timeout', I18n.coded('error_rdap_timeout', { seconds: TIMEOUT_MS / 1000 }));
+        throw new RdapError('unreachable', I18n.coded('error_rdap_unreachable'));
       } finally {
         env.clearTimeout(timer);
       }
@@ -251,7 +252,7 @@
       if (kept && env.now() - kept.at < BOOTSTRAP_MS) return kept.services;
       try {
         const got = await get(bootstrapUrl, [], BOOTSTRAP_LIMIT);
-        if (got.status !== 200) throw new RdapError('bootstrap_unreachable', `IANA's list answered ${got.status}`);
+        if (got.status !== 200) throw new RdapError('bootstrap_unreachable', I18n.coded('error_rdap_bootstrap_status', { status: got.status }));
         const list = services(got.json);
         await env.local.set({ [KEYS.bootstrap]: { at: env.now(), services: list } });
         return list;
@@ -285,14 +286,14 @@
        */
       async lookup(host, { hint = null, consent = false } = {}) {
         const list = candidates(host, hint);
-        if (list.length === 0) throw new RdapError('no_domain', `${host} isn't a domain a registry holds`);
+        if (list.length === 0) throw new RdapError('no_domain', I18n.coded('error_rdap_no_domain', { host }));
         const kept = await answers();
         for (const domain of list) if (kept[domain]) return { status: 'done', result: { ...kept[domain].result, kept: true } };
-        if (env.busy()) throw new RdapError('busy', 'a run is going on: ask once it has ended');
+        if (env.busy()) throw new RdapError('busy', I18n.coded('error_rdap_busy'));
         const registries = await bootstrap();
         const tld = list[0].split('.').pop();
         const first = serverFor(registries, list[0]);
-        if (first === null) throw new RdapError('no_registry', `IANA's list names no RDAP server for .${tld}`, { tld });
+        if (first === null) throw new RdapError('no_registry', I18n.coded('error_rdap_no_registry', { tld }), { tld });
         if ((await read(KEYS.consent)) !== true) {
           if (!consent) return { status: 'ask', server: new URL(first).host, domain: list[0] };
           await env.local.set({ [KEYS.consent]: true });
@@ -302,12 +303,12 @@
           const url = `${server}domain/${domain}`;
           const got = await get(url, registries, LIMIT);
           if (got.status === 404) continue;
-          if (got.status !== 200) throw new RdapError('failed', `the registry answered ${got.status}`, { status: got.status });
+          if (got.status !== 200) throw new RdapError('failed', I18n.coded('error_rdap_status', { status: got.status }), { status: got.status });
           const result = { ...parse(got.json, domain), server: new URL(server).host, url, at: new Date(env.now()).toISOString() };
           await keepAnswer(domain, result);
           return { status: 'done', result };
         }
-        throw new RdapError('not_found', `the registry has no record of ${list[0]}`, { domain: list[0] });
+        throw new RdapError('not_found', I18n.coded('error_rdap_not_found', { domain: list[0] }), { domain: list[0] });
       },
     };
   }

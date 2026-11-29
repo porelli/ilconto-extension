@@ -5,7 +5,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Il Conto extension: adapters</title>
+  <title data-i18n="adapters_title"></title>
   <script src="../sidepanel/theme.js"></script>
   <link rel="stylesheet" href="../sidepanel/panel.css">
   <link rel="stylesheet" href="adapters.css">
@@ -14,38 +14,37 @@
   <header class="be-header">
     <div class="be-brand">
       <div class="be-logo" aria-hidden="true"></div>
-      <h1>Il Conto extension: adapters</h1>
+      <h1 data-i18n="adapters_title"></h1>
     </div>
-    <a class="be-link" href="catalogue.html">Catalogue</a>
+    <a class="be-link" href="catalogue.html" data-i18n="adapters_catalogue"></a>
   </header>
   <main class="be-body">
     <section class="be-panel be-section" id="be-user-scripts" aria-labelledby="be-us-title">
-      <div class="be-section-title"><span id="be-us-title">User scripts</span></div>
+      <div class="be-section-title"><span id="be-us-title" data-i18n="adapters_us_title"></span></div>
       <p id="be-us-state" role="status"></p>
       <ol id="be-us-steps" hidden></ol>
       <div class="be-row">
         <button class="be-action-btn secondary" id="be-us-open" type="button" hidden></button>
-        <button class="be-action-btn secondary" id="be-us-check" type="button">Check again</button>
+        <button class="be-action-btn secondary" id="be-us-check" type="button" data-i18n="adapters_check_again"></button>
       </div>
     </section>
 
     <section class="be-panel be-section" aria-labelledby="be-list-title">
-      <div class="be-section-title"><span id="be-list-title">Adapters</span></div>
-      <p class="be-note" id="be-list-empty" hidden>No adapters yet.</p>
+      <div class="be-section-title"><span id="be-list-title" data-i18n="adapters_list_title"></span></div>
+      <p class="be-note" id="be-list-empty" data-i18n="adapters_none" hidden></p>
       <ul class="be-adapter-list" id="be-list"></ul>
     </section>
 
     <section class="be-panel be-section" aria-labelledby="be-add-title">
-      <div class="be-section-title"><span id="be-add-title">Add a local adapter</span></div>
-      <p class="be-note">Choose its <code>adapter.json</code> and <code>adapter.js</code>. A local adapter is
-        unreviewed: it runs as a user script, held to the hosts its manifest declares.</p>
-      <label class="be-note" for="be-add-files">The adapter's files (adapter.json and adapter.js)</label>
+      <div class="be-section-title"><span id="be-add-title" data-i18n="adapters_add_title"></span></div>
+      <p class="be-note" data-i18n="adapters_add_note"></p>
+      <label class="be-note" for="be-add-files" data-i18n="adapters_files_label"></label>
       <input type="file" id="be-add-files" accept=".json,.js,application/json,text/javascript" multiple>
       <div id="be-approve" hidden>
-        <p class="be-note" id="be-approve-title">Before you add it, read what it may do:</p>
+        <p class="be-note" id="be-approve-title" data-i18n="adapters_approve_title"></p>
         <ul id="be-approve-lines" aria-labelledby="be-approve-title"></ul>
       </div>
-      <button class="be-action-btn primary" id="be-add" type="button" disabled>Add</button>
+      <button class="be-action-btn primary" id="be-add" type="button" data-i18n="adapters_add" disabled></button>
       <div class="be-status" id="be-add-status" role="status" aria-live="polite"></div>
     </section>
   </main>

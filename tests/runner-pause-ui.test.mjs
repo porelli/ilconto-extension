@@ -198,6 +198,10 @@ test("the last run's notice: shown with its hosts until dismissed", async () => 
   assert.equal(byId('be-notice').hidden, false);
   assert.equal(byId('be-notice-text').textContent, NOTICE.notice.text);
   assert.equal(byId('be-notice-hosts').children.length, 2);
+  // A notice the background coded (runner/runs.js): worded in the page's language.
+  const coded = { ...NOTICE, notice: { ...NOTICE.notice, words: globalThis.IlContoI18n.list([globalThis.IlContoI18n.coded('run_notice_tried', { hosts: 'evil.example' })]) } };
+  p.render({ ...api.state, notice: coded });
+  assert.equal(byId('be-notice-text').textContent, NOTICE.notice.text, 'the same words, from their code');
   await byId('be-notice-seen').click();
   assert.deepEqual(api.sent.at(-2), { action: 'notice-seen' });
   assert.equal(byId('be-notice').hidden, true);

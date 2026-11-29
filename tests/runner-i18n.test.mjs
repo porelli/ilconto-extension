@@ -95,6 +95,8 @@ test("a page's static words: each element's data-i18n keys as its text and attri
   delete doc.documentElement;
   assert.equal(I18n.localize(doc, 'en'), 3);
   assert.equal(byId('a').textContent, 'Reload the extension');
+  // A document that can't be searched: nothing worded.
+  assert.equal(I18n.localize({}, 'en'), 0);
 });
 
 test('in a page or the background the tables are the build\'s runner/locales.js (IlContoLocales)', () => {

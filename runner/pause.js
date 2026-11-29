@@ -13,10 +13,10 @@
 // `storage.local`, and `storage.session` for the ones that end when the
 // browser restarts (it forgets them itself).
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root.IlContoI18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.IlContoPause = api;
-})(globalThis, () => {
+})(globalThis, (I18n) => {
   'use strict';
 
   const KEY = 'ilconto.pause';
@@ -107,7 +107,7 @@
     }
 
     const untilOf = (until) => {
-      if (!UNTIL.includes(until)) throw new Error(`a pause lasts until ${UNTIL.join(', ')}`);
+      if (!UNTIL.includes(until)) throw I18n.fail('failed', 'error_pause_until', { untils: UNTIL.join(', ') });
       return until === 'hour' ? env.now() + HOUR_MS : until;
     };
     const areaOf = (until) => (until === 'restart' ? 'session' : 'local');

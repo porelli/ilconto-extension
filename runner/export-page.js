@@ -478,19 +478,21 @@
      */
     function resultExtra(r) {
       const lines = [];
-      if (r.detail) lines.push(el('div', { className: 'be-adapter-meta', textContent: r.detail }));
-      if (r.sent_line) lines.push(el('div', { className: 'be-adapter-meta', textContent: r.sent_line }));
+      // The background's lines are coded (runner/i18n.js): worded here, in the page's language.
+      const said = (value) => words().word(value);
+      if (r.detail) lines.push(el('div', { className: 'be-adapter-meta', textContent: said(r.detail) }));
+      if (r.sent_line) lines.push(el('div', { className: 'be-adapter-meta', textContent: said(r.sent_line) }));
       if (r.send_error && r.send_code === 'unreachable') {
         lines.push(inWords(el('div', { className: 'be-adapter-meta be-error', textContent: words()('sources_unreachable', { url: server.url || 'Il Conto', name: r.name }) }), 'sources_unreachable'));
       } else if (r.send_error) {
-        lines.push(el('div', { className: 'be-adapter-meta be-error', textContent: `Not sent to Il Conto: ${r.send_error}` }));
+        lines.push(el('div', { className: 'be-adapter-meta be-error', textContent: words()('sources_not_sent', { why: r.send_error }) }));
       }
       if (r.status === 'site_changed') {
         lines.push(inWords(el('div', { className: 'be-adapter-meta', textContent: words()('sources_site_changed', { name: r.name }) }), 'sources_site_changed'));
         const source = listed.find((x) => x.key === r.key);
         lines.push(inWords(button(words()('sources_details', { name: r.name }), guarded(() => openDetails(source || { adapter_id: r.key.slice(r.key.indexOf(':') + 1) }))), 'sources_details'));
       }
-      if (r.notice) lines.push(el('div', { className: 'be-adapter-meta', textContent: r.notice }));
+      if (r.notice) lines.push(el('div', { className: 'be-adapter-meta', textContent: said(r.notice) }));
       const t = words();
       if (r.status === 'signed_out') lines.push(inWords(button(t('sources_sign_in', { name: r.name }), guarded(() => ask({ action: 'export-sign-in', key: r.key }))), 'sources_sign_in'));
       if (['signed_out', 'failed', 'site_changed', 'partial'].includes(r.status) || r.send_error) {

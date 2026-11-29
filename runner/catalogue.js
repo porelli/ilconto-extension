@@ -33,10 +33,10 @@
 // storage only; the packs' code is fetched again, and checked against the
 // verified index, when it is added or copied.
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root.IlContoI18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.IlContoCatalogue = api;
-})(globalThis, () => {
+})(globalThis, (I18n) => {
   'use strict';
 
   const REPOSITORIES = 'ilconto.catalogue.repositories';
@@ -68,7 +68,8 @@
   /** A problem with a repository, an index or a pack, said plainly. */
   class CatalogueError extends Error {
     constructor(code, message) {
-      super(message);
+      super(I18n.word(I18n.BASE, message));
+      if (I18n.isCoded(message)) Object.assign(this, { word: message.word, params: message.params });
       this.name = 'CatalogueError';
       this.code = code;
     }
@@ -102,10 +103,10 @@
     try {
       url = new URL(String(text).trim());
     } catch {
-      throw new CatalogueError('repository_invalid', 'the address is not a URL');
+      throw new CatalogueError('repository_invalid', I18n.coded('error_catalogue_not_url'));
     }
     if (url.protocol !== 'https:' || url.username !== '' || url.password !== '' || url.search !== '' || url.hash !== '') {
-      throw new CatalogueError('repository_invalid', 'the address must be https, without a user, password, query or fragment');
+      throw new CatalogueError('repository_invalid', I18n.coded('error_catalogue_https'));
     }
     if (!url.pathname.endsWith('/')) url.pathname += '/';
     return url.href;
@@ -313,7 +314,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
 
     async function repository(id) {
       const kept = await read(REPOSITORIES);
-      if (!own(kept, id)) throw new CatalogueError('repository_unknown', 'no such repository: add it again');
+      if (!own(kept, id)) throw new CatalogueError('repository_unknown', I18n.coded('error_catalogue_no_repository'));
       return kept[id];
     }
 
@@ -326,9 +327,9 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
       const controller = new AbortController();
       const timer = env.setTimeout(() => controller.abort(), FETCH_MS);
       const unreachable = (error) => new CatalogueError('repository_unreachable', controller.signal.aborted
-        ? `${what} didn't arrive within ${FETCH_MS / 1000} seconds`
-        : `${what} couldn't be fetched (${error.message})`);
-      const tooLarge = () => new CatalogueError('too_large', `${what} is larger than ${limit} bytes`);
+        ? I18n.coded('error_catalogue_late', { what, seconds: FETCH_MS / 1000 })
+        : I18n.coded('error_catalogue_unfetched', { what, why: error.message }));
+      const tooLarge = () => new CatalogueError('too_large', I18n.coded('error_catalogue_too_large', { what, limit }));
       try {
         let response;
         try {
@@ -336,7 +337,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
         } catch (error) {
           throw unreachable(error);
         }
-        if (!response.ok) throw new CatalogueError('repository_unreachable', `${what} answered ${response.status}`);
+        if (!response.ok) throw new CatalogueError('repository_unreachable', I18n.coded('error_catalogue_status', { what, status: response.status }));
         if (Number(response.headers.get('content-length')) > limit) throw tooLarge();
         if (response.body === null) return new Uint8Array(0);
         // Read as it arrives, so a body larger than it said stops at the limit.
@@ -372,16 +373,16 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
       try {
         trusted = await env.minisign.verify(key, bytes, signature, env.crypto);
       } catch (error) {
-        throw new CatalogueError('signature_invalid', `the index's signature doesn't verify with this repository's key: ${error.message}`);
+        throw new CatalogueError('signature_invalid', I18n.coded('error_catalogue_signature', { why: error.message }));
       }
       let index;
       try {
         index = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
       } catch {
-        throw new CatalogueError('index_invalid', "index.json isn't JSON");
+        throw new CatalogueError('index_invalid', I18n.coded('error_catalogue_index_json'));
       }
       if (!isObject(index) || index.schema_version !== 1 || !Array.isArray(index.packs)) {
-        throw new CatalogueError('index_invalid', "index.json isn't an index this extension reads (schema_version 1, packs)");
+        throw new CatalogueError('index_invalid', I18n.coded('error_catalogue_index_schema'));
       }
       return { trusted, packs: index.packs.filter((p) => isObject(p) && own(TYPES, p.type)) };
     }
@@ -389,7 +390,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
     /** One pack of a verified index, fetched and checked: its pack, manifest and, for a recipe, its entry. */
     async function checkedPack(repo, item) {
       const label = `${item.type}/${item.id}`;
-      const bad = (what) => new CatalogueError('pack_invalid', `${label}: ${what}`);
+      const bad = (what) => new CatalogueError('pack_invalid', I18n.coded('error_catalogue_pack', { label, what }));
       if (typeof item.id !== 'string' || typeof item.version !== 'string' || !SEMVER.test(item.version)) throw bad('no id or version');
       if (item.schema_version !== 1) throw bad(`schema_version ${item.schema_version} isn't one this extension reads`);
       if (item.path !== `${item.type}/${item.id}.json`) throw bad(`its path isn't ${item.type}/${item.id}.json`);
@@ -478,7 +479,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
     async function listedEntry(repoId, id) {
       const listed = await read(LISTED);
       const there = own(listed, repoId) ? listed[repoId].entries : {};
-      if (!own(there, id)) throw new CatalogueError('entry_unknown', `the repository lists no ${id}: refresh it`);
+      if (!own(there, id)) throw new CatalogueError('entry_unknown', I18n.coded('error_catalogue_lists_no', { id }));
       return there[id];
     }
 
@@ -488,10 +489,10 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
       const entry = await listedEntry(repoId, id);
       const { packs } = await verifiedIndex(repo);
       const item = packs.find((p) => p.type === entry.pack.type && p.id === entry.pack.id);
-      if (item === undefined) throw new CatalogueError('entry_unknown', `the repository no longer lists ${id}: refresh it`);
+      if (item === undefined) throw new CatalogueError('entry_unknown', I18n.coded('error_catalogue_no_longer', { id }));
       const checked = await checkedPack(repo, item);
       if (seen !== undefined && (checked.manifest.version !== seen.version || item.sha256 !== seen.sha256)) {
-        throw new CatalogueError('entry_changed', `${entry.name} changed since you reviewed it: refresh and review it again`);
+        throw new CatalogueError('entry_changed', I18n.coded('error_catalogue_changed', { name: entry.name }));
       }
       return { repo, item, checked };
     }
@@ -503,7 +504,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
       /** Adds a repository (its address and minisign public key): answers it. */
       async addRepository(name, url, publicKey) {
         const label = String(name || '').trim();
-        if (label === '' || label.length > 80) throw new CatalogueError('repository_invalid', 'give the repository a name of 80 characters at most');
+        if (label === '' || label.length > 80) throw new CatalogueError('repository_invalid', I18n.coded('error_catalogue_name'));
         const base = baseUrl(url);
         let key;
         try {
@@ -512,7 +513,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
           throw new CatalogueError('repository_invalid', error.message);
         }
         const kept = await read(REPOSITORIES);
-        if (Object.values(kept).some((r) => r.url === base)) throw new CatalogueError('repository_invalid', `${base} is already a repository`);
+        if (Object.values(kept).some((r) => r.url === base)) throw new CatalogueError('repository_invalid', I18n.coded('error_catalogue_already', { base }));
         const repo = { id: env.nonce(), name: label, url: base, publicKey: String(publicKey).trim(), keyId: key.keyId, added: env.now() };
         kept[repo.id] = repo;
         await write(REPOSITORIES, kept);
@@ -639,7 +640,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
        */
       async review(repoId, id, bundled) {
         const entry = await listedEntry(repoId, id);
-        if (own(bundled, id)) throw new CatalogueError('entry_bundled', `${id} is an adapter the extension ships`);
+        if (own(bundled, id)) throw new CatalogueError('entry_bundled', I18n.coded('error_shipped', { id }));
         const have = await installed();
         const kept = own(have, id) ? have[id] : undefined;
         let update = null;
@@ -649,7 +650,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
             replaces = kept.catalogue === undefined ? 'your local adapter of that id' : `the one from ${kept.catalogue.name}`;
           } else {
             const order = compareVersions(entry.version, kept.catalogue.version);
-            if (order <= 0) throw new CatalogueError('entry_installed', `${entry.name} ${kept.catalogue.version} is already added`);
+            if (order <= 0) throw new CatalogueError('entry_installed', I18n.coded('error_catalogue_added', { name: entry.name, version: kept.catalogue.version }));
             update = { version: kept.catalogue.version, added: widened(approvedOf(kept), entry.manifest) };
           }
         }
@@ -664,23 +665,23 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
        * that id from elsewhere. Answers the id.
        */
       async install(repoId, id, approved, bundled, replace) {
-        if (own(bundled, id)) throw new CatalogueError('entry_bundled', `${id} is an adapter the extension ships`);
-        if (!isObject(approved)) throw new CatalogueError('approval_missing', 'approve what it may do first');
+        if (own(bundled, id)) throw new CatalogueError('entry_bundled', I18n.coded('error_shipped', { id }));
+        if (!isObject(approved)) throw new CatalogueError('approval_missing', I18n.coded('error_catalogue_approve'));
         const { repo, item, checked } = await fetchEntry(repoId, id, approved);
         const seen = Array.isArray(approved.hosts) ? approved.hosts : [];
         const unapproved = [...hostNames(checked.manifest), ...partyGrants(checked.manifest)].filter((h) => !seen.includes(h));
         if (unapproved.length > 0) {
-          throw new CatalogueError('approval_missing', `approve the domains ${id} may reach first: ${unapproved.join(', ')}`);
+          throw new CatalogueError('approval_missing', I18n.coded('error_approve_domains', { id, domains: unapproved.join(', ') }));
         }
         const have = await installed();
         const kept = own(have, id) ? have[id] : undefined;
         if (kept !== undefined) {
           if (kept.catalogue === undefined || kept.catalogue.repository !== repoId) {
-            if (replace !== true) throw new CatalogueError('entry_elsewhere', `${id} is already added from elsewhere: confirm replacing it`);
+            if (replace !== true) throw new CatalogueError('entry_elsewhere', I18n.coded('error_catalogue_elsewhere', { id }));
             if (kept.source === 'recipe') await catalogue.remove(id);
             else await env.community.remove(id);
           } else if (compareVersions(checked.manifest.version, kept.catalogue.version) <= 0) {
-            throw new CatalogueError('entry_installed', `${checked.manifest.name} ${kept.catalogue.version} is already added`);
+            throw new CatalogueError('entry_installed', I18n.coded('error_catalogue_added', { name: checked.manifest.name, version: kept.catalogue.version }));
           }
         }
         await keep(repo, item, checked);
@@ -709,7 +710,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
        */
       async copy(repoId, id) {
         const { checked } = await fetchEntry(repoId, id);
-        if (checked.pack.type !== 'adapters') throw new CatalogueError('not_an_adapter', 'only a code adapter can be copied as a new adapter');
+        if (checked.pack.type !== 'adapters') throw new CatalogueError('not_an_adapter', I18n.coded('error_catalogue_copy'));
         const copied = copyId(id);
         const manifest = { ...checked.pack.manifest, id: copied, name: `${checked.manifest.name.slice(0, 73)} (copy)`, version: '0.1.0' };
         runtime.readManifest(manifest);
