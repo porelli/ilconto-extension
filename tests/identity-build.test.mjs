@@ -96,14 +96,19 @@ for (const [file, target, version] of [['manifests/firefox.json', 'firefox', 2],
 
   test(`the ${target} build has its manifest and every file it names`, () => {
     const dir = builds()[target];
-    // Its manifest, Chrome's with the build's stamp as version_name, and the stamp (scripts/build-info.mjs).
+    // Its manifest, its version <version>.<build> (Chrome's with the build's stamp as version_name), and the stamp (scripts/build-info.mjs).
     const info = JSON.parse(read('build-info.json', dir));
-    assert.deepEqual(Object.keys(info), ['version', 'commit', 'date']);
+    assert.deepEqual(Object.keys(info), ['version', 'build', 'commit', 'date', 'id']);
     assert.equal(info.version, JSON.parse(read('package.json')).version);
     assert.equal(info.version, JSON.parse(read(file)).version, 'the manifest has the package\'s version');
+    assert.ok(Number.isSafeInteger(info.build) && info.build >= 0 && info.build <= 65535, 'a version part Chrome takes');
+    assert.match(info.id, /^[0-9a-f]{16}$/);
     const want = JSON.parse(read(file));
-    if (target === 'chrome') want.version_name = `${info.version} ${info.commit} ${info.date}`;
+    want.version = `${info.version}.${info.build}`;
+    if (target === 'chrome') want.version_name = `${want.version} ${info.commit} ${info.date}`;
     assert.deepEqual(JSON.parse(read('manifest.json', dir)), want);
+    // The background's entry carries the build's id (its worker loads its scripts with it).
+    assert.match(read('background/background.js', dir), new RegExp(`^globalThis\\.IlContoBuild = '${info.id}';$`, 'm'));
     // The pages that show the build line load its script.
     for (const page of ['runner/popup.html', 'sidepanel/panel.html', 'runner/adapter-details.html']) {
       const html = read(page, dir);

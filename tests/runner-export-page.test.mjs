@@ -15,7 +15,7 @@ const server = load('runner/ilconto.js');
 
 const IDS = ['be-ic-state', 'be-ic-connect', 'be-ic-url', 'be-ic-go', 'be-ic-pending', 'be-ic-code', 'be-ic-open', 'be-ic-cancel', 'be-ic-disconnect',
   'be-src-empty', 'be-src-list', 'be-src-choice', 'be-src-url', 'be-src-from', 'be-src-add', 'be-to-ilconto', 'be-to-files', 'be-to-ilconto-label', 'be-to-ilconto-hint', 'be-to-files-label', 'be-to-files-hint', 'be-export-all', 'be-ex-state', 'be-results', 'be-ex-status', 'be-network-host',
-  'be-again', 'be-again-text', 'be-again-yes', 'be-again-no'];
+  'be-again', 'be-again-text', 'be-again-yes', 'be-again-no', 'be-stale', 'be-stale-text', 'be-stale-reload'];
 
 /** Just enough DOM: elements by id, children (and their parent), text, events, the body. */
 function dom() {
@@ -187,6 +187,8 @@ function fakeEnv() {
     originPattern: server.originPattern,
     pages,
     pagesUi,
+    // A page not built: no build of its own to compare.
+    buildId: async () => null,
     /** Runs the timers set so far, in order. */
     async run() {
       const due = timers.splice(0);
@@ -612,4 +614,70 @@ test('where it goes, in the shared words and their language: To Il Conto and Sav
   await p.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [{ ...RESULTS[1], files: 0 }] });
   const { section } = progressOf(french.byId);
   assert.deepEqual([section.children[0].textContent, section.children[0].attrs.lang], ['Tout mettre à jour : vers Il Conto', 'fr']);
+});
+
+test('"Reload the extension" when the background runs another build than the page (or knows no build-id), in English or French', async () => {
+  const at = async ({ mine, answer, lang = 'en-CA' }) => {
+    const { byId, doc } = dom();
+    const api = fakeApi({ connected: true });
+    let reloaded = 0;
+    api.runtime.reload = () => { reloaded += 1; };
+    if (answer instanceof Error) api.answers['build-id'] = () => { throw answer; };
+    else if (answer !== undefined) api.answers['build-id'] = () => answer;
+    const env = { ...fakeEnv(), buildId: async () => mine, pagesUi: { ...pagesUi, languageOf: () => pages.language(lang) } };
+    const p = page.createPage(doc, api, env);
+    await p.show();
+    return { byId, api, reload: async () => { await byId['be-stale-reload'].click(); return reloaded; } };
+  };
+  // The same build: nothing said.
+  const same = await at({ mine: 'aaaa000011112222', answer: 'aaaa000011112222' });
+  assert.equal(same.byId['be-stale'].hidden, true);
+  assert.deepEqual(plain(same.api.sent[0]), { action: 'build-id' }, 'asked first');
+  // Another build, or a background of a build before build-id (no answer), or one that fails.
+  for (const answer of ['bbbb000011112222', undefined, new Error('down')]) {
+    const stale = await at({ mine: 'aaaa000011112222', answer });
+    assert.equal(stale.byId['be-stale'].hidden, false, String(answer));
+    assert.equal(stale.byId['be-stale-reload'].textContent, 'Reload the extension');
+    assert.match(stale.byId['be-stale-text'].textContent, /^This page and the extension's background run different builds/);
+    assert.equal(stale.byId['be-stale'].getAttribute('lang'), 'en');
+    assert.equal(await stale.reload(), 1, 'the button reloads the extension');
+  }
+  // The background can't be asked at all: as stale.
+  const { byId, doc } = dom();
+  const api = fakeApi({ connected: true });
+  const ask = api.runtime.sendMessage;
+  api.runtime.sendMessage = async (m) => {
+    if (m.action === 'build-id') throw new Error('Could not establish connection. Receiving end does not exist.');
+    return ask(m);
+  };
+  await page.createPage(doc, api, { ...fakeEnv(), buildId: async () => 'aaaa000011112222' }).show();
+  assert.equal(byId['be-stale'].hidden, false);
+  // In French where the browser speaks it.
+  const fr = await at({ mine: 'aaaa000011112222', answer: 'bbbb000011112222', lang: 'fr-FR' });
+  assert.deepEqual([fr.byId['be-stale-reload'].textContent, fr.byId['be-stale'].getAttribute('lang')], ['Recharger l’extension', 'fr']);
+  assert.match(fr.byId['be-stale-text'].textContent, /^Cette page et l’arrière-plan de l’extension/);
+  // A page not built (no stamp): never asked, nothing said.
+  const unbuilt = await at({ mine: null, answer: 'bbbb000011112222' });
+  assert.equal(unbuilt.byId['be-stale'].hidden, true);
+  assert.equal(unbuilt.api.sent.some((m) => m.action === 'build-id'), false);
+  assert.deepEqual(Object.keys(page.STALE), ['en', 'fr']);
+});
+
+test('in its page the build compared is the page\'s build-info.json\'s id; none when it has none', async () => {
+  for (const [file, stale] of [[{ ok: true, json: async () => ({ id: 'aaaa000011112222' }) }, true], [{ ok: true, json: async () => ({ version: '1.0.0' }) }, false], [{ ok: false }, false]]) {
+    const { byId, doc } = dom();
+    const api = fakeApi({ connected: true });
+    api.answers['build-id'] = () => 'bbbb000011112222';
+    const asked = [];
+    inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/ilconto.js', 'runner/export-page.js'], {
+      document: doc,
+      chrome: api,
+      fetch: async (url) => { asked.push(url); return file; },
+    });
+    await tick();
+    await tick();
+    await tick();
+    assert.deepEqual(asked, ['chrome-extension://ext/build-info.json']);
+    assert.equal(byId['be-stale'].hidden, !stale);
+  }
 });

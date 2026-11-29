@@ -238,6 +238,10 @@ async function firefox({ extension, proxyPort, prefs = {} }) {
     /** The background page started again: the extension loaded again (its storage stays), the driver's page with it. */
     async restartBackground() {
       await send({ ilcontoTest: 'reload-extension' });
+      await this.reconnect();
+    },
+    /** After the extension loaded again (its storage stays): the driver's page loaded again, once the background answers. */
+    async reconnect() {
       await new Promise((r) => setTimeout(r, 1500));
       for (let i = 0; i < 50; i += 1) {
         await navigate(driver, DRIVER);

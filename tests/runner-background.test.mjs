@@ -334,6 +334,10 @@ test('the background listens for runs and the adapters page, from its own pages 
     assert.deepEqual(refused, { ok: false, error: { code: 'adapter_unknown', message: 'no bundled adapter nope' } });
     const failed = plain(await ask({ action: 'adapter-install', manifest: {} }, own));
     assert.equal(failed.error.code, 'failed');
+    // The build it runs (background/background.js's id), none before its entry said one.
+    assert.deepEqual(plain(await ask({ action: 'build-id' }, own)), { ok: true, value: null });
+    root.IlContoBuild = '0123456789abcdef';
+    assert.deepEqual(plain(await ask({ action: 'build-id' }, own)), { ok: true, value: '0123456789abcdef' });
 
     // The realm's port, from the realm page only.
     const stranger = port('ilconto-realm');

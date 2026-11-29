@@ -19,6 +19,11 @@
     </div>
   </header>
   <main class="be-body">
+    <!-- When the background runs another build than this page: "Reload the extension" (runner/export-page.js) -->
+    <div class="be-confirm" id="be-stale" role="alert" hidden>
+      <p class="be-note" id="be-stale-text"></p>
+      <button class="be-action-btn primary" id="be-stale-reload" type="button"></button>
+    </div>
     <section class="be-panel be-section" aria-labelledby="be-ic-title">
       <div class="be-section-title"><span id="be-ic-title">Your Il Conto</span></div>
       <p id="be-ic-state" role="status"></p>

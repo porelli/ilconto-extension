@@ -24,6 +24,11 @@
   </header>
 
   <main class="be-body">
+    <!-- When the background runs another build than this page: "Reload the extension" (runner/export-page.js) -->
+    <div class="be-confirm" id="be-stale" role="alert" hidden>
+      <p class="be-note" id="be-stale-text"></p>
+      <button class="be-action-btn primary" id="be-stale-reload" type="button"></button>
+    </div>
     <!-- The pause on the active tab's site, the last run's notice: the popup's controls (runner/pause-ui.js) -->
     <div id="be-pause-host"></div>
     <!-- This tab's domains while you browse a supported site, live (runner/activity-ui.js, ADR-1021) -->

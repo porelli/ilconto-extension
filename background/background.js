@@ -10,20 +10,30 @@
 // Everything the extension does runs through the runner: the content
 // scripts it had before (content/*.js), their panel relays and their
 // per-bank header captures are gone (ADR-1041).
+//
+// The build's id (scripts/build-info.mjs writes it here): the sources page
+// asks the background for it, to say "Reload the extension" when the two
+// run different builds. Chrome's service worker loads each script with it
+// in its URL, so a worker never runs one build's runner with another's: a
+// rebuilt extension loaded at the same path kept running the old
+// runner/runs.js, its imports cached (ADR-1002, amendment of 2026-11-29).
 'use strict';
 
+globalThis.IlContoBuild = 'unbuilt';
+
 if (typeof importScripts === 'function') {
+  const built = (files) => files.map((file) => `${file}?build=${encodeURIComponent(globalThis.IlContoBuild)}`);
   // pdf.js's worker script too: it sets globalThis.pdfjsWorker, which pdf.js
   // uses as an in-thread "fake worker" (a service worker can't start one).
   if (typeof pdfjsLib === 'undefined') {
     try {
-      importScripts('/lib/pdf.min.js', '/lib/pdf.worker.min.js');
+      importScripts(...built(['/lib/pdf.min.js', '/lib/pdf.worker.min.js']));
     } catch (e) {
       console.error('[Il Conto] pdf.js did not load in the service worker:', e);
     }
   }
   if (typeof IlContoAdapterRuntime === 'undefined') {
-    importScripts(
+    importScripts(...built([
       '/vendor/ilconto/adapter-runtime.js',
       '/vendor/ilconto/recipe-adapter.js',
       '/vendor/ilconto/source-pages.js',
@@ -42,7 +52,7 @@ if (typeof importScripts === 'function') {
       '/runner/export-all.js',
       '/runner/rdap.js',
       '/runner/background.js',
-    );
+    ]));
   }
 }
 if (typeof pdfjsLib !== 'undefined') {

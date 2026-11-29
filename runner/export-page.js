@@ -29,7 +29,10 @@
 // keeps its focus. Under it, the Network section (runner/activity-ui.js,
 // ADR-1002 decision 17): the domains of the export's runs, live, one part
 // per adapter when several ran; before any, the page's own (the side
-// panel's: the active tab's site's last run).
+// panel's: the active tab's site's last run). Above everything, when the
+// background runs another build than the page's (their ids differ, or the
+// background knows no `build-id`), "Reload the extension", in English or
+// French, which reloads it (ADR-1002, amendment of 2026-11-29).
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -42,6 +45,22 @@
   /** What the Network section says before any export, and before the export's first run. */
   const NO_EXPORT = "The domains of an export's runs show here once it starts.";
   const NOT_RUN = 'Nothing has run yet in this export.';
+  /**
+   * What the page says when the background runs another build than its own
+   * (a rebuilt extension whose service worker kept the old scripts,
+   * 2026-11-29), in the shared pages' languages: reloading the extension
+   * starts its background again on the build the page is.
+   */
+  const STALE = {
+    en: {
+      text: "This page and the extension's background run different builds of the extension, so runs may fail: reload the extension to run the build you loaded.",
+      button: 'Reload the extension',
+    },
+    fr: {
+      text: 'Cette page et l’arrière-plan de l’extension n’exécutent pas la même version de l’extension, donc les exécutions peuvent échouer : rechargez l’extension pour exécuter la version que vous avez chargée.',
+      button: 'Recharger l’extension',
+    },
+  };
   /** The outputs a run's count of rows adds up (its accounts are not rows). */
   const ROWS = ['transactions', 'investments', 'balances', 'grants', 'receipts'];
 
@@ -91,7 +110,8 @@
    * The page over `doc`, talking to the background through `api`; `env` is
    * { setTimeout, Blob, createObjectURL, revokeObjectURL, baseUrl, originPattern,
    * pages (vendor/ilconto/source-pages.js), pagesUi (runner/source-pages-ui.js),
-   * network (runner/activity-ui.js's Network section, or none), runsOf }.
+   * network (runner/activity-ui.js's Network section, or none), runsOf,
+   * buildId() (the page's build's id, or null) }.
    */
   function createPage(doc, api, env) {
     const { pages, pagesUi } = env;
@@ -144,6 +164,31 @@
         return undefined;
       }
     };
+
+    /**
+     * Whether the background runs this page's build: its id (`env.buildId()`,
+     * the page's build-info.json; none in a page not built) against the one
+     * the background says (`build-id`; a background of a build before it
+     * knows no such action). When they differ, "Reload the extension".
+     */
+    async function checkBuild() {
+      const mine = await env.buildId();
+      let theirs = null;
+      if (mine !== null) {
+        try {
+          theirs = await api.runtime.sendMessage({ action: 'build-id' });
+        } catch {
+          // No background answering: as stale as one of another build.
+        }
+      }
+      const stale = mine !== null && !(theirs && theirs.ok && theirs.value === mine);
+      const words = STALE[language()] || STALE.en;
+      $('be-stale-text').textContent = words.text;
+      $('be-stale-reload').textContent = words.button;
+      $('be-stale').setAttribute('lang', STALE[language()] ? language() : 'en');
+      $('be-stale').hidden = !stale;
+      return stale;
+    }
 
     function renderServer() {
       const { connected, url, pending } = server;
@@ -459,6 +504,7 @@
       return files.length;
     }
 
+    $('be-stale-reload').addEventListener('click', () => api.runtime.reload());
     $('be-ic-go').addEventListener('click', guarded(connect));
     $('be-ic-open').addEventListener('click', guarded(openApproval));
     $('be-ic-cancel').addEventListener('click', guarded(disconnect));
@@ -478,7 +524,7 @@
     }
 
     return {
-      loadServer, loadSources, connect, follow, disconnect, addSource, remove, askAgain, exportThese, track, saveFiles, renderState,
+      checkBuild, loadServer, loadSources, connect, follow, disconnect, addSource, remove, askAgain, exportThese, track, saveFiles, renderState,
       /** What the Network section shows when no export is followed here (`fn()` shows it): the side panel's own. */
       setIdle(fn) {
         idle = fn;
@@ -489,6 +535,8 @@
       },
       /** Everything, as the page opens; an export going on is followed. */
       async show() {
+        // First: a background of another build may not answer the rest.
+        await checkBuild();
         await loadServer();
         if (server.pending) {
           connecting = true;
@@ -515,11 +563,21 @@
       pagesUi: root.IlContoSourcePagesUi,
       network,
       runsOf: root.IlContoActivityUi.runsOf,
+      // This page's build, from its build-info.json (scripts/build-info.mjs): its id, none if it has no stamp.
+      buildId: async () => {
+        try {
+          const response = await root.fetch(api.runtime.getURL('build-info.json'));
+          const info = response.ok ? await response.json() : null;
+          return info && typeof info.id === 'string' ? info.id : null;
+        } catch {
+          return null;
+        }
+      },
     });
     root.IlContoExportPage = page;
     root.IlContoExportNetwork = network;
     return page.show();
   }
 
-  return { FOLLOW_MS, NO_EXPORT, NOT_RUN, ROWS, lastText, againText, rowsOf, progressInput, createPage, start };
+  return { FOLLOW_MS, NO_EXPORT, NOT_RUN, STALE, ROWS, lastText, againText, rowsOf, progressInput, createPage, start };
 });

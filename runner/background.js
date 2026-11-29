@@ -696,6 +696,8 @@
       return true;
     };
     const ACTIONS = {
+      // The build this background runs (background/background.js's id), for the sources page to compare with its own.
+      'build-id': () => (typeof root.IlContoBuild === 'string' ? root.IlContoBuild : null),
       'adapter-run': (m) => {
         if (env.exporter.running) throw new root.IlContoRuns.Refusal('busy', 'an export is going on: wait for it to end');
         return runner.start({ tabId: m.tabId, adapter: m.adapter, since: m.since });

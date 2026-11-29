@@ -1,7 +1,7 @@
 # ADR-1002: The adapter runner in the extension
 
 - Status: Proposed
-- Date: 2026-11-24 (decisions 14 to 18: 2026-11-25; amended 2026-11-27, below; decisions 12 and 17 amended by ADR-1041, 2026-11-28)
+- Date: 2026-11-24 (decisions 14 to 18: 2026-11-25; amended 2026-11-27 and 2026-11-29, below; decisions 12 and 17 amended by ADR-1041, 2026-11-28)
 - Builds on Il Conto's ADR-0987 (the adapter package, manifest and runtime), ADR-0988 (recipes on the runtime through jco) and ADR-0989 (the remote browser's runner); stream X-2 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md`, calls 13, 17 and 18, design Decisions 1, 2 and 5, the user's two additions to X-2 of 2026-11-24 and their request of 2026-11-25 (below)
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 
@@ -506,6 +506,47 @@ ADR-1011 amendments of the same day (the pin at Il Conto's branch with them, the
    copies its tab (`tabs.duplicate`, the tab's `sessionStorage` with it); only without one does
    it open a new tab at the source's page. A source whose sign-in lives in the tab's
    `sessionStorage` (BIL's oidc-client session) came back signed out in a fresh tab.
+
+### Amendment, 2026-11-29: the live runs of 2026-11-29
+
+The operator's live runs of 2026-11-29 (on the extension at `ada6b21`) found these; the
+designer's calls, but decision 26, the user's.
+
+24. **Each build is a version of its own, and its background runs only its own scripts**
+   (decision 16, amended). Loading a rebuilt extension at the same path, Chrome kept the
+   service worker's `importScripts` of the build before (the version stayed `1.0.0`), so the
+   new pages talked to the old `runner/runs.js` and runs failed `op_unknown` (an op the old
+   runner didn't know). The stamp now has a build number, how many commits the history holds
+   (`git rev-list --count HEAD`; 0 without git; CI checks out the whole history), and both
+   manifests' `version` is `<version>.<build>` (`1.0.0.214`; Chrome and Firefox take four
+   numbers, each at most 65535 in Chrome), Chrome's `version_name` `<version>.<build>
+   <commit> <date>` and the build line "Build <version>.<build> · <commit> · <date>". Each
+   build also gets an id, a hash of every file of the build (`build-info.json`'s `id`), which
+   the build writes into `background/background.js` (`globalThis.IlContoBuild`, `'unbuilt'`
+   in the tree): Chrome's service worker loads every script with `?build=<id>`, so its
+   imports are another build's URLs and never served from the one before, and the entry
+   itself changes with every build, so the browser installs its worker again. The
+   background answers its id (`build-id`); the sources page (the export page and the side
+   panel) compares it with its own `build-info.json`'s and, when they differ or the
+   background doesn't know `build-id` (a build before it), says "This page and the
+   extension's background run different builds of the extension, so runs may fail: reload
+   the extension to run the build you loaded." with "Reload the extension"
+   (`runtime.reload()`), in English or French (the shared pages' language). The browser
+   tests rebuild a loaded build in place: the page says it, and in Firefox the button brings
+   the background up on the new build, its runner scripts with it (Chromium disables an
+   extension loaded from the command line when it reloads, so there only the page closing is
+   seen).
+25. **An export never navigates a tab that is on the source's site** (decision 22, amended).
+   It runs as the popup's run does, in a copy of that tab, the tab itself left as it is; of
+   several, one on the source page's host first, then the one the person is on (`active`),
+   then the one used last (`lastAccessed`). Only when no tab is on the source's hosts does it
+   open the source's page in a new tab; another site's tab is never used. The code of
+   `ada6b21` already copied the tab (22); the export that loaded BIL's source page and lost
+   its OIDC session (kept in `sessionStorage`) was most likely the stale worker of 24, the
+   same day, running an export of before 22, which opened the source's page in a fresh tab.
+   The browser tests export a source whose session lives only in its tab's
+   `sessionStorage`: the person's tab is still on its page, not loaded again, still signed
+   in; with only another site's tab open, that tab is left alone.
 
 ## Alternatives considered
 

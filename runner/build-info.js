@@ -3,7 +3,7 @@
 // request of 2026-11-25).
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// "Build <version> · <commit> · <date>", from the build-info.json
+// "Build <version>.<build> · <commit> · <date>", from the build-info.json
 // scripts/build.sh writes into each build (scripts/build-info.mjs), so the
 // person sees which code the browser runs: a "-dirty" commit is a build of
 // uncommitted changes. Read from the extension's own files only.
@@ -23,8 +23,8 @@
 
   /** The line for a stamp, or MISSING when it isn't one. */
   function line(info) {
-    if (info === null || typeof info !== 'object' || ![info.version, info.commit, info.date].every(isText)) return MISSING;
-    return `Build ${info.version} · ${info.commit} · ${info.date}`;
+    if (info === null || typeof info !== 'object' || ![info.version, info.commit, info.date].every(isText) || !Number.isSafeInteger(info.build)) return MISSING;
+    return `Build ${info.version}.${info.build} · ${info.commit} · ${info.date}`;
   }
 
   /** The build's stamp, read with `fetchFile` from the extension's files through `api`; null if it can't be. */
