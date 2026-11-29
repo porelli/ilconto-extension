@@ -209,7 +209,8 @@
       const { notice } = shown;
       els.notice.hidden = notice === null || notice.seen;
       if (notice !== null) {
-        els.noticeText.textContent = notice.notice.text;
+        // Its words, coded by the background (runner/runs.js), in the page's language; else its text.
+        els.noticeText.textContent = notice.notice.words ? globalThis.IlContoI18n.words(globalThis.IlContoI18n.here()).word(notice.notice.words) : notice.notice.text;
         els.hosts.replaceChildren(...notice.notice.blocked.map((b) => Object.assign(doc.createElement('li'), { textContent: blockedLine(b) })));
       }
       // The keyboard's place, if the control it was on went away: Resume, or what pauses.

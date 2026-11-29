@@ -48,6 +48,8 @@
 
   /** The shared source pages' DOM renderer (runner/source-pages-ui.js), loaded first. */
   const pages = () => root.IlContoSourcePagesUi;
+  /** The extension's words (runner/i18n.js), in the page's language. */
+  const t = () => root.IlContoI18n.words(root.IlContoI18n.here());
 
   const pad = (n) => String(n).padStart(2, '0');
   /** A time of the run, as the person's clock says it. */
@@ -56,16 +58,15 @@
     return `${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())}`;
   }
   /** When something happened: once, or from its first to its last time. */
-  const when = (first, last) => (first === last ? `at ${clock(first)}` : `${clock(first)} to ${clock(last)}`);
-  const requests = (n) => `${n} request${n === 1 ? '' : 's'}`;
+  const when = (first, last) => (first === last ? t()('activity_at', { time: clock(first) }) : t()('activity_span', { from: clock(first), to: clock(last) }));
+  const requests = (n) => t().plural('activity_requests', n);
 
   /** A blocked write the manifest knows the page sends (ADR-1011's amendment of 2026-11-27), as its row says it. */
-  const knownWriteText = (k) => `${k.method} ${k.url}: ${k.note} (${k.count} time${k.count === 1 ? '' : 's'}, stopped nothing)`;
+  const knownWriteText = (k) => t().plural('activity_known_write', k.count, { method: k.method, url: k.url, note: k.note });
 
   /** What a blocked domain's row says of its requests (its writes are a badge of their own). */
   function blockedText(e) {
-    const method = e.unknown === e.count ? ' (method not seen)' : '';
-    return `${requests(e.count)}${method}, ${when(e.first, e.last)}`;
+    return t()(e.unknown === e.count ? 'activity_requests_when_no_method' : 'activity_requests_when', { requests: requests(e.count), when: when(e.first, e.last) });
   }
 
   /** Of a blocked domain's writes, those the manifest knows the page sends. */
@@ -73,51 +74,49 @@
 
   /** How a run ended, as its header says it: words and a tone. */
   const OUTCOMES = {
-    complete: ['Complete', 'ok'],
-    partial: ['Partial', 'warn'],
-    signed_out: ['Signed out', 'warn'],
-    site_changed: ['Site changed', 'warn'],
-    skipped: ['Skipped', 'warn'],
-    failed: ['Failed', 'bad'],
+    complete: ['activity_outcome_complete', 'ok'],
+    partial: ['activity_outcome_partial', 'warn'],
+    signed_out: ['activity_outcome_signed_out', 'warn'],
+    site_changed: ['activity_outcome_site_changed', 'warn'],
+    skipped: ['activity_outcome_skipped', 'warn'],
+    failed: ['activity_outcome_failed', 'bad'],
   };
-  /** What the adapter's author does about a run it stopped. */
-  const AUTHOR = "its author needs to update it";
   /**
    * A failed run's reason code (the runtime's or the runner's), in plain
    * words with what to do next (the actionable-states rule).
    */
   const REASONS = {
-    host_not_declared: `the adapter asked for a domain its manifest doesn't list, and was stopped: ${AUTHOR}`,
-    write_not_declared: `the adapter tried to send something its manifest doesn't allow, and was stopped: ${AUTHOR}`,
-    write_blocked: `a write its manifest doesn't declare was sent during the run and blocked (see Blocked): ${AUTHOR}`,
-    request_blocked: `the guard blocked one of the adapter's requests (see Blocked): ${AUTHOR}`,
-    method_not_allowed: `the adapter asked for something its manifest doesn't declare: ${AUTHOR}`,
-    capability_missing: `the adapter asked for something its manifest doesn't declare: ${AUTHOR}`,
-    header_not_declared: `the adapter asked for something its manifest doesn't declare: ${AUTHOR}`,
-    storage_key_not_declared: `the adapter asked for something its manifest doesn't declare: ${AUTHOR}`,
-    output_not_declared: `the adapter gave data its manifest doesn't declare: ${AUTHOR}`,
-    output_invalid: `the adapter gave data Il Conto can't read: ${AUTHOR}`,
-    secret_in_output: `the adapter's data held a sign-in token, and the run was stopped: ${AUTHOR}`,
-    files_too_large: 'the run saved more files than the extension keeps: export a shorter period',
-    timeout: 'the run took too long and was stopped: run it again',
-    network: 'a request failed in the page (the network or the site): run it again',
-    tab_not_on_hosts: "the tab wasn't on the adapter's site: open the site, then run it again",
-    user_scripts_off: 'user scripts are off: allow them on the adapters page, then run it again',
+    host_not_declared: 'activity_reason_host_not_declared',
+    write_not_declared: 'activity_reason_write_not_declared',
+    write_blocked: 'activity_reason_write_blocked',
+    request_blocked: 'activity_reason_request_blocked',
+    method_not_allowed: 'activity_reason_not_declared',
+    capability_missing: 'activity_reason_not_declared',
+    header_not_declared: 'activity_reason_not_declared',
+    storage_key_not_declared: 'activity_reason_not_declared',
+    output_not_declared: 'activity_reason_output_not_declared',
+    output_invalid: 'activity_reason_output_invalid',
+    secret_in_output: 'activity_reason_secret_in_output',
+    files_too_large: 'activity_reason_files_too_large',
+    timeout: 'activity_reason_timeout',
+    network: 'activity_reason_network',
+    tab_not_on_hosts: 'activity_reason_tab_not_on_hosts',
+    user_scripts_off: 'activity_reason_user_scripts_off',
   };
   /** A reason in words: a known code's, an unknown code's generic, a message as said. */
   function reasonText(reason) {
-    if (Object.prototype.hasOwnProperty.call(REASONS, reason)) return REASONS[reason];
-    return /^[a-z][a-z0-9_]*$/.test(reason) ? `the adapter stopped with an error: run it again, and if it fails again ${AUTHOR}` : reason;
+    if (Object.prototype.hasOwnProperty.call(REASONS, reason)) return t()(REASONS[reason]);
+    return /^[a-z][a-z0-9_]*$/.test(reason) ? t()('activity_reason_other') : reason;
   }
   function outcomeOf(v) {
-    if (v.live) return { text: 'Running', tone: 'live' };
-    if (!v.outcome) return { text: 'Ended', tone: 'none' };
-    const [text, tone] = OUTCOMES[v.outcome.outcome] || OUTCOMES.failed;
-    return { text: tone === 'bad' && v.outcome.reason ? `${text}: ${reasonText(v.outcome.reason)}` : text, tone };
+    if (v.live) return { text: t()('activity_running'), tone: 'live' };
+    if (!v.outcome) return { text: t()('activity_ended'), tone: 'none' };
+    const [key, tone] = OUTCOMES[v.outcome.outcome] || OUTCOMES.failed;
+    return { text: tone === 'bad' && v.outcome.reason ? t()('activity_outcome_why', { outcome: t()(key), why: reasonText(v.outcome.reason) }) : t()(key), tone };
   }
 
   /** When the run went: from its start while it goes on, else from its start to its end. */
-  const span = (v) => (v.ended === null ? `from ${clock(v.started)}` : `${clock(v.started)} to ${clock(v.ended)}`);
+  const span = (v) => (v.ended === null ? t()('activity_since', { time: clock(v.started) }) : t()('activity_span', { from: clock(v.started), to: clock(v.ended) }));
 
   /** The domains that had a write blocked the manifest doesn't know the page sends. */
   const writesBlocked = (v) => v.blocked.filter((e) => e.writes - knownWrites(e) > 0).length;
@@ -129,7 +128,8 @@
    */
   function summary(v) {
     const writes = writesBlocked(v);
-    return `${v.contacted.length} contacted · ${v.notContacted.length} not contacted · ${v.blocked.length} blocked${writes > 0 ? `, ${writes} with a write` : ''}`;
+    const counts = t()('activity_summary', { contacted: v.contacted.length, not: v.notContacted.length, blocked: v.blocked.length });
+    return writes > 0 ? `${counts}${t()('activity_with_writes', { n: writes })}` : counts;
   }
 
   /**
@@ -139,18 +139,18 @@
    * never colour alone; the user's feedback of 2026-11-27).
    */
   const GROUPS = [
-    ['contacted', 'Contacted', 'Allowed domains reached during the run.'],
-    ['not-contacted', 'Not contacted', 'Allowed domains nothing reached during the run.'],
-    ['blocked', 'Blocked', 'Domains the guard refused during the run, and requests of the adapter\'s own its manifest doesn\'t allow.'],
+    ['contacted', 'activity_group_contacted', 'activity_group_contacted_note'],
+    ['not-contacted', 'activity_group_not_contacted', 'activity_group_not_contacted_note'],
+    ['blocked', 'activity_group_blocked', 'activity_group_blocked_note'],
   ];
 
-  /** What the adapter's own requests are, behind "What's this?". */
-  const REQUESTS_NOTE = "What the adapter itself asked for (its ctx.fetch and downloads), by method, domain and path, with the answer's status and size. Never a query, a body, a header or a token: a part of a path holding one shows as {withheld}.";
-  /** What the groups are together, behind "What's this?". */
-  const DOMAINS_NOTE = "Every request of the run by domain, the page's and the adapter's alike: the guard can't tell them apart.";
+  /** What the adapter's own requests are, behind "What's this?" (its key). */
+  const REQUESTS_NOTE = 'activity_requests_note';
+  /** What the groups are together, behind "What's this?" (its key). */
+  const DOMAINS_NOTE = 'activity_domains_note';
 
   /** The section's title. */
-  const title = (v) => (v.live ? 'Domains during this run' : 'Domains during the last run');
+  const title = (v) => (v.live ? t()('activity_title_live') : t()('activity_title_last'));
 
   /** Where adapter `id`'s Details page is: its address and how it opens (a tab of its own), over `api`. */
   function detailsLink(api, id) {
@@ -173,7 +173,7 @@
   }
 
   /** What a contacted domain's certificate is issued to (Firefox), as its row says it. */
-  const certificateText = (organisation) => `Certificate issued to ${organisation}`;
+  const certificateText = (organisation) => t()('activity_certificate', { organisation });
 
   /**
    * "What's this?": the explanations, folded (the user's feedback: less
@@ -186,23 +186,22 @@
       list.appendChild(el('dt', { text: term }));
       list.appendChild(el('dd', { text: said }));
     }
-    return el('details', { class: 'be-explain', id }, el('summary', { text: "What's this?" }), list);
+    return el('details', { class: 'be-explain', id }, el('summary', { text: t()('activity_whats_this') }), list);
   }
 
   /** A row's badges: a write, a write blocked, or blocked as the manifest expects. */
   function badges(doc, r, group) {
     const el = maker(doc);
     const out = [];
-    const plural = (n) => (n === 1 ? '' : 's');
     if (group === 'contacted' || group === 'allowed') {
-      if (r.writes > 0) out.push(el('span', { class: 'be-badge be-badge-write', text: `${r.writes} write${plural(r.writes)}` }));
+      if (r.writes > 0) out.push(el('span', { class: 'be-badge be-badge-write', text: t().plural('activity_badge_writes', r.writes) }));
       return out;
     }
     if (group !== 'blocked') return out;
     const known = knownWrites(r);
     const unknown = r.writes - known;
-    if (unknown > 0) out.push(el('span', { class: 'be-badge be-badge-write-blocked', text: `${unknown} write${plural(unknown)} blocked` }));
-    if (known > 0 || (r.what && r.what.kind === 'known-blocked')) out.push(el('span', { class: 'be-badge be-badge-expected', text: 'blocked, as expected' }));
+    if (unknown > 0) out.push(el('span', { class: 'be-badge be-badge-write-blocked', text: t().plural('activity_badge_writes_blocked', unknown) }));
+    if (known > 0 || (r.what && r.what.kind === 'known-blocked')) out.push(el('span', { class: 'be-badge be-badge-expected', text: t()('activity_badge_expected') }));
     return out;
   }
 
@@ -219,9 +218,9 @@
       const rows = view[id];
       const head = `${prefix}-${id}-title`;
       const box = el('section', { class: `be-group be-tone-${tone}`, 'aria-labelledby': owner === null ? head : `${head} ${owner}` },
-        el(`h${level}`, { class: 'be-activity-group', id: head, text: `${heading} (${rows.length})` }));
+        el(`h${level}`, { class: 'be-activity-group', id: head, text: t()('activity_group_count', { group: t()(heading), n: rows.length }) }));
       if (rows.length === 0) {
-        box.appendChild(el('p', { class: 'be-activity-none', id: `${prefix}-${id}`, text: 'None.' }));
+        box.appendChild(el('p', { class: 'be-activity-none', id: `${prefix}-${id}`, text: t()('activity_none') }));
         boxes.appendChild(box);
         continue;
       }
@@ -299,7 +298,7 @@
 
   /** The adapter's name, a link to its Details page (in a tab of its own). */
   function adapterLink(doc, view, link, id, text = view.name) {
-    const name = maker(doc)('a', { class: 'be-activity-adapter', id, href: link.href, 'aria-label': `Details of ${view.name}`, text });
+    const name = maker(doc)('a', { class: 'be-activity-adapter', id, href: link.href, 'aria-label': t()('activity_details_of', { name: view.name }), text });
     name.addEventListener('click', (event) => {
       event.preventDefault();
       link.open();
@@ -316,12 +315,12 @@
     const el = maker(doc);
     const writes = writesBlocked(view);
     const line = el('p', { class: 'be-activity-summary be-counts', id: `${prefix}-summary`, role: 'status' },
-      el('span', { class: 'be-count be-tone-ok', text: `${view.contacted.length} contacted` }),
+      el('span', { class: 'be-count be-tone-ok', text: t()('activity_count_contacted', { n: view.contacted.length }) }),
       el('span', { class: 'be-count-sep', text: ' · ' }),
-      el('span', { class: 'be-count be-tone-idle', text: `${view.notContacted.length} not contacted` }),
+      el('span', { class: 'be-count be-tone-idle', text: t()('activity_count_not_contacted', { n: view.notContacted.length }) }),
       el('span', { class: 'be-count-sep', text: ' · ' }),
-      el('span', { class: 'be-count be-tone-bad', text: `${view.blocked.length} blocked` }),
-      ...(writes > 0 ? [el('span', { class: 'be-count-writes', text: `, ${writes} with a write` })] : []));
+      el('span', { class: 'be-count be-tone-bad', text: t()('activity_count_blocked', { n: view.blocked.length }) }),
+      ...(writes > 0 ? [el('span', { class: 'be-count-writes', text: t()('activity_with_writes', { n: writes }) })] : []));
     if (view.live) line.setAttribute('aria-live', 'off');
     return line;
   }
@@ -337,7 +336,7 @@
     const node = pages().groupNode(doc, group, {
       level,
       prefix,
-      extra: (line, i) => (view.requests[i].kind === 'download' ? [el('span', { class: 'be-badge be-badge-download', text: 'download' })] : []),
+      extra: (line, i) => (view.requests[i].kind === 'download' ? [el('span', { class: 'be-badge be-badge-download', text: t()('activity_badge_download') })] : []),
     });
     node.className = `${node.className} be-requests`;
     return node;
@@ -353,12 +352,12 @@
     const report = pages().shared().networkGroups(pages().languageOf(), view.report);
     node.appendChild(countsLine(doc, view, prefix));
     node.appendChild(named(requestsPart(doc, view, report.find((g) => g.id === 'requests'), prefix, level), owner));
-    node.appendChild(el('p', { class: 'be-groups-title', text: 'Every request of the run, by domain' }));
+    node.appendChild(el('p', { class: 'be-groups-title', text: t()('activity_by_domain_title') }));
     runGroups(doc, node, view, report, prefix, level, lookup, owner);
     node.appendChild(explain(doc, `${prefix}-explain`, [
-      ["The adapter's own requests", REQUESTS_NOTE],
-      ['By domain', DOMAINS_NOTE],
-      ...GROUPS.map(([, heading, note]) => [heading, note]),
+      [t()('activity_own_requests'), t()(REQUESTS_NOTE)],
+      [t()('activity_by_domain'), t()(DOMAINS_NOTE)],
+      ...GROUPS.map(([, heading, note]) => [t()(heading), t()(note)]),
     ]));
     return node;
   }
@@ -399,34 +398,35 @@
 
   /** What a lookup's answer says, line by line (runner/rdap.js's result). */
   function ownerLines(result) {
+    const w = t();
     let who;
-    if (result.registrant !== null) who = `Registered to ${result.registrant}`;
-    else if (result.withheld === 'redacted') who = 'Who registered it is hidden: the registry redacts it, as most do for privacy';
-    else who = "Who registered it isn't published by the registry";
+    if (result.registrant !== null) who = w('activity_owner_registrant', { who: result.registrant });
+    else if (result.withheld === 'redacted') who = w('activity_owner_redacted');
+    else who = w('activity_owner_unpublished');
     return [
       who,
-      result.registrar === null ? 'Registrar: not given' : `Registrar: ${result.registrar}`,
-      result.registered === null ? 'Registration date: not given' : `Registered on ${result.registered}`,
-      `Asked ${result.server} about ${result.domain} at ${clock(result.at)}`,
+      result.registrar === null ? w('activity_owner_no_registrar') : w('activity_owner_registrar', { who: result.registrar }),
+      result.registered === null ? w('activity_owner_no_date') : w('activity_owner_date', { date: result.registered }),
+      w('activity_owner_asked', { server: result.server, domain: result.domain, time: clock(result.at) }),
     ];
   }
 
   /** What a failed lookup says, by its code (never the error's own words). */
   const FAILED = {
-    no_domain: "This isn't a domain a registry holds, so there is no one to ask.",
-    no_registry: "No registry publishes who registered domains like this one: IANA's list names none for its ending.",
-    not_found: 'The registry has no record of this domain.',
-    busy: 'Ask again once the run has ended: the extension sends nothing of its own while a run goes on.',
-    timeout: "The registry didn't answer within 10 seconds. Try again later.",
-    too_large: "The registry's answer was too large to read.",
-    not_rdap: "The registry's answer couldn't be read.",
-    not_allowed: "That server isn't one IANA's list names, so it wasn't asked.",
-    bootstrap_invalid: "IANA's list of registries couldn't be read. Try again later.",
-    bootstrap_unreachable: "IANA's list of registries couldn't be read. Try again later.",
-    unreachable: "The registry couldn't be reached. Try again later.",
-    failed: 'The registry answered with an error. Try again later.',
+    no_domain: 'activity_lookup_no_domain',
+    no_registry: 'activity_lookup_no_registry',
+    not_found: 'activity_lookup_not_found',
+    busy: 'activity_lookup_busy',
+    timeout: 'activity_lookup_timeout',
+    too_large: 'activity_lookup_too_large',
+    not_rdap: 'activity_lookup_not_rdap',
+    not_allowed: 'activity_lookup_not_allowed',
+    bootstrap_invalid: 'activity_lookup_bootstrap',
+    bootstrap_unreachable: 'activity_lookup_bootstrap',
+    unreachable: 'activity_lookup_unreachable',
+    failed: 'activity_lookup_failed',
   };
-  const failedText = (code) => FAILED[code] || 'The lookup failed. Try again later.';
+  const failedText = (code) => t()(FAILED[code] || 'activity_lookup_other');
 
   /**
    * The "Who owns it?" of each domain row, over `api` (the background's
@@ -484,18 +484,20 @@
       const key = (what) => `${where} ${row.domain} ${what}`;
       const state = states.get(row.domain) || { phase: 'idle' };
       const said = el('div', { class: 'be-owner-said', role: 'status' });
-      if (state.phase === 'asking') said.appendChild(el('p', { text: 'Asking the registry…' }));
+      const w = t();
+      if (state.phase === 'asking') said.appendChild(el('p', { text: w('activity_lookup_asking') }));
       if (state.phase === 'consent') {
-        said.appendChild(el('p', { class: 'be-owner-consent', text: `This asks ${state.server} who registered ${state.domain}. The bank isn't told.` }));
-        said.appendChild(button(key('yes'), `Ask ${state.server}`, `Ask ${state.server} who registered ${state.domain}`, () => ask(row, true, where), 'be-action-btn secondary be-owner-yes'));
-        said.appendChild(button(key('no'), 'Not now', `Not now: don't ask about ${state.domain}`, () => set(row.domain, { phase: 'idle' }), 'be-link be-owner-no'));
+        const about = { server: state.server, domain: state.domain };
+        said.appendChild(el('p', { class: 'be-owner-consent', text: w('activity_lookup_consent', about) }));
+        said.appendChild(button(key('yes'), w('activity_lookup_ask', about), w('activity_lookup_ask_label', about), () => ask(row, true, where), 'be-action-btn secondary be-owner-yes'));
+        said.appendChild(button(key('no'), w('activity_lookup_not_now'), w('activity_lookup_not_now_label', about), () => set(row.domain, { phase: 'idle' }), 'be-link be-owner-no'));
       }
       if (state.phase === 'done') {
         said.appendChild(el('ul', { class: 'be-owner-lines' }, ...ownerLines(state.result).map((line) => el('li', { text: line }))));
-        said.appendChild(el('a', { class: 'be-owner-raw', href: state.result.url, target: '_blank', rel: 'noopener noreferrer', text: `The registry's answer for ${state.result.domain} (RDAP)` }));
+        said.appendChild(el('a', { class: 'be-owner-raw', href: state.result.url, target: '_blank', rel: 'noopener noreferrer', text: w('activity_lookup_raw', { domain: state.result.domain }) }));
       }
       if (state.phase === 'failed') said.appendChild(el('p', { class: 'be-owner-failed', text: failedText(state.code) }));
-      const asking = button(key('ask'), 'Who owns it?', `Who owns it? ${row.domain}`, () => ask(row, false, where));
+      const asking = button(key('ask'), w('activity_lookup_who'), w('activity_lookup_who_label', { domain: row.domain }), () => ask(row, false, where));
       if (state.phase === 'asking') asking.setAttribute('aria-busy', 'true');
       return el('div', { class: 'be-owner' }, asking, said);
     }
@@ -541,8 +543,8 @@
   function network(doc, views, prefix, { api, lookup = null, empty }) {
     const el = maker(doc);
     const node = el('section', { class: 'be-panel be-section be-activity be-network', id: prefix, 'aria-labelledby': `${prefix}-title` },
-      el('h2', { class: 'be-section-title' }, el('span', { id: `${prefix}-title`, text: 'Network' })),
-      explain(doc, `${prefix}-about`, [['Network', "Each run's requests: the adapter's own, and every domain it reached, didn't reach and the guard blocked. \"Who owns it?\" asks the domain's registry, only when you click it."]]));
+      el('h2', { class: 'be-section-title' }, el('span', { id: `${prefix}-title`, text: t()('activity_network') })),
+      explain(doc, `${prefix}-about`, [[t()('activity_network'), t()('activity_network_note')]]));
     if (views.length === 0) {
       node.appendChild(el('p', { class: 'be-note be-network-empty', id: `${prefix}-empty`, text: empty }));
       return node;
@@ -566,7 +568,7 @@
    * adapters, the side panel's site's), set again with `select(fn)`.
    * Drawn again only when what it shows changed, the focus kept.
    */
-  function createNetworkUi(doc, host, api, { prefix = 'be-network', empty = 'Nothing has run yet.', select = () => [], lookups = true, activity = globalThis.IlContoActivity } = {}) {
+  function createNetworkUi(doc, host, api, { prefix = 'be-network', empty = t()('activity_nothing_yet'), select = () => [], lookups = true, activity = globalThis.IlContoActivity } = {}) {
     const { KEY, view } = activity;
     let kept = null;
     let chosen = select;
@@ -696,33 +698,32 @@
 
   /** What an allowed domain's row says of its requests, on a tab while browsing (its writes a badge). */
   function allowedText(e) {
-    const method = e.unknown === e.count ? ' (method not seen)' : '';
-    return `${requests(e.count)}${method}, ${when(e.first, e.last)}`;
+    return t()(e.unknown === e.count ? 'activity_requests_when_no_method' : 'activity_requests_when', { requests: requests(e.count), when: when(e.first, e.last) });
   }
 
   /** What an outside domain's row says of its requests (the page's timing: no method). */
-  const outsideText = (e) => `${requests(e.count)}, not blocked, ${when(e.first, e.last)}`;
+  const outsideText = (e) => t()('activity_outside_text', { requests: requests(e.count), when: when(e.first, e.last) });
 
   /** A tab's groups while the person browses (ADR-1021), in order: id, heading, what the group is, its rows' text, its tone. */
   const TAB_GROUPS = [
-    ['allowed', 'Allowed', "Domains this site's adapters list (during a run, the running adapter's), reached on this tab.", allowedText, 'ok'],
-    ['outside', 'Outside the list', 'Domains no adapter of this site lists. Not blocked: outside a run the list only explains.', outsideText, 'idle'],
-    ['blocked', 'Blocked', 'Domains the guard refused on this tab during a run.', blockedText, 'bad'],
+    ['allowed', 'activity_tab_allowed', 'activity_tab_allowed_note', allowedText, 'ok'],
+    ['outside', 'activity_tab_outside', 'activity_tab_outside_note', outsideText, 'idle'],
+    ['blocked', 'activity_group_blocked', 'activity_tab_blocked_note', blockedText, 'bad'],
   ];
 
   /** A tab's summary line: its site, since when, the counts. */
-  const tabSummary = (v) => `${v.site}, since ${clock(v.started)}: ${v.allowed.length} allowed, ${v.outside.length} outside the list, ${v.blocked.length} blocked.`;
+  const tabSummary = (v) => t()('activity_tab_summary', { site: v.site, time: clock(v.started), allowed: v.allowed.length, outside: v.outside.length, blocked: v.blocked.length });
 
   /** What a tab with no domains to show says: off a supported site, paused there, or nothing yet. */
   function tabEmpty(state) {
-    if (state === null) return "The extension didn't say what this tab reached. Open this again to see it.";
-    if (state.site === null) return "This tab isn't on a site an installed adapter supports, so nothing is recorded here. \"Adapters and their details\" lists the sites they support.";
-    if (state.paused) return `Paused on ${state.site}: nothing is recorded here while the extension is paused. Resume to see this tab's domains.`;
-    return `Nothing recorded on ${state.site} yet: its domains show here as the page loads.`;
+    if (state === null) return t()('activity_tab_unknown');
+    if (state.site === null) return t()('activity_tab_unsupported');
+    if (state.paused) return t()('activity_tab_paused', { site: state.site });
+    return t()('activity_tab_nothing', { site: state.site });
   }
 
   /** What a tab says when the page's timing was full before the watcher went in (ADR-1021's known limits). */
-  const TAB_FULL = 'This page loaded more than its timing keeps before the extension looked: domains it reached early may be missing here.';
+  const TAB_FULL = 'activity_tab_full';
 
   /**
    * A tab's section (runner/activity.js's `tabView`), ids from `prefix`: a
@@ -732,11 +733,11 @@
   function tabSection(doc, view, prefix, lookup = null) {
     const el = maker(doc);
     const node = el('section', { class: 'be-panel be-activity be-browsing', id: prefix, 'aria-labelledby': `${prefix}-title` },
-      el('h3', { class: 'be-section-title' }, el('span', { id: `${prefix}-title`, text: "This tab's domains" })),
+      el('h3', { class: 'be-section-title' }, el('span', { id: `${prefix}-title`, text: t()('activity_tab_title') })),
       el('p', { class: 'be-activity-summary', id: `${prefix}-summary`, role: 'status', text: tabSummary(view) }));
-    if (view.full) node.appendChild(el('p', { class: 'be-note', id: `${prefix}-full`, text: TAB_FULL }));
+    if (view.full) node.appendChild(el('p', { class: 'be-note', id: `${prefix}-full`, text: t()(TAB_FULL) }));
     groups(doc, node, view, prefix, 4, lookup, TAB_GROUPS, `${prefix}-title`);
-    node.appendChild(explain(doc, `${prefix}-explain`, TAB_GROUPS.map(([, heading, note]) => [heading, note])));
+    node.appendChild(explain(doc, `${prefix}-explain`, TAB_GROUPS.map(([, heading, note]) => [t()(heading), t()(note)])));
     return node;
   }
 

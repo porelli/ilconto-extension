@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { load } from './helpers/runner.mjs';
 
 const server = load('runner/ilconto.js');
+const I18n = globalThis.IlContoI18n;
 
 const BASE = 'https://money.example';
 
@@ -83,9 +84,9 @@ test("the instance's address: https, or http on this computer, nothing else", ()
   }
   assert.equal(server.originPattern('https://example.org/ilconto'), 'https://example.org/*');
   assert.equal(server.originPattern('http://127.0.0.1:8080'), 'http://127.0.0.1/*');
-  assert.equal(server.said(500, null), 'Il Conto answered 500');
-  assert.equal(server.said(400, { error: 'invalid_grant', error_description: 'gone' }), 'Il Conto answered 400: gone');
-  assert.equal(server.said(400, { error: 'invalid_request' }), 'Il Conto answered 400: invalid_request');
+  assert.equal(I18n.word('en', server.said(500, null)), 'Il Conto answered 500');
+  assert.equal(I18n.word('en', server.said(400, { error: 'invalid_grant', error_description: 'gone' })), 'Il Conto answered 400: gone');
+  assert.equal(I18n.word('en', server.said(400, { error: 'invalid_request' })), 'Il Conto answered 400: invalid_request');
 });
 
 test('the device grant: the code, the approval page, waiting, slowing down, connected', async () => {
@@ -371,4 +372,13 @@ test("what the instance takes beyond the oldest shape: its version route's capab
   const down = await connected();
   down.env.fetch = async () => { throw new TypeError('Failed to fetch'); };
   assert.deepEqual(await down.conn.capabilities(), []);
+});
+
+test("the connection's errors carry their words' key and values, for a page to word them in its language", async () => {
+  const error = (() => { try { server.baseUrl('ftp://money.example'); } catch (e) { return e; } return null; })();
+  assert.equal(error.code, 'url_invalid');
+  assert.equal(error.word, 'error_server_not_https');
+  assert.equal(I18n.word('fr', error), 'Il Conto doit être en https (ou en http sur cet ordinateur)');
+  const plain = new server.ServerError('failed', 'plain words');
+  assert.deepEqual([plain.message, plain.word], ['plain words', undefined]);
 });

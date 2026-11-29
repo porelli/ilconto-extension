@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { event, fakeDom, inBrowser, load, plain, tick } from './helpers/runner.mjs';
 import './helpers/source-pages.mjs';
 
+const I18n = globalThis.IlContoI18n;
 const activity = load('runner/activity.js');
 const ui = load('runner/activity-ui.js');
 
@@ -521,7 +522,7 @@ test("a card's header says how the run ended; the adapter's own requests are lis
   assert.equal(said({ outcome: 'failed', reason: 'host_not_declared' }), "Failed: the adapter asked for a domain its manifest doesn't list, and was stopped: its author needs to update it");
   assert.equal(said({ outcome: 'failed', reason: 'timeout' }), 'Failed: the run took too long and was stopped: run it again');
   assert.equal(said({ outcome: 'failed', reason: 'some_new_code' }), 'Failed: the adapter stopped with an error: run it again, and if it fails again its author needs to update it');
-  for (const words of Object.values(ui.REASONS)) assert.doesNotMatch(words, /_/, words);
+  for (const key of Object.values(ui.REASONS)) assert.doesNotMatch(I18n.say('en', key), /_/, key);
   assert.deepEqual(ui.outcomeOf({ live: false, outcome: { outcome: 'complete', reason: null } }).tone, 'ok');
   // Past the caps: counted, said.
   const many = activity.view({ ...r.snapshot(), requests_more: 3, more: 2 });
@@ -597,7 +598,7 @@ test('in a page, the latest run in #be-activity-host', async () => {
   assert.equal(await broken.IlContoActivityUi.mount(broken).ready, null, 'a read that failed shows nothing');
   assert.equal(ui.clock('2026-11-25T10:00:00.000Z').length, 8);
   assert.equal(ui.when('2026-11-25T10:00:00.000Z', '2026-11-25T10:00:00.000Z').startsWith('at '), true);
-  assert.deepEqual(ui.GROUPS.map((g) => g[1]), ['Contacted', 'Not contacted', 'Blocked']);
+  assert.deepEqual(ui.GROUPS.map((g) => I18n.say('en', g[1])), ['Contacted', 'Not contacted', 'Blocked']);
 });
 
 test('no list of domains\' owners is bundled, and ADR-1002 says why (each maintained one checked is non-commercial)', async () => {
@@ -794,7 +795,7 @@ test('"Who owns it?": what it says of a published registrant, of each failure, a
   assert.deepEqual(ui.ownerLines({ domain: 'bank.example', registrant: 'Example Bank plc', withheld: 'published', registrar: null, registered: null, server: 's.example', at: '2026-11-25T10:00:00.000Z' }).slice(0, 3),
     ['Registered to Example Bank plc', 'Registrar: not given', 'Registration date: not given']);
   assert.equal(ui.ownerLines({ registrant: null, withheld: 'absent', registrar: null, registered: null, server: 's', domain: 'd', at: '2026-11-25T10:00:00.000Z' })[0], "Who registered it isn't published by the registry");
-  for (const code of Object.keys(ui.FAILED)) assert.equal(ui.failedText(code), ui.FAILED[code]);
+  for (const code of Object.keys(ui.FAILED)) assert.equal(ui.failedText(code), I18n.say('en', ui.FAILED[code]));
   assert.equal(ui.failedText('other'), 'The lookup failed. Try again later.');
   const { r } = recorded();
   const kept = activity.keep(undefined, r.snapshot());
@@ -810,11 +811,11 @@ test('"Who owns it?": what it says of a published registrant, of each failure, a
   await network.refresh();
   const failed = () => all(byId('net'), (n) => n.className === 'be-owner-failed').map(text);
   await byFocus(byId('net'), 'n-blocked tracker.example ask').click();
-  assert.deepEqual(failed(), [ui.FAILED.busy]);
+  assert.deepEqual(failed(), [I18n.say('en', ui.FAILED.busy)]);
   await byFocus(byId('net'), 'n-blocked tracker.example ask').click();
-  assert.deepEqual(failed(), [ui.FAILED.failed]);
+  assert.deepEqual(failed(), [I18n.say('en', ui.FAILED.failed)]);
   await byFocus(byId('net'), 'n-blocked tracker.example ask').click();
-  assert.deepEqual(failed(), [ui.FAILED.failed]);
+  assert.deepEqual(failed(), [I18n.say('en', ui.FAILED.failed)]);
   // The bank's domain is in two lists: both rows show its lookup.
   const ask = byFocus(byId('net'), 'n-not-contacted api.bank.example ask');
   await ask.click();

@@ -785,6 +785,26 @@ test('Il Conto not answering says what to check and what to press; a site that c
   assert.ok(progressOf(none.byId).items[0].textContent.includes(wordsOf('en').unreachable('Il Conto', 'Example Store')));
 });
 
+test("the background's coded lines (a run's detail, what Il Conto did, why it wasn't sent, the notice) are worded in the page's language", async () => {
+  const coded = {
+    key: 'bundled:example.example-store', name: 'Example Store', status: 'failed', reason: 'import_failed', read: true, files: 0, send_code: 'signed_out',
+    detail: [I18n.coded('run_needs_update'), I18n.coded('run_adapter_said', { text: 'odd' })],
+    sent_line: I18n.coded('run_sent', { parts: I18n.list([I18n.coded('run_sent_balances', { n: 2 })], 'run_list_semicolon') }),
+    send_error: I18n.coded('error_server_signed_out'),
+    notice: I18n.list([I18n.coded('run_notice_tried', { hosts: 'evil.example' })]),
+  };
+  for (const lang of ['en', 'fr']) {
+    const { byId, doc } = dom();
+    const p = page.createPage(doc, fakeApi({ connected: true }), { ...fakeEnv(), language: () => lang });
+    await p.show();
+    await p.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [coded] });
+    const line = progressOf(byId).items[0].textContent;
+    for (const value of [coded.detail, coded.sent_line, coded.notice]) assert.ok(line.includes(I18n.word(lang, value)), `${lang}: ${line}`);
+    assert.ok(line.includes(I18n.say(lang, 'sources_not_sent', { why: coded.send_error })), line);
+  }
+  assert.match(I18n.word('fr', coded.detail), /^L’adaptateur doit être mis à jour\. Son adaptateur a dit : odd\.$/);
+});
+
 test('Remove says so with an Undo that puts the source back as it was; Update all with no source says where sources come from', async () => {
   for (const lang of ['en', 'fr']) {
     const { byId, doc, focused } = dom();

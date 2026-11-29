@@ -29,10 +29,10 @@
 // One export at a time, and no run by hand while it goes on (from the moment
 // it is asked for: two clicks start one).
 (function (root, factory) {
-  const api = factory();
+  const api = factory(root.IlContoI18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.IlContoExport = api;
-})(globalThis, () => {
+})(globalThis, (I18n) => {
   'use strict';
 
   const SOURCES = 'ilconto.sources';
@@ -54,7 +54,8 @@
 
   class ExportError extends Error {
     constructor(code, message) {
-      super(message);
+      super(I18n.word(I18n.BASE, message));
+      if (I18n.isCoded(message)) Object.assign(this, { word: message.word, params: message.params });
       this.name = 'ExportError';
       this.code = code;
     }
@@ -109,12 +110,17 @@
   ]);
   /** What the extension says, in its own words, of the runner's codes the shared line can't say. */
   const SETUP_TEXT = {
-    network: "the site couldn't be reached: check the connection, then export it again",
-    not_running: 'the run had already ended',
+    network: I18n.coded('run_setup_network'),
+    not_running: I18n.coded('run_setup_not_running'),
   };
+  /** An error's words: its coded message (runner/i18n.js) when it has one, else its text. */
+  const wordsOf = (error) => (error && error.word ? I18n.coded(error.word, error.params || {}) : error && error.message);
+  /** A refusal's words: its coded message when the runner gave one, else its text (an adapter's, as it is). */
+  const refusalWords = (refusal) => (refusal && refusal.word ? I18n.coded(refusal.word, refusal.params || {}) : refusal && refusal.message);
 
-  /** A sentence of `text`: its first letter capitalised, a full stop at its end. */
+  /** A sentence of `text`: its first letter capitalised, a full stop at its end (coded words as they are: their keys' are sentences). */
   const sentence = (text) => {
+    if (I18n.isCoded(text)) return I18n.sentence(text);
     const t = String(text).trim();
     if (t === '') return null;
     const s = t[0].toUpperCase() + t.slice(1);
@@ -124,9 +130,10 @@
   /**
    * Why a run ended as it did, in the shared pages' codes (`shared`, one of
    * `reasons`, else null) with what the extension adds that the shared line
-   * can't say (`detail`, its own words, else null): the runner's codes
-   * mapped, an adapter's code the shared pages don't know said once, in the
-   * detail, never twice. `message` is the refusal's own (what to do).
+   * can't say (`detail`, its own words coded, runner/i18n.js, else null): the
+   * runner's codes mapped, an adapter's code the shared pages don't know said
+   * once, in the detail, never twice. `message` is the refusal's own (what to
+   * do: coded when the runner's, an adapter's text as it is).
    */
   function reasonOf(code, message, reasons) {
     if (code === null || code === undefined || code === '') return { shared: null, detail: message ? sentence(message) : null };
@@ -134,10 +141,10 @@
     if (reasons.includes(text)) return { shared: text, detail: null };
     if (Object.prototype.hasOwnProperty.call(SHARED_AS, text)) return { shared: SHARED_AS[text], detail: message ? sentence(message) : null };
     if (SETUP.has(text)) return { shared: 'unavailable', detail: sentence(message || SETUP_TEXT[text] || text) };
-    if (BY_ADAPTER_UPDATE.has(text)) return { shared: null, detail: `The adapter needs an update: ${sentence(message || text)}` };
+    if (BY_ADAPTER_UPDATE.has(text)) return { shared: null, detail: I18n.coded('run_needs_update_because', { why: sentence(message || text) }) };
     // Not a code (a word or more with spaces): what went wrong, said as it is.
-    if (/\s/.test(text)) return { shared: null, detail: sentence(text) };
-    return { shared: null, detail: `Its adapter said: ${text}.` };
+    if (/\s/.test(text)) return { shared: null, detail: sentence(message || text) };
+    return { shared: null, detail: I18n.coded('run_adapter_said', { text }) };
   }
 
   /**
@@ -149,10 +156,11 @@
    */
   function ended(report, pages) {
     const reasons = pages.REASONS;
-    if (report.skipped) return { status: 'skipped', reason: null, detail: sentence(report.skipped.message) };
+    if (report.skipped) return { status: 'skipped', reason: null, detail: sentence(report.skipped.words || report.skipped.message) };
     const { outcome } = report.result;
     const refusal = (report.result.refusals || []).find((r) => r.code === report.result.reason);
-    const why = reasonOf(report.result.reason, refusal ? refusal.message : null, reasons);
+    // The runner's own sentence for a reason that is one (runner/runs.js's `reason_words`), else the refusal's.
+    const why = reasonOf(report.result.reason, refusal ? refusalWords(refusal) : (report.result.reason_words || null), reasons);
     switch (outcome) {
       case 'complete':
         return { status: 'complete', reason: null, detail: null };
@@ -161,15 +169,16 @@
         const each = accounts.map((a) => {
           if (!a.reason) return a.account_id;
           const r = reasonOf(a.reason, null, reasons);
-          return `${a.account_id} (${r.shared === null ? a.reason : pages.reasonText('en', r.shared)})`;
+          return I18n.coded('run_account_why', { account: a.account_id, why: r.shared === null ? a.reason : I18n.reason(r.shared) });
         });
-        const not = accounts.length === 0 ? null : `${accounts.length} account${accounts.length === 1 ? '' : 's'} not read: ${each.join(', ')}.`;
-        return { status: 'partial', reason: why.shared, detail: [not, why.detail].filter(Boolean).join(' ') || null };
+        const not = accounts.length === 0 ? null : I18n.codedPlural('run_accounts_not_read', accounts.length, { accounts: I18n.list(each, 'run_list_comma') });
+        const detail = [not, why.detail].filter(Boolean);
+        return { status: 'partial', reason: why.shared, detail: detail.length === 0 ? null : detail };
       }
       case 'signed_out':
         return { status: 'signed_out', reason: why.shared, detail: why.detail };
       case 'site_changed':
-        return { status: 'site_changed', reason: why.shared, detail: ['The adapter needs an update.', why.detail].filter(Boolean).join(' ') };
+        return { status: 'site_changed', reason: why.shared, detail: [I18n.coded('run_needs_update'), why.detail].filter(Boolean) };
       default:
         return { status: 'failed', reason: why.shared, detail: why.detail };
     }
@@ -185,16 +194,16 @@
   const COUNT_KEYS = ['new', 'duplicates', 'refused', 'unmapped', 'waiting'];
   /** Why a source's rows wait for review, in plain words (Il Conto's `waiting_because`). */
   const WAITING_BECAUSE = {
-    unreviewed_adapter: 'its adapter is local or nobody reviewed it',
-    not_trusted: "you haven't let this source's clean runs in without review",
-    flagged: 'some rows look unusual',
-    balance_differs: "a balance doesn't agree with your books",
-    unchecked: 'an account had no balance to check',
-    dropped: 'pending rows the bank no longer lists would be deleted',
-    needs_answer: 'some rows may be transactions you already have',
-    refused: 'some rows were refused',
+    unreviewed_adapter: 'run_because_unreviewed_adapter',
+    not_trusted: 'run_because_not_trusted',
+    flagged: 'run_because_flagged',
+    balance_differs: 'run_because_balance_differs',
+    unchecked: 'run_because_unchecked',
+    dropped: 'run_because_dropped',
+    needs_answer: 'run_because_needs_answer',
+    refused: 'run_because_refused',
   };
-  const because = (code) => (Object.prototype.hasOwnProperty.call(WAITING_BECAUSE, code) ? WAITING_BECAUSE[code] : code);
+  const because = (code) => (Object.prototype.hasOwnProperty.call(WAITING_BECAUSE, code) ? I18n.coded(WAITING_BECAUSE[code]) : code);
 
   /**
    * A review batch's counts: its `counts`, or, from an Il Conto that gives
@@ -214,25 +223,39 @@
     };
   }
 
-  /** What Il Conto did with a source's data, in one line. */
+  /** What Il Conto did with a source's data, in one line (coded, runner/i18n.js). */
   function sentLine(sent) {
     const parts = [];
     const r = sent.records;
     if (r) {
       const n = COUNT_KEYS.reduce((sum, k) => sum + r[k], 0);
       if (n > 0) {
-        const why = r.waiting_because && r.waiting_because.length > 0 ? ` (${r.waiting_because.map(because).join('; ')})` : '';
-        const rows = [`${r.new} new`, `${r.duplicates} already imported`, `${r.waiting} waiting for review${r.waiting > 0 ? why : ''}`];
-        if (r.unmapped) rows.push(`${r.unmapped} waiting for their account to be mapped`);
-        if (r.refused) rows.push(`${r.refused} refused${sent.refused && sent.refused.length > 0 ? ` (${sent.refused.join(', ')})` : ''}`);
-        parts.push(rows.join(', '));
+        const why = r.waiting_because && r.waiting_because.length > 0 ? I18n.list(r.waiting_because.map(because), 'run_list_semicolon') : null;
+        const rows = [
+          I18n.coded('run_sent_new', { n: r.new }),
+          I18n.coded('run_sent_duplicates', { n: r.duplicates }),
+          r.waiting > 0 && why !== null ? I18n.coded('run_sent_waiting_because', { n: r.waiting, why }) : I18n.coded('run_sent_waiting', { n: r.waiting }),
+        ];
+        if (r.unmapped) rows.push(I18n.coded('run_sent_unmapped', { n: r.unmapped }));
+        if (r.refused) {
+          rows.push(sent.refused && sent.refused.length > 0
+            ? I18n.coded('run_sent_refused_which', { n: r.refused, which: sent.refused.join(', ') })
+            : I18n.coded('run_sent_refused', { n: r.refused }));
+        }
+        parts.push(I18n.list(rows, 'run_list_comma'));
       }
     }
-    if (sent.balances) parts.push(`${sent.balances} balances kept`);
-    if (sent.grants) parts.push(`grants: ${sent.grants.grants_added} added, ${sent.grants.grants_updated} updated${sent.grants.unmapped_accounts ? `, ${sent.grants.unmapped_accounts} accounts to map` : ''}`);
-    if (sent.receipts) parts.push(`receipts: ${sent.receipts.added} added, ${sent.receipts.updated} updated, ${sent.receipts.unchanged} unchanged`);
-    if (typeof sent.network === 'string' && sent.network.startsWith('not kept')) parts.push(`its network report ${sent.network}`);
-    return parts.length === 0 ? 'Nothing to send.' : `Sent to Il Conto: ${parts.join('; ')}.`;
+    if (sent.balances) parts.push(I18n.coded('run_sent_balances', { n: sent.balances }));
+    if (sent.grants) {
+      parts.push(sent.grants.unmapped_accounts
+        ? I18n.coded('run_sent_grants_unmapped', { added: sent.grants.grants_added, updated: sent.grants.grants_updated, unmapped: sent.grants.unmapped_accounts })
+        : I18n.coded('run_sent_grants', { added: sent.grants.grants_added, updated: sent.grants.grants_updated }));
+    }
+    if (sent.receipts) parts.push(I18n.coded('run_sent_receipts', { added: sent.receipts.added, updated: sent.receipts.updated, unchanged: sent.receipts.unchanged }));
+    if (typeof sent.network === 'string' && sent.network.startsWith('not kept')) {
+      parts.push(I18n.coded('run_sent_network_not_kept', { why: sent.network_why || sent.network.slice('not kept: '.length) }));
+    }
+    return parts.length === 0 ? I18n.coded('run_sent_nothing') : I18n.coded('run_sent', { parts: I18n.list(parts, 'run_list_semicolon') });
   }
 
   /**
@@ -378,7 +401,7 @@
       result.status = 'running';
       const manifest = await manifestOf(source.adapter);
       if (manifest === null) {
-        Object.assign(result, { status: 'failed', reason: 'gone', detail: 'Its adapter is no longer installed: remove the source, or add the adapter again.' });
+        Object.assign(result, { status: 'failed', reason: 'gone', detail: I18n.coded('run_adapter_gone') });
         return;
       }
       let report;
@@ -389,14 +412,15 @@
           result.progress = p;
         });
       } catch (error) {
-        const why = reasonOf(error.code, error.message, formats.REASONS);
+        const why = reasonOf(error.code, wordsOf(error), formats.REASONS);
         Object.assign(result, { status: 'failed', reason: why.shared, detail: why.detail });
         return;
       }
       const at = new Date(env.now()).toISOString();
       Object.assign(result, ended(report, formats), {
         counts: (report.result && report.result.counts) || {},
-        notice: report.notice ? report.notice.text : null,
+        // The notice's words, coded (runner/runs.js), else its text.
+        notice: report.notice ? (report.notice.words || report.notice.text) : null,
       });
       if (!READ.has(result.status)) return;
       result.read = true;
@@ -415,8 +439,8 @@
         result.sent = await send(report, manifest, source, at, runSource);
         result.sent_line = sentLine(result.sent);
       } catch (error) {
-        notSent(result, error.message, error.code);
-        if (STOPS.has(error.code)) Object.assign(stop, { error: error.message, code: error.code });
+        notSent(result, wordsOf(error), error.code);
+        if (STOPS.has(error.code)) Object.assign(stop, { error: wordsOf(error), code: error.code });
         return;
       }
       if (complete) await exported(source.key, 'ilconto', at);
@@ -472,7 +496,7 @@
           return answer;
         } catch (error) {
           if (error.field !== 'network_report') throw error;
-          sent.network = `not kept: ${error.message}`;
+          Object.assign(sent, { network: `not kept: ${error.message}`, network_why: wordsOf(error) });
           return post(body);
         }
       }
@@ -503,7 +527,7 @@
       }
       const { grants = [], receipts = [] } = report.outputs;
       if (grants.length > formats.LIMITS.grants) {
-        throw new ExportError('too_many_grants', `${grants.length} grant tranches are more than Il Conto takes at once (${formats.LIMITS.grants})`);
+        throw new ExportError('too_many_grants', I18n.coded('error_too_many_grants', { n: grants.length, most: formats.LIMITS.grants }));
       }
       // The records' run the grants and receipts came with: that run's review lists them, and keeps the report.
       const withRun = sent.review_run_ids[0] || sent.run_ids[0] || null;
@@ -534,7 +558,7 @@
             await env.server.network(imported.run_id, network);
             sent.network = 'kept';
           } catch (error) {
-            sent.network = `not kept: ${error.message}`;
+            Object.assign(sent, { network: `not kept: ${error.message}`, network_why: wordsOf(error) });
           }
         }
       }
@@ -545,7 +569,7 @@
 
     function filesOf(key) {
       const last = reports.get(key);
-      if (last === undefined) throw new ExportError('no_files', 'export it first: the files are kept until the extension restarts');
+      if (last === undefined) throw new ExportError('no_files', I18n.coded('error_no_files'));
       return last.files;
     }
     const contentOf = (file) => (file.text === undefined ? file.base64 : file.text);
@@ -567,8 +591,8 @@
     async function hereSource({ tabId, url, adapter }, all) {
       const kind = adapter && (adapter.kind === 'bundled' || adapter.kind === 'community') ? adapter.kind : null;
       const manifest = kind === null ? null : await manifestOf({ kind, id: adapter.id });
-      if (manifest === null) throw new ExportError('adapter_unknown', 'no such adapter');
-      if (!Number.isInteger(tabId)) throw new ExportError('tab_gone', 'the tab closed');
+      if (manifest === null) throw new ExportError('adapter_unknown', I18n.coded('error_no_adapter'));
+      if (!Number.isInteger(tabId)) throw new ExportError('tab_gone', I18n.coded('error_tab_closed'));
       const key = keyOf(kind, manifest.id);
       const stored = all.find((s) => s.key === key);
       const source = stored || { key, adapter: { kind, id: manifest.id }, url: String(url), name: manifest.name, from: null, last: { ilconto: null, files: null } };
@@ -654,7 +678,7 @@
        */
       async add(adapter, url, from) {
         const manifest = adapter && typeof adapter === 'object' ? await manifestOf(adapter) : null;
-        if (manifest === null) throw new ExportError('adapter_unknown', 'no such adapter');
+        if (manifest === null) throw new ExportError('adapter_unknown', I18n.coded('error_no_adapter'));
         let page;
         try {
           page = new URL(String(url));
@@ -662,10 +686,10 @@
           page = null;
         }
         if (page === null || page.protocol !== 'https:' || !env.runtime.hostAllowed(manifest.hosts, page.hostname)) {
-          throw new ExportError('url_invalid', `the page a run starts on is an https page of ${hostNames(manifest).join(', ')}`);
+          throw new ExportError('url_invalid', I18n.coded('error_start_page', { hosts: hostNames(manifest).join(', ') }));
         }
         if (from !== undefined && from !== null && from !== '' && !(/^\d{4}-\d{2}-\d{2}$/.test(from) && !Number.isNaN(Date.parse(from)))) {
-          throw new ExportError('date_invalid', 'the first export starts on a day: YYYY-MM-DD');
+          throw new ExportError('date_invalid', I18n.coded('error_first_day'));
         }
         const key = keyOf(adapter.kind, manifest.id);
         const stored = adapter.kind === 'recipe' ? { kind: 'recipe', entry: adapter.entry } : { kind: adapter.kind, id: manifest.id };
@@ -681,11 +705,11 @@
        * Il Conto drops what it already has. Not while an export goes on.
        */
       async again(key) {
-        if (starting || state.running) throw new ExportError('busy', 'an export is going on: wait for it to end');
+        if (starting || state.running) throw new ExportError('busy', I18n.coded('error_busy'));
         let found;
         await change((list) => {
           found = list.find((s) => s.key === key);
-          if (found === undefined) throw new ExportError('no_source', 'no such source');
+          if (found === undefined) throw new ExportError('no_source', I18n.coded('error_no_source'));
           found.last = { ilconto: null, files: null };
         });
         return view(found);
@@ -708,7 +732,7 @@
       /** Puts back source `key` as it was before it was removed here (its view), or says it can't. */
       async restore(key) {
         const gone = removed.get(key);
-        if (gone === undefined) throw new ExportError('restore_gone', "it can't be put back any more: add it again under Add a source");
+        if (gone === undefined) throw new ExportError('restore_gone', I18n.coded('error_restore_gone'));
         removed.delete(key);
         await change((list) => {
           const out = list.filter((s) => s.key !== key);
@@ -729,16 +753,16 @@
        */
       async start({ keys, ilconto, files, here }) {
         // Taken before anything is awaited: a second "Export all" meanwhile is refused.
-        if (starting || state.running) throw new ExportError('busy', 'an export is going on: wait for it to end');
-        if (env.runner.current !== null) throw new ExportError('busy', 'an adapter is running: wait for it to end');
-        if (!ilconto && !files) throw new ExportError('no_destination', 'choose where it goes: your Il Conto, files, or both');
+        if (starting || state.running) throw new ExportError('busy', I18n.coded('error_busy'));
+        if (env.runner.current !== null) throw new ExportError('busy', I18n.coded('error_adapter_running'));
+        if (!ilconto && !files) throw new ExportError('no_destination', I18n.coded('error_no_destination'));
         starting = true;
         try {
-          if (ilconto && !(await env.server.state()).connected) throw new ExportError('not_connected', 'connect the extension to your Il Conto first');
+          if (ilconto && !(await env.server.state()).connected) throw new ExportError('not_connected', I18n.coded('error_not_connected'));
           const all = await kept();
           let list = keys === undefined ? all : all.filter((s) => keys.includes(s.key));
           if (here !== undefined) list = [await hereSource(here, all)];
-          if (list.length === 0) throw new ExportError('no_sources', 'add a source first');
+          if (list.length === 0) throw new ExportError('no_sources', I18n.coded('error_no_sources'));
           const names = await Promise.all(list.map(view));
           reports.clear();
           state = {
@@ -768,7 +792,7 @@
       /** Part `part` of file `index` of source `key`'s files: its text, or its base64. */
       filePart(key, index, part) {
         const file = filesOf(key)[index];
-        if (file === undefined || !Number.isInteger(part) || part < 0) throw new ExportError('no_file', 'no such file');
+        if (file === undefined || !Number.isInteger(part) || part < 0) throw new ExportError('no_file', I18n.coded('error_no_file'));
         return contentOf(file).slice(part * PART_CHARS, (part + 1) * PART_CHARS);
       },
 
@@ -792,7 +816,7 @@
        */
       async signIn(key) {
         const source = (await kept()).find((s) => s.key === key);
-        if (source === undefined) throw new ExportError('no_source', 'no such source');
+        if (source === undefined) throw new ExportError('no_source', I18n.coded('error_no_source'));
         const manifest = await manifestOf(source.adapter);
         await env.openTab((manifest && manifest.sign_in_url) || source.url);
       },

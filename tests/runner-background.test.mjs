@@ -363,7 +363,7 @@ test('the background listens for runs and the adapters page, from its own pages 
     assert.deepEqual(plain(await ask({ action: 'user-scripts-state' }, own)), { ok: true, value: 'on' });
     assert.deepEqual(plain(await ask({ action: 'adapter-remove', id: 'local.bank' }, own)), { ok: true, value: null });
     const refused = plain(await ask({ action: 'adapter-run', tabId: 1, adapter: { kind: 'bundled', id: 'nope' } }, own));
-    assert.deepEqual(refused, { ok: false, error: { code: 'adapter_unknown', message: 'no bundled adapter nope' } });
+    assert.deepEqual(refused, { ok: false, error: { code: 'adapter_unknown', message: 'no bundled adapter nope', word: 'error_no_bundled_adapter', params: { id: 'nope' } } });
     const failed = plain(await ask({ action: 'adapter-install', manifest: {} }, own));
     assert.equal(failed.error.code, 'failed');
     // The build it runs (background/background.js's id), none before its entry said one.
@@ -593,7 +593,7 @@ test('the pause from the popup: a site, everywhere, resumed; the badge and the o
     assert.deepEqual(state.value, { host: 'bank.example', site: { label: 'Example Bank', domains: ['bank.example'], adapters: [{ id: 'test.bundled', name: 'Local Bank' }] }, paused: null, notice: null });
     assert.equal((await ask({ action: 'pause-state', tabId: 2 })).value.site, null);
     assert.deepEqual((await ask({ action: 'pause-state', tabId: 3 })).value, { host: '', site: null, paused: null, notice: null });
-    assert.deepEqual((await ask({ action: 'pause', scope: 'site', tabId: 2, until: 'resume' })).error, { code: 'not_supported', message: "the extension doesn't run on elsewhere.example" });
+    assert.deepEqual((await ask({ action: 'pause', scope: 'site', tabId: 2, until: 'resume' })).error, { code: 'not_supported', message: "the extension doesn't run on elsewhere.example", word: 'error_not_supported', params: { host: 'elsewhere.example' } });
     // Paused on the bank: its tab loaded again (what the extension put in it stands down), the badge says so.
     api.calls.length = 0;
     assert.deepEqual(await ask({ action: 'pause', scope: 'site', tabId: 1, until: 'hour' }), { ok: true, value: { done: true } });

@@ -657,7 +657,7 @@ test('where the person paused the extension, a run by hand is refused, a schedul
     (e) => e.code === 'paused' && /you paused the extension on Example Bank/.test(e.message));
   for (const trigger of ['scheduled', 'update-all']) {
     const got = await world.runner.start({ url: 'https://bank.example/accounts', adapter: { kind: 'bundled', id: 'test.plain' }, trigger });
-    assert.deepEqual(got, { adapter: { kind: 'bundled', id: 'test.plain', version: '1.0.0' }, skipped: { reason: 'paused', message: runs.SKIPPED }, result: null, outputs: {}, files: [], progress: [], logs: [], notice: null });
+    assert.deepEqual(got, { adapter: { kind: 'bundled', id: 'test.plain', version: '1.0.0' }, skipped: { reason: 'paused', message: runs.SKIPPED, words: { word: 'run_skipped_paused', params: {} } }, result: null, outputs: {}, files: [], progress: [], logs: [], notice: null });
   }
   // Paused everywhere, or on one of the adapter's other hosts: the same.
   const everywhere = fakes();
@@ -679,7 +679,7 @@ test('a pause stops the run going on there at once; elsewhere it goes on', async
   world.env.pause.set.set('bank.example', { scope: 'site' });
   world.runner.pauseChanged();
   const got = await report;
-  assert.deepEqual(got.skipped, { reason: 'paused', message: runs.SKIPPED });
+  assert.deepEqual(got.skipped, { reason: 'paused', message: runs.SKIPPED, words: { word: 'run_skipped_paused', params: {} } });
   assert.deepEqual([got.result, got.outputs], [null, {}]);
   assert.deepEqual(world.calls.slice(-3).map(named), ['close', 'unquiet', 'unguard']);
   world.runner.pauseChanged();
@@ -696,7 +696,9 @@ test("the run's notice: what the guard and the page saw blocked; the page's own 
   await say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
   const got = await report;
   assert.equal(got.result.outcome, 'complete', 'trackers are listed only');
-  assert.deepEqual(got.notice, {
+  // Its words, coded for each page's language, say what its text says.
+  assert.equal(globalThis.IlContoI18n.word('en', got.notice.words), got.notice.text);
+  assert.deepEqual(Object.fromEntries(Object.entries(got.notice).filter(([k]) => k !== 'words')), {
     text: 'During this run, something on the page tried to reach tracker.example, pixel.test. It was blocked. Test Bank may reach only bank.example.',
     allowed: ['bank.example'],
     blocked: [{ host: 'tracker.example', method: 'GET', at: 't3' }, { host: 'pixel.test', method: null, at: 't1' }],
@@ -724,6 +726,7 @@ test("the run's notice: what the guard and the page saw blocked; the page's own 
     { host: 'bank.example', method: 'POST', at: 't', path: '/__page/keepalive', query: true },
     { host: 'tracker.example', method: 'POST', at: 't3', path: '/collect', query: false },
   ]);
+  assert.equal(globalThis.IlContoI18n.word('en', theirs.notice.words), theirs.notice.text);
   assert.equal(theirs.notice.text, `During this run, something on the page tried to reach bank.example, tracker.example. It was blocked. ${runs.PAGE_WRITES(['bank.example'])} Test Bank may reach only bank.example.`);
   assert.doesNotMatch(JSON.stringify(theirs.notice), /SYNTHETIC|session=/, 'never the query');
 
@@ -752,6 +755,7 @@ test("the run's notice: what the guard and the page saw blocked; the page's own 
   assert.equal(passed.result.outcome, 'complete');
   assert.deepEqual(passed.notice.blocked, [{ host: 'bank.example', method: 'POST', at: 't', path: '/rb_7', query: false, note: beacon.note, known: { method: 'POST', url: beacon.url } }]);
   assert.equal(passed.notice.write, false);
+  assert.equal(globalThis.IlContoI18n.word('en', passed.notice.words), passed.notice.text);
   assert.equal(passed.notice.text, `During this run, something on the page tried to reach bank.example. It was blocked. ${runs.KNOWN_WRITES('Test Bank')} Test Bank may reach only bank.example.`);
   assert.equal(runs.writeText({ method: 'PUT', host: 'h.example', path: '/', query: false }), 'PUT h.example/');
 

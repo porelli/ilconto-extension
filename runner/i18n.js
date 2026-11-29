@@ -61,7 +61,8 @@
     return text.replace(/\$([A-Za-z0-9_]*)\$/g, (all, name) => {
       if (name === '') return '$';
       const value = params[name] !== undefined ? params[name] : params[name.toLowerCase()];
-      return value === undefined || value === null ? '' : String(isCoded(value) ? word(lang, value) : value);
+      if (value === undefined || value === null) return '';
+      return typeof value === 'object' ? word(lang, value) : String(value);
     });
   }
 
@@ -88,9 +89,38 @@
   /** Whether `value` is a coded message. */
   const isCoded = (value) => Boolean(value) && typeof value === 'object' && typeof value.word === 'string';
 
-  /** A coded message (or an error carrying one, or plain text as it is) worded in `lang`. */
+  /** A coded message counting `n`: its key's plural for the count (`<key>_one`, `<key>_other`), `n` among its values. */
+  const codedPlural = (key, n, params = {}) => ({ word: key, n, params });
+  /** Coded messages (or text) said one after the other, joined by the words of key `by` (a space without one). */
+  const list = (items, by = null) => ({ list: items, by });
+  /** Coded words said as a sentence: their first letter a capital, a full stop at their end. */
+  const sentence = (value) => ({ sentence: value });
+
+  /** A reason of Il Conto's shared source pages (one of their REASONS), worded by them in the page's language. */
+  const reason = (code) => ({ reason: code });
+
+  /**
+   * A coded message (or an error carrying one, a list of them, a shared
+   * reason, or plain text as it is) worded in `lang`.
+   */
   function word(lang, value) {
-    if (isCoded(value)) return say(lang, value.word, value.params || {});
+    if (Array.isArray(value)) return word(lang, list(value));
+    if (isCoded(value)) {
+      return typeof value.n === 'number' ? plural(lang, value.word, value.n, value.params || {}) : say(lang, value.word, value.params || {});
+    }
+    if (value && typeof value === 'object' && Array.isArray(value.list)) {
+      return value.list.map((v) => word(lang, v)).filter((v) => v !== '').join(value.by ? say(lang, value.by) : ' ');
+    }
+    if (value && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, 'sentence')) {
+      const text = word(lang, value.sentence).trim();
+      if (text === '') return '';
+      const capital = text[0].toLocaleUpperCase(lang) + text.slice(1);
+      return /[.!?]$/.test(capital) ? capital : `${capital}.`;
+    }
+    if (value && typeof value === 'object' && typeof value.reason === 'string') {
+      const pages = root.IlContoSourcePages;
+      return pages ? pages.reasonText(pages.language(lang), value.reason) : value.reason;
+    }
     if (value && typeof value === 'object' && typeof value.message === 'string') return value.message;
     return value === undefined || value === null ? '' : String(value);
   }
@@ -143,5 +173,5 @@
     return t;
   }
 
-  return { BASE, TABLES, languages, language, here, known, langOf, say, plural, pluralKey, coded, isCoded, word, fail, localize, words };
+  return { BASE, TABLES, languages, language, here, known, langOf, say, plural, pluralKey, coded, codedPlural, list, sentence, reason, isCoded, word, fail, localize, words };
 });

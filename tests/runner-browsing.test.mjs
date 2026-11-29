@@ -541,12 +541,12 @@ test("the tab's section: a heading, the summary as a status, Allowed, Outside th
   // With nothing in a group: "None."
   const bare = ui.tabSection(doc, activity.tabView(activity.tabRecord(SITE, 'bank.example', [BANK], T(0))), 'x');
   assert.deepEqual(bare.children[2].children.map((b) => text(b.children[1])), ['None.', 'None.', 'None.']);
-  assert.deepEqual(ui.TAB_GROUPS.map((g) => g[1]), ['Allowed', 'Outside the list', 'Blocked']);
+  assert.deepEqual(ui.TAB_GROUPS.map((g) => globalThis.IlContoI18n.say('en', g[1])), ['Allowed', 'Outside the list', 'Blocked']);
   assert.equal(node.children.some((c) => c.id === 'be-browsing-full'), false, 'no note while nothing may be missing');
   // The page's timing was full when the watcher went in: the tab says domains may be missing, after its summary.
   const full = ui.tabSection(doc, { ...v, full: true }, 'be-browsing');
-  assert.deepEqual([full.children[2].id, text(full.children[2])], ['be-browsing-full', ui.TAB_FULL]);
-  assert.match(ui.TAB_FULL, /may be missing/);
+  assert.deepEqual([full.children[2].id, text(full.children[2])], ['be-browsing-full', globalThis.IlContoI18n.say('en', ui.TAB_FULL)]);
+  assert.match(globalThis.IlContoI18n.say('en', ui.TAB_FULL), /may be missing/);
 });
 
 test('what a tab with no domains says: off a supported site, paused there, nothing yet, no answer', () => {
