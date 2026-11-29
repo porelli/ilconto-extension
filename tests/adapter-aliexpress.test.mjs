@@ -18,6 +18,16 @@ const DETAIL = 'mtop.aliexpress.trade.buyer.order.detail';
 const ACS = 'https://acs.aliexpress.com/h5/';
 // The synthetic orders, newest first: three on the first page, two on the second, two on the third.
 const [A, B, C, D, E, F, G] = ['8170000000000106', '8170000000000101', '8170000000000102', '8170000000000114', '8170000000000103', '8170000000000104', '8170000000000105'];
+// Paid with A in one checkout (another seller): their payment references share 22 digits.
+const H = '8170000000000107';
+const CHECKOUT = 'aliexpress_checkout_26110300_00000000_000000';
+/** The site, with A and H (another seller) one checkout: the first list page as checkout-list-1.json, H's details; then `more`. */
+const paired = (more) => (request, browser) => {
+  const { api, data } = called(request);
+  if (api === LIST && data?.renderType === 'init') return json(page('checkout-list-1.json'));
+  if (api === DETAIL && data.tradeOrderId === H) return json(page(`checkout-detail-${H}.json`));
+  return more ? more(request, browser) : undefined;
+};
 const CHECK = "AliExpress asked to confirm it's you: open My Orders on aliexpress.com, answer it there, then run it again";
 const SIGN_IN = 'AliExpress: sign in to aliexpress.com and open My Orders, then run it again';
 const cents = (v) => Math.round(Number(v) * 100);
@@ -75,7 +85,7 @@ test("the page boots its app from its declared third parties' scripts; an undecl
   ]);
 });
 
-test("only the page's own client asks, as the page does: the list (its first page, then each next as \"View orders\" sends it), then each order's details, 400 ms apart", async () => {
+test("only the page's own client asks, as the page does: the list (its first page, then each next as \"View orders\" sends it), then each order's details, paced", async () => {
   const report = await run(ali);
   const asked = report.requests.filter((r) => r.url.startsWith(ACS));
   // No request of the adapter's own: every one is the page's, through the guard.
@@ -102,8 +112,11 @@ test("only the page's own client asks, as the page does: the list (its first pag
   assert.deepEqual(JSON.parse(params.hierarchy), { structure: first.hierarchy.structure });
   assert.deepEqual(JSON.parse(params.endpoint), first.endpoint);
   assert.equal(JSON.parse(JSON.parse(called(asked[2]).data.params).data).pc_om_list_body_1.fields.pageIndex, 3);
-  // A pause before each request after the first, as a person reading would leave.
-  assert.deepEqual(report.browser.pauses, Array(8).fill(400));
+  // A pause before each request after the first, as a person reading would leave:
+  // a second between pages of the list, a second and a half between orders.
+  // Every call also waits at most 20 s for its answer (the site's check holds it open).
+  assert.deepEqual(report.browser.pauses.filter((ms) => ms !== 20000), [1000, 1000, ...Array(6).fill(1500)]);
+  assert.equal(report.browser.pauses.filter((ms) => ms === 20000).length, 9);
 });
 
 test("its one write is the list's next page, a read the manifest declares: the guard takes it, and no other", async () => {
@@ -229,7 +242,7 @@ test("AliExpress's security check stops the run at once, asking the person to an
 test('the security check partway through the orders stops the run there, keeping the receipts read before it', async () => {
   const report = await run(ali, { site: ali.site.withChange(`detail-${C}.check.json`) });
   assert.deepEqual(outcome(report), ['failed', CHECK]);
-  assert.deepEqual(report.outputs.receipts.map((r) => r.id), [idOf(A), idOf(B)]);
+  assert.deepEqual(report.outputs.receipts.map((r) => r.id), [idOf(B), idOf(A)]);
   assert.equal(report.requests.filter((r) => called(r).api === DETAIL).length, 3);
 });
 
@@ -367,4 +380,41 @@ test("a list with no next page, or one the page can't ask for, ends there; an or
   const post = bare.requests.find((r) => r.method === 'POST');
   assert.deepEqual(Object.keys(JSON.parse(JSON.parse(called(post).data.params).data)), ['pc_om_list_body_1']);
   assert.equal(JSON.parse(JSON.parse(called(post).data.params).data).pc_om_list_body_1.fields.pageIndex, 2);
+});
+
+test('a checkout split by seller is one receipt: every seller\'s items, their charges and taxes, a cent an order of rounding', async () => {
+  const report = await run(ali, { answer: paired() });
+  const r = report.outputs.receipts.find((x) => x.id === CHECKOUT);
+  assert.deepEqual(r.lines.map((l) => [l.line_no, l.kind, l.department ?? null, l.amount]), [
+    [1, 'item', 'Synthetic Gadget Store', '12.34'], [2, 'item', 'Synthetic Gadget Store', '7.98'], [3, 'fee', null, '2.50'], [4, 'discount', null, '-1.00'],
+    [5, 'item', 'Example Cable Shop', '5.00'], [6, 'fee', null, '0.01'],
+  ]);
+  assert.equal(r.lines[5].description, 'Currency rounding');
+  // Two sellers: no one store; the taxes of both; what both charged.
+  assert.deepEqual([r.store_name, r.taxes.map((t) => t.amount), r.subtotal, r.total, r.amount_charged, r.url], [null, ['2.85', '0.65'], '26.83', '30.33', '30.33', null]);
+  assert.ok(report.logs.includes('AliExpress: 2 orders were paid together, a checkout split by seller: each checkout is one receipt'));
+  runtime.receiptsFile('aliexpress.com', report.outputs.receipts, '2026-11-20T12:00:00Z');
+  // More than a cent an order apart: no rounding written, kept for Il Conto to flag.
+  const far = await run(ali, { answer: (request, browser) => {
+    const { api, data } = called(request);
+    if (api === DETAIL && data.tradeOrderId === H) { const a = page(`checkout-detail-${H}.json`); component(a, 'detail_order_price_block').totalPrice.value = 'C$5.70'; return json(a); }
+    return paired()(request, browser);
+  } });
+  const f = far.outputs.receipts.find((x) => x.id === CHECKOUT);
+  assert.equal(f.lines.some((l) => l.description === 'Currency rounding'), false);
+  assert.deepEqual([f.total, f.amount_charged], ['30.32', '30.37']);
+});
+
+test('AliExpress busy: one wait of 30 s, then asked again; busy again ends the run, asking to run it later', async () => {
+  let busy = 1;
+  const once = await run(ali, { answer: detail(B, (a) => (busy-- > 0 ? { ...a, ret: ['FAIL_SYS_FLOWLIMIT::synthetic: slow down'] } : a)) });
+  assert.equal(once.result.outcome, 'complete');
+  assert.ok(once.logs.includes("AliExpress said it's busy: waiting before asking again"));
+  assert.ok(once.browser.pauses.includes(30000));
+  const twice = await run(ali, { answer: detail(B, (a) => ({ ...a, ret: ['FAIL_SYS_FLOWLIMIT::synthetic: slow down'] })) });
+  assert.deepEqual(outcome(twice), ['failed', 'AliExpress is busy and asked to slow down: run it again later']);
+  assert.deepEqual(twice.outputs.receipts.map((r) => r.id), [idOf(A)]);
+  // Stopped partway, a checkout read so far is still one receipt.
+  const midway = await run(ali, { answer: paired(detail(B, (a) => ({ ...a, ret: ['FAIL_SYS_TOKEN_EXOIRED::synthetic: token expired'] }))) });
+  assert.deepEqual(midway.outputs.receipts.map((r) => r.id), [CHECKOUT]);
 });

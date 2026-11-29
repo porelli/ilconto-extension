@@ -12,6 +12,13 @@
 // AliExpress asks to confirm a person is there, the run stops and says so:
 // nothing here answers or avoids it. Nothing here writes to AliExpress.
 //
+// AliExpress splits one checkout into an order per seller, each with its
+// own number, all paid at once: one charge on the card or PayPal. Their
+// payment references (`paymentOutId`) share their first 22 digits (orders of
+// other checkouts, 16 at most), so the orders of a checkout make one
+// receipt, every seller's items with their own shipping, discounts and
+// taxes; an order without one (old orders) is a receipt of its own.
+//
 // An order number is 16 digits, and so is a product id: Il Conto's check for
 // card numbers would take one for a card about once in ten, so ids are
 // written in groups of eight joined by "_", and a link that would still read
@@ -21,8 +28,14 @@
 const LIST = "mtop.aliexpress.trade.buyer.order.list";
 const DETAIL = "mtop.aliexpress.trade.buyer.order.detail";
 const PAGES = 200;
-const PAUSE_MS = 400;
+// Paced as a person reading: a pause between orders, a longer one between pages.
+const PAUSE_MS = 1500;
+const PAGE_PAUSE_MS = 1000;
+// When the API says it's busy, one wait, then the run stops.
+const BUSY_WAIT_MS = 30000;
+const CALL_TIMEOUT_MS = 20000;
 const ID_PREFIX = "aliexpress_";
+const CHECKOUT_DIGITS = 22;
 const SIGN_IN = "AliExpress: sign in to aliexpress.com and open My Orders, then run it again";
 const CHECK = "AliExpress asked to confirm it's you: open My Orders on aliexpress.com, answer it there, then run it again";
 const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
@@ -107,14 +120,18 @@ const safeUrl = (url) => (typeof url === "string" && /^https:\/\//.test(url) && 
  * Page code: asks the page's own client for `api` with `data`, as the page
  * does (`post` as its "View orders" button does), and answers what it said.
  */
-async function aliCall(api, data, post) {
+async function aliCall(api, data, post, ms) {
   const mtop = globalThis.lib && globalThis.lib.mtop;
   if (!mtop || typeof mtop.request !== "function") return { missing: true };
   const opts = post
     ? { api, v: "1.0", type: "POST", post: true, method: "POST", dataType: "originaljsonp", timeout: 15000, isSec: 1, ecode: "1", AntiFlood: true, needLogin: true, data }
     : { api, v: "1.0", type: "GET", method: "GET", dataType: "originaljsonp", timeout: 15000, data };
+  // The site's check holds a call open while it shows its slider: no answer in time is that check.
+  const slider = () => Boolean(globalThis.document && globalThis.document.querySelector("#nc_1_n1z, .baxia-dialog, iframe[src*='punish']"));
+  if (slider()) return { ret: ["SLIDER_SHOWN"] };
   try {
-    const res = await mtop.request(opts);
+    const res = await Promise.race([mtop.request(opts), new Promise((resolve) => globalThis.setTimeout(() => resolve({ ret: ["CALL_TIMEOUT"] }), ms))]);
+    if (slider()) return { ret: ["SLIDER_SHOWN"] };
     return { ret: res && res.ret, data: res && res.data };
   } catch (error) {
     return { ret: (error && error.ret) || [String((error && error.message) || error)] };
@@ -131,7 +148,8 @@ function verdict(answer) {
   if (answer.missing) return "missing";
   const ret = (answer.ret || []).join(" ");
   if (/^SUCCESS/.test(ret)) return "ok";
-  if (/RGV587|USER_VALIDATE|FAIL_SYS_ILLEGAL_ACCESS|punish|captcha|x5sec|baxia/i.test(ret)) return "check";
+  if (/RGV587|USER_VALIDATE|FAIL_SYS_ILLEGAL_ACCESS|punish|captcha|x5sec|baxia|SLIDER_SHOWN|CALL_TIMEOUT/i.test(ret)) return "check";
+  if (/FLOWLIMIT|FLOW_LIMIT|ANTI_FLOOD|TRAFFIC_LIMIT|SERVICE_BUSY|TOO_FAST/i.test(ret)) return "busy";
   if (/SESSION_EXPIRED|NOT_LOGIN|TOKEN_EMPTY|TOKEN_EXOIRED|TOKEN_EXPIRED|login/i.test(ret)) return "signed_out";
   return "failed";
 }
@@ -186,6 +204,7 @@ function receiptOf(o, answer, odd) {
       kind: "item",
       item_code: productId === null ? null : grouped(productId),
       description: shown,
+      department: uncard(clip(words(products.sellerVO?.storeName ?? o.storeName), 50)),
       quantity: String(qty),
       unit_price: money(price),
       amount: money(price * qty),
@@ -282,14 +301,61 @@ function share(lines, target) {
   });
 }
 
+/**
+ * One receipt of a checkout's order receipts `parts` (oldest first): their
+ * lines in order, renumbered (a discount's item kept), their taxes, totals and
+ * tenders added up, the id that of the checkout's payment reference.
+ */
+function checkout(key, parts) {
+  if (parts.length === 1) return parts[0];
+  const lines = [];
+  for (const part of parts) {
+    const offset = lines.length;
+    for (const l of part.lines) lines.push({ ...l, line_no: l.line_no + offset, ...(l.applies_to ? { applies_to: l.applies_to + offset } : {}) });
+  }
+  const sum = (values) => values.reduce((s, v) => s + Math.round(Number(v) * 100), 0);
+  const charged = parts.every((p) => p.amount_charged !== null) ? money(sum(parts.map((p) => p.amount_charged))) : null;
+  // Each order may be a cent off what it charged (AliExpress converts each price on its own):
+  // together, a cent an order at most, written as the checkout's rounding.
+  const gap = charged === null ? 0 : sum([charged]) - sum(parts.map((p) => p.subtotal)) - sum(parts.flatMap((p) => p.taxes.map((t) => t.amount)));
+  if (gap !== 0 && Math.abs(gap) <= parts.length) {
+    lines.push({ line_no: lines.length + 1, kind: gap < 0 ? "discount" : "fee", item_code: null, description: "Currency rounding", quantity: null, unit_price: null, amount: money(gap), tax_codes: [] });
+  }
+  const stores = [...new Set(parts.map((p) => p.store_name).filter(Boolean))];
+  const first = parts[0];
+  return {
+    ...first,
+    id: `${ID_PREFIX}checkout_${grouped(key)}`,
+    store_name: stores.length === 1 ? stores[0] : null,
+    lines,
+    subtotal: money(sum(lines.map((l) => l.amount))),
+    taxes: parts.flatMap((p) => p.taxes),
+    total: money(sum(lines.map((l) => l.amount)) + sum(parts.flatMap((p) => p.taxes.map((t) => t.amount)))),
+    amount_charged: charged,
+    tenders: parts.flatMap((p) => p.tenders),
+    url: null,
+  };
+}
+
 defineAdapter(async (ctx) => {
   const stop = (kind) => {
     if (kind === "check") ctx.status("failed", { reason: CHECK });
+    else if (kind === "busy") ctx.status("failed", { reason: "AliExpress is busy and asked to slow down: run it again later" });
     else if (kind === "signed_out" || kind === "missing") ctx.status("signed_out", { reason: SIGN_IN });
     else ctx.status("site_changed", { reason: "AliExpress's orders changed or failed: its answer wasn't one it gives" });
   };
   const base = { clientPlatform: "pc", shipToCountry: "CA", _lang: "en_US", timeZone: "GMT+0000" };
-  const first = await ctx.page.run(aliCall, LIST, { statusTab: null, renderType: "init", ...base }, false);
+  /** One call, waiting once when the API is busy; its verdict and answer. */
+  const call = async (api, data, post) => {
+    let answer = await ctx.page.run(aliCall, api, data, post, CALL_TIMEOUT_MS);
+    if (verdict(answer) === "busy") {
+      ctx.log("AliExpress said it's busy: waiting before asking again");
+      await ctx.page.run(aliPause, BUSY_WAIT_MS);
+      answer = await ctx.page.run(aliCall, api, data, post, CALL_TIMEOUT_MS);
+    }
+    return answer;
+  };
+  const first = await call(LIST, { statusTab: null, renderType: "init", ...base }, false);
   if (verdict(first) !== "ok") return stop(verdict(first));
   const since = ctx.since;
   const orders = [];
@@ -307,20 +373,39 @@ defineAdapter(async (ctx) => {
     ctx.progress({ message: `AliExpress: ${orders.length} orders` });
     const next = older ? null : nextPage(answer, base);
     if (next === null) break;
-    await ctx.page.run(aliPause, PAUSE_MS);
-    answer = await ctx.page.run(aliCall, LIST, next, true);
+    await ctx.page.run(aliPause, PAGE_PAUSE_MS);
+    answer = await call(LIST, next, true);
     if (verdict(answer) !== "ok") return stop(verdict(answer));
   }
 
   const receipts = [];
+  const parts = [];
+  let joined = 0;
+  /** The checkouts of the orders read so far, each one receipt (an order without a reference, its own). */
+  const group = () => {
+    const checkouts = new Map();
+    for (const [o, receipt] of parts) {
+      const ref = /^\d{22,}$/.test(String(o.paymentOutId ?? "")) ? String(o.paymentOutId).slice(0, CHECKOUT_DIGITS) : null;
+      const key = ref ?? `order:${o.orderId}`;
+      if (!checkouts.has(key)) checkouts.set(key, { ref, receipts: [] });
+      checkouts.get(key).receipts.push(receipt);
+    }
+    for (const { ref, receipts: of } of checkouts.values()) {
+      of.sort((a, b) => `${a.date} ${a.time ?? ""}`.localeCompare(`${b.date} ${b.time ?? ""}`) || a.id.localeCompare(b.id));
+      receipts.push(ref === null ? of[0] : checkout(ref, of));
+      if (ref !== null && of.length > 1) joined += of.length;
+    }
+    receipts.sort((a, b) => `${a.date} ${a.time ?? ""}`.localeCompare(`${b.date} ${b.time ?? ""}`) || a.id.localeCompare(b.id));
+  };
   const odd = { unread: 0, shared: 0, uneven: 0, noCurrency: 0, untotalled: 0 };
   let missed = 0;
   for (const [i, o] of orders.entries()) {
     ctx.progress({ message: "AliExpress: orders", done: i, total: orders.length });
     await ctx.page.run(aliPause, PAUSE_MS);
-    const detail = await ctx.page.run(aliCall, DETAIL, { tradeOrderId: String(o.orderId), ...base }, false);
+    const detail = await call(DETAIL, { tradeOrderId: String(o.orderId), ...base }, false);
     const v = verdict(detail);
-    if (v === "check" || v === "signed_out") {
+    if (v === "check" || v === "signed_out" || v === "busy") {
+      group();
       if (receipts.length) await ctx.output.receipts(receipts);
       return stop(v);
     }
@@ -330,15 +415,16 @@ defineAdapter(async (ctx) => {
       ctx.log(`AliExpress: order ${i + 1} of ${orders.length} couldn't be read: left out`);
       continue;
     }
-    if (!since || receipt.date >= since) receipts.push(receipt);
+    if (!since || receipt.date >= since) parts.push([o, receipt]);
   }
   ctx.progress({ message: "AliExpress: orders", done: orders.length, total: orders.length });
+  group();
+  if (joined) ctx.log(`AliExpress: ${joined} orders were paid together, a checkout split by seller: each checkout is one receipt`);
   if (odd.shared) ctx.log(`AliExpress: ${odd.shared} orders' items, at the prices shown, don't make the order's own subtotal: their lines share it, without a unit price`);
   if (odd.uneven) ctx.log(`AliExpress: ${odd.uneven} orders' total is more than 2 cents from what their lines and taxes make: kept as AliExpress prints it, for Il Conto to flag`);
   if (odd.unread) ctx.log(`AliExpress: ${odd.unread} items had no name or price: left out of their receipt`);
   if (odd.untotalled) ctx.log(`AliExpress: ${odd.untotalled} old orders show no total any more: their receipts hold their items at the prices shown, without what was charged`);
   if (odd.noCurrency) ctx.log(`AliExpress: ${odd.noCurrency} orders say no currency: left out`);
-  receipts.sort((a, b) => `${a.date} ${a.time ?? ""}`.localeCompare(`${b.date} ${b.time ?? ""}`) || a.id.localeCompare(b.id));
   if (receipts.length) await ctx.output.receipts(receipts);
   if (missed) ctx.status("partial", { reason: `${missed} of ${orders.length} AliExpress orders couldn't be read` });
 });
