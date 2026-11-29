@@ -6,7 +6,13 @@
 // card's transactions (merchant names and cash cashback) and each cash
 // account's balance. Only GraphQL queries are sent (the one declared write).
 
-const SOURCE = "ilconto.wealthsimple";
+// Il Conto takes a source of [a-z0-9_-] only. The feed's rows and the
+// cashback keep the content script's sources (content/wealthsimple.js
+// before b5bc2da), as the other ports keep theirs; the accounts and
+// balances, which it never wrote, are "wealthsimple" (ADR-1003).
+const SOURCE = "wealthsimple";
+const FEED_SOURCE = "feed";
+const CASHBACK_SOURCE = "spend_cashback";
 const INSTITUTION = "Wealthsimple";
 const HOST = "my.wealthsimple.com";
 const GRAPHQL = `https://${HOST}/graphql`;
@@ -253,7 +259,7 @@ defineAdapter(async (ctx) => {
             description: t.merchantName || "",
             e_transfer_name: null,
             institution_name: INSTITUTION,
-            source: SOURCE,
+            source: CASHBACK_SOURCE,
           });
         }
       }
@@ -278,7 +284,7 @@ defineAdapter(async (ctx) => {
         description: describe(a, merchants),
         e_transfer_name: a.eTransferName || null,
         institution_name: INSTITUTION,
-        source: SOURCE,
+        source: FEED_SOURCE,
       });
     }
     const since = ctx.since === undefined ? "" : ctx.since;
