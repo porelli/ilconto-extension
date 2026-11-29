@@ -528,5 +528,5 @@ test('the page loads only its own scripts and styles, nothing from the network, 
   assert.equal([...html.matchAll(/<h2 /g)].length, 10, 'a heading per section');
   assert.match(html, /id="be-again" role="alertdialog" aria-labelledby="be-again-title" aria-describedby="be-again-text" hidden/);
   // The code block: labelled by its heading, reachable by the keyboard.
-  assert.match(html, /<pre class="be-code" id="be-code" tabindex="0" role="region" aria-labelledby="be-code-title">/);
+  assert.match(html, /<pre class="be-code" id="be-code" tabindex="0" role="group" aria-labelledby="be-code-title">/, "a named group, not a second landmark of the section's name");
 });

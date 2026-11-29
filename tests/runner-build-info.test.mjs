@@ -70,5 +70,5 @@ test('the popup, the side panel and the Details page end with the build line and
     assert.ok(body.slice(1).every((l) => /^<script src="[^"]+"><\/script>$/.test(l)), page);
     assert.equal(body.at(-1), `<script src="${src}"></script>`, page);
   }
-  assert.match(fs.readFileSync(path.join(ROOT, 'sidepanel/panel.css'), 'utf8'), /\.be-build \{[^}]*font-size: 11px;[^}]*color: var\(--muted\)/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'sidepanel/panel.css'), 'utf8'), /\.be-build \{[^}]*font-size: 11px;[^}]*color: var\(--faint\)/, 'a grey of 4.5:1 at least on the ground');
 });
