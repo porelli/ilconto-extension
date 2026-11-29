@@ -299,6 +299,13 @@
       },
       "changes": [
         {
+          "version": "1.0.4",
+          "summary": {
+            "en": "An order's own discounts and fees (an offer on the whole order, a bag fee, deposits counted at order level) are lines of their own, so its receipt adds up to Loblaw's subtotal; an order whose every item was cancelled, with nothing charged, is no longer a receipt.",
+            "fr": "Les remises et frais d'une commande entière (une offre sur toute la commande, des frais de sac, des consignes comptées sur la commande) sont des lignes à part : son reçu arrive au sous-total de Loblaw ; une commande dont tous les articles ont été annulés, sans rien de facturé, n'est plus un reçu."
+          }
+        },
+        {
           "version": "1.0.3",
           "summary": {
             "en": "Receipts keep the ids the earlier exporter gave them, so sending them again adds no copies; a line Loblaw gives a quantity of 0 gets its quantity from its amount and unit price, else none, and weighed lines read their unit from Loblaw's other unit fields.",

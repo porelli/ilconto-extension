@@ -1,7 +1,7 @@
 # ADR-1004: Costco and Loblaw receipts as adapters
 
 - Status: Proposed
-- Date: 2026-11-24; amended 2026-11-26 (the user's import of 2026-11-25, "What the user's import found" below)
+- Date: 2026-11-24; amended 2026-11-26 (the user's import of 2026-11-25, "What the user's import found" below) and 2026-11-29 ("Loblaw's quantities of 0", "Loblaw's order-level amounts")
 - Builds on Il Conto's ADR-0987 (the adapter package, manifest and runtime) and this repository's ADR-1002 (the runner in the extension); the receipts format of Il Conto's stream W1-6 (`docs/receipts/ilconto.receipts.md`, `ilconto.receipts` version 1); stream X-4 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md`, design Decision 7 ("Costco and Loblaw receipts are new adapters") and the spikes' per-site facts (`notes/2026-11-23-spike-adapters-as-recipes.md`, `notes/2026-11-23-spike2-all-adapters.md`)
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 
@@ -208,6 +208,68 @@ adapter (1.0.3) never writes a quantity of 0 with an amount:
   a name that isn't short letters and digits is "a unit it can't name").
 - Unverified on the live site: that `unitPrice` is per the selling unit, and
   that a weight beside a 100 g unit is in grams (so that line has no unit price).
+
+## Loblaw's order-level amounts (2026-11-29)
+
+A live run of 1.0.3 wrote receipts whose lines don't reach Loblaw's own
+subtotal, as the operator checked against what the adapter read: two entries
+of 5.00 against a subtotal of 6.00 (-4.00, likely a multi-buy offer such as
+"2 for 6" not itemised per entry), and lines 0.34, 0.11 and 0.15 short of their
+subtotals (likely bag fees, deposits or environmental fees counted on the
+order); and an order whose every entry was cancelled, total 0.00, written as a
+receipt with no line that counts. The adapter (1.0.4):
+
+- **Writes the order's own amounts as lines of their own**, from the order's
+  details (`orderDetails`, beside `entries`): a discount on the whole order
+  (`orderDiscounts`, `orderDiscount`, `totalOrderDiscount`,
+  `orderLevelDiscount`), multi-buy offers (`multiBuyDiscount`,
+  `multiBuyDiscounts`, `multiBuySavings`, `totalMultiBuyDiscount`), promotions
+  (`promotionDiscount`, `promotionDiscounts`, `promotionsDiscount`,
+  `totalPromotionDiscount`), a bag fee (`bagFee`, `bagFees`, `bagCharge`,
+  `totalBagFee`), service, pickup and delivery fees (`serviceFee`, `pickupFee`,
+  `deliveryFee`, `deliveryCost`) and rounding (`roundingAmount`, `rounding`,
+  `cashRounding`), each from the first of its fields with an amount (a number,
+  a number's text or `{ value }`, as SAP Commerce's prices are); a discount is
+  negative, without `applies_to` (Il Conto takes it off the whole receipt);
+  deposits and fees are `deposit` and `fee` lines. Totals over the whole order
+  (`totalDiscounts`, `totalDiscount`, `totalSavings`; `totalDepositFee`,
+  `totalDepositFees`, `totalDeposit`, `depositFee`; `totalEcologyFee`,
+  `ecologyFee`, `totalEnvironmentalFee`, `environmentalFee`) are written less
+  what the entries' own lines (and, for a discount, the order's other
+  discounts) already hold, so nothing is counted twice.
+- **Never invents an amount, never a balancing line.** Of the amounts those
+  fields give, it writes the ones that bring the lines nearest the subtotal
+  without passing it (the most of them when several choices do as well), and
+  none when no choice brings them nearer: a field that holds what the entries
+  already say, or means something else, then isn't written. What no field
+  holds stays a gap, for Il Conto's check to show, and the run's log names the
+  fields of those orders and of their entries (**names only**, never a value;
+  a name that isn't short letters and digits is "a field it can't name"), so
+  the next live run says which field Loblaw uses. The log also names the
+  fields it wrote lines from.
+- **Unverified on the live site: which of these names Loblaw fills.** The
+  content script (`content/loblaw.js` before `b5bc2da`) read no order-level
+  field but `subTotal`, `totalTax` and `totalPriceWithTax`, and the
+  repositories hold none of Loblaw's real orders (synthetic fixtures only). The
+  names are those of the API's platform (`totalPriceWithTax`, `subTotal`,
+  `paymentInfo` and `entries` are SAP Commerce's order fields, whose order
+  discounts are `orderDiscounts`) and the likely ones beside the entries' own
+  `depositFee1`, `totalEcologyFee`. The operator's next run's log says whether
+  the gaps closed, else which fields to add.
+- **An order whose every entry is cancelled** (nothing bought, nothing
+  charged) **and whose total is 0 is no receipt**: left out, not counted as a
+  receipt that couldn't be read (the run stays complete), its lines not
+  counted in the log's cancelled items; the log counts such orders. An order
+  with every item cancelled and something charged stays a receipt.
+
+The synthetic orders `90007` (two entries at 5.00, `orderDiscounts` 4.00,
+subtotal 6.00), `91008` (a `bagFee` of 0.10, `totalDepositFee` 0.44 of which
+the entry's own 0.20, a `totalEcologyFee` all the entry's) and `92009` (every
+entry cancelled, total 0) are in `pages/` and `expected.json`;
+`tests/adapter-loblaw.test.mjs` checks that every receipt's lines, fees and
+discounts add up to its subtotal but `40002`'s, whose order has no field for
+its gap, and every field, shape and choice above; `tests/browser/stores.e2e.mjs`
+the same `expected.json` in both browsers.
 
 ## Alternatives considered
 

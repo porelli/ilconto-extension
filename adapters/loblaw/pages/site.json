@@ -76,6 +76,36 @@
         "x-apikey": "SYNTHETICpcxApiKey0042abcdef",
         "site-banner": "loblaw"
       }
+    },
+    {
+      "method": "GET",
+      "url": "https://api.pcexpress.ca/pcx-bff/api/v1/ecommerce/v2/loblaw/customers/historical-orders/90007",
+      "file": "detail-90007.json",
+      "headers": {
+        "authorization": "Bearer SYNTHETIC-pcx-access-4c1e9a7f2b6d",
+        "x-apikey": "SYNTHETICpcxApiKey0042abcdef",
+        "site-banner": "loblaw"
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://api.pcexpress.ca/pcx-bff/api/v1/ecommerce/v2/loblaw/customers/historical-orders/91008",
+      "file": "detail-91008.json",
+      "headers": {
+        "authorization": "Bearer SYNTHETIC-pcx-access-4c1e9a7f2b6d",
+        "x-apikey": "SYNTHETICpcxApiKey0042abcdef",
+        "site-banner": "loblaw"
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://api.pcexpress.ca/pcx-bff/api/v1/ecommerce/v2/loblaw/customers/historical-orders/92009",
+      "file": "detail-92009.json",
+      "headers": {
+        "authorization": "Bearer SYNTHETIC-pcx-access-4c1e9a7f2b6d",
+        "x-apikey": "SYNTHETICpcxApiKey0042abcdef",
+        "site-banner": "loblaw"
+      }
     }
   ]
 }
