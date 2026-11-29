@@ -109,9 +109,12 @@ test("the Host tells the background what the runtime refused and the adapter's o
   const posted = [];
   const { host, answer } = hosts.createHost((m) => posted.push(m));
   host.network.refused({ method: 'GET', host: 'evil.example' });
+  // A refused write, with its path and whether it had a query (ADR-1002 decision 27).
+  host.network.refused({ method: 'POST', host: 'bank.example', path: '/transfers', query: true, extra: 'dropped' });
   host.network.requested({ kind: 'fetch', method: 'GET', host: 'bank.example', path: '/accounts', status: 200, size: 12, extra: 'dropped' });
-  assert.deepEqual(posted, [
+  assert.deepEqual(posted.map((m) => JSON.parse(JSON.stringify(m))), [
     { method: 'GET', host: 'evil.example', id: 0, op: 'refused' },
+    { method: 'POST', host: 'bank.example', path: '/transfers', query: true, id: 0, op: 'refused' },
     { kind: 'fetch', method: 'GET', host: 'bank.example', path: '/accounts', status: 200, size: 12, id: 0, op: 'requested' },
   ]);
   const download = host.network.download({ method: 'GET', url: 'https://x/a.pdf', headers: {}, body: undefined });

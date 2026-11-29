@@ -86,8 +86,9 @@
           return typeof answer.status === 'number' ? { ...file, status: answer.status } : file;
         },
         // A request of the adapter's own the runtime refused: never sent, so
-        // the run's domains learn of it from the runtime (counted blocked).
-        refused: ({ method, host }) => tell('refused', { method, host }),
+        // the run's domains learn of it from the runtime (counted blocked), a
+        // write with its path and whether it had a query (ADR-1002 decision 27).
+        refused: ({ method, host, path, query }) => tell('refused', { method, host, path, query }),
         // One of the adapter's own requests, answered or failed: kept by
         // method, host and path in the run's network report (ADR-1037).
         requested: ({ kind, method, host, path, status, size }) => tell('requested', { kind, method, host, path, status, size }),

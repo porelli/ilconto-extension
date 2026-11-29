@@ -67,10 +67,13 @@ for (const name of BROWSERS) {
         await world.browser.evaluate(panel, `document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: 'center' })`);
         await world.browser.click(panel, selector);
       };
-      /** Until the export's progress says it is done, its lines then. */
-      const ended = async () => until(async () => {
+      /**
+       * Until the export's progress (its first line `first`: this export's,
+       * never the one before still shown) says it is done, its lines then.
+       */
+      const ended = async (first) => until(async () => {
         const shown = await lines('be-results');
-        return shown.some((l) => l.startsWith('Done: ')) && !(await world.browser.evaluate(panel, "document.getElementById('be-export-all').disabled")) && shown;
+        return shown[0] === first && shown.some((l) => l.startsWith('Done: ')) && !(await world.browser.evaluate(panel, "document.getElementById('be-export-all').disabled")) && shown;
       });
       try {
         // Its downloads recorded, as the page saves each file (an anchor's click).
@@ -107,7 +110,7 @@ for (const name of BROWSERS) {
         assert.equal(await set('be-to-ilconto', true), true);
         assert.equal(await set('be-to-files', true), true);
         await click('#be-export-all');
-        const all = await ended();
+        const all = await ended('Update all: to Il Conto');
         const seen = await world.browser.evaluate(panel, 'window.__rows');
         assert.ok(seen.some((r) => r.running === 1 && r.off), JSON.stringify(seen));
         assert.ok(seen.every((r) => r.running <= 1), 'one source runs at a time');
@@ -138,7 +141,7 @@ for (const name of BROWSERS) {
           return true;
         })()`);
         await click('#test-run-bank');
-        const one = await ended();
+        const one = await ended('Run Example Bank: to Il Conto');
         assert.deepEqual(one, ['Run Example Bank: to Il Conto', '1 of 1 done', 'Example Bank', one[3], 'Done: 1 complete']);
         assert.match(one[3], /^complete · \d+ rows? read$/);
         assert.equal(ilconto.sent('/api/v1/import/review-batches').length, batches + 1);
@@ -150,7 +153,7 @@ for (const name of BROWSERS) {
         assert.equal(await set('be-to-ilconto', false), false);
         assert.equal(await set('be-to-files', true), true);
         await click('#be-export-all');
-        const own = await ended();
+        const own = await ended('Update all: save files');
         assert.deepEqual(own.slice(0, 2), ['Update all: save files', '3 of 3 done']);
         const more = await until(() => world.browser.evaluate(panel, `window.__saved.length >= ${files + 5} && window.__saved.slice(${files})`));
         assert.ok(more.some((f) => /grants\.csv$/.test(f)), JSON.stringify(more));

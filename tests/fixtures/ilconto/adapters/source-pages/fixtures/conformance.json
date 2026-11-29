@@ -376,6 +376,58 @@
     },
     {
       "part": "network",
+      "name": "a run whose page's writes were blocked and whose adapter's write was refused",
+      "language": "en",
+      "timeZone": "UTC",
+      "input": {
+        "contacted": [],
+        "not_contacted": [],
+        "blocked": [
+          {
+            "host": "www.bank.example",
+            "what": {
+              "kind": "institution",
+              "name": "Example Bank"
+            },
+            "reads": 0,
+            "writes": 4,
+            "unseen": 0,
+            "blocked_writes": [
+              {
+                "method": "POST",
+                "path": "/telemetry/{withheld}",
+                "query": true,
+                "count": 3,
+                "refused": false
+              },
+              {
+                "method": "POST",
+                "path": "/api/transfer",
+                "query": false,
+                "count": 1,
+                "refused": true
+              }
+            ]
+          }
+        ]
+      },
+      "lines": [
+        "Contacted (0)",
+        "Nothing in this group",
+        "Not contacted (0)",
+        "Nothing in this group",
+        "Blocked (1)",
+        "www.bank.example",
+        "Example Bank",
+        "4 writes",
+        "POST www.bank.example/telemetry/{withheld} with a query · 3 times",
+        "POST www.bank.example/api/transfer · refused before it was sent",
+        "The adapter's own requests (0)",
+        "Nothing in this group"
+      ]
+    },
+    {
+      "part": "network",
       "name": "an empty report past its caps",
       "language": "en",
       "timeZone": "UTC",
@@ -767,6 +819,58 @@
         "GET bank.example/api/gone",
         "pas de réponse",
         "et 1 requête de plus"
+      ]
+    },
+    {
+      "part": "network",
+      "name": "a run whose page's writes were blocked and whose adapter's write was refused",
+      "language": "fr",
+      "timeZone": "UTC",
+      "input": {
+        "contacted": [],
+        "not_contacted": [],
+        "blocked": [
+          {
+            "host": "www.bank.example",
+            "what": {
+              "kind": "institution",
+              "name": "Example Bank"
+            },
+            "reads": 0,
+            "writes": 4,
+            "unseen": 0,
+            "blocked_writes": [
+              {
+                "method": "POST",
+                "path": "/telemetry/{withheld}",
+                "query": true,
+                "count": 3,
+                "refused": false
+              },
+              {
+                "method": "POST",
+                "path": "/api/transfer",
+                "query": false,
+                "count": 1,
+                "refused": true
+              }
+            ]
+          }
+        ]
+      },
+      "lines": [
+        "Contactés (0)",
+        "Rien dans ce groupe",
+        "Non contactés (0)",
+        "Rien dans ce groupe",
+        "Bloqués (1)",
+        "www.bank.example",
+        "Example Bank",
+        "4 écritures",
+        "POST www.bank.example/telemetry/{withheld} avec des paramètres d’URL · 3 fois",
+        "POST www.bank.example/api/transfer · refusée avant d’être envoyée",
+        "Les requêtes de l’adaptateur (0)",
+        "Rien dans ce groupe"
       ]
     },
     {

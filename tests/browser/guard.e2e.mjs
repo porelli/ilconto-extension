@@ -57,6 +57,12 @@ for (const name of BROWSERS) {
       assert.equal(report.result.outcome, 'failed');
       assert.deepEqual(report.result.refusals.map((r) => r.code), ['write_not_declared', 'graphql_mutation']);
       assert.deepEqual(reachedSince(from, (u, e) => u.hostname === 'bank.example' && e.method === 'POST'), []);
+      // The adapter's own writes the runtime refused: in its network report by method, host and path (ADR-1002 decision 27).
+      const kept = report.network.blocked.find((b) => b.host === 'bank.example');
+      assert.deepEqual(kept.blocked_writes, [
+        { method: 'POST', path: '/transfers', query: false, count: 1, refused: true },
+        { method: 'POST', path: '/graphql', query: false, count: 1, refused: true },
+      ]);
     });
 
     test("page code past ctx is held to the manifest by the network guard; its blocked writes are listed with their paths, and the run goes on", async () => {
