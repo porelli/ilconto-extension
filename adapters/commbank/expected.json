@@ -104,7 +104,7 @@
         "source": "commbank"
       },
       {
-        "canonical_id": "cbs_arr-0001_20210503_-1862_89378",
+        "canonical_id": "cba_arr-0001_20210503_-1862_89378",
         "date": "2021-05-03",
         "account_id": "arr-0001-synth",
         "activity_type": "DEBIT",
@@ -116,7 +116,7 @@
         "source": "commbank"
       },
       {
-        "canonical_id": "cbs_arr-0001_20210520_7000_96378",
+        "canonical_id": "cba_arr-0001_20210520_7000_96378",
         "date": "2021-05-20",
         "account_id": "arr-0001-synth",
         "activity_type": "CREDIT",

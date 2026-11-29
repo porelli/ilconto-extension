@@ -222,6 +222,8 @@ const reader = (change = (read) => read) => (file, init) => {
 };
 const failure = (report) => Object.fromEntries(report.result.accounts.map((a) => [a.account_id, a.reason]));
 const ids = (report) => (report.outputs.transactions || []).map((t) => t.canonical_id);
+// The first account's rows dated before its CSV's first (2 June 2021): the statements'.
+const fromStatements = (report) => ids(report).filter((i) => i.startsWith('cba_arr-0001_') && i.slice(13, 21) < '20210602');
 
 test('over all its history: the statements before the CSV read as rows and balances, the CSV winning where both cover', async () => {
   const { answer, asked } = netbank();
@@ -235,13 +237,13 @@ test('over all its history: the statements before the CSV read as rows and balan
   // The CSV's rows, then the statements' before its first (2 June 2021): its row of that day is the CSV's.
   assert.deepEqual(ids(report), [
     'cba_arr-0001_20210602_-1000_9000', 'cba_arr-0001_20261118_98525_107525',
-    'cbs_arr-0001_20190801_5000_10000', 'cbs_arr-0001_20190805_-1000_9000', 'cbs_arr-0001_20190930_100550_109550',
-    'cbs_arr-0001_20191231_-1000_108550', 'cbs_arr-0001_20200104_-2025_106525', 'cbs_arr-0001_20200202_12_106537',
-    'cbs_arr-0001_20200310_-110000_-3463', 'cbs_arr-0001_20200311_3463_0', 'cbs_arr-0001_20210520_10000_10000',
+    'cba_arr-0001_20190801_5000_10000', 'cba_arr-0001_20190805_-1000_9000', 'cba_arr-0001_20190930_100550_109550',
+    'cba_arr-0001_20191231_-1000_108550', 'cba_arr-0001_20200104_-2025_106525', 'cba_arr-0001_20200202_12_106537',
+    'cba_arr-0001_20200310_-110000_-3463', 'cba_arr-0001_20200311_3463_0', 'cba_arr-0001_20210520_10000_10000',
   ]);
-  const statementRow = report.outputs.transactions.find((t) => t.canonical_id === 'cbs_arr-0001_20200310_-110000_-3463');
+  const statementRow = report.outputs.transactions.find((t) => t.canonical_id === 'cba_arr-0001_20200310_-110000_-3463');
   assert.deepEqual(statementRow, {
-    canonical_id: 'cbs_arr-0001_20200310_-110000_-3463', date: '2020-03-10', account_id: ACCOUNT, activity_type: 'DEBIT', amount: '-1100.00',
+    canonical_id: 'cba_arr-0001_20200310_-110000_-3463', date: '2020-03-10', account_id: ACCOUNT, activity_type: 'DEBIT', amount: '-1100.00',
     currency: 'AUD', status: 'posted', description: 'Synthetic Loan Repayment', institution_name: 'CommBank', source: 'commbank',
   });
   // Today's balances, then each statement's opening and closing, once a day.
@@ -255,13 +257,24 @@ test('over all its history: the statements before the CSV read as rows and balan
   assert.ok(report.logs.includes('NetBank Saver 2222: no statements listed before 2026-11-21'));
 });
 
+test("a statement row's id is the one content/commbank.js gave it, the CSV's form, the same every run", async () => {
+  const { answer } = netbank();
+  const [one, two] = [await runAdapter(DIR, { since: undefined, answer, pdf: reader() }), await runAdapter(DIR, { since: undefined, answer, pdf: reader() })];
+  assert.deepEqual(ids(one), ids(two));
+  // The content script's scheme (content/commbank.js before b5bc2da), for the
+  // statements' rows as for the CSV's: `cba_<account id's first 8>_<date>_<cents>_<balance in cents>`.
+  const row = one.outputs.transactions.find((t) => t.date === '2019-08-05');
+  assert.equal(row.canonical_id, 'cba_arr-0001_20190805_-1000_9000');
+  assert.equal(new Set(ids(one)).size, ids(one).length);
+});
+
 test('from a last import before the CSV: only the statements since then, their rows and balances since then', async () => {
   const { answer, asked } = netbank();
   const report = await runAdapter(DIR, { since: '2020-01-15', answer, pdf: reader() });
   assert.equal(report.result.outcome, 'complete');
   assert.deepEqual(asked.pdfs, ['st-2', 'st-3', 'st-4']);
-  assert.deepEqual(ids(report).filter((i) => i.startsWith('cbs')), [
-    'cbs_arr-0001_20200202_12_106537', 'cbs_arr-0001_20200310_-110000_-3463', 'cbs_arr-0001_20200311_3463_0', 'cbs_arr-0001_20210520_10000_10000',
+  assert.deepEqual(fromStatements(report), [
+    'cba_arr-0001_20200202_12_106537', 'cba_arr-0001_20200310_-110000_-3463', 'cba_arr-0001_20200311_3463_0', 'cba_arr-0001_20210520_10000_10000',
   ]);
   assert.deepEqual(report.outputs.balances.slice(2).map((b) => b.date), ['2020-06-30', '2020-12-30', '2021-06-30']);
   // A last import after the CSV's start reads no statements (the synthetic run's own).
@@ -301,8 +314,8 @@ test("a statement that doesn't add up fails its account with the difference, and
   assert.equal(failure(report)[ACCOUNT],
     "its statement ending 2020-06-30 doesn't add up: its opening balance 1095.50 and its lines make 100.00, its closing balance is 0.00 (a difference of -100.00); saved as a file");
   assert.deepEqual(report.outputs.statements.map((s) => s.period_end), ['2020-06-30']);
-  assert.ok(!ids(report).some((i) => /^cbs_.*_(20191231|20200[1-6]\d\d)_/.test(i)));
-  assert.equal(ids(report).filter((i) => i.startsWith('cbs')).length, 4);
+  assert.ok(!ids(report).some((i) => /^cba_.*_(20191231|20200[1-6]\d\d)_/.test(i)));
+  assert.equal(fromStatements(report).length, 4);
 });
 
 test("a statement the reader refuses, or answers without pages, fails its account only", async () => {
@@ -318,14 +331,14 @@ test("a statement the reader refuses, or answers without pages, fails its accoun
     "its statement ending 2020-12-30 couldn't be read (the PDF reader answered no pages): saved as a file",
   ].join('; '));
   assert.deepEqual(report.outputs.statements.map((s) => s.file), ['file-1', 'file-3']);
-  assert.equal(ids(report).filter((i) => i.startsWith('cbs')).length, 6);
+  assert.equal(fromStatements(report).length, 6);
 });
 
 test("a statement missing between two, and statements that don't join the CSV, fail the account; their rows stay", async () => {
   const { answer } = netbank({ listed: [LISTED[0], LISTED[3]] });
   const report = await runAdapter(DIR, { since: undefined, answer, pdf: reader() });
   assert.equal(failure(report)[ACCOUNT], 'its statement ending 2021-06-30 opens at 0.00, the one before closed at 1095.50: a statement between them is missing');
-  assert.equal(ids(report).filter((i) => i.startsWith('cbs')).length, 4);
+  assert.equal(fromStatements(report).length, 4);
   const seam = netbank({ csv: [CSV[0], ['02/06/2021', 'Synthetic Coffee', '-10.00', '+95.00']] });
   const joined = await runAdapter(DIR, { since: undefined, answer: seam.answer, pdf: reader() });
   assert.equal(failure(joined)[ACCOUNT], 'its statements end at 100.00, its export starts from 105.00 on 2021-06-02: history between them is missing');
@@ -342,7 +355,7 @@ test("a statement's download failing: NetBank's error, an error status, no file,
     const { answer } = netbank({ pdf: (s) => (s.id === 'st-3' ? failed : pdfAnswer(s.id)) });
     const report = await runAdapter(DIR, { since: undefined, answer, pdf: reader() });
     assert.equal(failure(report)[ACCOUNT], `its statement ending 2020-12-30 didn't load (${why})`);
-    assert.equal(ids(report).filter((i) => i.startsWith('cbs')).length, 9);
+    assert.equal(fromStatements(report).length, 9);
   }
 });
 
@@ -391,5 +404,5 @@ test('an older export window failing leaves the statements for a run without the
   assert.equal(only.result.outcome, 'complete');
   // Before tomorrow: every statement row, the 2 June 2021 one too.
   assert.equal(ids(only).length, 10);
-  assert.ok(ids(only).includes('cbs_arr-0001_20210602_-1000_9000'));
+  assert.ok(ids(only).includes('cba_arr-0001_20210602_-1000_9000'));
 });
