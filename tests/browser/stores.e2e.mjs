@@ -145,6 +145,13 @@ for (const name of BROWSERS) {
             if (line === null) await new Promise((r) => setTimeout(r, 100));
           }
           assert.match(line || '', /The site's own files \(loblaws\.ca\)/);
+          // Said once: by the shared line, from the report Il Conto gets, which says `own_files`.
+          assert.equal(line.split("The site's own files").length, 2, line);
+          const sent = await world.browser.evaluate(popup, `IlContoActivity.report(${JSON.stringify(report.network)}).contacted.filter((c) => c.host.startsWith('assets.')).map((c) => [c.host, c.what]).sort()`);
+          assert.deepEqual(sent, [
+            ['assets.loblaws.ca', { kind: 'own_files', domain: 'loblaws.ca' }],
+            ['assets.shop.loblaws.ca', { kind: 'own_files', domain: 'loblaws.ca' }],
+          ]);
         } finally {
           await world.browser.closeTab(popup);
         }

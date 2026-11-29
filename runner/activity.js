@@ -551,7 +551,8 @@
 
   /**
    * What `host` is, as Il Conto's network report says it (its
-   * `domains::what`): a known blocked host's note, the purpose the
+   * `domains::what`; a contacted host of the site's own files is its
+   * `own_files`, `report`): a known blocked host's note, the purpose the
    * manifest gives the host, its institution's own site, a declared third
    * party's purpose, one of the manifest's hosts, or none of those.
    */
@@ -574,14 +575,19 @@
    * certificate, no times of the run).
    */
   function report(record) {
-    const host = (e) => ({ host: e.host, what: reportWhat(record, e.host, e.note), reads: e.reads, writes: e.writes, unseen: e.unknown || 0, first: e.first, last: e.last });
+    const host = (e, what = reportWhat(record, e.host, e.note)) => ({ host: e.host, what, reads: e.reads, writes: e.writes, unseen: e.unknown || 0, first: e.first, last: e.last });
+    // A contacted host the guard let through as the site's own files (decision 29): Il Conto's `own_files`.
+    const contacted = (e) => {
+      const own = ownFilesOf(record, e.host);
+      return own === null ? host(e) : host(e, { kind: 'own_files', domain: own });
+    };
     const blocked = (e) => ({
       ...host(e),
       ...(e.known_writes && e.known_writes.length > 0 ? { known_writes: e.known_writes.map((k) => ({ method: k.method, url: k.url, note: k.note, count: k.count })) } : {}),
       ...(e.blocked_writes && e.blocked_writes.length > 0 ? { blocked_writes: e.blocked_writes.map((w) => ({ method: w.method, path: w.path, query: w.query, count: w.count, refused: w.refused })) } : {}),
     });
     const out = {
-      contacted: record.contacted.map(host),
+      contacted: record.contacted.map(contacted),
       not_contacted: record.hosts
         .filter((p) => !record.contacted.some((e) => covers(p, e.host)))
         .map((p) => ({ host: p, what: reportWhat(record, domainOf(p)) })),

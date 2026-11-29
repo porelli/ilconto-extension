@@ -325,15 +325,22 @@ test("the page's own files the guard let through (ADR-1002 decision 29) are cont
     ['seen.bank.example', { kind: 'own-files', text: "The site's own files (bank.example)" }],
     ['assets.bank.example', { kind: 'own-files', text: "The site's own files (bank.example)" }],
   ]);
-  // Blocked, its host is the institution's as before; Il Conto's report says the institution's own site.
+  // Blocked, its host is the institution's as before. Il Conto's report says the site's own
+  // files of a contacted one (its `own_files`, ADR-0987's amendment of 2026-11-29), the
+  // institution's own site of a declared host and of a blocked one.
   assert.deepEqual(v.blocked[0].what, { kind: 'institution', text: "Example Bank's own site" });
-  assert.deepEqual(v.report.contacted.find((e) => e.host === 'assets.bank.example').what, { kind: 'institution', name: 'Example Bank' });
+  assert.deepEqual(v.report.contacted.map((e) => [e.host, e.what]), [
+    ['www.bank.example', { kind: 'institution', name: 'Example Bank' }],
+    ['seen.bank.example', { kind: 'own_files', domain: 'bank.example' }],
+    ['assets.bank.example', { kind: 'own_files', domain: 'bank.example' }],
+  ]);
+  assert.deepEqual(v.report.blocked[0].what, { kind: 'institution', name: 'Example Bank' });
   assert.equal(activity.OWN_FILES('loblaws.ca'), "The site's own files (loblaws.ca)");
   // The card: the shared line says whose site it is, the card that the guard let its files through.
   const { doc } = fakeDom();
   const [contacted] = groupLists(ui.section(doc, v, 'be-activity')).map((list) => list.children.map((li) => li.children.map(text)));
-  assert.deepEqual(contacted[2].slice(0, 3), ['assets.bank.example', 'Example Bank', '2 reads']);
-  assert.equal(contacted[2][3], "The site's own files (bank.example)");
+  assert.deepEqual(contacted[2].slice(0, 3), ['assets.bank.example', "The site's own files (bank.example)", '2 reads']);
+  assert.equal(contacted[2].filter((t) => t === "The site's own files (bank.example)").length, 1, 'said once');
   assert.equal(contacted[0].includes("The site's own files (bank.example)"), false, 'a declared host is one of its domains');
   // A declared host is never one of them; a record kept before them has none.
   assert.equal(activity.ownFilesOf(kept, 'www.bank.example'), null);
