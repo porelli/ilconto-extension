@@ -110,18 +110,29 @@ test('without a last import it reads from 2008; an unnamed account is named by i
   assert.deepEqual(none.outputs.accounts, []);
 });
 
-test('rows: pending without a completion, descriptions in order of detail, the account currency by default', async () => {
+test('rows: pending without a completion, the short description first, the account currency by default', async () => {
   const row = { id: 'r1', posted: '2026-11-01T00:00:00+11:00', value: { amount: '-1' } };
   const report = await runAdapter(DIR, {
     answer: on(SPEND, () => json({ transactions: [row, { ...row, id: 'r2', description: 'Mid', shortDescription: 'Short' }, { ...row, id: 'r3', shortDescription: 'Short', value: { amount: null } }, { ...row, id: 'r4', posted: undefined }] })),
   });
   const [r1, r2] = report.outputs.transactions;
   assert.deepEqual([r1.status, r1.description, r1.currency, r1.activity_type, r1.sub_type], ['pending', '', 'AUD', '', null]);
-  assert.equal(r2.description, 'Mid');
+  assert.equal(r2.description, 'Short');
   assert.equal(report.outputs.transactions.filter((t) => t.account_id === 'ub-spend-0001').length, 2);
   // The row without an amount is left out, and the account says so.
   assert.equal(report.result.outcome, 'partial');
   assert.deepEqual(report.result.accounts, [{ account_id: 'ub-spend-0001', reason: 'a transaction without an amount, left out' }]);
+});
+
+test('a long description alone is cleaned: line breaks, literal \\n, empty fields and padding', async () => {
+  const row = { id: 'r1', posted: '2026-11-01T00:00:00+11:00', value: { amount: '-1' }, completed: true };
+  const report = await runAdapter(DIR, {
+    answer: on(SPEND, () => json({ transactions: [
+      { ...row, longDescription: 'SYNTHETIC CAFE\\n12345678|||SAV' },
+      { ...row, id: 'r2', longDescription: 'Synthetic   Books\nSYDNEY      AU' },
+    ] })),
+  });
+  assert.deepEqual(report.outputs.transactions.filter((t) => t.account_id === 'ub-spend-0001').map((t) => t.description), ['SYNTHETIC CAFE 12345678 SAV', 'Synthetic Books SYDNEY AU']);
 });
 
 test('an answer that is not JSON fails the run', async () => {

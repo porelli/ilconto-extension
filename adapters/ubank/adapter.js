@@ -122,6 +122,23 @@ async function history(ctx, auth, account, from, to) {
   return { rows, problems };
 }
 
+/**
+ * What the person would call a transaction: ubank's short description (the
+ * merchant or payer, as its app shows it) before its long one, which carries
+ * the raw card or transfer details: line breaks, sometimes written as a
+ * literal `\\n`, `|`-separated fields and padding spaces.
+ */
+function describe(row) {
+  const text = row.shortDescription || row.description || row.longDescription || "";
+  return String(text)
+    .replace(/\\n|\r?\n/g, " ")
+    .split("|")
+    .filter((part) => part.trim() !== "")
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function record(account, row, amount) {
   return {
     canonical_id: `ubank_${row.id}`,
@@ -132,7 +149,7 @@ function record(account, row, amount) {
     amount: money(amount),
     currency: row.value?.currency ?? account.currency,
     status: row.completed ? "posted" : "pending",
-    description: row.longDescription || row.description || row.shortDescription || "",
+    description: describe(row),
     institution_name: BANK,
     source: SOURCE,
   };
