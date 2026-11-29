@@ -1,4 +1,766 @@
 {
+  "catalogue_action_label": {
+    "message": "$action$: $name$",
+    "placeholders": {
+      "action": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_adapters_link": {
+    "message": "Adapters"
+  },
+  "catalogue_add": {
+    "message": "Add"
+  },
+  "catalogue_added_capability": {
+    "message": "It now $what$.",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_capability_trust": {
+    "message": "It now $what$: this needs your trust.",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_capture_hosts": {
+    "message": "It reads headers sent to more hosts: $hosts$.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_capture_paths": {
+    "message": "It reads headers sent under more addresses: $paths$.",
+    "placeholders": {
+      "paths": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_file_size": {
+    "message": "It saves larger files from the site's answers, up to $bytes$ bytes.",
+    "placeholders": {
+      "bytes": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_file_types": {
+    "message": "It saves more kinds of file from the site's answers: $types$.",
+    "placeholders": {
+      "types": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_headers": {
+    "message": "It reads more headers: $headers$.",
+    "placeholders": {
+      "headers": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_hosts": {
+    "message": "It adds domains: $hosts$.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_storage": {
+    "message": "It reads more of the page's storage: $keys$.",
+    "placeholders": {
+      "keys": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_third_parties": {
+    "message": "It lets the page load more from third parties: $parties$.",
+    "placeholders": {
+      "parties": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_writes": {
+    "message": "It may send more: $writes$.",
+    "placeholders": {
+      "writes": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_approve_add": {
+    "message": "Approve and add"
+  },
+  "catalogue_approve_title": {
+    "message": "Before you add it, read what it may do"
+  },
+  "catalogue_approve_update": {
+    "message": "Approve and update"
+  },
+  "catalogue_asks_more": {
+    "message": "It asks for more, which needs your approval:"
+  },
+  "catalogue_asks_nothing": {
+    "message": "It asks for nothing new."
+  },
+  "catalogue_calls_aura": {
+    "message": "(only the Aura actions $actions$)",
+    "placeholders": {
+      "actions": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_calls_server": {
+    "message": "(only the server actions $actions$)",
+    "placeholders": {
+      "actions": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_cancel": {
+    "message": "Cancel"
+  },
+  "catalogue_cap_download": {
+    "message": "downloads files"
+  },
+  "catalogue_cap_pdf": {
+    "message": "reads the PDF statements this run saved; makes no request"
+  },
+  "catalogue_cap_read_storage": {
+    "message": "reads the page's storage"
+  },
+  "catalogue_changes": {
+    "message": "Changes per version"
+  },
+  "catalogue_copy": {
+    "message": "Copy as a new adapter"
+  },
+  "catalogue_copy_add": {
+    "message": "Approve and add the copy"
+  },
+  "catalogue_copy_added": {
+    "message": "Added $id$, local and unreviewed: find it on the Adapters page.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_copy_intro": {
+    "message": "$name$ $version$, id $id$: a local, unreviewed adapter of yours, made from $from$ $from_version$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "id": {
+        "content": "$3"
+      },
+      "from": {
+        "content": "$4"
+      },
+      "from_version": {
+        "content": "$5"
+      }
+    }
+  },
+  "catalogue_copy_label": {
+    "message": "Copy $name$ as a new adapter",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_copy_needs_reach": {
+    "message": "The copy needs to reach $hosts$: allow it to add it.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_copy_replaces": {
+    "message": "It replaces your copy $version$.",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_copy_save": {
+    "message": "Save the copy's files"
+  },
+  "catalogue_copy_title": {
+    "message": "A copy of your own"
+  },
+  "catalogue_done_added": {
+    "message": "Added $name$ $version$. Sign in to $institution$ to use it.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "institution": {
+        "content": "$3"
+      }
+    }
+  },
+  "catalogue_done_updated": {
+    "message": "Updated $name$ $version$. Sign in to $institution$ to use it.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "institution": {
+        "content": "$3"
+      }
+    }
+  },
+  "catalogue_downloads": {
+    "message": "It downloads files from those domains."
+  },
+  "catalogue_elsewhere": {
+    "message": "Already added from $where$",
+    "placeholders": {
+      "where": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_entries_empty": {
+    "message": "Nothing listed yet: add a repository below, then refresh it."
+  },
+  "catalogue_entries_title": {
+    "message": "Banks and stores"
+  },
+  "catalogue_entry_adapter": {
+    "message": "Code adapter for $institutions$",
+    "placeholders": {
+      "institutions": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_entry_adapter_in": {
+    "message": "Code adapter for $institutions$ ($countries$)",
+    "placeholders": {
+      "institutions": {
+        "content": "$1"
+      },
+      "countries": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_entry_from": {
+    "message": "$name$ $version$, from $repository$. $review$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "repository": {
+        "content": "$3"
+      },
+      "review": {
+        "content": "$4"
+      }
+    }
+  },
+  "catalogue_entry_recipe": {
+    "message": "Recipe for $institutions$",
+    "placeholders": {
+      "institutions": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_entry_recipe_in": {
+    "message": "Recipe for $institutions$ ($countries$)",
+    "placeholders": {
+      "institutions": {
+        "content": "$1"
+      },
+      "countries": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_fetches": {
+    "message": "Fetches $outputs$",
+    "placeholders": {
+      "outputs": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_installed": {
+    "message": "Added, version $version$",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_it": {
+    "message": "It $what$.",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_known_blocked": {
+    "message": "Hosts the site's pages are known to load that it doesn't need, each with its note. They stay blocked: listing them allows nothing."
+  },
+  "catalogue_known_writes": {
+    "message": "Writes the site's pages are known to send on their own that it doesn't need, each with its note. They stay blocked, and don't stop a run: listing them allows nothing."
+  },
+  "catalogue_left_out": {
+    "message": "Left out: $problems$.",
+    "placeholders": {
+      "problems": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_list_and": {
+    "message": "$rest$ and $last$",
+    "placeholders": {
+      "rest": {
+        "content": "$1"
+      },
+      "last": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_maintained": {
+    "message": "Maintained by $maintainers$ · from $repository$",
+    "placeholders": {
+      "maintainers": {
+        "content": "$1"
+      },
+      "repository": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_may_fonts": {
+    "message": "fonts"
+  },
+  "catalogue_may_reads": {
+    "message": "reads"
+  },
+  "catalogue_may_scripts": {
+    "message": "scripts"
+  },
+  "catalogue_may_send": {
+    "message": "It may send: $writes$.",
+    "placeholders": {
+      "writes": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_may_styles": {
+    "message": "style sheets"
+  },
+  "catalogue_needs_reach": {
+    "message": "$name$ needs to reach $hosts$: allow it to add it.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_needs_trust": {
+    "message": "It $what$: this needs your trust.",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_no_answer": {
+    "message": "the extension didn't answer"
+  },
+  "catalogue_not_added": {
+    "message": "Not added: $error$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_not_copied": {
+    "message": "Not copied: $error$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_not_refreshed": {
+    "message": "$name$ wasn't refreshed: $error$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "error": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_output_accounts": {
+    "message": "accounts"
+  },
+  "catalogue_output_balances": {
+    "message": "balances"
+  },
+  "catalogue_output_grants": {
+    "message": "equity grants"
+  },
+  "catalogue_output_investments": {
+    "message": "investments"
+  },
+  "catalogue_output_receipts": {
+    "message": "receipts"
+  },
+  "catalogue_output_statements": {
+    "message": "statements"
+  },
+  "catalogue_output_transactions": {
+    "message": "transactions"
+  },
+  "catalogue_page_title": {
+    "message": "Il Conto extension: catalogue"
+  },
+  "catalogue_party": {
+    "message": "$domain$ isn't $owner$'s. Allowed by the adapter: $purpose$. During a run the page may load $may$ from it; nothing else, no frame, no write.",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      },
+      "owner": {
+        "content": "$2"
+      },
+      "purpose": {
+        "content": "$3"
+      },
+      "may": {
+        "content": "$4"
+      }
+    }
+  },
+  "catalogue_party_may": {
+    "message": "its $may$ (GET only)",
+    "placeholders": {
+      "may": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_reach_only": {
+    "message": "It may reach only: $hosts$.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_reaches": {
+    "message": "Reaches only $hosts$",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_reads_headers": {
+    "message": "It reads the headers $headers$ sent to $hosts$.",
+    "placeholders": {
+      "headers": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_reads_storage": {
+    "message": "It reads the page's storage: $keys$.",
+    "placeholders": {
+      "keys": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_refresh": {
+    "message": "Refresh"
+  },
+  "catalogue_refresh_label": {
+    "message": "Refresh $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_refreshed_one": {
+    "message": "$name$: $n$ entry, the signature checked.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "n": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_refreshed_other": {
+    "message": "$name$: $n$ entries, the signature checked.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "n": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_remove": {
+    "message": "Remove"
+  },
+  "catalogue_remove_label": {
+    "message": "Remove $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_replaces": {
+    "message": "It replaces $what$.",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_repo_add": {
+    "message": "Add the repository"
+  },
+  "catalogue_repo_added": {
+    "message": "Added $name$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_repo_key": {
+    "message": "$url$ · key $key$",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "key": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_repo_key_label": {
+    "message": "Minisign public key"
+  },
+  "catalogue_repo_name": {
+    "message": "Name"
+  },
+  "catalogue_repo_not_url": {
+    "message": "Not added: the address is not a URL."
+  },
+  "catalogue_repo_permission": {
+    "message": "The extension needs to reach $host$ to read the repository: allow it to add the repository.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_repo_removed": {
+    "message": "Removed $name$. What you added from it stays, at the version you approved.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_repo_url": {
+    "message": "Address (https)"
+  },
+  "catalogue_repos_empty": {
+    "message": "No repository yet."
+  },
+  "catalogue_repos_note": {
+    "message": "The catalogue lists what signed repositories offer. Each is an https address and its minisign public key: its index must carry that key's signature, or nothing of it is listed."
+  },
+  "catalogue_repos_title": {
+    "message": "Repositories"
+  },
+  "catalogue_review_recipe": {
+    "message": "A recipe: data only, run on Il Conto's recipe engine"
+  },
+  "catalogue_review_reviewed": {
+    "message": "Reviewed by $reviewers$",
+    "placeholders": {
+      "reviewers": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_review_unreviewed": {
+    "message": "Unreviewed: nobody has reviewed this version"
+  },
+  "catalogue_review_update": {
+    "message": "Review the update"
+  },
+  "catalogue_sends_nothing": {
+    "message": "It sends nothing: it only reads."
+  },
+  "catalogue_sign_in": {
+    "message": "Sign in to $institution$",
+    "placeholders": {
+      "institution": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_trust_badge": {
+    "message": "$what$: needs trust",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_trust_capture_header": {
+    "message": "reads headers the page sends"
+  },
+  "catalogue_trust_page_script": {
+    "message": "runs code in the page"
+  },
+  "catalogue_updated": {
+    "message": "Updated $name$ from $from$ to $to$: it asks for nothing new.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "from": {
+        "content": "$2"
+      },
+      "to": {
+        "content": "$3"
+      }
+    }
+  },
+  "catalogue_updated_unreviewed": {
+    "message": "Nobody has reviewed $to$: it runs unreviewed now.",
+    "placeholders": {
+      "to": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_updated_unreviewed_was": {
+    "message": "Nobody has reviewed $to$, unlike $from$: it runs unreviewed now.",
+    "placeholders": {
+      "to": {
+        "content": "$1"
+      },
+      "from": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_updates": {
+    "message": "This updates $name$ $from$ to $to$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "from": {
+        "content": "$2"
+      },
+      "to": {
+        "content": "$3"
+      }
+    }
+  },
+  "catalogue_user_script": {
+    "message": "It runs as a user script, held to those domains."
+  },
+  "catalogue_waits": {
+    "message": "Added, version $installed$. Version $version$ waits for your approval: $added$",
+    "placeholders": {
+      "installed": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "added": {
+        "content": "$3"
+      }
+    }
+  },
+  "catalogue_waits_nothing": {
+    "message": "Added, version $installed$. Version $version$ waits for your approval.",
+    "placeholders": {
+      "installed": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_write_graphql": {
+    "message": "(GraphQL queries only)"
+  },
+  "catalogue_write_refresh": {
+    "message": "(token refresh)"
+  },
   "details_adapters_link": {
     "message": "Adapters"
   },
@@ -880,5 +1642,60 @@
   },
   "stale_text": {
     "message": "This page and the extension's background run different builds of the extension, so runs may fail: reload the extension to run the build you loaded."
+  },
+  "updates_badge_title_one": {
+    "message": "Il Conto extension: 1 adapter update waits for your approval"
+  },
+  "updates_badge_title_other": {
+    "message": "Il Conto extension: $n$ adapter updates wait for your approval",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "updates_count_one": {
+    "message": "1 adapter update waits for your approval: $names$.",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      }
+    }
+  },
+  "updates_count_other": {
+    "message": "$n$ adapter updates wait for your approval: $names$.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "names": {
+        "content": "$2"
+      }
+    }
+  },
+  "updates_review": {
+    "message": "Review"
+  },
+  "updates_review_label": {
+    "message": "Review: $names$",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      }
+    }
+  },
+  "updates_this": {
+    "message": "An update of $name$ waits for your approval: version $version$ asks for more than $installed$, the one you approved, which runs until you approve it.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "installed": {
+        "content": "$3"
+      }
+    }
   }
 }

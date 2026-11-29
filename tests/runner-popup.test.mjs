@@ -11,7 +11,7 @@ const popup = load('runner/popup.js');
 const pauseUi = load('runner/pause-ui.js');
 const I18n = load('runner/i18n.js');
 
-const IDS = ['be-pause-host', 'be-browsing-host', 'be-activity-host', 'be-open-panel', 'be-open-export'];
+const IDS = ['be-pause-host', 'be-waiting-host', 'be-browsing-host', 'be-activity-host', 'be-open-panel', 'be-open-export'];
 const STATE = { host: 'bank.example', site: { label: 'Example Bank', domains: ['bank.example'] }, paused: null, notice: null };
 
 /** The browser, faked: the background's answer, what it was sent. */
@@ -70,11 +70,14 @@ test('the export page opens in a tab of its own', async () => {
 test('in its page the file shows the active tab, and tells Firefox from Chrome', async () => {
   const { doc, byId } = fakeDom(IDS);
   const api = fakeApi();
-  const ctx = inBrowser(['runner/pause-ui.js', 'vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/popup.js'], { document: doc, chrome: api });
+  const ctx = inBrowser(['runner/pause-ui.js', 'vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/waiting-ui.js', 'runner/popup.js'], { document: doc, chrome: api });
   await tick();
   assert.equal(byId('be-pause-state').textContent, 'The extension runs on Example Bank.');
-  assert.deepEqual(plain(api.sent[0]), { action: 'pause-state', tabId: 7 });
+  assert.deepEqual(plain(api.sent.find((m) => m.action === 'pause-state')), { action: 'pause-state', tabId: 7 });
   assert.equal(typeof ctx.IlContoPopup.pause, 'function');
+  // The catalogue updates waiting for approval (runner/waiting-ui.js): none, so their place stays hidden.
+  assert.ok(api.sent.some((m) => m.action === 'updates-waiting'));
+  assert.equal(byId('be-waiting-host').hidden, true);
   // The run's domains: none yet, so their place stays hidden.
   assert.equal(ctx.IlContoPopupActivity.shown, null);
   assert.equal(byId('be-activity-host').hidden, true);

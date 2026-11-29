@@ -126,5 +126,60 @@
   },
   "stale_text": {
     "message": "Cette page et l’arrière-plan de l’extension n’exécutent pas la même version de l’extension, donc les exécutions peuvent échouer : rechargez l’extension pour exécuter la version que vous avez chargée."
+  },
+  "updates_badge_title_one": {
+    "message": "Extension Il Conto : 1 mise à jour d’adaptateur attend votre approbation"
+  },
+  "updates_badge_title_other": {
+    "message": "Extension Il Conto : $n$ mises à jour d’adaptateurs attendent votre approbation",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "updates_count_one": {
+    "message": "1 mise à jour d’adaptateur attend votre approbation : $names$.",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      }
+    }
+  },
+  "updates_count_other": {
+    "message": "$n$ mises à jour d’adaptateurs attendent votre approbation : $names$.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "names": {
+        "content": "$2"
+      }
+    }
+  },
+  "updates_review": {
+    "message": "Examiner"
+  },
+  "updates_review_label": {
+    "message": "Examiner : $names$",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      }
+    }
+  },
+  "updates_this": {
+    "message": "Une mise à jour de $name$ attend votre approbation : la version $version$ demande plus que la $installed$, celle que vous avez approuvée, qui reste utilisée d’ici là.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "installed": {
+        "content": "$3"
+      }
+    }
   }
 }

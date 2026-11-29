@@ -73,10 +73,13 @@
     const domains = root.IlContoActivityUi.mount(root);
     const tab = root.IlContoActivityUi.mountTab(root);
     const language = root.IlContoI18n.here();
+    // The catalogue updates waiting for approval (Design C), right under the pause.
+    const waiting = root.IlContoWaitingUi.mount(root);
+    root.IlContoPopupWaiting = waiting.ui;
     root.IlContoPopup = createPopup(root.document, root.browser || root.chrome, isFirefox(root), ui, { language, domains: domains.ui });
     root.IlContoPopupActivity = domains.ui;
     root.IlContoPopupBrowsing = tab.ui;
-    return Promise.all([ready.then(() => root.IlContoPopup.follow(ui.tab)), domains.ready, tab.ready]);
+    return Promise.all([ready.then(() => root.IlContoPopup.follow(ui.tab)), domains.ready, tab.ready, waiting.ready]);
   }
 
   return { createPopup, isFirefox, start };
