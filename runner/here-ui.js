@@ -133,7 +133,7 @@
         page.said('');
         await page.ask({ action: 'export-source-add', adapter: { kind: a.kind, id: a.id }, url: shown.url });
       } catch (error) {
-        page.said(error.message);
+        page.said(words().word(error));
         return;
       }
       await page.loadSources();

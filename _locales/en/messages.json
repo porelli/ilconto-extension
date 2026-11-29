@@ -1,4 +1,7 @@
 {
+  "error_busy": {
+    "message": "an export is going on: wait for it to end"
+  },
   "ext_description": {
     "message": "Il Conto browser extension: export your banks, investments and receipts to Il Conto"
   },

@@ -105,7 +105,10 @@
     const ask = async (message) => {
       const answer = await api.runtime.sendMessage(message);
       if (answer && answer.ok) return answer.value;
-      throw new Error((answer && answer.error && answer.error.message) || "the extension didn't answer");
+      // The background's error: its code, and its words' key and values for this page to word.
+      const error = new Error((answer && answer.error && answer.error.message) || "the extension didn't answer");
+      if (answer && answer.error) Object.assign(error, { code: answer.error.code, word: answer.error.word, params: answer.error.params });
+      throw error;
     };
     const el = (tag, props = {}, ...kids) => {
       const node = Object.assign(doc.createElement(tag), props);
@@ -152,7 +155,7 @@
         said('');
         return await fn(...args);
       } catch (error) {
-        said(error.message);
+        said(words().word(error));
         return undefined;
       }
     };

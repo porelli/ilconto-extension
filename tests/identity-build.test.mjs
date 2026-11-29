@@ -183,14 +183,16 @@ test('the tree holds no private data: no capture folders, no statement or export
   // catalogue's descriptions and changes of the bundled adapters (words only,
   // one entry per adapter: scripts/build-catalogue.mjs, ADR-1016), and Il
   // Conto's synthetic fixtures, pinned file by file to its commit
-  // (vendor/ilconto/PIN.json, scripts/check-pin.mjs).
+  // (vendor/ilconto/PIN.json, scripts/check-pin.mjs); and the extension's
+  // word tables (words only, `_locales/<lang>/messages.json`, ADR-1096).
   const allowed = (f) => ['manifests/firefox.json', 'manifests/chrome.json', 'package.json', 'package-lock.json',
     'lib/LICENSE-pdf.js.txt', 'icons/icon16.png', 'icons/icon48.png', 'icons/icon128.png',
     'vendor/ilconto/PIN.json', 'tests/fixtures/catalogue/rsign/index.json',
     'catalogue/adapters.json'].includes(f)
     || /^(adapters|tests\/browser\/adapters)\/[^/]+\/adapter\.json$/.test(f)
     || /^adapters\/[^/]+\/(harness|expected)\.json$/.test(f) || /^adapters\/[^/]+\/pages\//.test(f)
-    || f.startsWith('tests/fixtures/ilconto/');
+    || f.startsWith('tests/fixtures/ilconto/')
+    || /^_locales\/[A-Za-z_]+\/messages\.json$/.test(f);
   const forbidden = files.filter((f) =>
     /(^|\/)(\.playwright-mcp|\.superpowers|dist|node_modules)\//.test(f)
     || /\.(har|csv|ofx|qfx|qif|pdf|xlsx?|png|jpe?g|json|txt|log|zip)$/i.test(f) && !allowed(f));

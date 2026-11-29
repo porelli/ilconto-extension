@@ -164,7 +164,7 @@ function fakeApi({ connected = false, pending = null, granted = true } = {}) {
         try {
           return { ok: true, value: fn(m) };
         } catch (error) {
-          return { ok: false, error: { message: error.message } };
+          return { ok: false, error: { message: error.message, ...(error.word ? { code: error.code, word: error.word, params: error.params } : {}) } };
         }
       },
     },
@@ -718,6 +718,19 @@ test('"Export now" from the side panel\'s "On this site": asked of the backgroun
   const offline = page.createPage(dom().doc, fakeApi(), fakeEnv());
   await offline.show();
   assert.equal(offline.connected, false);
+});
+
+test("the background's errors are worded by the page, in its language, from their code (runner/i18n.js); plain ones as they are", async () => {
+  for (const lang of ['en', 'fr']) {
+    const { byId, doc } = dom();
+    const api = fakeApi({ connected: true });
+    api.answers['export-here'] = () => { throw I18n.fail('busy', 'error_busy'); };
+    const p = page.createPage(doc, api, { ...fakeEnv(), language: () => lang });
+    await p.show();
+    await p.exportHere({ tabId: 7, adapter: { kind: 'bundled', id: 'example.example-bank' }, ilconto: false, files: true });
+    assert.equal(byId['be-ex-status'].textContent, I18n.say(lang, 'error_busy'));
+  }
+  assert.notEqual(I18n.say('fr', 'error_busy'), I18n.say('en', 'error_busy'));
 });
 
 test('what to do next (the usability assessment of 2026-11-29): To Il Conto off until connected says where; a code waiting says so; in English and French', async () => {

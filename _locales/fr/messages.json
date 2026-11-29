@@ -1,4 +1,7 @@
 {
+  "error_busy": {
+    "message": "une exportation est en cours : attendez qu’elle se termine"
+  },
   "ext_description": {
     "message": "Extension de navigateur Il Conto : exportez vos banques, placements et reçus vers Il Conto"
   },

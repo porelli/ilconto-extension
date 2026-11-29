@@ -122,6 +122,7 @@ function rootFor(firefox, over = {}) {
   const root = {
     IlContoAdapterRuntime: runtime,
     IlContoRecipeAdapter: runtime.recipes,
+    IlContoI18n: globalThis.IlContoI18n,
     IlContoGuard: load('runner/guard.js'),
     IlContoActivity: load('runner/activity.js'),
     IlContoCapture: load('runner/capture.js'),
@@ -487,7 +488,7 @@ test("the export page's actions: the person's Il Conto, their sources, Export al
     installed.env.exporter.start = async () => ({ running: true });
     Object.defineProperty(installed.env.exporter, 'running', { value: true });
     assert.deepEqual((await ask({ action: 'export-all', files: true })).value, { running: true });
-    assert.deepEqual((await ask({ action: 'adapter-run', tabId: 1, adapter: { kind: 'bundled', id: 'test.bundled' } })).error, { code: 'busy', message: 'an export is going on: wait for it to end' });
+    assert.deepEqual((await ask({ action: 'adapter-run', tabId: 1, adapter: { kind: 'bundled', id: 'test.bundled' } })).error, { code: 'busy', message: 'an export is going on: wait for it to end', word: 'error_busy', params: {} });
     assert.deepEqual(await ask({ action: 'export-source-remove', key: 'bundled:test.bundled' }), { ok: true, value: null });
     // And put back, as the sources page's Undo asks.
     assert.equal((await ask({ action: 'export-source-restore', key: 'bundled:test.bundled' })).value.key, 'bundled:test.bundled');

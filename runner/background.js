@@ -697,7 +697,8 @@
     const answer = (promise, sendResponse) => {
       promise.then(
         (value) => sendResponse({ ok: true, value: value === undefined ? null : value }),
-        (error) => sendResponse({ ok: false, error: { code: codeOf(error), message: String(error && error.message) } }),
+        // Its words' key and values too, when it has them (runner/i18n.js's `fail`): the page words it in its language.
+        (error) => sendResponse({ ok: false, error: { code: codeOf(error), message: String(error && error.message), ...(error && error.word ? { word: error.word, params: error.params || {} } : {}) } }),
       );
       return true;
     };
@@ -705,7 +706,7 @@
       // The build this background runs (background/background.js's id), for the sources page to compare with its own.
       'build-id': () => (typeof root.IlContoBuild === 'string' ? root.IlContoBuild : null),
       'adapter-run': (m) => {
-        if (env.exporter.running) throw new root.IlContoRuns.Refusal('busy', 'an export is going on: wait for it to end');
+        if (env.exporter.running) throw root.IlContoI18n.fail('busy', 'error_busy');
         return runner.start({ tabId: m.tabId, adapter: m.adapter, since: m.since });
       },
       // The person's Il Conto (ADR-1005).
