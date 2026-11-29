@@ -1,0 +1,80 @@
+{
+  "orderDetails": {
+    "bannerName": "no frills",
+    "orderType": "OFFLINE",
+    "booking": {
+      "pickupLocation": {
+        "storeId": "1234",
+        "name": "Loblaws Riverside",
+        "ownerName": "Rowan Ashdown",
+        "orderContactNumber": "4165550100",
+        "timeZone": "America/Toronto",
+        "address": {
+          "formattedAddress": "100 Example Way, Riverside, ON M0M 0M0",
+          "line1": "100 Example Way",
+          "town": "Riverside",
+          "region": "Ontario",
+          "postalCode": "M0M 0M0",
+          "country": "Canada"
+        }
+      }
+    },
+    "entries": [
+      {
+        "product": {
+          "articleNumber": "20999101_EA",
+          "productName": "Pasta Sauce 650 ml",
+          "brand": "PC",
+          "productTitleSizeDetail": "500 g",
+          "isWeighted": false,
+          "weighted": false,
+          "sellingUnit": "EA",
+          "baseUnit": "EA",
+          "primaryImage": "https://assets.pcexpress.example/20999101_EA.png",
+          "link": "/p/20999101_EA",
+          "upcs": null
+        },
+        "quantity": 1,
+        "unitPrice": 5,
+        "totalPrice": 5,
+        "totalPriceWithoutDiscount": 5,
+        "weight": 0,
+        "depositFee1": null,
+        "depositFee2": null,
+        "ecologyFee": null,
+        "totalEcologyFee": null
+      },
+      {
+        "product": {
+          "articleNumber": "20999102_EA",
+          "productName": "Pasta Sauce Basil 650 ml",
+          "brand": "PC",
+          "productTitleSizeDetail": "500 g",
+          "isWeighted": false,
+          "weighted": false,
+          "sellingUnit": "EA",
+          "baseUnit": "EA",
+          "primaryImage": "https://assets.pcexpress.example/20999102_EA.png",
+          "link": "/p/20999102_EA",
+          "upcs": null
+        },
+        "quantity": 1,
+        "unitPrice": 5,
+        "totalPrice": 5,
+        "totalPriceWithoutDiscount": 5,
+        "weight": 0,
+        "depositFee1": null,
+        "depositFee2": null,
+        "ecologyFee": null,
+        "totalEcologyFee": null
+      }
+    ],
+    "subTotal": 6.0,
+    "orderDiscounts": 4.0,
+    "totalTax": 0,
+    "totalPriceWithTax": 6.0,
+    "totalPrice": 6.0,
+    "paymentInfo": null,
+    "taxEntries": null
+  }
+}

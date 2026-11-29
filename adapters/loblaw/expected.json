@@ -4,7 +4,7 @@
     "accounts": [],
     "refusals": [],
     "counts": {
-      "receipts": 5
+      "receipts": 7
     }
   },
   "outputs": {
@@ -66,6 +66,177 @@
         "subtotal": "12.00",
         "taxes": [],
         "total": "12.00",
+        "amount_charged": null,
+        "tenders": [],
+        "return_of": null,
+        "url": null
+      },
+      {
+        "id": "loblaw_91008",
+        "kind": "in_store",
+        "date": "2026-06-15",
+        "time": "16:12",
+        "merchant": "Loblaws",
+        "store_id": "1234",
+        "store_name": "Loblaws Riverside",
+        "store_address": "100 Example Way, Riverside, ON M0M 0M0",
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "20999201_EA",
+            "gtin": null,
+            "description": "Apple Juice 1.89 L",
+            "quantity": "2",
+            "unit": null,
+            "unit_price": "3.15",
+            "amount": "6.30",
+            "tax_codes": [],
+            "product": {
+              "name": "Apple Juice 1.89 L",
+              "brand": "PC",
+              "size": "500 g",
+              "gtins": [],
+              "image_url": "https://assets.pcexpress.example/20999201_EA.png",
+              "url": "https://www.loblaws.ca/p/20999201_EA",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 2,
+            "kind": "deposit",
+            "item_code": null,
+            "description": "Apple Juice 1.89 L deposit",
+            "amount": "0.20",
+            "tax_codes": []
+          },
+          {
+            "line_no": 3,
+            "kind": "item",
+            "item_code": "20999202_EA",
+            "gtin": null,
+            "description": "Paper Plates 50 pk",
+            "quantity": "1",
+            "unit": null,
+            "unit_price": "8.00",
+            "amount": "8.00",
+            "tax_codes": [],
+            "product": {
+              "name": "Paper Plates 50 pk",
+              "brand": "PC",
+              "size": "500 g",
+              "gtins": [],
+              "image_url": "https://assets.pcexpress.example/20999202_EA.png",
+              "url": "https://www.loblaws.ca/p/20999202_EA",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 4,
+            "kind": "fee",
+            "item_code": null,
+            "description": "Paper Plates 50 pk environmental fee",
+            "amount": "0.05",
+            "tax_codes": []
+          },
+          {
+            "line_no": 5,
+            "kind": "fee",
+            "item_code": null,
+            "description": "Bag fee",
+            "amount": "0.10",
+            "tax_codes": []
+          },
+          {
+            "line_no": 6,
+            "kind": "deposit",
+            "item_code": null,
+            "description": "Deposits",
+            "amount": "0.24",
+            "tax_codes": []
+          }
+        ],
+        "subtotal": "14.89",
+        "taxes": [
+          {
+            "code": null,
+            "label": "tax",
+            "rate": null,
+            "amount": "0.97"
+          }
+        ],
+        "total": "15.86",
+        "amount_charged": null,
+        "tenders": [],
+        "return_of": null,
+        "url": null
+      },
+      {
+        "id": "loblaw_90007",
+        "kind": "in_store",
+        "date": "2026-07-20",
+        "time": "13:45",
+        "merchant": "No Frills",
+        "store_id": "1234",
+        "store_name": "Loblaws Riverside",
+        "store_address": "100 Example Way, Riverside, ON M0M 0M0",
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "kind": "item",
+            "item_code": "20999101_EA",
+            "gtin": null,
+            "description": "Pasta Sauce 650 ml",
+            "quantity": "1",
+            "unit": null,
+            "unit_price": "5.00",
+            "amount": "5.00",
+            "tax_codes": [],
+            "product": {
+              "name": "Pasta Sauce 650 ml",
+              "brand": "PC",
+              "size": "500 g",
+              "gtins": [],
+              "image_url": "https://assets.pcexpress.example/20999101_EA.png",
+              "url": "https://www.nofrills.ca/p/20999101_EA",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 2,
+            "kind": "item",
+            "item_code": "20999102_EA",
+            "gtin": null,
+            "description": "Pasta Sauce Basil 650 ml",
+            "quantity": "1",
+            "unit": null,
+            "unit_price": "5.00",
+            "amount": "5.00",
+            "tax_codes": [],
+            "product": {
+              "name": "Pasta Sauce Basil 650 ml",
+              "brand": "PC",
+              "size": "500 g",
+              "gtins": [],
+              "image_url": "https://assets.pcexpress.example/20999102_EA.png",
+              "url": "https://www.nofrills.ca/p/20999102_EA",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 3,
+            "kind": "discount",
+            "item_code": null,
+            "description": "Order discount",
+            "amount": "-4.00",
+            "tax_codes": []
+          }
+        ],
+        "subtotal": "6.00",
+        "taxes": [],
+        "total": "6.00",
         "amount_charged": null,
         "tenders": [],
         "return_of": null,

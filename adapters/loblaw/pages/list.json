@@ -1,5 +1,5 @@
 {
-  "offlineOrdersCount": 5,
+  "offlineOrdersCount": 8,
   "onlineOrdersCount": 1,
   "orderHistory": [
     {
@@ -33,6 +33,30 @@
       "orderType": "Offline",
       "bannerName": "no frills",
       "store": "No Frills Elm"
+    },
+    {
+      "id": "90007",
+      "total": 6.0,
+      "placed": "2026-07-20T17:45:00.000Z",
+      "orderType": "Offline",
+      "bannerName": "no frills",
+      "store": "No Frills Elm"
+    },
+    {
+      "id": "91008",
+      "total": 15.86,
+      "placed": "2026-06-15T20:12:00.000Z",
+      "orderType": "Offline",
+      "bannerName": "loblaws",
+      "store": "Loblaws Riverside"
+    },
+    {
+      "id": "92009",
+      "total": 0.0,
+      "placed": "2026-05-02T14:30:00.000Z",
+      "orderType": "Offline",
+      "bannerName": "loblaws",
+      "store": "Loblaws Riverside"
     },
     {
       "id": "40002",

@@ -1,0 +1,82 @@
+{
+  "orderDetails": {
+    "bannerName": "loblaws",
+    "orderType": "OFFLINE",
+    "booking": {
+      "pickupLocation": {
+        "storeId": "1234",
+        "name": "Loblaws Riverside",
+        "ownerName": "Rowan Ashdown",
+        "orderContactNumber": "4165550100",
+        "timeZone": "America/Toronto",
+        "address": {
+          "formattedAddress": "100 Example Way, Riverside, ON M0M 0M0",
+          "line1": "100 Example Way",
+          "town": "Riverside",
+          "region": "Ontario",
+          "postalCode": "M0M 0M0",
+          "country": "Canada"
+        }
+      }
+    },
+    "entries": [
+      {
+        "product": {
+          "articleNumber": "20999201_EA",
+          "productName": "Apple Juice 1.89 L",
+          "brand": "PC",
+          "productTitleSizeDetail": "500 g",
+          "isWeighted": false,
+          "weighted": false,
+          "sellingUnit": "EA",
+          "baseUnit": "EA",
+          "primaryImage": "https://assets.pcexpress.example/20999201_EA.png",
+          "link": "/p/20999201_EA",
+          "upcs": null
+        },
+        "quantity": 2,
+        "unitPrice": 3.15,
+        "totalPrice": 6.3,
+        "totalPriceWithoutDiscount": 6.3,
+        "weight": 0,
+        "depositFee1": 0.1,
+        "depositFee2": 0.1,
+        "ecologyFee": null,
+        "totalEcologyFee": null
+      },
+      {
+        "product": {
+          "articleNumber": "20999202_EA",
+          "productName": "Paper Plates 50 pk",
+          "brand": "PC",
+          "productTitleSizeDetail": "500 g",
+          "isWeighted": false,
+          "weighted": false,
+          "sellingUnit": "EA",
+          "baseUnit": "EA",
+          "primaryImage": "https://assets.pcexpress.example/20999202_EA.png",
+          "link": "/p/20999202_EA",
+          "upcs": null
+        },
+        "quantity": 1,
+        "unitPrice": 8.0,
+        "totalPrice": 8.0,
+        "totalPriceWithoutDiscount": 8.0,
+        "weight": 0,
+        "depositFee1": null,
+        "depositFee2": null,
+        "ecologyFee": 0.05,
+        "totalEcologyFee": null
+      }
+    ],
+    "subTotal": 14.89,
+    "bagFee": 0.1,
+    "totalDepositFee": 0.44,
+    "totalEcologyFee": 0.05,
+    "totalTax": 0.97,
+    "totalPriceWithTax": 15.86,
+    "totalPrice": 14.89,
+    "paymentInfo": null,
+    "taxEntries": null
+  }
+}

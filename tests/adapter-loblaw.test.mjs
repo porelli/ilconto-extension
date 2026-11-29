@@ -23,6 +23,8 @@ test('Loblaw gives what its expected.json holds', async () => {
   // Oldest first, each at its store's local time; the one before `since` never asked for.
   assert.deepEqual(report.outputs.receipts.map((r) => [r.id, r.kind, r.merchant, r.date, r.time]), [
     ['loblaw_40002', 'in_store', 'No Frills', '2024-03-02', '14:00'],
+    ['loblaw_91008', 'in_store', 'Loblaws', '2026-06-15', '16:12'],
+    ['loblaw_90007', 'in_store', 'No Frills', '2026-07-20', '13:45'],
     ['loblaw_70005', 'in_store', 'No Frills', '2026-08-14', '12:05'],
     ['loblaw_80006', 'in_store', 'Loblaws', '2026-09-20', '11:10'],
     ['loblaw_60004', 'online', 'Real Canadian Superstore', '2026-10-05', '19:30'],
@@ -30,16 +32,110 @@ test('Loblaw gives what its expected.json holds', async () => {
   ]);
   assert.equal(report.requests.some((r) => r.url.endsWith('/30003')), false);
   // Loblaw's own figures: the No Frills receipt doesn't add up, and is kept so;
-  // what the format has no note for is counted in the log.
+  // what the format has no note for is counted in the log, fields by name only.
   assert.deepEqual(report.logs, [
-    'Loblaw: 1 of 5 receipts don\'t add up as printed; kept as Loblaw gives them, for Il Conto to flag',
+    'Loblaw: 1 of 8 receipts don\'t add up as printed; kept as Loblaw gives them, for Il Conto to flag',
     'Loblaw: 1 lines have no name, code or size in Loblaw\'s order: described as an item without a name',
     'Loblaw: 1 lines have no name in Loblaw\'s order: described by their brand and size, or their article number',
     'Loblaw: 1 items were listed with nothing bought and nothing charged: written as cancelled',
     'Loblaw: 2 lines have a quantity of 0 or none in Loblaw\'s order: their quantity worked out from the amount and unit price',
     'Loblaw: 1 lines have no quantity Loblaw gives or the amount and unit price give: written without a quantity',
+    'Loblaw: 3 order-level discounts and fees written as lines of their own, from bagFee, orderDiscounts, totalDepositFee',
+    "Loblaw: 1 receipts' lines don't reach Loblaw's subtotal, the gap left for Il Conto to show; their orders' fields: bannerName, booking, entries, subTotal, totalPrice, totalPriceWithTax, totalTax; their entries' fields: depositFee1, depositFee2, ecologyFee, product, quantity, totalEcologyFee, totalPrice, totalPriceWithoutDiscount, unitPrice, weight",
+    'Loblaw: 1 orders had every item cancelled and nothing charged: left out',
     'Loblaw: weighed lines in units the adapter doesn\'t know (BNDL): read by their other units, else as counts',
   ]);
+});
+
+const sum = (lines) => lines.reduce((t, l) => t + Math.round(Number(l.amount) * 100), 0);
+
+test('the order\'s own discounts and fees are lines of their own, so lines + fees + discounts = subtotal (the live run of 2026-11-29)', async () => {
+  const report = await run(loblaw);
+  assert.equal(report.result.outcome, 'complete');
+  runtime.receiptsFile('pcexpress.ca', report.outputs.receipts, '2026-11-20T12:00:00-05:00');
+  const of = (id) => report.outputs.receipts.find((x) => x.id === id);
+  const shape = (r) => r.lines.map((l) => [l.kind, l.description, l.amount, l.applies_to ?? null]);
+  // "2 for 6.00": each entry at its own price, the offer on the order (`orderDiscounts`).
+  assert.deepEqual(shape(of('loblaw_90007')), [
+    ['item', 'Pasta Sauce 650 ml', '5.00', null], ['item', 'Pasta Sauce Basil 650 ml', '5.00', null],
+    ['discount', 'Order discount', '-4.00', null],
+  ]);
+  // A bag fee (`bagFee`); the order's deposits (`totalDepositFee`, 0.44) less the
+  // entry's own 0.20; its environmental fees (`totalEcologyFee`) all the entry's: no line.
+  assert.deepEqual(shape(of('loblaw_91008')), [
+    ['item', 'Apple Juice 1.89 L', '6.30', null], ['deposit', 'Apple Juice 1.89 L deposit', '0.20', null],
+    ['item', 'Paper Plates 50 pk', '8.00', null], ['fee', 'Paper Plates 50 pk environmental fee', '0.05', null],
+    ['fee', 'Bag fee', '0.10', null], ['deposit', 'Deposits', '0.24', null],
+  ]);
+  // Every receipt adds up to Loblaw's subtotal but the No Frills one whose
+  // order has no field for its gap: left, for Il Conto to show.
+  for (const r of report.outputs.receipts) {
+    if (r.id === 'loblaw_40002') assert.equal(sum(r.lines) - Math.round(Number(r.subtotal) * 100), -200);
+    else assert.equal(sum(r.lines), Math.round(Number(r.subtotal) * 100), r.id);
+  }
+  // Every item cancelled, total 0: asked for, no receipt, not a receipt missed.
+  assert.ok(report.requests.some((r) => r.url.endsWith('/92009')));
+  assert.equal(of('loblaw_92009'), undefined);
+});
+
+test('order-level amounts: every field and shape; only toward the subtotal, never past it; a gap names the fields only', async () => {
+  const base = page('detail-50001.json').orderDetails;
+  const list = page('list.json').orderHistory[0];
+  const item = (amount, more = {}) => ({ product: { productName: 'Thing' }, quantity: 1, unitPrice: amount, totalPrice: amount, ...more });
+  const orders = {
+    // Each field, its amount a number, a number's text or `{ value }`; a discount negative whatever its sign.
+    f1: { entries: [item(10)], subTotal: 8.88, orderDiscount: '-0.5', multiBuySavings: { value: 0.25 }, promotionDiscounts: 0.2, totalSavings: 1.25, bagCharge: 0.05, serviceFee: 0.02, pickupFee: 0.03, deliveryCost: 0.05, cashRounding: -0.02, roundingAmount: 0 },
+    // Totals less what entries hold: a discount, deposits and fees over the whole order.
+    f2: { entries: [item(10, { totalPriceWithoutDiscount: 11, depositFee1: 0.1, totalEcologyFee: 0.1 })], subTotal: 10.05, totalDiscount: 1.5, totalDeposit: 0.25, environmentalFee: '0.30' },
+    // Past the subtotal, the wrong way, or nothing beyond the entries': not written.
+    f3: { entries: [item(10, { depositFee1: 0.1 })], subTotal: 10.3, bagFee: 0.2, deliveryFee: 5, orderDiscounts: 1, depositFee: 0.1, rounding: 0.01 },
+    // No amount in them: not numbers, empty, not finite; no subtotal at all.
+    f4: { entries: [item(2)], subTotal: 2.5, bagFees: 'a lot', totalBagFee: '', serviceFee: Number.NaN, pickupFee: null, orderLevelDiscount: { value: 'x' }, 'odd name!': 1 },
+    f5: { entries: [item(2)], subTotal: undefined, bagFee: 0.5 },
+    // Already adds up: nothing more, whatever the fields say.
+    f6: { entries: [item(2)], subTotal: 2, bagFee: 0.5 },
+    // An offer and a bag fee together: both, though either alone would go the wrong way.
+    f8: { entries: [item(5), item(5)], subTotal: 6.1, orderDiscounts: 4, bagFee: 0.1 },
+    // Every item cancelled but something charged: still a receipt.
+    f7: { entries: [item(0, { quantity: 0, unitPrice: 2 })], subTotal: 0, totalPriceWithTax: 0.5 },
+  };
+  const ids = Object.keys(orders);
+  const answer = (request) => {
+    if (request.url === BASE) return json({ orderHistory: ids.map((id, i) => ({ ...list, id, placed: `2026-06-${String(i + 1).padStart(2, '0')}T12:00:00.000Z` })) });
+    const id = request.url.split('/').pop();
+    const { bannerName, booking } = base;
+    return json({ orderDetails: { bannerName, booking, totalTax: 0, totalPriceWithTax: orders[id].subTotal ?? 0, ...orders[id] } });
+  };
+  const report = await run(loblaw, { since: null, answer });
+  assert.equal(report.result.outcome, 'complete');
+  runtime.receiptsFile('pcexpress.ca', report.outputs.receipts, '2026-11-20T12:00:00Z');
+  const lines = Object.fromEntries(report.outputs.receipts.map((r) => [r.id.replace('loblaw_', ''), r.lines.slice(1).map((l) => [l.kind, l.description, l.amount])]));
+  assert.deepEqual(lines.f1, [
+    ['discount', 'Order discount', '-0.50'], ['discount', 'Multi-buy offers', '-0.25'], ['discount', 'Promotions', '-0.20'],
+    // totalSavings, 1.25, less the 0.95 already written.
+    ['discount', 'Order discount', '-0.30'],
+    ['fee', 'Bag fee', '0.05'], ['fee', 'Service fee', '0.02'], ['fee', 'Pickup fee', '0.03'], ['fee', 'Delivery fee', '0.05'],
+    ['fee', 'Rounding', '-0.02'],
+  ]);
+  assert.deepEqual(lines.f2, [
+    ['discount', 'Thing discount', '-1.00'], ['deposit', 'Thing deposit', '0.10'], ['fee', 'Thing environmental fee', '0.10'],
+    ['discount', 'Order discount', '-0.50'], ['deposit', 'Deposits', '0.15'], ['fee', 'Environmental fees', '0.20'],
+  ]);
+  // The bag fee fits; the delivery fee would pass the subtotal, the discount go the
+  // wrong way, the deposit is the entry's own, and rounding past what is left.
+  assert.deepEqual(lines.f3, [['deposit', 'Thing deposit', '0.10'], ['fee', 'Bag fee', '0.20']]);
+  assert.deepEqual([lines.f4, lines.f5, lines.f6], [[], [], []]);
+  assert.deepEqual(lines.f8, [['item', 'Thing', '5.00'], ['discount', 'Order discount', '-4.00'], ['fee', 'Bag fee', '0.10']]);
+  assert.deepEqual(report.outputs.receipts.find((r) => r.id === 'loblaw_f7').lines.map((l) => l.status), ['cancelled']);
+  for (const id of ['f1', 'f2', 'f3', 'f6', 'f8']) {
+    const r = report.outputs.receipts.find((x) => x.id === `loblaw_${id}`);
+    assert.equal(sum(r.lines), Math.round(Number(r.subtotal) * 100), id);
+  }
+  // f4 and f5 stay short: their fields named, never a value; a name it can't say isn't said.
+  const gap = report.logs.find((l) => l.includes("don't reach"));
+  assert.equal(gap, "Loblaw: 2 receipts' lines don't reach Loblaw's subtotal, the gap left for Il Conto to show; their orders' fields: a field it can't name, bagFee, bagFees, bannerName, booking, entries, orderLevelDiscount, pickupFee, serviceFee, subTotal, totalBagFee, totalPriceWithTax, totalTax; their entries' fields: product, quantity, totalPrice, unitPrice");
+  assert.ok(report.logs.includes('Loblaw: 15 order-level discounts and fees written as lines of their own, from bagCharge, bagFee, cashRounding, deliveryCost, environmentalFee, multiBuySavings, orderDiscount, orderDiscounts, pickupFee, promotionDiscounts, serviceFee, totalDeposit, totalDiscount, totalSavings'), report.logs.join('\n'));
+  assert.equal(report.logs.some((l) => /every item cancelled/.test(l)), false);
 });
 
 test('a receipt\'s id is the one the earlier exporter gave it: loblaw_ and the order\'s id, the same every run', async () => {
@@ -122,7 +218,7 @@ test('Loblaw\'s unit forms; a quantity of 0 or none with an amount; a weight too
   ]);
   assert.equal(report.outputs.receipts[0].lines.at(-1).status, 'cancelled');
   // By name only, the units it read none of; never a weight, price or amount.
-  assert.deepEqual(report.logs.filter((l) => /quantit|units/.test(l)), [
+  assert.deepEqual(report.logs.filter((l) => /quantity of|quantity Loblaw|units/.test(l)), [
     'Loblaw: 5 lines have a quantity of 0 or none in Loblaw\'s order: their quantity worked out from the amount and unit price',
     'Loblaw: 5 lines have no quantity Loblaw gives or the amount and unit price give: written without a quantity',
     "Loblaw: weighed lines in units the adapter doesn't know (Box of 12, CASE, a unit it can't name): read by their other units, else as counts",
@@ -210,7 +306,7 @@ test('its receipts make a valid ilconto.receipts file, with the lines Loblaw pri
 
 test('GETs of the API only, with the headers the page sends it and no cookie', async () => {
   const { requests } = await run(loblaw);
-  assert.equal(requests.length, 6);
+  assert.equal(requests.length, 9);
   const [auth, key] = [loblaw.setup.page.sent_headers[0].value, loblaw.setup.page.sent_headers[1].value];
   for (const r of requests) {
     assert.equal(r.method, 'GET');
@@ -266,20 +362,20 @@ test('the page changed or failed: the list, or a receipt, no longer reads', asyn
   assert.deepEqual([down.result.outcome, down.result.reason], ['failed', 'Loblaw\'s receipts list changed or failed (HTTP 503)']);
 
   const gone = await run(loblaw, { site: loblaw.site.withChange('detail-60004.details-gone.json') });
-  assert.deepEqual([gone.result.outcome, gone.result.reason], ['partial', '1 of 5 Loblaw receipts couldn\'t be read']);
-  assert.ok(gone.logs.includes('Loblaw: receipt 2 of 5 couldn\'t be read (HTTP 200): left out'));
+  assert.deepEqual([gone.result.outcome, gone.result.reason], ['partial', '1 of 8 Loblaw receipts couldn\'t be read']);
+  assert.ok(gone.logs.includes('Loblaw: receipt 2 of 8 couldn\'t be read (HTTP 200): left out'));
   const failed = await run(loblaw, { answer: only(`${BASE}/50001`, json({}, 500)) });
-  assert.deepEqual([failed.result.outcome, failed.outputs.receipts.length], ['partial', 4]);
+  assert.deepEqual([failed.result.outcome, failed.outputs.receipts.length], ['partial', 6]);
 });
 
 test('without a last import it reads every receipt; an order without an id is skipped', async () => {
   const report = await run(loblaw, { since: null });
   assert.deepEqual(report.outputs.receipts.map((r) => [r.id, r.merchant, r.date]), [
     ['loblaw_30003', 'Your Independent Grocer', '2023-05-18'], ['loblaw_40002', 'No Frills', '2024-03-02'],
-    ['loblaw_70005', 'No Frills', '2026-08-14'], ['loblaw_80006', 'Loblaws', '2026-09-20'],
+    ['loblaw_91008', 'Loblaws', '2026-06-15'], ['loblaw_90007', 'No Frills', '2026-07-20'], ['loblaw_70005', 'No Frills', '2026-08-14'], ['loblaw_80006', 'Loblaws', '2026-09-20'],
     ['loblaw_60004', 'Real Canadian Superstore', '2026-10-05'], ['loblaw_50001', 'Loblaws', '2026-11-10'],
   ]);
-  assert.equal(report.requests.length, 7);
+  assert.equal(report.requests.length, 10);
 });
 
 test('a receipt bought the day before `since` in the store\'s time is asked for, then left out', async () => {
