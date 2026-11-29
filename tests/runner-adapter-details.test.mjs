@@ -485,14 +485,16 @@ test('the third parties the site needs, in words (ADR-1002 decision 31): what ea
       { domain: 'p11.techlab-cdn.com', purpose: "the site's bot check" },
       { domain: '*.reader.example', purpose: 'a reader', may: ['scripts', 'reads'] },
       { domain: 'api.reader.example', purpose: 'reads only', may: ['reads'] },
+      { domain: 'fonts.example', purpose: 'its fonts', may: ['fonts', 'styles'] },
     ],
   });
   assert.equal(m.text, details.PARTIES);
   assert.equal(m.none, null);
   assert.deepEqual(m.parties, [
     { host: 'p11.techlab-cdn.com', text: "Allowed by the adapter: the site's bot check", may: 'Its scripts only.', scope: null },
-    { host: '*.reader.example', text: 'Allowed by the adapter: a reader', may: 'Its scripts and reads (fetch, XHR).', scope: 'Any host under reader.example.' },
-    { host: 'api.reader.example', text: 'Allowed by the adapter: reads only', may: 'Its reads (fetch, XHR).', scope: null },
+    { host: '*.reader.example', text: 'Allowed by the adapter: a reader', may: 'Its scripts and reads (fetch, XHR) only.', scope: 'Any host under reader.example.' },
+    { host: 'api.reader.example', text: 'Allowed by the adapter: reads only', may: 'Its reads (fetch, XHR) only.', scope: null },
+    { host: 'fonts.example', text: 'Allowed by the adapter: its fonts', may: 'Its style sheets and fonts only.', scope: null },
   ]);
 });
 

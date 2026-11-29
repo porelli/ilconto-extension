@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 
 import { getDomain } from 'tldts';
 
-import { event, load } from './helpers/runner.mjs';
+import { event, load, ROOT } from './helpers/runner.mjs';
 
 const guard = load('runner/guard.js');
 const privacy = load('runner/privacy.js');
@@ -267,6 +269,16 @@ test('third parties (ADR-1002 decision 31): scripts unless they say, their hosts
   assert.deepEqual(guard.partyTypes({ may: ['scripts'] }, all), ['script']);
   assert.deepEqual(guard.partyTypes({ may: ['scripts', 'reads'] }, all), ['script', 'xmlhttprequest']);
   assert.deepEqual(guard.partyTypes({ may: ['reads', 'unknown'] }, ['main_frame']), []);
+  // A font host's style sheets and fonts (decision 31, amended): each its own type.
+  assert.deepEqual(guard.partyTypes({ may: ['styles', 'fonts'] }, ['stylesheet', 'font', 'script']), ['stylesheet', 'font']);
+  assert.deepEqual(guard.thirdPartyProblems({ hosts: [], third_parties: [{ domain: 'fonts.googleapis.com', purpose: "the site's fonts", may: ['styles'] }, { domain: 'fonts.gstatic.com', purpose: "the site's fonts", may: ['fonts'] }] }, registrable), []);
+  const fonts = guard.thirdParties({ third_parties: [{ domain: 'fonts.googleapis.com', purpose: 'f', may: ['styles'] }, { domain: 'fonts.gstatic.com', purpose: 'f', may: ['fonts'] }] });
+  const get = (type, url) => guard.partyRequest(fonts, { method: 'GET', type, url });
+  assert.equal(get('stylesheet', 'https://fonts.googleapis.com/css2?family=X').host, 'fonts.googleapis.com');
+  assert.equal(get('font', 'https://fonts.gstatic.com/s/x.woff2').host, 'fonts.gstatic.com');
+  for (const [type, url] of [['script', 'https://fonts.googleapis.com/x.js'], ['font', 'https://fonts.googleapis.com/x.woff2'], ['stylesheet', 'https://fonts.gstatic.com/x.css'], ['xmlhttprequest', 'https://fonts.gstatic.com/x']]) {
+    assert.equal(get(type, url), undefined, `${type} ${url}`);
+  }
   assert.deepEqual(guard.partiesOf(PARTIES, ['main_frame']), []);
   assert.deepEqual(guard.partiesOf(PARTIES, all).length, 3);
   // The method-override headers come off a reader's requests too.
@@ -296,7 +308,7 @@ test('third parties (ADR-1002 decision 31): scripts unless they say, their hosts
   ]);
   assert.match(bad[0].what, /a wildcard only over a registrable domain/);
   assert.match(bad[2].what, /`github\.io` is a public suffix/);
-  assert.match(bad[3].what, /one or both of "scripts" and "reads"/);
+  assert.match(bad[3].what, /one or more of "scripts", "styles", "fonts" and "reads"/);
   assert.match(bad[7].what, /overlaps known_blocked/);
   assert.match(guard.problemsText(bad.slice(0, 2)), /^third_parties\[0\]\.domain: .*; third_parties\[1\]\.domain: /);
   // Without the Public Suffix List every host is refused.
@@ -929,4 +941,14 @@ test('capture says whether a path holds a value it captured (ADR-1037): the valu
   assert.deepEqual(capture.secretForms('short'), [], `forms shorter than ${capture.MIN_SECRET}`);
   c.stop();
   assert.equal(c.holds('/accounts/synthetic-token-1'), false, 'dropped with the run');
+});
+
+test("the guard's only layers are DNR and webRequest: the extension sets no proxy or PAC, so a connection refused during a run is the browser's own network setup's, never the guard's", () => {
+  for (const file of ['manifests/chrome.json', 'manifests/firefox.json']) {
+    const m = JSON.parse(fs.readFileSync(path.join(ROOT, file), 'utf8'));
+    assert.equal([...(m.permissions || []), ...(m.optional_permissions || [])].includes('proxy'), false, file);
+  }
+  for (const file of fs.readdirSync(path.join(ROOT, 'runner')).filter((f) => f.endsWith('.js'))) {
+    assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'runner', file), 'utf8'), /\.proxy\.(?:settings|onRequest|register)|pacScript/, file);
+  }
 });

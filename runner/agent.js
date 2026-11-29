@@ -42,6 +42,9 @@
   const KINDS = [
     ['files', (t) => FILE_INITIATORS.includes(t)],
     ['scripts', (t) => t === 'script'],
+    // A style sheet's link, and what a style sheet loads (its fonts): a third party's styles and fonts (decision 31).
+    ['styles', (t) => t === 'link'],
+    ['fonts', (t) => t === 'css'],
     ['reads', (t) => READ_INITIATORS.includes(t)],
     ['others', (t) => t === 'other'],
   ];
@@ -170,7 +173,7 @@
         const seen = hosts.get(host);
         if (seen === undefined && hosts.size >= HOSTS) continue;
         counted.add(key);
-        const h = seen === undefined ? { at, last: at, count: 0, files: 0, scripts: 0, reads: 0, others: 0 } : seen;
+        const h = seen === undefined ? { at, last: at, count: 0, files: 0, scripts: 0, styles: 0, fonts: 0, reads: 0, others: 0 } : seen;
         if (seen === undefined) hosts.set(host, h);
         Object.assign(h, { at: at < h.at ? at : h.at, last: at > h.last ? at : h.last, count: h.count + 1 });
         for (const [kind, is] of KINDS) if (is(entry.initiatorType)) h[kind] += 1;
@@ -221,7 +224,7 @@
       page: (message) => pageRun(message.source, message.args),
       async blocked() {
         note(perf.getEntriesByType('resource'));
-        return [...hosts].map(([host, h]) => ({ host, at: h.at, last: h.last, count: h.count, files: h.files, scripts: h.scripts, reads: h.reads, others: h.others }));
+        return [...hosts].map(([host, h]) => ({ host, at: h.at, last: h.last, count: h.count, files: h.files, scripts: h.scripts, styles: h.styles, fonts: h.fonts, reads: h.reads, others: h.others }));
       },
       async end() {
         if (run) win.postMessage(own({ type: 'ilconto-page-end', nonce: run.nonce }), win.location.origin);

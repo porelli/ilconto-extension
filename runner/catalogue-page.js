@@ -43,12 +43,19 @@
   /** The page's language, for an entry's description and changes. */
   const say = (text, lang) => (text && Object.prototype.hasOwnProperty.call(text, lang) ? text[lang] : text && text.en) || '';
 
+  /** A third party's grants (ADR-1002 decision 31) as words: "scripts", "style sheets and fonts", ... */
+  const MAY_WORDS = { scripts: 'scripts', styles: 'style sheets', fonts: 'fonts', reads: 'reads' };
+  const mayList = (may) => {
+    const words = ['scripts', 'styles', 'fonts', 'reads'].filter((m) => may.includes(m)).map((m) => MAY_WORDS[m]);
+    return words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+  };
+
   /**
    * A third party, as the approval says it (ADR-1002 decision 31): whose it
    * isn't, why the adapter allows it, and what the page may load from it.
    */
   function partyText(review, party) {
-    const may = party.may.includes('reads') ? (party.may.includes('scripts') ? 'its scripts and reads (GET only)' : 'its reads (GET only)') : 'its scripts (GET only)';
+    const may = `its ${mayList(party.may)} (GET only)`;
     return `${party.domain} isn't ${review.institutions[0].name}'s. Allowed by the adapter: ${party.purpose}. During a run the page may load ${may} from it; nothing else, no frame, no write.`;
   }
 

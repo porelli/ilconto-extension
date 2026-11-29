@@ -107,7 +107,13 @@
   /** What a declared third party the guard let the page fetch from is (decision 31). */
   const ALLOWED = (purpose) => `Allowed by the adapter: ${purpose}`;
   /** What a third party may let the page fetch, in words (decision 31). */
-  const MAY_TEXT = (may) => (may.includes('reads') ? (may.includes('scripts') ? 'its scripts and reads' : 'its reads') : 'its scripts');
+  /** A third party's grants (ADR-1002 decision 31) as words: "scripts", "style sheets and fonts", ... */
+  const MAY_WORDS = { scripts: 'scripts', styles: 'style sheets', fonts: 'fonts', reads: 'reads' };
+  const mayList = (may) => {
+    const words = ['scripts', 'styles', 'fonts', 'reads'].filter((m) => may.includes(m)).map((m) => MAY_WORDS[m]);
+    return words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+  };
+  const MAY_TEXT = (may) => `its ${mayList(may)}`;
   /** What a domain a known list doesn't hold is. */
   const UNKNOWN = 'Unknown';
 

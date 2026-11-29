@@ -239,29 +239,35 @@ for (const name of BROWSERS) {
       }
     });
 
-    test("a third party that may read (decision 31's `may`) has its GET fetches let through, the guard on a tab; one that may only load scripts doesn't; neither takes a write, and a lookalike matches neither", async () => {
+    test("a third party that may read, or load style sheets or fonts (decision 31's `may`), gets only those through, the guard on a tab; one that may only load scripts doesn't; none takes a write, and a lookalike matches none", async () => {
       const PAGE = 'https://www.shop.example/__test/reads.html';
       const page = (type, body) => ({ status: 200, type, body: Buffer.from(body) });
       world.sites.state.pages.set(PAGE, page('text/html', '<!doctype html><html><head><title>Reads</title></head><body>Reads</body></html>'));
       for (const url of ['https://scripts.vendor.example/__test/r', 'https://api.reader.example/__test/r', 'https://api.reader.example/__test/w', 'https://api.reader.example.evil.example/__test/r']) {
         world.sites.state.pages.set(url, page('application/json', '{}'));
       }
-      for (const url of ['https://scripts.vendor.example/__test/s.js', 'https://api.reader.example/__test/s.js', 'https://undeclared.example/__test/s.js']) {
+      for (const url of ['https://scripts.vendor.example/__test/s.js', 'https://api.reader.example/__test/s.js', 'https://undeclared.example/__test/s.js', 'https://styles.fonts.example/__test/s.js']) {
         world.sites.state.pages.set(url, page('text/javascript', ''));
       }
+      // A font service's style sheet (styles only) naming a font on another host (fonts only), as Google Fonts' two hosts do.
+      world.sites.state.pages.set('https://styles.fonts.example/__test/css', page('text/css', "@font-face { font-family: Synthetic; src: url(https://files.fonts.example/__test/f.woff2); } body { font-family: Synthetic; }"));
+      world.sites.state.pages.set('https://files.fonts.example/__test/f.woff2', page('font/woff2', 'not a font'));
+      world.sites.state.pages.set('https://files.fonts.example/__test/other.css', page('text/css', ''));
       const manifest = {
         institutions: [{ name: 'Shop', domain: 'shop.example' }],
         hosts: ['www.shop.example'],
         third_parties: [
           { domain: 'scripts.vendor.example', purpose: 'a synthetic script host' },
           { domain: 'api.reader.example', purpose: 'a synthetic reader', may: ['scripts', 'reads'] },
+          { domain: 'styles.fonts.example', purpose: "the site's fonts", may: ['styles'] },
+          { domain: 'files.fonts.example', purpose: "the site's fonts", may: ['fonts'] },
         ],
       };
       const tab = await world.browser.open(PAGE);
       try {
         const found = await world.browser.send({ ilcontoTest: 'tab', prefix: PAGE });
         const on = await world.browser.send({ ilcontoTest: 'guard-on', manifest, tabId: found.value });
-        assert.deepEqual(on.value.map((p) => [p.host, p.may]), [['scripts.vendor.example', ['scripts']], ['api.reader.example', ['scripts', 'reads']]]);
+        assert.deepEqual(on.value.map((p) => [p.host, p.may]), [['scripts.vendor.example', ['scripts']], ['api.reader.example', ['scripts', 'reads']], ['styles.fonts.example', ['styles']], ['files.fonts.example', ['fonts']]]);
         const from = world.sites.log.length;
         const said = JSON.parse(await world.browser.evaluate(tab, `(async () => {
           const r = {};
@@ -274,17 +280,27 @@ for (const name of BROWSERS) {
           await loaded('script', 'https://scripts.vendor.example/__test/s.js');
           await loaded('readerScript', 'https://api.reader.example/__test/s.js');
           await loaded('undeclared', 'https://undeclared.example/__test/s.js');
+          await loaded('styleHostScript', 'https://styles.fonts.example/__test/s.js');
+          const linked = (k, href) => new Promise((done) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; l.onload = () => { r[k] = 'loaded'; done(); }; l.onerror = () => { r[k] = 'blocked'; done(); }; document.head.appendChild(l); });
+          await linked('styles', 'https://styles.fonts.example/__test/css');
+          await linked('fontHostStyles', 'https://files.fonts.example/__test/other.css');
+          await document.fonts.load('16px Synthetic').catch(() => {});
+          await new Promise((done) => setTimeout(done, 300));
+          await sent('fontHostRead', 'https://files.fonts.example/__test/f.woff2');
           return JSON.stringify(r);
         })()`));
         assert.deepEqual(said, {
           scriptsHostRead: 'blocked', read: 'answered', write: 'blocked', lookalike: 'blocked',
           script: 'loaded', readerScript: 'loaded', undeclared: 'blocked',
+          styleHostScript: 'blocked', styles: 'loaded', fontHostStyles: 'blocked', fontHostRead: 'blocked',
         });
         const reached = world.sites.log.slice(from).filter((e) => e.url && !e.proxied).map((e) => `${e.method} ${e.url}`).sort();
         assert.deepEqual(reached, [
           'GET https://api.reader.example/__test/r',
           'GET https://api.reader.example/__test/s.js',
+          'GET https://files.fonts.example/__test/f.woff2',
           'GET https://scripts.vendor.example/__test/s.js',
+          'GET https://styles.fonts.example/__test/css',
         ]);
       } finally {
         await world.browser.send({ ilcontoTest: 'guard-off' });

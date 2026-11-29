@@ -114,7 +114,13 @@
   const PARTIES = "Hosts outside its institutions' domains that the site can't run without, each with why. During a run the page may load from each only what it says, by GET: never a frame or a write.";
 
   /** What a third party may let the page load, in words. */
-  const mayText = (may) => (may.includes('reads') ? (may.includes('scripts') ? 'Its scripts and reads (fetch, XHR).' : 'Its reads (fetch, XHR).') : 'Its scripts only.');
+  /** A third party's grants (ADR-1002 decision 31) as words: "scripts", "style sheets and fonts", ... */
+  const MAY_WORDS = { scripts: 'scripts', styles: 'style sheets', fonts: 'fonts', reads: 'reads (fetch, XHR)' };
+  const mayList = (may) => {
+    const words = ['scripts', 'styles', 'fonts', 'reads'].filter((m) => may.includes(m)).map((m) => MAY_WORDS[m]);
+    return words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+  };
+  const mayText = (may) => `Its ${mayList(may)} only.`;
 
   /**
    * The third parties the site can't run without (ADR-1002 decision 31):

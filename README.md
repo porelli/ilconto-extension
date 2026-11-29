@@ -94,8 +94,8 @@ the manifest's `institutions`' registrable domains (by the Public Suffix List;
 `assets.loblaws.ca` under `loblaws.ca`), shown as "The site's own files (loblaws.ca)"
 (decisions 29 and 31); and the third parties the site can't run without, its `third_parties`:
 GETs of scripts from each one's host exactly as written (`*.x` only over a registrable domain,
-never a public suffix), and of fetches and XHRs too where it says `"may": ["scripts",
-"reads"]`, shown as "Allowed by the adapter: the site's bot check" (decision 31). Frames and
+never a public suffix), or what else its `may` says (`styles`, `fonts`, `reads` for fetches
+and XHRs), shown as "Allowed by the adapter: the site's bot check" (decision 31). Frames and
 writes to them stay blocked, and so does every other third party. An adapter that adds a third
 party, or lets one do more, waits for your approval as one adding a domain does.
 Each adapter has a Details page (its "Details" button on the adapters page, "Details of

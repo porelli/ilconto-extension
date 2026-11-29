@@ -721,6 +721,29 @@ designer's calls, but decisions 26, 29 and 31, the user's.
    runtime refuses `may` (an additional property): only scripts-only third parties, with an
    exact host or a wildcard it accepts, load today, and Il Conto's validator refuses Loblaw's
    two (not registrable domains, no host on them) were it uploaded there.
+   *Amended the same day* (the operator's live retry on `ee24061`, build 1.0.0.233, Chrome for
+   Testing; within the user's rule): with both third parties granted, the run's copy still saw
+   `p11.techlab-cdn.com` and `cdn.cookielaw.org` script GETs fail `net::ERR_CONNECTION_REFUSED`
+   (five times each, with five more refused and three aborted). That error isn't the guard's:
+   the extension has no proxy or PAC layer (no `proxy` permission in either manifest, no proxy
+   API in its code, held by a unit test), and a DNR or `webRequest` block fails a request with
+   `net::ERR_BLOCKED_BY_CLIENT` (Firefox `NS_ERROR_ABORT`). A refused connection is the
+   browser's own network setup's (a proxy or host rules it was started with): the guard's two
+   layers, DNR and Firefox's `webRequest`, take their allow decision from the same functions
+   (`thirdParties`, `partyTypes`, `partyRequest`), and the browser tests already send every
+   request through a proxy (the sites' own, `--proxy-server` in Chromium), which answered the
+   declared third parties' scripts. The same retry found the app's "Loading CSS chunk 9999
+   failed": `fonts.googleapis.com`'s style sheet and `fonts.gstatic.com`'s fonts were blocked.
+   So `may` also takes `"styles"` (GETs of style sheets, type `stylesheet`) and `"fonts"`
+   (GETs of fonts, type `font`), on the same rules; its values are `scripts`, `styles`,
+   `fonts` and `reads`, one or more, each once, `["scripts"]` by default. The page's timing
+   counts a third party's style sheets by their `link` initiator and its fonts by `css`. The
+   browser tests hold a style host (`styles`) and a font host (`fonts`) with the guard on a
+   tab: the style sheet and the font it names come, the style host's script, the font host's
+   style sheet and a fetch of its font don't. Loblaw would declare `fonts.googleapis.com`
+   (`"may": ["styles"]`, "the site's fonts") and `fonts.gstatic.com` (`"may": ["fonts"]`,
+   "the site's fonts"), not Google Tag Manager (its `dataLayer` errors are harmless), but
+   `may` waits for the re-pin above: the pinned runtime refuses the manifest with it.
 
 ## Alternatives considered
 

@@ -231,16 +231,16 @@ test('the agent lists the hosts the page sent requests to, for the notice and th
   // what a style sheet loads), scripts, reads (fetch, XHR) and others apart
   // (ADR-1002 decisions 29 and 31); hosts and times only.
   assert.deepEqual(got, { ok: true, value: [
-    { host: 'bank.example', at: '2026-11-24T10:00:00.005Z', last: '2026-11-24T10:00:00.005Z', count: 1, files: 1, scripts: 1, reads: 0, others: 0 },
-    { host: 'tracker.example', at: '2026-11-24T10:00:00.010Z', last: '2026-11-24T10:00:03.000Z', count: 2, files: 1, scripts: 0, reads: 1, others: 0 },
-    { host: 'pixel.test', at: '2026-11-24T10:00:02.000Z', last: '2026-11-24T10:00:02.000Z', count: 1, files: 1, scripts: 0, reads: 0, others: 0 },
-    { host: 'late.test', at: '2026-11-24T10:00:04.000Z', last: '2026-11-24T10:00:04.000Z', count: 1, files: 0, scripts: 0, reads: 0, others: 0 },
-    { host: 'other.example', at: '2026-11-24T10:00:04.500Z', last: '2026-11-24T10:00:04.500Z', count: 2, files: 0, scripts: 0, reads: 1, others: 1 },
+    { host: 'bank.example', at: '2026-11-24T10:00:00.005Z', last: '2026-11-24T10:00:00.005Z', count: 1, files: 1, scripts: 1, styles: 0, fonts: 0, reads: 0, others: 0 },
+    { host: 'tracker.example', at: '2026-11-24T10:00:00.010Z', last: '2026-11-24T10:00:03.000Z', count: 2, files: 1, scripts: 0, styles: 0, fonts: 1, reads: 1, others: 0 },
+    { host: 'pixel.test', at: '2026-11-24T10:00:02.000Z', last: '2026-11-24T10:00:02.000Z', count: 1, files: 1, scripts: 0, styles: 0, fonts: 0, reads: 0, others: 0 },
+    { host: 'late.test', at: '2026-11-24T10:00:04.000Z', last: '2026-11-24T10:00:04.000Z', count: 1, files: 0, scripts: 0, styles: 0, fonts: 0, reads: 0, others: 0 },
+    { host: 'other.example', at: '2026-11-24T10:00:04.500Z', last: '2026-11-24T10:00:04.500Z', count: 2, files: 0, scripts: 0, styles: 0, fonts: 0, reads: 1, others: 1 },
   ] });
   // An entry listed again isn't counted again; an earlier one moves the first time.
   root.observers[0].fn({ getEntries: () => [{ name: 'https://tracker.example/q', startTime: 3000 }, { name: 'https://tracker.example/early', startTime: 1 }] });
   const again = plain(await ask(onMessage, { ilcontoAgent: 'blocked', run: 'r' })).value.find((h) => h.host === 'tracker.example');
-  assert.deepEqual(again, { host: 'tracker.example', at: '2026-11-24T10:00:00.001Z', last: '2026-11-24T10:00:03.000Z', count: 3, files: 1, scripts: 0, reads: 1, others: 0 });
+  assert.deepEqual(again, { host: 'tracker.example', at: '2026-11-24T10:00:00.001Z', last: '2026-11-24T10:00:03.000Z', count: 3, files: 1, scripts: 0, styles: 0, fonts: 1, reads: 1, others: 0 });
   // So many hosts, no more.
   root.observers[0].fn({ getEntries: () => Array.from({ length: 300 }, (_, i) => ({ name: `https://h${i}.example/`, startTime: 0 })) });
   assert.equal(plain(await ask(onMessage, { ilcontoAgent: 'blocked', run: 'r' })).value.length, 200);

@@ -39,8 +39,9 @@
 // user's decision of 2026-11-29, "why don't we simply allow these sites?"):
 // each of the manifest's `third_parties` lets the page GET scripts over https
 // from its host, exactly as written (`*.x` only over a registrable domain x,
-// never a public suffix), and, when it says `may: ["scripts", "reads"]`, GET
-// fetches and XHRs there; never a frame, a write or anything else.
+// never a public suffix), and what else it says it may (`may`: `styles`, its
+// style sheets; `fonts`, its fonts; `reads`, GET fetches and XHRs; decision
+// 31, amended 2026-11-29); never a frame, a write or anything else.
 // A write's `{name}` path segment (ADR-1009) stands for exactly one segment
 // of RFC 3986's unreserved characters (never `.` or `..`): its rule is a
 // regex, as the runtime's `findWrite` matches it (but for the length, which
@@ -104,10 +105,10 @@
    */
   const OWN_TYPES = [...FILE_TYPES, 'xmlhttprequest', 'other'];
   /** What a declared third party may let the page fetch (decision 31), and the default. */
-  const MAY = ['scripts', 'reads'];
+  const MAY = ['scripts', 'styles', 'fonts', 'reads'];
   const MAY_DEFAULT = ['scripts'];
   /** The resource types each of a third party's grants lets through. */
-  const MAY_TYPES = { scripts: ['script'], reads: ['xmlhttprequest'] };
+  const MAY_TYPES = { scripts: ['script'], styles: ['stylesheet'], fonts: ['font'], reads: ['xmlhttprequest'] };
   /** The resource types every browser has (the rest come from its own list). */
   const RESOURCE_TYPES = ['main_frame', 'sub_frame', 'stylesheet', 'script', 'image', 'font', 'object', 'xmlhttprequest', 'ping', 'csp_report', 'media', 'websocket', 'other'];
 
@@ -281,7 +282,7 @@
       const at = `third_parties[${i}]`;
       if (t.may !== undefined) {
         const ok = Array.isArray(t.may) && t.may.length > 0 && t.may.every((m) => MAY.includes(m)) && new Set(t.may).size === t.may.length;
-        if (!ok) problems.push({ at: `${at}.may`, what: 'must be one or both of "scripts" and "reads", each once' });
+        if (!ok) problems.push({ at: `${at}.may`, what: 'must be one or more of "scripts", "styles", "fonts" and "reads", each once' });
       }
       const host = String(t.domain).toLowerCase();
       if (host.startsWith('*.')) {
@@ -676,7 +677,7 @@
           if (ownHost(e.host)) return count(e, 'files') + count(e, 'reads') + count(e, 'others');
           const p = party(e.host);
           if (p === undefined) return 0;
-          return count(e, 'scripts') + (p.may.includes('reads') ? count(e, 'reads') : 0);
+          return p.may.reduce((n, m) => n + count(e, m), 0);
         };
         for (const e of Array.isArray(page) ? page : []) {
           const n = Math.min(passed(e), e.count);

@@ -107,7 +107,13 @@
   const KNOWN_WRITES = "Writes the site's pages are known to send on their own that it doesn't need, each with its note. They stay blocked, and don't stop a run: listing them allows nothing.";
 
   /** What a third party may let the page fetch, in words (ADR-1002 decision 31). */
-  const mayText = (may) => (may.includes('reads') ? (may.includes('scripts') ? 'its scripts and reads (GET only)' : 'its reads (GET only)') : 'its scripts (GET only)');
+  /** A third party's grants (ADR-1002 decision 31) as words: "scripts", "style sheets and fonts", ... */
+  const MAY_WORDS = { scripts: 'scripts', styles: 'style sheets', fonts: 'fonts', reads: 'reads' };
+  const mayList = (may) => {
+    const words = ['scripts', 'styles', 'fonts', 'reads'].filter((m) => may.includes(m)).map((m) => MAY_WORDS[m]);
+    return words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+  };
+  const mayText = (may) => `its ${mayList(may)} (GET only)`;
   /** A third party the site can't run without, as the approval says it: "Allowed by the adapter: <purpose>". */
   const partyText = (p) => `Allowed by the adapter: ${p.purpose}. During a run the page may load ${mayText(p.may)} from ${p.host}; nothing else, no frame, no write.`;
 
