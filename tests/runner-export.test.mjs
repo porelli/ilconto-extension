@@ -77,7 +77,7 @@ function world({ ends = {}, connected = true, server = {} } = {}) {
   const fakeServer = {
     state: async () => ({ connected }),
     // Today's Il Conto: it takes the provenance's countries.
-    capabilities: async () => ['import.provenance.countries'],
+    capabilities: async () => ['import.provenance.countries', 'network.blocked_writes'],
     async reviewBatch(batch) {
       sent.push(['batch', batch]);
       const n = batch.records.length;
@@ -908,4 +908,24 @@ test("to an Il Conto that doesn't list it takes the provenance's countries, none
     assert.deepEqual(batch.provenance, { adapter_id: 'example.example-bank', adapter_name: 'Example Bank', adapter_version: '1.0.0', review: 'reviewed' });
   }
   assert.equal(exporter.CAPABILITIES.countries, 'import.provenance.countries');
+});
+
+test("a run's blocked writes by path go in its report only to an Il Conto that lists them", async () => {
+  const withWrites = (r) => {
+    const manifest = BUNDLED[r.adapter.id].manifest;
+    const network = networkOf(manifest);
+    network.blocked.push({ host: 'bank.example', reads: 0, writes: 1, unknown: 0, first: network.started, last: network.started, blocked_writes: [{ method: 'POST', path: '/__page/x', query: true, count: 1, refused: false }] });
+    return { ...reportOf(r.adapter), network };
+  };
+  for (const [capabilities, kept] of [[['import.provenance.countries', 'network.blocked_writes'], true], [['import.provenance.countries'], false]]) {
+    const w = world({ ends: { 'example.example-bank': withWrites }, server: { capabilities: async () => capabilities } });
+    await withSources(w, ['example.example-bank']);
+    await w.exporter.start({ ilconto: true });
+    await w.exporter.settled();
+    const [[, batch]] = w.sent;
+    const bank = batch.network_report.blocked.find((b) => b.host === 'bank.example');
+    assert.equal(bank.writes, 1);
+    assert.equal('blocked_writes' in bank, kept, String(capabilities));
+  }
+  assert.equal(exporter.CAPABILITIES.blockedWrites, 'network.blocked_writes');
 });
