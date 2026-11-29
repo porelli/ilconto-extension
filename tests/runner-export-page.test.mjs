@@ -24,7 +24,7 @@ const wordsOf = (lang) => ({
 const page = load('runner/export-page.js');
 const server = load('runner/ilconto.js');
 
-const IDS = ['be-ic-state', 'be-ic-connect', 'be-ic-url', 'be-ic-go', 'be-ic-pending', 'be-ic-code', 'be-ic-open', 'be-ic-cancel', 'be-ic-disconnect',
+const IDS = ['be-ic', 'be-ic-foot', 'be-ic-foot-text', 'be-ic-state', 'be-ic-connect', 'be-ic-url', 'be-ic-go', 'be-ic-pending', 'be-ic-code', 'be-ic-open', 'be-ic-cancel', 'be-ic-disconnect',
   'be-src-empty', 'be-src-list', 'be-src-choice', 'be-src-url', 'be-src-from', 'be-src-add', 'be-to-ilconto', 'be-to-files', 'be-to-ilconto-label', 'be-to-ilconto-hint', 'be-to-files-label', 'be-to-files-hint', 'be-export-all', 'be-ex-state', 'be-results', 'be-ex-status', 'be-network-host',
   'be-again', 'be-again-text', 'be-again-yes', 'be-again-no', 'be-stale', 'be-stale-text', 'be-stale-reload', 'be-src-status'];
 
@@ -70,7 +70,7 @@ function dom() {
   const added = [];
   const append = body.appendChild;
   body.appendChild = (kid) => { added.push(kid); return append(kid); };
-  return { byId, body, added, focused, doc: { getElementById: (id) => byId[id], createElement: make, body } };
+  return { byId, body, added, focused, doc: { getElementById: (id) => byId[id], createElement: make, body, querySelectorAll: () => [] } };
 }
 
 /** Every button under `el`, by its text. */
@@ -331,9 +331,28 @@ test("sources: added from the choices with their page, listed in the shared rows
   assert.deepEqual(lines(item), ['E', 'example.example-store', 'Code adapter', 'Reads receipts', 'Where it runs: the extension', 'For Canada', 'Not run yet', 'Sign in', 'Details', 'Run']);
   assert.match(item.textContent, /https:\/\/www\.store\.example\/orders · Not exported yet/);
   const b = buttons(item);
+  // Run opens its menu: where this run sends, chosen before it runs (Design D); Update all's boxes don't choose it.
   byId['be-to-ilconto'].checked = true;
+  const menu = item.children.find((c) => c.className === 'be-run-menu');
+  assert.deepEqual([menu.hidden, menu.attrs.role, menu.attrs['aria-label'], b.Run.attrs['aria-expanded'], b.Run.attrs['aria-controls']], [true, 'group', 'Run example.example-store: where it sends', 'false', menu.attrs.id]);
+  assert.equal(menu.attrs.id, 'be-run-bundled-example-example-store');
   await b.Run.click();
-  assert.deepEqual(api.sent.find((m) => m.action === 'export-all'), { action: 'export-all', ilconto: true, files: true, keys: ['bundled:example.example-store'] });
+  assert.deepEqual([menu.hidden, b.Run.attrs['aria-expanded'], focused.at], [false, 'true', b['To Il Conto']]);
+  assert.equal(api.sent.some((m) => m.action === 'export-all'), false, 'nothing runs until a destination is chosen');
+  // Run again closes it; Escape too, the focus back on Run.
+  await b.Run.click();
+  assert.deepEqual([menu.hidden, b.Run.attrs['aria-expanded']], [true, 'false']);
+  await b.Run.click();
+  for (const fn of menu.listeners.keydown) fn({ key: 'Tab' });
+  assert.equal(menu.hidden, false, 'another key leaves it open');
+  for (const fn of menu.listeners.keydown) fn({ key: 'Escape' });
+  assert.deepEqual([menu.hidden, b.Run.attrs['aria-expanded'], focused.at], [true, 'false', b.Run]);
+  await b.Run.click();
+  await b['To Il Conto'].click();
+  assert.deepEqual(api.sent.find((m) => m.action === 'export-all'), { action: 'export-all', ilconto: true, files: false, keys: ['bundled:example.example-store'] });
+  assert.equal(menu.hidden, true, 'closed once chosen');
+  await buttons(byId['be-src-list'].children[0])['Save files'].click();
+  assert.deepEqual(api.sent.filter((m) => m.action === 'export-all').at(-1), { action: 'export-all', ilconto: false, files: true, keys: ['bundled:example.example-store'] });
   await b.Details.click();
   assert.deepEqual(api.sent.at(-1), ['tab', { url: 'chrome-extension://ext/runner/adapter-details.html?id=example.example-store' }]);
   await b['Sign in'].click();
@@ -540,10 +559,10 @@ test("Network: the runs of the export's adapters from its start, one part each w
   const runsOf = (kept, ids, since) => ({ kept, ids, since });
   const p = page.createPage(doc, api, { ...fakeEnv(), network, runsOf });
   await p.renderState({ running: false, started_at: null, destinations: null, results: [] });
-  assert.equal(asked[0].empty, page.NO_EXPORT);
+  assert.equal(asked[0].empty, I18n.say('en', page.NO_EXPORT));
   assert.deepEqual(asked[0].fn('K'), { kept: 'K', ids: [], since: null });
   await p.renderState({ running: true, started_at: '2026-11-25T10:00:00.000Z', destinations: { ilconto: false, files: false }, results: [{ ...RESULTS[0], status: 'waiting' }, { ...RESULTS[1], key: 'recipe:example.recipe', status: 'running' }] });
-  assert.equal(asked[1].empty, page.NOT_RUN);
+  assert.equal(asked[1].empty, I18n.say('en', page.NOT_RUN));
   assert.deepEqual(asked[1].fn('K'), { kept: 'K', ids: ['example.example-bank', 'example.recipe'], since: '2026-11-25T10:00:00.000Z' });
   assert.equal(p.exported, true, 'while one goes on');
   // The side panel's own unless an export goes on or was asked for there: the active tab's site's (its `idle`).
@@ -745,7 +764,7 @@ test('what to do next (the usability assessment of 2026-11-29): To Il Conto off 
     assert.deepEqual([byId['be-ic-state'].textContent, byId['be-ic-state'].attrs.lang], [I18n.say(lang, 'sources_waiting', { url: 'https://money.example' }), lang]);
     api.serverState = { connected: true, url: 'https://money.example', pending: null };
     await p.loadServer();
-    assert.deepEqual([byId['be-to-ilconto-hint'].textContent, byId['be-ic-state'].attrs.lang], [pages.say(lang, 'outputsChoice.ilcontoHint'), 'en']);
+    assert.deepEqual([byId['be-to-ilconto-hint'].textContent, byId['be-ic-state'].attrs.lang], [pages.say(lang, 'outputsChoice.ilcontoHint'), lang], "the connected line in the page's language too");
   }
   assert.match(I18n.say('en', 'sources_waiting', { url: 'https://m.example' }), /^Waiting for you to approve the extension on https:\/\/m\.example/);
   assert.match(I18n.say('en', 'sources_connect_first'), /connect it under "Your Il Conto"/);
@@ -799,7 +818,7 @@ test('Remove says so with an Undo that puts the source back as it was; Update al
     const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
     await p.show();
     const name = api.sources[0].name;
-    await buttons(byId['be-src-list'])[`Remove ${name}`].click();
+    await buttons(byId['be-src-list'])[I18n.say(lang, 'sources_remove', { name })].click();
     assert.deepEqual(byId['be-src-list'].children, []);
     const words = wordsOf(lang);
     assert.equal(byId['be-src-status'].textContent, `${words.removed(name)}  ${words.undo(name)}`);
@@ -821,7 +840,7 @@ test('Remove says so with an Undo that puts the source back as it was; Update al
     await byId['be-export-all'].click();
     assert.deepEqual([byId['be-ex-state'].textContent, byId['be-ex-state'].attrs.lang], [I18n.say(lang, 'sources_no_sources'), lang]);
     await p.exportThese(['bundled:example.example-bank']);
-    assert.deepEqual([byId['be-ex-state'].textContent, byId['be-ex-state'].attrs.lang], ['', 'en']);
+    assert.deepEqual([byId['be-ex-state'].textContent, byId['be-ex-state'].attrs.lang], ['', lang]);
   }
 });
 
@@ -839,4 +858,56 @@ test('the list is drawn again only when it changed: a button keeps its node (and
   api.sources[0].url = 'https://bank.example/other';
   await p.loadSources();
   assert.notEqual(byId['be-src-list'].children[0], item, 'changed: drawn again');
+});
+
+test('in the order of use (Design D): Your Il Conto shown until connected, then folded into one line with Disconnect; a row\'s Run menu says To Il Conto is off, and why, until then', async () => {
+  for (const lang of ['en', 'fr']) {
+    const { byId, doc, focused } = dom();
+    const api = fakeApi();
+    api.sources.push(listedSource('example.example-bank'));
+    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
+    await p.show();
+    assert.deepEqual([byId['be-ic'].hidden, byId['be-ic-foot'].hidden, byId['be-ic-foot-text'].textContent], [false, true, '']);
+    assert.equal(byId['be-ic-state'].textContent, I18n.say(lang, 'sources_not_connected'));
+    const row = () => byId['be-src-list'].children[0];
+    const menuOf = () => row().children.find((c) => c.className === 'be-run-menu');
+    const choices = () => buttons(menuOf());
+    const toIlconto = pages.say(lang, 'outputsChoice.ilconto');
+    const toFiles = pages.say(lang, 'outputsChoice.files');
+    assert.equal(choices()[toIlconto].disabled, true);
+    const why = menuOf().children[2];
+    assert.deepEqual([why.textContent, why.attrs.id, choices()[toIlconto].attrs['aria-describedby'], why.attrs.lang], [I18n.say(lang, 'sources_connect_first'), `${menuOf().attrs.id}-off`, `${menuOf().attrs.id}-off`, lang]);
+    // Opened, the focus on the first choice that can be pressed: Save files.
+    const actions = row().children.find((c) => c.className === 'be-source-actions');
+    await actions.children.at(-1).click();
+    assert.equal(focused.at, choices()[toFiles]);
+    // Connected: the section folds into the foot's line, and the row's menu is drawn again with To Il Conto on.
+    const drawn = row();
+    api.serverState = { connected: true, url: 'https://money.example', pending: null };
+    await p.loadServer();
+    assert.deepEqual([byId['be-ic'].hidden, byId['be-ic-foot'].hidden, byId['be-ic-foot-text'].textContent, byId['be-ic-foot-text'].attrs.lang], [true, false, I18n.say(lang, 'sources_connected_short', { url: 'https://money.example' }), lang]);
+    assert.notEqual(row(), drawn, 'the row drawn again');
+    assert.equal(choices()[toIlconto].disabled, false);
+    assert.equal(menuOf().children.length, 2, 'no reason said');
+    // Its last exports, in the page's words.
+    assert.equal(page.lastText({ ilconto: '2026-11-24T10:00:00Z', files: '2026-11-25T10:00:00Z' }, I18n.words(lang)), I18n.say(lang, 'sources_last_both', { ilconto: '2026-11-24', files: '2026-11-25' }));
+    assert.equal(page.lastText({ ilconto: null, files: '2026-11-25T10:00:00Z' }), 'Last saved as files 2026-11-25');
+    assert.equal(page.lastText({ ilconto: '2026-11-24T10:00:00Z', files: null }), 'Last sent to Il Conto 2026-11-24');
+    // Nothing redrawn when nothing changed.
+    const again = row();
+    await p.loadServer();
+    assert.equal(row(), again);
+  }
+});
+
+test('the page asks for the browser\'s permission first: refused, said in its words; a background that says nothing, in its words', async () => {
+  const { byId, doc } = dom();
+  const api = fakeApi({ granted: false });
+  const p = page.createPage(doc, api, { ...fakeEnv(), language: () => 'fr' });
+  await p.show();
+  byId['be-ic-url'].value = 'https://money.example';
+  await byId['be-ic-go'].click();
+  assert.equal(byId['be-ex-status'].textContent, I18n.say('fr', 'sources_permission', { origin: 'https://money.example' }));
+  api.runtime.sendMessage = async () => undefined;
+  await assert.rejects(p.loadServer(), (e) => e.code === 'no_answer' && e.word === 'sources_no_answer');
 });

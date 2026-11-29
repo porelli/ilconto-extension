@@ -379,8 +379,9 @@ for (const name of BROWSERS) {
           const labels = await world.browser.evaluate(tab, `(() => {
             const named = (id) => (document.getElementById(id).textContent || '').trim();
             const pause = document.getElementById('be-pause');
+            // The popup's own section; in the panel, its one "On this site" block (Design D).
             return {
-              section: named(pause.getAttribute('aria-labelledby')),
+              section: named(pause.closest('section').getAttribute('aria-labelledby')),
               select: [...document.getElementById('be-until').labels].map((l) => l.textContent),
               status: document.getElementById('be-pause-state').getAttribute('role'),
               buttons: [...pause.querySelectorAll('button')].filter((b) => !b.hidden).map((b) => b.textContent.trim()),

@@ -145,8 +145,15 @@ for (const [file, target, version] of [['manifests/firefox.json', 'firefox', 2],
 
 test('the panel shows the name, with Il Conto\'s icon', () => {
   const html = read('sidepanel/panel.html');
-  assert.match(html, /<title>Il Conto extension<\/title>/);
-  assert.match(html, /<h1 id="be-title"[^>]*>Il Conto extension<\/h1>/, "the page's one level-one heading");
+  // Its title and its one level-one heading, the extension's name from the word tables (ADR-1096).
+  assert.match(html, /<title data-i18n="ext_title"><\/title>/);
+  assert.match(html, /<h1 id="be-title" data-i18n="ext_title"><\/h1>/, "the page's one level-one heading");
+  assert.equal(JSON.parse(read('_locales/en/messages.json')).ext_title.message, 'Il Conto extension');
+  // In the order of use (Design D, 2026-11-29): the site you are on, Your Il Conto, the sources, Update all, the domains, the foot.
+  const at = (id) => html.indexOf(`id="${id}"`);
+  const order = ['be-stale', 'be-site', 'be-pause-host', 'be-here-host', 'be-browsing-host', 'be-ic', 'be-src-list', 'be-export-all', 'be-network-host', 'be-ic-foot'];
+  assert.ok(order.every((id) => at(id) > 0), 'each part there');
+  assert.deepEqual([...order].sort((a, b) => at(a) - at(b)), order);
   // The sources and the three things, the sources page's (runner/export-page.js, ADR-1041).
   for (const id of ['be-src-list', 'be-export-all', 'be-to-ilconto', 'be-to-files', 'be-results']) assert.match(html, new RegExp(`id="${id}"`), id);
   assert.match(read('sidepanel/panel.css'), /\.be-logo \{[^}]*url\(\.\.\/icons\/icon\.svg\)/);

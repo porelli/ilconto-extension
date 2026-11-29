@@ -6,7 +6,7 @@
 // - the side panel is the sources list with the three things: its sources
 //   in the shared rows, "Update all" to Il Conto and as files (its choices
 //   in the shared words, each marked with its language), "To Il Conto"
-//   alone from a source's Run, and "Save files" alone, each a person's
+//   alone from a source's Run menu (Design D), and "Save files" alone, each a person's
 //   click, against the stand-in Il Conto on this computer, the progress in
 //   the shared view; while it goes on, the source it runs says so in its
 //   row and no "Run" can be pressed;
@@ -131,16 +131,21 @@ for (const name of BROWSERS) {
 
         // Once it ended, no row runs and every Run can be pressed.
         assert.deepEqual(await world.browser.evaluate(panel, "[[...document.querySelectorAll('#be-src-list [data-line]')].some((n) => n.textContent === 'Running now'), [...document.querySelectorAll('.be-source-run')].some((b) => b.disabled)]"), [false, false]);
-        // To Il Conto alone, from the bank's Run.
+        // To Il Conto alone, from the bank's Run: its menu says where before it runs (Design D), whatever Update all's boxes say.
         const batches = ilconto.sent('/api/v1/import/review-batches').length;
         const files = (await world.browser.evaluate(panel, 'window.__saved.length'));
-        assert.equal(await set('be-to-files', false), false);
+        assert.equal(await set('be-to-files', true), true);
         await world.browser.evaluate(panel, `(() => {
           const b = [...document.querySelectorAll('#be-src-list button')].find((x) => x.getAttribute('aria-label') === 'Run: Example Bank');
           b.id = 'test-run-bank';
+          document.getElementById(b.getAttribute('aria-controls')).querySelector('[data-to="ilconto"]').id = 'test-run-bank-ilconto';
           return true;
         })()`);
         await click('#test-run-bank');
+        assert.deepEqual(await world.browser.evaluate(panel, "(() => { const b = document.getElementById('test-run-bank'); const m = document.getElementById(b.getAttribute('aria-controls')); return [b.getAttribute('aria-expanded'), m.hidden, [...m.querySelectorAll('button')].map((x) => [x.textContent, x.disabled]), document.activeElement.id]; })()"),
+          ['true', false, [['To Il Conto', false], ['Save files', false]], 'test-run-bank-ilconto'], 'the menu open, the focus on its first choice');
+        assert.equal(ilconto.sent('/api/v1/import/review-batches').length, batches, 'nothing runs until a destination is chosen');
+        await click('#test-run-bank-ilconto');
         const one = await ended('Run Example Bank: to Il Conto');
         assert.deepEqual(one, ['Run Example Bank: to Il Conto', '1 of 1 done', 'Example Bank', one[3], 'Done: 1 complete']);
         assert.match(one[3], /^complete · \d+ rows? read$/);

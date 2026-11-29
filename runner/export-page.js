@@ -43,24 +43,27 @@
 
   /** How often the page asks how the export goes. */
   const FOLLOW_MS = 700;
-  /** What the Network section says before any export, and before the export's first run. */
-  const NO_EXPORT = "The domains of an export's runs show here once it starts.";
-  const NOT_RUN = 'Nothing has run yet in this export.';
+  /** What the Network section says before any export, and before the export's first run (their words' keys). */
+  const NO_EXPORT = 'sources_network_none';
+  const NOT_RUN = 'sources_network_not_run';
   /** The outputs a run's count of rows adds up (its accounts are not rows). */
   const ROWS = ['transactions', 'investments', 'balances', 'grants', 'receipts'];
 
+  /** The words of a language (`t`), English when none is given. */
+  const english = () => I18n.words(I18n.BASE);
+
   /** When a source last reached each destination, said plainly. */
-  function lastText(last) {
-    const parts = [];
-    if (last.ilconto) parts.push(`sent to Il Conto ${last.ilconto.slice(0, 10)}`);
-    if (last.files) parts.push(`saved as files ${last.files.slice(0, 10)}`);
-    return parts.length === 0 ? 'Not exported yet' : `Last ${parts.join(', ')}`;
+  function lastText(last, t = english()) {
+    const ilconto = last.ilconto ? last.ilconto.slice(0, 10) : null;
+    const files = last.files ? last.files.slice(0, 10) : null;
+    if (ilconto && files) return t('sources_last_both', { ilconto, files });
+    if (ilconto) return t('sources_last_ilconto', { date: ilconto });
+    return files ? t('sources_last_files', { date: files }) : t('sources_last_none');
   }
 
   /** What "Export everything again" does to a source, said before the person confirms it (ADR-1052). */
-  function againText(name, from) {
-    const start = from ? `from ${from}, the day you chose for its first export` : 'from as far back as the site goes';
-    return `The next export of ${name} reads and sends its whole history again, ${start}. Il Conto drops the rows it already has; saved files hold all of it.`;
+  function againText(name, from, t = english()) {
+    return from ? t('sources_again_from', { name, from }) : t('sources_again_all', { name });
   }
 
   /** The rows a run read, from its counts (none before it ended). */
@@ -106,9 +109,8 @@
       const answer = await api.runtime.sendMessage(message);
       if (answer && answer.ok) return answer.value;
       // The background's error: its code, and its words' key and values for this page to word.
-      const error = new Error((answer && answer.error && answer.error.message) || "the extension didn't answer");
-      if (answer && answer.error) Object.assign(error, { code: answer.error.code, word: answer.error.word, params: answer.error.params });
-      throw error;
+      if (!answer || !answer.error) throw I18n.fail('no_answer', 'sources_no_answer');
+      throw Object.assign(new Error(answer.error.message), { code: answer.error.code, word: answer.error.word, params: answer.error.params });
     };
     const el = (tag, props = {}, ...kids) => {
       const node = Object.assign(doc.createElement(tag), props);
@@ -141,6 +143,8 @@
     /** The sources listed, and each row drawn with what it was drawn from. */
     let listed = [];
     let rows = new Map();
+    /** Where the export shown sent (its destinations), for its lines' "Export again". */
+    let sentTo;
     /** Whether an export goes on, and the source it runs now (its key), as last followed. */
     let busy = { running: false, key: null };
 
@@ -191,16 +195,21 @@
         $('be-ic-state').textContent = words()('sources_waiting', { url });
         inWords($('be-ic-state'), 'sources_waiting');
       } else {
-        $('be-ic-state').textContent = connected
-          ? `Connected to ${url}. Update all sends what each source read there, for you to review.`
-          : 'Not connected. Connect the extension to send what it reads to your Il Conto.';
-        $('be-ic-state').setAttribute('lang', 'en');
+        const key = connected ? 'sources_connected' : 'sources_not_connected';
+        $('be-ic-state').textContent = words()(key, { url });
+        inWords($('be-ic-state'), key);
       }
+      // Connected: Your Il Conto folds into one line at the page's foot, with Disconnect (Design D, 2026-11-29).
+      $('be-ic').hidden = connected;
+      $('be-ic-foot').hidden = !connected;
+      $('be-ic-foot-text').textContent = connected ? words()('sources_connected_short', { url }) : '';
+      inWords($('be-ic-foot-text'), 'sources_connected_short');
       $('be-ic-connect').hidden = connected || pending !== null;
       $('be-ic-pending').hidden = pending === null;
       $('be-ic-code').textContent = pending === null ? '' : pending.user_code;
       $('be-ic-disconnect').hidden = !connected;
       if (url && !$('be-ic-url').value) $('be-ic-url').value = url;
+      redrawRows();
       const box = $('be-to-ilconto');
       box.disabled = !connected;
       if (!connected) box.checked = false;
@@ -244,7 +253,7 @@
     async function connect() {
       const base = env.baseUrl($('be-ic-url').value);
       const granted = await api.permissions.request({ origins: [env.originPattern(base)] });
-      if (!granted) throw new Error(`the extension needs your permission to reach ${new URL(base).origin}`);
+      if (!granted) throw I18n.fail('permission', 'sources_permission', { origin: new URL(base).origin });
       const pending = await ask({ action: 'ilconto-connect', url: base });
       server = { ...server, url: base, pending };
       renderServer();
@@ -276,29 +285,93 @@
      * time), then what only the extension has.
      */
     function sourceItem(s) {
+      const t = words();
       const updating = busy.running && busy.key === s.key;
       const row = pages.sourceRow(language(), { ...s.row, updating }, pagesUi.timeZone());
       if (busy.running) row.run = { ...row.run, disabled: true };
+      const menu = runMenu(s);
+      const again = button(t('sources_again_button', { name: s.name }), () => askAgain(s));
+      const gone = button(t('sources_remove', { name: s.name }), guarded(() => remove(s)));
+      const extra = inWords(el('div', { className: 'be-adapter-meta be-source-extra', textContent: `${s.url} · ${lastText(s.last, t)}` }), 'sources_last_none');
       return pagesUi.rowNode(doc, row, {
         signIn: guarded(() => ask({ action: 'export-sign-in', key: s.key })),
         details: guarded(() => openDetails(s)),
-        run: guarded(() => exportThese([s.key])),
+        run: (_, b) => menu.toggle(b),
       }, [
-        el('div', { className: 'be-adapter-meta be-source-extra', textContent: `${s.url} · ${lastText(s.last)}` }),
-        el('div', { className: 'be-source-more' },
-          button(`Export everything again from ${s.name}`, () => askAgain(s)),
-          button(`Remove ${s.name}`, guarded(() => remove(s)))),
-      ], { lang: language() });
+        menu.node,
+        extra,
+        el('div', { className: 'be-source-more' }, inWords(again, 'sources_again_button'), inWords(gone, 'sources_remove')),
+      ], { lang: language(), menu: menu.id });
     }
 
-    /** What source `s`'s row is drawn from. */
-    const rowFrom = (s) => JSON.stringify([s, busy.running, busy.running && busy.key === s.key]);
+    /**
+     * Source `s`'s "Run" menu (Design D, decided with the user 2026-11-29):
+     * where this one run sends, chosen before it runs, "To Il Conto" (off,
+     * saying why and where it is turned on, until the extension is
+     * connected) or "Save files", in the shared words. "Run" opens and
+     * closes it; Escape closes it, the focus back on "Run".
+     */
+    function runMenu(s) {
+      const t = words();
+      const id = `be-run-${s.key.replace(/[^A-Za-z0-9]/g, '-')}`;
+      const node = el('div', { className: 'be-run-menu', hidden: true });
+      node.setAttribute('id', id);
+      node.setAttribute('role', 'group');
+      node.setAttribute('aria-label', t('sources_run_where', { name: s.name }));
+      inWords(node, 'sources_run_where');
+      let opener = null;
+      const close = () => {
+        node.hidden = true;
+        if (opener) opener.setAttribute('aria-expanded', 'false');
+      };
+      const to = (destinations) => guarded(async () => {
+        close();
+        await exportThese([s.key], destinations);
+      });
+      const choice = (name, destinations) => {
+        const b = button(pages.say(language(), `outputsChoice.${name}`), to(destinations), 'be-action-btn secondary be-run-to');
+        b.setAttribute('lang', language());
+        b.setAttribute('data-to', name);
+        return b;
+      };
+      const ilconto = choice('ilconto', { ilconto: true, files: false });
+      const files = choice('files', { ilconto: false, files: true });
+      node.replaceChildren(ilconto, files);
+      if (!server.connected) {
+        ilconto.disabled = true;
+        const why = inWords(el('p', { className: 'be-note', textContent: t('sources_connect_first') }), 'sources_connect_first');
+        why.setAttribute('id', `${id}-off`);
+        ilconto.setAttribute('aria-describedby', `${id}-off`);
+        node.appendChild(why);
+      }
+      node.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        close();
+        opener.focus();
+      });
+      /** Opens the menu from its "Run" `b` (its first choice that can be pressed focused), or closes it. */
+      function toggle(b) {
+        opener = b;
+        if (!node.hidden) {
+          close();
+          return false;
+        }
+        node.hidden = false;
+        b.setAttribute('aria-expanded', 'true');
+        (ilconto.disabled ? files : ilconto).focus();
+        return true;
+      }
+      return { id, node, toggle };
+    }
+
+    /** What source `s`'s row is drawn from (its menu's "To Il Conto" follows the connection). */
+    const rowFrom = (s) => JSON.stringify([s, busy.running, busy.running && busy.key === s.key, server.connected]);
 
     /** What the list was last drawn from: the same sources and choices aren't drawn again (a button keeps its focus, a typed page its text). */
     let sourcesFrom = null;
 
     function renderSources(sources) {
-      const from = JSON.stringify([sources, choices, busy]);
+      const from = JSON.stringify([sources, choices, busy, server.connected]);
       if (from === sourcesFrom) return;
       sourcesFrom = from;
       listed = sources;
@@ -337,7 +410,8 @@
     /** "Export everything again": what it does, said, for the person to confirm. */
     function askAgain(source) {
       again = source.key;
-      $('be-again-text').textContent = againText(source.name, source.from);
+      $('be-again-text').textContent = againText(source.name, source.from, words());
+      inWords($('be-again-text'), 'sources_again_all');
       $('be-again').hidden = false;
       $('be-again-yes').focus();
     }
@@ -353,7 +427,8 @@
       closeAgain();
       const source = await ask({ action: 'export-source-again', key });
       await loadSources();
-      $('be-ex-state').textContent = `${source.name}'s next export sends its whole history.`;
+      $('be-ex-state').textContent = words()('sources_again_done', { name: source.name });
+      inWords($('be-ex-state'), 'sources_again_done');
     }
 
     /** Removes source `s`, saying so with an Undo that puts it back as it was. */
@@ -381,6 +456,11 @@
     function renderRows(state) {
       const now = state.running ? state.results.find((r) => r.status === 'running') : undefined;
       busy = { running: state.running === true, key: now === undefined ? null : now.key };
+      redrawRows();
+    }
+
+    /** Each row that changed (an export going on, the connection), drawn again in place. */
+    function redrawRows() {
       for (const s of listed) {
         const drawnRow = rows.get(s.key);
         const from = rowFrom(s);
@@ -411,11 +491,13 @@
         lines.push(inWords(button(words()('sources_details', { name: r.name }), guarded(() => openDetails(source || { adapter_id: r.key.slice(r.key.indexOf(':') + 1) }))), 'sources_details'));
       }
       if (r.notice) lines.push(el('div', { className: 'be-adapter-meta', textContent: r.notice }));
-      if (r.status === 'signed_out') lines.push(button(`Sign in to ${r.name}`, guarded(() => ask({ action: 'export-sign-in', key: r.key }))));
+      const t = words();
+      if (r.status === 'signed_out') lines.push(inWords(button(t('sources_sign_in', { name: r.name }), guarded(() => ask({ action: 'export-sign-in', key: r.key }))), 'sources_sign_in'));
       if (['signed_out', 'failed', 'site_changed', 'partial'].includes(r.status) || r.send_error) {
-        lines.push(button(`Export ${r.name} again`, guarded(() => exportThese([r.key]))));
+        // Again where that export sent it.
+        lines.push(inWords(button(t('sources_export_again', { name: r.name }), guarded(() => exportThese([r.key], sentTo))), 'sources_export_again'));
       }
-      if (r.files > 0) lines.push(button(`Save ${r.name}'s files`, guarded(() => saveFiles(r.key))));
+      if (r.files > 0) lines.push(inWords(button(t('sources_save_files', { name: r.name }), guarded(() => saveFiles(r.key))), 'sources_save_files'));
       return lines;
     }
 
@@ -473,12 +555,13 @@
         return;
       }
       const ids = state.results.map((r) => r.key.slice(r.key.indexOf(':') + 1));
-      const empty = state.results.length === 0 ? NO_EXPORT : NOT_RUN;
+      const empty = words()(state.results.length === 0 ? NO_EXPORT : NOT_RUN);
       env.network.select((kept) => env.runsOf(kept, ids, state.started_at), empty);
     }
 
     async function renderState(state) {
       $('be-export-all').disabled = state.running;
+      sentTo = state.destinations || undefined;
       renderRows(state);
       renderProgress(state);
       showNetwork(state);
@@ -525,11 +608,16 @@
       if (!following) await track();
     }
 
-    async function exportThese(keys) {
+    /**
+     * Exports sources `keys` (all: none given) to `to` ({ ilconto, files }:
+     * a row's Run menu's choice, an export's own again), else where Update
+     * all's two boxes say.
+     */
+    async function exportThese(keys, to = { ilconto: $('be-to-ilconto').checked, files: $('be-to-files').checked }) {
       $('be-ex-state').textContent = '';
-      $('be-ex-state').setAttribute('lang', 'en');
+      $('be-ex-state').setAttribute('lang', words().lang);
       askedHere = true;
-      const message = { action: 'export-all', ilconto: $('be-to-ilconto').checked, files: $('be-to-files').checked };
+      const message = { action: 'export-all', ilconto: to.ilconto === true, files: to.files === true };
       if (keys !== undefined) message.keys = keys;
       await ask(message);
       if (following) return;
@@ -618,7 +706,9 @@
 
   function start(root) {
     const api = root.browser || root.chrome;
-    const network = root.IlContoActivityUi.createNetworkUi(root.document, root.document.getElementById('be-network-host'), api, { prefix: 'be-network', empty: NO_EXPORT });
+    // The page's own static words (its data-i18n keys), in its language.
+    root.IlContoI18n.localize(root.document, root.IlContoI18n.here());
+    const network = root.IlContoActivityUi.createNetworkUi(root.document, root.document.getElementById('be-network-host'), api, { prefix: 'be-network', empty: root.IlContoI18n.words()(NO_EXPORT) });
     network.refresh().catch(() => null);
     const page = createPage(root.document, api, {
       setTimeout: (fn, ms) => root.setTimeout(fn, ms),

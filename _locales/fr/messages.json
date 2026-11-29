@@ -58,14 +58,234 @@
   "here_title": {
     "message": "Exporter ce site"
   },
+  "pause_adapters": {
+    "message": "Les adaptateurs et leurs détails"
+  },
+  "pause_blocked_line": {
+    "message": "$host$ : $what$ à $time$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      },
+      "what": {
+        "content": "$2"
+      },
+      "time": {
+        "content": "$3"
+      }
+    }
+  },
+  "pause_blocked_list": {
+    "message": "Ce qui a été bloqué"
+  },
+  "pause_blocked_query": {
+    "message": "$path$ avec une requête",
+    "placeholders": {
+      "path": {
+        "content": "$1"
+      }
+    }
+  },
+  "pause_blocked_request": {
+    "message": "une requête"
+  },
+  "pause_details": {
+    "message": "Détails de $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "pause_dismiss": {
+    "message": "Fermer"
+  },
+  "pause_everywhere": {
+    "message": "Mettre en pause partout"
+  },
+  "pause_failed": {
+    "message": "Cela n’a pas marché. Réessayez dans un instant."
+  },
+  "pause_for_hour": {
+    "message": "Pendant 1 heure"
+  },
+  "pause_for_restart": {
+    "message": "Jusqu’au redémarrage du navigateur"
+  },
+  "pause_for_resume": {
+    "message": "Jusqu’à ce que je reprenne"
+  },
+  "pause_how_long": {
+    "message": "Pour combien de temps"
+  },
+  "pause_notice_title": {
+    "message": "La dernière exécution"
+  },
+  "pause_on": {
+    "message": "Mettre en pause sur $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
+  "pause_paused_everywhere": {
+    "message": "En pause partout, $until$. Rien de l’extension ne s’exécute sur aucun site.",
+    "placeholders": {
+      "until": {
+        "content": "$1"
+      }
+    }
+  },
+  "pause_paused_on": {
+    "message": "En pause sur $site$, $until$. Rien de l’extension ne s’y exécute.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "until": {
+        "content": "$2"
+      }
+    }
+  },
+  "pause_resume": {
+    "message": "Reprendre"
+  },
+  "pause_said_no_answer": {
+    "message": "L’extension n’a pas répondu. Réessayez dans un instant."
+  },
+  "pause_said_not_supported": {
+    "message": "L’extension ne s’exécute pas sur cette page : il n’y a rien à mettre en pause ici."
+  },
+  "pause_said_sites_unknown": {
+    "message": "L’extension n’a pas pu vérifier cette page pour l’instant. Réessayez, ou mettez en pause partout."
+  },
+  "pause_said_tab_gone": {
+    "message": "Cet onglet s’est fermé."
+  },
+  "pause_state_none": {
+    "message": "L’extension ne s’exécute pas sur cette page."
+  },
+  "pause_state_runs": {
+    "message": "L’extension s’exécute sur $site$.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
+  "pause_state_unknown": {
+    "message": "L’extension n’a pas pu vérifier cette page pour l’instant."
+  },
+  "pause_title": {
+    "message": "Sur ce site"
+  },
+  "pause_unfinished": {
+    "message": "C’est fait, mais l’extension n’a pas encore pu l’appliquer à toutes les pages ouvertes. Elle réessaie d’elle-même ; rechargez les pages pour en être sûr."
+  },
+  "pause_until_restart": {
+    "message": "jusqu’au redémarrage du navigateur"
+  },
+  "pause_until_resume": {
+    "message": "jusqu’à ce que vous repreniez"
+  },
+  "pause_until_time": {
+    "message": "jusqu’à $time$",
+    "placeholders": {
+      "time": {
+        "content": "$1"
+      }
+    }
+  },
   "popup_update": {
     "message": "Tout mettre à jour…"
   },
   "popup_update_hint": {
     "message": "Ouvre vos sources dans un onglet, pour toutes les mettre à jour"
   },
+  "sources_add": {
+    "message": "Ajouter"
+  },
+  "sources_add_adapter": {
+    "message": "Son adaptateur"
+  },
+  "sources_add_from": {
+    "message": "Son premier export commence le (facultatif ; les suivants reprennent du dernier)"
+  },
+  "sources_add_page": {
+    "message": "La page où commence son export"
+  },
+  "sources_add_title": {
+    "message": "Ajouter une source"
+  },
+  "sources_again_all": {
+    "message": "Le prochain export de $name$ relit et renvoie tout son historique, aussi loin que le site remonte. Il Conto écarte les lignes qu’il a déjà ; les fichiers enregistrés contiennent tout.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_again_button": {
+    "message": "Tout exporter à nouveau depuis $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_again_done": {
+    "message": "Le prochain export de $name$ envoie tout son historique.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_again_from": {
+    "message": "Le prochain export de $name$ relit et renvoie tout son historique, depuis le $from$, le jour choisi pour son premier export. Il Conto écarte les lignes qu’il a déjà ; les fichiers enregistrés contiennent tout.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "from": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_again_title": {
+    "message": "Tout exporter à nouveau ?"
+  },
+  "sources_again_yes": {
+    "message": "Tout exporter à nouveau"
+  },
+  "sources_approve_code": {
+    "message": "Sur votre Il Conto, approuvez l’extension avec ce code :"
+  },
+  "sources_cancel": {
+    "message": "Annuler"
+  },
+  "sources_connect": {
+    "message": "Connecter"
+  },
   "sources_connect_first": {
-    "message": "Indisponible tant que l’extension n’est pas connectée : connectez-la sous « Your Il Conto »."
+    "message": "Indisponible tant que l’extension n’est pas connectée : connectez-la sous « Votre Il Conto »."
+  },
+  "sources_connected": {
+    "message": "Connectée à $url$. Tout mettre à jour y envoie ce que chaque source a lu, pour que vous le vérifiiez.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_connected_short": {
+    "message": "Connectée à $url$.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
   },
   "sources_details": {
     "message": "Détails de $name$",
@@ -75,11 +295,122 @@
       }
     }
   },
+  "sources_disconnect": {
+    "message": "Déconnecter"
+  },
+  "sources_empty": {
+    "message": "Pas encore de sources : ajoutez les banques, courtiers et magasins à exporter."
+  },
+  "sources_export_again": {
+    "message": "Exporter $name$ à nouveau",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_ilconto_address": {
+    "message": "L’adresse de votre Il Conto"
+  },
+  "sources_ilconto_title": {
+    "message": "Votre Il Conto"
+  },
+  "sources_last_both": {
+    "message": "Dernier envoi à Il Conto le $ilconto$, en fichiers le $files$",
+    "placeholders": {
+      "ilconto": {
+        "content": "$1"
+      },
+      "files": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_last_files": {
+    "message": "Dernier enregistrement en fichiers le $date$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_last_ilconto": {
+    "message": "Dernier envoi à Il Conto le $date$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_last_none": {
+    "message": "Pas encore exporté"
+  },
+  "sources_list_title": {
+    "message": "Sources"
+  },
+  "sources_network_none": {
+    "message": "Les domaines des exécutions d’un export s’affichent ici dès qu’il commence."
+  },
+  "sources_network_not_run": {
+    "message": "Rien ne s’est encore exécuté dans cet export."
+  },
+  "sources_no_answer": {
+    "message": "l’extension n’a pas répondu"
+  },
   "sources_no_sources": {
-    "message": "Vous n’avez encore aucune source : ajoutez-en une sous « Add a source », ou exportez le site où vous êtes."
+    "message": "Vous n’avez encore aucune source : ajoutez-en une sous « Ajouter une source », ou exportez le site où vous êtes."
+  },
+  "sources_not_connected": {
+    "message": "Non connectée. Connectez l’extension pour envoyer ce qu’elle lit à votre Il Conto."
+  },
+  "sources_open_approval": {
+    "message": "Ouvrir la page d’approbation"
+  },
+  "sources_page_title": {
+    "message": "Extension Il Conto : vos sources"
+  },
+  "sources_permission": {
+    "message": "l’extension a besoin de votre permission pour atteindre $origin$",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_remove": {
+    "message": "Retirer $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "sources_removed": {
     "message": "$name$ retiré.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_run_where": {
+    "message": "Exécuter $name$ : où l’envoyer",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_save_files": {
+    "message": "Enregistrer les fichiers de $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_sign_in": {
+    "message": "Se connecter à $name$",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -93,6 +424,9 @@
         "content": "$1"
       }
     }
+  },
+  "sources_title": {
+    "message": "Vos sources"
   },
   "sources_undo": {
     "message": "Annuler : remettre $name$",
@@ -112,6 +446,9 @@
         "content": "$2"
       }
     }
+  },
+  "sources_update_all": {
+    "message": "Tout mettre à jour"
   },
   "sources_waiting": {
     "message": "En attente de votre approbation de l’extension sur $url$, avec ce code. Cette page continue d’elle-même une fois que c’est fait.",
