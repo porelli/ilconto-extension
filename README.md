@@ -48,6 +48,13 @@ runs.
   your Il Conto; the domains of the export's runs, else of the tab's site's last run (the
   same sources page as Update all's in the toolbar popup, ADR-1041). ⇪ opens it in a tab, ☰ the catalogue.
 
+## Languages
+
+The extension's own words are in `_locales/<lang>/messages.json`, one file per language, in
+the browsers' format (ADR-1096): English has every key, a language without one says it in
+English. Add a language by adding its file, then `node scripts/build-locales.mjs --format`
+and `npm test`; `node scripts/build-locales.mjs --missing fr` lists what French still lacks.
+
 ## Tests
 
 ```sh
