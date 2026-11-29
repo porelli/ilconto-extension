@@ -97,6 +97,23 @@
   /** A failed run's result; `words` what its reason says, coded, when it is the extension's own sentence. */
   const failedRun = (reason, words) => ({ outcome: 'failed', reason, accounts: [], refusals: [], counts: {}, ...(words ? { reason_words: words } : {}) });
 
+  /**
+   * A run whose tab the site sent to `host`, one `name`'s manifest doesn't
+   * declare (a sign-in page elsewhere, the live Fidelity run of 2026-11-29):
+   * signed out, with where it went and what to do, never the browser's
+   * "Cannot access contents of url" (the extension may not reach the host).
+   */
+  /** The outcomes a run sent away ends signed out instead of: the adapter's failure, or its page that changed (a sign-in page). */
+  const AWAY_OUTCOMES = new Set(['failed', 'site_changed']);
+  const sentAway = (host, name) => ({
+    outcome: 'signed_out',
+    reason: `the site sent you to ${host}, which ${name} doesn't reach: sign in to ${name} in this browser, then run it again`,
+    accounts: [],
+    refusals: [],
+    counts: {},
+    reason_words: I18n.coded('run_sent_to_host', { host, name }),
+  });
+
   /** What a run skipped for the person's pause reports. */
   const SKIPPED = 'paused by you in the extension';
   /** Its words, coded (runner/i18n.js). */
@@ -490,6 +507,13 @@
       if (run.ended) return;
       run.ended = true;
       env.clearTimeout(run.timer);
+      // A run that failed with its tab on a host the manifest doesn't declare, or
+      // kept from one by the guard: the site sent it there (signed out).
+      if (AWAY_OUTCOMES.has(result.outcome) && run.refusal === null && !run.paused) {
+        const stopped = run.guard && run.guard.sentAway ? run.guard.sentAway().find((h) => !runtime.hostAllowed(run.manifest.hosts, h)) : undefined;
+        const away = (await awayHost(run)) || stopped || null;
+        if (away !== null) result = sentAway(away, run.manifest.name);
+      }
       // What the page's own document saw blocked, before the agent goes.
       let page = [];
       if (run.agentIn) {
@@ -598,6 +622,29 @@
       if (run.ended) throw new Ended();
     };
 
+    /**
+     * The host `run`'s own tab is on when it is one the manifest doesn't
+     * declare (the site sent the tab elsewhere: signed out), else null: no
+     * tab yet, a tab gone, or not a web page.
+     */
+    async function awayHost(run) {
+      if (run.tabId === undefined) return null;
+      try {
+        const url = new URL((await env.tab(run.tabId)).url);
+        if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+        return runtime.hostAllowed(run.manifest.hosts, url.hostname) ? null : url.hostname;
+      } catch {
+        return null;
+      }
+    }
+
+    /** Throws `run`'s end as signed out if its tab is off the manifest's hosts now. */
+    async function onHosts(run) {
+      const away = await awayHost(run);
+      alive(run);
+      if (away !== null) throw Object.assign(new Error('sent away'), { away });
+    }
+
     async function prepare(run) {
       const url = run.from === undefined ? run.url : (await env.tab(run.from)).url;
       alive(run);
@@ -650,6 +697,8 @@
       }
       if (caps.capture_header && !reloaded) await env.reloadTab(run.tabId);
       alive(run);
+      // The site may have sent the tab elsewhere as it loaded (signed out): said so, not tried there.
+      await onHosts(run);
       await hold(run, () => env.injectAgent(run.tabId), () => agent(run, 'end', {}));
       run.agentIn = true;
       // What the page's timing lists, every few seconds, for the live domains.
@@ -760,8 +809,11 @@
         run.timer = env.setTimeout(() => finish(run, failedRun('timeout')), RUN_MS);
         // The report comes when the run ends, even one that ends while it
         // starts and is still waiting for a step.
-        prepare(run).catch((error) => {
+        prepare(run).catch(async (error) => {
           if (error instanceof Ended) return undefined;
+          // A step that failed because the site sent the tab elsewhere (the browser's "Cannot access contents of url"): signed out.
+          const away = error.away !== undefined ? error.away : await awayHost(run);
+          if (away !== null) return finish(run, sentAway(away, run.manifest.name));
           if (error instanceof Refusal || error.code === 'privacy_locked') run.refusal = kept(error);
           return finish(run, aborted(error) ? failedRun(ABORTED, ABORTED_WORDS) : failedRun(error.message, error.word ? I18n.coded(error.word, error.params) : undefined));
         });
@@ -839,5 +891,5 @@
     };
   }
 
-  return { RUN_MS, FILES_BYTES, BLOCK_WAIT_MS, PAGE_POLL_MS, RECIPE_FILE, SKIPPED, ABORTED, KNOWN_WRITES, PAGE_WRITES, FAILED_IN_PAGE, writeText, aborted, Refusal, Ended, failedRun, noticeOf, bodyOf, hostNames, createRunner };
+  return { RUN_MS, FILES_BYTES, BLOCK_WAIT_MS, PAGE_POLL_MS, RECIPE_FILE, SKIPPED, ABORTED, KNOWN_WRITES, PAGE_WRITES, FAILED_IN_PAGE, writeText, aborted, Refusal, Ended, failedRun, sentAway, noticeOf, bodyOf, hostNames, createRunner };
 });

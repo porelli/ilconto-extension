@@ -613,6 +613,14 @@ test("the run's domains: each host a request reached and each one blocked, with 
     ['blocked', 'tracker.example', 'POST', at + 5, false, undefined, { path: '/collect', query: false }],
   ]);
   assert.deepEqual(guard.whereOf('https://bank.example/a/b?x=1#f'), { path: '/a/b', query: true });
+  // The site sent the run's tab elsewhere and the guard kept it (a top frame's navigation blocked):
+  // its hosts, once each, first first; never the person's tab's, nor a frame's.
+  assert.deepEqual(g.sentAway(), []);
+  for (const [id, url, tabId, type] of [['m1', 'https://signin.elsewhere.example/public/home', 3, 'main_frame'], ['m2', 'https://signin.elsewhere.example/again', 3, 'main_frame'],
+    ['m3', 'https://other.example/', 1, 'main_frame'], ['m4', 'https://frame.example/', 3, 'sub_frame'], ['m5', 'https://next.example/', 3, 'main_frame']]) {
+    api.webRequest.onErrorOccurred.fire({ requestId: id, error: 'NS_ERROR_ABORT', method: 'GET', url, timeStamp: at + 7, tabId, type, initiator: tabId === 1 ? 'https://elsewhere.example' : undefined });
+  }
+  assert.deepEqual(g.sentAway(), ['signin.elsewhere.example', 'next.example']);
   await g.remove();
   assert.equal(api.webRequest.onResponseStarted.listeners.length, 0);
   assert.equal(api.webRequest.onBeforeRedirect.listeners.length, 0);

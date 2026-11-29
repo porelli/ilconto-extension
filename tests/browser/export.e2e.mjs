@@ -222,6 +222,37 @@ for (const name of BROWSERS) {
       assert.equal(back.results[0].status, 'complete');
     });
 
+    test("the site sends the run's tab to a sign-in page on a host the adapter doesn't declare: the source ends signed out, saying where and what to do, never the browser's error", async () => {
+      // The live Fidelity run of 2026-11-29: "Cannot access contents of url https://nb.fidelity.com/public/...".
+      const bankEx = examples[0];
+      const origin = new URL(bankEx.setup.page.url).origin;
+      const AWAY = 'https://signin.elsewhere.example/public/home';
+      const inject = world.sites.state.inject;
+      // Signed out: the site's page sends the tab to its sign-in page elsewhere as it loads.
+      await signedIn(world, bankEx, false);
+      world.sites.state.pages.set(`${origin}/__test/away.js`, { status: 200, type: 'text/javascript', body: Buffer.from(`location.replace(${JSON.stringify(`${AWAY}#/summary`)});`) });
+      world.sites.state.pages.set(AWAY, { status: 200, type: 'text/html', body: Buffer.from('<!doctype html><html><head><title>Sign in</title></head><body>Sign in</body></html>') });
+      world.sites.state.inject = (url) => (url.origin === origin ? '<script src="/__test/away.js"></script>' : inject(url));
+      for (const t of (await world.browser.send({ ilcontoTest: 'tabs' })).value.filter((t) => String(t.url).startsWith(origin))) {
+        await world.browser.send({ ilcontoTest: 'close-tab', tabId: t.id });
+      }
+      try {
+        const out = await exportAll(world, { ilconto: false, files: true, keys: [key(bankEx)] });
+        assert.deepEqual(out.results.map((r) => [r.status, r.reason]), [['signed_out', null]], JSON.stringify(out.results));
+        const { detail } = out.results[0];
+        const said = typeof detail === 'string' ? detail : globalThis.IlContoI18n.word('en', detail);
+        const SENT = "The site sent you to signin.elsewhere.example, which Example Bank doesn't reach: sign in to Example Bank in this browser, then run it again.";
+        // Chromium lets the tab go there (the guard's block an error page at that address); Firefox's guard keeps the page, whose adapter finds no session.
+        if (name === 'firefox') assert.ok([SENT, 'The page holds no session.'].includes(said), said);
+        else assert.equal(said, SENT);
+      } finally {
+        world.sites.state.inject = inject;
+        world.sites.state.pages.delete(`${origin}/__test/away.js`);
+        world.sites.state.pages.delete(AWAY);
+        await signedIn(world, bankEx);
+      }
+    });
+
     test('the export page shows the connection, the sources and the last export', async () => {
       const page = await world.browser.page('runner/export.html');
       try {

@@ -991,3 +991,72 @@ test("a header the adapter asked for never came: the run's log says where the pa
     "Captured headers: a header the adapter asked for never came. The page's requests to bank.example during the run: 0 from the run's tab (a copy of yours, loaded again), 12 from the site's workers (authorization).",
   ]);
 });
+
+test('the site sent the run\'s tab to a host its manifest doesn\'t declare (signed out): the run ends signed out, saying where, never the browser\'s error', async () => {
+  // The live Fidelity run of 2026-11-29: its copy of the person's tab went to a public sign-in page elsewhere,
+  // and the agent's injection failed "Cannot access contents of url ... must request permission".
+  const SIGNED_OUT = 'https://signin.elsewhere.example/public/home#/summary';
+  const away = (url) => async (tabId) => ({ url: tabId === OWN ? url : 'https://bank.example/accounts' });
+  const WORDS = "the site sent you to signin.elsewhere.example, which Test Bank doesn't reach: sign in to Test Bank in this browser, then run it again";
+
+  // As it loaded: found before the agent goes in, nothing tried there.
+  const loaded = fakes({ tab: away(SIGNED_OUT) });
+  const one = await loaded.runner.start({ tabId: 9, adapter: { kind: 'bundled', id: 'test.bank' } });
+  assert.deepEqual([one.result.outcome, one.result.reason], ['signed_out', WORDS]);
+  assert.deepEqual(one.result.reason_words, { word: 'run_sent_to_host', params: { host: 'signin.elsewhere.example', name: 'Test Bank' } });
+  assert.equal(loaded.calls.some((c) => c[0] === 'inject'), false);
+  assert.ok(loaded.calls.some((c) => c[0] === 'unguard'), 'given back');
+
+  // The browser refused a step there (its own words): the same.
+  let tabOf = 'https://bank.example/accounts';
+  const refused = fakes({
+    tab: async () => ({ url: tabOf }),
+    injectAgent: async () => {
+      tabOf = SIGNED_OUT;
+      throw new Error('Cannot access contents of url "https://signin.elsewhere.example/public/home#/summary". Extension manifest must request permission to access this host.');
+    },
+  });
+  const two = await refused.runner.start({ tabId: 9, adapter: { kind: 'bundled', id: 'test.bank' } });
+  assert.deepEqual([two.result.outcome, two.result.reason], ['signed_out', WORDS]);
+
+  // Sent away while the adapter ran, which then failed: signed out too.
+  tabOf = 'https://bank.example/accounts';
+  const later = fakes({ tab: async () => ({ url: tabOf }), activity: load('runner/activity.js'), onActivity: () => {} });
+  const { say, report } = await started(later, { adapter: { kind: 'bundled', id: 'test.bank' } });
+  tabOf = 'http://signin.elsewhere.example/';
+  await say({ id: 0, op: 'done', result: { outcome: 'failed', reason: 'the adapter stopped: the page went away', accounts: [], refusals: [], counts: {} } });
+  const three = await report;
+  assert.equal(three.result.outcome, 'signed_out');
+  // The run's record says so too.
+  assert.deepEqual(three.network.outcome, { outcome: 'signed_out', reason: WORDS });
+
+  // A failure with the tab still on its hosts, on no web page, or gone, stays the failure it was.
+  for (const tab of [async () => ({ url: 'https://bank.example/accounts' }), async () => ({ url: 'about:blank' }), async () => { throw new Error('No tab with id'); }]) {
+    const world = fakes({ tab: async (id) => (id === OWN ? tab() : { url: 'https://bank.example/accounts' }) });
+    const run = await started(world, { adapter: { kind: 'bundled', id: 'test.bank' } });
+    await run.say({ id: 0, op: 'done', result: { outcome: 'failed', reason: 'the adapter stopped: no', accounts: [], refusals: [], counts: {} } });
+    assert.deepEqual([(await run.report).result.outcome, (await run.report).result.reason], ['failed', 'the adapter stopped: no']);
+  }
+  // Firefox keeps the page when the guard blocks its top frame's navigation: the guard's word says where it went.
+  const kept = fakes();
+  const install = kept.env.guard.install;
+  kept.env.guard.install = async (...args) => ({ ...(await install(...args)), sentAway: () => ['bank.example', 'signin.elsewhere.example'] });
+  const held = await started(kept, { adapter: { kind: 'bundled', id: 'test.bank' } });
+  await held.say({ id: 0, op: 'done', result: { outcome: 'site_changed', reason: 'its page changed', accounts: [], refusals: [], counts: {} } });
+  assert.deepEqual([(await held.report).result.outcome, (await held.report).result.reason], ['signed_out', WORDS]);
+  // An adapter's own outcome that isn't a failure is its own (it may say signed out itself, or have read it all).
+  for (const outcome of ['signed_out', 'complete', 'partial']) {
+    const own = fakes();
+    const mine = await started(own, { adapter: { kind: 'bundled', id: 'test.bank' } });
+    own.env.tab = away(SIGNED_OUT);
+    await mine.say({ id: 0, op: 'done', result: { outcome, reason: 'its own', accounts: [], refusals: [], counts: {} } });
+    assert.deepEqual([(await mine.report).result.outcome, (await mine.report).result.reason], [outcome, 'its own']);
+  }
+  // A refusal of the adapter's own stays its failure.
+  const refusing = fakes();
+  const r = await started(refusing, { adapter: { kind: 'bundled', id: 'test.bank' } });
+  await r.say({ id: 1, op: 'fetch', request: { method: 'GET', url: 'https://evil.example/', headers: {}, body: null } });
+  refusing.env.tab = away(SIGNED_OUT);
+  await r.say({ id: 0, op: 'done', result: { outcome: 'failed', reason: 'x', accounts: [], refusals: [], counts: {} } });
+  assert.equal((await r.report).result.reason, 'host_not_declared');
+});

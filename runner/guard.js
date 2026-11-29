@@ -569,6 +569,8 @@
     const overridden = new Set();
     // Each redirected request's first URL, so a blocked hop is its request's.
     const started = new Map();
+    // The hosts the run's tab was sent to and the guard kept it from (its top frame), first first.
+    const away = [];
     let ids = [];
 
     const covered = (details) => {
@@ -589,6 +591,7 @@
       if (!BLOCKED_ERRORS.includes(details.error) || !covered(details) || seen.has(details.requestId)) return;
       seen.add(details.requestId);
       const host = new URL(details.url).hostname;
+      if (details.type === 'main_frame' && tabs.has(details.tabId) && !away.includes(host)) away.push(host);
       const method = details.method.toUpperCase();
       const write = overridden.has(details.requestId) || isWrite(runtime, manifest, method, details.url);
       const found = write ? runtime.knownPageWrite(manifest, method, details.url) : undefined;
@@ -732,6 +735,12 @@
        */
       blockedFor: (tabId, since, method, url) => records.some((r) => r.tabId === tabId && Date.parse(r.at) >= since
         && r.method === String(method).toUpperCase() && r.url === bare(url)),
+      /**
+       * The hosts the site sent the run's tab to that the guard kept it
+       * from (a navigation of its top frame it blocked: Firefox keeps the
+       * page, a sign-in page elsewhere never loads), first first.
+       */
+      sentAway: () => [...away],
       async remove() {
         await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: ids });
         await env.sleep(SETTLE_MS);
