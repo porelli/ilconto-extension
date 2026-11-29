@@ -411,6 +411,13 @@
       },
       "changes": [
         {
+          "version": "1.0.8",
+          "summary": {
+            "en": "The run log describes the receipts whose lines don't reach Loblaw's subtotal in one line for the whole run rather than one per receipt: how many there are, how far each is short or over, and the shape most of their orders share, with the others only where they differ. Those gaps are fees, deposits and multi-buy savings Loblaw's order history doesn't carry: Il Conto shows them as the store's own gap.",
+            "fr": "Le journal de l'exécution décrit les reçus dont les lignes n'arrivent pas au sous-total de Loblaw en une ligne pour toute l'exécution plutôt qu'une par reçu : combien il y en a, de combien chacun est court ou au-delà, et la forme que partagent la plupart de leurs commandes, les autres seulement là où elles diffèrent. Ces écarts sont des frais, consignes et rabais multi-achats que l'historique des commandes de Loblaw ne contient pas : Il Conto les montre comme l'écart du magasin lui-même."
+          }
+        },
+        {
           "version": "1.0.7",
           "summary": {
             "en": "For each receipt whose lines don't reach Loblaw's subtotal, the run log says how its order is shaped, without a value, name or code: the types and keys of its points, vouchers, discounts, tax fields and entries' prices, whether its fees divide by the quantity, how far it is short, and which of the order's amounts the difference matches.",

@@ -311,6 +311,18 @@ hazardous or sugar fee whether it over the entry's quantity is whole cents
 `promoSavingsBadgesForCartEntry`, `originalTotalPrice`, `activePrice` and
 `dynamicPrice`.
 
+**The gaps aren't in Loblaw's data** (verified 2026-11-29, 1.0.7's shape lines
+on all 8 receipts short): on each of them every candidate field above is null
+or absent and the entries carry no fee. The in-store purchase history doesn't
+carry what the till added or took off: bag fees, deposits not listed on the
+entry and multi-buy savings applied at the till. Those receipts stay short by
+the store's own gap, which Il Conto flags with its store's-gap wording and lets
+the person accept; the adapter doesn't guess the missing lines. 1.0.8 logs the
+shapes once per run instead of once per order: how many receipts, each one's gap
+as a share of its subtotal, the shape most of them share, and the others' only
+where they differ from it (still types, keys, yes or no and ratios, never a
+value, name, code or id).
+
 The synthetic orders `90007` (two entries at 5.00, `totalDiscounts` 4.00 of
 which a named voucher of 1.00, subtotal 6.00), `91008` (every entry fee, a price
 reduced by `originalTotalPrice`, by `activePrice` and by

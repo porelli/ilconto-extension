@@ -336,15 +336,16 @@ const SHAPE_ENTRY_FIELDS = ["promoSavingsBadgesForCartEntry", "originalTotalPric
 const near = (a, b) => (Math.abs(a - b) <= 1 ? "yes" : Math.abs(a + b) <= 1 ? "yes (negated)" : "no");
 
 /**
- * One log line on order `d` whose `lines` don't reach its subtotal (the run
- * of 1.0.6: 8 of 307): types, keys, yes or no, a ratio to 2 decimals and a
- * percentage, never a value, name, code or id.
+ * What the run's log says of order `d` whose `lines` don't reach its subtotal
+ * (the run of 1.0.6: 8 of 307): its gap as a share of the subtotal, and its
+ * shape, types, keys, yes or no and a ratio to 2 decimals, never a value,
+ * name, code or id. gapSummary puts every such order in one line.
  */
 function gapShape(d, entries, lines) {
   const subtotal = cents(amountOf(d.subTotal));
   const gap = subtotal - lines.reduce((sum, l) => sum + cents(l.amount), 0);
-  const side = gap > 0 ? "short of" : "over";
-  const share = subtotal === 0 ? `${side} a subtotal of zero` : `${side} its subtotal by ${Math.round((Math.abs(gap) / Math.abs(subtotal)) * 100)}% of it`;
+  const side = gap > 0 ? "short" : "over";
+  const share = subtotal === 0 ? "against a subtotal of zero" : `${side} ${Math.round((Math.abs(gap) / Math.abs(subtotal)) * 100)}%`;
   const points = amountOf(d.totalPointsToRedeem);
   const total = amountOf(d.totalPriceWithTax);
   const ratio = points === null || total === null || total === 0 ? "no ratio to totalPriceWithTax" : `${(points / total).toFixed(2)} times totalPriceWithTax`;
@@ -372,8 +373,7 @@ function gapShape(d, entries, lines) {
   const checks = [["totalDiscounts", cents(amountOf(d.totalDiscounts))], ["the entries' fees", entryFees], ["their totalPriceWithoutDiscount less totalPrice", discounts]].map(([what, v]) => [what, near(off, v)]);
   const sums = `${checks.map(([what, is]) => `${what} ${is}`).join(", ")}${checks.every(([, is]) => is === "no") ? " (none of them)" : ""}`;
   const entryShapes = SHAPE_ENTRY_FIELDS.map((f) => `${f} ${[...new Set(objects.map((e) => shapeOf(e[f])))].sort().join(" or ") || "absent"}`);
-  return [
-    `Loblaw: a receipt's lines ${share}`,
+  const shape = [
     `totalPointsToRedeem ${shapeOf(d.totalPointsToRedeem)}, ${ratio}`,
     vouchers,
     `fees over their entry's quantity in whole cents: ${fees.join(", ") || "no carbon, electronic, hazardous or sugar fee"}`,
@@ -381,6 +381,21 @@ function gapShape(d, entries, lines) {
     `order fields: ${["totalDiscounts", "taxSavings", "taxEntries"].map((f) => `${f} ${shapeOf(d[f])}`).join(", ")}`,
     `entry fields: ${entryShapes.join(", ")}`,
   ].join("; ");
+  return { share, shape };
+}
+
+/**
+ * One log line for the run's `gaps` (gapShape): how many, their shares as a
+ * list, the shape most of them have (the first seen of a tie), and the
+ * others' only where they differ from it.
+ */
+function gapSummary(gaps) {
+  const counts = new Map();
+  for (const { shape } of gaps) counts.set(shape, (counts.get(shape) ?? 0) + 1);
+  const [common, most] = [...counts].reduce((best, kv) => (kv[1] > best[1] ? kv : best));
+  const n = gaps.length;
+  const others = [...counts].filter(([shape]) => shape !== common).map(([shape, k]) => `; ${k} of ${n} instead: [${shape}]`);
+  return `Loblaw: the ${n} receipts short of or over their subtotal, by shares of it: ${gaps.map((g) => g.share).join(", ")}; their shape${others.length ? ` (${most} of ${n})` : ""}: [${common}]${others.join("")}`;
 }
 
 /**
@@ -618,8 +633,8 @@ defineAdapter(async (ctx) => {
   if (odd.tendered) ctx.log(`Loblaw: ${odd.tendered} receipts paid in part with PC Optimum points or a gift card: written as tenders, what was charged the rest`);
   if (odd.unreadTenders) ctx.log(`Loblaw: ${odd.unreadTenders} PC Optimum points or gift card amounts read as neither a whole number of points nor an amount within the receipt's total: not written`);
   if (odd.gaps) ctx.log(`Loblaw: ${odd.gaps} receipts' lines don't reach Loblaw's subtotal, the gap left for Il Conto to show; their orders' fields: ${[...odd.gapOrder].sort().join(", ")}; their entries' fields: ${[...odd.gapEntries].sort().join(", ")}${odd.gapVouchers.size ? `; their vouchers' fields: ${[...odd.gapVouchers].sort().join(", ")}` : ""}`);
-  // One line per such order, its shapes only (gapShape).
-  for (const line of odd.gapShapes) ctx.log(line);
+  // Their shares and shapes, in one line (gapSummary).
+  if (odd.gapShapes.length) ctx.log(gapSummary(odd.gapShapes));
   if (odd.cancelledOrders) ctx.log(`Loblaw: ${odd.cancelledOrders} orders had every item cancelled and nothing charged: left out`);
   if (odd.units.size) ctx.log(`Loblaw: weighed lines in units the adapter doesn't know (${[...odd.units].sort().join(", ")}): read by their other units, else as counts`);
   receipts.sort((a, b) => `${a.date} ${a.time ?? ""}`.localeCompare(`${b.date} ${b.time ?? ""}`));
