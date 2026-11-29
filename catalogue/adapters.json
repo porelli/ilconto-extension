@@ -411,6 +411,13 @@
       },
       "changes": [
         {
+          "version": "1.0.6",
+          "summary": {
+            "en": "Receipts read the fields Loblaw's orders really have: the order's discounts and vouchers, an item's reduced price, its carbon, electronic, hazardous and sugar fees, and its aisle as the line's department; PC Optimum points and gift cards are how the receipt was paid, and the card is charged the rest.",
+            "fr": "Les reçus lisent les champs qu'ont vraiment les commandes de Loblaw : les remises et bons de la commande, le prix réduit d'un article, ses frais carbone, électroniques, de matières dangereuses et sur le sucre, et son allée comme rayon de la ligne ; les points PC Optimum et les cartes-cadeaux sont la façon dont le reçu a été payé, et la carte est débitée du reste."
+          }
+        },
+        {
           "version": "1.0.5",
           "summary": {
             "en": "The site's fonts load during a run (the style sheets of fonts.googleapis.com and the fonts of fonts.gstatic.com, nothing else of theirs), so its app no longer fails loading its style sheets.",

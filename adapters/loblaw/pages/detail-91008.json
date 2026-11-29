@@ -21,11 +21,12 @@
     },
     "entries": [
       {
+        "entryNumber": 0,
         "product": {
           "articleNumber": "20999201_EA",
           "productName": "Apple Juice 1.89 L",
           "brand": "PC",
-          "productTitleSizeDetail": "500 g",
+          "productTitleSizeDetail": null,
           "isWeighted": false,
           "weighted": false,
           "sellingUnit": "EA",
@@ -42,14 +43,21 @@
         "depositFee1": 0.1,
         "depositFee2": 0.1,
         "ecologyFee": null,
-        "totalEcologyFee": null
+        "totalEcologyFee": null,
+        "carbonFee": null,
+        "electronicFee": null,
+        "hazardousFee": null,
+        "sugarFee": 0.12,
+        "aisleName": "Juice",
+        "aisleCategoryCode": "28001"
       },
       {
+        "entryNumber": 1,
         "product": {
           "articleNumber": "20999202_EA",
           "productName": "Paper Plates 50 pk",
           "brand": "PC",
-          "productTitleSizeDetail": "500 g",
+          "productTitleSizeDetail": null,
           "isWeighted": false,
           "weighted": false,
           "sellingUnit": "EA",
@@ -59,24 +67,110 @@
           "upcs": null
         },
         "quantity": 1,
-        "unitPrice": 8.0,
+        "unitPrice": 9.0,
         "totalPrice": 8.0,
         "totalPriceWithoutDiscount": 8.0,
         "weight": 0,
         "depositFee1": null,
         "depositFee2": null,
         "ecologyFee": 0.05,
-        "totalEcologyFee": null
+        "totalEcologyFee": null,
+        "carbonFee": null,
+        "electronicFee": null,
+        "hazardousFee": null,
+        "sugarFee": null,
+        "aisleName": null,
+        "aisleCategoryCode": "28100",
+        "originalTotalPrice": 9.0
+      },
+      {
+        "entryNumber": 2,
+        "product": {
+          "articleNumber": "20999203_EA",
+          "productName": "AA Batteries 4 pk",
+          "brand": "PC",
+          "productTitleSizeDetail": null,
+          "isWeighted": false,
+          "weighted": false,
+          "sellingUnit": "EA",
+          "baseUnit": "EA",
+          "primaryImage": "https://assets.pcexpress.example/20999203_EA.png",
+          "link": "/p/20999203_EA",
+          "upcs": null
+        },
+        "quantity": 2,
+        "unitPrice": 4.0,
+        "totalPrice": 7.0,
+        "totalPriceWithoutDiscount": 7.0,
+        "weight": 0,
+        "depositFee1": null,
+        "depositFee2": null,
+        "ecologyFee": null,
+        "totalEcologyFee": null,
+        "carbonFee": null,
+        "electronicFee": 0.1,
+        "hazardousFee": 0.05,
+        "sugarFee": null,
+        "aisleName": "Batteries & Electrical",
+        "aisleCategoryCode": null,
+        "activePrice": 3.5
+      },
+      {
+        "entryNumber": 3,
+        "product": {
+          "articleNumber": "20999204_EA",
+          "productName": "Charcoal Briquettes 4 kg",
+          "brand": "PC",
+          "productTitleSizeDetail": null,
+          "isWeighted": false,
+          "weighted": false,
+          "sellingUnit": "EA",
+          "baseUnit": "EA",
+          "primaryImage": "https://assets.pcexpress.example/20999204_EA.png",
+          "link": "/p/20999204_EA",
+          "upcs": null
+        },
+        "quantity": 1,
+        "unitPrice": 6.5,
+        "totalPrice": 6.0,
+        "totalPriceWithoutDiscount": 6.5,
+        "weight": 0,
+        "depositFee1": null,
+        "depositFee2": null,
+        "ecologyFee": null,
+        "totalEcologyFee": null,
+        "carbonFee": 0.2,
+        "electronicFee": null,
+        "hazardousFee": null,
+        "sugarFee": null,
+        "aisleName": "Barbecue",
+        "aisleCategoryCode": null,
+        "dynamicPrice": 6.0
       }
     ],
-    "subTotal": 14.89,
-    "bagFee": 0.1,
-    "totalDepositFee": 0.44,
-    "totalEcologyFee": 0.05,
-    "totalTax": 0.97,
-    "totalPriceWithTax": 15.86,
-    "totalPrice": 14.89,
-    "paymentInfo": null,
-    "taxEntries": null
+    "subTotal": 27.27,
+    "totalTax": 1.5,
+    "totalPriceWithTax": 28.77,
+    "totalPrice": 27.27,
+    "paymentInfo": {
+      "accountHolderName": "Juniper Oakhart",
+      "cardNumber": "************4242",
+      "cardType": {
+        "code": "visa"
+      }
+    },
+    "taxEntries": null,
+    "totalDiscounts": 3.25,
+    "appliedVouchers": [],
+    "taxSavings": 0.1,
+    "totalPointsToRedeem": 10000,
+    "totalGiftCardAmount": 5.0,
+    "giftCardInfo": [
+      {
+        "cardNumber": "SYNTHETIC-giftcard-0042-7781",
+        "amount": 5.0
+      }
+    ],
+    "paymentType": "CARD"
   }
 }

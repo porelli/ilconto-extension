@@ -42,7 +42,14 @@
         "depositFee1": null,
         "depositFee2": null,
         "ecologyFee": null,
-        "totalEcologyFee": null
+        "totalEcologyFee": null,
+        "entryNumber": 0,
+        "carbonFee": null,
+        "electronicFee": null,
+        "hazardousFee": null,
+        "sugarFee": null,
+        "aisleName": "Pasta & Sauce",
+        "aisleCategoryCode": "28214"
       },
       {
         "product": {
@@ -66,15 +73,38 @@
         "depositFee1": null,
         "depositFee2": null,
         "ecologyFee": null,
-        "totalEcologyFee": null
+        "totalEcologyFee": null,
+        "entryNumber": 1,
+        "carbonFee": null,
+        "electronicFee": null,
+        "hazardousFee": null,
+        "sugarFee": null,
+        "aisleName": "Pasta & Sauce",
+        "aisleCategoryCode": "28214"
       }
     ],
     "subTotal": 6.0,
-    "orderDiscounts": 4.0,
     "totalTax": 0,
     "totalPriceWithTax": 6.0,
     "totalPrice": 6.0,
     "paymentInfo": null,
-    "taxEntries": null
+    "taxEntries": null,
+    "totalDiscounts": 4.0,
+    "appliedVouchers": [
+      {
+        "code": "SYNTHETIC-VCHR-0042",
+        "voucherCode": "SYNTHETIC-VCHR-0042",
+        "name": "Save $1 on Pasta Sauce",
+        "value": 1.0,
+        "absolute": true,
+        "appliedValue": {
+          "currencyIso": "CAD",
+          "value": 1.0
+        }
+      }
+    ],
+    "taxSavings": 0.0,
+    "totalPointsToRedeem": 0,
+    "totalGiftCardAmount": 0
   }
 }

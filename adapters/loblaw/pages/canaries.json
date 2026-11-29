@@ -35,6 +35,8 @@
   "secrets": [
     "Bearer SYNTHETIC-pcx-access-4c1e9a7f2b6d",
     "SYNTHETIC-pcx-access-4c1e9a7f2b6d",
-    "SYNTHETICpcxApiKey0042abcdef"
+    "SYNTHETICpcxApiKey0042abcdef",
+    "SYNTHETIC-VCHR-0042",
+    "SYNTHETIC-giftcard-0042-7781"
   ]
 }

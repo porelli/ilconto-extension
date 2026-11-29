@@ -70,8 +70,10 @@ page; Loblaw's PC Express REST API with a bearer and an API key the page's own c
      weighed produce's weight with `kg` or `lb` as Loblaw's `baseUnit` says; a weight in grams
      as kilograms, without the unit price (whether Loblaw's is then per gram or per 100 g isn't
      known); a weight in any other unit has neither quantity, unit nor unit price (amended
-     2026-11-29, below: the unit from `sellingUnit` or `formattedDisplayUOM` first). Loblaw
-     gives no payment details: no tenders, `amount_charged` empty. The order's `user` block
+     2026-11-29, below: the unit from `sellingUnit` or `formattedDisplayUOM` first). Of how
+     an order was paid, only its PC Optimum points and gift cards, as tenders (amended
+     2026-11-29, "Loblaw's order-level amounts" below; before, no tenders and
+     `amount_charged` empty). The order's `user` block, its `paymentInfo` and `giftCardInfo`,
      and the store's owner and contact are never read into a receipt.
 4. **A receipt's `id` is the format's**: Costco's bare transaction barcode, Loblaw's bare
    order id, as `ilconto.receipts` v1 and its design's example have them. The content
@@ -215,60 +217,94 @@ A live run of 1.0.3 wrote receipts whose lines don't reach Loblaw's own
 subtotal, as the operator checked against what the adapter read: two entries
 of 5.00 against a subtotal of 6.00 (-4.00, likely a multi-buy offer such as
 "2 for 6" not itemised per entry), and lines 0.34, 0.11 and 0.15 short of their
-subtotals (likely bag fees, deposits or environmental fees counted on the
-order); and an order whose every entry was cancelled, total 0.00, written as a
-receipt with no line that counts. The adapter (1.0.4):
+subtotals; and an order whose every entry was cancelled, total 0.00, written as
+a receipt with no line that counts. 1.0.4 wrote order-level lines from field
+names guessed from the API's platform (SAP Commerce: `orderDiscounts`, a bag
+fee, order-level deposits, rounding), and logged the fields of the orders whose
+gap remained, **names only**.
 
-- **Writes the order's own amounts as lines of their own**, from the order's
-  details (`orderDetails`, beside `entries`): a discount on the whole order
-  (`orderDiscounts`, `orderDiscount`, `totalOrderDiscount`,
-  `orderLevelDiscount`), multi-buy offers (`multiBuyDiscount`,
-  `multiBuyDiscounts`, `multiBuySavings`, `totalMultiBuyDiscount`), promotions
-  (`promotionDiscount`, `promotionDiscounts`, `promotionsDiscount`,
-  `totalPromotionDiscount`), a bag fee (`bagFee`, `bagFees`, `bagCharge`,
-  `totalBagFee`), service, pickup and delivery fees (`serviceFee`, `pickupFee`,
-  `deliveryFee`, `deliveryCost`) and rounding (`roundingAmount`, `rounding`,
-  `cashRounding`), each from the first of its fields with an amount (a number,
-  a number's text or `{ value }`, as SAP Commerce's prices are); a discount is
-  negative, without `applies_to` (Il Conto takes it off the whole receipt);
-  deposits and fees are `deposit` and `fee` lines. Totals over the whole order
-  (`totalDiscounts`, `totalDiscount`, `totalSavings`; `totalDepositFee`,
-  `totalDepositFees`, `totalDeposit`, `depositFee`; `totalEcologyFee`,
-  `ecologyFee`, `totalEnvironmentalFee`, `environmentalFee`) are written less
-  what the entries' own lines (and, for a discount, the order's other
-  discounts) already hold, so nothing is counted twice.
-- **Never invents an amount, never a balancing line.** Of the amounts those
-  fields give, it writes the ones that bring the lines nearest the subtotal
-  without passing it (the most of them when several choices do as well), and
-  none when no choice brings them nearer: a field that holds what the entries
-  already say, or means something else, then isn't written. What no field
-  holds stays a gap, for Il Conto's check to show, and the run's log names the
-  fields of those orders and of their entries (**names only**, never a value;
-  a name that isn't short letters and digits is "a field it can't name"), so
-  the next live run says which field Loblaw uses. The log also names the
-  fields it wrote lines from.
-- **Unverified on the live site: which of these names Loblaw fills.** The
-  content script (`content/loblaw.js` before `b5bc2da`) read no order-level
-  field but `subTotal`, `totalTax` and `totalPriceWithTax`, and the
-  repositories hold none of Loblaw's real orders (synthetic fixtures only). The
-  names are those of the API's platform (`totalPriceWithTax`, `subTotal`,
-  `paymentInfo` and `entries` are SAP Commerce's order fields, whose order
-  discounts are `orderDiscounts`) and the likely ones beside the entries' own
-  `depositFee1`, `totalEcologyFee`. The operator's next run's log says whether
-  the gaps closed, else which fields to add.
+**The names, verified from the run log of 2026-11-29** (1.0.5, 8 receipts whose
+lines didn't reach the subtotal; names only, no values). The order
+(`orderDetails`) has `appliedVouchers`, `bannerImage`, `bannerName`, `booking`,
+`cardTypeImage`, `comment`, `deliveryStatus`, `entries`, `giftCardInfo`,
+`orderNumber`, `orderType`, `paymentInfo`, `paymentType`, `shippingAddress`,
+`status`, `subTotal`, `taxEntries`, `taxSavings`, `totalDiscounts`,
+`totalGiftCardAmount`, `totalItems`, `totalPointsToRedeem`, `totalPrice`,
+`totalPriceWithTax`, `totalTax`, `totalUnitCount` and `user`; an entry
+`activePrice`, `aisleCategoryCode`, `aisleName`, `availabilityStatus`,
+`carbonFee`, `consignmentEntries`, `creationTime`, `customization`,
+`depositFee1`, `depositFee2`, `dynamicPrice`, `ecologyFee`, `electronicFee`,
+`entryNumber`, `formattedDisplayUOM`, `hazardousFee`, `lastModified`,
+`numberOfItems`, `originalTotalPrice`, `product`, `promoSavingsBadgesForCartEntry`,
+`quantity`, `selectedSubstitution`, `substitutionData`, `sugarFee`,
+`totalEcologyFee`, `totalPrice`, `totalPriceWithoutDiscount`, `unitPrice` and
+`weight`. None of the guessed order-level names but `totalDiscounts` exists:
+Loblaw's order has no bag, deposit, environmental, service, pickup or delivery
+fee of its own, nor rounding. The adapter (1.0.6) reads only these:
+
+- **An entry's fees**: `carbonFee`, `electronicFee`, `hazardousFee` and
+  `sugarFee` are `fee` lines of their own after the item, as `depositFee1` and
+  `depositFee2` (a `deposit` line) and the environmental fee (`totalEcologyFee`,
+  else `ecologyFee`) already were. They likely close the short gaps (positive
+  amounts outside the item's price).
+- **An entry's reduced price**: the item is written at what it came to before,
+  the reduction a `discount` line with `applies_to`: `totalPriceWithoutDiscount`
+  when it differs from `totalPrice` (a "discount", as before); else
+  `originalTotalPrice` when further from 0 than `totalPrice`; else, for a count
+  that isn't weighed, quantity × `unitPrice` when `activePrice` (else
+  `dynamicPrice`) is below `unitPrice` and quantity × it is `totalPrice` within a
+  cent (a "price reduction" for both). The lines add up the same either way.
+- **The order's discounts**: `totalDiscounts` holds every discount on the order,
+  the entries' own among them, as SAP Commerce's does: written as one `discount`
+  line without `applies_to` ("Order discount"), less what the entries' lines
+  already hold. Each of `appliedVouchers` is a `discount` line ("Voucher: <its
+  name or description>", never its code), its amount `appliedValue`, else its
+  `value` unless `absolute` is false (a percentage); at most 8. Whether
+  `totalDiscounts` counts the vouchers and the reduced prices isn't known, so
+  the adapter keeps 1.0.4's rule over the choices (the vouchers it writes, and
+  the total less the entries' discounts, all of them or only the
+  `totalPriceWithoutDiscount` ones, less the vouchers or not): it writes the
+  choice that brings the lines nearest the subtotal without passing it (the
+  most lines when several do as well), none when no choice brings them nearer.
+  Never a balancing line: a remaining gap stays for Il Conto to show, and the
+  log still names the fields of those orders, their entries and their vouchers.
+- **PC Optimum points and gift cards are tenders**, not lines: Il Conto takes
+  a `voucher` or `gift_card` tender off what the card was charged.
+  `totalPointsToRedeem` is a `voucher` tender ("PC Optimum points"):
+  points when a whole number of 10,000 (the program's step, $10 for 10,000
+  points, so 1,000 points a dollar); else dollars when a whole number of $10;
+  `totalGiftCardAmount` a `gift_card` tender. `amount_charged` is the total
+  less them. A tender that would pass what is left of the total, or that reads
+  as neither, isn't written (the log counts them); a total of 0 or a refund has
+  none. `giftCardInfo`, `paymentInfo`, `paymentType` and `cardTypeImage` aren't
+  read (no card is named), so without points or a gift card a receipt has no
+  tenders and `amount_charged` empty, as before.
+- **`taxSavings` isn't written.** Most likely the tax a discount saved (tax on
+  the amount taken off); `totalTax` is the tax charged, so counting it as well
+  would count it twice. Unverified, as is whether `totalPriceWithTax` is before
+  the points and gift cards (taken here as before: they are tenders).
+- **The line's `department`** is the entry's `aisleName`, else its
+  `aisleCategoryCode` (at most 50 characters, the format's), for Il Conto's
+  product types from store departments.
+- Unverified on the live site: whether the four new fees are per item or the
+  entry's total (taken as the total, as the deposits are), what
+  `appliedVouchers`' items hold (SAP Commerce's voucher: `appliedValue`, `value`,
+  `absolute`, `name`, `description`, `code`), and the points' unit.
 - **An order whose every entry is cancelled** (nothing bought, nothing
-  charged) **and whose total is 0 is no receipt**: left out, not counted as a
-  receipt that couldn't be read (the run stays complete), its lines not
+  charged) **and whose total is 0 is no receipt** (1.0.4): left out, not counted
+  as a receipt that couldn't be read (the run stays complete), its lines not
   counted in the log's cancelled items; the log counts such orders. An order
   with every item cancelled and something charged stays a receipt.
 
-The synthetic orders `90007` (two entries at 5.00, `orderDiscounts` 4.00,
-subtotal 6.00), `91008` (a `bagFee` of 0.10, `totalDepositFee` 0.44 of which
-the entry's own 0.20, a `totalEcologyFee` all the entry's) and `92009` (every
-entry cancelled, total 0) are in `pages/` and `expected.json`;
-`tests/adapter-loblaw.test.mjs` checks that every receipt's lines, fees and
-discounts add up to its subtotal but `40002`'s, whose order has no field for
-its gap, and every field, shape and choice above; `tests/browser/stores.e2e.mjs`
+The synthetic orders `90007` (two entries at 5.00, `totalDiscounts` 4.00 of
+which a named voucher of 1.00, subtotal 6.00), `91008` (every entry fee, a price
+reduced by `originalTotalPrice`, by `activePrice` and by
+`totalPriceWithoutDiscount`, an order discount, the aisles, 10,000 points and a
+gift card, `taxSavings`) and `92009` (every entry cancelled, total 0) are in
+`pages/` and `expected.json`; `tests/adapter-loblaw.test.mjs` checks that every
+receipt's lines, fees and discounts add up to its subtotal but `40002`'s, whose
+order has no field for its gap, that its tenders and `amount_charged` add up to
+its total, and every field, shape and choice above; `tests/browser/stores.e2e.mjs`
 the same `expected.json` in both browsers.
 
 ## AliExpress through the page's own client (2026-11-29)

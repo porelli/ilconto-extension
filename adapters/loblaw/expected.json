@@ -92,11 +92,12 @@
             "unit": null,
             "unit_price": "3.15",
             "amount": "6.30",
+            "department": "Juice",
             "tax_codes": [],
             "product": {
               "name": "Apple Juice 1.89 L",
               "brand": "PC",
-              "size": "500 g",
+              "size": null,
               "gtins": [],
               "image_url": "https://assets.pcexpress.example/20999201_EA.png",
               "url": "https://www.loblaws.ca/p/20999201_EA",
@@ -113,19 +114,28 @@
           },
           {
             "line_no": 3,
+            "kind": "fee",
+            "item_code": null,
+            "description": "Apple Juice 1.89 L sugar fee",
+            "amount": "0.12",
+            "tax_codes": []
+          },
+          {
+            "line_no": 4,
             "kind": "item",
             "item_code": "20999202_EA",
             "gtin": null,
             "description": "Paper Plates 50 pk",
             "quantity": "1",
             "unit": null,
-            "unit_price": "8.00",
-            "amount": "8.00",
+            "unit_price": "9.00",
+            "amount": "9.00",
+            "department": "28100",
             "tax_codes": [],
             "product": {
               "name": "Paper Plates 50 pk",
               "brand": "PC",
-              "size": "500 g",
+              "size": null,
               "gtins": [],
               "image_url": "https://assets.pcexpress.example/20999202_EA.png",
               "url": "https://www.loblaws.ca/p/20999202_EA",
@@ -133,7 +143,16 @@
             }
           },
           {
-            "line_no": 4,
+            "line_no": 5,
+            "kind": "discount",
+            "item_code": "20999202_EA",
+            "description": "Paper Plates 50 pk price reduction",
+            "amount": "-1.00",
+            "tax_codes": [],
+            "applies_to": 4
+          },
+          {
+            "line_no": 6,
             "kind": "fee",
             "item_code": null,
             "description": "Paper Plates 50 pk environmental fee",
@@ -141,34 +160,125 @@
             "tax_codes": []
           },
           {
-            "line_no": 5,
+            "line_no": 7,
+            "kind": "item",
+            "item_code": "20999203_EA",
+            "gtin": null,
+            "description": "AA Batteries 4 pk",
+            "quantity": "2",
+            "unit": null,
+            "unit_price": "4.00",
+            "amount": "8.00",
+            "department": "Batteries & Electrical",
+            "tax_codes": [],
+            "product": {
+              "name": "AA Batteries 4 pk",
+              "brand": "PC",
+              "size": null,
+              "gtins": [],
+              "image_url": "https://assets.pcexpress.example/20999203_EA.png",
+              "url": "https://www.loblaws.ca/p/20999203_EA",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 8,
+            "kind": "discount",
+            "item_code": "20999203_EA",
+            "description": "AA Batteries 4 pk price reduction",
+            "amount": "-1.00",
+            "tax_codes": [],
+            "applies_to": 7
+          },
+          {
+            "line_no": 9,
             "kind": "fee",
             "item_code": null,
-            "description": "Bag fee",
+            "description": "AA Batteries 4 pk electronic fee",
             "amount": "0.10",
             "tax_codes": []
           },
           {
-            "line_no": 6,
-            "kind": "deposit",
+            "line_no": 10,
+            "kind": "fee",
             "item_code": null,
-            "description": "Deposits",
-            "amount": "0.24",
+            "description": "AA Batteries 4 pk hazardous fee",
+            "amount": "0.05",
+            "tax_codes": []
+          },
+          {
+            "line_no": 11,
+            "kind": "item",
+            "item_code": "20999204_EA",
+            "gtin": null,
+            "description": "Charcoal Briquettes 4 kg",
+            "quantity": "1",
+            "unit": null,
+            "unit_price": "6.50",
+            "amount": "6.50",
+            "department": "Barbecue",
+            "tax_codes": [],
+            "product": {
+              "name": "Charcoal Briquettes 4 kg",
+              "brand": "PC",
+              "size": null,
+              "gtins": [],
+              "image_url": "https://assets.pcexpress.example/20999204_EA.png",
+              "url": "https://www.loblaws.ca/p/20999204_EA",
+              "weighted": false
+            }
+          },
+          {
+            "line_no": 12,
+            "kind": "discount",
+            "item_code": "20999204_EA",
+            "description": "Charcoal Briquettes 4 kg discount",
+            "amount": "-0.50",
+            "tax_codes": [],
+            "applies_to": 11
+          },
+          {
+            "line_no": 13,
+            "kind": "fee",
+            "item_code": null,
+            "description": "Charcoal Briquettes 4 kg carbon fee",
+            "amount": "0.20",
+            "tax_codes": []
+          },
+          {
+            "line_no": 14,
+            "kind": "discount",
+            "item_code": null,
+            "description": "Order discount",
+            "amount": "-0.75",
             "tax_codes": []
           }
         ],
-        "subtotal": "14.89",
+        "subtotal": "27.27",
         "taxes": [
           {
             "code": null,
             "label": "tax",
             "rate": null,
-            "amount": "0.97"
+            "amount": "1.50"
           }
         ],
-        "total": "15.86",
-        "amount_charged": null,
-        "tenders": [],
+        "total": "28.77",
+        "amount_charged": "13.77",
+        "tenders": [
+          {
+            "method": "voucher",
+            "card_brand": "PC Optimum points",
+            "card_last4": null,
+            "amount": "10.00"
+          },
+          {
+            "method": "gift_card",
+            "card_brand": null,
+            "card_last4": null,
+            "amount": "5.00"
+          }
+        ],
         "return_of": null,
         "url": null
       },
@@ -193,6 +303,7 @@
             "unit": null,
             "unit_price": "5.00",
             "amount": "5.00",
+            "department": "Pasta & Sauce",
             "tax_codes": [],
             "product": {
               "name": "Pasta Sauce 650 ml",
@@ -214,6 +325,7 @@
             "unit": null,
             "unit_price": "5.00",
             "amount": "5.00",
+            "department": "Pasta & Sauce",
             "tax_codes": [],
             "product": {
               "name": "Pasta Sauce Basil 650 ml",
@@ -230,7 +342,15 @@
             "kind": "discount",
             "item_code": null,
             "description": "Order discount",
-            "amount": "-4.00",
+            "amount": "-3.00",
+            "tax_codes": []
+          },
+          {
+            "line_no": 4,
+            "kind": "discount",
+            "item_code": null,
+            "description": "Voucher: Save $1 on Pasta Sauce",
+            "amount": "-1.00",
             "tax_codes": []
           }
         ],

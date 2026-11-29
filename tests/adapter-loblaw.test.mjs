@@ -40,7 +40,9 @@ test('Loblaw gives what its expected.json holds', async () => {
     'Loblaw: 1 items were listed with nothing bought and nothing charged: written as cancelled',
     'Loblaw: 2 lines have a quantity of 0 or none in Loblaw\'s order: their quantity worked out from the amount and unit price',
     'Loblaw: 1 lines have no quantity Loblaw gives or the amount and unit price give: written without a quantity',
-    'Loblaw: 3 order-level discounts and fees written as lines of their own, from bagFee, orderDiscounts, totalDepositFee',
+    'Loblaw: 2 lines were sold below their price (originalTotalPrice, activePrice or dynamicPrice): the reduction a line of its own',
+    'Loblaw: 3 order-level discounts written as lines of their own, from appliedVouchers, totalDiscounts',
+    'Loblaw: 1 receipts paid in part with PC Optimum points or a gift card: written as tenders, what was charged the rest',
     "Loblaw: 1 receipts' lines don't reach Loblaw's subtotal, the gap left for Il Conto to show; their orders' fields: bannerName, booking, entries, subTotal, totalPrice, totalPriceWithTax, totalTax; their entries' fields: depositFee1, depositFee2, ecologyFee, product, quantity, totalEcologyFee, totalPrice, totalPriceWithoutDiscount, unitPrice, weight",
     'Loblaw: 1 orders had every item cancelled and nothing charged: left out',
     'Loblaw: weighed lines in units the adapter doesn\'t know (BNDL): read by their other units, else as counts',
@@ -48,56 +50,86 @@ test('Loblaw gives what its expected.json holds', async () => {
 });
 
 const sum = (lines) => lines.reduce((t, l) => t + Math.round(Number(l.amount) * 100), 0);
+const centsOf = (v) => Math.round(Number(v) * 100);
+/** What the tenders and `amount_charged` come to, in cents. */
+const paid = (r) => r.tenders.reduce((t, x) => t + centsOf(x.amount), 0) + centsOf(r.amount_charged ?? 0);
 
-test('the order\'s own discounts and fees are lines of their own, so lines + fees + discounts = subtotal (the live run of 2026-11-29)', async () => {
+test('the order\'s own discounts, the entries\' fees and reduced prices are lines of their own, so lines + fees + discounts = subtotal and tenders = total (the run log of 2026-11-29)', async () => {
   const report = await run(loblaw);
   assert.equal(report.result.outcome, 'complete');
   runtime.receiptsFile('pcexpress.ca', report.outputs.receipts, '2026-11-20T12:00:00-05:00');
   const of = (id) => report.outputs.receipts.find((x) => x.id === id);
-  const shape = (r) => r.lines.map((l) => [l.kind, l.description, l.amount, l.applies_to ?? null]);
-  // "2 for 6.00": each entry at its own price, the offer on the order (`orderDiscounts`).
+  const shape = (r) => r.lines.map((l) => [l.kind, l.description, l.amount, l.applies_to ?? null, l.department ?? null]);
+  // "2 for 6.00": each entry at its own price; `totalDiscounts` (4.00) holds the
+  // named voucher (1.00, never its code) and the rest of the offer.
   assert.deepEqual(shape(of('loblaw_90007')), [
-    ['item', 'Pasta Sauce 650 ml', '5.00', null], ['item', 'Pasta Sauce Basil 650 ml', '5.00', null],
-    ['discount', 'Order discount', '-4.00', null],
+    ['item', 'Pasta Sauce 650 ml', '5.00', null, 'Pasta & Sauce'], ['item', 'Pasta Sauce Basil 650 ml', '5.00', null, 'Pasta & Sauce'],
+    ['discount', 'Order discount', '-3.00', null, null], ['discount', 'Voucher: Save $1 on Pasta Sauce', '-1.00', null, null],
   ]);
-  // A bag fee (`bagFee`); the order's deposits (`totalDepositFee`, 0.44) less the
-  // entry's own 0.20; its environmental fees (`totalEcologyFee`) all the entry's: no line.
+  // Every entry fee; a price reduced three ways (originalTotalPrice, activePrice
+  // below unitPrice, totalPriceWithoutDiscount); `totalDiscounts` (3.25) less the
+  // entries' own 2.50; the aisle as the department, by name else by code.
   assert.deepEqual(shape(of('loblaw_91008')), [
-    ['item', 'Apple Juice 1.89 L', '6.30', null], ['deposit', 'Apple Juice 1.89 L deposit', '0.20', null],
-    ['item', 'Paper Plates 50 pk', '8.00', null], ['fee', 'Paper Plates 50 pk environmental fee', '0.05', null],
-    ['fee', 'Bag fee', '0.10', null], ['deposit', 'Deposits', '0.24', null],
+    ['item', 'Apple Juice 1.89 L', '6.30', null, 'Juice'], ['deposit', 'Apple Juice 1.89 L deposit', '0.20', null, null],
+    ['fee', 'Apple Juice 1.89 L sugar fee', '0.12', null, null],
+    ['item', 'Paper Plates 50 pk', '9.00', null, '28100'], ['discount', 'Paper Plates 50 pk price reduction', '-1.00', 4, null],
+    ['fee', 'Paper Plates 50 pk environmental fee', '0.05', null, null],
+    ['item', 'AA Batteries 4 pk', '8.00', null, 'Batteries & Electrical'], ['discount', 'AA Batteries 4 pk price reduction', '-1.00', 7, null],
+    ['fee', 'AA Batteries 4 pk electronic fee', '0.10', null, null], ['fee', 'AA Batteries 4 pk hazardous fee', '0.05', null, null],
+    ['item', 'Charcoal Briquettes 4 kg', '6.50', null, 'Barbecue'], ['discount', 'Charcoal Briquettes 4 kg discount', '-0.50', 11, null],
+    ['fee', 'Charcoal Briquettes 4 kg carbon fee', '0.20', null, null],
+    ['discount', 'Order discount', '-0.75', null, null],
   ]);
+  // Paid with 10,000 PC Optimum points ($10) and a 5.00 gift card: tenders, the
+  // card charged the rest; `taxSavings` no tender, no line; the gift card's number never read.
+  const r = of('loblaw_91008');
+  assert.deepEqual([r.total, r.amount_charged, r.tenders], ['28.77', '13.77', [
+    { method: 'voucher', card_brand: 'PC Optimum points', card_last4: null, amount: '10.00' },
+    { method: 'gift_card', card_brand: null, card_last4: null, amount: '5.00' },
+  ]]);
   // Every receipt adds up to Loblaw's subtotal but the No Frills one whose
-  // order has no field for its gap: left, for Il Conto to show.
-  for (const r of report.outputs.receipts) {
-    if (r.id === 'loblaw_40002') assert.equal(sum(r.lines) - Math.round(Number(r.subtotal) * 100), -200);
-    else assert.equal(sum(r.lines), Math.round(Number(r.subtotal) * 100), r.id);
+  // order has no field for its gap: left, for Il Conto to show. What was paid is the total.
+  for (const x of report.outputs.receipts) {
+    if (x.id === 'loblaw_40002') assert.equal(sum(x.lines) - centsOf(x.subtotal), -200);
+    else assert.equal(sum(x.lines), centsOf(x.subtotal), x.id);
+    if (x.tenders.length) assert.equal(paid(x), centsOf(x.total), x.id);
+    else assert.equal(x.amount_charged, null, x.id);
   }
   // Every item cancelled, total 0: asked for, no receipt, not a receipt missed.
-  assert.ok(report.requests.some((r) => r.url.endsWith('/92009')));
+  assert.ok(report.requests.some((x) => x.url.endsWith('/92009')));
   assert.equal(of('loblaw_92009'), undefined);
 });
 
-test('order-level amounts: every field and shape; only toward the subtotal, never past it; a gap names the fields only', async () => {
+test('order-level discounts: totalDiscounts less the entries\' own, each voucher; only toward the subtotal, never past it; a gap names the fields only', async () => {
   const base = page('detail-50001.json').orderDetails;
   const list = page('list.json').orderHistory[0];
   const item = (amount, more = {}) => ({ product: { productName: 'Thing' }, quantity: 1, unitPrice: amount, totalPrice: amount, ...more });
+  const tenth = (i) => ({ name: `Ten cents ${i}`, appliedValue: 0.1 });
   const orders = {
-    // Each field, its amount a number, a number's text or `{ value }`; a discount negative whatever its sign.
-    f1: { entries: [item(10)], subTotal: 8.88, orderDiscount: '-0.5', multiBuySavings: { value: 0.25 }, promotionDiscounts: 0.2, totalSavings: 1.25, bagCharge: 0.05, serviceFee: 0.02, pickupFee: 0.03, deliveryCost: 0.05, cashRounding: -0.02, roundingAmount: 0 },
-    // Totals less what entries hold: a discount, deposits and fees over the whole order.
-    f2: { entries: [item(10, { totalPriceWithoutDiscount: 11, depositFee1: 0.1, totalEcologyFee: 0.1 })], subTotal: 10.05, totalDiscount: 1.5, totalDeposit: 0.25, environmentalFee: '0.30' },
-    // Past the subtotal, the wrong way, or nothing beyond the entries': not written.
-    f3: { entries: [item(10, { depositFee1: 0.1 })], subTotal: 10.3, bagFee: 0.2, deliveryFee: 5, orderDiscounts: 1, depositFee: 0.1, rounding: 0.01 },
-    // No amount in them: not numbers, empty, not finite; no subtotal at all.
-    f4: { entries: [item(2)], subTotal: 2.5, bagFees: 'a lot', totalBagFee: '', serviceFee: Number.NaN, pickupFee: null, orderLevelDiscount: { value: 'x' }, 'odd name!': 1 },
-    f5: { entries: [item(2)], subTotal: undefined, bagFee: 0.5 },
-    // Already adds up: nothing more, whatever the fields say.
-    f6: { entries: [item(2)], subTotal: 2, bagFee: 0.5 },
-    // An offer and a bag fee together: both, though either alone would go the wrong way.
-    f8: { entries: [item(5), item(5)], subTotal: 6.1, orderDiscounts: 4, bagFee: 0.1 },
+    // `{ value }`: less the entry's own discount, which it counts.
+    d1: { entries: [item(10, { totalPriceWithoutDiscount: 11 })], subTotal: 9.5, totalDiscounts: { value: 1.5 } },
+    // A total that doesn't count a reduced price (originalTotalPrice), only the entries' discounts.
+    d2: { entries: [item(10, { originalTotalPrice: 12 }), item(5, { totalPriceWithoutDiscount: 6 })], subTotal: 14.5, totalDiscounts: '1.50' },
+    // Vouchers alone: a number, an amount applied (text), a value that is an
+    // amount; a percentage, one without an amount and null not written.
+    d3: {
+      entries: [item(20)], subTotal: 18.25,
+      appliedVouchers: [1, { name: ' Spend  $20 ', appliedValue: '0.50', code: 'SYNTHETIC-VCHR-0042' }, { description: 'Weekly offer', value: 0.25 }, { name: 'Ten percent', value: 10, absolute: false }, { name: 'Nothing' }, null],
+    },
+    // A total that doesn't count the vouchers: both, each once.
+    d4: { entries: [item(10)], subTotal: 8.5, totalDiscounts: 0.5, appliedVouchers: [{ name: 'V', appliedValue: { value: 1 } }] },
+    // A total that counts them: the rest of it beside them.
+    d5: { entries: [item(10)], subTotal: 8.5, totalDiscounts: 1.5, appliedVouchers: [{ name: 'V', appliedValue: { value: -1 } }] },
+    // Short of the subtotal (a discount goes the wrong way), or past it: not written.
+    d6: { entries: [item(10)], subTotal: 10.3, totalDiscounts: 1 },
+    d7: { entries: [item(10)], subTotal: 9.5, totalDiscounts: 2, appliedVouchers: [{ name: 'Too much', appliedValue: 3 }] },
+    // Already adds up, no subtotal, or no amount in the fields: nothing more.
+    d8: { entries: [item(2)], subTotal: 2, totalDiscounts: 0.5 },
+    d9: { entries: [item(2)], subTotal: undefined, totalDiscounts: 0.5 },
+    // The first eight vouchers only: the ninth's ten cents stay a gap.
+    da: { entries: [item(10)], subTotal: 9.1, appliedVouchers: Array.from({ length: 9 }, (_, i) => tenth(i + 1)) },
     // Every item cancelled but something charged: still a receipt.
-    f7: { entries: [item(0, { quantity: 0, unitPrice: 2 })], subTotal: 0, totalPriceWithTax: 0.5 },
+    db: { entries: [item(0, { quantity: 0, unitPrice: 2 })], subTotal: 0, totalPriceWithTax: 0.5 },
   };
   const ids = Object.keys(orders);
   const answer = (request) => {
@@ -109,33 +141,101 @@ test('order-level amounts: every field and shape; only toward the subtotal, neve
   const report = await run(loblaw, { since: null, answer });
   assert.equal(report.result.outcome, 'complete');
   runtime.receiptsFile('pcexpress.ca', report.outputs.receipts, '2026-11-20T12:00:00Z');
+  assert.deepEqual(canariesIn(loblaw.canaries, JSON.stringify(report.outputs), ['secrets']), []);
   const lines = Object.fromEntries(report.outputs.receipts.map((r) => [r.id.replace('loblaw_', ''), r.lines.slice(1).map((l) => [l.kind, l.description, l.amount])]));
-  assert.deepEqual(lines.f1, [
-    ['discount', 'Order discount', '-0.50'], ['discount', 'Multi-buy offers', '-0.25'], ['discount', 'Promotions', '-0.20'],
-    // totalSavings, 1.25, less the 0.95 already written.
-    ['discount', 'Order discount', '-0.30'],
-    ['fee', 'Bag fee', '0.05'], ['fee', 'Service fee', '0.02'], ['fee', 'Pickup fee', '0.03'], ['fee', 'Delivery fee', '0.05'],
-    ['fee', 'Rounding', '-0.02'],
+  assert.deepEqual(lines.d1, [['discount', 'Thing discount', '-1.00'], ['discount', 'Order discount', '-0.50']]);
+  assert.deepEqual(lines.d2, [
+    ['discount', 'Thing price reduction', '-2.00'], ['item', 'Thing', '6.00'], ['discount', 'Thing discount', '-1.00'],
+    ['discount', 'Order discount', '-0.50'],
   ]);
-  assert.deepEqual(lines.f2, [
-    ['discount', 'Thing discount', '-1.00'], ['deposit', 'Thing deposit', '0.10'], ['fee', 'Thing environmental fee', '0.10'],
-    ['discount', 'Order discount', '-0.50'], ['deposit', 'Deposits', '0.15'], ['fee', 'Environmental fees', '0.20'],
-  ]);
-  // The bag fee fits; the delivery fee would pass the subtotal, the discount go the
-  // wrong way, the deposit is the entry's own, and rounding past what is left.
-  assert.deepEqual(lines.f3, [['deposit', 'Thing deposit', '0.10'], ['fee', 'Bag fee', '0.20']]);
-  assert.deepEqual([lines.f4, lines.f5, lines.f6], [[], [], []]);
-  assert.deepEqual(lines.f8, [['item', 'Thing', '5.00'], ['discount', 'Order discount', '-4.00'], ['fee', 'Bag fee', '0.10']]);
-  assert.deepEqual(report.outputs.receipts.find((r) => r.id === 'loblaw_f7').lines.map((l) => l.status), ['cancelled']);
-  for (const id of ['f1', 'f2', 'f3', 'f6', 'f8']) {
+  assert.deepEqual(lines.d3, [['discount', 'Voucher', '-1.00'], ['discount', 'Voucher: Spend $20', '-0.50'], ['discount', 'Voucher: Weekly offer', '-0.25']]);
+  assert.deepEqual(lines.d4, [['discount', 'Order discount', '-0.50'], ['discount', 'Voucher: V', '-1.00']]);
+  assert.deepEqual(lines.d5, [['discount', 'Order discount', '-0.50'], ['discount', 'Voucher: V', '-1.00']]);
+  assert.deepEqual([lines.d6, lines.d7, lines.d8, lines.d9], [[], [], [], []]);
+  assert.equal(lines.da.length, 8);
+  assert.deepEqual(report.outputs.receipts.find((r) => r.id === 'loblaw_db').lines.map((l) => l.status), ['cancelled']);
+  for (const id of ['d1', 'd2', 'd3', 'd4', 'd5', 'd8']) {
     const r = report.outputs.receipts.find((x) => x.id === `loblaw_${id}`);
-    assert.equal(sum(r.lines), Math.round(Number(r.subtotal) * 100), id);
+    assert.equal(sum(r.lines), centsOf(r.subtotal), id);
   }
-  // f4 and f5 stay short: their fields named, never a value; a name it can't say isn't said.
+  // d6, d7, d9 and da stay short: their fields named, never a value.
   const gap = report.logs.find((l) => l.includes("don't reach"));
-  assert.equal(gap, "Loblaw: 2 receipts' lines don't reach Loblaw's subtotal, the gap left for Il Conto to show; their orders' fields: a field it can't name, bagFee, bagFees, bannerName, booking, entries, orderLevelDiscount, pickupFee, serviceFee, subTotal, totalBagFee, totalPriceWithTax, totalTax; their entries' fields: product, quantity, totalPrice, unitPrice");
-  assert.ok(report.logs.includes('Loblaw: 15 order-level discounts and fees written as lines of their own, from bagCharge, bagFee, cashRounding, deliveryCost, environmentalFee, multiBuySavings, orderDiscount, orderDiscounts, pickupFee, promotionDiscounts, serviceFee, totalDeposit, totalDiscount, totalSavings'), report.logs.join('\n'));
+  assert.equal(gap, "Loblaw: 4 receipts' lines don't reach Loblaw's subtotal, the gap left for Il Conto to show; their orders' fields: appliedVouchers, bannerName, booking, entries, subTotal, totalDiscounts, totalPriceWithTax, totalTax; their entries' fields: product, quantity, totalPrice, unitPrice; their vouchers' fields: appliedValue, name");
+  assert.ok(report.logs.includes('Loblaw: 17 order-level discounts written as lines of their own, from appliedVouchers, totalDiscounts'), report.logs.join('\n'));
   assert.equal(report.logs.some((l) => /every item cancelled/.test(l)), false);
+});
+
+test('an entry\'s reduced price, fees and aisle: as Loblaw gives them, only when they say so', async () => {
+  const base = page('detail-50001.json').orderDetails;
+  const list = page('list.json').orderHistory[0];
+  const item = (more) => ({ product: { productName: 'Thing' }, quantity: 2, unitPrice: 3, totalPrice: 5, ...more });
+  const entries = [
+    // Sold each below its price: at activePrice, else dynamicPrice.
+    item({ activePrice: 2.5 }), item({ activePrice: null, dynamicPrice: { value: 2.5 } }),
+    // Not a reduction: the price each not below unitPrice, or not what was charged; a weighed line.
+    item({ activePrice: 3, dynamicPrice: 4 }), item({ activePrice: 2 }),
+    item({ product: { productName: 'Thing', weighted: true, baseUnit: 'KG' }, weight: 1.5, activePrice: 2.5 }),
+    // originalTotalPrice below what was charged, or of a return: as given.
+    item({ originalTotalPrice: 4 }), item({ quantity: -1, unitPrice: 6, totalPrice: -5, originalTotalPrice: -6 }),
+    // Fees as numbers, text or `{ value }`; an aisle name that isn't text, a long one.
+    item({ carbonFee: { value: 0.2 }, electronicFee: '0.10', hazardousFee: 0, sugarFee: 'x', aisleName: { name: 'Odd' }, aisleCategoryCode: 28100 }),
+    item({ aisleName: `${'Aisle '.repeat(10)}end` }),
+  ];
+  const answer = (request) => (request.url === BASE
+    ? json({ orderHistory: [{ ...list, id: 'r1', placed: '2026-06-01T12:00:00.000Z' }] })
+    : json({ orderDetails: { ...base, entries } }));
+  const report = await run(loblaw, { since: null, answer });
+  assert.equal(report.result.outcome, 'complete');
+  runtime.receiptsFile('pcexpress.ca', report.outputs.receipts, '2026-11-20T12:00:00Z');
+  assert.deepEqual(report.outputs.receipts[0].lines.map((l) => [l.kind, l.description, l.amount, l.applies_to ?? null, l.department ?? null]), [
+    ['item', 'Thing', '6.00', null, null], ['discount', 'Thing price reduction', '-1.00', 1, null],
+    ['item', 'Thing', '6.00', null, null], ['discount', 'Thing price reduction', '-1.00', 3, null],
+    ['item', 'Thing', '5.00', null, null], ['item', 'Thing', '5.00', null, null], ['item', 'Thing', '5.00', null, null],
+    ['item', 'Thing', '5.00', null, null], ['return', 'Thing', '-6.00', null, null], ['discount', 'Thing price reduction', '1.00', 9, null],
+    ['item', 'Thing', '5.00', null, '28100'], ['fee', 'Thing carbon fee', '0.20', null, null], ['fee', 'Thing electronic fee', '0.10', null, null],
+    ['item', 'Thing', '5.00', null, 'Aisle Aisle Aisle Aisle Aisle Aisle Aisle Aisle Ai'],
+  ]);
+  assert.ok(report.logs.includes('Loblaw: 3 lines were sold below their price (originalTotalPrice, activePrice or dynamicPrice): the reduction a line of its own'), report.logs.join('\n'));
+});
+
+test('PC Optimum points and gift cards are tenders, the card charged the rest; none past the total, none on a refund', async () => {
+  const base = page('detail-50001.json').orderDetails;
+  const list = page('list.json').orderHistory[0];
+  const total = 32.45;
+  const orders = {
+    // 20,000 points ($20) and a gift card as text.
+    p1: { totalPointsToRedeem: 20000, totalGiftCardAmount: '2.45' },
+    // Points given as dollars ($10, `{ value }`); a gift card for the rest exactly.
+    p2: { totalPointsToRedeem: { value: 10 }, totalGiftCardAmount: 22.45 },
+    // Neither a whole number of points nor of $10, or past the total: not written.
+    p3: { totalPointsToRedeem: 5000 },
+    p4: { totalPointsToRedeem: 40, totalGiftCardAmount: 40 },
+    p5: { totalPointsToRedeem: 40000, totalGiftCardAmount: 5 },
+    // Nothing, or a refund: no tenders, nothing said of what was charged.
+    p6: { totalPointsToRedeem: 0, totalGiftCardAmount: null, taxSavings: 0.3 },
+    p7: { totalPriceWithTax: -4.51, totalPointsToRedeem: 10000, totalGiftCardAmount: 1 },
+  };
+  const ids = Object.keys(orders);
+  const answer = (request) => {
+    if (request.url === BASE) return json({ orderHistory: ids.map((id, i) => ({ ...list, id, placed: `2026-06-${String(i + 1).padStart(2, '0')}T12:00:00.000Z` })) });
+    return json({ orderDetails: { ...base, totalPriceWithTax: total, ...orders[request.url.split('/').pop()] } });
+  };
+  const report = await run(loblaw, { since: null, answer });
+  assert.equal(report.result.outcome, 'complete');
+  runtime.receiptsFile('pcexpress.ca', report.outputs.receipts, '2026-11-20T12:00:00Z');
+  const tenders = Object.fromEntries(report.outputs.receipts.map((r) => [r.id.replace('loblaw_', ''), [r.tenders.map((t) => [t.method, t.amount]), r.amount_charged]]));
+  assert.deepEqual(tenders, {
+    p1: [[['voucher', '20.00'], ['gift_card', '2.45']], '10.00'],
+    p2: [[['voucher', '10.00'], ['gift_card', '22.45']], '0.00'],
+    p3: [[], null],
+    p4: [[], null],
+    p5: [[['gift_card', '5.00']], '27.45'],
+    p6: [[], null],
+    p7: [[], null],
+  });
+  for (const r of report.outputs.receipts) if (r.tenders.length) assert.equal(paid(r), centsOf(r.total), r.id);
+  assert.ok(report.logs.includes('Loblaw: 3 receipts paid in part with PC Optimum points or a gift card: written as tenders, what was charged the rest'), report.logs.join('\n'));
+  assert.ok(report.logs.includes("Loblaw: 4 PC Optimum points or gift card amounts read as neither a whole number of points nor an amount within the receipt's total: not written"), report.logs.join('\n'));
 });
 
 test('a receipt\'s id is the one the earlier exporter gave it: loblaw_ and the order\'s id, the same every run', async () => {

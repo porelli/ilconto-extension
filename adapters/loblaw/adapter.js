@@ -8,8 +8,9 @@
 // banner's own page sends it (capture_header: its bearer token and API key,
 // and the app's own headers), GETs only. Receipts are kept exactly as Loblaw
 // gives them: Il Conto flags those that don't add up. The order's `user`
-// block and the store's contact and owner are never read into a receipt;
-// Loblaw gives no payment details. Nothing here writes to Loblaw.
+// block, its payment and gift card details and the store's contact and owner
+// are never read into a receipt; of how it was paid, only the PC Optimum
+// points and gift cards' amounts. Nothing here writes to Loblaw.
 
 const API = "api.pcexpress.ca";
 const BASE = `https://${API}/pcx-bff/api/v1/ecommerce/v2/loblaw/customers/historical-orders`;
@@ -157,31 +158,83 @@ function nameOf(e, p) {
   return article === null ? null : { name: `Item ${article}`, from: "article" };
 }
 
+/** An amount as Loblaw may give one: a number, its text, or `{ value }`; null otherwise. */
+function amountOf(v) {
+  const n = v !== null && typeof v === "object" ? v.value : v;
+  if (typeof n === "number") return Number.isFinite(n) ? n : null;
+  return typeof n === "string" && n.trim() !== "" && Number.isFinite(Number(n)) ? Number(n) : null;
+}
+
+/** Text Loblaw gives as a string (or a number), cut to `max` characters; null otherwise. */
+function text(v, max) {
+  return typeof v === "string" || typeof v === "number" ? words(v)?.slice(0, max) ?? null : null;
+}
+
+// An entry's fees beside its item's amount, each a line of its own (the
+// run log of 2026-11-29 names them): deposits, the environmental fee (the
+// entry's total, else its fee), and the carbon, electronic, hazardous and
+// sugar fees.
+const ENTRY_FEES = [
+  { kind: "deposit", what: "deposit", amount: (e) => cents(amountOf(e.depositFee1)) + cents(amountOf(e.depositFee2)) },
+  { kind: "fee", what: "environmental fee", amount: (e) => cents(amountOf(e.totalEcologyFee)) || cents(amountOf(e.ecologyFee)) },
+  { kind: "fee", what: "carbon fee", amount: (e) => cents(amountOf(e.carbonFee)) },
+  { kind: "fee", what: "electronic fee", amount: (e) => cents(amountOf(e.electronicFee)) },
+  { kind: "fee", what: "hazardous fee", amount: (e) => cents(amountOf(e.hazardousFee)) },
+  { kind: "fee", what: "sugar fee", amount: (e) => cents(amountOf(e.sugarFee)) },
+];
+
 /**
- * The lines of one entry: the item, then its discount, deposit and
- * environmental fee. An item Loblaw lists with nothing bought and nothing
- * charged (ordered, not supplied) is `cancelled`, the format's way, so it
- * counts for nothing. What it couldn't say as Loblaw has it goes in `odd`.
+ * What entry `e` came to before its price was reduced, in cents, and how
+ * Loblaw says so: its `totalPriceWithoutDiscount` when that differs from
+ * its `totalPrice` (a discount on the entry); else its `originalTotalPrice`
+ * when further from 0 than `totalPrice` (a reduced price); else, for a
+ * count Loblaw gives, its quantity times `unitPrice` when the price it was
+ * sold at each (`activePrice`, else `dynamicPrice`) is below `unitPrice`
+ * and the quantity times that is what it was charged. Else `totalPrice`,
+ * not reduced.
+ */
+function before(e, weighted) {
+  const paid = cents(amountOf(e.totalPrice));
+  const without = amountOf(e.totalPriceWithoutDiscount);
+  if (without !== null && cents(without) !== paid) return { full: cents(without), how: "discount" };
+  const original = cents(amountOf(e.originalTotalPrice));
+  if (paid !== 0 && Math.sign(original) === Math.sign(paid) && Math.abs(original) > Math.abs(paid)) return { full: original, how: "price reduction" };
+  const quantity = amountOf(e.quantity);
+  const unit = amountOf(e.unitPrice);
+  const sold = [amountOf(e.activePrice), amountOf(e.dynamicPrice)].find((p) => p !== null && p > 0 && unit !== null && p < unit);
+  if (!weighted && quantity && sold !== undefined && Math.abs(cents(quantity * sold) - paid) <= 1) return { full: cents(quantity * unit), how: "price reduction" };
+  return { full: paid, how: null };
+}
+
+/**
+ * The lines of one entry: the item (at what it came to before its price was
+ * reduced, its department Loblaw's aisle), then its discount or price
+ * reduction, deposit and fees (ENTRY_FEES). An item Loblaw lists with
+ * nothing bought and nothing charged (ordered, not supplied) is
+ * `cancelled`, the format's way, so it counts for nothing. What it couldn't
+ * say as Loblaw has it goes in `odd`; `sums` adds up its discounts.
  */
 function entryLines(e, lines, site, odd, sums) {
   const p = e.product ?? {};
   const weighted = Boolean(p.weighted || p.isWeighted);
-  const full = e.totalPriceWithoutDiscount ?? e.totalPrice;
+  const listed = e.totalPriceWithoutDiscount ?? e.totalPrice;
+  const { full, how } = before(e, weighted);
   const weight = weighted && Number(e.weight) ? weighed(Number(e.weight), p, e, odd.units) : null;
   const gtins = Array.isArray(p.upcs) ? p.upcs.map(String).filter((g) => GTIN.test(g)).slice(0, 20) : [];
   const named = nameOf(e, p);
   const name = named?.from === "name" ? named.name : null;
   if (named === null) odd.unnamed++;
   else if (named.from !== "name") odd.described++;
-  const cancelled = decimal(e.quantity) === "0" && !weight && cents(e.totalPrice) === 0 && cents(full) === 0;
+  const cancelled = decimal(e.quantity) === "0" && !weight && cents(e.totalPrice) === 0 && full === 0;
   if (cancelled) odd.cancelled++;
-  const count = cancelled || weight ? null : counted(e, full);
+  const count = cancelled || weight ? null : counted(e, listed);
   if (count?.from === "worked out") odd.workedOut++;
   if (count?.from === "unknown") odd.unknown++;
   // Never a quantity of 0 for a line with an amount (a weight too small to write).
   const quantity = cancelled ? null : weight ? decimal(weight.quantity) : count.quantity;
   if (quantity === "0") odd.unknown++;
   const item = lines.length + 1;
+  const department = text(e.aisleName, 50) ?? text(e.aisleCategoryCode, 50);
   const extra = (kind, amount, what) => ({
     line_no: lines.length + 1,
     kind,
@@ -200,7 +253,8 @@ function entryLines(e, lines, site, odd, sums) {
     quantity: quantity === "0" ? null : quantity,
     unit: weight?.unit ?? null,
     unit_price: e.unitPrice === null || e.unitPrice === undefined || weight?.perUnit === false ? null : money(e.unitPrice),
-    amount: money(full),
+    amount: money(full / 100),
+    ...(department === null ? {} : { department }),
     tax_codes: [],
     ...(cancelled ? { status: "cancelled" } : {}),
     product: {
@@ -213,44 +267,44 @@ function entryLines(e, lines, site, odd, sums) {
       weighted,
     },
   });
-  const off = cents(e.totalPrice) - cents(full);
-  if (off) lines.push(extra("discount", off, "discount"));
-  const deposit = cents(e.depositFee1) + cents(e.depositFee2);
-  if (deposit) lines.push(extra("deposit", deposit, "deposit"));
-  const eco = cents(e.totalEcologyFee || e.ecologyFee);
-  if (eco) lines.push(extra("fee", eco, "environmental fee"));
+  const off = cents(e.totalPrice) - full;
+  if (off) {
+    lines.push(extra("discount", off, how));
+    odd.reduced[how]++;
+  }
   sums.discount += off;
-  sums.deposit += deposit;
-  sums.eco += eco;
+  if (how === "discount") sums.promotions += off;
+  for (const fee of ENTRY_FEES) {
+    const amount = fee.amount(e);
+    if (amount) lines.push(extra(fee.kind, amount, fee.what));
+  }
 }
 
-// The order's own amounts outside its entries (ADR-1004, amended 2026-11-29):
-// a discount or offer on the whole order, a bag fee, deposits and
-// environmental fees counted at order level, service fees, rounding. Each a
-// line of its own from the first of its fields the order has with an amount
-// (a number, a number's text, or `{ value }`); a discount negative. A total
-// over the whole order (`of`) is written less what the entries' own lines
-// already hold. Which of these names Loblaw fills is unverified: a receipt
-// still short of its subtotal names its order's fields in the log.
-const ORDER_LINES = [
-  { kind: "discount", of: null, description: "Order discount", fields: ["orderDiscounts", "orderDiscount", "totalOrderDiscount", "orderLevelDiscount"] },
-  { kind: "discount", of: null, description: "Multi-buy offers", fields: ["multiBuyDiscount", "multiBuyDiscounts", "multiBuySavings", "totalMultiBuyDiscount"] },
-  { kind: "discount", of: null, description: "Promotions", fields: ["promotionDiscount", "promotionDiscounts", "promotionsDiscount", "totalPromotionDiscount"] },
-  { kind: "discount", of: "discount", description: "Order discount", fields: ["totalDiscounts", "totalDiscount", "totalSavings"] },
-  { kind: "fee", of: null, description: "Bag fee", fields: ["bagFee", "bagFees", "bagCharge", "totalBagFee"] },
-  { kind: "deposit", of: "deposit", description: "Deposits", fields: ["totalDepositFee", "totalDepositFees", "totalDeposit", "depositFee"] },
-  { kind: "fee", of: "eco", description: "Environmental fees", fields: ["totalEcologyFee", "ecologyFee", "totalEnvironmentalFee", "environmentalFee"] },
-  { kind: "fee", of: null, description: "Service fee", fields: ["serviceFee"] },
-  { kind: "fee", of: null, description: "Pickup fee", fields: ["pickupFee"] },
-  { kind: "fee", of: null, description: "Delivery fee", fields: ["deliveryFee", "deliveryCost"] },
-  { kind: "fee", of: null, description: "Rounding", fields: ["roundingAmount", "rounding", "cashRounding"], signed: true },
-];
+// The order's own amounts outside its entries (ADR-1004, "Loblaw's
+// order-level amounts", the names verified from the run log of 2026-11-29):
+// `totalDiscounts`, every discount on the order, the entries' own among
+// them, written less what the entries' lines already hold; and each of
+// `appliedVouchers`, a discount line by its name. Loblaw's order has no bag,
+// deposit, service or delivery fee, nor rounding, of its own.
+const MOST_VOUCHERS = 8;
 
-/** An amount as Loblaw may give one: a number, its text, or `{ value }`; null otherwise. */
-function amountOf(v) {
-  const n = v !== null && typeof v === "object" ? v.value : v;
-  if (typeof n === "number") return Number.isFinite(n) ? n : null;
-  return typeof n === "string" && n.trim() !== "" && Number.isFinite(Number(n)) ? Number(n) : null;
+/**
+ * The order's vouchers (`appliedVouchers`), each `{ description, amount }`
+ * in cents, negative: the amount the voucher took off (`appliedValue`), else
+ * its value when that is an amount (`absolute` not false: SAP Commerce's
+ * vouchers, which Loblaw's platform is, give a percentage's as its value).
+ * Never its code.
+ */
+function vouchersOf(d) {
+  const vouchers = Array.isArray(d.appliedVouchers) ? d.appliedVouchers.slice(0, MOST_VOUCHERS) : [];
+  const found = [];
+  for (const v of vouchers) {
+    const object = v !== null && typeof v === "object";
+    const given = object ? amountOf(v.appliedValue) ?? (v.absolute === false ? null : amountOf(v.value)) : amountOf(v);
+    const name = object ? text(v.name, 400) ?? text(v.description, 400) : null;
+    if (cents(given)) found.push({ description: name === null ? "Voucher" : `Voucher: ${name}`, amount: -Math.abs(cents(given)), field: "appliedVouchers" });
+  }
+  return found;
 }
 
 // A field's name as the log may say it; anything else is "a field it can't name".
@@ -260,41 +314,77 @@ const fieldNames = (keys, into) => {
 };
 
 /**
- * The order's own lines (ORDER_LINES) after its entries' `lines`, which
- * `sums` adds up by kind. Of the amounts its fields give, those that bring
- * the lines nearest Loblaw's subtotal without passing it (the most of them
- * when several do as well); none when no choice brings them nearer. An
- * amount that would pass it (a field holding what an entry already says, or
- * something else) isn't written. Never a balancing line: what no field
- * holds stays a gap, for Il Conto to show.
+ * The order's own discount lines after its entries' `lines`, whose
+ * discounts `sums` adds up. The order discount is `totalDiscounts` less the
+ * entries' own discounts (all of them, or only those Loblaw gives as
+ * `totalPriceWithoutDiscount`: whether its total counts a reduced price
+ * isn't known), and less the vouchers written beside it when it counts them
+ * too. Of those choices, the one that brings the lines nearest Loblaw's
+ * subtotal without passing it (the most lines when several do as well);
+ * none when no choice brings them nearer. Never a balancing line: what no
+ * field holds stays a gap, for Il Conto to show.
  */
 function orderLines(d, lines, sums, odd) {
   const subtotal = amountOf(d.subTotal);
   const gap = cents(subtotal) - lines.reduce((sum, l) => sum + cents(l.amount), 0);
   if (subtotal === null || gap === 0) return;
-  const found = [];
-  for (const o of ORDER_LINES) {
-    const field = o.fields.find((f) => cents(amountOf(d[f])) !== 0);
-    if (field === undefined) continue;
-    const given = cents(amountOf(d[field]));
-    const whole = o.kind === "discount" ? -Math.abs(given) : o.signed ? given : Math.abs(given);
-    // A total over the order, less the entries' own and the order's other discounts.
-    const less = o.of === "discount" ? sums.discount + found.filter((f) => f.kind === "discount").reduce((t, f) => t + f.amount, 0) : sums[o.of] ?? 0;
-    if (whole - less !== 0) found.push({ ...o, field, amount: whole - less });
-  }
+  const vouchers = vouchersOf(d);
+  const total = -Math.abs(cents(amountOf(d.totalDiscounts)));
+  const bases = total === 0 ? [] : [...new Set([total - sums.discount, total - sums.promotions])];
   let best = { left: gap, chosen: [] };
-  for (let mask = 1; mask < 2 ** found.length; mask++) {
-    const chosen = found.filter((_, i) => mask & (2 ** i));
-    const left = gap - chosen.reduce((t, f) => t + f.amount, 0);
-    if (left !== 0 && Math.sign(left) !== Math.sign(gap)) continue;
-    if (Math.abs(left) >= Math.abs(gap)) continue;
-    if (Math.abs(left) < Math.abs(best.left) || (Math.abs(left) === Math.abs(best.left) && chosen.length > best.chosen.length)) best = { left, chosen };
+  for (let mask = 0; mask < 2 ** vouchers.length; mask++) {
+    const these = vouchers.filter((_, i) => mask & (2 ** i));
+    const counted = these.reduce((t, v) => t + v.amount, 0);
+    const options = [null, ...bases, ...(these.length ? bases.map((b) => b - counted) : [])].filter((o) => o === null || o < 0);
+    for (const o of options) {
+      const chosen = [...(o === null ? [] : [{ description: "Order discount", amount: o, field: "totalDiscounts" }]), ...these];
+      const left = gap - chosen.reduce((t, f) => t + f.amount, 0);
+      if (left !== 0 && Math.sign(left) !== Math.sign(gap)) continue;
+      if (Math.abs(left) >= Math.abs(gap)) continue;
+      if (Math.abs(left) < Math.abs(best.left) || (Math.abs(left) === Math.abs(best.left) && chosen.length > best.chosen.length)) best = { left, chosen };
+    }
   }
   for (const o of best.chosen) {
-    lines.push({ line_no: lines.length + 1, kind: o.kind, item_code: null, description: o.description, amount: money(o.amount / 100), tax_codes: [] });
+    lines.push({ line_no: lines.length + 1, kind: "discount", item_code: null, description: o.description, amount: money(o.amount / 100), tax_codes: [] });
     odd.orderLines++;
     odd.orderFields.add(o.field);
   }
+}
+
+// PC Optimum points redeem in steps of 10,000 points for $10 (1,000 points a dollar).
+const POINTS_STEP = 10000;
+const POINTS_PER_DOLLAR = 1000;
+
+/**
+ * How the order of total `total` (cents) was paid, as far as Loblaw says:
+ * its PC Optimum points (`totalPointsToRedeem`) and gift cards
+ * (`totalGiftCardAmount`), each a tender of the format (points a voucher,
+ * Il Conto taking both off what the card was charged); `amount_charged`
+ * the rest. Points are read as points when a whole number of Loblaw's
+ * steps, else as dollars when a whole number of $10 within the total, else
+ * not at all (counted in `odd`); a tender that would pass what is left of
+ * the total isn't written either. None for a total of 0 or a refund.
+ * Loblaw's `taxSavings` is no tender: its `totalTax` is what was charged.
+ */
+function tendersOf(d, total, odd) {
+  let left = total;
+  const tenders = [];
+  if (left <= 0) return { tenders, charged: null };
+  const points = amountOf(d.totalPointsToRedeem);
+  if (points !== null && points > 0) {
+    const dollars = Number.isInteger(points / POINTS_STEP) ? cents(points / POINTS_PER_DOLLAR) : cents(points) % 1000 === 0 ? cents(points) : null;
+    if (dollars !== null && dollars <= left) {
+      tenders.push({ method: "voucher", card_brand: "PC Optimum points", card_last4: null, amount: money(dollars / 100) });
+      left -= dollars;
+    } else odd.unreadTenders++;
+  }
+  const gift = cents(amountOf(d.totalGiftCardAmount));
+  if (gift > 0 && gift <= left) {
+    tenders.push({ method: "gift_card", card_brand: null, card_last4: null, amount: money(gift / 100) });
+    left -= gift;
+  } else if (gift > 0) odd.unreadTenders++;
+  if (tenders.length) odd.tendered++;
+  return { tenders, charged: tenders.length ? money(left / 100) : null };
 }
 
 /**
@@ -307,7 +397,7 @@ function receiptOf(item, d, odd) {
   const { date, time } = localParts(item.placed, typeof loc.timeZone === "string" ? loc.timeZone : null);
   const [merchant, site] = banner(d.bannerName ?? item.bannerName);
   const lines = [];
-  const sums = { discount: 0, deposit: 0, eco: 0 };
+  const sums = { discount: 0, promotions: 0 };
   const entries = Array.isArray(d.entries) ? d.entries : [];
   const before = { unnamed: odd.unnamed, described: odd.described, cancelled: odd.cancelled };
   for (const e of entries) entryLines(e, lines, site, odd, sums);
@@ -324,7 +414,9 @@ function receiptOf(item, d, odd) {
     odd.gaps++;
     fieldNames(Object.keys(d), odd.gapOrder);
     for (const e of entries) if (e !== null && typeof e === "object") fieldNames(Object.keys(e), odd.gapEntries);
+    for (const v of Array.isArray(d.appliedVouchers) ? d.appliedVouchers : []) if (v !== null && typeof v === "object") fieldNames(Object.keys(v), odd.gapVouchers);
   }
+  const { tenders, charged } = tendersOf(d, cents(total), odd);
   return {
     // The content script's id (`loblaw_<order id>`), which Il Conto already
     // holds the user's receipts by (ADR-1004, decision 4, amended 2026-11-29).
@@ -341,8 +433,8 @@ function receiptOf(item, d, odd) {
     subtotal: money(d.subTotal),
     taxes: cents(d.totalTax) ? [{ code: null, label: "tax", rate: null, amount: money(d.totalTax) }] : [],
     total: money(total),
-    amount_charged: null,
-    tenders: [],
+    amount_charged: charged,
+    tenders,
     return_of: null,
     url: null,
   };
@@ -414,11 +506,13 @@ defineAdapter(async (ctx) => {
   // gives as 0 and units it doesn't know, counted (units named) for the log,
   // never a value.
   // Order-level lines written (by their fields' names), orders cancelled
-  // whole, and the fields of orders whose lines still don't reach their
-  // subtotal (names only).
+  // whole, and the fields of orders (their entries' and vouchers') whose
+  // lines still don't reach their subtotal (names only). Lines sold below
+  // their price, receipts with tenders, and tenders it couldn't write.
   const odd = {
     unnamed: 0, described: 0, cancelled: 0, workedOut: 0, unknown: 0, units: new Set(),
-    orderLines: 0, orderFields: new Set(), cancelledOrders: 0, gaps: 0, gapOrder: new Set(), gapEntries: new Set(),
+    orderLines: 0, orderFields: new Set(), cancelledOrders: 0, gaps: 0, gapOrder: new Set(), gapEntries: new Set(), gapVouchers: new Set(),
+    reduced: { discount: 0, "price reduction": 0 }, tendered: 0, unreadTenders: 0,
   };
   for (const [i, order] of wanted.entries()) {
     ctx.progress({ message: "Loblaw: receipts", done: i, total: wanted.length });
@@ -448,8 +542,11 @@ defineAdapter(async (ctx) => {
   if (odd.cancelled) ctx.log(`Loblaw: ${odd.cancelled} items were listed with nothing bought and nothing charged: written as cancelled`);
   if (odd.workedOut) ctx.log(`Loblaw: ${odd.workedOut} lines have a quantity of 0 or none in Loblaw's order: their quantity worked out from the amount and unit price`);
   if (odd.unknown) ctx.log(`Loblaw: ${odd.unknown} lines have no quantity Loblaw gives or the amount and unit price give: written without a quantity`);
-  if (odd.orderLines) ctx.log(`Loblaw: ${odd.orderLines} order-level discounts and fees written as lines of their own, from ${[...odd.orderFields].sort().join(", ")}`);
-  if (odd.gaps) ctx.log(`Loblaw: ${odd.gaps} receipts' lines don't reach Loblaw's subtotal, the gap left for Il Conto to show; their orders' fields: ${[...odd.gapOrder].sort().join(", ")}; their entries' fields: ${[...odd.gapEntries].sort().join(", ")}`);
+  if (odd.reduced["price reduction"]) ctx.log(`Loblaw: ${odd.reduced["price reduction"]} lines were sold below their price (originalTotalPrice, activePrice or dynamicPrice): the reduction a line of its own`);
+  if (odd.orderLines) ctx.log(`Loblaw: ${odd.orderLines} order-level discounts written as lines of their own, from ${[...odd.orderFields].sort().join(", ")}`);
+  if (odd.tendered) ctx.log(`Loblaw: ${odd.tendered} receipts paid in part with PC Optimum points or a gift card: written as tenders, what was charged the rest`);
+  if (odd.unreadTenders) ctx.log(`Loblaw: ${odd.unreadTenders} PC Optimum points or gift card amounts read as neither a whole number of points nor an amount within the receipt's total: not written`);
+  if (odd.gaps) ctx.log(`Loblaw: ${odd.gaps} receipts' lines don't reach Loblaw's subtotal, the gap left for Il Conto to show; their orders' fields: ${[...odd.gapOrder].sort().join(", ")}; their entries' fields: ${[...odd.gapEntries].sort().join(", ")}${odd.gapVouchers.size ? `; their vouchers' fields: ${[...odd.gapVouchers].sort().join(", ")}` : ""}`);
   if (odd.cancelledOrders) ctx.log(`Loblaw: ${odd.cancelledOrders} orders had every item cancelled and nothing charged: left out`);
   if (odd.units.size) ctx.log(`Loblaw: weighed lines in units the adapter doesn't know (${[...odd.units].sort().join(", ")}): read by their other units, else as counts`);
   receipts.sort((a, b) => `${a.date} ${a.time ?? ""}`.localeCompare(`${b.date} ${b.time ?? ""}`));
