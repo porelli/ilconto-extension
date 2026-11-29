@@ -19,6 +19,7 @@ import { MARKED } from './extension.mjs';
 const bank = () => new Site(path.join(FIXTURES, 'crates/plugin-sdk/examples/example-site/pages'));
 const URL_ = 'https://bank.example/accounts';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// What a skipped run says: its English, and its words' key for a page to word (ADR-1096).
 const SKIPPED = 'paused by you in the extension';
 /** The popup's width, at least (runner/popup.css). */
 const POPUP_MIN = 340;
@@ -130,7 +131,7 @@ for (const name of BROWSERS) {
         await act({ action: 'pause', scope: 'site', tabId: page.id, until: 'hour' });
         for (const trigger of ['scheduled', 'update-all']) {
           const report = await send({ ilcontoTest: 'run', url: URL_, adapter: { kind: 'bundled', id: 'example.example-bank' }, trigger });
-          assert.deepEqual(report.skipped, { reason: 'paused', message: SKIPPED });
+          assert.deepEqual(report.skipped, { reason: 'paused', message: SKIPPED, words: { word: 'run_skipped_paused', params: {} } });
           assert.equal(report.result, null);
           assert.deepEqual(report.adapter, { kind: 'bundled', id: 'example.example-bank', version: '1.0.0' });
         }
@@ -162,7 +163,7 @@ for (const name of BROWSERS) {
         await act({ action: 'pause', scope: 'site', tabId: page.id, until: 'restart' });
         const ended = await send({ ilcontoTest: 'run-wait', id });
         assert.ok(Date.now() - at < 5000, 'at once');
-        assert.deepEqual(ended.report.skipped, { reason: 'paused', message: SKIPPED });
+        assert.deepEqual(ended.report.skipped, { reason: 'paused', message: SKIPPED, words: { word: 'run_skipped_paused', params: {} } });
         assert.deepEqual(await send({ ilcontoTest: 'rules' }), []);
         assert.equal((await send({ ilcontoTest: 'tabs' })).some((t) => t.id === running), false, "the run's tab closed");
         const state = await act({ action: 'pause-state', tabId: page.id });
@@ -181,7 +182,7 @@ for (const name of BROWSERS) {
         for (const which of ['example-bank', 'example-broker', 'example-store']) {
           const ex = example(which);
           const report = await send({ ilcontoTest: 'run', url: ex.setup.page.url, adapter: { kind: 'bundled', id: `example.${which}` }, trigger: 'scheduled' });
-          assert.deepEqual(report.skipped, { reason: 'paused', message: SKIPPED }, which);
+          assert.deepEqual(report.skipped, { reason: 'paused', message: SKIPPED, words: { word: 'run_skipped_paused', params: {} } }, which);
         }
         const refused = await world.browser.send({ ilcontoTest: 'run', tabId: page.id, adapter: { kind: 'bundled', id: 'test.page-bypass' } });
         assert.match(refused.error, /you paused the extension everywhere/);
