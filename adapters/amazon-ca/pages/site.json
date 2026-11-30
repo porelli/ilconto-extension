@@ -1,7 +1,32 @@
 {
-  "//": "Synthetic: Amazon.ca's Your Orders pages as the adapter reads them, with made-up orders, people and numbers (ADR-1004). SPDX-License-Identifier: AGPL-3.0-or-later",
+  "//": "Synthetic: Amazon.ca's Your Orders and Your Payments pages as the adapter reads them, with made-up orders, people and numbers (ADR-1004). SPDX-License-Identifier: AGPL-3.0-or-later",
   "not_found": "not-found.html",
   "routes": [
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/cpe/yourpayments/transactions",
+      "file": "payments-1.html"
+    },
+    {
+      "method": "POST",
+      "url": "https://www.amazon.ca/cpe/yourpayments/transactions",
+      "match": {
+        "/ppw-widgetState": "SYNTHETIC-state-1",
+        "/ie": "UTF-8",
+        "/ppw-widgetEvent:DefaultNextPageNavigationEvent:{\"nextPageKey\":\"SYNTHETIC-key-2\"}": ""
+      },
+      "file": "payments-2.html"
+    },
+    {
+      "method": "POST",
+      "url": "https://www.amazon.ca/cpe/yourpayments/transactions",
+      "match": {
+        "/ppw-widgetState": "SYNTHETIC-state-2",
+        "/ie": "UTF-8",
+        "/ppw-widgetEvent:DefaultNextPageNavigationEvent:{\"nextPageKey\":\"SYNTHETIC-key-3\"}": ""
+      },
+      "file": "payments-3.html"
+    },
     {
       "method": "GET",
       "url": "https://www.amazon.ca/your-orders/orders",

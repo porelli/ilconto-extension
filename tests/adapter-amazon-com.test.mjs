@@ -55,5 +55,5 @@ storeSuite(store, {
       "tenders": []
     }
   ],
-  logs: ["Amazon.com: 1 orders were charged in another currency: each receipt is in USD, as the order is"],
+  logs: ["Amazon.com: Your Payments didn't open (HTTP 404) at its page 1: the receipts come without their cards", "Amazon.com: 1 orders were charged in another currency: each receipt is in USD, as the order is"],
 });

@@ -63,7 +63,14 @@
         ],
         "total": "11.55",
         "amount_charged": "11.55",
-        "tenders": [],
+        "tenders": [
+          {
+            "method": "card",
+            "card_brand": "VISA",
+            "card_last4": "4444",
+            "amount": "11.55"
+          }
+        ],
         "return_of": null,
         "url": "https://www.amazon.ca/your-orders/order-details?orderID=111%2D0000005%2D0000005"
       },
@@ -149,7 +156,14 @@
         ],
         "total": "45.34",
         "amount_charged": "45.34",
-        "tenders": [],
+        "tenders": [
+          {
+            "method": "card",
+            "card_brand": "VISA",
+            "card_last4": "4444",
+            "amount": "45.34"
+          }
+        ],
         "return_of": null,
         "url": "https://www.amazon.ca/your-orders/order-details?orderID=111%2D0000003%2D0000003"
       },
@@ -229,6 +243,12 @@
             "card_brand": null,
             "card_last4": null,
             "amount": "5.00"
+          },
+          {
+            "method": "card",
+            "card_brand": "MASTERCARD",
+            "card_last4": "5555",
+            "amount": "8.43"
           }
         ],
         "return_of": null,
@@ -325,7 +345,20 @@
         ],
         "total": "26.69",
         "amount_charged": "26.69",
-        "tenders": [],
+        "tenders": [
+          {
+            "method": "card",
+            "card_brand": "VISA",
+            "card_last4": "4444",
+            "amount": "14.20"
+          },
+          {
+            "method": "card",
+            "card_brand": "VISA",
+            "card_last4": "4444",
+            "amount": "12.49"
+          }
+        ],
         "return_of": null,
         "url": "https://www.amazon.ca/your-orders/order-details?orderID=111%2D0000001%2D0000001"
       }

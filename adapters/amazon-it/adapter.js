@@ -12,8 +12,14 @@
 // without asking. The order summary's shipping, discounts and fees are lines
 // of their own; its taxes (GST/HST, PST/RST/QST) are the receipt's taxes; a
 // gift card or points balance is a tender, so what was charged is what the
-// card shows. The shipping address, the buyer's name and the payment card
-// are never read into a receipt. An order number (`111-2345678-9012345`) is
+// card shows. Before the orders it reads "Your Payments" (newest first, back
+// to the day asked; its next page is the page's own form, POSTed as the page
+// posts it, a read): each order's charges are its receipt's tenders, one per
+// charge (Amazon charges each shipment), by the card's brand and last four
+// digits only; a refund there is no tender of the order as paid, and a
+// pending charge waits until it completes. Without that page the receipts
+// still come, without their cards. The shipping address and the buyer's
+// name are never read into a receipt. An order number (`111-2345678-9012345`) is
 // 17 digits in dash-separated groups, which Il Conto's check for card
 // numbers would take for one about once in ten: the receipt's id writes it
 // with underscores, its link with the dashes encoded. When Amazon asks to confirm a person is
@@ -34,6 +40,11 @@ const ID_PREFIX = "amazon_";
 const ORDER_ID = /^\d{3}-\d{7}-\d{7}$/;
 const ORDER_LINK = /orderI[Dd]=(\d{3}-\d{7}-\d{7})/g;
 const PAGES = 50;
+// Your Payments, 20 charges a page: at most this many pages a run.
+const PAYMENTS = "/cpe/yourpayments/transactions";
+const PAYMENT_PAGES = 100;
+// The format's most tenders on one receipt.
+const MAX_TENDERS = 50;
 const signIn = (domain) => `sign in to ${domain} and open Your Orders, then run it again`;
 const check = (domain) => `Amazon asked to confirm it's you (its robot check): open ${domain}, answer it there, then run it again`;
 
@@ -157,6 +168,89 @@ const REFUND = /(refund|rembours|rimborso|erstattung)/i;
 // What a card was charged in its own currency (Amazon.com to a card in AUD):
 // v1 has no field for a charge in another currency, so it is left out.
 const CONVERTED = /^payment (grand )?total/i;
+
+const PENDING = /^(pending|en attente|en cours|in sospeso|in attesa|in elaborazione|ausstehend|in bearbeitung)/i;
+const NEXT_PAGE = "input[name^='ppw-widgetEvent:DefaultNextPageNavigationEvent']";
+const BRANDS = [
+  [/visa/i, "VISA"], [/master\s*card/i, "MASTERCARD"], [/american express|amex/i, "AMEX"], [/discover/i, "DISCOVER"],
+  [/jcb/i, "JCB"], [/diners/i, "DINERS"], [/interac/i, "INTERAC"], [/union\s*pay/i, "UNIONPAY"],
+];
+
+/**
+ * How a charge of Your Payments paid, from its method ("Visa ****4444",
+ * "Amazon.ca Gift Card"): a card by its brand and last four digits; a gift
+ * card or points; else another method, by its name.
+ */
+function methodOf(text) {
+  if (TENDER.test(text)) return { method: "gift_card", card_brand: null, card_last4: null };
+  const last4 = /\*+\s*(\d{4})(?!\d)/.exec(text)?.[1] ?? null;
+  const brand = BRANDS.find(([re]) => re.test(text))?.[1];
+  if (brand) return { method: "card", card_brand: brand, card_last4: last4 };
+  return { method: "other", card_brand: clip(words(text.replace(/\*+\s*\d{4}(?!\d)/, ""))?.toUpperCase() ?? null, 50), card_last4: last4 };
+}
+
+/**
+ * The completed charges of one Your Payments page `doc`, newest first, added
+ * to `charges` (by order number: `{ date, how, cents, refund }`). Answers
+ * whether the page reached a day before `since`, where the reading stops.
+ */
+function readCharges(doc, since, charges, tally) {
+  let pending = false;
+  let date = null;
+  for (const el of doc.querySelectorAll(".apx-transactions-sleeve-header-container, .apx-transaction-date-container, .apx-transactions-line-item-component-container")) {
+    if (el.matches(".apx-transactions-sleeve-header-container")) {
+      pending = PENDING.test(textOf(el) ?? "");
+    } else if (el.matches(".apx-transaction-date-container")) {
+      date = dateOf(textOf(el));
+      if (!pending && since && date !== null && date < since) return true;
+    } else if (pending) {
+      tally.pending++;
+    } else {
+      const cols = el.querySelector(".a-row")?.querySelectorAll(".a-column") ?? [];
+      const how = textOf(cols[0]);
+      const amount = cols.length > 1 ? amountOf(textOf(cols[cols.length - 1])) : null;
+      const link = el.querySelector("a[href]");
+      const id = /(\d{3}-\d{7}-\d{7})/.exec(`${link?.getAttribute("href") ?? ""} ${textOf(link) ?? ""}`)?.[1];
+      if (date === null || how === null || amount === null || !id) {
+        tally.unread++;
+        continue;
+      }
+      if (!charges.has(id)) charges.set(id, []);
+      charges.get(id).push({ date, how: methodOf(how), cents: Math.abs(amount), refund: amount > 0 || /^\W*(refund|rembours|rimborso|erstattung)/i.test(textOf(link)) });
+    }
+  }
+  return false;
+}
+
+/**
+ * `receipt`'s tenders given its order's `charges` from Your Payments (newest
+ * first): each charge, oldest first, after the summary's gift cards and
+ * vouchers; a gift card the summary already has, not again; refunds counted,
+ * not tenders. More charges than the format takes: each card's summed.
+ */
+function withCharges(receipt, charges, odd) {
+  const paid = charges.filter((c) => !c.refund).reverse();
+  odd.refunds += charges.length - paid.length;
+  const gift = receipt.tenders.some((t) => t.method === "gift_card");
+  let added = paid.filter((c) => !(gift && c.how.method === "gift_card")).map((c) => ({ ...c.how, amount: money(c.cents) }));
+  if (receipt.tenders.length + added.length > MAX_TENDERS) {
+    const byCard = new Map();
+    for (const t of added) {
+      const key = `${t.method} ${t.card_brand} ${t.card_last4}`;
+      const sum = byCard.get(key);
+      byCard.set(key, sum ? { ...sum, amount: money(cents(sum.amount) + cents(t.amount)) } : t);
+    }
+    added = [...byCard.values()];
+    odd.summed++;
+  }
+  receipt.tenders.push(...added);
+  const onCards = paid.filter((c) => c.how.method !== "gift_card");
+  if (onCards.length === 0) {
+    if (cents(receipt.amount_charged) !== 0) odd.chargeless++;
+  } else if (onCards.reduce((s, c) => s + c.cents, 0) !== cents(receipt.amount_charged)) {
+    odd.offCharged++;
+  }
+}
 
 /**
  * Each of `lines` (items) given its share of `target` cents, in proportion
@@ -307,9 +401,9 @@ defineAdapter(async (ctx) => {
     return;
   }
   const site = { ...SITES[domain], domain, origin: `https://www.${domain}` };
-  /** A GET of one of Amazon's pages: `{ doc, html }`, or `{ stop }` with the run's status. */
-  async function get(path) {
-    const response = await ctx.fetch(`${site.origin}${path}`, { headers: { accept: "text/html" } });
+  /** A GET (or `init`'s POST) of one of Amazon's pages: `{ doc, html }`, or `{ stop }` with the run's status. */
+  async function get(path, init = {}) {
+    const response = await ctx.fetch(`${site.origin}${path}`, { ...init, headers: { accept: "text/html", ...init.headers } });
     const html = response.text();
     const kind = pageKind(response, html);
     if (kind === "check") return { stop: ["failed", check(domain)] };
@@ -322,6 +416,40 @@ defineAdapter(async (ctx) => {
   const thisYear = today.getFullYear();
   const since = ctx.since;
   const fromYear = since ? Number(since.slice(0, 4)) : FIRST_YEAR;
+
+  // Your Payments, newest first, until a day before `since`: each order's charges.
+  const charges = new Map();
+  const tally = { pending: 0, unread: 0 };
+  let payments = false;
+  let answer = await get(PAYMENTS);
+  for (let page = 1; ; page++) {
+    ctx.progress({ message: `${site.merchant}: your payments, page ${page}` });
+    if (answer.stop?.[0] === "failed") {
+      ctx.status(answer.stop[0], { reason: answer.stop[1] });
+      return;
+    }
+    if (answer.stop || !answer.doc) {
+      ctx.log(`${site.merchant}: Your Payments ${answer.stop ? "asked to sign in again" : `didn't open (HTTP ${answer.status})`} at its page ${page}: ${page === 1 ? "the receipts come without their cards" : "the charges before it are left out"}`);
+      break;
+    }
+    if (page === 1 && !answer.doc.querySelector(`.apx-transactions-sleeve-header-container, .apx-transaction-date-container, ${NEXT_PAGE}`)) {
+      ctx.log(`${site.merchant}: Your Payments changed: its charges weren't found, the receipts come without their cards`);
+      break;
+    }
+    payments = true;
+    if (readCharges(answer.doc, since, charges, tally)) break;
+    const next = answer.doc.querySelector(NEXT_PAGE);
+    if (!next) break;
+    if (page === PAYMENT_PAGES) {
+      ctx.log(`${site.merchant}: Your Payments has more than ${PAYMENT_PAGES} pages: the charges before them are left out`);
+      break;
+    }
+    // The page's own form, as the page posts it: its hidden fields and the next page's button.
+    const body = new URLSearchParams();
+    for (const input of (next.closest("form") ?? answer.doc).querySelectorAll("input[type='hidden'][name]")) body.append(input.getAttribute("name"), input.getAttribute("value") ?? "");
+    body.append(next.getAttribute("name"), "");
+    answer = await get(PAYMENTS, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: body.toString() });
+  }
 
   const ids = [];
   for (let year = thisYear; year >= fromYear; year--) {
@@ -350,7 +478,7 @@ defineAdapter(async (ctx) => {
   const receipts = [];
   let missed = 0;
   let early = 0;
-  const odd = { unread: 0, cancelled: 0, refunded: 0, converted: 0, shared: 0, uneven: 0, unplaced: 0 };
+  const odd = { unread: 0, cancelled: 0, refunded: 0, converted: 0, shared: 0, uneven: 0, unplaced: 0, refunds: 0, offCharged: 0, chargeless: 0, summed: 0 };
   for (const [i, id] of ids.entries()) {
     ctx.progress({ message: `${site.merchant}: orders`, done: i, total: ids.length });
     const answer = await get(`/your-orders/order-details?orderID=${encodeURIComponent(id)}`);
@@ -369,6 +497,7 @@ defineAdapter(async (ctx) => {
       early++;
       continue;
     }
+    if (payments) withCharges(receipt, charges.get(id) ?? [], odd);
     receipts.push(receipt);
   }
   ctx.progress({ message: `${site.merchant}: orders`, done: ids.length, total: ids.length });
@@ -379,6 +508,15 @@ defineAdapter(async (ctx) => {
   if (odd.cancelled) ctx.log(`${site.merchant}: ${odd.cancelled} items were cancelled: written as cancelled`);
   if (odd.refunded) ctx.log(`${site.merchant}: ${odd.refunded} orders were refunded in part or in full after they were paid: each receipt is the order as paid, the refund comes in as its own transaction`);
   if (odd.converted) ctx.log(`${site.merchant}: ${odd.converted} orders were charged in another currency: each receipt is in ${site.currency}, as the order is`);
+  if (odd.refunds) ctx.log(`${site.merchant}: ${odd.refunds} refunds in Your Payments are of these orders: no tenders of their receipts, each the order as paid`);
+  if (odd.offCharged) ctx.log(`${site.merchant}: ${odd.offCharged} orders' charges in Your Payments don't make what their summary says was charged: both kept, for Il Conto to flag`);
+  if (odd.chargeless) ctx.log(`${site.merchant}: ${odd.chargeless} orders had no charge in Your Payments: their receipts come without their cards`);
+  if (odd.summed) ctx.log(`${site.merchant}: ${odd.summed} orders had more charges than a receipt holds: each card's charges are summed into one tender`);
+  const read = new Set(receipts.map((r) => r.id));
+  const others = [...charges].filter(([id]) => !read.has(`${ID_PREFIX}${id.replaceAll("-", "_")}`)).reduce((s, [, list]) => s + list.length, 0);
+  if (others) ctx.log(`${site.merchant}: ${others} charges in Your Payments are of orders not read here: left out`);
+  if (tally.pending) ctx.log(`${site.merchant}: ${tally.pending} charges in Your Payments are pending: left out until they complete`);
+  if (tally.unread) ctx.log(`${site.merchant}: ${tally.unread} charges in Your Payments couldn't be read: left out`);
   if (early) ctx.log(`${site.merchant}: ${early} orders were placed before the day asked: left out`);
   receipts.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
   if (receipts.length) await ctx.output.receipts(receipts);

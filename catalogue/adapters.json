@@ -30,6 +30,13 @@
       },
       "changes": [
         {
+          "version": "1.1.0",
+          "summary": {
+            "en": "Each receipt's charges from Your Payments: one tender per charge (Amazon charges each shipment), by the card's brand and last four digits, so Il Conto can match the card's transactions; refunds and pending charges stay out of them, and without that page the receipts still come, without their cards.",
+            "fr": "Les paiements de chaque reçu depuis Vos paiements : un moyen de paiement par débit (Amazon débite chaque expédition), par la marque et les quatre derniers chiffres de la carte, pour qu’Il Conto rapproche les transactions de la carte ; les remboursements et les débits en attente n’en font pas partie, et sans cette page les reçus arrivent quand même, sans leurs cartes."
+          }
+        },
+        {
           "version": "1.0.0",
           "summary": {
             "en": "First version: each order's items, discounts, shipping and taxes, from Your Orders.",
@@ -44,6 +51,13 @@
         "fr": "Les commandes Amazon.com en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.1.0",
+          "summary": {
+            "en": "Each receipt's charges from Your Payments: one tender per charge (Amazon charges each shipment), by the card's brand and last four digits, so Il Conto can match the card's transactions; refunds and pending charges stay out of them, and without that page the receipts still come, without their cards.",
+            "fr": "Les paiements de chaque reçu depuis Vos paiements : un moyen de paiement par débit (Amazon débite chaque expédition), par la marque et les quatre derniers chiffres de la carte, pour qu’Il Conto rapproche les transactions de la carte ; les remboursements et les débits en attente n’en font pas partie, et sans cette page les reçus arrivent quand même, sans leurs cartes."
+          }
+        },
         {
           "version": "1.0.0",
           "summary": {
@@ -60,6 +74,13 @@
       },
       "changes": [
         {
+          "version": "1.1.0",
+          "summary": {
+            "en": "Each receipt's charges from Your Payments: one tender per charge (Amazon charges each shipment), by the card's brand and last four digits, so Il Conto can match the card's transactions; refunds and pending charges stay out of them, and without that page the receipts still come, without their cards.",
+            "fr": "Les paiements de chaque reçu depuis Vos paiements : un moyen de paiement par débit (Amazon débite chaque expédition), par la marque et les quatre derniers chiffres de la carte, pour qu’Il Conto rapproche les transactions de la carte ; les remboursements et les débits en attente n’en font pas partie, et sans cette page les reçus arrivent quand même, sans leurs cartes."
+          }
+        },
+        {
           "version": "1.0.0",
           "summary": {
             "en": "First version: each order's items, discounts, shipping and taxes, from Your Orders.",
@@ -74,6 +95,13 @@
         "fr": "Les commandes Amazon.de en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.1.0",
+          "summary": {
+            "en": "Each receipt's charges from Your Payments: one tender per charge (Amazon charges each shipment), by the card's brand and last four digits, so Il Conto can match the card's transactions; refunds and pending charges stay out of them, and without that page the receipts still come, without their cards.",
+            "fr": "Les paiements de chaque reçu depuis Vos paiements : un moyen de paiement par débit (Amazon débite chaque expédition), par la marque et les quatre derniers chiffres de la carte, pour qu’Il Conto rapproche les transactions de la carte ; les remboursements et les débits en attente n’en font pas partie, et sans cette page les reçus arrivent quand même, sans leurs cartes."
+          }
+        },
         {
           "version": "1.0.0",
           "summary": {
@@ -90,6 +118,13 @@
       },
       "changes": [
         {
+          "version": "1.1.0",
+          "summary": {
+            "en": "Each receipt's charges from Your Payments: one tender per charge (Amazon charges each shipment), by the card's brand and last four digits, so Il Conto can match the card's transactions; refunds and pending charges stay out of them, and without that page the receipts still come, without their cards.",
+            "fr": "Les paiements de chaque reçu depuis Vos paiements : un moyen de paiement par débit (Amazon débite chaque expédition), par la marque et les quatre derniers chiffres de la carte, pour qu’Il Conto rapproche les transactions de la carte ; les remboursements et les débits en attente n’en font pas partie, et sans cette page les reçus arrivent quand même, sans leurs cartes."
+          }
+        },
+        {
           "version": "1.0.0",
           "summary": {
             "en": "First version: each order's items, discounts, shipping and taxes, from Your Orders.",
@@ -104,6 +139,13 @@
         "fr": "Les commandes Amazon.it en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.1.0",
+          "summary": {
+            "en": "Each receipt's charges from Your Payments: one tender per charge (Amazon charges each shipment), by the card's brand and last four digits, so Il Conto can match the card's transactions; refunds and pending charges stay out of them, and without that page the receipts still come, without their cards.",
+            "fr": "Les paiements de chaque reçu depuis Vos paiements : un moyen de paiement par débit (Amazon débite chaque expédition), par la marque et les quatre derniers chiffres de la carte, pour qu’Il Conto rapproche les transactions de la carte ; les remboursements et les débits en attente n’en font pas partie, et sans cette page les reçus arrivent quand même, sans leurs cartes."
+          }
+        },
         {
           "version": "1.0.0",
           "summary": {

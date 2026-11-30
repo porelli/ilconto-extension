@@ -28,9 +28,12 @@ test('Amazon.ca gives what its expected.json holds', async () => {
   ]);
 });
 
-test('each year\'s list, its next pages, then each order\'s details: GETs of www.amazon.ca only', async () => {
+test('Your Payments back to the day asked (its next page its own form\'s POST), each year\'s list, its next pages, then each order\'s details: www.amazon.ca only', async () => {
   const report = await run(amazon);
   assert.deepEqual(report.requests.map((r) => [r.method, r.url.replace(ORIGIN, '')]), [
+    ['GET', '/cpe/yourpayments/transactions'],
+    // Its second page reaches a day before `since` (2025-06-01): no third page.
+    ['POST', '/cpe/yourpayments/transactions'],
     ['GET', '/your-orders/orders?timeFilter=year-2026'],
     ['GET', '/your-orders/orders?timeFilter=year-2026&startIndex=10&ref_=ppx_yo2ov_dt_b_pagination_1_2'],
     ['GET', '/your-orders/orders?timeFilter=year-2025'],
@@ -40,6 +43,26 @@ test('each year\'s list, its next pages, then each order\'s details: GETs of www
     ['GET', '/your-orders/order-details?orderID=111-0000005-0000005'],
     ['GET', '/your-orders/order-details?orderID=111-0000004-0000004'],
   ]);
+  // The form as the page posts it: its hidden fields and the next page's button, by its name.
+  const post = report.requests[1];
+  assert.equal(post.headers['content-type'], 'application/x-www-form-urlencoded');
+  assert.deepEqual([...new URLSearchParams(post.body)], [['ppw-widgetState', 'SYNTHETIC-state-1'], ['ie', 'UTF-8'], ['ppw-widgetEvent:DefaultNextPageNavigationEvent:{"nextPageKey":"SYNTHETIC-key-2"}', '']]);
+  // Without a last import it reads every page: the third, the last.
+  const all = await run(amazon, { since: null });
+  assert.equal(all.requests.filter((r) => r.method === 'POST').length, 2);
+});
+
+test('each charge in Your Payments is a tender of its order\'s receipt, by card brand and last four digits: a split shipment two', async () => {
+  const report = await run(amazon);
+  const visa = (amount) => ({ method: 'card', card_brand: 'VISA', card_last4: '4444', amount });
+  // Charged per shipment, oldest first; the pending charge left out.
+  assert.deepEqual(byId(report, '111-0000001-0000001').tenders, [visa('14.20'), visa('12.49')]);
+  // A refund is no tender of the order as paid.
+  assert.deepEqual(byId(report, '111-0000003-0000003').tenders, [visa('45.34')]);
+  assert.deepEqual(byId(report, '111-0000005-0000005').tenders, [visa('11.55')]);
+  for (const r of report.outputs.receipts) {
+    assert.equal(r.tenders.filter((t) => t.method === 'card').reduce((s, t) => s + cents(t.amount), 0), cents(r.amount_charged), r.id);
+  }
 });
 
 test('its receipts make a valid ilconto.receipts file, each adding up as printed', async () => {
@@ -67,7 +90,7 @@ test('items keep their ASIN, quantity, unit price, seller and product; the summa
     image_url: 'https://m.media-amazon.example/images/I/B0SYNTH001.jpg', url: `${ORIGIN}/dp/B0SYNTH001`, weighted: false,
   });
   assert.deepEqual(one.taxes.map((t) => [t.label, t.amount]), [['Estimated PST/RST/QST', '1.05'], ['Estimated GST/HST', '1.22']]);
-  assert.deepEqual([one.subtotal, one.total, one.amount_charged, one.tenders], ['24.42', '26.69', '26.69', []]);
+  assert.deepEqual([one.subtotal, one.total, one.amount_charged, one.tenders.map((t) => t.method)], ['24.42', '26.69', '26.69', ['card', 'card']]);
   assert.equal(one.url, `${ORIGIN}/your-orders/order-details?orderID=111%2D0000001%2D0000001`);
   // A shipping charge and its free-shipping credit, and a third-party seller.
   const two = byId(report, '111-0000002-0000002');
@@ -80,7 +103,8 @@ test('items keep their ASIN, quantity, unit price, seller and product; the summa
 
 test('a gift card pays part of an order: a tender, the grand total is what was charged', async () => {
   const two = byId(await run(amazon), '111-0000002-0000002');
-  assert.deepEqual(two.tenders, [{ method: 'gift_card', card_brand: null, card_last4: null, amount: '5.00' }]);
+  // The gift card Your Payments lists too is the summary's, not a second one.
+  assert.deepEqual(two.tenders, [{ method: 'gift_card', card_brand: null, card_last4: null, amount: '5.00' }, { method: 'card', card_brand: 'MASTERCARD', card_last4: '5555', amount: '8.43' }]);
   assert.deepEqual([two.subtotal, two.total, two.amount_charged], ['11.99', '13.43', '8.43']);
 });
 
@@ -94,6 +118,9 @@ test('a cancelled item is written cancelled; a refund after the grand total stay
   assert.deepEqual(report.logs, [
     'Amazon.ca: 1 items were cancelled: written as cancelled',
     'Amazon.ca: 1 orders were refunded in part or in full after they were paid: each receipt is the order as paid, the refund comes in as its own transaction',
+    'Amazon.ca: 1 refunds in Your Payments are of these orders: no tenders of their receipts, each the order as paid',
+    'Amazon.ca: 1 charges in Your Payments are of orders not read here: left out',
+    'Amazon.ca: 1 charges in Your Payments are pending: left out until they complete',
     'Amazon.ca: 1 orders were placed before the day asked: left out',
   ]);
 });
@@ -120,7 +147,8 @@ test('no holder, address or card in any output; nothing of the pages in logs or 
 test('Amazon\'s robot check stops the run, asking the person to answer it on amazon.ca; nothing is sent past it', async () => {
   const report = await run(amazon, { site: amazon.site.withChange('list-2026.check.html') });
   assert.deepEqual([report.result.outcome, report.result.reason], ['failed', "Amazon asked to confirm it's you (its robot check): open amazon.ca, answer it there, then run it again"]);
-  assert.equal(report.requests.length, 1);
+  assert.equal(report.requests.at(-1).url, `${ORIGIN}/your-orders/orders?timeFilter=year-2026`);
+  assert.equal(report.requests.length, 3);
   assert.equal(report.outputs.receipts, undefined);
 });
 
@@ -148,7 +176,7 @@ test('an item without a price is left out of its receipt, said in the log', asyn
 test('signed out: the sign-in page ends the run signed out', async () => {
   const report = await run(amazon, { site: amazon.site.withChange('list-2026.signed-out.html') });
   assert.deepEqual([report.result.outcome, report.result.reason], ['signed_out', 'Amazon.ca: sign in to amazon.ca and open Your Orders, then run it again']);
-  assert.equal(report.requests.length, 1);
+  assert.equal(report.requests.length, 3);
 });
 
 test('the page changed: the list no longer reads; an order without its date is left out, partial', async () => {
@@ -168,10 +196,10 @@ test('without a last import it reads every year back to 2010', async () => {
   assert.equal(report.outputs.receipts.length, 5);
 });
 
-test('the manifest: www.amazon.ca only, no capability, no write', () => {
+test('the manifest: www.amazon.ca only, no capability, Your Payments\' next page its one POST', () => {
   assert.deepEqual(amazon.manifest.hosts.map((h) => h.host), ['www.amazon.ca']);
   assert.deepEqual(amazon.manifest.capabilities, {});
-  assert.deepEqual(amazon.manifest.writes, []);
+  assert.deepEqual(amazon.raw.writes, [{ method: 'POST', url: 'https://www.amazon.ca/cpe/yourpayments/transactions' }]);
   assert.deepEqual(amazon.manifest.outputs, ['receipts']);
   assert.equal(amazon.manifest.id, 'ilconto.amazon-ca');
 });

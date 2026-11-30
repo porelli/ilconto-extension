@@ -60,8 +60,10 @@ export function storeSuite(a, want) {
 
   test(`${a.manifest.name}: the same code as every Amazon store, its own manifest`, () => {
     assert.equal(fs.readFileSync(path.join(a.dir, 'adapter.js'), 'utf8'), fs.readFileSync(path.join(ADAPTERS, 'amazon-ca', 'adapter.js'), 'utf8'));
-    assert.deepEqual(a.manifest.hosts, [{ host: `www.${domain}`, purpose: "Your orders: the list of each year and each order's details" }]);
-    assert.deepEqual([a.manifest.capabilities, a.manifest.writes, a.manifest.outputs], [{}, [], ['receipts']]);
+    assert.deepEqual(a.manifest.hosts, [{ host: `www.${domain}`, purpose: "Your orders: the list of each year and each order's details; Your Payments: each order's charges" }]);
+    // Your Payments' next page is the page's own form, a POST that only reads.
+    assert.deepEqual([a.manifest.capabilities, a.raw.writes, a.manifest.outputs], [{}, [{ method: 'POST', url: `${origin}/cpe/yourpayments/transactions` }], ['receipts']]);
+    assert.equal(a.manifest.version, '1.1.0');
   });
 }
 
@@ -115,11 +117,55 @@ export function pathsSuite(copy, ca) {
     runtime.receiptsFile('amazon.ca', long.outputs.receipts, '2026-11-20T12:00:00Z');
   });
 
+  test(`${name}'s code: Your Payments' robot check stops the run; signed out, missing or changed, the receipts come without their cards`, async () => {
+    const PAY = 'https://www.amazon.ca/cpe/yourpayments/transactions';
+    const check = await go({ site: ca.site.withChange('payments-1.check.html') });
+    assert.deepEqual(outcome(check), ['failed', "Amazon asked to confirm it's you (its robot check): open amazon.ca, answer it there, then run it again"]);
+    assert.deepEqual([check.requests.length, check.outputs.receipts], [1, undefined]);
+    const cardless = (report) => report.outputs.receipts.flatMap((r) => r.tenders).filter((t) => t.method === 'card').length;
+    const signedOut = await go({ site: ca.site.withChange('payments-1.signed-out.html') });
+    assert.deepEqual([signedOut.result.outcome, signedOut.outputs.receipts.length, cardless(signedOut)], ['complete', 4, 0]);
+    assert.ok(signedOut.logs.includes('Amazon.ca: Your Payments asked to sign in again at its page 1: the receipts come without their cards'), signedOut.logs.join('\n'));
+    const missing = await go({ answer: (request) => (request.url === PAY && request.method === 'GET' ? html(page('not-found.html'), 404) : undefined) });
+    assert.deepEqual([missing.result.outcome, cardless(missing)], ['complete', 0]);
+    assert.ok(missing.logs.includes("Amazon.ca: Your Payments didn't open (HTTP 404) at its page 1: the receipts come without their cards"));
+    const changed = await go({ answer: (request) => (request.url === PAY ? html(page('list-empty.html')) : undefined) });
+    assert.deepEqual([changed.result.outcome, cardless(changed)], ['complete', 0]);
+    assert.ok(changed.logs.includes("Amazon.ca: Your Payments changed: its charges weren't found, the receipts come without their cards"));
+    // Its second page down: the first page's charges kept, the orders charged before it without their cards.
+    const second = await go({ answer: (request) => (request.url === PAY && request.method === 'POST' ? html('<html></html>', 503) : undefined) });
+    assert.ok(second.logs.includes("Amazon.ca: Your Payments didn't open (HTTP 503) at its page 2: the charges before it are left out"));
+    assert.ok(second.logs.includes('Amazon.ca: 2 orders had no charge in Your Payments: their receipts come without their cards'));
+    assert.equal(cardless(second), 3);
+  });
+
+  test(`${name}'s code: Your Payments' odd charges: unread, another method, more than a receipt holds, past its last page`, async () => {
+    const PAY = 'https://www.amazon.ca/cpe/yourpayments/transactions';
+    const first = page('payments-1.html');
+    const one = (report) => report.outputs.receipts.find((r) => r.id === 'amazon_111_0000001_0000001');
+    const two = (report) => report.outputs.receipts.find((r) => r.id === 'amazon_111_0000002_0000002');
+    // A charge without its amount, another without its order; a wallet that names no card brand.
+    const odd = await go({ answer: (request) => (request.url === PAY && request.method === 'GET'
+      ? html(first.replace('-$9.99', '').replace('Refund: Order #111-0000003-0000003', 'Refund').replace('href="https://www.amazon.ca/gp/css/summary/edit.html?orderID=111-0000003-0000003"', 'href="#"')
+        .replace('Mastercard ****5555', 'Example Wallet ****5555')) : undefined) });
+    assert.ok(odd.logs.includes("Amazon.ca: 2 charges in Your Payments couldn't be read: left out"), odd.logs.join('\n'));
+    assert.deepEqual(two(odd).tenders[1], { method: 'other', card_brand: 'EXAMPLE WALLET', card_last4: '5555', amount: '8.43' });
+    // Every page the first one again, past the last page read: each card's charges summed, what they make not what was charged.
+    const endless = await go({ since: null, answer: (request) => (request.url === PAY ? html(first) : undefined) });
+    assert.equal(endless.requests.filter((r) => r.url === PAY).length, 100);
+    assert.ok(endless.logs.includes('Amazon.ca: Your Payments has more than 100 pages: the charges before them are left out'));
+    assert.deepEqual(one(endless).tenders, [{ method: 'card', card_brand: 'VISA', card_last4: '4444', amount: '2669.00' }]);
+    assert.ok(endless.logs.includes('Amazon.ca: 2 orders had more charges than a receipt holds: each card\'s charges are summed into one tender'));
+    assert.ok(endless.logs.includes("Amazon.ca: 2 orders' charges in Your Payments don't make what their summary says was charged: both kept, for Il Conto to flag"));
+    runtime.receiptsFile('amazon.ca', endless.outputs.receipts, '2026-11-20T12:00:00Z');
+  });
+
   test(`${name}'s code: the summary is the truth: a subtotal the items don't make, VAT only in the total, a promotion after it`, async () => {
     const li = (label, amount) => `<li><span class="a-list-item"><div class="a-row od-line-item-row"><div class="a-column a-span7"><span><span>${label}:</span></span></div><div class="a-column a-span5"><span>${amount}</span></div></div></span></li>`;
     const summary = (rows) => (request) => (request.url === ONE ? html(page('details-111-0000001-0000001.html').replace(/<ul class="a-unordered-list a-nostyle">[\s\S]*?<\/ul>/, `<ul class="a-unordered-list a-nostyle">${rows.map(([l, a]) => li(l, a)).join('')}</ul>`)) : undefined);
     const one = (report) => report.outputs.receipts.find((r) => r.id === 'amazon_111_0000001_0000001');
-    const shape = (r) => [r.lines.map((l) => [l.kind, l.amount, l.unit_price ?? null]), r.subtotal, r.taxes.map((t) => [t.label, t.amount]), r.total, r.amount_charged, r.tenders.map((t) => [t.method, t.amount])];
+    // The summary's own tenders (the cards are Your Payments').
+    const shape = (r) => [r.lines.map((l) => [l.kind, l.amount, l.unit_price ?? null]), r.subtotal, r.taxes.map((t) => [t.label, t.amount]), r.total, r.amount_charged, r.tenders.filter((t) => t.method !== 'card').map((t) => [t.method, t.amount])];
     // Items shown at 12.98 and 14.99 (27.97), the order's own item subtotal 26.97: they share it, by largest remainder.
     const shared = await run({ ...ca, source: copy.source, file: copy.file }, { answer: summary([['Item(s) Subtotal', '$26.97'], ['Employee Discount', '-$2.80'], ['Subscribe & Save', '-$0.75'], ['Total before tax', '$23.42'], ['Estimated GST/HST', '$1.17'], ['Grand Total', '$24.59']]) });
     assert.deepEqual(shape(one(shared)), [[['item', '12.52', null], ['item', '14.45', null], ['discount', '-2.80', null], ['discount', '-0.75', null]], '23.42', [['Estimated GST/HST', '1.17']], '24.59', '24.59', []]);

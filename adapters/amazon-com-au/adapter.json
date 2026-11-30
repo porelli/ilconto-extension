@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.amazon-com-au",
   "name": "Amazon.com.au",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "AGPL-3.0-or-later",
   "maintainer": {
     "name": "Il Conto contributors"
@@ -19,7 +19,7 @@
   "hosts": [
     {
       "host": "www.amazon.com.au",
-      "purpose": "Your orders: the list of each year and each order's details"
+      "purpose": "Your orders: the list of each year and each order's details; Your Payments: each order's charges"
     }
   ],
   "sign_in_url": "https://www.amazon.com.au/your-orders/orders",
@@ -27,5 +27,7 @@
     "receipts"
   ],
   "capabilities": {},
-  "writes": []
+  "writes": [
+    { "method": "POST", "url": "https://www.amazon.com.au/cpe/yourpayments/transactions" }
+  ]
 }

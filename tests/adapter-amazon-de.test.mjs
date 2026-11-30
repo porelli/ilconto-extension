@@ -51,5 +51,5 @@ storeSuite(store, {
       "tenders": []
     }
   ],
-  logs: [],
+  logs: ["Amazon.de: Your Payments didn't open (HTTP 404) at its page 1: the receipts come without their cards"],
 });
