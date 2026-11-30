@@ -230,9 +230,16 @@ for (const name of BROWSERS) {
       world.sites.state.hosts = new Set(s.site.hosts());
       world.sites.state.site = s.site;
       // The person's tab, which the guard leaves alone, loads the page first: what it asks isn't the run's.
+      const before = world.sites.log.length;
       const tab = await world.browser.open(s.setup.page.url);
       try {
         const found = await world.browser.send({ ilcontoTest: 'tab', prefix: s.setup.page.url });
+        // Its probe's fetch and write reach the server too, as nothing holds them, but a load doesn't
+        // wait for them: they can come after it, and would be taken for the run's. Both first, so
+        // whatever comes after the run starts is the run's own.
+        const probed = () => new Set(world.sites.log.slice(before).filter((e) => e.url && !e.proxied && /^https:\/\/assets\.alicdn\.com\/__test\/(?:read|collect)$/.test(e.url)).map((e) => `${e.method} ${e.url}`));
+        for (let i = 0; i < 100 && probed().size < 2; i += 1) await new Promise((r) => setTimeout(r, 100));
+        assert.deepEqual([...probed()].sort(), ['GET https://assets.alicdn.com/__test/read', 'POST https://assets.alicdn.com/__test/collect'], "the person's tab is left alone");
         const from = world.sites.log.length;
         const ran = await world.browser.send({ ilcontoTest: 'run', tabId: found.value, adapter: { kind: 'bundled', id: s.manifest.id }, since: s.setup.since, clock: STORES.aliexpress.clock });
         assert.ok(ran.ok, ran.error);

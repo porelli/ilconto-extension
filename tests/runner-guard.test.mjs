@@ -389,6 +389,67 @@ test("the guard lets each third party's scripts through, and its reads where it 
   assert.equal(guard.isWrite(runtime, PARTIES, 'POST', 'https://x.p11.techlab-cdn.com/collect'), false);
 });
 
+/**
+ * What Chrome's DNR does with a request (`{url, method, type, tabId, initiator}`) under `rules`:
+ * of the rules it matches, the highest priority's; at one priority allow before block.
+ */
+function dnrAction(rules, request) {
+  const url = new URL(request.url);
+  const under = (host, list) => list.some((d) => host === d || host.endsWith(`.${d}`));
+  const urlMatches = (c) => {
+    if (c.regexFilter) return new RegExp(c.regexFilter, c.isUrlFilterCaseSensitive === false ? 'i' : '').test(request.url);
+    if (!c.urlFilter) return true;
+    const body = c.urlFilter.slice(1);
+    if (body.endsWith('|')) return request.url === body.slice(0, -1);
+    return request.url.startsWith(body);
+  };
+  const matches = ({ condition: c }) => urlMatches(c)
+    && (!c.tabIds || c.tabIds.includes(request.tabId))
+    && (!c.excludedTabIds || !c.excludedTabIds.includes(request.tabId))
+    && (!c.initiatorDomains || under(request.initiator, c.initiatorDomains))
+    && (!c.requestDomains || under(url.hostname, c.requestDomains))
+    && (!c.requestMethods || c.requestMethods.includes(request.method))
+    && (!c.excludedRequestMethods || !c.excludedRequestMethods.includes(request.method))
+    && (!c.resourceTypes || c.resourceTypes.includes(request.type));
+  const hit = rules.filter((r) => r.action.type !== 'modifyHeaders' && matches(r));
+  if (hit.length === 0) return 'allow';
+  const top = Math.max(...hit.map((r) => r.priority));
+  return hit.some((r) => r.priority === top && r.action.type === 'allow') ? 'allow' : 'block';
+}
+
+test("every bundled adapter's run has rules of its own: one's writes (Amazon's Your Payments form) never let another's scripts-only third party fetch or write, on its tab or from its pages", async () => {
+  const adapters = path.join(ROOT, 'adapters');
+  const manifests = fs.readdirSync(adapters).filter((d) => fs.existsSync(path.join(adapters, d, 'adapter.json'))).sort()
+    .map((d) => JSON.parse(fs.readFileSync(path.join(adapters, d, 'adapter.json'), 'utf8')));
+  assert.ok(manifests.some((m) => (m.writes || []).length > 0 && m.id.startsWith('ilconto.amazon-')));
+  const aliexpress = manifests.find((m) => m.id === 'ilconto.aliexpress');
+  assert.ok(aliexpress.third_parties.every((p) => p.may === undefined), 'scripts only');
+  // Every bundled adapter's run at once, each in its own tab, AliExpress's among them.
+  const api = { declarativeNetRequest: dnr(), webRequest: webRequest() };
+  const runs = [];
+  for (const [seq, m] of manifests.entries()) {
+    const g = await guard.install({ api, runtime, firefox: false, extension: 'e', first: guard.FIRST_ID + seq * guard.RUN_IDS, sleep: async () => {}, registrable }, m, []);
+    await g.addTab(100 + seq);
+    runs.push({ m, g, tabId: 100 + seq });
+  }
+  const rules = [...api.declarativeNetRequest.session.values()];
+  assert.equal(new Set(rules.map((r) => r.id)).size, rules.length);
+  const tabId = runs.find((r) => r.m === aliexpress).tabId;
+  for (const [where, tab] of [['its tab', tabId], ['its pages in another tab', 1]]) {
+    const ask = (method, type, url) => dnrAction(rules, { method, type, url, tabId: tab, initiator: 'www.aliexpress.com' });
+    for (const { domain } of aliexpress.third_parties) {
+      assert.equal(ask('get', 'script', `https://${domain}/app.js`), 'allow', `${where}: ${domain}'s scripts`);
+      assert.equal(ask('get', 'xmlhttprequest', `https://${domain}/__test/read`), 'block', `${where}: ${domain}'s fetch`);
+      assert.equal(ask('post', 'xmlhttprequest', `https://${domain}/__test/collect`), 'block', `${where}: ${domain}'s write`);
+      assert.equal(ask('post', 'ping', `https://${domain}/__test/collect`), 'block', `${where}: ${domain}'s beacon`);
+    }
+    // Another adapter's declared write is no write of AliExpress's.
+    assert.equal(ask('post', 'xmlhttprequest', 'https://www.amazon.ca/cpe/yourpayments/transactions'), 'block', where);
+  }
+  for (const { g } of runs) await g.remove();
+  assert.equal(api.declarativeNetRequest.session.size, 0);
+});
+
 test('a blocked request is a write when it would change something at a declared host', () => {
   const w = (method, url) => guard.isWrite(runtime, MANIFEST, method, url);
   assert.equal(w('POST', 'https://bank.example/transfers'), true);
