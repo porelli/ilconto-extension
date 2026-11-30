@@ -65,7 +65,11 @@
               "title": "Tax",
               "value": "C$1.95"
             }
-          ]
+          ],
+          "paidPrice": {
+            "value": "US $12.31",
+            "currencyCode": "USD"
+          }
         }
       }
     }

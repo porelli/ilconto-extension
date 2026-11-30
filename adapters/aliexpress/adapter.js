@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // AliExpress (www.aliexpress.com): online orders as `ilconto.receipts`
-// version 1 receipts, one per order (ADR-1004).
+// receipts (format 1.1), one per order (ADR-1004).
 //
 // The orders page asks for the person's orders through its own app client
 // (`lib.mtop`, AliExpress's "mtop" API on acs.aliexpress.com), which signs
@@ -24,7 +24,10 @@
 // written in groups of eight joined by "_", and a link that would still read
 // as one is left out. The address, the buyer's name and the full card number
 // are never read into a receipt; a card is named by its last four digits,
-// a wallet (PayPal, Apple Pay...) by its name, an "other" tender.
+// a wallet (PayPal, Apple Pay...) by its name, an "other" tender, with the
+// day it was charged when that isn't the day the order was placed
+// (`paid_on`), and what it was charged when AliExpress says so in another
+// currency than the order's (`charged`).
 
 const LIST = "mtop.aliexpress.trade.buyer.order.list";
 const DETAIL = "mtop.aliexpress.trade.buyer.order.detail";
@@ -46,9 +49,22 @@ const WALLETS = [
   [/klarna/i, "KLARNA"], [/afterpay/i, "AFTERPAY"], [/alipay/i, "ALIPAY"],
 ];
 const CURRENCIES = [["US $", "USD"], ["C$", "CAD"], ["CA$", "CAD"], ["A$", "AUD"], ["AU $", "AUD"], ["€", "EUR"], ["£", "GBP"], ["$", "USD"]];
+// What the card or wallet was charged, when AliExpress says it in another
+// currency than the order's: a field of the price block shaped as its total
+// (`{ value, currencyCode }`), or a row of its details titled as a payment.
+const PAID_FIELDS = ["paidPrice", "payPrice", "actualPayPrice", "paymentPrice"];
+const PAID_ROW = /^(total )?(paid|amount paid|payment( amount| total)?|charged)$/i;
+// The currencies without cents (ISO 4217), and those with three decimals, which amountOf doesn't read.
+const NO_CENTS = new Set(["BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF"]);
+const MILLS = new Set(["BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"]);
+// The furthest a tender's `paid_on` may be from its receipt's `date`, in days (the format's).
+const PAID_ON_DAYS = 366;
 
 const pad = (n) => String(n).padStart(2, "0");
 const money = (c) => (c / 100).toFixed(2);
+const cents = (v) => Math.round(Number(v) * 100);
+/** Cents `c` in currency `code`'s decimals. */
+const inCurrency = (c, code) => (NO_CENTS.has(code) ? String(c / 100) : money(c));
 const words = (v) => (v === null || v === undefined || String(v).replace(/\s+/g, " ").trim() === "" ? null : String(v).replace(/\s+/g, " ").trim());
 const clip = (text, max) => (text === null || [...text].length <= max ? text : `${[...text].slice(0, max - 1).join("")}…`);
 
@@ -244,6 +260,26 @@ function nextPage(answer, base) {
   };
 }
 
+/**
+ * What the order was charged in another currency than its `currency`, from
+ * its price block `prices` and its details' `rows`: `{ amount, currency }`;
+ * undefined when it says none, or one in the order's own currency; null when
+ * it says one it can't read (no currency known, three decimals, cents a
+ * currency doesn't have, nothing).
+ */
+function chargedOf(prices, rows, currency) {
+  const field = PAID_FIELDS.map((key) => prices[key]).find((f) => f && typeof f === "object");
+  const row = rows.find((r) => PAID_ROW.test(words(r.title) ?? ""));
+  const paid = field ? { value: field.value, code: field.currencyCode ?? currencyOf(field.value) } : row ? { value: row.value, code: currencyOf(row.value) } : null;
+  if (paid === null || paid.code === currency) return undefined;
+  const c = amountOf(paid.value);
+  if (!paid.code || MILLS.has(paid.code) || c === null || c <= 0 || (NO_CENTS.has(paid.code) && c % 100 !== 0)) return null;
+  return { amount: inCurrency(c, paid.code), currency: paid.code };
+}
+
+/** Whether day `paid` (YYYY-MM-DD) is close enough to day `date` to be a tender's `paid_on`. */
+const near = (paid, date) => Math.abs(Date.parse(paid) - Date.parse(date)) <= PAID_ON_DAYS * 86_400_000;
+
 /** The receipt of list order `o` and its details `answer`; null without a date or items. */
 function receiptOf(o, answer, odd, read) {
   const comps = componentsOf(answer).map(([, v]) => v);
@@ -299,10 +335,12 @@ function receiptOf(o, answer, odd, read) {
   const lines = [...items];
   const taxes = [];
   let itemSubtotal = null;
-  for (const row of Array.isArray(prices.priceDetails) ? prices.priceDetails : []) {
+  const rows = Array.isArray(prices.priceDetails) ? prices.priceDetails : [];
+  for (const row of rows) {
     const label = words(row.title) ?? "";
     const c = amountOf(row.value);
-    if (c === null || c === 0) continue;
+    // What was paid is no charge on top (chargedOf reads it).
+    if (c === null || c === 0 || PAID_ROW.test(label)) continue;
     if (/^(subtotal|items? subtotal|item\(s\) subtotal)$/i.test(label)) itemSubtotal = c;
     else if (/(tax|gst|hst|pst|qst|vat)/i.test(label)) taxes.push({ code: null, label: label.slice(0, 100), rate: null, amount: money(c) });
     else {
@@ -328,9 +366,21 @@ function receiptOf(o, answer, odd, read) {
   const wallet = WALLETS.find(([re]) => re.test(method))?.[1];
   if (card && total !== null) tenders.push({ method: "card", card_brand: card[1].toUpperCase().replace(/\s/g, ""), card_last4: card[2], amount: money(total) });
   else if (wallet && total !== null) tenders.push({ method: "other", card_brand: wallet, card_last4: null, amount: money(total) });
-  // Paid another day than placed: v1 has no field for the day a tender paid.
+  // Its one tender, the card's or the wallet's, carries the day it was charged
+  // when that isn't the day it was placed, and its charge in another currency.
+  const [tender] = tenders;
   const paid = dateOf(info.payTime);
-  if (paid !== null && paid.date !== when.date) odd.paidLater++;
+  if (paid !== null && paid.date !== when.date) {
+    if (tender && near(paid.date, when.date)) tender.paid_on = paid.date;
+    else odd.paidLater++;
+  }
+  const charged = chargedOf(prices, rows, currency);
+  if (tender && charged) {
+    tender.charged = charged;
+    odd.converted++;
+  } else if (charged !== undefined) {
+    odd.unconverted++;
+  }
   const orderUrl = safeUrl(`https://www.aliexpress.com/p/order/detail.html?orderId=${o.orderId}`, read);
   return {
     id: `${ID_PREFIX}${grouped(o.orderId)}`,
@@ -372,13 +422,28 @@ function share(lines, target) {
   });
 }
 
-/** `tenders` with those of one method (and card) summed into one: a checkout is one charge. */
+/**
+ * `tenders` with those of one method (and card) summed into one: a checkout
+ * is one charge. Its charge in another currency is the sum of theirs when each
+ * says one in the same currency; its day, theirs when they say the same.
+ */
 function merged(tenders) {
   const by = new Map();
   for (const t of tenders) {
     const key = `${t.method} ${t.card_brand} ${t.card_last4}`;
     const seen = by.get(key);
-    by.set(key, seen ? { ...seen, amount: money(Math.round(Number(seen.amount) * 100) + Math.round(Number(t.amount) * 100)) } : t);
+    if (!seen) {
+      by.set(key, t);
+      continue;
+    }
+    const { charged, paid_on: day, ...rest } = seen;
+    const same = charged && t.charged && charged.currency === t.charged.currency;
+    by.set(key, {
+      ...rest,
+      amount: money(cents(seen.amount) + cents(t.amount)),
+      ...(same ? { charged: { amount: inCurrency(cents(charged.amount) + cents(t.charged.amount), charged.currency), currency: charged.currency } } : {}),
+      ...(day && day === t.paid_on ? { paid_on: day } : {}),
+    });
   }
   return [...by.values()];
 }
@@ -483,7 +548,7 @@ defineAdapter(async (ctx) => {
     }
     receipts.sort((a, b) => `${a.date} ${a.time ?? ""}`.localeCompare(`${b.date} ${b.time ?? ""}`) || a.id.localeCompare(b.id));
   };
-  const odd = { unread: 0, shared: 0, uneven: 0, noCurrency: 0, untotalled: 0, paidLater: 0 };
+  const odd = { unread: 0, shared: 0, uneven: 0, noCurrency: 0, untotalled: 0, paidLater: 0, converted: 0, unconverted: 0 };
   let missed = 0;
   for (const [i, o] of orders.entries()) {
     ctx.progress({ message: "AliExpress: orders", done: i, total: orders.length });
@@ -510,7 +575,9 @@ defineAdapter(async (ctx) => {
   if (odd.uneven) ctx.log(`AliExpress: ${odd.uneven} orders' total is more than 2 cents from what their lines and taxes make: kept as AliExpress prints it, for Il Conto to flag`);
   if (odd.unread) ctx.log(`AliExpress: ${odd.unread} items had no name or price: left out of their receipt`);
   if (odd.untotalled) ctx.log(`AliExpress: ${odd.untotalled} old orders show no total any more: their receipts hold their items at the prices shown, without what was charged`);
-  if (odd.paidLater) ctx.log(`AliExpress: ${odd.paidLater} orders were paid on another day than they were placed: each receipt keeps the day it was placed`);
+  if (odd.paidLater) ctx.log(`AliExpress: ${odd.paidLater} orders were paid on another day than they were placed, without a tender to say it (a method it doesn't name, or a year apart): each receipt keeps the day it was placed`);
+  if (odd.converted) ctx.log(`AliExpress: ${odd.converted} orders were charged in another currency than theirs: each receipt is in its own, its tender with what it was charged`);
+  if (odd.unconverted) ctx.log(`AliExpress: ${odd.unconverted} orders were charged in another currency the receipt can't hold (without a tender, or in an amount or currency it couldn't read): left out`);
   if (odd.noCurrency) ctx.log(`AliExpress: ${odd.noCurrency} orders say no currency: left out`);
   if (read.left) ctx.log(`AliExpress: ${read.left} image or product links left out: AliExpress's answers hold them in a form the runtime takes for a token`);
   if (receipts.length) await ctx.output.receipts(receipts);

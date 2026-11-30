@@ -143,7 +143,7 @@ test("a request the network fails leaves that order out, partial, said in the lo
 
 test('the manifest: its pages and their API as hosts, the page\'s app and security scripts as third parties, page code', () => {
   assert.equal(ali.manifest.id, 'ilconto.aliexpress');
-  assert.equal(ali.manifest.version, '1.0.2');
+  assert.equal(ali.manifest.version, '1.1.0');
   assert.deepEqual(ali.manifest.hosts.map((h) => h.host), ['www.aliexpress.com', 'acs.aliexpress.com']);
   assert.deepEqual(ali.manifest.third_parties.map((p) => [p.domain, p.may ?? ['scripts']]), [['assets.alicdn.com', ['scripts']], ['assets.aliexpress-media.com', ['scripts']]]);
   assert.deepEqual(ali.manifest.capabilities, { page_script: true });
@@ -180,10 +180,13 @@ test('items keep their product, options and quantity; the order\'s shipping, dis
   // Its order number passes the card check digit: its link is left out; another's is kept.
   assert.equal(a.url, null);
   assert.equal(byId(report, B).url, `https://www.aliexpress.com/p/order/detail.html?orderId=${B}`);
-  // A coupon printed as a positive amount is a discount; free shipping is no line; PayPal an "other" tender by its name.
+  // A coupon printed as a positive amount is a discount; free shipping is no line; PayPal an "other" tender by its name,
+  // charged the day after B was placed: its day.
   const b = byId(report, B);
   assert.deepEqual(b.lines.map((l) => [l.kind, l.description, l.quantity, l.unit_price, l.amount]), [['item', 'Example Silicone Spatula', '3', '4.00', '12.00'], ['discount', 'Coupon', null, null, '-1.50']]);
-  assert.deepEqual([b.total, b.tenders], ['11.87', [{ method: 'other', card_brand: 'PAYPAL', card_last4: null, amount: '11.87' }]]);
+  assert.deepEqual([b.total, b.tenders], ['11.87', [{ method: 'other', card_brand: 'PAYPAL', card_last4: null, amount: '11.87', paid_on: '2026-09-15' }]]);
+  // E, in CAD, charged in USD: its card's tender says what the card was charged.
+  assert.deepEqual(byId(report, E).tenders, [{ method: 'card', card_brand: 'VISA', card_last4: '4444', amount: '16.95', charged: { amount: '12.31', currency: 'USD' } }]);
   assert.deepEqual(byId(report, C).tenders, [{ method: 'card', card_brand: 'MASTERCARD', card_last4: '1234', amount: '11.30' }]);
 });
 
@@ -201,28 +204,65 @@ test("items that don't make the order's own subtotal share it; a total off by mo
     "AliExpress: 1 orders' total is more than 2 cents from what their lines and taxes make: kept as AliExpress prints it, for Il Conto to flag",
     'AliExpress: 1 items had no name or price: left out of their receipt',
     'AliExpress: 1 old orders show no total any more: their receipts hold their items at the prices shown, without what was charged',
-    // B was paid the day after it was placed: v1 has no field for the day a tender paid.
-    'AliExpress: 1 orders were paid on another day than they were placed: each receipt keeps the day it was placed',
+    'AliExpress: 1 orders were charged in another currency than theirs: each receipt is in its own, its tender with what it was charged',
   ]);
 });
 
-test('a wallet is an "other" tender by its name; a method it doesn\'t know, none; the day paid only counted', async () => {
+test('a wallet is an "other" tender by its name; a method it doesn\'t know, none; the day paid, on the tender when it isn\'t the day placed', async () => {
   const paidWith = (method, payTime) => detail(C, (a) => {
     Object.assign(component(a, 'detail_simple_order_info_component'), { paymentMethod: method, payTime });
     return a;
   });
+  // Paid the day it was placed: no day on the tender.
   for (const [method, brand] of [['Apple Pay', 'APPLE PAY'], ['Google Pay', 'GOOGLE PAY'], ['Klarna', 'KLARNA'], ['Afterpay', 'AFTERPAY']]) {
     const report = await run(ali, { answer: paidWith(method, 'Jul 1, 2026') });
     assert.deepEqual(byId(report, C).tenders, [{ method: 'other', card_brand: brand, card_last4: null, amount: '11.30' }]);
   }
+  // Paid days later, by card: its day.
+  const later = await run(ali, { answer: paidWith('Mastercard ending in 1234', 'Jul 3, 2026') });
+  assert.deepEqual(byId(later, C).tenders, [{ method: 'card', card_brand: 'MASTERCARD', card_last4: '1234', amount: '11.30', paid_on: '2026-07-03' }]);
+  // No tender to say it, or more than a year apart (the format's bound): counted, the day placed kept.
+  const LATER = "AliExpress: 1 orders were paid on another day than they were placed, without a tender to say it (a method it doesn't name, or a year apart): each receipt keeps the day it was placed";
   const unknown = await run(ali, { answer: paidWith('Bank transfer', 'Jul 3, 2026') });
   assert.deepEqual(byId(unknown, C).tenders, []);
-  assert.ok(unknown.logs.includes('AliExpress: 2 orders were paid on another day than they were placed: each receipt keeps the day it was placed'));
+  assert.ok(unknown.logs.includes(LATER), unknown.logs.join('\n'));
+  const year = await run(ali, { answer: paidWith('PayPal', 'Jul 3, 2027') });
+  assert.deepEqual(byId(year, C).tenders, [{ method: 'other', card_brand: 'PAYPAL', card_last4: null, amount: '11.30' }]);
+  assert.ok(year.logs.includes(LATER));
   // The log counts, never says the day.
   assert.equal(JSON.stringify([unknown.logs, unknown.progress]).includes('Jul 3'), false);
-  // A day paid that doesn't read is no day: only B's counted.
+  // A day paid that doesn't read is no day: nothing counted.
   const unread = await run(ali, { answer: paidWith('PayPal', 'soon') });
-  assert.ok(unread.logs.includes('AliExpress: 1 orders were paid on another day than they were placed: each receipt keeps the day it was placed'));
+  assert.equal(unread.logs.some((l) => l.includes('another day')), false);
+  assert.deepEqual(byId(unread, C).tenders, [{ method: 'other', card_brand: 'PAYPAL', card_last4: null, amount: '11.30' }]);
+});
+
+test('a charge in another currency than the order\'s is on its tender: from the price block\'s field or its details\' row; one it can\'t read, said', async () => {
+  const UNCONVERTED = "AliExpress: 1 orders were charged in another currency the receipt can't hold (without a tender, or in an amount or currency it couldn't read): left out";
+  const priced = (change, method) => detail(C, (a) => {
+    change(component(a, 'detail_order_price_block'));
+    if (method !== undefined) component(a, 'detail_simple_order_info_component').paymentMethod = method;
+    return a;
+  });
+  const tenderOf = (report) => byId(report, C).tenders[0];
+  // A field shaped as the total, its currency by its code or by its sign.
+  const field = await run(ali, { answer: priced((p) => { p.payPrice = { value: 'US $8.25', currencyCode: 'USD' }; }) });
+  assert.deepEqual(tenderOf(field), { method: 'card', card_brand: 'MASTERCARD', card_last4: '1234', amount: '11.30', charged: { amount: '8.25', currency: 'USD' } });
+  assert.deepEqual(tenderOf(await run(ali, { answer: priced((p) => { p.actualPayPrice = { value: '€7.60' }; }) })).charged, { amount: '7.60', currency: 'EUR' });
+  // A row of the details titled as a payment, never a fee of its own.
+  const row = await run(ali, { answer: priced((p) => p.priceDetails.push({ title: 'Amount paid', value: 'US $8.25' })) });
+  assert.deepEqual([tenderOf(row).charged, byId(row, C).lines.length], [{ amount: '8.25', currency: 'USD' }, 2]);
+  // In a currency without cents.
+  assert.deepEqual(tenderOf(await run(ali, { answer: priced((p) => { p.paidPrice = { value: '1,250', currencyCode: 'JPY' }; }) })).charged, { amount: '1250', currency: 'JPY' });
+  // In the order's own currency, nothing was converted: no charge, nothing said; nor is a paid row there a line.
+  const own = await run(ali, { answer: priced((p) => p.priceDetails.push({ title: 'Paid', value: 'C$11.30' })) });
+  assert.deepEqual([tenderOf(own), byId(own, C).lines.length, own.logs.includes(UNCONVERTED)], [{ method: 'card', card_brand: 'MASTERCARD', card_last4: '1234', amount: '11.30' }, 2, false]);
+  // What it can't read: no currency known, cents a currency doesn't have, three decimals, nothing; or no tender to carry it.
+  for (const [paid, method] of [[{ value: '8.25' }], [{ value: '1,250.50', currencyCode: 'JPY' }], [{ value: '3.125', currencyCode: 'KWD' }], [{ value: 'US $0.00', currencyCode: 'USD' }], [{ value: 'US $8.25', currencyCode: 'USD' }, 'Bank transfer']]) {
+    const report = await run(ali, { answer: priced((p) => { p.paidPrice = paid; }, method) });
+    assert.equal(tenderOf(report)?.charged, undefined, JSON.stringify(paid));
+    assert.ok(report.logs.includes(UNCONVERTED), JSON.stringify(paid));
+  }
 });
 
 test('no number reads as a card: order and product ids in groups of eight, a link that would read as one left out, a title\'s card-like digits parted', async () => {
@@ -356,7 +396,8 @@ test('every price, label, payment and shape AliExpress gives', async () => {
   assert.deepEqual([a.lines[0].description, a.lines[0].product.size, a.lines[0].product.url, a.lines[0].product.image_url], ['Synthetic Hub (Size: L)', 'Size: L', null, null]);
   assert.deepEqual([[...a.lines[1].description].length, a.lines[1].description.endsWith('…')], [500, true]);
   assert.deepEqual(a.taxes.map((t) => [t.label, t.amount]), [['GST', '3.00'], ['PST', '3.52']]);
-  assert.deepEqual(a.tenders, [{ method: 'card', card_brand: 'AMERICANEXPRESS', card_last4: '0005', amount: '1244.52' }]);
+  // Placed September 9 here, paid November 3 as the site says: its day.
+  assert.deepEqual(a.tenders, [{ method: 'card', card_brand: 'AMERICANEXPRESS', card_last4: '0005', amount: '1244.52', paid_on: '2026-11-03' }]);
   runtime.receiptsFile('aliexpress.com', report.outputs.receipts, '2026-11-20T12:00:00Z');
   // A detail without its product block: the list's own lines, its own total and currency.
   const listed = await run(ali, { answer: detail(B, (a) => {
@@ -417,6 +458,25 @@ test('a checkout split by seller is one receipt: every seller\'s items, their ch
   // One charge on the card: the orders' tenders of one card summed.
   assert.deepEqual(r.tenders, [{ method: 'card', card_brand: 'VISA', card_last4: '4444', amount: '30.33' }]);
   runtime.receiptsFile('aliexpress.com', report.outputs.receipts, '2026-11-20T12:00:00Z');
+  // Charged a day later in USD, both orders: the one charge's day, and what it was charged, summed; said otherwise, neither.
+  const charge = (a, h) => (request, browser) => {
+    const { api, data } = called(request);
+    const change = (answer, [paidPrice, payTime]) => {
+      if (paidPrice) component(answer, 'detail_order_price_block').paidPrice = paidPrice;
+      component(answer, 'detail_simple_order_info_component').payTime = payTime;
+      return json(answer);
+    };
+    if (api === DETAIL && data.tradeOrderId === H) return change(page('changed/detail-8170000000000101.checkout-h.json'), h);
+    if (api === DETAIL && data.tradeOrderId === A) return change(page(`detail-${A}.json`), a);
+    return paired()(request, browser);
+  };
+  const usd = (value) => ({ value: `US $${value}`, currencyCode: 'USD' });
+  const both = (await run(ali, { answer: charge([usd('18.00'), 'Nov 4, 2026'], [usd('4.10'), 'Nov 4, 2026']) })).outputs.receipts.find((x) => x.id === CHECKOUT);
+  assert.deepEqual(both.tenders, [{ method: 'card', card_brand: 'VISA', card_last4: '4444', amount: '30.33', charged: { amount: '22.10', currency: 'USD' }, paid_on: '2026-11-04' }]);
+  const apart = (await run(ali, { answer: charge([usd('18.00'), 'Nov 4, 2026'], [{ value: '€3.80', currencyCode: 'EUR' }, 'Nov 5, 2026']) })).outputs.receipts.find((x) => x.id === CHECKOUT);
+  assert.deepEqual(apart.tenders, [{ method: 'card', card_brand: 'VISA', card_last4: '4444', amount: '30.33' }]);
+  const one = (await run(ali, { answer: charge([usd('18.00'), 'Nov 4, 2026'], [null, 'Nov 3, 2026']) })).outputs.receipts.find((x) => x.id === CHECKOUT);
+  assert.deepEqual(one.tenders, [{ method: 'card', card_brand: 'VISA', card_last4: '4444', amount: '30.33' }]);
   // More than a cent an order apart: no rounding written, kept for Il Conto to flag.
   const far = await run(ali, { answer: (request, browser) => {
     const { api, data } = called(request);

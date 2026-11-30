@@ -97,7 +97,11 @@
             "method": "card",
             "card_brand": "VISA",
             "card_last4": "4444",
-            "amount": "16.95"
+            "amount": "16.95",
+            "charged": {
+              "amount": "12.31",
+              "currency": "USD"
+            }
           }
         ],
         "return_of": null,
@@ -289,7 +293,8 @@
             "method": "other",
             "card_brand": "PAYPAL",
             "card_last4": null,
-            "amount": "11.87"
+            "amount": "11.87",
+            "paid_on": "2026-09-15"
           }
         ],
         "return_of": null,
