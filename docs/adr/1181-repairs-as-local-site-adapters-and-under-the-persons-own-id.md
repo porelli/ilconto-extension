@@ -1,4 +1,4 @@
-# ADR-1138: Repairs: a bundled or catalogue adapter's as `local.<site>`, someone else's under the person's own id
+# ADR-1181: Repairs: a bundled or catalogue adapter's as `local.<site>`, someone else's under the person's own id
 
 - Status: Proposed
 - Date: 2026-11-30
@@ -6,7 +6,7 @@
   ids are the operator's calls in the design's "Decisions after the builder check"; the
   details below are the designer's call
 - Builds on ADR-1002 (decision 6: a local adapter never takes a bundled adapter's id),
-  ADR-1016 (the catalogue), ADR-1095 (waiting updates) and ADR-1137 (AI-built adapters)
+  ADR-1016 (the catalogue), ADR-1095 (waiting updates) and ADR-1180 (AI-built adapters)
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for
   both repositories)
 
@@ -29,21 +29,21 @@ repository's ids are its author's, signed by their key.
    same rule as `copyId`), with `repairs: {id, version}` naming the original. While the
    person keeps it, it takes the original's place for that site: the panel's "On this site"
    and the sources run it, and the original is listed as "Replaced by your repair". It is
-   offered back as a fix: Publish (ADR-1139) or Submit (ADR-1140).
+   offered back as a fix: Publish (ADR-1182) or Submit (ADR-1183).
 3. **When the original's official update arrives** (a bundled adapter in a new extension
    build, or a catalogue update), the extension runs the official one's check on the
-   person's live page the next time they are on the site (the check of ADR-1137 decision
+   person's live page the next time they are on the site (the check of ADR-1180 decision
    5, recent window only) and asks "Il Conto's own fix arrived: keep it or your repair?",
    defaulting to the official one if its check passed. Choosing it removes `local.<site>`
    (its files saved as a zip first). A check that fails keeps the repair and says why.
 4. **A repair of someone else's published adapter** is a local adapter under the person's
    own id (`<their prefix>.<site>`, the prefix the person chose when they set up publishing,
-   ADR-1139, or `local.` before that), with `repairs: {repository, id, version}`; published,
+   ADR-1182, or `local.` before that), with `repairs: {repository, id, version}`; published,
    it goes to the person's repository under that id, never the original's. Its README names
    the original and its repository.
 5. **The model gets the original as it is** (its files, its manifest, its failure as a
    masked shape, ADR-1136); the repair's manifest may not add hosts, writes or capabilities
-   the original lacked unless the session saw them (ADR-1137 decision 4); what it adds
+   the original lacked unless the session saw them (ADR-1180 decision 4); what it adds
    shows at approval as an update's does.
 
 ## Alternatives considered

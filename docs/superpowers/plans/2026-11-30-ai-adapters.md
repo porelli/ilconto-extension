@@ -7,5 +7,5 @@ repository (Il Conto's I-1 to I-5, this repository's E-1 to E-12), their tests a
 each delivers.
 
 The design is here, `docs/superpowers/specs/2026-11-30-ai-adapters-and-sharing-design.md`;
-its decisions are this repository's ADR-1137 to ADR-1142 and Il Conto's ADR-1135 and
+its decisions are this repository's ADR-1180 to ADR-1185 and Il Conto's ADR-1135 and
 ADR-1136.

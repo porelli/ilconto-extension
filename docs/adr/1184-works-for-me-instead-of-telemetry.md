@@ -1,11 +1,11 @@
-# ADR-1141: "Works for me" instead of telemetry
+# ADR-1184: "Works for me" instead of telemetry
 
 - Status: Proposed
 - Date: 2026-11-30
 - Decided with the user on 2026-11-30 (approach C of the AI adapters design; no telemetry,
   its non-goal); "Works for me" is the operator's call in the design; the details below are
   the designer's call
-- Builds on ADR-1139 (published repositories) and ADR-1140 (Submit)
+- Builds on ADR-1182 (published repositories) and ADR-1183 (Submit)
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for
   both repositories)
 
@@ -25,8 +25,8 @@ runs, but that is telemetry, which the project never does (CLAUDE.md, "no teleme
    person's browser, with the adapter's id and version and nothing else (no run's counts,
    dates, domains or browser). The person submits it there, as themselves, or doesn't.
    A repository without `feedback` shows no button.
-3. **Publishing (ADR-1139) may set `feedback`;** with GitHub it defaults to the
-   repository's issues. Submit (ADR-1140) quotes the issue's count, as read by the
+3. **Publishing (ADR-1182) may set `feedback`;** with GitHub it defaults to the
+   repository's issues. Submit (ADR-1183) quotes the issue's count, as read by the
    maintainer, never by the extension.
 
 ## Alternatives considered

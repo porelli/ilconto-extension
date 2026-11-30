@@ -1,4 +1,4 @@
-# ADR-1139: Publishing: a signed folder by default, GitHub optional; the extension's own list of repositories, "Not reviewed by Il Conto" and key changes
+# ADR-1182: Publishing: a signed folder by default, GitHub optional; the extension's own list of repositories, "Not reviewed by Il Conto" and key changes
 
 - Status: Proposed
 - Date: 2026-11-30
@@ -7,7 +7,7 @@
   in": "sounds good"; the repositories living in the extension's own list is the operator's
   call in the design; the details below are the designer's call
 - Builds on ADR-1016 (the catalogue's pack format, minisign keys), ADR-1002 (local
-  adapters), ADR-1095 (waiting updates), ADR-1136 (`novalues`), ADR-1137 and ADR-1138, and on
+  adapters), ADR-1095 (waiting updates), ADR-1136 (`novalues`), ADR-1180 and ADR-1181, and on
   Il Conto's ADR-0096, ADR-0665 and ADR-0996 (signed repositories, each under its own key)
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for
   both repositories)

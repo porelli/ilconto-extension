@@ -1,4 +1,4 @@
-# ADR-1137: AI-built adapters are untrusted input: the same guard and approvals, a recipe where it can read the site
+# ADR-1180: AI-built adapters are untrusted input: the same guard and approvals, a recipe where it can read the site
 
 - Status: Proposed
 - Date: 2026-11-30
@@ -30,7 +30,7 @@ treated as a stranger's file.
    model.
 2. **Where it starts.** "This site has no adapter: build one" in the side panel's "On this
    site" (ADR-1002 decision 28) on a signed-in page with no adapter; "Repair this adapter"
-   on a run that ended `site_changed` or failed as a changed site (ADR-1138). Both open a
+   on a run that ended `site_changed` or failed as a changed site (ADR-1181). Both open a
    build page of their own (`runner/build.html`) beside the site's tab.
 3. **What it sends.** The build page asks what the person wants ("my card's transactions",
    "my orders"), then reads, in the site's tab, the DOM, the site's own API answers and the
@@ -44,13 +44,13 @@ treated as a stranger's file.
    extension refuses: hosts outside the site's registrable domains and the hosts the
    session saw; any write (`writes`, `known_page_writes`) the person didn't name in the
    description; a `page_script` or `capture_header` without its reason; storage keys and
-   third parties not seen in the session; a bundled id or another adapter's id (ADR-1138);
+   third parties not seen in the session; a bundled id or another adapter's id (ADR-1181);
    a file over the local adapter limit. Its `adapter.js` is never evaluated outside the
    runner's SES compartment, and never before the check run (5).
 5. **The check before saving**, on the person's live page, once: the draft runs under the
    guard as a local adapter does (user script world, realm `ctx`), read-only, with the
    writes it declares blocked too, nothing sent to Il Conto, with `since` set to the
-   recent window of ADR-1142. The build page shows the counts it read, its rows for the
+   recent window of ADR-1185. The build page shows the counts it read, its rows for the
    person only, the format's checks (receipts add up, dates parse, no card numbers, no
    secrets: the runtime's output checks), and every host it reached or was blocked from.
    What it read becomes `seen` for `novalues` (ADR-1136). A failure goes back to the model
@@ -88,6 +88,6 @@ treated as a stranger's file.
   own. A prompt injection can at most make the model propose something the checks or the
   person refuse.
 - Building costs the person one check run on their live page per step that produced a
-  draft; ADR-1142 keeps that small.
+  draft; ADR-1185 keeps that small.
 - Revisit if the reasons list (7) refuses sites a recipe truly can't read, or if a format
   change lets recipes read POSTs.

@@ -289,10 +289,10 @@ updates" (ADR-1095), with a diff.
   cloud setting, the connection's new scope, the masked outline's one implementation):
   Il Conto's `docs/superpowers/specs/2026-11-30-ai-adapters-design.md`, its ADR-1135 and
   ADR-1136.
-- **The extension's decisions:** ADR-1137 (AI-built adapters as untrusted input, a recipe
-  where it can read the site), ADR-1138 (repairs and their ids), ADR-1139 (publishing, the
-  extension's list of repositories), ADR-1140 (Submit), ADR-1141 ("Works for me") and
-  ADR-1142 (site-check etiquette), in `docs/adr/`.
+- **The extension's decisions:** ADR-1180 (AI-built adapters as untrusted input, a recipe
+  where it can read the site), ADR-1181 (repairs and their ids), ADR-1182 (publishing, the
+  extension's list of repositories), ADR-1183 (Submit), ADR-1184 ("Works for me") and
+  ADR-1185 (site-check etiquette), in `docs/adr/`.
 - **The plan:** Il Conto's `docs/superpowers/plans/2026-11-30-ai-adapters.md` (three
   milestones: build and repair, publish, submit), pointed to by
   `docs/superpowers/plans/2026-11-30-ai-adapters.md` here.

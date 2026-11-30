@@ -1,11 +1,11 @@
-# ADR-1142: Site-check etiquette while building and checking: stop on robot checks, few paced requests, a recent window only
+# ADR-1185: Site-check etiquette while building and checking: stop on robot checks, few paced requests, a recent window only
 
 - Status: Proposed
 - Date: 2026-11-30
 - Decided with the user on 2026-11-30 (approach C of the AI adapters design, §4 "Site
   checks", and its anti-goal "building or repairing trips a site's robot checks"); the
   details below are the designer's call
-- Builds on ADR-1002 (runs, their guard and how a run stops), ADR-1137 (the check before
+- Builds on ADR-1002 (runs, their guard and how a run stops), ADR-1180 (the check before
   saving) and Il Conto's ADR-1135 (12 steps per build)
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for
   both repositories)
@@ -24,7 +24,7 @@ less than a person browsing.
    an answer, on the build's hosts, made in the site's tab with the person's session, and
    only after **5 seconds** since the build's previous request to the site (paced). A step
    never follows links or pages on its own.
-3. **The check reads a recent window**: a check run (ADR-1137 decision 5) runs with `since`
+3. **The check reads a recent window**: a check run (ADR-1180 decision 5) runs with `since`
    four weeks back (`CHECK_WINDOW_DAYS = 28`), whatever the adapter's harness or the source
    says, and at most one check run per step; a repair's check too. The person's first real
    export after approval reads as the source says.
