@@ -284,7 +284,14 @@
         ],
         "total": "11.87",
         "amount_charged": "11.87",
-        "tenders": [],
+        "tenders": [
+          {
+            "method": "other",
+            "card_brand": "PAYPAL",
+            "card_last4": null,
+            "amount": "11.87"
+          }
+        ],
         "return_of": null,
         "url": "https://www.aliexpress.com/p/order/detail.html?orderId=8170000000000101"
       },

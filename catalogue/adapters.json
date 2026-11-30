@@ -8,6 +8,13 @@
       },
       "changes": [
         {
+          "version": "1.0.2",
+          "summary": {
+            "en": "How an order was paid: PayPal or another wallet is a tender by its name, as a card is by its brand and last four digits, and a checkout's orders paid together are one tender per method.",
+            "fr": "Le moyen de paiement de chaque commande : PayPal ou un autre portefeuille est un moyen de paiement à son nom, comme une carte l’est par sa marque et ses quatre derniers chiffres, et les commandes d’un même paiement n’en font qu’un par moyen."
+          }
+        },
+        {
           "version": "1.0.1",
           "summary": {
             "en": "An item's picture is its own address, without the size and query AliExpress adds, and a link that holds what AliExpress answered as a token is left out and counted, so such an address no longer fails the whole run.",

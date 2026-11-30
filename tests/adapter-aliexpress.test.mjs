@@ -143,7 +143,7 @@ test("a request the network fails leaves that order out, partial, said in the lo
 
 test('the manifest: its pages and their API as hosts, the page\'s app and security scripts as third parties, page code', () => {
   assert.equal(ali.manifest.id, 'ilconto.aliexpress');
-  assert.equal(ali.manifest.version, '1.0.1');
+  assert.equal(ali.manifest.version, '1.0.2');
   assert.deepEqual(ali.manifest.hosts.map((h) => h.host), ['www.aliexpress.com', 'acs.aliexpress.com']);
   assert.deepEqual(ali.manifest.third_parties.map((p) => [p.domain, p.may ?? ['scripts']]), [['assets.alicdn.com', ['scripts']], ['assets.aliexpress-media.com', ['scripts']]]);
   assert.deepEqual(ali.manifest.capabilities, { page_script: true });
@@ -180,10 +180,10 @@ test('items keep their product, options and quantity; the order\'s shipping, dis
   // Its order number passes the card check digit: its link is left out; another's is kept.
   assert.equal(a.url, null);
   assert.equal(byId(report, B).url, `https://www.aliexpress.com/p/order/detail.html?orderId=${B}`);
-  // A coupon printed as a positive amount is a discount; free shipping is no line; PayPal no card.
+  // A coupon printed as a positive amount is a discount; free shipping is no line; PayPal an "other" tender by its name.
   const b = byId(report, B);
   assert.deepEqual(b.lines.map((l) => [l.kind, l.description, l.quantity, l.unit_price, l.amount]), [['item', 'Example Silicone Spatula', '3', '4.00', '12.00'], ['discount', 'Coupon', null, null, '-1.50']]);
-  assert.deepEqual([b.total, b.tenders], ['11.87', []]);
+  assert.deepEqual([b.total, b.tenders], ['11.87', [{ method: 'other', card_brand: 'PAYPAL', card_last4: null, amount: '11.87' }]]);
   assert.deepEqual(byId(report, C).tenders, [{ method: 'card', card_brand: 'MASTERCARD', card_last4: '1234', amount: '11.30' }]);
 });
 
@@ -201,7 +201,28 @@ test("items that don't make the order's own subtotal share it; a total off by mo
     "AliExpress: 1 orders' total is more than 2 cents from what their lines and taxes make: kept as AliExpress prints it, for Il Conto to flag",
     'AliExpress: 1 items had no name or price: left out of their receipt',
     'AliExpress: 1 old orders show no total any more: their receipts hold their items at the prices shown, without what was charged',
+    // B was paid the day after it was placed: v1 has no field for the day a tender paid.
+    'AliExpress: 1 orders were paid on another day than they were placed: each receipt keeps the day it was placed',
   ]);
+});
+
+test('a wallet is an "other" tender by its name; a method it doesn\'t know, none; the day paid only counted', async () => {
+  const paidWith = (method, payTime) => detail(C, (a) => {
+    Object.assign(component(a, 'detail_simple_order_info_component'), { paymentMethod: method, payTime });
+    return a;
+  });
+  for (const [method, brand] of [['Apple Pay', 'APPLE PAY'], ['Google Pay', 'GOOGLE PAY'], ['Klarna', 'KLARNA'], ['Afterpay', 'AFTERPAY']]) {
+    const report = await run(ali, { answer: paidWith(method, 'Jul 1, 2026') });
+    assert.deepEqual(byId(report, C).tenders, [{ method: 'other', card_brand: brand, card_last4: null, amount: '11.30' }]);
+  }
+  const unknown = await run(ali, { answer: paidWith('Bank transfer', 'Jul 3, 2026') });
+  assert.deepEqual(byId(unknown, C).tenders, []);
+  assert.ok(unknown.logs.includes('AliExpress: 2 orders were paid on another day than they were placed: each receipt keeps the day it was placed'));
+  // The log counts, never says the day.
+  assert.equal(JSON.stringify([unknown.logs, unknown.progress]).includes('Jul 3'), false);
+  // A day paid that doesn't read is no day: only B's counted.
+  const unread = await run(ali, { answer: paidWith('PayPal', 'soon') });
+  assert.ok(unread.logs.includes('AliExpress: 1 orders were paid on another day than they were placed: each receipt keeps the day it was placed'));
 });
 
 test('no number reads as a card: order and product ids in groups of eight, a link that would read as one left out, a title\'s card-like digits parted', async () => {
@@ -393,6 +414,8 @@ test('a checkout split by seller is one receipt: every seller\'s items, their ch
   // Two sellers: no one store; the taxes of both; what both charged.
   assert.deepEqual([r.store_name, r.taxes.map((t) => t.amount), r.subtotal, r.total, r.amount_charged, r.url], [null, ['2.85', '0.65'], '26.83', '30.33', '30.33', null]);
   assert.ok(report.logs.includes('AliExpress: 2 orders were paid together, a checkout split by seller: each checkout is one receipt'));
+  // One charge on the card: the orders' tenders of one card summed.
+  assert.deepEqual(r.tenders, [{ method: 'card', card_brand: 'VISA', card_last4: '4444', amount: '30.33' }]);
   runtime.receiptsFile('aliexpress.com', report.outputs.receipts, '2026-11-20T12:00:00Z');
   // More than a cent an order apart: no rounding written, kept for Il Conto to flag.
   const far = await run(ali, { answer: (request, browser) => {
@@ -467,4 +490,20 @@ test("a link that still holds what the page answered as a token is left out, cou
   assert.equal(byId(keyed, B).lines[0].product.image_url, null);
   const odd = await run(ali, { answer: livePictures((p) => Object.assign(p, { itemImgUrl: 'ftp://ae-pic-a1.aliexpress-media.com/x.jpg' })) });
   assert.equal(byId(odd, B).lines[0].product.image_url, null);
+});
+
+test('a checkout of two orders paid with PayPal is one PayPal tender, their amounts summed', async () => {
+  const paypal = (answer) => {
+    component(answer, 'detail_simple_order_info_component').paymentMethod = 'PayPal';
+    return answer;
+  };
+  const report = await run(ali, { answer: (request, browser) => {
+    const { api, data } = called(request);
+    if (api === DETAIL && data.tradeOrderId === H) return json(paypal(page('changed/detail-8170000000000101.checkout-h.json')));
+    if (api === DETAIL && data.tradeOrderId === A) return json(paypal(page(`detail-${A}.json`)));
+    return paired()(request, browser);
+  } });
+  const r = report.outputs.receipts.find((x) => x.id === CHECKOUT);
+  assert.deepEqual([r.amount_charged, r.tenders], ['30.33', [{ method: 'other', card_brand: 'PAYPAL', card_last4: null, amount: '30.33' }]]);
+  runtime.receiptsFile('aliexpress.com', report.outputs.receipts, '2026-11-20T12:00:00Z');
 });

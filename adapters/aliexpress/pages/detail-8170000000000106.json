@@ -12,6 +12,7 @@
           "orderId": "8170000000000106",
           "orderCreatTime": "Nov 3, 2026 10:22:05",
           "paymentMethod": "Visa ending in 4444",
+          "payTime": "Nov 3, 2026",
           "orderStatus": "Completed"
         }
       },

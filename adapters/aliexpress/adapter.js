@@ -23,7 +23,8 @@
 // card numbers would take one for a card about once in ten, so ids are
 // written in groups of eight joined by "_", and a link that would still read
 // as one is left out. The address, the buyer's name and the full card number
-// are never read into a receipt; a card is named by its last four digits.
+// are never read into a receipt; a card is named by its last four digits,
+// a wallet (PayPal, Apple Pay...) by its name, an "other" tender.
 
 const LIST = "mtop.aliexpress.trade.buyer.order.list";
 const DETAIL = "mtop.aliexpress.trade.buyer.order.detail";
@@ -39,6 +40,11 @@ const CHECKOUT_DIGITS = 22;
 const SIGN_IN = "AliExpress: sign in to aliexpress.com and open My Orders, then run it again";
 const CHECK = "AliExpress asked to confirm it's you: open My Orders on aliexpress.com, answer it there, then run it again";
 const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+// The wallets AliExpress may name as the payment method, as a tender names them.
+const WALLETS = [
+  [/paypal/i, "PAYPAL"], [/apple\s*pay/i, "APPLE PAY"], [/google\s*pay/i, "GOOGLE PAY"], [/samsung\s*pay/i, "SAMSUNG PAY"],
+  [/klarna/i, "KLARNA"], [/afterpay/i, "AFTERPAY"], [/alipay/i, "ALIPAY"],
+];
 const CURRENCIES = [["US $", "USD"], ["C$", "CAD"], ["CA$", "CAD"], ["A$", "AUD"], ["AU $", "AUD"], ["€", "EUR"], ["£", "GBP"], ["$", "USD"]];
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -317,8 +323,14 @@ function receiptOf(o, answer, odd, read) {
   // Il Conto takes 2 cents either way: AliExpress converts each price from dollars on its own.
   if (total !== null && Math.abs(lineSum + taxSum - total) > 2) odd.uneven++;
   const tenders = [];
-  const card = /(visa|master ?card|amex|american express|discover|jcb|union ?pay)\D*(\d{4})\b/i.exec(String(info.paymentMethod ?? ""));
+  const method = String(info.paymentMethod ?? "");
+  const card = /(visa|master ?card|amex|american express|discover|jcb|union ?pay)\D*(\d{4})\b/i.exec(method);
+  const wallet = WALLETS.find(([re]) => re.test(method))?.[1];
   if (card && total !== null) tenders.push({ method: "card", card_brand: card[1].toUpperCase().replace(/\s/g, ""), card_last4: card[2], amount: money(total) });
+  else if (wallet && total !== null) tenders.push({ method: "other", card_brand: wallet, card_last4: null, amount: money(total) });
+  // Paid another day than placed: v1 has no field for the day a tender paid.
+  const paid = dateOf(info.payTime);
+  if (paid !== null && paid.date !== when.date) odd.paidLater++;
   const orderUrl = safeUrl(`https://www.aliexpress.com/p/order/detail.html?orderId=${o.orderId}`, read);
   return {
     id: `${ID_PREFIX}${grouped(o.orderId)}`,
@@ -360,10 +372,21 @@ function share(lines, target) {
   });
 }
 
+/** `tenders` with those of one method (and card) summed into one: a checkout is one charge. */
+function merged(tenders) {
+  const by = new Map();
+  for (const t of tenders) {
+    const key = `${t.method} ${t.card_brand} ${t.card_last4}`;
+    const seen = by.get(key);
+    by.set(key, seen ? { ...seen, amount: money(Math.round(Number(seen.amount) * 100) + Math.round(Number(t.amount) * 100)) } : t);
+  }
+  return [...by.values()];
+}
+
 /**
  * One receipt of a checkout's order receipts `parts` (oldest first): their
  * lines in order, renumbered (a discount's item kept), their taxes, totals and
- * tenders added up, the id that of the checkout's payment reference.
+ * tenders added up (one per method), the id that of the checkout's payment reference.
  */
 function checkout(key, parts) {
   if (parts.length === 1) return parts[0];
@@ -391,7 +414,7 @@ function checkout(key, parts) {
     taxes: parts.flatMap((p) => p.taxes),
     total: money(sum(lines.map((l) => l.amount)) + sum(parts.flatMap((p) => p.taxes.map((t) => t.amount)))),
     amount_charged: charged,
-    tenders: parts.flatMap((p) => p.tenders),
+    tenders: merged(parts.flatMap((p) => p.tenders)),
     url: null,
   };
 }
@@ -460,7 +483,7 @@ defineAdapter(async (ctx) => {
     }
     receipts.sort((a, b) => `${a.date} ${a.time ?? ""}`.localeCompare(`${b.date} ${b.time ?? ""}`) || a.id.localeCompare(b.id));
   };
-  const odd = { unread: 0, shared: 0, uneven: 0, noCurrency: 0, untotalled: 0 };
+  const odd = { unread: 0, shared: 0, uneven: 0, noCurrency: 0, untotalled: 0, paidLater: 0 };
   let missed = 0;
   for (const [i, o] of orders.entries()) {
     ctx.progress({ message: "AliExpress: orders", done: i, total: orders.length });
@@ -487,6 +510,7 @@ defineAdapter(async (ctx) => {
   if (odd.uneven) ctx.log(`AliExpress: ${odd.uneven} orders' total is more than 2 cents from what their lines and taxes make: kept as AliExpress prints it, for Il Conto to flag`);
   if (odd.unread) ctx.log(`AliExpress: ${odd.unread} items had no name or price: left out of their receipt`);
   if (odd.untotalled) ctx.log(`AliExpress: ${odd.untotalled} old orders show no total any more: their receipts hold their items at the prices shown, without what was charged`);
+  if (odd.paidLater) ctx.log(`AliExpress: ${odd.paidLater} orders were paid on another day than they were placed: each receipt keeps the day it was placed`);
   if (odd.noCurrency) ctx.log(`AliExpress: ${odd.noCurrency} orders say no currency: left out`);
   if (read.left) ctx.log(`AliExpress: ${read.left} image or product links left out: AliExpress's answers hold them in a form the runtime takes for a token`);
   if (receipts.length) await ctx.output.receipts(receipts);
