@@ -26,7 +26,9 @@ storeSuite(store, {
       "total": "25.98",
       "charged": "15.98",
       "tenders": [
-        "10.00"
+        "10.00",
+        "5.98 on 2026-01-06",
+        "10.00 on 2026-01-09"
       ]
     },
     {
@@ -52,8 +54,10 @@ storeSuite(store, {
       ],
       "total": "27.05",
       "charged": "27.05",
-      "tenders": []
+      "tenders": [
+        "27.05 on 2026-03-14 charged 41.20 AUD"
+      ]
     }
   ],
-  logs: ["Amazon.com: Your Payments didn't open (HTTP 404) at its page 1: the receipts come without their cards", "Amazon.com: 1 orders were charged in another currency: each receipt is in USD, as the order is"],
+  logs: ["Amazon.com: 1 orders were charged in another currency: each receipt is in USD, as the order is, its card's tender with what it was charged in its own"],
 });

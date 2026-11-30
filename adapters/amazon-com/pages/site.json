@@ -1,7 +1,12 @@
 {
-  "//": "Synthetic: an Amazon store's Your Orders pages as the adapter reads them, with made-up orders, people and numbers (ADR-1004). SPDX-License-Identifier: AGPL-3.0-or-later",
+  "//": "Synthetic: an Amazon store's Your Orders and Your Payments pages as the adapter reads them, with made-up orders, people and numbers (ADR-1004). SPDX-License-Identifier: AGPL-3.0-or-later",
   "not_found": "not-found.html",
   "routes": [
+    {
+      "method": "GET",
+      "url": "https://www.amazon.com/cpe/yourpayments/transactions",
+      "file": "payments-1.html"
+    },
     {
       "method": "GET",
       "url": "https://www.amazon.com/your-orders/orders",

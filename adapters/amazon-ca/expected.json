@@ -68,7 +68,8 @@
             "method": "card",
             "card_brand": "VISA",
             "card_last4": "4444",
-            "amount": "11.55"
+            "amount": "11.55",
+            "paid_on": "2025-07-05"
           }
         ],
         "return_of": null,
@@ -161,7 +162,8 @@
             "method": "card",
             "card_brand": "VISA",
             "card_last4": "4444",
-            "amount": "45.34"
+            "amount": "45.34",
+            "paid_on": "2026-02-12"
           }
         ],
         "return_of": null,
@@ -248,7 +250,8 @@
             "method": "card",
             "card_brand": "MASTERCARD",
             "card_last4": "5555",
-            "amount": "8.43"
+            "amount": "8.43",
+            "paid_on": "2026-09-04"
           }
         ],
         "return_of": null,
@@ -350,13 +353,15 @@
             "method": "card",
             "card_brand": "VISA",
             "card_last4": "4444",
-            "amount": "14.20"
+            "amount": "14.20",
+            "paid_on": "2026-10-15"
           },
           {
             "method": "card",
             "card_brand": "VISA",
             "card_last4": "4444",
-            "amount": "12.49"
+            "amount": "12.49",
+            "paid_on": "2026-10-17"
           }
         ],
         "return_of": null,

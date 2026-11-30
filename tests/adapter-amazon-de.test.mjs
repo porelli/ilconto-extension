@@ -45,7 +45,9 @@ storeSuite(store, {
           "-5.00"
         ]
       ],
-      "taxes": [],
+      "taxes": [
+        "3.19 included"
+      ],
       "total": "14.98",
       "charged": "14.98",
       "tenders": []

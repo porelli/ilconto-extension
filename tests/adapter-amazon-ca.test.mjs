@@ -52,14 +52,14 @@ test('Your Payments back to the day asked (its next page its own form\'s POST), 
   assert.equal(all.requests.filter((r) => r.method === 'POST').length, 2);
 });
 
-test('each charge in Your Payments is a tender of its order\'s receipt, by card brand and last four digits: a split shipment two', async () => {
+test('each charge in Your Payments is a tender of its order\'s receipt, by card brand and last four digits, on the day it was charged: a split shipment two', async () => {
   const report = await run(amazon);
-  const visa = (amount) => ({ method: 'card', card_brand: 'VISA', card_last4: '4444', amount });
-  // Charged per shipment, oldest first; the pending charge left out.
-  assert.deepEqual(byId(report, '111-0000001-0000001').tenders, [visa('14.20'), visa('12.49')]);
+  const visa = (amount, paid_on) => ({ method: 'card', card_brand: 'VISA', card_last4: '4444', amount, paid_on });
+  // Charged per shipment, oldest first, each on its own day; the pending charge left out.
+  assert.deepEqual(byId(report, '111-0000001-0000001').tenders, [visa('14.20', '2026-10-15'), visa('12.49', '2026-10-17')]);
   // A refund is no tender of the order as paid.
-  assert.deepEqual(byId(report, '111-0000003-0000003').tenders, [visa('45.34')]);
-  assert.deepEqual(byId(report, '111-0000005-0000005').tenders, [visa('11.55')]);
+  assert.deepEqual(byId(report, '111-0000003-0000003').tenders, [visa('45.34', '2026-02-12')]);
+  assert.deepEqual(byId(report, '111-0000005-0000005').tenders, [visa('11.55', '2025-07-05')]);
   for (const r of report.outputs.receipts) {
     assert.equal(r.tenders.filter((t) => t.method === 'card').reduce((s, t) => s + cents(t.amount), 0), cents(r.amount_charged), r.id);
   }
@@ -103,8 +103,8 @@ test('items keep their ASIN, quantity, unit price, seller and product; the summa
 
 test('a gift card pays part of an order: a tender, the grand total is what was charged', async () => {
   const two = byId(await run(amazon), '111-0000002-0000002');
-  // The gift card Your Payments lists too is the summary's, not a second one.
-  assert.deepEqual(two.tenders, [{ method: 'gift_card', card_brand: null, card_last4: null, amount: '5.00' }, { method: 'card', card_brand: 'MASTERCARD', card_last4: '5555', amount: '8.43' }]);
+  // The gift card Your Payments lists too is the summary's, not a second one; a gift card has no pay day.
+  assert.deepEqual(two.tenders, [{ method: 'gift_card', card_brand: null, card_last4: null, amount: '5.00' }, { method: 'card', card_brand: 'MASTERCARD', card_last4: '5555', amount: '8.43', paid_on: '2026-09-04' }]);
   assert.deepEqual([two.subtotal, two.total, two.amount_charged], ['11.99', '13.43', '8.43']);
 });
 

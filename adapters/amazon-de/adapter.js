@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Amazon's stores (Amazon.ca, .com, .com.au, .it, .de, .fr): online orders
-// as `ilconto.receipts` version 1 receipts, one per order (ADR-1004). The
+// as `ilconto.receipts` receipts (format 1.1), one per order (ADR-1004). The
 // same code serves each store, as its own adapter with its own manifest:
 // the store is the manifest's institution (so its receipts are that
 // store's), and its currency and words follow from it (`SITES`).
@@ -11,13 +11,16 @@
 // day before the day asked, which isn't fetched. Every item keeps its ASIN
 // as the store's item code, with its name, picture and product page, so Il
 // Conto can link the product without asking. The order summary's shipping, discounts and fees are lines
-// of their own; its taxes (GST/HST, PST/RST/QST) are the receipt's taxes; a
+// of their own; its taxes (GST/HST, PST/RST/QST) are the receipt's taxes,
+// and in Europe its VAT, already in the prices, is a tax `included`; a
 // gift card or points balance is a tender, so what was charged is what the
 // card shows. Before the orders it reads "Your Payments" (newest first, back
 // to the day asked; its next page is the page's own form, POSTed as the page
 // posts it, a read): each order's charges are its receipt's tenders, one per
 // charge (Amazon charges each shipment), by the card's brand and last four
-// digits only; a refund there is no tender of the order as paid, and a
+// digits only, each with the day it was charged (`paid_on`), and, for an
+// order charged in another currency (Amazon.com to a card in AUD), with what
+// the card was charged in it (`charged`); a refund there is no tender of the order as paid, and a
 // pending charge waits until it completes. Without that page the receipts
 // still come, without their cards. The shipping address and the buyer's
 // name are never read into a receipt. An order number (`111-2345678-9012345`) is
@@ -28,14 +31,16 @@
 // or avoids it. Nothing here writes to Amazon.
 
 const FIRST_YEAR = 2010;
-// Each store by its domain: its name on a receipt and its currency.
+// Each store by its domain: its name on a receipt, its currency, and whether
+// its prices include the VAT (`vat`: Europe's), so a tax its summary prints
+// beside prices that include it is a tax `included` in them.
 const SITES = {
   "amazon.ca": { merchant: "Amazon.ca", currency: "CAD" },
   "amazon.com": { merchant: "Amazon.com", currency: "USD" },
   "amazon.com.au": { merchant: "Amazon.com.au", currency: "AUD" },
-  "amazon.it": { merchant: "Amazon.it", currency: "EUR" },
-  "amazon.de": { merchant: "Amazon.de", currency: "EUR" },
-  "amazon.fr": { merchant: "Amazon.fr", currency: "EUR" },
+  "amazon.it": { merchant: "Amazon.it", currency: "EUR", vat: true },
+  "amazon.de": { merchant: "Amazon.de", currency: "EUR", vat: true },
+  "amazon.fr": { merchant: "Amazon.fr", currency: "EUR", vat: true },
 };
 const ID_PREFIX = "amazon_";
 const ORDER_ID = /^\d{3}-\d{7}-\d{7}$/;
@@ -165,15 +170,35 @@ function itemLine(block, lineNo, odd, origin) {
   };
 }
 
-/** The order summary's rows, in order: `{ label, cents }`. */
+/** The order summary's rows, in order: `{ label, cents, text }` (`text`, the amount as printed). */
 function summaryRows(doc) {
   const summary = component(doc, "chargeSummary") ?? doc;
   return [...summary.querySelectorAll(".od-line-item-row")].map((row) => {
     const cols = row.querySelectorAll(".a-column");
     const label = textOf(cols[0])?.replace(/:\s*$/, "") ?? "";
-    return { label, cents: amountOf(textOf(cols[cols.length - 1])) };
+    const text = textOf(cols[cols.length - 1]);
+    return { label, cents: amountOf(text), text };
   }).filter((r) => r.label !== "" && r.cents !== null);
 }
+
+/**
+ * What a card was charged in another currency than the order's `currency`,
+ * from the summary's "Payment Grand Total" row ("AUD 41.20"): `{ amount,
+ * currency }` in that currency's decimals; undefined in the order's own
+ * currency (nothing converted); null when the row names no currency code,
+ * has three decimals, or isn't more than nothing.
+ */
+function convertedOf(row, currency) {
+  const code = /(?:^|[^A-Z])([A-Z]{3})(?![A-Z])/.exec(row.text)?.[1];
+  const named = CURRENCY_NAMES[code] ?? code;
+  if (named === currency) return undefined;
+  if (!named || MILLS.has(named) || row.cents <= 0) return null;
+  if (!NO_CENTS.has(named)) return { amount: money(row.cents), currency: named };
+  return row.cents % 100 === 0 ? { amount: String(row.cents / 100), currency: named } : null;
+}
+
+/** Whether day `paid` (YYYY-MM-DD) is close enough to day `date` to be a tender's `paid_on`. */
+const near = (paid, date) => Math.abs(Date.parse(paid) - Date.parse(date)) <= PAID_ON_DAYS * 86_400_000;
 
 const SUBTOTAL = /^(item\(s\) subtotal|sous-total|subtotale|zwischensumme)/i;
 // "Total before VAT" and Italy's "Totale IVA esclusa": the VAT is what the total adds to it.
@@ -183,8 +208,18 @@ const TAX = /(gst|hst|pst|rst|qst|tps|tvh|tvp|tvq|vat|tva|iva|mwst|ust\b|\btax|\
 const TENDER = /(gift card|carte[- ]cadeau|buono regalo|geschenkgutschein|reward|points|récompense|punti)/i;
 const REFUND = /(refund|rembours|rimborso|erstattung)/i;
 // What a card was charged in its own currency (Amazon.com to a card in AUD):
-// v1 has no field for a charge in another currency, so it is left out.
+// the card tender's `charged`.
 const CONVERTED = /^payment (grand )?total/i;
+// The currencies without cents (ISO 4217): their amounts have no decimals.
+const NO_CENTS = new Set(["BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF"]);
+// With three decimals, which amountOf doesn't read: a charge in one is left out.
+const MILLS = new Set(["BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"]);
+// Amazon's own names of a currency ("CDN$").
+const CURRENCY_NAMES = { CDN: "CAD" };
+// The tenders a pay day means something on (the format's: a card, or a wallet such as PayPal).
+const CHARGED_ON = new Set(["card", "other"]);
+// The furthest a tender's `paid_on` may be from its receipt's `date`, in days (the format's).
+const PAID_ON_DAYS = 366;
 
 const PENDING = /^(pending|en attente|en cours|in sospeso|in attesa|in elaborazione|ausstehend|in bearbeitung)/i;
 const NEXT_PAGE = "input[name^='ppw-widgetEvent:DefaultNextPageNavigationEvent']";
@@ -242,23 +277,43 @@ function readCharges(doc, since, charges, tally) {
 /**
  * `receipt`'s tenders given its order's `charges` from Your Payments (newest
  * first): each charge, oldest first, after the summary's gift cards and
- * vouchers; a gift card the summary already has, not again; refunds counted,
- * not tenders. More charges than the format takes: each card's summed.
+ * vouchers, a card's (or a wallet's) with the day it was charged; a gift card
+ * the summary already has, not again; refunds counted, not tenders. More
+ * charges than the format takes: each card's summed, without a day. What the
+ * order was charged in another currency (`converted`) goes on its one card
+ * charge; over several (its shipments), the summary doesn't say each one's,
+ * so it is left out.
  */
-function withCharges(receipt, charges, odd) {
+function withCharges(receipt, charges, odd, converted) {
   const paid = charges.filter((c) => !c.refund).reverse();
   odd.refunds += charges.length - paid.length;
   const gift = receipt.tenders.some((t) => t.method === "gift_card");
-  let added = paid.filter((c) => !(gift && c.how.method === "gift_card")).map((c) => ({ ...c.how, amount: money(c.cents) }));
+  let added = paid.filter((c) => !(gift && c.how.method === "gift_card")).map((c) => ({
+    ...c.how,
+    amount: money(c.cents),
+    ...(CHARGED_ON.has(c.how.method) && near(c.date, receipt.date) ? { paid_on: c.date } : {}),
+  }));
   if (receipt.tenders.length + added.length > MAX_TENDERS) {
     const byCard = new Map();
     for (const t of added) {
       const key = `${t.method} ${t.card_brand} ${t.card_last4}`;
       const sum = byCard.get(key);
-      byCard.set(key, sum ? { ...sum, amount: money(cents(sum.amount) + cents(t.amount)) } : t);
+      if (!sum) {
+        byCard.set(key, t);
+        continue;
+      }
+      const { paid_on: _day, ...rest } = sum;
+      byCard.set(key, { ...rest, amount: money(cents(sum.amount) + cents(t.amount)) });
     }
     added = [...byCard.values()];
     odd.summed++;
+  }
+  const cards = added.filter((t) => CHARGED_ON.has(t.method));
+  if (converted && cards.length === 1) {
+    cards[0].charged = converted;
+    odd.converted++;
+  } else if (converted) {
+    odd.unconverted++;
   }
   receipt.tenders.push(...added);
   const onCards = paid.filter((c) => c.how.method !== "gift_card");
@@ -304,10 +359,15 @@ function share(lines, target) {
  * - when the lines make "total before tax", the summary is before tax: its
  *   taxes are the receipt's (or, with none printed, what the total adds to
  *   it), and a promotion after the total is a voucher, as it is paid after
- *   tax; else the prices include the tax (v1 has no tax included in them),
- *   and a promotion after the total is a line;
+ *   tax; else the prices include the tax, and a promotion after the total is
+ *   a line: in Europe (`site.vat`) its taxes (or, with none printed beside a
+ *   total before it, what the total adds to that) are the receipt's, each
+ *   `included`, the total what the lines make; elsewhere they are left out,
+ *   as there they don't add up to its prices;
  * - a gift card or points, a tender; the last total, what was charged;
- *   refunds after it, left out.
+ *   refunds after it, left out; what the card was charged in another
+ *   currency, `converted`, for its card charge (`withCharges`).
+ * Answers `{ receipt, converted }`.
  */
 function receiptOf(id, doc, odd, site) {
   const date = dateOf(textOf(component(doc, "orderDate")));
@@ -326,11 +386,13 @@ function receiptOf(id, doc, odd, site) {
   const after = [];
   const tenders = [];
   const totals = [];
+  // Undefined without a "Payment Grand Total" row; null with one it can't read.
+  let converted;
   for (const row of summaryRows(doc)) {
     if (totals.length > 0 && REFUND.test(row.label)) {
       if (row.cents !== 0) odd.refunded++;
     } else if (CONVERTED.test(row.label)) {
-      odd.converted++;
+      converted = convertedOf(row, site.currency);
     } else if (SUBTOTAL.test(row.label)) {
       itemSubtotal = row.cents;
     } else if (GRAND.test(row.label)) {
@@ -385,12 +447,17 @@ function receiptOf(id, doc, odd, site) {
   } else {
     after.forEach(line);
     subtotal = sum();
+    // Europe's VAT in the prices: each tax printed, else what the first total adds to the total before it.
+    const paidBefore = totals.length > 1 ? 0 : tenders.reduce((s, t) => s + cents(t.amount), 0);
+    const vat = site.vat && totals.length > 0 && beforeTax !== null ? totals[0] + paidBefore - beforeTax : 0;
+    for (const row of site.vat ? taxRows : []) taxes.push({ code: null, label: row.label.slice(0, 100), rate: null, amount: money(row.cents), included: true });
+    if (taxRows.length === 0 && vat > 0) taxes.push({ code: null, label: "VAT", rate: null, amount: money(vat), included: true });
   }
-  const total = subtotal + taxes.reduce((s, t) => s + cents(t.amount), 0);
+  const total = subtotal + taxes.filter((t) => !t.included).reduce((s, t) => s + cents(t.amount), 0);
   const paidOther = tenders.reduce((s, t) => s + cents(t.amount), 0);
   const charged = totals.length > 0 ? totals[totals.length - 1] : total - paidOther;
   if (total - paidOther !== charged) odd.uneven++;
-  return {
+  const receipt = {
     id: `${ID_PREFIX}${id.replaceAll("-", "_")}`,
     kind: "online",
     date,
@@ -409,6 +476,7 @@ function receiptOf(id, doc, odd, site) {
     return_of: null,
     url: `${site.origin}/your-orders/order-details?orderID=${id.replaceAll("-", "%2D")}`,
   };
+  return { receipt, converted };
 }
 
 defineAdapter(async (ctx) => {
@@ -504,7 +572,7 @@ defineAdapter(async (ctx) => {
   const receipts = [];
   let missed = 0;
   let early = 0;
-  const odd = { unread: 0, cancelled: 0, refunded: 0, converted: 0, shared: 0, uneven: 0, unplaced: 0, refunds: 0, offCharged: 0, chargeless: 0, summed: 0 };
+  const odd = { unread: 0, cancelled: 0, refunded: 0, converted: 0, unconverted: 0, shared: 0, uneven: 0, unplaced: 0, refunds: 0, offCharged: 0, chargeless: 0, summed: 0 };
   // An order its list shows placed before the day before `since` (a day's slack for the
   // list's time zone) isn't fetched: its details page would only be left out.
   const cutoff = since ? dayBefore(since) : null;
@@ -520,17 +588,20 @@ defineAdapter(async (ctx) => {
       if (receipts.length) await ctx.output.receipts(receipts);
       return;
     }
-    const receipt = answer.doc ? receiptOf(id, answer.doc, odd, site) : null;
-    if (receipt === null) {
+    const order = answer.doc ? receiptOf(id, answer.doc, odd, site) : null;
+    if (order === null) {
       missed++;
       ctx.log(`${site.merchant}: order ${i + 1} of ${ids.length} couldn't be read (HTTP ${answer.status}): left out`);
       continue;
     }
+    const { receipt, converted } = order;
     if (since && receipt.date < since) {
       early++;
       continue;
     }
-    if (payments) withCharges(receipt, charges.get(id) ?? [], odd);
+    // A charge in another currency it couldn't read, or without Your Payments' cards to carry it, is said.
+    if (payments) withCharges(receipt, charges.get(id) ?? [], odd, converted);
+    if (converted === null || (converted && !payments)) odd.unconverted++;
     receipts.push(receipt);
   }
   ctx.progress({ message: `${site.merchant}: orders`, done: ids.length, total: ids.length });
@@ -540,7 +611,8 @@ defineAdapter(async (ctx) => {
   if (odd.unread) ctx.log(`${site.merchant}: ${odd.unread} items had no name or price on their order's page: left out of their receipt`);
   if (odd.cancelled) ctx.log(`${site.merchant}: ${odd.cancelled} items were cancelled: written as cancelled`);
   if (odd.refunded) ctx.log(`${site.merchant}: ${odd.refunded} orders were refunded in part or in full after they were paid: each receipt is the order as paid, the refund comes in as its own transaction`);
-  if (odd.converted) ctx.log(`${site.merchant}: ${odd.converted} orders were charged in another currency: each receipt is in ${site.currency}, as the order is`);
+  if (odd.converted) ctx.log(`${site.merchant}: ${odd.converted} orders were charged in another currency: each receipt is in ${site.currency}, as the order is, its card's tender with what it was charged in its own`);
+  if (odd.unconverted) ctx.log(`${site.merchant}: ${odd.unconverted} orders were charged in another currency the receipt can't hold (over several charges, without a card charge, or in an amount it couldn't read): each receipt is in ${site.currency}, as the order is, without it`);
   if (odd.refunds) ctx.log(`${site.merchant}: ${odd.refunds} refunds in Your Payments are of these orders: no tenders of their receipts, each the order as paid`);
   if (odd.offCharged) ctx.log(`${site.merchant}: ${odd.offCharged} orders' charges in Your Payments don't make what their summary says was charged: both kept, for Il Conto to flag`);
   if (odd.chargeless) ctx.log(`${site.merchant}: ${odd.chargeless} orders had no charge in Your Payments: their receipts come without their cards`);

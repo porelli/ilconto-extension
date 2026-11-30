@@ -59,6 +59,20 @@
             "card_brand": null,
             "card_last4": null,
             "amount": "10.00"
+          },
+          {
+            "method": "card",
+            "card_brand": "MASTERCARD",
+            "card_last4": "4444",
+            "amount": "5.98",
+            "paid_on": "2026-01-06"
+          },
+          {
+            "method": "card",
+            "card_brand": "MASTERCARD",
+            "card_last4": "4444",
+            "amount": "10.00",
+            "paid_on": "2026-01-09"
           }
         ],
         "return_of": null,
@@ -128,7 +142,19 @@
         ],
         "total": "27.05",
         "amount_charged": "27.05",
-        "tenders": [],
+        "tenders": [
+          {
+            "method": "card",
+            "card_brand": "MASTERCARD",
+            "card_last4": "4444",
+            "amount": "27.05",
+            "paid_on": "2026-03-14",
+            "charged": {
+              "amount": "41.20",
+              "currency": "AUD"
+            }
+          }
+        ],
         "return_of": null,
         "url": "https://www.amazon.com/your-orders/order-details?orderID=201%2D0000001%2D0000001"
       }

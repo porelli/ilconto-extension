@@ -14,7 +14,9 @@ const cents = (v) => Math.round(Number(v) * 100);
 /**
  * The suite of store adapter `a`: `want` holds its currency and merchant,
  * and, per receipt in date order, its lines as [kind, description, amount],
- * its taxes' amounts, its total, what was charged and its tenders' amounts.
+ * its taxes' amounts (`"3.19 included"` for one in the prices), its total,
+ * what was charged and its tenders' amounts (`"27.05 on 2026-03-14 charged
+ * 41.20 AUD"` with its day and its charge in another currency).
  */
 export function storeSuite(a, want) {
   const domain = a.manifest.institutions[0].domain;
@@ -33,10 +35,10 @@ export function storeSuite(a, want) {
     runtime.receiptsFile(domain, receipts, '2026-11-20T12:00:00Z');
     assert.deepEqual(receipts.map((r) => ({
       lines: r.lines.map((l) => [l.kind, l.description, l.amount]),
-      taxes: r.taxes.map((t) => t.amount),
+      taxes: r.taxes.map((t) => (t.included ? `${t.amount} included` : t.amount)),
       total: r.total,
       charged: r.amount_charged,
-      tenders: r.tenders.map((t) => t.amount),
+      tenders: r.tenders.map((t) => [t.amount, t.paid_on && `on ${t.paid_on}`, t.charged && `charged ${t.charged.amount} ${t.charged.currency}`].filter(Boolean).join(' ')),
     })), want.receipts);
     for (const r of receipts) {
       assert.equal(r.currency, want.currency);
@@ -46,7 +48,8 @@ export function storeSuite(a, want) {
       assert.ok(r.url.startsWith(`${origin}/your-orders/order-details?orderID=`), r.url);
       for (const l of r.lines.filter((x) => x.kind === 'item')) assert.equal(l.product.url, `${origin}/dp/${l.item_code}`);
       assert.equal(r.lines.reduce((s, l) => s + cents(l.amount), 0), cents(r.subtotal), r.id);
-      assert.equal(cents(r.subtotal) + r.taxes.reduce((s, t) => s + cents(t.amount), 0), cents(r.total), r.id);
+      // A tax already in the prices (Europe's VAT) isn't added to them.
+      assert.equal(cents(r.subtotal) + r.taxes.filter((t) => !t.included).reduce((s, t) => s + cents(t.amount), 0), cents(r.total), r.id);
     }
     assert.deepEqual(report.logs, want.logs);
   });
@@ -63,7 +66,7 @@ export function storeSuite(a, want) {
     assert.deepEqual(a.manifest.hosts, [{ host: `www.${domain}`, purpose: "Your orders: the list of each year and each order's details; Your Payments: each order's charges" }]);
     // Your Payments' next page is the page's own form, a POST that only reads.
     assert.deepEqual([a.manifest.capabilities, a.raw.writes, a.manifest.outputs], [{}, [{ method: 'POST', url: `${origin}/cpe/yourpayments/transactions` }], ['receipts']]);
-    assert.equal(a.manifest.version, '1.1.1');
+    assert.equal(a.manifest.version, '1.2.0');
   });
 }
 
@@ -121,10 +124,34 @@ export function pathsSuite(copy, ca) {
     assert.equal(dayFirst.outputs.receipts.find((r) => r.id === 'amazon_111_0000001_0000001').date, '2026-10-14');
     const smarch = await go({ answer: rewrite('October 14, 2026', '14 Smarch 2026') });
     assert.equal(smarch.result.outcome, 'partial');
-    const row = '<li><span class="a-list-item"><div class="a-row od-line-item-row"><div class="a-column a-span7"><span><span>Payment Grand Total:</span></span></div><div class="a-column a-span5"><span>AUD 39.10</span></div></div></span></li>';
-    const converted = await go({ answer: rewrite('</ul>', `${row}</ul>`) });
-    assert.ok(converted.logs.includes('Amazon.ca: 1 orders were charged in another currency: each receipt is in CAD, as the order is'));
-    assert.equal(converted.outputs.receipts.find((r) => r.id === 'amazon_111_0000001_0000001').total, '26.69');
+    const row = (amount) => `<li><span class="a-list-item"><div class="a-row od-line-item-row"><div class="a-column a-span7"><span><span>Payment Grand Total:</span></span></div><div class="a-column a-span5"><span>${amount}</span></div></div></span></li>`;
+    // Order 1 was charged over two shipments: the summary says the whole order's charge in AUD, not each one's, so it is left out.
+    const converted = await go({ answer: rewrite('</ul>', `${row('AUD 39.10')}</ul>`) });
+    assert.ok(converted.logs.includes("Amazon.ca: 1 orders were charged in another currency the receipt can't hold (over several charges, without a card charge, or in an amount it couldn't read): each receipt is in CAD, as the order is, without it"), converted.logs.join('\n'));
+    const split = converted.outputs.receipts.find((r) => r.id === 'amazon_111_0000001_0000001');
+    assert.deepEqual([split.total, split.tenders.map((t) => 'charged' in t)], ['26.69', [false, false]]);
+    // Order 5's one charge: its card's tender has what the card was charged in its own currency.
+    const FIVE = 'https://www.amazon.ca/your-orders/order-details?orderID=111-0000005-0000005';
+    const five = (amount, options = {}) => go({ ...options, since: '2025-06-01', answer: (request) => (request.url === FIVE ? html(page('details-111-0000005-0000005.html').replace('</ul>', `${row(amount)}</ul>`)) : undefined) });
+    const tenderOf = (report) => report.outputs.receipts.find((r) => r.id === 'amazon_111_0000005_0000005').tenders.find((t) => t.method === 'card');
+    const aud = await five('AUD 16.10');
+    assert.deepEqual(tenderOf(aud), { method: 'card', card_brand: 'VISA', card_last4: '4444', amount: '11.55', paid_on: '2025-07-05', charged: { amount: '16.10', currency: 'AUD' } });
+    assert.ok(aud.logs.includes('Amazon.ca: 1 orders were charged in another currency: each receipt is in CAD, as the order is, its card\'s tender with what it was charged in its own'), aud.logs.join('\n'));
+    // Written after the amount, in a currency without cents, or by Amazon's own name of one.
+    assert.deepEqual(tenderOf(await five('16,10 EUR')).charged, { amount: '16.10', currency: 'EUR' });
+    assert.deepEqual(tenderOf(await five('JPY 1,800')).charged, { amount: '1800', currency: 'JPY' });
+    // In the order's own currency (CDN$ is CAD), nothing was converted: no charge, nothing said.
+    const own = await five('CDN$ 11.55');
+    assert.deepEqual(['charged' in tenderOf(own), own.logs.some((l) => l.includes('another currency'))], [false, false]);
+    // What it can't read: no currency code, cents in a currency without them, three decimals, nothing.
+    for (const amount of ['A$16.10', 'JPY 1,800.50', 'KWD 3.125', 'AUD 0.00']) {
+      const odd = await five(amount);
+      assert.equal('charged' in tenderOf(odd), false, amount);
+      assert.ok(odd.logs.some((l) => l.startsWith("Amazon.ca: 1 orders were charged in another currency the receipt can't hold")), amount);
+    }
+    // Without Your Payments, no card tender to carry it: said.
+    const cardless = await five('AUD 16.10', { site: ca.site.withChange('payments-1.signed-out.html') });
+    assert.ok(cardless.logs.some((l) => l.startsWith("Amazon.ca: 1 orders were charged in another currency the receipt can't hold")), cardless.logs.join('\n'));
     // A title and a seller longer than the format takes, and an image address too: cut, or left out.
     const long = await run({ ...ca, source: copy.source, file: copy.file }, { answer: (request) => (request.url === ONE ? html(page('details-111-0000001-0000001.html')
       .replace('Synthetic Oat Bars, 12 Count</a>', `${'Oat bars è '.repeat(60)}</a>`).replace('Sold by: Amazon.ca', `Sold by: ${'Riverside '.repeat(10)}`)
@@ -166,11 +193,17 @@ export function pathsSuite(copy, ca) {
       ? html(first.replace('-$9.99', '').replace('Refund: Order #111-0000003-0000003', 'Refund').replace('href="https://www.amazon.ca/gp/css/summary/edit.html?orderID=111-0000003-0000003"', 'href="#"')
         .replace('Mastercard ****5555', 'Example Wallet ****5555')) : undefined) });
     assert.ok(odd.logs.includes("Amazon.ca: 2 charges in Your Payments couldn't be read: left out"), odd.logs.join('\n'));
-    assert.deepEqual(two(odd).tenders[1], { method: 'other', card_brand: 'EXAMPLE WALLET', card_last4: '5555', amount: '8.43' });
+    // A wallet's charge has its day, as a card's.
+    assert.deepEqual(two(odd).tenders[1], { method: 'other', card_brand: 'EXAMPLE WALLET', card_last4: '5555', amount: '8.43', paid_on: '2026-09-04' });
+    // A charge more than a year from its order's day has none (the format's: within 366 days).
+    const late = await go({ answer: (request) => (request.url === PAY && request.method === 'POST' ? html(page('payments-2.html').replace('July 5, 2025', 'July 6, 2026')) : undefined) });
+    const lateFive = late.outputs.receipts.find((r) => r.id === 'amazon_111_0000005_0000005').tenders;
+    assert.deepEqual(lateFive, [{ method: 'card', card_brand: 'VISA', card_last4: '4444', amount: '11.55' }]);
     // Every page the first one again, past the last page read: each card's charges summed, what they make not what was charged.
     const endless = await go({ since: null, answer: (request) => (request.url === PAY ? html(first) : undefined) });
     assert.equal(endless.requests.filter((r) => r.url === PAY).length, 100);
     assert.ok(endless.logs.includes('Amazon.ca: Your Payments has more than 100 pages: the charges before them are left out'));
+    // Summed, a card's charges have no one day.
     assert.deepEqual(one(endless).tenders, [{ method: 'card', card_brand: 'VISA', card_last4: '4444', amount: '2669.00' }]);
     assert.ok(endless.logs.includes('Amazon.ca: 2 orders had more charges than a receipt holds: each card\'s charges are summed into one tender'));
     assert.ok(endless.logs.includes("Amazon.ca: 2 orders' charges in Your Payments don't make what their summary says was charged: both kept, for Il Conto to flag"));
@@ -195,6 +228,9 @@ export function pathsSuite(copy, ca) {
     const uneven = await run({ ...ca, source: copy.source, file: copy.file }, { answer: summary([['Item(s) Subtotal', '$27.97'], ['Total before tax', '$27.97'], ['Estimated GST/HST', '$1.40'], ['Grand Total', '$30.00']]) });
     assert.deepEqual([one(uneven).total, one(uneven).amount_charged], ['29.37', '30.00']);
     assert.ok(uneven.logs.includes("Amazon.ca: 1 orders' summary charged other than its lines, taxes and gift cards make: kept as Amazon prints it, for Il Conto to flag"));
+    // Outside Europe, a tax beside lines that don't make the total before it is no tax in the prices: left out, as before.
+    const off = await run({ ...ca, source: copy.source, file: copy.file }, { answer: summary([['Item(s) Subtotal', '$27.97'], ['Total before tax', '$25.00'], ['Estimated GST/HST', '$1.25'], ['Grand Total', '$26.25']]) });
+    assert.deepEqual([one(off).taxes, one(off).total], [[], '27.97']);
     // Items shown at nothing don't take a share of a subtotal.
     const free = await run({ ...ca, source: copy.source, file: copy.file }, { answer: (request) => (request.url === ONE ? html(page('details-111-0000001-0000001.html').replaceAll('$6.49', '$0.00').replaceAll('$14.99', '$0.00')) : undefined) });
     assert.deepEqual(one(free).lines.slice(0, 2).map((l) => l.amount), ['0.00', '0.00']);

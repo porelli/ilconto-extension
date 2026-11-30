@@ -101,7 +101,15 @@
           }
         ],
         "subtotal": "34.99",
-        "taxes": [],
+        "taxes": [
+          {
+            "code": null,
+            "label": "VAT",
+            "rate": null,
+            "amount": "5.83",
+            "included": true
+          }
+        ],
         "total": "34.99",
         "amount_charged": "34.99",
         "tenders": [],
