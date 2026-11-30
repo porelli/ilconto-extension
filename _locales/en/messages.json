@@ -3654,6 +3654,38 @@
       }
     }
   },
+  "run_sent_receipts_held_one": {
+    "message": "$n$ waiting in your Inbox",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_receipts_held_other": {
+    "message": "$n$ waiting in your Inbox",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_receipts_refused_one": {
+    "message": "$n$ refused",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_receipts_refused_other": {
+    "message": "$n$ refused",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "run_sent_refused": {
     "message": "$n$ refused",
     "placeholders": {
@@ -3890,6 +3922,9 @@
   },
   "sources_open_approval": {
     "message": "Open the approval page"
+  },
+  "sources_open_inbox": {
+    "message": "Open your Inbox"
   },
   "sources_page_title": {
     "message": "Il Conto extension: your sources"

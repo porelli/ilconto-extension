@@ -1646,6 +1646,38 @@
       }
     }
   },
+  "run_sent_receipts_held_one": {
+    "message": "$n$ en attente dans votre boîte de réception",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_receipts_held_other": {
+    "message": "$n$ en attente dans votre boîte de réception",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_receipts_refused_one": {
+    "message": "$n$ refusé",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_receipts_refused_other": {
+    "message": "$n$ refusés",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "run_sent_refused": {
     "message": "$n$ refusées",
     "placeholders": {
@@ -1882,6 +1914,9 @@
   },
   "sources_open_approval": {
     "message": "Ouvrir la page d’approbation"
+  },
+  "sources_open_inbox": {
+    "message": "Ouvrir votre boîte de réception"
   },
   "sources_page_title": {
     "message": "Extension Il Conto : vos sources"

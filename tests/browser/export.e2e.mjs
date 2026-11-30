@@ -121,7 +121,8 @@ for (const name of BROWSERS) {
       assert.deepEqual([file.format, file.version, file.source], ['ilconto.receipts', 1, 'store.example']);
       assert.deepEqual(file.receipts.map((r) => r.id).sort(), store.receipts.map((r) => r.id).sort());
       // What Il Conto did is coded (runner/i18n.js): in English, its receipts.
-      assert.match(globalThis.IlContoI18n.word('en', state.results[2].sent_line), /receipts: 2 added/);
+      assert.match(globalThis.IlContoI18n.word('en', state.results[2].sent_line), /receipts: 2 added, 0 updated, 0 unchanged\.$/);
+      assert.deepEqual([state.results[2].sent.receipts.held, state.results[2].sent.receipts.refused], [0, 0]);
       // Never a cookie, always the token.
       for (const r of ilconto.requests) assert.equal(r.headers.cookie, undefined, r.path);
       for (const r of ilconto.requests.filter((q) => q.path.startsWith('/api/') && q.path !== '/api/v1/version')) assert.match(r.headers.authorization, /^Bearer ilca_fake/);

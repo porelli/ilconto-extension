@@ -188,7 +188,7 @@
     for (const k of keys) into[k] = (into[k] || 0) + (from[k] || 0);
   };
   const GRANT_KEYS = ['grants_added', 'grants_updated', 'tranches_added', 'tranches_updated', 'tranches_unchanged', 'tranches_missing', 'invalid', 'unmapped_accounts'];
-  const RECEIPT_KEYS = ['added', 'updated', 'unchanged', 'edited_here', 'not_yours'];
+  const RECEIPT_KEYS = ['added', 'updated', 'unchanged', 'edited_here', 'not_yours', 'held', 'refused'];
 
   /** What Il Conto's review batch did with its rows (ADR-1051), each kind counted. */
   const COUNT_KEYS = ['new', 'duplicates', 'refused', 'unmapped', 'waiting'];
@@ -251,7 +251,16 @@
         ? I18n.coded('run_sent_grants_unmapped', { added: sent.grants.grants_added, updated: sent.grants.grants_updated, unmapped: sent.grants.unmapped_accounts })
         : I18n.coded('run_sent_grants', { added: sent.grants.grants_added, updated: sent.grants.grants_updated }));
     }
-    if (sent.receipts) parts.push(I18n.coded('run_sent_receipts', { added: sent.receipts.added, updated: sent.receipts.updated, unchanged: sent.receipts.unchanged }));
+    if (sent.receipts) {
+      const rc = sent.receipts;
+      const line = I18n.coded('run_sent_receipts', { added: rc.added, updated: rc.updated, unchanged: rc.unchanged });
+      // Those waiting in the person's Inbox, and those without a readable id, said only when there are
+      // some (an Il Conto before them answers neither: none).
+      const more = [];
+      if (rc.held) more.push(I18n.codedPlural('run_sent_receipts_held', rc.held));
+      if (rc.refused) more.push(I18n.codedPlural('run_sent_receipts_refused', rc.refused));
+      parts.push(more.length === 0 ? line : I18n.list([line, ...more], 'run_list_comma'));
+    }
     if (typeof sent.network === 'string' && sent.network.startsWith('not kept')) {
       parts.push(I18n.coded('run_sent_network_not_kept', { why: sent.network_why || sent.network.slice('not kept: '.length) }));
     }

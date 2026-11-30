@@ -146,7 +146,7 @@ export async function fakeIlConto() {
         return json(res, 200, { run_id: `00000000-0000-4000-8000-${String(requests.length).padStart(12, '0')}`, grants_added: new Set(value.rows.map((r) => r.grant_id)).size, grants_updated: 0, tranches_added: value.rows.length, tranches_updated: 0, tranches_unchanged: 0, tranches_missing: 0, invalid: 0, issues: [], unmapped_accounts: 0 });
       }
       if (url.pathname === '/api/v1/import/receipts') {
-        return json(res, 200, { source: value.source, run_id: `00000000-0000-4000-8000-${String(requests.length).padStart(12, '0')}`, added: value.receipts.length, updated: 0, unchanged: 0, edited_here: 0, not_yours: 0, receipts: [] });
+        return json(res, 200, { source: value.source, run_id: `00000000-0000-4000-8000-${String(requests.length).padStart(12, '0')}`, added: value.receipts.length, updated: 0, unchanged: 0, edited_here: 0, not_yours: 0, held: 0, refused: 0, receipts: [] });
       }
       if (req.method === 'PUT' && /^\/api\/v1\/source-runs\/[0-9a-f-]+\/network$/.test(url.pathname)) {
         res.writeHead(204);

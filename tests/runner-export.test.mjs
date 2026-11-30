@@ -110,7 +110,7 @@ function world({ ends = {}, connected = true, server = {} } = {}) {
     },
     async receipts(text, query) {
       sent.push(['receipts', JSON.parse(text), query]);
-      return { source: 'store.example', run_id: 'run-s', added: 2, updated: 0, unchanged: 0, edited_here: 0, not_yours: 0, receipts: [] };
+      return { source: 'store.example', run_id: 'run-s', added: 2, updated: 0, unchanged: 0, edited_here: 0, not_yours: 0, held: 0, refused: 0, receipts: [] };
     },
     async network(id, report) {
       sent.push(['network', id, report]);
@@ -192,6 +192,14 @@ test('the day a run starts from, the default page, what a report says', () => {
     'Sent to Il Conto: 1 new, 791 already imported, 0 waiting for review, 3 waiting for their account to be mapped, 1 refused; 2 balances kept; grants: 1 added, 2 updated; receipts: 1 added, 0 updated, 3 unchanged.',
   );
   assert.equal(en(exporter.sentLine({ records: records({}), balances: 0 })), 'Nothing to send.');
+  // Receipts waiting in the Inbox and refused ones, said only when there are some.
+  const receipts = (r) => ({ records: null, balances: 0, receipts: { added: 1, updated: 0, unchanged: 3, edited_here: 0, not_yours: 0, ...r } });
+  assert.equal(en(exporter.sentLine(receipts({ held: 0, refused: 0 }))), 'Sent to Il Conto: receipts: 1 added, 0 updated, 3 unchanged.');
+  assert.equal(en(exporter.sentLine(receipts({ held: 2, refused: 1 }))), 'Sent to Il Conto: receipts: 1 added, 0 updated, 3 unchanged, 2 waiting in your Inbox, 1 refused.');
+  assert.equal(en(exporter.sentLine(receipts({ held: 1, refused: 0 }))), 'Sent to Il Conto: receipts: 1 added, 0 updated, 3 unchanged, 1 waiting in your Inbox.');
+  assert.equal(en(exporter.sentLine(receipts({ held: 0, refused: 3 }))), 'Sent to Il Conto: receipts: 1 added, 0 updated, 3 unchanged, 3 refused.');
+  assert.equal(I18n.word('fr', exporter.sentLine(receipts({ held: 2, refused: 1 }))), 'Envoyé à Il Conto : reçus : 1 ajoutés, 0 mis à jour, 3 inchangés, 2 en attente dans votre boîte de réception, 1 refusé.');
+  assert.equal(I18n.word('fr', exporter.sentLine(receipts({ held: 1, refused: 2 }))), 'Envoyé à Il Conto : reçus : 1 ajoutés, 0 mis à jour, 3 inchangés, 1 en attente dans votre boîte de réception, 2 refusés.');
   assert.equal(
     en(exporter.sentLine({ records: records({ refused: 2 }), refused: ['bad_date', 'bad_amount'], balances: 0 })),
     'Sent to Il Conto: 0 new, 0 already imported, 0 waiting for review, 2 refused (bad_date, bad_amount).',
@@ -713,6 +721,9 @@ test("the run's network report goes once with what it read (ADR-1037): with the 
   await y.exporter.start({ ilconto: true });
   await y.exporter.settled();
   assert.equal(y.exporter.state().results[0].sent.network, null);
+  // ...nor counts of receipts held or refused (an Il Conto before them): none, and the line says neither.
+  assert.deepEqual([y.exporter.state().results[0].sent.receipts.held, y.exporter.state().results[0].sent.receipts.refused], [0, 0]);
+  assert.equal(en(y.exporter.state().results[0].sent_line), 'Sent to Il Conto: receipts: 1 added, 0 updated, 0 unchanged.');
 });
 
 test("a report Il Conto refuses (its network_report) never fails the export: what it came with goes again without it", async () => {
@@ -994,4 +1005,32 @@ test("each source's result holds its run's log (names and counts), for the expor
   assert.deepEqual(started.results.map((r) => r.logs), [[], []]);
   await w.exporter.settled();
   assert.deepEqual(w.exporter.state().results.map((r) => r.logs), [['Example Bank: 2 accounts read', "Example Bank: 1 statement couldn't be read"], []]);
+});
+
+test("receipts held in the Inbox and refused are summed across the receipts files and said", async () => {
+  // Two receipts too big for one file: two files, each answered with its own counts.
+  const big = 'x'.repeat(formats.LIMITS.receiptsBytes / 2);
+  const store = (r) => {
+    const base = reportOf(r.adapter);
+    const [first] = base.outputs.receipts;
+    return { ...base, outputs: { ...base.outputs, receipts: [{ ...first, id: 'r-1', note: big }, { ...first, id: 'r-2', note: big }] } };
+  };
+  const answers = [{ added: 1, held: 2, refused: 0 }, { added: 0, updated: 1, held: 1, refused: 1 }];
+  const files = [];
+  const w = world({
+    ends: { 'example.example-store': store },
+    server: {
+      receipts: async (text) => {
+        files.push(JSON.parse(text).receipts.map((x) => x.id));
+        return { source: 'store.example', run_id: `run-${files.length}`, updated: 0, unchanged: 0, edited_here: 0, not_yours: 0, receipts: [], ...answers[files.length - 1] };
+      },
+    },
+  });
+  await withSources(w, ['example.example-store']);
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  assert.deepEqual(files, [['r-1'], ['r-2']]);
+  const [result] = w.exporter.state().results;
+  assert.deepEqual(result.sent.receipts, { added: 1, updated: 1, unchanged: 0, edited_here: 0, not_yours: 0, held: 3, refused: 1 });
+  assert.equal(en(result.sent_line), 'Sent to Il Conto: receipts: 1 added, 1 updated, 0 unchanged, 3 waiting in your Inbox, 1 refused.');
 });

@@ -824,6 +824,38 @@ test("the background's coded lines (a run's detail, what Il Conto did, why it wa
   assert.match(I18n.word('fr', coded.detail), /^L’adaptateur doit être mis à jour\. Son adaptateur a dit : odd\.$/);
 });
 
+test('receipts waiting in the Inbox: a way to the Inbox on the Il Conto they went to, only when some wait', async () => {
+  const sentWith = (held) => ({
+    key: 'bundled:example.example-store', name: 'Example Store', status: 'complete', reason: null, detail: null, read: true, files: 0, send_error: null, send_code: null, notice: null,
+    sent: { records: null, balances: 0, grants: null, receipts: { added: 1, updated: 0, unchanged: 0, edited_here: 0, not_yours: 0, held, refused: 1 } },
+    sent_line: I18n.coded('run_sent', { parts: I18n.coded('run_sent_receipts', { added: 1, updated: 0, unchanged: 0 }) }),
+  });
+  for (const lang of ['en', 'fr']) {
+    const { byId, doc } = dom();
+    const api = fakeApi({ connected: true });
+    const p = page.createPage(doc, api, { ...fakeEnv(), language: () => lang });
+    await p.show();
+    await p.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [sentWith(2)] });
+    const open = buttons(progressOf(byId).items[0])[I18n.say(lang, 'sources_open_inbox')];
+    assert.equal(open.attrs.lang, lang);
+    await open.click();
+    assert.deepEqual(api.sent.at(-1), ['tab', { url: 'https://money.example/inbox' }]);
+  }
+  // None waiting, or a result with nothing sent: no way there.
+  for (const result of [sentWith(0), { ...sentWith(0), sent: null }, { ...sentWith(0), sent: { records: null, receipts: null } }]) {
+    const { byId, doc } = dom();
+    const p = page.createPage(doc, fakeApi({ connected: true }), fakeEnv());
+    await p.show();
+    await p.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [result] });
+    assert.equal(buttons(progressOf(byId).items[0])['Open your Inbox'], undefined);
+  }
+  // No Il Conto connected any more: no address to go to.
+  const { byId, doc } = dom();
+  const p = page.createPage(doc, fakeApi(), fakeEnv());
+  await p.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [sentWith(2)] });
+  assert.equal(buttons(progressOf(byId).items[0])['Open your Inbox'], undefined);
+});
+
 test('Remove says so with an Undo that puts the source back as it was; Update all with no source says where sources come from', async () => {
   for (const lang of ['en', 'fr']) {
     const { byId, doc, focused } = dom();

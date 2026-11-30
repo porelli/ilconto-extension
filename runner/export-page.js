@@ -482,6 +482,10 @@
       const said = (value) => words().word(value);
       if (r.detail) lines.push(el('div', { className: 'be-adapter-meta', textContent: said(r.detail) }));
       if (r.sent_line) lines.push(el('div', { className: 'be-adapter-meta', textContent: said(r.sent_line) }));
+      // Receipts waiting in the person's Inbox: a way there, on the Il Conto they went to.
+      if (r.sent && r.sent.receipts && r.sent.receipts.held > 0 && server.url) {
+        lines.push(inWords(button(words()('sources_open_inbox'), guarded(() => api.tabs.create({ url: `${server.url}/inbox` }))), 'sources_open_inbox'));
+      }
       if (r.send_error && r.send_code === 'unreachable') {
         lines.push(inWords(el('div', { className: 'be-adapter-meta be-error', textContent: words()('sources_unreachable', { url: server.url || 'Il Conto', name: r.name }) }), 'sources_unreachable'));
       } else if (r.send_error) {
