@@ -96,7 +96,41 @@
    */
   const SETUP = new Set(['user_scripts_off', 'permission_missing', 'tab_not_on_hosts', 'url_invalid', 'privacy_locked', 'approval_missing', 'network', 'not_running']);
   /** What a server lists in its capabilities when it takes an optional field the extension sends (Il Conto's `GET /api/v1/version`). */
-  const CAPABILITIES = { countries: 'import.provenance.countries', blockedWrites: 'network.blocked_writes', ownFiles: 'network.own_files' };
+  const CAPABILITIES = {
+    countries: 'import.provenance.countries',
+    blockedWrites: 'network.blocked_writes',
+    ownFiles: 'network.own_files',
+    // The receipts format 1.1's optional fields (Il Conto's ADR-1200).
+    taxIncluded: 'receipts.tax_included',
+    tenderCharged: 'receipts.tender_charged',
+    tenderPaidOn: 'receipts.tender_paid_on',
+  };
+
+  /**
+   * `receipts` as a server that takes `takes` (its capabilities) reads them:
+   * the receipts format 1.1's fields (Il Conto's ADR-1200) only when it lists
+   * each, as an older one holds a receipt with a field it doesn't know back.
+   * Without `receipts.tax_included`, a tax already in the line prices is left
+   * out, as before 1.1 (added to the subtotal, it would count twice); without
+   * `receipts.tender_charged` or `receipts.tender_paid_on`, a tender has no
+   * `charged` or `paid_on`. The adapters write them all; a receipts file keeps
+   * them (it is read by an Il Conto that takes them).
+   */
+  function receiptsFor(receipts, takes) {
+    const included = takes.includes(CAPABILITIES.taxIncluded);
+    const charged = takes.includes(CAPABILITIES.tenderCharged);
+    const paidOn = takes.includes(CAPABILITIES.tenderPaidOn);
+    if (included && charged && paidOn) return receipts;
+    const tender = (t) => {
+      const { charged: c, paid_on: p, ...rest } = t;
+      return { ...rest, ...(charged && c !== undefined ? { charged: c } : {}), ...(paidOn && p !== undefined ? { paid_on: p } : {}) };
+    };
+    return receipts.map((r) => ({
+      ...r,
+      ...(Array.isArray(r.taxes) && !included ? { taxes: r.taxes.filter((t) => !t.included).map(({ included: _drop, ...t }) => t) } : {}),
+      ...(Array.isArray(r.tenders) ? { tenders: r.tenders.map(tender) } : {}),
+    }));
+  }
   /** The runner's codes the shared pages have words for under another code (Il Conto's REASONS). */
   const SHARED_AS = { paused: 'interrupted', aborted: 'interrupted', adapter_unknown: 'gone' };
   /**
@@ -558,7 +592,7 @@
         adapter_review: provenance.review,
         ...from,
       };
-      for (const file of formats.receiptFiles(receipts, formats.receiptSource(manifest), at)) {
+      for (const file of formats.receiptFiles(receiptsFor(receipts, takes), formats.receiptSource(manifest), at)) {
         const imported = await env.server.receipts(file, query);
         sent.receipts ||= {};
         add(sent.receipts, imported, RECEIPT_KEYS);
@@ -838,5 +872,5 @@
     };
   }
 
-  return { SOURCES, CAPABILITIES, OVERLAP_DAYS, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, ExportError, sinceOf, sinceFor, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
+  return { SOURCES, CAPABILITIES, receiptsFor, OVERLAP_DAYS, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, ExportError, sinceOf, sinceFor, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
 });

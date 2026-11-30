@@ -998,6 +998,58 @@ test("a run's own files go in its report as `own_files` only to an Il Conto that
   assert.equal(exporter.CAPABILITIES.ownFiles, 'network.own_files');
 });
 
+test("a receipt's 1.1 fields go to an Il Conto only as it lists each; its files keep them all", async () => {
+  // An older Il Conto holds a receipt with a field it doesn't know back (Il Conto's ADR-1200).
+  const withNew = (r) => {
+    const base = reportOf(r.adapter);
+    const [first] = base.outputs.receipts;
+    const receipt = {
+      ...first,
+      taxes: [{ code: null, label: 'VAT 19%', rate: '19', amount: '1.60', included: true }, { code: null, label: 'Fee tax', rate: null, amount: '0.10', included: false }],
+      tenders: [
+        { method: 'card', card_brand: 'VISA', card_last4: '4242', amount: '10.00', charged: { amount: '14.10', currency: 'CAD' }, paid_on: '2026-10-03' },
+        { method: 'gift_card', card_brand: null, card_last4: null, amount: '1.00' },
+      ],
+    };
+    return { ...base, outputs: { ...base.outputs, receipts: [receipt] } };
+  };
+  const ALL = ['receipts.tax_included', 'receipts.tender_charged', 'receipts.tender_paid_on'];
+  const sentTo = async (capabilities, files = false) => {
+    const w = world({ ends: { 'example.example-store': withNew }, server: { capabilities: async () => capabilities } });
+    await withSources(w, ['example.example-store']);
+    await w.exporter.start({ ilconto: true, files });
+    await w.exporter.settled();
+    const [, file] = w.sent.find((s) => s[0] === 'receipts');
+    return { receipt: file.receipts[0], w };
+  };
+  const all = await sentTo(ALL, true);
+  assert.deepEqual(all.receipt.taxes.map((t) => [t.label, t.included]), [['VAT 19%', true], ['Fee tax', false]]);
+  assert.deepEqual(all.receipt.tenders[0].charged, { amount: '14.10', currency: 'CAD' });
+  assert.equal(all.receipt.tenders[0].paid_on, '2026-10-03');
+  // The file saved holds every field, whatever the server takes.
+  const saved = JSON.parse(all.w.exporter.filePart('bundled:example.example-store', 0, 0)).receipts[0];
+  assert.deepEqual([saved.taxes[0].included, saved.tenders[0].charged.currency, saved.tenders[0].paid_on], [true, 'CAD', '2026-10-03']);
+  // None listed: a tax in the prices left out (as before 1.1), the other without `included`; no charge in another currency, no pay day.
+  for (const capabilities of [[], ['import.provenance.countries']]) {
+    const { receipt } = await sentTo(capabilities);
+    assert.deepEqual(receipt.taxes, [{ code: null, label: 'Fee tax', rate: null, amount: '0.10' }], String(capabilities));
+    assert.deepEqual(receipt.tenders, [
+      { method: 'card', card_brand: 'VISA', card_last4: '4242', amount: '10.00' },
+      { method: 'gift_card', card_brand: null, card_last4: null, amount: '1.00' },
+    ]);
+  }
+  // Each on its own.
+  const charged = (await sentTo(['receipts.tender_charged'])).receipt;
+  assert.deepEqual([charged.taxes.length, charged.tenders[0].charged.amount, 'paid_on' in charged.tenders[0]], [1, '14.10', false]);
+  const paid = (await sentTo(['receipts.tender_paid_on'])).receipt;
+  assert.deepEqual(['charged' in paid.tenders[0], paid.tenders[0].paid_on], [false, '2026-10-03']);
+  const taxed = (await sentTo(['receipts.tax_included'])).receipt;
+  assert.deepEqual([taxed.taxes.length, taxed.taxes[0].included, 'charged' in taxed.tenders[0]], [2, true, false]);
+  // A receipt without taxes or tenders goes as it is.
+  assert.deepEqual(exporter.receiptsFor([{ id: 'r' }], []), [{ id: 'r' }]);
+  assert.deepEqual([exporter.CAPABILITIES.taxIncluded, exporter.CAPABILITIES.tenderCharged, exporter.CAPABILITIES.tenderPaidOn], ALL);
+});
+
 test("each source's result holds its run's log (names and counts), for the export page's driver and the operator; none before it ran", async () => {
   const w = world({ ends: { 'example.example-bank': (r) => ({ ...reportOf(r.adapter), logs: ['Example Bank: 2 accounts read', "Example Bank: 1 statement couldn't be read"] }) } });
   await withSources(w, ['example.example-bank', 'example.example-broker']);
