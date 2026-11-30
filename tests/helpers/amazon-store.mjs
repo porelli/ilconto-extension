@@ -63,7 +63,7 @@ export function storeSuite(a, want) {
     assert.deepEqual(a.manifest.hosts, [{ host: `www.${domain}`, purpose: "Your orders: the list of each year and each order's details; Your Payments: each order's charges" }]);
     // Your Payments' next page is the page's own form, a POST that only reads.
     assert.deepEqual([a.manifest.capabilities, a.raw.writes, a.manifest.outputs], [{}, [{ method: 'POST', url: `${origin}/cpe/yourpayments/transactions` }], ['receipts']]);
-    assert.equal(a.manifest.version, '1.1.0');
+    assert.equal(a.manifest.version, '1.1.1');
   });
 }
 
@@ -94,6 +94,23 @@ export function pathsSuite(copy, ca) {
     const down = await go({ answer: (request) => (request.url.endsWith('timeFilter=year-2025') ? html('<html></html>', 503) : undefined) });
     assert.deepEqual(outcome(down), ['site_changed', "Amazon.ca's order list of 2025 didn't open (HTTP 503)"]);
     assert.equal((await go({ since: null })).outputs.receipts.length, 5);
+  });
+
+  test(`${name}'s code on incremental runs: only the orders its list shows placed from the day before \`since\` are fetched`, async () => {
+    const details = (report) => report.requests.filter((r) => r.url.includes('/order-details?')).map((r) => new URL(r.url).searchParams.get('orderID'));
+    // since 2026-09-04: October 14 is after it, September 3 the day before (fetched, then left out by
+    // its page's own date), February 11 before that (not fetched); 2025's list isn't read.
+    const report = await go({ since: '2026-09-04' });
+    assert.deepEqual(details(report), ['111-0000001-0000001', '111-0000002-0000002']);
+    assert.deepEqual(report.outputs.receipts.map((r) => r.id), ['amazon_111_0000001_0000001']);
+    assert.ok(report.logs.includes('Amazon.ca: 2 orders were placed before the day asked: left out'), report.logs.join('\n'));
+    // A list card that shows no date (or one it can't read) is fetched, its page's date the judge.
+    const LIST = 'https://www.amazon.ca/your-orders/orders?timeFilter=year-2026&startIndex=10&ref_=ppx_yo2ov_dt_b_pagination_1_2';
+    const dateless = await go({ since: '2026-09-04', answer: (request) => (request.url === LIST ? html(page('list-2026-2.html').replace('February 11, 2026', '11 Smarch 2026')) : undefined) });
+    assert.deepEqual(details(dateless), ['111-0000001-0000001', '111-0000002-0000002', '111-0000003-0000003']);
+    assert.deepEqual(dateless.outputs.receipts.map((r) => r.id), ['amazon_111_0000001_0000001']);
+    // Without a last import every order is fetched.
+    assert.equal(details(await go({ since: null })).length, 5);
   });
 
   test(`${name}'s code: a store it doesn't know, a date written day first, an unknown month, a charge in another currency`, async () => {

@@ -7,9 +7,10 @@
 //
 // It reads the pages the person's own "Your Orders" shows, with their
 // session, GETs only: each year's order list (following its pages), then
-// each order's details. Every item keeps its ASIN as the store's item code,
-// with its name, picture and product page, so Il Conto can link the product
-// without asking. The order summary's shipping, discounts and fees are lines
+// each order's details, but for an order its list shows placed before the
+// day before the day asked, which isn't fetched. Every item keeps its ASIN
+// as the store's item code, with its name, picture and product page, so Il
+// Conto can link the product without asking. The order summary's shipping, discounts and fees are lines
 // of their own; its taxes (GST/HST, PST/RST/QST) are the receipt's taxes; a
 // gift card or points balance is a tender, so what was charged is what the
 // card shows. Before the orders it reads "Your Payments" (newest first, back
@@ -82,6 +83,22 @@ function dateOf(text) {
   if (m && MONTHS[m[1]]) return `${m[3]}-${pad(MONTHS[m[1]])}-${pad(m[2])}`;
   m = /(\d{1,2})\.? ([a-zéûä]+)\.? (\d{4})/.exec(t);
   if (m && MONTHS[m[2]]) return `${m[3]}-${pad(MONTHS[m[2]])}-${pad(m[1])}`;
+  return null;
+}
+
+/** The day before `day` (YYYY-MM-DD), as YYYY-MM-DD. */
+function dayBefore(day) {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/** The day an order card of the order list says it was placed (its header's first date), or null. */
+function listedDate(card) {
+  for (const el of card.querySelectorAll(".order-header span")) {
+    const date = dateOf(el.textContent);
+    if (date !== null) return date;
+  }
   return null;
 }
 
@@ -452,6 +469,8 @@ defineAdapter(async (ctx) => {
   }
 
   const ids = [];
+  // The day each order was placed, as its list shows it (when it does).
+  const listed = new Map();
   for (let year = thisYear; year >= fromYear; year--) {
     ctx.progress({ message: `${site.merchant}: the orders of ${year}` });
     let path = `/your-orders/orders?timeFilter=year-${year}`;
@@ -469,6 +488,13 @@ defineAdapter(async (ctx) => {
         ctx.status("site_changed", { reason: `${site.merchant}'s order list changed: its year filter and orders weren't found` });
         return;
       }
+      for (const card of answer.doc.querySelectorAll(".order-card, .js-order-card")) {
+        const placed = listedDate(card);
+        if (placed === null) continue;
+        for (const link of card.querySelectorAll("a[href]")) {
+          for (const m of link.getAttribute("href").matchAll(ORDER_LINK)) if (!listed.has(m[1])) listed.set(m[1], placed);
+        }
+      }
       for (const m of answer.html.matchAll(ORDER_LINK)) if (ORDER_ID.test(m[1]) && !ids.includes(m[1])) ids.push(m[1]);
       const next = answer.doc.querySelector(".a-pagination .a-last a")?.getAttribute("href");
       path = next && next.startsWith("/") ? next : null;
@@ -479,8 +505,15 @@ defineAdapter(async (ctx) => {
   let missed = 0;
   let early = 0;
   const odd = { unread: 0, cancelled: 0, refunded: 0, converted: 0, shared: 0, uneven: 0, unplaced: 0, refunds: 0, offCharged: 0, chargeless: 0, summed: 0 };
+  // An order its list shows placed before the day before `since` (a day's slack for the
+  // list's time zone) isn't fetched: its details page would only be left out.
+  const cutoff = since ? dayBefore(since) : null;
   for (const [i, id] of ids.entries()) {
     ctx.progress({ message: `${site.merchant}: orders`, done: i, total: ids.length });
+    if (cutoff && listed.has(id) && listed.get(id) < cutoff) {
+      early++;
+      continue;
+    }
     const answer = await get(`/your-orders/order-details?orderID=${encodeURIComponent(id)}`);
     if (answer.stop) {
       ctx.status(answer.stop[0], { reason: answer.stop[1] });

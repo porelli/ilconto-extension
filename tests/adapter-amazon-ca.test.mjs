@@ -28,7 +28,7 @@ test('Amazon.ca gives what its expected.json holds', async () => {
   ]);
 });
 
-test('Your Payments back to the day asked (its next page its own form\'s POST), each year\'s list, its next pages, then each order\'s details: www.amazon.ca only', async () => {
+test('Your Payments back to the day asked (its next page its own form\'s POST), each year\'s list, its next pages, then the details of each order its list doesn\'t show placed before the day before: www.amazon.ca only', async () => {
   const report = await run(amazon);
   assert.deepEqual(report.requests.map((r) => [r.method, r.url.replace(ORIGIN, '')]), [
     ['GET', '/cpe/yourpayments/transactions'],
@@ -41,7 +41,7 @@ test('Your Payments back to the day asked (its next page its own form\'s POST), 
     ['GET', '/your-orders/order-details?orderID=111-0000002-0000002'],
     ['GET', '/your-orders/order-details?orderID=111-0000003-0000003'],
     ['GET', '/your-orders/order-details?orderID=111-0000005-0000005'],
-    ['GET', '/your-orders/order-details?orderID=111-0000004-0000004'],
+    // Its list shows 111-0000004-0000004 placed on May 20, 2025, before the day before `since`: not fetched.
   ]);
   // The form as the page posts it: its hidden fields and the next page's button, by its name.
   const post = report.requests[1];

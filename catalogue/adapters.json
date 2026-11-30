@@ -37,6 +37,13 @@
       },
       "changes": [
         {
+          "version": "1.1.1",
+          "summary": {
+            "en": "Faster updates: an order its list shows placed before the day asked is no longer opened, only the orders that can be new.",
+            "fr": "Des mises à jour plus rapides : une commande que sa liste montre passée avant le jour demandé n’est plus ouverte, seulement les commandes qui peuvent être nouvelles."
+          }
+        },
+        {
           "version": "1.1.0",
           "summary": {
             "en": "Each receipt's charges from Your Payments: one tender per charge (Amazon charges each shipment), by the card's brand and last four digits, so Il Conto can match the card's transactions; refunds and pending charges stay out of them, and without that page the receipts still come, without their cards.",
@@ -58,6 +65,13 @@
         "fr": "Les commandes Amazon.com en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.1.1",
+          "summary": {
+            "en": "Faster updates: an order its list shows placed before the day asked is no longer opened, only the orders that can be new.",
+            "fr": "Des mises à jour plus rapides : une commande que sa liste montre passée avant le jour demandé n’est plus ouverte, seulement les commandes qui peuvent être nouvelles."
+          }
+        },
         {
           "version": "1.1.0",
           "summary": {
@@ -81,6 +95,13 @@
       },
       "changes": [
         {
+          "version": "1.1.1",
+          "summary": {
+            "en": "Faster updates: an order its list shows placed before the day asked is no longer opened, only the orders that can be new.",
+            "fr": "Des mises à jour plus rapides : une commande que sa liste montre passée avant le jour demandé n’est plus ouverte, seulement les commandes qui peuvent être nouvelles."
+          }
+        },
+        {
           "version": "1.1.0",
           "summary": {
             "en": "Each receipt's charges from Your Payments: one tender per charge (Amazon charges each shipment), by the card's brand and last four digits, so Il Conto can match the card's transactions; refunds and pending charges stay out of them, and without that page the receipts still come, without their cards.",
@@ -102,6 +123,13 @@
         "fr": "Les commandes Amazon.de en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.1.1",
+          "summary": {
+            "en": "Faster updates: an order its list shows placed before the day asked is no longer opened, only the orders that can be new.",
+            "fr": "Des mises à jour plus rapides : une commande que sa liste montre passée avant le jour demandé n’est plus ouverte, seulement les commandes qui peuvent être nouvelles."
+          }
+        },
         {
           "version": "1.1.0",
           "summary": {
@@ -125,6 +153,13 @@
       },
       "changes": [
         {
+          "version": "1.1.1",
+          "summary": {
+            "en": "Faster updates: an order its list shows placed before the day asked is no longer opened, only the orders that can be new.",
+            "fr": "Des mises à jour plus rapides : une commande que sa liste montre passée avant le jour demandé n’est plus ouverte, seulement les commandes qui peuvent être nouvelles."
+          }
+        },
+        {
           "version": "1.1.0",
           "summary": {
             "en": "Each receipt's charges from Your Payments: one tender per charge (Amazon charges each shipment), by the card's brand and last four digits, so Il Conto can match the card's transactions; refunds and pending charges stay out of them, and without that page the receipts still come, without their cards.",
@@ -146,6 +181,13 @@
         "fr": "Les commandes Amazon.it en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.1.1",
+          "summary": {
+            "en": "Faster updates: an order its list shows placed before the day asked is no longer opened, only the orders that can be new.",
+            "fr": "Des mises à jour plus rapides : une commande que sa liste montre passée avant le jour demandé n’est plus ouverte, seulement les commandes qui peuvent être nouvelles."
+          }
+        },
         {
           "version": "1.1.0",
           "summary": {
