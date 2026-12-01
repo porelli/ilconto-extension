@@ -8,26 +8,27 @@
             "aftOriginatorName": null,
             "aftTransactionCategory": null,
             "aftTransactionType": null,
-            "amount": "500.00",
+            "amount": "5.25",
             "amountSign": "negative",
-            "assetQuantity": "12",
-            "assetSymbol": "SYLVU",
-            "canonicalId": "ws-SYNTH-0107",
+            "assetQuantity": "0.25",
+            "assetSymbol": null,
+            "canonicalId": "ws-SYNTH-0120",
             "currency": "CAD",
             "eTransferEmail": null,
             "eTransferName": null,
             "externalCanonicalId": null,
             "institutionName": null,
-            "occurredAt": "2026-10-28T14:00:00.000000+00:00",
+            "occurredAt": "2026-10-23T14:00:00.000000+00:00",
             "spendMerchant": null,
             "billPayCompanyName": null,
             "opposingAccountId": null,
             "status": null,
-            "subType": "MARKET_ORDER",
-            "type": "DIY_BUY",
+            "subType": null,
+            "type": "MANAGED_BUY",
             "transferType": null,
             "unifiedStatus": "COMPLETED",
-            "__typename": "ActivityFeedItem"
+            "__typename": "ActivityFeedItem",
+            "securityId": "sec-sylvu"
           },
           "__typename": "ActivityEdge"
         },
@@ -56,7 +57,8 @@
             "type": "P2P_PAYMENT",
             "transferType": null,
             "unifiedStatus": "COMPLETED",
-            "__typename": "ActivityFeedItem"
+            "__typename": "ActivityFeedItem",
+            "securityId": null
           },
           "__typename": "ActivityEdge"
         },
@@ -85,7 +87,8 @@
             "type": "DEPOSIT",
             "transferType": null,
             "unifiedStatus": "COMPLETED",
-            "__typename": "ActivityFeedItem"
+            "__typename": "ActivityFeedItem",
+            "securityId": null
           },
           "__typename": "ActivityEdge"
         },
@@ -114,7 +117,8 @@
             "type": "WITHDRAWAL",
             "transferType": null,
             "unifiedStatus": "COMPLETED",
-            "__typename": "ActivityFeedItem"
+            "__typename": "ActivityFeedItem",
+            "securityId": null
           },
           "__typename": "ActivityEdge"
         },
@@ -143,7 +147,8 @@
             "type": "REIMBURSEMENT",
             "transferType": null,
             "unifiedStatus": "COMPLETED",
-            "__typename": "ActivityFeedItem"
+            "__typename": "ActivityFeedItem",
+            "securityId": null
           },
           "__typename": "ActivityEdge"
         },
@@ -172,7 +177,38 @@
             "type": "INTERNAL_TRANSFER",
             "transferType": null,
             "unifiedStatus": "COMPLETED",
-            "__typename": "ActivityFeedItem"
+            "__typename": "ActivityFeedItem",
+            "securityId": null
+          },
+          "__typename": "ActivityEdge"
+        },
+        {
+          "node": {
+            "accountId": "tfsa-SYNTH03",
+            "aftOriginatorName": null,
+            "aftTransactionCategory": null,
+            "aftTransactionType": null,
+            "amount": "70.00",
+            "amountSign": "negative",
+            "assetQuantity": "3.5",
+            "assetSymbol": "SYLVU",
+            "canonicalId": "ws-SYNTH-0107",
+            "currency": "CAD",
+            "eTransferEmail": null,
+            "eTransferName": null,
+            "externalCanonicalId": null,
+            "institutionName": null,
+            "occurredAt": "2026-10-04T14:00:00.000000+00:00",
+            "spendMerchant": null,
+            "billPayCompanyName": null,
+            "opposingAccountId": null,
+            "status": null,
+            "subType": "MARKET_ORDER",
+            "type": "DIY_BUY",
+            "transferType": null,
+            "unifiedStatus": "COMPLETED",
+            "__typename": "ActivityFeedItem",
+            "securityId": null
           },
           "__typename": "ActivityEdge"
         },
@@ -201,7 +237,8 @@
             "type": "FEE",
             "transferType": null,
             "unifiedStatus": "COMPLETED",
-            "__typename": "ActivityFeedItem"
+            "__typename": "ActivityFeedItem",
+            "securityId": null
           },
           "__typename": "ActivityEdge"
         },
@@ -230,7 +267,8 @@
             "type": "P2P_PAYMENT",
             "transferType": null,
             "unifiedStatus": "COMPLETED",
-            "__typename": "ActivityFeedItem"
+            "__typename": "ActivityFeedItem",
+            "securityId": null
           },
           "__typename": "ActivityEdge"
         },
@@ -259,7 +297,8 @@
             "type": "SPEND",
             "transferType": null,
             "unifiedStatus": "COMPLETED",
-            "__typename": "ActivityFeedItem"
+            "__typename": "ActivityFeedItem",
+            "securityId": null
           },
           "__typename": "ActivityEdge"
         },
@@ -288,7 +327,8 @@
             "type": "DEPOSIT",
             "transferType": null,
             "unifiedStatus": null,
-            "__typename": "ActivityFeedItem"
+            "__typename": "ActivityFeedItem",
+            "securityId": null
           },
           "__typename": "ActivityEdge"
         }

@@ -27,7 +27,8 @@
             "type": "DEPOSIT",
             "transferType": null,
             "unifiedStatus": "COMPLETED",
-            "__typename": "ActivityFeedItem"
+            "__typename": "ActivityFeedItem",
+            "securityId": null
           },
           "__typename": "ActivityEdge"
         },
@@ -56,7 +57,8 @@
             "type": "SPEND",
             "transferType": null,
             "unifiedStatus": "COMPLETED",
-            "__typename": "ActivityFeedItem"
+            "__typename": "ActivityFeedItem",
+            "securityId": null
           },
           "__typename": "ActivityEdge"
         },
@@ -85,7 +87,8 @@
             "type": "SPEND",
             "transferType": null,
             "unifiedStatus": "PENDING",
-            "__typename": "ActivityFeedItem"
+            "__typename": "ActivityFeedItem",
+            "securityId": null
           },
           "__typename": "ActivityEdge"
         },
@@ -114,7 +117,8 @@
             "type": "INTERNAL_TRANSFER",
             "transferType": null,
             "unifiedStatus": "COMPLETED",
-            "__typename": "ActivityFeedItem"
+            "__typename": "ActivityFeedItem",
+            "securityId": null
           },
           "__typename": "ActivityEdge"
         },
@@ -143,7 +147,188 @@
             "type": "INTERNAL_TRANSFER",
             "transferType": null,
             "unifiedStatus": "COMPLETED",
-            "__typename": "ActivityFeedItem"
+            "__typename": "ActivityFeedItem",
+            "securityId": null
+          },
+          "__typename": "ActivityEdge"
+        },
+        {
+          "node": {
+            "accountId": "ca-cash-msb-SYNTH01",
+            "aftOriginatorName": null,
+            "aftTransactionCategory": null,
+            "aftTransactionType": null,
+            "amount": "5.00",
+            "amountSign": "positive",
+            "assetQuantity": null,
+            "assetSymbol": null,
+            "canonicalId": "ws-SYNTH-0126",
+            "currency": "CAD",
+            "eTransferEmail": null,
+            "eTransferName": null,
+            "externalCanonicalId": null,
+            "institutionName": null,
+            "occurredAt": "2026-11-14T13:00:00.000000+00:00",
+            "spendMerchant": null,
+            "billPayCompanyName": null,
+            "opposingAccountId": null,
+            "status": null,
+            "subType": null,
+            "type": "INCENTIVE",
+            "transferType": null,
+            "unifiedStatus": "COMPLETED",
+            "__typename": "ActivityFeedItem",
+            "securityId": null
+          },
+          "__typename": "ActivityEdge"
+        },
+        {
+          "node": {
+            "accountId": "tfsa-SYNTH03",
+            "aftOriginatorName": null,
+            "aftTransactionCategory": null,
+            "aftTransactionType": null,
+            "amount": "10.00",
+            "amountSign": "negative",
+            "assetQuantity": null,
+            "assetSymbol": "SYLVU",
+            "canonicalId": "ws-SYNTH-0125",
+            "currency": "CAD",
+            "eTransferEmail": null,
+            "eTransferName": null,
+            "externalCanonicalId": null,
+            "institutionName": null,
+            "occurredAt": "2026-11-13T13:00:00.000000+00:00",
+            "spendMerchant": null,
+            "billPayCompanyName": null,
+            "opposingAccountId": null,
+            "status": null,
+            "subType": "MARKET_ORDER",
+            "type": "DIY_BUY",
+            "transferType": null,
+            "unifiedStatus": "COMPLETED",
+            "__typename": "ActivityFeedItem",
+            "securityId": null
+          },
+          "__typename": "ActivityEdge"
+        },
+        {
+          "node": {
+            "accountId": "tfsa-SYNTH03",
+            "aftOriginatorName": null,
+            "aftTransactionCategory": null,
+            "aftTransactionType": null,
+            "amount": "0.1",
+            "amountSign": "positive",
+            "assetQuantity": "0.1",
+            "assetSymbol": "SYLVU",
+            "canonicalId": "ws-SYNTH-0124",
+            "currency": "CAD",
+            "eTransferEmail": null,
+            "eTransferName": null,
+            "externalCanonicalId": null,
+            "institutionName": null,
+            "occurredAt": "2026-11-12T13:00:00.000000+00:00",
+            "spendMerchant": null,
+            "billPayCompanyName": null,
+            "opposingAccountId": null,
+            "status": null,
+            "subType": null,
+            "type": "STOCK_DIVIDEND",
+            "transferType": null,
+            "unifiedStatus": "COMPLETED",
+            "__typename": "ActivityFeedItem",
+            "securityId": null
+          },
+          "__typename": "ActivityEdge"
+        },
+        {
+          "node": {
+            "accountId": "tfsa-SYNTH03",
+            "aftOriginatorName": null,
+            "aftTransactionCategory": null,
+            "aftTransactionType": null,
+            "amount": "21.00",
+            "amountSign": "negative",
+            "assetQuantity": "1",
+            "assetSymbol": "SYLVU",
+            "canonicalId": "ws-SYNTH-0123",
+            "currency": "CAD",
+            "eTransferEmail": null,
+            "eTransferName": null,
+            "externalCanonicalId": null,
+            "institutionName": null,
+            "occurredAt": "2026-11-09T13:00:00.000000+00:00",
+            "spendMerchant": null,
+            "billPayCompanyName": null,
+            "opposingAccountId": "rrsp-SYNTH04",
+            "status": null,
+            "subType": "SOURCE",
+            "type": "ASSET_MOVEMENT",
+            "transferType": null,
+            "unifiedStatus": "COMPLETED",
+            "__typename": "ActivityFeedItem",
+            "securityId": null
+          },
+          "__typename": "ActivityEdge"
+        },
+        {
+          "node": {
+            "accountId": "tfsa-SYNTH03",
+            "aftOriginatorName": null,
+            "aftTransactionCategory": null,
+            "aftTransactionType": null,
+            "amount": "60.00",
+            "amountSign": "positive",
+            "assetQuantity": "4",
+            "assetSymbol": "SYLVX",
+            "canonicalId": "ws-SYNTH-0122",
+            "currency": "CAD",
+            "eTransferEmail": null,
+            "eTransferName": null,
+            "externalCanonicalId": null,
+            "institutionName": "Synthetic Trust",
+            "occurredAt": "2026-11-08T13:00:00.000000+00:00",
+            "spendMerchant": null,
+            "billPayCompanyName": null,
+            "opposingAccountId": null,
+            "status": null,
+            "subType": "TRANSFER_IN",
+            "type": "INSTITUTIONAL_TRANSFER_INTENT",
+            "transferType": null,
+            "unifiedStatus": "COMPLETED",
+            "__typename": "ActivityFeedItem",
+            "securityId": null
+          },
+          "__typename": "ActivityEdge"
+        },
+        {
+          "node": {
+            "accountId": "tfsa-SYNTH03",
+            "aftOriginatorName": null,
+            "aftTransactionCategory": null,
+            "aftTransactionType": null,
+            "amount": "2.5",
+            "amountSign": null,
+            "assetQuantity": "2.5",
+            "assetSymbol": "SYLVU",
+            "canonicalId": "ws-SYNTH-0121",
+            "currency": "CAD",
+            "eTransferEmail": null,
+            "eTransferName": null,
+            "externalCanonicalId": null,
+            "institutionName": null,
+            "occurredAt": "2026-11-05T13:00:00.000000+00:00",
+            "spendMerchant": null,
+            "billPayCompanyName": null,
+            "opposingAccountId": null,
+            "status": null,
+            "subType": "SUBDIVISION",
+            "type": "CORPORATE_ACTION",
+            "transferType": null,
+            "unifiedStatus": "COMPLETED",
+            "__typename": "ActivityFeedItem",
+            "securityId": null
           },
           "__typename": "ActivityEdge"
         },
@@ -172,7 +357,8 @@
             "type": "INTEREST",
             "transferType": null,
             "unifiedStatus": "COMPLETED",
-            "__typename": "ActivityFeedItem"
+            "__typename": "ActivityFeedItem",
+            "securityId": null
           },
           "__typename": "ActivityEdge"
         }

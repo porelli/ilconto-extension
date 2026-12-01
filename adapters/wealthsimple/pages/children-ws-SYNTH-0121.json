@@ -1,0 +1,24 @@
+{
+  "data": {
+    "corporateActionChildActivities": {
+      "nodes": [
+        {
+          "canonicalId": "ws-SYNTH-0121-1",
+          "activityCanonicalId": "ws-SYNTH-0121",
+          "assetSymbol": "SYLVU",
+          "entitlementType": "HOLD",
+          "quantity": "2.5",
+          "__typename": "CorporateActionChildActivity"
+        },
+        {
+          "canonicalId": "ws-SYNTH-0121-2",
+          "activityCanonicalId": "ws-SYNTH-0121",
+          "assetSymbol": "SYLVU",
+          "entitlementType": "RECEIVE",
+          "quantity": "2.5",
+          "__typename": "CorporateActionChildActivity"
+        }
+      ]
+    }
+  }
+}

@@ -6,7 +6,7 @@
         "current": {
           "id": "current-SYNTH03",
           "positions": {
-            "totalCount": 3,
+            "totalCount": 4,
             "edges": [
               {
                 "node": {
@@ -40,6 +40,24 @@
                   },
                   "totalValue": {
                     "amount": "52.50",
+                    "currency": "CAD"
+                  }
+                }
+              },
+              {
+                "node": {
+                  "id": "pos-4",
+                  "quantity": "6",
+                  "security": {
+                    "id": "sec-sylvx",
+                    "securityType": "EQUITY",
+                    "stock": {
+                      "name": "Synthetic Sylvan US Fund",
+                      "symbol": "SYLVX"
+                    }
+                  },
+                  "totalValue": {
+                    "amount": "120.00",
                     "currency": "CAD"
                   }
                 }

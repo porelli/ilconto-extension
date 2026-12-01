@@ -119,6 +119,9 @@ for (const name of bundled()) {
 describe('wealthsimple', () => {
   const NAME = 'wealthsimple';
   const MSB = 'ca-cash-msb-SYNTH01';
+  const TFSA = 'tfsa-SYNTH03';
+  // What its fixtures' TFSA gives that it can't map: its failure.
+  const UNMAPPED = adapter(NAME).expected.result.accounts.find((f) => f.account_id === TFSA);
 
   test('signed out when the page sent no token, and sends nothing', async () => {
     const report = await run(NAME, { sentHeaders: [] });
@@ -143,11 +146,11 @@ describe('wealthsimple', () => {
       assert.match(JSON.parse(r.body).query, /^query /);
     }
     assert.deepEqual(report.requests.map((r) => op(r.body)), [
-      'FetchAllAccounts', 'FetchAllAccounts', 'FetchActivityFeedItems', 'FetchActivityFeedItems',
-      'SpendTransactions', 'SpendTransactions', 'FetchMonthlyStatementWithTransactions', 'FetchCashBalance', 'FetchCashBalance',
-      'FetchAccountCurrentFinancialPositions',
+      'FetchAllAccounts', 'FetchAllAccounts', 'FetchAccountCurrentFinancialPositions', 'FetchActivityFeedItems', 'FetchActivityFeedItems',
+      'SpendTransactions', 'SpendTransactions', 'FetchMonthlyStatementWithTransactions', 'FetchCorporateActionChildActivities',
+      'FetchCashBalance', 'FetchCashBalance',
     ]);
-    const feed = JSON.parse(report.requests[2].body).variables.condition;
+    const feed = JSON.parse(report.requests[3].body).variables.condition;
     assert.deepEqual(feed, {
       accountIds: [MSB, 'ca-cash-owz-SYNTH02', 'tfsa-SYNTH03'],
       endDate: '2026-11-25T23:59:59.999Z',
@@ -165,10 +168,14 @@ describe('wealthsimple', () => {
         return json({ data: { activityFeedItems: { edges: [], pageInfo: { hasNextPage: false } } } });
       },
     });
-    assert.equal(report.result.outcome, 'complete');
-    // The TFSA's statements from the month it opened (one with lines), then the card's cashback.
+    // Only the statement's lines it can't map fail the TFSA now.
+    assert.equal(report.result.outcome, 'partial');
+    assert.deepEqual(report.result.accounts, [{ account_id: TFSA, reason: "1 of kinds it doesn't map (TRFIN in a statement ×1); 1 without their security, units or amount (BUY in a statement ×1): kept as cash, their units not counted, so its holdings may not match Wealthsimple's" }]);
+    // The TFSA's statements from the month it opened (one with lines, each currency's), then the card's cashback.
     assert.deepEqual(report.outputs.transactions.map((t) => t.canonical_id), [
-      'wsst_tfsa-SYNTH03_2026-10-02_CONT_500.00_500.00_0', 'wsst_tfsa-SYNTH03_2026-10-31_BUY_-5.00_445.75_0', 'cashback_spend-SYNTH-1', 'cashback_spend-SYNTH-4',
+      'wsst_tfsa-SYNTH03_2026-10-02_CONT_500.00_500.00_0', 'wsst_tfsa-SYNTH03_2026-10-31_BUY_-5.00_445.75_0',
+      'wsst_tfsa-SYNTH03_2026-10-31_TRFIN_0.00_445.75_0', 'wsst_tfsa-SYNTH03_2026-10-31_ADJ_0.10_445.85_0',
+      'wsst_tfsa-SYNTH03_USD_2026-10-21_NRT_-0.06_70.34_0', 'cashback_spend-SYNTH-1', 'cashback_spend-SYNTH-4',
     ]);
     const periods = report.requests.filter((r) => op(r.body) === 'FetchMonthlyStatementWithTransactions').map((r) => JSON.parse(r.body).variables.period);
     assert.deepEqual([periods.length, periods[0], periods.at(-1)], [34, '2024-01-01', '2026-10-01']);
@@ -215,8 +222,8 @@ describe('wealthsimple', () => {
       respond: (method, url, body) => (op(body) === 'SpendTransactions' ? json({ errors: [{ message: 'FORBIDDEN' }] }) : null),
     });
     assert.equal(report.result.outcome, 'partial');
-    assert.deepEqual(report.result.accounts, [{ account_id: MSB, reason: 'its card transactions couldn\'t be read (SpendTransactions: FORBIDDEN)' }]);
-    assert.equal(report.outputs.transactions.length, 14);
+    assert.deepEqual(report.result.accounts, [{ account_id: MSB, reason: 'its card transactions couldn\'t be read (SpendTransactions: FORBIDDEN)' }, UNMAPPED]);
+    assert.equal(report.outputs.transactions.length, adapter(NAME).expected.outputs.transactions.length - 1);
     assert.equal(report.outputs.balances.length, 3);
   });
 
@@ -230,6 +237,7 @@ describe('wealthsimple', () => {
     });
     assert.equal(report.result.outcome, 'partial');
     assert.deepEqual(report.result.accounts, [
+      UNMAPPED,
       { account_id: MSB, reason: 'its balance couldn\'t be read (FetchCashBalance answered HTTP 500)' },
       { account_id: 'ca-cash-owz-SYNTH02', reason: 'Wealthsimple gave no balance for it' },
     ]);
@@ -248,37 +256,108 @@ describe('wealthsimple', () => {
       },
     });
     assert.equal(report.result.outcome, 'partial');
-    assert.deepEqual(report.result.accounts, [{ account_id: MSB, reason: 'Wealthsimple gave no balance for it' }]);
+    assert.deepEqual(report.result.accounts, [UNMAPPED, { account_id: MSB, reason: 'Wealthsimple gave no balance for it' }]);
     assert.deepEqual(report.outputs.balances.map((b) => b.account_id), ['ca-cash-owz-SYNTH02', 'tfsa-SYNTH03']);
   });
 
-  test("an investment account's monthly statement: its trades, dividends and fees as investments, the rest as cash; the feed only after it", async () => {
+  test("an investment account's monthly statement: its trades, dividends and fees as investments, the rest as cash, each currency's in its own", async () => {
     const report = await run(NAME);
-    const tfsa = (list) => (list || []).filter((x) => x.account_id === 'tfsa-SYNTH03');
-    assert.deepEqual(tfsa(report.outputs.investments).map((l) => [l.date, l.investment.kind, l.amount, l.investment.quantity ?? null, l.investment.price ?? null, l.investment.security?.symbol ?? null, l.source]), [
-      ['2026-10-05', 'buy', '-70.00', '3.5', '20.000000', 'SYLVU', 'wealthsimple_statement'],
-      ['2026-10-15', 'dividend', '1.25', null, null, 'SYLVU', 'wealthsimple_statement'],
-      ['2026-10-20', 'sell', '21.00', '1', '21.000000', 'SYLVU', 'wealthsimple_statement'],
-      ['2026-10-30', 'fee', '-1.50', null, null, null, 'wealthsimple_statement'],
-      ['2026-10-30', 'fee', '-1.50', null, null, null, 'wealthsimple_statement'],
+    const tfsa = (list) => (list || []).filter((x) => x.account_id === TFSA);
+    const statement = (list) => tfsa(list).filter((x) => x.source === 'wealthsimple_statement');
+    assert.deepEqual(statement(report.outputs.investments).map((l) => [l.date, l.investment.kind, l.amount, l.currency, l.investment.quantity ?? null, l.investment.price ?? null, l.investment.security?.symbol ?? null]), [
+      ['2026-10-05', 'buy', '-70.00', 'CAD', '3.5', '20.000000', 'SYLVU'],
+      ['2026-10-15', 'dividend', '1.25', 'CAD', null, null, 'SYLVU'],
+      // The dividend reinvested: a buy of the units its statement line gives.
+      ['2026-10-15', 'buy', '-1.25', 'CAD', '0.0595', '21.008403', 'SYLVU'],
+      ['2026-10-20', 'sell', '21.00', 'CAD', '1', '21.000000', 'SYLVU'],
+      ['2026-10-30', 'fee', '-1.50', 'CAD', null, null, null],
+      ['2026-10-30', 'fee', '-1.50', 'CAD', null, null, null],
+      ['2026-10-07', 'buy', '-30.00', 'USD', '2', '15.000000', 'SYLVX'],
+      ['2026-10-21', 'dividend', '0.40', 'USD', null, null, 'SYLVX'],
     ]);
-    // Two identical lines of a day stay two; the executed-at note leaves the description.
-    const fees = tfsa(report.outputs.investments).filter((l) => l.investment.kind === 'fee').map((l) => l.canonical_id);
-    assert.deepEqual(fees, ['wsst_tfsa-SYNTH03_2026-10-30_FEE_-1.50_450.75_0', 'wsst_tfsa-SYNTH03_2026-10-30_FEE_-1.50_450.75_1']);
+    // Two identical lines of a day stay two; the executed-at note leaves the description; another currency's ids say it.
+    const ids = statement(report.outputs.investments).map((l) => l.canonical_id);
+    assert.deepEqual(ids.filter((id) => id.includes('_FEE_')), ['wsst_tfsa-SYNTH03_2026-10-30_FEE_-1.50_450.75_0', 'wsst_tfsa-SYNTH03_2026-10-30_FEE_-1.50_450.75_1']);
+    assert.equal(ids.at(-1), 'wsst_tfsa-SYNTH03_USD_2026-10-21_DIV_0.40_70.40_0');
     assert.equal(tfsa(report.outputs.investments)[0].description, 'SYLVU - Synthetic Sylvan Fund: Bought 3.5000 shares');
-    // A contribution, and a buy that says no share count, stay cash.
-    assert.deepEqual(tfsa(report.outputs.transactions).map((t) => [t.activity_type, t.amount]), [['CONT', '500.00'], ['BUY', '-5.00']]);
-    // The feed's own TFSA lines fall in the stated month: left to the statement.
-    assert.equal(tfsa(report.outputs.transactions).some((t) => !t.canonical_id.startsWith('wsst_')), false);
-    // Today's holdings: its cash (a currency position) as the balance, its fund with its price; a position without a symbol left out.
+    // A contribution, tax withheld, an adjustment, a buy that says no share count, a transfer in of a code it doesn't know: cash, never dropped.
+    assert.deepEqual(statement(report.outputs.transactions).map((t) => [t.activity_type, t.amount, t.currency]), [
+      ['CONT', '500.00', 'CAD'], ['BUY', '-5.00', 'CAD'], ['TRFIN', '0.00', 'CAD'], ['ADJ', '0.10', 'CAD'], ['NRT', '-0.06', 'USD'],
+    ]);
+    // Those that moved units fail the account, counted; the others only the log's.
+    assert.match(UNMAPPED.reason, /TRFIN in a statement ×1/);
+    assert.match(UNMAPPED.reason, /BUY in a statement ×1/);
+    assert.ok(report.logs.includes("activities of kinds it doesn't map, kept as cash: ADJ in a statement ×1, INCENTIVE ×1"));
+    // Today's holdings: its cash (a currency position) as the balance, its funds with their prices; a position without a symbol left out.
     assert.deepEqual(tfsa(report.outputs.balances), [{
-      institution_name: 'Wealthsimple', account_id: 'tfsa-SYNTH03', source: 'wealthsimple', date: '2026-11-24', amount: '445.75', currency: 'CAD',
-      positions: [{ security: { symbol: 'SYLVU', name: 'Synthetic Sylvan Fund' }, quantity: '2.5', price: '21.000000', value: '52.50' }],
+      institution_name: 'Wealthsimple', account_id: TFSA, source: 'wealthsimple', date: '2026-11-24', amount: '445.75', currency: 'CAD',
+      positions: [
+        { security: { symbol: 'SYLVU', name: 'Synthetic Sylvan Fund' }, quantity: '2.5', price: '21.000000', value: '52.50' },
+        { security: { symbol: 'SYLVX', name: 'Synthetic Sylvan US Fund' }, quantity: '6', price: '20.000000', value: '120.00' },
+      ],
     }]);
   });
 
+  test('a statement in one currency, its own list; a multi-currency one without lines per currency, its own list too', async () => {
+    for (const change of [(data) => { data.isMultiCurrency = false; }, (data) => { data.activitiesPerCurrency = [{ currency: 'USD', currentTransactions: [] }, { currency: null, currentTransactions: [{}] }]; }]) {
+      const site = changed(NAME, 'statement-tfsa-2026-10.json', (d) => { change(d.data.monthlyStatement.data); return d; });
+      const report = await run(NAME, { site });
+      const stated = [...report.outputs.investments, ...report.outputs.transactions].filter((x) => x.source === 'wealthsimple_statement');
+      assert.equal(stated.length, 7);
+      assert.ok(stated.every((x) => x.currency === 'CAD' && !x.canonical_id.includes('_USD_')));
+    }
+    const none = changed(NAME, 'statement-tfsa-2026-10.json', (d) => { d.data.monthlyStatement.data = { __typename: 'BrokerageMonthlyStatementObject' }; return d; });
+    const report = await run(NAME, { site: none });
+    assert.equal([...report.outputs.investments, ...report.outputs.transactions].filter((x) => x.source === 'wealthsimple_statement').length, 0);
+  });
+
+  test("a statement's line that says it bought or sold shares is a trade, whatever its code; a dividend without its security, or a refunded fee, isn't", async () => {
+    const line = (transactionType, description, cashMovement, unit = null) => ({ transactionDate: '2026-10-09', transactionType, description, cashMovement, balance: '1.00', unit });
+    const site = changed(NAME, 'statement-tfsa-2026-10.json', (d) => {
+      d.data.monthlyStatement.data = { isMultiCurrency: false, currentTransactions: [
+        line('REINV', 'SYLVU - Synthetic Sylvan Fund: Bought 1,000.5 shares', '-2001.00'),
+        line('XSELL', 'SYLV-B - Synthetic Sylvan B: Sold 2 shares', '40.00'),
+        line('BUY', 'SYLVU - Synthetic Sylvan Fund: Bought 0 shares', '-1.00', '0'),
+        line('BUY', 'SYLVU - Synthetic Sylvan Fund: Dividend reinvested', '0.00', '1'),
+        line('DIV', 'Cash dividend distribution', '1.00'),
+        line('FEE', 'Fee refund', '2.00'),
+        line(null, null, '0.00', '0'),
+      ] };
+      return d;
+    });
+    const report = await run(NAME, { site });
+    const stated = (list) => list.filter((x) => x.source === 'wealthsimple_statement');
+    assert.deepEqual(stated(report.outputs.investments).map((l) => [l.investment.kind, l.investment.security.symbol, l.investment.quantity, l.investment.price]), [
+      ['buy', 'SYLVU', '1000.5', '2.000000'], ['sell', 'SYLV-B', '2', '20.000000'],
+    ]);
+    assert.deepEqual(stated(report.outputs.transactions).map((t) => t.activity_type), ['BUY', 'BUY', 'DIV', 'FEE', '']);
+    const tfsa = report.result.accounts.find((f) => f.account_id === TFSA);
+    assert.match(tfsa.reason, /^1 of kinds it doesn't map \(STOCK_DIVIDEND ×1\); 4 without their security, units or amount \(BUY in a statement ×2, DIV in a statement ×1, DIY_BUY\/MARKET_ORDER ×1\)/);
+    assert.ok(report.logs.includes("activities of kinds it doesn't map, kept as cash: no code in a statement ×1, INCENTIVE ×1"));
+  });
+
+  test("in a stated month, the feed's units the statement doesn't list are added (a managed buy, named by its holding); those it lists aren't", async () => {
+    const report = await run(NAME);
+    const feed = (list) => list.filter((x) => x.account_id === TFSA && x.source === 'feed' && x.date < '2026-11-01');
+    // The feed's buy of 2026-10-04 is the statement's of 2026-10-05; its managed buy of 2026-10-23 is in no statement.
+    assert.deepEqual(feed(report.outputs.investments).map((l) => [l.canonical_id, l.investment.kind, l.investment.quantity, l.investment.price, l.investment.security]), [
+      ['ws-SYNTH-0120', 'buy', '0.25', '21.000000', { symbol: 'SYLVU', name: 'Synthetic Sylvan Fund' }],
+    ]);
+    assert.deepEqual(feed(report.outputs.transactions), []);
+    assert.ok(report.logs.includes("1 trades and transfers of units the activity feed lists and the monthly statements don't, added from the feed"));
+    // A holding without a name names it by its symbol.
+    const nameless = changed(NAME, 'positions-tfsa.json', (d) => {
+      for (const e of d.data.account.financials.current.positions.edges) if (e.node.security.stock) e.node.security.stock.name = null;
+      return d;
+    });
+    assert.deepEqual(feed((await run(NAME, { site: nameless })).outputs.investments)[0].investment.security, { symbol: 'SYLVU', name: 'SYLVU' });
+    // Without its holdings, a buy named only by its security's id is no line; the feed's other units, the same.
+    const unnamed = await run(NAME, { respond: (method, url, body) => (op(body) === 'FetchAccountCurrentFinancialPositions' ? json({}, 500) : null) });
+    assert.deepEqual(feed(unnamed.outputs.investments), []);
+    assert.equal(unnamed.logs.some((l) => /added from the feed/.test(l)), false);
+  });
+
   test("after the last stated month, the feed's own trades, dividends and fees are investments; its other lines cash", async () => {
-    const TFSA = 'tfsa-SYNTH03';
     const node = (i, type, extra = {}) => ({ node: { accountId: TFSA, canonicalId: `nov-${i}`, occurredAt: '2026-11-10T10:00:00.000000+00:00', amount: '10', type, unifiedStatus: 'COMPLETED', currency: 'CAD', ...extra } });
     const site = changed(NAME, 'feed-2.json', (d) => {
       d.data.activityFeedItems.edges = [
@@ -287,22 +366,99 @@ describe('wealthsimple', () => {
         node(3, 'DIVIDEND', { assetSymbol: 'SYLVU', amountSign: 'positive' }),
         node(4, 'FEE', { amountSign: 'negative' }),
         node(5, 'DEPOSIT'),
+        node(6, 'MANAGED_SELL', { securityId: 'sec-sylvx', assetQuantity: '1', amountSign: 'positive' }),
+        node(7, 'DIVIDEND', { amountSign: 'positive' }),
+        node(8, 'CORPORATE_ACTION', { subType: 'MERGER', assetSymbol: 'SYLVU' }),
+        node(9, 'CORPORATE_ACTION', { subType: 'SUBDIVISION' }),
+        node(10, 'NEW_KIND'),
+        node(11, 'DIY_BUY', { assetSymbol: 'SYLVU', assetQuantity: '1', amount: '0' }),
+        node(12, 'INTERNAL_TRANSFER', { subType: 'SOURCE', assetSymbol: 'SYLVU', assetQuantity: '1' }),
       ];
       return d;
     });
     const report = await run(NAME, { site });
     const nov = (list) => (list || []).filter((x) => x.canonical_id.startsWith('nov-')).map((x) => [x.canonical_id, x.investment?.kind ?? null, x.investment?.price ?? null, x.source]);
-    assert.deepEqual(nov(report.outputs.investments), [['nov-1', 'buy', '20.000000', 'feed'], ['nov-3', 'dividend', null, 'feed'], ['nov-4', 'fee', null, 'feed']]);
-    // A sale of no units, and a deposit, stay cash lines.
-    assert.deepEqual(nov(report.outputs.transactions), [['nov-2', null, null, 'feed'], ['nov-5', null, null, 'feed']]);
+    assert.deepEqual(nov(report.outputs.investments), [
+      ['nov-1', 'buy', '20.000000', 'feed'], ['nov-3', 'dividend', null, 'feed'], ['nov-4', 'fee', null, 'feed'], ['nov-6', 'sell', '10.000000', 'feed'],
+    ]);
+    // A sale of no units, a buy of nothing, a dividend of no security, a subdivision of none, corporate actions and kinds it doesn't know: cash, counted.
+    assert.deepEqual(nov(report.outputs.transactions).map(([id]) => id), ['nov-2', 'nov-5', 'nov-7', 'nov-8', 'nov-9', 'nov-10', 'nov-11', 'nov-12']);
+    const tfsa = report.result.accounts.find((f) => f.account_id === TFSA);
+    assert.match(tfsa.reason, /CORPORATE_ACTION\/MERGER ×1/);
+    assert.match(tfsa.reason, /DIY_SELL ×1, DIVIDEND ×1, CORPORATE_ACTION\/SUBDIVISION ×1, DIY_BUY ×1/);
+    assert.ok(report.logs.includes("activities of kinds it doesn't map, kept as cash: ADJ in a statement ×1, INCENTIVE ×1, NEW_KIND ×1"));
+  });
+
+  test('a subdivision is a split, its ratio from its parts; without them it is counted', async () => {
+    const report = await run(NAME);
+    const split = report.outputs.investments.find((l) => l.canonical_id === 'ws-SYNTH-0121');
+    assert.deepEqual([split.activity_type, split.amount, split.investment], ['split', '0.00', { kind: 'split', security: { symbol: 'SYLVU', name: 'SYLVU' }, split: { new_units: '5', old_units: '2.5' } }]);
+    const children = (answer) => (method, url, body) => (op(body) === 'FetchCorporateActionChildActivities' ? answer : null);
+    for (const [answer, logged] of [
+      [json({ errors: [{ message: 'NOT_FOUND' }] }), "a subdivision's parts couldn't be read (FetchCorporateActionChildActivities: NOT_FOUND)"],
+      [json({ data: { corporateActionChildActivities: null } }), undefined],
+      [json({ data: { corporateActionChildActivities: { nodes: [{ entitlementType: 'HOLD', quantity: '2.5' }] } } }), undefined],
+    ]) {
+      const missing = await run(NAME, { respond: children(answer) });
+      assert.equal(missing.outputs.investments.some((l) => l.investment.kind === 'split'), false);
+      assert.ok(missing.outputs.transactions.some((t) => t.canonical_id === 'ws-SYNTH-0121'));
+      assert.match(missing.result.accounts.find((f) => f.account_id === TFSA).reason, /CORPORATE_ACTION\/SUBDIVISION ×1/);
+      if (logged) assert.ok(missing.logs.includes(logged));
+    }
+    const out = await run(NAME, { respond: children(json({}, 401)) });
+    assert.equal(out.result.outcome, 'signed_out');
+  });
+
+  test('units moved in kind: in at what Wealthsimple says they are worth, out without cash; a move without units is cash; one without a side is counted', async () => {
+    const report = await run(NAME);
+    const moved = report.outputs.investments.filter((l) => /^transfer_/.test(l.investment.kind)).map((l) => [l.canonical_id, l.amount, l.investment]);
+    assert.deepEqual(moved, [
+      ['ws-SYNTH-0123', '0.00', { kind: 'transfer_out', security: { symbol: 'SYLVU', name: 'SYLVU' }, quantity: '1', price: null }],
+      ['ws-SYNTH-0122', '60.00', { kind: 'transfer_in', security: { symbol: 'SYLVX', name: 'SYLVX' }, quantity: '4', price: '15.000000' }],
+    ]);
+    const node = (i, extra) => ({ node: { accountId: TFSA, canonicalId: `mv-${i}`, occurredAt: '2026-11-11T10:00:00.000000+00:00', amount: '30', unifiedStatus: 'COMPLETED', currency: 'CAD', assetSymbol: 'SYLVU', assetQuantity: '2', ...extra } });
+    const site = changed(NAME, 'feed-1.json', (d) => {
+      d.data.activityFeedItems.edges = [
+        node(1, { type: 'ASSET_MOVEMENT', amountSign: 'negative' }),
+        node(2, { type: 'LEGACY_TRANSFER', amountSign: 'positive', amount: null }),
+        node(3, { type: 'LEGACY_INTERNAL_TRANSFER', subType: 'DESTINATION' }),
+        node(4, { type: 'ASSET_MOVEMENT', subType: 'DESTINATION', assetQuantity: null }),
+        node(5, { type: 'INSTITUTIONAL_TRANSFER_INTENT' }),
+        node(6, { type: 'INSTITUTIONAL_TRANSFER_INTENT', subType: 'TRANSFER_IN', assetSymbol: null }),
+      ];
+      return d;
+    });
+    const other = await run(NAME, { site });
+    const mv = (list) => list.filter((x) => x.canonical_id.startsWith('mv-'));
+    assert.deepEqual(mv(other.outputs.investments).map((l) => [l.canonical_id, l.investment.kind, l.amount, l.investment.price]), [
+      ['mv-1', 'transfer_out', '0.00', null], ['mv-2', 'transfer_in', '0.00', null], ['mv-3', 'transfer_in', '30.00', '15.000000'],
+    ]);
+    assert.deepEqual(mv(other.outputs.transactions).map((t) => t.canonical_id), ['mv-4', 'mv-5', 'mv-6']);
+    assert.match(other.result.accounts.find((f) => f.account_id === TFSA).reason, /INSTITUTIONAL_TRANSFER_INTENT ×1, INSTITUTIONAL_TRANSFER_INTENT\/TRANSFER_IN ×1/);
+  });
+
+  test('a kind it doesn\'t know that moved units fails its account, counted; one in a cash account, or without units, is logged; both stay cash', async () => {
+    const report = await run(NAME);
+    assert.equal(report.result.outcome, 'partial');
+    assert.match(UNMAPPED.reason, /STOCK_DIVIDEND ×1/);
+    assert.ok(report.outputs.transactions.some((t) => t.canonical_id === 'ws-SYNTH-0124'));
+    assert.ok(report.outputs.transactions.some((t) => t.canonical_id === 'ws-SYNTH-0126' && t.account_id === MSB));
+    assert.ok(report.logs.includes(`an investment account's activities it couldn't make investment activities of: ${UNMAPPED.reason.replace(/: kept as cash.*$/, '')}`));
+    // What it left out, by status.
+    assert.ok(report.logs.some((l) => l.endsWith('(2 not completed or without an id left out: PENDING ×1, no id ×1)')));
+    const site = changed(NAME, 'feed-2.json', (d) => {
+      d.data.activityFeedItems.edges = [{ node: { accountId: MSB, canonicalId: 'x-1', unifiedStatus: null } }, { node: { accountId: TFSA, canonicalId: 'x-2', status: 'FILLED' } }];
+      return d;
+    });
+    assert.ok((await run(NAME, { site })).logs.some((l) => l.endsWith('(3 not completed or without an id left out: PENDING ×1, no status ×1, FILLED ×1)')));
   });
 
   test("a statement or the holdings it can't read fail the account, saying why: partial; refused, signed out", async () => {
     const statement = await run(NAME, { respond: (method, url, body) => (op(body) === 'FetchMonthlyStatementWithTransactions' ? json({ errors: [{ message: 'NOT_READY' }] }) : null) });
     assert.equal(statement.result.outcome, 'partial');
-    assert.deepEqual(statement.result.accounts, [{ account_id: 'tfsa-SYNTH03', reason: 'its statement of 2026-10 couldn\'t be read (FetchMonthlyStatementWithTransactions: NOT_READY)' }]);
+    assert.deepEqual(statement.result.accounts.at(0), { account_id: 'tfsa-SYNTH03', reason: 'its statement of 2026-10 couldn\'t be read (FetchMonthlyStatementWithTransactions: NOT_READY)' });
     const holdings = await run(NAME, { respond: (method, url, body) => (op(body) === 'FetchAccountCurrentFinancialPositions' ? json({}, 500) : null) });
-    assert.deepEqual(holdings.result.accounts, [{ account_id: 'tfsa-SYNTH03', reason: 'its holdings couldn\'t be read (FetchAccountCurrentFinancialPositions answered HTTP 500)' }]);
+    assert.deepEqual(holdings.result.accounts.at(0), { account_id: 'tfsa-SYNTH03', reason: 'its holdings couldn\'t be read (FetchAccountCurrentFinancialPositions answered HTTP 500)' });
     assert.deepEqual(holdings.outputs.balances.map((b) => b.account_id), [MSB, 'ca-cash-owz-SYNTH02']);
     for (const at of ['FetchMonthlyStatementWithTransactions', 'FetchAccountCurrentFinancialPositions']) {
       const report = await run(NAME, { respond: (method, url, body) => (op(body) === at ? json({}, 401) : null) });

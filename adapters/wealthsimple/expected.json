@@ -1,12 +1,17 @@
 {
   "result": {
-    "outcome": "complete",
-    "accounts": [],
+    "outcome": "partial",
+    "accounts": [
+      {
+        "account_id": "tfsa-SYNTH03",
+        "reason": "2 of kinds it doesn't map (TRFIN in a statement ×1, STOCK_DIVIDEND ×1); 2 without their security, units or amount (BUY in a statement ×1, DIY_BUY/MARKET_ORDER ×1): kept as cash, their units not counted, so its holdings may not match Wealthsimple's"
+      }
+    ],
     "refusals": [],
     "counts": {
       "accounts": 3,
-      "transactions": 15,
-      "investments": 5,
+      "transactions": 21,
+      "investments": 12,
       "balances": 3
     }
   },
@@ -67,6 +72,48 @@
         "source": "wealthsimple_statement"
       },
       {
+        "canonical_id": "wsst_tfsa-SYNTH03_2026-10-31_TRFIN_0.00_445.75_0",
+        "date": "2026-10-31",
+        "account_id": "tfsa-SYNTH03",
+        "activity_type": "TRFIN",
+        "sub_type": null,
+        "amount": "0.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "SYLVU - Synthetic Sylvan Fund: Transfer in",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "wealthsimple_statement"
+      },
+      {
+        "canonical_id": "wsst_tfsa-SYNTH03_2026-10-31_ADJ_0.10_445.85_0",
+        "date": "2026-10-31",
+        "account_id": "tfsa-SYNTH03",
+        "activity_type": "ADJ",
+        "sub_type": null,
+        "amount": "0.10",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Synthetic adjustment",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "wealthsimple_statement"
+      },
+      {
+        "canonical_id": "wsst_tfsa-SYNTH03_USD_2026-10-21_NRT_-0.06_70.34_0",
+        "date": "2026-10-21",
+        "account_id": "tfsa-SYNTH03",
+        "activity_type": "NRT",
+        "sub_type": null,
+        "amount": "-0.06",
+        "currency": "USD",
+        "status": "posted",
+        "description": "SYLVX - Synthetic Sylvan US Fund: Non-resident tax withheld",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "wealthsimple_statement"
+      },
+      {
         "canonical_id": "ws-SYNTH-0101",
         "date": "2026-11-20",
         "account_id": "ca-cash-msb-SYNTH01",
@@ -118,6 +165,48 @@
         "currency": "CAD",
         "status": "posted",
         "description": "Transfer from Cash",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "feed"
+      },
+      {
+        "canonical_id": "ws-SYNTH-0126",
+        "date": "2026-11-14",
+        "account_id": "ca-cash-msb-SYNTH01",
+        "activity_type": "INCENTIVE",
+        "sub_type": null,
+        "amount": "5.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "INCENTIVE",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "feed"
+      },
+      {
+        "canonical_id": "ws-SYNTH-0125",
+        "date": "2026-11-13",
+        "account_id": "tfsa-SYNTH03",
+        "activity_type": "DIY_BUY",
+        "sub_type": "MARKET_ORDER",
+        "amount": "-10.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "SYLVU",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "feed"
+      },
+      {
+        "canonical_id": "ws-SYNTH-0124",
+        "date": "2026-11-12",
+        "account_id": "tfsa-SYNTH03",
+        "activity_type": "STOCK_DIVIDEND",
+        "sub_type": null,
+        "amount": "0.10",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "SYLVU",
         "e_transfer_name": null,
         "institution_name": "Wealthsimple",
         "source": "feed"
@@ -296,6 +385,30 @@
         }
       },
       {
+        "canonical_id": "wsst_tfsa-SYNTH03_2026-10-15_BUY_-1.25_430.00_0",
+        "date": "2026-10-15",
+        "account_id": "tfsa-SYNTH03",
+        "activity_type": "buy",
+        "sub_type": null,
+        "amount": "-1.25",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "SYLVU - Synthetic Sylvan Fund: Dividend reinvested",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "wealthsimple_statement",
+        "investment": {
+          "kind": "buy",
+          "security": {
+            "symbol": "SYLVU",
+            "name": "Synthetic Sylvan Fund"
+          },
+          "quantity": "0.0595",
+          "price": "21.008403",
+          "fee": "0.00"
+        }
+      },
+      {
         "canonical_id": "wsst_tfsa-SYNTH03_2026-10-20_SELL_21.00_452.25_0",
         "date": "2026-10-20",
         "account_id": "tfsa-SYNTH03",
@@ -354,6 +467,146 @@
           "kind": "fee",
           "security": null
         }
+      },
+      {
+        "canonical_id": "wsst_tfsa-SYNTH03_USD_2026-10-07_BUY_-30.00_70.00_0",
+        "date": "2026-10-07",
+        "account_id": "tfsa-SYNTH03",
+        "activity_type": "buy",
+        "sub_type": null,
+        "amount": "-30.00",
+        "currency": "USD",
+        "status": "posted",
+        "description": "SYLVX - Synthetic Sylvan US Fund: Bought 2.0000 shares",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "wealthsimple_statement",
+        "investment": {
+          "kind": "buy",
+          "security": {
+            "symbol": "SYLVX",
+            "name": "Synthetic Sylvan US Fund"
+          },
+          "quantity": "2",
+          "price": "15.000000",
+          "fee": "0.00"
+        }
+      },
+      {
+        "canonical_id": "wsst_tfsa-SYNTH03_USD_2026-10-21_DIV_0.40_70.40_0",
+        "date": "2026-10-21",
+        "account_id": "tfsa-SYNTH03",
+        "activity_type": "dividend",
+        "sub_type": null,
+        "amount": "0.40",
+        "currency": "USD",
+        "status": "posted",
+        "description": "SYLVX - Synthetic Sylvan US Fund: Cash dividend distribution",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "wealthsimple_statement",
+        "investment": {
+          "kind": "dividend",
+          "security": {
+            "symbol": "SYLVX",
+            "name": "Synthetic Sylvan US Fund"
+          }
+        }
+      },
+      {
+        "canonical_id": "ws-SYNTH-0123",
+        "date": "2026-11-09",
+        "account_id": "tfsa-SYNTH03",
+        "activity_type": "transfer_out",
+        "sub_type": "SOURCE",
+        "amount": "0.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "SYLVU",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "feed",
+        "investment": {
+          "kind": "transfer_out",
+          "security": {
+            "symbol": "SYLVU",
+            "name": "SYLVU"
+          },
+          "quantity": "1",
+          "price": null
+        }
+      },
+      {
+        "canonical_id": "ws-SYNTH-0122",
+        "date": "2026-11-08",
+        "account_id": "tfsa-SYNTH03",
+        "activity_type": "transfer_in",
+        "sub_type": "TRANSFER_IN",
+        "amount": "60.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Synthetic Trust",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "feed",
+        "investment": {
+          "kind": "transfer_in",
+          "security": {
+            "symbol": "SYLVX",
+            "name": "SYLVX"
+          },
+          "quantity": "4",
+          "price": "15.000000"
+        }
+      },
+      {
+        "canonical_id": "ws-SYNTH-0121",
+        "date": "2026-11-05",
+        "account_id": "tfsa-SYNTH03",
+        "activity_type": "split",
+        "sub_type": "SUBDIVISION",
+        "amount": "0.00",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "SYLVU",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "feed",
+        "investment": {
+          "kind": "split",
+          "security": {
+            "symbol": "SYLVU",
+            "name": "SYLVU"
+          },
+          "split": {
+            "new_units": "5",
+            "old_units": "2.5"
+          }
+        }
+      },
+      {
+        "canonical_id": "ws-SYNTH-0120",
+        "date": "2026-10-23",
+        "account_id": "tfsa-SYNTH03",
+        "activity_type": "buy",
+        "sub_type": null,
+        "amount": "-5.25",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "MANAGED_BUY",
+        "e_transfer_name": null,
+        "institution_name": "Wealthsimple",
+        "source": "feed",
+        "investment": {
+          "kind": "buy",
+          "security": {
+            "symbol": "SYLVU",
+            "name": "Synthetic Sylvan Fund"
+          },
+          "quantity": "0.25",
+          "price": "21.000000",
+          "fee": "0.00"
+        }
       }
     ],
     "balances": [
@@ -389,6 +642,15 @@
             "quantity": "2.5",
             "price": "21.000000",
             "value": "52.50"
+          },
+          {
+            "security": {
+              "symbol": "SYLVX",
+              "name": "Synthetic Sylvan US Fund"
+            },
+            "quantity": "6",
+            "price": "20.000000",
+            "value": "120.00"
           }
         ]
       }

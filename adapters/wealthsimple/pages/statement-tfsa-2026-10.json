@@ -63,6 +63,123 @@
             "balance": "445.75",
             "unit": null
           }
+        ],
+        "isMultiCurrency": true,
+        "activitiesPerCurrency": [
+          {
+            "currency": "CAD",
+            "currentTransactions": [
+              {
+                "transactionDate": "2026-10-02",
+                "transactionType": "CONT",
+                "description": "Contribution (executed at 2026-10-02)",
+                "cashMovement": "500.00",
+                "balance": "500.00",
+                "unit": null
+              },
+              {
+                "transactionDate": "2026-10-05",
+                "transactionType": "BUY",
+                "description": "SYLVU - Synthetic Sylvan Fund: Bought 3.5000 shares (executed at 2026-10-05)",
+                "cashMovement": "-70.00",
+                "balance": "430.00",
+                "unit": "3.5"
+              },
+              {
+                "transactionDate": "2026-10-15",
+                "transactionType": "DIV",
+                "description": "SYLVU - Synthetic Sylvan Fund: Cash dividend distribution",
+                "cashMovement": "1.25",
+                "balance": "431.25",
+                "unit": null
+              },
+              {
+                "transactionDate": "2026-10-15",
+                "transactionType": "BUY",
+                "description": "SYLVU - Synthetic Sylvan Fund: Dividend reinvested",
+                "cashMovement": "-1.25",
+                "balance": "430.00",
+                "unit": "0.0595"
+              },
+              {
+                "transactionDate": "2026-10-20",
+                "transactionType": "SELL",
+                "description": "SYLVU - Synthetic Sylvan Fund: Sold 1.0000 share (executed at 2026-10-20)",
+                "cashMovement": "21.00",
+                "balance": "452.25",
+                "unit": "1"
+              },
+              {
+                "transactionDate": "2026-10-30",
+                "transactionType": "FEE",
+                "description": "Management fee",
+                "cashMovement": "-1.50",
+                "balance": "450.75",
+                "unit": null
+              },
+              {
+                "transactionDate": "2026-10-30",
+                "transactionType": "FEE",
+                "description": "Management fee",
+                "cashMovement": "-1.50",
+                "balance": "450.75",
+                "unit": null
+              },
+              {
+                "transactionDate": "2026-10-31",
+                "transactionType": "BUY",
+                "description": "Odd entry without a share count",
+                "cashMovement": "-5.00",
+                "balance": "445.75",
+                "unit": null
+              },
+              {
+                "transactionDate": "2026-10-31",
+                "transactionType": "TRFIN",
+                "description": "SYLVU - Synthetic Sylvan Fund: Transfer in",
+                "cashMovement": "0.00",
+                "balance": "445.75",
+                "unit": "2"
+              },
+              {
+                "transactionDate": "2026-10-31",
+                "transactionType": "ADJ",
+                "description": "Synthetic adjustment",
+                "cashMovement": "0.10",
+                "balance": "445.85",
+                "unit": null
+              }
+            ]
+          },
+          {
+            "currency": "USD",
+            "currentTransactions": [
+              {
+                "transactionDate": "2026-10-07",
+                "transactionType": "BUY",
+                "description": "SYLVX - Synthetic Sylvan US Fund: Bought 2.0000 shares (executed at 2026-10-07)",
+                "cashMovement": "-30.00",
+                "balance": "70.00",
+                "unit": "2"
+              },
+              {
+                "transactionDate": "2026-10-21",
+                "transactionType": "DIV",
+                "description": "SYLVX - Synthetic Sylvan US Fund: Cash dividend distribution",
+                "cashMovement": "0.40",
+                "balance": "70.40",
+                "unit": null
+              },
+              {
+                "transactionDate": "2026-10-21",
+                "transactionType": "NRT",
+                "description": "SYLVX - Synthetic Sylvan US Fund: Non-resident tax withheld",
+                "cashMovement": "-0.06",
+                "balance": "70.34",
+                "unit": null
+              }
+            ]
+          }
         ]
       }
     }

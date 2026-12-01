@@ -769,6 +769,13 @@
       },
       "changes": [
         {
+          "version": "1.2.0",
+          "summary": {
+            "en": "Investment activities no longer go missing: a multi-currency account's lines in each currency, a reinvested dividend's buy, the feed's trades a statement leaves out, transfers of units, splits; an activity it can't map is counted and its account says so.",
+            "fr": "Plus d'opérations de placement manquantes : les lignes de chaque devise d'un compte multidevise, l'achat d'un dividende réinvesti, les opérations du fil absentes d'un relevé, les transferts de titres, les fractionnements ; une opération qu'il ne sait pas lire est comptée et son compte le signale."
+          }
+        },
+        {
           "version": "1.1.0",
           "summary": {
             "en": "Investment accounts from their monthly statements: every contribution, trade, dividend and fee, and today's holdings with their cash.",

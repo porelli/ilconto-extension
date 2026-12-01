@@ -3,8 +3,13 @@
 // Il Conto's adapter format (ADR-1003). Reads, through the app's own GraphQL
 // API with the token and identity its own requests send (capture_header):
 // the open accounts, every account's activity feed (posted items only), the
-// card's transactions (merchant names and cash cashback) and each cash
-// account's balance. Only GraphQL queries are sent (the one declared write).
+// card's transactions (merchant names and cash cashback), each cash
+// account's balance, and each investment account's holdings and monthly
+// statements (each currency's lines of a multi-currency one), with the
+// feed's units the statements don't list and a subdivision's parts. An
+// activity it can't make an investment line of stays a cash line and is
+// counted: in the log, and as its account's failure when it moved units.
+// Only GraphQL queries are sent (the one declared write).
 
 // Il Conto takes a source of [a-z0-9_-] only. The feed's rows and the
 // cashback keep the content script's sources (content/wealthsimple.js
@@ -44,7 +49,7 @@ const FEED = `query FetchActivityFeedItems($first: Int, $cursor: Cursor, $condit
         amount amountSign assetQuantity assetSymbol canonicalId currency
         eTransferEmail eTransferName externalCanonicalId institutionName
         occurredAt spendMerchant billPayCompanyName opposingAccountId
-        status subType type transferType unifiedStatus
+        securityId status subType type transferType unifiedStatus
         __typename
       }
       __typename
@@ -112,9 +117,21 @@ const STATEMENT = `query FetchMonthlyStatementWithTransactions($accountId: Strin
       __typename
       ... on BrokerageMonthlyStatementObject {
         custodianAccountId
+        isMultiCurrency
         currentTransactions { transactionDate transactionType description cashMovement balance unit }
+        activitiesPerCurrency {
+          currency
+          currentTransactions { transactionDate transactionType description cashMovement balance unit }
+        }
       }
     }
+  }
+}`;
+
+// A corporate action's parts: a subdivision's units held and received.
+const CHILDREN = `query FetchCorporateActionChildActivities($activityCanonicalId: String!) {
+  corporateActionChildActivities(condition: {activityCanonicalId: $activityCanonicalId}) {
+    nodes { canonicalId activityCanonicalId assetSymbol entitlementType quantity __typename }
   }
 }`;
 
@@ -187,51 +204,111 @@ function describe(a, merchants) {
   return type;
 }
 
+// The feed's kinds of activity that move only cash, and those that are
+// investment()'s (a trade is any `*_BUY` or `*_SELL`). Any other kind is
+// unknown: kept as cash and counted, never dropped (the run's log, and its
+// account's failure when it moved units).
+const FEED_CASH = new Set([
+  "DEPOSIT", "WITHDRAWAL", "INTERNAL_TRANSFER", "INTEREST", "REIMBURSEMENT", "REFUND", "NON_RESIDENT_TAX",
+  "FUNDS_CONVERSION", "PROMOTION", "REFERRAL", "SPEND", "P2P_PAYMENT", "CREDIT_CARD", "CREDIT_CARD_PAYMENT",
+  "INTEREST_CHARGE", "FEE",
+]);
+// Kinds that move units in kind when they carry some: from another
+// institution, between the person's own accounts.
+const FEED_UNITS = new Set(["INSTITUTIONAL_TRANSFER_INTENT", "ASSET_MOVEMENT", "LEGACY_TRANSFER", "LEGACY_INTERNAL_TRANSFER"]);
+const feedKnown = (type) => FEED_CASH.has(type) || FEED_UNITS.has(type)
+  || ["DIVIDEND", "CORPORATE_ACTION"].includes(type) || /_(BUY|SELL)$/.test(type);
+/** An activity's kind as the log and a failure name it. */
+const kindName = (a) => (a.subType ? `${a.type}/${a.subType}` : a.type || "no kind");
+/** A number as a decimal string, without a float's noise. */
+const decimal = (n) => String(Number(n.toFixed(8)));
+
 /**
- * An investment account's trade, dividend or fee as an investment line
- * (`common` its record), or null to keep it as a cash movement. A trade's
- * price is its amount over its units: Wealthsimple charges no commission.
+ * An activity's security: its symbol, or, without one, the security of its
+ * id among the account's holdings (`symbols`).
  */
-function investment(a, common) {
-  if (kind(a.accountId || "") !== "investment") return null;
+function feedSecurity(a, symbols) {
+  if (a.assetSymbol) return { symbol: a.assetSymbol, name: a.assetSymbol };
+  return (a.securityId && symbols.get(a.securityId)) || null;
+}
+
+/**
+ * An investment account's activity (`common` its record): `{line}`, an
+ * investment line; `{subdivision}`, a split whose parts are still to read;
+ * `{unmapped}`, one that moved units but says too little to be a line (kept
+ * as cash); `{unknown, units}`, a kind it doesn't know; or null, a cash
+ * movement. A trade's price is its amount over its units: Wealthsimple
+ * charges no commission. A managed portfolio's trades (`MANAGED_BUY`), a
+ * reinvested dividend's (a `DIY_BUY`), an IPO's (`NEW_ISSUE_BUY`) are
+ * trades alike.
+ */
+function investment(a, common, symbols) {
   const type = a.type || "";
-  const symbol = a.assetSymbol || null;
-  const security = symbol ? { symbol, name: symbol } : null;
   const units = Math.abs(number(a.assetQuantity));
+  if (kind(a.accountId || "") !== "investment") return feedKnown(type) ? null : { unknown: kindName(a), units: false };
+  const security = feedSecurity(a, symbols);
+  const cash = Math.abs(number(common.amount));
   const trade = /_BUY$/.test(type) ? "buy" : /_SELL$/.test(type) ? "sell" : null;
-  if (trade && security && units > 0) {
-    const price = (Math.abs(number(common.amount)) / units).toFixed(6);
-    return { ...common, activity_type: trade, investment: { kind: trade, security, quantity: String(units), price, fee: "0.00" } };
+  if (trade) {
+    if (!security || units === 0 || cash === 0) return { unmapped: kindName(a) };
+    const price = (cash / units).toFixed(6);
+    return { line: { ...common, activity_type: trade, investment: { kind: trade, security, quantity: decimal(units), price, fee: "0.00" } } };
   }
-  if (type === "DIVIDEND") return { ...common, activity_type: "dividend", investment: { kind: "dividend", security } };
-  if (type === "FEE") return { ...common, activity_type: "fee", investment: { kind: "fee", security: null } };
+  if (type === "DIVIDEND") {
+    if (!security) return { unmapped: kindName(a) };
+    return { line: { ...common, activity_type: "dividend", investment: { kind: "dividend", security } } };
+  }
+  if (type === "FEE") return { line: { ...common, activity_type: "fee", investment: { kind: "fee", security: null } } };
+  if (FEED_UNITS.has(type) && units > 0) {
+    const sub = a.subType || "";
+    const out = ["SOURCE", "TRANSFER_OUT"].includes(sub) || (!["DESTINATION", "TRANSFER_IN"].includes(sub) && a.amountSign === "negative");
+    const into = ["DESTINATION", "TRANSFER_IN"].includes(sub) || (!out && a.amountSign === "positive");
+    if (!security || (!out && !into)) return { unmapped: kindName(a) };
+    const move = out ? "transfer_out" : "transfer_in";
+    // What the units arriving are worth, as Wealthsimple states it: their cost until the person says otherwise.
+    const price = into && cash > 0 ? (cash / units).toFixed(6) : null;
+    return { line: { ...common, activity_type: move, amount: into ? money(cash) : "0.00", investment: { kind: move, security, quantity: decimal(units), price } } };
+  }
+  if (type === "CORPORATE_ACTION") {
+    if (a.subType !== "SUBDIVISION") return { unknown: kindName(a), units: true };
+    return security ? { subdivision: security } : { unmapped: kindName(a) };
+  }
+  if (!feedKnown(type)) return { unknown: kindName(a), units: units > 0 };
   return null;
 }
 
 /** A statement's security: `SYM - Name: ...`. */
 function statementSecurity(description) {
-  const m = /^([A-Z0-9.]+) - ([^:]+):/.exec(description || "");
+  const m = /^([A-Z0-9.-]+) - ([^:]+):/.exec(description || "");
   return m ? { symbol: m[1], name: m[2].trim() } : null;
 }
 
+// A statement's codes that move only cash: a contribution, a withdrawal,
+// tax withheld at source, interest (stock lending's too), a refund.
+const STATEMENT_CASH = new Set(["CONT", "WD", "NRT", "INT", "FPLINT", "REFUND"]);
+
 /**
- * One line of an investment account's monthly statement: an investment line
- * (a trade, a dividend, a fee) or a cash movement (a contribution, a
- * withdrawal, a rebate, cashback). `n` keeps two identical lines of a day
- * apart.
+ * One line of an investment account's monthly statement in `currency`
+ * (`own`, the account's): `{investment}`, a trade, a dividend or a fee;
+ * else `{transaction}`, a cash movement, with `unmapped` when it is a trade
+ * or a dividend that says too little to be a line, or `unknown` (and
+ * `units`, whether it moved some) when its code is one it doesn't know.
+ * A trade is a `BUY` or `SELL`, or any line that says it bought or sold
+ * shares (a reinvested dividend's); its units are those it says, else its
+ * `unit`. `n` keeps two identical lines of a day apart.
  */
-function statementLine(accountId, t, n) {
+function statementLine(accountId, currency, own, t, n) {
   const amount = number(t.cashMovement);
   const date = String(t.transactionDate || "").slice(0, 10);
   const type = String(t.transactionType || "").toUpperCase();
   const common = {
-    canonical_id: `wsst_${accountId}_${date}_${type}_${money(amount)}_${t.balance ?? ""}_${n}`,
+    canonical_id: `wsst_${accountId}_${own ? "" : `${currency}_`}${date}_${type}_${money(amount)}_${t.balance ?? ""}_${n}`,
     date,
     account_id: accountId,
     activity_type: type,
     sub_type: null,
     amount: money(amount),
-    currency: "CAD",
+    currency,
     status: "posted",
     description: String(t.description || "").replace(/\s*\((executed|received) at [^)]*\)\s*$/, ""),
     e_transfer_name: null,
@@ -240,18 +317,56 @@ function statementLine(accountId, t, n) {
   };
   const security = statementSecurity(t.description);
   const traded = /(Bought|Sold) ([0-9.,]+) shares?/.exec(t.description || "");
-  if ((type === "BUY" || type === "SELL") && security && traded) {
-    const units = number(traded[2].replace(/,/g, ""));
-    const kind = type === "BUY" ? "buy" : "sell";
-    if (units > 0) {
-      const price = (Math.abs(amount) / units).toFixed(6);
-      return { investment: { ...common, activity_type: kind, investment: { kind, security, quantity: String(units), price, fee: "0.00" } } };
-    }
+  const trade = type === "BUY" ? "buy" : type === "SELL" ? "sell" : traded ? (traded[1] === "Bought" ? "buy" : "sell") : null;
+  if (trade) {
+    const units = traded ? number(traded[2].replace(/,/g, "")) : Math.abs(number(t.unit));
+    if (!security || units === 0 || amount === 0) return { transaction: common, unmapped: type };
+    const price = (Math.abs(amount) / units).toFixed(6);
+    return { investment: { ...common, activity_type: trade, investment: { kind: trade, security, quantity: decimal(units), price, fee: "0.00" } } };
   }
-  if (type === "DIV" && security) return { investment: { ...common, activity_type: "dividend", investment: { kind: "dividend", security } } };
-  if (type === "FEE" && amount < 0) return { investment: { ...common, activity_type: "fee", investment: { kind: "fee", security: null } } };
-  return { transaction: common };
+  if (type === "DIV") {
+    if (!security) return { transaction: common, unmapped: type };
+    return { investment: { ...common, activity_type: "dividend", investment: { kind: "dividend", security } } };
+  }
+  if (type === "FEE") {
+    if (amount < 0) return { investment: { ...common, activity_type: "fee", investment: { kind: "fee", security: null } } };
+    return { transaction: common };
+  }
+  if (STATEMENT_CASH.has(type)) return { transaction: common };
+  return { transaction: common, unknown: type || "no code", units: number(t.unit) !== 0 };
 }
+
+/**
+ * A statement's lists of lines, each with its currency: a multi-currency
+ * account's per currency, else its one list in the account's own.
+ */
+function statementLists(data, own) {
+  const per = (data.activitiesPerCurrency || []).filter((c) => c.currency && (c.currentTransactions || []).length > 0);
+  if (data.isMultiCurrency && per.length > 0) return per.map((c) => ({ currency: c.currency, lines: c.currentTransactions }));
+  return [{ currency: own, lines: data.currentTransactions || [] }];
+}
+
+const UNIT_KINDS = new Set(["buy", "sell", "transfer_in", "transfer_out", "split"]);
+const daysApart = (a, b) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86400000;
+
+/**
+ * Whether a statement's line (one of `stated`, each used once) is the
+ * feed's `line`: the same kind of the same security, the same units (to
+ * the statement's four decimals), within a week (a trade's day and its
+ * settlement's).
+ */
+function statedAlready(stated, line) {
+  const found = stated.find((s) => !s.used && s.investment.kind === line.investment.kind
+    && s.investment.security.symbol === line.investment.security.symbol
+    && Math.abs(number(s.investment.quantity) - number(line.investment.quantity)) <= 0.0001
+    && daysApart(s.date, line.date) <= 7);
+  if (found) found.used = true;
+  return found !== undefined;
+}
+
+/** `counts` (a Map of names to counts) as `A ×2, B ×1`. */
+const tally = (counts) => [...counts].map(([k, n]) => `${k} ×${n}`).join(", ");
+const count = (counts, key) => counts.set(key, (counts.get(key) || 0) + 1);
 
 /** The first day of each month from `from` (a date) to the month before `today`. */
 function months(from, today) {
@@ -322,6 +437,27 @@ defineAdapter(async (ctx) => {
     throw new Error(`${operationName} has more than ${PAGES} pages`);
   }
 
+  /**
+   * A subdivision as a split of `security`: its parts, the units held and
+   * those received, make its ratio (10 held and 10 received: 20 for 10).
+   */
+  async function subdivision(a, record, security) {
+    let nodes;
+    try {
+      const data = await graphql("FetchCorporateActionChildActivities", { activityCanonicalId: a.canonicalId }, CHILDREN);
+      nodes = (data.corporateActionChildActivities && data.corporateActionChildActivities.nodes) || [];
+    } catch (error) {
+      if (error instanceof SignedOut) throw error;
+      ctx.log(`a subdivision's parts couldn't be read (${error.message})`);
+      return { unmapped: kindName(a) };
+    }
+    const part = (entitlement) => Math.abs(number(nodes.find((n) => n.entitlementType === entitlement)?.quantity));
+    const held = part("HOLD");
+    const received = part("RECEIVE");
+    if (held === 0 || received === 0) return { unmapped: kindName(a) };
+    return { line: { ...record, activity_type: "split", amount: "0.00", investment: { kind: "split", security, split: { new_units: decimal(held + received), old_units: decimal(held) } } } };
+  }
+
   try {
     const nodes = await pages("FetchAllAccounts", { identityId: identity, filter: {}, pageSize: 25 }, ACCOUNTS,
       (d) => ({ list: d.identity.accounts.edges.map((e) => e.node), info: d.identity.accounts.pageInfo }), "cursor");
@@ -336,6 +472,29 @@ defineAdapter(async (ctx) => {
     })));
     if (open.length === 0) return;
     const ids = open.map((a) => a.id);
+
+    // Each investment account's holdings today (its cash as its balance,
+    // below), read first: they name the securities the feed gives only by id.
+    const holdings = new Map();
+    const symbols = new Map();
+    for (const id of ids.filter((i) => kind(i) === "investment")) {
+      let nodes;
+      try {
+        const data = await graphql("FetchAccountCurrentFinancialPositions",
+          { id, currency: "CAD", positionFilter: { includeCash: true, includeManaged: true } }, POSITIONS);
+        nodes = data.account.financials.current.positions.edges.map((e) => e.node);
+      } catch (error) {
+        if (error instanceof SignedOut) throw error;
+        ctx.accountFailed(id, `its holdings couldn't be read (${error.message})`);
+        continue;
+      }
+      holdings.set(id, nodes);
+      for (const n of nodes) {
+        if (n.security?.id && n.security?.stock?.symbol) {
+          symbols.set(n.security.id, { symbol: n.security.stock.symbol, name: n.security.stock.name || n.security.stock.symbol });
+        }
+      }
+    }
 
     // The feed, from ctx.since when the runner knows the last import.
     const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
@@ -380,12 +539,22 @@ defineAdapter(async (ctx) => {
     }
 
     // Investment accounts: their monthly statements, every month they have
-    // one; the feed only after the last of them (the month not yet stated).
+    // one; the feed only after the last of them (the month not yet stated),
+    // and, in the stated months, for units the statements don't list.
     const records = [];
     const investments = [];
     const statedUntil = new Map();
+    const stated = new Map();
+    // What it couldn't make lines of, per investment account (it failed
+    // them, saying so), and the kinds it doesn't know that moved only cash.
+    const unmapped = new Map();
+    const unknown = new Map();
+    const cashOnly = new Map();
+    const of = (map, id) => map.get(id) || map.set(id, new Map()).get(id);
     for (const account of open.filter((a) => kind(a.id) === "investment")) {
       const from = ctx.since !== undefined && ctx.since > String(account.createdAt || "") ? ctx.since : account.createdAt;
+      const lines = [];
+      stated.set(account.id, lines);
       let last = null;
       for (const period of months(from || today(), today())) {
         let data;
@@ -399,14 +568,24 @@ defineAdapter(async (ctx) => {
           break;
         }
         if (!data) continue;
-        const repeats = new Map();
-        for (const t of data.currentTransactions || []) {
-          const key = JSON.stringify([t.transactionDate, t.transactionType, t.cashMovement, t.balance]);
-          const n = repeats.get(key) || 0;
-          repeats.set(key, n + 1);
-          const line = statementLine(account.id, t, n);
-          if (line.investment) investments.push(line.investment);
-          else records.push(line.transaction);
+        const own = account.currency || "CAD";
+        for (const list of statementLists(data, own)) {
+          const repeats = new Map();
+          for (const t of list.lines) {
+            const key = JSON.stringify([t.transactionDate, t.transactionType, t.cashMovement, t.balance]);
+            const n = repeats.get(key) || 0;
+            repeats.set(key, n + 1);
+            const line = statementLine(account.id, list.currency, list.currency === own, t, n);
+            if (line.investment) {
+              investments.push(line.investment);
+              if (UNIT_KINDS.has(line.investment.investment.kind)) lines.push({ ...line.investment });
+              continue;
+            }
+            records.push(line.transaction);
+            if (line.unmapped) count(of(unmapped, account.id), `${line.unmapped} in a statement`);
+            else if (line.unknown && line.units) count(of(unknown, account.id), `${line.unknown} in a statement`);
+            else if (line.unknown) count(cashOnly, `${line.unknown} in a statement`);
+          }
         }
         last = period;
       }
@@ -418,14 +597,13 @@ defineAdapter(async (ctx) => {
       }
     }
 
-    let skipped = 0;
+    const skipped = new Map();
+    let filled = 0;
     for (const a of feed) {
       if (!posted(a) || !a.canonicalId) {
-        skipped += 1;
+        count(skipped, a.canonicalId ? String(a.unifiedStatus || a.status || "no status") : "no id");
         continue;
       }
-      // Already in a monthly statement.
-      if (statedUntil.has(a.accountId) && day(a.occurredAt) <= statedUntil.get(a.accountId)) continue;
       const record = {
         canonical_id: a.canonicalId,
         date: day(a.occurredAt),
@@ -440,14 +618,45 @@ defineAdapter(async (ctx) => {
         institution_name: INSTITUTION,
         source: FEED_SOURCE,
       };
-      const line = investment(a, record);
-      if (line) investments.push(line);
-      else records.push(record);
+      let line = investment(a, record, symbols);
+      if (line && line.subdivision) line = await subdivision(a, record, line.subdivision);
+      // A stated month: the statement has its cash; the feed adds only the
+      // units it lists that the statement doesn't (a managed portfolio's
+      // trades, a reinvested dividend's).
+      if (statedUntil.has(a.accountId) && record.date <= statedUntil.get(a.accountId)) {
+        if (line && line.line && UNIT_KINDS.has(line.line.investment.kind) && !statedAlready(stated.get(a.accountId), line.line)) {
+          investments.push(line.line);
+          filled += 1;
+        }
+        continue;
+      }
+      if (line && line.line) {
+        investments.push(line.line);
+        continue;
+      }
+      records.push(record);
+      if (line && line.unmapped) count(of(unmapped, a.accountId), line.unmapped);
+      else if (line && line.unknown && line.units) count(of(unknown, a.accountId), line.unknown);
+      else if (line && line.unknown) count(cashOnly, line.unknown);
     }
     const since = ctx.since === undefined ? "" : ctx.since;
     const kept = [...records, ...cashback].filter((r) => r.date >= since);
     const activities = investments.filter((r) => r.date >= since);
-    ctx.log(`${kept.length} transactions and ${activities.length} investment activities (${skipped} pending or without an id left out)`);
+    const left = [...skipped.values()].reduce((t, n) => t + n, 0);
+    ctx.log(`${kept.length} transactions and ${activities.length} investment activities (${left} not completed or without an id left out${left > 0 ? `: ${tally(skipped)}` : ""})`);
+    if (filled > 0) ctx.log(`${filled} trades and transfers of units the activity feed lists and the monthly statements don't, added from the feed`);
+    if (cashOnly.size > 0) ctx.log(`activities of kinds it doesn't map, kept as cash: ${tally(cashOnly)}`);
+    for (const id of new Set([...unmapped.keys(), ...unknown.keys()])) {
+      const parts = [];
+      const say = (counts, what) => {
+        const n = [...counts.values()].reduce((t, c) => t + c, 0);
+        parts.push(`${n} ${what} (${tally(counts)})`);
+      };
+      if (unknown.has(id)) say(unknown.get(id), "of kinds it doesn't map");
+      if (unmapped.has(id)) say(unmapped.get(id), "without their security, units or amount");
+      ctx.accountFailed(id, `${parts.join("; ")}: kept as cash, their units not counted, so its holdings may not match Wealthsimple's`);
+      ctx.log(`an investment account's activities it couldn't make investment activities of: ${parts.join("; ")}`);
+    }
     if (kept.length > 0) await ctx.output.transactions(kept);
     if (activities.length > 0) await ctx.output.investments(activities);
 
@@ -481,17 +690,7 @@ defineAdapter(async (ctx) => {
       });
     }
     // Each investment account's holdings today, its cash as the balance.
-    for (const id of ids.filter((i) => kind(i) === "investment")) {
-      let nodes;
-      try {
-        const data = await graphql("FetchAccountCurrentFinancialPositions",
-          { id, currency: "CAD", positionFilter: { includeCash: true, includeManaged: true } }, POSITIONS);
-        nodes = data.account.financials.current.positions.edges.map((e) => e.node);
-      } catch (error) {
-        if (error instanceof SignedOut) throw error;
-        ctx.accountFailed(id, `its holdings couldn't be read (${error.message})`);
-        continue;
-      }
+    for (const [id, nodes] of holdings) {
       // Its cash is a position too: a currency (CAD, USD), or a cash security.
       const isCashPosition = (n) => /cash|currency/i.test(n.security?.securityType || "") || /^(CAD|USD)$/.test(n.security?.stock?.symbol || "");
       const cash = nodes.filter(isCashPosition).reduce((sum, n) => sum + number(n.totalValue?.amount), 0);
