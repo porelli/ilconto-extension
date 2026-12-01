@@ -67,6 +67,23 @@ the site or everywhere for how long, Resume, the last run's notice) are one comp
 popup and at the top of the side panel (which follows its window's active tab); each copy shows
 a change made from the other at once, from the pause's and the notice's storage changes.
 
+Building and repairing adapters with the household's AI (ADR-1180 to ADR-1185, off until
+the person turns it on, `runner/ai.js`) goes through the person's Il Conto only, its
+`/api/v1/adapter-builds` endpoint with the `adapters:build` scope (Il Conto's ADR-1135):
+
+```
+side panel "build one" / "Repair" --> runner/build.html (runner/build.js drives the steps)
+     |  build-read: the tab's page as loaded (runner/build-reader.js) and its requests (runner/seen.js)
+     |  masked with Il Conto's pinned shape (vendor/ilconto/recipe-adapter.js), checkShape, shown in full
+     v
+background (runner/builds.js) --runner/ilconto.js--> Il Conto's endpoint --> the household's model
+     |  look: one GET in the tab, paced 5 s; stops at 429/503, a robot check, a sign-in page
+     |  draft: runner/draft.js's checks, then a check run (runner/runs.js, `check`: read-only, 28 days)
+     |         and its synthetic site (`synthetic`: its pages answer, nothing leaves), checkFixture
+     v
+approval --> runner/community.js (origin ai; a repair as local.<site>, or a waiting update)
+```
+
 ## Files
 
 | Path | What it does |
@@ -93,10 +110,15 @@ a change made from the other at once, from the pause's and the notice's storage 
 | `runner/agent.js`, `runner/page-world.js` | In the tab, per run: requests with the page's session, downloads, storage reads, page code through the main-world bridge (a bundled adapter's functions first). |
 | `runner/user-world.js`, `runner/user-script-api.js` | A local adapter's code as a user script (Chrome's userScripts world, Firefox's user script and its API script). |
 | `runner/export-all.js` | The person's sources and "Export all" (ADR-1005): each source run in turn through the runner, its end said in the shared pages' reasons (ADR-1041 decision 9: a send that failed is `failed`, `import_failed`), its data sent to Il Conto after its run with its network report (ADR-1037; what Il Conto did with its rows counted, ADR-1052), its files kept, its log in its result (`export-state`); "Sign in" for a signed-out site (the manifest's `sign_in_url`, else the source's page); "Export everything again" forgets a source's last exports (ADR-1052); each change to the sources list made one after the other. |
-| `runner/ilconto.js` | The person's Il Conto: its address, the device grant with `ilconto-extension` (`import:write`), naming this installation (its kept id, "<browser> on <OS>"), tokens refreshed and revoked, the import API's review batches, grants and receipts (with the adapter's provenance), a source run's network report (`PUT`). |
+| `runner/ilconto.js` | The person's Il Conto: its address, the device grant with `ilconto-extension` (`import:write`, and `adapters:build` with AI on), the build endpoint's calls and outcomes, naming this installation (its kept id, "<browser> on <OS>"), tokens refreshed and revoked, the import API's review batches, grants and receipts (with the adapter's provenance), a source run's network report (`PUT`). |
 | `runner/export.html`, `export-page.js`, `export.css` | The sources page, in the export page and the side panel (ADR-1005, ADR-1041): connect to Il Conto; the sources in the shared rows (Sign in, Details, Run), each with the extension's own (its page, its last exports, "Export everything again", confirmed first, "Remove"), the source running said in its row and every "Run" off while an export goes on; "Update all" with "To Il Conto" and "Save files" in the shared words; the export's progress in the shared view, each line with only what the extension adds. |
 | `runner/source-pages-ui.js` | Il Conto's shared source pages drawn with the DOM (ADR-1041): a source's row, a run's progress, a network report's group, each model's line one element marked `data-line` and its language (`lang`); the conformance fixtures' cases drawn (`drawCase`, `linesOf`). |
-| `runner/community.js`, `runner/adapters.html`, `adapters.js`, `adapters.css` | Local adapters in `storage.local`, added once the person approved their domains (again when an update adds one); the adapters page and the user-scripts guide. |
+| `runner/community.js`, `runner/adapters.html`, `adapters.js`, `adapters.css` | Local adapters in `storage.local`, added once the person approved their domains (again when an update adds one); the adapters page and the user-scripts guide; adapters built with the AI (origin `ai`, a recipe kept as its entry, its synthetic site kept), a repair of a bundled or catalogue adapter as `local.<site>` naming it, a repair of the person's own as a waiting update with its diff (ADR-1181); the page's AI switch, connecting again for `adapters:build`, and a waiting repair's approval (`?update=<id>`). |
+| `runner/ai.js` | The AI switch (off until turned on, only once connected) and the site-check etiquette's numbers: requests paced 5 s, check runs 28 days back, three builds a day per site (ADR-1180 decision 1, ADR-1185). |
+| `runner/builds.js` | The background's build actions: the site's tab, its reads and one look, the endpoint, a draft's checks, its check run and synthetic run, approval, a repair's fix check and the person's choice (ADR-1180, ADR-1181). |
+| `runner/build.html`, `build.js`, `build-page.js` | The build page beside the site's tab: what the person wants, each step masked with Il Conto's pinned `shape` and checked before it is shown and sent, the model's looks and drafts, failures back as masked notes, the approval with the model's reasons; closing it drops the draft. |
+| `runner/draft.js` | A model's draft, parsed, never trusted: the manifest checks against the session, the reasons list for code adapters, the repair ids, its synthetic site, a check run's results, what stops a build, a waiting repair's diff. |
+| `runner/seen.js`, `runner/build-reader.js` | A build's tab: its requests while the build page is open (method, URL, header names, never a value), and its page as loaded and a look as the page sends it. |
 | `runner/adapter-details.html`, `adapter-details.js` | One adapter's Details page (ADR-1002, decision 15): who made it and where it came from with the SHA-256s of its installed files, the domains it may reach and why, its known blocked hosts with their notes (decision 18), its writes, its capabilities in plain sentences, what it produces, its code read-only, its last run's domains and notice; when it is an export source, its last exports and "Export everything again" (ADR-1052). |
 | `adapters/<name>/` | Bundled adapters (ADR-1003): `adapter.json`, `adapter.js`, and their tests' `harness.json`, `expected.json` and synthetic `pages/`. Ported so far: Tangerine, TD EasyWeb, TD WebBroker, BMO (X-3a); ubank, ING, CommBank, Vanguard, AustralianSuper, Canada Life (X-3b); Wealthsimple (X-3c); Costco, Loblaw, AliExpress (X-4, ADR-1004); and BIL, Euro Risparmio, Selfwealth, Bitstamp since. |
 | `tests/helpers/bundled.mjs`, `tests/helpers/harness-<stream>.mjs`, `tests/helpers/pages.mjs` | Which stream ported each bundled adapter; a bundled adapter's run in Node on its pages (Il Conto's harness in JavaScript), one per stream (ADR-1003, "One layout, a harness per stream"); what a site's own scripts give page code. |

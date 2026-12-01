@@ -47,6 +47,28 @@ runs.
   reads, its last run, Sign in, Details and Run; Update all with To Il Conto and Save files;
   your Il Conto; the domains of the export's runs, else of the tab's site's last run (the
   same sources page as Update all's in the toolbar popup, ADR-1041). ⇪ opens it in a tab, ☰ the catalogue.
+- **Building and repairing adapters with your Il Conto's AI** (optional, off until you turn it
+  on: the adapters page, "Build and repair adapters with your Il Conto's AI"; ADR-1180 to
+  ADR-1185). It needs the extension connected to your Il Conto, and turning it on connects
+  again for the `adapters:build` scope ("Connect again to let this browser build adapters"
+  says so when a connection lacks it). The model is your household's, through your Il Conto
+  only: the extension holds no key and calls no provider. On, "On this site" in the side
+  panel offers "This site has no adapter: build one", and "Repair this adapter" after a run
+  that ended as a changed site; each opens a build page beside the tab. You say what it
+  should read; the page shows, in full, "What goes to your Il Conto's AI" before each step
+  is sent: the page's masked outline (digits as 9, letters as a, Il Conto's pinned `shape`),
+  the requests the page made (names, never values) and the answers of the model's looks;
+  anything that still looks like a value stops it, and nothing is sent. A look is one GET,
+  five seconds after the build's previous request; a rate limit, a robot check or a sign-in
+  page stops the build; a site gets three builds a day. A draft is checked (its hosts, writes
+  and capabilities against what the page did, a recipe preferred), run once on your page
+  read-only, four weeks back, and on its own synthetic site, then shown for approval as any
+  local adapter, "Built with your Il Conto's AI, not reviewed". A repair of a bundled or
+  catalogue adapter is kept as `local.<site>` and takes its place ("Replaced by your
+  repair") until Il Conto's own fix arrives: the panel then checks the fix on your page and
+  asks which to keep, the fix by default when it passed (your repair's files saved as a zip
+  first). A repair of your own adapter waits in Waiting updates with its diff. Off, nothing
+  of this shows, and no run ever uses the AI.
 
 ## Languages
 
