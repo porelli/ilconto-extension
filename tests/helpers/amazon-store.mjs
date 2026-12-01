@@ -66,7 +66,7 @@ export function storeSuite(a, want) {
     assert.deepEqual(a.manifest.hosts, [{ host: `www.${domain}`, purpose: "Your orders: the list of each year and each order's details; Your Payments: each order's charges" }]);
     // Your Payments' next page is the page's own form, a POST that only reads.
     assert.deepEqual([a.manifest.capabilities, a.raw.writes, a.manifest.outputs], [{}, [{ method: 'POST', url: `${origin}/cpe/yourpayments/transactions` }], ['receipts']]);
-    assert.equal(a.manifest.version, '1.2.1');
+    assert.equal(a.manifest.version, '1.2.2');
   });
 }
 
@@ -91,7 +91,9 @@ export function pathsSuite(copy, ca) {
     const midway = await go({ site: ca.site.withChange('details-111-0000003-0000003.check.html') });
     assert.deepEqual([midway.result.outcome, midway.outputs.receipts.length], ['failed', 2]);
     assert.deepEqual(outcome(await go({ site: ca.site.withChange('list-2026.signed-out.html') })), ['signed_out', 'Amazon.ca: sign in to amazon.ca and open Your Orders, then run it again']);
-    assert.equal((await go({ site: ca.site.withChange('list-2026.changed.html') })).result.outcome, 'site_changed');
+    // A list without its year filter and without cards is a changed page, its shape said.
+    const changed = await go({ site: ca.site.withChange('list-2026.changed.html') });
+    assert.deepEqual([changed.result.outcome, changed.logs], ['site_changed', ['Amazon.ca: the order lists answered 1 pages (the first at /your-orders/orders, its title the order list\'s, 1 KB): 0 order cards (0 without an order link), 0 order links, 0 links, the year filter on 0 of them, alert boxes: 0 error, 0 warning, 0 info; shown: 0 error, 0 warning, 0 info, no error heading']]);
     assert.equal((await go({ site: ca.site.withChange('details-111-0000001-0000001.dateless.html') })).result.outcome, 'partial');
     assert.equal((await go({ site: ca.site.withChange('details-111-0000002-0000002.unpriced.html') })).result.outcome, 'partial');
     const down = await go({ answer: (request) => (request.url.endsWith('timeFilter=year-2025') ? html('<html></html>', 503) : undefined) });
@@ -208,7 +210,7 @@ export function pathsSuite(copy, ca) {
     assert.equal(report.outputs.receipts, undefined);
     // What the lists answered, counted: no value of the pages.
     assert.deepEqual(report.logs, [
-      'Amazon.ca: the order lists answered 2 pages (the first at /your-orders/orders, its title the order list\'s, 1 KB): 0 order cards, 0 order links, 4 links, the year filter on 2 of them, alert boxes: 0 error, 0 warning, 2 info',
+      'Amazon.ca: the order lists answered 2 pages (the first at /your-orders/orders, its title the order list\'s, 1 KB): 0 order cards (0 without an order link), 0 order links, 4 links, the year filter on 2 of them, alert boxes: 0 error, 0 warning, 2 info; shown: 0 error, 0 warning, 2 info, no error heading',
     ]);
     assert.deepEqual(canariesIn(ca.canaries, JSON.stringify([report.logs, report.progress, report.result]), ['holder', 'addresses', 'account_numbers', 'payees', 'amounts']), []);
     assert.deepEqual(report.requests.filter((r) => r.url === PAY).map((r) => r.method), ['GET', 'POST']);
@@ -222,6 +224,51 @@ export function pathsSuite(copy, ca) {
     // No order in the lists and no charge either: nothing to read, complete.
     const quiet = await go({ answer: (request) => ordersless(request) ?? (request.url === PAY ? html(page('changed/payments-1.signed-out.html')) : undefined) });
     assert.deepEqual([quiet.result.outcome, quiet.outputs.receipts, quiet.logs.some((l) => l.includes('order lists answered'))], ['complete', undefined, false]);
+  });
+
+  test(`${name}'s code: an order list Amazon answers degraded (live, amazon.ca, 2026-12-01: cards without their order links, an error box): busy, stopped at once, nothing kept, its shape said`, async () => {
+    const BUSY = ['failed', 'Amazon.ca is busy or limiting requests: try later'];
+    const LIST = 'https://www.amazon.ca/your-orders/orders?timeFilter=year-2026';
+    const urls = (report) => report.requests.map((r) => r.url);
+    const report = await go({ site: ca.site.withChange('list-2026.busy.html') });
+    // Never site_changed, never complete with nothing: the run stops on the first degraded page, nothing more asked.
+    assert.deepEqual(outcome(report), BUSY);
+    assert.deepEqual([urls(report), report.outputs.receipts], [[LIST], undefined]);
+    // Counts, and the error box's heading in Amazon's words, its digits dropped; the hidden boxes counted, not shown.
+    assert.deepEqual(report.logs, [
+      'Amazon.ca: the order lists answered 1 pages (the first at /your-orders/orders, its title the order list\'s, 3 KB): 2 order cards (2 without an order link), 0 order links, 4 links, the year filter on 1 of them, alert boxes: 2 error, 1 warning, 0 info; shown: 1 error, 0 warning, 0 info, error headings: "Synthetic: there was a problem, error"',
+    ]);
+    assert.deepEqual(canariesIn(ca.canaries, JSON.stringify([report.logs, report.progress, report.result]), ['holder', 'addresses', 'account_numbers', 'payees', 'amounts']), []);
+    // Either sign alone is degraded: an error box shown over cards with their links, or cards without them and no box.
+    const box = '<div class="a-box a-alert a-alert-error"><div class="a-box-inner a-alert-container"><div class="a-alert-content">Synthetic.</div></div></div>';
+    const boxed = await go({ answer: (request) => (request.url === LIST ? html(page('list-2026.html').replace('<form>', `${box}<form>`)) : undefined) });
+    assert.deepEqual([outcome(boxed), urls(boxed), boxed.outputs.receipts], [BUSY, [LIST], undefined]);
+    assert.match(boxed.logs[0], /: 2 order cards \(0 without an order link\), 4 order links, .* shown: 1 error, 0 warning, 0 info, no error heading$/);
+    const unlinked = await go({ answer: (request) => (request.url === LIST ? html(page('list-2026.html').replace('href="/your-orders/order-details?orderID=111-0000002-0000002&amp;ref=ppx_yo2ov_dt_b_fed_order_details"', 'href="#"').replace('href="/your-orders/invoice/popover?orderId=111-0000002-0000002&amp;ref_=fed_invoice_ajax"', 'href="#"')) : undefined) });
+    assert.deepEqual([outcome(unlinked), urls(unlinked)], [BUSY, [LIST]]);
+    assert.match(unlinked.logs[0], /: 2 order cards \(1 without an order link\), 2 order links, .* shown: 0 error, 0 warning, 0 info, no error heading$/);
+    // On the list's next page: the first page's orders aren't read either; a long heading cut, each heading once, at most three.
+    const NEXT = 'https://www.amazon.ca/your-orders/orders?timeFilter=year-2026&startIndex=10&ref_=ppx_yo2ov_dt_b_pagination_1_2';
+    const heading = (text) => `<div class="a-box a-alert a-alert-error"><div class="a-box-inner a-alert-container"><h4 class="a-alert-heading">${text}</h4></div></div>`;
+    const headings = ['Synthetic 1 ', 'Synthetic 2', `Synthetic ${'long '.repeat(20)}`, '42', 'Synthetic other', 'Synthetic fourth'].map(heading).join('');
+    const later = await go({ answer: (request) => (request.url === NEXT ? html(page('list-2026-2.html').replace('</body>', `${headings}</body>`)) : undefined) });
+    assert.deepEqual([outcome(later), urls(later), later.outputs.receipts], [BUSY, [LIST, NEXT], undefined]);
+    assert.ok(later.logs[0].endsWith(`shown: 6 error, 0 warning, 0 info, error headings: "Synthetic", "Synthetic${' long'.repeat(10)}…", "Synthetic other"`), later.logs[0]);
+    // The page's hidden boxes (templates its scripts show) aren't degraded: the usual run.
+    assert.deepEqual(expectedOf(await go()), ca.expected);
+  });
+
+  test(`${name}'s code: an order's details page Amazon answers with an error box: busy, stopped at once, the orders read before it not kept`, async () => {
+    const report = await go({ site: ca.site.withChange('details-111-0000003-0000003.busy.html') });
+    assert.deepEqual(outcome(report), ['failed', 'Amazon.ca is busy or limiting requests: try later']);
+    // Nothing half-read kept: no receipt, no request after it (Your Payments isn't reached).
+    assert.equal(report.outputs.receipts, undefined);
+    assert.equal(report.requests.at(-1).url, 'https://www.amazon.ca/your-orders/order-details?orderID=111-0000003-0000003');
+    assert.equal(report.requests.some((r) => r.url.includes('yourpayments')), false);
+    assert.deepEqual(report.logs, [
+      'Amazon.ca: order 3 of 5\'s details answered with an error box (alert boxes shown: 1 error, 0 warning, 0 info, error headings: "Synthetic: something went wrong"): the 2 orders read before it are left out',
+    ]);
+    assert.deepEqual(canariesIn(ca.canaries, JSON.stringify([report.logs, report.progress, report.result]), ['holder', 'addresses', 'account_numbers', 'payees', 'amounts']), []);
   });
 
   test(`${name}'s code: Your Payments' odd charges: unread, another method, more than a receipt holds, past its last page`, async () => {

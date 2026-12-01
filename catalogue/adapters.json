@@ -44,6 +44,13 @@
       },
       "changes": [
         {
+          "version": "1.2.2",
+          "summary": {
+            "en": "When Amazon answers your orders degraded (an error box on the page, or orders without their links), most likely because it is limiting requests, the run stops at once and says the store is busy, to try later, instead of saying the page changed or ending with orders missing; the log says the error box's heading and what the lists showed, counted.",
+            "fr": "Quand Amazon renvoie vos commandes dégradées (un encadré d’erreur sur la page, ou des commandes sans leurs liens), sans doute parce qu’il limite les requêtes, l’exécution s’arrête aussitôt et dit que la boutique est occupée, d’essayer plus tard, au lieu de dire que la page a changé ou de finir avec des commandes manquantes ; le journal dit le titre de l’encadré d’erreur et ce que les listes montraient, en nombres."
+          }
+        },
+        {
           "version": "1.2.1",
           "summary": {
             "en": "Reads every page of your orders before Your Payments, as an order list Amazon answered after Your Payments' next pages came back without its orders and the run ended with no receipt; a run whose order lists show no order while Your Payments has charges since the day asked now stops, saying the page changed.",
@@ -86,6 +93,13 @@
         "fr": "Les commandes Amazon.com en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.2.2",
+          "summary": {
+            "en": "When Amazon answers your orders degraded (an error box on the page, or orders without their links), most likely because it is limiting requests, the run stops at once and says the store is busy, to try later, instead of saying the page changed or ending with orders missing; the log says the error box's heading and what the lists showed, counted.",
+            "fr": "Quand Amazon renvoie vos commandes dégradées (un encadré d’erreur sur la page, ou des commandes sans leurs liens), sans doute parce qu’il limite les requêtes, l’exécution s’arrête aussitôt et dit que la boutique est occupée, d’essayer plus tard, au lieu de dire que la page a changé ou de finir avec des commandes manquantes ; le journal dit le titre de l’encadré d’erreur et ce que les listes montraient, en nombres."
+          }
+        },
         {
           "version": "1.2.1",
           "summary": {
@@ -130,6 +144,13 @@
       },
       "changes": [
         {
+          "version": "1.2.2",
+          "summary": {
+            "en": "When Amazon answers your orders degraded (an error box on the page, or orders without their links), most likely because it is limiting requests, the run stops at once and says the store is busy, to try later, instead of saying the page changed or ending with orders missing; the log says the error box's heading and what the lists showed, counted.",
+            "fr": "Quand Amazon renvoie vos commandes dégradées (un encadré d’erreur sur la page, ou des commandes sans leurs liens), sans doute parce qu’il limite les requêtes, l’exécution s’arrête aussitôt et dit que la boutique est occupée, d’essayer plus tard, au lieu de dire que la page a changé ou de finir avec des commandes manquantes ; le journal dit le titre de l’encadré d’erreur et ce que les listes montraient, en nombres."
+          }
+        },
+        {
           "version": "1.2.1",
           "summary": {
             "en": "Reads every page of your orders before Your Payments, as an order list Amazon answered after Your Payments' next pages came back without its orders and the run ended with no receipt; a run whose order lists show no order while Your Payments has charges since the day asked now stops, saying the page changed.",
@@ -172,6 +193,13 @@
         "fr": "Les commandes Amazon.de en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.2.2",
+          "summary": {
+            "en": "When Amazon answers your orders degraded (an error box on the page, or orders without their links), most likely because it is limiting requests, the run stops at once and says the store is busy, to try later, instead of saying the page changed or ending with orders missing; the log says the error box's heading and what the lists showed, counted.",
+            "fr": "Quand Amazon renvoie vos commandes dégradées (un encadré d’erreur sur la page, ou des commandes sans leurs liens), sans doute parce qu’il limite les requêtes, l’exécution s’arrête aussitôt et dit que la boutique est occupée, d’essayer plus tard, au lieu de dire que la page a changé ou de finir avec des commandes manquantes ; le journal dit le titre de l’encadré d’erreur et ce que les listes montraient, en nombres."
+          }
+        },
         {
           "version": "1.2.1",
           "summary": {
@@ -216,6 +244,13 @@
       },
       "changes": [
         {
+          "version": "1.2.2",
+          "summary": {
+            "en": "When Amazon answers your orders degraded (an error box on the page, or orders without their links), most likely because it is limiting requests, the run stops at once and says the store is busy, to try later, instead of saying the page changed or ending with orders missing; the log says the error box's heading and what the lists showed, counted.",
+            "fr": "Quand Amazon renvoie vos commandes dégradées (un encadré d’erreur sur la page, ou des commandes sans leurs liens), sans doute parce qu’il limite les requêtes, l’exécution s’arrête aussitôt et dit que la boutique est occupée, d’essayer plus tard, au lieu de dire que la page a changé ou de finir avec des commandes manquantes ; le journal dit le titre de l’encadré d’erreur et ce que les listes montraient, en nombres."
+          }
+        },
+        {
           "version": "1.2.1",
           "summary": {
             "en": "Reads every page of your orders before Your Payments, as an order list Amazon answered after Your Payments' next pages came back without its orders and the run ended with no receipt; a run whose order lists show no order while Your Payments has charges since the day asked now stops, saying the page changed.",
@@ -258,6 +293,13 @@
         "fr": "Les commandes Amazon.it en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.2.2",
+          "summary": {
+            "en": "When Amazon answers your orders degraded (an error box on the page, or orders without their links), most likely because it is limiting requests, the run stops at once and says the store is busy, to try later, instead of saying the page changed or ending with orders missing; the log says the error box's heading and what the lists showed, counted.",
+            "fr": "Quand Amazon renvoie vos commandes dégradées (un encadré d’erreur sur la page, ou des commandes sans leurs liens), sans doute parce qu’il limite les requêtes, l’exécution s’arrête aussitôt et dit que la boutique est occupée, d’essayer plus tard, au lieu de dire que la page a changé ou de finir avec des commandes manquantes ; le journal dit le titre de l’encadré d’erreur et ce que les listes montraient, en nombres."
+          }
+        },
         {
           "version": "1.2.1",
           "summary": {

@@ -20,7 +20,11 @@
 // those POSTs, as an order list fetched after them came back from Amazon.ca
 // with its year filter but without an order (live, 2026-12-01), and a run
 // whose lists show no order while Your Payments names some fails, saying
-// the lists' shape. Each order's charges are its receipt's tenders, one per
+// the lists' shape. A list or details page Amazon answers degraded (an
+// error box it shows, or order cards without their order links: live on
+// Amazon.ca, 2026-12-01, most likely its rate limit) stops the run at once,
+// failed as busy, with nothing kept and no further request: a run that can't
+// read every order never ends complete or as a changed site. Each order's charges are its receipt's tenders, one per
 // charge (Amazon charges each shipment), by the card's brand and last four
 // digits only, each with the day it was charged (`paid_on`), and, for an
 // order charged in another currency (Amazon.com to a card in AUD), with what
@@ -55,6 +59,10 @@ const PAYMENTS = "/cpe/yourpayments/transactions";
 const PAYMENT_PAGES = 100;
 // The format's most tenders on one receipt.
 const MAX_TENDERS = 50;
+const CARDS = ".order-card, .js-order-card";
+// An order card's link to its order (`orderID=`, any order number, a digital one's too).
+const CARD_LINK = "a[href*='orderID='], a[href*='orderId=']";
+const busy = (site) => `${site.merchant} is busy or limiting requests: try later`;
 const signIn = (domain) => `sign in to ${domain} and open Your Orders, then run it again`;
 const check = (domain) => `Amazon asked to confirm it's you (its robot check): open ${domain}, answer it there, then run it again`;
 
@@ -486,32 +494,68 @@ function receiptOf(id, doc, odd, site) {
 // Amazon's alert boxes, by kind, and the words of an order list's title in each store's language.
 const ALERTS = ["error", "warning", "info"];
 const ORDERS_TITLE = /order|commande|ordini|bestellung/i;
+// A box the page hides (a template its scripts show when needed) isn't one it shows.
+const HIDDEN = ".aok-hidden, .a-hidden, [hidden], [style*='display:none'], [style*='display: none']";
+// The error headings said, each at most this long, and at most this many.
+const HEADING = 60;
+const HEADINGS = 3;
 
 /**
- * One order list's answer `answer`, counted into `shape`: its order cards,
- * order links, links, year filter and alert boxes, and of the first one
- * where it landed (its path, digits as `n`), what its title is and its size.
- * Counts and kinds only: nothing the page says.
+ * The alert boxes `doc` shows (not hidden), by kind, and the headings of
+ * its error boxes in Amazon's own words, each once, digits dropped and cut
+ * short (they say what went wrong, never whose), added to `headings`.
+ */
+function alertsOf(doc, headings = []) {
+  const shown = { error: 0, warning: 0, info: 0 };
+  for (const kind of ALERTS) {
+    for (const box of doc.querySelectorAll(`.a-alert-${kind}`)) {
+      if (box.closest(HIDDEN)) continue;
+      shown[kind]++;
+      const heading = kind === "error" ? clip(words(textOf(box.querySelector(".a-alert-heading"))?.replace(/\d/g, "")), HEADING) : null;
+      if (heading !== null && !headings.includes(heading) && headings.length < HEADINGS) headings.push(heading);
+    }
+  }
+  return { shown, headings };
+}
+
+/** What `alertsOf` found, in words. */
+const describeAlerts = (a) => `${ALERTS.map((k) => `${a.shown[k]} ${k}`).join(", ")}, ${a.headings.length ? `error headings: ${a.headings.map((h) => `"${h}"`).join(", ")}` : "no error heading"}`;
+
+/**
+ * One order list's answer `answer`, counted into `shape`: its order cards
+ * (and those without an order link), order links, links, year filter and
+ * alert boxes (all, and those it shows, with its error boxes' headings), and
+ * of the first one where it landed (its path, digits as `n`), what its title
+ * is and its size. Counts, kinds and Amazon's error headings only: nothing
+ * else the page says. Answers whether the page is degraded: an error box
+ * shown, or an order card without its order link.
  */
 function tallyList(shape, answer) {
   const { doc, html } = answer;
   shape.pages++;
-  shape.cards += doc.querySelectorAll(".order-card, .js-order-card").length;
+  const cards = [...doc.querySelectorAll(CARDS)];
+  const unlinked = cards.filter((card) => card.querySelector(CARD_LINK) === null).length;
+  shape.cards += cards.length;
+  shape.unlinked += unlinked;
   shape.orderLinks += [...html.matchAll(ORDER_LINK)].length;
   shape.links += doc.querySelectorAll("a[href]").length;
   if (doc.querySelector("select[name='timeFilter'], #time-filter")) shape.filter++;
   for (const kind of ALERTS) shape.alerts[kind] += doc.querySelectorAll(`.a-alert-${kind}`).length;
-  if (shape.first !== null) return;
-  const title = textOf(doc.querySelector("title"));
-  shape.first = {
-    at: (/^https:\/\/[^/?#]+(\/[^?#]*)/.exec(answer.url)?.[1] ?? "an address it didn't say").replace(/\d+/g, "n"),
-    title: title === null ? "none" : ORDERS_TITLE.test(title) ? "the order list's" : "another page's",
-    kb: Math.ceil(html.length / 1024),
-  };
+  const { shown } = alertsOf(doc, shape.headings);
+  for (const kind of ALERTS) shape.shown[kind] += shown[kind];
+  if (shape.first === null) {
+    const title = textOf(doc.querySelector("title"));
+    shape.first = {
+      at: (/^https:\/\/[^/?#]+(\/[^?#]*)/.exec(answer.url)?.[1] ?? "an address it didn't say").replace(/\d+/g, "n"),
+      title: title === null ? "none" : ORDERS_TITLE.test(title) ? "the order list's" : "another page's",
+      kb: Math.ceil(html.length / 1024),
+    };
+  }
+  return shown.error > 0 || unlinked > 0;
 }
 
 /** What `tallyList` counted, in words. */
-const describeList = (s) => `${s.pages} pages (the first at ${s.first?.at}, its title ${s.first?.title}, ${s.first?.kb} KB): ${s.cards} order cards, ${s.orderLinks} order links, ${s.links} links, the year filter on ${s.filter} of them, alert boxes: ${ALERTS.map((k) => `${s.alerts[k]} ${k}`).join(", ")}`;
+const describeList = (s) => `${s.pages} pages (the first at ${s.first?.at}, its title ${s.first?.title}, ${s.first?.kb} KB): ${s.cards} order cards (${s.unlinked} without an order link), ${s.orderLinks} order links, ${s.links} links, the year filter on ${s.filter} of them, alert boxes: ${ALERTS.map((k) => `${s.alerts[k]} ${k}`).join(", ")}; shown: ${describeAlerts({ shown: s.shown, headings: s.headings })}`;
 
 defineAdapter(async (ctx) => {
   const domain = String(ctx.manifest?.institutions?.[0]?.domain ?? "").toLowerCase();
@@ -543,7 +587,7 @@ defineAdapter(async (ctx) => {
   // The day each order was placed, as its list shows it (when it does).
   const listed = new Map();
   // What the lists answered, counted, never their words: said when they show no order.
-  const shape = { pages: 0, cards: 0, orderLinks: 0, links: 0, filter: 0, alerts: { error: 0, warning: 0, info: 0 }, first: null };
+  const shape = { pages: 0, cards: 0, unlinked: 0, orderLinks: 0, links: 0, filter: 0, alerts: { error: 0, warning: 0, info: 0 }, shown: { error: 0, warning: 0, info: 0 }, headings: [], first: null };
   for (let year = thisYear; year >= fromYear; year--) {
     ctx.progress({ message: `${site.merchant}: the orders of ${year}` });
     let path = `/your-orders/orders?timeFilter=year-${year}`;
@@ -557,12 +601,20 @@ defineAdapter(async (ctx) => {
         ctx.status("site_changed", { reason: `${site.merchant}'s order list of ${year} didn't open (HTTP ${answer.status})` });
         return;
       }
-      if (page === 0 && year === thisYear && !answer.doc.querySelector("select[name='timeFilter'], #time-filter, .order-card, .js-order-card")) {
+      const degraded = tallyList(shape, answer);
+      if (page === 0 && year === thisYear && !answer.doc.querySelector(`select[name='timeFilter'], #time-filter, ${CARDS}`)) {
+        ctx.log(`${site.merchant}: the order lists answered ${describeList(shape)}`);
         ctx.status("site_changed", { reason: `${site.merchant}'s order list changed: its year filter and orders weren't found` });
         return;
       }
-      tallyList(shape, answer);
-      for (const card of answer.doc.querySelectorAll(".order-card, .js-order-card")) {
+      // Amazon answered the list degraded (live, Amazon.ca, 2026-12-01: cards without their links,
+      // an error box on every page): it is limiting requests. Nothing more is asked, nothing kept.
+      if (degraded) {
+        ctx.log(`${site.merchant}: the order lists answered ${describeList(shape)}`);
+        ctx.status("failed", { reason: busy(site) });
+        return;
+      }
+      for (const card of answer.doc.querySelectorAll(CARDS)) {
         const placed = listedDate(card);
         if (placed === null) continue;
         for (const link of card.querySelectorAll("a[href]")) {
@@ -596,6 +648,12 @@ defineAdapter(async (ctx) => {
         ctx.log(`${site.merchant}: the ${orders.length} orders read before it come without their cards (Your Payments is read after the orders)`);
         await ctx.output.receipts(orders.map((o) => o.receipt));
       }
+      return;
+    }
+    const alerts = answer.doc ? alertsOf(answer.doc) : null;
+    if (alerts?.shown.error > 0) {
+      ctx.log(`${site.merchant}: order ${i + 1} of ${ids.length}'s details answered with an error box (alert boxes shown: ${describeAlerts(alerts)}): the ${orders.length} orders read before it are left out`);
+      ctx.status("failed", { reason: busy(site) });
       return;
     }
     const order = answer.doc ? receiptOf(id, answer.doc, odd, site) : null;
