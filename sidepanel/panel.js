@@ -76,6 +76,17 @@
     pages: IlContoSourcePages,
     pagesUi: IlContoSourcePagesUi,
     timeZone: IlContoSourcePagesUi.timeZone,
+    // The build page beside the tab (ADR-1180 decision 2); a check run's window (ADR-1185); a repair's files saved as a zip.
+    open: (path) => ext.tabs.create({ url: ext.runtime.getURL(path), active: true }),
+    since: () => IlContoAi.checkSince(Date.now()),
+    save(name, files) {
+      const bytes = Object.fromEntries(Object.entries(files).filter(([, text]) => typeof text === 'string').map(([file, text]) => [file, new TextEncoder().encode(text)]));
+      const zip = IlContoLibs.zipSync(bytes, { level: 6 });
+      const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([zip], { type: 'application/zip' })), download: name });
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    },
   });
   globalThis.IlContoPanelHere = here;
   (async () => {

@@ -86,6 +86,9 @@
       "runner/pause.js",
       "runner/capture.js",
       "runner/community.js",
+      "runner/draft.js",
+      "runner/ai.js",
+      "runner/seen.js",
       "runner/minisign.js",
       "runner/catalogue.js",
       "runner/pdf.js",
@@ -93,6 +96,7 @@
       "vendor/ilconto/source-pages.js",
       "runner/ilconto.js",
       "runner/export-all.js",
+      "runner/builds.js",
       "runner/rdap.js",
       "runner/background.js",
       "background/background.js"

@@ -361,6 +361,16 @@
     const keyOf = (kind, id) => `${kind}:${id}`;
 
     /**
+     * The adapter that runs for `adapter`: the person's repair of it while
+     * they keep one (ADR-1181 decision 2: it takes the original's place), else itself.
+     */
+    async function inPlace(adapter) {
+      if (!adapter || (adapter.kind !== 'bundled' && adapter.kind !== 'community')) return adapter;
+      const repair = Object.entries(await env.community.all()).find(([, r]) => r.repairs && r.repairs.id === adapter.id);
+      return repair === undefined ? adapter : { kind: 'community', id: repair[0] };
+    }
+
+    /**
      * A source as the sources page shows it: its own fields, and `row`, the
      * shared pages' input for its row (ADR-1041: what it is and reads, for
      * which countries, where it runs (the extension), its sign-in page, its
@@ -451,7 +461,7 @@
       try {
         // "Export now" on the side panel's tab runs on that tab (ADR-1002 decision 28); a source, on one of its site's.
         const where = source.tabId !== undefined ? { tabId: source.tabId } : await whereFrom(source, manifest);
-        report = await env.runner.start({ ...where, adapter: source.adapter, since: sinceFor(source, destinations), trigger: 'all' }, (p) => {
+        report = await env.runner.start({ ...where, adapter: await inPlace(source.adapter), since: sinceFor(source, destinations), trigger: 'all' }, (p) => {
           result.progress = p;
         });
       } catch (error) {
@@ -686,9 +696,11 @@
         const sources = await kept();
         const candidates = [
           ...Object.entries(await env.bundled()).map(([id, a]) => ({ kind: 'bundled', id, manifest: a.manifest })),
-          ...Object.entries(await env.community.all()).map(([id, a]) => ({ kind: 'community', id, manifest: a.manifest })),
+          ...Object.entries(await env.community.all()).map(([id, a]) => ({ kind: 'community', id, manifest: a.manifest, repairs: a.repairs || null })),
         ];
         const adapters = [];
+        // A repair takes its original's place (ADR-1181 decision 2): the original says so.
+        const repairs = new Map(candidates.filter((c) => c.kind === 'community' && c.repairs).map((c) => [c.repairs.id, c.id]));
         for (const c of candidates) {
           let manifest;
           try {
@@ -699,7 +711,7 @@
           if (!env.runtime.hostAllowed(manifest.hosts, page.hostname)) continue;
           const key = keyOf(c.kind, manifest.id);
           const source = sources.find((s) => s.key === key);
-          adapters.push({ kind: c.kind, id: manifest.id, key, name: manifest.name, source: source !== undefined, last_run: (source && source.last_run) || null });
+          adapters.push({ kind: c.kind, id: manifest.id, key, name: manifest.name, source: source !== undefined, last_run: (source && source.last_run) || null, replaced_by: repairs.get(manifest.id) || null });
         }
         return { host: page.hostname, adapters };
       },

@@ -928,6 +928,20 @@
       }
     }
   },
+  "adapters_repairs": {
+    "message": "Repairs $id$ $version$.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      }
+    }
+  },
+  "adapters_review_built": {
+    "message": "Built with your Il Conto's AI, not reviewed"
+  },
   "adapters_review_local": {
     "message": "Local, unreviewed"
   },
@@ -1005,6 +1019,12 @@
   "adapters_trust_page_script": {
     "message": "runs code in the page"
   },
+  "adapters_update_diff": {
+    "message": "What changed in its code"
+  },
+  "adapters_update_title": {
+    "message": "Your repair waits for your approval"
+  },
   "adapters_updated": {
     "message": "Updated $id$.",
     "placeholders": {
@@ -1080,6 +1100,105 @@
   "adapters_write_refresh": {
     "message": " (token refresh)"
   },
+  "ai_code": {
+    "message": "Approve the code $code$ on your Il Conto's page, which just opened.",
+    "placeholders": {
+      "code": {
+        "content": "$1"
+      }
+    }
+  },
+  "ai_connect_again": {
+    "message": "Connect again"
+  },
+  "ai_connect_failed": {
+    "message": "The extension couldn't connect again: $why$",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "ai_connect_first": {
+    "message": "Connect the extension to your Il Conto first: the AI is your Il Conto's."
+  },
+  "ai_connect_page": {
+    "message": "Connect to Il Conto"
+  },
+  "ai_connected_again": {
+    "message": "Connected again: this browser can build adapters."
+  },
+  "ai_needs_scope": {
+    "message": "Connect again to let this browser build adapters."
+  },
+  "ai_note": {
+    "message": "Off by default. On, the side panel offers to build an adapter for a site that has none, and to repair one a site broke. Only a masked outline of the page goes to your Il Conto's AI, never your data; nothing runs before you approve it, and runs never use the AI."
+  },
+  "ai_state_off": {
+    "message": "Off: no AI button shows anywhere."
+  },
+  "ai_state_on": {
+    "message": "On: the side panel offers to build and repair adapters."
+  },
+  "ai_switch": {
+    "message": "Build and repair adapters with your Il Conto's AI"
+  },
+  "ai_title": {
+    "message": "Your Il Conto's AI"
+  },
+  "build_code": {
+    "message": "Its code"
+  },
+  "build_confirm": {
+    "message": "This build would use a cloud model, $model$, which your household allows. Send to it?",
+    "placeholders": {
+      "model": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_confirm_yes": {
+    "message": "Use it for this build"
+  },
+  "build_description_label": {
+    "message": "What should it read?"
+  },
+  "build_description_placeholder": {
+    "message": "my card's transactions"
+  },
+  "build_engine_cloud": {
+    "message": "Your Il Conto will use $model$ ($engine$), a cloud model.",
+    "placeholders": {
+      "model": {
+        "content": "$1"
+      },
+      "engine": {
+        "content": "$2"
+      }
+    }
+  },
+  "build_engine_local": {
+    "message": "Your Il Conto will use $model$ ($engine$), on your own network.",
+    "placeholders": {
+      "model": {
+        "content": "$1"
+      },
+      "engine": {
+        "content": "$2"
+      }
+    }
+  },
+  "build_leak": {
+    "message": "$field$ ($rule$)",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      },
+      "rule": {
+        "content": "$2"
+      }
+    }
+  },
   "build_line": {
     "message": "Build $version$ · $commit$ · $date$",
     "placeholders": {
@@ -1093,6 +1212,204 @@
         "content": "$3"
       }
     }
+  },
+  "build_needs_permission": {
+    "message": "The extension needs your permission to read $domain$'s pages.",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_note": {
+    "message": "The extension reads this site's page as it is loaded, masks it (digits as 9, letters as a) and shows you what goes to your Il Conto's AI before sending it. It reads at most one more page a step, five seconds apart, and stops at any robot check."
+  },
+  "build_part_answer": {
+    "message": "Answer $n$:",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_part_notes": {
+    "message": "Notes on the last step:"
+  },
+  "build_part_outline": {
+    "message": "The page's outline:"
+  },
+  "build_part_requests": {
+    "message": "The requests the page made:"
+  },
+  "build_phase_added": {
+    "message": "Added $id$, a local adapter.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_phase_checking": {
+    "message": "Checking the draft, then running it once on this page (four weeks back, read-only)..."
+  },
+  "build_phase_confirm": {
+    "message": "Choose whether to use the cloud model."
+  },
+  "build_phase_gave_up": {
+    "message": "Your Il Conto's AI gave up: $why$",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_phase_looking": {
+    "message": "Reading one more page of the site..."
+  },
+  "build_phase_opened": {
+    "message": "Say what it should read, then start."
+  },
+  "build_phase_ready": {
+    "message": "Read what goes to your Il Conto's AI, then send it."
+  },
+  "build_phase_review": {
+    "message": "The draft passed its checks: read it, then approve it or close this page."
+  },
+  "build_phase_sending": {
+    "message": "Waiting for your Il Conto's AI..."
+  },
+  "build_phase_waiting": {
+    "message": "Your repair of $id$ waits in Waiting updates for your approval.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_refused": {
+    "message": "Nothing was sent: these parts held something that looks like a value: $parts$.",
+    "placeholders": {
+      "parts": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_repair_title": {
+    "message": "Repair $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_review_blocked": {
+    "message": "Blocked from: $hosts$",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_review_code": {
+    "message": "A code adapter, because: $reason$ $detail$",
+    "placeholders": {
+      "reason": {
+        "content": "$1"
+      },
+      "detail": {
+        "content": "$2"
+      }
+    }
+  },
+  "build_review_contacted": {
+    "message": "It reached: $hosts$",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_review_counts": {
+    "message": "On this page it read: $counts$",
+    "placeholders": {
+      "counts": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_review_origin": {
+    "message": "Built with your Il Conto's AI, not reviewed."
+  },
+  "build_review_recipe": {
+    "message": "A recipe: data the recipe engine reads, no code."
+  },
+  "build_review_summary": {
+    "message": "What it does, in the AI's words: $summary$",
+    "placeholders": {
+      "summary": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_review_synthetic": {
+    "message": "It passed on its own synthetic site."
+  },
+  "build_review_synthetic_failed": {
+    "message": "It didn't pass on its own synthetic site."
+  },
+  "build_review_title": {
+    "message": "The draft, for your approval"
+  },
+  "build_review_trust": {
+    "message": "$what$: this needs your trust. The AI's reason: $reason$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      },
+      "reason": {
+        "content": "$2"
+      }
+    }
+  },
+  "build_rows": {
+    "message": "What it read on this page (for you only, never sent)"
+  },
+  "build_send": {
+    "message": "Send step $n$ to your Il Conto's AI",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_shape_title": {
+    "message": "What goes to your Il Conto's AI"
+  },
+  "build_site": {
+    "message": "For $host$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_start": {
+    "message": "Start"
+  },
+  "build_step_title": {
+    "message": "This step"
+  },
+  "build_stop_busy": {
+    "message": "The site is busy or limiting requests: the build stopped. Continue later."
+  },
+  "build_stop_robot_check": {
+    "message": "The site showed a robot check: the build stopped. Answer it on the site, then continue later."
+  },
+  "build_stop_signed_out": {
+    "message": "The site asked you to sign in: the build stopped. Sign in, then continue later."
+  },
+  "build_title": {
+    "message": "Build an adapter"
   },
   "build_unknown": {
     "message": "Build unknown: build the extension with scripts/build.sh and load dist/chrome or dist/firefox."
@@ -2616,6 +2933,12 @@
   "error_adapter_running": {
     "message": "an adapter is running: wait for it to end"
   },
+  "error_ai_connect_first": {
+    "message": "Connect the extension to your Il Conto before turning its AI on."
+  },
+  "error_ai_off": {
+    "message": "Building adapters is off: turn it on on the adapters page."
+  },
   "error_another_running": {
     "message": "another adapter is running: wait for it to end"
   },
@@ -2626,6 +2949,85 @@
         "content": "$1"
       },
       "domains": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_build_ai_failed": {
+    "message": "Your Il Conto's AI didn't answer as it should: try again later."
+  },
+  "error_build_ai_unavailable": {
+    "message": "Your Il Conto has no AI for this: an admin sets one up in Settings › AI."
+  },
+  "error_build_busy": {
+    "message": "Another build of yours is open: finish or close it first."
+  },
+  "error_build_daily_limit": {
+    "message": "You reached today's builds on your Il Conto: try again tomorrow."
+  },
+  "error_build_id_taken": {
+    "message": "You already have an adapter $id$.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_build_missing_scope": {
+    "message": "Connect again to let this browser build adapters (the adapters page, Your Il Conto's AI)."
+  },
+  "error_build_module_off": {
+    "message": "AI isn't available on your Il Conto: an admin turns its adapter builder on."
+  },
+  "error_build_needs_confirmation": {
+    "message": "This build needs your yes for a cloud model first."
+  },
+  "error_build_no_build": {
+    "message": "This build ended at your Il Conto (idle too long): start again."
+  },
+  "error_build_no_update": {
+    "message": "$id$ has no repair waiting.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_build_not_https": {
+    "message": "Open the site's https page in the tab first."
+  },
+  "error_build_shape_missing": {
+    "message": "This extension's Il Conto files can't mask a page yet, so nothing is sent."
+  },
+  "error_build_site_limit": {
+    "message": "$site$ had $n$ builds today already: try again tomorrow, so the site isn't read too often.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "n": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_build_step_limit": {
+    "message": "The build used all its steps: start again with a clearer description."
+  },
+  "error_build_too_large": {
+    "message": "What this step would send is too large: $field$.",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_build_values": {
+    "message": "Your Il Conto refused the step: $field$ held something like a value ($rule$). Nothing was kept.",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      },
+      "rule": {
         "content": "$2"
       }
     }
@@ -3171,6 +3573,17 @@
       }
     }
   },
+  "error_synthetic_download": {
+    "message": "The synthetic site answered the download with $status$.",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_synthetic_page": {
+    "message": "A synthetic site has no page to run code in."
+  },
   "error_tab_closed": {
     "message": "the tab closed"
   },
@@ -3243,6 +3656,9 @@
       }
     }
   },
+  "here_build": {
+    "message": "This site has no adapter: build one"
+  },
   "here_export_label": {
     "message": "Export now: $name$",
     "placeholders": {
@@ -3254,11 +3670,80 @@
   "here_export_now": {
     "message": "Export now"
   },
+  "here_fix_arrived": {
+    "message": "Il Conto's own fix of $name$ arrived ($version$): keep it or your repair?",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      }
+    }
+  },
+  "here_fix_check": {
+    "message": "Check Il Conto's fix on this page"
+  },
+  "here_fix_checking": {
+    "message": "Checking Il Conto's fix of $name$ on this page...",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_fix_chose_official": {
+    "message": "Il Conto's fix of $name$ runs now; your repair's files were saved as a zip.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_fix_chose_repair": {
+    "message": "Your repair of $name$ stays.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_fix_failed": {
+    "message": "Il Conto's fix didn't pass its check here (it ended $outcome$): keeping your repair is the default.",
+    "placeholders": {
+      "outcome": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_fix_keep_repair": {
+    "message": "Keep my repair"
+  },
+  "here_fix_passed": {
+    "message": "Il Conto's fix passed its check here."
+  },
+  "here_fix_use_official": {
+    "message": "Use Il Conto's fix"
+  },
   "here_none": {
     "message": "The extension has no adapter for this page's site. Open a bank, broker or store it supports in this window to export it from here."
   },
   "here_not_source": {
     "message": "Not one of your sources yet"
+  },
+  "here_repair": {
+    "message": "Repair this adapter"
+  },
+  "here_repair_label": {
+    "message": "Repair $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_replaced": {
+    "message": "Replaced by your repair"
   },
   "here_source": {
     "message": "One of your sources"

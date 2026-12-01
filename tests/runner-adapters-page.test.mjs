@@ -30,7 +30,7 @@ function dom(ids) {
   const byId = Object.fromEntries(ids.map((id) => [id, make('div')]));
   return { byId, doc: { getElementById: (id) => byId[id], createElement: make } };
 }
-const IDS = ['be-us-state', 'be-us-steps', 'be-us-open', 'be-us-check', 'be-list', 'be-list-empty', 'be-add-files', 'be-add', 'be-add-status', 'be-approve', 'be-approve-lines'];
+const IDS = ['be-ai-on', 'be-ai-state', 'be-ai-connect', 'be-ai-connect-page', 'be-ai-code', 'be-update', 'be-update-lines', 'be-update-diff', 'be-update-approve', 'be-update-status', 'be-us-state', 'be-us-steps', 'be-us-open', 'be-us-check', 'be-list', 'be-list-empty', 'be-add-files', 'be-add', 'be-add-status', 'be-approve', 'be-approve-lines'];
 
 const LISTED = (state) => ({
   userScripts: state,

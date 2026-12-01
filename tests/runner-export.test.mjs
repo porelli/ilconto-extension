@@ -896,8 +896,8 @@ test('what serves a tab ("On this site", ADR-1002 decision 28): each bundled or 
   assert.deepEqual(await w.exporter.here('https://elsewhere.example/'), { host: 'elsewhere.example', adapters: [] });
   // The bank's: its bundled adapter and the local copy, neither a source yet.
   assert.deepEqual((await w.exporter.here('https://bank.example/accounts')).adapters, [
-    { kind: 'bundled', id: 'example.example-bank', key: 'bundled:example.example-bank', name: 'Example Bank', source: false, last_run: null },
-    { kind: 'community', id: 'local.my-bank', key: 'community:local.my-bank', name: 'My Bank', source: false, last_run: null },
+    { kind: 'bundled', id: 'example.example-bank', key: 'bundled:example.example-bank', name: 'Example Bank', source: false, last_run: null, replaced_by: null },
+    { kind: 'community', id: 'local.my-bank', key: 'community:local.my-bank', name: 'My Bank', source: false, last_run: null, replaced_by: null },
   ]);
   await withSources(w, ['example.example-bank']);
   await w.exporter.start({ files: true });

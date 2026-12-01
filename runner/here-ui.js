@@ -15,6 +15,15 @@
 // "Add as a source" (its page this tab's, so "Update all" exports it next
 // time). Off a supported site it says so. Its own words are the extension's
 // tables' (runner/i18n.js), in the page's language.
+//
+// With AI on (ADR-1180 decision 2; off, none of this shows): "This site has
+// no adapter: build one" on a site no adapter serves, and "Repair this
+// adapter" on one whose last run ended as a changed site, each opening the
+// build page beside the tab (runner/build.html). An adapter the person's
+// repair replaces says "Replaced by your repair" (ADR-1181 decision 2); when
+// Il Conto's own fix of it arrives, the block asks which to keep, after the
+// fix's check on this page, defaulting to the fix if it passed (decision 3):
+// choosing it saves the repair's files as a zip first.
 (function (root, factory) {
   const api = factory(root.IlContoI18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -26,8 +35,9 @@
    * The block in `host` of `doc`, over the extension's `api` and `env`:
    * { page (runner/export-page.js's), pages (the shared pages), pagesUi
    * (runner/source-pages-ui.js), timeZone(), language() (the extension's
-   * words': the browser's by default) }. `show(tabId)` draws it for that
-   * tab (null: none), answering what it drew.
+   * words': the browser's by default), open(path) (an extension page in a
+   * tab), since() (a check run's, runner/ai.js), save(name, files) (a zip) }.
+   * `show(tabId)` draws it for that tab (null: none), answering what it drew.
    */
   function createHere(doc, host, env) {
     const { page, pages, pagesUi } = env;
@@ -65,6 +75,58 @@
       return { box, node, hint };
     }
 
+    /** "Repair this adapter" is offered after a run that ended as a changed site. */
+    const changedSite = (run) => Boolean(run) && (run.outcome === 'site_changed' || run.reason === 'site_changed');
+    const openBuild = (repair) => env.open(`runner/build.html?tab=${encodeURIComponent(shown.tabId)}${repair ? `&repair=${encodeURIComponent(repair)}` : ''}`);
+    /** Each fix's check, by the repair's id: its results once run. */
+    const checked = new Map();
+
+    /** Il Conto's own fix of a repaired adapter arrived (ADR-1181 decision 3): check it, then choose. */
+    function fixBlock(t, f) {
+      const box = el('div', { class: 'be-confirm be-fix', 'data-fix': f.id },
+        el('p', { class: 'be-note', text: t('here_fix_arrived', { name: f.original_name, version: f.version }) }));
+      const result = checked.get(f.id);
+      if (result === undefined) {
+        const check = el('button', { class: 'be-action-btn primary', type: 'button', 'data-action': 'fix-check', text: t('here_fix_check') });
+        check.addEventListener('click', () => checkFix(f));
+        box.appendChild(check);
+        return box;
+      }
+      box.appendChild(el('p', { class: 'be-note', 'data-line': 'fix-result', text: result.ok ? t('here_fix_passed') : t('here_fix_failed', { outcome: result.outcome }) }));
+      const official = el('button', { class: `be-action-btn ${result.ok ? 'primary' : 'secondary'}`, type: 'button', 'data-action': 'fix-official', text: t('here_fix_use_official') });
+      const repair = el('button', { class: `be-action-btn ${result.ok ? 'secondary' : 'primary'}`, type: 'button', 'data-action': 'fix-keep', text: t('here_fix_keep_repair') });
+      official.addEventListener('click', () => choose(f, 'official'));
+      repair.addEventListener('click', () => choose(f, 'repair'));
+      // The default first: the fix when its check passed, else the repair.
+      if (result.ok) box.append(official, repair);
+      else box.append(repair, official);
+      return box;
+    }
+
+    async function checkFix(f) {
+      status.textContent = words()('here_fix_checking', { name: f.original_name });
+      try {
+        checked.set(f.id, await page.ask({ action: 'repair-check', id: f.id, tabId: shown.tabId, since: env.since() }));
+      } catch (error) {
+        status.textContent = words().word(error);
+        return;
+      }
+      draw(shown);
+    }
+
+    async function choose(f, keep) {
+      try {
+        const done = await page.ask({ action: 'repair-choose', id: f.id, keep });
+        if (done.removed) await env.save(`${f.id}.zip`, { ...done.files, ...done.adapter });
+      } catch (error) {
+        status.textContent = words().word(error);
+        return;
+      }
+      checked.delete(f.id);
+      await show(shown.tabId);
+      status.textContent = words()(keep === 'official' ? 'here_fix_chose_official' : 'here_fix_chose_repair', { name: f.original_name });
+    }
+
     function draw(state) {
       const t = words();
       // A part of the panel's one "On this site" block, under the pause (Design D, 2026-11-29).
@@ -72,6 +134,11 @@
       const section = el('section', { class: 'be-here be-subsection', id: 'be-here', 'aria-labelledby': 'be-here-title', lang: t.langOf('here_title') }, head);
       if (state.adapters.length === 0) {
         section.appendChild(el('p', { class: 'be-note', id: 'be-here-none', text: t('here_none') }));
+        if (state.ai && state.tabId !== null) {
+          const build = el('button', { class: 'be-action-btn secondary', type: 'button', id: 'be-here-build', text: t('here_build') });
+          build.addEventListener('click', () => openBuild(null));
+          section.appendChild(build);
+        }
       } else {
         const list = el('ul', { class: 'be-adapter-list', id: 'be-here-list', 'aria-labelledby': 'be-here-title' });
         buttons = new Map();
@@ -80,11 +147,23 @@
           const exportNow = el('button', { class: 'be-action-btn primary', type: 'button', 'aria-label': t('here_export_label', { name: a.name }), text: t('here_export_now') });
           exportNow.addEventListener('click', () => exportIt(a));
           buttons.set(a.key, exportNow);
+          if (a.replaced_by) {
+            // Its repair runs in its place: listed, not run.
+            list.appendChild(el('li', { class: 'be-adapter-item', 'data-key': a.key },
+              el('p', { class: 'be-adapter-name', text: a.name }),
+              el('p', { class: 'be-note', 'data-line': 'replaced', text: t('here_replaced') })));
+            continue;
+          }
           const item = el('li', { class: 'be-adapter-item', 'data-key': a.key },
             el('p', { class: 'be-adapter-name', text: a.name }),
             el('p', { class: 'be-note', text: a.source ? t('here_source') : t('here_not_source') }),
             el('p', { class: 'be-note', text: last }),
             exportNow);
+          if (state.ai && changedSite(a.last_run)) {
+            const repair = el('button', { class: 'be-action-btn secondary', type: 'button', 'data-action': 'repair', 'aria-label': t('here_repair_label', { name: a.name }), text: t('here_repair') });
+            repair.addEventListener('click', () => openBuild(a.id));
+            item.appendChild(repair);
+          }
           if (!a.source) {
             const add = el('button', { class: 'be-action-btn secondary', type: 'button', 'aria-label': t('here_add_label', { name: a.name }), text: t('here_add') });
             add.addEventListener('click', () => addIt(a));
@@ -104,6 +183,7 @@
         section.appendChild(list);
         section.appendChild(el('fieldset', { class: 'be-outputs', 'aria-labelledby': 'be-here-title' }, ilconto.node, files.node));
       }
+      for (const f of state.fixes || []) section.appendChild(fixBlock(t, f));
       section.appendChild(status);
       host.replaceChildren(section);
       return section;

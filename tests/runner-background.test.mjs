@@ -89,7 +89,7 @@ function browserApis(firefox, over = {}) {
     },
     alarms: { onAlarm: event(), create: (name, d) => calls.push(['alarm', name, d]), clear: async (name) => calls.push(['alarm-clear', name]) },
     privacy: { network: { webRTCIPHandlingPolicy: setting('default'), peerConnectionEnabled: setting(true), networkPredictionEnabled: setting(true) } },
-    webRequest: { onErrorOccurred: event(), onBeforeRequest: event(), onBeforeSendHeaders: event(), onResponseStarted: event(), onBeforeRedirect: event() },
+    webRequest: { onErrorOccurred: event(), onBeforeRequest: event(), onBeforeSendHeaders: event(), onSendHeaders: event(), onResponseStarted: event(), onBeforeRedirect: event() },
     ...(firefox ? { browserAction: action } : { action }),
     permissions: { contains: async ({ origins }) => origins.every((o) => o.includes('.example')) },
     storage: {
@@ -137,6 +137,10 @@ function rootFor(firefox, over = {}) {
     IlContoServer: load('runner/ilconto.js'),
     IlContoExport: load('runner/export-all.js'),
     IlContoRdap: load('runner/rdap.js'),
+    IlContoDraft: load('runner/draft.js'),
+    IlContoAi: load('runner/ai.js'),
+    IlContoSeen: load('runner/seen.js'),
+    IlContoBuilds: load('runner/builds.js'),
     setTimeout,
     clearTimeout,
     setInterval,
@@ -474,7 +478,7 @@ test("the export page's actions: the person's Il Conto, their sources, Export al
     delete api.store[installed.env.activity.KEY];
     const tabOf = api.tabs.get;
     api.tabs.get = async () => { throw new Error('No tab with id: 4'); };
-    assert.deepEqual((await ask({ action: 'export-here-state', tabId: 4 })).value, { tabId: null, url: null, host: null, adapters: [] });
+    assert.deepEqual((await ask({ action: 'export-here-state', tabId: 4 })).value, { tabId: null, url: null, host: null, adapters: [], ai: false, fixes: [] });
     assert.equal((await ask({ action: 'export-here', tabId: 4, adapter: { kind: 'bundled', id: 'test.bundled' }, files: true })).error.code, 'tab_gone');
     api.tabs.get = tabOf;
     const asked = [];

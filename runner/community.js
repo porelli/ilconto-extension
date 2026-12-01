@@ -16,6 +16,15 @@
 // parties the site can't run without (ADR-1002 decision 31) are approved the
 // same way, each as its host and what it may (`partyGrants`): an update that
 // adds one, or lets one do more, waits for the person's approval too.
+//
+// An adapter built with the household's AI (ADR-1180 decision 6) is kept the
+// same way, review state `local`, origin `ai`, with its synthetic site and
+// expected.json (`keepBuilt`): a recipe as its entry, run on the recipe
+// engine under its own id. A repair of a bundled or catalogue adapter is one
+// under `local.<site>` naming the original (`repairs`, ADR-1181 decision 2),
+// which takes its place while kept; a repair of the person's own waits as
+// an update of it (`update`, with its diff) until they approve it
+// (`applyUpdate`): the approved version runs meanwhile (decision 1).
 (function (root, factory) {
   const api = factory(root.IlContoI18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -98,6 +107,88 @@
         await api.storage.local.set({ [KEY]: kept });
         return checked.id;
       },
+      /**
+       * Keeps a build's checked `draft` (runner/draft.js) once the person
+       * approved its domains (`approved`): a new local adapter of origin `ai`,
+       * or, for a repair of their own (`repair.id` its id), its waiting
+       * update. Answers `{id, waiting}`.
+       */
+      async keepBuilt(draft, bundled, approved, repair) {
+        const checked = read(draft.manifest);
+        if (Object.prototype.hasOwnProperty.call(bundled, checked.id)) throw I18n.fail('failed', 'error_shipped', { id: checked.id });
+        const seen = Array.isArray(approved) ? approved : [];
+        const unapproved = [...hostNames(checked), ...partyGrants(checked)].filter((h) => !seen.includes(h));
+        if (unapproved.length > 0) throw I18n.fail('approval_missing', 'error_approve_domains', { id: checked.id, domains: unapproved.join(', ') });
+        const recipe = draft.target !== 'code';
+        if (!recipe && new TextEncoder().encode(String(draft.source)).length > SOURCE_BYTES) throw I18n.fail('failed', 'error_local_too_large');
+        const site = Object.fromEntries(Object.entries(draft.files).filter(([path]) => path.startsWith('pages/') || path === 'harness.json' || path === 'expected.json'));
+        const record = {
+          manifest: draft.manifest,
+          source: recipe ? '' : draft.source,
+          ...(recipe ? { entry: draft.entry } : {}),
+          json: recipe ? `${JSON.stringify(draft.manifest, null, 2)}\n` : draft.json,
+          review: 'local',
+          origin: 'ai',
+          added: env.now(),
+          approved: { hosts: hostNames(checked), third_parties: partyGrants(checked), at: env.now() },
+          site,
+          reasons: draft.reasons,
+          code_reason: draft.code_reason,
+          summary: draft.summary,
+          ...(repair && (repair.origin === 'bundled' || repair.origin === 'catalogue') ? { repairs: { id: repair.id, version: repair.version, origin: repair.origin } } : {}),
+        };
+        const kept = await all();
+        if (Object.prototype.hasOwnProperty.call(kept, checked.id)) {
+          if (!repair || repair.id !== checked.id) throw I18n.fail('id_taken', 'error_build_id_taken', { id: checked.id });
+          kept[checked.id] = { ...kept[checked.id], update: { ...record, repairs: kept[checked.id].repairs } };
+          if (kept[checked.id].update.repairs === undefined) delete kept[checked.id].update.repairs;
+          await api.storage.local.set({ [KEY]: kept });
+          return { id: checked.id, waiting: true };
+        }
+        kept[checked.id] = record;
+        await api.storage.local.set({ [KEY]: kept });
+        return { id: checked.id, waiting: false };
+      },
+      /** The waiting repair of `id` (ADR-1181 decision 1): the versions, what it adds, the diff of its code. */
+      async update(id) {
+        const kept = await all();
+        const was = Object.prototype.hasOwnProperty.call(kept, id) ? kept[id] : undefined;
+        if (was === undefined || !was.update) throw I18n.fail('no_update', 'error_build_no_update', { id });
+        const code = (r) => (r.entry ? r.entry.recipe : r.source);
+        return {
+          ...summary(id, was.update.manifest, 'local', was.update),
+          from: was.manifest.version,
+          added: added(was, read(was.update.manifest)),
+          diff: env.diff(code(was), code(was.update)),
+        };
+      },
+      /** Every waiting repair of the person's own, as the catalogue's waiting updates are listed. */
+      async waiting() {
+        return Object.entries(await all()).filter(([, r]) => r.update).map(([id, r]) => ({
+          repository: null, repository_name: null, local: true, id, name: r.manifest.name, version: r.update.manifest.version, installed: r.manifest.version, added: added(r, r.update.manifest),
+        }));
+      },
+      /** Approves the waiting repair of `id`: it replaces the version in use. */
+      async applyUpdate(id) {
+        const kept = await all();
+        const was = Object.prototype.hasOwnProperty.call(kept, id) ? kept[id] : undefined;
+        if (was === undefined || !was.update) throw I18n.fail('no_update', 'error_build_no_update', { id });
+        kept[id] = { ...was.update, added: was.added };
+        await api.storage.local.set({ [KEY]: kept });
+        return id;
+      },
+      /**
+       * The person's repairs of bundled adapters whose official fix arrived
+       * (ADR-1181 decision 3): a bundled version newer than the one repaired,
+       * and not one they kept their repair over.
+       */
+      async fixes(bundled, compare) {
+        return Object.entries(await all()).filter(([, r]) => r.repairs && r.repairs.origin === 'bundled'
+          && Object.prototype.hasOwnProperty.call(bundled, r.repairs.id)
+          && compare(bundled[r.repairs.id].manifest.version, r.repairs.version) > 0
+          && r.repairs.kept_over !== bundled[r.repairs.id].manifest.version)
+          .map(([id, r]) => ({ id, name: r.manifest.name, original: r.repairs.id, original_name: bundled[r.repairs.id].manifest.name, version: bundled[r.repairs.id].manifest.version }));
+      },
       /** Keeps `record` (a catalogue adapter, runner/catalogue.js) under `id`. */
       async keep(id, record) {
         const kept = await all();
@@ -174,6 +265,9 @@
       known_page_writes: (manifest.known_page_writes || []).map((k) => ({ method: k.method, url: k.url, note: k.note })),
       outputs: manifest.outputs,
       origin,
+      // Built with the household's AI (ADR-1180 decision 6), and the adapter it repairs (ADR-1181).
+      built: Boolean(kept && kept.origin === 'ai'),
+      repairs: kept && kept.repairs ? { id: kept.repairs.id, version: kept.repairs.version } : null,
       review: origin === 'bundled' ? 'shipped' : origin === 'local' ? 'local' : origin === 'recipe' ? 'recipe' : kept.review,
       reviewers: origin === 'catalogue' ? kept.reviewers : [],
       repository: fromCatalogue ? kept.catalogue.name : null,

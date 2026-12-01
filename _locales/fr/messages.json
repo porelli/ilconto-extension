@@ -724,6 +724,125 @@
       }
     }
   },
+  "adapters_repairs": {
+    "message": "Répare $id$ $version$.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      }
+    }
+  },
+  "adapters_review_built": {
+    "message": "Fait avec l'IA de votre Il Conto, non relu"
+  },
+  "adapters_update_diff": {
+    "message": "Ce qui change dans son code"
+  },
+  "adapters_update_title": {
+    "message": "Votre réparation attend votre approbation"
+  },
+  "ai_code": {
+    "message": "Approuvez le code $code$ sur la page de votre Il Conto, qui vient de s'ouvrir.",
+    "placeholders": {
+      "code": {
+        "content": "$1"
+      }
+    }
+  },
+  "ai_connect_again": {
+    "message": "Se connecter à nouveau"
+  },
+  "ai_connect_failed": {
+    "message": "L'extension n'a pas pu se connecter à nouveau : $why$",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "ai_connect_first": {
+    "message": "Connectez d'abord l'extension à votre Il Conto : l'IA est celle de votre Il Conto."
+  },
+  "ai_connect_page": {
+    "message": "Se connecter à Il Conto"
+  },
+  "ai_connected_again": {
+    "message": "Connecté à nouveau : ce navigateur peut faire des adaptateurs."
+  },
+  "ai_needs_scope": {
+    "message": "Connectez-vous à nouveau pour que ce navigateur puisse faire des adaptateurs."
+  },
+  "ai_note": {
+    "message": "Désactivé par défaut. Activé, le panneau latéral propose de faire un adaptateur pour un site qui n'en a pas, et de réparer celui qu'un site a cassé. Seul un plan masqué de la page va à l'IA de votre Il Conto, jamais vos données ; rien ne s'exécute avant votre approbation, et les exécutions n'utilisent jamais l'IA."
+  },
+  "ai_state_off": {
+    "message": "Désactivé : aucun bouton d'IA ne s'affiche."
+  },
+  "ai_state_on": {
+    "message": "Activé : le panneau latéral propose de faire et réparer des adaptateurs."
+  },
+  "ai_switch": {
+    "message": "Faire et réparer des adaptateurs avec l'IA de votre Il Conto"
+  },
+  "ai_title": {
+    "message": "L'IA de votre Il Conto"
+  },
+  "build_code": {
+    "message": "Son code"
+  },
+  "build_confirm": {
+    "message": "Ce travail utiliserait un modèle en ligne, $model$, que votre foyer autorise. L'envoyer ?",
+    "placeholders": {
+      "model": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_confirm_yes": {
+    "message": "L'utiliser pour ce travail"
+  },
+  "build_description_label": {
+    "message": "Que doit-il lire ?"
+  },
+  "build_description_placeholder": {
+    "message": "les opérations de ma carte"
+  },
+  "build_engine_cloud": {
+    "message": "Votre Il Conto utilisera $model$ ($engine$), un modèle en ligne.",
+    "placeholders": {
+      "model": {
+        "content": "$1"
+      },
+      "engine": {
+        "content": "$2"
+      }
+    }
+  },
+  "build_engine_local": {
+    "message": "Votre Il Conto utilisera $model$ ($engine$), sur votre propre réseau.",
+    "placeholders": {
+      "model": {
+        "content": "$1"
+      },
+      "engine": {
+        "content": "$2"
+      }
+    }
+  },
+  "build_leak": {
+    "message": "$field$ ($rule$)",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      },
+      "rule": {
+        "content": "$2"
+      }
+    }
+  },
   "build_line": {
     "message": "Version $version$ · $commit$ · $date$",
     "placeholders": {
@@ -738,11 +857,215 @@
       }
     }
   },
+  "build_needs_permission": {
+    "message": "L'extension a besoin de votre permission pour lire les pages de $domain$.",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_note": {
+    "message": "L'extension lit la page de ce site telle qu'elle est chargée, la masque (chiffres en 9, lettres en a) et vous montre ce qui va à l'IA de votre Il Conto avant de l'envoyer. Elle lit au plus une page de plus par étape, à cinq secondes d'écart, et s'arrête à toute vérification anti-robot."
+  },
+  "build_part_answer": {
+    "message": "Réponse $n$ :",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_part_notes": {
+    "message": "Notes sur l'étape précédente :"
+  },
+  "build_part_outline": {
+    "message": "Le plan de la page :"
+  },
+  "build_part_requests": {
+    "message": "Les requêtes de la page :"
+  },
+  "build_phase_added": {
+    "message": "$id$ ajouté, un adaptateur local.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_phase_checking": {
+    "message": "Vérification du brouillon, puis une exécution sur cette page (quatre semaines, en lecture seule)..."
+  },
+  "build_phase_confirm": {
+    "message": "Choisissez d'utiliser ou non le modèle en ligne."
+  },
+  "build_phase_gave_up": {
+    "message": "L'IA de votre Il Conto a abandonné : $why$",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_phase_looking": {
+    "message": "Lecture d'une page de plus du site..."
+  },
+  "build_phase_opened": {
+    "message": "Dites ce qu'il doit lire, puis commencez."
+  },
+  "build_phase_ready": {
+    "message": "Lisez ce qui va à l'IA de votre Il Conto, puis envoyez-le."
+  },
+  "build_phase_review": {
+    "message": "Le brouillon a passé ses vérifications : lisez-le, puis approuvez-le ou fermez cette page."
+  },
+  "build_phase_sending": {
+    "message": "En attente de l'IA de votre Il Conto..."
+  },
+  "build_phase_waiting": {
+    "message": "Votre réparation de $id$ attend votre approbation dans les mises à jour en attente.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_refused": {
+    "message": "Rien n'a été envoyé : ces parties contenaient quelque chose qui ressemble à une valeur : $parts$.",
+    "placeholders": {
+      "parts": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_repair_title": {
+    "message": "Réparer $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_review_blocked": {
+    "message": "Bloqué vers : $hosts$",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_review_code": {
+    "message": "Un adaptateur en code, parce que : $reason$ $detail$",
+    "placeholders": {
+      "reason": {
+        "content": "$1"
+      },
+      "detail": {
+        "content": "$2"
+      }
+    }
+  },
+  "build_review_contacted": {
+    "message": "Il a contacté : $hosts$",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_review_counts": {
+    "message": "Sur cette page il a lu : $counts$",
+    "placeholders": {
+      "counts": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_review_origin": {
+    "message": "Fait avec l'IA de votre Il Conto, non relu."
+  },
+  "build_review_recipe": {
+    "message": "Une recette : des données que le moteur de recettes lit, sans code."
+  },
+  "build_review_summary": {
+    "message": "Ce qu'il fait, selon l'IA : $summary$",
+    "placeholders": {
+      "summary": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_review_synthetic": {
+    "message": "Il réussit sur son propre site synthétique."
+  },
+  "build_review_synthetic_failed": {
+    "message": "Il échoue sur son propre site synthétique."
+  },
+  "build_review_title": {
+    "message": "Le brouillon, pour votre approbation"
+  },
+  "build_review_trust": {
+    "message": "$what$ : cela demande votre confiance. La raison de l'IA : $reason$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      },
+      "reason": {
+        "content": "$2"
+      }
+    }
+  },
+  "build_rows": {
+    "message": "Ce qu'il a lu sur cette page (pour vous seul, jamais envoyé)"
+  },
+  "build_send": {
+    "message": "Envoyer l'étape $n$ à l'IA de votre Il Conto",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_shape_title": {
+    "message": "Ce qui va à l'IA de votre Il Conto"
+  },
+  "build_site": {
+    "message": "Pour $host$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_start": {
+    "message": "Commencer"
+  },
+  "build_step_title": {
+    "message": "Cette étape"
+  },
+  "build_stop_busy": {
+    "message": "Le site est occupé ou limite les requêtes : le travail s'est arrêté. Continuez plus tard."
+  },
+  "build_stop_robot_check": {
+    "message": "Le site a affiché une vérification anti-robot : le travail s'est arrêté. Répondez-y sur le site, puis continuez plus tard."
+  },
+  "build_stop_signed_out": {
+    "message": "Le site vous a demandé de vous connecter : le travail s'est arrêté. Connectez-vous, puis continuez plus tard."
+  },
+  "build_title": {
+    "message": "Faire un adaptateur"
+  },
   "build_unknown": {
     "message": "Version inconnue : construisez l’extension avec scripts/build.sh et chargez dist/chrome ou dist/firefox."
   },
   "error_adapter_running": {
     "message": "un adaptateur est en cours : attendez qu’il se termine"
+  },
+  "error_ai_connect_first": {
+    "message": "Connectez l'extension à votre Il Conto avant d'activer son IA."
+  },
+  "error_ai_off": {
+    "message": "La création d'adaptateurs est désactivée : activez-la sur la page des adaptateurs."
   },
   "error_another_running": {
     "message": "un autre adaptateur est en cours : attendez qu’il se termine"
@@ -754,6 +1077,85 @@
         "content": "$1"
       },
       "domains": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_build_ai_failed": {
+    "message": "L'IA de votre Il Conto n'a pas répondu comme il faut : réessayez plus tard."
+  },
+  "error_build_ai_unavailable": {
+    "message": "Votre Il Conto n'a pas d'IA pour cela : un administrateur en configure une dans Paramètres › IA."
+  },
+  "error_build_busy": {
+    "message": "Un autre de vos travaux est ouvert : terminez-le ou fermez-le d'abord."
+  },
+  "error_build_daily_limit": {
+    "message": "Vous avez atteint les travaux du jour sur votre Il Conto : réessayez demain."
+  },
+  "error_build_id_taken": {
+    "message": "Vous avez déjà un adaptateur $id$.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_build_missing_scope": {
+    "message": "Connectez-vous à nouveau pour que ce navigateur puisse faire des adaptateurs (page des adaptateurs, L'IA de votre Il Conto)."
+  },
+  "error_build_module_off": {
+    "message": "L'IA n'est pas disponible sur votre Il Conto : un administrateur active son créateur d'adaptateurs."
+  },
+  "error_build_needs_confirmation": {
+    "message": "Ce travail demande d'abord votre accord pour un modèle en ligne."
+  },
+  "error_build_no_build": {
+    "message": "Ce travail s'est terminé sur votre Il Conto (inactif trop longtemps) : recommencez."
+  },
+  "error_build_no_update": {
+    "message": "$id$ n'a pas de réparation en attente.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_build_not_https": {
+    "message": "Ouvrez d'abord la page https du site dans l'onglet."
+  },
+  "error_build_shape_missing": {
+    "message": "Les fichiers Il Conto de cette extension ne savent pas encore masquer une page : rien n'est envoyé."
+  },
+  "error_build_site_limit": {
+    "message": "$site$ a déjà eu $n$ travaux aujourd'hui : réessayez demain, pour ne pas lire le site trop souvent.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "n": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_build_step_limit": {
+    "message": "Le travail a utilisé toutes ses étapes : recommencez avec une description plus claire."
+  },
+  "error_build_too_large": {
+    "message": "Ce que cette étape enverrait est trop grand : $field$.",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_build_values": {
+    "message": "Votre Il Conto a refusé l'étape : $field$ contenait quelque chose comme une valeur ($rule$). Rien n'a été gardé.",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      },
+      "rule": {
         "content": "$2"
       }
     }
@@ -1187,6 +1589,17 @@
       }
     }
   },
+  "error_synthetic_download": {
+    "message": "Le site synthétique a répondu au téléchargement par $status$.",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_synthetic_page": {
+    "message": "Un site synthétique n'a pas de page où exécuter du code."
+  },
   "error_tab_closed": {
     "message": "l’onglet s’est fermé"
   },
@@ -1259,6 +1672,9 @@
       }
     }
   },
+  "here_build": {
+    "message": "Ce site n'a pas d'adaptateur : en faire un"
+  },
   "here_export_label": {
     "message": "Exporter maintenant : $name$",
     "placeholders": {
@@ -1270,11 +1686,80 @@
   "here_export_now": {
     "message": "Exporter maintenant"
   },
+  "here_fix_arrived": {
+    "message": "La correction d'Il Conto pour $name$ est arrivée ($version$) : la garder, ou votre réparation ?",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      }
+    }
+  },
+  "here_fix_check": {
+    "message": "Vérifier la correction d'Il Conto sur cette page"
+  },
+  "here_fix_checking": {
+    "message": "Vérification de la correction d'Il Conto pour $name$ sur cette page...",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_fix_chose_official": {
+    "message": "La correction d'Il Conto pour $name$ s'exécute maintenant ; les fichiers de votre réparation sont enregistrés en zip.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_fix_chose_repair": {
+    "message": "Votre réparation de $name$ reste.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_fix_failed": {
+    "message": "La correction d'Il Conto n'a pas réussi sa vérification ici (fin : $outcome$) : garder votre réparation est le choix par défaut.",
+    "placeholders": {
+      "outcome": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_fix_keep_repair": {
+    "message": "Garder ma réparation"
+  },
+  "here_fix_passed": {
+    "message": "La correction d'Il Conto a réussi sa vérification ici."
+  },
+  "here_fix_use_official": {
+    "message": "Utiliser la correction d'Il Conto"
+  },
   "here_none": {
     "message": "L’extension n’a pas d’adaptateur pour le site de cette page. Ouvrez dans cette fenêtre une banque, un courtier ou un magasin qu’elle prend en charge pour l’exporter d’ici."
   },
   "here_not_source": {
     "message": "Pas encore une de vos sources"
+  },
+  "here_repair": {
+    "message": "Réparer cet adaptateur"
+  },
+  "here_repair_label": {
+    "message": "Réparer $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_replaced": {
+    "message": "Remplacé par votre réparation"
   },
   "here_source": {
     "message": "Une de vos sources"

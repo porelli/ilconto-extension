@@ -39,6 +39,15 @@
 // reader's limits; a PDF that doesn't read fails the adapter's account, not
 // the run.
 //
+// A build's draft (ADR-1180 decision 5) runs as a local adapter does
+// (`draft`: a recipe in the realm, code as a user script), never before its
+// checks: its check run on the person's page (`check`) is read-only, the
+// writes it declares blocked too (a GraphQL read, which Il Conto's runtime
+// holds to queries, excepted), and stops at a rate limit, a busy answer or a
+// robot check (ADR-1185 decision 4), with no further request; its run on
+// its own synthetic site (`synthetic`) has every request answered by that
+// site's pages, nothing reaching the network (a recipe's without a tab).
+//
 // What it read is the run's report (the outputs, the files, the outcome),
 // with the run's notice of what the guard blocked: the extension's only way
 // out for it is the person's Il Conto or files. A blocked request of the
@@ -65,6 +74,8 @@
   const BLOCK_WAIT_MS = 1000;
   /** How often a run asks its tab's agent for what the page's timing lists, for the live domains. */
   const PAGE_POLL_MS = 2000;
+  /** What stops a check run, in words (ADR-1185 decision 4). */
+  const STOP_WORDS = { busy: 'build_stop_busy', robot_check: 'build_stop_robot_check', signed_out: 'build_stop_signed_out' };
   /** The recipe runner, wrapped as bundled adapters are (scripts/build-adapters.mjs). */
   const RECIPE_FILE = 'runner/adapters/recipe-runner.js';
 
@@ -231,9 +242,12 @@
         }
         return { manifest, file: RECIPE_FILE, page: null, recipe: entry.recipe, kind: 'recipe' };
       }
+      if (adapter && adapter.kind === 'draft') return draftOf(adapter.manifest, adapter.source, adapter.entry, 'ai');
       if (adapter && adapter.kind === 'community') {
         const kept = await env.community.get(adapter.id);
         if (kept === undefined) throw new Refusal('adapter_unknown', I18n.coded('error_no_local_adapter', { id: adapter.id }));
+        // A recipe of the person's own (an AI-built one, ADR-1180): it runs on the recipe engine, under its own id.
+        if (kept.entry) return draftOf(kept.manifest, null, kept.entry, kept.review);
         if ((await env.userScripts()) !== 'on') {
           throw new Refusal('user_scripts_off', I18n.coded('error_user_scripts_off'));
         }
@@ -241,6 +255,56 @@
         return { manifest: runtime.readManifest(kept.manifest), source: kept.source, page: null, kind: 'community', review: kept.review };
       }
       throw new Refusal('adapter_unknown', I18n.coded('error_run_names'));
+    }
+
+    /**
+     * A local adapter given whole (a build's draft, or a recipe of the
+     * person's): a recipe `entry` runs on the recipe engine under the
+     * manifest's id; code (`source`) as a user script.
+     */
+    async function draftOf(manifest, source, entry, review) {
+      if (entry) {
+        let checked;
+        try {
+          checked = runtime.readManifest({ ...recipes.recipeManifest(entry), id: manifest.id });
+        } catch (error) {
+          throw new Refusal('recipe_invalid', error.message);
+        }
+        return { manifest: checked, file: RECIPE_FILE, page: null, recipe: entry.recipe, kind: 'recipe', review };
+      }
+      if ((await env.userScripts()) !== 'on') throw new Refusal('user_scripts_off', I18n.coded('error_user_scripts_off'));
+      return { manifest: runtime.readManifest(manifest), source, page: null, kind: 'community', review };
+    }
+
+    /** A check run's manifest: its writes blocked, but for GraphQL reads (ADR-1180 decision 5). */
+    function readOnly(manifest) {
+      const reads = (manifest.writes || []).filter((w) => w.graphql === true);
+      const copy = { ...manifest };
+      if (reads.length > 0) copy.writes = reads;
+      else delete copy.writes;
+      return runtime.readManifest(copy);
+    }
+
+    /**
+     * A check run's answer looked at (ADR-1185 decision 4): a rate limit, a
+     * busy answer or a robot check stops the run, and no request goes after it.
+     */
+    function watched(run, answer) {
+      if (!run.check) return answer;
+      const text = new TextDecoder().decode(Uint8Array.from(atob(String(answer.body || '')).slice(0, 200_000), (c) => c.charCodeAt(0)));
+      const stop = env.draft.stopOf({ status: answer.status, url: answer.url, redirected: false, text }, (h) => runtime.hostAllowed(run.manifest.hosts, h));
+      if (stop === null || stop === 'signed_out') return answer;
+      run.stopped = stop;
+      throw new Refusal('site_stopped', I18n.coded(STOP_WORDS[stop]));
+    }
+
+    /** A synthetic run's answer to `request` (its site's pages), as the agent answers a fetch. */
+    function synthetic(run, request) {
+      const answer = run.synthetic.respond(String(request.method), String(request.url), bodyOf(request.body));
+      const bytes = new TextEncoder().encode(answer.text);
+      let binary = '';
+      for (const b of bytes) binary += String.fromCharCode(b);
+      return { status: answer.status, url: answer.url, headers: answer.headers, body: btoa(binary) };
     }
 
     async function agent(run, op, fields) {
@@ -371,11 +435,21 @@
     const OPS = {
       async fetch(run, m) {
         checked(run, m.request, false);
-        return sent(run, 'fetch', m.request, () => guarded(run, 'fetch', m.request));
+        if (run.stopped) throw new Refusal('site_stopped', I18n.coded(STOP_WORDS[run.stopped]));
+        if (run.synthetic) return sent(run, 'fetch', m.request, async () => synthetic(run, m.request));
+        return watched(run, await sent(run, 'fetch', m.request, () => guarded(run, 'fetch', m.request)));
       },
       async download(run, m) {
         if (!capabilities(run).download) throw new Refusal('capability_missing', I18n.coded('error_needs_download'));
         checked(run, m.request, true);
+        if (run.stopped) throw new Refusal('site_stopped', I18n.coded(STOP_WORDS[run.stopped]));
+        if (run.synthetic) {
+          const got = synthetic(run, m.request);
+          if (got.status !== 200) throw new Refusal('download_failed', I18n.coded('error_synthetic_download', { status: got.status }));
+          const file = { name: new URL(got.url).pathname.split('/').pop() || 'download', media_type: String(got.headers['content-type']), bytes: got.body };
+          run.downloaded.add(await env.sha256(Uint8Array.from(atob(file.bytes), (c) => c.charCodeAt(0))));
+          return file;
+        }
         const file = await sent(run, 'download', m.request, () => guarded(run, 'download', m.request));
         // What the run downloaded, so a file saying it is a download is one.
         run.downloaded.add(await env.sha256(Uint8Array.from(atob(file.bytes), (c) => c.charCodeAt(0))));
@@ -383,6 +457,8 @@
       },
       async page(run, m) {
         if (!capabilities(run).page_script) throw new Refusal('capability_missing', I18n.coded('error_needs_page_script'));
+        // A synthetic site has no page to run code in.
+        if (run.synthetic) throw new Refusal('synthetic_page', I18n.coded('error_synthetic_page'));
         // A local adapter's page code isn't the extension's: Chrome runs it as
         // a user script in the page's world, past the page's policy.
         if (run.kind === 'community' && env.runInPage) return env.runInPage(run.tabId, String(m.source), m.args);
@@ -391,6 +467,7 @@
       async storage(run, m) {
         const keys = (capabilities(run).read_storage || { keys: [] }).keys;
         if (!keys.includes(m.key)) throw new Refusal('storage_key_not_declared', I18n.coded('error_storage_key', { key: String(m.key) }));
+        if (run.synthetic) return run.synthetic.storage(m.key);
         return agent(run, 'storage', { key: m.key });
       },
       async captured(run, m) {
@@ -404,6 +481,7 @@
         if (m.path === undefined ? paths.length > 0 : !paths.includes(m.path)) {
           throw new Refusal('header_not_declared', I18n.coded('error_header_path', { name: String(m.name) }));
         }
+        if (run.synthetic) return run.synthetic.header(m.name, hosts[0]);
         return run.capture.captured(m.name, hosts, m.path);
       },
       async output(run, m) {
@@ -563,7 +641,7 @@
       const { outputs, files, progress, logs } = run;
       const report = run.paused
         ? { adapter: run.about, skipped: { reason: 'paused', message: SKIPPED, words: SKIPPED_WORDS }, result: null, outputs: {}, files: [], progress, logs, notice, network }
-        : { adapter: run.about, result: outcome, outputs, files, progress, logs, notice, network };
+        : { adapter: run.about, result: outcome, outputs, files, progress, logs, notice, network, ...(run.check || run.synthetic ? { stopped: run.stopped || null } : {}) };
       if (notice !== null && env.onNotice) env.onNotice(notice, run.about);
       run.resolve(report);
     }
@@ -646,6 +724,13 @@
     }
 
     async function prepare(run) {
+      // A recipe on its synthetic site needs no tab: its every request is answered here.
+      if (run.synthetic && run.kind === 'recipe') {
+        run.realm = await hold(run, () => env.openRealm(run.id), (realm) => realm.close());
+        run.ready = true;
+        begin(run);
+        return;
+      }
       const url = run.from === undefined ? run.url : (await env.tab(run.from)).url;
       alive(run);
       let host;
@@ -737,6 +822,8 @@
       async start(request, onProgress) {
         if (current !== null) throw new Refusal('busy', I18n.coded('error_another_running'));
         const resolved = await resolve(request.adapter);
+        // A check run reads only (ADR-1180 decision 5).
+        if (request.check === true) resolved.manifest = readOnly(resolved.manifest);
         const about = { kind: resolved.kind, id: resolved.manifest.id, version: resolved.manifest.version };
         if (resolved.review !== undefined) about.review = resolved.review;
         await env.pause.ready;
@@ -790,6 +877,9 @@
           refusal: null,
           ended: false,
           paused: false,
+          check: request.check === true,
+          synthetic: request.synthetic || null,
+          stopped: null,
           onProgress,
         };
         // The run's domains, kept live while it goes on (once its guard is on).

@@ -266,6 +266,19 @@
       crypto: { subtle: root.crypto.subtle, blake2b: (bytes) => root.IlContoLibs.blake2b(bytes) },
       setTimeout: (fn, ms) => root.setTimeout(fn, ms),
       clearTimeout: (timer) => root.clearTimeout(timer),
+      // A build's drafts (runner/draft.js) and what it reads in the site's tab (runner/build-reader.js, ADR-1180).
+      draft: root.IlContoDraft,
+      async exec(tabId, op, arg = null) {
+        if (mv3) {
+          const target = { tabId, frameIds: [0] };
+          await api.scripting.executeScript({ target, files: ['runner/build-reader.js'] });
+          const [ran] = await api.scripting.executeScript({ target, func: (o, a) => globalThis.__ilcontoBuildReader[o](a), args: [op, arg] });
+          return ran.result;
+        }
+        await api.tabs.executeScript(tabId, { file: '/runner/build-reader.js', frameId: 0 });
+        const [result] = await api.tabs.executeScript(tabId, { code: `__ilcontoBuildReader[${JSON.stringify(op)}](${JSON.stringify(arg)})`, frameId: 0 });
+        return result;
+      },
     });
   }
 
@@ -318,7 +331,9 @@
     if (local !== undefined) {
       const catalogue = local.origin === 'catalogue';
       const json = { text: local.json, form: catalogue ? 'canonical' : 'file' };
-      return { id, origin: catalogue ? 'catalogue' : 'local', manifest: local.manifest, code: { kind: 'adapter', text: local.source }, json, kept: provenance(local) };
+      // A recipe of the person's own (built with the household's AI) shows its recipe.
+      const code = local.entry ? { kind: 'recipe', text: `${JSON.stringify(JSON.parse(local.entry.recipe), null, 2)}\n` } : { kind: 'adapter', text: local.source };
+      return { id, origin: catalogue ? 'catalogue' : 'local', manifest: local.manifest, code, json, kept: { ...provenance(local), origin: local.origin || null, repairs: local.repairs || null, entry: Boolean(local.entry) } };
     }
     const recipe = await env.catalogue.recipe(id);
     if (recipe === undefined) return null;
@@ -427,6 +442,7 @@
     const { api } = env;
     const { IlContoPause: Pause } = root;
     const action = api.action || api.browserAction;
+    env.diff = root.IlContoDraft.diffLines;
     env.community = root.IlContoCommunity.createCommunity(env);
     env.catalogue = root.IlContoCatalogue.createCatalogue(env);
     env.pause = Pause.createPause({ api, now: env.ms });
@@ -472,6 +488,18 @@
       sha256: (text) => env.sha256(new TextEncoder().encode(text)),
       // Each source's export, so its batches are one run of it (ADR-0996).
       uuid: () => root.crypto.randomUUID(),
+    });
+    // Building and repairing adapters with the household's AI (ADR-1180): off until the person turns it on.
+    env.ai = root.IlContoAi.createAi({ local: api.storage.local, now: env.ms, connected: async () => (await env.server.state()).connected, scopes: () => env.server.scopes() });
+    env.seen = root.IlContoSeen.createSeen();
+    env.builds = root.IlContoBuilds.createBuilds({
+      ...env,
+      runner,
+      registrable: env.guardEnv.registrable,
+      details: (id) => details(env, id),
+      lastRun: async (id) => ((await api.storage.local.get(env.activity.KEY))[env.activity.KEY] || { runs: {} }).runs[id] || null,
+      busy: () => env.exporter.running,
+      now: env.ms,
     });
     // Who registered a domain, asked only when the person clicks (runner/rdap.js, decision 17).
     env.rdap = root.IlContoRdap.createLookup({
@@ -645,6 +673,13 @@
     api.webRequest.onErrorOccurred.addListener((details) => {
       env.browsing.failed(details);
     }, everything);
+    // A build's tab: its requests while the build page is open (runner/seen.js), observing only.
+    api.webRequest.onBeforeRequest.addListener((details) => {
+      if (env.seen.watching(details.tabId)) env.seen.request(details);
+    }, everything, ['requestBody']);
+    api.webRequest.onSendHeaders.addListener((details) => {
+      if (env.seen.watching(details.tabId)) env.seen.headers(details);
+    }, everything, ['requestHeaders']);
     // The watcher's hosts (runner/watch.js), from a tab's top frame only.
     api.runtime.onMessage.addListener((message, sender) => {
       if (!message || message.ilcontoWatch !== 'hosts' || sender.id !== api.runtime.id || !sender.tab || sender.frameId !== 0) return undefined;
@@ -730,7 +765,8 @@
       },
       // The person's Il Conto (ADR-1005).
       'ilconto-state': () => env.server.state(),
-      'ilconto-connect': (m) => env.server.connect(m.url),
+      // With AI on, the connection asks for the scope building adapters needs too (ADR-1135 decision 3).
+      'ilconto-connect': async (m) => env.server.connect(m.url, { build: m.build === true || (await env.ai.state()).on }),
       'ilconto-poll': () => env.server.poll(),
       'ilconto-disconnect': () => env.server.disconnect(),
       // Their sources and "Export all".
@@ -757,7 +793,11 @@
           const record = runs[a.id];
           if (a.last_run === null && record && record.ended && record.outcome) a.last_run = { at: record.ended, outcome: record.outcome.outcome, reason: record.outcome.reason };
         }
-        return { tabId: tab ? tab.id : null, url: tab ? tab.url : null, ...here };
+        // With AI on (ADR-1180 decision 2): "build one" and "Repair this adapter"; a repair's official fix that arrived (ADR-1181 decision 3).
+        const ai = (await env.ai.state()).on;
+        const ids = new Set(here.adapters.map((a) => a.id));
+        const fixes = ai ? (await env.community.fixes(await env.bundled(), env.draft.compareVersions)).filter((f) => ids.has(f.id)) : [];
+        return { tabId: tab ? tab.id : null, url: tab ? tab.url : null, ...here, ai, fixes };
       },
       async 'export-here'(m) {
         const tab = await api.tabs.get(m.tabId).catch(() => null);
@@ -800,7 +840,8 @@
       'catalogue-review': async (m) => env.catalogue.review(m.repository, m.id, await env.bundled()),
       'catalogue-install': async (m) => badged(env.catalogue.install(m.repository, m.id, m.approved, await env.bundled(), m.replace === true)),
       // The catalogue updates waiting for approval (Design C): the popup, the side panel and Details show them.
-      'updates-waiting': () => env.catalogue.waiting(),
+      // ... and the waiting repairs of the person's own adapters (ADR-1181 decision 1).
+      'updates-waiting': async () => [...await env.catalogue.waiting(), ...await env.community.waiting()],
       'catalogue-copy': (m) => env.catalogue.copy(m.repository, m.id),
       'user-scripts-state': () => env.userScripts(),
       /**
@@ -859,6 +900,7 @@
         return null;
       },
     };
+    Object.assign(ACTIONS, env.builds.actions);
     const actions = (message, sender, sendResponse) => {
       const act = message && typeof message.action === 'string' && Object.prototype.hasOwnProperty.call(ACTIONS, message.action)
         ? ACTIONS[message.action] : undefined;

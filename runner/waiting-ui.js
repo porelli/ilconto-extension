@@ -26,8 +26,10 @@
   const WATCHED = ['ilconto.catalogue.', 'ilconto.recipes', 'ilconto.adapters'];
   const watched = (key) => WATCHED.some((w) => key === w || (w.endsWith('.') && key.startsWith(w)));
 
-  /** The catalogue page opened at update `u`'s approval. */
-  const reviewPath = (u) => `runner/catalogue.html?repository=${encodeURIComponent(u.repository)}&review=${encodeURIComponent(u.id)}`;
+  /** The catalogue page opened at update `u`'s approval; a repair of the person's own on the adapters page (ADR-1181 decision 1). */
+  const reviewPath = (u) => (u.local
+    ? `runner/adapters.html?update=${encodeURIComponent(u.id)}`
+    : `runner/catalogue.html?repository=${encodeURIComponent(u.repository)}&review=${encodeURIComponent(u.id)}`);
 
   /**
    * The block in `host` of `doc`, asking through `api`: `adapter` (an id)

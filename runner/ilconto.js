@@ -26,6 +26,14 @@
 //   and `installation_name`, "<browser> on <OS>" (such as "Firefox on macOS"),
 //   the name Il Conto lists it under: the browser's and the system's names
 //   only, no version, host name or user agent.
+// Building and repairing adapters with the household's AI (ADR-1180 decision
+// 1, Il Conto's ADR-1135 decision 3) needs a scope of its own,
+// `adapters:build`: asked with `import:write` when the person turns AI on
+// (`connect(input, {build: true})`), so a connection made before connects
+// again to gain it; `scopes()` says what the kept one may. The build
+// endpoint's calls (`buildStart`, `buildStep`, `buildEnd`) answer Il Conto's
+// outcomes by their code (`body.code`, else `body.error`), each said in the
+// extension's words with its fix (`missing_scope`: connect again).
 // The tokens are kept in the extension's local storage; "Disconnect"
 // revokes the refresh token and forgets both. While an adapter runs, the
 // guard blocks every request of the extension's outside a tab, these too: a
@@ -40,6 +48,27 @@
 
   const CLIENT_ID = 'ilconto-extension';
   const SCOPE = 'import:write';
+  /** The scope building and repairing adapters needs (Il Conto's ADR-1135 decision 3). */
+  const BUILD_SCOPE = 'adapters:build';
+  /**
+   * The build endpoint's outcomes said in the extension's words (ADR-1135
+   * decision 6): each its own key, `error_build_<code>`; another code is
+   * said as Il Conto said it.
+   */
+  const BUILD_WORDS = {
+    missing_scope: 'error_build_missing_scope',
+    module_off: 'error_build_module_off',
+    ai_unavailable: 'error_build_ai_unavailable',
+    needs_confirmation: 'error_build_needs_confirmation',
+    values: 'error_build_values',
+    too_large: 'error_build_too_large',
+    step_limit: 'error_build_step_limit',
+    daily_limit: 'error_build_daily_limit',
+    busy: 'error_build_busy',
+    no_build: 'error_build_no_build',
+    ai_failed: 'error_build_ai_failed',
+  };
+  const BUILD_OUTCOMES = Object.keys(BUILD_WORDS);
   const DEVICE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code';
   /** Where the connection is kept: the instance, its tokens. */
   const KEY = 'ilconto.server';
@@ -70,6 +99,9 @@
       this.field = field;
     }
   }
+
+  /** An answer's outcome code: Il Conto's core says it as `code`, a module as `error` (the contract's amendment). */
+  const outcomeOf = (body) => (body && typeof body.code === 'string' ? body.code : body && typeof body.error === 'string' ? body.error : null);
 
   /**
    * The instance the person typed, as its base URL (no trailing slash): https,
@@ -189,13 +221,13 @@
       }
     }
 
-    async function keepTokens(base, tokens, previous) {
+    async function keepTokens(base, tokens, previous, asked) {
       const value = {
         url: base,
         access_token: tokens.access_token,
         refresh_token: tokens.refresh_token || previous,
         expires_at: env.now() + Number(tokens.expires_in || 3600) * 1000,
-        scope: tokens.scope || SCOPE,
+        scope: tokens.scope || asked || SCOPE,
         connected_at: new Date(env.now()).toISOString(),
       };
       await env.local.set({ [KEY]: value });
@@ -218,11 +250,11 @@
         }
         throw new ServerError('failed', said(response.status, body));
       }
-      return keepTokens(connection.url, body, connection.refresh_token);
+      return keepTokens(connection.url, body, connection.refresh_token, connection.scope);
     }
 
-    /** `method path` with the access token, refreshed once if Il Conto says it is no longer good. */
-    async function call(path, init) {
+    /** `method path` with the access token, refreshed once if Il Conto says it is no longer good; `raw` answers a refusal's body as is. */
+    async function call(path, init, raw = false) {
       let connection = await token(false);
       await allowed(connection.url);
       const attempt = (c) => send(`${c.url}${path}`, { ...init, headers: { ...init.headers, authorization: `Bearer ${c.access_token}` } });
@@ -237,10 +269,32 @@
         await env.local.remove(KEY);
         throw new ServerError('signed_out', I18n.coded('error_server_signed_out'));
       }
+      if (raw) return { refused: { status: response.status, body } };
       if (response.status === 403 && body && body.code === 'unreviewed_source') {
         throw new ServerError('unreviewed_source', I18n.coded('error_server_unreviewed'));
       }
       throw new ServerError((body && body.code) || 'failed', said(response.status, body), (body && typeof body.field === 'string') ? body.field : null);
+    }
+
+    /**
+     * One call of the build endpoint (ADR-1135 decision 4): its answer, or
+     * its outcome as an error of its code, said with its fix; `rule` and
+     * `field` name what Il Conto refused (never its text), `setup` where an
+     * admin sets the AI up.
+     */
+    async function build(path, init) {
+      const answered = await call(path, init, true);
+      if (answered === null || !Object.prototype.hasOwnProperty.call(answered, 'refused')) return answered;
+      const { status, body } = answered.refused;
+      const code = outcomeOf(body) || 'failed';
+      const field = body && typeof body.field === 'string' ? body.field : null;
+      const message = BUILD_OUTCOMES.includes(code)
+        ? I18n.coded(BUILD_WORDS[code], { field: field || '', rule: (body && typeof body.rule === 'string' && body.rule) || '' })
+        : said(status, body);
+      const error = new ServerError(BUILD_OUTCOMES.includes(code) ? code : 'failed', message, field);
+      error.rule = body && typeof body.rule === 'string' ? body.rule : null;
+      error.setup = body && typeof body.setup === 'string' ? body.setup : null;
+      throw error;
     }
 
     const postJson = (path, value) => call(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) });
@@ -268,12 +322,14 @@
        * show and the instance's page where the person approves it (on the
        * instance's own origin, else refused).
        */
-      async connect(input) {
+      async connect(input, { build: forBuild = false } = {}) {
         const base = baseUrl(input);
         if (env.busy()) throw new ServerError('busy', I18n.coded('error_server_busy'));
         await allowed(base);
         const installation = { installation_id: await installationId(), installation_name: await name() };
-        const response = await send(`${base}/oauth/device_authorization`, form({ client_id: CLIENT_ID, scope: SCOPE, ...installation }));
+        // With AI on, the scope building adapters needs too (ADR-1135 decision 3).
+        const scope = forBuild ? `${SCOPE} ${BUILD_SCOPE}` : SCOPE;
+        const response = await send(`${base}/oauth/device_authorization`, form({ client_id: CLIENT_ID, scope, ...installation }));
         const body = await json(response);
         if (!response.ok || body === null) throw new ServerError('failed', said(response.status, body));
         const origin = new URL(base).origin;
@@ -294,6 +350,7 @@
           verification_uri_complete: body.verification_uri_complete,
           interval: Number(body.interval || 5),
           expires_at: env.now() + Number(body.expires_in || 600) * 1000,
+          scope,
         };
         await env.session.set({ [PENDING]: pending });
         return { user_code: pending.user_code, verification_uri: pending.verification_uri, verification_uri_complete: pending.verification_uri_complete, interval: pending.interval };
@@ -317,7 +374,7 @@
         const response = await send(`${pending.url}/oauth/token`, form({ grant_type: DEVICE_GRANT, device_code: pending.device_code, client_id: CLIENT_ID }));
         const body = await json(response);
         if (response.ok) {
-          await keepTokens(pending.url, body, null);
+          await keepTokens(pending.url, body, null, pending.scope);
           await env.session.remove(PENDING);
           return { status: 'connected' };
         }
@@ -332,6 +389,12 @@
         if (error === 'access_denied') throw new ServerError('access_denied', I18n.coded('error_server_refused'));
         if (error === 'expired_token') throw new ServerError('expired', I18n.coded('error_server_expired'));
         throw new ServerError('failed', said(response.status, body));
+      },
+
+      /** The scopes the kept connection may use (none when there is none). */
+      async scopes() {
+        const connection = await kept();
+        return connection === null ? [] : String(connection.scope || SCOPE).split(/\s+/).filter(Boolean);
       },
 
       /** Forgets the connection, revoking its refresh token at the instance first (if it answers). */
@@ -385,9 +448,15 @@
        * for a run whose outputs went as a receipts file, which has no room
        * for one (Il Conto's ADR-1031).
        */
+      /** A build or repair of an adapter (ADR-1135 decision 4): its id, engine, confirmation and steps left. */
+      buildStart: (body) => build('/api/v1/adapter-builds', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+      /** One step of build `id`: the masked shape sent, the model's answer. */
+      buildStep: (id, body) => build(`/api/v1/adapter-builds/${encodeURIComponent(id)}/steps`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+      /** Build `id` ended. */
+      buildEnd: (id) => build(`/api/v1/adapter-builds/${encodeURIComponent(id)}`, { method: 'DELETE', headers: {} }),
       network: (id, report) => call(`/api/v1/source-runs/${encodeURIComponent(id)}/network`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(report) }),
     };
   }
 
-  return { CLIENT_ID, SCOPE, DEVICE_GRANT, KEY, PENDING, INSTALLATION, EARLY_MS, ServerError, baseUrl, originPattern, said, installationName, createServer };
+  return { CLIENT_ID, SCOPE, BUILD_SCOPE, BUILD_OUTCOMES, BUILD_WORDS, outcomeOf, DEVICE_GRANT, KEY, PENDING, INSTALLATION, EARLY_MS, ServerError, baseUrl, originPattern, said, installationName, createServer };
 });

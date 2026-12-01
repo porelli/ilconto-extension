@@ -29,6 +29,29 @@
       </div>
     </section>
 
+    <section class="be-panel be-section" id="be-ai" aria-labelledby="be-ai-title">
+      <div class="be-section-title"><span id="be-ai-title" data-i18n="ai_title"></span></div>
+      <div class="be-output">
+        <input type="checkbox" id="be-ai-on" aria-describedby="be-ai-note">
+        <label for="be-ai-on" data-i18n="ai_switch"></label>
+      </div>
+      <p class="be-note" id="be-ai-note" data-i18n="ai_note"></p>
+      <p class="be-note" id="be-ai-state" role="status"></p>
+      <div class="be-row">
+        <a class="be-action-btn secondary" id="be-ai-connect-page" href="export.html" data-i18n="ai_connect_page" hidden></a>
+        <button class="be-action-btn primary" id="be-ai-connect" type="button" data-i18n="ai_connect_again" hidden></button>
+      </div>
+      <p class="be-note" id="be-ai-code" role="status" hidden></p>
+    </section>
+
+    <section class="be-panel be-section" id="be-update" aria-labelledby="be-update-title" hidden>
+      <div class="be-section-title"><span id="be-update-title" data-i18n="adapters_update_title"></span></div>
+      <ul id="be-update-lines" aria-labelledby="be-update-title"></ul>
+      <details><summary data-i18n="adapters_update_diff"></summary><pre id="be-update-diff"></pre></details>
+      <button class="be-action-btn primary" id="be-update-approve" type="button" data-i18n="adapters_approve_update"></button>
+      <div class="be-status" id="be-update-status" role="status" aria-live="polite"></div>
+    </section>
+
     <section class="be-panel be-section" aria-labelledby="be-list-title">
       <div class="be-section-title"><span id="be-list-title" data-i18n="adapters_list_title"></span></div>
       <p class="be-note" id="be-list-empty" data-i18n="adapters_none" hidden></p>

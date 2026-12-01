@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<!-- Il Conto extension: building or repairing an adapter with your Il Conto's AI (ADR-1180).
+     SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-i18n="build_title"></title>
+  <script src="../sidepanel/theme.js"></script>
+  <link rel="stylesheet" href="../sidepanel/panel.css">
+  <link rel="stylesheet" href="adapters.css">
+</head>
+<body class="be-page">
+  <header class="be-header">
+    <div class="be-brand">
+      <div class="be-logo" aria-hidden="true"></div>
+      <h1 id="be-build-heading" data-i18n="build_title"></h1>
+    </div>
+  </header>
+  <main class="be-body">
+    <section class="be-panel be-section" aria-labelledby="be-build-site">
+      <p class="be-note" id="be-build-site"></p>
+      <p class="be-note" data-i18n="build_note"></p>
+      <label class="be-note" for="be-build-description" data-i18n="build_description_label"></label>
+      <textarea id="be-build-description" maxlength="500" rows="3" data-i18n-placeholder="build_description_placeholder"></textarea>
+      <button class="be-action-btn primary" id="be-build-start" type="button" data-i18n="build_start"></button>
+    </section>
+
+    <section class="be-panel be-section" id="be-build-step" aria-labelledby="be-build-step-title" hidden>
+      <div class="be-section-title"><span id="be-build-step-title" data-i18n="build_step_title"></span></div>
+      <p class="be-note" id="be-build-engine"></p>
+      <div class="be-confirm" id="be-build-confirm" hidden>
+        <p class="be-note" id="be-build-confirm-text"></p>
+        <button class="be-action-btn primary" id="be-build-confirm-yes" type="button" data-i18n="build_confirm_yes"></button>
+      </div>
+      <details id="be-build-shape">
+        <summary data-i18n="build_shape_title"></summary>
+        <pre id="be-build-shape-text"></pre>
+      </details>
+      <p class="be-status error" id="be-build-refused" role="alert" hidden></p>
+      <button class="be-action-btn primary" id="be-build-send" type="button" hidden></button>
+    </section>
+
+    <section class="be-panel be-section" id="be-build-review" aria-labelledby="be-build-review-title" hidden>
+      <div class="be-section-title"><span id="be-build-review-title" data-i18n="build_review_title"></span></div>
+      <ul id="be-build-review-lines" aria-labelledby="be-build-review-title"></ul>
+      <details><summary data-i18n="build_rows"></summary><pre id="be-build-rows"></pre></details>
+      <details><summary data-i18n="build_code"></summary><pre id="be-build-code"></pre></details>
+      <button class="be-action-btn primary" id="be-build-approve" type="button" data-i18n="adapters_approve_add"></button>
+    </section>
+
+    <div class="be-status" id="be-build-status" role="status" aria-live="polite"></div>
+  </main>
+  <script src="locales.js"></script>
+  <script src="i18n.js"></script>
+  <script src="../vendor/ilconto/adapter-runtime.js"></script>
+  <script src="../vendor/ilconto/recipe-adapter.js"></script>
+  <script src="draft.js"></script>
+  <script src="ai.js"></script>
+  <script src="build.js"></script>
+  <script src="build-page.js"></script>
+</body>
+</html>

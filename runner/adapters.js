@@ -14,6 +14,14 @@
 // details page, before that Developer mode); Firefox needs nothing. Each
 // adapter shows the domains of its last run (runner/activity-ui.js), live
 // while it runs.
+//
+// It also has the switch for building and repairing adapters with the
+// household's AI (ADR-1180 decision 1): off until the person turns it on,
+// offered once the extension is connected to an Il Conto; on, it connects
+// again for the `adapters:build` scope when the connection lacks it (the
+// code to approve shown here). And a repair of the person's own adapter,
+// waiting as an update (ADR-1181 decision 1), is approved here
+// (`?update=<id>`), its diff shown.
 (function (root, factory) {
   const api = factory(root.IlContoI18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -148,6 +156,7 @@
   /** Where an adapter comes from and how far it was reviewed, in words. */
   function reviewText(adapter) {
     const w = t();
+    if (adapter.built) return w('adapters_review_built');
     if (adapter.review === 'shipped') return w('adapters_review_shipped');
     if (adapter.review === 'local') return w('adapters_review_local');
     if (adapter.review === 'recipe') return w('adapters_review_recipe', { repository: adapter.repository });
@@ -179,6 +188,7 @@
     meta.className = 'be-adapter-meta';
     const review = reviewText(adapter);
     meta.textContent = t()('adapters_meta', { review, maintainer: adapter.maintainer, hosts: adapter.hosts.join(', ') });
+    if (adapter.repairs) meta.textContent += ` ${t()('adapters_repairs', { id: adapter.repairs.id, version: adapter.repairs.version })}`;
     const sends = doc.createElement('div');
     sends.className = 'be-adapter-meta';
     sends.textContent = adapter.writes.length > 0 ? t()('adapters_sends', { writes: adapter.writes.map(writeText).join('; ') }) : t()('adapters_only_reads');
@@ -216,7 +226,7 @@
    * is Chrome's version; `activityUi` (runner/activity-ui.js) shows each
    * adapter's last run's domains.
    */
-  function createPage(doc, api, firefox, chrome, activityUi = null) {
+  function createPage(doc, api, firefox, chrome, activityUi = null, { sleep = (ms) => new Promise((r) => { setTimeout(r, ms); }) } = {}) {
     const $ = (id) => doc.getElementById(id);
     const ask = async (message) => {
       const answer = await api.runtime.sendMessage(message);
@@ -324,11 +334,92 @@
       return true;
     }
 
+    /** The AI switch and what it says (ADR-1180 decision 1). */
+    async function ai() {
+      const state = await ask({ action: 'ai-state' });
+      const box = $('be-ai-on');
+      box.checked = state.on;
+      box.disabled = !state.connected && !state.on;
+      const said = !state.connected ? 'ai_connect_first' : !state.on ? 'ai_state_off' : state.scope ? 'ai_state_on' : 'ai_needs_scope';
+      $('be-ai-state').textContent = t()(said);
+      $('be-ai-connect-page').hidden = state.connected;
+      $('be-ai-connect').hidden = !(state.on && state.connected && !state.scope);
+      return state;
+    }
+
+    /** Connects again for the scope building adapters needs: the code to approve, then waits for the approval. */
+    async function connectAgain() {
+      const code = $('be-ai-code');
+      try {
+        const current = await ask({ action: 'ilconto-state' });
+        const started = await ask({ action: 'ilconto-connect', url: current.url, build: true });
+        code.hidden = false;
+        code.textContent = t()('ai_code', { code: started.user_code });
+        await api.tabs.create({ url: started.verification_uri_complete || started.verification_uri });
+        for (;;) {
+          const polled = await ask({ action: 'ilconto-poll' });
+          if (polled.status === 'connected') break;
+          await sleep(Number(polled.interval || 5) * 1000);
+        }
+        code.textContent = t()('ai_connected_again');
+      } catch (error) {
+        code.hidden = false;
+        code.textContent = t()('ai_connect_failed', { why: t().word(error) });
+      }
+      return ai();
+    }
+
+    async function switched(on) {
+      let state;
+      try {
+        state = await ask({ action: 'ai-set', on });
+      } catch (error) {
+        $('be-ai-state').textContent = t().word(error);
+        return ai();
+      }
+      // On, it connects again for the scope when the connection lacks it.
+      if (state.on && !state.scope) return connectAgain();
+      return ai();
+    }
+
+    /** A waiting repair of the person's own adapter `id` (ADR-1181 decision 1): what it adds and its diff. */
+    async function update(id) {
+      const box = $('be-update');
+      let said;
+      try {
+        said = await ask({ action: 'build-update', id });
+      } catch (error) {
+        box.hidden = false;
+        $('be-update-status').textContent = t().word(error);
+        $('be-update-approve').hidden = true;
+        return null;
+      }
+      box.hidden = false;
+      const lines = approval({ ...said, update: { version: said.from, added: said.added }, review: 'local' }).lines;
+      $('be-update-lines').replaceChildren(...lines.map((l) => Object.assign(doc.createElement('li'), { textContent: l })));
+      $('be-update-diff').textContent = said.diff.map((d) => `${d.op} ${d.line}`).join('\n');
+      $('be-update-approve').onclick = async () => {
+        const wanted = { origins: origins(said.hosts) };
+        const granted = (await api.permissions.contains(wanted)) || (await api.permissions.request(wanted));
+        if (!granted) {
+          $('be-update-status').textContent = t()('adapters_needs_permission', { hosts: said.hosts.join(', ') });
+          return;
+        }
+        await ask({ action: 'build-update-approve', id });
+        $('be-update-status').textContent = t()('adapters_updated', { id });
+        $('be-update-approve').hidden = true;
+        await refresh();
+      };
+      return said;
+    }
+
+    $('be-ai-on').addEventListener('change', (event) => switched(event.target.checked));
+    $('be-ai-connect').addEventListener('click', () => connectAgain());
     $('be-us-check').addEventListener('click', () => refresh());
     $('be-us-open').addEventListener('click', () => api.tabs.create({ url: $('be-us-open').dataset.url }));
     $('be-add-files').addEventListener('change', (event) => pick(event.target.files));
     $('be-add').addEventListener('click', () => add());
-    return { refresh, pick, add, remove };
+    return { refresh, pick, add, remove, ai, switched, connectAgain, update };
   }
 
   /** Firefox (Chrome has a `browser` namespace too, without getBrowserInfo). */
@@ -342,6 +433,10 @@
     const page = createPage(root.document, root.browser || root.chrome, firefox, chrome, root.IlContoActivityUi);
     root.IlContoAdaptersPage = page;
     page.refresh();
+    page.ai().catch(() => null);
+    // A waiting repair's approval, opened from "Review" (runner/waiting-ui.js).
+    const waiting = root.location ? new URL(root.location.href).searchParams.get('update') : null;
+    if (waiting) page.update(waiting);
   }
 
   return { SWITCH_CHROME, NOT_RUN, KEY, KNOWN_BLOCKED, KNOWN_WRITES, chromeVersion, guide, chosen, origins, writeText, approval, reviewText, entry, createPage, isFirefox, start };
