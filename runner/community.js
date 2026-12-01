@@ -24,7 +24,10 @@
 // under `local.<site>` naming the original (`repairs`, ADR-1181 decision 2),
 // which takes its place while kept; a repair of the person's own waits as
 // an update of it (`update`, with its diff) until they approve it
-// (`applyUpdate`): the approved version runs meanwhile (decision 1).
+// (`applyUpdate`): the approved version runs meanwhile (decision 1). What
+// its build saw on the person's page and read in its check run is kept
+// with it (`seen`, this browser only), for the scans before it is
+// published (ADR-1182 decision 4).
 (function (root, factory) {
   const api = factory(root.IlContoI18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -35,6 +38,9 @@
   const KEY = 'ilconto.adapters';
   /** The largest adapter.js kept. */
   const SOURCE_BYTES = 1024 * 1024;
+  /** The most values a build's `seen` keeps, and the longest. */
+  const SEEN_VALUES = 5000;
+  const SEEN_CHARS = 200;
 
   /** Whether user scripts can run: 'on', 'off' (the person hasn't allowed them) or 'unsupported'. */
   async function userScripts(api, firefox) {
@@ -113,7 +119,7 @@
        * or, for a repair of their own (`repair.id` its id), its waiting
        * update. Answers `{id, waiting}`.
        */
-      async keepBuilt(draft, bundled, approved, repair) {
+      async keepBuilt(draft, bundled, approved, repair, values = []) {
         const checked = read(draft.manifest);
         if (Object.prototype.hasOwnProperty.call(bundled, checked.id)) throw I18n.fail('failed', 'error_shipped', { id: checked.id });
         const seen = Array.isArray(approved) ? approved : [];
@@ -135,6 +141,9 @@
           reasons: draft.reasons,
           code_reason: draft.code_reason,
           summary: draft.summary,
+          // The values its build saw on the person's page and read in its check run: kept in this
+          // browser only, for the scans before it is published (ADR-1182 decision 4).
+          seen: values.filter((v) => typeof v === 'string').map((v) => v.slice(0, SEEN_CHARS)).slice(0, SEEN_VALUES),
           ...(repair && (repair.origin === 'bundled' || repair.origin === 'catalogue') ? { repairs: { id: repair.id, version: repair.version, origin: repair.origin } } : {}),
         };
         const kept = await all();
@@ -271,6 +280,10 @@
       review: origin === 'bundled' ? 'shipped' : origin === 'local' ? 'local' : origin === 'recipe' ? 'recipe' : kept.review,
       reviewers: origin === 'catalogue' ? kept.reviewers : [],
       repository: fromCatalogue ? kept.catalogue.name : null,
+      // Someone's repository's (ADR-1182 decision 6): its address and key, said "Not reviewed by Il Conto".
+      repository_url: fromCatalogue ? kept.catalogue.url : null,
+      key_id: fromCatalogue ? kept.catalogue.keyId || null : null,
+      official: fromCatalogue ? kept.catalogue.official === true : null,
       // The strongest capabilities, flagged "needs trust" (design, "The guards").
       trust: [caps.page_script && 'page_script', caps.capture_header && 'capture_header'].filter(Boolean),
       reads: [caps.read_storage && 'read_storage', caps.download && 'download', caps.pdf && 'pdf', caps.navigate && 'navigate'].filter(Boolean),

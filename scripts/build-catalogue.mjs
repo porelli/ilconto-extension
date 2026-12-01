@@ -61,6 +61,9 @@ if (!globalThis.IlContoI18n) {
   globalThis.IlContoI18n = require('../runner/i18n.js');
 }
 const catalogue = require('../runner/catalogue.js');
+// The packs and index as the person's own published repository writes them too (ADR-1182).
+const packs = require('../runner/packs.js');
+const keys = require('../runner/keys.js');
 
 /** What the catalogue says of each bundled adapter: its description, changes and logo. */
 export const ENTRIES = 'catalogue/adapters.json';
@@ -111,27 +114,8 @@ const keyIdText = (bytes) => Buffer.from(bytes).reverse().toString('hex').toUppe
 /** minisign's key checksum: BLAKE2b-256 of the algorithm, the key id and the secret key. */
 const checksum = (keyId, sk) => Buffer.from(blake2b(Buffer.concat([ALG, keyId, sk]), { dkLen: 32 }));
 
-/**
- * libsodium's scrypt parameters for an opslimit and memlimit, as minisign
- * (and the minisign crate's raw_scrypt_params) picks them.
- */
-export function scryptParams(opslimit, memlimit) {
-  const ops = Math.max(32768, opslimit);
-  const r = 8;
-  let p;
-  let log2 = 1;
-  const grow = (maxN) => {
-    while (log2 < 63 && 2 ** log2 <= maxN / 2) log2 += 1;
-  };
-  if (ops < Math.floor(memlimit / 32)) {
-    p = 1;
-    grow(Math.floor(ops / (r * 4)));
-  } else {
-    grow(Math.floor(memlimit / (r * 128)));
-    p = Math.floor(Math.min(0x3fffffff, Math.floor(Math.floor(ops / 4) / 2 ** log2)) / r);
-  }
-  return { N: 2 ** log2, r, p };
-}
+/** libsodium's scrypt parameters, as minisign picks them (runner/keys.js's, shared). */
+export const scryptParams = keys.scryptParams;
 
 /**
  * The minisign secret key file `text` (its base64 line, or the whole file),
@@ -275,12 +259,7 @@ export function packOf({ root, folder, entry, options, check, problems }) {
     return null;
   }
   const reviewers = options.reviewers;
-  const pack = {
-    schema_version: 1,
-    type: 'adapters',
-    id: manifest.id,
-    version: manifest.version,
-    licence: raw.license,
+  const pack = packs.adapterPack({
     manifest: raw,
     code,
     sha256: sha256(Buffer.from(code)),
@@ -288,8 +267,8 @@ export function packOf({ root, folder, entry, options, check, problems }) {
     review: reviewers.length > 0 ? { state: 'reviewed', reviewers } : { state: 'unreviewed' },
     changes: entry.changes,
     maintainers: options.maintainers,
-    ...(options.sourceRepository ? { source_repository: options.sourceRepository } : {}),
-  };
+    sourceRepository: options.sourceRepository,
+  });
   const before = problems.length;
   if (entry.logo !== undefined) {
     const logo = logoOf(root, entry.logo, problems, what);
@@ -300,7 +279,7 @@ export function packOf({ root, folder, entry, options, check, problems }) {
   if (order !== null) problems.push(order);
   for (const p of catalogue.adapterPackProblems(pack)) problems.push(`${what}: ${p}`);
   if (!check(pack)) for (const p of schemaProblems(check.errors)) problems.push(`${what}: Il Conto's adapters schema: ${p}`);
-  const bytes = Buffer.from(`${JSON.stringify(pack, null, 2)}\n`);
+  const bytes = Buffer.from(packs.packText(pack));
   if (bytes.length > PACK_BYTES) problems.push(`${what}: its pack is larger than ${PACK_BYTES} bytes`);
   return problems.length > before ? null : { pack, bytes };
 }
@@ -348,16 +327,10 @@ export function build({ root = ROOT, out, key, maintainers, reviewers = [], sour
   if (problems.length > 0) throw new CatalogueBuildError(problems);
 
   built.sort((a, b) => (a.pack.id < b.pack.id ? -1 : 1));
-  const index = {
-    schema_version: 1,
-    packs: built.map(({ pack, bytes }) => ({
-      type: pack.type, id: pack.id, version: pack.version, schema_version: pack.schema_version,
-      path: `adapters/${pack.id}.json`, sha256: sha256(bytes), size: bytes.length,
-    })),
-  };
+  const index = packs.indexOf(built.map(({ pack, bytes }) => ({ pack, sha256: sha256(bytes), size: bytes.length })));
   // The index's fields are the packs' own, which passed their schema (the
   // tests hold the index to Il Conto's index schema too).
-  const indexBytes = Buffer.from(`${JSON.stringify(index, null, 2)}\n`);
+  const indexBytes = Buffer.from(packs.packText(index));
   fs.mkdirSync(path.join(out, 'adapters'), { recursive: true });
   for (const { pack, bytes } of built) fs.writeFileSync(path.join(out, 'adapters', `${pack.id}.json`), bytes);
   fs.writeFileSync(path.join(out, 'index.json'), indexBytes);

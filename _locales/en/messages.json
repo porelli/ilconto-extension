@@ -912,6 +912,9 @@
   "adapters_pdf": {
     "message": "It reads the PDF statements this run saved; makes no request."
   },
+  "adapters_publish": {
+    "message": "Publish your adapters"
+  },
   "adapters_reaches": {
     "message": "$name$ may reach only: $hosts$.",
     "placeholders": {
@@ -1574,6 +1577,20 @@
   "catalogue_changes": {
     "message": "Changes per version"
   },
+  "catalogue_clash_bundled": {
+    "message": "Not offered: the extension has an adapter of that id, and someone's repository never takes it."
+  },
+  "catalogue_clash_local": {
+    "message": "Not offered: an adapter of yours has that id, and someone's repository never takes it."
+  },
+  "catalogue_clash_repository": {
+    "message": "Not offered: $name$ already lists that id, and someone's repository never takes another's.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "catalogue_copy": {
     "message": "Copy as a new adapter"
   },
@@ -1762,6 +1779,17 @@
       }
     }
   },
+  "catalogue_key_changed": {
+    "message": "This repository changed its key: from $from$ to $to$, said by a statement its old key signed.",
+    "placeholders": {
+      "from": {
+        "content": "$1"
+      },
+      "to": {
+        "content": "$2"
+      }
+    }
+  },
   "catalogue_known_blocked": {
     "message": "Hosts the site's pages are known to load that it doesn't need, each with its note. They stay blocked: listing them allows nothing."
   },
@@ -1932,6 +1960,25 @@
       }
     }
   },
+  "catalogue_readd": {
+    "message": "Add it again with a new key"
+  },
+  "catalogue_readd_label": {
+    "message": "Add $name$ again with a new key",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_readd_note": {
+    "message": "Paste $name$'s new public key, then Add: it counts as a new repository, and its adapters wait for your approval again.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "catalogue_reads_headers": {
     "message": "It reads the headers $headers$ sent to $hosts$.",
     "placeholders": {
@@ -2049,6 +2096,9 @@
         "content": "$1"
       }
     }
+  },
+  "catalogue_repo_someones": {
+    "message": "Someone's repository: its adapters aren't reviewed by Il Conto, and each install and update waits for your approval."
   },
   "catalogue_repo_url": {
     "message": "Address (https)"
@@ -3080,6 +3130,25 @@
       }
     }
   },
+  "error_catalogue_clash": {
+    "message": "$name$ already lists $id$: an adapter from someone's repository never takes another's id",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "id": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_catalogue_clash_local": {
+    "message": "an adapter of yours already has the id $id$: an adapter from someone's repository never takes it",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
   "error_catalogue_copy": {
     "message": "only a code adapter can be copied as a new adapter"
   },
@@ -3099,6 +3168,9 @@
   },
   "error_catalogue_index_schema": {
     "message": "index.json isn't an index this extension reads (schema_version 1, packs)"
+  },
+  "error_catalogue_key_changed": {
+    "message": "This repository's key changed or its files were altered: nothing from it is used"
   },
   "error_catalogue_late": {
     "message": "$what$ didn't arrive within $seconds$ seconds",
@@ -3384,6 +3456,109 @@
         "content": "$1"
       }
     }
+  },
+  "error_publish_address": {
+    "message": "that isn't an address"
+  },
+  "error_publish_address_file": {
+    "message": "a local folder is only where the files are prepared, never a source others add: upload them somewhere that serves https"
+  },
+  "error_publish_address_https": {
+    "message": "the address must be https, with no user, query or fragment"
+  },
+  "error_publish_country": {
+    "message": "say $name$'s country (two letters): a recipe names one",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_publish_key": {
+    "message": "that isn't a key the extension made: $why$",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_publish_key_pair": {
+    "message": "the .pub file isn't this key's public half"
+  },
+  "error_publish_manifest": {
+    "message": "$name$'s adapter.json doesn't read under your prefix: $why$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "why": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_publish_name": {
+    "message": "give your repository a name of 80 characters at most"
+  },
+  "error_publish_no_site": {
+    "message": "$name$ has no synthetic site to publish with",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_publish_none": {
+    "message": "tick an adapter to publish"
+  },
+  "error_publish_not_yours": {
+    "message": "$name$ isn't yours to publish: it came from a repository",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_publish_older": {
+    "message": "$id$ $version$ is older than the $published$ you published",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "published": {
+        "content": "$3"
+      }
+    }
+  },
+  "error_publish_passphrase": {
+    "message": "the passphrase doesn't open your key"
+  },
+  "error_publish_passphrase_short": {
+    "message": "a passphrase has 8 characters at least"
+  },
+  "error_publish_prefix": {
+    "message": "$prefix$ isn't a prefix you may take: 2 to 32 lower-case letters and digits, not ilconto, local, copy, recipe or example",
+    "placeholders": {
+      "prefix": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_publish_set": {
+    "message": "publishing is set up already"
+  },
+  "error_publish_twice": {
+    "message": "two of your adapters would be published as $id$",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_publish_unset": {
+    "message": "set up publishing first"
   },
   "error_rdap_bootstrap_invalid": {
     "message": "IANA's list of registries didn't read"
@@ -3783,6 +3958,20 @@
   "here_title": {
     "message": "Export this site"
   },
+  "label_not_reviewed": {
+    "message": "Not reviewed by Il Conto: from $repository$ ($url$), key $key$",
+    "placeholders": {
+      "repository": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      },
+      "key": {
+        "content": "$3"
+      }
+    }
+  },
   "panel_adapters": {
     "message": "Adapters"
   },
@@ -3954,6 +4143,277 @@
   },
   "popup_update_hint": {
     "message": "Opens your sources in a tab, to update them all"
+  },
+  "publish_about": {
+    "message": "Publishing makes a signed repository of the adapters you built or repaired, with their synthetic test sites, for others to add by its address and key. Nothing is sent anywhere: the extension prepares the files as a zip, and you upload them wherever files are served over https without a sign-in (a static site, a Git forge's raw files, a file host). Others see your adapters as \"Not reviewed by Il Conto\", with your repository's name, and approve each install and update."
+  },
+  "publish_about_title": {
+    "message": "Your own signed repository"
+  },
+  "publish_adapters_note": {
+    "message": "Tick the adapters to publish. Each is published under your prefix, unreviewed, with its synthetic site; its files are scanned first for anything from your live pages."
+  },
+  "publish_adapters_title": {
+    "message": "Your adapters"
+  },
+  "publish_address_kept": {
+    "message": "Kept: your next publish names it as its source."
+  },
+  "publish_address_label": {
+    "message": "The https address you uploaded them to"
+  },
+  "publish_address_ok": {
+    "message": "Keep the address"
+  },
+  "publish_as_code": {
+    "message": "A code adapter, published as $id$",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "publish_as_recipe": {
+    "message": "A recipe, published as site-recipes/$id$.json",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "publish_changes_label": {
+    "message": "What changed in $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "publish_changes_placeholder": {
+    "message": "What changed in $version$ (optional)",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      }
+    }
+  },
+  "publish_country_label": {
+    "message": "$name$'s country (two letters)",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "publish_done_title": {
+    "message": "Upload the files"
+  },
+  "publish_export": {
+    "message": "Export the key"
+  },
+  "publish_exported": {
+    "message": "Saved $files$: the .key is still encrypted with your passphrase.",
+    "placeholders": {
+      "files": {
+        "content": "$1"
+      }
+    }
+  },
+  "publish_finding": {
+    "message": "$id$, $file$: $rule$.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      },
+      "file": {
+        "content": "$2"
+      },
+      "rule": {
+        "content": "$3"
+      }
+    }
+  },
+  "publish_finding_open": {
+    "message": "Open $file$",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "publish_found": {
+    "message": "Nothing was published: the scans found what follows. Fix or rebuild the adapter, then publish again."
+  },
+  "publish_give": {
+    "message": "Give others:\nAddress: $address$\nPublic key: $key$\nName: $name$",
+    "placeholders": {
+      "address": {
+        "content": "$1"
+      },
+      "key": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "publish_go": {
+    "message": "Publish"
+  },
+  "publish_import_choose": {
+    "message": "Choose the key's .key and .pub files."
+  },
+  "publish_import_files": {
+    "message": "The key's .key and .pub files"
+  },
+  "publish_import_note": {
+    "message": "A key you exported from another browser or profile: its .key and .pub files, and its passphrase. The first time here, give the prefix and name above too."
+  },
+  "publish_import_ok": {
+    "message": "Import the key"
+  },
+  "publish_import_title": {
+    "message": "Import a key"
+  },
+  "publish_imported": {
+    "message": "The key is imported."
+  },
+  "publish_key_changed_signed": {
+    "message": "Your key changed from $from$ to $to$: the old key signed the statement, published with every index.",
+    "placeholders": {
+      "from": {
+        "content": "$1"
+      },
+      "to": {
+        "content": "$2"
+      }
+    }
+  },
+  "publish_key_changed_unsigned": {
+    "message": "Your key changed from $from$ to $to$ without a signed statement: others must add your repository again with the new key.",
+    "placeholders": {
+      "from": {
+        "content": "$1"
+      },
+      "to": {
+        "content": "$2"
+      }
+    }
+  },
+  "publish_key_title": {
+    "message": "Your signing key"
+  },
+  "publish_name_label": {
+    "message": "Your repository's name, as others see it"
+  },
+  "publish_new_key_made": {
+    "message": "Your new key is made. Publish again so others get it."
+  },
+  "publish_new_key_note": {
+    "message": "With your old passphrase, your old key signs a statement of the new one (key-change.json, published beside your index), and others' extensions follow it. Without it (a forgotten passphrase), others see that your repository's key changed and must add it again."
+  },
+  "publish_new_key_ok": {
+    "message": "Make the new key"
+  },
+  "publish_new_key_title": {
+    "message": "Make a new key"
+  },
+  "publish_new_passphrase": {
+    "message": "New passphrase"
+  },
+  "publish_no_site": {
+    "message": "It has no synthetic site to publish with: build or repair it with your Il Conto's AI."
+  },
+  "publish_none": {
+    "message": "You have no adapter of your own yet: build or repair one with your Il Conto's AI first."
+  },
+  "publish_not_yours": {
+    "message": "Not yours to publish: it came from a repository."
+  },
+  "publish_old_passphrase": {
+    "message": "Old passphrase (leave empty if you forgot it)"
+  },
+  "publish_passphrase_again": {
+    "message": "The passphrase again"
+  },
+  "publish_passphrase_label": {
+    "message": "Passphrase"
+  },
+  "publish_passphrase_sign": {
+    "message": "Your passphrase, to sign"
+  },
+  "publish_passphrases_differ": {
+    "message": "The two passphrases differ."
+  },
+  "publish_prefix_label": {
+    "message": "Id prefix (your adapters are <prefix>.<site>)"
+  },
+  "publish_public_label": {
+    "message": "Your public key: give it to others with your repository's address"
+  },
+  "publish_repairs": {
+    "message": "It repairs $id$ $version$.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      }
+    }
+  },
+  "publish_rule_seen": {
+    "message": "it holds a value seen on your live page or read by its check run"
+  },
+  "publish_rule_token": {
+    "message": "it holds a token not marked SYNTHETIC"
+  },
+  "publish_save_again": {
+    "message": "Save the zip again"
+  },
+  "publish_saved": {
+    "message": "Saved $file$: $count$ packs, signed.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "publish_set_up": {
+    "message": "Your key is made. Export it to keep a copy: without it and its passphrase, a lost profile means a new key."
+  },
+  "publish_setup_note": {
+    "message": "Once: an id prefix for your adapters (letters and digits), a name shown as your repository's (nothing else about you is asked or published), and a passphrase that keeps your signing key. The passphrase is never kept: forget it and you need a new key, which others see as a key change."
+  },
+  "publish_setup_ok": {
+    "message": "Make my key"
+  },
+  "publish_setup_title": {
+    "message": "Set up publishing"
+  },
+  "publish_title": {
+    "message": "Publish your adapters"
+  },
+  "publish_upload_note": {
+    "message": "Unzip the files and upload them, as they are, to a place that serves files over https with no sign-in (a static site, a Git forge's raw files, a file host): index.json at the address's top. A local folder or an http address isn't one others can add. Then say where you uploaded them."
+  },
+  "publish_who": {
+    "message": "Publishing as $name$: your adapters are $prefix$.<site>, signed with key $key$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "prefix": {
+        "content": "$2"
+      },
+      "key": {
+        "content": "$3"
+      }
+    }
   },
   "run_aborted": {
     "message": "the run's page was loaded again or closed before the run was done"

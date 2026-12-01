@@ -1,0 +1,105 @@
+// Il Conto extension: a signed repository's packs and index, as the
+// catalogue's (ADR-1016 decision 1, Il Conto's ADR-0996), shared by the
+// release's catalogue (scripts/build-catalogue.mjs) and the person's own
+// published repository (runner/publishing.js, ADR-1182 decision 2).
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// - `adapters/<id>.json`: a code adapter (its adapter.json as `manifest`,
+//   adapter.js as `code` with its SHA-256), its licence, description,
+//   review, changes per version, maintainers, source repository, logo,
+//   synthetic fixtures and, for a published repair, the adapter it repairs;
+// - `site-recipes/<domain>.json`: a recipe, as Il Conto's catalogue lists
+//   banks' recipes (its ADR-0665), with its synthetic site as fixtures;
+// - `index.json`: each pack's type, id, version, schema_version, path,
+//   SHA-256 and size, sorted by type and id, and the repository's
+//   `feedback` address when it names one (ADR-1184).
+// Every file is JSON with two-space indents and a last line end, so the
+// same packs give the same bytes. Digests are given (Node's are
+// synchronous, a browser's not).
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.IlContoPacks = api;
+})(globalThis, () => {
+  'use strict';
+
+  /** A pack's or the index's file text. */
+  const packText = (value) => `${JSON.stringify(value, null, 2)}\n`;
+
+  /** A pack's place in its repository. */
+  const pathOf = (pack) => `${pack.type}/${pack.id}.json`;
+
+  /**
+   * An `adapters` pack: `manifest` is adapter.json as read (its id and
+   * version the pack's), `code` adapter.js and `sha256` its digest.
+   */
+  function adapterPack({ manifest, code, sha256, description, review, changes, maintainers, sourceRepository = '', logo, fixtures, repairs }) {
+    return {
+      schema_version: 1,
+      type: 'adapters',
+      id: manifest.id,
+      version: manifest.version,
+      licence: manifest.license,
+      manifest,
+      code,
+      sha256,
+      description,
+      review,
+      changes,
+      maintainers,
+      ...(sourceRepository ? { source_repository: sourceRepository } : {}),
+      ...(logo === undefined ? {} : { logo }),
+      ...(fixtures === undefined ? {} : { fixtures }),
+      ...(repairs === undefined || repairs === null ? {} : { repairs }),
+    };
+  }
+
+  /** The account kinds Il Conto's site-recipes packs name. */
+  const ACCOUNT_KINDS = ['chequing', 'savings', 'credit-card', 'investment'];
+
+  /**
+   * A `site-recipes` pack of a recipe `entry` (the catalogue's recipe entry,
+   * runner/catalogue.js's recipeEntry: domain, bank, recipe text): its
+   * domains and safe actions the recipe's, its account kinds the recipe's
+   * kinds Il Conto lists.
+   */
+  function recipePack({ entry, description, country, maintainers, sourceRepository = '', fixtures, repairs }) {
+    const recipe = JSON.parse(entry.recipe);
+    return {
+      schema_version: 1,
+      type: 'site-recipes',
+      id: entry.domain,
+      version: entry.bank.version,
+      licence: entry.bank.licence,
+      bank: entry.bank.name,
+      description,
+      country,
+      account_kinds: ACCOUNT_KINDS.filter((k) => Object.prototype.hasOwnProperty.call(recipe.kinds || {}, k)),
+      domains: recipe.domains,
+      ...(Array.isArray(recipe.safe_actions) && recipe.safe_actions.length > 0 ? { safe_actions: recipe.safe_actions } : {}),
+      maintainers,
+      ...(sourceRepository ? { source_repository: sourceRepository } : {}),
+      recipe,
+      ...(fixtures === undefined ? {} : { fixtures }),
+      ...(repairs === undefined || repairs === null ? {} : { repairs }),
+    };
+  }
+
+  /**
+   * The index of `made` ([{pack, sha256, size}], each pack's file's digest
+   * and length), sorted by type and id; `feedback` its https address, if
+   * any.
+   */
+  function indexOf(made, feedback = null) {
+    const sorted = [...made].sort((a, b) => (a.pack.type === b.pack.type ? (a.pack.id < b.pack.id ? -1 : 1) : a.pack.type < b.pack.type ? -1 : 1));
+    return {
+      schema_version: 1,
+      packs: sorted.map(({ pack, sha256, size }) => ({
+        type: pack.type, id: pack.id, version: pack.version, schema_version: pack.schema_version, path: pathOf(pack), sha256, size,
+      })),
+      ...(feedback ? { feedback } : {}),
+    };
+  }
+
+  return { ACCOUNT_KINDS, packText, pathOf, adapterPack, recipePack, indexOf };
+});

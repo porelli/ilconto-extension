@@ -73,6 +73,23 @@
     return t('catalogue_review_unreviewed');
   }
 
+  /**
+   * Whose an entry of someone's repository is (ADR-1182 decision 6): its
+   * repository's name, address and key, "Not reviewed by Il Conto"; null for
+   * Il Conto's own catalogue's.
+   */
+  function someonesText(repository, t = english()) {
+    if (repository.official) return null;
+    return t('label_not_reviewed', { repository: repository.name, url: repository.url, key: repository.keyId });
+  }
+
+  /** Why an entry of someone's repository isn't offered: the id it would take (ADR-1182 decision 6). */
+  function clashText(clash, t = english()) {
+    if (clash.kind === 'bundled') return t('catalogue_clash_bundled');
+    if (clash.kind === 'local') return t('catalogue_clash_local');
+    return t('catalogue_clash_repository', { name: clash.name });
+  }
+
   /** What an update adds (catalogue.widened's), as plain lines; none when it adds nothing. */
   function addedLines(added, t = english()) {
     const lines = [];
@@ -98,6 +115,10 @@
    */
   function approval(review, t = english()) {
     const lines = [];
+    const someones = someonesText(review.repository, t);
+    if (someones !== null) lines.push(someones);
+    // A signed key change since the version in use was approved (ADR-1182 decision 5).
+    if (review.key_change) lines.push(t('catalogue_key_changed', review.key_change));
     if (review.replaces !== null) lines.push(t('catalogue_replaces', { what: review.replaces }));
     if (review.update !== null) {
       lines.push(t('catalogue_updates', { name: review.name, from: review.update.version, to: review.version }));
@@ -141,9 +162,12 @@
       reviewText(entry, t),
       t('catalogue_reaches', { hosts: list(entry.hosts) }),
     ];
+    const someones = someonesText(entry.repository, t);
+    if (someones !== null) lines.splice(1, 0, someones);
     const description = say(entry.description, lang);
     if (description !== '') lines.unshift(description);
-    if (entry.elsewhere !== null) lines.push(t('catalogue_elsewhere', { where: entry.elsewhere }));
+    if (entry.clash) lines.push(clashText(entry.clash, t));
+    else if (entry.elsewhere !== null) lines.push(t('catalogue_elsewhere', { where: entry.elsewhere }));
     else if (entry.waiting !== null) {
       const added = addedLines(entry.waiting.added, t);
       const params = { installed: entry.installed.version, version: entry.waiting.version, added: added.join(' ') };
@@ -212,10 +236,31 @@
       li.append(
         make('div', { className: 'be-adapter-name', textContent: repo.name }),
         make('div', { className: 'be-adapter-meta', textContent: t('catalogue_repo_key', { url: repo.url, key: repo.keyId }) }),
+      );
+      // Someone's repository, its key's change, or its files that no longer verify (ADR-1182 decisions 5 and 6).
+      if (!repo.official) li.appendChild(make('div', { className: 'be-adapter-meta', textContent: t('catalogue_repo_someones') }));
+      if (repo.keyChange) li.appendChild(make('div', { className: 'be-adapter-meta', textContent: t('catalogue_key_changed', repo.keyChange) }));
+      if (repo.broken) {
+        li.appendChild(make('div', { className: 'be-adapter-meta be-trust', textContent: t('error_catalogue_key_changed') }));
+        li.appendChild(button(t('catalogue_readd'), t('catalogue_readd_label', { name: repo.name }), () => readd(repo)));
+      }
+      li.append(
         button(t('catalogue_refresh'), t('catalogue_refresh_label', { name: repo.name }), () => refreshRepository(repo)),
         button(t('catalogue_remove'), t('catalogue_remove_label', { name: repo.name }), () => removeRepository(repo)),
       );
       return li;
+    }
+
+    /** "Add it again with a new key": the form holds its name and address; adding asks for the new key. */
+    let readding = null;
+    function readd(repo) {
+      readding = repo;
+      $('be-repo-name').value = repo.name;
+      $('be-repo-url').value = repo.url;
+      $('be-repo-key').value = '';
+      $('be-repo-key').focus();
+      status('be-repo-status', t('catalogue_readd_note', { name: repo.name }), '');
+      return repo;
     }
 
     function entryItem(entry) {
@@ -240,7 +285,9 @@
         li.appendChild(changes);
       }
       const row = make('div', { className: 'be-row' });
-      if (entry.installed === null || entry.waiting !== null) {
+      if (entry.clash) {
+        // Nothing to add: the id is another's.
+      } else if (entry.installed === null || entry.waiting !== null) {
         const text = entry.waiting !== null ? t('catalogue_review_update') : t('catalogue_add');
         row.appendChild(button(text, t('catalogue_action_label', { action: text, name: entry.name }), () => review(entry)));
       }
@@ -276,7 +323,10 @@
       }
       let repo;
       try {
-        repo = await ask({ action: 'catalogue-repository-add', name: $('be-repo-name').value, url, publicKey: $('be-repo-key').value });
+        repo = readding !== null && readding.url === new URL(url).href
+          ? await ask({ action: 'catalogue-repository-readd', id: readding.id, publicKey: $('be-repo-key').value })
+          : await ask({ action: 'catalogue-repository-add', name: $('be-repo-name').value, url, publicKey: $('be-repo-key').value });
+        readding = null;
       } catch (error) {
         status('be-repo-status', t('catalogue_not_added', { error: why(error) }), 'error');
         return false;
@@ -461,7 +511,7 @@
     $('be-signin').addEventListener('click', () => api.tabs.create({ url: $('be-signin').dataset.url }));
     $('be-copy-add').addEventListener('click', () => addCopy());
     $('be-copy-save').addEventListener('click', () => saveCopy());
-    return { refresh, openReview, addRepository, refreshRepository, removeRepository, review, approve, cancel, copy, addCopy, saveCopy };
+    return { refresh, openReview, addRepository, readd, refreshRepository, removeRepository, review, approve, cancel, copy, addCopy, saveCopy };
   }
 
   let root = globalThis;
@@ -477,5 +527,5 @@
     page.ready = query.has('review') ? page.openReview(query.get('repository'), query.get('review')) : page.refresh();
   }
 
-  return { TRUST, OUTPUTS, KNOWN_BLOCKED, KNOWN_WRITES, reviewText, addedLines, approval, entryLines, updatedText, packageOf, createPage, start, setRoot: (r) => { root = r; } };
+  return { TRUST, OUTPUTS, KNOWN_BLOCKED, KNOWN_WRITES, reviewText, someonesText, clashText, addedLines, approval, entryLines, updatedText, packageOf, createPage, start, setRoot: (r) => { root = r; } };
 });

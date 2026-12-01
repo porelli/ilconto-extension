@@ -730,6 +730,9 @@
   "adapters_navigate": {
     "message": "Il ouvre des pages de ses propres domaines dans l’onglet de l’exécution, une à la fois, comme vous le feriez, et lit chacune une fois chargée."
   },
+  "adapters_publish": {
+    "message": "Publier vos adaptateurs"
+  },
   "adapters_repairs": {
     "message": "Répare $id$ $version$.",
     "placeholders": {
@@ -1067,6 +1070,53 @@
   "catalogue_cap_navigate": {
     "message": "ouvre des pages de ses propres domaines dans l’onglet de l’exécution, une à la fois, comme vous le feriez, et lit chacune une fois chargée"
   },
+  "catalogue_clash_bundled": {
+    "message": "Non proposé : l'extension a un adaptateur de cet identifiant, et le dépôt de quelqu'un ne le prend jamais."
+  },
+  "catalogue_clash_local": {
+    "message": "Non proposé : un de vos adaptateurs a cet identifiant, et le dépôt de quelqu'un ne le prend jamais."
+  },
+  "catalogue_clash_repository": {
+    "message": "Non proposé : $name$ propose déjà cet identifiant, et le dépôt de quelqu'un ne prend jamais celui d'un autre.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_key_changed": {
+    "message": "Ce dépôt a changé de clé : de $from$ à $to$, selon une déclaration signée par son ancienne clé.",
+    "placeholders": {
+      "from": {
+        "content": "$1"
+      },
+      "to": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_readd": {
+    "message": "L'ajouter à nouveau avec une nouvelle clé"
+  },
+  "catalogue_readd_label": {
+    "message": "Ajouter $name$ à nouveau avec une nouvelle clé",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_readd_note": {
+    "message": "Collez la nouvelle clé publique de $name$, puis Ajouter : il compte comme un nouveau dépôt, et ses adaptateurs attendent à nouveau votre approbation.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_repo_someones": {
+    "message": "Le dépôt de quelqu'un : ses adaptateurs ne sont pas relus par Il Conto, et chaque ajout et mise à jour attend votre approbation."
+  },
   "details_cap_navigate": {
     "message": "Ouvre des pages dans l’onglet de l’exécution"
   },
@@ -1208,6 +1258,25 @@
       }
     }
   },
+  "error_catalogue_clash": {
+    "message": "$name$ propose déjà $id$ : un adaptateur du dépôt de quelqu'un ne prend jamais l'identifiant d'un autre",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "id": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_catalogue_clash_local": {
+    "message": "un de vos adaptateurs a déjà l'identifiant $id$ : un adaptateur du dépôt de quelqu'un ne le prend jamais",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
   "error_catalogue_copy": {
     "message": "seul un adaptateur de code peut être copié comme nouvel adaptateur"
   },
@@ -1224,6 +1293,9 @@
   },
   "error_catalogue_index_json": {
     "message": "index.json n’est pas du JSON"
+  },
+  "error_catalogue_key_changed": {
+    "message": "La clé de ce dépôt a changé ou ses fichiers ont été modifiés : rien n'en est utilisé"
   },
   "error_catalogue_late": {
     "message": "$what$ n’est pas arrivé en $seconds$ secondes",
@@ -1408,6 +1480,109 @@
         "content": "$2"
       }
     }
+  },
+  "error_publish_address": {
+    "message": "ce n'est pas une adresse"
+  },
+  "error_publish_address_file": {
+    "message": "un dossier local sert seulement à préparer les fichiers, jamais de source que d'autres ajoutent : déposez-les là où c'est servi en https"
+  },
+  "error_publish_address_https": {
+    "message": "l'adresse doit être en https, sans utilisateur, requête ni fragment"
+  },
+  "error_publish_country": {
+    "message": "indiquez le pays de $name$ (deux lettres) : une recette en nomme un",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_publish_key": {
+    "message": "ce n'est pas une clé faite par l'extension : $why$",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_publish_key_pair": {
+    "message": "le fichier .pub n'est pas la moitié publique de cette clé"
+  },
+  "error_publish_manifest": {
+    "message": "l'adapter.json de $name$ ne se lit pas sous votre préfixe : $why$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "why": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_publish_name": {
+    "message": "donnez à votre dépôt un nom de 80 caractères au plus"
+  },
+  "error_publish_no_site": {
+    "message": "$name$ n'a pas de site synthétique à publier avec lui",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_publish_none": {
+    "message": "cochez un adaptateur à publier"
+  },
+  "error_publish_not_yours": {
+    "message": "$name$ n'est pas à vous de le publier : il vient d'un dépôt",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_publish_older": {
+    "message": "$id$ $version$ est plus ancien que la $published$ que vous avez publiée",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "published": {
+        "content": "$3"
+      }
+    }
+  },
+  "error_publish_passphrase": {
+    "message": "la phrase secrète n'ouvre pas votre clé"
+  },
+  "error_publish_passphrase_short": {
+    "message": "une phrase secrète a au moins 8 caractères"
+  },
+  "error_publish_prefix": {
+    "message": "$prefix$ n'est pas un préfixe permis : 2 à 32 lettres minuscules et chiffres, ni ilconto, local, copy, recipe ou example",
+    "placeholders": {
+      "prefix": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_publish_set": {
+    "message": "la publication est déjà configurée"
+  },
+  "error_publish_twice": {
+    "message": "deux de vos adaptateurs seraient publiés comme $id$",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_publish_unset": {
+    "message": "configurez d'abord la publication"
   },
   "error_rdap_bootstrap_invalid": {
     "message": "la liste des registres de l’IANA n’a pas pu être lue"
@@ -1799,6 +1974,20 @@
   "here_title": {
     "message": "Exporter ce site"
   },
+  "label_not_reviewed": {
+    "message": "Non relu par Il Conto : de $repository$ ($url$), clé $key$",
+    "placeholders": {
+      "repository": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      },
+      "key": {
+        "content": "$3"
+      }
+    }
+  },
   "pause_adapters": {
     "message": "Les adaptateurs et leurs détails"
   },
@@ -1946,6 +2135,277 @@
   },
   "popup_update_hint": {
     "message": "Ouvre vos sources dans un onglet, pour toutes les mettre à jour"
+  },
+  "publish_about": {
+    "message": "Publier crée un dépôt signé des adaptateurs que vous avez construits ou réparés, avec leurs sites de test synthétiques, que d'autres ajoutent par son adresse et sa clé. Rien n'est envoyé nulle part : l'extension prépare les fichiers en zip, et vous les déposez là où des fichiers sont servis en https sans connexion (un site statique, les fichiers bruts d'une forge Git, un hébergeur de fichiers). Les autres voient vos adaptateurs « Non relus par Il Conto », avec le nom de votre dépôt, et approuvent chaque ajout et mise à jour."
+  },
+  "publish_about_title": {
+    "message": "Votre propre dépôt signé"
+  },
+  "publish_adapters_note": {
+    "message": "Cochez les adaptateurs à publier. Chacun est publié sous votre préfixe, non relu, avec son site synthétique ; ses fichiers sont d'abord analysés pour tout ce qui viendrait de vos vraies pages."
+  },
+  "publish_adapters_title": {
+    "message": "Vos adaptateurs"
+  },
+  "publish_address_kept": {
+    "message": "Gardée : votre prochaine publication la nomme comme source."
+  },
+  "publish_address_label": {
+    "message": "L'adresse https où vous les avez déposés"
+  },
+  "publish_address_ok": {
+    "message": "Garder l'adresse"
+  },
+  "publish_as_code": {
+    "message": "Un adaptateur en code, publié comme $id$",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "publish_as_recipe": {
+    "message": "Une recette, publiée comme site-recipes/$id$.json",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "publish_changes_label": {
+    "message": "Ce qui a changé dans $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "publish_changes_placeholder": {
+    "message": "Ce qui a changé en $version$ (facultatif)",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      }
+    }
+  },
+  "publish_country_label": {
+    "message": "Le pays de $name$ (deux lettres)",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "publish_done_title": {
+    "message": "Déposer les fichiers"
+  },
+  "publish_export": {
+    "message": "Exporter la clé"
+  },
+  "publish_exported": {
+    "message": "Enregistré $files$ : le .key reste chiffré par votre phrase secrète.",
+    "placeholders": {
+      "files": {
+        "content": "$1"
+      }
+    }
+  },
+  "publish_finding": {
+    "message": "$id$, $file$ : $rule$.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      },
+      "file": {
+        "content": "$2"
+      },
+      "rule": {
+        "content": "$3"
+      }
+    }
+  },
+  "publish_finding_open": {
+    "message": "Ouvrir $file$",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "publish_found": {
+    "message": "Rien n'a été publié : les analyses ont trouvé ce qui suit. Corrigez ou reconstruisez l'adaptateur, puis publiez à nouveau."
+  },
+  "publish_give": {
+    "message": "Donnez aux autres :\nAdresse : $address$\nClé publique : $key$\nNom : $name$",
+    "placeholders": {
+      "address": {
+        "content": "$1"
+      },
+      "key": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "publish_go": {
+    "message": "Publier"
+  },
+  "publish_import_choose": {
+    "message": "Choisissez les fichiers .key et .pub de la clé."
+  },
+  "publish_import_files": {
+    "message": "Les fichiers .key et .pub de la clé"
+  },
+  "publish_import_note": {
+    "message": "Une clé exportée d'un autre navigateur ou profil : ses fichiers .key et .pub, et sa phrase secrète. La première fois ici, donnez aussi le préfixe et le nom ci-dessus."
+  },
+  "publish_import_ok": {
+    "message": "Importer la clé"
+  },
+  "publish_import_title": {
+    "message": "Importer une clé"
+  },
+  "publish_imported": {
+    "message": "La clé est importée."
+  },
+  "publish_key_changed_signed": {
+    "message": "Votre clé est passée de $from$ à $to$ : l'ancienne clé a signé la déclaration, publiée avec chaque index.",
+    "placeholders": {
+      "from": {
+        "content": "$1"
+      },
+      "to": {
+        "content": "$2"
+      }
+    }
+  },
+  "publish_key_changed_unsigned": {
+    "message": "Votre clé est passée de $from$ à $to$ sans déclaration signée : les autres doivent ajouter à nouveau votre dépôt avec la nouvelle clé.",
+    "placeholders": {
+      "from": {
+        "content": "$1"
+      },
+      "to": {
+        "content": "$2"
+      }
+    }
+  },
+  "publish_key_title": {
+    "message": "Votre clé de signature"
+  },
+  "publish_name_label": {
+    "message": "Le nom de votre dépôt, tel que les autres le voient"
+  },
+  "publish_new_key_made": {
+    "message": "Votre nouvelle clé est créée. Publiez à nouveau pour que les autres la reçoivent."
+  },
+  "publish_new_key_note": {
+    "message": "Avec votre ancienne phrase secrète, votre ancienne clé signe une déclaration de la nouvelle (key-change.json, publié à côté de votre index), et les extensions des autres la suivent. Sans elle (une phrase oubliée), les autres voient que la clé de votre dépôt a changé et doivent l'ajouter à nouveau."
+  },
+  "publish_new_key_ok": {
+    "message": "Créer la nouvelle clé"
+  },
+  "publish_new_key_title": {
+    "message": "Créer une nouvelle clé"
+  },
+  "publish_new_passphrase": {
+    "message": "Nouvelle phrase secrète"
+  },
+  "publish_no_site": {
+    "message": "Il n'a pas de site synthétique à publier avec lui : construisez-le ou réparez-le avec l'IA de votre Il Conto."
+  },
+  "publish_none": {
+    "message": "Vous n'avez pas encore d'adaptateur à vous : construisez-en ou réparez-en un avec l'IA de votre Il Conto d'abord."
+  },
+  "publish_not_yours": {
+    "message": "Pas à vous de le publier : il vient d'un dépôt."
+  },
+  "publish_old_passphrase": {
+    "message": "Ancienne phrase secrète (vide si vous l'avez oubliée)"
+  },
+  "publish_passphrase_again": {
+    "message": "La phrase secrète à nouveau"
+  },
+  "publish_passphrase_label": {
+    "message": "Phrase secrète"
+  },
+  "publish_passphrase_sign": {
+    "message": "Votre phrase secrète, pour signer"
+  },
+  "publish_passphrases_differ": {
+    "message": "Les deux phrases secrètes diffèrent."
+  },
+  "publish_prefix_label": {
+    "message": "Préfixe d'identifiant (vos adaptateurs sont <préfixe>.<site>)"
+  },
+  "publish_public_label": {
+    "message": "Votre clé publique : donnez-la aux autres avec l'adresse de votre dépôt"
+  },
+  "publish_repairs": {
+    "message": "Il répare $id$ $version$.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      }
+    }
+  },
+  "publish_rule_seen": {
+    "message": "il contient une valeur vue sur votre vraie page ou lue par son essai"
+  },
+  "publish_rule_token": {
+    "message": "il contient un jeton non marqué SYNTHETIC"
+  },
+  "publish_save_again": {
+    "message": "Enregistrer le zip à nouveau"
+  },
+  "publish_saved": {
+    "message": "Enregistré $file$ : $count$ paquets, signés.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "publish_set_up": {
+    "message": "Votre clé est créée. Exportez-la pour en garder une copie : sans elle et sa phrase secrète, un profil perdu veut dire une nouvelle clé."
+  },
+  "publish_setup_note": {
+    "message": "Une fois : un préfixe d'identifiant pour vos adaptateurs (lettres et chiffres), un nom affiché comme celui de votre dépôt (rien d'autre sur vous n'est demandé ni publié) et une phrase secrète qui protège votre clé de signature. La phrase secrète n'est jamais conservée : oubliée, il faut une nouvelle clé, que les autres voient comme un changement de clé."
+  },
+  "publish_setup_ok": {
+    "message": "Créer ma clé"
+  },
+  "publish_setup_title": {
+    "message": "Configurer la publication"
+  },
+  "publish_title": {
+    "message": "Publier vos adaptateurs"
+  },
+  "publish_upload_note": {
+    "message": "Décompressez les fichiers et déposez-les tels quels là où des fichiers sont servis en https sans connexion (un site statique, les fichiers bruts d'une forge Git, un hébergeur) : index.json à la racine de l'adresse. Un dossier local ou une adresse http n'est pas une adresse que d'autres peuvent ajouter. Puis dites où vous les avez déposés."
+  },
+  "publish_who": {
+    "message": "Publication en tant que $name$ : vos adaptateurs sont $prefix$.<site>, signés par la clé $key$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "prefix": {
+        "content": "$2"
+      },
+      "key": {
+        "content": "$3"
+      }
+    }
   },
   "run_aborted": {
     "message": "la page de l’exécution a été rechargée ou fermée avant la fin de l’exécution"

@@ -49,7 +49,8 @@ const BASE = 'https://catalogue.example/ilconto-extension/';
 const verifyCrypto = { subtle: globalThis.crypto.subtle, blake2b };
 
 /** The extension's catalogue over fakes, serving the files of `dir` at BASE (`change` may alter one first). */
-function served(dir, change = () => {}) {
+/** The extension's catalogue reading the files in `dir` (changed by `change`); `official` Il Conto's catalogue's keys, as the release's would be. */
+function served(dir, change = () => {}, official = []) {
   const files = new Map();
   for (const f of fs.readdirSync(dir, { recursive: true })) {
     const full = path.join(dir, f);
@@ -59,6 +60,7 @@ function served(dir, change = () => {}) {
   const store = {};
   const env = {
     api: { storage: { local: { get: async (key) => ({ [key]: structuredClone(store[key]) }), set: async (values) => Object.assign(store, structuredClone(values)) } } },
+    official,
     runtime,
     recipes: runtime.recipes,
     minisign,
@@ -249,7 +251,8 @@ test('anything changed in the published files is refused: a pack, its code, the 
     files.set(new URL('index.json.minisig', BASE).href, Buffer.from(keys.sign(bytes, 'index.json', SEMI)));
   };
   const refreshed = async (change, key = publicKey) => {
-    const w = served(out, change);
+    // The release's catalogue is Il Conto's own: its key never changes by a statement.
+    const w = served(out, change, [publicKey]);
     const repo = await w.cat.addRepository('Il Conto\'s extension', BASE, key);
     return w.cat.refresh(repo.id);
   };

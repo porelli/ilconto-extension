@@ -346,7 +346,7 @@
       review: kept.review,
       reviewers: kept.reviewers || [],
       added: kept.added,
-      catalogue: from === undefined ? null : { name: from.name, url: from.url, version: from.version, path: from.path, sha256: from.sha256, code: from.code === undefined ? null : from.code },
+      catalogue: from === undefined ? null : { name: from.name, url: from.url, keyId: from.keyId || null, official: from.official === true, version: from.version, path: from.path, sha256: from.sha256, code: from.code === undefined ? null : from.code },
     };
   }
 
@@ -872,9 +872,11 @@
       'catalogue-repositories': () => env.catalogue.repositories(),
       'catalogue-repository-add': (m) => env.catalogue.addRepository(m.name, m.url, m.publicKey),
       'catalogue-repository-remove': async (m) => badged(env.catalogue.removeRepository(m.id, await env.bundled())),
+      // Someone's repository whose index no longer verifies, added again with a new key (ADR-1182 decision 5).
+      'catalogue-repository-readd': (m) => badged(env.catalogue.readdRepository(m.id, m.publicKey)),
       // A refresh may bring an update to approve, an install approve one: the badge says how many wait.
       'catalogue-refresh': (m) => badged(env.catalogue.refresh(m.id)),
-      'catalogue-entries': () => env.catalogue.entries(),
+      'catalogue-entries': async () => env.catalogue.entries(await env.bundled()),
       'catalogue-review': async (m) => env.catalogue.review(m.repository, m.id, await env.bundled()),
       'catalogue-install': async (m) => badged(env.catalogue.install(m.repository, m.id, m.approved, await env.bundled(), m.replace === true)),
       // The catalogue updates waiting for approval (Design C): the popup, the side panel and Details show them.

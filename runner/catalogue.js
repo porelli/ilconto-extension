@@ -29,6 +29,22 @@
 // "Copy as a new adapter" makes the files of a local, unreviewed copy, and
 // the package an instance admin uploads.
 //
+// **Someone's repository** (ADR-1182 decisions 5 and 6): every repository
+// but Il Conto's own catalogue (its key among OFFICIAL_KEYS, none until the
+// project publishes) is someone's: its entries carry the repository's name,
+// address and key fingerprint, said "Not reviewed by Il Conto" wherever the
+// adapter is named; every install and every update of one waits for the
+// person's approval, even one asking for nothing new; one never takes a
+// bundled id, nor an id another repository (Il Conto's, or one added
+// earlier) lists or an adapter of theirs holds (a clash is shown, nothing
+// added). An index that no longer verifies with the repository's key is
+// read again with the key a signed `key-change.json` beside it names (the
+// old key's statement of the new one): the repository then counts that
+// key, and the next update's approval says "This repository changed its
+// key" with both fingerprints. Without such a statement nothing from the
+// repository is used until the person adds it again with a new key, as a
+// new repository whose adapters wait for approval again.
+//
 // The repositories and what they listed are kept in the extension's local
 // storage only; the packs' code is fetched again, and checked against the
 // verified index, when it is added or copied.
@@ -64,6 +80,15 @@
   const DOMAIN = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
   /** The pack types read, and their entries' source. */
   const TYPES = { adapters: 'adapter', 'site-recipes': 'recipe' };
+  /**
+   * Il Conto's own catalogue's public keys (the base64 lines): a repository
+   * signed by one is Il Conto's, every other someone's (ADR-1182 decision
+   * 6). None until the project publishes its catalogue (ADR-1016 decision 6).
+   */
+  const OFFICIAL_KEYS = [];
+  /** A signed key change beside the index (ADR-1182 decision 5): its file, and the largest read. */
+  const KEY_CHANGE = 'key-change.json';
+  const KEY_CHANGE_BYTES = 4096;
 
   /** A problem with a repository, an index or a pack, said plainly. */
   class CatalogueError extends Error {
@@ -272,7 +297,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
     const caps = manifest.capabilities || {};
     const adapter = item.type === 'adapters';
     return {
-      repository: { id: repository.id, name: repository.name },
+      repository: { id: repository.id, name: repository.name, url: repository.url, keyId: repository.keyId, official: repository.official === true },
       source: TYPES[item.type],
       id: manifest.id,
       pack: { type: item.type, id: item.id, path: item.path, sha256: item.sha256, size: item.size },
@@ -311,12 +336,20 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
     const { api, runtime, recipes } = env;
     const read = async (key) => (await api.storage.local.get(key))[key] || {};
     const write = (key, value) => api.storage.local.set({ [key]: value });
+    /** A public key's base64 line (the key's line alone, or minisign's .pub file). */
+    const keyLine = (text) => String(text).split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== '').pop();
+    const officialKeys = (env.official || OFFICIAL_KEYS).map(keyLine);
+    /** A kept repository as the pages see it: whether it is Il Conto's, by its key. */
+    const withOfficial = (repo) => ({ ...repo, official: officialKeys.includes(keyLine(repo.publicKey)) });
 
     async function repository(id) {
       const kept = await read(REPOSITORIES);
       if (!own(kept, id)) throw new CatalogueError('repository_unknown', I18n.coded('error_catalogue_no_repository'));
-      return kept[id];
+      return withOfficial(kept[id]);
     }
+
+    /** The repositories kept, each as the pages see it. */
+    const allRepositories = async () => Object.fromEntries(Object.entries(await read(REPOSITORIES)).map(([id, r]) => [id, withOfficial(r)]));
 
     /**
      * The bytes at `url`, fetched without cookies or redirects: refused once
@@ -384,8 +417,105 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
       if (!isObject(index) || index.schema_version !== 1 || !Array.isArray(index.packs)) {
         throw new CatalogueError('index_invalid', I18n.coded('error_catalogue_index_schema'));
       }
-      return { trusted, packs: index.packs.filter((p) => isObject(p) && own(TYPES, p.type)) };
+      return { trusted, packs: index.packs.filter((p) => isObject(p) && own(TYPES, p.type)), feedback: typeof index.feedback === 'string' && /^https:\/\/\S+$/.test(index.feedback) ? index.feedback : null };
     }
+
+    /**
+     * The new key a signed key change beside `repo`'s index names
+     * (ADR-1182 decision 5): its statement signed by the repository's key,
+     * naming that key as the old one; null when there is none, or it
+     * doesn't verify. Answers `{ publicKey, keyId, at }`.
+     */
+    async function keyChange(repo) {
+      try {
+        const bytes = await fetchBytes(new URL(KEY_CHANGE, repo.url).href, KEY_CHANGE_BYTES, KEY_CHANGE);
+        const signature = new TextDecoder().decode(await fetchBytes(new URL(`${KEY_CHANGE}.minisig`, repo.url).href, 4096, `${KEY_CHANGE}.minisig`));
+        const old = env.minisign.readPublicKey(repo.publicKey);
+        await env.minisign.verify(old, bytes, signature, env.crypto);
+        const statement = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+        if (!isObject(statement) || statement.schema_version !== 1 || env.minisign.readPublicKey(String(statement.old)).keyId !== old.keyId) return null;
+        const next = env.minisign.readPublicKey(String(statement.new));
+        return { publicKey: String(statement.new).trim(), keyId: next.keyId, at: typeof statement.at === 'string' ? statement.at : null };
+      } catch {
+        return null;
+      }
+    }
+
+    /**
+     * `repo`'s verified index; when it no longer verifies with the
+     * repository's key, with the new key of a signed key change, which the
+     * repository then keeps (`keyChange`, shown at the next update's
+     * approval). Without one the repository is marked `broken` and nothing
+     * it listed is offered any more.
+     */
+    async function verifiedOrChanged(repo) {
+      try {
+        const got = await verifiedIndex(repo);
+        if (repo.broken) await patch(repo.id, { broken: null });
+        return { repo, got };
+      } catch (error) {
+        // Il Conto's own catalogue's key changes with an extension's release, never by a statement.
+        if (error.code !== 'signature_invalid' || repo.official) throw error;
+        const changed = await keyChange(repo);
+        if (changed !== null) {
+          const moved = { ...repo, publicKey: changed.publicKey, keyId: changed.keyId };
+          try {
+            const got = await verifiedIndex(moved);
+            const change = { from: repo.keyId, to: changed.keyId, at: changed.at || env.now() };
+            await patch(repo.id, { publicKey: changed.publicKey, keyId: changed.keyId, keyChange: change, broken: null });
+            return { repo: { ...moved, keyChange: change }, got };
+          } catch {
+            // A key change whose new key doesn't sign the index either: the files were altered.
+          }
+        }
+        await patch(repo.id, { broken: { at: env.now() } });
+        const listed = await read(LISTED);
+        delete listed[repo.id];
+        await write(LISTED, listed);
+        throw new CatalogueError('key_changed', I18n.coded('error_catalogue_key_changed'));
+      }
+    }
+
+    /** Changes kept repository `id`'s fields. */
+    async function patch(id, fields) {
+      const kept = await read(REPOSITORIES);
+      if (!own(kept, id)) return;
+      kept[id] = { ...kept[id], ...fields };
+      for (const [k, v] of Object.entries(fields)) if (v === null) delete kept[id][k];
+      await write(REPOSITORIES, kept);
+    }
+
+    /**
+     * Where entry `id` of someone's repository `repoId` would clash (ADR-1182
+     * decision 6), or null: a bundled adapter's id, an id Il Conto's
+     * catalogue or a repository added earlier lists, or an adapter of the
+     * person's (local, or added from another repository still kept) holds.
+     * Il Conto's own catalogue clashes with nothing (its entries replace,
+     * once confirmed).
+     */
+    async function clashOf(repoId, id, bundled, context) {
+      const { repos, listed, have } = context;
+      const repo = repos[repoId];
+      if (repo.official) return null;
+      if (own(bundled, id)) return { kind: 'bundled' };
+      const earlier = (r) => r.official || r.added < repo.added || (r.added === repo.added && r.id < repo.id);
+      for (const [otherId, got] of Object.entries(listed)) {
+        if (otherId === repoId || !own(repos, otherId) || !own(got.entries, id)) continue;
+        if (earlier(repos[otherId])) return { kind: 'repository', name: repos[otherId].name };
+      }
+      if (own(have, id)) {
+        const from = have[id].catalogue;
+        if (from === undefined) return { kind: 'local' };
+        if (from.repository !== repoId && own(repos, from.repository)) return { kind: 'repository', name: repos[from.repository].name };
+      }
+      return null;
+    }
+
+    /** What clashOf reads, once. */
+    const clashContext = async () => ({ repos: await allRepositories(), listed: await read(LISTED), have: await installed() });
+
+    /** A clash, as the refusal says it. */
+    const clashError = (id, clash) => new CatalogueError('entry_clash', I18n.coded(clash.kind === 'bundled' ? 'error_shipped' : clash.kind === 'local' ? 'error_catalogue_clash_local' : 'error_catalogue_clash', { id, name: clash.name || '' }));
 
     /** One pack of a verified index, fetched and checked: its pack, manifest and, for a recipe, its entry. */
     async function checkedPack(repo, item) {
@@ -449,7 +579,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
     /** Keeps `checked` (checkedPack's, from `repo`) as the installed entry, approved as `manifest` asks. */
     async function keep(repo, item, checked) {
       // The pack's place and SHA-256 in the signed index, and for a code adapter its adapter.js's (the pack's own).
-      const from = { repository: repo.id, name: repo.name, url: repo.url, version: checked.manifest.version, path: item.path, sha256: item.sha256 };
+      const from = { repository: repo.id, name: repo.name, url: repo.url, keyId: repo.keyId, official: repo.official === true, version: checked.manifest.version, path: item.path, sha256: item.sha256 };
       if (item.type === 'adapters') from.code = checked.pack.sha256;
       const approved = { manifest: checked.manifest, at: env.now() };
       if (item.type === 'adapters') {
@@ -499,7 +629,9 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
 
     const catalogue = {
       async repositories() {
-        return Object.values(await read(REPOSITORIES)).map((r) => ({ id: r.id, name: r.name, url: r.url, keyId: r.keyId, added: r.added }));
+        return Object.values(await allRepositories()).map((r) => ({
+          id: r.id, name: r.name, url: r.url, keyId: r.keyId, added: r.added, official: r.official, keyChange: r.keyChange || null, broken: r.broken || null,
+        }));
       },
       /** Adds a repository (its address and minisign public key): answers it. */
       async addRepository(name, url, publicKey) {
@@ -517,7 +649,22 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
         const repo = { id: env.nonce(), name: label, url: base, publicKey: String(publicKey).trim(), keyId: key.keyId, added: env.now() };
         kept[repo.id] = repo;
         await write(REPOSITORIES, kept);
-        return { id: repo.id, name: repo.name, url: repo.url, keyId: repo.keyId, added: repo.added };
+        return { id: repo.id, name: repo.name, url: repo.url, keyId: repo.keyId, added: repo.added, official: withOfficial(repo).official };
+      },
+      /**
+       * Adds repository `id` again with a new public key (ADR-1182 decision
+       * 5): a new repository, of the same name and address, whose adapters
+       * wait for approval again; the old one and its listing go. Answers it.
+       */
+      async readdRepository(id, publicKey) {
+        const old = await repository(id);
+        try {
+          env.minisign.readPublicKey(publicKey);
+        } catch (error) {
+          throw new CatalogueError('repository_invalid', error.message);
+        }
+        await catalogue.removeRepository(id);
+        return catalogue.addRepository(old.name, old.url, publicKey);
       },
       /**
        * Removes a repository and what it listed; what was added from it
@@ -549,8 +696,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
        * verify changes nothing.
        */
       async refresh(id) {
-        const repo = await repository(id);
-        const { trusted, packs } = await verifiedIndex(repo);
+        const { repo, got: { trusted, packs, feedback } } = await verifiedOrChanged(await repository(id));
         const entries = {};
         const problems = [];
         const updated = [];
@@ -572,7 +718,8 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
           entries[entryId] = entryOf(repo, item, checked.pack, checked.manifest, logo);
           const kept = own(have, entryId) ? have[entryId] : undefined;
           // A local adapter of that id has no catalogue origin: no update of it.
-          if (kept !== undefined && kept.catalogue !== undefined && kept.catalogue.repository === repo.id
+          // Someone's repository's updates always wait for approval (ADR-1182 decision 6).
+          if (repo.official && kept !== undefined && kept.catalogue !== undefined && kept.catalogue.repository === repo.id
             && compareVersions(checked.manifest.version, kept.catalogue.version) > 0
             && !isWider(widened(approvedOf(kept), checked.manifest))) {
             await keep(repo, item, checked);
@@ -582,23 +729,28 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
           }
         }
         const listed = await read(LISTED);
-        listed[repo.id] = { checked: env.now(), trusted, entries, problems };
+        listed[repo.id] = { checked: env.now(), trusted, feedback, entries, problems };
         await write(LISTED, listed);
         return { entries: Object.keys(entries).length, problems, updated };
       },
       /** Every repository's entries, with what is installed of each and an update waiting for approval. */
-      async entries() {
-        const listed = await read(LISTED);
-        const repos = await read(REPOSITORIES);
-        const have = await installed();
+      async entries(bundled = {}) {
+        const context = await clashContext();
+        const { listed, repos, have } = context;
         const out = [];
         for (const [repoId, got] of Object.entries(listed)) {
           if (!own(repos, repoId)) continue;
           for (const entry of Object.values(got.entries)) {
             const kept = own(have, entry.id) ? have[entry.id] : undefined;
             const installedHere = kept !== undefined && kept.catalogue !== undefined ? kept.catalogue : null;
-            const view = { ...entry, installed: null, waiting: null, elsewhere: null };
+            // The repository as it is now (its key may have changed since it was listed).
+            const view = { ...entry, repository: { ...entry.repository, keyId: repos[repoId].keyId, official: repos[repoId].official }, feedback: got.feedback || null, installed: null, waiting: null, elsewhere: null, clash: null };
             delete view.manifest;
+            view.clash = await clashOf(repoId, entry.id, bundled, context);
+            if (view.clash !== null && !(installedHere !== null && installedHere.repository === repoId)) {
+              out.push(view);
+              continue;
+            }
             if (kept !== undefined) {
               if (installedHere === null || installedHere.repository !== repoId) {
                 view.elsewhere = installedHere === null ? 'a local adapter' : installedHere.name;
@@ -626,6 +778,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
         return (await catalogue.entries()).filter((e) => e.waiting !== null).map((e) => ({
           repository: e.repository.id,
           repository_name: e.repository.name,
+          official: e.repository.official,
           id: e.id,
           name: e.name,
           version: e.waiting.version,
@@ -641,20 +794,27 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
       async review(repoId, id, bundled) {
         const entry = await listedEntry(repoId, id);
         if (own(bundled, id)) throw new CatalogueError('entry_bundled', I18n.coded('error_shipped', { id }));
-        const have = await installed();
-        const kept = own(have, id) ? have[id] : undefined;
+        const context = await clashContext();
+        const repo = context.repos[repoId];
+        const kept = own(context.have, id) ? context.have[id] : undefined;
+        const ours = kept !== undefined && kept.catalogue !== undefined && kept.catalogue.repository === repoId;
+        const clash = ours ? null : await clashOf(repoId, id, bundled, context);
+        if (clash !== null) throw clashError(id, clash);
         let update = null;
         let replaces = null;
+        let keyChanged = null;
         if (kept !== undefined) {
-          if (kept.catalogue === undefined || kept.catalogue.repository !== repoId) {
+          if (!ours) {
             replaces = kept.catalogue === undefined ? 'your local adapter of that id' : `the one from ${kept.catalogue.name}`;
           } else {
             const order = compareVersions(entry.version, kept.catalogue.version);
             if (order <= 0) throw new CatalogueError('entry_installed', I18n.coded('error_catalogue_added', { name: entry.name, version: kept.catalogue.version }));
             update = { version: kept.catalogue.version, added: widened(approvedOf(kept), entry.manifest) };
+            // A signed key change since the version in use was approved (ADR-1182 decision 5).
+            if (kept.catalogue.keyId !== undefined && kept.catalogue.keyId !== repo.keyId) keyChanged = { from: kept.catalogue.keyId, to: repo.keyId };
           }
         }
-        const view = { ...entry, update, replaces, approve: { version: entry.version, sha256: entry.pack.sha256 } };
+        const view = { ...entry, repository: { ...entry.repository, keyId: repo.keyId, official: repo.official }, update, replaces, key_change: keyChanged, approve: { version: entry.version, sha256: entry.pack.sha256 } };
         delete view.manifest;
         return view;
       },
@@ -667,14 +827,20 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
       async install(repoId, id, approved, bundled, replace) {
         if (own(bundled, id)) throw new CatalogueError('entry_bundled', I18n.coded('error_shipped', { id }));
         if (!isObject(approved)) throw new CatalogueError('approval_missing', I18n.coded('error_catalogue_approve'));
+        // A clash first: nothing of the entry is fetched.
+        const context = await clashContext();
+        const have = context.have;
+        const kept = own(have, id) ? have[id] : undefined;
+        if (!(kept !== undefined && kept.catalogue !== undefined && kept.catalogue.repository === repoId)) {
+          const clash = own(context.repos, repoId) ? await clashOf(repoId, id, bundled, context) : null;
+          if (clash !== null) throw clashError(id, clash);
+        }
         const { repo, item, checked } = await fetchEntry(repoId, id, approved);
         const seen = Array.isArray(approved.hosts) ? approved.hosts : [];
         const unapproved = [...hostNames(checked.manifest), ...partyGrants(checked.manifest)].filter((h) => !seen.includes(h));
         if (unapproved.length > 0) {
           throw new CatalogueError('approval_missing', I18n.coded('error_approve_domains', { id, domains: unapproved.join(', ') }));
         }
-        const have = await installed();
-        const kept = own(have, id) ? have[id] : undefined;
         if (kept !== undefined) {
           if (kept.catalogue === undefined || kept.catalogue.repository !== repoId) {
             if (replace !== true) throw new CatalogueError('entry_elsewhere', I18n.coded('error_catalogue_elsewhere', { id }));
@@ -732,7 +898,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
   }
 
   return {
-    REPOSITORIES, LISTED, RECIPES, INDEX_BYTES, PACK_BYTES, CODE_BYTES, FETCH_MS, TYPES,
+    REPOSITORIES, LISTED, RECIPES, INDEX_BYTES, PACK_BYTES, CODE_BYTES, FETCH_MS, TYPES, OFFICIAL_KEYS, KEY_CHANGE,
     CatalogueError, manifestText, compareVersions, baseUrl, partyGrants, widened, isWider, copyId, copyReadme,
     adapterPackProblems, recipeEntry, recipePackProblems, entryOf, createCatalogue,
   };

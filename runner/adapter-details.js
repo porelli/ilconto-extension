@@ -86,9 +86,11 @@
     if (origin === 'bundled') return t('details_origin_bundled');
     if (origin === 'local') return t('details_origin_local');
     const from = kept.catalogue;
-    if (origin === 'recipe') return t('details_origin_recipe', { repo: from.name, url: from.url });
-    if (kept.review === 'reviewed') return t('details_origin_reviewed', { repo: from.name, url: from.url, reviewers: list(kept.reviewers) });
-    return t('details_origin_unreviewed', { repo: from.name, url: from.url });
+    const said = origin === 'recipe' ? t('details_origin_recipe', { repo: from.name, url: from.url })
+      : kept.review === 'reviewed' ? t('details_origin_reviewed', { repo: from.name, url: from.url, reviewers: list(kept.reviewers) })
+        : t('details_origin_unreviewed', { repo: from.name, url: from.url });
+    // From someone's repository: "Not reviewed by Il Conto", with its key (ADR-1182 decision 6).
+    return from.official ? said : `${said} ${t('label_not_reviewed', { repository: from.name, url: from.url, key: from.keyId || '' })}.`;
   }
 
   /** The "who" rows: [term, description]. */
