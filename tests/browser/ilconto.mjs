@@ -15,6 +15,11 @@
 //   way Il Conto's own end-to-end tests start it (web/e2e/support/server.ts);
 //   it also answers its data directory and an upload with the first user's
 //   session.
+// The stand-in also speaks the adapter builds' endpoint (Il Conto's ADR-1135,
+// the AI adapters' contract): a token without `adapters:build` is refused
+// `missing_scope` as Il Conto's core refuses it, and each step is answered
+// by a scripted stand-in model (`model`, never a real provider), every body
+// sent kept (`builds`) for the tests' canary sweeps.
 // Both answer { url, approve(userCode), close() }; synthetic data only.
 
 import { spawn } from 'node:child_process';
@@ -48,9 +53,14 @@ export async function fakeIlConto() {
     res.writeHead(status, { 'content-type': 'application/json' });
     res.end(JSON.stringify(body));
   };
+  /** Each access token's scope. */
+  const scopes = new Map();
+  /** The builds: what each request sent, and the scripted model's answers, in order. */
+  const builds = { started: [], steps: [], ended: [], model: [], open: new Set() };
   const issue = (grant) => {
     n += 1;
-    const pair = { access_token: `ilca_fake${n}`, refresh_token: `ilcr_fake${n}`, token_type: 'Bearer', expires_in: 3600, scope: 'import:write' };
+    const pair = { access_token: `ilca_fake${n}`, refresh_token: `ilcr_fake${n}`, token_type: 'Bearer', expires_in: 3600, scope: grant.scope || 'import:write' };
+    scopes.set(pair.access_token, pair.scope);
     tokens.access.set(pair.access_token, grant.id);
     tokens.refresh.set(pair.refresh_token, grant.id);
     return pair;
@@ -65,7 +75,7 @@ export async function fakeIlConto() {
     if (device.installation_id) {
       for (const g of grants.values()) if (g.live && g.installation_id === device.installation_id) revoke(g.id);
     }
-    const grant = { id: `grant-${grants.size + 1}`, installation_id: device.installation_id || null, installation_name: device.installation_name || null, live: true };
+    const grant = { id: `grant-${grants.size + 1}`, installation_id: device.installation_id || null, installation_name: device.installation_name || null, live: true, scope: device.scope };
     grants.set(grant.id, grant);
     return grant;
   };
@@ -76,9 +86,9 @@ export async function fakeIlConto() {
     const entry = { method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), headers: req.headers, body, form };
     requests.push(entry);
     if (req.method === 'POST' && url.pathname === '/oauth/device_authorization') {
-      if (form.client_id !== 'ilconto-extension' || form.scope !== 'import:write') return json(res, 400, { error: 'invalid_request' });
+      if (form.client_id !== 'ilconto-extension' || !['import:write', 'import:write adapters:build'].includes(form.scope)) return json(res, 400, { error: 'invalid_request' });
       const made = requests.filter((r) => r.path === '/oauth/device_authorization').length;
-      const device = { device_code: `dc-${made}`, user_code: `BCDF-GH${made + 10}`, approved: false, installation_id: form.installation_id, installation_name: form.installation_name };
+      const device = { device_code: `dc-${made}`, user_code: `BCDF-GH${made + 10}`, approved: false, installation_id: form.installation_id, installation_name: form.installation_name, scope: form.scope };
       devices.set(device.device_code, device);
       // Its pages at the address it was asked at (127.0.0.1, or [::1] through the proxy).
       const at = `http://${req.headers.host}`;
@@ -113,6 +123,38 @@ export async function fakeIlConto() {
     }
     if (req.method === 'GET' && url.pathname === '/api/v1/version') {
       return json(res, 200, shape.capabilities === null ? { build: null } : { build: null, capabilities: shape.capabilities });
+    }
+    if (url.pathname.startsWith('/api/v1/adapter-builds')) {
+      const bearer = (req.headers.authorization || '').replace(/^Bearer /, '');
+      if (!tokens.access.has(bearer)) return json(res, 401, { error: 'unauthenticated', message: 'sign in' });
+      // As Il Conto's core refuses a token without the route's scope.
+      if (!String(scopes.get(bearer)).split(' ').includes('adapters:build')) return json(res, 403, { error: 'forbidden', code: 'missing_scope', message: 'this token may not build adapters' });
+      const value = body ? JSON.parse(body) : null;
+      entry.json = value;
+      if (req.method === 'POST' && url.pathname === '/api/v1/adapter-builds') {
+        if (builds.open.size > 0) return json(res, 409, { error: 'busy' });
+        const id = `00000000-0000-4000-9000-${String(builds.started.length + 1).padStart(12, '0')}`;
+        builds.started.push(value);
+        builds.open.add(id);
+        return json(res, 201, { id, engine: { engine: 'stand-in', model: 'scripted', local: true }, needs_confirmation: false, steps_left: 12 });
+      }
+      const step = /^\/api\/v1\/adapter-builds\/([0-9a-f-]+)\/steps$/.exec(url.pathname);
+      if (req.method === 'POST' && step) {
+        if (!builds.open.has(step[1])) return json(res, 404, { error: 'no_build' });
+        builds.steps.push(value);
+        const next = builds.model.shift();
+        const answered = typeof next === 'function' ? next(value) : next;
+        if (answered === undefined) return json(res, 200, { step: builds.steps.length, steps_left: 12 - builds.steps.length, answer: { kind: 'give_up', why: 'the stand-in has no more answers' } });
+        if (Array.isArray(answered)) return json(res, answered[0], answered[1]);
+        return json(res, 200, { step: builds.steps.length, steps_left: 12 - builds.steps.length, engine: { engine: 'stand-in', model: 'scripted', local: true }, answer: answered });
+      }
+      const end = /^\/api\/v1\/adapter-builds\/([0-9a-f-]+)$/.exec(url.pathname);
+      if (req.method === 'DELETE' && end) {
+        builds.ended.push(end[1]);
+        builds.open.delete(end[1]);
+        res.writeHead(204);
+        return res.end();
+      }
     }
     if (url.pathname.startsWith('/api/v1/import/') || url.pathname.startsWith('/api/v1/source-runs/')) {
       const bearer = (req.headers.authorization || '').replace(/^Bearer /, '');
@@ -171,6 +213,8 @@ export async function fakeIlConto() {
     set capabilities(list) {
       shape.capabilities = list;
     },
+    /** The builds' requests and the scripted model's answers to come (`builds.model`). */
+    builds,
     /** The grants made, oldest first: { id, installation_id, installation_name, live }. */
     grants: () => [...grants.values()].map((g) => ({ ...g })),
     /** Every access token ends now, as an hour does: the next call refreshes. */

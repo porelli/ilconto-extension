@@ -119,6 +119,30 @@
         case 'guard-off':
           for (const g of guards.splice(0)) await g.remove();
           return true;
+        // What a build's draft gives on its own synthetic site (the stand-in model's expected.json is made from it).
+        case 'draft-expected': {
+          const { actions } = own().env.builds;
+          const checked = await actions['build-draft']({ answer: message.answer, context: message.context });
+          if (checked.problems.length > 0) throw new Error(JSON.stringify(checked.problems));
+          const { draft } = checked;
+          const site = globalThis.IlContoDraft.syntheticSite(draft.files, draft.harness);
+          const where = draft.target === 'code' ? { tabId: message.tabId } : { url: draft.harness.page.url };
+          const adapter = { kind: 'draft', manifest: draft.manifest, ...(draft.target === 'code' ? { source: draft.source } : { entry: draft.entry }) };
+          const report = await own().runner.start({ ...where, adapter, since: draft.harness.since, synthetic: site });
+          return globalThis.IlContoDraft.expectedOf(report);
+        }
+        // A kept repair as if its original were an older version (its official fix "arrived").
+        case 'repair-version': {
+          const key = 'ilconto.adapters';
+          const kept = (await api.storage.local.get(key))[key];
+          kept[message.id].repairs.version = message.version;
+          await api.storage.local.set({ [key]: kept });
+          return true;
+        }
+        // Each site's builds of the day forgotten (runner/ai.js), so a suite builds more than three times on one site.
+        case 'ai-builds-reset':
+          await api.storage.local.remove('ilconto.ai.builds');
+          return true;
         case 'installation':
           return (await api.storage.local.get('ilconto.installation'))['ilconto.installation'] || null;
         default:
