@@ -611,8 +611,13 @@
    * goes to knows `own_files` (its `network.own_files`); an older one
    * refuses the kind, and with it the report, so there the site's own files
    * say what `reportWhat` says (the institution's own site), as before.
+   * `navigation`: whether it knows the request kind `navigation` (its
+   * `network.navigation`, Il Conto's ADR-1228 amended 2026-12-01); an older
+   * one refuses the kind, so there a page the adapter opened is the kind it
+   * knows for a page the adapter read, `fetch`, with the same method, host,
+   * path, status and size: still in the report.
    */
-  function report(record, { ownFiles = true } = {}) {
+  function report(record, { ownFiles = true, navigation = true } = {}) {
     const host = (e, what = reportWhat(record, e.host, e.note)) => ({ host: e.host, what, reads: e.reads, writes: e.writes, unseen: e.unknown || 0, first: e.first, last: e.last });
     // A contacted host the guard let through as the site's own files (decision 29): Il Conto's `own_files`.
     const contacted = (e) => {
@@ -634,7 +639,7 @@
     };
     if (record.more > 0) out.more = record.more;
     const requests = record.requests || [];
-    if (requests.length > 0) out.requests = requests.map((r) => ({ ...r }));
+    if (requests.length > 0) out.requests = requests.map((r) => (navigation || r.kind !== 'navigation' ? { ...r } : { ...r, kind: 'fetch' }));
     if (record.requests_more > 0) out.requests_more = record.requests_more;
     return out;
   }

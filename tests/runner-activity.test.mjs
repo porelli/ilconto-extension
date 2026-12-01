@@ -565,6 +565,31 @@ test("the section: a heading, the summary as a status, each group's heading with
   assert.equal(none[0].id, 'p-contacted');
 });
 
+test("a page the adapter opened goes in Il Conto's report as `navigation` only when it knows the kind; else as a `fetch` of the same page, never dropped", () => {
+  // Il Conto's ADR-1228 (amended 2026-12-01): an older Il Conto refuses the kind, and with it the report.
+  const { r, end } = recorded();
+  r.requested({ kind: 'fetch', method: 'GET', host: 'www.bank.example', path: '/accounts', status: 200, size: 2140 });
+  r.requested({ kind: 'navigation', method: 'GET', host: 'www.bank.example', path: '/orders', status: 200, size: 52_000 });
+  r.requested({ kind: 'download', method: 'GET', host: 'www.bank.example', path: '/statements/1.pdf', status: 200, size: 3_400_000 });
+  end(20);
+  r.end({ outcome: 'complete' });
+  const kept = r.snapshot();
+  const shape = (requests) => requests.map(({ kind, method, host, path, status, size }) => [kind, method, host, path, status, size]);
+  const pages = [
+    ['fetch', 'GET', 'www.bank.example', '/accounts', 200, 2140],
+    ['navigation', 'GET', 'www.bank.example', '/orders', 200, 52_000],
+    ['download', 'GET', 'www.bank.example', '/statements/1.pdf', 200, 3_400_000],
+  ];
+  // By default, and for an Il Conto with `network.navigation`: as it was.
+  assert.deepEqual(shape(activity.report(kept).requests), pages);
+  assert.deepEqual(shape(activity.report(kept, { navigation: true }).requests), pages);
+  // For one without: the page is a fetch of it, its host, path, status and size as they were, its time too.
+  const older = activity.report(kept, { navigation: false }).requests;
+  assert.deepEqual(shape(older), [pages[0], ['fetch', 'GET', 'www.bank.example', '/orders', 200, 52_000], pages[2]]);
+  assert.equal(older[1].at, kept.requests[1].at);
+  assert.equal(kept.requests[1].kind, 'navigation', 'the run\'s own record keeps the kind');
+});
+
 test("a card's header says how the run ended; the adapter's own requests are listed apart, by method, domain and path", () => {
   const { r, end } = recorded();
   r.requested({ kind: 'fetch', method: 'GET', host: 'www.bank.example', path: '/accounts', status: 200, size: 2140 });

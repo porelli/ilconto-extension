@@ -79,6 +79,13 @@ function world({ ends = {}, connected = true, server = {} } = {}) {
       return end || reportOf(request.adapter);
     },
   };
+  // As an Il Conto without `network.navigation` refuses a request of that kind, and the report with it (ADR-1228, amended 2026-12-01).
+  const refusesNavigation = async (report) => {
+    const navigated = report && (report.requests || []).some((q) => q.kind === 'navigation');
+    if (navigated && !(fakeServer.capabilities ? await fakeServer.capabilities() : []).includes('network.navigation')) {
+      throw Object.assign(new Error('Il Conto answered 400: unknown variant `navigation`'), { code: 'invalid_body', field: 'network_report' });
+    }
+  };
   const fakeServer = {
     state: async () => ({ connected }),
     // Today's Il Conto: it takes the provenance's countries.
@@ -90,6 +97,7 @@ function world({ ends = {}, connected = true, server = {} } = {}) {
       if (kinds.includes('own_files') && !(fakeServer.capabilities ? await fakeServer.capabilities() : []).includes('network.own_files')) {
         throw Object.assign(new Error('Il Conto answered 400: unknown variant `own_files`'), { code: 'invalid_body' });
       }
+      await refusesNavigation(batch.network_report);
       const n = batch.records.length;
       // A big batch answers its counts (ADR-1051); a small one only its summary, as an older Il Conto does.
       const counts = n > 20 ? { counts: { new: 1, duplicates: n - 3, refused: 0, unmapped: 0, waiting: 2, waiting_because: ['flagged', 'mystery'] } } : {};
@@ -114,6 +122,7 @@ function world({ ends = {}, connected = true, server = {} } = {}) {
     },
     async network(id, report) {
       sent.push(['network', id, report]);
+      await refusesNavigation(report);
       return null;
     },
     ...server,
@@ -996,6 +1005,40 @@ test("a run's own files go in its report as `own_files` only to an Il Conto that
     assert.deepEqual([result.status, result.sent.network], ['complete', 'kept']);
   }
   assert.equal(exporter.CAPABILITIES.ownFiles, 'network.own_files');
+});
+
+test("a page the adapter opened goes in its report as `navigation` only to an Il Conto that lists it; an older one gets a `fetch` of it, and the export goes through", async () => {
+  // The deployed usable-2026-11-30c knows no `navigation` (Il Conto's ADR-1228, amended 2026-12-01).
+  const withPages = (r) => {
+    const manifest = BUNDLED[r.adapter.id].manifest;
+    const network = networkOf(manifest);
+    const host = network.requests[0].host;
+    network.requests.push({ kind: 'navigation', method: 'GET', host, path: '/orders?year=2026', status: 200, size: 52000, at: network.started });
+    return { ...reportOf(r.adapter), network };
+  };
+  const NAVIGATION = ['import.provenance.countries', 'network.blocked_writes', 'network.own_files', 'network.navigation'];
+  for (const [capabilities, kind] of [
+    [NAVIGATION, 'navigation'],
+    [['import.provenance.countries', 'network.blocked_writes', 'network.own_files'], 'fetch'],
+    [[], 'fetch'],
+  ]) {
+    // The records' batch carries the report (a bank), or it goes after the receipts file with its run (a store).
+    for (const [id, path] of [['example.example-bank', 'batch'], ['example.example-store', 'network']]) {
+      const w = world({ ends: { [id]: withPages }, server: { capabilities: async () => capabilities } });
+      await withSources(w, [id]);
+      await w.exporter.start({ ilconto: true });
+      await w.exporter.settled();
+      const sent = w.sent.find((s) => s[0] === path);
+      const network = path === 'batch' ? sent[1].network_report : sent[2];
+      const page = network.requests.find((q) => q.path === '/orders?year=2026');
+      assert.deepEqual([page.kind, page.method, page.status, page.size], [kind, 'GET', 200, 52000], `${id} ${capabilities}`);
+      assert.equal(page.host, network.requests[0].host);
+      assert.equal(network.requests.length, 3, 'no request dropped');
+      const [result] = w.exporter.state().results;
+      assert.deepEqual([result.status, result.sent.network], ['complete', 'kept'], `${id} ${capabilities}`);
+    }
+  }
+  assert.equal(exporter.CAPABILITIES.navigation, 'network.navigation');
 });
 
 test("a receipt's 1.1 fields go to an Il Conto only as it lists each; its files keep them all", async () => {

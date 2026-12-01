@@ -100,6 +100,8 @@
     countries: 'import.provenance.countries',
     blockedWrites: 'network.blocked_writes',
     ownFiles: 'network.own_files',
+    // A page the adapter opened (`ctx.page.navigate`, Il Conto's ADR-1228).
+    navigation: 'network.navigation',
     // The receipts format 1.1's optional fields (Il Conto's ADR-1200).
     taxIncluded: 'receipts.tax_included',
     tenderCharged: 'receipts.tender_charged',
@@ -531,8 +533,12 @@
         review: formats.review(about.kind),
         ...(countries.length > 0 ? { countries } : {}),
       };
-      // The site's own files as `own_files` only to a server that lists it (an older one refused the kind, 2026-11-29).
-      const full = report.network && env.activity ? env.activity.report(report.network, { ownFiles: takes.includes(CAPABILITIES.ownFiles) }) : null;
+      // The site's own files as `own_files`, and the pages the adapter opened
+      // as `navigation`, only to a server that lists each: an older one
+      // refuses an unknown kind (`own_files`, 2026-11-29), and gets the
+      // institution's own site and `fetch` instead.
+      const kinds = { ownFiles: takes.includes(CAPABILITIES.ownFiles), navigation: takes.includes(CAPABILITIES.navigation) };
+      const full = report.network && env.activity ? env.activity.report(report.network, kinds) : null;
       // Its blocked writes by path, only to a server that lists them (an older one never knew them).
       const network = full === null || takes.includes(CAPABILITIES.blockedWrites)
         ? full
