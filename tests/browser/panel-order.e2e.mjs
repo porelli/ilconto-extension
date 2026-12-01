@@ -16,7 +16,7 @@ import { after, before, describe, test } from 'node:test';
 
 import { BROWSERS, suite } from './harness.mjs';
 import { fakeIlConto } from './ilconto.mjs';
-import { addSources, connect, key, serve, signedIn, until } from './exporting.mjs';
+import { action, addSources, connect, key, serve, signedIn, until } from './exporting.mjs';
 
 for (const name of BROWSERS) {
   describe(`the side panel in the order of use in ${name}`, { concurrency: false }, () => {
@@ -91,6 +91,8 @@ for (const name of BROWSERS) {
         await click('#test-to-files');
         const done = await progress('Run Example Bank: save files');
         assert.equal(done.at(-1), 'Done: 1 complete', JSON.stringify(done));
+        // Its files saved by this panel (the background remembers): the next panel saves them no more.
+        assert.equal(await until(async () => (await action(world, { action: 'export-state' })).results.every((r) => r.saved)), true);
       } finally {
         await world.browser.closeTab(panel);
         await world.browser.closeTab(bank);
