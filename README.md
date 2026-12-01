@@ -69,6 +69,22 @@ runs.
   asks which to keep, the fix by default when it passed (your repair's files saved as a zip
   first). A repair of your own adapter waits in Waiting updates with its diff. Off, nothing
   of this shows, and no run ever uses the AI.
+- **Publishing your adapters** (the adapters page, "Publish your adapters"; ADR-1182): set
+  up once with an id prefix, a name shown as your repository's and a passphrase, which
+  keeps the minisign key the extension makes for you ("Export the key" saves its two files,
+  "Import a key" takes them back; "Make a new key" signs a `key-change.json` with the old
+  key when you give its passphrase). "Publish" packs the adapters you built or repaired with
+  their synthetic sites, as the catalogue's signed packs under your prefix, unreviewed,
+  after scanning every file for a value your build saw on the live page and for tokens not
+  marked SYNTHETIC; it saves them as a zip for you to upload anywhere that serves files over
+  https with no sign-in, then says the address and key to give others. A local folder is
+  never a source others add. Nothing is sent anywhere.
+- **Someone's repository** (added on the catalogue page by its https address and key): its
+  adapters say "Not reviewed by Il Conto" with the repository's name, address and key
+  wherever they are named, every install and update waits for your approval, they never
+  take a bundled adapter's id or one another repository already lists, and a key change is
+  followed only when the old key signed it (said at the next update); otherwise nothing from
+  it is used until you add it again with its new key.
 
 ## Languages
 
