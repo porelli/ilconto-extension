@@ -1060,3 +1060,85 @@ test('the site sent the run\'s tab to a host its manifest doesn\'t declare (sign
   await r.say({ id: 0, op: 'done', result: { outcome: 'failed', reason: 'x', accounts: [], refusals: [], counts: {} } });
   assert.equal((await r.report).result.reason, 'host_not_declared');
 });
+
+const Draft = load('runner/draft.js');
+
+test("a build's draft runs as a local adapter does; its check run reads only and stops at a rate limit or a robot check (ADR-1180, ADR-1185)", async () => {
+  const entry = { domain: 'bank.example', bank: { name: 'Example Bank', version: '0.1.0', licence: 'MIT' }, maintainer: { name: 'x' }, recipe: JSON.stringify({ domains: ['bank.example'], kinds: {}, accounts: {}, safe_actions: [{ method: 'POST', url: 'https://bank.example/search' }] }) };
+  // A recipe draft: the recipe engine, under the draft's id; its declared writes blocked in a check (only GraphQL reads stay).
+  let world = fakes({ draft: Draft });
+  let { realm, say, report } = await started(world, { adapter: { kind: 'draft', manifest: { id: 'local.ai-bank' }, entry }, check: true, since: '2026-11-03' });
+  let start = JSON.parse(realm.posted[0]);
+  assert.deepEqual([start.manifest.id, start.manifest.writes, start.file, typeof start.recipe], ['local.ai-bank', undefined, runs.RECIPE_FILE, 'string']);
+  await say({ id: 1, op: 'fetch', request: { method: 'POST', url: 'https://bank.example/search', headers: {}, body: b64('{}') } });
+  await say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+  let got = await report;
+  assert.equal(got.result.refusals[0].code, 'write_not_declared');
+  assert.deepEqual([got.adapter.review, got.stopped], ['ai', null]);
+  // A code draft as a user script; a GraphQL read stays allowed in its check.
+  const busy = { status: 429, url: 'https://bank.example/a', headers: {}, body: b64('slow down') };
+  let fetches = 0;
+  world = fakes({ draft: Draft, sendAgent: async (tabId, m) => { if (m.ilcontoAgent === 'fetch') fetches += 1; return m.ilcontoAgent === 'fetch' ? { ok: true, value: busy } : { ok: true, value: m.ilcontoAgent === 'blocked' ? [] : null }; } });
+  ({ realm, say, report } = await started(world, { adapter: { kind: 'draft', manifest: MANIFEST, source: 'defineAdapter(() => {})' }, check: true }));
+  start = JSON.parse(realm.posted[0]);
+  assert.deepEqual([start.relay, start.manifest.writes.length], [true, 1]);
+  await say({ id: 1, op: 'fetch', request: { method: 'GET', url: 'https://bank.example/a', headers: {}, body: null } });
+  // No request after the stop.
+  await say({ id: 2, op: 'fetch', request: { method: 'GET', url: 'https://bank.example/b', headers: {}, body: null } });
+  await say({ id: 3, op: 'download', request: { method: 'GET', url: 'https://bank.example/s.pdf', headers: {}, body: null } });
+  await say({ id: 0, op: 'done', result: { outcome: 'failed', accounts: [], refusals: [], counts: {} } });
+  got = await report;
+  assert.equal(got.stopped, 'busy');
+  assert.equal(fetches, 1);
+  assert.equal(got.result.refusals[0].code, 'site_stopped');
+  // A robot check's page stops it; a sign-in page is the run's own signed-out; a plain answer goes on.
+  for (const [body, stopped] of [['<div id="px-captcha"></div>', 'robot_check'], ['<form action="/sign-in">', null], ['', null]]) {
+    world = fakes({ draft: Draft, sendAgent: async (tabId, m) => (m.ilcontoAgent === 'fetch' ? { ok: true, value: { status: 200, url: 'https://bank.example/a', headers: {}, body: b64(body) } } : { ok: true, value: m.ilcontoAgent === 'blocked' ? [] : null }) });
+    ({ say, report } = await started(world, { adapter: { kind: 'bundled', id: 'test.plain' }, check: true }));
+    await say({ id: 1, op: 'fetch', request: { method: 'GET', url: 'https://bank.example/a', headers: {}, body: null } });
+    await say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+    assert.equal((await report).stopped, stopped);
+  }
+  // A draft whose recipe doesn't read is refused; a code draft needs user scripts.
+  world = fakes({ draft: Draft });
+  await assert.rejects(world.runner.start({ tabId: 9, adapter: { kind: 'draft', manifest: { id: 'local.x' }, entry: { ...entry, recipe: '{}' } } }), (e) => e.code === 'recipe_invalid');
+  world = fakes({ userScripts: async () => 'off' });
+  await assert.rejects(world.runner.start({ tabId: 9, adapter: { kind: 'draft', manifest: MANIFEST, source: 'x' } }), (e) => e.code === 'user_scripts_off');
+  // A recipe of the person's own runs on the recipe engine, by its kept entry.
+  world = fakes({ community: { get: async () => ({ manifest: { id: 'local.kept' }, entry, review: 'local' }) } });
+  ({ realm, report } = await started(world, { adapter: { kind: 'community', id: 'local.kept' } }));
+  assert.equal(JSON.parse(realm.posted[0]).file, runs.RECIPE_FILE);
+  world.runner.tabClosed(OWN);
+  await report;
+});
+
+test("a draft on its synthetic site: every request answered by its pages, nothing reaching the network; a recipe's without a tab", async () => {
+  const files = { 'pages/site.json': JSON.stringify({ page_token: { name: 'eb_session', value: 'SYNTHETIC-t' }, routes: [{ url: 'https://bank.example/a', file: 'a.html' }, { url: 'https://bank.example/s.pdf', file: 's.pdf' }] }), 'pages/a.html': '<p>é</p>', 'pages/s.pdf': '%PDF' };
+  const site = Draft.syntheticSite(files, { page: { sent_headers: [{ host: 'bank.example', name: 'authorization', value: 'Bearer SYNTHETIC' }] } });
+  let world = fakes({ draft: Draft });
+  let { say, report, replies } = await started(world, { adapter: { kind: 'bundled', id: 'test.bank' }, synthetic: site });
+  await say({ id: 1, op: 'fetch', request: { method: 'GET', url: 'https://bank.example/a', headers: {}, body: null } });
+  await say({ id: 2, op: 'storage', key: 'eb_session' });
+  await say({ id: 3, op: 'captured', name: 'authorization', hosts: ['bank.example'] });
+  await say({ id: 4, op: 'download', request: { method: 'GET', url: 'https://bank.example/s.pdf', headers: {}, body: null } });
+  await say({ id: 5, op: 'download', request: { method: 'GET', url: 'https://bank.example/gone.pdf', headers: {}, body: null } });
+  await say({ id: 6, op: 'page', source: '(() => 1)', args: [] });
+  const r = replies();
+  assert.equal(Buffer.from(r[0].value.body, 'base64').toString('utf8'), '<p>é</p>');
+  assert.deepEqual([r[1].value, r[2].value, r[3].value.media_type, r[4].error.code, r[5].error.code], ['SYNTHETIC-t', 'Bearer SYNTHETIC', 'application/octet-stream', 'download_failed', 'synthetic_page']);
+  assert.equal(world.calls.filter((c) => c[0] === 'agent' && ['fetch', 'storage', 'download', 'page'].includes(c[1])).length, 0, 'nothing from the tab');
+  await say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+  assert.equal((await report).stopped, null);
+  // A recipe's synthetic run opens no tab and puts no guard on.
+  const entry = { domain: 'bank.example', bank: { name: 'Example Bank', version: '0.1.0', licence: 'MIT' }, maintainer: { name: 'x' }, recipe: JSON.stringify({ domains: ['bank.example'], kinds: {}, accounts: {} }) };
+  world = fakes({ draft: Draft });
+  const pending = world.runner.start({ url: 'https://bank.example/a', adapter: { kind: 'draft', manifest: { id: 'local.ai' }, entry }, synthetic: site });
+  await tick();
+  const run = world.runner.current;
+  const realm = port('ilconto-realm');
+  world.runner.connect(realm, { url: `chrome-extension://x/runner/realm.html?run=${run.id}` });
+  realm.onMessage.fire(JSON.stringify({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } }));
+  const done = await pending;
+  assert.deepEqual(world.calls.map((c) => c[0]), ['realm', 'unrealm']);
+  assert.equal(done.result.outcome, 'complete');
+});

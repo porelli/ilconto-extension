@@ -312,3 +312,107 @@ test("each adapter shows its last run's domains, or that it hasn't run, and foll
   assert.match(details(byId['be-list'].children[1]).textContent, /Not contacted \(2\)/);
   assert.equal(page.KEY, activity.KEY);
 });
+
+test('the AI switch: offered once connected, off until turned on; on, it connects again for adapters:build, the code shown (ADR-1180 decision 1)', async () => {
+  const { byId, doc } = dom(IDS);
+  let state = { on: false, connected: false, scope: false };
+  let polls = 0;
+  let fail = null;
+  const api = fakeApi('on');
+  const send = api.runtime.sendMessage;
+  api.runtime.sendMessage = async (m) => {
+    api.sent.push(m);
+    if (m.action === 'ai-state') return { ok: true, value: state };
+    if (m.action === 'ai-set') {
+      if (!state.connected) return { ok: false, error: { code: 'not_connected', message: 'x', word: 'error_ai_connect_first', params: {} } };
+      state = { ...state, on: m.on };
+      return { ok: true, value: state };
+    }
+    if (m.action === 'ilconto-state') return { ok: true, value: { url: 'https://money.example' } };
+    if (m.action === 'ilconto-connect') return fail ? { ok: false, error: { message: fail } } : { ok: true, value: { user_code: 'BCDF-GHJK', verification_uri: 'https://money.example/oauth/device', verification_uri_complete: polls < 0 ? undefined : 'https://money.example/oauth/device?user_code=BCDF-GHJK' } };
+    if (m.action === 'ilconto-poll') {
+      polls += 1;
+      if (polls < 2) return { ok: true, value: { status: 'pending', interval: 1 } };
+      state = { ...state, scope: true };
+      return { ok: true, value: { status: 'connected' } };
+    }
+    return send(m);
+  };
+  const slept = [];
+  const p = page.createPage(doc, api, true, null, null, { sleep: async (ms) => { slept.push(ms); } });
+  await p.ai();
+  assert.deepEqual([byId['be-ai-on'].checked, byId['be-ai-on'].disabled, byId['be-ai-connect-page'].hidden, byId['be-ai-connect'].hidden], [false, true, false, true]);
+  assert.match(byId['be-ai-state'].textContent, /Connect the extension to your Il Conto first/);
+  await p.switched(true);
+  assert.match(byId['be-ai-state'].textContent, /Connect the extension to your Il Conto first/);
+  state = { on: false, connected: true, scope: false };
+  await p.ai();
+  assert.equal(byId['be-ai-state'].textContent, 'Off: no AI button shows anywhere.');
+  // On without the scope: connecting again, the code to approve, waiting for it.
+  byId['be-ai-on'].checked = true;
+  await Promise.all(byId['be-ai-on'].listeners.change.map((fn) => fn({ target: byId['be-ai-on'] })));
+  assert.deepEqual(api.sent.find((m) => m.action === 'ilconto-connect'), { action: 'ilconto-connect', url: 'https://money.example', build: true });
+  assert.deepEqual(api.sent.find((m) => Array.isArray(m) && m[0] === 'create'), ['create', { url: 'https://money.example/oauth/device?user_code=BCDF-GHJK' }]);
+  assert.deepEqual(slept, [1000]);
+  assert.equal(byId['be-ai-code'].textContent, 'Connected again: this browser can build adapters.');
+  assert.equal(byId['be-ai-state'].textContent, 'On: the side panel offers to build and repair adapters.');
+  // Without the scope again: said, with its button; a failed connect says why.
+  state = { on: true, connected: true, scope: false };
+  await p.ai();
+  assert.equal(byId['be-ai-state'].textContent, 'Connect again to let this browser build adapters.');
+  assert.equal(byId['be-ai-connect'].hidden, false);
+  fail = 'the instance is away';
+  await byId['be-ai-connect'].listeners.click[0]();
+  assert.equal(byId['be-ai-code'].textContent, "The extension couldn't connect again: the instance is away");
+  fail = null;
+  polls = -10;
+  state = { on: true, connected: true, scope: false };
+  await p.connectAgain();
+  assert.ok(api.sent.some((m) => Array.isArray(m) && m[1].url === 'https://money.example/oauth/device'));
+  // Off with the scope: nothing to connect.
+  state = { on: true, connected: true, scope: true };
+  await p.switched(false);
+  assert.equal(state.on, false);
+});
+
+test("a waiting repair of the person's own: what it adds and its diff, approved here (ADR-1181 decision 1)", async () => {
+  const { byId, doc } = dom(IDS);
+  const api = fakeApi('on');
+  const send = api.runtime.sendMessage;
+  let approved = false;
+  api.runtime.sendMessage = async (m) => {
+    api.sent.push(m);
+    if (m.action === 'build-update') {
+      if (m.id === 'gone') return { ok: false, error: { message: 'gone has no repair waiting.', word: 'error_build_no_update', params: { id: 'gone' } } };
+      return { ok: true, value: { id: 'local.mine', name: 'Mine', version: '0.1.1', from: '0.1.0', added: ['api.bank.example'], hosts: ['bank.example', 'api.bank.example'], host_purposes: [], third_parties: [], known_blocked: [], writes: [], trust: [], reads: [], storage: [], diff: [{ op: ' ', line: 'a' }, { op: '+', line: 'b' }] } };
+    }
+    if (m.action === 'build-update-approve') {
+      approved = true;
+      return { ok: true, value: m.id };
+    }
+    return send(m);
+  };
+  let allow = false;
+  api.permissions = { contains: async () => false, request: async () => allow };
+  const p = page.createPage(doc, api, true);
+  assert.equal(await p.update('gone'), null);
+  assert.equal(byId['be-update-status'].textContent, 'gone has no repair waiting.');
+  assert.equal(byId['be-update-approve'].hidden, true);
+  byId['be-update-approve'].hidden = false;
+  await p.update('local.mine');
+  assert.equal(byId['be-update'].hidden, false);
+  assert.match(byId['be-update-lines'].textContent, /from 0\.1\.0 to 0\.1\.1|0\.1\.0.*0\.1\.1/);
+  assert.match(byId['be-update-lines'].textContent, /api\.bank\.example/);
+  assert.equal(byId['be-update-diff'].textContent, '  a\n+ b');
+  await byId['be-update-approve'].onclick();
+  assert.equal(approved, false, 'not without its hosts');
+  assert.match(byId['be-update-status'].textContent, /bank\.example, api\.bank\.example/);
+  allow = true;
+  await byId['be-update-approve'].onclick();
+  assert.equal(approved, true);
+  assert.equal(byId['be-update-status'].textContent, 'Updated local.mine.');
+  // Built with the AI, and a repair, said in the list.
+  const li = page.entry(doc, { id: 'local.example-bank', name: 'Example Bank (AI)', version: '0.1.0', maintainer: 'x', hosts: ['bank.example'], trust: [], writes: [], origin: 'local', review: 'local', built: true, repairs: { id: 'example.example-bank', version: '1.0.0' } }, () => {});
+  assert.match(li.children[1].textContent, /Built with your Il Conto's AI, not reviewed/);
+  assert.match(li.children[1].textContent, /Repairs example\.example-bank 1\.0\.0\./);
+});

@@ -1068,3 +1068,53 @@ test("where the guard holds a request, for a tab's domains: the running adapter'
   runner.current = { guard: { ...guard, thirdParties: [{ host: 'p11.techlab-cdn.com', purpose: 'a bot check', may: ['scripts'] }] } };
   assert.deepEqual(guarded({ tabId: 7 }), ['bank.example', 'p11.techlab-cdn.com']);
 });
+
+test("a build's background (ADR-1180): the reader put in the tab, the tab's requests recorded while watched, AI's actions, a connect asking for the build scope once AI is on", async () => {
+  for (const firefox of [false, true]) {
+    const { root, api } = rootFor(firefox);
+    const env = background.environment(root);
+    if (firefox) {
+      api.tabs.executeScript = async (tabId, details) => { api.calls.push(['executeScript', tabId, details]); return [details.code ? { read: true } : undefined]; };
+      assert.deepEqual(await env.exec(3, 'look', 'https://bank.example/x'), { read: true });
+      assert.deepEqual(api.calls.slice(-2).map((c) => c[2]), [{ file: '/runner/build-reader.js', frameId: 0 }, { code: '__ilcontoBuildReader["look"]("https://bank.example/x")', frameId: 0 }]);
+    } else {
+      api.scripting.executeScript = async (details) => { api.calls.push(['scripting', details]); return [{ result: details.func ? details.func('read', null) : undefined }]; };
+      root.__ilcontoBuildReader = { read: () => 'page' };
+      globalThis.__ilcontoBuildReader = { read: () => 'page' };
+      assert.equal(await env.exec(3, 'read'), 'page');
+      delete globalThis.__ilcontoBuildReader;
+      assert.deepEqual(api.calls.at(-1)[1].args, ['read', null]);
+    }
+  }
+  const { root, api } = rootFor(false);
+  const installed = background.install(root);
+  await installed.env.ready;
+  const ask = (m) => new Promise((resolve) => installed.actions(m, { id: api.runtime.id, url: api.runtime.getURL('runner/build.html') }, resolve));
+  assert.deepEqual((await ask({ action: 'ai-state' })).value, { on: false, connected: false, scope: false });
+  installed.env.seen.watch(5);
+  api.webRequest.onBeforeRequest.fire({ tabId: 5, requestId: 'r', method: 'GET', url: 'https://bank.example/a' });
+  api.webRequest.onBeforeRequest.fire({ tabId: 6, requestId: 'r', method: 'GET', url: 'https://bank.example/a' });
+  api.webRequest.onSendHeaders.fire({ tabId: 5, requestId: 'r', requestHeaders: [{ name: 'Accept', value: 'x' }] });
+  api.webRequest.onSendHeaders.fire({ tabId: 6, requestId: 'r', requestHeaders: [] });
+  assert.deepEqual(installed.env.seen.list(5).map((r) => r.headerNames), [['accept']]);
+  assert.deepEqual(installed.env.seen.list(6), []);
+  // With AI on, a connect asks for the build scope too.
+  api.store['ilconto.ai'] = { on: true };
+  const asked = [];
+  root.fetch = async (url, init) => { asked.push(init && init.body); return { ok: false, status: 500, json: async () => null }; };
+  await ask({ action: 'ilconto-connect', url: 'https://money.example' });
+  assert.match(String(asked.at(-1)), /scope=import%3Awrite\+adapters%3Abuild/);
+  // A recipe of the person's own: its Details show its recipe, where it came from.
+  api.store['ilconto.adapters'] = { 'local.ai': { manifest: { ...MANIFEST, id: 'local.ai' }, source: '', entry: { recipe: '{"version":1}' }, json: '{}', review: 'local', origin: 'ai', repairs: { id: 'test.bundled', version: '1.0.0' }, added: 'x' } };
+  const shown = (await ask({ action: 'adapter-details', id: 'local.ai' })).value;
+  assert.deepEqual([shown.code, shown.kept.origin, shown.kept.repairs, shown.kept.entry], [{ kind: 'recipe', text: '{\n  "version": 1\n}\n' }, 'ai', { id: 'test.bundled', version: '1.0.0' }, true]);
+  api.store['ilconto.adapters'] = { 'local.code': { manifest: { ...MANIFEST, id: 'local.code' }, source: 'src', json: '{}', review: 'local', added: 'x' } };
+  const code = (await ask({ action: 'adapter-details', id: 'local.code' })).value;
+  assert.deepEqual([code.code.kind, code.kept.origin, code.kept.repairs, code.kept.entry], ['adapter', null, null, false]);
+  // A waiting repair is listed with the catalogue's waiting updates.
+  api.store['ilconto.adapters'] = { 'local.code': { manifest: { ...MANIFEST, id: 'local.code' }, source: 'src', json: '{}', review: 'local', added: 'x', approved: { hosts: ['bank.example'] }, update: { manifest: { ...MANIFEST, id: 'local.code', version: '1.0.1' } } } };
+  assert.deepEqual((await ask({ action: 'updates-waiting' })).value.map((u) => [u.id, u.local, u.version]), [['local.code', true, '1.0.1']]);
+  // "On this site" with AI on: the fixes for the tab's adapters.
+  const here = (await ask({ action: 'export-here-state', tabId: 4 })).value;
+  assert.deepEqual([here.ai, here.fixes], [true, []]);
+});

@@ -182,3 +182,94 @@ test('a part of the panel\'s one "On this site" block (Design D): a section unde
   const [section] = host.children;
   assert.deepEqual([section.tagName, section.getAttribute('class'), section.children[0].tagName], ['SECTION', 'be-here be-subsection', 'H3']);
 });
+
+test('with AI on: "build one" on a site with no adapter, "Repair this adapter" after a changed site, "Replaced by your repair" (ADR-1180, ADR-1181)', async () => {
+  const opened = [];
+  const changed = { ...BANK, last_run: { at: '2026-11-28T10:00:00Z', outcome: 'site_changed', reason: null } };
+  const failedAsChanged = { ...STORE, last_run: { at: '2026-11-28T10:00:00Z', outcome: 'failed', reason: 'site_changed' } };
+  const replaced = { ...BANK, id: 'example.other', key: 'bundled:example.other', name: 'Other Bank', replaced_by: 'local.other' };
+  let state = { tabId: 4, url: 'https://shop.example/', host: 'shop.example', adapters: [], ai: true, fixes: [] };
+  const page = fakePage({ answers: { 'export-here-state': () => state } });
+  const { doc, body } = fakeDom(['be-here-host']);
+  const ui = here.createHere(doc, doc.getElementById('be-here-host'), { page, pages, pagesUi: { ...pagesUi, languageOf: () => pages.language('en') }, language: () => 'en', timeZone: () => 'UTC', open: (p) => opened.push(p), since: () => '2026-11-03', save: () => {} });
+  await ui.show(4);
+  const build = all(body).find((n) => n.attrs && n.attrs.id === 'be-here-build');
+  assert.equal(text(build), 'This site has no adapter: build one');
+  await build.click();
+  assert.deepEqual(opened, ['runner/build.html?tab=4']);
+  state = { ...state, adapters: [changed, failedAsChanged, replaced] };
+  await ui.show(4);
+  const repairs = all(body).filter((n) => n.attrs && n.attrs['data-action'] === 'repair');
+  assert.deepEqual(repairs.map((r) => r.attrs['aria-label']), ['Repair Example Bank', 'Repair Local Store']);
+  await repairs[0].click();
+  assert.equal(opened.at(-1), 'runner/build.html?tab=4&repair=example.example-bank');
+  const other = all(body).find((n) => n.dataset && n.attrs['data-key'] === 'bundled:example.other');
+  assert.match(text(other), /Replaced by your repair/);
+  assert.equal(buttonsOf(other).length, 0, 'its repair runs in its place');
+  // AI off: none of it.
+  state = { ...state, ai: false };
+  await ui.show(4);
+  assert.equal(all(body).filter((n) => n.attrs && n.attrs['data-action'] === 'repair').length, 0);
+  state = { ...state, adapters: [] };
+  await ui.show(4);
+  assert.equal(all(body).find((n) => n.attrs && n.attrs.id === 'be-here-build'), undefined);
+  await ui.show(null);
+  assert.equal(all(body).find((n) => n.attrs && n.attrs.id === 'be-here-build'), undefined, 'no tab, no build');
+});
+
+test("Il Conto's own fix of a repaired adapter: checked on this page, then chosen, the fix the default once it passed (ADR-1181 decision 3)", async () => {
+  const saved = [];
+  let check = { ok: true, outcome: 'complete' };
+  let fixes = [{ id: 'local.example-bank', name: 'Example Bank (AI)', original: 'example.example-bank', original_name: 'Example Bank', version: '1.1.0' }];
+  const page = fakePage({
+    answers: {
+      'export-here-state': () => ({ tabId: 4, url: 'https://bank.example/accounts', host: 'bank.example', adapters: [BANK], ai: true, fixes }),
+      'repair-check': (m) => {
+        if (check === null) throw Object.assign(new Error('no'), { word: 'error_busy', params: {} });
+        assert.deepEqual([m.id, m.tabId, m.since], ['local.example-bank', 4, '2026-11-03']);
+        return check;
+      },
+      'repair-choose': (m) => {
+        if (m.keep === 'fail') throw new Error('it failed');
+        if (m.keep === 'official') fixes = [];
+        return m.keep === 'official' ? { removed: true, files: { 'pages/a.html': 'a' }, adapter: { 'adapter.json': '{}' } } : { removed: false };
+      },
+    },
+  });
+  const { doc, body } = fakeDom(['be-here-host']);
+  const ui = here.createHere(doc, doc.getElementById('be-here-host'), { page, pages, pagesUi: { ...pagesUi, languageOf: () => pages.language('en') }, language: () => 'en', timeZone: () => 'UTC', open: () => {}, since: () => '2026-11-03', save: (name, files) => saved.push([name, files]) });
+  await ui.show(4);
+  const box = () => all(body).find((n) => n.attrs && n.attrs['data-fix'] === 'local.example-bank');
+  assert.match(text(box()), /Il Conto's own fix of Example Bank arrived \(1\.1\.0\): keep it or your repair\?/);
+  const action = (name) => all(box()).find((n) => n.attrs && n.attrs['data-action'] === name);
+  await action('fix-check').click();
+  assert.match(text(box()), /passed its check here/);
+  const order = buttonsOf(box()).map((b) => b.attrs['data-action']);
+  assert.deepEqual(order, ['fix-official', 'fix-keep'], 'the fix first, the default');
+  assert.equal(action('fix-official').attrs.class, 'be-action-btn primary');
+  await action('fix-official').click();
+  assert.deepEqual(saved, [['local.example-bank.zip', { 'pages/a.html': 'a', 'adapter.json': '{}' }]]);
+  assert.equal(box(), undefined);
+  assert.match(text(body), /Il Conto's fix of Example Bank runs now/);
+  // A fix that failed its check: the repair is the default; keeping it.
+  fixes = [{ id: 'local.example-bank', name: 'x', original: 'example.example-bank', original_name: 'Example Bank', version: '1.2.0' }];
+  check = { ok: false, outcome: 'site_changed' };
+  await ui.show(4);
+  await action('fix-check').click();
+  assert.match(text(box()), /didn't pass its check here \(it ended site_changed\)/);
+  assert.deepEqual(buttonsOf(box()).map((b) => b.attrs['data-action']), ['fix-keep', 'fix-official']);
+  await action('fix-keep').click();
+  assert.match(text(body), /Your repair of Example Bank stays\./);
+  // A check or a choice that fails says why.
+  check = null;
+  await ui.show(4);
+  await action('fix-check').click();
+  assert.match(text(body), /another|run|busy|export/i);
+  check = { ok: true, outcome: 'complete' };
+  await action('fix-check').click();
+  const keep = action('fix-keep');
+  const choose = page.ask;
+  page.ask = async (m) => (m.action === 'repair-choose' ? choose({ ...m, keep: 'fail' }) : choose(m));
+  await keep.click();
+  assert.match(text(body), /it failed/);
+});

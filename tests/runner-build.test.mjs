@@ -124,7 +124,7 @@ test('a build: the shape shown and checked, sent, a look paced and read, a draft
 
 test('a page with a planted value stops before sending: the part and the rule, nothing sent', async () => {
   const w = world({ html: '<html><body><p>12345</p></body></html>' });
-  const planted = Build.createBuild({ ask: async (m) => (m.action === 'build-read' ? { url: '', html: '<p>Robin</p>', storage_keys: [], requests: [], hosts: [] } : { id: 'b', needs_confirmation: false, url: 'https://bank.example/', host: 'bank.example', domain: 'bank.example', repair: null }), shape: { ...fakeShape, outlinePage: async () => ({ text: '<p>Robin</p>', seen: [] }), checkShape: async (s, seen) => (s.outline.includes('Robin') ? [{ field: 'outline', rule: 'letters' }] : []) }, draft: Draft, ai: Ai, now: () => 0, sleep: async () => {} });
+  const planted = Build.createBuild({ ask: async (m) => (m.action === 'build-read' ? { url: '', html: '<p>Robin</p>', storage_keys: [], requests: [], hosts: [] } : { id: 'b', needs_confirmation: false, url: 'https://bank.example/', host: 'bank.example', domain: 'bank.example', repair: null }), shape: { ...fakeShape, outlinePage: async () => ({ text: '<p>Robin</p>', seen: [] }), checkShape: async (s) => (s.outline.includes('Robin') ? [{ field: 'outline', rule: 'letters' }] : []) }, draft: Draft, ai: Ai, now: () => 0, sleep: async () => {} });
   await planted.open({ tabId: 1 });
   await planted.begin({ description: '' });
   assert.deepEqual([planted.state.phase, planted.state.leaks], ['refused', [{ field: 'outline', rule: 'letters' }]]);
