@@ -88,7 +88,10 @@ export function storeSuite(a, want) {
   test(`${a.manifest.name}: Your Payments listing no charge (recent activity only, live 2026-12-01): said so, its receipts without their cards, the run as it was; a page that isn't Your Payments: changed`, async () => {
     const name = a.manifest.name;
     const PAY = `${origin}/cpe/yourpayments/transactions`;
-    const empty = fs.readFileSync(path.join(a.site.dir, 'changed', 'payments-1.empty.html'), 'utf8');
+    // A store whose synthetic Your Payments lists charges has the empty one as a changed page; else it is its Your Payments.
+    const variant = path.join(a.site.dir, 'changed', 'payments-1.empty.html');
+    const empty = fs.readFileSync(fs.existsSync(variant) ? variant : path.join(a.site.dir, 'payments-1.html'), 'utf8');
+    assert.doesNotMatch(empty, /apx-transaction/);
     const html = (text) => ({ status: 200, mediaType: 'text/html', headers: {}, body: new TextEncoder().encode(text) });
     const on = (text) => run(a, { answer: (request) => (request.url === PAY ? html(text) : undefined) });
     const NONE = `${name}: Your Payments lists no charges for this period`;
