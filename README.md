@@ -130,6 +130,10 @@ through that the person's network refuses (a refused connection, a name a blocke
 resolve, its `0.0.0.0`, a proxy's refusal) is shown apart, "Refused by your network", never as
 blocked or contacted, where the extension may see its host. An adapter that adds a third
 party, or lets one do more, waits for your approval as one adding a domain does.
+An adapter that declares `navigate` (Il Conto's ADR-1228; Amazon's stores, whose order
+lists come whole only to a page you open) opens pages of its own domains in the run's tab,
+one at a time, as you would, and reads each once it loaded: the run's tab is its own copy of
+yours, so your tab stays where it was, and each page is checked as its other requests are.
 Each adapter has a Details page (its "Details" button on the adapters page, "Details of
 <adapter>" in the popup and the side panel on its site, or its name in a run's domains): who made it and where it came from, the SHA-256 of its installed adapter.js
 and adapter.json to compare with the catalogue's signed entry or the repository's files, the

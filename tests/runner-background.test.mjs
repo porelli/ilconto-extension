@@ -1118,3 +1118,45 @@ test("a build's background (ADR-1180): the reader put in the tab, the tab's requ
   const here = (await ask({ action: 'export-here-state', tabId: 4 })).value;
   assert.deepEqual([here.ai, here.fixes], [true, []]);
 });
+
+test("a page the run's tab opens (Il Conto's ADR-1228): the tab's own navigation, the main document's last status and headers, where it landed; refused or too slow, said", async () => {
+  const { root, api } = rootFor(false);
+  api.webRequest.onHeadersReceived = event();
+  const env = background.environment(root);
+  api.tabs.update = async (tabId, details) => {
+    api.calls.push(['update', tabId, details]);
+    setTimeout(() => {
+      const headers = api.webRequest.onHeadersReceived;
+      // Another tab's document, then a redirect's and the page's own.
+      headers.fire({ tabId: 99, statusCode: 500, responseHeaders: [] });
+      headers.fire({ tabId, statusCode: 302, responseHeaders: [{ name: 'Location', value: '/orders?x=1' }] });
+      headers.fire({ tabId, statusCode: 503, responseHeaders: [{ name: 'Retry-After', value: '30' }, { name: 'X-Empty' }] });
+      api.tabs.onUpdated.fire(99, { status: 'loading' }, { id: 99 });
+      api.tabs.onUpdated.fire(tabId, { status: 'complete' }, { id: tabId, url: 'https://bank.example/old' });
+      api.tabs.onUpdated.fire(tabId, { status: 'loading' }, { id: tabId, url: details.url });
+      api.tabs.onUpdated.fire(tabId, { status: 'complete' }, { id: tabId, url: 'https://bank.example/orders?x=1' });
+    });
+  };
+  const page = await env.navigate(3, 'https://bank.example/orders');
+  assert.deepEqual(page, { status: 503, headers: { 'retry-after': '30', 'x-empty': '' }, url: 'https://bank.example/orders?x=1' });
+  assert.deepEqual(api.calls.find((c) => c[0] === 'update'), ['update', 3, { url: 'https://bank.example/orders' }]);
+  // Its listeners gone once it loaded.
+  assert.deepEqual([api.webRequest.onHeadersReceived.listeners.length, api.tabs.onUpdated.listeners.length], [0, 0]);
+  // No document's headers (the guard or the network refused it): status 0.
+  api.tabs.update = async (tabId) => {
+    setTimeout(() => {
+      api.tabs.onUpdated.fire(tabId, { status: 'loading' }, { id: tabId });
+      api.tabs.onUpdated.fire(tabId, { status: 'complete' }, { id: tabId, url: 'chrome-error://chromewebdata/' });
+    });
+  };
+  assert.deepEqual((await env.navigate(3, 'https://bank.example/orders')).status, 0);
+  api.tabs.update = async () => {
+    throw new Error('No tab with id: 3');
+  };
+  await assert.rejects(env.navigate(3, 'https://bank.example/orders'), /No tab/);
+  // A page that never loads: failed after RELOAD_MS, said in the extension's words.
+  api.tabs.update = async () => {};
+  root.setTimeout = (fn) => setTimeout(fn);
+  await assert.rejects(env.navigate(3, 'https://bank.example/orders'), (e) => e.word === 'error_page_not_opened');
+  assert.deepEqual([api.webRequest.onHeadersReceived.listeners.length, api.tabs.onUpdated.listeners.length], [0, 0]);
+});

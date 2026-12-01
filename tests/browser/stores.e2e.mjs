@@ -161,6 +161,20 @@ for (const name of BROWSERS) {
               await world.browser.closeTab(details);
             }
           }
+          if (id.startsWith('amazon-')) {
+            // Its order lists opened in the run's tab (Il Conto's ADR-1228): navigations, the site
+            // answering a fetch of one without its orders' links; details and Your Payments fetched.
+            const ours = world.sites.log.slice(from).filter((e) => e.url && !e.proxied && new URL(e.url).origin === origin);
+            const lists = ours.filter((e) => new URL(e.url).pathname === '/your-orders/orders' && e.url.includes('timeFilter='));
+            assert.ok(lists.length > 0);
+            for (const e of lists) assert.equal(e.headers['sec-fetch-mode'], 'navigate', e.url);
+            for (const e of ours.filter((x) => /order-details|yourpayments/.test(x.url))) assert.notEqual(e.headers['sec-fetch-mode'], 'navigate', e.url);
+            const kinds = report.network.requests.map((r) => [r.kind, r.path]);
+            assert.ok(kinds.some(([k, p]) => k === 'navigation' && p === '/your-orders/orders'), JSON.stringify(kinds));
+            assert.ok(kinds.some(([k, p]) => k === 'fetch' && p === '/your-orders/order-details'), JSON.stringify(kinds));
+            // The person's tab stays where it was: the run works in its own copy.
+            assert.equal(report.personUrl, s.setup.page.url);
+          }
           // A manifest's host is a name or `{ host, purpose }`; Amazon.ca reads its pages on the page's own host.
           const hosts = s.manifest.hosts.map((h) => (typeof h === 'string' ? h : h.host));
           const own = hosts.includes(new URL(origin).hostname);

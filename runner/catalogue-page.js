@@ -27,7 +27,7 @@
 
   /** What a capability that needs the person's trust does, in words. */
   const TRUST = { page_script: 'catalogue_trust_page_script', capture_header: 'catalogue_trust_capture_header' };
-  const CAPABILITY = { ...TRUST, read_storage: 'catalogue_cap_read_storage', download: 'catalogue_cap_download', pdf: 'catalogue_cap_pdf' };
+  const CAPABILITY = { ...TRUST, read_storage: 'catalogue_cap_read_storage', download: 'catalogue_cap_download', pdf: 'catalogue_cap_pdf', navigate: 'catalogue_cap_navigate' };
   const OUTPUTS = {
     accounts: 'catalogue_output_accounts',
     transactions: 'catalogue_output_transactions',
@@ -122,6 +122,7 @@
     if (review.storage.length > 0) lines.push(t('catalogue_reads_storage', { keys: list(review.storage) }));
     if (review.reads.includes('download')) lines.push(t('catalogue_downloads'));
     if (review.reads.includes('pdf')) lines.push(t('catalogue_it', { what: t(CAPABILITY.pdf) }));
+    if (review.reads.includes('navigate')) lines.push(t('catalogue_it', { what: t(CAPABILITY.navigate) }));
     if (review.source === 'adapter') lines.push(t('catalogue_user_script'));
     return { lines, button: review.update !== null ? t('catalogue_approve_update') : t('catalogue_approve_add') };
   }

@@ -355,7 +355,7 @@
        * request of the manifest's hosts is dropped.
        */
       requested(message, held = () => false) {
-        if (!message || (message.kind !== 'fetch' && message.kind !== 'download')) return false;
+        if (!message || !['fetch', 'download', 'navigation'].includes(message.kind)) return false;
         const method = String(message.method).toUpperCase();
         const host = String(message.host).toLowerCase();
         if (!METHOD.test(method) || !HOST.test(host) || !patterns.some((p) => covers(p, host))) return false;

@@ -47,6 +47,8 @@
         return { status: r.status, ok: r.ok, url: r.url, headers: r.headers, body: toBase64(r.bytes()) };
       },
       page: (source, ...args) => ctx.page.run(source, ...args),
+      // Refused for a local adapter, whose code runs in the tab (ADR-1228): said so, not a missing function.
+      'page.navigate': (url) => ctx.page.navigate(url),
       'storage.get': (key) => ctx.storage.get(key),
       'headers.captured': (name, host, path) => ctx.headers.captured(name, given(host), path),
       download: (url, init) => ctx.download(url, given(init)),

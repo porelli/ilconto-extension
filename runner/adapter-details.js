@@ -229,6 +229,9 @@
     if (caps.pdf) {
       out.push({ id: 'pdf', name: t('details_cap_pdf'), text: t('details_cap_pdf_text'), trust: false });
     }
+    if (caps.navigate) {
+      out.push({ id: 'navigate', name: t('details_cap_navigate'), text: t('details_cap_navigate_text'), trust: false });
+    }
     if (out.length === 0) {
       out.push({ id: 'none', name: t('details_cap_none'), text: t('details_cap_none_text'), trust: false });
     }

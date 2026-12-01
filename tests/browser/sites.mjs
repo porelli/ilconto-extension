@@ -8,7 +8,11 @@
 // pages: answered here like the others, never reached). Each browser runs
 // with this proxy and accepts its throwaway certificate; nothing leaves the
 // machine. Every request that reaches a site is logged, so a test can tell a
-// request the guard blocked (never logged) from one the site answered.
+// request the guard blocked (never logged) from one the site answered. A
+// route marked `navigation` (the extension's own adapters' pages, Il Conto's
+// ADR-1228) answers only a page's navigation, as the browser marks it
+// (`Sec-Fetch-Mode: navigate`), before any route that isn't; a fetch never
+// gets it.
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -51,7 +55,7 @@ export class Site {
     this.dir = dir;
     this.pageToken = raw.page_token;
     this.notFound = raw.not_found;
-    this.routes = routes || raw.routes.map((r) => ({ method: r.method, url: new URL(r.url), match: r.match || {}, file: r.file, bearer: r.bearer === true }));
+    this.routes = routes || raw.routes.map((r) => ({ method: r.method, url: new URL(r.url), match: r.match || {}, file: r.file, bearer: r.bearer === true, navigation: r.navigation === true }));
   }
 
   /** The names of the variants in `changed/`. */
@@ -72,12 +76,13 @@ export class Site {
     return [...new Set(this.routes.map((r) => r.url.hostname))];
   }
 
-  /** What the site answers `method url` with `body` and `authorization`. */
-  respond(method, url, body, authorization) {
+  /** What the site answers `method url` with `body` and `authorization`, a page's navigation when `navigation`. */
+  respond(method, url, body, authorization, navigation = false) {
     const json = parsed(body);
-    const route = this.routes.find((r) => r.method === method && r.url.protocol === url.protocol
+    const fits = (r) => r.method === method && r.url.protocol === url.protocol
       && r.url.hostname === url.hostname && r.url.pathname === url.pathname && r.url.search === url.search
-      && Object.entries(r.match).every(([at, want]) => pointer(json, at) === want));
+      && Object.entries(r.match).every(([at, want]) => pointer(json, at) === want);
+    const route = (navigation ? this.routes.find((r) => r.navigation && fits(r)) : undefined) || this.routes.find((r) => !r.navigation && fits(r));
     if (!route) return this.serve(404, this.notFound);
     if (route.bearer && authorization !== `Bearer ${this.pageToken && this.pageToken.value}`) {
       return { status: 401, type: 'text/plain', body: Buffer.alloc(0) };
@@ -118,9 +123,9 @@ export class Sites {
     return this.sites.flatMap((s) => s.hosts());
   }
 
-  respond(method, url, body, authorization) {
+  respond(method, url, body, authorization, navigation = false) {
     const site = this.sites.find((s) => s.hosts().includes(url.hostname));
-    return site ? site.respond(method, url, body, authorization) : { status: 404, type: 'text/plain', body: Buffer.from('no site') };
+    return site ? site.respond(method, url, body, authorization, navigation) : { status: 404, type: 'text/plain', body: Buffer.from('no site') };
   }
 }
 
@@ -165,7 +170,7 @@ export async function startSites() {
       const page = state.pages.get(url.href);
       let answer;
       if (page) answer = typeof page === 'function' ? page(req, body) : page;
-      else if (state.site) answer = state.site.respond(req.method, url, body, req.headers.authorization);
+      else if (state.site) answer = state.site.respond(req.method, url, body, req.headers.authorization, req.headers['sec-fetch-mode'] === 'navigate');
       else answer = { status: 404, type: 'text/plain', body: Buffer.from('no site') };
       headers['content-type'] = answer.type;
       Object.assign(headers, answer.headers || {});

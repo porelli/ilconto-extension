@@ -139,7 +139,13 @@ test('the capability sentences say what each lets the adapter do and why it matt
     name: 'Reads PDF statements',
     text: "It reads the PDF statements this run saved; makes no request. Their text only, as lines or positioned cells: never a file it didn't save, and no images (no OCR).",
     trust: false,
-  });
+  });  // Il Conto's ADR-1228: pages opened in the run's tab, not flagged.
+  assert.deepEqual(details.capabilities({ ...LOCAL_MANIFEST, capabilities: { navigate: true } }), [{
+    id: 'navigate',
+    name: "Opens pages in the run's tab",
+    text: "It opens pages of its own domains in the run's tab, one at a time, as you would, and reads each once it loaded. The run's tab is its own copy of yours, closed when the run ends: your tab stays where it was. Each page is checked as its other requests are, under the same guard.",
+    trust: false,
+  }]);
 });
 
 test('what it does, first (design B): what it reads and from whom, how many domains, what it may send, what needs trust', () => {

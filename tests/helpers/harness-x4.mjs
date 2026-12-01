@@ -12,7 +12,11 @@
 // pages (`site.json`, `canaries.json`). A route of `site.json` may name
 // `headers` the request must carry (else `401`), for sites whose token isn't
 // a bearer `Authorization`, and `match` a form's field as `/<name>`, as the
-// browser tests' sites do (tests/browser/sites.mjs).
+// browser tests' sites do (tests/browser/sites.mjs), and be marked
+// `navigation`: it answers only a page the run's tab opens
+// (`ctx.page.navigate`, Il Conto's ADR-1228), before any route that isn't,
+// for a site that answers a fetch of the same URL with other markup; a
+// fetch never gets it.
 //
 // Page code (`page_script`) runs as harness-x3c runs it, in a page of its
 // own: the start page (harness.json's `page.url`, served by the site) with
@@ -71,7 +75,7 @@ export class Site {
     this.pageToken = raw.page_token;
     this.notFound = raw.not_found;
     this.routes = routes || raw.routes.map((r) => ({
-      method: r.method, url: new URL(r.url), match: r.match || {}, file: r.file, bearer: r.bearer === true, headers: r.headers || {},
+      method: r.method, url: new URL(r.url), match: r.match || {}, file: r.file, bearer: r.bearer === true, headers: r.headers || {}, navigation: r.navigation === true,
     }));
   }
 
@@ -94,13 +98,14 @@ export class Site {
     return [...new Set([this.notFound, ...this.routes.map((r) => r.file)])];
   }
 
-  /** What the site answers `request`: its file, `401` without its token, else its `404` page. */
+  /** What the site answers `request` (a page the tab opens when `request.navigation`): its file, `401` without its token, else its `404` page. */
   respond(request) {
     const url = new URL(request.url);
     const json = parsed(request.body);
-    const route = this.routes.find((r) => r.method === request.method && r.url.protocol === url.protocol
+    const fits = (r) => r.method === request.method && r.url.protocol === url.protocol
       && r.url.hostname === url.hostname && r.url.pathname === url.pathname && r.url.search === url.search
-      && Object.entries(r.match).every(([at, want]) => pointer(json, at) === want));
+      && Object.entries(r.match).every(([at, want]) => pointer(json, at) === want);
+    const route = (request.navigation ? this.routes.find((r) => r.navigation && fits(r)) : undefined) || this.routes.find((r) => !r.navigation && fits(r));
     if (!route) return this.serve(404, this.notFound);
     const authorized = (!route.bearer || request.headers.authorization === `Bearer ${this.pageToken && this.pageToken.value}`)
       && Object.entries(route.headers).every(([name, want]) => request.headers[name] === want);
@@ -143,7 +148,14 @@ export class FakeBrowser {
         throw new Error('the harness downloads nothing');
       },
     };
-    this.page = { run: async (source, args) => this.pageRun(source, args) };
+    this.page = {
+      run: async (source, args) => this.pageRun(source, args),
+      // A page the run's tab opens (Il Conto's ADR-1228): the same network layer, as a navigation.
+      navigate: async (url) => {
+        const page = this.send({ method: 'GET', url, headers: {}, body: undefined, navigation: true });
+        return { status: page.status, url: page.url, headers: page.headers, html: decoder.decode(page.body) };
+      },
+    };
     this.storage = { get: async (key) => (Object.hasOwn(this.local, key) ? this.local[key] : (page.session_storage || {})[key] ?? null) };
     this.sink = {
       output: (kind, items) => {
@@ -216,7 +228,7 @@ export class FakeBrowser {
   /** The network layer: blocks what the guard blocks, else the site answers. */
   send(request, initiator) {
     const url = new URL(request.url);
-    const log = (status, blocked) => this.requests.push({ method: request.method, url: request.url, headers: request.headers, body: request.body === undefined ? null : decoder.decode(request.body), status, ...(blocked ? { blocked } : {}), ...(initiator ? { initiator } : {}) });
+    const log = (status, blocked) => this.requests.push({ method: request.method, url: request.url, headers: request.headers, body: request.body === undefined ? null : decoder.decode(request.body), status, ...(blocked ? { blocked } : {}), ...(initiator ? { initiator } : {}), ...(request.navigation ? { navigation: true } : {}) });
     if (!runtime.hostAllowed(this.manifest.hosts, url.hostname)) {
       log(0, 'host');
       throw new TypeError(`network: ${url.hostname} is blocked`);

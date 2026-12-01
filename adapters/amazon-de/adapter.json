@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.amazon-de",
   "name": "Amazon.de",
-  "version": "1.2.5",
+  "version": "1.3.0",
   "license": "AGPL-3.0-or-later",
   "maintainer": {
     "name": "Il Conto contributors"
@@ -19,14 +19,14 @@
   "hosts": [
     {
       "host": "www.amazon.de",
-      "purpose": "Your orders: the list of each year and each order's details; Your Payments: each order's charges"
+      "purpose": "Your orders: the list of each year, opened in the run's tab, and each order's details; Your Payments: each order's charges"
     }
   ],
   "sign_in_url": "https://www.amazon.de/your-orders/orders",
   "outputs": [
     "receipts"
   ],
-  "capabilities": {},
+  "capabilities": { "navigate": true },
   "writes": [
     { "method": "POST", "url": "https://www.amazon.de/cpe/yourpayments/transactions" }
   ]

@@ -24,6 +24,9 @@
   "activity_badge_expected": {
     "message": "bloqué, comme prévu"
   },
+  "activity_badge_navigation": {
+    "message": "page ouverte"
+  },
   "activity_badge_writes_blocked_one": {
     "message": "$n$ écriture bloquée",
     "placeholders": {
@@ -724,6 +727,9 @@
       }
     }
   },
+  "adapters_navigate": {
+    "message": "Il ouvre des pages de ses propres domaines dans l’onglet de l’exécution, une à la fois, comme vous le feriez, et lit chacune une fois chargée."
+  },
   "adapters_repairs": {
     "message": "Répare $id$ $version$.",
     "placeholders": {
@@ -1058,6 +1064,15 @@
   "build_unknown": {
     "message": "Version inconnue : construisez l’extension avec scripts/build.sh et chargez dist/chrome ou dist/firefox."
   },
+  "catalogue_cap_navigate": {
+    "message": "ouvre des pages de ses propres domaines dans l’onglet de l’exécution, une à la fois, comme vous le feriez, et lit chacune une fois chargée"
+  },
+  "details_cap_navigate": {
+    "message": "Ouvre des pages dans l’onglet de l’exécution"
+  },
+  "details_cap_navigate_text": {
+    "message": "Il ouvre des pages de ses propres domaines dans l’onglet de l’exécution, une à la fois, comme vous le feriez, et lit chacune une fois chargée. L’onglet de l’exécution est sa propre copie du vôtre, fermée à la fin de l’exécution : votre onglet reste où il était. Chaque page est vérifiée comme ses autres requêtes, sous la même protection."
+  },
   "error_adapter_running": {
     "message": "un adaptateur est en cours : attendez qu’il se termine"
   },
@@ -1307,6 +1322,12 @@
   "error_local_too_large": {
     "message": "adapter.js fait plus de 1 Mio"
   },
+  "error_navigate_local": {
+    "message": "le code d’un adaptateur local s’exécute dans l’onglet : il ne peut pas y ouvrir une autre page"
+  },
+  "error_needs_navigate": {
+    "message": "ouvrir une page demande la capacité navigate"
+  },
   "error_no_adapter": {
     "message": "aucun adaptateur de ce nom"
   },
@@ -1362,6 +1383,9 @@
   },
   "error_not_supported_page": {
     "message": "l’extension ne s’exécute pas sur cette page"
+  },
+  "error_page_not_opened": {
+    "message": "la page que l’adaptateur a ouverte ne s’est pas chargée à temps"
   },
   "error_page_not_reloaded": {
     "message": "la page ne s’est pas rechargée"

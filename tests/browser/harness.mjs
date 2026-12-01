@@ -58,7 +58,9 @@ export async function runOn(world, { site, url, setup = {}, adapter, since, cloc
     if (!found.ok || found.value === null) throw new Error(`no tab at ${url}`);
     const ran = await browser.send({ ilcontoTest: 'run', tabId: found.value, adapter, since, clock });
     if (!ran.ok) throw new Error(ran.error);
-    return { ...ran.value, tab, tabId: found.value };
+    // Where the person's own tab is once the run ended (the run works in a copy of it).
+    const personUrl = await browser.evaluate(tab, 'location.href');
+    return { ...ran.value, tab, tabId: found.value, personUrl };
   } finally {
     await browser.closeTab(tab);
   }

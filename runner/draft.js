@@ -307,17 +307,18 @@
 
   /**
    * The draft's synthetic site, as Il Conto's harness serves one (its
-   * `site.json`): `respond(method, url, body)` answers `{status, url,
-   * headers, text}` from its pages (`not_found`'s page, else 404, for any
+   * `site.json`): `respond(method, url, body, navigation)` answers `{status, url,
+   * headers, text}` from its pages (a route marked `navigation` answers only a
+   * page the tab opens, ADR-1228, which takes it before one that isn't) (`not_found`'s page, else 404, for any
    * other), `storage(key)` the page's stored token, `header(name, host)` a
    * header the harness says the page sent. Nothing reaches the network.
    */
   function syntheticSite(files, harness) {
     const site = JSON.parse(files['pages/site.json']);
-    const routes = site.routes.map((r) => ({ method: String(r.method || 'GET').toUpperCase(), url: new URL(r.url), match: r.match || {}, file: r.file }));
+    const routes = site.routes.map((r) => ({ method: String(r.method || 'GET').toUpperCase(), url: new URL(r.url), match: r.match || {}, file: r.file, navigation: r.navigation === true }));
     const token = site.page_token;
     return {
-      respond(method, url, body) {
+      respond(method, url, body, navigation = false) {
         const at = new URL(url);
         let json;
         try {
@@ -325,9 +326,10 @@
         } catch {
           json = undefined;
         }
-        const route = routes.find((r) => r.method === String(method).toUpperCase() && r.url.hostname === at.hostname
+        const fits = (r) => r.method === String(method).toUpperCase() && r.url.hostname === at.hostname
           && r.url.pathname === at.pathname && r.url.search === at.search
-          && Object.entries(r.match).every(([p, want]) => pointer(json, p) === want));
+          && Object.entries(r.match).every(([p, want]) => pointer(json, p) === want);
+        const route = (navigation ? routes.find((r) => r.navigation && fits(r)) : undefined) || routes.find((r) => !r.navigation && fits(r));
         if (route === undefined) {
           const page = site.not_found && own(files, `pages/${site.not_found}`) ? files[`pages/${site.not_found}`] : '';
           return { status: 404, url: at.href, headers: { 'content-type': 'text/html' }, text: page };

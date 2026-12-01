@@ -8,37 +8,37 @@
 // It reads the pages the person's own "Your Orders" shows, with their
 // session, GETs only: each year's order list (following its pages), then
 // each order's details, but for an order its list shows placed before the
-// day before the day asked, which isn't fetched. Every item keeps its ASIN
-// as the store's item code, with its name, picture and product page, so Il
-// Conto can link the product without asking. The order summary's shipping, discounts and fees are lines
-// of their own; its taxes (GST/HST, PST/RST/QST) are the receipt's taxes,
-// and in Europe its VAT, already in the prices, is a tax `included`; a
-// gift card or points balance is a tender, so what was charged is what the
-// card shows. After the orders it reads "Your Payments" (newest first, back
-// to the day asked; its next page is the page's own form, POSTed as the page
-// posts it, a read): every page of Your Orders is read before the first of
-// those POSTs, as an order list fetched after them came back from Amazon.ca
-// with its year filter but without an order (live, 2026-12-01), and a run
-// whose lists show no order while Your Payments names some fails, saying
-// the lists' shape. Since 2026-11-30 the order list Amazon serves builds
-// its cards' links in the browser, from data in the page's inline scripts
-// (live, Amazon.ca, 2026-12-01: 10 cards, no order link, the order numbers
-// only in 3 scripts): when a card has no order link, its order number (and
-// the day it was placed, when the data has it) is read from that data, the
-// JSON the scripts hold, as the list of orders whose length is the cards'
-// and that agrees with what each card shows (its link, its order number,
-// its date), each a valid order number, each once (`cardOrders`); a page
-// whose cards have neither is a changed site, its shape said (counts
-// only). An order's details page read the same way where its markup lacks
-// the order's date, items or summary (`receiptOf`). An error box is no
-// sign of a busy site (Amazon.ca shows "Action is required on one or more
-// of your orders." on every visit while an order needs the person): its
-// headings are said in the log, and the page read as usual. A list,
-// details page or page of Your Payments Amazon answers HTTP 429 or 503 (a
-// rate limit's answers, ADR-1185 decision 4; its Retry-After said in the
-// log, never waited on) stops the run at once,
-// failed as busy, with nothing kept and no further request: a run that can't
-// read every order never ends complete or as a changed site. Each order's charges are its receipt's tenders, one per
+// day before the day asked, which isn't fetched. Since 2026-11-30 Amazon
+// answers a fetch of an order list with cards that have no order link and
+// no order number anywhere, while the tab's navigation to the same address
+// gets them (live, Amazon.ca, 2026-12-01): so each order list is opened in
+// the run's own tab, one page after the other as a person opens them
+// (`ctx.page.navigate`, the `navigate` capability, Il Conto's ADR-1228),
+// and read once it loaded. An order's details page is still complete when
+// fetched, so it is fetched; one that comes without its date, items or
+// summary is opened in the tab too, and so is every one after it. Every
+// item keeps its ASIN as the store's item code, with its name, picture and
+// product page, so Il Conto can link the product without asking. The order
+// summary's shipping, discounts and fees are lines of their own; its taxes
+// (GST/HST, PST/RST/QST) are the receipt's taxes, and in Europe its VAT,
+// already in the prices, is a tax `included`; a gift card or points balance
+// is a tender, so what was charged is what the card shows. After the orders
+// it fetches "Your Payments" (newest first, back to the day asked; its next
+// page is the page's own form, POSTed as the page posts it, a read): every
+// page of Your Orders is read before the first of those POSTs, as an order
+// list read after them came back from Amazon.ca with its year filter but
+// without an order (live, 2026-12-01), and a run whose lists show no order
+// while Your Payments names some fails, saying the lists' shape. An order
+// list opened in the tab whose cards have no order link is a changed site,
+// its shape said (counts only). An error box is no sign of a busy site
+// (Amazon.ca shows "Action is required on one or more of your orders." on
+// every visit while an order needs the person): its headings are said in
+// the log, and the page read as usual. A list, details page or page of
+// Your Payments Amazon answers HTTP 429 or 503 (a rate limit's answers,
+// ADR-1185 decision 4; its Retry-After said in the log, never waited on)
+// stops the run at once, failed as busy, with nothing kept and no further
+// request: a run that can't read every order never ends complete or as a
+// changed site. Each order's charges are its receipt's tenders, one per
 // charge (Amazon charges each shipment), by the card's brand and last four
 // digits only, each with the day it was charged (`paid_on`), and, for an
 // order charged in another currency (Amazon.com to a card in AUD), with what
@@ -66,7 +66,6 @@ const SITES = {
   "amazon.fr": { merchant: "Amazon.fr", currency: "EUR", vat: true },
 };
 const ID_PREFIX = "amazon_";
-const ORDER_ID = /^\d{3}-\d{7}-\d{7}$/;
 const ORDER_LINK = /orderI[Dd]=(\d{3}-\d{7}-\d{7})/g;
 const PAGES = 50;
 // Your Payments, 20 charges a page: at most this many pages a run.
@@ -157,200 +156,9 @@ function pageKind(response, html) {
   return "page";
 }
 
-// An order number anywhere in a text: a script without one holds no order.
-const ORDER_NUMBER = /\d{3}-\d{7}-\d{7}/g;
-const ASIN = /^[A-Z0-9]{10}$/;
-// The most of a page's data walked: its values, and how deep.
-const DATA_NODES = 200000;
-const DATA_DEPTH = 40;
-// How far into an order's object its number and date are looked for (its objects' objects).
-const ORDER_LEVELS = 3;
-// A field of an order with the day it was placed, and those that hold another day.
-const DATE_KEY = /date|time|placed/i;
-const PLACED_KEY = /order|placed|purchase/i;
-const OTHER_DAY = /deliver|ship|arriv|return|refund|expect|estimat|updat|modif|cancel|expir|server|render|now/i;
-const holds = (text) => new RegExp(ORDER_NUMBER.source).test(text);
-
-/** `text` as JSON, or undefined when it isn't. */
-function json(text) {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-}
-
-/** Where the bracket at `start` of `text` closes (strings skipped), or -1. */
-function closing(text, start) {
-  const open = [];
-  for (let i = start; i < text.length; i++) {
-    const c = text[i];
-    if (c === '"' || c === "'" || c === "`") {
-      for (i++; i < text.length && text[i] !== c; i++) if (text[i] === "\\") i++;
-    } else if (c === "{" || c === "[") {
-      open.push(c === "{" ? "}" : "]");
-    } else if (c === "}" || c === "]") {
-      if (open.pop() !== c) return -1;
-      if (open.length === 0) return i;
-    }
-  }
-  return -1;
-}
-
-/** The objects and arrays a script's code writes as JSON (`P.declare("x", {...})`, `var d = [...]`), each parsed. */
-function literals(text) {
-  const found = [];
-  for (let i = 0; i < text.length; i++) {
-    if (text[i] !== "{" && text[i] !== "[") continue;
-    const end = closing(text, i);
-    const value = end < 0 ? undefined : json(text.slice(i, end + 1));
-    if (value === undefined || value === null || typeof value !== "object") continue;
-    found.push(value);
-    i = end;
-  }
-  return found;
-}
-
-/**
- * The data of `doc`'s inline scripts that hold an order number: a JSON
- * script whole (`type="a-state"`, `application/json`), else the JSON its
- * code writes. Never their code run, never a place in them by its offset.
- */
-function scriptData(doc) {
-  const values = [];
-  for (const script of doc.querySelectorAll("script")) {
-    const text = script.hasAttribute("src") ? "" : script.textContent ?? "";
-    if (!holds(text)) continue;
-    const whole = json(text.trim());
-    if (whole !== null && typeof whole === "object") values.push(whole);
-    else values.push(...literals(text));
-  }
-  return values;
-}
-
-/** Each object and array of `values`, outermost first, given to `visit` (a string holding JSON with an order number, parsed). */
-function walk(values, visit) {
-  let nodes = 0;
-  const go = (v, depth) => {
-    if (++nodes > DATA_NODES || depth > DATA_DEPTH) return;
-    if (typeof v === "string") {
-      const inner = /^\s*[{[]/.test(v) && holds(v) ? json(v) : undefined;
-      if (inner !== null && typeof inner === "object") go(inner, depth + 1);
-      return;
-    }
-    if (v === null || typeof v !== "object") return;
-    visit(v);
-    for (const child of Array.isArray(v) ? v : Object.values(v)) go(child, depth + 1);
-  };
-  for (const v of values) go(v, 0);
-}
-
-/**
- * The fields of `obj` and of its objects, level by level (`ORDER_LEVELS`),
- * as `[path, value]` (a nested field's path its keys joined by dots), to
- * `pick`, which answers what it found at a level or undefined to go deeper.
- */
-function levels(obj, pick) {
-  let level = [["", obj]];
-  for (let depth = 0; depth < ORDER_LEVELS && level.length; depth++) {
-    const fields = level.flatMap(([at, o]) => Object.entries(o).map(([k, v]) => [at ? `${at}.${k}` : k, v]));
-    const found = pick(fields);
-    if (found !== undefined) return found;
-    level = fields.filter(([, v]) => v !== null && typeof v === "object" && !Array.isArray(v));
-  }
-  return null;
-}
-
-// A field named for the order's own number, and one named for an order (a parent order's too).
-const ORDER_KEY = /(^|\.)(order_?id|order_?number|purchase_?id)$/i;
-const ORDER_NAMED = /order/i;
-
-/** The order number `obj` holds (one in a field named for its number first, then for an order); null with none, or several alike at its level. */
-function orderIdOf(obj) {
-  return levels(obj, (fields) => {
-    const found = fields.filter(([, v]) => typeof v === "string" && ORDER_ID.test(v));
-    const named = [ORDER_KEY, ORDER_NAMED].map((key) => found.filter(([k]) => key.test(k))).find((f) => f.length > 0) ?? found;
-    const ids = new Set(named.map(([, v]) => v));
-    if (ids.size === 0) return undefined;
-    return ids.size === 1 ? [...ids][0] : null;
-  });
-}
-
-/** The day `v` says (`2026-10-14...`, a time in seconds or milliseconds, or as the page writes it), as YYYY-MM-DD; null if none. */
-function dayOf(v) {
-  if (typeof v === "number" && v > 1e8) return new Date(v > 1e11 ? v : v * 1000).toISOString().slice(0, 10);
-  if (typeof v !== "string") return null;
-  return /^(\d{4}-\d{2}-\d{2})(?:$|T)/.exec(v)?.[1] ?? dateOf(v);
-}
-
-/** The day an order's object `obj` says it was placed (a field named for the order first), or null. */
-function dateIn(obj) {
-  return levels(obj, (fields) => {
-    const days = fields.filter(([k]) => DATE_KEY.test(k) && !OTHER_DAY.test(k)).map(([k, v]) => [k, dayOf(v)]).filter(([, d]) => d !== null);
-    if (days.length === 0) return undefined;
-    return (days.find(([k]) => PLACED_KEY.test(k)) ?? days[0])[1];
-  });
-}
-
-/** An order of a list in the data: an order number, or an object holding one; null otherwise. */
-function orderOf(v) {
-  if (typeof v === "string") return ORDER_ID.test(v) ? { id: v, date: null } : null;
-  if (v === null || typeof v !== "object" || Array.isArray(v)) return null;
-  const id = orderIdOf(v);
-  return id === null ? null : { id, date: dateIn(v) };
-}
-
-/**
- * The lists of orders in the data `values`: each array whose every element
- * is an order (`orderOf`), and each object whose every key is an order
- * number, as `[{ id, date }]`, each order once in it.
- */
-function dataOrders(values) {
-  const lists = [];
-  walk(values, (v) => {
-    const keys = Array.isArray(v) ? [] : Object.keys(v);
-    const list = Array.isArray(v) ? v.map(orderOf)
-      : keys.length > 0 && keys.every((k) => ORDER_ID.test(k)) ? keys.map((k) => ({ id: k, date: v[k] !== null && typeof v[k] === "object" ? dateIn(v[k]) : null })) : [];
-    if (list.length > 0 && list.every(Boolean) && new Set(list.map((o) => o.id)).size === list.length) lists.push(list);
-  });
-  return lists;
-}
-
-/** The order numbers an order card shows: in its links, and in its words. */
-function cardIds(card) {
-  const ids = new Set();
-  for (const link of card.querySelectorAll("a[href]")) for (const m of link.getAttribute("href").matchAll(ORDER_LINK)) ids.add(m[1]);
-  for (const m of String(card.textContent ?? "").matchAll(ORDER_NUMBER)) ids.add(m[0]);
-  return ids;
-}
-
-/** Whether order `o` of the data may be the one of order card `card`: its number one the card shows (if it shows one), its day the card's (a day apart at most, the time zones'). */
-function agrees(card, o) {
-  const ids = cardIds(card);
-  if (ids.size > 0 && !ids.has(o.id)) return false;
-  const shown = listedDate(card);
-  return shown === null || o.date === null || Math.abs(Date.parse(shown) - Date.parse(o.date)) <= 86_400_000;
-}
-
-/**
- * The orders of `cards`, in order, from the lists of the page's data
- * `lists`: the one list as long as the cards, each order agreeing with its
- * card (`agrees`), the day each was placed from the first list that has it.
- * Lists that fit but disagree: the one whose every order has the day it was
- * placed (the cards' own data; a list of other things, such as items to buy
- * again, has none). Null when no list fits, or still several disagree.
- */
-function cardOrders(cards, lists) {
-  const kinds = (ls) => new Set(ls.map((l) => l.map((o) => o.id).join(" "))).size;
-  let fits = lists.filter((l) => l.length === cards.length && l.every((o, i) => agrees(cards[i], o)));
-  if (kinds(fits) > 1) fits = fits.filter((l) => l.every((o) => o.date !== null));
-  if (kinds(fits) !== 1) return null;
-  return fits[0].map((o, i) => ({ id: o.id, date: fits.map((l) => l[i].date).find((d) => d !== null) ?? null }));
-}
-
 /**
  * An item's line (quantity, unit price, seller, product), from what its
- * page (or its data) says of it: `{ name, price, qty, asin, seller, image,
+ * page says of it: `{ name, price, qty, asin, seller, image,
  * cancelled }`; null without a name or a price.
  */
 function lineOf(item, lineNo, odd, origin) {
@@ -400,78 +208,6 @@ function itemOf(block) {
     image: block.querySelector("img")?.getAttribute("src"),
     cancelled: component(block, "cancelled") !== null && textOf(component(block, "cancelled")) !== null,
   };
-}
-
-/** The first of `obj`'s own fields whose key matches `key` and whose value `read` reads (not null), or null. */
-function field(obj, key, read) {
-  for (const [k, v] of Object.entries(obj)) {
-    if (!key.test(k)) continue;
-    const got = read(v);
-    if (got !== null && got !== undefined) return got;
-  }
-  return null;
-}
-
-const text = (v) => (typeof v === "string" ? words(v) : null);
-/** An amount as the data writes it, as text amountOf reads: "$26.69", 26.69, or `{ amount, currencyCode }` / `{ displayString }`. */
-function amountText(v) {
-  if (typeof v === "number") return v.toFixed(2);
-  if (typeof v === "string") return v;
-  if (v === null || typeof v !== "object" || Array.isArray(v)) return null;
-  const shown = field(v, /display|formatted|text/i, text);
-  if (shown !== null) return shown;
-  const amount = field(v, /^(amount|value)$/i, (x) => (typeof x === "number" ? x.toFixed(2) : text(x)));
-  const code = field(v, /currency/i, text);
-  return amount === null ? null : `${code ?? ""} ${amount}`.trim();
-}
-const amountIn = (v) => amountOf(amountText(v));
-
-/**
- * The order's own object in the page's data: the first that has order
- * number `id` as a field of its own; null when none has.
- */
-function orderData(values, id) {
-  let found = null;
-  walk(values, (v) => {
-    if (found === null && !Array.isArray(v) && Object.values(v).includes(id)) found = v;
-  });
-  return found;
-}
-
-/** The items the order's data `order` lists: its first array whose every element has an ASIN, each for `lineOf`. */
-function dataItems(order) {
-  let items = null;
-  walk([order], (v) => {
-    if (items !== null || !Array.isArray(v) || v.length === 0) return;
-    const asins = v.map((o) => (o !== null && typeof o === "object" ? field(o, /asin/i, (x) => (typeof x === "string" && ASIN.test(x) ? x : null)) : null));
-    if (!asins.every(Boolean)) return;
-    items = v.map((o, i) => ({
-      name: field(o, /title|name/i, text),
-      price: field(o, /price/i, amountIn),
-      qty: field(o, /quantity|qty/i, (x) => (typeof x === "number" || typeof x === "string" ? String(x) : null)),
-      asin: asins[i],
-      seller: field(o, /seller|merchant|sold/i, text),
-      image: field(o, /image|img/i, https),
-      cancelled: false,
-    }));
-  });
-  return items ?? [];
-}
-
-/** The summary rows the order's data `order` lists: its first array of `{ label, amount }`s with its subtotal or total, as `summaryRows` gives them. */
-function dataRows(order) {
-  let rows = null;
-  walk([order], (v) => {
-    if (rows !== null || !Array.isArray(v) || v.length === 0) return;
-    const read = v.map((o) => {
-      if (o === null || typeof o !== "object") return null;
-      const label = field(o, /label|title|name|description|type/i, text)?.replace(/:\s*$/, "");
-      const shown = field(o, /amount|value|price|total|display/i, amountText);
-      return label && amountOf(shown) !== null ? { label, cents: amountOf(shown), text: shown } : null;
-    });
-    if (read.every(Boolean) && read.some((r) => SUBTOTAL.test(r.label) || GRAND.test(r.label))) rows = read;
-  });
-  return rows ?? [];
 }
 
 /** The order summary's rows, in order: `{ label, cents, text }` (`text`, the amount as printed). */
@@ -671,37 +407,19 @@ function share(lines, target) {
  * - a gift card or points, a tender; the last total, what was charged;
  *   refunds after it, left out; what the card was charged in another
  *   currency, `converted`, for its card charge (`withCharges`).
- * Where the page's markup lacks the order's date, items or summary rows,
- * they are read from its data (`orderData`), said in `fromData`.
- * Answers `{ receipt, converted, fromData }`.
+ * Answers `{ receipt, converted }`.
  */
 function receiptOf(id, doc, odd, site) {
-  // The order's own object in the page's data, looked for only where the markup lacks what it reads.
-  let order;
-  const data = () => (order === undefined ? (order = orderData(scriptData(doc), id)) : order);
-  let fromData = false;
-  let date = dateOf(textOf(component(doc, "orderDate")));
-  if (date === null && data() !== null) {
-    date = dateIn(data());
-    fromData = date !== null;
-  }
+  const date = dateOf(textOf(component(doc, "orderDate")));
   if (date === null) return null;
-  let found = [...doc.querySelectorAll("[data-component='itemTitle']")].map((t) => itemOf(t.closest(".a-fixed-left-grid") ?? t.parentElement));
-  if (found.length === 0 && data() !== null) {
-    found = dataItems(data());
-    fromData ||= found.length > 0;
-  }
+  const found = [...doc.querySelectorAll("[data-component='itemTitle']")].map((t) => itemOf(t.closest(".a-fixed-left-grid") ?? t.parentElement));
   const items = [];
   for (const item of found) {
     const line = lineOf(item, items.length + 1, odd, site.origin);
     if (line) items.push(line);
   }
   if (items.length === 0) return null;
-  let rows = summaryRows(doc);
-  if (rows.length === 0 && data() !== null) {
-    rows = dataRows(data());
-    fromData ||= rows.length > 0;
-  }
+  const rows = summaryRows(doc);
   let itemSubtotal = null;
   let beforeTax = null;
   const before = [];
@@ -799,7 +517,7 @@ function receiptOf(id, doc, odd, site) {
     return_of: null,
     url: `${site.origin}/your-orders/order-details?orderID=${id.replaceAll("-", "%2D")}`,
   };
-  return { receipt, converted, fromData };
+  return { receipt, converted };
 }
 
 // Amazon's alert boxes, by kind, and the words of an order list's title in each store's language.
@@ -835,8 +553,8 @@ const describeAlerts = (a) => `${ALERTS.map((k) => `${a.shown[k]} ${k}`).join(",
 /**
  * One order list's answer `answer`, counted into `shape`: its order cards
  * (and those without an order link), order links, links, year filter, alert
- * boxes (all, and those it shows, with its error boxes' headings), inline
- * scripts (and those holding an order number), and of the first one where it
+ * boxes (all, and those it shows, with its error boxes' headings), the
+ * cards' slot ids and popovers, and of the first one where it
  * landed (its path, digits as `n`), what its title is and its size. Counts,
  * kinds and Amazon's error headings only: nothing else the page says.
  */
@@ -852,9 +570,8 @@ function tallyList(shape, answer) {
   for (const kind of ALERTS) shape.alerts[kind] += doc.querySelectorAll(`.a-alert-${kind}`).length;
   const { shown } = alertsOf(doc, shape.headings);
   for (const kind of ALERTS) shape.shown[kind] += shown[kind];
-  const scripts = [...doc.querySelectorAll("script")].filter((script) => !script.hasAttribute("src"));
-  shape.scripts += scripts.length;
-  shape.numbered += scripts.filter((script) => holds(script.textContent ?? "")).length;
+  shape.slots += cards.filter((card) => card.hasAttribute("data-csa-c-slot-id")).length;
+  shape.popovers += doc.querySelectorAll("span[data-a-popover]").length;
   if (shape.first === null) {
     const title = textOf(doc.querySelector("title"));
     shape.first = {
@@ -865,8 +582,8 @@ function tallyList(shape, answer) {
   }
 }
 
-/** What `tallyList` counted, in words, with the lengths of the order lists the pages' data held (`shape.lists`). */
-const describeList = (s) => `${s.pages} pages (the first at ${s.first?.at}, its title ${s.first?.title}, ${s.first?.kb} KB): ${s.cards} order cards (${s.unlinked} without an order link), ${s.orderLinks} order links, ${s.links} links, the year filter on ${s.filter} of them, alert boxes: ${ALERTS.map((k) => `${s.alerts[k]} ${k}`).join(", ")}; shown: ${describeAlerts({ shown: s.shown, headings: s.headings })}; inline scripts: ${s.scripts} (${s.numbered} with an order number), the order lists in their data: ${s.lists.length ? `of ${s.lists.join(", ")} orders` : "none"}`;
+/** What `tallyList` counted, in words. */
+const describeList = (s) => `${s.pages} pages (the first at ${s.first?.at}, its title ${s.first?.title}, ${s.first?.kb} KB): ${s.cards} order cards (${s.unlinked} without an order link), ${s.orderLinks} order links, ${s.links} links, the year filter on ${s.filter} of them, alert boxes: ${ALERTS.map((k) => `${s.alerts[k]} ${k}`).join(", ")}; shown: ${describeAlerts({ shown: s.shown, headings: s.headings })}; cards with a slot id: ${s.slots}, popovers: ${s.popovers}`;
 
 defineAdapter(async (ctx) => {
   const domain = String(ctx.manifest?.institutions?.[0]?.domain ?? "").toLowerCase();
@@ -875,10 +592,8 @@ defineAdapter(async (ctx) => {
     return;
   }
   const site = { ...SITES[domain], domain, origin: `https://www.${domain}` };
-  /** A GET (or `init`'s POST) of one of Amazon's pages: `{ doc, html }`, or `{ stop }` with the run's status. */
-  async function get(path, init = {}) {
-    const response = await ctx.fetch(`${site.origin}${path}`, { ...init, headers: { accept: "text/html", ...init.headers } });
-    const html = response.text();
+  /** What Amazon answered (a fetch's, or a page the tab opened): `{ doc, html }`, or `{ stop }` with the run's status. */
+  function answerOf(response, html) {
     const kind = pageKind(response, html);
     if (kind === "check") return { stop: ["failed", check(domain)] };
     if (kind === "signed_out" || response.status === 401 || response.status === 403) return { stop: ["signed_out", `${site.merchant}: ${signIn(domain)}`] };
@@ -887,27 +602,38 @@ defineAdapter(async (ctx) => {
     if (!response.ok) return { status: response.status };
     return { status: response.status, url: String(response.url ?? ""), html, doc: new DOMParser().parseFromString(html, "text/html") };
   }
+  /** A GET (or `init`'s POST) of one of Amazon's pages, fetched. */
+  async function get(path, init = {}) {
+    const response = await ctx.fetch(`${site.origin}${path}`, { ...init, headers: { accept: "text/html", ...init.headers } });
+    return answerOf(response, response.text());
+  }
+  /** One of Amazon's pages, opened in the run's tab as a person opens it, once it loaded (ADR-1228). */
+  async function open(path) {
+    const page = await ctx.page.navigate(`${site.origin}${path}`);
+    return answerOf(page, page.html);
+  }
 
   const today = new Date();
   const thisYear = today.getFullYear();
   const since = ctx.since;
   const fromYear = since ? Number(since.slice(0, 4)) : FIRST_YEAR;
 
-  // Each year's order list, every page back to `since`, before any POST of
-  // Your Payments: an order list fetched after them came back with its year
-  // filter and no order (Amazon.ca, live, 2026-12-01).
+  // Each year's order list, every page back to `since`, opened in the tab one
+  // after the other (a fetch of one has no order links since 2026-11-30),
+  // before any POST of Your Payments: an order list read after them came back
+  // with its year filter and no order (Amazon.ca, live, 2026-12-01).
   const ids = [];
   // The day each order was placed, as its list shows it (when it does).
   const listed = new Map();
   // What the lists answered, counted, never their words: said when they show no order.
-  const shape = { pages: 0, cards: 0, unlinked: 0, orderLinks: 0, links: 0, filter: 0, alerts: { error: 0, warning: 0, info: 0 }, shown: { error: 0, warning: 0, info: 0 }, headings: [], scripts: 0, numbered: 0, lists: [], first: null };
-  // The order cards without an order link whose order numbers came from their page's data.
-  let fromData = 0;
+  const shape = { pages: 0, cards: 0, unlinked: 0, orderLinks: 0, links: 0, filter: 0, alerts: { error: 0, warning: 0, info: 0 }, shown: { error: 0, warning: 0, info: 0 }, headings: [], slots: 0, popovers: 0, first: null };
+  // The order cards, among cards with their links, that had none.
+  let unlinked = 0;
   for (let year = thisYear; year >= fromYear; year--) {
     ctx.progress({ message: `${site.merchant}: the orders of ${year}` });
     let path = `/your-orders/orders?timeFilter=year-${year}`;
     for (let page = 0; page < PAGES && path; page++) {
-      const answer = await get(path);
+      const answer = await open(path);
       if (answer.stop) {
         ctx.status(answer.stop[0], { reason: answer.stop[1] });
         return;
@@ -928,29 +654,25 @@ defineAdapter(async (ctx) => {
         return;
       }
       const cards = [...answer.doc.querySelectorAll(CARDS)];
-      // Cards without their order links (Amazon builds them in the browser since 2026-11-30, from
-      // the page's data): their orders from that data, matched to the cards, never guessed.
-      let fromPage = null;
-      if (cards.some((card) => card.querySelector(CARD_LINK) === null)) {
-        const lists = dataOrders(scriptData(answer.doc));
-        shape.lists.push(...lists.map((l) => l.length));
-        fromPage = cardOrders(cards, lists);
-        if (fromPage === null) {
-          ctx.log(`${site.merchant}: the order lists answered ${describeList(shape)}`);
-          ctx.status("site_changed", { reason: `${site.merchant}'s order list changed: its order cards have no order link, and no list of orders in the page's data matches them` });
-          return;
-        }
-        fromData += cards.filter((card) => card.querySelector(CARD_LINK) === null).length;
+      // Opened in the tab, the cards have their orders' links: a page whose cards have none is a changed
+      // page, never guessed; a card without one among others is an order left out, and said.
+      const linkless = cards.filter((card) => card.querySelector(CARD_LINK) === null).length;
+      unlinked += linkless;
+      if (cards.length > 0 && linkless === cards.length) {
+        ctx.log(`${site.merchant}: the order lists answered ${describeList(shape)}`);
+        ctx.status("site_changed", { reason: `${site.merchant}'s order list changed: its order cards have no order link` });
+        return;
       }
-      for (const [i, card] of cards.entries()) {
-        const own = [...card.querySelectorAll(CARD_LINK)].flatMap((link) => [...link.getAttribute("href").matchAll(ORDER_LINK)].map((m) => m[1]));
-        const placed = listedDate(card) ?? fromPage?.[i].date ?? null;
-        for (const id of own.length ? own : fromPage ? [fromPage[i].id] : []) {
-          if (!ids.includes(id)) ids.push(id);
-          if (placed !== null && !listed.has(id)) listed.set(id, placed);
+      for (const card of cards) {
+        const placed = listedDate(card);
+        for (const link of card.querySelectorAll(CARD_LINK)) {
+          for (const m of link.getAttribute("href").matchAll(ORDER_LINK)) {
+            if (!ids.includes(m[1])) ids.push(m[1]);
+            if (placed !== null && !listed.has(m[1])) listed.set(m[1], placed);
+          }
         }
       }
-      // The page's other links to an order, as before (never its scripts' words).
+      // The page's other links to an order.
       for (const link of answer.doc.querySelectorAll("a[href]")) {
         for (const m of link.getAttribute("href").matchAll(ORDER_LINK)) if (!ids.includes(m[1])) ids.push(m[1]);
       }
@@ -959,23 +681,32 @@ defineAdapter(async (ctx) => {
     }
   }
 
-  // Each order's details, still before Your Payments' POSTs; its charges come after.
+  // Each order's details, fetched, still before Your Payments' POSTs; its charges come after.
   const orders = [];
   let missed = 0;
   let early = 0;
   // The details pages that showed an error box, and its headings.
   const noticed = { pages: 0, headings: [] };
-  const odd = { data: 0, unread: 0, cancelled: 0, refunded: 0, converted: 0, unconverted: 0, shared: 0, uneven: 0, unplaced: 0, refunds: 0, offCharged: 0, chargeless: 0, summed: 0 };
+  const odd = { unread: 0, cancelled: 0, refunded: 0, converted: 0, unconverted: 0, shared: 0, uneven: 0, unplaced: 0, refunds: 0, offCharged: 0, chargeless: 0, summed: 0 };
   // An order its list shows placed before the day before `since` (a day's slack for the
   // list's time zone) isn't fetched: its details page would only be left out.
   const cutoff = since ? dayBefore(since) : null;
+  // A fetched details page that came without its date, items or summary: it, and every one after it, opened in the tab.
+  let opening = false;
+  let opened = 0;
   for (const [i, id] of ids.entries()) {
     ctx.progress({ message: `${site.merchant}: orders`, done: i, total: ids.length });
     if (cutoff && listed.has(id) && listed.get(id) < cutoff) {
       early++;
       continue;
     }
-    const answer = await get(`/your-orders/order-details?orderID=${encodeURIComponent(id)}`);
+    const at = `/your-orders/order-details?orderID=${encodeURIComponent(id)}`;
+    let answer = opening ? await open(at) : await get(at);
+    if (!opening && answer.doc && receiptOf(id, answer.doc, { ...odd }, site) === null) {
+      opening = true;
+      answer = await open(at);
+    }
+    if (opening) opened++;
     if (answer.stop) {
       ctx.status(answer.stop[0], { reason: answer.stop[1] });
       if (orders.length) {
@@ -1001,7 +732,6 @@ defineAdapter(async (ctx) => {
       early++;
       continue;
     }
-    if (order.fromData) odd.data++;
     orders.push({ id, receipt: order.receipt, converted: order.converted });
   }
   ctx.progress({ message: `${site.merchant}: orders`, done: ids.length, total: ids.length });
@@ -1062,9 +792,8 @@ defineAdapter(async (ctx) => {
     receipts.push(receipt);
   }
   if (shape.shown.error) ctx.log(`${site.merchant}: the order lists showed alert boxes (${describeAlerts({ shown: shape.shown, headings: shape.headings })}): Amazon's notices, read as usual`);
-  if (fromData) ctx.log(`${site.merchant}: ${fromData} order cards had no order link: their orders were read from their page's data (its inline scripts)`);
   if (noticed.pages) ctx.log(`${site.merchant}: ${noticed.pages} orders' details showed an error box (${noticed.headings.length ? `error headings: ${noticed.headings.map((h) => `"${h}"`).join(", ")}` : "no error heading"}): Amazon's notices, read as usual`);
-  if (odd.data) ctx.log(`${site.merchant}: ${odd.data} orders' details pages lacked their date, items or summary: those were read from the page's data (its inline scripts)`);
+  if (opened) ctx.log(`${site.merchant}: an order's details page came without its date, items or summary when fetched: it and the ${opened - 1} after it were opened in the tab`);
   if (odd.uneven) ctx.log(`${site.merchant}: ${odd.uneven} orders' summary charged other than its lines, taxes and gift cards make: kept as Amazon prints it, for Il Conto to flag`);
   if (odd.shared) ctx.log(`${site.merchant}: ${odd.shared} orders' items, at the prices their page shows, don't make the order's own item subtotal (today's prices, another country's tax, or before tax): their lines share that subtotal, without a unit price`);
   if (odd.unplaced) ctx.log(`${site.merchant}: ${odd.unplaced} charges after an order's total had no place on its receipt: left out`);
@@ -1085,5 +814,6 @@ defineAdapter(async (ctx) => {
   if (early) ctx.log(`${site.merchant}: ${early} orders were placed before the day asked: left out`);
   receipts.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
   if (receipts.length) await ctx.output.receipts(receipts);
-  if (missed) ctx.status("partial", { reason: `${missed} of ${ids.length} ${site.merchant} orders couldn't be read` });
+  if (unlinked) ctx.log(`${site.merchant}: ${unlinked} order cards had no order link: their orders are left out`);
+  if (missed || unlinked) ctx.status("partial", { reason: `${missed + unlinked} of ${ids.length + unlinked} ${site.merchant} orders couldn't be read` });
 });

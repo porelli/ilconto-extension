@@ -34,6 +34,14 @@
 // then as the adapter's last run; its report holds them (`network`), for
 // the export to send with what it read.
 //
+// An adapter declaring `navigate` opens pages of its hosts in the run's own
+// tab, one at a time, as a person opens them (Il Conto's ADR-1228): the
+// tab's navigation (no header of the adapter's), then, once it loaded, the
+// agent goes in again and answers the page's markup, with the main
+// document's status and headers as webRequest saw them. The run's tab is
+// the runner's own copy, so the person's tab stays where it was; a local
+// adapter's code, which runs in the tab, can't navigate it.
+//
 // An adapter declaring `pdf` reads the PDFs the run saved as text lines or
 // positioned cells (runner/pdf.js): only the run's own files, within the
 // reader's limits; a PDF that doesn't read fails the adapter's account, not
@@ -289,9 +297,9 @@
      * A check run's answer looked at (ADR-1185 decision 4): a rate limit, a
      * busy answer or a robot check stops the run, and no request goes after it.
      */
-    function watched(run, answer) {
+    function watched(run, answer, page = null) {
       if (!run.check) return answer;
-      const text = new TextDecoder().decode(Uint8Array.from(atob(String(answer.body || '')).slice(0, 200_000), (c) => c.charCodeAt(0)));
+      const text = page !== null ? page.slice(0, 200_000) : new TextDecoder().decode(Uint8Array.from(atob(String(answer.body || '')).slice(0, 200_000), (c) => c.charCodeAt(0)));
       const stop = env.draft.stopOf({ status: answer.status, url: answer.url, redirected: false, text }, (h) => runtime.hostAllowed(run.manifest.hosts, h));
       if (stop === null || stop === 'signed_out') return answer;
       run.stopped = stop;
@@ -369,6 +377,52 @@
       return `${String(method).toUpperCase()} ${bare}`;
     }
 
+    /**
+     * The hosts the page's documents sent requests to (the agent's
+     * `blocked`), those of the documents the run's tab left (`run.earlier`)
+     * and the current one's together, one entry a host.
+     */
+    function pageHosts(run, list) {
+      const byHost = new Map();
+      for (const h of [...run.earlier, ...(Array.isArray(list) ? list : [])]) {
+        const seen = byHost.get(h.host);
+        if (seen === undefined) {
+          byHost.set(h.host, { ...h });
+          continue;
+        }
+        for (const k of ['count', 'files', 'scripts', 'styles', 'fonts', 'reads', 'others']) seen[k] = (seen[k] || 0) + (h[k] || 0);
+        if (h.at < seen.at) seen.at = h.at;
+        if (h.last > seen.last) seen.last = h.last;
+      }
+      return [...byHost.values()];
+    }
+
+    /**
+     * Opens `request.url` in the run's tab (ADR-1228): what the page's
+     * document saw is kept first, its agent goes, the tab navigates and
+     * loads, the agent (and the page's bridge) goes in again, and it answers
+     * the page's markup with the document's status and headers.
+     */
+    async function opened(run, request) {
+      run.asked.add(askedKey('GET', request.url));
+      try {
+        run.earlier = pageHosts(run, await agent(run, 'blocked', {}));
+        await agent(run, 'end', {});
+      } catch {
+        // A page that went already has nothing to say.
+      }
+      run.agentIn = false;
+      const loaded = await env.navigate(run.tabId, request.url);
+      alive(run);
+      // Sent off its hosts as it loaded (a sign-in elsewhere): the run ends signed out.
+      await onHosts(run);
+      await env.injectAgent(run.tabId);
+      run.agentIn = true;
+      await agent(run, 'hello', { nonce: env.nonce(), page: run.bridge });
+      const doc = await agent(run, 'document', {});
+      return { status: loaded.status, url: doc.url, headers: loaded.headers, html: doc.html };
+    }
+
     /** How many bytes `base64` holds. */
     const bytesOf = (base64) => atob(String(base64)).length;
 
@@ -385,6 +439,7 @@
       const url = new URL(String(request.url));
       let [status, size] = [null, null];
       if (answer !== null && kind === 'fetch') [status, size] = [answer.status, bytesOf(answer.body)];
+      else if (answer !== null && kind === 'navigation') [status, size] = [answer.status, new TextEncoder().encode(answer.html).length];
       else if (answer !== null) [status, size] = [typeof answer.status === 'number' ? answer.status : 200, bytesOf(answer.bytes)];
       run.brokered.push({ kind, method: String(request.method).toUpperCase(), host: url.hostname, path: url.pathname, status, size });
     }
@@ -463,6 +518,23 @@
         // a user script in the page's world, past the page's policy.
         if (run.kind === 'community' && env.runInPage) return env.runInPage(run.tabId, String(m.source), m.args);
         return agent(run, 'page', { source: String(m.source), args: m.args });
+      },
+      /** A page of the adapter's hosts, opened in the run's tab (`ctx.page.navigate`, ADR-1228). */
+      async navigate(run, m) {
+        if (!capabilities(run).navigate) throw new Refusal('capability_missing', I18n.coded('error_needs_navigate'));
+        const request = { method: 'GET', url: String(m.url), headers: {}, body: null };
+        checked(run, request, true);
+        if (run.stopped) throw new Refusal('site_stopped', I18n.coded(STOP_WORDS[run.stopped]));
+        if (run.synthetic) {
+          return sent(run, 'navigation', request, async () => {
+            const answer = run.synthetic.respond('GET', request.url, undefined, true);
+            return { status: answer.status, url: answer.url, headers: answer.headers, html: answer.text };
+          });
+        }
+        // A local adapter's code runs in the tab: it can't navigate away from itself.
+        if (run.kind === 'community') throw new Refusal('navigate_local', I18n.coded('error_navigate_local'));
+        const page = await sent(run, 'navigation', request, () => opened(run, request));
+        return watched(run, page, page.html);
       },
       async storage(run, m) {
         const keys = (capabilities(run).read_storage || { keys: [] }).keys;
@@ -593,10 +665,10 @@
         if (away !== null) result = sentAway(away, run.manifest.name);
       }
       // What the page's own document saw blocked, before the agent goes.
-      let page = [];
+      let page = run.earlier;
       if (run.agentIn) {
         try {
-          page = await agent(run, 'blocked', {});
+          page = pageHosts(run, await agent(run, 'blocked', {}));
         } catch {
           // A tab that closed has nothing to say.
         }
@@ -790,7 +862,7 @@
       if (run.activity && env.every) {
         const poll = () => agent(run, 'blocked', {}).then((list) => {
           if (!run.ended && Array.isArray(list)) {
-            const timing = run.guard.split(list);
+            const timing = run.guard.split(pageHosts(run, list));
             run.activity.page(timing.blocked, timing.files);
           }
         }, () => {});
@@ -799,8 +871,8 @@
       // The page-world bridge, with a bundled adapter's functions first; none
       // for a local adapter where Chrome runs its page code as a user script.
       const bridged = caps.page_script && !(run.kind === 'community' && env.runInPage);
-      const page = bridged ? (run.page ? [run.page] : []) : null;
-      await agent(run, 'hello', { nonce: env.nonce(), page });
+      run.bridge = bridged ? (run.page ? [run.page] : []) : null;
+      await agent(run, 'hello', { nonce: env.nonce(), page: run.bridge });
       alive(run);
       run.realm = await hold(run, () => env.openRealm(run.id), (realm) => realm.close());
       if (run.kind === 'community') {
@@ -872,6 +944,9 @@
           brokered: [],
           // Every request the background sent for the adapter (method and URL), so a blocked one is known as its own.
           asked: new Set(),
+          // What the documents the run's tab left sent requests to (ADR-1228).
+          earlier: [],
+          bridge: null,
           progress: [],
           logs: [],
           refusal: null,

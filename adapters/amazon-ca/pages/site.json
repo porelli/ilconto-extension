@@ -1,5 +1,5 @@
 {
-  "//": "Synthetic: Amazon.ca's Your Orders and Your Payments pages as the adapter reads them, with made-up orders, people and numbers (ADR-1004). SPDX-License-Identifier: AGPL-3.0-or-later",
+  "//": "Synthetic: Amazon.ca's Your Orders and Your Payments pages as the adapter reads them, with made-up orders, people and numbers (ADR-1004). A route marked `navigation` answers only a page the run's tab opens (Il Conto's ADR-1228): Amazon's order lists, whose fetch gets cards without their order links since 2026-11-30 (the `.fetched` pages). SPDX-License-Identifier: AGPL-3.0-or-later",
   "not_found": "not-found.html",
   "routes": [
     {
@@ -30,22 +30,46 @@
     {
       "method": "GET",
       "url": "https://www.amazon.ca/your-orders/orders",
+      "navigation": true,
+      "file": "list-2026.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders",
+      "file": "list-2026.fetched.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2026",
+      "navigation": true,
       "file": "list-2026.html"
     },
     {
       "method": "GET",
       "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2026",
-      "file": "list-2026.html"
+      "file": "list-2026.fetched.html"
     },
     {
       "method": "GET",
       "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2026&startIndex=10&ref_=ppx_yo2ov_dt_b_pagination_1_2",
+      "navigation": true,
       "file": "list-2026-2.html"
     },
     {
       "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2026&startIndex=10&ref_=ppx_yo2ov_dt_b_pagination_1_2",
+      "file": "list-2026-2.fetched.html"
+    },
+    {
+      "method": "GET",
       "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2025",
+      "navigation": true,
       "file": "list-2025.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2025",
+      "file": "list-2025.fetched.html"
     },
     {
       "method": "GET",
@@ -75,6 +99,18 @@
     {
       "method": "GET",
       "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2024",
+      "navigation": true,
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2024",
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2023",
+      "navigation": true,
       "file": "list-empty.html"
     },
     {
@@ -85,6 +121,18 @@
     {
       "method": "GET",
       "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2022",
+      "navigation": true,
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2022",
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2021",
+      "navigation": true,
       "file": "list-empty.html"
     },
     {
@@ -95,6 +143,18 @@
     {
       "method": "GET",
       "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2020",
+      "navigation": true,
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2020",
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2019",
+      "navigation": true,
       "file": "list-empty.html"
     },
     {
@@ -105,6 +165,18 @@
     {
       "method": "GET",
       "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2018",
+      "navigation": true,
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2018",
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2017",
+      "navigation": true,
       "file": "list-empty.html"
     },
     {
@@ -115,6 +187,18 @@
     {
       "method": "GET",
       "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2016",
+      "navigation": true,
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2016",
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2015",
+      "navigation": true,
       "file": "list-empty.html"
     },
     {
@@ -125,6 +209,18 @@
     {
       "method": "GET",
       "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2014",
+      "navigation": true,
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2014",
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2013",
+      "navigation": true,
       "file": "list-empty.html"
     },
     {
@@ -135,11 +231,29 @@
     {
       "method": "GET",
       "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2012",
+      "navigation": true,
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2012",
       "file": "list-empty.html"
     },
     {
       "method": "GET",
       "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2011",
+      "navigation": true,
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2011",
+      "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2010",
+      "navigation": true,
       "file": "list-empty.html"
     },
     {

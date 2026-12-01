@@ -92,6 +92,43 @@
     }
 
     /**
+     * Loads `url` in tab `tabId` as a person opens a page (Il Conto's
+     * ADR-1228): the tab's own navigation, nothing of the extension's in its
+     * request. Resolves once it loaded with its main document's status and
+     * response headers (the last hop's, as webRequest saw them; status 0
+     * when none came, a page the guard or the network refused) and where it
+     * landed.
+     */
+    function navigateTab(tabId, url) {
+      return new Promise((resolve, reject) => {
+        let loading = false;
+        let answer = { status: 0, headers: {} };
+        let timer;
+        const headed = (details) => {
+          if (details.tabId !== tabId) return;
+          const headers = {};
+          for (const h of details.responseHeaders || []) headers[String(h.name).toLowerCase()] = String(h.value === undefined ? '' : h.value);
+          answer = { status: details.statusCode, headers };
+        };
+        const updated = (id, info, tab) => {
+          if (id !== tabId) return;
+          if (info.status === 'loading') loading = true;
+          if (info.status === 'complete' && loading) done(resolve, { ...answer, url: tab.url });
+        };
+        const done = (fn, value) => {
+          api.webRequest.onHeadersReceived.removeListener(headed);
+          api.tabs.onUpdated.removeListener(updated);
+          root.clearTimeout(timer);
+          fn(value);
+        };
+        timer = root.setTimeout(() => done(reject, root.IlContoI18n.fail('failed', 'error_page_not_opened')), RELOAD_MS);
+        api.webRequest.onHeadersReceived.addListener(headed, { urls: ['<all_urls>'], types: ['main_frame'], tabId }, ['responseHeaders']);
+        api.tabs.onUpdated.addListener(updated);
+        api.tabs.update(tabId, { url }).catch((error) => done(reject, error));
+      });
+    }
+
+    /**
      * The run's own tab: a copy of the person's tab `from` (its history and
      * session storage), or a new background tab loading `url`; `onCreated`
      * (its id) guards it before it loads anything of the run's.
@@ -245,6 +282,7 @@
         : api.tabs.executeScript(tabId, { file: '/runner/watch.js', frameId: 0 })),
       sendAgent: (tabId, message) => api.tabs.sendMessage(tabId, message, { frameId: 0 }),
       reloadTab,
+      navigate: navigateTab,
       openRealm,
       userWorld,
       runInPage: firefox ? undefined : runInPage,

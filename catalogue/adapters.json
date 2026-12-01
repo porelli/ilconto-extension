@@ -44,6 +44,13 @@
       },
       "changes": [
         {
+          "version": "1.3.0",
+          "summary": {
+            "en": "Since 2026-11-30 Amazon answers a fetch of your order list without the orders' links or numbers, while the page you open gets them: the run now opens each page of your orders in its own tab, one after the other, as you would (the new capability “opens pages of its own domains in the run's tab”), and reads it once it loaded; an order's details and Your Payments are still fetched, and a details page that comes without its date, items or summary is opened in the tab too. The 1.2.5 reading of order numbers from the page's scripts is gone: they were session ids. A list opened without its orders' links says the page changed; only HTTP 429 or 503 and the robot check stop a run as busy.",
+            "fr": "Depuis le 30 novembre 2026, Amazon répond à une récupération de votre liste de commandes sans les liens ni les numéros des commandes, alors que la page que vous ouvrez les a : l’exécution ouvre désormais chaque page de vos commandes dans son propre onglet, l’une après l’autre, comme vous le feriez (la nouvelle capacité « ouvre des pages de ses propres domaines dans l’onglet de l’exécution »), et la lit une fois chargée ; le détail d’une commande et Vos paiements sont toujours récupérés, et une page de détails qui arrive sans sa date, ses articles ou son récapitulatif est ouverte dans l’onglet elle aussi. La lecture des numéros de commande dans les scripts de la page de la 1.2.5 disparaît : c’étaient des identifiants de session. Une liste ouverte sans les liens de ses commandes dit que la page a changé ; seuls HTTP 429 ou 503 et la vérification anti-robot arrêtent une exécution comme occupée."
+          }
+        },
+        {
           "version": "1.2.5",
           "summary": {
             "en": "Since 2026-11-30 Amazon builds the order list's links in the browser, from data in the page's scripts: when an order card has no link, the run now reads its order number, and the day it was placed, from that data, taking only the list of orders that matches the cards, and says the list changed when neither has them. An error box is no longer taken for a busy site: Amazon uses it for notices such as “Action is required on one or more of your orders.”, so the run reads the page as usual and says the notice in its log; only HTTP 429 or 503 and the robot check stop it. An order's details page is read from its data the same way where its page lacks the date, items or summary.",
@@ -114,6 +121,13 @@
         "fr": "Les commandes Amazon.com en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.3.0",
+          "summary": {
+            "en": "Since 2026-11-30 Amazon answers a fetch of your order list without the orders' links or numbers, while the page you open gets them: the run now opens each page of your orders in its own tab, one after the other, as you would (the new capability “opens pages of its own domains in the run's tab”), and reads it once it loaded; an order's details and Your Payments are still fetched, and a details page that comes without its date, items or summary is opened in the tab too. The 1.2.5 reading of order numbers from the page's scripts is gone: they were session ids. A list opened without its orders' links says the page changed; only HTTP 429 or 503 and the robot check stop a run as busy.",
+            "fr": "Depuis le 30 novembre 2026, Amazon répond à une récupération de votre liste de commandes sans les liens ni les numéros des commandes, alors que la page que vous ouvrez les a : l’exécution ouvre désormais chaque page de vos commandes dans son propre onglet, l’une après l’autre, comme vous le feriez (la nouvelle capacité « ouvre des pages de ses propres domaines dans l’onglet de l’exécution »), et la lit une fois chargée ; le détail d’une commande et Vos paiements sont toujours récupérés, et une page de détails qui arrive sans sa date, ses articles ou son récapitulatif est ouverte dans l’onglet elle aussi. La lecture des numéros de commande dans les scripts de la page de la 1.2.5 disparaît : c’étaient des identifiants de session. Une liste ouverte sans les liens de ses commandes dit que la page a changé ; seuls HTTP 429 ou 503 et la vérification anti-robot arrêtent une exécution comme occupée."
+          }
+        },
         {
           "version": "1.2.5",
           "summary": {
@@ -186,6 +200,13 @@
       },
       "changes": [
         {
+          "version": "1.3.0",
+          "summary": {
+            "en": "Since 2026-11-30 Amazon answers a fetch of your order list without the orders' links or numbers, while the page you open gets them: the run now opens each page of your orders in its own tab, one after the other, as you would (the new capability “opens pages of its own domains in the run's tab”), and reads it once it loaded; an order's details and Your Payments are still fetched, and a details page that comes without its date, items or summary is opened in the tab too. The 1.2.5 reading of order numbers from the page's scripts is gone: they were session ids. A list opened without its orders' links says the page changed; only HTTP 429 or 503 and the robot check stop a run as busy.",
+            "fr": "Depuis le 30 novembre 2026, Amazon répond à une récupération de votre liste de commandes sans les liens ni les numéros des commandes, alors que la page que vous ouvrez les a : l’exécution ouvre désormais chaque page de vos commandes dans son propre onglet, l’une après l’autre, comme vous le feriez (la nouvelle capacité « ouvre des pages de ses propres domaines dans l’onglet de l’exécution »), et la lit une fois chargée ; le détail d’une commande et Vos paiements sont toujours récupérés, et une page de détails qui arrive sans sa date, ses articles ou son récapitulatif est ouverte dans l’onglet elle aussi. La lecture des numéros de commande dans les scripts de la page de la 1.2.5 disparaît : c’étaient des identifiants de session. Une liste ouverte sans les liens de ses commandes dit que la page a changé ; seuls HTTP 429 ou 503 et la vérification anti-robot arrêtent une exécution comme occupée."
+          }
+        },
+        {
           "version": "1.2.5",
           "summary": {
             "en": "Since 2026-11-30 Amazon builds the order list's links in the browser, from data in the page's scripts: when an order card has no link, the run now reads its order number, and the day it was placed, from that data, taking only the list of orders that matches the cards, and says the list changed when neither has them. An error box is no longer taken for a busy site: Amazon uses it for notices such as “Action is required on one or more of your orders.”, so the run reads the page as usual and says the notice in its log; only HTTP 429 or 503 and the robot check stop it. An order's details page is read from its data the same way where its page lacks the date, items or summary.",
@@ -256,6 +277,13 @@
         "fr": "Les commandes Amazon.de en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.3.0",
+          "summary": {
+            "en": "Since 2026-11-30 Amazon answers a fetch of your order list without the orders' links or numbers, while the page you open gets them: the run now opens each page of your orders in its own tab, one after the other, as you would (the new capability “opens pages of its own domains in the run's tab”), and reads it once it loaded; an order's details and Your Payments are still fetched, and a details page that comes without its date, items or summary is opened in the tab too. The 1.2.5 reading of order numbers from the page's scripts is gone: they were session ids. A list opened without its orders' links says the page changed; only HTTP 429 or 503 and the robot check stop a run as busy.",
+            "fr": "Depuis le 30 novembre 2026, Amazon répond à une récupération de votre liste de commandes sans les liens ni les numéros des commandes, alors que la page que vous ouvrez les a : l’exécution ouvre désormais chaque page de vos commandes dans son propre onglet, l’une après l’autre, comme vous le feriez (la nouvelle capacité « ouvre des pages de ses propres domaines dans l’onglet de l’exécution »), et la lit une fois chargée ; le détail d’une commande et Vos paiements sont toujours récupérés, et une page de détails qui arrive sans sa date, ses articles ou son récapitulatif est ouverte dans l’onglet elle aussi. La lecture des numéros de commande dans les scripts de la page de la 1.2.5 disparaît : c’étaient des identifiants de session. Une liste ouverte sans les liens de ses commandes dit que la page a changé ; seuls HTTP 429 ou 503 et la vérification anti-robot arrêtent une exécution comme occupée."
+          }
+        },
         {
           "version": "1.2.5",
           "summary": {
@@ -328,6 +356,13 @@
       },
       "changes": [
         {
+          "version": "1.3.0",
+          "summary": {
+            "en": "Since 2026-11-30 Amazon answers a fetch of your order list without the orders' links or numbers, while the page you open gets them: the run now opens each page of your orders in its own tab, one after the other, as you would (the new capability “opens pages of its own domains in the run's tab”), and reads it once it loaded; an order's details and Your Payments are still fetched, and a details page that comes without its date, items or summary is opened in the tab too. The 1.2.5 reading of order numbers from the page's scripts is gone: they were session ids. A list opened without its orders' links says the page changed; only HTTP 429 or 503 and the robot check stop a run as busy.",
+            "fr": "Depuis le 30 novembre 2026, Amazon répond à une récupération de votre liste de commandes sans les liens ni les numéros des commandes, alors que la page que vous ouvrez les a : l’exécution ouvre désormais chaque page de vos commandes dans son propre onglet, l’une après l’autre, comme vous le feriez (la nouvelle capacité « ouvre des pages de ses propres domaines dans l’onglet de l’exécution »), et la lit une fois chargée ; le détail d’une commande et Vos paiements sont toujours récupérés, et une page de détails qui arrive sans sa date, ses articles ou son récapitulatif est ouverte dans l’onglet elle aussi. La lecture des numéros de commande dans les scripts de la page de la 1.2.5 disparaît : c’étaient des identifiants de session. Une liste ouverte sans les liens de ses commandes dit que la page a changé ; seuls HTTP 429 ou 503 et la vérification anti-robot arrêtent une exécution comme occupée."
+          }
+        },
+        {
           "version": "1.2.5",
           "summary": {
             "en": "Since 2026-11-30 Amazon builds the order list's links in the browser, from data in the page's scripts: when an order card has no link, the run now reads its order number, and the day it was placed, from that data, taking only the list of orders that matches the cards, and says the list changed when neither has them. An error box is no longer taken for a busy site: Amazon uses it for notices such as “Action is required on one or more of your orders.”, so the run reads the page as usual and says the notice in its log; only HTTP 429 or 503 and the robot check stop it. An order's details page is read from its data the same way where its page lacks the date, items or summary.",
@@ -398,6 +433,13 @@
         "fr": "Les commandes Amazon.it en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.3.0",
+          "summary": {
+            "en": "Since 2026-11-30 Amazon answers a fetch of your order list without the orders' links or numbers, while the page you open gets them: the run now opens each page of your orders in its own tab, one after the other, as you would (the new capability “opens pages of its own domains in the run's tab”), and reads it once it loaded; an order's details and Your Payments are still fetched, and a details page that comes without its date, items or summary is opened in the tab too. The 1.2.5 reading of order numbers from the page's scripts is gone: they were session ids. A list opened without its orders' links says the page changed; only HTTP 429 or 503 and the robot check stop a run as busy.",
+            "fr": "Depuis le 30 novembre 2026, Amazon répond à une récupération de votre liste de commandes sans les liens ni les numéros des commandes, alors que la page que vous ouvrez les a : l’exécution ouvre désormais chaque page de vos commandes dans son propre onglet, l’une après l’autre, comme vous le feriez (la nouvelle capacité « ouvre des pages de ses propres domaines dans l’onglet de l’exécution »), et la lit une fois chargée ; le détail d’une commande et Vos paiements sont toujours récupérés, et une page de détails qui arrive sans sa date, ses articles ou son récapitulatif est ouverte dans l’onglet elle aussi. La lecture des numéros de commande dans les scripts de la page de la 1.2.5 disparaît : c’étaient des identifiants de session. Une liste ouverte sans les liens de ses commandes dit que la page a changé ; seuls HTTP 429 ou 503 et la vérification anti-robot arrêtent une exécution comme occupée."
+          }
+        },
         {
           "version": "1.2.5",
           "summary": {

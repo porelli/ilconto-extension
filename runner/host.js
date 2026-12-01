@@ -95,6 +95,8 @@
       },
       page: {
         run: (source, args) => ask('page', { source, args }),
+        // A page of the adapter's hosts, opened in the run's tab (Il Conto's ADR-1228).
+        navigate: (url) => ask('navigate', { url }),
       },
       storage: {
         get: (key) => ask('storage', { key }),

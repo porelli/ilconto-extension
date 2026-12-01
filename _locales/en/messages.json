@@ -24,6 +24,9 @@
   "activity_badge_expected": {
     "message": "blocked, as expected"
   },
+  "activity_badge_navigation": {
+    "message": "page opened"
+  },
   "activity_badge_writes_blocked_one": {
     "message": "$n$ write blocked",
     "placeholders": {
@@ -845,6 +848,9 @@
       }
     }
   },
+  "adapters_navigate": {
+    "message": "It opens pages of its own domains in the run's tab, one at a time, as you would, and reads each once it loaded."
+  },
   "adapters_needs_permission": {
     "message": "The adapter needs to reach $hosts$: allow it to add the adapter.",
     "placeholders": {
@@ -1555,6 +1561,9 @@
   },
   "catalogue_cap_download": {
     "message": "downloads files"
+  },
+  "catalogue_cap_navigate": {
+    "message": "opens pages of its own domains in the run's tab, one at a time, as you would, and reads each once it loaded"
   },
   "catalogue_cap_pdf": {
     "message": "reads the PDF statements this run saved; makes no request"
@@ -2273,6 +2282,12 @@
   },
   "details_cap_download_text": {
     "message": "It downloads files the site offers, such as statements, from its domains."
+  },
+  "details_cap_navigate": {
+    "message": "Opens pages in the run's tab"
+  },
+  "details_cap_navigate_text": {
+    "message": "It opens pages of its own domains in the run's tab, one at a time, as you would, and reads each once it loaded. The run's tab is its own copy of yours, closed when the run ends: your tab stays where it was. Each page is checked as its other requests are, under the same guard."
   },
   "details_cap_none": {
     "message": "Nothing more"
@@ -3239,11 +3254,17 @@
       }
     }
   },
+  "error_navigate_local": {
+    "message": "a local adapter's code runs in the tab: it can't open another page there"
+  },
   "error_needs_download": {
     "message": "a download needs the download capability"
   },
   "error_needs_download_bytes": {
     "message": "a file saved from bytes needs the download_bytes capability"
+  },
+  "error_needs_navigate": {
+    "message": "opening a page needs the navigate capability"
   },
   "error_needs_page_script": {
     "message": "page code needs the page_script capability"
@@ -3322,6 +3343,9 @@
         "content": "$1"
       }
     }
+  },
+  "error_page_not_opened": {
+    "message": "the page the adapter opened didn't load in time"
   },
   "error_page_not_reloaded": {
     "message": "the page didn't load again"

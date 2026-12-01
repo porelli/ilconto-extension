@@ -50,7 +50,7 @@
       manifest: copy(start.manifest),
       since: start.since,
       fetch: async (url, init) => response(await call('fetch', [String(url), copy(init)])),
-      page: { run: (fn, ...args) => call('page', [String(fn), ...copy(args)]) },
+      page: { run: (fn, ...args) => call('page', [String(fn), ...copy(args)]), navigate: (url) => call('page.navigate', [String(url)]) },
       storage: { get: (key) => call('storage.get', [String(key)]) },
       headers: {
         captured: (name, host, path) => call('headers.captured', path !== undefined

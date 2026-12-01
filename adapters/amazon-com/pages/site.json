@@ -1,5 +1,5 @@
 {
-  "//": "Synthetic: an Amazon store's Your Orders and Your Payments pages as the adapter reads them, with made-up orders, people and numbers (ADR-1004). SPDX-License-Identifier: AGPL-3.0-or-later",
+  "//": "Synthetic: an Amazon store's Your Orders and Your Payments pages as the adapter reads them, with made-up orders, people and numbers (ADR-1004). A route marked `navigation` answers only a page the run's tab opens (Il Conto's ADR-1228): Amazon's order lists, whose fetch gets cards without their order links since 2026-11-30 (the `.fetched` pages). SPDX-License-Identifier: AGPL-3.0-or-later",
   "not_found": "not-found.html",
   "routes": [
     {
@@ -10,12 +10,24 @@
     {
       "method": "GET",
       "url": "https://www.amazon.com/your-orders/orders",
+      "navigation": true,
+      "file": "list-2026.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.com/your-orders/orders",
+      "file": "list-2026.fetched.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.com/your-orders/orders?timeFilter=year-2026",
+      "navigation": true,
       "file": "list-2026.html"
     },
     {
       "method": "GET",
       "url": "https://www.amazon.com/your-orders/orders?timeFilter=year-2026",
-      "file": "list-2026.html"
+      "file": "list-2026.fetched.html"
     },
     {
       "method": "GET",

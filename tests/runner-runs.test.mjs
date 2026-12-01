@@ -1142,3 +1142,94 @@ test("a draft on its synthetic site: every request answered by its pages, nothin
   assert.deepEqual(world.calls.map((c) => c[0]), ['realm', 'unrealm']);
   assert.equal(done.result.outcome, 'complete');
 });
+
+test("a page the adapter opens in the run's tab (Il Conto's ADR-1228): checked, the agent out and in again, the document's status and markup; refused without the capability, off its hosts, for a local adapter; a check run stops at a robot check there", async () => {
+  const NAV = { ...PLAIN, id: 'test.nav', capabilities: { navigate: true, page_script: true } };
+  const bundled = async () => ({ 'test.nav': { manifest: NAV, file: 'runner/adapters/test.nav.js', page: 'runner/adapters/test.nav.page.js' }, 'test.plain': { manifest: PLAIN, file: 'runner/adapters/test.plain.js', page: null } });
+  // Each document's hosts, as its agent counts them: the first page's, then the opened one's.
+  let documents = 0;
+  const hosts = [
+    [{ host: 'pixel.test', at: '2026-12-01T10:00:00.000Z', last: '2026-12-01T10:00:01.000Z', count: 1, files: 0, scripts: 1, styles: 0, fonts: 0, reads: 0, others: 0 }],
+    [{ host: 'pixel.test', at: '2026-12-01T09:59:00.000Z', last: '2026-12-01T10:00:05.000Z', count: 2, files: 0, scripts: 2, styles: 0, fonts: 0, reads: 0, others: 0 }, { host: 'cdn.test', at: '2026-12-01T10:00:04.000Z', last: '2026-12-01T10:00:04.000Z', count: 1 }],
+  ];
+  let markup = '<html><body><a href="/orders?id=1">An order</a></body></html>';
+  const sendAgent = async (tabId, m) => {
+    world.calls.push(['agent', m.ilcontoAgent, m, tabId]);
+    if (m.ilcontoAgent === 'blocked') return { ok: true, value: hosts[Math.min(documents, 1)] };
+    if (m.ilcontoAgent === 'document') return { ok: true, value: { url: 'https://bank.example/orders', html: markup } };
+    if (m.ilcontoAgent === 'hello' && world.calls.some((c) => c[0] === 'navigate')) documents = 1;
+    return { ok: true, value: null };
+  };
+  const navigate = async (tabId, url) => {
+    world.calls.push(['navigate', tabId, url]);
+    return { status: 200, url, headers: { 'content-type': 'text/html' } };
+  };
+  let world = fakes({ bundled, sendAgent, navigate, activity: load('runner/activity.js'), onActivity: () => {} });
+  let { say, report, replies } = await started(world, { adapter: { kind: 'bundled', id: 'test.nav' } });
+  await say({ id: 1, op: 'navigate', url: 'https://bank.example/orders' });
+  await say({ id: 2, op: 'navigate', url: 'https://elsewhere.test/x' });
+  let r = replies();
+  assert.deepEqual(r[0], { id: 1, ok: true, value: { status: 200, url: 'https://bank.example/orders', headers: { 'content-type': 'text/html' }, html: markup } });
+  assert.equal(r[1].error.code, 'host_not_declared');
+  // The old document's hosts kept, its agent ended, then the tab's navigation, and the agent (with the page's bridge) in again.
+  const order = world.calls.map(named).filter((n) => ['agent:blocked', 'agent:end', 'navigate', 'inject', 'agent:hello', 'agent:document'].includes(n));
+  assert.deepEqual(order, ['inject', 'agent:hello', 'agent:blocked', 'agent:end', 'navigate', 'inject', 'agent:hello', 'agent:document']);
+  const hellos = world.calls.filter((c) => named(c) === 'agent:hello');
+  assert.deepEqual(hellos.map((c) => c[2].page), [['runner/adapters/test.nav.page.js'], ['runner/adapters/test.nav.page.js']]);
+  assert.deepEqual(world.calls.find((c) => c[0] === 'navigate'), ['navigate', OWN, 'https://bank.example/orders']);
+  await say({ id: 0, op: 'requested', kind: 'navigation', method: 'GET', host: 'bank.example', path: '/orders', status: 200, size: markup.length });
+  await say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+  let got = await report;
+  // Both documents' hosts, one entry each, their counts added and times widened.
+  const pixel = got.notice.blocked.filter((b) => b.host === 'pixel.test');
+  assert.equal(pixel.length, 1);
+  assert.deepEqual(got.network.requests.map((q) => [q.kind, q.method, q.host, q.path, q.status, q.size]), [['navigation', 'GET', 'bank.example', '/orders', 200, markup.length]]);
+
+  // Without the capability; a local adapter (its code runs in the tab); a synthetic site's page.
+  world = fakes({ bundled });
+  ({ say, report, replies } = await started(world, { adapter: { kind: 'bundled', id: 'test.plain' } }));
+  await say({ id: 1, op: 'navigate', url: 'https://bank.example/orders' });
+  assert.equal(replies()[0].error.code, 'capability_missing');
+  world.runner.tabClosed(OWN);
+  await report;
+  world = fakes({ community: { get: async () => ({ manifest: { ...NAV, id: 'local.nav' }, source: 'defineAdapter(() => {})', review: 'local' }) } });
+  ({ say, report, replies } = await started(world, { adapter: { kind: 'community', id: 'local.nav' } }));
+  await say({ id: 1, op: 'navigate', url: 'https://bank.example/orders' });
+  assert.equal(replies()[0].error.code, 'navigate_local');
+  world.runner.tabClosed(OWN);
+  await report;
+  const files = { 'pages/site.json': JSON.stringify({ routes: [{ url: 'https://bank.example/orders', file: 'fetched.html' }, { url: 'https://bank.example/orders', navigation: true, file: 'opened.html' }] }), 'pages/fetched.html': '<p>no links</p>', 'pages/opened.html': '<a href="/o/1">1</a>' };
+  world = fakes({ bundled, draft: Draft });
+  ({ say, report, replies } = await started(world, { adapter: { kind: 'bundled', id: 'test.nav' }, synthetic: Draft.syntheticSite(files, {}) }));
+  await say({ id: 1, op: 'navigate', url: 'https://bank.example/orders' });
+  await say({ id: 2, op: 'fetch', request: { method: 'GET', url: 'https://bank.example/orders', headers: {}, body: null } });
+  r = replies();
+  assert.deepEqual([r[0].value.html, Buffer.from(r[1].value.body, 'base64').toString('utf8')], ['<a href="/o/1">1</a>', '<p>no links</p>']);
+  assert.equal(world.calls.some((c) => c[0] === 'navigate'), false);
+  world.runner.tabClosed(OWN);
+  await report;
+
+  // A check run: a robot check on the page opened stops it, nothing opened after it.
+  markup = '<div id="px-captcha"></div>';
+  documents = 0;
+  world = fakes({ bundled, sendAgent, navigate, draft: Draft });
+  ({ say, report, replies } = await started(world, { adapter: { kind: 'bundled', id: 'test.nav' }, check: true }));
+  await say({ id: 1, op: 'navigate', url: 'https://bank.example/orders' });
+  await say({ id: 2, op: 'navigate', url: 'https://bank.example/orders' });
+  r = replies();
+  assert.deepEqual([r[0].error.code, r[1].error.code], ['site_stopped', 'site_stopped']);
+  assert.equal(world.calls.filter((c) => c[0] === 'navigate').length, 1);
+  await say({ id: 0, op: 'done', result: { outcome: 'failed', accounts: [], refusals: [], counts: {} } });
+  got = await report;
+  assert.equal(got.stopped, 'robot_check');
+
+  // A page whose old agent is gone already, and one that sent the tab off its hosts: the run ends signed out.
+  let tabUrl = 'https://bank.example/accounts';
+  world = fakes({ bundled, navigate, tab: async () => ({ url: tabUrl }), sendAgent: async (tabId, m) => (m.ilcontoAgent === 'blocked' ? { ok: false, error: { code: 'not_running', message: 'gone' } } : { ok: true, value: null }) });
+  ({ say, report, replies } = await started(world, { adapter: { kind: 'bundled', id: 'test.nav' } }));
+  tabUrl = 'https://signin.elsewhere.example/';
+  await say({ id: 1, op: 'navigate', url: 'https://bank.example/orders' });
+  assert.equal(replies()[0].ok, false);
+  await say({ id: 0, op: 'done', result: { outcome: 'failed', reason: 'the adapter stopped: sent away', accounts: [], refusals: [], counts: {} } });
+  assert.equal((await report).result.outcome, 'signed_out');
+});

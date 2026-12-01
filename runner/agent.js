@@ -221,6 +221,8 @@
         return { name: fileName(got.url, got.headers['content-disposition']), media_type: type, bytes: toBase64(got.bytes) };
       },
       storage: async (message) => storage(message.key),
+      // The page as it is once it loaded (ADR-1228): where it is, and its markup.
+      document: async () => ({ url: win.location.href, html: root.document.documentElement.outerHTML }),
       page: (message) => pageRun(message.source, message.args),
       async blocked() {
         note(perf.getEntriesByType('resource'));

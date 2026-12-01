@@ -373,7 +373,12 @@
     const node = pages().groupNode(doc, group, {
       level,
       prefix,
-      extra: (line, i) => (view.requests[i].kind === 'download' ? [el('span', { class: 'be-badge be-badge-download', text: t()('activity_badge_download') })] : []),
+      extra: (line, i) => {
+        const kind = view.requests[i].kind;
+        if (kind === 'download') return [el('span', { class: 'be-badge be-badge-download', text: t()('activity_badge_download') })];
+        // A page the run's tab opened (ADR-1228).
+        return kind === 'navigation' ? [el('span', { class: 'be-badge be-badge-download', text: t()('activity_badge_navigation') })] : [];
+      },
     });
     node.className = `${node.className} be-requests`;
     return node;

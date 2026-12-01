@@ -206,9 +206,9 @@ test('without a last import it reads every year back to 2010', async () => {
   assert.equal(report.outputs.receipts.length, 5);
 });
 
-test('the manifest: www.amazon.ca only, no capability, Your Payments\' next page its one POST', () => {
+test('the manifest: www.amazon.ca only, its pages opened in the run\'s tab its one capability, Your Payments\' next page its one POST', () => {
   assert.deepEqual(amazon.manifest.hosts.map((h) => h.host), ['www.amazon.ca']);
-  assert.deepEqual(amazon.manifest.capabilities, {});
+  assert.deepEqual(amazon.manifest.capabilities, { navigate: true });
   assert.deepEqual(amazon.raw.writes, [{ method: 'POST', url: 'https://www.amazon.ca/cpe/yourpayments/transactions' }]);
   assert.deepEqual(amazon.manifest.outputs, ['receipts']);
   assert.equal(amazon.manifest.id, 'ilconto.amazon-ca');

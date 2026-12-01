@@ -273,7 +273,7 @@
       repository: fromCatalogue ? kept.catalogue.name : null,
       // The strongest capabilities, flagged "needs trust" (design, "The guards").
       trust: [caps.page_script && 'page_script', caps.capture_header && 'capture_header'].filter(Boolean),
-      reads: [caps.read_storage && 'read_storage', caps.download && 'download', caps.pdf && 'pdf'].filter(Boolean),
+      reads: [caps.read_storage && 'read_storage', caps.download && 'download', caps.pdf && 'pdf', caps.navigate && 'navigate'].filter(Boolean),
       writes: (manifest.writes || []).map((w) => ({
         method: w.method, url: w.url, graphql: w.graphql === true, refresh: w.refresh === true,
         ...(Array.isArray(w.aura_actions) ? { aura_actions: [...w.aura_actions] } : {}),

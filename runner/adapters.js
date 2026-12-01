@@ -150,6 +150,7 @@
     if (review.storage.length > 0) lines.push(w('adapters_storage', { keys: review.storage.join(', ') }));
     if (review.reads.includes('download')) lines.push(w('adapters_downloads'));
     if (review.reads.includes('pdf')) lines.push(w('adapters_pdf'));
+    if (review.reads.includes('navigate')) lines.push(w('adapters_navigate'));
     return { lines, button: review.update !== null ? w('adapters_approve_update') : w('adapters_approve_add') };
   }
 
