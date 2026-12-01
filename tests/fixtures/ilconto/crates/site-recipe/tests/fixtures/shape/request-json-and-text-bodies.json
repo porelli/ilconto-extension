@@ -1,0 +1,21 @@
+{
+  "about": "A JSON body that is neither GraphQL nor RPC, and a text body: their kind only.",
+  "absent": [
+    "chq-1001",
+    "Robin"
+  ],
+  "input": {
+    "body": "{\"account\": \"chq-1001\", \"holders\": [\"Robin Quillfeather\"]}",
+    "headerNames": [
+      "Content-Type"
+    ],
+    "method": "POST",
+    "url": "https://bank.example/api/search"
+  },
+  "kind": "request",
+  "seen": [
+    "chq-1001",
+    "Robin Quillfeather"
+  ],
+  "text": "POST https://bank.example/api/search headers: content-type body: json"
+}

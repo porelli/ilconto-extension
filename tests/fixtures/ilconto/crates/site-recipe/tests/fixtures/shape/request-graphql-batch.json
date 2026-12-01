@@ -1,0 +1,23 @@
+{
+  "about": "A batch of GraphQL operations: each one's type, name and variables; a mutation and a subscription say so; operationName picks one of a document's operations; a query that doesn't parse is {}. Anything else in a batch goes to seen.",
+  "absent": [
+    "chq-1001",
+    "sav-3003",
+    "Robin",
+    "chq-2002"
+  ],
+  "input": {
+    "body": "[{\"query\": \"mutation Rename($id: ID!, $name: String) { rename(id: $id, name: $name) }\", \"variables\": {\"id\": \"chq-1001\", \"name\": \"Robin's\"}}, {\"query\": \"subscription { ticks }\"}, {\"operationName\": \"Second\", \"query\": \"query First { a } query Second($q: Int) { b } fragment F on T { c }\"}, {\"query\": \"query Broken( {\", \"variables\": {\"account\": \"sav-3003\"}}, \"chq-2002\"]",
+    "headerNames": [],
+    "method": "POST",
+    "url": "https://bank.example/graphql"
+  },
+  "kind": "request",
+  "seen": [
+    "chq-1001",
+    "Robin's",
+    "sav-3003",
+    "chq-2002"
+  ],
+  "text": "POST https://bank.example/graphql graphql: mutation Rename(id, name); subscription (); query Second(q); {}(account)"
+}

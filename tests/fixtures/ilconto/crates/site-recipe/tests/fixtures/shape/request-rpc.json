@@ -1,0 +1,19 @@
+{
+  "about": "A JSON-RPC call: its method's name only.",
+  "absent": [
+    "Robin"
+  ],
+  "input": {
+    "body": "{\"jsonrpc\": \"2.0\", \"method\": \"getAccounts\", \"params\": {\"holder\": \"Robin Quillfeather\"}, \"id\": 7}",
+    "headerNames": [
+      "content-type"
+    ],
+    "method": "POST",
+    "url": "https://bank.example/rpc"
+  },
+  "kind": "request",
+  "seen": [
+    "Robin Quillfeather"
+  ],
+  "text": "POST https://bank.example/rpc headers: content-type rpc: getAccounts"
+}

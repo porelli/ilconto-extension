@@ -135,7 +135,8 @@
           requests.push(learn(await env.shape.requestPattern({ method: r.method, url: r.url, headerNames: r.headerNames, ...(r.body === undefined ? {} : { body: r.body }) })));
         }
         const payload = { outline, answers, requests: [...new Set(requests)], notes: state.notes.map(note), cloud_confirmed: false };
-        const leaks = await env.shape.checkShape({ outline, answers: answers.map((a) => `${a.request}\n${a.shape}`), requests: payload.requests, notes: payload.notes }, [...seen]);
+        // Each answer's shape judged as one (a JSON shape, or an HTML answer's outline), its request with the requests.
+        const leaks = await env.shape.checkShape({ outline, answers: answers.map((a) => a.shape), requests: [...payload.requests, ...answers.map((a) => a.request)], notes: payload.notes }, [...seen]);
         Object.assign(state, { payload, leaks, phase: leaks.length > 0 ? 'refused' : state.build.needs_confirmation && !state.confirmed ? 'confirm' : 'ready' });
         return changed();
       },
@@ -247,7 +248,8 @@
           }
           // Its synthetic site's pages, answers and expected.json (ADR-1136 decision 7): made up, none of them seen.
           const files = Object.entries(checked.draft.files).filter(([path]) => path.startsWith('pages/') || path === 'expected.json' || path === 'harness.json').map(([path, text]) => ({ path, text }));
-          const leaks = await env.shape.checkFixture(files, [...seen]);
+          const hosts = [...state.hosts, ...checked.draft.manifest.hosts.map((h) => (typeof h === 'string' ? h : h.host))];
+          const leaks = await env.shape.checkFixture(files, [...seen].filter((v) => !env.draft.siteName(v, hosts)));
           if (leaks.length > 0) {
             state.notes.push(...leaks.map((l) => `fixture refused: ${l.rule} at ${l.field}`));
             return build.prepare();

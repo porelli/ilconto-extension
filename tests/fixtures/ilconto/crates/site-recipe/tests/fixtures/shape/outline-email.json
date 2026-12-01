@@ -1,0 +1,13 @@
+{
+  "about": "An email in a text is <email>.",
+  "absent": [
+    "robin",
+    "mail.example"
+  ],
+  "input": "<body><p>Write to robin.q@mail.example today</p></body>",
+  "kind": "outline",
+  "seen": [
+    "Write to robin.q@mail.example today"
+  ],
+  "text": "body\n  p \"Aaaaa aa <email> aaaaa\"\n"
+}

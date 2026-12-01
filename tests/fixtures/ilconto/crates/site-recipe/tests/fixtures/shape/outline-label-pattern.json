@@ -1,0 +1,12 @@
+{
+  "about": "A format on the list keeps its words with its digits as 9 (Visa ****9999); the card's last four go to seen.",
+  "absent": [
+    "4821"
+  ],
+  "input": "<body><span class=\"card\">Visa ****4821</span></body>",
+  "kind": "outline",
+  "seen": [
+    "Visa ****4821"
+  ],
+  "text": "body\n  span.card \"Visa ****9999\"\n"
+}

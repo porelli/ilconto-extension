@@ -1,0 +1,15 @@
+{
+  "about": "A role is kept when it reads as a word; a custom tag that doesn't is {}; a long text is cut to 40 characters, never inside a marker; a hidden input's attributes by name.",
+  "absent": [
+    "31415",
+    "QxaK",
+    "robin"
+  ],
+  "input": "<body><div role=\"row\"><x-acct-31415 role=\"QxaKfPmZbLwR\">Paid</x-acct-31415></div><p>Statement ready for review this even: robin.q@mail.example</p><input type=\"hidden\" name=\"sid\" data-kind=\"QxaKfPmZbLwR\"></body>",
+  "kind": "outline",
+  "seen": [
+    "QxaKfPmZbLwR",
+    "Statement ready for review this even: robin.q@mail.example"
+  ],
+  "text": "body\n  div[role=row]\n    {} \"Paid\"\n  p \"Aaaaaaaaa aaaaa aaa aaaaaa aaaa aaaa: …\"\n  input[data-kind][name][type=hidden]\n"
+}

@@ -1,0 +1,10 @@
+{
+  "about": "Empty objects and arrays, a key that isn't one word, and a top-level value.",
+  "input": "[{}, [], {\"two words\": \"Aaaa\", \"\\u20acuro\": 1, \"x\": \"Oui\"}]",
+  "kind": "json",
+  "seen": [
+    "two words",
+    "€uro"
+  ],
+  "text": "[\n  \"<3 items>\",\n  {},\n  [],\n  {\n    \"<key>\": \"Aaaa\",\n    \"<key>\": 9,\n    \"x\": \"Aaa\"\n  }\n]"
+}

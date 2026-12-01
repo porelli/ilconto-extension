@@ -1,0 +1,12 @@
+{
+  "about": "A string on a label list keeps its words, in either language.",
+  "absent": [
+    "Robin"
+  ],
+  "input": "{\"label\": \"Total\", \"libelle\": \"Montant\", \"name\": \"Robin Quillfeather\"}",
+  "kind": "json",
+  "seen": [
+    "Robin Quillfeather"
+  ],
+  "text": "{\n  \"label\": \"Total\",\n  \"libelle\": \"Montant\",\n  \"name\": \"Aaaaa Aaaaaaaaaaaa\"\n}"
+}

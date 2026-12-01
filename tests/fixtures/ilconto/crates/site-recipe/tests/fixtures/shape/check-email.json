@@ -1,0 +1,25 @@
+{
+  "about": "An @ between word characters is refused.",
+  "kind": "check_shape",
+  "input": {
+    "shape": {
+      "outline": "body\n  p \"aaaaa@aaaa.aaa\"\n",
+      "answers": [],
+      "requests": [
+        "GET https://bank.example/u/robin@mail.example"
+      ],
+      "notes": []
+    },
+    "seen": []
+  },
+  "leaks": [
+    {
+      "field": "outline",
+      "rule": "email"
+    },
+    {
+      "field": "requests[0]",
+      "rule": "email"
+    }
+  ]
+}

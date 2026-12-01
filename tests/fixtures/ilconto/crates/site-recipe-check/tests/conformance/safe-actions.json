@@ -1,5 +1,5 @@
 {
-  "about": "Safe actions Il Conto's recipe validator (Recipe::validate with the read-only rules, tests/conformance.rs) and the recipe adapter's manifest (adapters/recipes/src/rules.ts, test/conformance.test.ts) refuse, or take, alike, on a recipe of these domains. A prefix (https://host/path/*) isn't here: the validator takes one, an adapter's writes are exact URLs.",
+  "about": "Safe actions Il Conto's recipe validator (Recipe::validate with the read-only rules, tests/it/conformance.rs) and the recipe adapter's manifest (adapters/recipes/src/rules.ts, test/conformance.test.ts) refuse, or take, alike, on a recipe of these domains. A prefix (https://host/path/*) isn't here: the validator takes one, an adapter's writes are exact URLs.",
   "domains": [
     "bank.example",
     "*.bank.example"

@@ -1,0 +1,13 @@
+{
+  "about": "A GraphQL query sent in the URL: the parameters by name, the operation from the query.",
+  "input": {
+    "headerNames": [],
+    "method": "GET",
+    "url": "https://bank.example/graphql?query=query%20Cards%28%24first%3A%20Int%29%20%7B%20cards%20%7D&variables=%7B%22first%22%3A20%7D"
+  },
+  "kind": "request",
+  "seen": [
+    "{\"first\":20}"
+  ],
+  "text": "GET https://bank.example/graphql?query&variables graphql: query Cards(first)"
+}

@@ -1,0 +1,23 @@
+{
+  "about": "A masked step passes.",
+  "kind": "check_shape",
+  "input": {
+    "shape": {
+      "outline": "body\n  table.activity\n    tr\n      th \"Date\"\n      th \"Montant\"\n    tr.txn[data-kind=chequing]\n      td \"9999-99-99\"\n      td \"Aaaaaaaa Aaaaaaa\"\n    … 12 more tr.txn\n",
+      "answers": [
+        "{\n  \"rows\": [\n    \"<14 items>\",\n    {\n      \"<key>\": \"Aaaa\",\n      \"amount\": -9.99\n    }\n  ],\n  \"<4 more keys>\": \"…\"\n}",
+        "<not json, 1834 bytes>"
+      ],
+      "requests": [
+        "GET https://bank.example:{}/accounts/{}/activity?page&since headers: accept graphql: query Activity(account, from)"
+      ],
+      "notes": [
+        "rows: 14",
+        "field description missing on 3 rows",
+        "guard write_blocked"
+      ]
+    },
+    "seen": []
+  },
+  "leaks": []
+}

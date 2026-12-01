@@ -1,0 +1,17 @@
+{
+  "about": "An element's text is its shape: digits as 9, capitals as A, other letters as a.",
+  "absent": [
+    "Robin",
+    "Quill",
+    "2026",
+    "1,234"
+  ],
+  "input": "<body><table><tr><td>Robin Quillfeather</td><td>2026-11-12</td><td>-1,234.56 CAD</td></tr></table></body>",
+  "kind": "outline",
+  "seen": [
+    "Robin Quillfeather",
+    "2026-11-12",
+    "-1,234.56 CAD"
+  ],
+  "text": "body\n  table\n    tbody\n      tr\n        td \"Aaaaa Aaaaaaaaaaaa\"\n        td \"9999-99-99\"\n        td \"-9,999.99 AAA\"\n"
+}

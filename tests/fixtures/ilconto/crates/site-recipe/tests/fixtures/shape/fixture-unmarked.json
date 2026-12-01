@@ -1,0 +1,27 @@
+{
+  "about": "A token without SYNTHETIC is refused.",
+  "kind": "check_fixture",
+  "input": {
+    "files": [
+      {
+        "path": "pages/site.json",
+        "text": "{\"page_token\": {\"value\": \"eb.token-4f1c9a7e2b6d8035\"}}"
+      },
+      {
+        "path": "expected.json",
+        "text": "{\"session\": \"QxaKfPmZbLwRtYuI\"}"
+      }
+    ],
+    "seen": []
+  },
+  "leaks": [
+    {
+      "field": "pages/site.json",
+      "rule": "unmarked"
+    },
+    {
+      "field": "expected.json",
+      "rule": "unmarked"
+    }
+  ]
+}

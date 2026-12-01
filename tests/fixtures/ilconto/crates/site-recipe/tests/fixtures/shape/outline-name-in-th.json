@@ -1,0 +1,13 @@
+{
+  "about": "A name in a <th> is masked like any text: the outline masks labels too, unless on the list.",
+  "absent": [
+    "Robin",
+    "Quill"
+  ],
+  "input": "<body><table><tr><th>Robin Quillfeather</th><th>Balance</th></tr></table></body>",
+  "kind": "outline",
+  "seen": [
+    "Robin Quillfeather"
+  ],
+  "text": "body\n  table\n    tbody\n      tr\n        th \"Aaaaa Aaaaaaaaaaaa\"\n        th \"Balance\"\n"
+}

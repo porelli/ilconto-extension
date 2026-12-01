@@ -196,6 +196,7 @@ test("a check run's results, the values it read, and what stops a build (ADR-118
   assert.equal(Draft.runStop({ result: null }), null);
   assert.deepEqual(Draft.notesOf([{ code: 'host_not_seen', field: 'adapter.json hosts[1]' }]), ['draft refused: host_not_seen at adapter.json hosts[1]']);
   assert.equal(Draft.place('nope'), null);
+  assert.deepEqual(['Example Bank', 'Example Rewards Card', 'Robin Quillfeather', 'Ex', 'Tangerine'].map((v) => Draft.siteName(v, ['bank.example', 'secure.tangerine.ca'])), [true, true, false, false, true]);
   assert.equal(Draft.place('https://Bank.example/a?b=1'), 'bank.example/a');
   assert.ok(RECIPE.domains.includes('bank.example'));
 });

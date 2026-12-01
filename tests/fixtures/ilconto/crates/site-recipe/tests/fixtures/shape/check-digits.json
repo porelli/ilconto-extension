@@ -1,0 +1,31 @@
+{
+  "about": "A run of digits other than 9s is refused, wherever it is: a text, a class, a number, a note.",
+  "kind": "check_shape",
+  "input": {
+    "shape": {
+      "outline": "body\n  td \"99.12\"\n  div.row-12\n",
+      "answers": [
+        "{\"a\": 84.27}"
+      ],
+      "requests": [],
+      "notes": [
+        "account 2291830"
+      ]
+    },
+    "seen": []
+  },
+  "leaks": [
+    {
+      "field": "outline",
+      "rule": "digits"
+    },
+    {
+      "field": "answers[0]",
+      "rule": "digits"
+    },
+    {
+      "field": "notes[0]",
+      "rule": "digits"
+    }
+  ]
+}

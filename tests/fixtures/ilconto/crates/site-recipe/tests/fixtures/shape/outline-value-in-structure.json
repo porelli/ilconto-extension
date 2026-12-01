@@ -1,0 +1,14 @@
+{
+  "about": "A class that holds a text the mask replaced elsewhere on the page is left out too, so the outline passes its own check.",
+  "absent": [
+    "larkspur",
+    "Larkspur"
+  ],
+  "input": "<body><div class=\"larkspur\"><span>Larkspur</span></div></body>",
+  "kind": "outline",
+  "seen": [
+    "larkspur",
+    "Larkspur"
+  ],
+  "text": "body\n  div\n    span \"Aaaaaaaa\"\n"
+}

@@ -1,0 +1,25 @@
+{
+  "about": "A letter other than A and a in a text off the list is refused, in either language; on the list it is kept.",
+  "kind": "check_shape",
+  "input": {
+    "shape": {
+      "outline": "body\n  th \"Solde\"\n  th \"Total\"\n  td \"Robin Quillfeather\"\n",
+      "answers": [
+        "{\"name\": \"Aaaaa Qaaaa\", \"label\": \"Montant\"}"
+      ],
+      "requests": [],
+      "notes": []
+    },
+    "seen": []
+  },
+  "leaks": [
+    {
+      "field": "outline",
+      "rule": "letters"
+    },
+    {
+      "field": "answers[0]",
+      "rule": "letters"
+    }
+  ]
+}

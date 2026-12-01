@@ -1,0 +1,20 @@
+{
+  "about": "An array is its length, then its first three items' shapes.",
+  "absent": [
+    "Larkspur",
+    "Tamarack",
+    "Mossbank",
+    "4.50"
+  ],
+  "input": "{\"transactions\": [{\"id\": \"t-1\", \"amount\": \"-4.50\", \"description\": \"Larkspur Grocers\"}, {\"id\": \"t-2\", \"amount\": \"10.00\", \"description\": \"Tamarack Payroll\"}, {\"id\": \"t-3\", \"amount\": \"1.00\", \"description\": \"Cobblestone Cafe\"}, {\"id\": \"t-4\", \"amount\": \"2.00\", \"description\": \"Mossbank Books\"}], \"tags\": []}",
+  "kind": "json",
+  "seen": [
+    "-4.50",
+    "Larkspur Grocers",
+    "10.00",
+    "Tamarack Payroll",
+    "1.00",
+    "Cobblestone Cafe"
+  ],
+  "text": "{\n  \"transactions\": [\n    \"<4 items>\",\n    {\n      \"id\": \"a-9\",\n      \"amount\": \"-9.99\",\n      \"description\": \"Aaaaaaaa Aaaaaaa\"\n    },\n    {\n      \"id\": \"a-9\",\n      \"amount\": \"99.99\",\n      \"description\": \"Aaaaaaaa Aaaaaaa\"\n    },\n    {\n      \"id\": \"a-9\",\n      \"amount\": \"9.99\",\n      \"description\": \"Aaaaaaaaaaa Aaaa\"\n    }\n  ],\n  \"tags\": []\n}"
+}

@@ -1,0 +1,18 @@
+{
+  "about": "A host label that isn't a word is {}; a URL that doesn't parse is said so.",
+  "absent": [
+    "u8x7",
+    "QxaK"
+  ],
+  "input": {
+    "headerNames": [],
+    "method": "GET",
+    "url": "https://u8x7k2qz.cdn.bank.example/s/QxaKfPmZbLwR.js"
+  },
+  "kind": "request",
+  "seen": [
+    "u8x7k2qz",
+    "QxaKfPmZbLwR.js"
+  ],
+  "text": "GET https://{}.cdn.bank.example/s/{}"
+}

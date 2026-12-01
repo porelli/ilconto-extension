@@ -1,0 +1,20 @@
+{
+  "about": "Made-up values pass: dates, amounts, ids, names; a token carries SYNTHETIC.",
+  "kind": "check_fixture",
+  "input": {
+    "files": [
+      {
+        "path": "pages/site.json",
+        "text": "{\"page_token\": {\"value\": \"eb.SYNTHETIC-token-4f1c9a7e2b6d8035\"}, \"routes\": [{\"url\": \"https://bank.example/accounts/chq-1001/activity\", \"file\": \"activity.html\"}]}"
+      },
+      {
+        "path": "pages/activity.html",
+        "text": "<td>2026-11-12</td><td>Larkspur Grocers</td><td>-84.27</td><td>00417-2291830</td>"
+      }
+    ],
+    "seen": [
+      "Juniper Oakhart"
+    ]
+  },
+  "leaks": []
+}

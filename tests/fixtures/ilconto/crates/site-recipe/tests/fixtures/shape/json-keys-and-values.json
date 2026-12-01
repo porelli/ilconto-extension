@@ -1,0 +1,19 @@
+{
+  "about": "Keys that read as words are kept; strings are their shape (PURCHASE and Pending are on the list); numbers 9, -9, 9.99, -9.99 by form; booleans and null as they are.",
+  "absent": [
+    "cc-2002",
+    "612",
+    "5000",
+    "19.99"
+  ],
+  "input": "{\"account\": \"cc-2002\", \"balance\": \"612.40\", \"limit\": 5000, \"rate\": 19.99, \"change\": -3, \"refund\": -4.5, \"open\": true, \"closed\": false, \"note\": null, \"type\": \"PURCHASE\", \"status\": \"Pending\"}",
+  "kind": "json",
+  "seen": [
+    "cc-2002",
+    "612.40",
+    "5000",
+    "19.99",
+    "-4.5"
+  ],
+  "text": "{\n  \"account\": \"aa-9999\",\n  \"balance\": \"999.99\",\n  \"limit\": 9,\n  \"rate\": 9.99,\n  \"change\": -9,\n  \"refund\": -9.99,\n  \"open\": true,\n  \"closed\": false,\n  \"note\": null,\n  \"type\": \"PURCHASE\",\n  \"status\": \"Pending\"\n}"
+}

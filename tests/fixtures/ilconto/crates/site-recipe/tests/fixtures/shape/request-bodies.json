@@ -1,0 +1,21 @@
+{
+  "about": "Any other body: its kind only, its values to seen.",
+  "absent": [
+    "chq-1001",
+    "8443"
+  ],
+  "input": {
+    "body": "account=chq-1001&from=2026-09-01",
+    "headerNames": [
+      "content-type"
+    ],
+    "method": "POST",
+    "url": "https://bank.example:8443/api/search"
+  },
+  "kind": "request",
+  "seen": [
+    "chq-1001",
+    "2026-09-01"
+  ],
+  "text": "POST https://bank.example:{}/api/search headers: content-type body: form"
+}

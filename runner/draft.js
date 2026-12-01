@@ -475,11 +475,24 @@
     return out;
   }
 
+  /**
+   * Whether `value` starts as the site's own name does (its first six
+   * letters or digits in one of the build's `hosts`, "Example Bank" on
+   * bank.example): the institution's name, which its pages show and every
+   * synthetic site of it holds in its addresses, never the person's data.
+   * Left out of what a draft's fixtures are held to (Il Conto's
+   * check_fixture refuses a value's first six characters anywhere).
+   */
+  function siteName(value, hosts) {
+    const key = String(value).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6);
+    return key.length >= 4 && hosts.some((h) => String(h).toLowerCase().replace(/[^a-z0-9]/g, '').includes(key));
+  }
+
   /** Problems as the notes sent to the model: codes and fields' names, never a value. */
   const notesOf = (problems) => problems.map((p) => `draft refused: ${p.code} at ${p.field}`);
 
   return {
     REASONS, FILE_BYTES, PATH, ROBOT, SIGN_IN,
-    repairId, compareVersions, raisedPatch, place, checkDraft, syntheticSite, expectedOf, canonical, matches, results, valuesOf, stopOf, runStop, notesOf, diffLines, DIFF_LINES, WORDS_OF_THE_FORMAT,
+    repairId, compareVersions, raisedPatch, place, checkDraft, syntheticSite, expectedOf, canonical, matches, results, valuesOf, stopOf, runStop, notesOf, diffLines, DIFF_LINES, WORDS_OF_THE_FORMAT, siteName,
   };
 });

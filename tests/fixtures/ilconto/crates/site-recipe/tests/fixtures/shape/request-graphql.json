@@ -1,0 +1,24 @@
+{
+  "about": "A GraphQL operation's type, name and its variables' names, never their values or the body.",
+  "absent": [
+    "sav-3003",
+    "2026",
+    "activity(",
+    "date amount"
+  ],
+  "input": {
+    "body": "{\"operationName\": \"SavingsActivity\", \"query\": \"query SavingsActivity($account: ID!, $from: String) { activity(account: $account, from: $from) { date amount } }\", \"variables\": {\"account\": \"sav-3003\", \"from\": \"2026-11-01\"}}",
+    "headerNames": [
+      "content-type",
+      "authorization"
+    ],
+    "method": "POST",
+    "url": "https://bank.example/graphql"
+  },
+  "kind": "request",
+  "seen": [
+    "sav-3003",
+    "2026-11-01"
+  ],
+  "text": "POST https://bank.example/graphql headers: content-type, authorization graphql: query SavingsActivity(account, from)"
+}

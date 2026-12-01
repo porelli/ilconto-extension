@@ -1,0 +1,24 @@
+{
+  "about": "A key with a date or an id in it is <key>: the first three shown, then how many more; one digit in a word is kept.",
+  "absent": [
+    "2026",
+    "00417",
+    "Rue",
+    "Suite"
+  ],
+  "input": "{\"2026-11-01\": {\"total\": \"84.27\"}, \"2026-11-02\": {\"total\": \"12.00\"}, \"2026-11-03\": {\"total\": \"1.00\"}, \"2026-11-04\": {\"total\": \"2.00\"}, \"acct-00417\": 1, \"line1\": \"12 Rue Example\", \"address2\": \"Suite 4\"}",
+  "kind": "json",
+  "seen": [
+    "2026-11-01",
+    "84.27",
+    "2026-11-02",
+    "12.00",
+    "2026-11-03",
+    "1.00",
+    "2026-11-04",
+    "acct-00417",
+    "12 Rue Example",
+    "Suite 4"
+  ],
+  "text": "{\n  \"<key>\": {\n    \"total\": \"99.99\"\n  },\n  \"<key>\": {\n    \"total\": \"99.99\"\n  },\n  \"<key>\": {\n    \"total\": \"9.99\"\n  },\n  \"line1\": \"99 Aaa Aaaaaaa\",\n  \"address2\": \"Aaaaa 9\",\n  \"<2 more keys>\": \"…\"\n}"
+}

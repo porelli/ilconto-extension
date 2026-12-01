@@ -1,0 +1,43 @@
+{
+  "about": "A value the masks replaced, or its first six characters, is refused anywhere, without case; part of a label is not a value.",
+  "kind": "check_shape",
+  "input": {
+    "shape": {
+      "outline": "body\n  div.quillfeather\n  th \"Balance\"\n",
+      "answers": [
+        "{\"robinq\": true}"
+      ],
+      "requests": [
+        "GET https://bank.example/payees/larksp"
+      ],
+      "notes": [
+        "payee larkspur"
+      ]
+    },
+    "seen": [
+      "Robin Quillfeather",
+      "quillfeather",
+      "Larkspur Grocers",
+      "Balance owing",
+      "Robinq"
+    ]
+  },
+  "leaks": [
+    {
+      "field": "outline",
+      "rule": "seen"
+    },
+    {
+      "field": "answers[0]",
+      "rule": "seen"
+    },
+    {
+      "field": "requests[0]",
+      "rule": "seen"
+    },
+    {
+      "field": "notes[0]",
+      "rule": "seen"
+    }
+  ]
+}

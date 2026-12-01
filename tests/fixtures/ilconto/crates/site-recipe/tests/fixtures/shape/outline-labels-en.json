@@ -1,0 +1,9 @@
+{
+  "about": "A text wholly on the English list keeps its words, compared without case and spaces collapsed; one that is only partly on it is its shape.",
+  "input": "<body><table><thead><tr><th>Date</th><th>  AMOUNT </th><th>Running balance</th></tr></thead></table><button>Sign out</button></body>",
+  "kind": "outline",
+  "seen": [
+    "Running balance"
+  ],
+  "text": "body\n  table\n    thead\n      tr\n        th \"Date\"\n        th \"AMOUNT\"\n        th \"Aaaaaaa aaaaaaa\"\n  button \"Sign out\"\n"
+}

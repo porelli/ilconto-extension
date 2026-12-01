@@ -1,0 +1,26 @@
+{
+  "about": "A path segment that doesn't read as a word is {}; query parameters by name only; header names only, never their values.",
+  "absent": [
+    "chq-1001",
+    "2026",
+    "Larkspur",
+    "top"
+  ],
+  "input": {
+    "headerNames": [
+      "Accept",
+      "X-CSRF-Token",
+      "Cookie",
+      "accept"
+    ],
+    "method": "get",
+    "url": "https://bank.example/accounts/chq-1001/activity?page=2&since=2026-09-01&q=Larkspur#top"
+  },
+  "kind": "request",
+  "seen": [
+    "chq-1001",
+    "2026-09-01",
+    "Larkspur"
+  ],
+  "text": "GET https://bank.example/accounts/{}/activity?page&since&q headers: accept, x-csrf-token, cookie"
+}

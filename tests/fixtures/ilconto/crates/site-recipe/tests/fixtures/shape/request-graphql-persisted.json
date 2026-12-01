@@ -1,0 +1,19 @@
+{
+  "about": "A persisted GraphQL query: its operation name and its variables' keys.",
+  "absent": [
+    "4f1c",
+    "2026"
+  ],
+  "input": {
+    "body": "{\"operationName\": \"Receipts\", \"variables\": {\"from\": \"2026-10-01\", \"first\": 20}, \"extensions\": {\"persistedQuery\": {\"version\": 1, \"sha256Hash\": \"4f1c9a7e2b6d80354f1c9a7e2b6d8035\"}}}",
+    "headerNames": [],
+    "method": "POST",
+    "url": "https://api.store.example/graphql"
+  },
+  "kind": "request",
+  "seen": [
+    "2026-10-01",
+    "4f1c9a7e2b6d80354f1c9a7e2b6d8035"
+  ],
+  "text": "POST https://api.store.example/graphql graphql: query Receipts(from, first)"
+}

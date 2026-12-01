@@ -1,0 +1,19 @@
+{
+  "about": "A URL that doesn't parse, and a method that isn't a word: said so, the URL to seen.",
+  "absent": [
+    "chq-1001",
+    "relative"
+  ],
+  "input": {
+    "headerNames": [
+      "x y"
+    ],
+    "method": "M-SEARCH",
+    "url": "/relative/chq-1001"
+  },
+  "kind": "request",
+  "seen": [
+    "/relative/chq-1001"
+  ],
+  "text": "{} <not a url> headers: {}"
+}

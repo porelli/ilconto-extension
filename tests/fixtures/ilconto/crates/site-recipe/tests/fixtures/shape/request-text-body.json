@@ -1,0 +1,17 @@
+{
+  "about": "A text body: its kind, the text to seen when short.",
+  "absent": [
+    "Robin"
+  ],
+  "input": {
+    "body": "Robin Quillfeather wrote this",
+    "headerNames": [],
+    "method": "PUT",
+    "url": "https://bank.example/notes"
+  },
+  "kind": "request",
+  "seen": [
+    "Robin Quillfeather wrote this"
+  ],
+  "text": "PUT https://bank.example/notes body: text"
+}

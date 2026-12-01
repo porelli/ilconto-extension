@@ -1,0 +1,26 @@
+{
+  "about": "An answer that is not JSON is judged as an outline (an HTML answer outlined, or JSON cut short).",
+  "kind": "check_shape",
+  "input": {
+    "shape": {
+      "outline": "",
+      "answers": [
+        "body\n  p \"Aaaa\"\n  p \"Robin\"\n",
+        "{\"name\": \"Robin"
+      ],
+      "requests": [],
+      "notes": []
+    },
+    "seen": []
+  },
+  "leaks": [
+    {
+      "field": "answers[0]",
+      "rule": "letters"
+    },
+    {
+      "field": "answers[1]",
+      "rule": "letters"
+    }
+  ]
+}

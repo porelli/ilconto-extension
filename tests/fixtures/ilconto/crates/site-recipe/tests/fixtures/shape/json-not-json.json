@@ -1,0 +1,7 @@
+{
+  "about": "An answer that doesn't parse is its size only.",
+  "input": "<html>Robin Quillfeather 00417-2291830</html>",
+  "kind": "json",
+  "seen": [],
+  "text": "<not json, 45 bytes>"
+}

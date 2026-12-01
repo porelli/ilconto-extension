@@ -1,0 +1,37 @@
+{
+  "about": "A token in structure is refused: a class, a key, a path segment, a note.",
+  "kind": "check_shape",
+  "input": {
+    "shape": {
+      "outline": "body\n  div.QxaKfPmZbLwR\n",
+      "answers": [
+        "{\"qxkfpmzbtw\": true}"
+      ],
+      "requests": [
+        "GET https://bank.example/s/QxaKfPmZbLwR"
+      ],
+      "notes": [
+        "session QxaKfPmZbLwR"
+      ]
+    },
+    "seen": []
+  },
+  "leaks": [
+    {
+      "field": "outline",
+      "rule": "token"
+    },
+    {
+      "field": "answers[0]",
+      "rule": "token"
+    },
+    {
+      "field": "requests[0]",
+      "rule": "token"
+    },
+    {
+      "field": "notes[0]",
+      "rule": "token"
+    }
+  ]
+}

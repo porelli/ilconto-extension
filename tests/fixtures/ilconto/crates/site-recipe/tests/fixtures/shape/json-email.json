@@ -1,0 +1,13 @@
+{
+  "about": "An email in a string is <email>; a key with an @ is <key>.",
+  "absent": [
+    "robin",
+    "mail.example"
+  ],
+  "input": "{\"email\": \"robin@mail.example\", \"robin@mail.example\": true}",
+  "kind": "json",
+  "seen": [
+    "robin@mail.example"
+  ],
+  "text": "{\n  \"email\": \"<email>\",\n  \"<key>\": true\n}"
+}

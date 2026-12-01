@@ -238,14 +238,15 @@ for (const name of BROWSERS) {
     test('a page with a planted value stops before sending: the part and the rule, nothing sent', async () => {
       await world.browser.send({ ilcontoTest: 'ai-builds-reset' });
       const { tab, tabId } = await siteTab('https://bank.example/accounts', bank.setup.page);
-      // The person's own value, planted in the page as an id-like token.
-      await evaluate(tab, "(document.body.insertAdjacentHTML('beforeend', '<p>ilca_SYNTHETIC0a1b2c3d4e5f6a7b8c9d</p>'), true)");
+      // A payee's name the page shows (masked), and a read the page made that names it in its path (kept as words): planted.
+      await evaluate(tab, "(async () => { document.body.insertAdjacentHTML('beforeend', '<p>Larkspur Grocers</p>'); await fetch('/payees/larkspur-grocers').catch(() => null); return true; })()");
       const steps = ilconto.builds.steps.length;
       const page = await buildPage(tabId);
       try {
         const state = await begin(page);
         assert.equal(state.phase, 'refused');
-        assert.ok(state.leaks.length > 0);
+        assert.deepEqual(state.leaks.map((l) => l.rule), ['seen']);
+        assert.match(state.leaks[0].field, /^requests\[\d+\]$/);
         assert.match(await evaluate(page, "document.getElementById('be-build-refused').textContent"), /^Nothing was sent: these parts held something that looks like a value: /);
         assert.equal((await send(page)).phase, 'refused');
         assert.equal(ilconto.builds.steps.length, steps, 'nothing sent');
@@ -298,7 +299,8 @@ for (const name of BROWSERS) {
         await begin(page);
         ilconto.builds.model.push({ kind: 'look', url: 'https://bank.example/accounts/chq-1001/activity', why: 'one account\'s activity' }, recipeDraft({ expected }));
         const lookedFrom = world.sites.log.length;
-        assert.equal((await send(page)).phase, 'ready');
+        const afterLook = await send(page);
+        assert.equal(afterLook.phase, 'ready', JSON.stringify([afterLook.leaks, afterLook.error]));
         const looked = world.sites.log.slice(lookedFrom).filter((e) => e.url && e.url.endsWith('/accounts/chq-1001/activity'));
         assert.equal(looked.length, 1, 'one GET a step');
         const t0 = Date.now();

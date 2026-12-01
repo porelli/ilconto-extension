@@ -1,0 +1,17 @@
+{
+  "about": "The French list: Solde, Montant and Date de l'opération keep their words.",
+  "absent": [
+    "Lafleur",
+    "Boulangerie",
+    "1 234"
+  ],
+  "input": "<body><table><tr><th class=\"date\">Date de l'opération</th><th class=\"label\">Libellé</th><th class=\"amount\">Montant</th><th class=\"balance\">Solde</th></tr><tr><td class=\"date\">12/11/2026</td><td class=\"label\">Boulangerie Lafleur</td><td class=\"amount\">-4,50 €</td><td class=\"balance\">1 234,56 €</td></tr></table></body>",
+  "kind": "outline",
+  "seen": [
+    "12/11/2026",
+    "Boulangerie Lafleur",
+    "-4,50 €",
+    "1 234,56 €"
+  ],
+  "text": "body\n  table\n    tbody\n      tr\n        th.date \"Date de l'opération\"\n        th.label \"Libellé\"\n        th.amount \"Montant\"\n        th.balance \"Solde\"\n      tr\n        td.date \"99/99/9999\"\n        td.label \"Aaaaaaaaaaa Aaaaaaa\"\n        td.amount \"-9,99 €\"\n        td.balance \"9 999,99 €\"\n"
+}

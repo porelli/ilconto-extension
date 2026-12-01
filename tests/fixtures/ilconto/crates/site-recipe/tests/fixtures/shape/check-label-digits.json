@@ -1,0 +1,19 @@
+{
+  "about": "A format on the list keeps its words, but not a real number: Visa ****1234 is refused for its digits.",
+  "kind": "check_shape",
+  "input": {
+    "shape": {
+      "outline": "body\n  span \"Visa ****9999\"\n  span \"Visa ****1234\"\n",
+      "answers": [],
+      "requests": [],
+      "notes": []
+    },
+    "seen": []
+  },
+  "leaks": [
+    {
+      "field": "outline",
+      "rule": "digits"
+    }
+  ]
+}

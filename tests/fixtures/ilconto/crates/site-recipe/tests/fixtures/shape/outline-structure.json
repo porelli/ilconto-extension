@@ -1,0 +1,30 @@
+{
+  "about": "Ids and classes that read as words are kept, those that look like ids or tokens are left out (and go to seen); attribute values by name unless one word; text attributes and secret inputs by name only.",
+  "absent": [
+    "004512",
+    "QxaK",
+    "row-12",
+    "chq-1001",
+    "hunter",
+    "Larkspur",
+    "7ba5bd90",
+    "tx-5112"
+  ],
+  "input": "<html><head><title>Bank</title><script>var token='x';</script></head><body><div id=\"acct-004512\" class=\"panel QxaKfPmZbLwR row-12 col-2\" data-kind=\"chequing\" data-ref=\"chq-tx-5112\" data-v-7ba5bd90><input type=\"password\" value=\"hunterpass\" name=\"secret\"><input placeholder=\"Payee\" value=\"Larkspur\"><a href=\"/accounts/chq-1001/activity\" title=\"Older transactions\">Older</a></div></body></html>",
+  "kind": "outline",
+  "seen": [
+    "acct-004512",
+    "QxaKfPmZbLwR",
+    "col-2",
+    "row-12",
+    "chq-tx-5112",
+    "secret",
+    "hunterpass",
+    "Payee",
+    "Larkspur",
+    "chq-1001",
+    "Older transactions",
+    "Older"
+  ],
+  "text": "body\n  div.panel[data-kind=chequing][data-ref]\n    input[name][type=password][value]\n    input[placeholder][value]\n    a[href][title] \"Aaaaa\"\n"
+}

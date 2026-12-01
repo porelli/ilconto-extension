@@ -1,0 +1,30 @@
+{
+  "about": "A value the person’s pages showed, or its first six characters, is refused in a draft’s site.",
+  "kind": "check_fixture",
+  "input": {
+    "files": [
+      {
+        "path": "pages/activity.html",
+        "text": "<td>Payroll from TAMARACK INC</td>"
+      },
+      {
+        "path": "expected.json",
+        "text": "{\"name\": \"Robin Q.\"}"
+      }
+    ],
+    "seen": [
+      "Tamarack Payroll",
+      "Robin Quillfeather"
+    ]
+  },
+  "leaks": [
+    {
+      "field": "pages/activity.html",
+      "rule": "seen"
+    },
+    {
+      "field": "expected.json",
+      "rule": "seen"
+    }
+  ]
+}

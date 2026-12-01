@@ -1,0 +1,11 @@
+{
+  "about": "Runs of more than three siblings alike are cut to three, then counted; scripts, styles and SVG insides are left out.",
+  "absent": [
+    "Everyday",
+    "M12"
+  ],
+  "input": "<body><style>.x{}</style><ul class=\"rows\"><li class=\"row\">a1</li><li class=\"row\">b2</li><li class=\"row\">c3</li><li class=\"row\">d4</li><li class=\"row\">e5</li></ul><svg><path d=\"M12 0\"></path></svg><select><option>Everyday Chequing</option></select></body>",
+  "kind": "outline",
+  "seen": [],
+  "text": "body\n  ul.rows\n    li.row \"a9\"\n    li.row \"a9\"\n    li.row \"a9\"\n    … 2 more li.row\n  svg\n  select\n"
+}
