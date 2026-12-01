@@ -392,6 +392,14 @@
   }
 
   /**
+   * The output fields whose values the format or the adapter itself gives
+   * (a kind, a status, the adapter's own name as the institution's, its
+   * source), not the page: never anyone's data, and in every draft's own
+   * expected.json.
+   */
+  const WORDS_OF_THE_FORMAT = new Set(['institution_name', 'source', 'kind', 'activity_type', 'sub_type', 'status', 'currency', 'registered_type', 'format', 'version', 'media_type']);
+
+  /**
    * Every value a run read (its outputs' strings of four characters or more
    * and numbers past 9), for `novalues`' `seen` (Il Conto's ADR-1136
    * decision 6): none of them may reach the model, nor a draft's fixtures.
@@ -402,7 +410,7 @@
       if (typeof v === 'string' && v.trim().length >= 4) out.add(v.trim());
       else if (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) > 9) out.add(String(v));
       else if (Array.isArray(v)) v.forEach(walk);
-      else if (v !== null && typeof v === 'object') Object.values(v).forEach(walk);
+      else if (v !== null && typeof v === 'object') for (const [k, item] of Object.entries(v)) if (!WORDS_OF_THE_FORMAT.has(k)) walk(item);
     };
     walk(outputs);
     return [...out];
@@ -472,6 +480,6 @@
 
   return {
     REASONS, FILE_BYTES, PATH, ROBOT, SIGN_IN,
-    repairId, compareVersions, raisedPatch, place, checkDraft, syntheticSite, expectedOf, canonical, matches, results, valuesOf, stopOf, runStop, notesOf, diffLines, DIFF_LINES,
+    repairId, compareVersions, raisedPatch, place, checkDraft, syntheticSite, expectedOf, canonical, matches, results, valuesOf, stopOf, runStop, notesOf, diffLines, DIFF_LINES, WORDS_OF_THE_FORMAT,
   };
 });

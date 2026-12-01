@@ -245,7 +245,8 @@
             state.notes.push(`synthetic site: outcome ${synthetic.outcome}; refusals ${synthetic.refusals.join(', ') || 'none'}; expected.json not matched`);
             return build.prepare();
           }
-          const files = Object.entries(checked.draft.files).map(([path, text]) => ({ path, text }));
+          // Its synthetic site's pages, answers and expected.json (ADR-1136 decision 7): made up, none of them seen.
+          const files = Object.entries(checked.draft.files).filter(([path]) => path.startsWith('pages/') || path === 'expected.json' || path === 'harness.json').map(([path, text]) => ({ path, text }));
           const leaks = await env.shape.checkFixture(files, [...seen]);
           if (leaks.length > 0) {
             state.notes.push(...leaks.map((l) => `fixture refused: ${l.rule} at ${l.field}`));

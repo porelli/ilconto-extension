@@ -20,7 +20,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { after, before, describe, test } from 'node:test';
+import { after, before, beforeEach, describe, test } from 'node:test';
 
 import { BROWSERS, example, readJson, Site, suite } from './harness.mjs';
 import { ROOT } from './extension.mjs';
@@ -117,6 +117,10 @@ for (const name of BROWSERS) {
     /** Begins a build on the page, the step's shape ready (or refused). */
     const begin = (page, description = "my chequing account's transactions") => drive(page, `await IlContoBuildPage.build.begin({ description: ${JSON.stringify(description)} })`);
     const send = (page) => drive(page, 'await IlContoBuildPage.build.send()');
+    // Each test scripts its own model answers.
+    beforeEach(() => {
+      ilconto.builds.model.length = 0;
+    });
 
     test('AI is off until turned on: no AI button on any page, and the switch waits for a connection', async () => {
       // A run of the Example Bank that ended as a changed site: "Repair" would show with AI on.
@@ -396,7 +400,7 @@ for (const name of BROWSERS) {
         assert.match(started.repair.failure, /^outcome site_changed/);
         ilconto.builds.model.push(draftOf(expected));
         const reviewed = await send(page);
-        assert.equal(reviewed.phase, 'review', JSON.stringify(reviewed.notes || reviewed.error));
+        assert.equal(reviewed.phase, 'review', JSON.stringify([reviewed.stop, reviewed.check, reviewed.notes, reviewed.error]));
         const added = await drive(page, 'await IlContoBuildPage.page.approve()');
         assert.deepEqual(added.added, { id: 'local.example-bank', waiting: false });
       } finally {

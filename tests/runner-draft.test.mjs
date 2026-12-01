@@ -180,7 +180,7 @@ test("a check run's results, the values it read, and what stops a build (ADR-118
   assert.equal(Draft.results({ result: { outcome: 'complete' }, outputs: {} }).ok, false, 'it read nothing');
   assert.deepEqual(Draft.results({ result: null }), { ok: false, outcome: 'failed', refusals: [], counts: {}, rows: {}, contacted: [], blocked: [], stopped: null });
   assert.deepEqual(Draft.results({ result: { outcome: 'partial' }, outputs: { a: [1] }, network: { contacted: 'x' }, stopped: 'busy' }).stopped, 'busy');
-  assert.deepEqual(Draft.valuesOf(report.outputs).sort(), ['77.7', 'Plain Synthetic', 'acct-7', 'tiny'].sort());
+  assert.deepEqual(Draft.valuesOf({ ...report.outputs, more: [{ kind: 'chequing', source: 'plugin_local_x', note: 'kept' }] }).sort(), ['77.7', 'Plain Synthetic', 'acct-7', 'tiny', 'kept'].sort());
   const allowed = (h) => h === 'bank.example';
   assert.equal(Draft.stopOf({ status: 429, url: 'https://bank.example/x' }, allowed), 'busy');
   assert.equal(Draft.stopOf({ status: 503, url: 'https://bank.example/x' }, allowed), 'busy');

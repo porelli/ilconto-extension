@@ -60,7 +60,7 @@ export function sitePages() {
       ],
     }, null, 2),
     'pages/accounts.html': `${HEAD}<main><table class="accounts"><thead><tr><th>Account</th><th>Number</th><th>Balance</th><th>Currency</th><th></th></tr></thead><tbody>\n<tr class="account" data-id="acct-7" data-kind="chequing" data-currency="CAD"><td class="name">Plain Synthetic</td><td class="number">777-SYNTHETIC</td><td class="balance">77.70</td><td class="currency">CAD</td><td></td></tr>\n</tbody></table></main></body></html>\n`,
-    'pages/activity.html': `${HEAD}<main><table class="activity"><thead><tr><th>Date</th><th>Description</th><th>Withdrawals</th><th>Deposits</th><th>Balance</th></tr></thead><tbody>\n<tr class="txn" data-ref="tx-synthetic-1"><td>2026-11-03</td><td>Made Up Grocer</td><td>7.70</td><td></td><td>77.70</td></tr>\n</tbody></table></main></body></html>\n`,
+    'pages/activity.html': `${HEAD}<main><table class="activity"><thead><tr><th>Date</th><th>Description</th><th>Withdrawals</th><th>Deposits</th><th>Balance</th></tr></thead><tbody>\n<tr class="txn" data-ref="tx-synthetic-1"><td>2026-06-17</td><td>Made Up Grocer</td><td>7.70</td><td></td><td>77.70</td></tr>\n</tbody></table></main></body></html>\n`,
     'pages/not-found.html': '<!doctype html><title>Not found</title>\n',
   };
 }
