@@ -19,6 +19,9 @@
 // of minisign's 1 GiB, which a browser's page can't spare; every minisign
 // reader takes the parameters the file names.
 //
+// A GitHub token (ADR-1182 decision 3) is kept under the same passphrase:
+// AES-256-GCM, its key scrypt's of the passphrase with a salt of its own.
+//
 // Signatures are minisign's prehashed ones (BLAKE2b-512 of the file, "ED"),
 // the only kind Il Conto takes, with the trusted comment
 // `timestamp:<seconds>\tfile:<name>\thashed`, as scripts/build-catalogue.mjs
@@ -133,6 +136,10 @@
       return env.scrypt(new TextEncoder().encode(String(passphrase)), salt, { N, r, p, dkLen: 104 });
     };
     const xor = (bytes, mask) => bytes.map((b, i) => b ^ mask[i]);
+    /** An AES-256-GCM key scrypt makes of `passphrase` with `salt`. */
+    const aesKey = async (passphrase, salt, { N, r, p }) => env.subtle.importKey(
+      'raw', await env.scrypt(new TextEncoder().encode(String(passphrase)), salt, { N, r, p, dkLen: 32 }), { name: 'AES-GCM' }, false, ['encrypt', 'decrypt'],
+    );
 
     /** A signer of files with secret key `sk` (seed and public key) and key id `keyId`. */
     async function signer(keyId, sk) {
@@ -180,6 +187,29 @@
         const sk = keynum.slice(8, 72);
         if (!same(checksum(keyId, sk), keynum.slice(72))) throw new KeyError('passphrase_wrong', "the passphrase doesn't open this key");
         return signer(keyId, sk);
+      },
+      /**
+       * `text` (a GitHub token, ADR-1182 decision 3) encrypted under
+       * `passphrase`: AES-256-GCM with a key scrypt makes of it (the key's own
+       * parameters, a salt of its own), as `{kdf, N, r, p, salt, iv, data}`.
+       */
+      async seal(passphrase, text) {
+        const salt = env.random(32);
+        const iv = env.random(12);
+        const { N, r, p } = scryptParams(OPSLIMIT, MEMLIMIT);
+        const key = await aesKey(passphrase, salt, { N, r, p });
+        const data = new Uint8Array(await env.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(String(text))));
+        return { kdf: 'scrypt', N, r, p, salt: b64(salt), iv: b64(iv), data: b64(data) };
+      },
+      /** What `seal` encrypted, opened with `passphrase`, or a KeyError. */
+      async unseal(sealed, passphrase) {
+        if (!sealed || sealed.kdf !== 'scrypt') throw new KeyError('sealed_invalid', "this isn't text the extension encrypted");
+        const key = await aesKey(passphrase, unb64(sealed.salt), sealed);
+        try {
+          return new TextDecoder().decode(await env.subtle.decrypt({ name: 'AES-GCM', iv: unb64(sealed.iv) }, key, unb64(sealed.data)));
+        } catch {
+          throw new KeyError('passphrase_wrong', "the passphrase doesn't open it");
+        }
       },
     };
   }

@@ -2937,6 +2937,12 @@
   "details_who_version": {
     "message": "Version"
   },
+  "details_works_for_me": {
+    "message": "Works for me"
+  },
+  "details_works_note": {
+    "message": "opens its repository's page for it, with its id and version only; nothing is sent unless you send it there."
+  },
   "details_write_aura": {
     "message": "only the Aura actions $actions$",
     "placeholders": {
@@ -3285,6 +3291,53 @@
   "error_first_day": {
     "message": "the first export starts on a day: YYYY-MM-DD"
   },
+  "error_github_answer": {
+    "message": "GitHub's answer wasn't one the extension reads"
+  },
+  "error_github_denied": {
+    "message": "GitHub refused it ($status$): the token may not reach that repository",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_github_failed": {
+    "message": "GitHub answered $status$",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_github_no_write": {
+    "message": "the token may not write $repo$'s contents: give it Contents read and write",
+    "placeholders": {
+      "repo": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_github_repository": {
+    "message": "that isn't a GitHub repository: write it as owner/name"
+  },
+  "error_github_token": {
+    "message": "GitHub refused the token: make a new one"
+  },
+  "error_github_token_form": {
+    "message": "that isn't a GitHub token"
+  },
+  "error_github_unreachable": {
+    "message": "GitHub couldn't be reached ($why$)",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_github_unset": {
+    "message": "sign in to GitHub first"
+  },
   "error_header_hosts": {
     "message": "header $name$ isn't declared for those hosts",
     "placeholders": {
@@ -3473,6 +3526,9 @@
         "content": "$1"
       }
     }
+  },
+  "error_publish_feedback": {
+    "message": "the feedback address must be https"
   },
   "error_publish_key": {
     "message": "that isn't a key the extension made: $why$",
@@ -3835,6 +3891,64 @@
   },
   "ext_title": {
     "message": "Il Conto extension"
+  },
+  "github_forget": {
+    "message": "Forget GitHub"
+  },
+  "github_forgotten": {
+    "message": "GitHub forgotten: the token is deleted here. Revoke it on GitHub too."
+  },
+  "github_kept": {
+    "message": "The token is kept, encrypted under your passphrase."
+  },
+  "github_needs_permission": {
+    "message": "The extension needs your leave to reach api.github.com from this page."
+  },
+  "github_note": {
+    "message": "Instead of uploading the zip yourself: make a fine-grained token on GitHub for one public repository of yours, with Contents read and write, and paste it here. It is kept encrypted under your passphrase, used only from this page to commit your repository's files to its default branch, and never during a run. Others then add its raw files' address."
+  },
+  "github_publish": {
+    "message": "Publish to GitHub"
+  },
+  "github_published": {
+    "message": "Committed $count$ packs to GitHub ($commit$).",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      },
+      "commit": {
+        "content": "$2"
+      }
+    }
+  },
+  "github_repo_label": {
+    "message": "Your GitHub repository (owner/name)"
+  },
+  "github_revoke": {
+    "message": "Revoke the token on GitHub"
+  },
+  "github_sign_in": {
+    "message": "Sign in to GitHub"
+  },
+  "github_signed_in": {
+    "message": "Signed in to GitHub for $repo$: publishing commits to $branch$.",
+    "placeholders": {
+      "repo": {
+        "content": "$1"
+      },
+      "branch": {
+        "content": "$2"
+      }
+    }
+  },
+  "github_signed_out": {
+    "message": "Not signed in to GitHub."
+  },
+  "github_title": {
+    "message": "Publish to GitHub (optional)"
+  },
+  "github_token_label": {
+    "message": "Its fine-grained token"
   },
   "here_add": {
     "message": "Add as a source"
@@ -4218,6 +4332,23 @@
         "content": "$1"
       }
     }
+  },
+  "publish_feedback_kept": {
+    "message": "Kept: your next publish names $address$, and \"Works for me\" opens it.",
+    "placeholders": {
+      "address": {
+        "content": "$1"
+      }
+    }
+  },
+  "publish_feedback_label": {
+    "message": "Where people say an adapter works for them (an issue tracker over https, optional)"
+  },
+  "publish_feedback_none": {
+    "message": "No feedback address: others see no \"Works for me\"."
+  },
+  "publish_feedback_ok": {
+    "message": "Keep the feedback address"
   },
   "publish_finding": {
     "message": "$id$, $file$: $rule$.",

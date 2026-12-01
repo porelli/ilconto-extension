@@ -626,3 +626,38 @@ test('the page loads only its own scripts and styles, nothing from the network, 
   // The code block: labelled by its heading, reachable by the keyboard.
   assert.match(html, /<pre class="be-code" id="be-code" tabindex="0" role="group" aria-labelledby="be-code-title">/, "a named group, not a second landmark of the section's name");
 });
+
+test('"Works for me" (ADR-1184): offered after a run that ended well, for an adapter of a repository naming its feedback address; opened only on a press', async () => {
+  const works = 'https://github.com/alice/adapters/issues/new?title=Works+for+me%3A+catalogue.broker+2.1.0&body=catalogue.broker+2.1.0';
+  const run = (outcome) => {
+    const r = activity.createRecorder({ name: 'Example Broker', institutions: [{ name: 'Example Broker', domain: 'broker.example' }], hosts: ['www.broker.example'] }, { kind: 'community', id: 'catalogue.broker', version: '2.1.0' }, { now: () => 0 });
+    r.contacted('www.broker.example', 'GET', 1);
+    r.end(outcome);
+    return activity.keep(undefined, r.snapshot());
+  };
+  for (const [answer, kept, offered] of [
+    [{ ...CATALOGUE, works }, run({ outcome: 'complete' }), true],
+    [{ ...CATALOGUE, works }, run({ outcome: 'partial' }), true],
+    [{ ...CATALOGUE, works }, run({ outcome: 'failed', reason: 'site_changed' }), false],
+    [{ ...CATALOGUE, works }, run(null), false],
+    [{ ...CATALOGUE, works: null }, run({ outcome: 'complete' }), false],
+  ]) {
+    const { doc, byId } = fakeDom(IDS);
+    const api = fakeApi({ ok: true, value: answer }, { [activity.KEY]: kept });
+    const opened = [];
+    api.tabs.create = async (d) => opened.push(d);
+    const page = details.createPage(doc, api, { id: 'catalogue.broker', activity, activityUi, subtle });
+    await page.load();
+    const button = byId('be-summary-run').children.find((c) => c.id === 'be-works');
+    assert.equal(Boolean(button), offered, JSON.stringify(kept));
+    // Nothing is opened, nor sent, until the person presses it.
+    assert.deepEqual(opened, []);
+    assert.ok(api.sent.every((m) => m.action !== 'works-for-me'));
+    if (offered) {
+      assert.equal(button.textContent, 'Works for me');
+      assert.match(text(byId('be-summary-run')), /opens its repository's page for it, with its id and version only/);
+      button.click();
+      assert.deepEqual(opened, [{ url: works }]);
+    }
+  }
+});

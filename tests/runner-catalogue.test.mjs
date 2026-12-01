@@ -719,3 +719,38 @@ test("a repository's key change: signed by the old key it is followed and said a
   const fresh = plain(await w.cat.review(again.id, 'example.example-bank', {}));
   assert.equal(fresh.replaces, 'the one from Example adapters', 'its adapters wait for approval again');
 });
+
+test('"Works for me" (ADR-1184): the feedback address someone\'s index names, prefilled with the id and version only', async () => {
+  assert.equal(catalogue.worksForMe('https://github.com/alice/adapters/issues', 'alice.bank', '1.2.0'),
+    'https://github.com/alice/adapters/issues/new?title=Works+for+me%3A+alice.bank+1.2.0&body=alice.bank+1.2.0');
+  const built = new URL(catalogue.worksForMe('https://github.com/alice/adapters/issues/', 'alice.bank', '1.2.0'));
+  assert.deepEqual([...built.searchParams.keys()], ['title', 'body'], 'nothing else');
+  assert.equal(catalogue.worksForMe('https://tracker.example/adapters', 'alice.bank', '1.2.0'), 'https://tracker.example/adapters', 'any other tracker as it is');
+  assert.equal(catalogue.worksForMe('https://github.com/alice/adapters/issues?q=x', 'a.b', '1.0.0'), 'https://github.com/alice/adapters/issues?q=x');
+  assert.equal(catalogue.worksForMe('http://github.com/alice/adapters/issues', 'a.b', '1.0.0'), null);
+  assert.equal(catalogue.worksForMe('not a url', 'a.b', '1.0.0'), null);
+
+  const feedback = 'https://github.com/alice/adapters/issues';
+  const w = await published([adapterPack('example-bank'), recipePack()]);
+  w.publish([adapterPack('example-bank'), recipePack()], { indexOver: (i) => ({ ...i, feedback }) });
+  await w.cat.refresh(w.repo.id);
+  assert.ok(plain(await w.cat.entries()).every((e) => e.feedback === feedback));
+  for (const id of ['example.example-bank', 'recipe.bank.example']) await w.cat.install(w.repo.id, id, approvedOf(await w.cat.review(w.repo.id, id, {})), {});
+  const bank = await w.env.community.get('example.example-bank');
+  assert.equal(await w.cat.worksFor(bank), catalogue.worksForMe(feedback, 'example.example-bank', '1.0.0'));
+  assert.equal(await w.cat.worksFor(await w.cat.recipe('recipe.bank.example')), catalogue.worksForMe(feedback, 'recipe.bank.example', '2026.11.0'));
+  assert.equal(await w.cat.worksFor({ manifest: {} }), null, 'a local adapter');
+  assert.equal(await w.cat.worksFor(null), null);
+  // An index without one, or an address that isn't https: no button.
+  w.publish([adapterPack('example-bank')], { indexOver: (i) => ({ ...i, feedback: 'http://tracker.example/' }) });
+  await w.cat.refresh(w.repo.id);
+  assert.equal(await w.cat.worksFor(bank), null);
+  await w.cat.removeRepository(w.repo.id);
+  assert.equal(await w.cat.worksFor(bank), null, 'its repository gone');
+  // Il Conto's own catalogue: no "Works for me" (it is reviewed by Il Conto).
+  const official = await published([adapterPack('example-bank')], minisignKeys(), { official: true });
+  official.publish([adapterPack('example-bank')], { indexOver: (i) => ({ ...i, feedback }) });
+  await official.cat.refresh(official.repo.id);
+  await official.cat.install(official.repo.id, 'example.example-bank', approvedOf(await official.cat.review(official.repo.id, 'example.example-bank', {})), {});
+  assert.equal(await official.cat.worksFor(await official.env.community.get('example.example-bank')), null);
+});

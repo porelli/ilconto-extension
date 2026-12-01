@@ -66,7 +66,30 @@
         <input type="password" id="be-pub-new-pass" autocomplete="new-password">
         <button class="be-action-btn secondary" id="be-pub-new-key-ok" type="button" data-i18n="publish_new_key_ok"></button>
       </details>
+      <label class="be-note" for="be-pub-feedback" data-i18n="publish_feedback_label"></label>
+      <input type="url" id="be-pub-feedback" placeholder="https://" autocomplete="off">
+      <button class="be-action-btn secondary" id="be-pub-feedback-ok" type="button" data-i18n="publish_feedback_ok"></button>
       <div class="be-status" id="be-pub-key-status" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="be-panel be-section" id="be-gh" aria-labelledby="be-gh-title" hidden>
+      <div class="be-section-title"><span id="be-gh-title" data-i18n="github_title"></span></div>
+      <p class="be-note" data-i18n="github_note"></p>
+      <p class="be-note" id="be-gh-state" role="status"></p>
+      <div id="be-gh-in">
+        <label class="be-note" for="be-gh-repo" data-i18n="github_repo_label"></label>
+        <input type="text" id="be-gh-repo" placeholder="owner/repository" autocomplete="off" spellcheck="false">
+        <label class="be-note" for="be-gh-token" data-i18n="github_token_label"></label>
+        <input type="password" id="be-gh-token" autocomplete="off" spellcheck="false">
+        <label class="be-note" for="be-gh-pass" data-i18n="publish_passphrase_label"></label>
+        <input type="password" id="be-gh-pass" autocomplete="current-password">
+        <button class="be-action-btn secondary" id="be-gh-signin" type="button" data-i18n="github_sign_in"></button>
+      </div>
+      <div class="be-row" id="be-gh-out" hidden>
+        <button class="be-action-btn secondary" id="be-gh-forget" type="button" data-i18n="github_forget"></button>
+        <a class="be-link" id="be-gh-revoke" href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener" data-i18n="github_revoke"></a>
+      </div>
+      <div class="be-status" id="be-gh-status" role="status" aria-live="polite"></div>
     </section>
 
     <section class="be-panel be-section" id="be-pub-adapters" aria-labelledby="be-pub-adapters-title" hidden>
@@ -76,7 +99,10 @@
       <ul class="be-adapter-list" id="be-pub-list"></ul>
       <label class="be-note" for="be-pub-passphrase" data-i18n="publish_passphrase_sign"></label>
       <input type="password" id="be-pub-passphrase" autocomplete="current-password">
-      <button class="be-action-btn primary" id="be-pub-go" type="button" data-i18n="publish_go"></button>
+      <div class="be-row">
+        <button class="be-action-btn primary" id="be-pub-go" type="button" data-i18n="publish_go"></button>
+        <button class="be-action-btn secondary" id="be-pub-go-github" type="button" data-i18n="github_publish" hidden></button>
+      </div>
       <div class="be-status" id="be-pub-status" role="status" aria-live="polite"></div>
       <ul class="be-adapter-list" id="be-pub-findings"></ul>
     </section>
@@ -100,6 +126,7 @@
   <script src="draft.js"></script>
   <script src="keys.js"></script>
   <script src="packs.js"></script>
+  <script src="github.js"></script>
   <script src="publishing.js"></script>
   <script src="publish-page.js"></script>
 </body>

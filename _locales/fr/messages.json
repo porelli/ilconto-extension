@@ -1123,6 +1123,12 @@
   "details_cap_navigate_text": {
     "message": "Il ouvre des pages de ses propres domaines dans l’onglet de l’exécution, une à la fois, comme vous le feriez, et lit chacune une fois chargée. L’onglet de l’exécution est sa propre copie du vôtre, fermée à la fin de l’exécution : votre onglet reste où il était. Chaque page est vérifiée comme ses autres requêtes, sous la même protection."
   },
+  "details_works_for_me": {
+    "message": "Fonctionne pour moi"
+  },
+  "details_works_note": {
+    "message": "ouvre la page de son dépôt prévue pour cela, avec son identifiant et sa version seulement ; rien n'est envoyé sauf si vous l'envoyez là-bas."
+  },
   "error_adapter_running": {
     "message": "un adaptateur est en cours : attendez qu’il se termine"
   },
@@ -1388,6 +1394,53 @@
   "error_first_day": {
     "message": "le premier export commence un jour : AAAA-MM-JJ"
   },
+  "error_github_answer": {
+    "message": "la réponse de GitHub n'est pas une que l'extension lit"
+  },
+  "error_github_denied": {
+    "message": "GitHub l'a refusé ($status$) : le jeton ne peut pas joindre ce dépôt",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_github_failed": {
+    "message": "GitHub a répondu $status$",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_github_no_write": {
+    "message": "le jeton ne peut pas écrire le contenu de $repo$ : donnez-lui Contents en lecture et écriture",
+    "placeholders": {
+      "repo": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_github_repository": {
+    "message": "ce n'est pas un dépôt GitHub : écrivez-le propriétaire/nom"
+  },
+  "error_github_token": {
+    "message": "GitHub a refusé le jeton : créez-en un nouveau"
+  },
+  "error_github_token_form": {
+    "message": "ce n'est pas un jeton GitHub"
+  },
+  "error_github_unreachable": {
+    "message": "GitHub n'a pas pu être joint ($why$)",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_github_unset": {
+    "message": "connectez-vous d'abord à GitHub"
+  },
   "error_local_empty": {
     "message": "adapter.js est vide"
   },
@@ -1497,6 +1550,9 @@
         "content": "$1"
       }
     }
+  },
+  "error_publish_feedback": {
+    "message": "l'adresse de retours doit être en https"
   },
   "error_publish_key": {
     "message": "ce n'est pas une clé faite par l'extension : $why$",
@@ -1851,6 +1907,64 @@
   },
   "ext_title": {
     "message": "Extension Il Conto"
+  },
+  "github_forget": {
+    "message": "Oublier GitHub"
+  },
+  "github_forgotten": {
+    "message": "GitHub oublié : le jeton est supprimé ici. Révoquez-le aussi sur GitHub."
+  },
+  "github_kept": {
+    "message": "Le jeton est gardé, chiffré par votre phrase secrète."
+  },
+  "github_needs_permission": {
+    "message": "L'extension a besoin de votre accord pour joindre api.github.com depuis cette page."
+  },
+  "github_note": {
+    "message": "Au lieu de déposer le zip vous-même : créez sur GitHub un jeton à portée fine pour un de vos dépôts publics, avec Contents en lecture et écriture, et collez-le ici. Il est gardé chiffré par votre phrase secrète, utilisé seulement depuis cette page pour enregistrer les fichiers de votre dépôt sur sa branche par défaut, et jamais pendant une exécution. Les autres ajoutent alors l'adresse de ses fichiers bruts."
+  },
+  "github_publish": {
+    "message": "Publier sur GitHub"
+  },
+  "github_published": {
+    "message": "$count$ paquets enregistrés sur GitHub ($commit$).",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      },
+      "commit": {
+        "content": "$2"
+      }
+    }
+  },
+  "github_repo_label": {
+    "message": "Votre dépôt GitHub (propriétaire/nom)"
+  },
+  "github_revoke": {
+    "message": "Révoquer le jeton sur GitHub"
+  },
+  "github_sign_in": {
+    "message": "Se connecter à GitHub"
+  },
+  "github_signed_in": {
+    "message": "Connecté à GitHub pour $repo$ : la publication enregistre sur $branch$.",
+    "placeholders": {
+      "repo": {
+        "content": "$1"
+      },
+      "branch": {
+        "content": "$2"
+      }
+    }
+  },
+  "github_signed_out": {
+    "message": "Pas connecté à GitHub."
+  },
+  "github_title": {
+    "message": "Publier sur GitHub (facultatif)"
+  },
+  "github_token_label": {
+    "message": "Son jeton à portée fine"
   },
   "here_add": {
     "message": "Ajouter comme source"
@@ -2210,6 +2324,23 @@
         "content": "$1"
       }
     }
+  },
+  "publish_feedback_kept": {
+    "message": "Gardée : votre prochaine publication nomme $address$, et « Fonctionne pour moi » l'ouvre.",
+    "placeholders": {
+      "address": {
+        "content": "$1"
+      }
+    }
+  },
+  "publish_feedback_label": {
+    "message": "Où l'on dit qu'un adaptateur fonctionne (un suivi de tickets en https, facultatif)"
+  },
+  "publish_feedback_none": {
+    "message": "Pas d'adresse de retours : les autres ne voient pas « Fonctionne pour moi »."
+  },
+  "publish_feedback_ok": {
+    "message": "Garder l'adresse de retours"
   },
   "publish_finding": {
     "message": "$id$, $file$ : $rule$.",

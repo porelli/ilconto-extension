@@ -187,6 +187,27 @@
 
   const isWider = (w) => Object.values(w).some((list) => list.length > 0);
 
+  /**
+   * "Works for me" (ADR-1184 decision 2): what the button opens for adapter
+   * `id` at `version` of a repository whose index names `feedback`. A
+   * GitHub repository's issues: a new issue, its title and text the
+   * adapter's id and version and nothing else; any other address as it is.
+   * Null without an https address.
+   */
+  function worksForMe(feedback, id, version) {
+    let url;
+    try {
+      url = new URL(String(feedback));
+    } catch {
+      return null;
+    }
+    if (url.protocol !== 'https:') return null;
+    const issues = /^\/([A-Za-z0-9-]+\/[A-Za-z0-9._-]+)\/issues\/?$/.exec(url.pathname);
+    if (url.hostname !== 'github.com' || issues === null || url.search !== '' || url.hash !== '') return url.href;
+    const said = `${id} ${version}`;
+    return `https://github.com/${issues[1]}/issues/new?${new URLSearchParams({ title: `Works for me: ${said}`, body: said })}`;
+  }
+
   /** A copy's id: `copy.` and the original's, cut to 64 characters and still an id. */
   function copyId(id) {
     return `copy.${id}`.slice(0, 64).replace(/[.-]+$/, '');
@@ -853,6 +874,21 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
         await keep(repo, item, checked);
         return id;
       },
+      /**
+       * Where "Works for me" opens for installed entry `kept` (its
+       * `catalogue` record) at its version, or null: someone's repository
+       * still added whose index names a feedback address (ADR-1184). Nothing
+       * is fetched.
+       */
+      async worksFor(kept) {
+        const from = kept && kept.catalogue;
+        if (!from) return null;
+        const repos = await allRepositories();
+        if (!own(repos, from.repository) || repos[from.repository].official) return null;
+        const listed = await read(LISTED);
+        const feedback = own(listed, from.repository) ? listed[from.repository].feedback : null;
+        return feedback ? worksForMe(feedback, kept.manifest.id || kept.entry && kept.entry.domain, from.version) : null;
+      },
       /** The recipe entry of installed recipe `id`, for a run, or undefined. */
       async recipe(id) {
         const kept = await read(RECIPES);
@@ -899,7 +935,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
 
   return {
     REPOSITORIES, LISTED, RECIPES, INDEX_BYTES, PACK_BYTES, CODE_BYTES, FETCH_MS, TYPES, OFFICIAL_KEYS, KEY_CHANGE,
-    CatalogueError, manifestText, compareVersions, baseUrl, partyGrants, widened, isWider, copyId, copyReadme,
+    CatalogueError, manifestText, compareVersions, baseUrl, partyGrants, widened, isWider, worksForMe, copyId, copyReadme,
     adapterPackProblems, recipeEntry, recipePackProblems, entryOf, createCatalogue,
   };
 });

@@ -877,7 +877,9 @@ test('the catalogue from the extension\'s pages: a signed repository, entries ad
     assert.equal(shown.json.text, `${JSON.stringify(pack.manifest, null, 2)}\n`);
     assert.deepEqual([shown.kept.catalogue.name, shown.kept.catalogue.url, shown.kept.catalogue.path, shown.kept.catalogue.code], ['Example adapters', base, 'adapters/example.example-bank.json', pack.sha256]);
     assert.match(shown.kept.catalogue.sha256, /^[0-9a-f]{64}$/);
+    assert.equal(shown.works, null, 'no feedback address: no "Works for me"');
     const recipe = await ask({ action: 'adapter-details', id: 'recipe.bank.example' });
+    assert.equal(recipe.works, null);
     assert.deepEqual([recipe.origin, recipe.code.kind, recipe.json, recipe.kept.catalogue.code, recipe.kept.catalogue.path], ['recipe', 'recipe', null, null, 'site-recipes/bank.example.json']);
     assert.deepEqual(JSON.parse(recipe.code.text), recipePack().recipe);
     assert.match(recipe.code.text, /^\{\n {2}"/, 'shown with two-space indents');

@@ -85,6 +85,8 @@
   const OVERRIDES = ['x-http-method', 'x-http-method-override', 'x-method-override'];
   /** What the browsers name a request they blocked for an extension. */
   const BLOCKED_ERRORS = ['net::ERR_BLOCKED_BY_CLIENT', 'NS_ERROR_ABORT'];
+  /** Hosts no adapter may name: GitHub's API, the publishing page's alone (ADR-1182 decision 3). */
+  const RESERVED_HOSTS = ['api.github.com'];
   /**
    * What the browsers name a request that failed at the connection, never
    * the guard's: refused, its name not resolved (a DNS blocker's answer),
@@ -287,10 +289,21 @@
    * `reads` or both, each once; its host is a host, never a public suffix,
    * and a wildcard `*.x` only over a registrable domain x (`registrable`,
    * the Public Suffix List's); and it isn't one of the known blocked hosts,
-   * which stay blocked.
+   * which stay blocked. Neither a host nor a third party may be GitHub's API
+   * (RESERVED_HOSTS), which only the publishing page reaches: the adding,
+   * the catalogue and each run's start check it here.
    */
   function thirdPartyProblems(manifest, registrable) {
     const problems = [];
+    // The hosts only the publishing page reaches, never a run (ADR-1182 decision 3).
+    const reserved = (pattern) => RESERVED_HOSTS.some((h) => pattern === h || (pattern.startsWith('*.') && h.endsWith(pattern.slice(1))));
+    (manifest.hosts || []).forEach((h, i) => {
+      const host = String(typeof h === 'string' ? h : h.host).toLowerCase();
+      if (reserved(host)) problems.push({ at: `hosts[${i}]`, what: `\`${host}\` is reached only by the publishing page, never by an adapter` });
+    });
+    (manifest.third_parties || []).forEach((t, i) => {
+      if (reserved(String(t.domain).toLowerCase())) problems.push({ at: `third_parties[${i}].domain`, what: `\`${t.domain}\` is reached only by the publishing page, never by an adapter` });
+    });
     (manifest.third_parties || []).forEach((t, i) => {
       const at = `third_parties[${i}]`;
       if (t.may !== undefined) {
@@ -757,7 +770,7 @@
   }
 
   return {
-    FIRST_ID, RUN_IDS, READS, RESOURCE_TYPES, FILE_TYPES, OWN_TYPES, MAY, MAY_DEFAULT, MAY_TYPES, BLOCKED_ERRORS, NETWORK_ERRORS, RECORDS, SETTLE_MS, OVERRIDE_PARAMETER, QUERY_WRITE,
+    FIRST_ID, RUN_IDS, READS, RESOURCE_TYPES, FILE_TYPES, OWN_TYPES, MAY, MAY_DEFAULT, MAY_TYPES, BLOCKED_ERRORS, RESERVED_HOSTS, NETWORK_ERRORS, RECORDS, SETTLE_MS, OVERRIDE_PARAMETER, QUERY_WRITE,
     SEGMENT, hostName, hostNames, pathPattern, placeholders, uncalled, narrowed, headerMap,
     resourceTypes, hostPattern, readFilter, hostFilter, writeFilter, writeConditions, domains, under, ownDomains, filesOf, httpsGet, ownFile, partyCovers, thirdParties, partyTypes, partyRequest, thirdPartyProblems, problemsText, partiesOf, headerDomains, scopeRules, rules, tabRules,
     bodyText, verdict, overrides, initiatorHost, subjectOrganisation, certificateOrganisation, whereOf, isWrite, install, clear,

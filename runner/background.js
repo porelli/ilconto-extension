@@ -371,11 +371,13 @@
       const json = { text: local.json, form: catalogue ? 'canonical' : 'file' };
       // A recipe of the person's own (built with the household's AI) shows its recipe.
       const code = local.entry ? { kind: 'recipe', text: `${JSON.stringify(JSON.parse(local.entry.recipe), null, 2)}\n` } : { kind: 'adapter', text: local.source };
-      return { id, origin: catalogue ? 'catalogue' : 'local', manifest: local.manifest, code, json, kept: { ...provenance(local), origin: local.origin || null, repairs: local.repairs || null, entry: Boolean(local.entry) } };
+      // "Works for me" for an adapter of someone's repository naming its feedback address (ADR-1184).
+      const works = catalogue ? await env.catalogue.worksFor(local) : null;
+      return { id, origin: catalogue ? 'catalogue' : 'local', manifest: local.manifest, code, json, works, kept: { ...provenance(local), origin: local.origin || null, repairs: local.repairs || null, entry: Boolean(local.entry) } };
     }
     const recipe = await env.catalogue.recipe(id);
     if (recipe === undefined) return null;
-    return { id, origin: 'recipe', manifest: recipe.manifest, code: { kind: 'recipe', text: `${JSON.stringify(JSON.parse(recipe.entry.recipe), null, 2)}\n` }, json: null, kept: provenance(recipe) };
+    return { id, origin: 'recipe', manifest: recipe.manifest, code: { kind: 'recipe', text: `${JSON.stringify(JSON.parse(recipe.entry.recipe), null, 2)}\n` }, json: null, works: await env.catalogue.worksFor(recipe), kept: provenance(recipe) };
   }
 
   /** Every installed adapter's manifest: the bundled ones, the local ones, the catalogue's recipes. */

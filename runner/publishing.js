@@ -27,6 +27,11 @@
 // rule. The files are then the person's to save (a zip) and upload anywhere
 // that serves files over https without a sign-in: a local folder is never a
 // source others add (`addressOf` refuses `file:` and `http:`).
+//
+// Optionally, GitHub (runner/github.js, decision 3): a fine-grained token
+// for one repository, kept under the same passphrase, commits the same files
+// to its default branch; "Forget GitHub" deletes it. The index may name a
+// `feedback` address (ADR-1184), the GitHub repository's issues by default.
 (function (root, factory) {
   const api = factory(root.IlContoI18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -64,6 +69,18 @@
     if (url.protocol === 'file:') throw fail('address_invalid', 'error_publish_address_file');
     if (url.protocol !== 'https:' || url.username !== '' || url.password !== '' || url.search !== '' || url.hash !== '') throw fail('address_invalid', 'error_publish_address_https');
     if (!url.pathname.endsWith('/')) url.pathname += '/';
+    return url.href;
+  }
+
+  /** A feedback address (ADR-1184): an issue tracker's, over https. */
+  function feedbackOf(text) {
+    let url;
+    try {
+      url = new URL(String(text).trim());
+    } catch {
+      throw fail('feedback_invalid', 'error_publish_feedback');
+    }
+    if (url.protocol !== 'https:' || url.username !== '' || url.password !== '') throw fail('feedback_invalid', 'error_publish_feedback');
     return url.href;
   }
 
@@ -111,7 +128,8 @@
    * The publishing over `env`: { api (storage), keys (runner/keys.js's
    * createKeys), packs (runner/packs.js), shape ({checkFixture}, Il
    * Conto's pinned), draft (runner/draft.js, for siteName), runtime (Il
-   * Conto's pinned, readManifest), sha256(bytes) (a promise of hex), now()
+   * Conto's pinned, readManifest), github (runner/github.js's createGitHub)
+   * and githubApi (the module), sha256(bytes) (a promise of hex), now()
    * (ISO), seconds() }.
    */
   function createPublishing(env) {
@@ -125,6 +143,9 @@
       set: true, prefix: kept.prefix, name: kept.name, keyId: kept.keyId, pub: kept.pub, created: kept.created,
       keyChange: kept.keyChange ? { from: kept.keyChange.from, to: kept.keyChange.to, at: kept.keyChange.at } : null,
       previous: kept.previous || [], published: kept.published || {}, address: kept.address || null,
+      feedback: kept.feedback || null,
+      // GitHub, never its token (ADR-1182 decision 3).
+      github: kept.github ? { repo: kept.github.repo, branch: kept.github.branch, private: kept.github.private, at: kept.github.at } : null,
     });
 
     function checkPrefix(prefix) {
@@ -219,7 +240,7 @@
       return [...leaks, ...tokenProblems(fixtures)];
     }
 
-    return {
+    const publishing = {
       /** What the publishing page shows: set up or not, the prefix, the name, the key's id and public key, what was published. */
       async state() {
         return view(await read());
@@ -289,6 +310,75 @@
         await write({ ...kept, address });
         return view({ ...kept, address });
       },
+      /**
+       * Where people say an adapter of the repository works for them
+       * (ADR-1184 decision 3): an https address the index names as its
+       * `feedback`, or none (`null` or empty).
+       */
+      async setFeedback(text) {
+        const kept = await read();
+        if (kept === null) throw fail('publishing_unset', 'error_publish_unset');
+        const feedback = text === null || String(text).trim() === '' ? null : feedbackOf(text);
+        const next = { ...kept, feedback };
+        if (feedback === null) delete next.feedback;
+        await write(next);
+        return view(next);
+      },
+      /**
+       * Signs in to GitHub (ADR-1182 decision 3): a fine-grained token for
+       * repository `repo` that may write its contents, kept encrypted under
+       * the passphrase that opens the signing key. The repository's raw
+       * files become the address others add, its issues the feedback address
+       * unless one is set.
+       */
+      async signInGitHub({ token, repo, passphrase }) {
+        const kept = await read();
+        if (kept === null) throw fail('publishing_unset', 'error_publish_unset');
+        const name = env.githubApi.repositoryOf(repo);
+        const text = String(token || '').trim();
+        if (!/^[A-Za-z0-9_]{20,255}$/.test(text)) throw fail('token_invalid', 'error_github_token_form');
+        await signer(kept, passphrase);
+        const { branch, private: closed } = await env.github.check(text, name);
+        const next = {
+          ...kept,
+          github: { repo: name, branch, private: closed, token: await env.keys.seal(passphrase, text), at: env.now() },
+          address: env.githubApi.rawAddress(name, branch),
+          feedback: kept.feedback || env.githubApi.issuesAddress(name),
+        };
+        await write(next);
+        return view(next);
+      },
+      /** "Forget GitHub": the token deleted here; GitHub's own page revokes it there. Answers that page. */
+      async forgetGitHub() {
+        const kept = await read();
+        if (kept !== null && kept.github) {
+          const next = { ...kept };
+          delete next.github;
+          await write(next);
+        }
+        return { revoke: env.githubApi.TOKENS };
+      },
+      /**
+       * "Publish to GitHub": the adapters `ids` prepared as `prepare` does,
+       * then committed to the repository's default branch with the token,
+       * opened with `passphrase`. Answers `{ commit, address, index }`, or
+       * `{ findings }` with nothing sent.
+       */
+      async publishGitHub({ ids, passphrase, details = {} }) {
+        const kept = await read();
+        if (kept === null) throw fail('publishing_unset', 'error_publish_unset');
+        if (!kept.github) throw fail('not_signed_in', 'error_github_unset');
+        let token;
+        try {
+          token = await env.keys.unseal(kept.github.token, passphrase);
+        } catch {
+          throw fail('passphrase_wrong', 'error_publish_passphrase');
+        }
+        const got = await publishing.prepare({ ids, passphrase, details });
+        if (got.findings) return got;
+        const commit = await env.github.commit(token, kept.github.repo, kept.github.branch, got.files, `Publish ${got.index.packs.map((p) => `${p.id} ${p.version}`).join(', ')}`);
+        return { commit, address: kept.address, index: got.index, files: got.files };
+      },
       /** The person's adapters, each with the id it is published under and whether it can be (and why not). */
       async publishable() {
         const kept = await read();
@@ -356,7 +446,8 @@
         return { files, index };
       },
     };
+    return publishing;
   }
 
-  return { KEY, RESERVED, addressOf, publishedId, tokenProblems, createPublishing };
+  return { KEY, RESERVED, addressOf, feedbackOf, publishedId, tokenProblems, createPublishing };
 });

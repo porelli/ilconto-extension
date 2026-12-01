@@ -36,7 +36,8 @@ function dom(ids) {
 }
 const IDS = ['be-pub-setup', 'be-pub-prefix', 'be-pub-name', 'be-pub-pass', 'be-pub-pass2', 'be-pub-setup-ok', 'be-pub-import-files', 'be-pub-import-pass', 'be-pub-import-ok', 'be-pub-setup-status',
   'be-pub-key', 'be-pub-who', 'be-pub-public', 'be-pub-key-change', 'be-pub-export', 'be-pub-old-pass', 'be-pub-new-pass', 'be-pub-new-key-ok', 'be-pub-key-status',
-  'be-pub-adapters', 'be-pub-none', 'be-pub-list', 'be-pub-passphrase', 'be-pub-go', 'be-pub-status', 'be-pub-findings', 'be-pub-done', 'be-pub-save', 'be-pub-address', 'be-pub-address-ok', 'be-pub-address-status', 'be-pub-give'];
+  'be-pub-adapters', 'be-pub-none', 'be-pub-list', 'be-pub-passphrase', 'be-pub-go', 'be-pub-status', 'be-pub-findings', 'be-pub-done', 'be-pub-save', 'be-pub-address', 'be-pub-address-ok', 'be-pub-address-status', 'be-pub-give',
+  'be-pub-feedback', 'be-pub-feedback-ok', 'be-gh', 'be-gh-state', 'be-gh-in', 'be-gh-repo', 'be-gh-token', 'be-gh-pass', 'be-gh-signin', 'be-gh-out', 'be-gh-forget', 'be-gh-revoke', 'be-gh-status', 'be-pub-go-github'];
 
 const PUB = 'untrusted comment: minisign public key A1B2C3D4E5F60718\nRWQYB/bl1MOyoVSYNTHETICKEYSYNTHETICKEYSYNTHETICKEY1234\n';
 const SET = { set: true, prefix: 'alice', name: "Alice's adapters", keyId: 'A1B2C3D4E5F60718', pub: PUB, created: 'now', keyChange: null, previous: [], published: {}, address: null };
@@ -56,15 +57,17 @@ function standIn(answers = {}) {
     if (a instanceof Error) throw a;
     return typeof a === 'function' ? a(arg) : structuredClone(a);
   };
-  return { calls, all, publishing: Object.fromEntries(['state', 'setup', 'importKey', 'exportKey', 'newKey', 'publishable', 'prepare', 'setAddress'].map((n) => [n, answer(n)])) };
+  return { calls, all, publishing: Object.fromEntries(['state', 'setup', 'importKey', 'exportKey', 'newKey', 'publishable', 'prepare', 'setAddress', 'setFeedback', 'signInGitHub', 'forgetGitHub', 'publishGitHub'].map((n) => [n, answer(n)])) };
 }
 
 function world(answers) {
   const { doc, byId } = dom(IDS);
   const s = standIn(answers);
   const saved = [];
-  const p = page.createPage(doc, { publishing: s.publishing, libs: { strToU8, zipSync }, save: (name, bytes, type) => saved.push({ name, bytes, type }) });
-  return { p, byId, s, saved };
+  const granted = { value: true, removed: [] };
+  const api = { permissions: { contains: async () => false, request: async () => granted.value, remove: async (p) => { granted.removed.push(p); return true; } } };
+  const p = page.createPage(doc, { api, publishing: s.publishing, libs: { strToU8, zipSync }, save: (name, bytes, type) => saved.push({ name, bytes, type }) });
+  return { p, byId, s, saved, granted };
 }
 
 test('not set up: the setup asks for a prefix, a name and the passphrase twice; refusals said', async () => {
@@ -215,6 +218,8 @@ test('its buttons, and in the browser the page starts itself over its own crypto
     IlContoDraft: load('runner/draft.js'),
     IlContoRecipeAdapter: runtime.recipes,
     IlContoAdapterRuntime: runtime,
+    IlContoGitHub: load('runner/github.js'),
+    fetch: async () => { throw new Error('no network in this test'); },
     document: { createElement: () => ({ click() { links.push(this); }, remove() { this.removed = true; } }), body: { appendChild: () => {} } },
     URL: { createObjectURL: () => 'blob:synthetic', revokeObjectURL: (u) => revoked.push(u) },
     Blob,
@@ -238,4 +243,61 @@ test('its buttons, and in the browser the page starts itself over its own crypto
   await ctx.IlContoPublishPage.ready;
   assert.equal(byId['be-pub-key'].hidden, false, 'set up in this profile');
   assert.equal(byId['be-pub-who'].textContent, 'Publishing as A: your adapters are alice.<site>, signed with key ' + made.keyId + '.');
+});
+
+test('GitHub, optional: signed in from the page with the browser\'s leave, publishing there, forgotten; the feedback address', async () => {
+  const w = world({ state: SET });
+  await w.p.refresh();
+  assert.deepEqual([w.byId['be-gh'].hidden, w.byId['be-gh-in'].hidden, w.byId['be-gh-out'].hidden, w.byId['be-pub-go-github'].hidden], [false, false, true, true]);
+  assert.equal(w.byId['be-gh-state'].textContent, 'Not signed in to GitHub.');
+  w.granted.value = false;
+  assert.equal(await w.p.signIn(), false);
+  assert.equal(w.byId['be-gh-status'].textContent, 'The extension needs your leave to reach api.github.com from this page.');
+  w.granted.value = true;
+  w.s.all.signInGitHub = I18n.fail('denied', 'error_github_no_write', { repo: 'alice/adapters' });
+  Object.assign(w.byId['be-gh-repo'], { value: 'alice/adapters' });
+  Object.assign(w.byId['be-gh-token'], { value: 'github_pat_SYNTHETIC_0123456789abcdefghij' });
+  Object.assign(w.byId['be-gh-pass'], { value: 'correct horse battery' });
+  assert.equal(await w.p.signIn(), false);
+  assert.match(w.byId['be-gh-status'].textContent, /may not write alice\/adapters's contents/);
+  const signed = { ...SET, github: { repo: 'alice/adapters', branch: 'main', private: false, at: 'now' }, address: 'https://raw.githubusercontent.com/alice/adapters/main/', feedback: 'https://github.com/alice/adapters/issues' };
+  w.s.all.signInGitHub = signed;
+  w.s.all.state = signed;
+  assert.equal(await w.p.signIn(), true);
+  assert.deepEqual(w.s.calls.filter((c) => c[0] === 'signInGitHub').at(-1)[1], { token: 'github_pat_SYNTHETIC_0123456789abcdefghij', repo: 'alice/adapters', passphrase: 'correct horse battery' });
+  assert.deepEqual([w.byId['be-gh-token'].value, w.byId['be-gh-pass'].value], ['', ''], 'the token and passphrase are cleared');
+  assert.equal(w.byId['be-gh-state'].textContent, 'Signed in to GitHub for alice/adapters: publishing commits to main.');
+  assert.deepEqual([w.byId['be-gh-in'].hidden, w.byId['be-gh-out'].hidden, w.byId['be-pub-go-github'].hidden], [true, false, false]);
+  assert.equal(w.byId['be-pub-feedback'].value, 'https://github.com/alice/adapters/issues');
+  // Publish to GitHub: the same adapters, committed there; what others add said.
+  w.byId['be-pub-list'].children[1].children[0].children[0].checked = true;
+  w.byId['be-pub-passphrase'].value = 'correct horse battery';
+  w.s.all.publishGitHub = { commit: 'abcdef0123456789abcdef', address: signed.address, index: { packs: [{}] }, files: {} };
+  await w.p.publish(true);
+  assert.equal(w.s.calls.filter((c) => c[0] === 'publishGitHub').length, 1);
+  assert.equal(w.byId['be-pub-status'].textContent, 'Committed 1 packs to GitHub (abcdef012345).');
+  assert.match(w.byId['be-pub-give'].textContent, /Address: https:\/\/raw\.githubusercontent\.com\/alice\/adapters\/main\//);
+  assert.equal(w.saved.length, 0, 'no zip');
+  w.s.all.publishGitHub = { findings: [{ id: 'local.example-bank', file: 'pages/a.html', rule: 'seen', text: '' }] };
+  await w.p.publish(true);
+  assert.match(w.byId['be-pub-status'].textContent, /^Nothing was published/);
+  // The feedback address.
+  w.s.all.setFeedback = I18n.fail('feedback_invalid', 'error_publish_feedback');
+  assert.equal(await w.p.feedback(), null);
+  assert.equal(w.byId['be-pub-key-status'].textContent, 'the feedback address must be https');
+  w.s.all.setFeedback = { ...signed, feedback: 'https://tracker.example/' };
+  assert.equal(await w.p.feedback(), 'https://tracker.example/');
+  assert.match(w.byId['be-pub-key-status'].textContent, /^Kept: your next publish names https:\/\/tracker\.example\//);
+  w.s.all.setFeedback = { ...signed, feedback: null };
+  assert.equal(await w.p.feedback(), null);
+  assert.match(w.byId['be-pub-key-status'].textContent, /^No feedback address/);
+  // Forgotten: the token deleted, the browser's leave given back, GitHub's revocation linked.
+  w.s.all.forgetGitHub = { revoke: 'https://github.com/settings/personal-access-tokens' };
+  w.s.all.state = SET;
+  assert.equal(await w.p.forget(), 'https://github.com/settings/personal-access-tokens');
+  assert.deepEqual(w.granted.removed, [{ origins: ['https://api.github.com/*'] }]);
+  assert.match(w.byId['be-gh-status'].textContent, /Revoke it on GitHub too/);
+  assert.equal(w.byId['be-gh-revoke'].attributes.href, 'https://github.com/settings/personal-access-tokens');
+  for (const id of ['be-gh-signin', 'be-gh-forget', 'be-pub-feedback-ok', 'be-pub-go-github']) assert.equal(w.byId[id].listeners.click.length, 1, id);
+  await Promise.all([...w.byId['be-gh-signin'].click(), ...w.byId['be-gh-forget'].click(), ...w.byId['be-pub-feedback-ok'].click(), ...w.byId['be-pub-go-github'].click()]);
 });

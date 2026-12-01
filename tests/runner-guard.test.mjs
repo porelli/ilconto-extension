@@ -1035,3 +1035,14 @@ test("the guard's only layers are DNR and webRequest: the extension sets no prox
     assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'runner', file), 'utf8'), /\.proxy\.(?:settings|onRequest|register)|pacScript/, file);
   }
 });
+
+test("GitHub's API is the publishing page's alone: no adapter may name it, as a host or a third party (ADR-1182 decision 3)", () => {
+  const registrable = (h) => getDomain(h, { allowPrivateDomains: true });
+  assert.deepEqual(guard.RESERVED_HOSTS, ['api.github.com']);
+  const said = (manifest) => guard.thirdPartyProblems({ hosts: [], ...manifest }, registrable).map((p) => p.at);
+  assert.deepEqual(said({ hosts: ['bank.example', 'api.github.com'] }), ['hosts[1]']);
+  assert.deepEqual(said({ hosts: [{ host: '*.github.com', purpose: 'x' }] }), ['hosts[0]']);
+  assert.deepEqual(said({ hosts: ['github.com', 'raw.githubusercontent.com'] }), [], 'its other hosts are hosts as any');
+  assert.deepEqual(said({ third_parties: [{ domain: 'api.github.com', purpose: 'x', may: ['reads'] }] }), ['third_parties[0].domain']);
+  assert.match(guard.problemsText(guard.thirdPartyProblems({ hosts: ['api.github.com'] }, registrable)), /reached only by the publishing page, never by an adapter/);
+});

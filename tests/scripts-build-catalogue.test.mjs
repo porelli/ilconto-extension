@@ -212,7 +212,7 @@ test('the extension adds the catalogue, and each adapter has the digests its Det
     bundled: async () => registry.adapters,
     packagedText: async (file) => fs.readFileSync(path.join(build, file), 'utf8'),
     community: w.env.community,
-    catalogue: { recipe: async () => undefined },
+    catalogue: { recipe: async () => undefined, worksFor: w.cat.worksFor },
   };
   for (const item of index.packs) {
     const shown = await background.details(bundledEnv, item.id);

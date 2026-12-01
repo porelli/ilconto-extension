@@ -412,6 +412,8 @@
     };
     let shown = null;
     let notice = null;
+    // Where "Works for me" opens for this adapter, or null (ADR-1184).
+    let worksFor = null;
     let runs;
     const ui = activityUi.createActivityUi(doc, $('be-activity-host'), api, { adapter: id, prefix: 'be-activity', empty: t('details_not_run'), listen: false, details: false, activity });
 
@@ -454,6 +456,14 @@
       const view = activity.view(record);
       const ended = activityUi.outcomeOf(view);
       const link = el('a', { class: 'be-link', href: '#be-s-run', id: 'be-summary-run-link', text: t('details_summary_run_link') });
+      // "Works for me" after a run that ended well (ADR-1184): opened only on the person's press.
+      const ok = view.outcome && ['complete', 'partial'].includes(view.outcome.outcome);
+      const works = ok && worksFor !== null ? [el('span', { class: 'be-count-sep', text: ' · ' }), el('button', { class: 'be-link', type: 'button', id: 'be-works', text: t('details_works_for_me') })] : [];
+      if (works.length > 0) {
+        works[1].setAttribute('aria-describedby', 'be-works-note');
+        works[1].addEventListener('click', () => api.tabs.create({ url: worksFor }));
+        works.push(el('span', { class: 'be-note', id: 'be-works-note', text: ` ${t('details_works_note')}` }));
+      }
       host.replaceChildren(
         el('span', { class: 'be-run-when', text: activityUi.span(view) }),
         el('span', { class: 'be-count-sep', text: ' · ' }),
@@ -461,7 +471,8 @@
         el('span', { class: 'be-count-sep', text: ' · ' }),
         el('span', { class: 'be-summary-counts', text: activityUi.summary(view) }),
         el('span', { class: 'be-count-sep', text: ' · ' }),
-        link);
+        link,
+        ...works);
       return view;
     }
 
@@ -600,6 +611,7 @@
         return null;
       }
       const sums = await checksums(details, subtle);
+      worksFor = typeof details.works === 'string' ? details.works : null;
       shown = render(details, sums);
       state('', false);
       const kept = await api.storage.local.get([NOTICE, activity.KEY]);
