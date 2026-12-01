@@ -14,9 +14,13 @@
 // of their own; its taxes (GST/HST, PST/RST/QST) are the receipt's taxes,
 // and in Europe its VAT, already in the prices, is a tax `included`; a
 // gift card or points balance is a tender, so what was charged is what the
-// card shows. Before the orders it reads "Your Payments" (newest first, back
+// card shows. After the orders it reads "Your Payments" (newest first, back
 // to the day asked; its next page is the page's own form, POSTed as the page
-// posts it, a read): each order's charges are its receipt's tenders, one per
+// posts it, a read): every page of Your Orders is read before the first of
+// those POSTs, as an order list fetched after them came back from Amazon.ca
+// with its year filter but without an order (live, 2026-12-01), and a run
+// whose lists show no order while Your Payments names some fails, saying
+// the lists' shape. Each order's charges are its receipt's tenders, one per
 // charge (Amazon charges each shipment), by the card's brand and last four
 // digits only, each with the day it was charged (`paid_on`), and, for an
 // order charged in another currency (Amazon.com to a card in AUD), with what
@@ -479,6 +483,36 @@ function receiptOf(id, doc, odd, site) {
   return { receipt, converted };
 }
 
+// Amazon's alert boxes, by kind, and the words of an order list's title in each store's language.
+const ALERTS = ["error", "warning", "info"];
+const ORDERS_TITLE = /order|commande|ordini|bestellung/i;
+
+/**
+ * One order list's answer `answer`, counted into `shape`: its order cards,
+ * order links, links, year filter and alert boxes, and of the first one
+ * where it landed (its path, digits as `n`), what its title is and its size.
+ * Counts and kinds only: nothing the page says.
+ */
+function tallyList(shape, answer) {
+  const { doc, html } = answer;
+  shape.pages++;
+  shape.cards += doc.querySelectorAll(".order-card, .js-order-card").length;
+  shape.orderLinks += [...html.matchAll(ORDER_LINK)].length;
+  shape.links += doc.querySelectorAll("a[href]").length;
+  if (doc.querySelector("select[name='timeFilter'], #time-filter")) shape.filter++;
+  for (const kind of ALERTS) shape.alerts[kind] += doc.querySelectorAll(`.a-alert-${kind}`).length;
+  if (shape.first !== null) return;
+  const title = textOf(doc.querySelector("title"));
+  shape.first = {
+    at: (/^https:\/\/[^/?#]+(\/[^?#]*)/.exec(answer.url)?.[1] ?? "an address it didn't say").replace(/\d+/g, "n"),
+    title: title === null ? "none" : ORDERS_TITLE.test(title) ? "the order list's" : "another page's",
+    kb: Math.ceil(html.length / 1024),
+  };
+}
+
+/** What `tallyList` counted, in words. */
+const describeList = (s) => `${s.pages} pages (the first at ${s.first?.at}, its title ${s.first?.title}, ${s.first?.kb} KB): ${s.cards} order cards, ${s.orderLinks} order links, ${s.links} links, the year filter on ${s.filter} of them, alert boxes: ${ALERTS.map((k) => `${s.alerts[k]} ${k}`).join(", ")}`;
+
 defineAdapter(async (ctx) => {
   const domain = String(ctx.manifest?.institutions?.[0]?.domain ?? "").toLowerCase();
   if (!SITES[domain]) {
@@ -494,13 +528,89 @@ defineAdapter(async (ctx) => {
     if (kind === "check") return { stop: ["failed", check(domain)] };
     if (kind === "signed_out" || response.status === 401 || response.status === 403) return { stop: ["signed_out", `${site.merchant}: ${signIn(domain)}`] };
     if (!response.ok) return { status: response.status };
-    return { status: response.status, html, doc: new DOMParser().parseFromString(html, "text/html") };
+    return { status: response.status, url: String(response.url ?? ""), html, doc: new DOMParser().parseFromString(html, "text/html") };
   }
 
   const today = new Date();
   const thisYear = today.getFullYear();
   const since = ctx.since;
   const fromYear = since ? Number(since.slice(0, 4)) : FIRST_YEAR;
+
+  // Each year's order list, every page back to `since`, before any POST of
+  // Your Payments: an order list fetched after them came back with its year
+  // filter and no order (Amazon.ca, live, 2026-12-01).
+  const ids = [];
+  // The day each order was placed, as its list shows it (when it does).
+  const listed = new Map();
+  // What the lists answered, counted, never their words: said when they show no order.
+  const shape = { pages: 0, cards: 0, orderLinks: 0, links: 0, filter: 0, alerts: { error: 0, warning: 0, info: 0 }, first: null };
+  for (let year = thisYear; year >= fromYear; year--) {
+    ctx.progress({ message: `${site.merchant}: the orders of ${year}` });
+    let path = `/your-orders/orders?timeFilter=year-${year}`;
+    for (let page = 0; page < PAGES && path; page++) {
+      const answer = await get(path);
+      if (answer.stop) {
+        ctx.status(answer.stop[0], { reason: answer.stop[1] });
+        return;
+      }
+      if (!answer.doc) {
+        ctx.status("site_changed", { reason: `${site.merchant}'s order list of ${year} didn't open (HTTP ${answer.status})` });
+        return;
+      }
+      if (page === 0 && year === thisYear && !answer.doc.querySelector("select[name='timeFilter'], #time-filter, .order-card, .js-order-card")) {
+        ctx.status("site_changed", { reason: `${site.merchant}'s order list changed: its year filter and orders weren't found` });
+        return;
+      }
+      tallyList(shape, answer);
+      for (const card of answer.doc.querySelectorAll(".order-card, .js-order-card")) {
+        const placed = listedDate(card);
+        if (placed === null) continue;
+        for (const link of card.querySelectorAll("a[href]")) {
+          for (const m of link.getAttribute("href").matchAll(ORDER_LINK)) if (!listed.has(m[1])) listed.set(m[1], placed);
+        }
+      }
+      for (const m of answer.html.matchAll(ORDER_LINK)) if (ORDER_ID.test(m[1]) && !ids.includes(m[1])) ids.push(m[1]);
+      const next = answer.doc.querySelector(".a-pagination .a-last a")?.getAttribute("href");
+      path = next && next.startsWith("/") ? next : null;
+    }
+  }
+
+  // Each order's details, still before Your Payments' POSTs; its charges come after.
+  const orders = [];
+  let missed = 0;
+  let early = 0;
+  const odd = { unread: 0, cancelled: 0, refunded: 0, converted: 0, unconverted: 0, shared: 0, uneven: 0, unplaced: 0, refunds: 0, offCharged: 0, chargeless: 0, summed: 0 };
+  // An order its list shows placed before the day before `since` (a day's slack for the
+  // list's time zone) isn't fetched: its details page would only be left out.
+  const cutoff = since ? dayBefore(since) : null;
+  for (const [i, id] of ids.entries()) {
+    ctx.progress({ message: `${site.merchant}: orders`, done: i, total: ids.length });
+    if (cutoff && listed.has(id) && listed.get(id) < cutoff) {
+      early++;
+      continue;
+    }
+    const answer = await get(`/your-orders/order-details?orderID=${encodeURIComponent(id)}`);
+    if (answer.stop) {
+      ctx.status(answer.stop[0], { reason: answer.stop[1] });
+      if (orders.length) {
+        ctx.log(`${site.merchant}: the ${orders.length} orders read before it come without their cards (Your Payments is read after the orders)`);
+        await ctx.output.receipts(orders.map((o) => o.receipt));
+      }
+      return;
+    }
+    const order = answer.doc ? receiptOf(id, answer.doc, odd, site) : null;
+    if (order === null) {
+      missed++;
+      ctx.log(`${site.merchant}: order ${i + 1} of ${ids.length} couldn't be read (HTTP ${answer.status}): left out`);
+      continue;
+    }
+    if (since && order.receipt.date < since) {
+      early++;
+      continue;
+    }
+    orders.push({ id, ...order });
+  }
+  ctx.progress({ message: `${site.merchant}: orders`, done: ids.length, total: ids.length });
 
   // Your Payments, newest first, until a day before `since`: each order's charges.
   const charges = new Map();
@@ -536,75 +646,21 @@ defineAdapter(async (ctx) => {
     answer = await get(PAYMENTS, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: body.toString() });
   }
 
-  const ids = [];
-  // The day each order was placed, as its list shows it (when it does).
-  const listed = new Map();
-  for (let year = thisYear; year >= fromYear; year--) {
-    ctx.progress({ message: `${site.merchant}: the orders of ${year}` });
-    let path = `/your-orders/orders?timeFilter=year-${year}`;
-    for (let page = 0; page < PAGES && path; page++) {
-      const answer = await get(path);
-      if (answer.stop) {
-        ctx.status(answer.stop[0], { reason: answer.stop[1] });
-        return;
-      }
-      if (!answer.doc) {
-        ctx.status("site_changed", { reason: `${site.merchant}'s order list of ${year} didn't open (HTTP ${answer.status})` });
-        return;
-      }
-      if (page === 0 && year === thisYear && !answer.doc.querySelector("select[name='timeFilter'], #time-filter, .order-card, .js-order-card")) {
-        ctx.status("site_changed", { reason: `${site.merchant}'s order list changed: its year filter and orders weren't found` });
-        return;
-      }
-      for (const card of answer.doc.querySelectorAll(".order-card, .js-order-card")) {
-        const placed = listedDate(card);
-        if (placed === null) continue;
-        for (const link of card.querySelectorAll("a[href]")) {
-          for (const m of link.getAttribute("href").matchAll(ORDER_LINK)) if (!listed.has(m[1])) listed.set(m[1], placed);
-        }
-      }
-      for (const m of answer.html.matchAll(ORDER_LINK)) if (ORDER_ID.test(m[1]) && !ids.includes(m[1])) ids.push(m[1]);
-      const next = answer.doc.querySelector(".a-pagination .a-last a")?.getAttribute("href");
-      path = next && next.startsWith("/") ? next : null;
-    }
+  // Lists with no order while Your Payments charged some since the day asked: the lists aren't
+  // what they were (another page, an error box), never an empty run.
+  if (ids.length === 0 && charges.size > 0) {
+    ctx.log(`${site.merchant}: the order lists answered ${describeList(shape)}`);
+    ctx.status("site_changed", { reason: `${site.merchant}'s order list showed no order, while Your Payments has ${[...charges.values()].reduce((s, l) => s + l.length, 0)} charges of ${charges.size} orders since the day asked: the list changed, or Amazon answered it without its orders` });
+    return;
   }
 
   const receipts = [];
-  let missed = 0;
-  let early = 0;
-  const odd = { unread: 0, cancelled: 0, refunded: 0, converted: 0, unconverted: 0, shared: 0, uneven: 0, unplaced: 0, refunds: 0, offCharged: 0, chargeless: 0, summed: 0 };
-  // An order its list shows placed before the day before `since` (a day's slack for the
-  // list's time zone) isn't fetched: its details page would only be left out.
-  const cutoff = since ? dayBefore(since) : null;
-  for (const [i, id] of ids.entries()) {
-    ctx.progress({ message: `${site.merchant}: orders`, done: i, total: ids.length });
-    if (cutoff && listed.has(id) && listed.get(id) < cutoff) {
-      early++;
-      continue;
-    }
-    const answer = await get(`/your-orders/order-details?orderID=${encodeURIComponent(id)}`);
-    if (answer.stop) {
-      ctx.status(answer.stop[0], { reason: answer.stop[1] });
-      if (receipts.length) await ctx.output.receipts(receipts);
-      return;
-    }
-    const order = answer.doc ? receiptOf(id, answer.doc, odd, site) : null;
-    if (order === null) {
-      missed++;
-      ctx.log(`${site.merchant}: order ${i + 1} of ${ids.length} couldn't be read (HTTP ${answer.status}): left out`);
-      continue;
-    }
-    const { receipt, converted } = order;
-    if (since && receipt.date < since) {
-      early++;
-      continue;
-    }
+  for (const { id, receipt, converted } of orders) {
     // A charge in another currency it couldn't read, or without Your Payments' cards to carry it, is said.
     if (payments) withCharges(receipt, charges.get(id) ?? [], odd, converted);
     if (converted === null || (converted && !payments)) odd.unconverted++;
     receipts.push(receipt);
   }
-  ctx.progress({ message: `${site.merchant}: orders`, done: ids.length, total: ids.length });
   if (odd.uneven) ctx.log(`${site.merchant}: ${odd.uneven} orders' summary charged other than its lines, taxes and gift cards make: kept as Amazon prints it, for Il Conto to flag`);
   if (odd.shared) ctx.log(`${site.merchant}: ${odd.shared} orders' items, at the prices their page shows, don't make the order's own item subtotal (today's prices, another country's tax, or before tax): their lines share that subtotal, without a unit price`);
   if (odd.unplaced) ctx.log(`${site.merchant}: ${odd.unplaced} charges after an order's total had no place on its receipt: left out`);

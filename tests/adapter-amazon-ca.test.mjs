@@ -28,12 +28,9 @@ test('Amazon.ca gives what its expected.json holds', async () => {
   ]);
 });
 
-test('Your Payments back to the day asked (its next page its own form\'s POST), each year\'s list, its next pages, then the details of each order its list doesn\'t show placed before the day before: www.amazon.ca only', async () => {
+test('each year\'s list, its next pages, the details of each order its list doesn\'t show placed before the day before, then Your Payments back to the day asked (its next page its own form\'s POST): www.amazon.ca only', async () => {
   const report = await run(amazon);
   assert.deepEqual(report.requests.map((r) => [r.method, r.url.replace(ORIGIN, '')]), [
-    ['GET', '/cpe/yourpayments/transactions'],
-    // Its second page reaches a day before `since` (2025-06-01): no third page.
-    ['POST', '/cpe/yourpayments/transactions'],
     ['GET', '/your-orders/orders?timeFilter=year-2026'],
     ['GET', '/your-orders/orders?timeFilter=year-2026&startIndex=10&ref_=ppx_yo2ov_dt_b_pagination_1_2'],
     ['GET', '/your-orders/orders?timeFilter=year-2025'],
@@ -42,9 +39,13 @@ test('Your Payments back to the day asked (its next page its own form\'s POST), 
     ['GET', '/your-orders/order-details?orderID=111-0000003-0000003'],
     ['GET', '/your-orders/order-details?orderID=111-0000005-0000005'],
     // Its list shows 111-0000004-0000004 placed on May 20, 2025, before the day before `since`: not fetched.
+    // Every page of Your Orders before Your Payments' first POST: an order list fetched after them came back without its orders.
+    ['GET', '/cpe/yourpayments/transactions'],
+    // Its second page reaches a day before `since` (2025-06-01): no third page.
+    ['POST', '/cpe/yourpayments/transactions'],
   ]);
   // The form as the page posts it: its hidden fields and the next page's button, by its name.
-  const post = report.requests[1];
+  const post = report.requests.at(-1);
   assert.equal(post.headers['content-type'], 'application/x-www-form-urlencoded');
   assert.deepEqual([...new URLSearchParams(post.body)], [['ppw-widgetState', 'SYNTHETIC-state-1'], ['ie', 'UTF-8'], ['ppw-widgetEvent:DefaultNextPageNavigationEvent:{"nextPageKey":"SYNTHETIC-key-2"}', '']]);
   // Without a last import it reads every page: the third, the last.
@@ -148,7 +149,7 @@ test('Amazon\'s robot check stops the run, asking the person to answer it on ama
   const report = await run(amazon, { site: amazon.site.withChange('list-2026.check.html') });
   assert.deepEqual([report.result.outcome, report.result.reason], ['failed', "Amazon asked to confirm it's you (its robot check): open amazon.ca, answer it there, then run it again"]);
   assert.equal(report.requests.at(-1).url, `${ORIGIN}/your-orders/orders?timeFilter=year-2026`);
-  assert.equal(report.requests.length, 3);
+  assert.equal(report.requests.length, 1);
   assert.equal(report.outputs.receipts, undefined);
 });
 
@@ -157,6 +158,10 @@ test('the robot check partway through the orders stops the run there, keeping th
   assert.equal(report.result.outcome, 'failed');
   assert.deepEqual(report.outputs.receipts.map((r) => r.id), ['amazon_111_0000001_0000001', 'amazon_111_0000002_0000002']);
   assert.equal(report.requests.filter((r) => r.url.includes('order-details')).length, 3);
+  // Your Payments comes after the orders: not reached, so those receipts come without their cards, said.
+  assert.equal(report.requests.some((r) => r.url.includes('yourpayments')), false);
+  assert.deepEqual(report.outputs.receipts.flatMap((r) => r.tenders).filter((t) => t.method === 'card'), []);
+  assert.ok(report.logs.includes('Amazon.ca: the 2 orders read before it come without their cards (Your Payments is read after the orders)'), report.logs.join('\n'));
 });
 
 test('a year\'s list that doesn\'t open ends the run, the page changed', async () => {
@@ -176,7 +181,7 @@ test('an item without a price is left out of its receipt, said in the log', asyn
 test('signed out: the sign-in page ends the run signed out', async () => {
   const report = await run(amazon, { site: amazon.site.withChange('list-2026.signed-out.html') });
   assert.deepEqual([report.result.outcome, report.result.reason], ['signed_out', 'Amazon.ca: sign in to amazon.ca and open Your Orders, then run it again']);
-  assert.equal(report.requests.length, 3);
+  assert.equal(report.requests.length, 1);
 });
 
 test('the page changed: the list no longer reads; an order without its date is left out, partial', async () => {

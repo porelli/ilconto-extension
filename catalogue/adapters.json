@@ -44,6 +44,13 @@
       },
       "changes": [
         {
+          "version": "1.2.1",
+          "summary": {
+            "en": "Reads every page of your orders before Your Payments, as an order list Amazon answered after Your Payments' next pages came back without its orders and the run ended with no receipt; a run whose order lists show no order while Your Payments has charges since the day asked now stops, saying the page changed.",
+            "fr": "Lit toutes les pages de vos commandes avant Vos paiements, car une liste de commandes qu’Amazon renvoyait après les pages suivantes de Vos paiements arrivait sans ses commandes et l’exécution finissait sans aucun reçu ; une exécution dont les listes ne montrent aucune commande alors que Vos paiements a des débits depuis le jour demandé s’arrête désormais, en disant que la page a changé."
+          }
+        },
+        {
           "version": "1.2.0",
           "summary": {
             "en": "Each card charge from Your Payments says the day it was charged, so Il Conto looks for each shipment's transaction on its own day; an order charged to a card in another currency says what the card was charged in it (receipts format 1.1; an Il Conto before it gets the receipts as before).",
@@ -79,6 +86,13 @@
         "fr": "Les commandes Amazon.com en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.2.1",
+          "summary": {
+            "en": "Reads every page of your orders before Your Payments, as an order list Amazon answered after Your Payments' next pages came back without its orders and the run ended with no receipt; a run whose order lists show no order while Your Payments has charges since the day asked now stops, saying the page changed.",
+            "fr": "Lit toutes les pages de vos commandes avant Vos paiements, car une liste de commandes qu’Amazon renvoyait après les pages suivantes de Vos paiements arrivait sans ses commandes et l’exécution finissait sans aucun reçu ; une exécution dont les listes ne montrent aucune commande alors que Vos paiements a des débits depuis le jour demandé s’arrête désormais, en disant que la page a changé."
+          }
+        },
         {
           "version": "1.2.0",
           "summary": {
@@ -116,6 +130,13 @@
       },
       "changes": [
         {
+          "version": "1.2.1",
+          "summary": {
+            "en": "Reads every page of your orders before Your Payments, as an order list Amazon answered after Your Payments' next pages came back without its orders and the run ended with no receipt; a run whose order lists show no order while Your Payments has charges since the day asked now stops, saying the page changed.",
+            "fr": "Lit toutes les pages de vos commandes avant Vos paiements, car une liste de commandes qu’Amazon renvoyait après les pages suivantes de Vos paiements arrivait sans ses commandes et l’exécution finissait sans aucun reçu ; une exécution dont les listes ne montrent aucune commande alors que Vos paiements a des débits depuis le jour demandé s’arrête désormais, en disant que la page a changé."
+          }
+        },
+        {
           "version": "1.2.0",
           "summary": {
             "en": "Each card charge from Your Payments says the day it was charged, so Il Conto looks for each shipment's transaction on its own day; an order charged to a card in another currency says what the card was charged in it (receipts format 1.1; an Il Conto before it gets the receipts as before).",
@@ -151,6 +172,13 @@
         "fr": "Les commandes Amazon.de en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.2.1",
+          "summary": {
+            "en": "Reads every page of your orders before Your Payments, as an order list Amazon answered after Your Payments' next pages came back without its orders and the run ended with no receipt; a run whose order lists show no order while Your Payments has charges since the day asked now stops, saying the page changed.",
+            "fr": "Lit toutes les pages de vos commandes avant Vos paiements, car une liste de commandes qu’Amazon renvoyait après les pages suivantes de Vos paiements arrivait sans ses commandes et l’exécution finissait sans aucun reçu ; une exécution dont les listes ne montrent aucune commande alors que Vos paiements a des débits depuis le jour demandé s’arrête désormais, en disant que la page a changé."
+          }
+        },
         {
           "version": "1.2.0",
           "summary": {
@@ -188,6 +216,13 @@
       },
       "changes": [
         {
+          "version": "1.2.1",
+          "summary": {
+            "en": "Reads every page of your orders before Your Payments, as an order list Amazon answered after Your Payments' next pages came back without its orders and the run ended with no receipt; a run whose order lists show no order while Your Payments has charges since the day asked now stops, saying the page changed.",
+            "fr": "Lit toutes les pages de vos commandes avant Vos paiements, car une liste de commandes qu’Amazon renvoyait après les pages suivantes de Vos paiements arrivait sans ses commandes et l’exécution finissait sans aucun reçu ; une exécution dont les listes ne montrent aucune commande alors que Vos paiements a des débits depuis le jour demandé s’arrête désormais, en disant que la page a changé."
+          }
+        },
+        {
           "version": "1.2.0",
           "summary": {
             "en": "Each card charge from Your Payments says the day it was charged, so Il Conto looks for each shipment's transaction on its own day; the VAT already in the prices is the receipt's tax, included in them (receipts format 1.1; an Il Conto before it gets the receipts as before).",
@@ -223,6 +258,13 @@
         "fr": "Les commandes Amazon.it en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.2.1",
+          "summary": {
+            "en": "Reads every page of your orders before Your Payments, as an order list Amazon answered after Your Payments' next pages came back without its orders and the run ended with no receipt; a run whose order lists show no order while Your Payments has charges since the day asked now stops, saying the page changed.",
+            "fr": "Lit toutes les pages de vos commandes avant Vos paiements, car une liste de commandes qu’Amazon renvoyait après les pages suivantes de Vos paiements arrivait sans ses commandes et l’exécution finissait sans aucun reçu ; une exécution dont les listes ne montrent aucune commande alors que Vos paiements a des débits depuis le jour demandé s’arrête désormais, en disant que la page a changé."
+          }
+        },
         {
           "version": "1.2.0",
           "summary": {

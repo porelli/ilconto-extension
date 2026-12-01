@@ -66,7 +66,7 @@ export function storeSuite(a, want) {
     assert.deepEqual(a.manifest.hosts, [{ host: `www.${domain}`, purpose: "Your orders: the list of each year and each order's details; Your Payments: each order's charges" }]);
     // Your Payments' next page is the page's own form, a POST that only reads.
     assert.deepEqual([a.manifest.capabilities, a.raw.writes, a.manifest.outputs], [{}, [{ method: 'POST', url: `${origin}/cpe/yourpayments/transactions` }], ['receipts']]);
-    assert.equal(a.manifest.version, '1.2.0');
+    assert.equal(a.manifest.version, '1.2.1');
   });
 }
 
@@ -165,7 +165,8 @@ export function pathsSuite(copy, ca) {
     const PAY = 'https://www.amazon.ca/cpe/yourpayments/transactions';
     const check = await go({ site: ca.site.withChange('payments-1.check.html') });
     assert.deepEqual(outcome(check), ['failed', "Amazon asked to confirm it's you (its robot check): open amazon.ca, answer it there, then run it again"]);
-    assert.deepEqual([check.requests.length, check.outputs.receipts], [1, undefined]);
+    // After the orders: the run stops at it, nothing sent past it, no receipt without its cards.
+    assert.deepEqual([check.requests.at(-1).url, check.requests.filter((r) => r.url === PAY).length, check.outputs.receipts], [PAY, 1, undefined]);
     const cardless = (report) => report.outputs.receipts.flatMap((r) => r.tenders).filter((t) => t.method === 'card').length;
     const signedOut = await go({ site: ca.site.withChange('payments-1.signed-out.html') });
     assert.deepEqual([signedOut.result.outcome, signedOut.outputs.receipts.length, cardless(signedOut)], ['complete', 4, 0]);
@@ -181,6 +182,46 @@ export function pathsSuite(copy, ca) {
     assert.ok(second.logs.includes("Amazon.ca: Your Payments didn't open (HTTP 503) at its page 2: the charges before it are left out"));
     assert.ok(second.logs.includes('Amazon.ca: 2 orders had no charge in Your Payments: their receipts come without their cards'));
     assert.equal(cardless(second), 3);
+  });
+
+  test(`${name}'s code: an order list Amazon answers without its orders once Your Payments' next pages were POSTed (amazon.ca, 2026-12-01): every list read before them`, async () => {
+    const PAY = 'https://www.amazon.ca/cpe/yourpayments/transactions';
+    // The site as it answered live: after a POST of Your Payments, each order list has its year filter and a notice, no order.
+    let posted = false;
+    const afterPosts = (request) => {
+      if (request.url === PAY && request.method === 'POST') posted = true;
+      return posted && request.url.startsWith('https://www.amazon.ca/your-orders/orders?') ? html(page('changed/list-2026.ordersless.html')) : undefined;
+    };
+    const report = await go({ answer: afterPosts });
+    // Before this fix Your Payments came first: no order read, "complete" with no receipt.
+    assert.deepEqual(expectedOf(report), ca.expected);
+    const firstPost = report.requests.findIndex((r) => r.method === 'POST');
+    assert.ok(firstPost > 0 && report.requests.slice(firstPost).every((r) => r.url === PAY), report.requests.map((r) => `${r.method} ${r.url}`).join('\n'));
+    assert.equal(report.logs.some((l) => l.includes('order lists answered')), false);
+  });
+
+  test(`${name}'s code: order lists with their year filter and no order while Your Payments names orders: the page changed, its shape said, never complete with nothing`, async () => {
+    const PAY = 'https://www.amazon.ca/cpe/yourpayments/transactions';
+    const ordersless = (request) => (request.url.startsWith('https://www.amazon.ca/your-orders/orders?') ? html(page('changed/list-2026.ordersless.html')) : undefined);
+    const report = await go({ answer: ordersless });
+    assert.deepEqual(outcome(report), ['site_changed', "Amazon.ca's order list showed no order, while Your Payments has 8 charges of 5 orders since the day asked: the list changed, or Amazon answered it without its orders"]);
+    assert.equal(report.outputs.receipts, undefined);
+    // What the lists answered, counted: no value of the pages.
+    assert.deepEqual(report.logs, [
+      'Amazon.ca: the order lists answered 2 pages (the first at /your-orders/orders, its title the order list\'s, 1 KB): 0 order cards, 0 order links, 4 links, the year filter on 2 of them, alert boxes: 0 error, 0 warning, 2 info',
+    ]);
+    assert.deepEqual(canariesIn(ca.canaries, JSON.stringify([report.logs, report.progress, report.result]), ['holder', 'addresses', 'account_numbers', 'payees', 'amounts']), []);
+    assert.deepEqual(report.requests.filter((r) => r.url === PAY).map((r) => r.method), ['GET', 'POST']);
+    // Its title another page's, or none, said as such.
+    const titled = (title) => (request) => (request.url.startsWith('https://www.amazon.ca/your-orders/orders?')
+      ? html(page('changed/list-2026.ordersless.html').replace('<title>Your Orders</title>', title)) : undefined);
+    const other = await go({ answer: titled('<title>Example Page</title>') });
+    assert.match(other.logs[0], /its title another page's/);
+    const none = await go({ answer: titled('') });
+    assert.match(none.logs[0], /its title none/);
+    // No order in the lists and no charge either: nothing to read, complete.
+    const quiet = await go({ answer: (request) => ordersless(request) ?? (request.url === PAY ? html(page('changed/payments-1.signed-out.html')) : undefined) });
+    assert.deepEqual([quiet.result.outcome, quiet.outputs.receipts, quiet.logs.some((l) => l.includes('order lists answered'))], ['complete', undefined, false]);
   });
 
   test(`${name}'s code: Your Payments' odd charges: unread, another method, more than a receipt holds, past its last page`, async () => {
