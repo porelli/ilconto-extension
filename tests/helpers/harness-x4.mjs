@@ -19,14 +19,15 @@
 // fetch never gets it.
 //
 // Page code (`page_script`) runs as harness-x3c runs it, in a page of its
-// own: the start page (harness.json's `page.url`, served by the site) with
-// its scripts run as a browser would under the runner's guard (ADR-1002
+// own: the start page (harness.json's `page.url`, served by the site, its
+// `location`) with its scripts run as a browser would under the runner's guard (ADR-1002
 // decisions 29 and 31): those of the institutions' own domains and of the
 // manifest's `third_parties` that may load scripts, the others blocked. The
 // page's `fetch` goes through the same network layer as `ctx.fetch`, so its
 // requests are the guard's too; its timers don't wait (`browser.pauses`
 // holds what they asked). Each page function runs as a script placed where
-// it is in adapter.js, so coverage counts its lines.
+// it is in adapter.js, so coverage counts its lines. What a script left for
+// the page's load event runs once every script ran.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -176,8 +177,12 @@ export class FakeBrowser {
    */
   boot() {
     if (this.window) return this.window;
+    // What waits for the page's load event runs once its scripts ran, as a browser fires it.
+    const loads = [];
     const context = vm.createContext({
       URL, URLSearchParams, TextEncoder, TextDecoder,
+      location: new URL(this.startUrl),
+      addEventListener: (type, fn) => type === 'load' && loads.push(fn),
       fetch: (url, init = {}) => this.pageFetch(url, init),
       setTimeout: (fn, ms) => {
         this.pauses.push(ms);
@@ -200,10 +205,12 @@ export class FakeBrowser {
         this.requests.push({ method: 'GET', url: src.href, headers: {}, body: null, status: 0, blocked: 'third_party', initiator: 'page' });
         continue;
       }
-      const served = this.site.respond({ method: 'GET', url: src.href, headers: {} });
+      const asked = { method: 'GET', url: src.href, headers: {} };
+      const served = (this.answer && this.answer(asked, this)) || this.site.respond(asked);
       this.requests.push({ method: 'GET', url: src.href, headers: {}, body: null, status: served.status, initiator: 'page' });
       if (served.status === 200) vm.runInContext(decoder.decode(served.body), context, { filename: src.href });
     }
+    for (const fn of loads) fn();
     return this.window;
   }
 

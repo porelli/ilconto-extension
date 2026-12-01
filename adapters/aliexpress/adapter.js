@@ -8,7 +8,12 @@
 // same client, in the page (`page_script`), for what the page itself asks: the
 // list, page after page as its "View orders" button does (its state sent
 // back with the next page index), then each order's details, one at a time
-// with a pause between. It never signs, nor makes up, a request itself. When
+// with a pause between. It never signs, nor makes up, a request itself.
+// The page's app defines that client once its scripts ran, which can be
+// after the page loaded (the run's tab is a fresh load of the person's
+// page): the run waits for it first, as long as a page load may take, and a
+// page whose client never came ends the run failed, saying so (a page that
+// isn't My Orders, the site changed), never as signed out. When
 // AliExpress asks to confirm a person is there, the run stops and says so:
 // nothing here answers or avoids it. Nothing here writes to AliExpress.
 //
@@ -38,6 +43,10 @@ const PAGE_PAUSE_MS = 1000;
 // When the API says it's busy, one wait, then the run stops.
 const BUSY_WAIT_MS = 30000;
 const CALL_TIMEOUT_MS = 20000;
+// The page's own client, looked for every tenth of a second for as long as a page load may take (30 s).
+const CLIENT_STEP_MS = 100;
+const CLIENT_TRIES = 300;
+const NO_CLIENT = "AliExpress's page didn't load its own client (lib.mtop)";
 const ID_PREFIX = "aliexpress_";
 const CHECKOUT_DIGITS = 22;
 const SIGN_IN = "AliExpress: sign in to aliexpress.com and open My Orders, then run it again";
@@ -218,6 +227,36 @@ async function aliCall(api, data, post, ms) {
     return { ret: (error && error.ret) || [String((error && error.message) || error)] };
   }
 }
+
+/**
+ * Page code: waits for the page's own client (`lib.mtop.request`), which the
+ * page's app defines once its scripts ran, looking every `step` ms, `tries`
+ * times at most. Answers whether it came, after how many looks, what of it
+ * the page has, how far the page loaded and where it is.
+ */
+function aliClient(tries, step) {
+  const { document, location } = globalThis;
+  const seen = () => {
+    const lib = globalThis.lib;
+    const mtop = Boolean(lib && lib.mtop);
+    return { lib: Boolean(lib), mtop, client: mtop && typeof lib.mtop.request === "function" };
+  };
+  return new Promise((resolve) => {
+    let looks = 0;
+    const look = () => {
+      const now = seen();
+      if (now.client || looks >= tries) resolve({ ...now, looks, ready: document ? document.readyState : null, host: location ? location.hostname : null, path: location ? location.pathname : null });
+      else {
+        looks += 1;
+        globalThis.setTimeout(look, step);
+      }
+    };
+    look();
+  });
+}
+
+/** Whether the page is AliExpress's My Orders, as `aliClient` answered where it is. */
+const onOrders = (page) => /(^|\.)aliexpress\.com$/.test(String(page.host)) && /^\/p\/order\//.test(String(page.path));
 
 /** Page code: a pause between two requests, as a person reading would leave. */
 function aliPause(ms) {
@@ -488,7 +527,9 @@ defineAdapter(async (ctx) => {
   const stop = (kind) => {
     if (kind === "check") ctx.status("failed", { reason: CHECK });
     else if (kind === "busy") ctx.status("failed", { reason: "AliExpress is busy and asked to slow down: run it again later" });
-    else if (kind === "signed_out" || kind === "missing") ctx.status("signed_out", { reason: SIGN_IN });
+    else if (kind === "signed_out") ctx.status("signed_out", { reason: SIGN_IN });
+    // The client gone partway (the page loaded again): not a sign-in, nor an answer of AliExpress's.
+    else if (kind === "missing") ctx.status("failed", { reason: NO_CLIENT });
     else ctx.status("site_changed", { reason: "AliExpress's orders changed or failed: its answer wasn't one it gives" });
   };
   const base = { clientPlatform: "pc", shipToCountry: "CA", _lang: "en_US", timeZone: "GMT+0000" };
@@ -506,6 +547,14 @@ defineAdapter(async (ctx) => {
     }
     return answer;
   };
+  // The page's own client first: its app may define it after the page loaded.
+  const loaded = await ctx.page.run(aliClient, CLIENT_TRIES, CLIENT_STEP_MS);
+  if (!loaded.client) {
+    const has = loaded.mtop ? "lib.mtop without its request" : loaded.lib ? "lib without lib.mtop" : "no lib";
+    ctx.log(`AliExpress: after ${(loaded.looks * CLIENT_STEP_MS) / 1000} s the page (${loaded.ready}) has ${has}`);
+    return ctx.status(onOrders(loaded) ? "failed" : "site_changed", { reason: onOrders(loaded) ? NO_CLIENT : `${NO_CLIENT}: the run's page isn't My Orders` });
+  }
+  if (loaded.looks > 0) ctx.log(`AliExpress: the page's own client came ${(loaded.looks * CLIENT_STEP_MS) / 1000} s after the run began`);
   const first = await call(LIST, { statusTab: null, renderType: "init", ...base }, false);
   if (verdict(first) !== "ok") return stop(verdict(first));
   const since = ctx.since;

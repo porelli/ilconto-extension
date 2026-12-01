@@ -30,6 +30,7 @@ const paired = (more) => (request, browser) => {
 };
 const CHECK = "AliExpress asked to confirm it's you: open My Orders on aliexpress.com, answer it there, then run it again";
 const SIGN_IN = 'AliExpress: sign in to aliexpress.com and open My Orders, then run it again';
+const NO_CLIENT = "AliExpress's page didn't load its own client (lib.mtop)";
 const cents = (v) => Math.round(Number(v) * 100);
 const idOf = (order) => `aliexpress_${order.slice(0, 8)}_${order.slice(8)}`;
 const byId = (report, order) => report.outputs.receipts.find((r) => r.id === idOf(order));
@@ -143,7 +144,7 @@ test("a request the network fails leaves that order out, partial, said in the lo
 
 test('the manifest: its pages and their API as hosts, the page\'s app and security scripts as third parties, page code', () => {
   assert.equal(ali.manifest.id, 'ilconto.aliexpress');
-  assert.equal(ali.manifest.version, '1.1.0');
+  assert.equal(ali.manifest.version, '1.1.1');
   assert.deepEqual(ali.manifest.hosts.map((h) => h.host), ['www.aliexpress.com', 'acs.aliexpress.com']);
   assert.deepEqual(ali.manifest.third_parties.map((p) => [p.domain, p.may ?? ['scripts']]), [['assets.alicdn.com', ['scripts']], ['assets.aliexpress-media.com', ['scripts']]]);
   assert.deepEqual(ali.manifest.capabilities, { page_script: true });
@@ -315,10 +316,43 @@ test('signed out: an expired session, at once or partway, ends the run signed ou
   assert.deepEqual(partway.outputs.receipts.map((r) => r.id), [idOf(A)]);
 });
 
-test("a page without its app (its client never booted) ends the run signed out; nothing is asked", async () => {
+test("its page's own client defined after the page loaded: the run waits for it, then reads every order", async () => {
+  const report = await run(ali, { site: ali.site.withChange('app.after-load.js') });
+  assert.deepEqual(expectedOf(report), ali.expected);
+  // Looked for every tenth of a second until it came; then the run went on as ever.
+  assert.ok(report.browser.pauses.includes(100));
+  assert.deepEqual(report.browser.pauses.filter((ms) => ms !== 20000 && ms !== 100 && ms !== 1000), Array(6).fill(1500));
+  assert.deepEqual(report.logs.filter((l) => /own client/.test(l)), ["AliExpress: the page's own client came 0.1 s after the run began"]);
+});
+
+test("a page whose client never came (its app didn't boot) ends the run failed, saying so, after waiting as long as a page load; nothing is asked", async () => {
   const report = await run(ali, { site: ali.site.withChange('index.no-app.html') });
-  assert.deepEqual(outcome(report), ['signed_out', SIGN_IN]);
+  assert.deepEqual(outcome(report), ['failed', NO_CLIENT]);
+  assert.notEqual(report.result.outcome, 'signed_out');
   assert.deepEqual(report.requests.map((r) => r.url), ['https://www.aliexpress.com/p/order/index.html']);
+  // Looked for 30 s, a tenth of a second at a time.
+  assert.deepEqual(report.browser.pauses, Array(300).fill(100));
+  assert.deepEqual(report.logs, ['AliExpress: after 30 s the page (null) has no lib']);
+  // What of the client the page has, said in the log: lib without lib.mtop, or lib.mtop without its request.
+  for (const [lib, said] of [['{}', 'lib without lib.mtop'], ['{ mtop: {} }', 'lib.mtop without its request']]) {
+    const partial = await run(ali, { answer: (request) => (request.url.endsWith('/app.js') ? { status: 200, mediaType: 'text/javascript', body: new TextEncoder().encode(`window.lib = ${lib};`) } : undefined) });
+    assert.deepEqual(outcome(partial), ['failed', NO_CLIENT]);
+    assert.deepEqual(partial.logs, [`AliExpress: after 30 s the page (null) has ${said}`]);
+  }
+});
+
+test("a run on a page that isn't My Orders, without the client, ends the site changed", async () => {
+  const report = await run(ali, { page: { url: 'https://www.aliexpress.com/item/1005000000000000.html' } });
+  assert.deepEqual(outcome(report), ['site_changed', `${NO_CLIENT}: the run's page isn't My Orders`]);
+});
+
+test("the client gone partway (the page loaded again) ends the run failed, never signed out", async () => {
+  const report = await run(ali, { answer: (request, browser) => {
+    if (called(request).api === LIST && called(request).data?.renderType === 'init') browser.window.lib = undefined;
+    return undefined;
+  } });
+  assert.equal(called(report.requests.find((r) => r.url.startsWith(ACS))).api, LIST);
+  assert.deepEqual(outcome(report), ['failed', NO_CLIENT]);
 });
 
 test("a list page the API no longer answers as it did ends the run, the site changed", async () => {

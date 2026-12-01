@@ -8,6 +8,13 @@
       },
       "changes": [
         {
+          "version": "1.1.1",
+          "summary": {
+            "en": "The run waits for My Orders’ own app to load its client before asking for the orders, as long as a page load may take: a run no longer ends “signed out” when you are signed in. A page whose client never loads ends failed, saying so (“AliExpress’s page didn’t load its own client (lib.mtop)”), and a page that isn’t My Orders as a changed site.",
+            "fr": "L’exécution attend que l’application de Mes commandes ait chargé son client avant de demander les commandes, aussi longtemps que peut prendre le chargement d’une page : une exécution ne se termine plus « déconnectée » quand vous êtes connecté. Une page dont le client ne se charge jamais se termine en échec et le dit (« La page d’AliExpress n’a pas chargé son propre client (lib.mtop) »), et une page qui n’est pas Mes commandes comme un site modifié."
+          }
+        },
+        {
           "version": "1.1.0",
           "summary": {
             "en": "An order paid on another day than it was placed says the day it was charged, and one AliExpress charged in another currency says what the card or wallet was charged in it, so Il Conto looks for the right transaction (receipts format 1.1; an Il Conto before it gets the receipts as before).",
@@ -758,6 +765,13 @@
         "fr": "Fidelity NetBenefits : placements des régimes, opérations, soldes, et attributions d'actions avec leurs acquisitions."
       },
       "changes": [
+        {
+          "version": "1.1.1",
+          "summary": {
+            "en": "The run waits, as long as a page load may take, for the stock plan page’s app to show the links that name your plan, so a page that draws them after it loaded no longer asks you to open the summary page.",
+            "fr": "L’exécution attend, aussi longtemps que peut prendre le chargement d’une page, que l’application de la page du régime d’actions affiche les liens qui nomment votre régime : une page qui les dessine après son chargement ne vous demande plus d’ouvrir la page de synthèse."
+          }
+        },
         {
           "version": "1.1.0",
           "summary": {

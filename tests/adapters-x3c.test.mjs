@@ -637,12 +637,15 @@ describe('fidelity', () => {
     assert.deepEqual(report.outputs.accounts.map((x) => [x.account_id, x.name]), [['5432-bcd3d57d', 'Fidelity Stock Plan …5432']]);
   });
 
-  test('the client id comes from the page, or the run asks for the summary page', async () => {
+  test('the client id comes from the page, once its app drew it, or the run asks for the summary page', async () => {
     const none = await run(NAME, { html: '<html><a href="/x">no plan</a></html>' });
     assert.deepEqual([none.result.outcome, none.result.reason], ['failed', 'open the NetBenefits stock plan summary page, so your plan can be found, then run again']);
     assert.deepEqual(none.requests, []);
     const employer = await run(NAME, { html: '<a href="/y?employer=81000425">' });
     assert.equal(employer.result.outcome, 'complete');
+    // Links the page's app draws after the page loaded (the run's tab is a fresh load): the run waits for them.
+    const drawn = await run(NAME, { html: ['<html><div id="app"></div></html>', '<html><div id="app"></div></html>', '<a href="/mybenefitsww/stockplans/grants?client=81000425">'] });
+    assert.equal(drawn.result.outcome, 'complete');
   });
 
   test('signed out, from the session or its pages; a failure of the plan summary fails the run', async () => {
