@@ -51,6 +51,8 @@ export const FIXTURES = [
   // index and packs are held to, and Il Conto's own synthetic pack.
   'crates/datapacks/schema/index.schema.json',
   'crates/datapacks/schema/adapters.schema.json',
+  // A published recipe's pack (ADR-1182 decision 2), which runner/publishing.js writes.
+  'crates/datapacks/schema/site-recipes.schema.json',
   'crates/datapacks/tests/fixtures/adapters/example.example-bank.json',
   // The shared source pages' conformance cases and "Save files"' synthetic run (ADR-1038, ADR-1041).
   'adapters/source-pages/fixtures',

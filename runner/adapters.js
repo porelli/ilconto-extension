@@ -189,6 +189,8 @@
     meta.className = 'be-adapter-meta';
     const review = reviewText(adapter);
     meta.textContent = t()('adapters_meta', { review, maintainer: adapter.maintainer, hosts: adapter.hosts.join(', ') });
+    // From someone's repository: whose, and "Not reviewed by Il Conto" (ADR-1182 decision 6).
+    if (adapter.official === false) meta.textContent += ` ${t()('label_not_reviewed', { repository: adapter.repository, url: adapter.repository_url, key: adapter.key_id || '' })}.`;
     if (adapter.repairs) meta.textContent += ` ${t()('adapters_repairs', { id: adapter.repairs.id, version: adapter.repairs.version })}`;
     const sends = doc.createElement('div');
     sends.className = 'be-adapter-meta';

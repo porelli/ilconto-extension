@@ -281,6 +281,12 @@ test('an adapter from the catalogue says where it comes from and how far it was 
   assert.match(li.children[1].textContent, /^From Example adapters, reviewed by a · by Me/);
   li.children.at(-1).click();
   assert.deepEqual(removed, ['local.broker']);
+  // From someone's repository: whose, "Not reviewed by Il Conto" (ADR-1182 decision 6).
+  const someones = page.entry(doc, { ...LISTED('on').adapters[1], origin: 'catalogue', review: 'unreviewed', repository: "Alice's adapters", repository_url: 'https://alice.example/', key_id: 'A1B2C3D4E5F60718', official: false, reviewers: [] }, () => {});
+  assert.match(someones.children[1].textContent, /Not reviewed by Il Conto: from Alice's adapters \(https:\/\/alice\.example\/\), key A1B2C3D4E5F60718\.$/);
+  const noKey = page.entry(doc, { ...LISTED('on').adapters[1], origin: 'catalogue', review: 'unreviewed', repository: 'Old', repository_url: 'https://old.example/', key_id: null, official: false, reviewers: [] }, () => {});
+  assert.match(noKey.children[1].textContent, /key \.$/);
+  assert.doesNotMatch(li.children[1].textContent, /Not reviewed by Il Conto/, "Il Conto's own catalogue's, or a local one, needs no label");
 });
 
 test("each adapter shows its last run's domains, or that it hasn't run, and follows a run as it goes", async () => {

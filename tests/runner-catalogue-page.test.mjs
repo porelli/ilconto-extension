@@ -39,9 +39,10 @@ const IDS = ['be-repos', 'be-repos-empty', 'be-entries', 'be-entries-empty', 'be
   'be-approve', 'be-approve-lines', 'be-approve-ok', 'be-approve-cancel', 'be-approve-status', 'be-signin', 'be-copy', 'be-copy-lines', 'be-copy-add', 'be-copy-save'];
 
 const NONE = { hosts: [], capabilities: [], storage: [], headers: [], captureHosts: [], writes: [], thirdParties: [] };
-const REPO = { id: 'repo-1', name: 'Example adapters', url: 'https://catalogue.example/', keyId: 'ABCD', added: 'now' };
+// Il Conto's own catalogue's: no "Not reviewed by Il Conto" (someone's repository is tested apart).
+const REPO = { id: 'repo-1', name: 'Example adapters', url: 'https://catalogue.example/', keyId: 'ABCD', added: 'now', official: true };
 const ENTRY = {
-  repository: { id: 'repo-1', name: 'Example adapters' },
+  repository: { id: 'repo-1', name: 'Example adapters', url: 'https://catalogue.example/', keyId: 'ABCD', official: true },
   source: 'adapter',
   id: 'example.example-bank',
   name: 'Example Bank',
@@ -478,4 +479,55 @@ test('the page in French: its static words from the tables, English for those wi
   const r = page.createPage(none.doc, { ...api, runtime: { sendMessage: async () => undefined } });
   await r.review(ENTRY);
   assert.equal(none.byId['be-approve-status'].textContent, "Not added: the extension didn't answer");
+});
+
+// Someone's repository (ADR-1182 decisions 5 and 6): whose its adapters are, wherever they are named.
+const SOMEONES = { id: 'repo-2', name: "Alice's adapters", url: 'https://alice.example/adapters/', keyId: 'A1B2C3D4E5F60718', official: false };
+
+test("someone's repository's entries say whose they are, \"Not reviewed by Il Conto\", and a clash or a key change", async () => {
+  const label = "Not reviewed by Il Conto: from Alice's adapters (https://alice.example/adapters/), key A1B2C3D4E5F60718";
+  assert.equal(page.someonesText(SOMEONES), label);
+  assert.equal(page.someonesText(ENTRY.repository), null, "Il Conto's own catalogue's needs no label");
+  const entry = { ...ENTRY, repository: SOMEONES };
+  const lines = page.entryLines(entry, 'en');
+  assert.equal(lines[2], label, 'right after what it is');
+  assert.equal(page.entryLines(entry, 'fr', I18n.words('fr'))[2], "Non relu par Il Conto : de Alice's adapters (https://alice.example/adapters/), clé A1B2C3D4E5F60718");
+  for (const [clash, said] of [
+    [{ kind: 'bundled' }, "Not offered: the extension has an adapter of that id, and someone's repository never takes it."],
+    [{ kind: 'local' }, "Not offered: an adapter of yours has that id, and someone's repository never takes it."],
+    [{ kind: 'repository', name: 'Example adapters' }, "Not offered: Example adapters already lists that id, and someone's repository never takes another's."],
+  ]) assert.equal(page.entryLines({ ...entry, clash }, 'en').at(-1), said);
+  const approval = page.approval({ ...entry, update: { version: '1.0.0', added: NONE }, replaces: null, key_change: { from: 'A1B2C3D4E5F60718', to: '0011223344556677' } });
+  assert.deepEqual(approval.lines.slice(0, 4), [
+    label,
+    'This repository changed its key: from A1B2C3D4E5F60718 to 0011223344556677, said by a statement its old key signed.',
+    'This updates Example Bank 1.0.0 to 1.1.0.',
+    'It asks for nothing new.',
+  ]);
+
+  // On the page: no Add for a clash; the repository says it is someone's, its key change, its altered files.
+  const { doc, byId } = dom(IDS);
+  const broken = { ...SOMEONES, added: 'now', keyChange: { from: 'A1B2C3D4E5F60718', to: '0011223344556677', at: 'then' }, broken: { at: 'now' } };
+  const api = fakeApi({ 'catalogue-repositories': [broken], 'catalogue-entries': [{ ...entry, clash: { kind: 'bundled' } }], 'catalogue-repository-readd': { ...SOMEONES, id: 'repo-3' } });
+  const p = page.createPage(doc, api);
+  await p.refresh();
+  const item = byId['be-entries'].children[0];
+  assert.equal(item.children.at(-1).children.length, 1, 'only Copy: nothing to add');
+  const repo = byId['be-repos'].children[0];
+  assert.deepEqual(texts(repo).slice(1, 5), [
+    'https://alice.example/adapters/ · key A1B2C3D4E5F60718',
+    "Someone's repository: its adapters aren't reviewed by Il Conto, and each install and update waits for your approval.",
+    'This repository changed its key: from A1B2C3D4E5F60718 to 0011223344556677, said by a statement its old key signed.',
+    "This repository's key changed or its files were altered: nothing from it is used",
+  ]);
+  // "Add it again with a new key": a new repository of the same name and address.
+  repo.children[5].click();
+  assert.deepEqual([byId['be-repo-name'].value, byId['be-repo-url'].value, byId['be-repo-key'].focused], ["Alice's adapters", 'https://alice.example/adapters/', true]);
+  assert.match(byId['be-repo-status'].textContent, /it counts as a new repository/);
+  byId['be-repo-key'].value = 'RWQnew';
+  assert.equal(await p.addRepository(), true);
+  assert.deepEqual(api.sent.find((m) => m.action === 'catalogue-repository-readd'), { action: 'catalogue-repository-readd', id: 'repo-2', publicKey: 'RWQnew' });
+  // A second Add is a plain one.
+  await p.addRepository();
+  assert.ok(api.sent.some((m) => m.action === 'catalogue-repository-add'));
 });

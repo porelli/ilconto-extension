@@ -55,7 +55,7 @@ const CATALOGUE_MANIFEST = {
   ],
 };
 const CODE = 'defineAdapter(async (ctx) => {\n  return ctx;\n});\n';
-const SIGNED = { name: 'Example adapters', url: 'https://catalogue.example/adapters/', version: '2.1.0', path: 'adapters/catalogue.broker.json', sha256: 'b'.repeat(64), code: hex(CODE) };
+const SIGNED = { name: 'Example adapters', url: 'https://catalogue.example/adapters/', keyId: 'ABCD', official: true, version: '2.1.0', path: 'adapters/catalogue.broker.json', sha256: 'b'.repeat(64), code: hex(CODE) };
 const CATALOGUE = {
   id: 'catalogue.broker',
   origin: 'catalogue',
@@ -174,6 +174,11 @@ test('a catalogue adapter: where it came from, reviewed or not, each domain with
   assert.equal(who.Countries, 'CA, US');
   assert.equal(who.Added, '2026-11-25T09:00:00.000Z');
   assert.equal(details.originText({ ...CATALOGUE, kept: { ...CATALOGUE.kept, review: 'unreviewed', reviewers: [] } }), 'From the catalogue repository Example adapters (https://catalogue.example/adapters/), unreviewed. It runs as a user script, held to its domains.');
+  // From someone's repository: "Not reviewed by Il Conto", its key (ADR-1182 decision 6).
+  const someones = { ...CATALOGUE, kept: { ...CATALOGUE.kept, catalogue: { ...SIGNED, name: "Alice's adapters", url: 'https://alice.example/', keyId: 'A1B2C3D4E5F60718', official: false } } };
+  assert.equal(details.originText(someones), "From the catalogue repository Alice's adapters (https://alice.example/), reviewed by a-reviewer, b-reviewer. It runs as a user script, held to its domains. Not reviewed by Il Conto: from Alice's adapters (https://alice.example/), key A1B2C3D4E5F60718.");
+  const before = { ...CATALOGUE, kept: { ...CATALOGUE.kept, catalogue: { ...SIGNED, official: undefined, keyId: undefined } } };
+  assert.match(details.originText(before), /Not reviewed by Il Conto: from Example adapters \(https:\/\/catalogue\.example\/adapters\/\), key \.$/, 'one added before keys were kept');
   assert.deepEqual(m.domains.hosts, [
     { host: 'www.broker.example', reason: { kind: 'institution', text: "Example Broker's own site" }, scope: null },
     { host: '*.cdn.example', reason: { kind: 'none', text: 'The manifest gives no reason for it.' }, scope: 'Any host under cdn.example.' },

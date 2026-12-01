@@ -5,8 +5,9 @@
 // esbuild into one classic script, global `IlContoLibs`, that the background
 // and the catalogue page load:
 //
-// - `blake2b` (@noble/hashes, MIT): minisign's prehashed signatures
-//   (runner/minisign.js);
+// - `blake2b` and `scryptAsync` (@noble/hashes, MIT): minisign's prehashed
+//   signatures (runner/minisign.js), and the person's own key under their
+//   passphrase (runner/keys.js, ADR-1182);
 // - `zipSync` and `strToU8` (fflate, MIT): "Copy as a new adapter" as a zip;
 // - `createTar` (nanotar, MIT): the package inside it, an uncompressed tar,
 //   as Il Conto's package builder writes one (its ADR-0996);
@@ -28,6 +29,7 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 
 /** What the bundle exposes, from which package. */
 export const ENTRY = `export { blake2b } from '@noble/hashes/blake2.js';
+export { scryptAsync } from '@noble/hashes/scrypt.js';
 export { zipSync, strToU8 } from 'fflate';
 export { createTar } from 'nanotar';
 export { getDomain } from 'tldts';

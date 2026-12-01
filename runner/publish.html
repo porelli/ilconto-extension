@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<!-- Il Conto extension: publishing your adapters to a signed repository of yours (ADR-1182).
+     SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-i18n="publish_title"></title>
+  <script src="../sidepanel/theme.js"></script>
+  <link rel="stylesheet" href="../sidepanel/panel.css">
+  <link rel="stylesheet" href="adapters.css">
+</head>
+<body class="be-page">
+  <header class="be-header">
+    <div class="be-brand">
+      <div class="be-logo" aria-hidden="true"></div>
+      <h1 data-i18n="publish_title"></h1>
+    </div>
+    <a class="be-link" href="adapters.html" data-i18n="catalogue_adapters_link"></a>
+  </header>
+  <main class="be-body">
+    <section class="be-panel be-section" aria-labelledby="be-pub-about-title">
+      <div class="be-section-title"><span id="be-pub-about-title" data-i18n="publish_about_title"></span></div>
+      <p class="be-note" data-i18n="publish_about"></p>
+    </section>
+
+    <section class="be-panel be-section" id="be-pub-setup" aria-labelledby="be-pub-setup-title" hidden>
+      <div class="be-section-title"><span id="be-pub-setup-title" data-i18n="publish_setup_title"></span></div>
+      <p class="be-note" data-i18n="publish_setup_note"></p>
+      <label class="be-note" for="be-pub-prefix" data-i18n="publish_prefix_label"></label>
+      <input type="text" id="be-pub-prefix" maxlength="32" autocomplete="off" spellcheck="false">
+      <label class="be-note" for="be-pub-name" data-i18n="publish_name_label"></label>
+      <input type="text" id="be-pub-name" maxlength="80" autocomplete="off">
+      <label class="be-note" for="be-pub-pass" data-i18n="publish_passphrase_label"></label>
+      <input type="password" id="be-pub-pass" autocomplete="new-password">
+      <label class="be-note" for="be-pub-pass2" data-i18n="publish_passphrase_again"></label>
+      <input type="password" id="be-pub-pass2" autocomplete="new-password">
+      <button class="be-action-btn primary" id="be-pub-setup-ok" type="button" data-i18n="publish_setup_ok"></button>
+      <details id="be-pub-import">
+        <summary data-i18n="publish_import_title"></summary>
+        <p class="be-note" data-i18n="publish_import_note"></p>
+        <label class="be-note" for="be-pub-import-files" data-i18n="publish_import_files"></label>
+        <input type="file" id="be-pub-import-files" accept=".key,.pub" multiple>
+        <label class="be-note" for="be-pub-import-pass" data-i18n="publish_passphrase_label"></label>
+        <input type="password" id="be-pub-import-pass" autocomplete="current-password">
+        <button class="be-action-btn secondary" id="be-pub-import-ok" type="button" data-i18n="publish_import_ok"></button>
+      </details>
+      <div class="be-status" id="be-pub-setup-status" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="be-panel be-section" id="be-pub-key" aria-labelledby="be-pub-key-title" hidden>
+      <div class="be-section-title"><span id="be-pub-key-title" data-i18n="publish_key_title"></span></div>
+      <p class="be-note" id="be-pub-who"></p>
+      <label class="be-note" for="be-pub-public" data-i18n="publish_public_label"></label>
+      <textarea id="be-pub-public" rows="2" readonly spellcheck="false"></textarea>
+      <p class="be-note" id="be-pub-key-change" hidden></p>
+      <div class="be-row">
+        <button class="be-action-btn secondary" id="be-pub-export" type="button" data-i18n="publish_export"></button>
+      </div>
+      <details id="be-pub-new-key">
+        <summary data-i18n="publish_new_key_title"></summary>
+        <p class="be-note" data-i18n="publish_new_key_note"></p>
+        <label class="be-note" for="be-pub-old-pass" data-i18n="publish_old_passphrase"></label>
+        <input type="password" id="be-pub-old-pass" autocomplete="current-password">
+        <label class="be-note" for="be-pub-new-pass" data-i18n="publish_new_passphrase"></label>
+        <input type="password" id="be-pub-new-pass" autocomplete="new-password">
+        <button class="be-action-btn secondary" id="be-pub-new-key-ok" type="button" data-i18n="publish_new_key_ok"></button>
+      </details>
+      <div class="be-status" id="be-pub-key-status" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="be-panel be-section" id="be-pub-adapters" aria-labelledby="be-pub-adapters-title" hidden>
+      <div class="be-section-title"><span id="be-pub-adapters-title" data-i18n="publish_adapters_title"></span></div>
+      <p class="be-note" data-i18n="publish_adapters_note"></p>
+      <p class="be-note" id="be-pub-none" data-i18n="publish_none" hidden></p>
+      <ul class="be-adapter-list" id="be-pub-list"></ul>
+      <label class="be-note" for="be-pub-passphrase" data-i18n="publish_passphrase_sign"></label>
+      <input type="password" id="be-pub-passphrase" autocomplete="current-password">
+      <button class="be-action-btn primary" id="be-pub-go" type="button" data-i18n="publish_go"></button>
+      <div class="be-status" id="be-pub-status" role="status" aria-live="polite"></div>
+      <ul class="be-adapter-list" id="be-pub-findings"></ul>
+    </section>
+
+    <section class="be-panel be-section" id="be-pub-done" aria-labelledby="be-pub-done-title" hidden>
+      <div class="be-section-title"><span id="be-pub-done-title" data-i18n="publish_done_title"></span></div>
+      <p class="be-note" data-i18n="publish_upload_note"></p>
+      <button class="be-action-btn secondary" id="be-pub-save" type="button" data-i18n="publish_save_again"></button>
+      <label class="be-note" for="be-pub-address" data-i18n="publish_address_label"></label>
+      <input type="url" id="be-pub-address" placeholder="https://" autocomplete="off">
+      <button class="be-action-btn secondary" id="be-pub-address-ok" type="button" data-i18n="publish_address_ok"></button>
+      <div class="be-status" id="be-pub-address-status" role="status" aria-live="polite"></div>
+      <pre id="be-pub-give" hidden></pre>
+    </section>
+  </main>
+  <script src="locales.js"></script>
+  <script src="i18n.js"></script>
+  <script src="../vendor/libs/libs.js"></script>
+  <script src="../vendor/ilconto/adapter-runtime.js"></script>
+  <script src="../vendor/ilconto/recipe-adapter.js"></script>
+  <script src="draft.js"></script>
+  <script src="keys.js"></script>
+  <script src="packs.js"></script>
+  <script src="publishing.js"></script>
+  <script src="publish-page.js"></script>
+</body>
+</html>

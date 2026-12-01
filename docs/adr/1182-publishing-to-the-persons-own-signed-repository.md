@@ -83,3 +83,56 @@ anti-goals: real data in a repository, and a stranger's adapter looking official
   person's, which the labels say.
 - A lost passphrase without an export loses the key; others then see a key change.
 - Revisit when Il Conto's own browsers should read these repositories too.
+
+## As built (milestone 2, 2026-12-01; the designer's calls)
+
+- **Il Conto's formats (its task I-4, main `042f0be5c`).** Three optional fields, so what
+  is published passes both readers: an `adapters` or `site-recipes` pack's `repairs`
+  (`{id, version, repository?}`, ADR-1181 decision 4; a code adapter's repair has an id of
+  its own), a `site-recipes` pack's `fixtures` (a published recipe's synthetic site, checked
+  as an `adapters` pack's), and the index's `feedback` (ADR-1184). The pin moved there and
+  holds `site-recipes.schema.json` too.
+- **What is published.** The person's own local adapters that carry a synthetic site (built
+  or repaired with the household's AI): a code adapter as `adapters/<prefix>.<site>.json`
+  (its id's first part replaced by the prefix, its manifest's `maintainer.name` the
+  person's name, the pack's `maintainers` the prefix, a forge-account-like word as Il
+  Conto's schema asks), a recipe as `site-recipes/<domain>.json` (Il Conto's recipe packs
+  are by bank domain; the country asked when its manifest names none, the account kinds its
+  recipe's). An adapter added by hand without its synthetic site, or one from a
+  repository, can't be published, and the page says why. `changes` are kept per published
+  id: the same version keeps them, a new one adds "what changed" (or "Version X."), an older
+  one is refused. The packs and index are written by `runner/packs.js`, which
+  `scripts/build-catalogue.mjs` now writes its packs and index with too.
+- **The key.** minisign's own encrypted secret key file (`runner/keys.js`): Web Crypto's
+  Ed25519, @noble/hashes' scrypt and BLAKE2b, with opslimit 2^21 and memlimit 2^27 written
+  in the file (scrypt N=2^16, r=8, p=1, 64 MiB) instead of minisign's 1 GiB, which a page
+  can't spare; minisign, rsign and the release's builder read it with its passphrase. A
+  passphrase has 8 characters at least. Reserved prefixes: `ilconto`, `local`, `copy`,
+  `recipe` (the extension's recipe entries' ids) and `example` (Il Conto's examples').
+- **The scans** run in the publishing page with Il Conto's pinned `checkFixture` over each
+  pack's synthetic site (`pages/*`, `harness.json`, `expected.json`; the code and recipe
+  name the page's own labels, as ADR-1180's as-built notes say) against the adapter's
+  `seen`, which its build now keeps with it in this browser's storage (what the masks
+  replaced on the live page and what its check run read, at most 5000 values of 200
+  characters, the site's own name aside), and a token rule: the page's stored token, the
+  headers the harness says were sent, a JSON value under a secret's key (`token`,
+  `authorization`, `session`, `password`, `api_key`, `cookie`, `csrf`, ...), a bearer token
+  or a JWT must hold `SYNTHETIC`. A finding names the adapter, the file and the rule, and
+  shows the file. In the tests, the canaries are what `seen` holds.
+- **Il Conto's own catalogue** is the repository whose public key is among `OFFICIAL_KEYS`
+  in `runner/catalogue.js`, none until the project publishes (ADR-1016 decision 6); every
+  other is someone's. Its updates that ask for nothing new still replace the approved ones
+  on refresh, and a signature that fails there leaves its listing (its key changes with a
+  release, never by a statement). The labels read "Not reviewed by Il Conto: from
+  <name> (<address>), key <key id>" (a catalogue adapter added before this keeps no key id:
+  the label then ends "key ."). Clashes: an id a bundled adapter, Il Conto's catalogue or a
+  repository added earlier lists, or an adapter of the person's (local, or from another
+  repository still added) holds; a repository removed leaves its adapters to be replaced,
+  once confirmed. A broken repository's listing is dropped and comes back once its files
+  verify again; "Add it again with a new key" removes it and adds a new one of its name and
+  address.
+- **`key-change.json`**: `{schema_version: 1, old, new, at}` (the public keys' base64
+  lines), signed by the old key as `key-change.json.minisig`, at most 4 KiB, made when the
+  person gives the old passphrase with the new one and published with every index from
+  then on. The reader follows it only when the old key in it is the one the person added and
+  the new key signs the index; otherwise the repository is broken.

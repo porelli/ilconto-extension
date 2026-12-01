@@ -136,7 +136,7 @@
        * domains (`approved`); a repair of their own waits as an update.
        */
       async 'build-install'(m) {
-        return env.community.keepBuilt(m.draft, await env.bundled(), m.approved, m.repair || null);
+        return env.community.keepBuilt(m.draft, await env.bundled(), m.approved, m.repair || null, Array.isArray(m.seen) ? m.seen : []);
       },
       /** A waiting repair of the person's own adapter `id`, approved: it replaces the version in use. */
       'build-update-approve': (m) => env.community.applyUpdate(String(m.id)),

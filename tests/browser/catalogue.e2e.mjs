@@ -6,7 +6,8 @@
 // what Il Conto's harness gives; its recipe added and run by its id, ending
 // as Il Conto's runner ends it; an update that widens what the adapter may do
 // waits, the approved version still running, until the person approves it;
-// an index the repository's key didn't sign changes nothing; and "Copy as a
+// an index someone's repository's key didn't sign leaves nothing of it used
+// until its files verify again; and "Copy as a
 // new adapter" adds a local, unreviewed copy and saves its files with the
 // package an admin uploads; the release's catalogue, as
 // scripts/build-catalogue.mjs builds and signs it (ADR-1016), verifies in the
@@ -160,7 +161,7 @@ for (const name of BROWSERS) {
       const page = await world.browser.page('runner/catalogue.html');
       try {
         await until(async () => (await world.browser.evaluate(page, "document.getElementById('be-repos').children.length")) > 0);
-        await world.browser.evaluate(page, `(async () => { document.querySelector('#be-repos li').children[2].click(); return true; })()`);
+        await world.browser.evaluate(page, `(async () => { document.querySelector('#be-repos li [aria-label^="Refresh "]').click(); return true; })()`);
         await until(async () => /waits for your approval/.test(await entryText(world.browser, page, 'catalogue.example-bank')), 'no update waiting');
         assert.match(await entryText(world.browser, page, 'catalogue.example-bank'), /Added, version 1\.0\.0\. Version 1\.1\.0 waits for your approval: It adds domains: api\.bank\.example\./);
         // Still the approved version, with its domains.
@@ -187,7 +188,8 @@ for (const name of BROWSERS) {
           await until(async () => world.browser.evaluate(reviewed, "document.getElementById('be-approve') && document.getElementById('be-approve').hidden === false"), 'the approval not open');
           assert.equal(await world.browser.evaluate(reviewed, 'document.activeElement.id'), 'be-approve-ok');
           const lines = await text(world.browser, reviewed, 'be-approve-lines');
-          assert.match(lines, /^This updates Example Bank 1\.0\.0 to 1\.1\.0\.It asks for more, which needs your approval:It adds domains: api\.bank\.example\./, 'what it adds first');
+          // Someone's repository first (ADR-1182 decision 6), then what it adds.
+          assert.match(lines, /^Not reviewed by Il Conto: from Example adapters \(https:\/\/catalogue\.example\/adapters\/\), key [0-9A-F]{16}This updates Example Bank 1\.0\.0 to 1\.1\.0\.It asks for more, which needs your approval:It adds domains: api\.bank\.example\./, 'what it adds first');
           assert.equal(await text(world.browser, reviewed, 'be-approve-ok'), 'Approve and update');
           await world.browser.evaluate(reviewed, 'IlContoCataloguePage.approve()');
           assert.match(await text(world.browser, reviewed, 'be-approve-status'), /^Updated Example Bank 1\.1\.0\./);
@@ -203,15 +205,21 @@ for (const name of BROWSERS) {
       }
     });
 
-    test("an index the repository's key didn't sign changes nothing, and the page says so", async () => {
+    test("an index someone's repository's key didn't sign, with no signed key change: nothing from it is used, and the page says so", async () => {
       publish([bankPack({ version: '2.0.0' })], minisignKeys());
       const page = await world.browser.page('runner/catalogue.html');
+      const refresh = () => world.browser.evaluate(page, `(async () => { document.querySelector('#be-repos li [aria-label^="Refresh "]').click(); return true; })()`);
       try {
         await until(async () => (await world.browser.evaluate(page, "document.getElementById('be-repos').children.length")) > 0);
-        await world.browser.evaluate(page, `(async () => { document.querySelector('#be-repos li').children[2].click(); return true; })()`);
+        await refresh();
         await until(async () => /wasn't refreshed/.test(await text(world.browser, page, 'be-repo-status')));
-        assert.match(await text(world.browser, page, 'be-repo-status'), /Example adapters wasn't refreshed: the index's signature doesn't verify with this repository's key: signed with key/);
-        assert.match(await entryText(world.browser, page, 'catalogue.example-bank'), /Example Bank 1\.1\.0/);
+        assert.match(await text(world.browser, page, 'be-repo-status'), /Example adapters wasn't refreshed: This repository's key changed or its files were altered: nothing from it is used/);
+        await until(async () => (await entryText(world.browser, page, 'catalogue.example-bank')) === '', 'still offered');
+        assert.match(await world.browser.evaluate(page, "document.querySelector('#be-repos li').textContent"), /nothing from it is used.*Add it again with a new key/);
+        // Its files as its key signed them again: it is read again.
+        publish([bankPack({ version: '1.1.0', hosts: [...bankPack().manifest.hosts, 'api.bank.example'] }), recipePack()]);
+        await refresh();
+        await until(async () => /Example Bank 1\.1\.0/.test(await entryText(world.browser, page, 'catalogue.example-bank')), 'not listed again');
       } finally {
         await world.browser.closeTab(page);
       }

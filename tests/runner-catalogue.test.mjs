@@ -21,14 +21,15 @@ const runtime = load('tests/helpers/ilconto-runtime.cjs');
 const BASE = 'https://catalogue.example/adapters/';
 const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 
-/** The catalogue over fakes: storage, the repository's files (settable), the runtime. */
-function world() {
+/** The catalogue over fakes: storage, the repository's files (settable), the runtime; `official` Il Conto's catalogue's keys. */
+function world({ official = [] } = {}) {
   const store = {};
   const served = { files: new Map(), fail: null, lengths: new Map(), hang: false, bodies: new Map() };
   const fetched = [];
   let n = 0;
   const env = {
     api: { storage: { local: { get: async (key) => ({ [key]: structuredClone(store[key]) }), set: async (values) => Object.assign(store, structuredClone(values)) } } },
+    official,
     runtime,
     recipes: runtime.recipes,
     minisign,
@@ -58,9 +59,9 @@ function world() {
   return { env, store, served, fetched, cat };
 }
 
-/** A world with one repository, publishing `packs`. */
-async function published(packs, keys = minisignKeys()) {
-  const w = world();
+/** A world with one repository, publishing `packs` (Il Conto's own catalogue when `official`). */
+async function published(packs, keys = minisignKeys(), { official = false, alsoOfficial = [] } = {}) {
+  const w = world({ official: official ? [keys.publicKey, ...alsoOfficial] : [] });
   const repo = await w.cat.addRepository('Example adapters', BASE, keys.publicKey);
   const publish = (list, options) => {
     const made = repositoryFiles(BASE, keys, list, options);
@@ -164,9 +165,9 @@ test('a repository is an https address and its minisign public key, the name the
     ['Repo', BASE, 'not a key', /isn't base64/],
   ]) await assert.rejects(cat.addRepository(name, url, key), (e) => e.code === 'repository_invalid' && why.test(e.message), String(why));
   const repo = await cat.addRepository(' Example adapters ', 'https://catalogue.example/adapters', keys.publicKey);
-  assert.deepEqual(plain(repo), { id: 'repo-1', name: 'Example adapters', url: BASE, keyId: keys.keyId, added: '2026-11-24T12:00:00.000Z' });
+  assert.deepEqual(plain(repo), { id: 'repo-1', name: 'Example adapters', url: BASE, keyId: keys.keyId, added: '2026-11-24T12:00:00.000Z', official: false });
   await assert.rejects(cat.addRepository('Again', BASE, keys.publicKey), /already a repository/);
-  assert.deepEqual(plain(await cat.repositories()), [plain(repo)]);
+  assert.deepEqual(plain(await cat.repositories()), [{ ...plain(repo), keyChange: null, broken: null }]);
   store[catalogue.LISTED] = { 'repo-1': { entries: {} } };
   await cat.removeRepository('repo-1');
   assert.deepEqual(plain(await cat.repositories()), []);
@@ -189,7 +190,10 @@ test('a refresh lists what a verified index offers: code adapters and recipes, o
     ['adapter', 'example.example-broker', '1.0.0'],
   ]);
   const bank = entries[0];
-  assert.deepEqual(bank.repository, { id: repo.id, name: 'Example adapters' });
+  // Someone's repository, named with its address and key wherever its adapters are (ADR-1182 decision 6).
+  assert.deepEqual(bank.repository, { id: repo.id, name: 'Example adapters', url: BASE, keyId: repo.keyId, official: false });
+  assert.equal(bank.clash, null);
+  assert.equal(bank.feedback, null);
   assert.deepEqual(bank.review, { state: 'reviewed', reviewers: ['a-reviewer'] });
   assert.deepEqual(bank.institutions, [{ name: 'Example Bank', domain: 'bank.example' }]);
   assert.deepEqual(bank.countries, ['CA']);
@@ -211,8 +215,8 @@ test('a refresh lists what a verified index offers: code adapters and recipes, o
   assert.equal(recipe.source_repository, null);
 });
 
-test("an index that doesn't verify with the repository's key changes nothing", async () => {
-  const w = await published([adapterPack('example-bank')]);
+test("an index that doesn't verify with Il Conto's own catalogue's key changes nothing", async () => {
+  const w = await published([adapterPack('example-bank')], minisignKeys(), { official: true });
   await w.cat.refresh(w.repo.id);
   const other = minisignKeys();
   w.publish([adapterPack('example-bank'), recipePack()], { signature: (bytes) => other.sign(bytes) });
@@ -369,7 +373,7 @@ test('an entry is added once the person approved the version and domains they we
 });
 
 test('an update that widens what it may do waits for approval; one asking for nothing new replaces the approved one', async () => {
-  const w = await published([adapterPack('example-bank'), recipePack()]);
+  const w = await published([adapterPack('example-bank'), recipePack()], minisignKeys(), { official: true });
   await w.cat.refresh(w.repo.id);
   await w.cat.install(w.repo.id, 'example.example-bank', approvedOf(await w.cat.review(w.repo.id, 'example.example-bank', {})), {});
   await w.cat.install(w.repo.id, 'recipe.bank.example', approvedOf(await w.cat.review(w.repo.id, 'recipe.bank.example', {})), {});
@@ -435,8 +439,9 @@ test("an update adding a third party the site can't run without (ADR-1002 decisi
   assert.equal((await w.env.community.get('example.example-bank')).catalogue.version, '1.1.0');
 });
 
-test('an entry of an id added from elsewhere is replaced only when the person confirms it', async () => {
-  const w = await published([adapterPack('example-bank'), recipePack()]);
+test('an entry of Il Conto\'s catalogue of an id added from elsewhere is replaced only when the person confirms it', async () => {
+  const keys2 = minisignKeys();
+  const w = await published([adapterPack('example-bank'), recipePack()], minisignKeys(), { official: true, alsoOfficial: [keys2.publicKey] });
   await w.cat.refresh(w.repo.id);
   const pack = adapterPack('example-bank');
   await w.env.community.install(pack.manifest, pack.code, {}, pack.manifest.hosts, JSON.stringify(pack.manifest));
@@ -447,7 +452,6 @@ test('an entry of an id added from elsewhere is replaced only when the person co
   await w.cat.install(w.repo.id, 'example.example-bank', approvedOf(review), {}, true);
   assert.equal((await w.env.community.get('example.example-bank')).origin, 'catalogue');
   // A second repository offering the same ids.
-  const keys2 = minisignKeys();
   const other = await w.cat.addRepository('Other adapters', 'https://other.example/', keys2.publicKey);
   for (const [url, body] of repositoryFiles('https://other.example/', keys2, [adapterPack('example-bank'), recipePack()]).files) w.served.files.set(url, body);
   await w.cat.install(w.repo.id, 'recipe.bank.example', approvedOf(await w.cat.review(w.repo.id, 'recipe.bank.example', {})), {});
@@ -498,7 +502,7 @@ test('"Copy as a new adapter": a local copy\'s files, its fixtures and a README;
 });
 
 test('a file is read as it arrives: refused past its limit whatever its length says, given up when it takes too long', async () => {
-  const w = await published([adapterPack('example-bank')]);
+  const w = await published([adapterPack('example-bank')], minisignKeys(), { official: true });
   const index = `${BASE}index.json`;
   // No length, and an answer that never ends: read only up to the limit.
   let sent = 0;
@@ -541,7 +545,7 @@ test('a file is read as it arrives: refused past its limit whatever its length s
 });
 
 test('a refresh leaves a local adapter of an entry\'s id alone', async () => {
-  const w = await published([adapterPack('example-bank')]);
+  const w = await published([adapterPack('example-bank')], minisignKeys(), { official: true });
   const pack = adapterPack('example-bank');
   await w.env.community.install(pack.manifest, pack.code, {}, pack.manifest.hosts, JSON.stringify(pack.manifest));
   // A newer version listed than the local adapter's: no update of it, and the listing is kept.
@@ -554,7 +558,7 @@ test('a refresh leaves a local adapter of an entry\'s id alone', async () => {
 });
 
 test('an update asking for nothing new is put in place even unreviewed, and the refresh says so', async () => {
-  const w = await published([adapterPack('example-bank')]);
+  const w = await published([adapterPack('example-bank')], minisignKeys(), { official: true });
   await w.cat.refresh(w.repo.id);
   await w.cat.install(w.repo.id, 'example.example-bank', approvedOf(await w.cat.review(w.repo.id, 'example.example-bank', {})), {});
   w.publish([adapterPack('example-bank', { manifest: { version: '1.0.1' }, code: `${adapterPack('example-bank').code}\n// 1.0.1\n`, review: { state: 'unreviewed' } })]);
@@ -603,4 +607,115 @@ test("removing a repository answers its host's permission to give back, unless s
 test('in the browser the file sets IlContoCatalogue', () => {
   const realm = inBrowser(['runner/catalogue.js']);
   assert.equal(typeof realm.IlContoCatalogue.createCatalogue, 'function');
+});
+
+/** A key change statement (ADR-1182 decision 5) from `old` to `next`, signed by `signer` (the old key's, unless given). */
+function keyChangeFiles(base, old, next, { signer = old, statement } = {}) {
+  const body = Buffer.from(JSON.stringify(statement || { schema_version: 1, old: old.publicKey, new: next.publicKey, at: '2026-12-01T10:00:00.000Z' }));
+  return [[`${base}key-change.json`, body], [`${base}key-change.json.minisig`, Buffer.from(signer.sign(body, { trusted: 'timestamp:1764000000\tfile:key-change.json\thashed' }))]];
+}
+
+test("someone's repository: every install and update waits for approval, even one asking nothing new; its entries say whose they are", async () => {
+  const w = await published([adapterPack('example-bank'), recipePack()]);
+  assert.equal(w.repo.official, false);
+  assert.deepEqual(plain(await w.cat.refresh(w.repo.id)), { entries: 2, problems: [], updated: [] });
+  const bank = plain(await w.cat.entries()).find((e) => e.id === 'example.example-bank');
+  assert.deepEqual(bank.repository, { id: w.repo.id, name: 'Example adapters', url: BASE, keyId: w.keys.keyId, official: false });
+  await w.cat.install(w.repo.id, 'example.example-bank', approvedOf(await w.cat.review(w.repo.id, 'example.example-bank', {})), {});
+  const kept = await w.env.community.get('example.example-bank');
+  assert.deepEqual([kept.catalogue.keyId, kept.catalogue.official], [w.keys.keyId, false]);
+  // 1.0.1 asks for nothing new: it still waits for the person's approval.
+  w.publish([adapterPack('example-bank', { manifest: { version: '1.0.1' } }), recipePack()]);
+  assert.deepEqual(plain((await w.cat.refresh(w.repo.id)).updated), []);
+  assert.equal((await w.env.community.get('example.example-bank')).catalogue.version, '1.0.0');
+  const waiting = plain(await w.cat.waiting());
+  assert.deepEqual(waiting.map((u) => [u.id, u.version, u.installed, u.official]), [['example.example-bank', '1.0.1', '1.0.0', false]]);
+  assert.equal(catalogue.isWider(waiting[0].added), false, 'it adds nothing');
+  const review = plain(await w.cat.review(w.repo.id, 'example.example-bank', {}));
+  assert.deepEqual([review.update.version, review.key_change, review.repository.official], ['1.0.0', null, false]);
+  await w.cat.install(w.repo.id, 'example.example-bank', approvedOf(review), {});
+  assert.equal((await w.env.community.get('example.example-bank')).catalogue.version, '1.0.1');
+});
+
+test("someone's repository never takes a bundled id, nor one an earlier repository lists or an adapter of the person's holds", async () => {
+  const w = await published([adapterPack('example-bank'), recipePack()]);
+  await w.cat.refresh(w.repo.id);
+  const keys2 = minisignKeys();
+  const later = await w.cat.addRepository('Later adapters', 'https://later.example/', keys2.publicKey);
+  for (const [url, body] of repositoryFiles('https://later.example/', keys2, [adapterPack('example-bank'), adapterPack('example-broker'), adapterPack('example-store'), recipePack()]).files) w.served.files.set(url, body);
+  await w.cat.refresh(later.id);
+  const store = adapterPack('example-store');
+  await w.env.community.install(store.manifest, store.code, {}, store.manifest.hosts, JSON.stringify(store.manifest));
+  const bundled = { 'example.example-broker': {} };
+  const clashes = Object.fromEntries(plain(await w.cat.entries(bundled)).filter((e) => e.repository.id === later.id).map((e) => [e.id, e.clash]));
+  assert.deepEqual(clashes, {
+    'example.example-bank': { kind: 'repository', name: 'Example adapters' },
+    'example.example-broker': { kind: 'bundled' },
+    'example.example-store': { kind: 'local' },
+    'recipe.bank.example': { kind: 'repository', name: 'Example adapters' },
+  });
+  // The earlier repository's own entries clash with nothing.
+  assert.ok(plain(await w.cat.entries(bundled)).filter((e) => e.repository.id === w.repo.id).every((e) => e.clash === null));
+  for (const [id, why] of [['example.example-bank', /Example adapters already lists example\.example-bank/], ['example.example-store', /an adapter of yours already has the id example\.example-store/], ['recipe.bank.example', /Example adapters/]]) {
+    await assert.rejects(w.cat.review(later.id, id, {}), (e) => e.code === 'entry_clash' && why.test(e.message), id);
+    await assert.rejects(w.cat.install(later.id, id, { version: '1.0.0', sha256: 'x', hosts: [] }, {}, true), (e) => e.code === 'entry_clash', id);
+  }
+  // Added from the earlier repository, it is that one's; removed, the later one may offer it (as a replacement, confirmed).
+  await w.cat.install(w.repo.id, 'example.example-bank', approvedOf(await w.cat.review(w.repo.id, 'example.example-bank', {})), {});
+  await w.cat.removeRepository(w.repo.id);
+  const review = plain(await w.cat.review(later.id, 'example.example-bank', {}));
+  assert.equal(review.replaces, 'the one from Example adapters');
+  await w.cat.install(later.id, 'example.example-bank', approvedOf(review), {}, true);
+  assert.equal((await w.env.community.get('example.example-bank')).catalogue.repository, later.id);
+});
+
+test("a repository's key change: signed by the old key it is followed and said at the next update; unsigned, nothing from it is used until it is added again", async () => {
+  const w = await published([adapterPack('example-bank')]);
+  await w.cat.refresh(w.repo.id);
+  await w.cat.install(w.repo.id, 'example.example-bank', approvedOf(await w.cat.review(w.repo.id, 'example.example-bank', {})), {});
+  const next = minisignKeys();
+  // The new key signs the index, the old one the statement beside it.
+  const made = repositoryFiles(BASE, next, [adapterPack('example-bank', { manifest: { version: '1.0.1' } })]);
+  w.served.files = new Map([...made.files, ...keyChangeFiles(BASE, w.keys, next)]);
+  assert.equal((await w.cat.refresh(w.repo.id)).entries, 1);
+  const [repo] = plain(await w.cat.repositories());
+  assert.deepEqual([repo.keyId, repo.keyChange, repo.broken], [next.keyId, { from: w.keys.keyId, to: next.keyId, at: '2026-12-01T10:00:00.000Z' }, null]);
+  const review = plain(await w.cat.review(w.repo.id, 'example.example-bank', {}));
+  assert.deepEqual(review.key_change, { from: w.keys.keyId, to: next.keyId });
+  assert.equal(review.repository.keyId, next.keyId);
+  await w.cat.install(w.repo.id, 'example.example-bank', approvedOf(review), {});
+  assert.equal((await w.env.community.get('example.example-bank')).catalogue.keyId, next.keyId);
+  assert.equal((await w.cat.refresh(w.repo.id)).entries, 1, 'the new key is the repository\'s now');
+
+  // Statements that don't hold: not the old key's signature, another old key, a new key that doesn't sign the index, not JSON.
+  const stranger = minisignKeys();
+  const theirs = repositoryFiles(BASE, stranger, [adapterPack('example-bank', { manifest: { version: '1.0.2' } })]).files;
+  const bad = [
+    keyChangeFiles(BASE, next, stranger, { signer: stranger }),
+    keyChangeFiles(BASE, next, stranger, { statement: { schema_version: 1, old: w.keys.publicKey, new: stranger.publicKey } }),
+    keyChangeFiles(BASE, next, minisignKeys()),
+    keyChangeFiles(BASE, next, stranger, { statement: { schema_version: 2, old: next.publicKey, new: stranger.publicKey } }),
+  ];
+  for (const files of bad) {
+    w.served.files = new Map([...theirs, ...files]);
+    await assert.rejects(w.cat.refresh(w.repo.id), (e) => e.code === 'key_changed' && /key changed or its files were altered: nothing from it is used/.test(e.message));
+    assert.ok(plain(await w.cat.repositories())[0].broken, 'marked');
+    assert.deepEqual(plain(await w.cat.entries()), [], 'nothing from it is offered');
+  }
+  // No statement at all: the same. Its files fixed, it is read again.
+  w.served.files = new Map(theirs);
+  await assert.rejects(w.cat.refresh(w.repo.id), (e) => e.code === 'key_changed');
+  w.served.files = repositoryFiles(BASE, next, [adapterPack('example-bank', { manifest: { version: '1.0.2' } })]).files;
+  assert.equal((await w.cat.refresh(w.repo.id)).entries, 1);
+  assert.equal(plain(await w.cat.repositories())[0].broken, null);
+  // Added again with the stranger's key: a new repository, its adapters waiting for approval again.
+  w.served.files = new Map(theirs);
+  await assert.rejects(w.cat.refresh(w.repo.id), (e) => e.code === 'key_changed');
+  await assert.rejects(w.cat.readdRepository(w.repo.id, 'not a key'), (e) => e.code === 'repository_invalid');
+  const again = plain(await w.cat.readdRepository(w.repo.id, stranger.publicKey));
+  assert.notEqual(again.id, w.repo.id);
+  assert.deepEqual([again.name, again.url, again.keyId], ['Example adapters', BASE, stranger.keyId]);
+  assert.equal((await w.cat.refresh(again.id)).entries, 1);
+  const fresh = plain(await w.cat.review(again.id, 'example.example-bank', {}));
+  assert.equal(fresh.replaces, 'the one from Example adapters', 'its adapters wait for approval again');
 });

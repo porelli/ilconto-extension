@@ -166,6 +166,31 @@
         "maxLength": 262144
       },
       "description": "Synthetic fixture files by relative path, for a copy to test against: at most 1 MiB together. The names a copy writes itself (adapter.json, adapter.js, README.md, SHA256SUMS, *.ilconto-adapter) are taken."
+    },
+    "repairs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "version"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$",
+          "maxLength": 253,
+          "description": "The original's id: an adapter's, or a bank's domain for a recipe."
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"
+        },
+        "repository": {
+          "$ref": "#/$defs/httpsUrl",
+          "description": "The original's repository, when it isn't a bundled adapter."
+        }
+      },
+      "description": "The adapter this one repairs, when it is someone's repair of another's (the extension's ADR-1181 decision 4); a code adapter's repair has an id of its own."
     }
   },
   "$defs": {

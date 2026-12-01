@@ -264,7 +264,8 @@
       /** "Approve and add": the draft kept as a local adapter, once the person approved its domains. */
       async approve(approved) {
         try {
-          state.added = await env.ask({ action: 'build-install', draft: state.draft, approved, repair: state.repair === null ? null : { id: state.repair.id, origin: state.repair.origin, version: state.repair.version } });
+          // What the build saw and read is kept with it, for the scans before it is published (ADR-1182 decision 4).
+          state.added = await env.ask({ action: 'build-install', draft: state.draft, approved, seen: [...seen], repair: state.repair === null ? null : { id: state.repair.id, origin: state.repair.origin, version: state.repair.version } });
         } catch (error) {
           return fail(error);
         }

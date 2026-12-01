@@ -54,6 +54,11 @@
           }
         }
       }
+    },
+    "feedback": {
+      "type": "string",
+      "pattern": "^https://[^\\s]+$",
+      "description": "Where people say an adapter of the repository works for them: an issue tracker's https address (the extension's ADR-1184). Optional; Il Conto carries it and doesn't use it."
     }
   }
 }

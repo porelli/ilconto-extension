@@ -1,11 +1,11 @@
 {
   "about": "Il Conto files pinned by scripts/pin-ilconto.mjs (ADR-1002): rerun it to move the pin; scripts/check-pin.mjs holds the tree to this file.",
-  "commit": "d3da94f1b3ce92699d5dac7b7e41bca56a5feaf2",
+  "commit": "042f0be5c27c14c6097b35d8b402286aaa5b7842",
   "built": {
-    "adapter-runtime.js": "d0b4faafe9c826162d635688919dd1d585379191d24eaea6a14e319f4412b8f1",
-    "recipe-runner.js": "dfec25fe4bd6bd234cbf94945d82df79a8b08279c601c73249deb8ac783afd7d",
-    "recipe-adapter.js": "56b34aab76279af0e6556286efc2a35368bef211d8308c033764179e29f21375",
-    "source-pages.js": "69f431fe6e6adde5bcbbc73ddbc8673ef4fd0a56e673b523eb40ce4adc62fbd9"
+    "adapter-runtime.js": "16e884f9caec77b41e267d1e02b16ddcd2f653efc214e603f503e89d44601806",
+    "recipe-runner.js": "610fb2ce617f45d77e448c08c3fe0695ce81d48088af3994e1dbe4738f0eff95",
+    "recipe-adapter.js": "4c7f7816a901681dd6b7468c53f08096ff8e02858994017fed84cfb8d906cdaa",
+    "source-pages.js": "74c9cfe7276d0d57b8335271626d34d93dc056683004eba2b36e92470374cb81"
   },
   "fixtures": {
     "adapters/examples/example-bank/adapter.js": "1a656878dfdf837489724c1afa6e011ab3989298",
@@ -191,8 +191,9 @@
     "docs/adapters/fixtures/pdf-read/statement.cells.json": "f2d4e970f22ecf1c982c0cf001ea5ddfe6e660ba",
     "docs/adapters/fixtures/pdf-read/statement.lines.json": "e3edd735632bfa3fb1a40b9fcb48ec863a26dfa9",
     "docs/adapters/fixtures/pdf-read/statement.pdf": "1041dff44506fd7b9ab4591f83910b804804639a",
-    "crates/datapacks/schema/index.schema.json": "c8c278ca5c14c3d6dbb06f235851fece2903635d",
-    "crates/datapacks/schema/adapters.schema.json": "dd819300879c5186b64729650582a995f84abf45",
+    "crates/datapacks/schema/index.schema.json": "3ebb7e1f523d9cfe7e78509ec3a60605223756e4",
+    "crates/datapacks/schema/adapters.schema.json": "d65876566b0344ebf2704423e498c8934ed51bda",
+    "crates/datapacks/schema/site-recipes.schema.json": "ad384b356be1da7dbb6162b91db072f9ebd20e44",
     "crates/datapacks/tests/fixtures/adapters/example.example-bank.json": "0a49eb6dbec1f656c3436727bf4eefb05f715fb8",
     "adapters/source-pages/fixtures/cases.json": "bf1da028c7cbf1358d9c8a901859a5a892c9ec4e",
     "adapters/source-pages/fixtures/conformance.json": "ced11da89c6266eb3ef09f183f9866f8ca2d434f",
