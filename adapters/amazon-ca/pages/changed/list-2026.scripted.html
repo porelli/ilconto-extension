@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- Synthetic: Amazon.ca's order list as it is served since 2026-11-30 (live, 2026-12-01): its cards without their order links, the orders only in its inline scripts' data (the cards' list with each order's date, a list of the order numbers), and order numbers in data of other things (a recently viewed item, a notice, buy again, a metrics string), with made-up orders, people and numbers (ADR-1004). SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en-ca"><head><meta charset="utf-8"><title>Your Orders</title></head>
+<body><header><span>Hello, Juniper</span><span>Deliver to Juniper</span></header>
+<div class="a-box a-alert a-alert-error aok-hidden"><div class="a-box-inner a-alert-container"><h4 class="a-alert-heading">Synthetic hidden template</h4><div class="a-alert-content"></div></div></div>
+<form><select name="timeFilter" id="time-filter">
+<option value="last30">past 30 days</option><option value="months-3">past 3 months</option>
+<option value="year-2026">2026</option><option value="year-2025">2025</option><option value="year-2024">2024</option></select></form><div class="a-box-group a-spacing-base order-card js-order-card">
+  <div class="a-box order-header"><span>Order placed</span><span>October 14, 2026</span><span>Total</span><span>$26.69</span></div>
+  <div class="a-box delivery-box"><a href="/dp/B0SYNTH999?ref_=ppx_yo_dt_b_asin_title">An item</a></div>
+</div>
+<div class="a-box-group a-spacing-base order-card js-order-card">
+  <div class="a-box order-header"><span>Order placed</span><span>September 3, 2026</span><span>Total</span><span>$8.43</span></div>
+  <div class="a-box delivery-box"><a href="/dp/B0SYNTH999?ref_=ppx_yo_dt_b_asin_title">An item</a></div>
+</div><ul class="a-pagination"><li class="a-selected"><a href="#">1</a></li><li class="a-last"><a href="/your-orders/orders?timeFilter=year-2026&amp;startIndex=10&amp;ref_=ppx_yo2ov_dt_b_pagination_1_2">Next</a></li></ul>
+<script src="https://m.media-amazon.example/images/I/SYNTHETIC.js"></script>
+<script>var ue_t0 = 1764460800000; window.ueConfig = {"page": "yo"};</script>
+<script type="a-state" data-a-state="{&quot;key&quot;:&quot;yo-order-cards&quot;}">{"orderCards": [{"orderInfo": {"orderId": "111-0000001-0000001", "orderDate": "2026-10-14T18:22:05Z"}, "shipments": [{"deliveryDate": "2026-10-16"}]}, {"orderInfo": {"orderId": "111-0000002-0000002", "orderDate": "2026-09-03T09:00:00Z"}, "shipments": []}], "recentlyViewed": [{"asin": "B0SYNTH999", "refOrderId": "111-9999999-9999991"}]}</script>
+<script>P.when("A", "yo-order-list").execute(function (A) {
+  var metrics = "yo:111-9999999-9999992:render";
+  P.declare("yo-order-ids", ["111-0000001-0000001", "111-0000002-0000002"]);
+  A.state("yo-notice", {"actionRequired": {"orderId": "111-9999999-9999993", "noticeDate": 1764460800000}});
+  if (metrics.length > 0 && A.$) { A.$(".js-order-card").each(function () { return "{"; }); }
+});</script>
+<script type="application/json" id="yo-buy-again">{"buyAgain": {"items": [{"asin": "B0SYNTH777", "lastOrderId": "111-9999999-9999994"}, {"asin": "B0SYNTH778", "lastOrderId": "111-9999999-9999995"}, {"asin": "B0SYNTH779", "lastOrderId": "111-9999999-9999996"}]}, "csm": "111-9999999-9999997"}</script>
+</body></html>

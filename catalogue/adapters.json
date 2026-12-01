@@ -44,6 +44,13 @@
       },
       "changes": [
         {
+          "version": "1.2.5",
+          "summary": {
+            "en": "Since 2026-11-30 Amazon builds the order list's links in the browser, from data in the page's scripts: when an order card has no link, the run now reads its order number, and the day it was placed, from that data, taking only the list of orders that matches the cards, and says the list changed when neither has them. An error box is no longer taken for a busy site: Amazon uses it for notices such as “Action is required on one or more of your orders.”, so the run reads the page as usual and says the notice in its log; only HTTP 429 or 503 and the robot check stop it. An order's details page is read from its data the same way where its page lacks the date, items or summary.",
+            "fr": "Depuis le 30 novembre 2026, Amazon construit les liens de la liste des commandes dans le navigateur, à partir des données des scripts de la page : quand une carte de commande n’a pas de lien, l’exécution lit désormais son numéro de commande, et le jour où elle a été passée, dans ces données, en ne prenant que la liste de commandes qui correspond aux cartes, et dit que la liste a changé quand ni l’une ni l’autre ne les donne. Une boîte d’erreur n’est plus prise pour un site occupé : Amazon s’en sert pour des avis comme « Action is required on one or more of your orders. », l’exécution lit donc la page comme d’habitude et dit l’avis dans son journal ; seuls HTTP 429 ou 503 et la vérification anti-robot l’arrêtent. La page de détails d’une commande est lue de ses données de la même façon là où la page n’a pas la date, les articles ou le récapitulatif."
+          }
+        },
+        {
           "version": "1.2.4",
           "summary": {
             "en": "When Your Payments answers HTTP 429 or 503, Amazon's answers when it is limiting requests, the run stops at once and says the store is busy, to try later, keeping nothing, as it does on your orders, instead of ending complete with receipts that quietly lack their cards; the log says when Amazon asked to come back (its Retry-After), which the run never waits for.",
@@ -107,6 +114,13 @@
         "fr": "Les commandes Amazon.com en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.2.5",
+          "summary": {
+            "en": "Since 2026-11-30 Amazon builds the order list's links in the browser, from data in the page's scripts: when an order card has no link, the run now reads its order number, and the day it was placed, from that data, taking only the list of orders that matches the cards, and says the list changed when neither has them. An error box is no longer taken for a busy site: Amazon uses it for notices such as “Action is required on one or more of your orders.”, so the run reads the page as usual and says the notice in its log; only HTTP 429 or 503 and the robot check stop it. An order's details page is read from its data the same way where its page lacks the date, items or summary.",
+            "fr": "Depuis le 30 novembre 2026, Amazon construit les liens de la liste des commandes dans le navigateur, à partir des données des scripts de la page : quand une carte de commande n’a pas de lien, l’exécution lit désormais son numéro de commande, et le jour où elle a été passée, dans ces données, en ne prenant que la liste de commandes qui correspond aux cartes, et dit que la liste a changé quand ni l’une ni l’autre ne les donne. Une boîte d’erreur n’est plus prise pour un site occupé : Amazon s’en sert pour des avis comme « Action is required on one or more of your orders. », l’exécution lit donc la page comme d’habitude et dit l’avis dans son journal ; seuls HTTP 429 ou 503 et la vérification anti-robot l’arrêtent. La page de détails d’une commande est lue de ses données de la même façon là où la page n’a pas la date, les articles ou le récapitulatif."
+          }
+        },
         {
           "version": "1.2.4",
           "summary": {
@@ -172,6 +186,13 @@
       },
       "changes": [
         {
+          "version": "1.2.5",
+          "summary": {
+            "en": "Since 2026-11-30 Amazon builds the order list's links in the browser, from data in the page's scripts: when an order card has no link, the run now reads its order number, and the day it was placed, from that data, taking only the list of orders that matches the cards, and says the list changed when neither has them. An error box is no longer taken for a busy site: Amazon uses it for notices such as “Action is required on one or more of your orders.”, so the run reads the page as usual and says the notice in its log; only HTTP 429 or 503 and the robot check stop it. An order's details page is read from its data the same way where its page lacks the date, items or summary.",
+            "fr": "Depuis le 30 novembre 2026, Amazon construit les liens de la liste des commandes dans le navigateur, à partir des données des scripts de la page : quand une carte de commande n’a pas de lien, l’exécution lit désormais son numéro de commande, et le jour où elle a été passée, dans ces données, en ne prenant que la liste de commandes qui correspond aux cartes, et dit que la liste a changé quand ni l’une ni l’autre ne les donne. Une boîte d’erreur n’est plus prise pour un site occupé : Amazon s’en sert pour des avis comme « Action is required on one or more of your orders. », l’exécution lit donc la page comme d’habitude et dit l’avis dans son journal ; seuls HTTP 429 ou 503 et la vérification anti-robot l’arrêtent. La page de détails d’une commande est lue de ses données de la même façon là où la page n’a pas la date, les articles ou le récapitulatif."
+          }
+        },
+        {
           "version": "1.2.4",
           "summary": {
             "en": "When Your Payments answers HTTP 429 or 503, Amazon's answers when it is limiting requests, the run stops at once and says the store is busy, to try later, keeping nothing, as it does on your orders, instead of ending complete with receipts that quietly lack their cards; the log says when Amazon asked to come back (its Retry-After), which the run never waits for.",
@@ -235,6 +256,13 @@
         "fr": "Les commandes Amazon.de en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.2.5",
+          "summary": {
+            "en": "Since 2026-11-30 Amazon builds the order list's links in the browser, from data in the page's scripts: when an order card has no link, the run now reads its order number, and the day it was placed, from that data, taking only the list of orders that matches the cards, and says the list changed when neither has them. An error box is no longer taken for a busy site: Amazon uses it for notices such as “Action is required on one or more of your orders.”, so the run reads the page as usual and says the notice in its log; only HTTP 429 or 503 and the robot check stop it. An order's details page is read from its data the same way where its page lacks the date, items or summary.",
+            "fr": "Depuis le 30 novembre 2026, Amazon construit les liens de la liste des commandes dans le navigateur, à partir des données des scripts de la page : quand une carte de commande n’a pas de lien, l’exécution lit désormais son numéro de commande, et le jour où elle a été passée, dans ces données, en ne prenant que la liste de commandes qui correspond aux cartes, et dit que la liste a changé quand ni l’une ni l’autre ne les donne. Une boîte d’erreur n’est plus prise pour un site occupé : Amazon s’en sert pour des avis comme « Action is required on one or more of your orders. », l’exécution lit donc la page comme d’habitude et dit l’avis dans son journal ; seuls HTTP 429 ou 503 et la vérification anti-robot l’arrêtent. La page de détails d’une commande est lue de ses données de la même façon là où la page n’a pas la date, les articles ou le récapitulatif."
+          }
+        },
         {
           "version": "1.2.4",
           "summary": {
@@ -300,6 +328,13 @@
       },
       "changes": [
         {
+          "version": "1.2.5",
+          "summary": {
+            "en": "Since 2026-11-30 Amazon builds the order list's links in the browser, from data in the page's scripts: when an order card has no link, the run now reads its order number, and the day it was placed, from that data, taking only the list of orders that matches the cards, and says the list changed when neither has them. An error box is no longer taken for a busy site: Amazon uses it for notices such as “Action is required on one or more of your orders.”, so the run reads the page as usual and says the notice in its log; only HTTP 429 or 503 and the robot check stop it. An order's details page is read from its data the same way where its page lacks the date, items or summary.",
+            "fr": "Depuis le 30 novembre 2026, Amazon construit les liens de la liste des commandes dans le navigateur, à partir des données des scripts de la page : quand une carte de commande n’a pas de lien, l’exécution lit désormais son numéro de commande, et le jour où elle a été passée, dans ces données, en ne prenant que la liste de commandes qui correspond aux cartes, et dit que la liste a changé quand ni l’une ni l’autre ne les donne. Une boîte d’erreur n’est plus prise pour un site occupé : Amazon s’en sert pour des avis comme « Action is required on one or more of your orders. », l’exécution lit donc la page comme d’habitude et dit l’avis dans son journal ; seuls HTTP 429 ou 503 et la vérification anti-robot l’arrêtent. La page de détails d’une commande est lue de ses données de la même façon là où la page n’a pas la date, les articles ou le récapitulatif."
+          }
+        },
+        {
           "version": "1.2.4",
           "summary": {
             "en": "When Your Payments answers HTTP 429 or 503, Amazon's answers when it is limiting requests, the run stops at once and says the store is busy, to try later, keeping nothing, as it does on your orders, instead of ending complete with receipts that quietly lack their cards; the log says when Amazon asked to come back (its Retry-After), which the run never waits for.",
@@ -363,6 +398,13 @@
         "fr": "Les commandes Amazon.it en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.2.5",
+          "summary": {
+            "en": "Since 2026-11-30 Amazon builds the order list's links in the browser, from data in the page's scripts: when an order card has no link, the run now reads its order number, and the day it was placed, from that data, taking only the list of orders that matches the cards, and says the list changed when neither has them. An error box is no longer taken for a busy site: Amazon uses it for notices such as “Action is required on one or more of your orders.”, so the run reads the page as usual and says the notice in its log; only HTTP 429 or 503 and the robot check stop it. An order's details page is read from its data the same way where its page lacks the date, items or summary.",
+            "fr": "Depuis le 30 novembre 2026, Amazon construit les liens de la liste des commandes dans le navigateur, à partir des données des scripts de la page : quand une carte de commande n’a pas de lien, l’exécution lit désormais son numéro de commande, et le jour où elle a été passée, dans ces données, en ne prenant que la liste de commandes qui correspond aux cartes, et dit que la liste a changé quand ni l’une ni l’autre ne les donne. Une boîte d’erreur n’est plus prise pour un site occupé : Amazon s’en sert pour des avis comme « Action is required on one or more of your orders. », l’exécution lit donc la page comme d’habitude et dit l’avis dans son journal ; seuls HTTP 429 ou 503 et la vérification anti-robot l’arrêtent. La page de détails d’une commande est lue de ses données de la même façon là où la page n’a pas la date, les articles ou le récapitulatif."
+          }
+        },
         {
           "version": "1.2.4",
           "summary": {

@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- Synthetic: an Amazon.ca order's details page built in the browser, as its list is since 2026-11-30 (a guess, not yet seen live): its date, items and summary only in its inline scripts' data, beside another order and recommended items, with made-up orders, people and numbers (ADR-1004). SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en-ca"><head><meta charset="utf-8"><title>Order Details</title></head>
+<body><header><span>Hello, Juniper</span><span>Deliver to Juniper</span></header>
+<div data-component="orderDetailsTitle"><h1>Order Details</h1></div>
+<div data-component="briefOrderInfoInvoice"><div data-component="orderDateLabel"><span>Order placed</span></div>
+<div data-component="orderIdLabel"><span>Order number</span></div><div data-component="orderId"><span>111-0000002-0000002</span></div></div>
+<div data-component="orderSummary">
+ <div data-component="shippingAddress"><h5>Ship to</h5><span>Juniper Oakhart</span><span>100 Example Way, Riverside BC V0V 0V0</span><span>Canada</span></div>
+ <div data-component="aapiPaymentMethods"><h5>Payment method</h5><span>Mastercard ending in 4444</span></div>
+ 
+</div>
+<div data-component="orderCard" id="od-items"></div>
+<script type="application/json">{"recommendations": [{"asin": "B0SYNTH777", "title": "Synthetic Decoy Lamp", "price": "$1.00"}], "otherOrder": {"orderId": "111-9999999-9999998", "orderDate": "2026-01-01"}}</script>
+<script>P.declare("od-order", {"order": {"orderId": "111-0000002-0000002", "orderPlacedDate": "2026-09-03T16:05:00Z", "lastUpdatedDate": "2026-11-29T10:00:00Z", "items": [{"asin": "B0SYNTH003", "title": "Example USB-C Cable, 2 Pack", "unitPrice": {"amount": 11.99, "currencyCode": "CAD"}, "quantity": 1, "soldBy": "Sold by: Riverside Gadgets", "imageUrl": "https://m.media-amazon.example/images/I/B0SYNTH003.jpg"}], "charges": [{"label": "Item(s) Subtotal:", "amount": {"displayString": "$11.99"}}, {"label": "Shipping & Handling:", "amount": {"displayString": "$5.99"}}, {"label": "FREE Shipping:", "amount": {"displayString": "-$5.99"}}, {"label": "Total before tax:", "amount": {"displayString": "$11.99"}}, {"label": "Estimated PST/RST/QST:", "amount": {"displayString": "$0.84"}}, {"label": "Estimated GST/HST:", "amount": {"displayString": "$0.60"}}, {"label": "Gift Card Amount:", "amount": {"displayString": "-$5.00"}}, {"label": "Grand Total:", "amount": {"displayString": "$8.43"}}]}});</script>
+</body></html>
