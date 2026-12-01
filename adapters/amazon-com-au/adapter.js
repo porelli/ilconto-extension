@@ -22,17 +22,19 @@
 // whose lists show no order while Your Payments names some fails, saying
 // the lists' shape. A list or details page Amazon answers degraded (an
 // error box it shows, or order cards without their order links: live on
-// Amazon.ca, 2026-12-01, most likely its rate limit), or answers HTTP 429 or
-// 503 (a rate limit's answers, ADR-1185 decision 4; its Retry-After said in
-// the log, never waited on), stops the run at once,
+// Amazon.ca, 2026-12-01, most likely its rate limit), or that, or any page of
+// Your Payments, Amazon answers HTTP 429 or 503 (a rate limit's answers,
+// ADR-1185 decision 4; its Retry-After said in the log, never waited on),
+// stops the run at once,
 // failed as busy, with nothing kept and no further request: a run that can't
 // read every order never ends complete or as a changed site. Each order's charges are its receipt's tenders, one per
 // charge (Amazon charges each shipment), by the card's brand and last four
 // digits only, each with the day it was charged (`paid_on`), and, for an
 // order charged in another currency (Amazon.com to a card in AUD), with what
 // the card was charged in it (`charged`); a refund there is no tender of the order as paid, and a
-// pending charge waits until it completes. Without that page the receipts
-// still come, without their cards. The shipping address and the buyer's
+// pending charge waits until it completes. Without that page (signed out
+// there, or an answer that isn't a rate limit's) the receipts still come,
+// without their cards. The shipping address and the buyer's
 // name are never read into a receipt. An order number (`111-2345678-9012345`) is
 // 17 digits in dash-separated groups, which Il Conto's check for card
 // numbers would take for one about once in ten: the receipt's id writes it
@@ -578,7 +580,7 @@ defineAdapter(async (ctx) => {
     const kind = pageKind(response, html);
     if (kind === "check") return { stop: ["failed", check(domain)] };
     if (kind === "signed_out" || response.status === 401 || response.status === 403) return { stop: ["signed_out", `${site.merchant}: ${signIn(domain)}`] };
-    // A rate limit's answers (ADR-1185 decision 4): the list's and the details' stop the run as busy.
+    // A rate limit's answers (ADR-1185 decision 4): on any of these pages, the run stops as busy.
     if (response.status === 429 || response.status === 503) return { status: response.status, busy: limited(response) };
     if (!response.ok) return { status: response.status };
     return { status: response.status, url: String(response.url ?? ""), html, doc: new DOMParser().parseFromString(html, "text/html") };
@@ -698,6 +700,12 @@ defineAdapter(async (ctx) => {
     ctx.progress({ message: `${site.merchant}: your payments, page ${page}` });
     if (answer.stop?.[0] === "failed") {
       ctx.status(answer.stop[0], { reason: answer.stop[1] });
+      return;
+    }
+    // A rate limit's answer: never a complete run whose receipts quietly lack their cards.
+    if (answer.busy) {
+      ctx.log(`${site.merchant}: Your Payments answered ${answer.busy} at its page ${page}: the ${orders.length} orders read are left out`);
+      ctx.status("failed", { reason: busy(site) });
       return;
     }
     if (answer.stop || !answer.doc) {

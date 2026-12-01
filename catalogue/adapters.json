@@ -44,6 +44,13 @@
       },
       "changes": [
         {
+          "version": "1.2.4",
+          "summary": {
+            "en": "When Your Payments answers HTTP 429 or 503, Amazon's answers when it is limiting requests, the run stops at once and says the store is busy, to try later, keeping nothing, as it does on your orders, instead of ending complete with receipts that quietly lack their cards; the log says when Amazon asked to come back (its Retry-After), which the run never waits for.",
+            "fr": "Quand Vos paiements répond par HTTP 429 ou 503, les réponses d’Amazon quand il limite les requêtes, l’exécution s’arrête aussitôt et dit que la boutique est occupée, d’essayer plus tard, sans rien garder, comme pour vos commandes, au lieu de finir terminée avec des reçus privés de leurs cartes sans le dire ; le journal dit quand Amazon a demandé de revenir (son Retry-After), que l’exécution n’attend jamais."
+          }
+        },
+        {
           "version": "1.2.3",
           "summary": {
             "en": "When Amazon answers an order list or an order's details with HTTP 429 or 503, its answers when it is limiting requests, the run stops at once and says the store is busy, to try later, keeping nothing, instead of saying the page changed or leaving the order out; the log says when Amazon asked to come back (its Retry-After), which the run never waits for.",
@@ -100,6 +107,13 @@
         "fr": "Les commandes Amazon.com en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.2.4",
+          "summary": {
+            "en": "When Your Payments answers HTTP 429 or 503, Amazon's answers when it is limiting requests, the run stops at once and says the store is busy, to try later, keeping nothing, as it does on your orders, instead of ending complete with receipts that quietly lack their cards; the log says when Amazon asked to come back (its Retry-After), which the run never waits for.",
+            "fr": "Quand Vos paiements répond par HTTP 429 ou 503, les réponses d’Amazon quand il limite les requêtes, l’exécution s’arrête aussitôt et dit que la boutique est occupée, d’essayer plus tard, sans rien garder, comme pour vos commandes, au lieu de finir terminée avec des reçus privés de leurs cartes sans le dire ; le journal dit quand Amazon a demandé de revenir (son Retry-After), que l’exécution n’attend jamais."
+          }
+        },
         {
           "version": "1.2.3",
           "summary": {
@@ -158,6 +172,13 @@
       },
       "changes": [
         {
+          "version": "1.2.4",
+          "summary": {
+            "en": "When Your Payments answers HTTP 429 or 503, Amazon's answers when it is limiting requests, the run stops at once and says the store is busy, to try later, keeping nothing, as it does on your orders, instead of ending complete with receipts that quietly lack their cards; the log says when Amazon asked to come back (its Retry-After), which the run never waits for.",
+            "fr": "Quand Vos paiements répond par HTTP 429 ou 503, les réponses d’Amazon quand il limite les requêtes, l’exécution s’arrête aussitôt et dit que la boutique est occupée, d’essayer plus tard, sans rien garder, comme pour vos commandes, au lieu de finir terminée avec des reçus privés de leurs cartes sans le dire ; le journal dit quand Amazon a demandé de revenir (son Retry-After), que l’exécution n’attend jamais."
+          }
+        },
+        {
           "version": "1.2.3",
           "summary": {
             "en": "When Amazon answers an order list or an order's details with HTTP 429 or 503, its answers when it is limiting requests, the run stops at once and says the store is busy, to try later, keeping nothing, instead of saying the page changed or leaving the order out; the log says when Amazon asked to come back (its Retry-After), which the run never waits for.",
@@ -214,6 +235,13 @@
         "fr": "Les commandes Amazon.de en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.2.4",
+          "summary": {
+            "en": "When Your Payments answers HTTP 429 or 503, Amazon's answers when it is limiting requests, the run stops at once and says the store is busy, to try later, keeping nothing, as it does on your orders, instead of ending complete with receipts that quietly lack their cards; the log says when Amazon asked to come back (its Retry-After), which the run never waits for.",
+            "fr": "Quand Vos paiements répond par HTTP 429 ou 503, les réponses d’Amazon quand il limite les requêtes, l’exécution s’arrête aussitôt et dit que la boutique est occupée, d’essayer plus tard, sans rien garder, comme pour vos commandes, au lieu de finir terminée avec des reçus privés de leurs cartes sans le dire ; le journal dit quand Amazon a demandé de revenir (son Retry-After), que l’exécution n’attend jamais."
+          }
+        },
         {
           "version": "1.2.3",
           "summary": {
@@ -272,6 +300,13 @@
       },
       "changes": [
         {
+          "version": "1.2.4",
+          "summary": {
+            "en": "When Your Payments answers HTTP 429 or 503, Amazon's answers when it is limiting requests, the run stops at once and says the store is busy, to try later, keeping nothing, as it does on your orders, instead of ending complete with receipts that quietly lack their cards; the log says when Amazon asked to come back (its Retry-After), which the run never waits for.",
+            "fr": "Quand Vos paiements répond par HTTP 429 ou 503, les réponses d’Amazon quand il limite les requêtes, l’exécution s’arrête aussitôt et dit que la boutique est occupée, d’essayer plus tard, sans rien garder, comme pour vos commandes, au lieu de finir terminée avec des reçus privés de leurs cartes sans le dire ; le journal dit quand Amazon a demandé de revenir (son Retry-After), que l’exécution n’attend jamais."
+          }
+        },
+        {
           "version": "1.2.3",
           "summary": {
             "en": "When Amazon answers an order list or an order's details with HTTP 429 or 503, its answers when it is limiting requests, the run stops at once and says the store is busy, to try later, keeping nothing, instead of saying the page changed or leaving the order out; the log says when Amazon asked to come back (its Retry-After), which the run never waits for.",
@@ -328,6 +363,13 @@
         "fr": "Les commandes Amazon.it en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.2.4",
+          "summary": {
+            "en": "When Your Payments answers HTTP 429 or 503, Amazon's answers when it is limiting requests, the run stops at once and says the store is busy, to try later, keeping nothing, as it does on your orders, instead of ending complete with receipts that quietly lack their cards; the log says when Amazon asked to come back (its Retry-After), which the run never waits for.",
+            "fr": "Quand Vos paiements répond par HTTP 429 ou 503, les réponses d’Amazon quand il limite les requêtes, l’exécution s’arrête aussitôt et dit que la boutique est occupée, d’essayer plus tard, sans rien garder, comme pour vos commandes, au lieu de finir terminée avec des reçus privés de leurs cartes sans le dire ; le journal dit quand Amazon a demandé de revenir (son Retry-After), que l’exécution n’attend jamais."
+          }
+        },
         {
           "version": "1.2.3",
           "summary": {

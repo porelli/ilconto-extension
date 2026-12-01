@@ -66,7 +66,7 @@ export function storeSuite(a, want) {
     assert.deepEqual(a.manifest.hosts, [{ host: `www.${domain}`, purpose: "Your orders: the list of each year and each order's details; Your Payments: each order's charges" }]);
     // Your Payments' next page is the page's own form, a POST that only reads.
     assert.deepEqual([a.manifest.capabilities, a.raw.writes, a.manifest.outputs], [{}, [{ method: 'POST', url: `${origin}/cpe/yourpayments/transactions` }], ['receipts']]);
-    assert.equal(a.manifest.version, '1.2.3');
+    assert.equal(a.manifest.version, '1.2.4');
   });
 }
 
@@ -164,7 +164,7 @@ export function pathsSuite(copy, ca) {
     runtime.receiptsFile('amazon.ca', long.outputs.receipts, '2026-11-20T12:00:00Z');
   });
 
-  test(`${name}'s code: Your Payments' robot check stops the run; signed out, missing or changed, the receipts come without their cards`, async () => {
+  test(`${name}'s code: Your Payments' robot check stops the run; signed out, missing, down or changed, the receipts come without their cards`, async () => {
     const PAY = 'https://www.amazon.ca/cpe/yourpayments/transactions';
     const check = await go({ site: ca.site.withChange('payments-1.check.html') });
     assert.deepEqual(outcome(check), ['failed', "Amazon asked to confirm it's you (its robot check): open amazon.ca, answer it there, then run it again"]);
@@ -180,11 +180,28 @@ export function pathsSuite(copy, ca) {
     const changed = await go({ answer: (request) => (request.url === PAY ? html(page('list-empty.html')) : undefined) });
     assert.deepEqual([changed.result.outcome, cardless(changed)], ['complete', 0]);
     assert.ok(changed.logs.includes("Amazon.ca: Your Payments changed: its charges weren't found, the receipts come without their cards"));
-    // Its second page down: the first page's charges kept, the orders charged before it without their cards.
-    const second = await go({ answer: (request) => (request.url === PAY && request.method === 'POST' ? html('<html></html>', 503) : undefined) });
-    assert.ok(second.logs.includes("Amazon.ca: Your Payments didn't open (HTTP 503) at its page 2: the charges before it are left out"));
+    // Its second page down (not a rate limit's answer): the first page's charges kept, the orders charged before it without their cards.
+    const second = await go({ answer: (request) => (request.url === PAY && request.method === 'POST' ? html('<html></html>', 500) : undefined) });
+    assert.equal(second.result.outcome, 'complete');
+    assert.ok(second.logs.includes("Amazon.ca: Your Payments didn't open (HTTP 500) at its page 2: the charges before it are left out"));
     assert.ok(second.logs.includes('Amazon.ca: 2 orders had no charge in Your Payments: their receipts come without their cards'));
     assert.equal(cardless(second), 3);
+  });
+
+  test(`${name}'s code: HTTP 429 or 503 on Your Payments' first or a later page (a rate limit, ADR-1185): busy, stopped at once, nothing kept, never complete without the cards`, async () => {
+    const BUSY = ['failed', 'Amazon.ca is busy or limiting requests: try later'];
+    const PAY = 'https://www.amazon.ca/cpe/yourpayments/transactions';
+    const pays = (report) => report.requests.filter((r) => r.url === PAY).map((r) => r.method);
+    for (const status of [429, 503]) {
+      // Its first page (a GET): the orders were read, none kept; nothing asked after it.
+      const first = await go({ answer: (request) => (request.url === PAY ? html('<html><body>Synthetic.</body></html>', status, { 'retry-after': '30' }) : undefined) });
+      assert.deepEqual([outcome(first), first.outputs.receipts, pays(first), first.requests.at(-1).url], [BUSY, undefined, ['GET'], PAY], `${status}`);
+      assert.deepEqual(first.logs, [`Amazon.ca: Your Payments answered HTTP ${status}, Retry-After 30 at its page 1: the 4 orders read are left out`]);
+      // Its next page (the page's form, POSTed): the first page's charges not kept either.
+      const later = await go({ answer: (request) => (request.url === PAY && request.method === 'POST' ? html('<html></html>', status) : undefined) });
+      assert.deepEqual([outcome(later), later.outputs.receipts, pays(later), later.requests.at(-1).method], [BUSY, undefined, ['GET', 'POST'], 'POST'], `${status}`);
+      assert.deepEqual(later.logs, [`Amazon.ca: Your Payments answered HTTP ${status} at its page 2: the 4 orders read are left out`]);
+    }
   });
 
   test(`${name}'s code: an order list Amazon answers without its orders once Your Payments' next pages were POSTed (amazon.ca, 2026-12-01): every list read before them`, async () => {
