@@ -1,11 +1,11 @@
 {
   "about": "Il Conto files pinned by scripts/pin-ilconto.mjs (ADR-1002): rerun it to move the pin; scripts/check-pin.mjs holds the tree to this file.",
-  "commit": "56d2ed858ea8e8913de207a9fbc1c67556841113",
+  "commit": "878c6dffb3052413d6c900d4a1a276d4e21600a8",
   "built": {
-    "adapter-runtime.js": "97e6906d16b47efb5473332b642584ff7b1644494b6f35ad2d21228f36970fa3",
-    "recipe-runner.js": "896747a46c2cc62f951697895948abf34bfefca8aa685081b16bdd013748cf78",
-    "recipe-adapter.js": "be57e51a4ac77af533cc33cfa9a519ff488669d715b67de93eaa1fa208d6e142",
-    "source-pages.js": "e8a64a567a0ce6574715f6a741c16e580e942a83695ed3c99f9cb46abd016c5e"
+    "adapter-runtime.js": "a25831b4bf84d46a9ccd374ed1d3193bd94dce0ef42f2d08311aad5766d0146e",
+    "recipe-runner.js": "d00acea735b8e7409a221917bb8c68977bd11d276db17e4a106f1489f1d944cc",
+    "recipe-adapter.js": "33a715c1eef66ff1a2c6752993703f0fc957161062ce2285f796ae7680111ce0",
+    "source-pages.js": "a68f8f3fb1849c3526abf4a5fc3d8eb4a046704c7346e36bdbd547ad351a4d22"
   },
   "fixtures": {
     "adapters/examples/example-bank/adapter.js": "1a656878dfdf837489724c1afa6e011ab3989298",
@@ -227,7 +227,7 @@
     "crates/site-recipe/tests/fixtures/shape/outline-structure.json": "06a51633ce425a1ff3b0aade33a5ea3f39bf9b8e",
     "crates/site-recipe/tests/fixtures/shape/outline-value-in-structure.json": "1219f3a0d4a5f3526a17e517c8a32d10f9b7379c",
     "crates/site-recipe/tests/fixtures/shape/request-bodies.json": "2a2a2c8bd88ff4f43ba7bfc5fca9a32969db088d",
-    "crates/site-recipe/tests/fixtures/shape/request-graphql-batch.json": "cfda1d4063eaa47bf1e71684715f99ce31b2b14d",
+    "crates/site-recipe/tests/fixtures/shape/request-graphql-batch.json": "0e77c11d1f89172461e1f8c8ab07104cc4be11b4",
     "crates/site-recipe/tests/fixtures/shape/request-graphql-get.json": "206c42f1a7bcd83163b932f035729608095d4b7b",
     "crates/site-recipe/tests/fixtures/shape/request-graphql-persisted.json": "6f0f1b5cb80fcd8846eab40f8acf51547a66e794",
     "crates/site-recipe/tests/fixtures/shape/request-graphql.json": "d9a3fb4f1c4729a01da68bba2da1d44cf12d54b1",
@@ -235,7 +235,7 @@
     "crates/site-recipe/tests/fixtures/shape/request-json-and-text-bodies.json": "c0a8d684efab883c8a1efe04315a66f21c675dea",
     "crates/site-recipe/tests/fixtures/shape/request-not-a-url.json": "89a57270d77abd3a91e39d8ad0966e381122affc",
     "crates/site-recipe/tests/fixtures/shape/request-path-and-query.json": "2f10f90037735f245d2ae35f74682a70cf7635b7",
-    "crates/site-recipe/tests/fixtures/shape/request-rpc.json": "60e7c2146b2127b32195451ab63ff37b23f8f428",
+    "crates/site-recipe/tests/fixtures/shape/request-rpc.json": "545a08090218b6c9d9f7c55589e922b1d2a57fe4",
     "crates/site-recipe/tests/fixtures/shape/request-text-body.json": "86fc0b695050353dbe158dc1c746e0af0cab1c3a"
   }
 }

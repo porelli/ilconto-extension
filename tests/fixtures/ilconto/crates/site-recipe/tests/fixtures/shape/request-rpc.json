@@ -4,7 +4,7 @@
     "Robin"
   ],
   "input": {
-    "body": "{\"jsonrpc\": \"2.0\", \"method\": \"getAccounts\", \"params\": {\"holder\": \"Robin Quillfeather\"}, \"id\": 7}",
+    "body": "{\"jsonrpc\": \"2.0\", \"method\": \"getAccounts\", \"params\": {\"holder\": \"Robin Quillfeather\", \"active\": true, \"closed\": null}, \"id\": 7}",
     "headerNames": [
       "content-type"
     ],
