@@ -114,7 +114,7 @@ export class Site {
 }
 
 /**
- * The fake browser, the runtime's `Host`. `answer(request)` (a test's) may
+ * The fake browser, the runtime's `Host`. `answer(request)` (a test's, its `headers` beside the content type) may
  * answer a request before the site does; `local` is the page's storage, which
  * a test may change while the run goes on.
  */
@@ -227,7 +227,7 @@ export class FakeBrowser {
     }
     const served = (this.answer && this.answer(request, this)) || this.site.respond(request);
     log(served.status);
-    return { status: served.status, url: request.url, headers: { 'content-type': served.mediaType }, body: served.body };
+    return { status: served.status, url: request.url, headers: { 'content-type': served.mediaType, ...served.headers }, body: served.body };
   }
 }
 

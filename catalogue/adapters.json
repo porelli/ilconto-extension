@@ -44,6 +44,13 @@
       },
       "changes": [
         {
+          "version": "1.2.3",
+          "summary": {
+            "en": "When Amazon answers an order list or an order's details with HTTP 429 or 503, its answers when it is limiting requests, the run stops at once and says the store is busy, to try later, keeping nothing, instead of saying the page changed or leaving the order out; the log says when Amazon asked to come back (its Retry-After), which the run never waits for.",
+            "fr": "Quand Amazon répond à une liste de commandes ou au détail d’une commande par HTTP 429 ou 503, ses réponses quand il limite les requêtes, l’exécution s’arrête aussitôt et dit que la boutique est occupée, d’essayer plus tard, sans rien garder, au lieu de dire que la page a changé ou de laisser la commande de côté ; le journal dit quand Amazon a demandé de revenir (son Retry-After), que l’exécution n’attend jamais."
+          }
+        },
+        {
           "version": "1.2.2",
           "summary": {
             "en": "When Amazon answers your orders degraded (an error box on the page, or orders without their links), most likely because it is limiting requests, the run stops at once and says the store is busy, to try later, instead of saying the page changed or ending with orders missing; the log says the error box's heading and what the lists showed, counted.",
@@ -93,6 +100,13 @@
         "fr": "Les commandes Amazon.com en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.2.3",
+          "summary": {
+            "en": "When Amazon answers an order list or an order's details with HTTP 429 or 503, its answers when it is limiting requests, the run stops at once and says the store is busy, to try later, keeping nothing, instead of saying the page changed or leaving the order out; the log says when Amazon asked to come back (its Retry-After), which the run never waits for.",
+            "fr": "Quand Amazon répond à une liste de commandes ou au détail d’une commande par HTTP 429 ou 503, ses réponses quand il limite les requêtes, l’exécution s’arrête aussitôt et dit que la boutique est occupée, d’essayer plus tard, sans rien garder, au lieu de dire que la page a changé ou de laisser la commande de côté ; le journal dit quand Amazon a demandé de revenir (son Retry-After), que l’exécution n’attend jamais."
+          }
+        },
         {
           "version": "1.2.2",
           "summary": {
@@ -144,6 +158,13 @@
       },
       "changes": [
         {
+          "version": "1.2.3",
+          "summary": {
+            "en": "When Amazon answers an order list or an order's details with HTTP 429 or 503, its answers when it is limiting requests, the run stops at once and says the store is busy, to try later, keeping nothing, instead of saying the page changed or leaving the order out; the log says when Amazon asked to come back (its Retry-After), which the run never waits for.",
+            "fr": "Quand Amazon répond à une liste de commandes ou au détail d’une commande par HTTP 429 ou 503, ses réponses quand il limite les requêtes, l’exécution s’arrête aussitôt et dit que la boutique est occupée, d’essayer plus tard, sans rien garder, au lieu de dire que la page a changé ou de laisser la commande de côté ; le journal dit quand Amazon a demandé de revenir (son Retry-After), que l’exécution n’attend jamais."
+          }
+        },
+        {
           "version": "1.2.2",
           "summary": {
             "en": "When Amazon answers your orders degraded (an error box on the page, or orders without their links), most likely because it is limiting requests, the run stops at once and says the store is busy, to try later, instead of saying the page changed or ending with orders missing; the log says the error box's heading and what the lists showed, counted.",
@@ -193,6 +214,13 @@
         "fr": "Les commandes Amazon.de en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.2.3",
+          "summary": {
+            "en": "When Amazon answers an order list or an order's details with HTTP 429 or 503, its answers when it is limiting requests, the run stops at once and says the store is busy, to try later, keeping nothing, instead of saying the page changed or leaving the order out; the log says when Amazon asked to come back (its Retry-After), which the run never waits for.",
+            "fr": "Quand Amazon répond à une liste de commandes ou au détail d’une commande par HTTP 429 ou 503, ses réponses quand il limite les requêtes, l’exécution s’arrête aussitôt et dit que la boutique est occupée, d’essayer plus tard, sans rien garder, au lieu de dire que la page a changé ou de laisser la commande de côté ; le journal dit quand Amazon a demandé de revenir (son Retry-After), que l’exécution n’attend jamais."
+          }
+        },
         {
           "version": "1.2.2",
           "summary": {
@@ -244,6 +272,13 @@
       },
       "changes": [
         {
+          "version": "1.2.3",
+          "summary": {
+            "en": "When Amazon answers an order list or an order's details with HTTP 429 or 503, its answers when it is limiting requests, the run stops at once and says the store is busy, to try later, keeping nothing, instead of saying the page changed or leaving the order out; the log says when Amazon asked to come back (its Retry-After), which the run never waits for.",
+            "fr": "Quand Amazon répond à une liste de commandes ou au détail d’une commande par HTTP 429 ou 503, ses réponses quand il limite les requêtes, l’exécution s’arrête aussitôt et dit que la boutique est occupée, d’essayer plus tard, sans rien garder, au lieu de dire que la page a changé ou de laisser la commande de côté ; le journal dit quand Amazon a demandé de revenir (son Retry-After), que l’exécution n’attend jamais."
+          }
+        },
+        {
           "version": "1.2.2",
           "summary": {
             "en": "When Amazon answers your orders degraded (an error box on the page, or orders without their links), most likely because it is limiting requests, the run stops at once and says the store is busy, to try later, instead of saying the page changed or ending with orders missing; the log says the error box's heading and what the lists showed, counted.",
@@ -293,6 +328,13 @@
         "fr": "Les commandes Amazon.it en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.2.3",
+          "summary": {
+            "en": "When Amazon answers an order list or an order's details with HTTP 429 or 503, its answers when it is limiting requests, the run stops at once and says the store is busy, to try later, keeping nothing, instead of saying the page changed or leaving the order out; the log says when Amazon asked to come back (its Retry-After), which the run never waits for.",
+            "fr": "Quand Amazon répond à une liste de commandes ou au détail d’une commande par HTTP 429 ou 503, ses réponses quand il limite les requêtes, l’exécution s’arrête aussitôt et dit que la boutique est occupée, d’essayer plus tard, sans rien garder, au lieu de dire que la page a changé ou de laisser la commande de côté ; le journal dit quand Amazon a demandé de revenir (son Retry-After), que l’exécution n’attend jamais."
+          }
+        },
         {
           "version": "1.2.2",
           "summary": {

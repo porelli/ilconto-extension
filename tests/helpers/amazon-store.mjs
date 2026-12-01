@@ -66,7 +66,7 @@ export function storeSuite(a, want) {
     assert.deepEqual(a.manifest.hosts, [{ host: `www.${domain}`, purpose: "Your orders: the list of each year and each order's details; Your Payments: each order's charges" }]);
     // Your Payments' next page is the page's own form, a POST that only reads.
     assert.deepEqual([a.manifest.capabilities, a.raw.writes, a.manifest.outputs], [{}, [{ method: 'POST', url: `${origin}/cpe/yourpayments/transactions` }], ['receipts']]);
-    assert.equal(a.manifest.version, '1.2.2');
+    assert.equal(a.manifest.version, '1.2.3');
   });
 }
 
@@ -79,7 +79,7 @@ export function pathsSuite(copy, ca) {
   // Amazon.ca's adapter with this copy's code (and `fields` changed), run with `options`.
   const go = (options = {}, fields = {}) => run({ ...ca, source: copy.source, file: copy.file, ...fields }, options);
   const page = (file) => fs.readFileSync(path.join(ca.site.dir, file), 'utf8');
-  const html = (text, status = 200) => ({ status, mediaType: 'text/html', body: new TextEncoder().encode(text) });
+  const html = (text, status = 200, headers = {}) => ({ status, mediaType: 'text/html', headers, body: new TextEncoder().encode(text) });
   const ONE = 'https://www.amazon.ca/your-orders/order-details?orderID=111-0000001-0000001';
   const outcome = (report) => [report.result.outcome, report.result.reason];
   const name = copy.manifest.name;
@@ -96,8 +96,9 @@ export function pathsSuite(copy, ca) {
     assert.deepEqual([changed.result.outcome, changed.logs], ['site_changed', ['Amazon.ca: the order lists answered 1 pages (the first at /your-orders/orders, its title the order list\'s, 1 KB): 0 order cards (0 without an order link), 0 order links, 0 links, the year filter on 0 of them, alert boxes: 0 error, 0 warning, 0 info; shown: 0 error, 0 warning, 0 info, no error heading']]);
     assert.equal((await go({ site: ca.site.withChange('details-111-0000001-0000001.dateless.html') })).result.outcome, 'partial');
     assert.equal((await go({ site: ca.site.withChange('details-111-0000002-0000002.unpriced.html') })).result.outcome, 'partial');
-    const down = await go({ answer: (request) => (request.url.endsWith('timeFilter=year-2025') ? html('<html></html>', 503) : undefined) });
-    assert.deepEqual(outcome(down), ['site_changed', "Amazon.ca's order list of 2025 didn't open (HTTP 503)"]);
+    // An answer other than a rate limit's (ADR-1185) is a list that didn't open: a changed site.
+    const down = await go({ answer: (request) => (request.url.endsWith('timeFilter=year-2025') ? html('<html></html>', 500) : undefined) });
+    assert.deepEqual(outcome(down), ['site_changed', "Amazon.ca's order list of 2025 didn't open (HTTP 500)"]);
     assert.equal((await go({ since: null })).outputs.receipts.length, 5);
   });
 
@@ -269,6 +270,38 @@ export function pathsSuite(copy, ca) {
       'Amazon.ca: order 3 of 5\'s details answered with an error box (alert boxes shown: 1 error, 0 warning, 0 info, error headings: "Synthetic: something went wrong"): the 2 orders read before it are left out',
     ]);
     assert.deepEqual(canariesIn(ca.canaries, JSON.stringify([report.logs, report.progress, report.result]), ['holder', 'addresses', 'account_numbers', 'payees', 'amounts']), []);
+  });
+
+  test(`${name}'s code: HTTP 429 or 503 on an order list or an order's details (a rate limit, ADR-1185): busy, stopped at once, nothing kept, its Retry-After said, never waited on`, async () => {
+    const BUSY = ['failed', 'Amazon.ca is busy or limiting requests: try later'];
+    const LIST = 'https://www.amazon.ca/your-orders/orders?timeFilter=year-2026';
+    const NEXT = 'https://www.amazon.ca/your-orders/orders?timeFilter=year-2026&startIndex=10&ref_=ppx_yo2ov_dt_b_pagination_1_2';
+    const THREE = 'https://www.amazon.ca/your-orders/order-details?orderID=111-0000003-0000003';
+    const urls = (report) => report.requests.map((r) => r.url);
+    const at = (url, status, headers) => (request) => (request.url === url ? html('<html><body>Synthetic.</body></html>', status, headers) : undefined);
+    for (const status of [429, 503]) {
+      // The first list: nothing more asked, nothing kept, never a changed site.
+      const first = await go({ answer: at(LIST, status, { 'retry-after': '120' }) });
+      assert.deepEqual([outcome(first), urls(first), first.outputs.receipts], [BUSY, [LIST], undefined], `${status}`);
+      assert.deepEqual(first.logs, [`Amazon.ca: the order list of 2026 answered HTTP ${status}, Retry-After 120`]);
+      // Its next page: the first page's orders aren't read either.
+      const next = await go({ answer: at(NEXT, status) });
+      assert.deepEqual([outcome(next), urls(next), next.outputs.receipts, next.logs], [BUSY, [LIST, NEXT], undefined, [`Amazon.ca: the order list of 2026 answered HTTP ${status}`]], `${status}`);
+      // An order's details: the orders read before it left out, Your Payments not reached.
+      const details = await go({ answer: at(THREE, status, { 'retry-after': 'Tue, 01 Dec 2026 12:00:00 GMT' }) });
+      assert.deepEqual([outcome(details), urls(details).at(-1), details.outputs.receipts], [BUSY, THREE, undefined], `${status}`);
+      assert.equal(details.requests.some((r) => r.url.includes('yourpayments')), false);
+      assert.deepEqual(details.logs, [`Amazon.ca: order 3 of 5's details answered HTTP ${status}, Retry-After Tue, 01 Dec 2026 12:00:00 GMT: the 2 orders read before it are left out`]);
+      // Each page asked once: no request after the answer, so nothing waited on or asked again.
+      for (const report of [first, next, details]) assert.equal(new Set(urls(report)).size, urls(report).length);
+    }
+    // A Retry-After cut to 40 printable characters.
+    const long = await go({ answer: at(LIST, 429, { 'retry-after': `\u0007${'9'.repeat(60)}` }) });
+    assert.deepEqual(long.logs, [`Amazon.ca: the order list of 2026 answered HTTP 429, Retry-After ${'9'.repeat(40)}`]);
+    // Another 4xx or 5xx keeps its outcome: a details page that didn't open is an order left out.
+    const gone = await go({ answer: at(THREE, 500) });
+    assert.equal(gone.result.outcome, 'partial');
+    assert.ok(gone.logs.includes("Amazon.ca: order 3 of 5 couldn't be read (HTTP 500): left out"), gone.logs.join('\n'));
   });
 
   test(`${name}'s code: Your Payments' odd charges: unread, another method, more than a receipt holds, past its last page`, async () => {

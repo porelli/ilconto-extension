@@ -164,10 +164,15 @@ test('the robot check partway through the orders stops the run there, keeping th
   assert.ok(report.logs.includes('Amazon.ca: the 2 orders read before it come without their cards (Your Payments is read after the orders)'), report.logs.join('\n'));
 });
 
-test('a year\'s list that doesn\'t open ends the run, the page changed', async () => {
-  const answer = (request) => (request.url.endsWith('timeFilter=year-2025') ? { status: 503, mediaType: 'text/html', body: new TextEncoder().encode('<html></html>') } : undefined);
-  const report = await run(amazon, { answer });
-  assert.deepEqual([report.result.outcome, report.result.reason], ['site_changed', "Amazon.ca's order list of 2025 didn't open (HTTP 503)"]);
+test('a year\'s list that doesn\'t open ends the run: busy on a rate limit\'s 429 or 503 (ADR-1185), else the page changed', async () => {
+  const answer = (status) => (request) => (request.url.endsWith('timeFilter=year-2025') ? { status, mediaType: 'text/html', body: new TextEncoder().encode('<html></html>') } : undefined);
+  for (const status of [429, 503]) {
+    const report = await run(amazon, { answer: answer(status) });
+    assert.deepEqual([report.result.outcome, report.result.reason, report.outputs.receipts], ['failed', 'Amazon.ca is busy or limiting requests: try later', undefined]);
+    assert.ok(report.requests.at(-1).url.endsWith('timeFilter=year-2025'));
+  }
+  const report = await run(amazon, { answer: answer(502) });
+  assert.deepEqual([report.result.outcome, report.result.reason], ['site_changed', "Amazon.ca's order list of 2025 didn't open (HTTP 502)"]);
 });
 
 test('an item without a price is left out of its receipt, said in the log', async () => {

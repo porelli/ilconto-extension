@@ -22,7 +22,9 @@
 // whose lists show no order while Your Payments names some fails, saying
 // the lists' shape. A list or details page Amazon answers degraded (an
 // error box it shows, or order cards without their order links: live on
-// Amazon.ca, 2026-12-01, most likely its rate limit) stops the run at once,
+// Amazon.ca, 2026-12-01, most likely its rate limit), or answers HTTP 429 or
+// 503 (a rate limit's answers, ADR-1185 decision 4; its Retry-After said in
+// the log, never waited on), stops the run at once,
 // failed as busy, with nothing kept and no further request: a run that can't
 // read every order never ends complete or as a changed site. Each order's charges are its receipt's tenders, one per
 // charge (Amazon charges each shipment), by the card's brand and last four
@@ -63,6 +65,11 @@ const CARDS = ".order-card, .js-order-card";
 // An order card's link to its order (`orderID=`, any order number, a digital one's too).
 const CARD_LINK = "a[href*='orderID='], a[href*='orderId=']";
 const busy = (site) => `${site.merchant} is busy or limiting requests: try later`;
+// What a rate limit's answer said, for the log: its status and Retry-After (cut, printable only).
+const limited = (response) => {
+  const wait = String(response.headers?.["retry-after"] ?? "").replace(/[^\x20-\x7e]/g, "").trim().slice(0, 40);
+  return `HTTP ${response.status}${wait ? `, Retry-After ${wait}` : ""}`;
+};
 const signIn = (domain) => `sign in to ${domain} and open Your Orders, then run it again`;
 const check = (domain) => `Amazon asked to confirm it's you (its robot check): open ${domain}, answer it there, then run it again`;
 
@@ -571,6 +578,8 @@ defineAdapter(async (ctx) => {
     const kind = pageKind(response, html);
     if (kind === "check") return { stop: ["failed", check(domain)] };
     if (kind === "signed_out" || response.status === 401 || response.status === 403) return { stop: ["signed_out", `${site.merchant}: ${signIn(domain)}`] };
+    // A rate limit's answers (ADR-1185 decision 4): the list's and the details' stop the run as busy.
+    if (response.status === 429 || response.status === 503) return { status: response.status, busy: limited(response) };
     if (!response.ok) return { status: response.status };
     return { status: response.status, url: String(response.url ?? ""), html, doc: new DOMParser().parseFromString(html, "text/html") };
   }
@@ -595,6 +604,11 @@ defineAdapter(async (ctx) => {
       const answer = await get(path);
       if (answer.stop) {
         ctx.status(answer.stop[0], { reason: answer.stop[1] });
+        return;
+      }
+      if (answer.busy) {
+        ctx.log(`${site.merchant}: the order list of ${year} answered ${answer.busy}`);
+        ctx.status("failed", { reason: busy(site) });
         return;
       }
       if (!answer.doc) {
@@ -648,6 +662,11 @@ defineAdapter(async (ctx) => {
         ctx.log(`${site.merchant}: the ${orders.length} orders read before it come without their cards (Your Payments is read after the orders)`);
         await ctx.output.receipts(orders.map((o) => o.receipt));
       }
+      return;
+    }
+    if (answer.busy) {
+      ctx.log(`${site.merchant}: order ${i + 1} of ${ids.length}'s details answered ${answer.busy}: the ${orders.length} orders read before it are left out`);
+      ctx.status("failed", { reason: busy(site) });
       return;
     }
     const alerts = answer.doc ? alertsOf(answer.doc) : null;
