@@ -45,7 +45,11 @@
 // the card was charged in it (`charged`); a refund there is no tender of the order as paid, and a
 // pending charge waits until it completes. Without that page (signed out
 // there, or an answer that isn't a rate limit's) the receipts still come,
-// without their cards. The shipping address and the buyer's
+// without their cards. Your Payments shows recent activity only: a page that
+// is Your Payments (its title or heading in the store's words, or its form)
+// and lists no charge says so, the receipts without their cards (accounts
+// whose last orders are years old, live on .de, .it and .com, 2026-12-01);
+// only a page that isn't recognisably Your Payments says it changed. The shipping address and the buyer's
 // name are never read into a receipt. An order number (`111-2345678-9012345`) is
 // 17 digits in dash-separated groups, which Il Conto's check for card
 // numbers would take for one about once in ten: the receipt's id writes it
@@ -57,13 +61,15 @@ const FIRST_YEAR = 2010;
 // Each store by its domain: its name on a receipt, its currency, and whether
 // its prices include the VAT (`vat`: Europe's), so a tax its summary prints
 // beside prices that include it is a tax `included` in them.
+// `payments`: the words of Your Payments' title or heading in its languages
+// (English on every store, which each can show).
 const SITES = {
-  "amazon.ca": { merchant: "Amazon.ca", currency: "CAD" },
-  "amazon.com": { merchant: "Amazon.com", currency: "USD" },
-  "amazon.com.au": { merchant: "Amazon.com.au", currency: "AUD" },
-  "amazon.it": { merchant: "Amazon.it", currency: "EUR", vat: true },
-  "amazon.de": { merchant: "Amazon.de", currency: "EUR", vat: true },
-  "amazon.fr": { merchant: "Amazon.fr", currency: "EUR", vat: true },
+  "amazon.ca": { merchant: "Amazon.ca", currency: "CAD", payments: ["your payments", "transactions", "vos paiements"] },
+  "amazon.com": { merchant: "Amazon.com", currency: "USD", payments: ["your payments", "transactions", "tus pagos", "transacciones"] },
+  "amazon.com.au": { merchant: "Amazon.com.au", currency: "AUD", payments: ["your payments", "transactions"] },
+  "amazon.it": { merchant: "Amazon.it", currency: "EUR", vat: true, payments: ["i miei pagamenti", "transazioni", "your payments", "transactions"] },
+  "amazon.de": { merchant: "Amazon.de", currency: "EUR", vat: true, payments: ["meine zahlungen", "ihre zahlungen", "transaktionen", "your payments", "transactions"] },
+  "amazon.fr": { merchant: "Amazon.fr", currency: "EUR", vat: true, payments: ["vos paiements", "mes paiements", "transactions", "your payments"] },
 };
 const ID_PREFIX = "amazon_";
 const ORDER_LINK = /orderI[Dd]=(\d{3}-\d{7}-\d{7})/g;
@@ -260,6 +266,20 @@ const CURRENCY_NAMES = { CDN: "CAD" };
 const CHARGED_ON = new Set(["card", "other"]);
 // The furthest a tender's `paid_on` may be from its receipt's `date`, in days (the format's).
 const PAID_ON_DAYS = 366;
+
+// Your Payments' own form: its widget's state, or posted back to its address.
+const PAYMENTS_FORM = "input[name='ppw-widgetState'], form[action*='/cpe/yourpayments']";
+// A Your Payments page's charges (its sleeves' headers and days), or its next page.
+const SLEEVES = ".apx-transactions-sleeve-header-container, .apx-transaction-date-container";
+
+/**
+ * Whether `doc` is recognisably Your Payments of `site`: its title or a
+ * heading in the store's words, or its own form.
+ */
+function isPayments(doc, site) {
+  const named = (el) => site.payments.some((w) => (textOf(el) ?? "").toLowerCase().includes(w));
+  return named(doc.querySelector("title")) || [...doc.querySelectorAll("h1, h2")].some(named) || doc.querySelector(PAYMENTS_FORM) !== null;
+}
 
 const PENDING = /^(pending|en attente|en cours|in sospeso|in attesa|in elaborazione|ausstehend|in bearbeitung)/i;
 const NEXT_PAGE = "input[name^='ppw-widgetEvent:DefaultNextPageNavigationEvent']";
@@ -757,8 +777,11 @@ defineAdapter(async (ctx) => {
       ctx.log(`${site.merchant}: Your Payments ${answer.stop ? "asked to sign in again" : `didn't open (HTTP ${answer.status})`} at its page ${page}: ${page === 1 ? "the receipts come without their cards" : "the charges before it are left out"}`);
       break;
     }
-    if (page === 1 && !answer.doc.querySelector(`.apx-transactions-sleeve-header-container, .apx-transaction-date-container, ${NEXT_PAGE}`)) {
-      ctx.log(`${site.merchant}: Your Payments changed: its charges weren't found, the receipts come without their cards`);
+    if (page === 1 && !answer.doc.querySelector(`${SLEEVES}, ${NEXT_PAGE}`)) {
+      // Your Payments shows recent activity only: on an account without any, its page lists none.
+      ctx.log(isPayments(answer.doc, site)
+        ? `${site.merchant}: Your Payments lists no charges for this period`
+        : `${site.merchant}: Your Payments changed: its charges weren't found, the receipts come without their cards`);
       break;
     }
     payments = true;

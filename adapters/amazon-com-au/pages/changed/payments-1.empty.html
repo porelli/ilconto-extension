@@ -1,0 +1,14 @@
+<!doctype html>
+<!-- Synthetic: an Amazon store's Your Payments listing no charge (recent activity only), with made-up people and numbers (ADR-1004). SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en-au"><head><meta charset="utf-8"><title>Your Payments</title></head>
+<body><header><span>Hello, Juniper</span></header>
+<h1 class="a-spacing-medium">Transactions</h1>
+<div class="a-row a-spacing-medium"><span>To see all your gift card transactions, go to</span> <a href="/gc/balance">your gift card balance and activity.</a></div>
+<form class="a-spacing-none" action="https://www.amazon.com.au:443/cpe/yourpayments/transactions" method="post">
+  <input name="ppw-widgetState" type="hidden" value="SYNTHETIC-state-empty">
+  <input name="ie" type="hidden" value="UTF-8">
+  <div class="a-box a-spacing-base"><div class="a-box-inner a-padding-base"><span class="a-size-base">You have no transactions for this period.</span></div></div>
+</form>
+<form method="get" action="/s"><input type="text" name="field-keywords"></form>
+<form method="get" action="/gp/customer-preferences/select-language"><input type="hidden" name="ref" value="SYNTHETIC"></form>
+</body></html>

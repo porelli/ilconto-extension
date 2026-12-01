@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.amazon-it",
   "name": "Amazon.it",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "license": "AGPL-3.0-or-later",
   "maintainer": {
     "name": "Il Conto contributors"

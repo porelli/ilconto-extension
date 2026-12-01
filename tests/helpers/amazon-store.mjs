@@ -85,12 +85,44 @@ export function storeSuite(a, want) {
     for (const r of [report, notice, linkless]) assert.deepEqual(canariesIn(a.canaries, JSON.stringify([r.logs, r.progress, r.result]), ['holder', 'addresses', 'account_numbers', 'payees']), []);
   });
 
+  test(`${a.manifest.name}: Your Payments listing no charge (recent activity only, live 2026-12-01): said so, its receipts without their cards, the run as it was; a page that isn't Your Payments: changed`, async () => {
+    const name = a.manifest.name;
+    const PAY = `${origin}/cpe/yourpayments/transactions`;
+    const empty = fs.readFileSync(path.join(a.site.dir, 'changed', 'payments-1.empty.html'), 'utf8');
+    const html = (text) => ({ status: 200, mediaType: 'text/html', headers: {}, body: new TextEncoder().encode(text) });
+    const on = (text) => run(a, { answer: (request) => (request.url === PAY ? html(text) : undefined) });
+    const NONE = `${name}: Your Payments lists no charges for this period`;
+    const CHANGED = `${name}: Your Payments changed: its charges weren't found, the receipts come without their cards`;
+    const cards = (report) => report.outputs.receipts.flatMap((r) => r.tenders).filter((t) => t.method === 'card').length;
+    const before = await run(a);
+    const report = await on(empty);
+    assert.deepEqual([report.result.outcome, report.outputs.receipts.length, cards(report)], [before.result.outcome, before.outputs.receipts.length, 0]);
+    assert.ok(report.logs.includes(NONE), report.logs.join('\n'));
+    assert.equal(report.logs.some((l) => l.includes('Your Payments changed') || l.includes('no charge in Your Payments')), false, report.logs.join('\n'));
+    assert.deepEqual(report.requests.filter((r) => r.url === PAY).map((r) => r.method), ['GET']);
+    assert.deepEqual(canariesIn(a.canaries, JSON.stringify([report.logs, report.progress, report.result]), ['holder', 'addresses', 'account_numbers', 'payees']), []);
+    // Each sign alone: its title in the store's words, its heading, its form.
+    const formless = empty.replace(/<form class="a-spacing-none"[\s\S]*?<\/form>/, '');
+    const headless = formless.replace(/<h1[^>]*>[^<]*<\/h1>/, '');
+    const untitled = (text) => text.replace(/<title>[^<]*<\/title>/, '<title>Example Page</title>');
+    assert.notEqual(formless, empty);
+    assert.notEqual(headless, formless);
+    assert.ok((await on(headless)).logs.includes(NONE));
+    assert.ok((await on(untitled(formless))).logs.includes(NONE));
+    assert.ok((await on(untitled(empty.replace(/<h1[^>]*>[^<]*<\/h1>/, '')))).logs.includes(NONE));
+    // None of them: not recognisably Your Payments, said as before.
+    const other = await on(untitled(headless));
+    assert.deepEqual([other.result.outcome, cards(other)], [before.result.outcome, 0]);
+    assert.ok(other.logs.includes(CHANGED), other.logs.join('\n'));
+    assert.equal(other.logs.includes(NONE), false);
+  });
+
   test(`${a.manifest.name}: the same code as every Amazon store, its own manifest`, () => {
     assert.equal(fs.readFileSync(path.join(a.dir, 'adapter.js'), 'utf8'), fs.readFileSync(path.join(ADAPTERS, 'amazon-ca', 'adapter.js'), 'utf8'));
     assert.deepEqual(a.manifest.hosts, [{ host: `www.${domain}`, purpose: "Your orders: the list of each year, opened in the run's tab, and each order's details; Your Payments: each order's charges" }]);
     // Your Payments' next page is the page's own form, a POST that only reads.
     assert.deepEqual([a.manifest.capabilities, a.raw.writes, a.manifest.outputs], [{ navigate: true }, [{ method: 'POST', url: `${origin}/cpe/yourpayments/transactions` }], ['receipts']]);
-    assert.equal(a.manifest.version, '1.3.0');
+    assert.equal(a.manifest.version, '1.3.1');
   });
 }
 
@@ -204,6 +236,12 @@ export function pathsSuite(copy, ca) {
     const changed = await go({ answer: (request) => (request.url === PAY ? html(page('list-empty.html')) : undefined) });
     assert.deepEqual([changed.result.outcome, cardless(changed)], ['complete', 0]);
     assert.ok(changed.logs.includes("Amazon.ca: Your Payments changed: its charges weren't found, the receipts come without their cards"));
+    assert.equal(changed.logs.includes('Amazon.ca: Your Payments lists no charges for this period'), false);
+    // Recognisably Your Payments, listing no charge: said so instead, the receipts as without its cards.
+    const empty = await go({ answer: (request) => (request.url === PAY ? html(page('changed/payments-1.empty.html')) : undefined) });
+    assert.deepEqual([empty.result.outcome, empty.outputs.receipts.length, cardless(empty)], ['complete', 4, 0]);
+    assert.ok(empty.logs.includes('Amazon.ca: Your Payments lists no charges for this period'), empty.logs.join('\n'));
+    assert.deepEqual(empty.logs.filter((l) => !changed.logs.includes(l)), ['Amazon.ca: Your Payments lists no charges for this period']);
     // Its second page down (not a rate limit's answer): the first page's charges kept, the orders charged before it without their cards.
     const second = await go({ answer: (request) => (request.url === PAY && request.method === 'POST' ? html('<html></html>', 500) : undefined) });
     assert.equal(second.result.outcome, 'complete');
