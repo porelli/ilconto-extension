@@ -116,7 +116,7 @@ for (const name of BROWSERS) {
         assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-summary').getAttribute('role')"), 'status');
         // While the run goes on the lookup waits for its end: nothing goes out.
         await click(page, ask('blocked', 'tracker.example'));
-        assert.match(await until(() => said(page, 'blocked', 'tracker.example'), 'busy said'), /Ask again once the run has ended/);
+        await until(async () => /Ask again once the run has ended/.test((await said(page, 'blocked', 'tracker.example')) || ''), 'busy said');
         assert.deepEqual(registry(from), []);
         // The run ends; the three groups, what each domain is.
         // The page's own write stays blocked and stops nothing (ADR-1002 decision 26).
@@ -235,7 +235,10 @@ for (const name of BROWSERS) {
       const panel = await world.browser.page('sidepanel/panel.html');
       let tab;
       try {
-        assert.match(await until(() => text(panel, 'be-network-empty'), 'nothing for the panel\'s own page'), /Open a bank|No adapter/);
+        // The panel's own words once it followed its tab (the export page's, "once it starts", come first).
+        const own = /Open a bank|No adapter/;
+        await until(async () => own.test((await text(panel, 'be-network-empty')) || ''), 'nothing for the panel\'s own page');
+        assert.match(await text(panel, 'be-network-empty'), own);
         // At its foot: only the one line of a connected Il Conto after it (Design D).
         assert.deepEqual(await world.browser.evaluate(panel, "[...document.querySelector('main').children].slice(-2).map((n) => n.id)"), ['be-network-host', 'be-ic-foot'], 'at its foot');
         tab = await world.browser.open(URL_);
