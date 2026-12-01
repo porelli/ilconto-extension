@@ -52,11 +52,12 @@ export function buildTestExtension({ loopback = true } = {}) {
     m.content_scripts = [...(m.content_scripts || []), DRIVER];
     fs.appendFileSync(path.join(dir, 'runner', 'watch.js'), MARK);
     if (target === 'chrome') {
-      // And the export tests' Il Conto, on this computer.
-      m.host_permissions.push('https://*.example/*', ...(loopback ? ['http://127.0.0.1/*'] : []));
+      // And the export tests' Il Conto, on this computer; and GitHub's API, which the tests' proxy
+      // answers with a stand-in (a person's browser asks for it at "Sign in to GitHub", ADR-1182).
+      m.host_permissions.push('https://*.example/*', 'https://api.github.com/*', ...(loopback ? ['http://127.0.0.1/*'] : []));
       m.background.service_worker = 'tests-driver/sw.js';
     } else {
-      m.permissions.push('https://*.example/*', ...(loopback ? ['http://127.0.0.1/*'] : []));
+      m.permissions.push('https://*.example/*', 'https://api.github.com/*', ...(loopback ? ['http://127.0.0.1/*'] : []));
       m.background.scripts = ['tests-driver/faults.js', ...m.background.scripts, 'tests-driver/background.js'];
       m.browser_specific_settings = { gecko: { id: FIREFOX_ID } };
     }

@@ -121,7 +121,7 @@ for (const name of BROWSERS) {
       const manifest = { ...JSON.parse(codeDraft().files[0].text), id: 'local.reaches-github', hosts: ['bank.example', 'api.github.com'] };
       const refused = await world.browser.send({ ilcontoTest: 'install', manifest, source: 'defineAdapter(async () => {});' });
       assert.equal(refused.ok, false);
-      assert.match(refused.error.message, /api\.github\.com` is reached only by the publishing page, never by an adapter/);
+      assert.match(refused.error, /api\.github\.com` is reached only by the publishing page, never by an adapter/);
     });
 
     test('"Works for me": after a run that ended well, on an adapter of a repository naming its feedback address; nothing opened or sent until pressed', async () => {
@@ -163,10 +163,11 @@ for (const name of BROWSERS) {
         assert.equal(await text(tab, 'be-works'), 'Works for me');
         await new Promise((r) => setTimeout(r, 500));
         assert.deepEqual(world.sites.log.slice(from).filter((e) => /github\.com/.test(e.connect || e.url || '')), [], 'nothing sent before the press');
+        // The press opens the prefilled issue in a tab of the browser's (caught here: the test's network has no GitHub).
+        await world.browser.evaluate(tab, `(() => { const tabs = ${ext}.tabs; window.__opened = []; tabs.create = (d) => { window.__opened.push(d.url); return Promise.resolve({}); }; return true; })()`);
         await world.browser.click(tab, '#be-works');
-        let opened = null;
-        await until(async () => (opened = await world.browser.find('issues/new')) !== null, 'nothing opened');
-        if (opened) await world.browser.closeTab(opened);
+        await until(async () => (await world.browser.evaluate(tab, 'window.__opened.length')) > 0, 'nothing opened');
+        assert.deepEqual(await world.browser.evaluate(tab, 'window.__opened'), [`${ISSUES}/new?title=Works+for+me%3A+catalogue.example-bank+1.0.0&body=catalogue.example-bank+1.0.0`]);
       } finally {
         await world.browser.closeTab(tab);
       }
