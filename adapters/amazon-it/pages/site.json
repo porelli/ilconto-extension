@@ -4,6 +4,11 @@
   "routes": [
     {
       "method": "GET",
+      "url": "https://www.amazon.it/cpe/yourpayments/transactions",
+      "file": "payments-1.html"
+    },
+    {
+      "method": "GET",
       "url": "https://www.amazon.it/your-orders/orders",
       "navigation": true,
       "file": "list-2026.html"

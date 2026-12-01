@@ -51,6 +51,13 @@
       },
       "changes": [
         {
+          "version": "1.3.1",
+          "summary": {
+            "en": "Your Payments shows recent activity only: on an account whose last orders are years old it lists no charge, and the run said “Your Payments changed”. It now says “Your Payments lists no charges for this period” when the page is Your Payments (its title or heading in the store's language, or its form), the receipts still without their cards and the run ending as before; only a page that isn't recognisably Your Payments says it changed.",
+            "fr": "Vos paiements ne montre que l’activité récente : sur un compte dont les dernières commandes datent de plusieurs années, la page n’affiche aucun débit, et l’exécution disait « Your Payments changed ». Elle dit désormais « Your Payments lists no charges for this period » quand la page est bien Vos paiements (son titre ou son intitulé dans la langue de la boutique, ou son formulaire), les reçus toujours sans leurs cartes et l’exécution se terminant comme avant ; seule une page qui n’est pas reconnaissable comme Vos paiements dit qu’elle a changé."
+          }
+        },
+        {
           "version": "1.3.0",
           "summary": {
             "en": "Since 2026-11-30 Amazon answers a fetch of your order list without the orders' links or numbers, while the page you open gets them: the run now opens each page of your orders in its own tab, one after the other, as you would (the new capability “opens pages of its own domains in the run's tab”), and reads it once it loaded; an order's details and Your Payments are still fetched, and a details page that comes without its date, items or summary is opened in the tab too. The 1.2.5 reading of order numbers from the page's scripts is gone: they were session ids. A list opened without its orders' links says the page changed; only HTTP 429 or 503 and the robot check stop a run as busy.",
@@ -128,6 +135,13 @@
         "fr": "Les commandes Amazon.com en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.3.1",
+          "summary": {
+            "en": "Your Payments shows recent activity only: on an account whose last orders are years old it lists no charge, and the run said “Your Payments changed”. It now says “Your Payments lists no charges for this period” when the page is Your Payments (its title or heading in the store's language, or its form), the receipts still without their cards and the run ending as before; only a page that isn't recognisably Your Payments says it changed.",
+            "fr": "Vos paiements ne montre que l’activité récente : sur un compte dont les dernières commandes datent de plusieurs années, la page n’affiche aucun débit, et l’exécution disait « Your Payments changed ». Elle dit désormais « Your Payments lists no charges for this period » quand la page est bien Vos paiements (son titre ou son intitulé dans la langue de la boutique, ou son formulaire), les reçus toujours sans leurs cartes et l’exécution se terminant comme avant ; seule une page qui n’est pas reconnaissable comme Vos paiements dit qu’elle a changé."
+          }
+        },
         {
           "version": "1.3.0",
           "summary": {
@@ -207,6 +221,13 @@
       },
       "changes": [
         {
+          "version": "1.3.1",
+          "summary": {
+            "en": "Your Payments shows recent activity only: on an account whose last orders are years old it lists no charge, and the run said “Your Payments changed”. It now says “Your Payments lists no charges for this period” when the page is Your Payments (its title or heading in the store's language, or its form), the receipts still without their cards and the run ending as before; only a page that isn't recognisably Your Payments says it changed.",
+            "fr": "Vos paiements ne montre que l’activité récente : sur un compte dont les dernières commandes datent de plusieurs années, la page n’affiche aucun débit, et l’exécution disait « Your Payments changed ». Elle dit désormais « Your Payments lists no charges for this period » quand la page est bien Vos paiements (son titre ou son intitulé dans la langue de la boutique, ou son formulaire), les reçus toujours sans leurs cartes et l’exécution se terminant comme avant ; seule une page qui n’est pas reconnaissable comme Vos paiements dit qu’elle a changé."
+          }
+        },
+        {
           "version": "1.3.0",
           "summary": {
             "en": "Since 2026-11-30 Amazon answers a fetch of your order list without the orders' links or numbers, while the page you open gets them: the run now opens each page of your orders in its own tab, one after the other, as you would (the new capability “opens pages of its own domains in the run's tab”), and reads it once it loaded; an order's details and Your Payments are still fetched, and a details page that comes without its date, items or summary is opened in the tab too. The 1.2.5 reading of order numbers from the page's scripts is gone: they were session ids. A list opened without its orders' links says the page changed; only HTTP 429 or 503 and the robot check stop a run as busy.",
@@ -284,6 +305,13 @@
         "fr": "Les commandes Amazon.de en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.3.1",
+          "summary": {
+            "en": "Your Payments shows recent activity only: on an account whose last orders are years old it lists no charge, and the run said “Your Payments changed”. It now says “Your Payments lists no charges for this period” when the page is Your Payments (its title or heading in the store's language, or its form), the receipts still without their cards and the run ending as before; only a page that isn't recognisably Your Payments says it changed.",
+            "fr": "Vos paiements ne montre que l’activité récente : sur un compte dont les dernières commandes datent de plusieurs années, la page n’affiche aucun débit, et l’exécution disait « Your Payments changed ». Elle dit désormais « Your Payments lists no charges for this period » quand la page est bien Vos paiements (son titre ou son intitulé dans la langue de la boutique, ou son formulaire), les reçus toujours sans leurs cartes et l’exécution se terminant comme avant ; seule une page qui n’est pas reconnaissable comme Vos paiements dit qu’elle a changé."
+          }
+        },
         {
           "version": "1.3.0",
           "summary": {
@@ -363,6 +391,13 @@
       },
       "changes": [
         {
+          "version": "1.3.1",
+          "summary": {
+            "en": "Your Payments shows recent activity only: on an account whose last orders are years old it lists no charge, and the run said “Your Payments changed”. It now says “Your Payments lists no charges for this period” when the page is Your Payments (its title or heading in the store's language, or its form), the receipts still without their cards and the run ending as before; only a page that isn't recognisably Your Payments says it changed.",
+            "fr": "Vos paiements ne montre que l’activité récente : sur un compte dont les dernières commandes datent de plusieurs années, la page n’affiche aucun débit, et l’exécution disait « Your Payments changed ». Elle dit désormais « Your Payments lists no charges for this period » quand la page est bien Vos paiements (son titre ou son intitulé dans la langue de la boutique, ou son formulaire), les reçus toujours sans leurs cartes et l’exécution se terminant comme avant ; seule une page qui n’est pas reconnaissable comme Vos paiements dit qu’elle a changé."
+          }
+        },
+        {
           "version": "1.3.0",
           "summary": {
             "en": "Since 2026-11-30 Amazon answers a fetch of your order list without the orders' links or numbers, while the page you open gets them: the run now opens each page of your orders in its own tab, one after the other, as you would (the new capability “opens pages of its own domains in the run's tab”), and reads it once it loaded; an order's details and Your Payments are still fetched, and a details page that comes without its date, items or summary is opened in the tab too. The 1.2.5 reading of order numbers from the page's scripts is gone: they were session ids. A list opened without its orders' links says the page changed; only HTTP 429 or 503 and the robot check stop a run as busy.",
@@ -440,6 +475,13 @@
         "fr": "Les commandes Amazon.it en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.3.1",
+          "summary": {
+            "en": "Your Payments shows recent activity only: on an account whose last orders are years old it lists no charge, and the run said “Your Payments changed”. It now says “Your Payments lists no charges for this period” when the page is Your Payments (its title or heading in the store's language, or its form), the receipts still without their cards and the run ending as before; only a page that isn't recognisably Your Payments says it changed.",
+            "fr": "Vos paiements ne montre que l’activité récente : sur un compte dont les dernières commandes datent de plusieurs années, la page n’affiche aucun débit, et l’exécution disait « Your Payments changed ». Elle dit désormais « Your Payments lists no charges for this period » quand la page est bien Vos paiements (son titre ou son intitulé dans la langue de la boutique, ou son formulaire), les reçus toujours sans leurs cartes et l’exécution se terminant comme avant ; seule une page qui n’est pas reconnaissable comme Vos paiements dit qu’elle a changé."
+          }
+        },
         {
           "version": "1.3.0",
           "summary": {
