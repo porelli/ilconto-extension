@@ -123,7 +123,18 @@ async function chromium({ extension, proxyPort, locale, args = [] }) {
  */
 async function startFirefox(extra) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ilconto-ext-firefox-'));
+  const downloads = path.join(profile, 'downloads');
+  fs.mkdirSync(downloads);
   const prefs = {
+    // Saved files in the profile, never the person's Downloads folder (which
+    // every run at once would share), and a PDF saved, not opened in a tab
+    // that comes to the front (the export page's or the panel's own tab
+    // then in the background).
+    'browser.download.folderList': 2,
+    'browser.download.dir': downloads,
+    'browser.download.useDownloadDir': true,
+    'browser.download.always_ask_before_handling_new_types': false,
+    'pdfjs.disabled': true,
     'browser.shell.checkDefaultBrowser': false,
     'browser.startup.homepage_override.mstone': 'ignore',
     'datareporting.policy.dataSubmissionEnabled': false,
@@ -256,16 +267,48 @@ async function firefox({ extension, proxyPort, prefs = {} }) {
       }
       throw new Error("the extension's background didn't start again");
     },
-    /** A person's click on `selector`: the pointer's input, as a user's (handling user input). */
+    /**
+     * A person's click on `selector`: the pointer's input, as a user's
+     * (handling user input), once the element can take it, as Playwright
+     * waits in Chromium: in view, the same place twice 50 ms apart (a page
+     * still drawing moves it) and not covered at its centre. A click the
+     * page moved the element away from before it landed (BiDi refuses it,
+     * nothing pressed) is tried again; 30 s at most.
+     */
     async click(context, selector) {
-      const found = await bidi('script.evaluate', { expression: `document.querySelector(${JSON.stringify(selector)})`, target: { context }, awaitPromise: false, resultOwnership: 'root' });
-      if (found.type === 'exception' || found.result.type !== 'node') throw new Error(`no ${selector} to click`);
-      const element = { sharedId: found.result.sharedId };
-      await bidi('input.performActions', {
-        context,
-        actions: [{ type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' }, actions: [{ type: 'pointerMove', x: 0, y: 0, origin: { type: 'element', element } }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }] }],
-      });
-      await bidi('input.releaseActions', { context });
+      const deadline = Date.now() + 30_000;
+      for (;;) {
+        const state = await evaluate(context, `(async () => {
+          const el = document.querySelector(${JSON.stringify(selector)});
+          if (!el) return 'missing';
+          el.scrollIntoView({ block: 'center', inline: 'center' });
+          const at = () => JSON.stringify(el.getBoundingClientRect());
+          const before = at();
+          await new Promise((r) => setTimeout(r, 50));
+          if (!el.isConnected) return 'redrawn';
+          if (at() !== before) return 'moving';
+          const box = el.getBoundingClientRect();
+          if (box.width === 0 || box.height === 0) return 'not displayed';
+          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          return hit !== null && el.contains(hit) ? 'ready' : 'covered';
+        })()`);
+        if (state === 'ready') {
+          const found = await bidi('script.evaluate', { expression: `document.querySelector(${JSON.stringify(selector)})`, target: { context }, awaitPromise: false, resultOwnership: 'root' });
+          if (found.type !== 'exception' && found.result.type === 'node') {
+            const element = { sharedId: found.result.sharedId };
+            const pressed = await bidi('input.performActions', {
+              context,
+              actions: [{ type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' }, actions: [{ type: 'pointerMove', x: 0, y: 0, origin: { type: 'element', element } }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }] }],
+            }).then(() => null, (e) => e);
+            await bidi('input.releaseActions', { context });
+            if (pressed === null) return;
+            // Moved out of the pointer's reach before it pressed: nothing was clicked.
+            if (!/move target out of bounds/.test(pressed.message)) throw new Error(`${selector}: ${pressed.message}`);
+          }
+        }
+        if (Date.now() > deadline) throw new Error(`no ${selector} to click (${state})`);
+        await new Promise((r) => setTimeout(r, 50));
+      }
     },
     /** A person's key: 'Tab', 'Shift+Tab', 'Enter' or 'Space' (Firefox clicks for Enter only in the tab at the front). */
     async press(context, key) {
