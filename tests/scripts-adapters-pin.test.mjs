@@ -1,9 +1,9 @@
 // The build's adapters step (scripts/build-adapters.mjs) and Il Conto's pin
 // (scripts/pin-ilconto.mjs, scripts/check-pin.mjs), on temporary trees.
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { test, after } from 'node:test';
+import { test, after, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -146,7 +146,8 @@ test('the pin builds the vendored files and fixtures from one Il Conto commit, a
   const out = temp();
   const logs = [];
   const { exec, ran } = fakeExec();
-  const made = pin.build({ repo: '/il-conto', rev: 'eq/a-3', out, exec, env: {}, log: (l) => logs.push(l) });
+  const work = path.join(temp(), 'ilconto-pin-build');
+  const made = pin.build({ repo: '/il-conto', rev: 'eq/a-3', out, exec, env: {}, log: (l) => logs.push(l), work });
   assert.equal(made.commit, 'a'.repeat(40));
   assert.deepEqual(ran.map((r) => r.join(' ')), ['git rev-parse', 'git archive', 'tar -xf', 'npm ci', 'npm run', 'node -e']);
   assert.equal(fs.readFileSync(path.join(out, 'vendor/ilconto/adapter-runtime.js'), 'utf8'), `${pin.runtimeHeader(made.commit)}RT`);
@@ -157,12 +158,14 @@ test('the pin builds the vendored files and fixtures from one Il Conto commit, a
   assert.equal(Object.keys(made.built).length, 4);
   assert.equal(logs[0], `Il Conto ${made.commit}: exporting`);
   assert.deepEqual(check.problems(out), [], 'what it built is in step with its PIN.json');
-  assert.ok(!fs.existsSync(path.join(os.tmpdir(), 'ilconto-pin-build')), 'its work folder is gone');
+  assert.ok(!fs.existsSync(work), 'its work folder is gone');
+  assert.ok(!fs.existsSync(`${work}.lock`), 'and its lock');
+  assert.equal(pin.workFolder(), path.join(os.tmpdir(), 'ilconto-pin-build'), 'one fixed folder by default');
 });
 
 test('the pin check finds every file out of step, missing or not pinned', () => {
   const out = temp();
-  pin.build({ repo: '/r', rev: 'x', out, exec: fakeExec().exec, env: {} });
+  pin.build({ repo: '/r', rev: 'x', out, exec: fakeExec().exec, env: {}, work: path.join(temp(), 'w') });
   const fixtures = path.join(out, 'tests/fixtures/ilconto');
   const vendor = path.join(out, 'vendor/ilconto');
   fs.appendFileSync(path.join(vendor, 'recipe-runner.js'), 'tampered');
@@ -198,17 +201,132 @@ test('the pin command: needs Il Conto, pins its PIN.json commit or --rev, and --
   const root = temp();
   const logs = [];
   const log = (l) => logs.push(l);
-  assert.equal(pin.main([], { env: {}, root, log }), 2);
+  const main = (argv, options) => pin.main(argv, { work: path.join(temp(), 'w'), ...options });
+  assert.equal(main([], { env: {}, root, log }), 2);
   assert.match(logs[0], /set ILCONTO_REPO/);
   const env = { ILCONTO_REPO: '/il-conto' };
-  assert.equal(pin.main(['--rev', 'eq/a-3'], { env, root, exec: fakeExec().exec, log }), 0);
+  assert.equal(main(['--rev', 'eq/a-3'], { env, root, exec: fakeExec().exec, log }), 0);
   assert.equal(logs.at(-1), 'pinned Il Conto eq/a-3');
   const { exec, ran } = fakeExec();
-  assert.equal(pin.main(['--check'], { env, root, exec, log }), 0);
+  assert.equal(main(['--check'], { env, root, exec, log }), 0);
   assert.ok(ran.some((r) => r[1] === 'rev-parse'));
   assert.equal(logs.at(-1), `in step with Il Conto ${'a'.repeat(40)}`);
-  assert.equal(pin.main(['--check'], { env, root, exec: fakeExec({ recipe: 'other' }).exec, log }), 1);
+  assert.equal(main(['--check'], { env, root, exec: fakeExec({ recipe: 'other' }).exec, log }), 1);
   assert.match(logs.at(-1), /out of step with Il Conto a+: vendor\/ilconto\/PIN\.json, vendor\/ilconto\/recipe-runner\.js/);
-  assert.equal(pin.main([], { env, root, exec: fakeExec().exec, log }), 0, 'the PIN.json commit');
+  assert.equal(main([], { env, root, exec: fakeExec().exec, log }), 0, 'the PIN.json commit');
   assert.deepEqual(pin.differences(root, temp()).length > 0, true);
+});
+
+test('a pin build waits for another holding its lock, and says so', () => {
+  const file = path.join(temp(), 'ilconto-pin-build.lock');
+  const release = pin.lock(file);
+  const holder = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(holder.pid, process.pid);
+  assert.equal(holder.host, os.hostname());
+  const logs = [];
+  let slept = 0;
+  const second = pin.lock(file, { log: (l) => logs.push(l), sleep: () => { slept += 1; if (slept === 2) release(); } });
+  assert.equal(slept, 2, 'it waited until the first was released');
+  assert.equal(logs.length, 2, 'told once that it waits, once that it goes on');
+  assert.match(logs[0], /another pin build holds .*ilconto-pin-build\.lock \(\{"pid":\d+,.*\}\): waiting for it to finish/);
+  assert.equal(logs[1], 'the other pin build finished: building');
+  second();
+  assert.ok(!fs.existsSync(file));
+  assert.deepEqual(fs.readdirSync(path.dirname(file)), [], 'no draft left behind');
+});
+
+test("a lock whose holder is gone is taken over; a live, unreadable or other host's one is waited for", () => {
+  const dir = temp();
+  const file = path.join(dir, 'build.lock');
+  const holder = (pid, host = os.hostname()) => `${JSON.stringify({ pid, host, since: '2026-12-01T00:00:00.000Z' })}\n`;
+  const alive = (pid) => pid === 41;
+  const sleep = () => assert.fail('no wait for a stale lock');
+  // A killed build's lock.
+  fs.writeFileSync(file, holder(7));
+  pin.lock(file, { alive, sleep })();
+  // A killed build's lock and a killed breaker's.
+  fs.writeFileSync(file, holder(7));
+  fs.writeFileSync(`${file}.break`, holder(8));
+  pin.lock(file, { alive, sleep: () => {} })();
+  assert.ok(!fs.existsSync(`${file}.break`));
+  // A live breaker, a live holder, another host's, and holders it can't read: waited for.
+  const waitedFor = [holder(7), holder(41), holder(7, 'elsewhere'), 'not json', JSON.stringify({ pid: 'x', host: os.hostname() })];
+  for (const text of waitedFor) {
+    fs.writeFileSync(file, text);
+    const breaking = text === holder(7);
+    if (breaking) fs.writeFileSync(`${file}.break`, holder(41));
+    let waits = 0;
+    const done = () => (breaking ? fs.rmSync(`${file}.break`) : fs.rmSync(file));
+    pin.lock(file, { alive, sleep: () => { waits += 1; done(); } })();
+    assert.equal(waits, 1, text);
+  }
+  assert.deepEqual(fs.readdirSync(dir), []);
+  // A lock released between failing to take it and reading its holder: tried again at once.
+  fs.writeFileSync(file, holder(41));
+  const read = fs.readFileSync;
+  let reads = 0;
+  mock.method(fs, 'readFileSync', (...args) => {
+    reads += 1;
+    if (reads === 1) throw Object.assign(new Error('gone'), { code: 'ENOENT' });
+    return read(...args);
+  });
+  try {
+    pin.lock(file, { alive, sleep: () => fs.rmSync(file) })();
+  } finally {
+    mock.restoreAll();
+  }
+  assert.equal(reads, 2);
+  // A lock path that isn't a file: the error, not a wait.
+  fs.mkdirSync(file);
+  assert.throws(() => pin.lock(file, { sleep }), /EISDIR/);
+});
+
+test('which processes run, and the wait', () => {
+  assert.equal(pin.running(process.pid), true);
+  assert.equal(pin.running(1), true, "another user's process (EPERM) runs too");
+  assert.equal(pin.running(0x3ffffffe), false);
+  assert.equal(pin.sleepSync(1), 'timed-out');
+});
+
+test('two pin builds at once take turns in the one work folder', async () => {
+  const tmp = temp();
+  const events = path.join(tmp, 'events');
+  // Each build's export marks the work folder as its own, waits, and checks it still is.
+  const child = (name) => `
+    import fs from 'node:fs';
+    import path from 'node:path';
+    import { build } from ${JSON.stringify(new URL('../scripts/pin-ilconto.mjs', import.meta.url).href)};
+    const exec = (cmd, args) => {
+      if (args[2] === 'rev-parse') return 'a'.repeat(40);
+      const work = path.dirname(args[4]);
+      fs.appendFileSync(${JSON.stringify(events)}, 'start ${name}\\n');
+      fs.writeFileSync(path.join(work, 'owner'), '${name}');
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500);
+      const owner = fs.readFileSync(path.join(work, 'owner'), 'utf8');
+      fs.appendFileSync(${JSON.stringify(events)}, 'end ${name} ' + owner + '\\n');
+      throw new Error('stop here');
+    };
+    try {
+      build({ repo: '/r', rev: 'x', out: ${JSON.stringify(tmp)}, exec, log: (l) => console.error(l), wait: { poll: 50 } });
+    } catch (error) {
+      if (error.message !== 'stop here') throw error;
+    }
+  `;
+  const run = (name) => new Promise((resolve) => {
+    const proc = spawn(process.execPath, ['--input-type=module', '-e', child(name)], { env: { ...process.env, TMPDIR: tmp, NODE_V8_COVERAGE: '' } });
+    let stderr = '';
+    proc.stderr.on('data', (d) => { stderr += d; });
+    proc.on('close', (code) => resolve({ code, stderr }));
+  });
+  const [a, b] = await Promise.all([run('a'), run('b')]);
+  assert.equal(a.code, 0, a.stderr);
+  assert.equal(b.code, 0, b.stderr);
+  const lines = fs.readFileSync(events, 'utf8').trim().split('\n');
+  assert.equal(lines.length, 4);
+  const [first, second] = [lines[0].split(' ')[1], lines[2].split(' ')[1]];
+  assert.deepEqual(lines, [`start ${first}`, `end ${first} ${first}`, `start ${second}`, `end ${second} ${second}`], 'one after the other');
+  const waited = first === 'a' ? b : a;
+  assert.match(waited.stderr, /another pin build holds .*ilconto-pin-build\.lock .*waiting for it to finish/);
+  assert.match(waited.stderr, /the other pin build finished: building/);
+  assert.ok(!fs.existsSync(path.join(tmp, 'ilconto-pin-build.lock')));
 });

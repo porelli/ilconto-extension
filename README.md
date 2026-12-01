@@ -148,7 +148,9 @@ local, unreviewed copy (and saves its files as a zip).
 The toolbar button opens the panel and pauses the extension on a site or everywhere, so you
 can use a supported site without it; the panel has the same controls, for the tab you are on. Il Conto's runtime is pinned in `vendor/ilconto/`:
 `ILCONTO_REPO=<Il Conto checkout> node scripts/pin-ilconto.mjs --rev <commit>` moves the pin,
-`--check` compares it with that commit.
+`--check` compares it with that commit. Both build in one fixed folder (`ilconto-pin-build` in the
+temporary folder, which the output depends on), so two at once take turns: the second waits on
+the lock file beside it and says so.
 
 A bundled adapter is a folder `adapters/<name>/` (ADR-1003): `adapter.json` (its manifest,
 id `ilconto.<name>`), `adapter.js`, `harness.json` (the page a run starts on, what it holds,

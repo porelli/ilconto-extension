@@ -19,9 +19,13 @@
 //
 // --check builds into a temporary folder and fails when anything differs from
 // what is committed: the sync check, run where Il Conto is checked out.
+//
+// The build's work folder is one fixed path (the output depends on it), so a
+// build holds a lock file beside it for its whole length, and a second build
+// waits for the first to finish (lock, below).
 
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -152,16 +156,111 @@ export const storedId = (entry) => blobId(entry.link === undefined ? entry.bytes
 const defaultExec = (cmd, args, options) =>
   execFileSync(cmd, args, { maxBuffer: 64 * 1024 * 1024, ...options });
 
+/** Blocks this thread for `ms` milliseconds. */
+export const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+/** Whether process `pid` (on this host) still runs. */
+export function running(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+}
+
+const readOrNone = (file) => {
+  try {
+    return fs.readFileSync(file, 'utf8');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    return undefined;
+  }
+};
+
+/** Creates `file` holding `text`, whole, unless it exists: false then. */
+function create(file, text) {
+  const draft = `${file}.${process.pid}.${randomUUID()}`;
+  fs.writeFileSync(draft, text);
+  try {
+    fs.linkSync(draft, file);
+    return true;
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    return false;
+  } finally {
+    fs.rmSync(draft, { force: true });
+  }
+}
+
+/** A lock file's holder, when its process is gone (only one on this host can be told so). */
+function gone(text, alive) {
+  let holder;
+  try {
+    holder = JSON.parse(text);
+  } catch {
+    return false;
+  }
+  return holder.host === os.hostname() && Number.isInteger(holder.pid) && !alive(holder.pid);
+}
+
+/**
+ * Takes the lock file `file`, waiting while another process holds it, and
+ * answers its release. The file names its holder (pid, host, since); a holder
+ * whose process is gone (killed mid-build) left it stale, and the first
+ * waiter to see that removes it, under a second lock (`file`.break) so two
+ * waiters never both remove it and one of them a fresh lock.
+ */
+export function lock(file, { log = () => {}, sleep = sleepSync, alive = running, poll = 500, now = () => new Date() } = {}) {
+  const mine = `${JSON.stringify({ pid: process.pid, host: os.hostname(), since: now().toISOString() })}\n`;
+  let told = false;
+  for (;;) {
+    if (create(file, mine)) {
+      if (told) log('the other pin build finished: building');
+      return () => fs.rmSync(file, { force: true });
+    }
+    const held = readOrNone(file);
+    if (held === undefined) continue;
+    if (gone(held, alive)) {
+      if (create(`${file}.break`, mine)) {
+        if (readOrNone(file) === held) fs.rmSync(file, { force: true });
+        fs.rmSync(`${file}.break`, { force: true });
+        continue;
+      }
+      const breaker = readOrNone(`${file}.break`);
+      if (breaker !== undefined && gone(breaker, alive)) fs.rmSync(`${file}.break`, { force: true });
+    } else if (!told) {
+      log(`another pin build holds ${file} (${held.trim()}): waiting for it to finish (remove the file if no pin build runs)`);
+      told = true;
+    }
+    sleep(poll);
+  }
+}
+
 /**
  * Builds the pinned files of Il Conto's `rev` into `out` (`vendor/ilconto`
  * and `tests/fixtures/ilconto` below it). `exec` runs git, tar, npm and node.
+ * `work` is the work folder (the fixed one, which the output depends on),
+ * used while holding its lock (`wait`: lock's options).
  */
-export function build({ repo, rev, out, exec = defaultExec, env = process.env, log = () => {} }) {
+export function build({ repo, rev, out, exec = defaultExec, env = process.env, log = () => {}, work = workFolder(), wait = {} }) {
   const commit = String(exec('git', ['-C', repo, 'rev-parse', '--verify', `${rev}^{commit}`], { encoding: 'utf8' })).trim();
   // One fixed folder, and the build's paths remapped (the tree's and the
   // home folder's, where cargo keeps its sources): the wasm component holds
-  // source paths, and the pin must come out the same on every machine.
-  const work = path.join(os.tmpdir(), 'ilconto-pin-build');
+  // source paths, and the pin must come out the same on every machine. So
+  // builds take turns in it.
+  const release = lock(`${work}.lock`, { log, ...wait });
+  try {
+    return buildIn({ commit, repo, out, exec, env, log, work });
+  } finally {
+    release();
+  }
+}
+
+/** The build's one fixed work folder. */
+export const workFolder = () => path.join(os.tmpdir(), 'ilconto-pin-build');
+
+function buildIn({ commit, repo, out, exec, env, log, work }) {
   fs.rmSync(work, { recursive: true, force: true });
   fs.mkdirSync(work);
   try {
@@ -238,7 +337,7 @@ export function differences(a, b) {
 }
 
 /** The command line: pins (or checks) from ILCONTO_REPO. Answers the exit code. */
-export function main(argv, { env = process.env, exec = defaultExec, root = ROOT, log = console.error } = {}) {
+export function main(argv, { env = process.env, exec = defaultExec, root = ROOT, log = console.error, work = workFolder() } = {}) {
   const repo = env.ILCONTO_REPO;
   if (!repo) {
     log('set ILCONTO_REPO to an Il Conto checkout (it is only read)');
@@ -248,13 +347,13 @@ export function main(argv, { env = process.env, exec = defaultExec, root = ROOT,
   const pinned = path.join(root, 'vendor', 'ilconto', 'PIN.json');
   const rev = at >= 0 ? argv[at + 1] : JSON.parse(fs.readFileSync(pinned, 'utf8')).commit;
   if (!argv.includes('--check')) {
-    build({ repo, rev, out: root, exec, env, log });
+    build({ repo, rev, out: root, exec, env, log, work });
     log(`pinned Il Conto ${rev}`);
     return 0;
   }
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'ilconto-pin-check-'));
   try {
-    build({ repo, rev, out, exec, env, log });
+    build({ repo, rev, out, exec, env, log, work });
     const changed = differences(root, out);
     if (changed.length > 0) {
       log(`out of step with Il Conto ${rev}: ${changed.join(', ')}`);
