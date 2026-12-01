@@ -40,9 +40,20 @@ for (const name of BROWSERS) {
     async function openPanel() {
       const panel = await world.browser.page('sidepanel/panel.html', { window: true });
       const evaluate = (expression) => world.browser.evaluate(panel, expression);
+      // The list may be drawn again between finding the Run and clicking it (a source's state
+      // arriving late): its test ids are given again and the click tried again, a few times.
       const click = async (selector) => {
-        await evaluate(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: 'center' })`);
-        await world.browser.click(panel, selector);
+        for (let tries = 1; ; tries += 1) {
+          try {
+            await menu();
+            await evaluate(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: 'center' })`);
+            await world.browser.click(panel, selector);
+            return;
+          } catch (error) {
+            if (tries === 5) throw error;
+            await new Promise((r) => setTimeout(r, 200));
+          }
+        }
       };
       /** The bank's Run, and its menu's choices, given ids a click can find. */
       const menu = () => evaluate(`(() => {
