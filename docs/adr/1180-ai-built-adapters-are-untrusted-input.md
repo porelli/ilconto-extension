@@ -91,3 +91,27 @@ treated as a stranger's file.
   draft; ADR-1185 keeps that small.
 - Revisit if the reasons list (7) refuses sites a recipe truly can't read, or if a format
   change lets recipes read POSTs.
+
+## As built (milestone 1, 2026-12-01; the designer's calls)
+
+- **What a draft's fixtures are held to.** `checkFixture` gets the draft's synthetic site
+  only (`pages/*`, `harness.json`, `expected.json`): a recipe or `adapter.js` has to name
+  the page's own labels and paths, so it isn't held to them. Il Conto's server checks the
+  same files. `seen` is what the masks replaced and what the check run read, without two
+  kinds of value that aren't the person's data: the fields the format or the adapter
+  itself gives (`institution_name`, `source`, `kind`, `status` and the like,
+  `runner/draft.js` `WORDS_OF_THE_FORMAT`), and the **site's own name** (`siteName`: a
+  value whose first six letters or digits are in one of the build's hosts, so "Example
+  Bank" on bank.example). Il Conto's first-six-characters rule would otherwise refuse
+  every file of every synthetic site, whose addresses all hold that name.
+- **A declared write passes** only when the session saw the page send it (a POST read,
+  such as GraphQL), or the person's description names its path. In the check run every
+  declared write is blocked except GraphQL reads, which Il Conto's runtime holds to
+  queries.
+- **The synthetic-site run.** A recipe runs in the realm with every request answered from
+  the draft's pages, without a tab. A code draft runs as a user script in a copy of the
+  person's tab, its requests answered the same way. A synthetic site has no page to run
+  code in, so `page_script` calls are refused there.
+- **Every step is sent by the person** ("Send step N"), after its shape is shown in full.
+- **A note's digits are sent as 9s** (counts as shapes), so a note can't carry a value
+  even if the server's rules change.
