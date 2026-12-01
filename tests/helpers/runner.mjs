@@ -105,6 +105,7 @@ export function fakeDom(ids = []) {
       getAttribute: (k) => (k in attrs ? attrs[k] : null),
       appendChild: (kid) => { el.children.push(kid); if (tag === 'select' && el.value === '') el.value = kid.attrs.value; return kid; },
       replaceChildren: (...kids) => { el.children = kids; },
+      append: (...kids) => { el.children.push(...kids); },
       addEventListener: (type, fn) => { (el.listeners[type] ||= []).push(fn); },
       click: () => Promise.all((el.listeners.click || []).map((fn) => fn())),
       focus: () => { doc.activeElement = el; },

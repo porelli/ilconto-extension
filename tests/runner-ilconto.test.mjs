@@ -382,3 +382,63 @@ test("the connection's errors carry their words' key and values, for a page to w
   const plain = new server.ServerError('failed', 'plain words');
   assert.deepEqual([plain.message, plain.word], ['plain words', undefined]);
 });
+
+test('with AI on, the connection asks for adapters:build too, and keeps what it was granted (ADR-1135 decision 3)', async () => {
+  const w = world({ 'POST /oauth/device_authorization': DEVICE, 'POST /oauth/token': () => [200, { access_token: 'ilca_b', refresh_token: 'ilcr_b', expires_in: 3600 }] });
+  assert.deepEqual(await w.conn.scopes(), []);
+  await w.conn.connect(BASE, { build: true });
+  assert.equal(w.requests[0].form.scope, 'import:write adapters:build');
+  assert.deepEqual(await w.conn.poll(), { status: 'connected' });
+  // The token answer named no scope: the one asked for.
+  assert.deepEqual(await w.conn.scopes(), ['import:write', 'adapters:build']);
+  // A refresh keeps it.
+  w.tick(3600_000);
+  await w.conn.capabilities();
+  w.env.local.kept['ilconto.server'].expires_at = 0;
+  await w.conn.buildEnd('b-1').catch(() => null);
+  assert.deepEqual(await w.conn.scopes(), ['import:write', 'adapters:build']);
+  // One made before: import only.
+  const old = await connected();
+  assert.deepEqual(await old.conn.scopes(), ['import:write']);
+  delete old.env.local.kept['ilconto.server'].scope;
+  assert.deepEqual(await old.conn.scopes(), ['import:write']);
+});
+
+test("the build endpoint's calls, and its outcomes said with their fix", async () => {
+  const sent = [];
+  let refuse = null;
+  const w = await connected({
+    'POST /api/v1/adapter-builds': (r) => {
+      sent.push(JSON.parse(r.init.body));
+      return refuse || [201, { id: 'b-1', engine: { engine: 'ollama', model: 'm', local: true }, needs_confirmation: false, steps_left: 12 }];
+    },
+    'POST /api/v1/adapter-builds/b-1/steps': (r) => [200, { step: 1, steps_left: 11, answer: { kind: 'give_up', why: JSON.parse(r.init.body).outline } }],
+    'DELETE /api/v1/adapter-builds/b-1': () => [204, undefined],
+  });
+  assert.equal((await w.conn.buildStart({ kind: 'build' })).id, 'b-1');
+  assert.deepEqual(sent, [{ kind: 'build' }]);
+  assert.equal(w.requests.at(-1).init.headers.authorization, 'Bearer ilca_1');
+  assert.equal((await w.conn.buildStep('b-1', { outline: 'aaa' })).answer.why, 'aaa');
+  assert.equal(await w.conn.buildEnd('b-1'), null);
+  const refusal = async (status, body) => {
+    refuse = [status, body];
+    return w.conn.buildStart({}).then(() => assert.fail('answered'), (e) => e);
+  };
+  // Il Conto's core says it as `code`: the scope the token lacks.
+  let e = await refusal(403, { error: 'forbidden', code: 'missing_scope', message: 'the token lacks adapters:build' });
+  assert.deepEqual([e.code, I18n.word('en', e)], ['missing_scope', "Connect again to let this browser build adapters (the adapters page, Your Il Conto's AI)."]);
+  e = await refusal(404, { error: 'module_off' });
+  assert.equal(e.code, 'module_off');
+  e = await refusal(422, { error: 'values', field: 'outline', rule: 'digits' });
+  assert.deepEqual([e.code, e.field, e.rule, I18n.word('en', e)], ['values', 'outline', 'digits', 'Your Il Conto refused the step: outline held something like a value (digits). Nothing was kept.']);
+  e = await refusal(503, { error: 'ai_unavailable', setup: '/settings/ai' });
+  assert.deepEqual([e.code, e.setup, e.rule, e.field], ['ai_unavailable', '/settings/ai', null, null]);
+  e = await refusal(500, { error: 'boom' });
+  assert.deepEqual([e.code, I18n.word('en', e)], ['failed', 'Il Conto answered 500: boom']);
+  e = await refusal(500, null);
+  assert.equal(e.code, 'failed');
+  assert.equal(server.outcomeOf({ code: 'a', error: 'b' }), 'a');
+  assert.equal(server.outcomeOf({ error: 'b' }), 'b');
+  assert.equal(server.outcomeOf(null), null);
+  assert.equal(server.BUILD_OUTCOMES.length, Object.keys(server.BUILD_WORDS).length);
+});
