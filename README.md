@@ -78,7 +78,14 @@ runs.
   after scanning every file for a value your build saw on the live page and for tokens not
   marked SYNTHETIC; it saves them as a zip for you to upload anywhere that serves files over
   https with no sign-in, then says the address and key to give others. A local folder is
-  never a source others add. Nothing is sent anywhere.
+  never a source others add. Nothing is sent anywhere, unless you sign in to GitHub on that
+  page (optional): a fine-grained token for one repository of yours, kept under the same
+  passphrase, with which "Publish to GitHub" commits the same files to its default branch;
+  "Forget GitHub" deletes it and links to its revocation. The page also sets where people
+  say an adapter works for them (an issue tracker over https, your GitHub repository's
+  issues by default): an adapter of someone's repository that names one offers "Works for
+  me" on its Details page after a run that ended well, which opens a prefilled issue with
+  its id and version only when you press it; nothing is counted or sent otherwise.
 - **Someone's repository** (added on the catalogue page by its https address and key): its
   adapters say "Not reviewed by Il Conto" with the repository's name, address and key
   wherever they are named, every install and update waits for your approval, they never

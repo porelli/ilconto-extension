@@ -136,3 +136,21 @@ anti-goals: real data in a repository, and a stranger's adapter looking official
   person gives the old passphrase with the new one and published with every index from
   then on. The reader follows it only when the old key in it is the one the person added and
   the new key signs the index; otherwise the repository is broken.
+- **GitHub (decision 3).** A fine-grained token for one repository with Contents read and
+  write, pasted with the repository's `owner/name` (the user's decision of 2026-11-30), is
+  checked (`GET /repos/{repo}`: it may push; the default branch), then kept as AES-256-GCM
+  under a key scrypt makes of the passphrase (the signing key's parameters, a salt of its
+  own); the passphrase must open the signing key first, so it is the same one. "Publish to
+  GitHub" makes the same files as the zip and commits them in one commit on the default
+  branch through the Git data API (the branch's commit, a blob per file, a tree over the
+  last one, a commit, the branch moved without force), from the publishing page only
+  (`runner/github.js`); the address others add becomes the branch's raw files
+  (`raw.githubusercontent.com`, no redirect for a public repository), the feedback address
+  its issues unless one is set. The browser's leave to reach `api.github.com` is asked at
+  sign-in and given back by "Forget GitHub", which deletes the token and links to GitHub's
+  fine-grained tokens page to revoke it. "Never in a run": no adapter may name
+  `api.github.com` as a host or a third party (`runner/guard.js`'s `RESERVED_HOSTS`, held
+  when it is added, by the catalogue and at each run's start), and a run already blocks
+  every request of the extension's own pages outside a tab. The tests use a stand-in of the
+  API on 127.0.0.1 (`tests/helpers/github.mjs`; in the browsers the tests' proxy answers
+  it), never GitHub.

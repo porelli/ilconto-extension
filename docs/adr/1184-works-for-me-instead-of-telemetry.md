@@ -39,3 +39,18 @@ runs, but that is telemetry, which the project never does (CLAUDE.md, "no teleme
 
 - Authors and maintainers get a weak, honest signal from people who chose to give it.
 - Folder repositories without an issue tracker get no signal; their authors can name one.
+
+## As built (milestone 2, 2026-12-01; the designer's calls)
+
+- **Where it shows:** the adapter's Details page, in its last run's line at the top, after a
+  run that ended `complete` or `partial`, for an adapter of someone's repository still added
+  whose verified index names an https `feedback` (Il Conto's index schema carries it since
+  its task I-4); Il Conto's own catalogue's adapters get none. The run's notice in the popup
+  and the panel is about what the guard blocked, so it doesn't carry it.
+- **What it opens:** for a GitHub repository's issues (`https://github.com/<owner>/<repo>/issues`),
+  a new issue whose title is "Works for me: <id> <version>" and whose text is "<id>
+  <version>", nothing else; any other address as it is, with nothing added. It opens with
+  `tabs.create` on the press only; nothing is fetched for it (`catalogue.worksFor` reads the
+  stored listing).
+- **Publishing sets it** on the publishing page (https only, or none); signing in to GitHub
+  sets the repository's issues when none is set.
