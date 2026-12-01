@@ -23,7 +23,10 @@
 // security SDK), and the adapter asks that app's own client (page_script)
 // for the orders: every request to acs.aliexpress.com is the page's, its
 // one POST the declared read; an undeclared third party, a lookalike and a
-// declared script host's fetch and write stay blocked.
+// declared script host's fetch and write stay blocked. Its app may define
+// that client only after the page loaded: the run waits for it (AliExpress
+// 1.1.1; 1.1.0 ended such a run signed out, the operator's run of
+// 2026-12-01).
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -286,6 +289,22 @@ for (const name of BROWSERS) {
         await world.browser.closeTab(tab);
         for (const url of [s.setup.page.url, 'https://assets.alicdn.com/__test/probe.js']) world.sites.state.pages.delete(url);
         world.sites.state.inject = null;
+        world.sites.state.hosts = null;
+      }
+    });
+
+    test("AliExpress's page defines its own client (lib.mtop) a second after it loaded: the run's tab, a fresh load, waits for it and reads every order, never ending signed out", async () => {
+      const s = store('aliexpress');
+      // The app, never cached, so the run's copy of the person's tab boots it again, late.
+      const app = 'https://assets.alicdn.com/g/ae-fe/order-list/app.js';
+      world.sites.state.pages.set(app, { status: 200, type: 'text/javascript', body: fs.readFileSync(path.join(s.site.dir, 'changed', 'app.after-load.js')), headers: { 'cache-control': 'no-store' } });
+      world.sites.state.hosts = new Set(s.site.hosts());
+      try {
+        const report = await runOn(world, { site: s.site, url: s.setup.page.url, adapter: { kind: 'bundled', id: s.manifest.id }, since: s.setup.since, clock: STORES.aliexpress.clock });
+        assert.deepEqual(expectedOf(report), s.expected, JSON.stringify([report.result, report.logs]));
+        assert.ok(report.logs.some((l) => /^AliExpress: the page's own client came \d+(\.\d+)? s after the run began$/.test(l)), JSON.stringify(report.logs));
+      } finally {
+        world.sites.state.pages.delete(app);
         world.sites.state.hosts = null;
       }
     });

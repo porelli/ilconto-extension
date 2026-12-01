@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.aliexpress",
   "name": "AliExpress",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [{ "name": "AliExpress", "domain": "aliexpress.com" }],

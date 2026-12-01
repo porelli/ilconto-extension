@@ -16,7 +16,7 @@
 // holdings as its positions. Cash the activity doesn't explain isn't
 // invented.
 
-/* global document -- page code only: fidelityClient runs in the page (ctx.page.run) */
+/* global document, setTimeout -- page code only: fidelityClient runs in the page (ctx.page.run) */
 
 const ORIGIN = "https://netbenefitsww.fidelity.com";
 const INSTITUTION = "Fidelity";
@@ -27,17 +27,36 @@ const FIRST_YEAR = 2015;
 /** Fidelity's money-market sweep funds: the account's core position, its cash. */
 const MMF = /^(FYIXX|FDRXX|SPAXX|FZFXX|FDLXX)$/;
 const NO_CLIENT = "open the NetBenefits stock plan summary page, so your plan can be found, then run again";
+/** The page's links, looked for every tenth of a second for as long as a page load may take (30 s). */
+const CLIENT_STEP_MS = 100;
+const CLIENT_TRIES = 300;
 
 class SignedOut extends Error {}
 
 /**
  * In the page: the client id the stock plan pages link (`?client=`, or
- * `employer=`), or null.
+ * `employer=`), or null. The page's app may draw those links after the page
+ * loaded (the run's tab is a fresh load of the person's page): looked for
+ * every `step` ms, `tries` times at most.
  */
-function fidelityClient() {
-  const html = (document.documentElement && document.documentElement.outerHTML) || "";
-  const found = html.match(/[?&;]client=(\d{6,})/) || html.match(/employer=(\d{6,})/);
-  return found ? found[1] : null;
+function fidelityClient(tries, step) {
+  const read = () => {
+    const html = (document.documentElement && document.documentElement.outerHTML) || "";
+    const found = html.match(/[?&;]client=(\d{6,})/) || html.match(/employer=(\d{6,})/);
+    return found ? found[1] : null;
+  };
+  return new Promise((resolve) => {
+    let looks = 0;
+    const look = () => {
+      const client = read();
+      if (client !== null || looks >= tries) resolve(client);
+      else {
+        looks += 1;
+        setTimeout(look, step);
+      }
+    };
+    look();
+  });
 }
 
 const day = (s) => String(s ?? "").slice(0, 10);
@@ -393,7 +412,7 @@ async function readAccount(ctx, s, account, since, today) {
 
 defineAdapter(async (ctx) => {
   try {
-    const client = await ctx.page.run(fidelityClient);
+    const client = await ctx.page.run(fidelityClient, CLIENT_TRIES, CLIENT_STEP_MS);
     if (typeof client !== "string") {
       ctx.status("failed", { reason: NO_CLIENT });
       return;

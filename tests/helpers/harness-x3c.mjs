@@ -90,7 +90,11 @@ export async function run(name, options = {}) {
       async run(fnSource, args) {
         const html = options.html !== undefined ? options.html
           : site.respond('GET', new URL(a.setup.page.url), undefined).body.toString('utf8');
-        const context = vm.createContext({ document: { documentElement: { outerHTML: html } } });
+        // `html` as a list: the page's markup as its app draws it, one look after the other (the last stays).
+        const drawn = [html].flat();
+        let looks = 0;
+        const documentElement = { get outerHTML() { return drawn[Math.min(looks++, drawn.length - 1)]; } };
+        const context = vm.createContext({ document: { documentElement }, setTimeout: (fn) => setImmediate(fn) });
         const [code, placed] = pageScript(fnSource, fs.readFileSync(a.file, 'utf8'), a.file);
         const fn = vm.runInContext(code, context, placed);
         const value = await fn(...args);
