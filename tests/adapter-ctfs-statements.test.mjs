@@ -200,30 +200,30 @@ test("each statement is read; its rows fill only before the API's first, after t
   assert.deepEqual(report.result.accounts.map((a) => a.account_id), ['9035']);
   const ids = report.outputs.transactions.filter((t) => t.account_id === '4417').map((t) => [t.canonical_id, t.date, t.amount, t.activity_type, t.status]);
   assert.deepEqual(ids, [
-    ['ctfs_71830442', '2026-11-13', '64.18', 'PURCHASE', 'posted'],
-    ['ctfs_71830410', '2026-11-05', '-250.00', 'PAYMENT', 'posted'],
-    ['ctfs_71830477', '2026-11-19', '41.02', 'PURCHASE', 'pending'],
-    ['ctfs_pdf_20260921_PAYMENTTHANKYOU_50000', '2026-09-21', '-500.00', 'PAYMENT', 'posted'],
-    ['ctfs_pdf_20260929_MAPLEWOODHARDWAREGUE_1999', '2026-09-29', '-19.99', 'PURCHASE', 'posted'],
-    ['ctfs_pdf_20261003_OTTERCREEKBAKERYGUEL_1275', '2026-10-03', '12.75', 'PURCHASE', 'posted'],
-    ['ctfs_pdf_20261010_RIVERSIDEBOOKSTORONT_29070', '2026-10-10', '290.70', 'PURCHASE', 'posted'],
-    ['ctfs_pdf_20261011_COFFEECART_450', '2026-10-11', '4.50', 'PURCHASE', 'posted'],
-    ['ctfs_pdf_20261011_COFFEECART_450_2', '2026-10-11', '4.50', 'PURCHASE', 'posted'],
-    ['ctfs_pdf_20261013_SUMMITOUTFITTERSDENV_2745', '2026-10-13', '27.45', 'PURCHASE', 'posted'],
-    ['ctfs_pdf_20261014_INTERESTCHARGES_310', '2026-10-14', '3.10', 'INTEREST', 'posted'],
+    ['ctfs_71830442', '2026-11-13', '-64.18', 'PURCHASE', 'posted'],
+    ['ctfs_71830410', '2026-11-05', '250.00', 'PAYMENT', 'posted'],
+    ['ctfs_71830477', '2026-11-19', '-41.02', 'PURCHASE', 'pending'],
+    ['ctfs_pdf_20260921_PAYMENTTHANKYOU_50000', '2026-09-21', '500.00', 'PAYMENT', 'posted'],
+    ['ctfs_pdf_20260929_MAPLEWOODHARDWAREGUE_1999', '2026-09-29', '19.99', 'PURCHASE', 'posted'],
+    ['ctfs_pdf_20261003_OTTERCREEKBAKERYGUEL_1275', '2026-10-03', '-12.75', 'PURCHASE', 'posted'],
+    ['ctfs_pdf_20261010_RIVERSIDEBOOKSTORONT_29070', '2026-10-10', '-290.70', 'PURCHASE', 'posted'],
+    ['ctfs_pdf_20261011_COFFEECART_450', '2026-10-11', '-4.50', 'PURCHASE', 'posted'],
+    ['ctfs_pdf_20261011_COFFEECART_450_2', '2026-10-11', '-4.50', 'PURCHASE', 'posted'],
+    ['ctfs_pdf_20261013_SUMMITOUTFITTERSDENV_2745', '2026-10-13', '-27.45', 'PURCHASE', 'posted'],
+    ['ctfs_pdf_20261014_INTERESTCHARGES_310', '2026-10-14', '-3.10', 'INTEREST', 'posted'],
     // September's August row is before the last import (2026-09-01).
-    ['ctfs_pdf_20260904_OTTERCREEKBAKERY_840', '2026-09-04', '8.40', 'PURCHASE', 'posted'],
+    ['ctfs_pdf_20260904_OTTERCREEKBAKERY_840', '2026-09-04', '-8.40', 'PURCHASE', 'posted'],
   ]);
   const row = report.outputs.transactions.find((t) => t.canonical_id === 'ctfs_pdf_20261003_OTTERCREEKBAKERYGUEL_1275');
   assert.deepEqual(row, {
     canonical_id: 'ctfs_pdf_20261003_OTTERCREEKBAKERYGUEL_1275', date: '2026-10-03', account_id: '4417', activity_type: 'PURCHASE', sub_type: 'PURCHASE',
-    amount: '12.75', currency: 'CAD', status: 'posted', description: 'OTTER CREEK BAKERY GUELPH ON', institution_name: 'CTFS', source: 'ctfs',
+    amount: '-12.75', currency: 'CAD', status: 'posted', description: 'OTTER CREEK BAKERY GUELPH ON', institution_name: 'CTFS', source: 'ctfs',
   });
   // The statements' own periods; October's balances (September prints none).
   assert.deepEqual(report.outputs.statements.map((s) => [s.file, s.period_start, s.period_end]), [['file-1', '2026-09-15', '2026-10-14'], ['file-2', '2026-08-15', '2026-09-14']]);
   assert.deepEqual(report.outputs.balances, [
-    { institution_name: 'CTFS', account_id: '4417', source: 'ctfs', date: '2026-09-14', amount: '1240.18', currency: 'CAD' },
-    { institution_name: 'CTFS', account_id: '4417', source: 'ctfs', date: '2026-10-14', amount: '1063.19', currency: 'CAD' },
+    { institution_name: 'CTFS', account_id: '4417', source: 'ctfs', date: '2026-09-14', amount: '-1240.18', currency: 'CAD' },
+    { institution_name: 'CTFS', account_id: '4417', source: 'ctfs', date: '2026-10-14', amount: '-1063.19', currency: 'CAD' },
   ]);
 });
 
@@ -254,7 +254,7 @@ test("the API's rows win where both cover a day; without a last import, every ro
     return undefined;
   });
   const first = await runWithPdf({ site: two, since: undefined, statements: { [NAMES.october]: OCTOBER, [NAMES.september]: OCTOBER } });
-  assert.deepEqual(first.outputs.balances.filter((b) => b.opening), [{ institution_name: 'CTFS', account_id: '4417', source: 'ctfs', date: '2026-09-14', amount: '1240.18', currency: 'CAD', opening: true }]);
+  assert.deepEqual(first.outputs.balances.filter((b) => b.opening), [{ institution_name: 'CTFS', account_id: '4417', source: 'ctfs', date: '2026-09-14', amount: '-1240.18', currency: 'CAD', opening: true }]);
 });
 
 test("a statement that can't be read or doesn't add up fails its card, saying why; the rest is used", async () => {

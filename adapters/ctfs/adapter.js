@@ -116,6 +116,13 @@ function api(csrf) {
   };
 }
 
+/** A statement's balance (what the card owes, positive) as Il Conto's card balance: negated. */
+function owed(amount) {
+  const text = String(amount);
+  if (Number(text) === 0) return text;
+  return text.startsWith("-") ? text.slice(1) : `-${text}`;
+}
+
 function record(txn, account, pending) {
   const types = { PURCHASE: "PURCHASE", PAYMENT: "PAYMENT", RETURN: "REFUND", CREDIT_ADJUSTMENT: "REFUND" };
   const type = String(txn.type || "");
@@ -131,7 +138,9 @@ function record(txn, account, pending) {
     account_id: account.account_id,
     activity_type: types[type] || type,
     sub_type: type || null,
-    amount: (Number(txn.amount) || 0).toFixed(2),
+    // CTFS signs as a card statement does (a purchase positive, a payment
+    // negative); Il Conto's card accounts are the other way round.
+    amount: (-(Number(txn.amount) || 0) || 0).toFixed(2),
     currency: "CAD",
     status: pending ? "pending" : "posted",
     description,
@@ -224,7 +233,7 @@ async function readCard(ctx, post, card, account, since, saved) {
   const balances = read.filter((s) => s.opening !== null).flatMap((s) => [
     [addDays(s.period_start, -1), s.opening, s.billing === earliest],
     [s.period_end, s.closing, false],
-  ]).map(([date, amount, opening]) => ({ institution_name: BANK, account_id: account.account_id, source: SOURCE, date, amount, currency: "CAD", ...(opening ? { opening: true } : {}) }));
+  ]).map(([date, amount, opening]) => ({ institution_name: BANK, account_id: account.account_id, source: SOURCE, date, amount: owed(amount), currency: "CAD", ...(opening ? { opening: true } : {}) }));
   return { records, statements, balances, problems };
 }
 

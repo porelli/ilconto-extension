@@ -764,6 +764,13 @@
       },
       "changes": [
         {
+          "version": "1.2.2",
+          "summary": {
+            "en": "Signs your card's transactions and balances as Il Conto's card accounts do: a purchase or a fee comes in as money out, a payment or a refund as money in, and the statement's balance as what you owe. 1.2.1 sent them the other way round, as CTFS shows them.",
+            "fr": "Signe les opérations et les soldes de votre carte comme les comptes de carte d'Il Conto : un achat ou des frais arrivent comme une sortie, un paiement ou un remboursement comme une entrée, et le solde du relevé comme ce que vous devez. La 1.2.1 les envoyait à l'inverse, comme CTFS les affiche."
+          }
+        },
+        {
           "version": "1.2.1",
           "summary": {
             "en": "Reads CTFS's csrftoken from its own cookie, as the extension did before its adapters, instead of waiting for CTFS's page to send it (which it doesn't in the run's tab): runs no longer end signed out for want of it. Without that cookie it sends nothing and ends signed out, saying to sign in again. It reads your cards from your tab's profile, as 1.2.0 did.",
