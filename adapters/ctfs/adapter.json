@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.ctfs",
   "name": "CTFS",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [{ "name": "CTFS", "domain": "ctfs.com" }],
@@ -13,10 +13,10 @@
     "capture_header": { "headers": ["csrftoken"], "hosts": ["www.ctfs.com"] },
     "download": true,
     "download_bytes": { "media_types": ["application/pdf"], "max_bytes": 16777216 },
-    "pdf": true
+    "pdf": true,
+    "read_storage": { "keys": ["profile"] }
   },
   "writes": [
-    { "method": "POST", "url": "https://www.ctfs.com/bank/v1/profile/retrieveProfile" },
     { "method": "POST", "url": "https://www.ctfs.com/dash/v1/account/retrieveBillingDates" },
     { "method": "POST", "url": "https://www.ctfs.com/dash/v1/account/retrieveTransactions" },
     { "method": "POST", "url": "https://www.ctfs.com/dash/v1/account/retrieveStatement" }
