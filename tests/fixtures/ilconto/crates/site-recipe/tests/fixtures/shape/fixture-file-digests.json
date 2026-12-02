@@ -1,0 +1,24 @@
+{
+  "about": "expected.json's file digests (files[].sha256, lowercase 64-hex) are the run's own, not tokens; an expected.json that isn't JSON is read as text.",
+  "kind": "check_fixture",
+  "input": {
+    "files": [
+      {
+        "path": "expected.json",
+        "text": "{\"result\": {\"outcome\": \"complete\"}, \"outputs\": {}, \"files\": [{\"id\": \"file-1\", \"name\": \"2026-10.pdf\", \"media_type\": \"application/pdf\", \"size\": 1874, \"sha256\": \"f4430a9bb54ebdea3ac206a36f8f427b9e05bf987a6e024a93deae2cc449de6b\"}, null, {\"id\": \"file-2\", \"sha256\": \"short\"}]}"
+      },
+      {
+        "path": "pages/statement.html",
+        "text": "<a href=\"/statements/2026-10.pdf\">October</a>"
+      },
+      {
+        "path": "expected.json",
+        "text": "not json: SYNTHETIC-token-4f1c9a7e2b6d8035"
+      }
+    ],
+    "seen": [
+      "Juniper Oakhart"
+    ]
+  },
+  "leaks": []
+}

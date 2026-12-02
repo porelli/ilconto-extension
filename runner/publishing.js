@@ -125,25 +125,6 @@
   }
 
   /**
-   * `files` with expected.json's file digests (`files[].sha256`, the SHA-256
-   * of what the synthetic run saved, which the harness computes) out of
-   * the scan's way: Il Conto's check_fixture reads a digest as a token, and
-   * it is no page's value.
-   */
-  function withoutDigests(files) {
-    if (typeof files['expected.json'] !== 'string') return files;
-    let expected;
-    try {
-      expected = JSON.parse(files['expected.json']);
-    } catch {
-      return files;
-    }
-    if (!expected || !Array.isArray(expected.files)) return files;
-    const shown = { ...expected, files: expected.files.map((f) => (f && typeof f === 'object' && /^[0-9a-f]{64}$/.test(f.sha256) ? { ...f, sha256: '<sha256>' } : f)) };
-    return { ...files, 'expected.json': JSON.stringify(shown, null, 2) };
-  }
-
-  /**
    * The publishing over `env`: { api (storage), keys (runner/keys.js's
    * createKeys), packs (runner/packs.js), shape ({checkFixture}, Il
    * Conto's pinned), draft (runner/draft.js, for siteName), runtime (Il
@@ -253,11 +234,12 @@
      * The scans of one adapter's synthetic site before anything leaves
      * (ADR-1182 decision 4): `check_fixture` against what its build saw
      * and read (the site's own name aside, as the build left it out;
-     * expected.json's file digests aside), and its tokens. Each finding `{file, rule}`.
+     * check_fixture itself leaves expected.json's file digests aside), and
+     * its tokens. Each finding `{file, rule}`.
      */
     async function scan(fixtures, r, hosts) {
       const seen = (r.seen || []).filter((v) => !env.draft.siteName(v, hosts));
-      const files = Object.entries(withoutDigests(fixtures)).map(([path, text]) => ({ path, text }));
+      const files = Object.entries(fixtures).map(([path, text]) => ({ path, text }));
       const leaks = (await env.shape.checkFixture(files, seen)).map((l) => ({ file: l.field, rule: l.rule }));
       return [...leaks, ...tokenProblems(fixtures)];
     }
@@ -485,5 +467,5 @@
     return publishing;
   }
 
-  return { KEY, RESERVED, addressOf, feedbackOf, publishedId, tokenProblems, withoutDigests, createPublishing };
+  return { KEY, RESERVED, addressOf, feedbackOf, publishedId, tokenProblems, createPublishing };
 });

@@ -1,0 +1,35 @@
+{
+  "about": "Beside file digests, a token elsewhere in expected.json is refused, and so is a sha256 that isn't a lowercase 64-hex digest.",
+  "kind": "check_fixture",
+  "input": {
+    "files": [
+      {
+        "path": "expected.json",
+        "text": "{\"outputs\": {\"accounts\": [{\"account_id\": \"acct7f3k9q2m8x4w1z6b5n\"}]}, \"files\": [{\"id\": \"file-1\", \"name\": \"2026-10.pdf\", \"media_type\": \"application/pdf\", \"size\": 1874, \"sha256\": \"f4430a9bb54ebdea3ac206a36f8f427b9e05bf987a6e024a93deae2cc449de6b\"}]}"
+      },
+      {
+        "path": "expected.json",
+        "text": "{\"files\": [{\"id\": \"file-1\", \"name\": \"2026-10.pdf\", \"media_type\": \"application/pdf\", \"size\": 1874, \"sha256\": \"F4430A9BB54EBDEA3AC206A36F8F427B9E05BF987A6E024A93DEAE2CC449DE6B\"}]}"
+      },
+      {
+        "path": "expected.json",
+        "text": "{\"files\": [{\"id\": \"file-1\", \"name\": \"2026-10.pdf\", \"media_type\": \"application/pdf\", \"size\": 1874, \"sha256\": \"QxaKfPmZbLwRtYuI\"}]}"
+      }
+    ],
+    "seen": []
+  },
+  "leaks": [
+    {
+      "field": "expected.json",
+      "rule": "unmarked"
+    },
+    {
+      "field": "expected.json",
+      "rule": "unmarked"
+    },
+    {
+      "field": "expected.json",
+      "rule": "unmarked"
+    }
+  ]
+}

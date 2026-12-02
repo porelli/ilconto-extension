@@ -159,3 +159,8 @@ anti-goals: real data in a repository, and a stranger's adapter looking official
   `check_fixture` reads a 64-character digest as a token, so an adapter whose run saves a
   file could never be published. Only the digests are; the rest of the file is scanned as
   before. CI's `submission` job leaves them out the same way (ADR-1183).
+  **Amended 2026-12-02:** Il Conto's `check_fixture` leaves them out itself since
+  ba698f0ae (its ADR-1136 amendment: a lowercase 64-hex `sha256` of an entry of
+  `expected.json`'s top-level `files`, refused anywhere else), so the extension's own
+  skip is gone from publishing and the `submission` job; both pass their files to the
+  pinned check as they are.

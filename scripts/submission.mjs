@@ -12,8 +12,8 @@
 // (each with how many other adapters have it), and its third parties. Then
 // every file of it goes through Il Conto's pinned `check_fixture`
 // (vendor/ilconto/recipe-adapter.js, ADR-1136, with no `seen`: CI never has
-// the person's page; expected.json's file digests aside, which are the run's
-// own) and the token rule publishing holds a synthetic site to
+// the person's page; it leaves expected.json's file digests aside itself,
+// since Il Conto ba698f0ae) and the token rule publishing holds a synthetic site to
 // (runner/publishing.js: a secret's value, a bearer token or a JWT must be
 // marked SYNTHETIC). A finding in its synthetic site (pages/, harness.json,
 // expected.json) fails the job; one in adapter.js or adapter.json is listed
@@ -34,7 +34,7 @@ import { parseArgs } from 'node:util';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
-const { tokenProblems, withoutDigests } = require('../runner/publishing.js');
+const { tokenProblems } = require('../runner/publishing.js');
 
 /** The capabilities flagged "needs trust" wherever an adapter is named (the design, "The guards"). */
 export const TRUST = ['page_script', 'capture_header'];
@@ -84,12 +84,9 @@ export function addsOf(manifest, others) {
   };
 }
 
-/** expected.json's file digests left out of the scan, as publishing leaves them out (runner/publishing.js). */
-export { withoutDigests };
-
 /** The scans of a submission's `files`: each finding `{file, rule, fails}`, `fails` for its synthetic site's. */
 export async function scan(files, checks = shape()) {
-  const leaks = (await checks.checkFixture(Object.entries(withoutDigests(files)).map(([p, text]) => ({ path: p, text })), []))
+  const leaks = (await checks.checkFixture(Object.entries(files).map(([p, text]) => ({ path: p, text })), []))
     .map((l) => ({ file: l.field, rule: l.rule }));
   const site = Object.fromEntries(Object.entries(files).filter(([f]) => SITE(f)));
   const found = [...leaks, ...tokenProblems(site)];

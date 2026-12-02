@@ -302,13 +302,14 @@ test("an adapter whose synthetic run saves files publishes: its expected.json's 
   const got = await w.pub.prepare({ ids: ['local.example-bank-code'], passphrase: PASS });
   assert.equal(got.findings, undefined, JSON.stringify(got.findings));
   assert.match(JSON.parse(got.files['adapters/alice.example-bank-code.json']).fixtures['expected.json'], /f4430a9bb54e/, 'published as it is');
-  // Only the digests are left out of the scan: a token-like value elsewhere in it is still found.
+  // Only the digests are left out of the scan (by Il Conto's check_fixture): a token-like value elsewhere in it is still found.
   const leaky = world();
   await built(leaky, { codeFiles: { 'expected.json': JSON.stringify({ ...expected, outputs: { accounts: [{ account_id: 'acct7f3k9q2m8x4w1z6b5n' }] } }) } });
   await leaky.pub.setup({ prefix: 'alice', name: 'A', passphrase: PASS });
   assert.deepEqual((await leaky.pub.prepare({ ids: ['local.example-bank-code'], passphrase: PASS })).findings.map((f) => [f.file, f.rule]), [['expected.json', 'unmarked']]);
-  assert.deepEqual(publishing.withoutDigests({ 'a.json': '{}' }), { 'a.json': '{}' });
-  assert.deepEqual(publishing.withoutDigests({ 'expected.json': 'not json' }), { 'expected.json': 'not json' });
-  assert.deepEqual(publishing.withoutDigests({ 'expected.json': '{"files":null}' }), { 'expected.json': '{"files":null}' });
-  assert.match(publishing.withoutDigests({ 'expected.json': '{"files":[{"sha256":"x"},null]}' })['expected.json'], /"sha256": "x"/);
+  // The same digest in a page is refused: Il Conto's check_fixture leaves out only expected.json's.
+  const inPage = world();
+  await built(inPage, { codeFiles: { 'expected.json': JSON.stringify(expected), 'pages/statement.json': JSON.stringify({ etag: expected.files[0].sha256 }) } });
+  await inPage.pub.setup({ prefix: 'alice', name: 'A', passphrase: PASS });
+  assert.deepEqual((await inPage.pub.prepare({ ids: ['local.example-bank-code'], passphrase: PASS })).findings.map((f) => [f.file, f.rule]), [['pages/statement.json', 'unmarked']]);
 });

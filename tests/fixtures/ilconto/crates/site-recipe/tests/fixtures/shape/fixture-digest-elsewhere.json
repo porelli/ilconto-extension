@@ -1,0 +1,35 @@
+{
+  "about": "A digest-shaped string is a token anywhere but expected.json's files[].sha256: in a page, in harness.json, in another field of expected.json.",
+  "kind": "check_fixture",
+  "input": {
+    "files": [
+      {
+        "path": "pages/site.json",
+        "text": "{\"etag\": \"f4430a9bb54ebdea3ac206a36f8f427b9e05bf987a6e024a93deae2cc449de6b\"}"
+      },
+      {
+        "path": "harness.json",
+        "text": "{\"files\": [{\"sha256\": \"f4430a9bb54ebdea3ac206a36f8f427b9e05bf987a6e024a93deae2cc449de6b\"}]}"
+      },
+      {
+        "path": "expected.json",
+        "text": "{\"outputs\": {\"note\": \"f4430a9bb54ebdea3ac206a36f8f427b9e05bf987a6e024a93deae2cc449de6b\"}, \"files\": [{\"id\": \"file-1\", \"name\": \"2026-10.pdf\", \"media_type\": \"application/pdf\", \"size\": 1874, \"sha256\": \"f4430a9bb54ebdea3ac206a36f8f427b9e05bf987a6e024a93deae2cc449de6b\"}]}"
+      }
+    ],
+    "seen": []
+  },
+  "leaks": [
+    {
+      "field": "pages/site.json",
+      "rule": "unmarked"
+    },
+    {
+      "field": "harness.json",
+      "rule": "unmarked"
+    },
+    {
+      "field": "expected.json",
+      "rule": "unmarked"
+    }
+  ]
+}

@@ -98,8 +98,11 @@ test('a good submission: its report, nothing failing; the file digests the harne
   ]) assert.ok(text.includes(line), `${line}\n---\n${text}`);
   assert.match((await sub.report(['example-bank'], { root, aiReview: true })).text, /\*\*AI review:\*\* asked for \(the `ai-review` label\)/);
   assert.match((await sub.report([], { root })).text, /This pull request adds no adapter\./);
-  // As publishing leaves them out.
-  assert.equal(typeof sub.withoutDigests, 'function');
+  // Il Conto's check_fixture leaves out only expected.json's digests: the same digest in a page fails.
+  const inPage = repository({ change: (f) => ({ ...f, 'pages/statement.json': JSON.stringify({ etag: JSON.parse(f['expected.json']).files[0].sha256 }) }) });
+  const got = await sub.report(['example-bank'], { root: inPage });
+  assert.equal(got.failed, true);
+  assert.ok(got.text.includes('  - `pages/statement.json`: unmarked (**fails**: its synthetic site)'), got.text);
 });
 
 test('a fixture with what looks like a real value, or a token not marked SYNTHETIC, fails; code\'s findings are listed only', async () => {
