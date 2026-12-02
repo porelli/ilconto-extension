@@ -8,20 +8,6 @@
 // requests (unverified live: the content script read it from a cookie). Ported from the extension's content/ctfs.js (ADR-1003): the same
 // records, ids (`ctfs_<referenceNumber>`) and source.
 //
-// The profile is the one CTFS's app keeps in the tab's sessionStorage under
-// `profile` once the person opened their Account Summary: its
-// retrieveProfile answer, `registeredCards`, each with its masked number and
-// its `transientReference` (the operator's check of the live site, key names
-// only, 2026-12-02). The adapter reads it (`read_storage`) instead of calling
-// `POST /bank/v1/profile/retrieveProfile` itself, a read Il Conto's
-// read-only rules refuse for its word `profile` (ADR-1003, "CTFS reads its
-// cards from session storage"). It checks the profile's shape and never
-// logs a value of it: a tab without it (a new tab, or one that never showed
-// the Account Summary) ends failed, asking for the Account Summary; one
-// that isn't as the app keeps it ends as a changed site, saying what is
-// wrong. A signed-out session holds no profile either; only CTFS's own
-// answers (401, 403 or its sign-in page) end the run signed out.
-//
 // Each statement is also read, as the content script read it with pdf.js
 // (`pdf` capability, `ctx.pdf.read(file, {layout: "lines"})`, the parser in
 // statements.js, copied below): its rows, ids `ctfs_pdf_<posted>_<merchant>_
@@ -35,6 +21,11 @@
 // a PDF reader (no `ctx.pdf`, or a runner that answers `pdf_unavailable`, as
 // Il Conto's apps and harness do) the statements go to Il Conto as files
 // only, as before, and the log says so.
+//
+// `POST /bank/v1/profile/retrieveProfile` (no body) is a read, but Il
+// Conto's read-only rules refuse it for its word `profile`, and it stays
+// refused (ADR-1003, "CTFS's profile call stays refused", 2026-12-02): this
+// adapter runs in the extension only.
 
 const ORIGIN = "https://www.ctfs.com";
 const BANK = "CTFS";
@@ -43,12 +34,6 @@ const SOURCE = "ctfs";
 const NO_READER = "this runner reads no PDFs: the statements go to Il Conto as files only, their rows unread";
 /** A billing (statement) date D covers about the 35 days before it. */
 const CYCLE_DAYS = 35;
-/** Where CTFS's app keeps the profile (its sessionStorage key). */
-const PROFILE_KEY = "profile";
-/** What a run without the profile asks the person to do. */
-const OPEN_SUMMARY = "Open your Account Summary on CTFS, then run again";
-/** A masked card number: mask characters and digits, at least four masked, ending in its last four. */
-const MASKED = /^(?=(?:[^*Xx•]*[*Xx•]){4})[0-9*Xx• -]*\d{4}$/;
 
 class SignedOut extends Error {}
 
@@ -59,30 +44,7 @@ function addDays(ymd, n) {
 }
 
 /** The card's last four digits, never more. */
-const last4 = (masked) => masked.replace(/\D/g, "").slice(-4);
-
-/**
- * The cards of the profile CTFS's app keeps (`raw`, its sessionStorage
- * text): `{cards}`, each with a `transientReference` and a masked number,
- * or `{problem}` saying what isn't as the app keeps it, never a value.
- */
-function profileCards(raw) {
-  let profile;
-  try {
-    profile = JSON.parse(raw);
-  } catch {
-    return { problem: "isn't JSON" };
-  }
-  const cards = profile !== null && typeof profile === "object" ? profile.registeredCards : undefined;
-  if (!Array.isArray(cards) || cards.length === 0) return { problem: "lists no registeredCards" };
-  for (const [i, card] of cards.entries()) {
-    const which = `its card ${i + 1} of ${cards.length}`;
-    if (card === null || typeof card !== "object") return { problem: `${which} isn't a card` };
-    if (typeof card.transientReference !== "string" || card.transientReference.trim() === "") return { problem: `${which} has no transientReference` };
-    if (typeof card.maskedCardNbr !== "string" || !MASKED.test(card.maskedCardNbr)) return { problem: `${which} has no masked card number` };
-  }
-  return { cards };
-}
+const last4 = (masked) => String(masked || "").replace(/\D/g, "").slice(-4);
 
 function api(csrf) {
   return async (ctx, path, body) => {
@@ -481,19 +443,6 @@ const CtfsStatements = (() => {
 // ---- end of statements.js ----
 
 defineAdapter(async (ctx) => {
-  // The cards, from the profile the app keeps in this tab's session.
-  const raw = await ctx.storage.get(PROFILE_KEY);
-  if (raw === null) {
-    ctx.log("CTFS's profile isn't in this tab's session storage");
-    ctx.status("failed", { reason: OPEN_SUMMARY });
-    return;
-  }
-  const { cards, problem } = profileCards(raw);
-  if (cards === undefined) {
-    ctx.log(`CTFS's profile in session storage ${problem}`);
-    ctx.status("site_changed", { reason: `${OPEN_SUMMARY} (CTFS's profile in this tab ${problem})` });
-    return;
-  }
   // The app's own CSRF header, as it sends it. The content script read the
   // `csrftoken` cookie, which an adapter can't; that the app sends it as a
   // header is unverified on the live site (ADR-1003). Without it, the
@@ -504,15 +453,21 @@ defineAdapter(async (ctx) => {
   if (missed) ctx.log("CTFS's app sent no csrftoken header while the run waited: sending `undefined`, as the content script did without its cookie");
   const post = api(captured || "undefined");
   try {
-    const listed = cards.map((card) => {
+    const profile = await post(ctx, "/bank/v1/profile/retrieveProfile");
+    const cards = Array.isArray(profile.registeredCards) ? profile.registeredCards : null;
+    if (cards === null) {
+      ctx.status("site_changed", { reason: "CTFS's profile lists no cards" });
+      return;
+    }
+    const listed = cards.map((card, i) => {
       const digits = last4(card.maskedCardNbr);
       return {
         card,
         account: {
-          account_id: digits,
+          account_id: digits || `card-${i + 1}`,
           institution_name: BANK,
           source: SOURCE,
-          name: `Mastercard (****${digits})`,
+          name: digits ? `Mastercard (****${digits})` : `Mastercard ${i + 1}`,
           currency: "CAD",
           kind: "credit_card",
         },

@@ -1,0 +1,14 @@
+{
+  "registeredCards": [
+    {
+      "transientReference": "ctfs-tr-SYNTHETIC-a81f",
+      "maskedCardNbr": "************4417",
+      "cardType": "MC"
+    },
+    {
+      "transientReference": "ctfs-tr-SYNTHETIC-b22c",
+      "maskedCardNbr": "************9035",
+      "cardType": "MC"
+    }
+  ]
+}

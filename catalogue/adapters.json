@@ -764,13 +764,6 @@
       },
       "changes": [
         {
-          "version": "1.2.0",
-          "summary": {
-            "en": "Reads your cards from the profile CTFS keeps in your tab once you opened your Account Summary, instead of asking CTFS for it: it sends no profile call, and so passes Il Conto's read-only rules. A tab without that profile ends failed, saying “Open your Account Summary on CTFS, then run again”.",
-            "fr": "Lit vos cartes dans le profil que CTFS garde dans votre onglet une fois votre sommaire des comptes ouvert, au lieu de le demander à CTFS : elle n'envoie plus d'appel de profil, et passe donc les règles de lecture seule d'Il Conto. Un onglet sans ce profil se termine en échec et dit « Ouvrez votre sommaire des comptes sur CTFS, puis relancez »."
-          }
-        },
-        {
           "version": "1.1.0",
           "summary": {
             "en": "Reads the statements' rows from their PDFs again, and “Sign in” opens the institution's sign-in page.",

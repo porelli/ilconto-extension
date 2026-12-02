@@ -8,6 +8,11 @@
     },
     {
       "method": "POST",
+      "url": "https://www.ctfs.com/bank/v1/profile/retrieveProfile",
+      "file": "profile.json"
+    },
+    {
+      "method": "POST",
       "url": "https://www.ctfs.com/dash/v1/account/retrieveTransactions",
       "match": {
         "/category": "POSTED",
