@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: AI review
+
+# The AI review of a submitted adapter (ADR-1183 decision 5; the checklist is
+# docs/submission-review.md, the script scripts/ai-review.mjs): only when a
+# maintainer labels the pull request `ai-review` (a fork's pull request never
+# starts it by itself: only someone who may label can), on the project's own
+# self-hosted runner with a model on that runner, and only once the
+# repository says that runner exists (the `AI_REVIEW_RUNNER` variable set to
+# `true`, with `AI_REVIEW_URL`, its model's loopback address, and
+# `AI_REVIEW_MODEL`). Without it the review is skipped with a note in the
+# job's summary. It reads the pull request's diff as text and never runs or
+# installs its code: the workflow, the script and the checklist come from
+# the base branch (pull_request_target), and the pull request's commits are
+# only fetched. It comments its flags and never approves or fails the
+# check. No cloud model and no key, ever: no secret is read here.
+on:
+  pull_request_target:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  ai-review:
+    if: github.event.label.name == 'ai-review' && vars.AI_REVIEW_RUNNER == 'true'
+    runs-on: [self-hosted, ilconto-ai-review]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      # The base branch's files: the script and the checklist are the project's, never the pull request's.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: The pull request's commits, as data
+        env:
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: git fetch --no-tags --depth=200 origin "pull/$NUMBER/head"
+      - name: Ask the runner's model
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          AI_REVIEW_URL: ${{ vars.AI_REVIEW_URL }}
+          AI_REVIEW_MODEL: ${{ vars.AI_REVIEW_MODEL }}
+        run: node scripts/ai-review.mjs --base "$BASE" --head "$HEAD" --url "$AI_REVIEW_URL" --model "$AI_REVIEW_MODEL" --out "$RUNNER_TEMP/ai-review.md"
+      - name: Its flags, as a comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: gh pr comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/ai-review.md"
+
+  # Asked for, but the project's runner isn't set up: skipped, said.
+  ai-review-skipped:
+    if: github.event.label.name == 'ai-review' && vars.AI_REVIEW_RUNNER != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Skipped, with a note
+        run: |
+          {
+            echo "## AI review: skipped"
+            echo
+            echo "The project's own runner for the AI review isn't set up (the repository's AI_REVIEW_RUNNER variable isn't \`true\`)."
+            echo "It runs only there, with a local model, never with a cloud key. Review the submission with docs/submission-review.md."
+          } >> "$GITHUB_STEP_SUMMARY"

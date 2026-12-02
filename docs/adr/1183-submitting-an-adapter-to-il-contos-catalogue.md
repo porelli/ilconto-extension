@@ -116,6 +116,37 @@ public yet; the user asked to build Submit anyway, its target being configuratio
   A token GitHub refuses, or that can't see the repository, is said with what to do.
 - **What was submitted** is kept per adapter in `ilconto.submissions` (`{id, name, version,
   at, pull, saved}`), shown on its line, for when the official one arrives (decision 6).
+- **CI on a submission (decision 4).** A submitted adapter is every folder of `adapters/` no
+  stream of `tests/helpers/bundled.mjs` lists (the four streams that ported the bundled
+  adapters); a maintainer moves it to a stream when it merges, or leaves it there. Its
+  suites (`tests/adapters-submitted.test.mjs`, `tests/browser/bundled-submitted.e2e.mjs`, a
+  harness of their own) run it as the others are run: its manifest under `ilconto.<folder>`
+  and the extension's licence, its synthetic run giving its `expected.json` (Il Conto's
+  harness's result, outputs and files), only declared hosts and writes, every page served
+  by its site, tokens marked SYNTHETIC; the tree, tracked-data, manifest-hosts and coverage
+  checks hold it as any bundled adapter (its `adapter.js` at 100% of lines, which a
+  maintainer may need more synthetic pages for). The `submission` job (pull requests,
+  `scripts/submission.mjs`) lists, in the job's summary, what each new folder adds against
+  the other adapters (each host said new when no other reaches it, writes, capabilities
+  with how many others have them, third parties) and passes every file through Il Conto's
+  pinned `check_fixture` with no `seen` and the token rule: a finding in the synthetic site
+  fails the job; one in `adapter.js` or `adapter.json` is listed for the reviewer only (code
+  names labels and paths; the bundled adapters' own code would fail it); `expected.json`'s
+  file digests are left out (they read as tokens and are the run's own). It also says
+  whether the AI review was asked for.
+- **The AI review (decision 5)** is its own workflow, `.github/workflows/ai-review.yml`, on
+  `pull_request_target` labelled: the base branch's workflow, script and checklist, with a
+  token that may comment, never the pull request's code (its commits are fetched as data
+  and diffed; nothing is installed or run). It runs only for the `ai-review` label and when
+  the repository's variable `AI_REVIEW_RUNNER` is `true`, on a self-hosted runner labelled
+  `ilconto-ai-review` (`.github/actionlint.yaml` names it), asking the model at
+  `AI_REVIEW_URL` (`AI_REVIEW_MODEL`) through the OpenAI-compatible chat completions API that
+  local servers speak; the script refuses any address not on the runner (127.0.0.1, ::1,
+  localhost) and sends no key. It comments the flags by checklist item
+  (`docs/submission-review.md`), "flags only, a maintainer decides", and a model that fails
+  or answers nothing readable is said in the comment; the job never fails for what it says.
+  Labelled without the runner set up, a job on a hosted runner writes the note "AI review:
+  skipped" in its summary; unlabelled, the `submission` job's summary says how to ask.
 - **After acceptance (decision 6).** Il Conto's own catalogue is the one Submit's target
   names (`catalogue.key`), besides the release's `OFFICIAL_KEYS` (none yet): the background
   reads it from the build's `catalogue/submit.json`, so a repository someone else publishes

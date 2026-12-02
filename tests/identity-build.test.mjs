@@ -275,6 +275,9 @@ test('every bundled adapter is one stream\'s, run by its harness, in the one lay
     assert.match(read(`tests/adapters-${stream}.test.mjs`), new RegExp(`from './helpers/harness-${stream}\\.mjs'`));
     assert.match(read(`tests/browser/bundled-${stream}.e2e.mjs`), new RegExp(`STREAMS\\.${stream}\\b`));
   }
+  // The submitted ones (every folder no stream lists, ADR-1183) in the submissions' suites.
+  assert.match(read('tests/adapters-submitted.test.mjs'), /from '\.\/helpers\/harness-submitted\.mjs'/);
+  assert.match(read('tests/browser/bundled-submitted.e2e.mjs'), /STREAMS\.submitted\b/);
   // X-4's adapters have their whole-adapter cases in their own tests.
   for (const name of STREAMS.x4) assert.match(read(`tests/adapter-${name}.test.mjs`), new RegExp(`adapter\\('${name}'\\)`));
   assert.match(read('tests/browser/stores.e2e.mjs'), /STREAMS\.x4/);

@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# actionlint's settings: the project's own runner for the AI review (.github/workflows/ai-review.yml).
+self-hosted-runner:
+  labels:
+    - ilconto-ai-review

@@ -138,7 +138,15 @@ tokens: `.playwright-mcp/`, `.superpowers/` and `dist/` stay ignored, and a test
 data file is tracked (Il Conto's synthetic fixtures in `tests/fixtures/ilconto/` only as
 `PIN.json` pins them, a bundled adapter's in `adapters/<name>/pages/` only as pages its
 synthetic site serves, every token in them marked `SYNTHETIC`). CI (`.github/workflows/ci.yml`) runs all of these and builds both
-manifests.
+manifests. On a pull request that adds an adapter ("Submit to Il Conto", ADR-1183) its
+`submission` job lists what the adapter adds against the others and scans every file
+(`node scripts/submission.mjs --base <commit>`); the new folder runs in the submissions'
+suites (`tests/adapters-submitted.test.mjs`, `tests/browser/bundled-submitted.e2e.mjs`) as
+every bundled adapter's does in its stream's. A maintainer reviews it with
+`docs/submission-review.md`; labelling it `ai-review` asks the project's own runner's model
+to go through the same checklist and comment its flags (`.github/workflows/ai-review.yml`,
+skipped with a note until the repository's `AI_REVIEW_RUNNER`, `AI_REVIEW_URL` and
+`AI_REVIEW_MODEL` variables say the runner is there; never a cloud key).
 
 ## Adapters
 
