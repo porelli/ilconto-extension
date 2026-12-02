@@ -85,6 +85,74 @@
     },
     {
       "part": "source",
+      "name": "an adapter that signs in only after a signed-out run, which ran well",
+      "language": "en",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-broker",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": [
+          "investments"
+        ],
+        "places": [
+          "extension"
+        ],
+        "sign_in_url": "https://broker.example/",
+        "sign_in_when": "signed_out",
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "complete"
+        }
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Code adapter",
+        "Reads investments",
+        "Where it runs: the extension",
+        "Last run Nov 20, 2026, 2:05 PM: complete",
+        "Details",
+        "Run"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "an adapter that signs in only after a signed-out run, signed out",
+      "language": "en",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-broker-2",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": [
+          "investments"
+        ],
+        "places": [
+          "extension"
+        ],
+        "sign_in_url": "https://broker.example/",
+        "sign_in_when": "signed_out",
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "signed_out",
+          "reason": "auth_required"
+        }
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Code adapter",
+        "Reads investments",
+        "Where it runs: the extension",
+        "Last run Nov 20, 2026, 2:05 PM: signed out (the site asked to sign in)",
+        "Sign in",
+        "Details",
+        "Run"
+      ]
+    },
+    {
+      "part": "source",
       "name": "an engine entry running, served by its engine",
       "language": "en",
       "timeZone": "UTC",
@@ -187,6 +255,39 @@
         "running",
         "my bank feed",
         "waiting"
+      ]
+    },
+    {
+      "part": "progress",
+      "name": "update all to Il Conto, Il Conto didn't answer",
+      "language": "en",
+      "timeZone": "UTC",
+      "input": {
+        "destination": "ilconto",
+        "sources": [
+          {
+            "key": "a",
+            "name": "Example Bank",
+            "state": "failed",
+            "reason": "unreachable",
+            "rows": 14
+          },
+          {
+            "key": "b",
+            "name": "Example Store",
+            "state": "failed",
+            "reason": "import_failed"
+          }
+        ]
+      },
+      "lines": [
+        "Update all: to Il Conto",
+        "2 of 2 done",
+        "Example Bank",
+        "failed · Il Conto didn't answer · 14 rows read",
+        "Example Store",
+        "failed · Il Conto couldn't import it",
+        "Done: 2 failed"
       ]
     },
     {
@@ -532,6 +633,74 @@
     },
     {
       "part": "source",
+      "name": "an adapter that signs in only after a signed-out run, which ran well",
+      "language": "fr",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-broker",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": [
+          "investments"
+        ],
+        "places": [
+          "extension"
+        ],
+        "sign_in_url": "https://broker.example/",
+        "sign_in_when": "signed_out",
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "complete"
+        }
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Adaptateur de code",
+        "Lit les placements",
+        "Où elle s’exécute : l’extension",
+        "Dernière exécution 20 nov. 2026, 14:05 : terminée",
+        "Détails",
+        "Exécuter"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "an adapter that signs in only after a signed-out run, signed out",
+      "language": "fr",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-broker-2",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": [
+          "investments"
+        ],
+        "places": [
+          "extension"
+        ],
+        "sign_in_url": "https://broker.example/",
+        "sign_in_when": "signed_out",
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "signed_out",
+          "reason": "auth_required"
+        }
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Adaptateur de code",
+        "Lit les placements",
+        "Où elle s’exécute : l’extension",
+        "Dernière exécution 20 nov. 2026, 14:05 : déconnecté (le site a demandé de se connecter)",
+        "Se connecter",
+        "Détails",
+        "Exécuter"
+      ]
+    },
+    {
+      "part": "source",
       "name": "an engine entry running, served by its engine",
       "language": "fr",
       "timeZone": "UTC",
@@ -634,6 +803,39 @@
         "en cours",
         "my bank feed",
         "en attente"
+      ]
+    },
+    {
+      "part": "progress",
+      "name": "update all to Il Conto, Il Conto didn't answer",
+      "language": "fr",
+      "timeZone": "UTC",
+      "input": {
+        "destination": "ilconto",
+        "sources": [
+          {
+            "key": "a",
+            "name": "Example Bank",
+            "state": "failed",
+            "reason": "unreachable",
+            "rows": 14
+          },
+          {
+            "key": "b",
+            "name": "Example Store",
+            "state": "failed",
+            "reason": "import_failed"
+          }
+        ]
+      },
+      "lines": [
+        "Tout mettre à jour : vers Il Conto",
+        "2 sur 2 terminées",
+        "Example Bank",
+        "échouée · Il Conto n’a pas répondu · 14 lignes lues",
+        "Example Store",
+        "échouée · Il Conto n’a pas pu l’importer",
+        "Terminé : 2 échouée"
       ]
     },
     {

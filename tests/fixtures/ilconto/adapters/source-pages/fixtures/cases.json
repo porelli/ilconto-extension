@@ -35,6 +35,36 @@
       }
     },
     {
+      "name": "an adapter that signs in only after a signed-out run, which ran well",
+      "input": {
+        "key": "example.example-broker",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": ["investments"],
+        "places": ["extension"],
+        "sign_in_url": "https://broker.example/",
+        "sign_in_when": "signed_out",
+        "last_run": { "at": "2026-11-20T14:05:00Z", "outcome": "complete" }
+      }
+    },
+    {
+      "name": "an adapter that signs in only after a signed-out run, signed out",
+      "input": {
+        "key": "example.example-broker-2",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": ["investments"],
+        "places": ["extension"],
+        "sign_in_url": "https://broker.example/",
+        "sign_in_when": "signed_out",
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "signed_out",
+          "reason": "auth_required"
+        }
+      }
+    },
+    {
       "name": "an engine entry running, served by its engine",
       "input": {
         "key": "engine:00000000-0000-0000-0000-000000000001:broker",
@@ -73,6 +103,22 @@
           },
           { "key": "c", "name": "Example Broker", "state": "running" },
           { "key": "d", "name": "my bank feed", "state": "waiting" }
+        ]
+      }
+    },
+    {
+      "name": "update all to Il Conto, Il Conto didn't answer",
+      "input": {
+        "destination": "ilconto",
+        "sources": [
+          {
+            "key": "a",
+            "name": "Example Bank",
+            "state": "failed",
+            "reason": "unreachable",
+            "rows": 14
+          },
+          { "key": "b", "name": "Example Store", "state": "failed", "reason": "import_failed" }
         ]
       }
     },
