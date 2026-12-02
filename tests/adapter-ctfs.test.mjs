@@ -1,7 +1,9 @@
 // CTFS's adapter (adapters/ctfs, ADR-1003) beyond its harness run: the
-// app's headers, each card's categories and billing periods, its
-// statements saved from bytes (ADR-1009), and how it ends when the site
-// signs out, changes or fails a part.
+// cards from the profile the app keeps in session storage (present,
+// missing or not as the app keeps it), the app's headers, each card's
+// categories and billing periods, its statements saved from bytes
+// (ADR-1009), and how it ends when the site signs out, changes or fails a
+// part.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { adapterPackage, answering, runPackage } from './helpers/harness-x3a.mjs';
 
@@ -10,7 +12,6 @@ import assert from 'node:assert/strict';
 
 const pkg = adapterPackage('ctfs');
 const API = 'https://www.ctfs.com';
-const PROFILE = `${API}/bank/v1/profile/retrieveProfile`;
 const TXNS = `${API}/dash/v1/account/retrieveTransactions`;
 const DATES = `${API}/dash/v1/account/retrieveBillingDates`;
 const STATEMENT = `${API}/dash/v1/account/retrieveStatement`;
@@ -19,37 +20,99 @@ const A = 'ctfs-tr-SYNTHETIC-a81f';
 /** The package's site with `answer(url, body)` first ({status, body} or undefined). */
 const site = (answer) => answering(pkg, (method, url, body) => answer(url, body || {}));
 
+/** The page's session storage with `profile` as the app would keep `value` (a string as is), or without it (undefined). */
+const holding = (value) => ({
+  page: { session_storage: value === undefined ? {} : { profile: typeof value === 'string' ? value : JSON.stringify(value) } },
+});
+/** The two synthetic cards the harness's profile lists. */
+const CARDS = JSON.parse(pkg.setup.page.session_storage.profile).registeredCards;
+
+test("reads the cards from the profile in session storage, and never calls retrieveProfile", async () => {
+  const report = await runPackage(pkg);
+  assert.equal(report.result.outcome, 'partial');
+  assert.deepEqual(report.outputs.accounts.map((a) => [a.account_id, a.name]), [['4417', 'Mastercard (****4417)'], ['9035', 'Mastercard (****9035)']]);
+  assert.ok(!report.requests.some((r) => r.url.includes('/profile/')), 'no profile call');
+  assert.deepEqual([...new Set(report.requests.map((r) => JSON.parse(r.body).transientReference))], CARDS.map((c) => c.transientReference));
+  // Neither its references nor its numbers are logged.
+  const said = JSON.stringify([report.logs, report.progress, report.result]);
+  for (const card of CARDS) for (const value of [card.transientReference, card.maskedCardNbr]) assert.ok(!said.includes(value));
+});
+
+test('without the profile: failed, asking for the Account Summary, nothing sent', async () => {
+  const report = await runPackage(pkg, { setup: holding(undefined) });
+  assert.deepEqual([report.result.outcome, report.result.reason], ['failed', 'Open your Account Summary on CTFS, then run again']);
+  assert.deepEqual(report.requests, []);
+  assert.deepEqual(report.outputs, {});
+  assert.deepEqual(report.logs, ["CTFS's profile isn't in this tab's session storage"]);
+});
+
+test("a profile not as the app keeps it: a changed site, saying what and asking for the Account Summary, no value said", async () => {
+  const card = CARDS[0];
+  for (const [value, problem] of [
+    ['{"registeredCards":', "isn't JSON"],
+    ['null', 'lists no registeredCards'],
+    ['"profile"', 'lists no registeredCards'],
+    [{}, 'lists no registeredCards'],
+    [{ registeredCards: {} }, 'lists no registeredCards'],
+    [{ registeredCards: [] }, 'lists no registeredCards'],
+    [{ registeredCards: [card, null] }, "its card 2 of 2 isn't a card"],
+    [{ registeredCards: [{ ...card, transientReference: undefined }] }, 'its card 1 of 1 has no transientReference'],
+    [{ registeredCards: [{ ...card, transientReference: ' ' }] }, 'its card 1 of 1 has no transientReference'],
+    [{ registeredCards: [{ ...card, transientReference: 7 }] }, 'its card 1 of 1 has no transientReference'],
+    [{ registeredCards: [{ ...card, maskedCardNbr: undefined }] }, 'its card 1 of 1 has no masked card number'],
+    [{ registeredCards: [{ ...card, maskedCardNbr: 5191000000004417 }] }, 'its card 1 of 1 has no masked card number'],
+    // A whole number isn't a masked one: it is never used, nor said.
+    [{ registeredCards: [{ ...card, maskedCardNbr: '5191000000004417' }] }, 'its card 1 of 1 has no masked card number'],
+    [{ registeredCards: [{ ...card, maskedCardNbr: '***4417' }] }, 'its card 1 of 1 has no masked card number'],
+    [{ registeredCards: [{ ...card, maskedCardNbr: '************' }] }, 'its card 1 of 1 has no masked card number'],
+  ]) {
+    const report = await runPackage(pkg, { setup: holding(value) });
+    assert.deepEqual([report.result.outcome, report.result.reason], ['site_changed', `Open your Account Summary on CTFS, then run again (CTFS's profile in this tab ${problem})`], JSON.stringify(value));
+    assert.deepEqual(report.requests, []);
+    assert.deepEqual(report.outputs, {});
+    assert.deepEqual(report.logs, [`CTFS's profile in session storage ${problem}`]);
+    assert.ok(!JSON.stringify(report).includes('5191000000004417'));
+  }
+});
+
+test('a masked number as CTFS may print it: X, dots or spaces, its last four kept', async () => {
+  for (const masked of ['XXXX XXXX XXXX 4417', '•••• •••• •••• 4417', '519100******4417', '************4417']) {
+    const report = await runPackage(pkg, { setup: holding({ registeredCards: [{ ...CARDS[0], maskedCardNbr: masked }] }) });
+    assert.deepEqual(report.outputs.accounts.map((a) => a.account_id), ['4417'], masked);
+  }
+});
+
 test("asks with the app's own CSRF header, and the literal 'undefined' without one", async () => {
   const report = await runPackage(pkg);
-  const [profile] = report.requests;
-  assert.deepEqual([profile.method, profile.url, profile.body], ['POST', PROFILE, '']);
-  assert.equal(profile.headers.csrftoken, 'csrf-SYNTHETIC-ctfs-7Qm2');
-  assert.equal(profile.headers['content-type'], 'application/json;charset=UTF-8');
+  const [first] = report.requests;
+  assert.deepEqual([first.method, first.url, JSON.parse(first.body)], ['POST', TXNS, { category: 'POSTED', transientReference: A }]);
+  assert.equal(first.headers.csrftoken, 'csrf-SYNTHETIC-ctfs-7Qm2');
+  assert.equal(first.headers['content-type'], 'application/json;charset=UTF-8');
   const none = await runPackage(pkg, { setup: { page: { sent_headers: [] } } });
   assert.equal(none.requests[0].headers.csrftoken, 'undefined');
   assert.equal(none.result.outcome, 'partial');
   assert.ok(none.logs.includes("CTFS's app sent no csrftoken header while the run waited: sending `undefined`, as the content script did without its cookie"), 'the miss is in the log');
   assert.ok(none.result.accounts.length > 0 && none.result.accounts.every((a) => a.reason.endsWith(" (CTFS's app sent no csrftoken header while the run waited, so the run sent `undefined`)")), 'and in what failed');
   assert.ok(!report.logs.some((l) => l.includes('csrftoken')), 'not when it was captured');
-  const site401 = site((url) => (url === PROFILE ? { status: 401 } : undefined));
-  const out = await runPackage(pkg, { setup: { page: { sent_headers: [] } }, site: site401 });
+  const bare = { page: { ...pkg.setup.page, sent_headers: [] } };
+  const site401 = site((url) => (url === TXNS ? { status: 401 } : undefined));
+  const out = await runPackage(pkg, { setup: bare, site: site401 });
   assert.deepEqual([out.result.outcome, out.result.reason], ['signed_out', "CTFS wants you to sign in (CTFS's app sent no csrftoken header while the run waited, so the run sent `undefined`)"]);
-  const broken = await runPackage(pkg, { setup: { page: { sent_headers: [] } }, site: site((url) => (url === PROFILE ? { status: 500 } : undefined)) });
-  assert.equal(broken.result.outcome, 'failed');
-  assert.match(JSON.stringify(broken.result), /retrieveProfile answered 500 \(CTFS's app sent no csrftoken header/);
+  // Without the profile it waits for no header: nothing is sent, nothing said of it.
+  const none2 = await runPackage(pkg, { setup: { page: { session_storage: {}, sent_headers: [] } } });
+  assert.equal(none2.result.reason, 'Open your Account Summary on CTFS, then run again');
+  assert.ok(!none2.logs.some((l) => l.includes('csrftoken')));
 });
 
-test('signed out or changed, from the profile; a failure of it fails the run', async () => {
+test("signed out only from CTFS's own answers", async () => {
   for (const [answer, outcome, reason] of [
     [{ status: 401 }, 'signed_out', 'CTFS wants you to sign in'],
     [{ status: 200, body: '<!doctype html><p>Sign in</p>', type: 'text/html' }, 'signed_out', 'CTFS answered with its sign-in page'],
-    [{ status: 200, body: {} }, 'site_changed', "CTFS's profile lists no cards"],
-    [{ status: 500 }, 'failed', undefined],
   ]) {
-    const report = await runPackage(pkg, { site: site((url) => (url === PROFILE ? answer : undefined)) });
+    const report = await runPackage(pkg, { site: site(() => answer) });
     assert.equal(report.result.outcome, outcome);
-    if (reason !== undefined) assert.equal(report.result.reason, reason);
-    assert.deepEqual(report.outputs, {});
+    assert.equal(report.result.reason, reason);
+    assert.deepEqual(report.outputs.transactions, undefined);
   }
 });
 
@@ -83,11 +146,10 @@ test("a part of a card that fails fails the card, saying which; the rest still c
   assert.equal(report.outputs.statements, undefined);
 });
 
-test('without a last import, every billing period; rows any category lists, once; a card without its number', async () => {
+test('without a last import, every billing period; rows any category lists, once', async () => {
   const report = await runPackage(pkg, {
-    setup: { since: undefined },
+    setup: { since: undefined, ...holding({ registeredCards: [{ transientReference: A, maskedCardNbr: '************4417' }, { transientReference: 'ctfs-tr-SYNTHETIC-x', maskedCardNbr: '************0001' }] }) },
     site: site((url, body) => {
-      if (url === PROFILE) return { status: 200, body: { registeredCards: [{ transientReference: A, maskedCardNbr: '************4417' }, { transientReference: 'ctfs-tr-SYNTHETIC-x' }] } };
       if (url === DATES && body.transientReference !== A) return { status: 200, body: {} };
       if (url === TXNS && body.transientReference !== A) return { status: 200, body: {} };
       if (url === TXNS && body.statementDate === '2026-08-14') return { status: 200, body: { transactions: [{ type: 'FEE', referenceNumber: '1', merchant: 'ANNUAL FEE', amount: 'x' }, { referenceNumber: '2' }, { merchant: 'no reference' }] } };
@@ -96,7 +158,7 @@ test('without a last import, every billing period; rows any category lists, once
     }),
   });
   assert.equal(report.result.outcome, 'complete');
-  assert.deepEqual(report.outputs.accounts.map((a) => [a.account_id, a.name]), [['4417', 'Mastercard (****4417)'], ['card-2', 'Mastercard 2']]);
+  assert.deepEqual(report.outputs.accounts.map((a) => [a.account_id, a.name]), [['4417', 'Mastercard (****4417)'], ['0001', 'Mastercard (****0001)']]);
   const ids = report.outputs.transactions.map((t) => t.canonical_id);
   assert.ok(ids.includes('ctfs_71830187'), 'the adjustment before the old import is in');
   const fee = report.outputs.transactions.find((t) => t.canonical_id === 'ctfs_1');
