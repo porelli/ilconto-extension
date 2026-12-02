@@ -178,3 +178,28 @@ test('without a last import, every billing period; rows any category lists, once
   assert.deepEqual([bare.activity_type, bare.sub_type, bare.description], ['', null, '']);
   assert.equal(report.logs.filter((l) => l.startsWith('no statement')).length, 2);
 });
+
+test("a purchase's or refund's place is CTFS's city and province, when it states both; a payment's never", async () => {
+  const report = await runPackage(pkg, {
+    site: site((url, body) => {
+      if (url === TXNS && body.transientReference === A && body.category === 'POSTED') {
+        return { status: 200, body: { transactions: [
+          { type: 'PURCHASE', referenceNumber: 'p1', merchant: 'SYNTHETIC CAFE', merchantCity: ' MONTREAL ', merchantStateProv: 'QC', amount: 4.5, postedDate: '2026-11-20' },
+          { type: 'PURCHASE', referenceNumber: 'p2', merchant: 'SYNTHETIC KIOSK', merchantCity: 'MONTREAL', amount: 2, postedDate: '2026-11-20' },
+          { type: 'PURCHASE', referenceNumber: 'p3', merchant: 'SYNTHETIC SHOP', merchantCity: ' ', merchantStateProv: 'QC', amount: 3, postedDate: '2026-11-20' },
+          { type: 'PAYMENT', referenceNumber: 'p4', merchant: 'PAYMENT THANK YOU', merchantCity: 'WEB', merchantStateProv: 'ON', amount: -50, postedDate: '2026-11-20' },
+        ] } };
+      }
+      return undefined;
+    }),
+  });
+  const place = (id) => report.outputs.transactions.find((t) => t.canonical_id === `ctfs_${id}`).place ?? null;
+  assert.deepEqual(['p1', 'p2', 'p3', 'p4'].map(place), ['MONTREAL, QC', null, null, null]);
+  // The descriptions are as before.
+  assert.equal(report.outputs.transactions.find((t) => t.canonical_id === 'ctfs_p1').description, 'SYNTHETIC CAFE ( MONTREAL , QC)');
+  // The harness's pages: a purchase stating its city and province, one stating neither, a refund and a payment.
+  const run = await runPackage(pkg);
+  const byId = Object.fromEntries(run.outputs.transactions.map((t) => [t.canonical_id, t.place ?? null]));
+  assert.deepEqual([byId.ctfs_71830442, byId.ctfs_71830477, byId.ctfs_71830288, byId.ctfs_71830301, byId.ctfs_71830410], ['GUELPH, ON', 'GUELPH, ON', 'GUELPH, ON', null, null]);
+  assert.ok(run.outputs.transactions.every((t) => !('place_country' in t)), 'CTFS states no country');
+});

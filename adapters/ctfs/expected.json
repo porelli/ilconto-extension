@@ -46,7 +46,8 @@
         "status": "posted",
         "description": "MAPLEWOOD HARDWARE (GUELPH, ON)",
         "institution_name": "CTFS",
-        "source": "ctfs"
+        "source": "ctfs",
+        "place": "GUELPH, ON"
       },
       {
         "canonical_id": "ctfs_71830410",
@@ -72,7 +73,8 @@
         "status": "pending",
         "description": "BIRCH LANE GAS (GUELPH, ON)",
         "institution_name": "CTFS",
-        "source": "ctfs"
+        "source": "ctfs",
+        "place": "GUELPH, ON"
       },
       {
         "canonical_id": "ctfs_71830301",
@@ -98,7 +100,8 @@
         "status": "posted",
         "description": "MAPLEWOOD HARDWARE (GUELPH, ON)",
         "institution_name": "CTFS",
-        "source": "ctfs"
+        "source": "ctfs",
+        "place": "GUELPH, ON"
       },
       {
         "canonical_id": "ctfs_71830199",

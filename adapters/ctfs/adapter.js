@@ -8,7 +8,9 @@
 // own `csrftoken` cookie, which the adapter reads (`read_cookie`, Il Conto's
 // ADR-1246) as the content script did, never logging or outputting it.
 // Ported from the extension's content/ctfs.js (ADR-1003): the same records,
-// ids (`ctfs_<referenceNumber>`) and source.
+// ids (`ctfs_<referenceNumber>`) and source. A purchase's or refund's
+// record also says where it was paid (`place`, "<merchantCity>,
+// <merchantStateProv>"), when CTFS gives both (1.3.0).
 //
 // The app sends the cookie's value as its `csrftoken` header (the
 // operator's check of the live site, 2026-12-02, values never printed);
@@ -132,6 +134,12 @@ function record(txn, account, pending) {
   let description = merchant;
   if (type === "PAYMENT" && city) description = `${merchant} ${city}`;
   else if (type !== "PAYMENT" && city && state) description = `${merchant} (${city}, ${state})`;
+  // Where a card purchase (or its refund) was paid, as CTFS states it: its
+  // merchantCity and merchantStateProv, only when it gives both. A
+  // payment's city is its channel ("WEB"), never a place; CTFS states no
+  // country, and none is guessed from the province.
+  const where = [city, state].map((p) => String(p).trim());
+  const place = type !== "PAYMENT" && where.every(Boolean) ? where.join(", ") : null;
   return {
     canonical_id: `ctfs_${txn.referenceNumber}`,
     date: String(txn.postedDate || txn.tranDate || "").slice(0, 10),
@@ -146,6 +154,7 @@ function record(txn, account, pending) {
     description,
     institution_name: BANK,
     source: SOURCE,
+    ...(place === null ? {} : { place }),
   };
 }
 

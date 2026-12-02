@@ -764,6 +764,13 @@
       },
       "changes": [
         {
+          "version": "1.3.0",
+          "summary": {
+            "en": "Says where each card purchase or refund was paid (its city and province, as CTFS gives them).",
+            "fr": "Indique où chaque achat ou remboursement par carte a été payé (sa ville et sa province, telles que CTFS les donne)."
+          }
+        },
+        {
           "version": "1.2.2",
           "summary": {
             "en": "Signs your card's transactions and balances as Il Conto's card accounts do: a purchase or a fee comes in as money out, a payment or a refund as money in, and the statement's balance as what you owe. 1.2.1 sent them the other way round, as CTFS shows them.",
