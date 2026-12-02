@@ -1844,6 +1844,49 @@
       }
     }
   },
+  "error_submit_certify": {
+    "message": "cochez d'abord que vous pouvez le proposer sous sa licence"
+  },
+  "error_submit_name": {
+    "message": "« $name$ » ne peut pas être un nom du catalogue : utilisez des minuscules, des chiffres et des traits d'union",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_submit_no_reach": {
+    "message": "votre jeton GitHub n'atteint pas $repo$ : reconnectez-vous à GitHub avec un jeton qui peut le dupliquer et y ouvrir des demandes de fusion, ou enregistrez la proposition",
+    "placeholders": {
+      "repo": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_submit_recipe": {
+    "message": "$name$ est une recette : la proposition prend pour l'instant des adaptateurs en code, l'extension n'intégrant aucune recette ; la publication la partage",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_submit_taken": {
+    "message": "le catalogue a déjà $id$ : choisissez un autre nom",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_submit_unpublished": {
+    "message": "$name$ n'est pas encore publié : publiez-le d'abord, puis proposez-le",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "error_synthetic_download": {
     "message": "Le site synthétique a répondu au téléchargement par $status$.",
     "placeholders": {
@@ -3115,6 +3158,121 @@
   },
   "stale_text": {
     "message": "Cette page et l’arrière-plan de l’extension n’exécutent pas la même version de l’extension, donc les exécutions peuvent échouer : rechargez l’extension pour exécuter la version que vous avez chargée."
+  },
+  "submit_as": {
+    "message": "Proposé comme ilconto.$name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "submit_certify": {
+    "message": "J'ai écrit cet adaptateur ou j'ai le droit de le proposer, et je l'offre sous l'AGPL-3.0 ou ultérieure (le Developer Certificate of Origin) : le commit est signé du nom de mon dépôt."
+  },
+  "submit_change_fr_label": {
+    "message": "Son premier changement en français, si vous le pouvez"
+  },
+  "submit_change_label": {
+    "message": "Son premier changement, en anglais"
+  },
+  "submit_closed": {
+    "message": "Les propositions ouvriront quand le dépôt de l'extension sera public. D'ici là, vous pouvez enregistrer la proposition (ses fichiers et sa description, en zip) et la garder."
+  },
+  "submit_description_fr_label": {
+    "message": "En français, si vous le pouvez (sinon une personne qui maintient le projet l'ajoute)"
+  },
+  "submit_description_label": {
+    "message": "Ce qu'il lit, en anglais"
+  },
+  "submit_found": {
+    "message": "Rien n'a été proposé : les analyses ont trouvé ce qui suit. Corrigez ou reconstruisez l'adaptateur, publiez-le à nouveau, puis proposez-le."
+  },
+  "submit_name_label": {
+    "message": "Son nom dans le catalogue (lettres, chiffres et traits d'union)"
+  },
+  "submit_needs_github": {
+    "message": "Connectez-vous à GitHub ci-dessus pour ouvrir une demande de fusion, ou enregistrez la proposition."
+  },
+  "submit_none": {
+    "message": "Rien à proposer pour l'instant : publiez d'abord un de vos adaptateurs."
+  },
+  "submit_note": {
+    "message": "Proposez un adaptateur que vous avez publié au catalogue d'Il Conto. Il part comme le dossier d'un adaptateur intégré, avec son site synthétique, après les mêmes analyses que la publication ; les vérifications de l'extension s'y appliquent, et une personne qui maintient le projet décide. Accepté, il est livré signé dans le catalogue suivant."
+  },
+  "submit_open": {
+    "message": "Les propositions sont ouvertes : une demande de fusion sur $repo$, depuis votre compte GitHub.",
+    "placeholders": {
+      "repo": {
+        "content": "$1"
+      }
+    }
+  },
+  "submit_opened": {
+    "message": "Demande de fusion n° $number$ ouverte : $url$",
+    "placeholders": {
+      "number": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      }
+    }
+  },
+  "submit_pick": {
+    "message": "Proposer $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "submit_pull": {
+    "message": "Ouvrir une demande de fusion"
+  },
+  "submit_save": {
+    "message": "Enregistrer la proposition"
+  },
+  "submit_saved": {
+    "message": "Enregistré $file$.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "submit_send_later": {
+    "message": "Où l'envoyer sera indiqué ici quand les propositions ouvriront."
+  },
+  "submit_send_to": {
+    "message": "Envoyez le zip enregistré à $address$.",
+    "placeholders": {
+      "address": {
+        "content": "$1"
+      }
+    }
+  },
+  "submit_title": {
+    "message": "Proposer à Il Conto"
+  },
+  "submit_was_pulled": {
+    "message": "Proposé ($version$) : $url$",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      }
+    }
+  },
+  "submit_was_saved": {
+    "message": "Proposition enregistrée ($version$).",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      }
+    }
   },
   "updates_badge_title_one": {
     "message": "Extension Il Conto : 1 mise à jour d’adaptateur attend votre approbation"

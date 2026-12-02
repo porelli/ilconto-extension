@@ -69,3 +69,50 @@ public yet; the user asked to build Submit anyway, its target being configuratio
 - Maintainers review folders that already pass every check bundled adapters pass.
 - Revisit when the project has a GitHub organisation and OAuth app (the device flow), and
   when another forge is wanted.
+
+## As built (milestone 3, 2026-12-01; the designer's calls)
+
+- **The target** (`catalogue/submit.json`, copied into both builds as it is): `open`, `forge`
+  (`github`), `repository` (its `https://github.com/<owner>/<name>` address), `catalogue`
+  (`address`, `key`: Il Conto's own catalogue) and `send_to` (an https address or a
+  `mailto:`, where a saved submission goes). As committed it is closed, with nothing set.
+  Open needs the repository; a value that doesn't read (http, a user in an address, a key
+  that isn't one) is not set, and a file that doesn't read is closed, so a broken file never
+  sends anywhere. A test build sets its own (`buildTestExtension({ submit })`).
+- **Where it shows:** a "Submit to Il Conto" section of the publishing page
+  (`runner/submit.js`), listing the person's own adapters: each published code adapter with
+  "Submit <name>", the others with why not ("isn't published yet", "is a recipe", "isn't
+  yours"). **Recipes aren't submitted yet:** a bundled adapter's folder holds code
+  (ADR-1003), and the extension bundles no recipe; publishing shares them. Bundling recipes
+  is its own decision.
+- **The folder:** `adapters/<name>/` with `adapter.json` (its id `ilconto.<name>`, `<name>`
+  the published id's part after the prefix, the person may change it; the licence
+  AGPL-3.0-or-later, the bundled adapters'; `maintainer.name` the repository's name),
+  `adapter.js` (its SPDX line first), `harness.json`, `expected.json` and `pages/` as the
+  build kept them. The entry is `{description, changes: [{version, summary}]}` in English,
+  with French when the person gives it (the repository's own tests ask for both: a
+  maintainer adds French otherwise). The description for the maintainers (the pull
+  request's, `SUBMISSION.md` in a saved one) is in English, the project's language for
+  reviews: what it reads, its institutions, domains, third parties, writes, what needs trust
+  and why (the build's reasons), why code, where it was published (address, published id,
+  key id), the feedback address with "counted by the maintainer", and what it repairs. An
+  id the bundled adapters or the repository already have is refused.
+- **Scans:** publishing's, on the adapter as it is now (`publishing.findings`), so a file
+  changed since it was published is held to them too; a finding stops it with nothing
+  saved or sent, shown as publishing shows it.
+- **Saved:** a zip `ilconto-submission-<name>-<version>.zip` of the folder,
+  `catalogue/adapters-entry.json` and `SUBMISSION.md`.
+- **The pull request** (open, signed in to GitHub, the person ticking that they may submit
+  it under its licence, the Developer Certificate of Origin): the kept GitHub token
+  (ADR-1182 decision 3, opened with the passphrase) must reach the repository; when it may
+  push there (a maintainer, the private repository's case) the branch is made there, else
+  on the person's fork (`POST /forks`, then looked for once a second until GitHub made
+  it, 30 times). The branch `submit/<name>-<version>` (`-2`, `-3`... when taken) holds
+  one commit on the default branch's head, the folder, `catalogue/adapters.json` with
+  the entry added in order, and both browsers' manifests granting its hosts (each
+  `https://<host>/*` after what they grant: a bundled adapter runs only on hosts its build
+  is granted, and the repository's tests hold the lists to the bundled adapters'), signed off as `<repository's name> <id+login@users.noreply.github.com>`
+  (GitHub's no-reply address of the token's account; nothing else of the person is asked).
+  A token GitHub refuses, or that can't see the repository, is said with what to do.
+- **What was submitted** is kept per adapter in `ilconto.submissions` (`{id, name, version,
+  at, pull, saved}`), shown on its line, for when the official one arrives (decision 6).

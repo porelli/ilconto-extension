@@ -1,0 +1,8 @@
+{
+  "//": "SPDX-License-Identifier: AGPL-3.0-or-later. Where \"Submit to Il Conto\" sends a published adapter (runner/submit.js, ADR-1183 decision 1): the extension's repository on its forge, Il Conto's own catalogue (its address and minisign public key), where a saved submission is sent (an https address or a mailto:) and whether submissions are open. Closed until the repository is public: set repository, catalogue, send_to and open then.",
+  "open": false,
+  "forge": "github",
+  "repository": null,
+  "catalogue": { "address": null, "key": null },
+  "send_to": null
+}

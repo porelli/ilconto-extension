@@ -17,11 +17,12 @@ const DRIVER_PAGE = { status: 200, type: 'text/html', body: Buffer.from('<!docty
 
 /**
  * Starts the sites and `name`'s browser with a test build (`loopback`, as
- * buildTestExtension takes it; Firefox's `prefs`; Chromium's `locale` and
- * its command line's own `args`). Answers the suite's world.
+ * buildTestExtension takes it, and its `submit`; Firefox's `prefs`;
+ * Chromium's `locale` and its command line's own `args`). Answers the
+ * suite's world.
  */
-export async function suite(name, { loopback, prefs, locale, args } = {}) {
-  const built = buildTestExtension({ loopback });
+export async function suite(name, { loopback, submit, prefs, locale, args } = {}) {
+  const built = buildTestExtension({ loopback, submit });
   const sites = await startSites();
   sites.state.pages.set('https://driver.example/', DRIVER_PAGE);
   const browser = await launch(name, { extension: name === 'chromium' ? built.chrome : built.firefox, proxyPort: sites.proxyPort, prefs, locale, args });
