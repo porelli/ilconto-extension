@@ -425,3 +425,12 @@ stay blocked.
   the captured headers for decision 3's reason).
 - **The receipt ids** (decision 4) differ from the content scripts' files: to decide with the
   user before X-5.
+
+## Amended 2026-12-02: Costco US is not supported
+
+The adapter reads costco.ca only: its hosts are `www.costco.ca` and
+Costco's shared services (`ecom-api.costco.com`, `signin.costco.com`).
+The `costco.com` in its merchant entry names the brand, not the US store.
+costco.com (US) isn't supported: the user has no US account to check it
+against (asked 2026-12-02), and it isn't built blind. A US adapter would be
+its own folder with its own synthetic site, once someone can check it.
