@@ -293,3 +293,22 @@ test('in the browser the files set IlContoPublishing and IlContoPacks', () => {
   assert.equal(typeof ctx.IlContoPacks.indexOf, 'function');
   assert.equal(ctx.IlContoPublishing.RESERVED.includes('ilconto'), true);
 });
+
+test("an adapter whose synthetic run saves files publishes: its expected.json's file digests are the run's own, not a page's values", async () => {
+  const w = world();
+  const expected = { result: { outcome: 'complete' }, outputs: {}, files: [{ id: 'file-1', name: '2026-10.pdf', media_type: 'application/pdf', size: 1874, sha256: 'f4430a9bb54ebdea3ac206a36f8f427b9e05bf987a6e024a93deae2cc449de6b' }] };
+  await built(w, { codeFiles: { 'expected.json': JSON.stringify(expected) } });
+  await w.pub.setup({ prefix: 'alice', name: "Alice's adapters", passphrase: PASS });
+  const got = await w.pub.prepare({ ids: ['local.example-bank-code'], passphrase: PASS });
+  assert.equal(got.findings, undefined, JSON.stringify(got.findings));
+  assert.match(JSON.parse(got.files['adapters/alice.example-bank-code.json']).fixtures['expected.json'], /f4430a9bb54e/, 'published as it is');
+  // Only the digests are left out of the scan: a token-like value elsewhere in it is still found.
+  const leaky = world();
+  await built(leaky, { codeFiles: { 'expected.json': JSON.stringify({ ...expected, outputs: { accounts: [{ account_id: 'acct7f3k9q2m8x4w1z6b5n' }] } }) } });
+  await leaky.pub.setup({ prefix: 'alice', name: 'A', passphrase: PASS });
+  assert.deepEqual((await leaky.pub.prepare({ ids: ['local.example-bank-code'], passphrase: PASS })).findings.map((f) => [f.file, f.rule]), [['expected.json', 'unmarked']]);
+  assert.deepEqual(publishing.withoutDigests({ 'a.json': '{}' }), { 'a.json': '{}' });
+  assert.deepEqual(publishing.withoutDigests({ 'expected.json': 'not json' }), { 'expected.json': 'not json' });
+  assert.deepEqual(publishing.withoutDigests({ 'expected.json': '{"files":null}' }), { 'expected.json': '{"files":null}' });
+  assert.match(publishing.withoutDigests({ 'expected.json': '{"files":[{"sha256":"x"},null]}' })['expected.json'], /"sha256": "x"/);
+});

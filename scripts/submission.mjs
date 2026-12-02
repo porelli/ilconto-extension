@@ -34,7 +34,7 @@ import { parseArgs } from 'node:util';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
-const { tokenProblems } = require('../runner/publishing.js');
+const { tokenProblems, withoutDigests } = require('../runner/publishing.js');
 
 /** The capabilities flagged "needs trust" wherever an adapter is named (the design, "The guards"). */
 export const TRUST = ['page_script', 'capture_header'];
@@ -84,23 +84,8 @@ export function addsOf(manifest, others) {
   };
 }
 
-/**
- * `files` with expected.json's file digests (`files[].sha256`, the SHA-256 of
- * what the synthetic run saved, which the harness computes) left out of the
- * scan: a digest reads as a token to check_fixture, and is no page's value.
- */
-export function withoutDigests(files) {
-  if (typeof files['expected.json'] !== 'string') return files;
-  let expected;
-  try {
-    expected = JSON.parse(files['expected.json']);
-  } catch {
-    return files;
-  }
-  if (!expected || !Array.isArray(expected.files)) return files;
-  const shown = { ...expected, files: expected.files.map((f) => (f && typeof f === 'object' && /^[0-9a-f]{64}$/.test(f.sha256) ? { ...f, sha256: '<sha256>' } : f)) };
-  return { ...files, 'expected.json': JSON.stringify(shown, null, 2) };
-}
+/** expected.json's file digests left out of the scan, as publishing leaves them out (runner/publishing.js). */
+export { withoutDigests };
 
 /** The scans of a submission's `files`: each finding `{file, rule, fails}`, `fails` for its synthetic site's. */
 export async function scan(files, checks = shape()) {

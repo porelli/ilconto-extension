@@ -154,3 +154,8 @@ anti-goals: real data in a repository, and a stranger's adapter looking official
   every request of the extension's own pages outside a tab. The tests use a stand-in of the
   API on 127.0.0.1 (`tests/helpers/github.mjs`; in the browsers the tests' proxy answers
   it), never GitHub.
+- **Amended in milestone 3 (2026-12-02):** `expected.json`'s file digests (`files[].sha256`,
+  what the synthetic run saved, which the harness computes) are left out of the scan:
+  `check_fixture` reads a 64-character digest as a token, so an adapter whose run saves a
+  file could never be published. Only the digests are; the rest of the file is scanned as
+  before. CI's `submission` job leaves them out the same way (ADR-1183).
