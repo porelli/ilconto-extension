@@ -28,6 +28,9 @@ name: CI
 #   Export all's run
 #   against Il Conto's release binary (ILCONTO_BIN) needs an Il Conto build,
 #   so it runs where Il Conto is, as the pin's sync check does.
+# - submission (pull requests only): what a submitted adapter adds and its
+#   scans (scripts/submission.mjs, ADR-1183 decision 4); its AI review is
+#   .github/workflows/ai-review.yml's, on a maintainer's label only.
 # The pin's sync check (scripts/pin-ilconto.mjs --check) needs an Il Conto
 # checkout and its wasm toolchain, so it runs where Il Conto is.
 # Actions are pinned to commits, as Il Conto's workflows pin them.
@@ -84,6 +87,32 @@ jobs:
           name: ilconto-extension-builds
           path: dist/
           retention-days: 14
+
+  # A pull request's new adapters ("Submit to Il Conto", ADR-1183 decision 4):
+  # what each adds against the others, for the reviewer, in the job's summary,
+  # and every file through Il Conto's pinned check_fixture and the token rule
+  # (a finding in its synthetic site fails). Its synthetic run, the guard and
+  # manifest rules and the tracked-data checks are the jobs above and below,
+  # which pick a new folder up as a submitted adapter (tests/helpers/bundled.mjs).
+  submission:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: What the submission adds, and its scans
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          AI_REVIEW: ${{ contains(github.event.pull_request.labels.*.name, 'ai-review') }}
+        run: |
+          if [ "$AI_REVIEW" = true ]; then ai=--ai-review; else ai=; fi
+          node scripts/submission.mjs --base "$BASE" --head "$HEAD" $ai
 
   browsers:
     runs-on: ubuntu-latest
