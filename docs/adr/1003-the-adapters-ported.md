@@ -1,7 +1,7 @@
 # ADR-1003: The extension's adapters, ported
 
 - Status: Proposed
-- Date: 2026-11-24; amended 2026-11-25 (the pin moved to Il Conto's ADR-1009, "The ports finished" below, then to Il Conto's `main` at `5b3154a28`) 2026-11-26 (Fidelity's tranches per grant, "Fidelity's tranches are per grant" below), 2026-11-27 (CTFS's statements read again, "CTFS's statements read as code" below) and 2026-11-29 (Fidelity's core fund is the cash, "Fidelity's core money-market fund is the cash" below; Wealthsimple's sources, X-3c decision 4)
+- Date: 2026-11-24; amended 2026-11-25 (the pin moved to Il Conto's ADR-1009, "The ports finished" below, then to Il Conto's `main` at `5b3154a28`) 2026-11-26 (Fidelity's tranches per grant, "Fidelity's tranches are per grant" below), 2026-11-27 (CTFS's statements read again, "CTFS's statements read as code" below) and 2026-11-29 (Fidelity's core fund is the cash, "Fidelity's core money-market fund is the cash" below; Wealthsimple's sources, X-3c decision 4) and 2026-12-02 (CTFS's profile call stays refused, "CTFS's profile call stays refused" below)
 - Builds on ADR-1002 (the runner in the extension) and Il Conto's ADR-0987 (the adapter package, manifest and runtime); stream X-3 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md` (three streams: X-3a, X-3b, X-3c; calls 7, 13 and 14), design Decisions 1, 2 and 7
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 - One record, one part per stream, each as the stream decided it: X-3a (Tangerine, TD EasyWeb, TD WebBroker, BMO, and since 2026-11-25 CTFS, in the extension only), X-3b (ubank, ING Australia, CommBank, Vanguard Australia, AustralianSuper, Canada Life), X-3c (Wealthsimple, and since 2026-11-25 Morgan Stanley at Work and Fidelity NetBenefits). The parts below are kept as each stream wrote them; "The ports finished" says what the new pin closed and what is still open
@@ -90,7 +90,7 @@ still leave the notes out (ADR-1004, decision 5) until they are changed to write
 |---|---|
 | TD EasyWeb's bank-account history (X-3a) | **Ported**: `POST /ms/uainq/v1/accounts/{account}/transactions`, the app's 60-day windows back to the last import or TD's online horizon; the window the horizon falls in (TD answers 400) is read from the earliest day TD still accepts, found by halving the window as the content script did (about six more asks), so no online day before the statements is lost. An account whose online history stops before the last import is complete when its eStatements were saved, failed (with what to do) when EasyWeb didn't open them. |
 | TD's eStatements in JSON (X-3a) | **Ported**: saved from their bytes (`download_bytes`, PDF, 16 MiB), a `statements` output each with its period (read from the document's name), those since the last import; the eDelivery API's year-by-year order kept. |
-| CTFS (X-3a) | **Ported, in the extension only** (`ilconto.ctfs`, X-3a's stream): the profile's cards (last four digits as ids), each card's posted, pending and statemented transactions back to the last import, its statements saved from bytes, the app's `csrftoken` captured from its own requests. **Unverified on the live site**: the content script read `csrftoken` from a cookie, which an adapter can't, and the synthetic pages send it as a request header; the live check confirms the CTFS app sends that header (as it confirms CommBank's server action id and Canada Life's `validateRoute`). Without it the run waits the capture's timeout and sends the literal `undefined` (the content script's fallback with no cookie), says so in its log and adds it to the reason of whatever then fails. Its profile call, `POST /bank/v1/profile/retrieveProfile`, is still refused by Il Conto's read-only rules for its word `profile` (ADR-1009 leaves it open): the X-3a suite lists it as the one refusal allowed, so the bundled adapter runs here, never in Il Conto's catalogue or browsers, until Il Conto decides (a rule reading `retrieve<Word>` as a read, or a reviewed exception). Its statement dates are its billing dates (the content script probed the 14th of each month): the live check confirms they are the same. |
+| CTFS (X-3a) | **Ported, in the extension only** (`ilconto.ctfs`, X-3a's stream): the profile's cards (last four digits as ids), each card's posted, pending and statemented transactions back to the last import, its statements saved from bytes, the app's `csrftoken` captured from its own requests. **Unverified on the live site**: the content script read `csrftoken` from a cookie, which an adapter can't, and the synthetic pages send it as a request header; the live check confirms the CTFS app sends that header (as it confirms CommBank's server action id and Canada Life's `validateRoute`). Without it the run waits the capture's timeout and sends the literal `undefined` (the content script's fallback with no cookie), says so in its log and adds it to the reason of whatever then fails. Its profile call, `POST /bank/v1/profile/retrieveProfile`, is refused by Il Conto's read-only rules for its word `profile`, a read they can't tell from an action, and stays refused ("CTFS's profile call stays refused" below, 2026-12-02): the X-3a suite lists it as the one refusal allowed, so the bundled adapter runs here, never in Il Conto's catalogue or browsers, until the user decides on a reviewed exception or the live check finds the cards without the call. Its statement dates are its billing dates (the content script probed the 14th of each month): the live check confirms they are the same. |
 | Statement rows from PDFs (X-3a, X-3b's CommBank) | **Ported** (2026-11-27, the user: "bring back the PDF support we already build for the other banks!! It was already code and not AI that reads the PDFs"): each adapter declares `pdf` and reads the statements its run saved with Il Conto's `ctx.pdf.read` (ADR-1045; the extension's reader, ADR-1002 decision 23), by code as the content scripts did: TD's (`ilconto.td-easyweb` 1.2.0, "TD's eStatements read" below), CTFS's (`ilconto.ctfs` 1.1.0, "CTFS's statements read as code" below), CommBank's before June 2021 (`ilconto.commbank` 1.2.0, "CommBank's statement PDFs" under X-3b's Known limits) and BMO's (`ilconto.bmo` 1.1.0, its part below). Each statement is checked against its own balances or totals; one that doesn't add up or doesn't read fails its account, never the run. Without a reader (no `ctx.pdf`, or a runner answering `pdf_unavailable`) they go to Il Conto as files, as before. Each reads its synthetic site's PDFs end to end ("The ports read end to end" below). |
 | An RPC endpoint opens every action (X-3b, Known limits) | **Narrowed**: Canada Life's Aura write names its three Apex methods (`apex://MclawGrsaActivityPlansController/ACTION$...`) and the app's own route check, `serviceComponent://ui.comm.runtime.components.aura.components.siteforce.qb.QuarterbackController/ACTION$validateRoute`, which the app sends every few seconds while a run waits (its descriptor as the app's request names it; unverified on the live site: in Firefox any other action the app sends during a run is blocked and fails the run, so the live check lists what it sends). CommBank's server action write names its export's id and, since 1.2.0, its statements' (`downloadStatementPDFBase64`): the ids in the bundled manifest are **the synthetic pages' ids**, so the user's live check puts NetBank's current ones in (an adapter update), and every NetBank release that changes them needs one again (the adapter ends `site_changed` saying so for the export, fails the accounts with statements to read for the statements', never sending another id). Chrome holds both to their URL only (above). |
 | Morgan Stanley's three tokens (X-3c) | **Ported** (`ilconto.morgan-stanley`): `authorization`, `employeeid` and `rsafootprint` captured apart under `/graphql`, `/sw-ptpapi/` and `/rest/participant/`, each API called with its own. The activity names no account: it is the first account's, and any other is reported failed, never given the same rows twice. The account's cash isn't read (nor was it before): its balance is 0.00 with its shares as the position. |
@@ -337,6 +337,68 @@ and Il Conto's runtime at its main (`ctx.pdf`, ADR-1045):
   second debits (`tests/fixtures/bil-statements.mjs`, in French, so
   `statementPdf` writes characters past ASCII in WinAnsi).
 
+### CTFS's profile call stays refused (2026-12-02)
+
+ADR-1009 left one X-3a item open: CTFS's profile call, which Il Conto's read-only
+rules refuse. Looked at whole, against Il Conto's `main` at `9ae157def`:
+
+- **What it is.** `POST https://www.ctfs.com/bank/v1/profile/retrieveProfile` with no
+  body (the content script sent `undefined`, the adapter an empty string), the JSON
+  and `csrftoken` headers of every CTFS call, answering the person's
+  `registeredCards` (each card's masked number and its per-session
+  `transientReference`, which every other call names). Not GraphQL: no query, no
+  operation name. A POST, as all of CTFS's calls are; the other three
+  (`retrieveBillingDates`, `retrieveTransactions`, `retrieveStatement`) pass.
+- **Whether it changes anything.** Nothing shows it does: no body to carry a change,
+  the content script called it first on every export (`fetchProfile`, `content/ctfs.js`
+  before ADR-1041), it answers a list, and the synthetic site serves it as a static
+  answer (`pages/profile.json`). It is a read in POST form. That rests on the
+  content script and the name: no live check of it was made (none may be from here).
+- **How the rules classify it.** `SafeActions` (`crates/app-browser/src/safety.rs`)
+  splits the path into `bank`, `v1`, `profile`, `retrieve`, `profile` and finds the
+  action word `profile` (ADR-0292's list: a `POST` to a profile is where a bank
+  changes an address, a phone or an email). Il Conto's manifest check
+  (`crates/adapter-manifest`, `writes[0].url: the read-only rules refuse it`) and the
+  recipe check the X-3a suite uses (`safe_actions[0] ...: the read-only rules refuse
+  it`) both refuse it, so Il Conto's catalogue lists the pack as invalid and its
+  browsers never install it. The extension checks a bundled manifest with the
+  runtime alone and holds the run to its four declared writes (ADR-1002), so it runs
+  here.
+
+**Decided: CTFS stays in the extension only, out of Il Conto's catalogue and
+browsers**, until the user decides on a mechanism the rules don't have:
+
+- *Declaring it as a read* isn't possible: Il Conto has no read-POST for a REST
+  call. A `graphql` write is judged at its host's root only because every runner
+  holds it to queries; a known page write stays blocked; a consented address
+  (ADR-0635) is refused without asking when the rules refuse it. Every declared
+  REST write is judged by the rules.
+- *Fixing the classifier* would weaken it for every adapter, which is never done to
+  let one through. A rule reading `retrieve<Word>` as a read (ADR-1003's earlier
+  suggestion) wouldn't even pass this call: `profile` is also its own segment,
+  `/profile/`. Passing it needs `profile` dropped or every word after a read verb
+  ignored, and `retrieve` names actions too (a PIN or a password sent again).
+- *It doesn't write*, so there is nothing to replace with a read, and no other call
+  known from the content script gives the cards' `transientReference`.
+
+What would let it into Il Conto, each the user's to decide or the operator's to
+check:
+
+- **The user:** a reviewed, per-adapter exception to the read-only rules (one exact
+  URL, method `POST`, perhaps an empty body only, honoured only for a pack a
+  signed repository reviewed), a new mechanism in Il Conto's manifest and every
+  runner, with its own ADR.
+- **The operator, on the live site:** whether the signed-in CTFS app keeps the
+  cards' `transientReference` where an adapter may read it without the call (its
+  `sessionStorage` or `localStorage`, under one fixed key, which the `read_storage`
+  capability reads), checking only whether such a key exists and its name, never
+  copying a value. If one does, the adapter can read the cards from it and drop
+  the call.
+
+Tests: `tests/adapters-x3a.test.mjs` keeps CTFS's refusal as the one allowed, its other
+writes passing, so a rule change in Il Conto that lets it through fails the suite and is
+looked at here.
+
 ### Consequences
 
 - X-3a, X-3b and X-3c are done but for what the table leaves open; none of the
@@ -458,6 +520,8 @@ stream doesn't change them. Each is the user's or Il Conto's to decide.
   `profile`). A manifest declaring it fails Il Conto's validation, so the adapter could
   run in the extension but never in Il Conto's browsers or catalogue. It would need the
   rules to read `retrieve<Word>` as a read, or a reviewed exception for that URL.
+  (The first wouldn't pass it, its segment `/profile/` holding the word too: "CTFS's
+  profile call stays refused", 2026-12-02.)
 - **TD EasyWeb's bank-account history** is a `POST /ms/uainq/v1/accounts/<accountKey>/transactions`,
   one URL per account. A write is one exact URL (never a prefix), and the keys are known
   only at run time, so it can't be declared. It would need a write naming one path

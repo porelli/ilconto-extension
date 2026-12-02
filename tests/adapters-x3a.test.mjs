@@ -17,8 +17,10 @@ const names = adapterNames();
 /**
  * The writes Il Conto's read-only rules refuse that an adapter here still
  * declares, each a read the rules can't tell from an action (ADR-1003, X-3a):
- * CTFS's profile, for its word `profile`. Such an adapter runs in the
- * extension only until Il Conto decides it; nothing else may be refused.
+ * CTFS's profile, for its word `profile`, which stays refused (ADR-1003,
+ * "CTFS's profile call stays refused", 2026-12-02). Such an adapter runs in
+ * the extension only; nothing else may be refused, and a rule change that
+ * lets this one through fails here, to be looked at.
  */
 const REFUSED = { ctfs: /safe_actions\[0\] https:\/\/www\.ctfs\.com\/bank\/v1\/profile\/retrieveProfile: the read-only rules refuse it$/ };
 

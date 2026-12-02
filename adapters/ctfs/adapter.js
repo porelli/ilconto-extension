@@ -22,9 +22,10 @@
 // Il Conto's apps and harness do) the statements go to Il Conto as files
 // only, as before, and the log says so.
 //
-// `POST /bank/v1/profile/retrieveProfile` is a read, but Il Conto's
-// read-only rules refuse it for its word `profile` (ADR-1003, X-3a): until
-// Il Conto decides it, this adapter runs in the extension only.
+// `POST /bank/v1/profile/retrieveProfile` (no body) is a read, but Il
+// Conto's read-only rules refuse it for its word `profile`, and it stays
+// refused (ADR-1003, "CTFS's profile call stays refused", 2026-12-02): this
+// adapter runs in the extension only.
 
 const ORIGIN = "https://www.ctfs.com";
 const BANK = "CTFS";
