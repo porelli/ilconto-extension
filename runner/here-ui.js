@@ -81,10 +81,21 @@
     /** Each fix's check, by the repair's id: its results once run. */
     const checked = new Map();
 
-    /** Il Conto's own fix of a repaired adapter arrived (ADR-1181 decision 3): check it, then choose. */
+    /**
+     * Il Conto's own fix of a repaired adapter arrived (ADR-1181 decision 3),
+     * or its own version of one the person submitted (`accepted`, ADR-1183
+     * decision 6): check it, then choose. One only listed in Il Conto's
+     * catalogue is added there first.
+     */
     function fixBlock(t, f) {
-      const box = el('div', { class: 'be-confirm be-fix', 'data-fix': f.id },
-        el('p', { class: 'be-note', text: t('here_fix_arrived', { name: f.original_name, version: f.version }) }));
+      const arrived = f.accepted ? t(f.accepted === 'listed' ? 'here_accepted_listed' : 'here_accepted_arrived', { name: f.original_name, version: f.version }) : t('here_fix_arrived', { name: f.original_name, version: f.version });
+      const box = el('div', { class: 'be-confirm be-fix', 'data-fix': f.id }, el('p', { class: 'be-note', text: arrived }));
+      if (f.accepted === 'listed') {
+        const add = el('button', { class: 'be-action-btn primary', type: 'button', 'data-action': 'fix-catalogue', text: t('here_accepted_open') });
+        add.addEventListener('click', () => env.open('runner/catalogue.html'));
+        box.appendChild(add);
+        return box;
+      }
       const result = checked.get(f.id);
       if (result === undefined) {
         const check = el('button', { class: 'be-action-btn primary', type: 'button', 'data-action': 'fix-check', text: t('here_fix_check') });
@@ -93,8 +104,8 @@
         return box;
       }
       box.appendChild(el('p', { class: 'be-note', 'data-line': 'fix-result', text: result.ok ? t('here_fix_passed') : t('here_fix_failed', { outcome: result.outcome }) }));
-      const official = el('button', { class: `be-action-btn ${result.ok ? 'primary' : 'secondary'}`, type: 'button', 'data-action': 'fix-official', text: t('here_fix_use_official') });
-      const repair = el('button', { class: `be-action-btn ${result.ok ? 'secondary' : 'primary'}`, type: 'button', 'data-action': 'fix-keep', text: t('here_fix_keep_repair') });
+      const official = el('button', { class: `be-action-btn ${result.ok ? 'primary' : 'secondary'}`, type: 'button', 'data-action': 'fix-official', text: t(f.accepted ? 'here_accepted_use_official' : 'here_fix_use_official') });
+      const repair = el('button', { class: `be-action-btn ${result.ok ? 'secondary' : 'primary'}`, type: 'button', 'data-action': 'fix-keep', text: t(f.accepted ? 'here_accepted_keep_copy' : 'here_fix_keep_repair') });
       official.addEventListener('click', () => choose(f, 'official'));
       repair.addEventListener('click', () => choose(f, 'repair'));
       // The default first: the fix when its check passed, else the repair.
@@ -124,7 +135,8 @@
       }
       checked.delete(f.id);
       await show(shown.tabId);
-      status.textContent = words()(keep === 'official' ? 'here_fix_chose_official' : 'here_fix_chose_repair', { name: f.original_name });
+      const said = f.accepted ? (keep === 'official' ? 'here_accepted_chose_official' : 'here_accepted_chose_copy') : (keep === 'official' ? 'here_fix_chose_official' : 'here_fix_chose_repair');
+      status.textContent = words()(said, { name: f.original_name });
     }
 
     function draw(state) {

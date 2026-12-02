@@ -2009,6 +2009,50 @@
   "github_token_label": {
     "message": "Son jeton à portée fine"
   },
+  "here_accepted_arrived": {
+    "message": "Le $name$ d'Il Conto est arrivé ($version$), accepté à partir de votre proposition : passer à lui, ou garder votre copie ?",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      }
+    }
+  },
+  "here_accepted_chose_copy": {
+    "message": "Votre copie reste ; le $name$ d'Il Conto reste à côté.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_accepted_chose_official": {
+    "message": "Le $name$ d'Il Conto s'exécute maintenant ; les fichiers de votre copie ont été enregistrés en zip.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_accepted_keep_copy": {
+    "message": "Garder ma copie"
+  },
+  "here_accepted_listed": {
+    "message": "Le catalogue d'Il Conto a maintenant $name$, accepté à partir de votre proposition : ajoutez-le là-bas, puis passez à lui ici.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_accepted_open": {
+    "message": "Ouvrir le catalogue d'Il Conto"
+  },
+  "here_accepted_use_official": {
+    "message": "Passer à celui d'Il Conto"
+  },
   "here_add": {
     "message": "Ajouter comme source"
   },

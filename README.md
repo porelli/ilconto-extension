@@ -98,7 +98,11 @@ runs.
   requests on it, "Open a pull request" commits it on a branch of your fork (of the
   repository itself, for a maintainer), with both builds' manifests granting its domains, signed off with your repository's name and GitHub's
   no-reply address, and opens the pull request; you tick first that you may submit it
-  under its licence. A recipe isn't submitted yet: the extension bundles no recipe.
+  under its licence. A recipe isn't submitted yet: the extension bundles no recipe. Once
+  accepted, Il Conto's own version (from its catalogue, the one `catalogue/submit.json`
+  names, or bundled in a new build) is offered in the panel's "On this site": add it from
+  the catalogue page, then "Switch to Il Conto's" after its check on your page (your copy's
+  files saved as a zip), or keep your copy.
 - **Someone's repository** (added on the catalogue page by its https address and key): its
   adapters say "Not reviewed by Il Conto" with the repository's name, address and key
   wherever they are named, every install and update waits for your approval, they never

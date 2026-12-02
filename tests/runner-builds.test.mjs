@@ -16,6 +16,7 @@ const Ai = load('runner/ai.js');
 const Seen = load('runner/seen.js');
 const Reader = load('runner/build-reader.js');
 const Builds = load('runner/builds.js');
+const Community = load('runner/community.js');
 const Draft = load('runner/draft.js');
 const runtime = load('tests/helpers/ilconto-runtime.cjs');
 const I18n = globalThis.IlContoI18n;
@@ -143,7 +144,10 @@ function actions(over = {}) {
       update: async (id) => ({ id }),
       remove: async (id) => { calls.push(['remove', id]); delete local[id]; },
       keep: async (id, record) => { local[id] = record; },
+      // The person's submitted adapters whose official version arrived: runner/community.js's own, over `local`.
+      accepted: (...args) => Community.createCommunity({ api: { storage: { local: { get: async (k) => ({ [k]: local }) } } } }).accepted(...args),
     },
+    submissions: async () => over.submissions || {},
     catalogue: { allRecipes: async () => ({ 'recipe.other.example': {} }) },
     bundled: async () => ({ 'example.example-bank': { manifest: { id: 'example.example-bank', version: '1.1.0', name: 'Example Bank' } } }),
     draft: Draft,
@@ -243,4 +247,31 @@ test("a repair's original sent as it is, with its failure as codes; Il Conto's o
   assert.deepEqual((await act['repair-choose']({ id: 'local.recipe', keep: 'official' })).adapter, { 'adapter.json': '{}', 'recipe.json': '{"version":1}' });
   await assert.rejects(act['repair-choose']({ id: 'nothing' }), (e) => e.code === 'adapter_unknown');
   assert.equal(I18n.word('en', I18n.coded('error_no_adapter')).length > 0, true);
+});
+
+test("Il Conto's own version of what the person submitted, bundled or added from its catalogue: checked on the page, then chosen (ADR-1183 decision 6)", async () => {
+  const submissions = { 'local.example-bank-code': { id: 'example.example-bank', version: '0.1.0' }, 'local.store': { id: 'ilconto.store', version: '0.1.0' } };
+  const { act, calls, local } = actions({ submissions });
+  local['local.example-bank-code'] = { manifest: { name: 'Example Bank (AI code)' }, json: '{}', source: 'src', site: {} };
+  local['local.store'] = { manifest: { name: 'Store (AI)' }, json: '{}', source: 's', site: {} };
+  // Bundled in this build: its check runs the bundled one.
+  await act['repair-check']({ id: 'local.example-bank-code', tabId: 4, since: '2026-11-03' });
+  assert.deepEqual(calls.at(-1)[1], { tabId: 4, adapter: { kind: 'bundled', id: 'example.example-bank' }, since: '2026-11-03', check: true });
+  // Not arrived yet: nothing to check or choose.
+  await assert.rejects(act['repair-check']({ id: 'local.store', tabId: 4 }), (e) => e.code === 'adapter_unknown');
+  // Added from Il Conto's own catalogue: its check runs that one; someone's repository's never counts.
+  local['ilconto.store'] = { manifest: { name: 'Store', version: '1.0.0' }, origin: 'catalogue', catalogue: { official: false } };
+  await assert.rejects(act['repair-check']({ id: 'local.store', tabId: 4 }), (e) => e.code === 'adapter_unknown');
+  local['ilconto.store'].catalogue.official = true;
+  await act['repair-check']({ id: 'local.store', tabId: 4, since: '2026-11-03' });
+  assert.deepEqual(calls.at(-1)[1].adapter, { kind: 'community', id: 'ilconto.store' });
+  // Kept over that version: asked no more until another arrives.
+  assert.deepEqual(await act['repair-choose']({ id: 'local.store', keep: 'repair' }), { removed: false });
+  assert.deepEqual(local['local.store'].accepted, { id: 'ilconto.store', kept_over: 'catalogue 1.0.0' });
+  await assert.rejects(act['repair-check']({ id: 'local.store', tabId: 4 }), (e) => e.code === 'adapter_unknown');
+  local['ilconto.store'].manifest.version = '1.0.1';
+  await act['repair-check']({ id: 'local.store', tabId: 4 });
+  // Switched: the person's copy goes, its files answered for the zip.
+  assert.deepEqual(await act['repair-choose']({ id: 'local.example-bank-code', keep: 'official' }), { removed: true, files: {}, adapter: { 'adapter.json': '{}', 'adapter.js': 'src' } });
+  assert.equal(local['local.example-bank-code'], undefined);
 });

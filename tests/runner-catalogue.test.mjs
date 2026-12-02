@@ -754,3 +754,14 @@ test('"Works for me" (ADR-1184): the feedback address someone\'s index names, pr
   await official.cat.install(official.repo.id, 'example.example-bank', approvedOf(await official.cat.review(official.repo.id, 'example.example-bank', {})), {});
   assert.equal(await official.cat.worksFor(await official.env.community.get('example.example-bank')), null);
 });
+
+test("Il Conto's own catalogue's keys may come from a function, read once (the background's, from Submit's target); one that fails names none", async () => {
+  const keys = minisignKeys();
+  let asked = 0;
+  const w = world({ official: async () => { asked += 1; return [keys.publicKey]; } });
+  assert.equal((await w.cat.addRepository('Il Conto', BASE, keys.publicKey)).official, true);
+  assert.deepEqual((await w.cat.repositories()).map((r) => r.official), [true]);
+  assert.equal(asked, 1, 'read once');
+  const failing = world({ official: async () => { throw new Error('no file'); } });
+  assert.equal((await failing.cat.addRepository('Il Conto', BASE, keys.publicKey)).official, false);
+});

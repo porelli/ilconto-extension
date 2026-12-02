@@ -27,7 +27,9 @@
 // (`applyUpdate`): the approved version runs meanwhile (decision 1). What
 // its build saw on the person's page and read in its check run is kept
 // with it (`seen`, this browser only), for the scans before it is
-// published (ADR-1182 decision 4).
+// published (ADR-1182 decision 4). One the person submitted (ADR-1183)
+// steps aside the same way once Il Conto's own version of it arrives
+// (`accepted`), if they choose.
 (function (root, factory) {
   const api = factory(root.IlContoI18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -197,6 +199,32 @@
           && compare(bundled[r.repairs.id].manifest.version, r.repairs.version) > 0
           && r.repairs.kept_over !== bundled[r.repairs.id].manifest.version)
           .map(([id, r]) => ({ id, name: r.manifest.name, original: r.repairs.id, original_name: bundled[r.repairs.id].manifest.name, version: bundled[r.repairs.id].manifest.version }));
+      },
+      /**
+       * The person's submitted adapters whose official version arrived
+       * (ADR-1183 decision 6, as ADR-1181 decision 3 does for repairs):
+       * `submissions` is runner/submit.js's record of what was submitted
+       * (by the person's adapter's id: the proposed `ilconto.<name>`). One
+       * arrived once a bundled adapter has that id (a new extension build),
+       * or the person added it from Il Conto's own catalogue; `listed` (ids
+       * Il Conto's own catalogue lists, not added yet) says it is there to
+       * add. Not one whose arrived version they kept their copy over.
+       */
+      async accepted(bundled, submissions, listed = []) {
+        const kept = await all();
+        const out = [];
+        for (const [id, sub] of Object.entries(submissions || {})) {
+          const mine = Object.prototype.hasOwnProperty.call(kept, id) ? kept[id] : undefined;
+          if (mine === undefined || !sub || typeof sub.id !== 'string' || mine.origin === 'catalogue') continue;
+          const added = Object.prototype.hasOwnProperty.call(kept, sub.id) ? kept[sub.id] : undefined;
+          let official = null;
+          if (Object.prototype.hasOwnProperty.call(bundled, sub.id)) official = { from: 'bundled', name: bundled[sub.id].manifest.name, version: bundled[sub.id].manifest.version };
+          else if (added && added.origin === 'catalogue' && added.catalogue && added.catalogue.official === true) official = { from: 'catalogue', name: added.manifest.name, version: added.manifest.version };
+          else if (listed.includes(sub.id)) official = { from: 'listed', name: mine.manifest.name, version: null };
+          if (official === null || (mine.accepted && mine.accepted.kept_over === `${official.from} ${official.version}`)) continue;
+          out.push({ id, name: mine.manifest.name, original: sub.id, original_name: official.name, version: official.version, accepted: official.from });
+        }
+        return out;
       },
       /** Keeps `record` (a catalogue adapter, runner/catalogue.js) under `id`. */
       async keep(id, record) {

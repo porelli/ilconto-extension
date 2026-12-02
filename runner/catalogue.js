@@ -31,7 +31,8 @@
 //
 // **Someone's repository** (ADR-1182 decisions 5 and 6): every repository
 // but Il Conto's own catalogue (its key among OFFICIAL_KEYS, none until the
-// project publishes) is someone's: its entries carry the repository's name,
+// project publishes, or the one Submit's target names: catalogue/submit.json,
+// ADR-1183) is someone's: its entries carry the repository's name,
 // address and key fingerprint, said "Not reviewed by Il Conto" wherever the
 // adapter is named; every install and every update of one waits for the
 // person's approval, even one asking for nothing new; one never takes a
@@ -359,9 +360,17 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
     const write = (key, value) => api.storage.local.set({ [key]: value });
     /** A public key's base64 line (the key's line alone, or minisign's .pub file). */
     const keyLine = (text) => String(text).split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== '').pop();
-    const officialKeys = (env.official || OFFICIAL_KEYS).map(keyLine);
+    /** Il Conto's own catalogue's keys: `env.official` (keys, or a function answering them), read once; OFFICIAL_KEYS by default. */
+    let officialKeys = null;
+    const official = () => {
+      if (officialKeys === null) {
+        officialKeys = Promise.resolve(typeof env.official === 'function' ? env.official() : (env.official || OFFICIAL_KEYS))
+          .then((keys) => keys.map(keyLine), () => OFFICIAL_KEYS.map(keyLine));
+      }
+      return officialKeys;
+    };
     /** A kept repository as the pages see it: whether it is Il Conto's, by its key. */
-    const withOfficial = (repo) => ({ ...repo, official: officialKeys.includes(keyLine(repo.publicKey)) });
+    const withOfficial = async (repo) => ({ ...repo, official: (await official()).includes(keyLine(repo.publicKey)) });
 
     async function repository(id) {
       const kept = await read(REPOSITORIES);
@@ -370,7 +379,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
     }
 
     /** The repositories kept, each as the pages see it. */
-    const allRepositories = async () => Object.fromEntries(Object.entries(await read(REPOSITORIES)).map(([id, r]) => [id, withOfficial(r)]));
+    const allRepositories = async () => Object.fromEntries(await Promise.all(Object.entries(await read(REPOSITORIES)).map(async ([id, r]) => [id, await withOfficial(r)])));
 
     /**
      * The bytes at `url`, fetched without cookies or redirects: refused once
@@ -670,7 +679,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
         const repo = { id: env.nonce(), name: label, url: base, publicKey: String(publicKey).trim(), keyId: key.keyId, added: env.now() };
         kept[repo.id] = repo;
         await write(REPOSITORIES, kept);
-        return { id: repo.id, name: repo.name, url: repo.url, keyId: repo.keyId, added: repo.added, official: withOfficial(repo).official };
+        return { id: repo.id, name: repo.name, url: repo.url, keyId: repo.keyId, added: repo.added, official: (await withOfficial(repo)).official };
       },
       /**
        * Adds repository `id` again with a new public key (ADR-1182 decision

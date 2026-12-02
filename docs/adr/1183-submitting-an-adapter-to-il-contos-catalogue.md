@@ -116,3 +116,16 @@ public yet; the user asked to build Submit anyway, its target being configuratio
   A token GitHub refuses, or that can't see the repository, is said with what to do.
 - **What was submitted** is kept per adapter in `ilconto.submissions` (`{id, name, version,
   at, pull, saved}`), shown on its line, for when the official one arrives (decision 6).
+- **After acceptance (decision 6).** Il Conto's own catalogue is the one Submit's target
+  names (`catalogue.key`), besides the release's `OFFICIAL_KEYS` (none yet): the background
+  reads it from the build's `catalogue/submit.json`, so a repository someone else publishes
+  can never pass for it. Once Il Conto's version of what the person submitted (the
+  submission's proposed id) is in their build as a bundled adapter, or they added it from
+  Il Conto's catalogue, "On this site" in the panel says "Il Conto's own <name> arrived
+  (<version>), accepted from your submission: switch to it, or keep your copy?", AI on or
+  off, and runs ADR-1181 decision 3's flow: its check on the person's page (recent window
+  only), "Switch to Il Conto's" first when it passed, the copy's files saved as a zip and
+  the copy removed on the switch; kept, it isn't asked again for that version. While Il
+  Conto's catalogue only lists it, the panel says so and opens the catalogue page, where it
+  is added (approved) as any install: an install is the person's approval, never done for
+  them.

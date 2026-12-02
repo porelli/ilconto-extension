@@ -89,3 +89,26 @@ test("a repair of a bundled adapter names it and steps aside for its fix; a repa
   await kept.keepBuilt({ ...code, source: 'a\nc', manifest: { ...code.manifest, version: '0.2.0' } }, BUNDLED, ['bank.example', '*.bank.example'], { id: 'local.c', origin: 'ai' });
   assert.deepEqual((await kept.update('local.c')).diff, [{ op: ' ', line: 'a' }, { op: '+', line: 'c' }, { op: '-', line: 'b' }]);
 });
+
+test("what the person submitted: Il Conto's own version arrived once bundled or added from its catalogue, or listed there to add (ADR-1183 decision 6)", async () => {
+  const { kept } = world();
+  await kept.keepBuilt(checked({ id: 'local.example-bank-ai' }), BUNDLED, ['bank.example', '*.bank.example'], null);
+  const submissions = { 'local.example-bank-ai': { id: 'ilconto.example-bank-ai', version: '0.1.0' }, 'local.gone': { id: 'ilconto.gone' }, 'local.broken': null };
+  assert.deepEqual(await kept.accepted(BUNDLED, submissions), [], 'not arrived');
+  assert.deepEqual(await kept.accepted(BUNDLED, submissions, ['ilconto.example-bank-ai']), [{ id: 'local.example-bank-ai', name: 'Example Bank (AI)', original: 'ilconto.example-bank-ai', original_name: 'Example Bank (AI)', version: null, accepted: 'listed' }]);
+  const bundled = { ...BUNDLED, 'ilconto.example-bank-ai': { manifest: { name: 'Example Bank', version: '1.0.0' } } };
+  assert.deepEqual(await kept.accepted(bundled, submissions), [{ id: 'local.example-bank-ai', name: 'Example Bank (AI)', original: 'ilconto.example-bank-ai', original_name: 'Example Bank', version: '1.0.0', accepted: 'bundled' }]);
+  // Added from Il Conto's own catalogue (never someone's).
+  await kept.keep('ilconto.example-bank-ai', { manifest: { name: 'Example Bank', version: '1.0.1' }, origin: 'catalogue', catalogue: { official: true } });
+  assert.deepEqual((await kept.accepted(BUNDLED, submissions)).map((a) => [a.accepted, a.version]), [['catalogue', '1.0.1']]);
+  await kept.keep('ilconto.example-bank-ai', { manifest: { name: 'Example Bank', version: '1.0.1' }, origin: 'catalogue', catalogue: { official: false } });
+  assert.deepEqual(await kept.accepted(BUNDLED, submissions), []);
+  // Kept over: not asked again for that one.
+  const mine = await kept.get('local.example-bank-ai');
+  await kept.keep('local.example-bank-ai', { ...mine, accepted: { id: 'ilconto.example-bank-ai', kept_over: 'bundled 1.0.0' } });
+  assert.deepEqual(await kept.accepted(bundled, submissions), []);
+  // A submission of an adapter that came from a catalogue isn't the person's.
+  await kept.keep('local.example-bank-ai', { ...mine, origin: 'catalogue' });
+  assert.deepEqual(await kept.accepted(bundled, submissions), []);
+  assert.deepEqual(await kept.accepted(bundled, undefined), []);
+});

@@ -267,6 +267,17 @@
       },
       /** One of the extension's own files, as text. */
       packagedText: (file) => packaged(file, 'text'),
+      /**
+       * Il Conto's own catalogue's keys: the release's (OFFICIAL_KEYS) and
+       * the one Submit's target names (catalogue/submit.json, ADR-1183
+       * decision 1), the catalogue that ships accepted submissions.
+       */
+      async official() {
+        const named = root.IlContoSubmit.configOf(await packaged(root.IlContoSubmit.CONFIG).catch(() => null)).catalogue.key;
+        return [...root.IlContoCatalogue.OFFICIAL_KEYS, ...(named === null ? [] : [named])];
+      },
+      /** What the person submitted to Il Conto (runner/submit.js), by their adapter's id. */
+      submissions: async () => (await api.storage.local.get(root.IlContoSubmit.KEY))[root.IlContoSubmit.KEY] || {},
       tab: (tabId) => api.tabs.get(tabId),
       tabIds: async () => (await api.tabs.query({})).map((t) => t.id),
       ownTab,
@@ -834,9 +845,15 @@
           if (a.last_run === null && record && record.ended && record.outcome) a.last_run = { at: record.ended, outcome: record.outcome.outcome, reason: record.outcome.reason };
         }
         // With AI on (ADR-1180 decision 2): "build one" and "Repair this adapter"; a repair's official fix that arrived (ADR-1181 decision 3).
+        // Il Conto's own version of what the person submitted, once it arrived (ADR-1183 decision 6).
         const ai = (await env.ai.state()).on;
         const ids = new Set(here.adapters.map((a) => a.id));
-        const fixes = ai ? (await env.community.fixes(await env.bundled(), env.draft.compareVersions)).filter((f) => ids.has(f.id)) : [];
+        const bundled = await env.bundled();
+        const repaired = ai ? await env.community.fixes(bundled, env.draft.compareVersions) : [];
+        // An adapter the person submitted whose official version arrived (ADR-1183 decision 6), AI on or off.
+        const listed = (await env.catalogue.entries(bundled)).filter((e) => e.repository.official && e.installed === null).map((e) => e.id);
+        const accepted = await env.community.accepted(bundled, await env.submissions(), listed);
+        const fixes = [...repaired, ...accepted].filter((f) => ids.has(f.id));
         return { tabId: tab ? tab.id : null, url: tab ? tab.url : null, ...here, ai, fixes };
       },
       async 'export-here'(m) {

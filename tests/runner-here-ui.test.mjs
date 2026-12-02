@@ -273,3 +273,44 @@ test("Il Conto's own fix of a repaired adapter: checked on this page, then chose
   await keep.click();
   assert.match(text(body), /it failed/);
 });
+
+test("Il Conto's own version of what the person submitted: added from its catalogue first, then checked and chosen (ADR-1183 decision 6)", async () => {
+  const saved = [];
+  const opened = [];
+  let fixes = [{ id: 'local.example-bank-code', name: 'Example Bank (AI code)', original: 'ilconto.example-bank-code', original_name: 'Example Bank (AI code)', version: null, accepted: 'listed' }];
+  const page = fakePage({
+    answers: {
+      'export-here-state': () => ({ tabId: 4, url: 'https://bank.example/accounts', host: 'bank.example', adapters: [BANK], ai: false, fixes }),
+      'repair-check': () => ({ ok: true, outcome: 'complete' }),
+      'repair-choose': (m) => {
+        fixes = [];
+        return m.keep === 'official' ? { removed: true, files: { 'pages/a.html': 'a' }, adapter: { 'adapter.json': '{}' } } : { removed: false };
+      },
+    },
+  });
+  const { doc, body } = fakeDom(['be-here-host']);
+  const ui = here.createHere(doc, doc.getElementById('be-here-host'), { page, pages, pagesUi: { ...pagesUi, languageOf: () => pages.language('en') }, language: () => 'en', timeZone: () => 'UTC', open: (p) => opened.push(p), since: () => '2026-11-03', save: (name, files) => saved.push([name, files]) });
+  await ui.show(4);
+  const box = () => all(body).find((n) => n.attrs && n.attrs['data-fix'] === 'local.example-bank-code');
+  const action = (name) => all(box()).find((n) => n.attrs && n.attrs['data-action'] === name);
+  // Only listed: added there, AI on or off.
+  assert.match(text(box()), /Il Conto's catalogue now has Example Bank \(AI code\), accepted from your submission: add it there, then switch to it here\./);
+  assert.deepEqual(buttonsOf(box()).map((b) => b.attrs['data-action']), ['fix-catalogue']);
+  await action('fix-catalogue').click();
+  assert.deepEqual(opened, ['runner/catalogue.html']);
+  // Added: checked, then switched to.
+  fixes = [{ ...fixes[0], version: '1.0.0', accepted: 'catalogue' }];
+  await ui.show(4);
+  assert.match(text(box()), /Il Conto's own Example Bank \(AI code\) arrived \(1\.0\.0\), accepted from your submission: switch to it, or keep your copy\?/);
+  await action('fix-check').click();
+  assert.deepEqual(buttonsOf(box()).map((b) => [b.attrs['data-action'], text(b)]), [['fix-official', "Switch to Il Conto's"], ['fix-keep', 'Keep my copy']]);
+  await action('fix-official').click();
+  assert.deepEqual(saved, [['local.example-bank-code.zip', { 'pages/a.html': 'a', 'adapter.json': '{}' }]]);
+  assert.match(text(body), /Il Conto's Example Bank \(AI code\) runs now; your copy's files were saved as a zip\./);
+  // Or kept.
+  fixes = [{ id: 'local.example-bank-code', name: 'x', original: 'ilconto.example-bank-code', original_name: 'Example Bank (AI code)', version: '1.0.1', accepted: 'bundled' }];
+  await ui.show(4);
+  await action('fix-check').click();
+  await action('fix-keep').click();
+  assert.match(text(body), /Your copy stays; Il Conto's Example Bank \(AI code\) stays beside it\./);
+});

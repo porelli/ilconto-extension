@@ -3993,6 +3993,50 @@
   "github_token_label": {
     "message": "Its fine-grained token"
   },
+  "here_accepted_arrived": {
+    "message": "Il Conto's own $name$ arrived ($version$), accepted from your submission: switch to it, or keep your copy?",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      }
+    }
+  },
+  "here_accepted_chose_copy": {
+    "message": "Your copy stays; Il Conto's $name$ stays beside it.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_accepted_chose_official": {
+    "message": "Il Conto's $name$ runs now; your copy's files were saved as a zip.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_accepted_keep_copy": {
+    "message": "Keep my copy"
+  },
+  "here_accepted_listed": {
+    "message": "Il Conto's catalogue now has $name$, accepted from your submission: add it there, then switch to it here.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_accepted_open": {
+    "message": "Open Il Conto's catalogue"
+  },
+  "here_accepted_use_official": {
+    "message": "Switch to Il Conto's"
+  },
   "here_add": {
     "message": "Add as a source"
   },

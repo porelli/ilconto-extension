@@ -141,6 +141,7 @@ function rootFor(firefox, over = {}) {
     IlContoAi: load('runner/ai.js'),
     IlContoSeen: load('runner/seen.js'),
     IlContoBuilds: load('runner/builds.js'),
+    IlContoSubmit: load('runner/submit.js'),
     setTimeout,
     clearTimeout,
     setInterval,
@@ -1161,4 +1162,22 @@ test("a page the run's tab opens (Il Conto's ADR-1228): the tab's own navigation
   root.setTimeout = (fn) => setTimeout(fn);
   await assert.rejects(env.navigate(3, 'https://bank.example/orders'), (e) => e.word === 'error_page_not_opened');
   assert.deepEqual([api.webRequest.onHeadersReceived.listeners.length, api.tabs.onUpdated.listeners.length], [0, 0]);
+});
+
+test("Il Conto's own catalogue's keys: the release's and the one Submit's target names; what the person submitted", async () => {
+  const KEY = 'RWQYB/bl1MOyoVSYNTHETICKEYSYNTHETICKEYSYNTHETICKEY1234';
+  const { root, api } = rootFor(false);
+  root.fetch = async (url) => {
+    api.calls.push(['fetch', url]);
+    if (!String(url).endsWith('catalogue/submit.json')) throw new Error('not here');
+    return { json: async () => ({ open: false, catalogue: { address: 'https://catalogue.example/', key: KEY } }) };
+  };
+  const env = background.environment(root);
+  assert.deepEqual(await env.official(), [KEY]);
+  // A configuration that doesn't read names none: the release's only.
+  root.fetch = async () => { throw new Error('no file'); };
+  assert.deepEqual(await background.environment(root).official(), []);
+  assert.deepEqual(await env.submissions(), {});
+  await api.storage.local.set({ 'ilconto.submissions': { 'local.x': { id: 'ilconto.x', version: '1.0.0' } } });
+  assert.deepEqual(await env.submissions(), { 'local.x': { id: 'ilconto.x', version: '1.0.0' } });
 });
