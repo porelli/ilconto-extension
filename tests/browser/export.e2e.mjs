@@ -164,6 +164,10 @@ for (const name of BROWSERS) {
       // The shared line says "signed out"; the adapter's words, not a shared code, once under it.
       assert.deepEqual(out.results.map((r) => [r.status, r.reason, r.detail]), [['signed_out', null, 'The page holds no session.']]);
       assert.equal(ilconto.sent('/api/v1/import/review-batches').length, before, 'nothing sent');
+      // Its row offers "Sign in" now, after a run that ended signed out (before it, none: sources.e2e.mjs).
+      const { row } = (await action(world, { action: 'export-sources' })).find((s) => s.key === key(bankEx));
+      assert.deepEqual([row.sign_in_when, row.last_run.outcome], ['signed_out', 'signed_out']);
+      assert.equal(formats.sourceRow('en', row, 'UTC').signIn.label, 'Sign in');
       const tabsBefore = (await world.browser.send({ ilcontoTest: 'tabs' })).value.length;
       await action(world, { action: 'export-sign-in', key: key(bankEx) });
       let tabs = [];

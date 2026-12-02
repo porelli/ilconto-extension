@@ -89,7 +89,7 @@ for (const name of BROWSERS) {
           return shown.filter((l) => l === 'Run').length === 3 && shown;
         });
         const bank = rows.slice(0, rows.indexOf('Run') + 1);
-        assert.deepEqual(bank, ['EB', 'Example Bank', 'Code adapter', 'Reads accounts, transactions, balances, and statements', 'Where it runs: the extension', 'For Canada', 'Not run yet', 'Sign in', 'Details', 'Run']);
+        assert.deepEqual(bank, ['EB', 'Example Bank', 'Code adapter', 'Reads accounts, transactions, balances, and statements', 'Where it runs: the extension', 'For Canada', 'Not run yet', 'Details', 'Run']);
         // Each shared line says its language; the choices are the shared words, with their hints.
         assert.deepEqual(await world.browser.evaluate(panel, "[...new Set([...document.querySelectorAll('#be-src-list [data-line]')].map((n) => n.lang))]"), ['en']);
         assert.deepEqual(await world.browser.evaluate(panel, "['be-to-ilconto-label', 'be-to-files-label'].map((id) => [document.getElementById(id).textContent, document.getElementById(id).lang])"), [['To Il Conto', 'en'], ['Save files', 'en']]);

@@ -798,6 +798,55 @@
   "adapters_files_label": {
     "message": "The adapter's files (adapter.json and adapter.js)"
   },
+  "adapters_filter_clear": {
+    "message": "Clear the filter"
+  },
+  "adapters_filter_count": {
+    "message": "Adapters shown: $shown$ of $total$",
+    "placeholders": {
+      "shown": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "adapters_filter_label": {
+    "message": "Find an adapter by its name or a domain"
+  },
+  "adapters_filter_none": {
+    "message": "No adapter matches: change the filter, or clear it."
+  },
+  "adapters_filter_origin": {
+    "message": "From"
+  },
+  "adapters_filter_origin_all": {
+    "message": "Anywhere"
+  },
+  "adapters_filter_origin_bundled": {
+    "message": "Bundled with the extension"
+  },
+  "adapters_filter_origin_catalogue": {
+    "message": "Il Conto's catalogue"
+  },
+  "adapters_filter_origin_local": {
+    "message": "Your local adapters"
+  },
+  "adapters_filter_origin_repository": {
+    "message": "Repository: $repository$",
+    "placeholders": {
+      "repository": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_filter_placeholder": {
+    "message": "Name or domain"
+  },
+  "adapters_filter_update": {
+    "message": "Only those that need an update"
+  },
   "adapters_host_purpose": {
     "message": "$host$: $purpose$.",
     "placeholders": {
@@ -858,6 +907,12 @@
         "content": "$1"
       }
     }
+  },
+  "adapters_needs_update_changed": {
+    "message": "Needs an update: its last run found the site changed"
+  },
+  "adapters_needs_update_waiting": {
+    "message": "Needs an update: one waits for your approval"
   },
   "adapters_no_answer": {
     "message": "the extension didn't answer"
@@ -3786,6 +3841,17 @@
   },
   "error_server_signed_out": {
     "message": "your Il Conto signed the extension out: connect it again"
+  },
+  "error_server_timeout": {
+    "message": "Il Conto at $origin$ didn't answer within $seconds$ seconds",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      },
+      "seconds": {
+        "content": "$2"
+      }
+    }
   },
   "error_server_unreachable": {
     "message": "Il Conto at $origin$ didn't answer ($why$)",

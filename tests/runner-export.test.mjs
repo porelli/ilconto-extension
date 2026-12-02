@@ -239,7 +239,7 @@ test('sources: added for bundled, local and recipe adapters on their own pages, 
   assert.deepEqual(added, {
     key: 'bundled:example.example-bank', kind: 'bundled', adapter_id: 'example.example-bank', name: 'Example Bank', url: 'https://bank.example/accounts', from: null, last: { ilconto: null, files: null }, gone: false,
     // Its row on the sources page, the shared pages' input (ADR-1041): no sign-in page of its own, so its start page.
-    row: { key: 'bundled:example.example-bank', name: 'Example Bank', kind: 'adapter', outputs: ['accounts', 'transactions', 'balances', 'statements'], countries: ['CA'], places: ['extension'], sign_in_url: 'https://bank.example/accounts', last_run: null, updating: false },
+    row: { key: 'bundled:example.example-bank', name: 'Example Bank', kind: 'adapter', outputs: ['accounts', 'transactions', 'balances', 'statements'], countries: ['CA'], places: ['extension'], sign_in_url: 'https://bank.example/accounts', sign_in_when: 'signed_out', last_run: null, updating: false },
   });
   assert.equal((await w.exporter.add({ kind: 'bundled', id: 'example.example-broker' }, 'https://broker.example/', '2026-09-01')).from, '2026-09-01');
   await w.exporter.remove('bundled:example.example-broker');
@@ -809,6 +809,22 @@ test("Il Conto's refusals: said for the source; a connection that stopped stops 
   // Not sent: failed, as Il Conto's own browsers say it, though each read; its last run too.
   assert.deepEqual([bank, broker, store].map((r) => [r.status, r.reason, r.read]), [['failed', 'import_failed', true], ['failed', 'import_failed', true], ['failed', 'import_failed', true]]);
   assert.deepEqual((await w.exporter.sources()).map((s) => [s.last.ilconto, s.row.last_run.outcome, s.row.last_run.reason]), [[null, 'failed', 'import_failed'], [null, 'failed', 'import_failed'], [null, 'failed', 'import_failed']]);
+});
+
+test("Il Conto not answering: the shared pages' unreachable, not import_failed (it never got the data); each source tries", async () => {
+  const silent = async () => {
+    throw Object.assign(new Error("Il Conto at https://money.example didn't answer within 90 seconds"), { code: 'unreachable' });
+  };
+  const w = world({ server: { reviewBatch: silent, grants: silent, receipts: silent } });
+  await withSources(w);
+  await w.exporter.start({ ilconto: true, files: true });
+  await w.exporter.settled();
+  const results = w.exporter.state().results;
+  assert.deepEqual(results.map((r) => [r.status, r.reason, r.send_code, r.read]), results.map(() => ['failed', 'unreachable', 'unreachable', true]));
+  assert.deepEqual((await w.exporter.sources()).map((s) => [s.last.ilconto, s.row.last_run.reason]), results.map(() => [null, 'unreachable']));
+  // Said by the shared pages, apart from a refused import.
+  assert.equal(formats.reasonText('en', 'unreachable'), "Il Conto didn't answer");
+  assert.notEqual(formats.reasonText('en', 'unreachable'), formats.reasonText('en', 'import_failed'));
 });
 
 test('too many grant tranches are refused before anything is sent of them', async () => {

@@ -147,6 +147,7 @@ function rootFor(firefox, over = {}) {
     setInterval,
     clearInterval,
     crypto: globalThis.crypto,
+    AbortSignal,
     fetch: async (url) => {
       api.calls.push(['fetch', url]);
       return { json: async () => ({ adapters: { 'test.bundled': { manifest: { ...MANIFEST, id: 'test.bundled' }, file: 'runner/adapters/test.bundled.js', page: null } } }) };
@@ -426,6 +427,8 @@ test("the export page's actions: the person's Il Conto, their sources, Export al
       if (url.endsWith('runner/adapters/bundled.json')) return { json: async () => ({ adapters: { 'test.bundled': { manifest: { ...MANIFEST, id: 'test.bundled' }, file: 'runner/adapters/test.bundled.js', page: null } } }) };
       if (url.endsWith('/oauth/device_authorization')) {
         devices.push(Object.fromEntries(new URLSearchParams(init.body)));
+        // Given up if Il Conto doesn't answer in time (the browser's timeout signal).
+        assert.ok(init.signal instanceof AbortSignal);
         return { ok: true, status: 200, json: async () => ({ device_code: 'd', user_code: 'BCDF-GHJK', verification_uri: 'https://money.example/oauth/device', verification_uri_complete: 'https://money.example/oauth/device?user_code=BCDF-GHJK', expires_in: 600, interval: 5 }) };
       }
       if (url.endsWith('/oauth/token')) return { ok: false, status: 400, json: async () => ({ error: 'authorization_pending' }) };

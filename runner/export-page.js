@@ -35,10 +35,11 @@
 // (ADR-1002, amendment of 2026-11-29). The page's own words are the
 // extension's tables' (runner/i18n.js), in the page's language.
 (function (root, factory) {
-  const api = factory(root.IlContoI18n);
+  // runner/stale-ui.js loads before it, as runner/i18n.js does.
+  const api = factory(root.IlContoI18n, root.IlContoStaleUi);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else api.start(root);
-})(globalThis, (I18n) => {
+})(globalThis, (I18n, Stale) => {
   'use strict';
 
   /** How often the page asks how the export goes. */
@@ -167,27 +168,11 @@
     /**
      * Whether the background runs this page's build: its id (`env.buildId()`,
      * the page's build-info.json; none in a page not built) against the one
-     * the background says (`build-id`; a background of a build before it
-     * knows no such action). When they differ, "Reload the extension".
+     * the background says (runner/stale-ui.js). When they differ, "Reload
+     * the extension".
      */
-    async function checkBuild() {
-      const mine = await env.buildId();
-      let theirs = null;
-      if (mine !== null) {
-        try {
-          theirs = await api.runtime.sendMessage({ action: 'build-id' });
-        } catch {
-          // No background answering: as stale as one of another build.
-        }
-      }
-      const stale = mine !== null && !(theirs && theirs.ok && theirs.value === mine);
-      const t = words();
-      $('be-stale-text').textContent = t('stale_text');
-      $('be-stale-reload').textContent = t('stale_button');
-      $('be-stale').setAttribute('lang', t.langOf('stale_text'));
-      $('be-stale').hidden = !stale;
-      return stale;
-    }
+    const stale = Stale.createStale(doc, api, { buildId: env.buildId, words });
+    const checkBuild = () => stale.check();
 
     function renderServer() {
       const { connected, url, pending } = server;
@@ -653,7 +638,6 @@
       return files.length;
     }
 
-    $('be-stale-reload').addEventListener('click', () => api.runtime.reload());
     $('be-ic-go').addEventListener('click', guarded(connect));
     $('be-ic-open').addEventListener('click', guarded(openApproval));
     $('be-ic-cancel').addEventListener('click', guarded(disconnect));
@@ -728,15 +712,7 @@
       network,
       runsOf: root.IlContoActivityUi.runsOf,
       // This page's build, from its build-info.json (scripts/build-info.mjs): its id, none if it has no stamp.
-      buildId: async () => {
-        try {
-          const response = await root.fetch(api.runtime.getURL('build-info.json'));
-          const info = response.ok ? await response.json() : null;
-          return info && typeof info.id === 'string' ? info.id : null;
-        } catch {
-          return null;
-        }
-      },
+      buildId: () => Stale.pageBuild(api, (url) => root.fetch(url)),
     });
     root.IlContoExportPage = page;
     root.IlContoExportNetwork = network;

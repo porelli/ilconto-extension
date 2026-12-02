@@ -399,6 +399,8 @@
           countries: (manifest && manifest.countries) || [],
           places: ['extension'],
           sign_in_url: (manifest && manifest.sign_in_url) || source.url,
+          // "Sign in" only after a run that ended signed out: here it only opens the site (usability finding #22).
+          sign_in_when: 'signed_out',
           last_run: source.last_run || null,
           updating: result !== undefined && result.status === 'running',
         },
@@ -442,12 +444,15 @@
     /**
      * What a source whose data didn't reach Il Conto says: the run failed,
      * as Il Conto's own browsers say it (`import_failed`, Il Conto's S-6),
-     * with why in the extension's words and its code (`send_code`, so a
-     * page can say what to do in its own language); what it read is still
-     * its files.
+     * or, when Il Conto didn't answer (refused, unreachable or too slow),
+     * the shared pages' `unreachable` ("Il Conto didn't answer": it never
+     * got the data, so it couldn't have failed to import it), with why in
+     * the extension's words and its code (`send_code`, so a page can say
+     * what to do in its own language); what it read is still its files.
      */
     function notSent(result, why, code) {
-      Object.assign(result, { status: 'failed', reason: 'import_failed', send_error: why, send_code: code || null });
+      const reason = code === 'unreachable' ? 'unreachable' : 'import_failed';
+      Object.assign(result, { status: 'failed', reason, send_error: why, send_code: code || null });
     }
 
     /** One source's run, then its data out: its result line. */

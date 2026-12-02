@@ -6,7 +6,7 @@
 // `version_name`; and the repository's root, which has no manifest, is no
 // extension a browser loads (it would run unbuilt code). Each build's
 // manifest version is <version>.<build>, its background runs the build's id,
-// and the sources page says "Reload the extension" when the background runs
+// and the sources page and the popup say "Reload the extension" when the background runs
 // another build than the page: in Chromium, a build rebuilt at the same path
 // while the old worker runs, which the button then reloads into the new
 // build's scripts, never one build's imports with another's (ADR-1002,
@@ -71,9 +71,9 @@ for (const name of BROWSERS) {
     after(() => world.close());
     const api = name === 'chromium' ? 'chrome' : 'browser';
     const idOf = () => JSON.parse(fs.readFileSync(path.join(dir, 'build-info.json'), 'utf8')).id;
-    /** The sources page: what the background says it runs, and whether the page asks to reload the extension. */
-    async function sources() {
-      const page = await world.browser.page('runner/export.html');
+    /** The sources page (or `file`, the popup): what the background says it runs, and whether the page asks to reload the extension. */
+    async function sources(file = 'runner/export.html') {
+      const page = await world.browser.page(file);
       let seen = null;
       for (let i = 0; i < 100 && seen === null; i += 1) {
         seen = await world.browser.evaluate(page, `(async () => {
@@ -95,6 +95,13 @@ for (const name of BROWSERS) {
       } finally {
         await world.browser.closeTab(page);
       }
+      // Nor in the popup.
+      const popup = await sources('runner/popup.html');
+      try {
+        assert.deepEqual([popup.id, popup.stale], [idOf(), false]);
+      } finally {
+        await world.browser.closeTab(popup.page);
+      }
     });
 
     test('rebuilt at the same path while the old background runs: "Reload the extension"; the button reloads it into the new build', async () => {
@@ -112,6 +119,15 @@ for (const name of BROWSERS) {
       fs.writeFileSync(runner, code.replace(answers, "(typeof root.IlContoBuild === 'string' ? `${root.IlContoBuild}-runs` : null)"));
       const info = path.join(dir, 'build-info.json');
       fs.writeFileSync(info, JSON.stringify({ ...JSON.parse(fs.readFileSync(info, 'utf8')), id: `${rebuilt}-runs` }));
+      // The popup, the first thing a person opens, says it too, first (finding #15 of 2026-11-29).
+      const popup = await sources('runner/popup.html');
+      try {
+        assert.deepEqual([popup.id, popup.stale], [old, true], 'the popup says it');
+        assert.equal(popup.text, "This page and the extension's background run different builds of the extension, so runs may fail: reload the extension to run the build you loaded. Reload the extension");
+        assert.equal(await world.browser.evaluate(popup.page, "document.querySelector('main').firstElementChild.id"), 'be-stale');
+      } finally {
+        await world.browser.closeTab(popup.page);
+      }
       const before = await sources();
       assert.deepEqual([before.id, before.stale], [old, true], 'the old background still runs');
       assert.equal(before.text, "This page and the extension's background run different builds of the extension, so runs may fail: reload the extension to run the build you loaded. Reload the extension");

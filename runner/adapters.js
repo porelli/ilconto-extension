@@ -22,6 +22,14 @@
 // code to approve shown here). And a repair of the person's own adapter,
 // waiting as an update (ADR-1181 decision 1), is approved here
 // (`?update=<id>`), its diff shown.
+//
+// Above the list, a filter (usability finding #23 of 2026-11-29: 31
+// adapters in one list): by name or domain (its hosts), by where it comes
+// from (bundled, Il Conto's catalogue, each of someone's repositories, the
+// person's local ones), and only those that need an update (one waits for
+// approval, or its last run found the site changed), each such adapter
+// flagged so. It hides entries, never draws them again, so their domains
+// keep following a run.
 (function (root, factory) {
   const api = factory(root.IlContoI18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -165,14 +173,64 @@
     return w('adapters_review_unreviewed', { repository: adapter.repository });
   }
 
+  /**
+   * Where an adapter comes from, as the filter knows it: `bundled`, `catalogue`
+   * (Il Conto's own, a recipe of it too), `repository:<address>` (someone's,
+   * ADR-1182) or `local` (the person's, built with the AI or not).
+   */
+  function originOf(adapter) {
+    if (adapter.origin === 'bundled') return 'bundled';
+    if (adapter.origin === 'catalogue' || adapter.origin === 'recipe') {
+      return adapter.official === false ? `repository:${adapter.repository_url}` : 'catalogue';
+    }
+    return 'local';
+  }
+
+  /** The filter's choices of origin for `adapters`, labelled: anywhere, then only those one of them has, in a fixed order. */
+  function originOptions(adapters) {
+    const w = t();
+    const options = [{ value: '', label: w('adapters_filter_origin_all') }];
+    const has = new Set(adapters.map(originOf));
+    if (has.has('bundled')) options.push({ value: 'bundled', label: w('adapters_filter_origin_bundled') });
+    if (has.has('catalogue')) options.push({ value: 'catalogue', label: w('adapters_filter_origin_catalogue') });
+    const repositories = new Map();
+    for (const a of adapters) if (originOf(a).startsWith('repository:')) repositories.set(originOf(a), a.repository);
+    for (const [value, name] of [...repositories].sort((x, y) => x[1].localeCompare(y[1]))) {
+      options.push({ value, label: w('adapters_filter_origin_repository', { repository: name }) });
+    }
+    if (has.has('local')) options.push({ value: 'local', label: w('adapters_filter_origin_local') });
+    return options;
+  }
+
+  /**
+   * Why adapter `id` needs an update, else null: an update of it waits for
+   * the person's approval (`waiting`, the background's `updates-waiting`),
+   * or its last run (`kept`, runner/activity.js's) found the site changed.
+   */
+  function needsUpdate(id, waiting, kept) {
+    if (waiting.some((u) => u.id === id)) return 'adapters_needs_update_waiting';
+    const run = kept && kept.runs ? kept.runs[id] : undefined;
+    if (run && run.outcome && run.outcome.outcome === 'site_changed') return 'adapters_needs_update_changed';
+    return null;
+  }
+
+  /** Whether `adapter` shows under `filter` ({text, origin, update}); `needs` says whether it needs an update. */
+  function matches(adapter, filter, needs) {
+    const text = String(filter.text || '').trim().toLowerCase();
+    if (text !== '' && ![adapter.name, adapter.id, ...adapter.hosts].some((v) => String(v).toLowerCase().includes(text))) return false;
+    if (filter.origin && originOf(adapter) !== filter.origin) return false;
+    return !filter.update || needs;
+  }
+
   /** What an adapter's domains say before it ran. */
   const NOT_RUN = 'adapters_not_run';
 
   /**
    * One adapter's entry in the list; `domains(host, adapter)` puts its last
-   * run's domains in `host`, if the page shows them.
+   * run's domains in `host`, if the page shows them; `needs`, why it needs
+   * an update (its words' key), flags it.
    */
-  function entry(doc, adapter, onRemove, domains = null) {
+  function entry(doc, adapter, onRemove, domains = null, needs = null) {
     const li = doc.createElement('li');
     li.className = 'be-adapter';
     li.dataset.id = adapter.id;
@@ -183,6 +241,12 @@
       const flag = doc.createElement('span');
       flag.className = 'be-trust';
       flag.textContent = t()('adapters_trust_flag', { what: t()(TRUST[cap]) });
+      name.appendChild(flag);
+    }
+    if (needs !== null) {
+      const flag = doc.createElement('span');
+      flag.className = 'be-needs-update';
+      flag.textContent = t()(needs);
       name.appendChild(flag);
     }
     const meta = doc.createElement('div');
@@ -243,6 +307,8 @@
     // Each listed adapter's domains, and the runs as last read.
     let shown = [];
     let kept;
+    // The listed adapters with their entries and whether each needs an update, for the filter.
+    let entries = [];
     const domains = activityUi === null ? null : (host, adapter) => {
       const ui = activityUi.createActivityUi(doc, host, api, { adapter: adapter.id, prefix: `be-activity-${shown.length}`, empty: t()(NOT_RUN), listen: false });
       ui.render(kept);
@@ -254,6 +320,40 @@
         kept = changes[KEY].newValue;
         for (const ui of shown) ui.render(kept);
       });
+    }
+
+    /** What the filter's fields say. */
+    const filterOf = () => ({ text: $('be-filter-text').value, origin: $('be-filter-origin').value, update: $('be-filter-update').checked === true });
+
+    /** Hides the entries the filter leaves out, and says how many show; answers that count. */
+    function applyFilter() {
+      const filter = filterOf();
+      let count = 0;
+      for (const { adapter, li, needs } of entries) {
+        li.hidden = !matches(adapter, filter, needs !== null);
+        if (!li.hidden) count += 1;
+      }
+      const narrowed = Boolean(String(filter.text || '').trim() || filter.origin || filter.update);
+      $('be-filter-count').textContent = !narrowed ? '' : count === 0 ? t()('adapters_filter_none') : t()('adapters_filter_count', { shown: String(count), total: String(entries.length) });
+      $('be-filter-clear').hidden = !narrowed;
+      return count;
+    }
+
+    /** Back to every adapter. */
+    function clearFilter() {
+      $('be-filter-text').value = '';
+      $('be-filter-origin').value = '';
+      $('be-filter-update').checked = false;
+      return applyFilter();
+    }
+
+    /** The filter's origins for the listed adapters, the one chosen kept while it still has adapters. */
+    function showOrigins(adapters) {
+      const select = $('be-filter-origin');
+      const was = select.value;
+      const options = originOptions(adapters);
+      select.replaceChildren(...options.map((o) => Object.assign(doc.createElement('option'), { value: o.value, textContent: o.label })));
+      select.value = options.some((o) => o.value === was) ? was : '';
     }
 
     function status(text, kind) {
@@ -289,9 +389,18 @@
       $('be-us-open').dataset.url = said.url || '';
       const list = $('be-list');
       if (activityUi !== null) kept = (await api.storage.local.get(KEY))[KEY];
+      // The updates waiting for approval: none when the background can't say.
+      const waiting = await ask({ action: 'updates-waiting' }).catch(() => []);
       shown = [];
-      list.replaceChildren(...listed.adapters.map((a) => entry(doc, a, remove, domains)));
+      entries = listed.adapters.map((adapter) => {
+        const needs = needsUpdate(adapter.id, Array.isArray(waiting) ? waiting : [], kept);
+        return { adapter, needs, li: entry(doc, adapter, remove, domains, needs) };
+      });
+      list.replaceChildren(...entries.map((e) => e.li));
       $('be-list-empty').hidden = listed.adapters.length > 0;
+      $('be-filter').hidden = listed.adapters.length === 0;
+      showOrigins(listed.adapters);
+      applyFilter();
       return listed;
     }
 
@@ -422,7 +531,14 @@
     $('be-us-open').addEventListener('click', () => api.tabs.create({ url: $('be-us-open').dataset.url }));
     $('be-add-files').addEventListener('change', (event) => pick(event.target.files));
     $('be-add').addEventListener('click', () => add());
-    return { refresh, pick, add, remove, ai, switched, connectAgain, update };
+    $('be-filter-text').addEventListener('input', () => applyFilter());
+    $('be-filter-origin').addEventListener('change', () => applyFilter());
+    $('be-filter-update').addEventListener('change', () => applyFilter());
+    $('be-filter-clear').addEventListener('click', () => {
+      clearFilter();
+      $('be-filter-text').focus();
+    });
+    return { refresh, pick, add, remove, ai, switched, connectAgain, update, applyFilter, clearFilter };
   }
 
   /** Firefox (Chrome has a `browser` namespace too, without getBrowserInfo). */
@@ -442,5 +558,5 @@
     if (waiting) page.update(waiting);
   }
 
-  return { SWITCH_CHROME, NOT_RUN, KEY, KNOWN_BLOCKED, KNOWN_WRITES, chromeVersion, guide, chosen, origins, writeText, approval, reviewText, entry, createPage, isFirefox, start };
+  return { SWITCH_CHROME, NOT_RUN, KEY, KNOWN_BLOCKED, KNOWN_WRITES, chromeVersion, guide, chosen, origins, writeText, approval, reviewText, originOf, originOptions, needsUpdate, matches, entry, createPage, isFirefox, start };
 });

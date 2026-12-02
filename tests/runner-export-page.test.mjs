@@ -127,7 +127,7 @@ function fakeApi({ connected = false, pending = null, granted = true } = {}) {
       const key = `${m.adapter.kind}:${m.adapter.id}`;
       sources.push({
         key, adapter_id: m.adapter.id, name: m.adapter.id, url: m.url, last: { ilconto: null, files: null },
-        row: { key, name: m.adapter.id, kind: 'adapter', outputs: ['receipts'], countries: ['CA'], places: ['extension'], sign_in_url: `${m.url}sign-in`, last_run: null },
+        row: { key, name: m.adapter.id, kind: 'adapter', outputs: ['receipts'], countries: ['CA'], places: ['extension'], sign_in_url: `${m.url}sign-in`, sign_in_when: 'signed_out', last_run: null },
       });
       return sources.at(-1);
     },
@@ -328,7 +328,8 @@ test("sources: added from the choices with their page, listed in the shared rows
   // Its row: the shared one (the same lines as Il Conto's Sources page), then the extension's own.
   const [item] = byId['be-src-list'].children;
   assert.deepEqual(lines(item), pagesUi.linesOf(pagesUi.rowNode(doc, pages.sourceRow('en', api.sources[0].row, pagesUi.timeZone()))));
-  assert.deepEqual(lines(item), ['E', 'example.example-store', 'Code adapter', 'Reads receipts', 'Where it runs: the extension', 'For Canada', 'Not run yet', 'Sign in', 'Details', 'Run']);
+  // No "Sign in" before a run that ended signed out (finding #22): it would only open a site the person is signed in to.
+  assert.deepEqual(lines(item), ['E', 'example.example-store', 'Code adapter', 'Reads receipts', 'Where it runs: the extension', 'For Canada', 'Not run yet', 'Details', 'Run']);
   assert.match(item.textContent, /https:\/\/www\.store\.example\/orders · Not exported yet/);
   const b = buttons(item);
   // Run opens its menu: where this run sends, chosen before it runs (Design D); Update all's boxes don't choose it.
@@ -355,7 +356,12 @@ test("sources: added from the choices with their page, listed in the shared rows
   assert.deepEqual(api.sent.filter((m) => m.action === 'export-all').at(-1), { action: 'export-all', ilconto: false, files: true, keys: ['bundled:example.example-store'] });
   await b.Details.click();
   assert.deepEqual(api.sent.at(-1), ['tab', { url: 'chrome-extension://ext/runner/adapter-details.html?id=example.example-store' }]);
-  await b['Sign in'].click();
+  assert.equal(b['Sign in'], undefined);
+  // Its last run ended signed out: "Sign in" now, which opens its sign-in page.
+  api.sources[0].row.last_run = { at: '2026-11-20T14:05:00Z', outcome: 'signed_out', reason: 'auth_required' };
+  await p.loadSources();
+  const out = buttons(byId['be-src-list'].children[0]);
+  await out['Sign in'].click();
   assert.deepEqual(api.sent.at(-1), { action: 'export-sign-in', key: 'bundled:example.example-store' });
   // A source whose adapter is gone: its Details are the adapters page.
   api.sources[0].adapter_id = null;
@@ -493,7 +499,7 @@ test('in its page the file shows everything, with the browser\'s own blobs and t
   const api = fakeApi({ connected: true });
   const revoked = [];
   const created = [];
-  const ctx = inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/ilconto.js', 'runner/export-page.js'], {
+  const ctx = inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/ilconto.js', 'runner/stale-ui.js', 'runner/export-page.js'], {
     document: doc,
     chrome: api,
     Blob: class { constructor(parts) { this.parts = parts; } },
@@ -698,7 +704,7 @@ test('in its page the build compared is the page\'s build-info.json\'s id; none 
     const api = fakeApi({ connected: true });
     api.answers['build-id'] = () => 'bbbb000011112222';
     const asked = [];
-    inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/ilconto.js', 'runner/export-page.js'], {
+    inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/ilconto.js', 'runner/stale-ui.js', 'runner/export-page.js'], {
       document: doc,
       chrome: api,
       fetch: async (url) => { asked.push(url); return file; },

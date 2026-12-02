@@ -17,6 +17,11 @@
     </div>
   </header>
   <main class="be-body">
+    <!-- "Reload the extension" when the popup and the background run different builds (runner/stale-ui.js): first, as the side panel and the sources page say it -->
+    <div class="be-confirm" id="be-stale" role="alert" hidden>
+      <p class="be-note" id="be-stale-text"></p>
+      <button class="be-action-btn primary" id="be-stale-reload" type="button"></button>
+    </div>
     <div id="be-pause-host"></div>
     <!-- Catalogue updates waiting for approval, with Review (runner/waiting-ui.js): a state to act on, said before the actions, as the pause is -->
     <div id="be-waiting-host" hidden></div>
@@ -32,6 +37,7 @@
   <footer class="be-build" id="be-build"></footer>
   <script src="locales.js"></script>
   <script src="i18n.js"></script>
+  <script src="stale-ui.js"></script>
   <script src="waiting-ui.js"></script>
   <script src="pause-ui.js"></script>
   <script src="activity.js"></script>

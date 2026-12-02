@@ -74,6 +74,14 @@
   const KEY = 'ilconto.server';
   /** The sign-in waiting for the person's approval (its device code), for this browser session. */
   const PENDING = 'ilconto.server.pending';
+  /**
+   * How long a request to the instance may take before it counts as not
+   * answering (`unreachable`, as a refused connection does): a minute and a
+   * half, an import of a long history included; a build step, which waits
+   * on the household's model, ten minutes.
+   */
+  const SEND_MS = 90_000;
+  const BUILD_MS = 600_000;
   /** A token this close to its end is refreshed before it is used. */
   const EARLY_MS = 60_000;
   const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
@@ -198,13 +206,20 @@
       }
     }
 
-    /** A request to the instance: no cookie, no redirect, a timeout. */
-    async function send(url, init) {
+    /**
+     * A request to the instance: no cookie, no redirect, and given up after
+     * `ms` (`env.timeout(ms)`'s signal, where there is one). Not answering
+     * in time is `unreachable`, as a refused connection is.
+     */
+    async function send(url, init, ms = SEND_MS) {
+      const signal = env.timeout ? env.timeout(ms) : null;
       let response;
       try {
-        response = await env.fetch(url, { ...init, credentials: 'omit', redirect: 'error', cache: 'no-store' });
+        response = await env.fetch(url, { ...init, credentials: 'omit', redirect: 'error', cache: 'no-store', ...(signal ? { signal } : {}) });
       } catch (error) {
-        throw new ServerError('unreachable', I18n.coded('error_server_unreachable', { origin: new URL(url).origin, why: error.message }));
+        const origin = new URL(url).origin;
+        if (error && error.name === 'TimeoutError') throw new ServerError('unreachable', I18n.coded('error_server_timeout', { origin, seconds: String(ms / 1000) }));
+        throw new ServerError('unreachable', I18n.coded('error_server_unreachable', { origin, why: error.message }));
       }
       return response;
     }
@@ -254,10 +269,10 @@
     }
 
     /** `method path` with the access token, refreshed once if Il Conto says it is no longer good; `raw` answers a refusal's body as is. */
-    async function call(path, init, raw = false) {
+    async function call(path, init, raw = false, ms = SEND_MS) {
       let connection = await token(false);
       await allowed(connection.url);
-      const attempt = (c) => send(`${c.url}${path}`, { ...init, headers: { ...init.headers, authorization: `Bearer ${c.access_token}` } });
+      const attempt = (c) => send(`${c.url}${path}`, { ...init, headers: { ...init.headers, authorization: `Bearer ${c.access_token}` } }, ms);
       let response = await attempt(connection);
       if (response.status === 401) {
         connection = await token(true);
@@ -283,7 +298,7 @@
      * admin sets the AI up.
      */
     async function build(path, init) {
-      const answered = await call(path, init, true);
+      const answered = await call(path, init, true, BUILD_MS);
       if (answered === null || !Object.prototype.hasOwnProperty.call(answered, 'refused')) return answered;
       const { status, body } = answered.refused;
       const code = outcomeOf(body) || 'failed';
@@ -458,5 +473,5 @@
     };
   }
 
-  return { CLIENT_ID, SCOPE, BUILD_SCOPE, BUILD_OUTCOMES, BUILD_WORDS, outcomeOf, DEVICE_GRANT, KEY, PENDING, INSTALLATION, EARLY_MS, ServerError, baseUrl, originPattern, said, installationName, createServer };
+  return { CLIENT_ID, SCOPE, BUILD_SCOPE, SEND_MS, BUILD_MS, BUILD_OUTCOMES, BUILD_WORDS, outcomeOf, DEVICE_GRANT, KEY, PENDING, INSTALLATION, EARLY_MS, ServerError, baseUrl, originPattern, said, installationName, createServer };
 });

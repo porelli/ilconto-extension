@@ -37,14 +37,17 @@ runs.
 ## Using it
 
 - **The toolbar button** opens the popup: what the extension does on the current tab's site,
-  the pause, the last run's domains, "Open the panel" and "Update all".
+  the pause, the last run's domains, "Open the panel" and "Update all" ("Reload the
+  extension" first when it and the background run different builds).
 - **An adapter's details** (the domains it may reach, what it may send and do, its code): in
   the popup and the side panel, "Details of <adapter>" under "On this site" when the tab's
   site has an adapter, and "Adapters and their details" below it, which opens the adapters
-  page; there each adapter has a "Details" button. After a run, the adapter's name in its
+  page; there each adapter has a "Details" button, and a filter above the list finds one by
+  name or domain, by where it comes from (bundled, Il Conto's catalogue, someone's
+  repository, your local ones) or among those that need an update. After a run, the adapter's name in its
   domains opens its Details too. In the side panel the ⚙ also opens the adapters page.
 - **The side panel** (Chrome) or **sidebar** (Firefox): your sources, each with what it is and
-  reads, its last run, Sign in, Details and Run; Update all with To Il Conto and Save files;
+  reads, its last run, Sign in (after a run that ended signed out), Details and Run; Update all with To Il Conto and Save files;
   your Il Conto; the domains of the export's runs, else of the tab's site's last run (the
   same sources page as Update all's in the toolbar popup, ADR-1041). ⇪ opens it in a tab, ☰ the catalogue.
 - **Building and repairing adapters with your Il Conto's AI** (optional, off until you turn it

@@ -11,7 +11,7 @@ const popup = load('runner/popup.js');
 const pauseUi = load('runner/pause-ui.js');
 const I18n = load('runner/i18n.js');
 
-const IDS = ['be-pause-host', 'be-waiting-host', 'be-browsing-host', 'be-activity-host', 'be-open-panel', 'be-open-export'];
+const IDS = ['be-stale', 'be-stale-text', 'be-stale-reload', 'be-pause-host', 'be-waiting-host', 'be-browsing-host', 'be-activity-host', 'be-open-panel', 'be-open-export'];
 const STATE = { host: 'bank.example', site: { label: 'Example Bank', domains: ['bank.example'] }, paused: null, notice: null };
 
 /** The browser, faked: the background's answer, what it was sent. */
@@ -73,7 +73,7 @@ test('in its page the file shows the active tab, and tells Firefox from Chrome',
   // Its static words, from the word tables (data-i18n).
   byId('be-open-panel').setAttribute('data-i18n', 'popup_open_panel');
   doc.querySelectorAll = () => [byId('be-open-panel')];
-  const ctx = inBrowser(['runner/pause-ui.js', 'vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/waiting-ui.js', 'runner/popup.js'], { document: doc, chrome: api });
+  const ctx = inBrowser(['runner/pause-ui.js', 'vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/stale-ui.js', 'runner/waiting-ui.js', 'runner/popup.js'], { document: doc, chrome: api });
   await tick();
   assert.equal(byId('be-open-panel').textContent, 'Open the panel');
   assert.equal(byId('be-pause-state').textContent, 'The extension runs on Example Bank.');
@@ -82,6 +82,9 @@ test('in its page the file shows the active tab, and tells Firefox from Chrome',
   // The catalogue updates waiting for approval (runner/waiting-ui.js): none, so their place stays hidden.
   assert.ok(api.sent.some((m) => m.action === 'updates-waiting'));
   assert.equal(byId('be-waiting-host').hidden, true);
+  // A page not built (no build-info.json): never asked whether it is stale, nothing said.
+  assert.equal(byId('be-stale').hidden, true);
+  assert.equal(api.sent.some((m) => m.action === 'build-id'), false);
   // The run's domains: none yet, so their place stays hidden.
   assert.equal(ctx.IlContoPopupActivity.shown, null);
   assert.equal(byId('be-activity-host').hidden, true);
@@ -115,4 +118,31 @@ test('"Update all…" says it opens the sources, in English or French; the run c
   assert.deepEqual(sites, ['broker.example', null]);
   // Without a run card, nothing to follow.
   assert.equal(await made().p.follow({ id: 7 }), null);
+});
+
+test('the popup says "Reload the extension" when the background runs another build, as the panel does (finding #15)', async () => {
+  for (const [theirs, stale] of [['aaaa000011112222', false], ['bbbb000011112222', true], [undefined, true]]) {
+    const { doc, byId } = fakeDom(IDS);
+    doc.querySelectorAll = () => [];
+    const api = fakeApi();
+    const ask = api.runtime.sendMessage;
+    api.runtime.sendMessage = async (m) => (m.action === 'build-id' ? (theirs === undefined ? undefined : { ok: true, value: theirs }) : ask(m));
+    let reloaded = 0;
+    api.runtime.reload = () => { reloaded += 1; };
+    const asked = [];
+    const fetch = async (url) => {
+      asked.push(url);
+      return { ok: true, json: async () => ({ id: 'aaaa000011112222' }) };
+    };
+    const ctx = inBrowser(['runner/pause-ui.js', 'vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/stale-ui.js', 'runner/waiting-ui.js', 'runner/popup.js'], { document: doc, chrome: api, fetch });
+    await tick();
+    await tick();
+    assert.ok(asked.includes('chrome-extension://ext/build-info.json'), 'its own build');
+    assert.equal(byId('be-stale').hidden, !stale, String(theirs));
+    assert.equal(byId('be-stale-reload').textContent, 'Reload the extension');
+    assert.match(byId('be-stale-text').textContent, /^This page and the extension's background run different builds/);
+    await byId('be-stale-reload').click();
+    assert.equal(reloaded, 1);
+    assert.equal(typeof ctx.IlContoPopupStale.check, 'function');
+  }
 });

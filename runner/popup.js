@@ -6,7 +6,9 @@
 // same as the side panel's), "Pause on <site>" and "Pause everywhere", with
 // Resume and the last run's notice; the tab's domains while the person
 // browses a supported site (ADR-1021), live; and the run's domains
-// (runner/activity-ui.js), live while a run goes on.
+// (runner/activity-ui.js), live while a run goes on. Above it all, when the
+// popup and the background run different builds, "Reload the extension"
+// (runner/stale-ui.js), as the side panel and the sources page say it.
 (function (root, factory) {
   const api = factory(root.IlContoI18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -77,11 +79,14 @@
     root.IlContoI18n.localize(root.document, language);
     // The catalogue updates waiting for approval (Design C), right under the pause.
     const waiting = root.IlContoWaitingUi.mount(root);
+    // "Reload the extension" when the background runs another build (finding #15 of 2026-11-29).
+    const stale = root.IlContoStaleUi.mount(root);
+    root.IlContoPopupStale = stale.ui;
     root.IlContoPopupWaiting = waiting.ui;
     root.IlContoPopup = createPopup(root.document, root.browser || root.chrome, isFirefox(root), ui, { language, domains: domains.ui });
     root.IlContoPopupActivity = domains.ui;
     root.IlContoPopupBrowsing = tab.ui;
-    return Promise.all([ready.then(() => root.IlContoPopup.follow(ui.tab)), domains.ready, tab.ready, waiting.ready]);
+    return Promise.all([ready.then(() => root.IlContoPopup.follow(ui.tab)), domains.ready, tab.ready, waiting.ready, stale.ready]);
   }
 
   return { createPopup, isFirefox, start };

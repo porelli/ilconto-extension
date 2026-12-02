@@ -442,3 +442,38 @@ test("the build endpoint's calls, and its outcomes said with their fix", async (
   assert.equal(server.outcomeOf(null), null);
   assert.equal(server.BUILD_OUTCOMES.length, Object.keys(server.BUILD_WORDS).length);
 });
+
+test('a request Il Conto doesn\'t answer in time is given up: unreachable, saying how long it waited (an AI build step waits longer)', async () => {
+  const w = await connected({
+    'POST /api/v1/import/review-batches': () => [200, { id: 'r-1' }],
+    'POST /api/v1/adapter-builds': () => [201, { id: 'b-1' }],
+  });
+  const asked = [];
+  // The signal `timeout(ms)` makes is passed to each request.
+  w.env.timeout = (ms) => {
+    asked.push(ms);
+    return { ms };
+  };
+  const fetch = w.env.fetch;
+  let slow = false;
+  w.env.fetch = async (url, init) => {
+    assert.deepEqual(init.signal, { ms: asked.at(-1) });
+    if (slow) throw Object.assign(new Error('The operation timed out.'), { name: 'TimeoutError' });
+    return fetch(url, init);
+  };
+  assert.deepEqual(await w.conn.reviewBatch({}), { id: 'r-1' });
+  assert.equal((await w.conn.buildStart({})).id, 'b-1');
+  assert.deepEqual(asked, [server.SEND_MS, server.BUILD_MS]);
+  assert.ok(server.SEND_MS < server.BUILD_MS);
+  slow = true;
+  await assert.rejects(w.conn.reviewBatch({}), (e) => e.code === 'unreachable' && e.message === `Il Conto at ${BASE} didn't answer within 90 seconds`);
+  await assert.rejects(w.conn.buildStart({}), (e) => e.code === 'unreachable' && e.word === 'error_server_timeout' && e.params.seconds === '600');
+  // Without a timer of the browser's, no signal at all.
+  delete w.env.timeout;
+  slow = false;
+  w.env.fetch = async (url, init) => {
+    assert.equal('signal' in init, false);
+    return fetch(url, init);
+  };
+  assert.deepEqual(await w.conn.reviewBatch({}), { id: 'r-1' });
+});

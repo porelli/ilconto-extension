@@ -504,6 +504,8 @@
     const runner = root.IlContoRuns.createRunner(env);
     env.server = root.IlContoServer.createServer({
       fetch: (url, init) => root.fetch(url, init),
+      // A request to Il Conto not answered in time is given up (`unreachable`).
+      timeout: (ms) => root.AbortSignal.timeout(ms),
       local: api.storage.local,
       session: api.storage.session,
       permitted: env.permitted,

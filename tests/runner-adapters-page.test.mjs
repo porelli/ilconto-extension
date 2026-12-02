@@ -30,7 +30,7 @@ function dom(ids) {
   const byId = Object.fromEntries(ids.map((id) => [id, make('div')]));
   return { byId, doc: { getElementById: (id) => byId[id], createElement: make } };
 }
-const IDS = ['be-ai-on', 'be-ai-state', 'be-ai-connect', 'be-ai-connect-page', 'be-ai-code', 'be-update', 'be-update-lines', 'be-update-diff', 'be-update-approve', 'be-update-status', 'be-us-state', 'be-us-steps', 'be-us-open', 'be-us-check', 'be-list', 'be-list-empty', 'be-add-files', 'be-add', 'be-add-status', 'be-approve', 'be-approve-lines'];
+const IDS = ['be-ai-on', 'be-ai-state', 'be-ai-connect', 'be-ai-connect-page', 'be-ai-code', 'be-update', 'be-update-lines', 'be-update-diff', 'be-update-approve', 'be-update-status', 'be-us-state', 'be-us-steps', 'be-us-open', 'be-us-check', 'be-list', 'be-list-empty', 'be-add-files', 'be-add', 'be-add-status', 'be-approve', 'be-approve-lines', 'be-filter', 'be-filter-text', 'be-filter-origin', 'be-filter-update', 'be-filter-count', 'be-filter-clear'];
 
 const LISTED = (state) => ({
   userScripts: state,
@@ -421,4 +421,123 @@ test("a waiting repair of the person's own: what it adds and its diff, approved 
   const li = page.entry(doc, { id: 'local.example-bank', name: 'Example Bank (AI)', version: '0.1.0', maintainer: 'x', hosts: ['bank.example'], trust: [], writes: [], origin: 'local', review: 'local', built: true, repairs: { id: 'example.example-bank', version: '1.0.0' } }, () => {});
   assert.match(li.children[1].textContent, /Built with your Il Conto's AI, not reviewed/);
   assert.match(li.children[1].textContent, /Repairs example\.example-bank 1\.0\.0\./);
+});
+
+test('the filter: by name or domain, where each comes from, and those that need an update (finding #23)', async () => {
+  const someones = { repository: "Alice's adapters", repository_url: 'https://alice.example/', key_id: 'A1B2C3D4E5F60718', official: false, reviewers: [] };
+  const official = { repository: "Il Conto's catalogue", repository_url: 'https://catalogue.example/', key_id: 'K', official: true, reviewers: ['a'] };
+  const base = LISTED('on').adapters;
+  const listed = {
+    userScripts: 'on',
+    adapters: [
+      base[0],
+      base[1],
+      { ...base[1], id: 'cat.store', name: 'Example Store', hosts: ['www.store.example'], origin: 'catalogue', review: 'reviewed', ...official },
+      { ...base[1], id: 'alice.card', name: 'Card', hosts: ['card.example'], origin: 'catalogue', review: 'unreviewed', ...someones },
+      { ...base[1], id: 'alice.recipe', name: 'Card recipe', hosts: ['card.example'], origin: 'recipe', review: 'recipe', ...someones },
+      { ...base[1], id: 'bob.shop', name: 'Shop', hosts: ['shop.example'], origin: 'catalogue', review: 'unreviewed', ...someones, repository: "Bob's", repository_url: 'https://bob.example/' },
+      { ...base[1], id: 'local.ai', name: 'Built', hosts: ['built.example'], origin: 'local', review: 'local', built: true },
+    ],
+  };
+  assert.deepEqual(listed.adapters.map(page.originOf), ['bundled', 'local', 'catalogue', 'repository:https://alice.example/', 'repository:https://alice.example/', 'repository:https://bob.example/', 'local']);
+  const { byId, doc } = dom(IDS);
+  const api = fakeApi('on');
+  api.listed = listed;
+  const ask = api.runtime.sendMessage;
+  // An update of Example Store waits for approval; Broker's last run found the site changed.
+  api.runtime.sendMessage = async (m) => (m.action === 'updates-waiting' ? { ok: true, value: [{ id: 'cat.store', name: 'Example Store', version: '2.0' }] } : ask(m));
+  const runs = { runs: { 'local.broker': { outcome: { outcome: 'site_changed', reason: null } }, 'shipped.bank': { outcome: { outcome: 'complete', reason: null } } } };
+  api.storage = { local: { get: async (key) => ({ [key]: runs }) }, onChanged: event() };
+  const activityUi = { createActivityUi: () => ({ render: () => null }) };
+  const p = page.createPage(doc, api, false, 145, activityUi);
+  await p.refresh();
+  const shownNames = () => byId['be-list'].children.filter((li) => !li.hidden).map((li) => li.dataset.id);
+  assert.equal(byId['be-filter'].hidden, false);
+  assert.equal(shownNames().length, 7, 'all, before a filter');
+  assert.deepEqual([byId['be-filter-count'].textContent, byId['be-filter-clear'].hidden], ['', true]);
+  // Its origins: anywhere, then only those listed, each repository by name.
+  assert.deepEqual(byId['be-filter-origin'].children.map((o) => [o.value, o.textContent]), [
+    ['', 'Anywhere'], ['bundled', 'Bundled with the extension'], ['catalogue', "Il Conto's catalogue"],
+    ['repository:https://alice.example/', "Repository: Alice's adapters"], ['repository:https://bob.example/', "Repository: Bob's"], ['local', 'Your local adapters'],
+  ]);
+  // Flagged: the two that need an update, and why.
+  const flag = (id) => byId['be-list'].children.find((li) => li.dataset.id === id).children[0].children.find((c) => c.className === 'be-needs-update');
+  assert.equal(flag('cat.store').textContent, 'Needs an update: one waits for your approval');
+  assert.equal(flag('local.broker').textContent, 'Needs an update: its last run found the site changed');
+  assert.equal(flag('shipped.bank'), undefined);
+  // By name, any case, or by a domain.
+  byId['be-filter-text'].value = 'CARD';
+  byId['be-filter-text'].listeners.input[0]();
+  assert.deepEqual(shownNames(), ['alice.card', 'alice.recipe']);
+  assert.equal(byId['be-filter-count'].textContent, 'Adapters shown: 2 of 7');
+  assert.equal(byId['be-filter-clear'].hidden, false);
+  byId['be-filter-text'].value = ' api.broker ';
+  assert.equal(p.applyFilter(), 1);
+  assert.deepEqual(shownNames(), ['local.broker']);
+  // By origin.
+  byId['be-filter-text'].value = '';
+  byId['be-filter-origin'].value = 'repository:https://alice.example/';
+  byId['be-filter-origin'].listeners.change[0]();
+  assert.deepEqual(shownNames(), ['alice.card', 'alice.recipe']);
+  byId['be-filter-origin'].value = 'local';
+  assert.deepEqual([p.applyFilter(), shownNames()], [2, ['local.broker', 'local.ai']]);
+  // Needs an update, with an origin.
+  byId['be-filter-update'].checked = true;
+  byId['be-filter-update'].listeners.change[0]();
+  assert.deepEqual(shownNames(), ['local.broker']);
+  byId['be-filter-origin'].value = 'bundled';
+  assert.equal(p.applyFilter(), 0);
+  assert.equal(byId['be-filter-count'].textContent, 'No adapter matches: change the filter, or clear it.');
+  // Clear: every adapter back, the focus on the text.
+  let focused = null;
+  byId['be-filter-text'].focus = () => { focused = 'be-filter-text'; };
+  byId['be-filter-clear'].click();
+  assert.equal(shownNames().length, 7);
+  assert.deepEqual([byId['be-filter-text'].value, byId['be-filter-origin'].value, byId['be-filter-update'].checked, focused], ['', '', false, 'be-filter-text']);
+  // Listed again: the origin chosen stays while it still has adapters, else anywhere.
+  byId['be-filter-origin'].value = 'catalogue';
+  await p.refresh();
+  assert.equal(byId['be-filter-origin'].value, 'catalogue');
+  assert.deepEqual(shownNames(), ['cat.store']);
+  api.listed = { userScripts: 'on', adapters: [base[0]] };
+  await p.refresh();
+  assert.deepEqual([byId['be-filter-origin'].value, shownNames()], ['', ['shipped.bank']]);
+  // No adapters: no filter.
+  api.listed = { userScripts: 'on', adapters: [] };
+  await p.refresh();
+  assert.equal(byId['be-filter'].hidden, true);
+});
+
+test('what needs an update, and what the filter lets through', () => {
+  const waiting = [{ id: 'a' }];
+  assert.equal(page.needsUpdate('a', waiting, undefined), 'adapters_needs_update_waiting');
+  assert.equal(page.needsUpdate('b', waiting, { runs: { b: { outcome: { outcome: 'site_changed' } } } }), 'adapters_needs_update_changed');
+  assert.equal(page.needsUpdate('b', [], { runs: { b: { outcome: null } } }), null);
+  assert.equal(page.needsUpdate('b', [], { runs: {} }), null);
+  assert.equal(page.needsUpdate('b', [], {}), null);
+  const a = { id: 'x.bank', name: 'Bank', hosts: ['bank.example'], origin: 'bundled' };
+  assert.equal(page.matches(a, {}, false), true);
+  assert.equal(page.matches(a, { text: 'x.bank' }, false), true, 'by its id too');
+  assert.equal(page.matches(a, { text: 'nope' }, false), false);
+  assert.equal(page.matches(a, { origin: 'local' }, false), false);
+  assert.equal(page.matches(a, { update: true }, false), false);
+  assert.equal(page.matches(a, { update: true, origin: 'bundled' }, true), true);
+  // Il Conto's catalogue's (or a repository's recipe whose catalogue is official).
+  assert.equal(page.originOf({ origin: 'recipe', official: true }), 'catalogue');
+  assert.equal(page.originOf({ origin: 'catalogue', official: null }), 'catalogue');
+});
+
+test('the filter, when the background can\'t say which updates wait: none flagged', async () => {
+  const { byId, doc } = dom(IDS);
+  const api = fakeApi('on');
+  const p = page.createPage(doc, api, false, 145);
+  await p.refresh();
+  assert.ok(api.sent.some((m) => m.action === 'updates-waiting'));
+  assert.equal(byId['be-list'].children.some((li) => li.children[0].children.some((c) => c.className === 'be-needs-update')), false);
+  byId['be-filter-update'].checked = true;
+  assert.equal(p.applyFilter(), 0);
+  // An answer that isn't a list counts as none.
+  api.runtime.sendMessage = async (m) => (m.action === 'adapters-list' ? { ok: true, value: LISTED('on') } : { ok: true, value: null });
+  await p.refresh();
+  assert.equal(p.clearFilter(), 2);
 });

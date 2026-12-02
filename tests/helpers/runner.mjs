@@ -22,6 +22,8 @@ export function locales() {
 // them before the extension's other scripts (runner/i18n.js).
 globalThis.IlContoLocales = locales();
 globalThis.IlContoI18n = load('runner/i18n.js');
+// "Reload the extension" (runner/stale-ui.js), which the sources page loads before its own script.
+globalThis.IlContoStaleUi = load('runner/stale-ui.js');
 
 /**
  * Scripts run as the browser runs them: in a context of their own (its own
@@ -32,7 +34,7 @@ globalThis.IlContoI18n = load('runner/i18n.js');
  */
 export function inBrowser(files, globals = {}) {
   // `globals` itself becomes the global (a page's window is its own global).
-  const host = { console, URL, URLSearchParams, TextEncoder, TextDecoder, atob, btoa, setTimeout, clearTimeout, queueMicrotask, Headers };
+  const host = { console, URL, URLSearchParams, TextEncoder, TextDecoder, atob, btoa, setTimeout, clearTimeout, queueMicrotask, Headers, AbortSignal };
   for (const [name, value] of Object.entries(host)) if (!(name in globals)) globals[name] = value;
   const context = vm.isContext(globals) ? globals : vm.createContext(globals);
   context.globalThis = context;

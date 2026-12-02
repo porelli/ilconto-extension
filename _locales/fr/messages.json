@@ -727,8 +727,63 @@
       }
     }
   },
+  "adapters_filter_clear": {
+    "message": "Effacer le filtre"
+  },
+  "adapters_filter_count": {
+    "message": "Adaptateurs affichés : $shown$ sur $total$",
+    "placeholders": {
+      "shown": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "adapters_filter_label": {
+    "message": "Trouver un adaptateur par son nom ou un domaine"
+  },
+  "adapters_filter_none": {
+    "message": "Aucun adaptateur ne correspond : changez le filtre, ou effacez-le."
+  },
+  "adapters_filter_origin": {
+    "message": "Provenance"
+  },
+  "adapters_filter_origin_all": {
+    "message": "Toutes"
+  },
+  "adapters_filter_origin_bundled": {
+    "message": "Fournis avec l’extension"
+  },
+  "adapters_filter_origin_catalogue": {
+    "message": "Le catalogue d’Il Conto"
+  },
+  "adapters_filter_origin_local": {
+    "message": "Vos adaptateurs locaux"
+  },
+  "adapters_filter_origin_repository": {
+    "message": "Dépôt : $repository$",
+    "placeholders": {
+      "repository": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_filter_placeholder": {
+    "message": "Nom ou domaine"
+  },
+  "adapters_filter_update": {
+    "message": "Seulement ceux à mettre à jour"
+  },
   "adapters_navigate": {
     "message": "Il ouvre des pages de ses propres domaines dans l’onglet de l’exécution, une à la fois, comme vous le feriez, et lit chacune une fois chargée."
+  },
+  "adapters_needs_update_changed": {
+    "message": "À mettre à jour : sa dernière exécution a trouvé le site changé"
+  },
+  "adapters_needs_update_waiting": {
+    "message": "À mettre à jour : une mise à jour attend votre accord"
   },
   "adapters_publish": {
     "message": "Publier vos adaptateurs"
@@ -1810,6 +1865,17 @@
   },
   "error_server_signed_out": {
     "message": "votre Il Conto a déconnecté l’extension : connectez-la à nouveau"
+  },
+  "error_server_timeout": {
+    "message": "Il Conto à $origin$ n’a pas répondu en $seconds$ secondes",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      },
+      "seconds": {
+        "content": "$2"
+      }
+    }
   },
   "error_server_unreachable": {
     "message": "Il Conto à $origin$ n’a pas répondu ($why$)",

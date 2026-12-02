@@ -100,15 +100,15 @@ wording or state) or **large** (a surface's structure, a flow, all the extension
 | 12 | Popup, panel, Details | Read the build line | minor | Its grey on the page's ground is 4.47:1 (WCAG 1.4.3 asks 4.5) | One shade darker | small | **fixed** |
 | 13 | All | Press small controls (WCAG 2.5.8 as the yardstick) | minor | Link-style buttons 17 px tall (Remove, Export everything again, Cancel under the code, which axe fails), every `<summary>` 14 to 15 px | Link-style buttons and summaries at least 24 px tall | small | **fixed** |
 | 14 | Popup, Firefox | Read the popup | minor | Taller than its window, the popup scrolls 12 px sideways (its 340 px body and the scrollbar; WCAG 1.4.10) | The body's width inside the scrollbar (`width: auto` past the popup's own width) | small | proposed (not done: unverified in a real popup) |
-| 15 | Popup | Recover from a stale build (T9e) | minor | The panel and the sources page say "Reload the extension", the popup (the first thing a person opens) doesn't | The same notice and button in the popup | small | proposed |
+| 15 | Popup | Recover from a stale build (T9e) | minor | The panel and the sources page say "Reload the extension", the popup (the first thing a person opens) doesn't | The same notice and button in the popup | small | **fixed** (2026-12-02) |
 | 16 | All but On this site | Use it in French | major | The extension's own words are English in a French browser: the pause, the popup, the sources page's own lines, Network, the adapters, Details and catalogue pages; only the shared pages' words, "On this site" and the stale notice are in French | Design A | large | design |
 | 17 | Details | Read an adapter's details (T7) | major | It opens on who made it and two SHA-256s; what it reaches, sends and produces comes after, its last run after 180 lines of its code (H8): `details-broker-after-run-light.png` | Design B | large | design |
 | 18 | Popup, panel | Approve an adapter update that adds a domain | major | A catalogue update that asks for more waits "for your approval" only on the catalogue page: nothing in the popup, the panel or the adapter's Details says one waits (H1). A local adapter's update is approved on the adapters page (3 actions), which is fine | Design C | large | design |
 | 19 | Sources | Export by a source's "Run" | minor | A row's "Run" sends where Update all's two boxes, further down, say: the title "Run Example Bank: save files" tells it afterwards (H1) | Design D (with 20) | large | design |
 | 20 | Side panel | First use | minor | The panel opens on two "On this site" blocks, then sources, Update all, and the connection to Il Conto last: the order of use (connect, add sources, update) is upside down for a first run (H6) | Design D | large | design |
-| 21 | Sources | Recover from Il Conto not answering | minor | The shared progress line says "failed · Il Conto couldn't import it" for data Il Conto never received | An `unreachable` reason in Il Conto's `@ilconto/source-pages` ("Il Conto didn't answer"), pinned here after | small (Il Conto) | proposed |
-| 22 | Sources | Any | minor | Each source row shows "Sign in" even when the site is signed in (the shared row's) | In the shared row, "Sign in" only after a run that ended signed out | small (Il Conto) | proposed |
-| 23 | Adapters page | Find an adapter | minor | 31 adapters in one list, no search or filter by country or kind | A filter box (name, institution, country) | small | proposed |
+| 21 | Sources | Recover from Il Conto not answering | minor | The shared progress line says "failed · Il Conto couldn't import it" for data Il Conto never received | An `unreachable` reason in Il Conto's `@ilconto/source-pages` ("Il Conto didn't answer"), pinned here after | small (Il Conto) | **fixed** (2026-12-02) |
+| 22 | Sources | Any | minor | Each source row shows "Sign in" even when the site is signed in (the shared row's) | In the shared row, "Sign in" only after a run that ended signed out | small (Il Conto) | **fixed** (2026-12-02) |
+| 23 | Adapters page | Find an adapter | minor | 31 adapters in one list, no search or filter by country or kind | A filter box (name, institution, country) | small | **fixed** (2026-12-02: name or domain, origin, needs an update) |
 | 24 | Network, Details | See who a domain is (third parties) | minor | Not tested: declared third parties are being built (feat/declared-third-parties). The Network rows and Details' "Domains it may reach" should say "a third party the adapter declares: <who>, <why>" next to the institution's own, and the approval of an update should list a new third party as it lists a new domain | Note for that branch | | note |
 
 What worked well, for balance: the pause is 3 actions and 4 keys, the focus lands on Resume
@@ -280,3 +280,28 @@ focuses (20 of 185, was 7 of 155) are all in two states whose page wasn't the fo
 tabbed (the same controls show their focus in Chromium and in Firefox's other states). T6
 ("Who owns it?") couldn't find its button in either run, on main as on the branch: a harness
 selector to update, not a change of these designs.
+
+## The small ones left (2026-12-02)
+
+On `fix/usability-15-21-22-23`, with Il Conto's `fix/source-pages-unreachable-signin`
+(a81b49899, pinned here):
+
+- **#15** The popup says "Reload the extension" when it and the background run different
+  builds, first, as the side panel and the sources page do: the check is shared out of
+  `runner/export-page.js` into `runner/stale-ui.js`, which all three load
+  (`runner-stale-ui`, `runner-popup`; browser test `build-info.e2e.mjs`).
+- **#21** Il Conto not answering is the shared pages' `unreachable` reason ("failed · Il Conto
+  didn't answer"; "Il Conto n'a pas répondu"), apart from `import_failed`, for data Il Conto
+  never got. A request to Il Conto now gives up after 90 seconds (an AI build step after ten
+  minutes) and counts as not answering, with "didn't answer within 90 seconds"
+  (`runner-ilconto`, `runner-export`).
+- **#22** A source's "Sign in" shows only after a run that ended signed out: the shared row's
+  `sign_in_when: "signed_out"`, which the extension sets. Il Conto's own Sources page keeps
+  it always (`always`, the default): there "Sign in" keeps a session for the first run
+  (`runner-export-page`, browser tests `sources.e2e.mjs` and `export.e2e.mjs`).
+- **#23** The adapters page has a filter above the list: by name or domain, by where an
+  adapter comes from (bundled, Il Conto's catalogue, each of someone's repositories, your
+  local ones) and only those that need an update (one waits for your approval, or the last
+  run found the site changed), each flagged so. It hides entries, so their domains still
+  follow a run (`runner-adapters-page`; browser test `adapters-filter.e2e.mjs`). Country is
+  left out: no adapter summary carries one yet.
