@@ -10,13 +10,17 @@ import { blake2b } from '@noble/hashes/blake2.js';
 import { scryptAsync } from '@noble/hashes/scrypt.js';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 
-import { inBrowser, load } from './helpers/runner.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { inBrowser, load, plain, ROOT } from './helpers/runner.mjs';
 
 const page = load('runner/publish-page.js');
 const I18n = load('runner/i18n.js');
 
 /** Just enough DOM for the page: elements by id, children, text, events, properties. */
 function dom(ids) {
+  const focused = { id: null };
   const make = (tag) => {
     const el = {
       tag, children: [], dataset: {}, hidden: false, className: '', listeners: {}, attributes: {}, value: '', checked: false, disabled: false,
@@ -28,16 +32,19 @@ function dom(ids) {
       addEventListener: (type, fn) => { (el.listeners[type] ||= []).push(fn); },
       setAttribute: (name, value) => { el.attributes[name] = String(value); },
       click: () => (el.listeners.click || []).map((fn) => fn()),
+      focus: () => { focused.id = el; },
     };
     return el;
   };
   const byId = Object.fromEntries(ids.map((id) => [id, make('div')]));
-  return { byId, doc: { getElementById: (id) => byId[id], createElement: make } };
+  return { byId, focused, doc: { getElementById: (id) => byId[id], createElement: make } };
 }
 const IDS = ['be-pub-setup', 'be-pub-prefix', 'be-pub-name', 'be-pub-pass', 'be-pub-pass2', 'be-pub-setup-ok', 'be-pub-import-files', 'be-pub-import-pass', 'be-pub-import-ok', 'be-pub-setup-status',
   'be-pub-key', 'be-pub-who', 'be-pub-public', 'be-pub-key-change', 'be-pub-export', 'be-pub-old-pass', 'be-pub-new-pass', 'be-pub-new-key-ok', 'be-pub-key-status',
   'be-pub-adapters', 'be-pub-none', 'be-pub-list', 'be-pub-passphrase', 'be-pub-go', 'be-pub-status', 'be-pub-findings', 'be-pub-done', 'be-pub-save', 'be-pub-address', 'be-pub-address-ok', 'be-pub-address-status', 'be-pub-give',
-  'be-pub-feedback', 'be-pub-feedback-ok', 'be-gh', 'be-gh-state', 'be-gh-in', 'be-gh-repo', 'be-gh-token', 'be-gh-pass', 'be-gh-signin', 'be-gh-out', 'be-gh-forget', 'be-gh-revoke', 'be-gh-status', 'be-pub-go-github'];
+  'be-pub-feedback', 'be-pub-feedback-ok', 'be-gh', 'be-gh-state', 'be-gh-in', 'be-gh-repo', 'be-gh-token', 'be-gh-pass', 'be-gh-signin', 'be-gh-out', 'be-gh-forget', 'be-gh-revoke', 'be-gh-status', 'be-pub-go-github',
+  'be-sub', 'be-sub-state', 'be-sub-send', 'be-sub-none', 'be-sub-list', 'be-sub-form', 'be-sub-which', 'be-sub-name', 'be-sub-desc', 'be-sub-desc-fr', 'be-sub-change', 'be-sub-change-fr',
+  'be-sub-certify', 'be-sub-github', 'be-sub-pass', 'be-sub-needs-github', 'be-sub-pull', 'be-sub-save', 'be-sub-status', 'be-sub-findings'];
 
 const PUB = 'untrusted comment: minisign public key A1B2C3D4E5F60718\nRWQYB/bl1MOyoVSYNTHETICKEYSYNTHETICKEYSYNTHETICKEY1234\n';
 const SET = { set: true, prefix: 'alice', name: "Alice's adapters", keyId: 'A1B2C3D4E5F60718', pub: PUB, created: 'now', keyChange: null, previous: [], published: {}, address: null };
@@ -60,14 +67,28 @@ function standIn(answers = {}) {
   return { calls, all, publishing: Object.fromEntries(['state', 'setup', 'importKey', 'exportKey', 'newKey', 'publishable', 'prepare', 'setAddress', 'setFeedback', 'signInGitHub', 'forgetGitHub', 'publishGitHub'].map((n) => [n, answer(n)])) };
 }
 
-function world(answers) {
-  const { doc, byId } = dom(IDS);
+/** A stand-in of Submit (runner/submit.js): closed, nothing to submit, unless the test says otherwise. */
+function standInSubmit(answers = {}) {
+  const calls = [];
+  const all = { state: { config: { open: false, repository: null, sendTo: null }, adapters: [] }, ...answers };
+  const answer = (name) => async (arg) => {
+    calls.push([name, arg]);
+    const a = all[name];
+    if (a instanceof Error) throw a;
+    return typeof a === 'function' ? a(arg) : structuredClone(a);
+  };
+  return { calls, all, submit: Object.fromEntries(['state', 'save', 'pullRequest'].map((n) => [n, answer(n)])) };
+}
+
+function world(answers, submitAnswers) {
+  const { doc, byId, focused } = dom(IDS);
   const s = standIn(answers);
+  const sub = standInSubmit(submitAnswers);
   const saved = [];
   const granted = { value: true, removed: [] };
   const api = { permissions: { contains: async () => false, request: async () => granted.value, remove: async (p) => { granted.removed.push(p); return true; } } };
-  const p = page.createPage(doc, { api, publishing: s.publishing, libs: { strToU8, zipSync }, save: (name, bytes, type) => saved.push({ name, bytes, type }) });
-  return { p, byId, s, saved, granted };
+  const p = page.createPage(doc, { api, publishing: s.publishing, submit: sub.submit, libs: { strToU8, zipSync }, save: (name, bytes, type) => saved.push({ name, bytes, type }) });
+  return { p, byId, s, sub, saved, granted, focused };
 }
 
 test('not set up: the setup asks for a prefix, a name and the passphrase twice; refusals said', async () => {
@@ -209,7 +230,10 @@ test('its buttons, and in the browser the page starts itself over its own crypto
   const links = [];
   const revoked = [];
   const root = {
-    chrome: { storage: { local: { get: async (k) => ({ [k]: structuredClone(store[k]) }), set: async (v) => Object.assign(store, structuredClone(v)) } } },
+    chrome: {
+      storage: { local: { get: async (k) => ({ [k]: structuredClone(store[k]) }), set: async (v) => Object.assign(store, structuredClone(v)) } },
+      runtime: { getURL: (file) => `chrome-extension://synthetic/${file}` },
+    },
     crypto: globalThis.crypto,
     IlContoLibs: { strToU8, zipSync, blake2b, scryptAsync },
     IlContoKeys: load('runner/keys.js'),
@@ -219,7 +243,13 @@ test('its buttons, and in the browser the page starts itself over its own crypto
     IlContoRecipeAdapter: runtime.recipes,
     IlContoAdapterRuntime: runtime,
     IlContoGitHub: load('runner/github.js'),
-    fetch: async () => { throw new Error('no network in this test'); },
+    IlContoSubmit: load('runner/submit.js'),
+    // The extension's own files only (Submit's target as built in, the bundled adapters); no network.
+    fetch: async (url) => {
+      const own = { 'chrome-extension://synthetic/catalogue/submit.json': fs.readFileSync(path.join(ROOT, 'catalogue/submit.json'), 'utf8'), 'chrome-extension://synthetic/runner/adapters/bundled.json': '{"adapters":{}}' };
+      if (!Object.prototype.hasOwnProperty.call(own, url)) throw new Error('no network in this test');
+      return { json: async () => JSON.parse(own[url]) };
+    },
     document: { createElement: () => ({ click() { links.push(this); }, remove() { this.removed = true; } }), body: { appendChild: () => {} } },
     URL: { createObjectURL: () => 'blob:synthetic', revokeObjectURL: (u) => revoked.push(u) },
     Blob,
@@ -243,6 +273,11 @@ test('its buttons, and in the browser the page starts itself over its own crypto
   await ctx.IlContoPublishPage.ready;
   assert.equal(byId['be-pub-key'].hidden, false, 'set up in this profile');
   assert.equal(byId['be-pub-who'].textContent, 'Publishing as A: your adapters are alice.<site>, signed with key ' + made.keyId + '.');
+  // Submit, as built in: closed until the repository is public.
+  assert.equal(byId['be-sub'].hidden, false);
+  assert.match(byId['be-sub-state'].textContent, /^Submissions open when the extension's repository is public\./);
+  assert.equal(byId['be-sub-none'].hidden, false);
+  assert.deepEqual(plain(await env.submit.state()), { config: { open: false, forge: 'github', repository: null, url: null, catalogue: { address: null, key: null }, sendTo: null }, adapters: [] });
 });
 
 test('GitHub, optional: signed in from the page with the browser\'s leave, publishing there, forgotten; the feedback address', async () => {
@@ -300,4 +335,77 @@ test('GitHub, optional: signed in from the page with the browser\'s leave, publi
   assert.equal(w.byId['be-gh-revoke'].attributes.href, 'https://github.com/settings/personal-access-tokens');
   for (const id of ['be-gh-signin', 'be-gh-forget', 'be-pub-feedback-ok', 'be-pub-go-github']) assert.equal(w.byId[id].listeners.click.length, 1, id);
   await Promise.all([...w.byId['be-gh-signin'].click(), ...w.byId['be-gh-forget'].click(), ...w.byId['be-pub-feedback-ok'].click(), ...w.byId['be-pub-go-github'].click()]);
+});
+
+test('Submit to Il Conto: closed, it says submissions open later and saves the submission as a zip; open, with GitHub, a pull request', async () => {
+  const adapters = [
+    { id: 'local.example-bank-code', name: 'Example Bank (AI code)', version: '0.1.0', as: 'example-bank-code', why: null, submitted: null },
+    { id: 'local.example-bank-ai', name: 'Example Bank (AI)', version: '0.1.0', as: 'example-bank-ai', why: 'error_submit_recipe', submitted: { id: 'ilconto.x', version: '0.1.0', pull: null, saved: true } },
+  ];
+  const closed = { config: { open: false, repository: null, sendTo: null }, adapters };
+  const w = world({ state: SET }, { state: closed });
+  await w.p.refresh();
+  assert.equal(w.byId['be-sub'].hidden, false);
+  assert.equal(w.byId['be-sub-state'].textContent, "Submissions open when the extension's repository is public. Until then you can save the submission (its files and description, as a zip) and keep it.");
+  assert.equal(w.byId['be-sub-send'].textContent, 'Where to send it is said here once submissions open.');
+  assert.deepEqual([w.byId['be-sub-pull'].hidden, w.byId['be-sub-github'].hidden, w.byId['be-sub-needs-github'].hidden, w.byId['be-sub-none'].hidden, w.byId['be-sub-form'].hidden], [true, true, true, true, true]);
+  const [ready, recipe] = w.byId['be-sub-list'].children;
+  assert.deepEqual(ready.children.map((c) => c.textContent), ['Example Bank (AI code) 0.1.0', 'Proposed as ilconto.example-bank-code', 'Submit Example Bank (AI code)']);
+  assert.deepEqual(recipe.children.map((c) => c.textContent), [
+    'Example Bank (AI) 0.1.0',
+    'Example Bank (AI) is a recipe: Submit takes code adapters for now, as the extension bundles no recipe; publishing shares it',
+    'Submission saved (0.1.0).',
+  ]);
+  // Its form, proposed; then saved.
+  await Promise.all(ready.children[2].click());
+  assert.deepEqual([w.byId['be-sub-form'].hidden, w.byId['be-sub-name'].value, w.focused.id], [false, 'example-bank-code', w.byId['be-sub-name']]);
+  w.byId['be-sub-desc'].value = 'Reads the accounts.';
+  w.byId['be-sub-certify'].checked = true;
+  w.sub.all.save = { files: { 'SUBMISSION.md': '## x\n' }, name: 'example-bank-code', id: 'ilconto.example-bank-code', version: '0.1.0', sendTo: null };
+  await Promise.all(w.byId['be-sub-save'].click());
+  assert.deepEqual(w.sub.calls.find((c) => c[0] === 'save')[1], { id: 'local.example-bank-code', said: { name: 'example-bank-code', description: 'Reads the accounts.', descriptionFr: '', change: '', changeFr: '', certify: true } });
+  assert.equal(w.saved.at(-1).name, 'ilconto-submission-example-bank-code-0.1.0.zip');
+  assert.deepEqual(Object.keys(unzipSync(w.saved.at(-1).bytes)), ['SUBMISSION.md']);
+  assert.equal(w.byId['be-sub-status'].textContent, 'Saved ilconto-submission-example-bank-code-0.1.0.zip. Where to send it is said here once submissions open.');
+  // With somewhere to send it, said.
+  w.sub.all.save = { ...w.sub.all.save, sendTo: 'mailto:submissions@ilconto.example' };
+  await w.p.submitSave();
+  assert.equal(w.byId['be-sub-status'].textContent, 'Saved ilconto-submission-example-bank-code-0.1.0.zip. Send the saved zip to mailto:submissions@ilconto.example.');
+  // Findings stop it, each shown; a refusal is said.
+  w.sub.all.save = { findings: [{ id: 'local.example-bank-code', file: 'pages/accounts.html', rule: 'seen', text: '<p>x</p>' }] };
+  const savedBefore = w.saved.length;
+  await w.p.submitSave();
+  assert.equal(w.saved.length, savedBefore);
+  assert.match(w.byId['be-sub-status'].textContent, /^Nothing was submitted: the scans found what follows/);
+  assert.equal(w.byId['be-sub-findings'].children.length, 1);
+  w.sub.all.save = I18n.fail('id_taken', 'error_submit_taken', { id: 'ilconto.example-bank-code' });
+  assert.equal(await w.p.submitSave(), null);
+  assert.equal(w.byId['be-sub-status'].textContent, 'the catalogue already has ilconto.example-bank-code: choose another name');
+
+  // Open, not signed in to GitHub: said; signed in: a pull request.
+  w.sub.all.state = { config: { open: true, repository: 'ilconto/ilconto-extension', sendTo: 'https://ilconto.example/submit' }, adapters };
+  await w.p.refresh();
+  assert.equal(w.byId['be-sub-state'].textContent, 'Submissions are open: a pull request on ilconto/ilconto-extension, from your GitHub account.');
+  assert.equal(w.byId['be-sub-send'].textContent, 'Send the saved zip to https://ilconto.example/submit.');
+  assert.deepEqual([w.byId['be-sub-pull'].hidden, w.byId['be-sub-needs-github'].hidden, w.byId['be-sub-form'].hidden], [true, false, false]);
+  w.s.all.state = { ...SET, github: { repo: 'alice/adapters', branch: 'main', private: false, at: 'now' } };
+  await w.p.refresh();
+  assert.deepEqual([w.byId['be-sub-pull'].hidden, w.byId['be-sub-github'].hidden, w.byId['be-sub-needs-github'].hidden], [false, false, true]);
+  w.byId['be-sub-pass'].value = 'correct horse battery';
+  w.sub.all.pullRequest = { pull: { url: 'https://github.com/ilconto/ilconto-extension/pull/7', number: 7 }, branch: 'submit/example-bank-code-0.1.0', repository: 'alice/ilconto-extension', files: {} };
+  await Promise.all(w.byId['be-sub-pull'].click());
+  assert.equal(w.sub.calls.find((c) => c[0] === 'pullRequest')[1].passphrase, 'correct horse battery');
+  assert.equal(w.byId['be-sub-pass'].value, '', 'the passphrase is cleared');
+  assert.equal(w.byId['be-sub-status'].textContent, 'Pull request #7 opened: https://github.com/ilconto/ilconto-extension/pull/7');
+  w.sub.all.pullRequest = { findings: [{ id: 'local.example-bank-code', file: 'harness.json', rule: 'token_not_synthetic', text: '{}' }] };
+  await w.p.submitPull();
+  assert.match(w.byId['be-sub-status'].textContent, /^Nothing was submitted/);
+  w.sub.all.pullRequest = I18n.fail('not_certified', 'error_submit_certify');
+  assert.equal(await w.p.submitPull(), null);
+  assert.equal(w.byId['be-sub-status'].textContent, 'tick that you may submit it under its licence first');
+  // A pull request opened shows on the adapter; an adapter no longer ready closes the form.
+  w.sub.all.state = { config: { open: true, repository: 'ilconto/ilconto-extension', sendTo: null }, adapters: [{ ...adapters[0], why: 'error_submit_unpublished', submitted: { id: 'ilconto.example-bank-code', version: '0.1.0', pull: { url: 'https://github.com/ilconto/ilconto-extension/pull/7', number: 7 }, saved: false } }] };
+  await w.p.refresh();
+  assert.equal(w.byId['be-sub-list'].children[0].children.at(-1).textContent, 'Submitted (0.1.0): https://github.com/ilconto/ilconto-extension/pull/7');
+  assert.deepEqual([w.byId['be-sub-form'].hidden, w.byId['be-sub-none'].hidden], [true, false]);
 });

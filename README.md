@@ -86,6 +86,19 @@ runs.
   issues by default): an adapter of someone's repository that names one offers "Works for
   me" on its Details page after a run that ended well, which opens a prefilled issue with
   its id and version only when you press it; nothing is counted or sent otherwise.
+- **Submitting an adapter to Il Conto** (the publishing page, "Submit to Il Conto"; ADR-1183):
+  a code adapter you built or repaired and published is offered to Il Conto's own catalogue
+  as a bundled adapter's folder (`adapters/<name>/`, its id `ilconto.<name>` proposed, under
+  the extension's licence) with its catalogue entry and a description for the maintainers
+  (what it reads, its domains, what needs trust and why, where you published it), after the
+  same scans as publishing. Where it goes is the build's `catalogue/submit.json`: until the
+  extension's repository is public, submissions are closed, the page says so, and "Save the
+  submission" saves it all as a zip to keep (or send where that file says, once it says).
+  Open, and signed in to GitHub with a token that may fork the repository and open pull
+  requests on it, "Open a pull request" commits it on a branch of your fork (of the
+  repository itself, for a maintainer), with both builds' manifests granting its domains, signed off with your repository's name and GitHub's
+  no-reply address, and opens the pull request; you tick first that you may submit it
+  under its licence. A recipe isn't submitted yet: the extension bundles no recipe.
 - **Someone's repository** (added on the catalogue page by its https address and key): its
   adapters say "Not reviewed by Il Conto" with the repository's name, address and key
   wherever they are named, every install and update waits for your approval, they never

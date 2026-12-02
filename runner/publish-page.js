@@ -13,7 +13,10 @@
 // read. Optionally, signed in to GitHub with a token for one repository,
 // "Publish to GitHub" commits the same files there; "Forget GitHub"
 // deletes the token and links to its revocation. The repository's feedback
-// address ("Works for me", ADR-1184) is set here.
+// address ("Works for me", ADR-1184) is set here. "Submit to Il Conto"
+// (ADR-1183, runner/submit.js) offers a published adapter to Il Conto's
+// catalogue: until submissions open it says so and saves the submission as
+// a zip; open, with GitHub, it opens a pull request.
 (function (root, factory) {
   const api = factory(root.IlContoI18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -32,8 +35,8 @@
 
   /**
    * The page over `doc`; `env` is { api (the extension's: permissions),
-   * publishing (runner/publishing.js's), libs (vendor/libs), save(name,
-   * bytes, type) }.
+   * publishing (runner/publishing.js's), submit (runner/submit.js's), libs
+   * (vendor/libs), save(name, bytes, type) }.
    */
   function createPage(doc, env) {
     const $ = (id) => doc.getElementById(id);
@@ -112,6 +115,7 @@
       $('be-gh-out').hidden = github === null;
       $('be-pub-go-github').hidden = github === null;
       $('be-gh-state').textContent = github === null ? t('github_signed_out') : t('github_signed_in', { repo: github.repo, branch: github.branch });
+      await drawSubmit();
       return state;
     }
 
@@ -219,6 +223,128 @@
       return true;
     }
 
+    /** A scan's finding: the adapter, the file and the rule, and the file itself to read. */
+    function findingItem(f) {
+      const li = make('li', { className: 'be-adapter' });
+      li.appendChild(make('div', { className: 'be-adapter-meta', textContent: t('publish_finding', { id: f.id, file: f.file, rule: RULES[f.rule] ? t(RULES[f.rule]) : f.rule }) }));
+      const file = make('details');
+      file.appendChild(make('summary', { textContent: t('publish_finding_open', { file: f.file }) }));
+      file.appendChild(make('pre', { textContent: f.text }));
+      li.appendChild(file);
+      return li;
+    }
+
+    // ---- Submit to Il Conto (ADR-1183) ----
+
+    let submitState = { config: { open: false }, adapters: [] };
+    /** The adapter whose submission the form holds. */
+    let submitting = null;
+
+    /** One of the person's adapters: submit it, or why it can't be, and what was submitted of it. */
+    function submitItem(a) {
+      const li = make('li', { className: 'be-adapter' });
+      li.dataset.id = a.id;
+      li.appendChild(make('div', { className: 'be-adapter-name', textContent: `${a.name} ${a.version}` }));
+      if (a.why !== null) li.appendChild(make('div', { className: 'be-adapter-meta', textContent: t(a.why, { name: a.name }) }));
+      else {
+        li.appendChild(make('div', { className: 'be-adapter-meta', textContent: t('submit_as', { name: a.as }) }));
+        const go = make('button', { type: 'button', className: 'be-action-btn secondary', id: `be-sub-pick-${a.id}`, textContent: t('submit_pick', { name: a.name }) });
+        go.dataset.id = a.id;
+        go.addEventListener('click', () => chooseSubmit(a.id));
+        li.appendChild(go);
+      }
+      if (a.submitted) {
+        const done = a.submitted.pull ? t('submit_was_pulled', { version: a.submitted.version, url: a.submitted.pull.url }) : t('submit_was_saved', { version: a.submitted.version });
+        li.appendChild(make('div', { className: 'be-adapter-meta', textContent: done }));
+      }
+      return li;
+    }
+
+    async function drawSubmit() {
+      submitState = await env.submit.state();
+      const cfg = submitState.config;
+      $('be-sub').hidden = !state.set;
+      $('be-sub-state').textContent = cfg.open ? t('submit_open', { repo: cfg.repository }) : t('submit_closed');
+      $('be-sub-send').textContent = cfg.sendTo ? t('submit_send_to', { address: cfg.sendTo }) : t('submit_send_later');
+      const ready = submitState.adapters.filter((a) => a.why === null);
+      $('be-sub-none').hidden = ready.length > 0;
+      $('be-sub-list').replaceChildren(...submitState.adapters.map(submitItem));
+      const github = cfg.open && state.set && Boolean(state.github);
+      $('be-sub-pull').hidden = !github;
+      $('be-sub-github').hidden = !github;
+      $('be-sub-needs-github').hidden = !cfg.open || github;
+      if (submitting !== null && !ready.some((a) => a.id === submitting)) submitting = null;
+      $('be-sub-form').hidden = submitting === null;
+      return submitState;
+    }
+
+    /** "Submit <name>": the form for adapter `id`, its name and description proposed. */
+    function chooseSubmit(id) {
+      const a = submitState.adapters.find((x) => x.id === id);
+      submitting = id;
+      $('be-sub-which').textContent = t('submit_pick', { name: a.name });
+      $('be-sub-name').value = a.as;
+      for (const field of ['be-sub-desc', 'be-sub-desc-fr', 'be-sub-change', 'be-sub-change-fr']) $(field).value = '';
+      $('be-sub-certify').checked = false;
+      $('be-sub-findings').replaceChildren();
+      status('be-sub-status', '', '');
+      $('be-sub-form').hidden = false;
+      $('be-sub-name').focus();
+      return a;
+    }
+
+    /** What the person said of the submission in the form. */
+    const said = () => ({
+      name: $('be-sub-name').value,
+      description: $('be-sub-desc').value,
+      descriptionFr: $('be-sub-desc-fr').value,
+      change: $('be-sub-change').value,
+      changeFr: $('be-sub-change-fr').value,
+      certify: $('be-sub-certify').checked,
+    });
+
+    /** A submission's scans found something: nothing left, each finding shown. */
+    function submitFound(got) {
+      status('be-sub-status', t('submit_found'), 'error');
+      $('be-sub-findings').replaceChildren(...got.findings.map(findingItem));
+      return got;
+    }
+
+    /** "Save the submission": its files and description as a zip, for the person to send where the configuration says. */
+    async function submitSave() {
+      $('be-sub-findings').replaceChildren();
+      let got;
+      try {
+        got = await env.submit.save({ id: submitting, said: said() });
+      } catch (error) {
+        status('be-sub-status', why(error), 'error');
+        return null;
+      }
+      if (got.findings) return submitFound(got);
+      const file = `ilconto-submission-${got.name}-${got.version}.zip`;
+      env.save(file, zipOf(got.files, env.libs), 'application/zip');
+      status('be-sub-status', [t('submit_saved', { file }), got.sendTo ? t('submit_send_to', { address: got.sendTo }) : t('submit_send_later')].join(' '), 'success');
+      await drawSubmit();
+      return got;
+    }
+
+    /** "Open a pull request": submissions open and GitHub signed in, the token opened with the passphrase. */
+    async function submitPull() {
+      $('be-sub-findings').replaceChildren();
+      let got;
+      try {
+        got = await env.submit.pullRequest({ id: submitting, said: said(), passphrase: $('be-sub-pass').value });
+      } catch (error) {
+        status('be-sub-status', why(error), 'error');
+        return null;
+      }
+      $('be-sub-pass').value = '';
+      if (got.findings) return submitFound(got);
+      status('be-sub-status', t('submit_opened', { number: got.pull.number, url: got.pull.url }), 'success');
+      await drawSubmit();
+      return got;
+    }
+
     function save() {
       env.save(`${state.prefix}-adapters.zip`, zipOf(made.files, env.libs), 'application/zip');
     }
@@ -240,15 +366,7 @@
       $('be-pub-passphrase').value = '';
       if (got.findings) {
         status('be-pub-status', t('publish_found', { count: got.findings.length }), 'error');
-        $('be-pub-findings').replaceChildren(...got.findings.map((f) => {
-          const li = make('li', { className: 'be-adapter' });
-          li.appendChild(make('div', { className: 'be-adapter-meta', textContent: t('publish_finding', { id: f.id, file: f.file, rule: RULES[f.rule] ? t(RULES[f.rule]) : f.rule }) }));
-          const file = make('details');
-          file.appendChild(make('summary', { textContent: t('publish_finding_open', { file: f.file }) }));
-          file.appendChild(make('pre', { textContent: f.text }));
-          li.appendChild(file);
-          return li;
-        }));
+        $('be-pub-findings').replaceChildren(...got.findings.map(findingItem));
         return got;
       }
       made = got;
@@ -291,7 +409,9 @@
     $('be-pub-feedback-ok').addEventListener('click', () => feedback());
     $('be-pub-save').addEventListener('click', () => save());
     $('be-pub-address-ok').addEventListener('click', () => address());
-    return { refresh, setup, importKey, exportKey, newKey, publish, save, address, signIn, forget, feedback };
+    $('be-sub-save').addEventListener('click', () => submitSave());
+    $('be-sub-pull').addEventListener('click', () => submitPull());
+    return { refresh, setup, importKey, exportKey, newKey, publish, save, address, signIn, forget, feedback, chooseSubmit, submitSave, submitPull };
   }
 
   /** The publishing in a page of `root`'s: its key's crypto, its packs, Il Conto's pinned scans. */
@@ -306,6 +426,8 @@
       scrypt: (password, salt, options) => libs.scryptAsync(password, salt, options),
       blake2b: (bytes, options) => libs.blake2b(bytes, options),
     });
+    // GitHub's API, from this page only (ADR-1182 decision 3; Submit's too, ADR-1183).
+    const github = root.IlContoGitHub.createGitHub({ fetch: (url, init) => root.fetch(url, init) });
     const publishing = root.IlContoPublishing.createPublishing({
       api: ext,
       keys,
@@ -313,16 +435,28 @@
       shape: root.IlContoRecipeAdapter,
       draft: root.IlContoDraft,
       runtime: root.IlContoAdapterRuntime,
-      // GitHub's API, from this page only (ADR-1182 decision 3).
-      github: root.IlContoGitHub.createGitHub({ fetch: (url, init) => root.fetch(url, init) }),
+      github,
       githubApi: root.IlContoGitHub,
       sha256: async (bytes) => hex(await subtle.digest('SHA-256', bytes)),
       now: () => new Date().toISOString(),
       seconds: () => Math.floor(Date.now() / 1000),
     });
+    const packaged = (file) => root.fetch(ext.runtime.getURL(file)).then((r) => r.json());
+    const submit = root.IlContoSubmit.createSubmit({
+      api: ext,
+      // Where submissions go, built in (ADR-1183 decision 1).
+      config: () => packaged(root.IlContoSubmit.CONFIG),
+      publishing,
+      runtime: root.IlContoAdapterRuntime,
+      keys,
+      github,
+      bundled: async () => (await packaged('runner/adapters/bundled.json')).adapters,
+      now: () => new Date().toISOString(),
+    });
     return {
       api: ext,
       publishing,
+      submit,
       libs,
       /** Saves `bytes` as file `name`, through a download link. */
       save(name, bytes, type) {

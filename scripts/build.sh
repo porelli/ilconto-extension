@@ -22,6 +22,9 @@ build() {
   rm -rf "$out"
   mkdir -p "$out"
   cp -R "${SRC[@]}" "$out/"
+  # Where "Submit to Il Conto" sends (ADR-1183 decision 1); the catalogue's entries stay out.
+  mkdir -p "$out/catalogue"
+  cp catalogue/submit.json "$out/catalogue/submit.json"
   rm -f "$out/vendor/ilconto/PIN.json"
   cp "$manifest" "$out/manifest.json"
   node scripts/build-adapters.mjs "$out"

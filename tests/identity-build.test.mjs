@@ -202,11 +202,12 @@ test('the tree holds no private data: no capture folders, no statement or export
   // one entry per adapter: scripts/build-catalogue.mjs, ADR-1016), and Il
   // Conto's synthetic fixtures, pinned file by file to its commit
   // (vendor/ilconto/PIN.json, scripts/check-pin.mjs); and the extension's
-  // word tables (words only, `_locales/<lang>/messages.json`, ADR-1096).
+  // word tables (words only, `_locales/<lang>/messages.json`, ADR-1096); and
+  // where "Submit to Il Conto" sends (configuration only, ADR-1183, below).
   const allowed = (f) => ['manifests/firefox.json', 'manifests/chrome.json', 'package.json', 'package-lock.json',
     'lib/LICENSE-pdf.js.txt', 'icons/icon16.png', 'icons/icon48.png', 'icons/icon128.png',
     'vendor/ilconto/PIN.json', 'tests/fixtures/catalogue/rsign/index.json',
-    'catalogue/adapters.json'].includes(f)
+    'catalogue/adapters.json', 'catalogue/submit.json'].includes(f)
     || /^(adapters|tests\/browser\/adapters)\/[^/]+\/adapter\.json$/.test(f)
     || /^adapters\/[^/]+\/(harness|expected)\.json$/.test(f) || /^adapters\/[^/]+\/pages\//.test(f)
     || f.startsWith('tests/fixtures/ilconto/')
@@ -216,6 +217,10 @@ test('the tree holds no private data: no capture folders, no statement or export
     || /\.(har|csv|ofx|qfx|qif|pdf|xlsx?|png|jpe?g|json|txt|log|zip)$/i.test(f) && !allowed(f));
   assert.deepEqual(forbidden, []);
   assert.equal(read('tests/fixtures/catalogue/rsign/index.json'), '{"schema_version":1,"packs":[]}\n');
+  // Submit's target: addresses and a public key only, closed until the repository is public (ADR-1183 decision 1).
+  const submit = JSON.parse(read('catalogue/submit.json'));
+  assert.deepEqual(Object.keys(submit).sort(), ['//', 'catalogue', 'forge', 'open', 'repository', 'send_to']);
+  assert.deepEqual({ ...submit, '//': undefined }, { '//': undefined, open: false, forge: 'github', repository: null, catalogue: { address: null, key: null }, send_to: null });
 });
 
 // The made-up membership number (a repeating pattern) and approval and
@@ -281,5 +286,12 @@ test('every bundled adapter is one stream\'s, run by its harness, in the one lay
     const own = [...new Set(treeFiles().filter((f) => f.startsWith(`adapters/${name}/`)).map((f) => f.split('/')[2]))].sort();
     assert.deepEqual(own, ['adapter.js', 'adapter.json', 'expected.json', 'harness.json', 'pages', ...(modules[name] || [])].sort(), `adapters/${name}`);
     assert.equal(JSON.parse(read(`adapters/${name}/adapter.json`)).id, `ilconto.${name}`);
+  }
+});
+
+test("both builds carry Submit's target as configured, and not the catalogue's entries", () => {
+  for (const dir of Object.values(builds())) {
+    assert.equal(fs.readFileSync(path.join(dir, 'catalogue', 'submit.json'), 'utf8'), read('catalogue/submit.json'));
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'catalogue')), ['submit.json']);
   }
 });

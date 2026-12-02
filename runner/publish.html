@@ -117,6 +117,43 @@
       <div class="be-status" id="be-pub-address-status" role="status" aria-live="polite"></div>
       <pre id="be-pub-give" hidden></pre>
     </section>
+
+    <section class="be-panel be-section" id="be-sub" aria-labelledby="be-sub-title" hidden>
+      <div class="be-section-title"><span id="be-sub-title" data-i18n="submit_title"></span></div>
+      <p class="be-note" data-i18n="submit_note"></p>
+      <p class="be-note" id="be-sub-state"></p>
+      <p class="be-note" id="be-sub-send"></p>
+      <p class="be-note" id="be-sub-none" data-i18n="submit_none" hidden></p>
+      <ul class="be-adapter-list" id="be-sub-list"></ul>
+      <div id="be-sub-form" hidden>
+        <p class="be-note" id="be-sub-which"></p>
+        <label class="be-note" for="be-sub-name" data-i18n="submit_name_label"></label>
+        <input type="text" id="be-sub-name" maxlength="63" autocomplete="off" spellcheck="false">
+        <label class="be-note" for="be-sub-desc" data-i18n="submit_description_label"></label>
+        <input type="text" id="be-sub-desc" maxlength="500" autocomplete="off">
+        <label class="be-note" for="be-sub-desc-fr" data-i18n="submit_description_fr_label"></label>
+        <input type="text" id="be-sub-desc-fr" maxlength="500" autocomplete="off" lang="fr">
+        <label class="be-note" for="be-sub-change" data-i18n="submit_change_label"></label>
+        <input type="text" id="be-sub-change" maxlength="500" autocomplete="off">
+        <label class="be-note" for="be-sub-change-fr" data-i18n="submit_change_fr_label"></label>
+        <input type="text" id="be-sub-change-fr" maxlength="500" autocomplete="off" lang="fr">
+        <div class="be-row">
+          <input type="checkbox" id="be-sub-certify">
+          <label class="be-note" for="be-sub-certify" data-i18n="submit_certify"></label>
+        </div>
+        <div id="be-sub-github" hidden>
+          <label class="be-note" for="be-sub-pass" data-i18n="publish_passphrase_label"></label>
+          <input type="password" id="be-sub-pass" autocomplete="current-password">
+        </div>
+        <p class="be-note" id="be-sub-needs-github" data-i18n="submit_needs_github" hidden></p>
+        <div class="be-row">
+          <button class="be-action-btn primary" id="be-sub-pull" type="button" data-i18n="submit_pull" hidden></button>
+          <button class="be-action-btn secondary" id="be-sub-save" type="button" data-i18n="submit_save"></button>
+        </div>
+      </div>
+      <div class="be-status" id="be-sub-status" role="status" aria-live="polite"></div>
+      <ul class="be-adapter-list" id="be-sub-findings"></ul>
+    </section>
   </main>
   <script src="locales.js"></script>
   <script src="i18n.js"></script>
@@ -128,6 +165,7 @@
   <script src="packs.js"></script>
   <script src="github.js"></script>
   <script src="publishing.js"></script>
+  <script src="submit.js"></script>
   <script src="publish-page.js"></script>
 </body>
 </html>

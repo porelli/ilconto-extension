@@ -9,7 +9,9 @@
 // it went into (runner/watch.js, ADR-1021: what the extension puts in a
 // supported site's page, which a paused site gets none of), a fixed Firefox
 // add-on id, and the faults a test asks for in the background's reads of
-// the extension's own files (tests/browser/driver/faults.js).
+// the extension's own files (tests/browser/driver/faults.js); with
+// `submit`, Submit's target set to it (catalogue/submit.json, ADR-1183),
+// as a release would set it once the repository is public.
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -32,7 +34,7 @@ const MARK = "\n// Tests only: the page's mark that the watcher went in.\nif (ty
 /** Where the test build reads IANA's RDAP bootstrap: the synthetic one the sites serve (tests/browser/network.e2e.mjs). */
 export const TEST_BOOTSTRAP = 'https://rdap-bootstrap.example/rdap/dns.json';
 
-export function buildTestExtension({ loopback = true } = {}) {
+export function buildTestExtension({ loopback = true, submit } = {}) {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'ilconto-ext-e2e-'));
   const own = fs.readdirSync(TEST_ADAPTERS).map((d) => path.join(TEST_ADAPTERS, d));
   execFileSync('bash', [path.join(ROOT, 'scripts/build.sh')], {
@@ -42,6 +44,7 @@ export function buildTestExtension({ loopback = true } = {}) {
   for (const target of ['chrome', 'firefox']) {
     const dir = path.join(out, target);
     fs.cpSync(path.join(ROOT, 'tests', 'browser', 'driver'), path.join(dir, 'tests-driver'), { recursive: true });
+    if (submit !== undefined) fs.writeFileSync(path.join(dir, 'catalogue', 'submit.json'), `${JSON.stringify(submit, null, 2)}\n`);
     // The lookup of who owns a domain asks the synthetic registry, never IANA's (runner/rdap.js).
     const rdap = path.join(dir, 'runner', 'rdap.js');
     const code = fs.readFileSync(rdap, 'utf8');

@@ -3828,6 +3828,49 @@
       }
     }
   },
+  "error_submit_certify": {
+    "message": "tick that you may submit it under its licence first"
+  },
+  "error_submit_name": {
+    "message": "“$name$” can't be a name in the catalogue: use lowercase letters, digits and hyphens",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_submit_no_reach": {
+    "message": "your GitHub token can't reach $repo$: sign in to GitHub again with a token that may fork it and open pull requests on it, or save the submission",
+    "placeholders": {
+      "repo": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_submit_recipe": {
+    "message": "$name$ is a recipe: Submit takes code adapters for now, as the extension bundles no recipe; publishing shares it",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_submit_taken": {
+    "message": "the catalogue already has $id$: choose another name",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_submit_unpublished": {
+    "message": "$name$ isn't published yet: publish it first, then submit it",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "error_synthetic_download": {
     "message": "The synthetic site answered the download with $status$.",
     "placeholders": {
@@ -5123,6 +5166,121 @@
   },
   "stale_text": {
     "message": "This page and the extension's background run different builds of the extension, so runs may fail: reload the extension to run the build you loaded."
+  },
+  "submit_as": {
+    "message": "Proposed as ilconto.$name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "submit_certify": {
+    "message": "I wrote this adapter or may submit it, and offer it under the AGPL-3.0-or-later (the Developer Certificate of Origin): the commit is signed off with my repository's name."
+  },
+  "submit_change_fr_label": {
+    "message": "Its first change in French, if you can"
+  },
+  "submit_change_label": {
+    "message": "Its first change, in English"
+  },
+  "submit_closed": {
+    "message": "Submissions open when the extension's repository is public. Until then you can save the submission (its files and description, as a zip) and keep it."
+  },
+  "submit_description_fr_label": {
+    "message": "In French, if you can (a maintainer adds it otherwise)"
+  },
+  "submit_description_label": {
+    "message": "What it reads, in English"
+  },
+  "submit_found": {
+    "message": "Nothing was submitted: the scans found what follows. Fix or rebuild the adapter, publish it again, then submit."
+  },
+  "submit_name_label": {
+    "message": "Its name in the catalogue (letters, digits and hyphens)"
+  },
+  "submit_needs_github": {
+    "message": "Sign in to GitHub above to open a pull request, or save the submission."
+  },
+  "submit_none": {
+    "message": "Nothing to submit yet: publish one of your adapters first."
+  },
+  "submit_note": {
+    "message": "Offer an adapter you published to Il Conto's own catalogue. It goes as a bundled adapter's folder with its synthetic site, after the same scans as publishing; the extension's checks run on it, and a maintainer decides. Accepted, it ships signed in the next catalogue."
+  },
+  "submit_open": {
+    "message": "Submissions are open: a pull request on $repo$, from your GitHub account.",
+    "placeholders": {
+      "repo": {
+        "content": "$1"
+      }
+    }
+  },
+  "submit_opened": {
+    "message": "Pull request #$number$ opened: $url$",
+    "placeholders": {
+      "number": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      }
+    }
+  },
+  "submit_pick": {
+    "message": "Submit $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "submit_pull": {
+    "message": "Open a pull request"
+  },
+  "submit_save": {
+    "message": "Save the submission"
+  },
+  "submit_saved": {
+    "message": "Saved $file$.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "submit_send_later": {
+    "message": "Where to send it is said here once submissions open."
+  },
+  "submit_send_to": {
+    "message": "Send the saved zip to $address$.",
+    "placeholders": {
+      "address": {
+        "content": "$1"
+      }
+    }
+  },
+  "submit_title": {
+    "message": "Submit to Il Conto"
+  },
+  "submit_was_pulled": {
+    "message": "Submitted ($version$): $url$",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      }
+    }
+  },
+  "submit_was_saved": {
+    "message": "Submission saved ($version$).",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      }
+    }
   },
   "updates_badge_title_one": {
     "message": "Il Conto extension: 1 adapter update waits for your approval"

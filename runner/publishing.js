@@ -227,6 +227,9 @@
       return [{ version: pack.version, summary: summary === '' ? { en: `Version ${pack.version}.`, fr: `Version ${pack.version}.` } : { en: summary.slice(0, 500) } }, ...before];
     }
 
+    /** The hosts and institutions' domains of adapter record `r`: the site's own name is in them. */
+    const hostsOf = (r) => [...(r.manifest.hosts || []).map((h) => (typeof h === 'string' ? h : h.host)), ...(r.manifest.institutions || []).map((i) => i.domain)];
+
     /**
      * The scans of one adapter's synthetic site before anything leaves
      * (ADR-1182 decision 4): `check_fixture` against what its build saw
@@ -241,6 +244,21 @@
     }
 
     const publishing = {
+      /** The id adapter `id` is published under with `prefix` (Submit's, runner/submit.js). */
+      publishedId,
+      /**
+       * The scans of adapter `id`'s synthetic site (ADR-1182 decision 4), as
+       * publishing runs them, for Submit (ADR-1183 decision 2): each finding
+       * `{id, file, rule, text}`, none when it may leave.
+       */
+      async findings(id) {
+        const mine = await adapters();
+        if (!own(mine, id)) throw fail('adapter_unknown', 'error_no_adapter');
+        const r = mine[id];
+        if (readiness(r) !== null) throw fail('not_publishable', NOT_PUBLISHABLE[readiness(r)], { name: r.manifest.name });
+        const fixtures = Object.fromEntries(Object.entries(r.site).filter(([path]) => SITE(path)));
+        return (await scan(fixtures, r, hostsOf(r))).map((f) => ({ id, ...f, text: fixtures[f.file] }));
+      },
       /** What the publishing page shows: set up or not, the prefix, the name, the key's id and public key, what was published. */
       async state() {
         return view(await read());
@@ -421,8 +439,7 @@
           if (taken.has(`${pack.type}/${publishedAs}`)) throw fail('id_twice', 'error_publish_twice', { id: publishedAs });
           taken.add(`${pack.type}/${publishedAs}`);
           if (pack.type === 'adapters') pack.changes = changesOf(pack, (kept.published || {})[publishedAs], said.changes);
-          const hosts = [...(r.manifest.hosts || []).map((h) => (typeof h === 'string' ? h : h.host)), ...(r.manifest.institutions || []).map((i) => i.domain)];
-          for (const f of await scan(pack.fixtures, r, hosts)) findings.push({ id, ...f, text: pack.fixtures[f.file] });
+          for (const f of await scan(pack.fixtures, r, hostsOf(r))) findings.push({ id, ...f, text: pack.fixtures[f.file] });
           made.push({ id, pack });
         }
         if (findings.length > 0) return { findings };
