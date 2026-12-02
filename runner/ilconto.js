@@ -77,10 +77,16 @@
   /**
    * How long a request to the instance may take before it counts as not
    * answering (`unreachable`, as a refused connection does): a minute and a
-   * half, an import of a long history included; a build step, which waits
-   * on the household's model, ten minutes.
+   * half for a small call (a token, the version, a run's network report);
+   * ten minutes for an import (a review batch, grants, a receipts file),
+   * which Il Conto may still be working through when a long history or a
+   * large file takes it more than 90 seconds (given up then, it would say
+   * "didn't answer" while the data lands), and for a build step, which
+   * waits on the household's model. Ten minutes whatever an import's size:
+   * Il Conto's time goes with its rows and its own load, not its bytes.
    */
   const SEND_MS = 90_000;
+  const IMPORT_MS = 600_000;
   const BUILD_MS = 600_000;
   /** A token this close to its end is refreshed before it is used. */
   const EARLY_MS = 60_000;
@@ -312,7 +318,8 @@
       throw error;
     }
 
-    const postJson = (path, value) => call(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) });
+    /** An import's POST of `value`, given IMPORT_MS. */
+    const postJson = (path, value) => call(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) }, false, IMPORT_MS);
 
     return {
       /** What the export page shows: the instance, and a sign-in waiting for approval. */
@@ -456,7 +463,7 @@
        */
       receipts(text, from = {}) {
         const query = new URLSearchParams(Object.entries(from).filter(([, v]) => v !== undefined && v !== null)).toString();
-        return call(`/api/v1/import/receipts${query ? `?${query}` : ''}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: text });
+        return call(`/api/v1/import/receipts${query ? `?${query}` : ''}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: text }, false, IMPORT_MS);
       },
       /**
        * A run's network report (ADR-1037), kept with its source run `id`:
@@ -473,5 +480,5 @@
     };
   }
 
-  return { CLIENT_ID, SCOPE, BUILD_SCOPE, SEND_MS, BUILD_MS, BUILD_OUTCOMES, BUILD_WORDS, outcomeOf, DEVICE_GRANT, KEY, PENDING, INSTALLATION, EARLY_MS, ServerError, baseUrl, originPattern, said, installationName, createServer };
+  return { CLIENT_ID, SCOPE, BUILD_SCOPE, SEND_MS, IMPORT_MS, BUILD_MS, BUILD_OUTCOMES, BUILD_WORDS, outcomeOf, DEVICE_GRANT, KEY, PENDING, INSTALLATION, EARLY_MS, ServerError, baseUrl, originPattern, said, installationName, createServer };
 });

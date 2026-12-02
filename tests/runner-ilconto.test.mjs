@@ -443,9 +443,12 @@ test("the build endpoint's calls, and its outcomes said with their fix", async (
   assert.equal(server.BUILD_OUTCOMES.length, Object.keys(server.BUILD_WORDS).length);
 });
 
-test('a request Il Conto doesn\'t answer in time is given up: unreachable, saying how long it waited (an AI build step waits longer)', async () => {
+test('a request Il Conto doesn\'t answer in time is given up: unreachable, saying how long it waited (an import and an AI build step wait longer)', async () => {
   const w = await connected({
     'POST /api/v1/import/review-batches': () => [200, { id: 'r-1' }],
+    'POST /api/v1/import/grants': () => [200, { imported: 1 }],
+    'POST /api/v1/import/receipts': () => [200, { imported: 2 }],
+    'PUT /api/v1/source-runs/run-1/network': () => [204, null],
     'POST /api/v1/adapter-builds': () => [201, { id: 'b-1' }],
   });
   const asked = [];
@@ -461,12 +464,23 @@ test('a request Il Conto doesn\'t answer in time is given up: unreachable, sayin
     if (slow) throw Object.assign(new Error('The operation timed out.'), { name: 'TimeoutError' });
     return fetch(url, init);
   };
+  // Small calls: 90 seconds.
+  await w.conn.network('run-1', { contacted: [] });
+  assert.deepEqual(asked, [server.SEND_MS]);
+  // Imports, whatever their size: ten minutes, as a build step.
+  asked.length = 0;
   assert.deepEqual(await w.conn.reviewBatch({}), { id: 'r-1' });
+  assert.deepEqual(await w.conn.grants({ rows: [] }), { imported: 1 });
+  assert.deepEqual(await w.conn.receipts('{}', { run_source: 's-1' }), { imported: 2 });
   assert.equal((await w.conn.buildStart({})).id, 'b-1');
-  assert.deepEqual(asked, [server.SEND_MS, server.BUILD_MS]);
-  assert.ok(server.SEND_MS < server.BUILD_MS);
+  assert.deepEqual(asked, [server.IMPORT_MS, server.IMPORT_MS, server.IMPORT_MS, server.BUILD_MS]);
+  assert.equal(server.SEND_MS, 90_000);
+  assert.equal(server.IMPORT_MS, 600_000);
   slow = true;
-  await assert.rejects(w.conn.reviewBatch({}), (e) => e.code === 'unreachable' && e.message === `Il Conto at ${BASE} didn't answer within 90 seconds`);
+  await assert.rejects(w.conn.network('run-1', {}), (e) => e.code === 'unreachable' && e.message === `Il Conto at ${BASE} didn't answer within 90 seconds`);
+  for (const sent of [() => w.conn.reviewBatch({}), () => w.conn.grants({}), () => w.conn.receipts('{}')]) {
+    await assert.rejects(sent(), (e) => e.code === 'unreachable' && e.message === `Il Conto at ${BASE} didn't answer within 600 seconds`);
+  }
   await assert.rejects(w.conn.buildStart({}), (e) => e.code === 'unreachable' && e.word === 'error_server_timeout' && e.params.seconds === '600');
   // Without a timer of the browser's, no signal at all.
   delete w.env.timeout;

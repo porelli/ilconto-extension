@@ -292,8 +292,9 @@ On `fix/usability-15-21-22-23`, with Il Conto's `fix/source-pages-unreachable-si
   (`runner-stale-ui`, `runner-popup`; browser test `build-info.e2e.mjs`).
 - **#21** Il Conto not answering is the shared pages' `unreachable` reason ("failed · Il Conto
   didn't answer"; "Il Conto n'a pas répondu"), apart from `import_failed`, for data Il Conto
-  never got. A request to Il Conto now gives up after 90 seconds (an AI build step after ten
-  minutes) and counts as not answering, with "didn't answer within 90 seconds"
+  never got. A request to Il Conto now gives up after 90 seconds (an import, which Il Conto
+  may still be working through, and an AI build step after ten minutes; imports amended
+  2026-12-02) and counts as not answering, with "didn't answer within 90 seconds"
   (`runner-ilconto`, `runner-export`).
 - **#22** A source's "Sign in" shows only after a run that ended signed out: the shared row's
   `sign_in_when: "signed_out"`, which the extension sets. Il Conto's own Sources page keeps
