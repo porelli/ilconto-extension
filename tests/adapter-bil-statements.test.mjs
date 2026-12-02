@@ -272,6 +272,29 @@ test('card lines with text from beside them after their amounts still read', () 
   ]);
 });
 
+test("a card statement's row in another currency says what was paid before conversion; the others don't", () => {
+  const out = plain(statementRecords({ account_id: 'acc-eur-card-4321', type: 'BIL877', date: '2016-01-20', gduid: 'c1' }, CARD, CARD_ACC));
+  assert.deepEqual(out.transactions.map((t) => [t.canonical_id, t.foreign_amount ?? null, t.foreign_currency ?? null]), [
+    ['bil_pdf_c1_1', null, null],
+    ['bil_pdf_c1_2', '-12.00', 'USD'],
+    ['bil_pdf_c1_3', null, null],
+    ['bil_pdf_c1_payment', null, null],
+  ]);
+  // A refund in another currency, thousands and all, takes its row's sign.
+  const refund = [
+    '05/01/2016 06/01/2016 SYNTHETIC STORE LONDON 1.200,00 GBP',
+    '(0,800000)',
+    '+ 1.500,00',
+    'Total des mouvements + 1.500,00',
+    'Le montant de 1.500,00 EUR sera crédité en date du 05/02/2016 sur le compte IBAN LU00 0000 0000 0000 0000.',
+  ];
+  const back = plain(statementRecords({ account_id: 'c', type: 'BIL877', date: '2016-01-20', gduid: 'c5' }, refund, CARD_ACC)).transactions[0];
+  assert.deepEqual([back.amount, back.foreign_amount, back.foreign_currency], ['1500.00', '1200.00', 'GBP']);
+  // A row printed in the card's own currency is no conversion: nothing is sent.
+  const own = plain(statementRecords({ account_id: 'c', type: 'BIL877', date: '2016-01-20', gduid: 'c6' }, refund.map((l) => l.replace('GBP', 'EUR')), CARD_ACC)).transactions[0];
+  assert.equal('foreign_amount' in own || 'foreign_currency' in own, false);
+});
+
 test('a card statement with more refunds than spending is credited to the current account', () => {
   const credit = [
     '02/01/2016 03/01/2016 SYNTHETIC CAFE LUXEMBOURG - 4,50',

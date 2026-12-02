@@ -576,6 +576,13 @@
       },
       "changes": [
         {
+          "version": "1.5.0",
+          "summary": {
+            "en": "A card purchase in another currency also says what was paid in that currency, as the card statement prints it.",
+            "fr": "Un achat par carte dans une autre devise indique aussi ce qui a été payé dans cette devise, comme le relevé de carte l'imprime."
+          }
+        },
+        {
           "version": "1.4.0",
           "summary": {
             "en": "Reads the statements' PDFs.",

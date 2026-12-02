@@ -196,7 +196,9 @@
         "date": "2026-08-06",
         "activity_type": "card",
         "amount": "-55.05",
-        "description": "SYNTHETIC STORE NEW YORK · 60,00 USD at 1,089918"
+        "description": "SYNTHETIC STORE NEW YORK · 60,00 USD at 1,089918",
+        "foreign_amount": "-60.00",
+        "foreign_currency": "USD"
       },
       {
         "account_id": "0f3c2a10-0000-4000-8000-00000000e001-card-4321",

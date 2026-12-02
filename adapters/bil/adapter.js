@@ -19,7 +19,9 @@
 // API's rows win where both cover a day. A run without a PDF reader (no
 // `ctx.pdf`, or a runner answering `pdf_unavailable`, as Il Conto's apps
 // and harness do) saves the statements as files only, unread, and says so
-// once in its log. Its portfolio reports (BIL802)
+// once in its log. A card statement's row printed in another currency
+// than the card's also says what was paid before conversion
+// (`foreign_amount`, `foreign_currency`, 1.5.0). Its portfolio reports (BIL802)
 // are left out: they hold no securities, only the current accounts, so an
 // investment account of them would count the same cash twice.
 //
@@ -403,7 +405,7 @@ function cardStatement(lines) {
       rows.push(row);
     } else if ((m = CARD_FOREIGN.exec(line))) {
       // Another currency: the rate on the next line, the amount in EUR after it.
-      row = { date: `${m[3]}-${m[2]}-${m[1]}`, label: m[4], foreign: `${m[5]} ${m[6]}`, cents: null, details: [] };
+      row = { date: `${m[3]}-${m[2]}-${m[1]}`, label: m[4], foreign: `${m[5]} ${m[6]}`, paid: { amount: m[5], currency: m[6] }, cents: null, details: [] };
       rows.push(row);
     } else if (row && row.cents === null && (m = CARD_RATE.exec(line))) {
       row.rate = m[1];
@@ -420,6 +422,18 @@ function cardStatement(lines) {
   const complete = rows.every((r) => r.cents !== null);
   const sum = rows.reduce((s, r) => s + (r.cents ?? 0), 0);
   return { rows, total, debited, adds_up: complete && sum === total };
+}
+
+/**
+ * What a card statement's row `r` says was paid before conversion, as the
+ * record's `foreign_amount` (with the row's sign) and `foreign_currency`:
+ * only for a row the statement prints in another currency than the card's
+ * `currency`, else nothing.
+ */
+function foreignOf(r, currency) {
+  if (!r.paid || r.paid.currency === currency) return {};
+  const cents = signed(r.paid.amount, r.cents < 0 ? "-" : "+");
+  return { foreign_amount: money(cents), foreign_currency: r.paid.currency };
 }
 
 /**
@@ -445,7 +459,7 @@ function statementRecords(p, lines, account) {
   const st = cardStatement(lines);
   if (st === null) return { skipped: true };
   if (!st.adds_up) return { problem: `the card statement of ${p.date} doesn't add up, so it was left out` };
-  const transactions = st.rows.map((r, i) => ({ ...common, canonical_id: `bil_pdf_${p.gduid}_${i + 1}`, date: r.date, activity_type: "card", amount: money(r.cents), description: r.foreign ? `${r.label} · ${r.foreign}${r.rate ? ` at ${r.rate}` : ""}` : r.label }));
+  const transactions = st.rows.map((r, i) => ({ ...common, canonical_id: `bil_pdf_${p.gduid}_${i + 1}`, date: r.date, activity_type: "card", amount: money(r.cents), description: r.foreign ? `${r.label} · ${r.foreign}${r.rate ? ` at ${r.rate}` : ""}` : r.label, ...foreignOf(r, account.currency) }));
   // The statement's total is debited from the current account: the card's
   // side of that transfer.
   if (st.debited !== null && st.total !== 0) transactions.push({ ...common, canonical_id: `bil_pdf_${p.gduid}_payment`, date: st.debited, activity_type: "card_payment", amount: money(-st.total), description: st.total < 0 ? "Paid from the current account" : "Refunded to the current account" });
