@@ -1,10 +1,10 @@
 # ADR-1003: The extension's adapters, ported
 
 - Status: Proposed
-- Date: 2026-11-24; amended 2026-11-25 (the pin moved to Il Conto's ADR-1009, "The ports finished" below, then to Il Conto's `main` at `5b3154a28`) 2026-11-26 (Fidelity's tranches per grant, "Fidelity's tranches are per grant" below), 2026-11-27 (CTFS's statements read again, "CTFS's statements read as code" below) and 2026-11-29 (Fidelity's core fund is the cash, "Fidelity's core money-market fund is the cash" below; Wealthsimple's sources, X-3c decision 4) and 2026-12-02 (CTFS's profile call stays refused, "CTFS's profile call stays refused" below)
+- Date: 2026-11-24; amended 2026-11-25 (the pin moved to Il Conto's ADR-1009, "The ports finished" below, then to Il Conto's `main` at `5b3154a28`) 2026-11-26 (Fidelity's tranches per grant, "Fidelity's tranches are per grant" below), 2026-11-27 (CTFS's statements read again, "CTFS's statements read as code" below) and 2026-11-29 (Fidelity's core fund is the cash, "Fidelity's core money-market fund is the cash" below; Wealthsimple's sources, X-3c decision 4) and 2026-12-02 (CTFS's profile call stays refused, "CTFS's profile call stays refused" below; then CTFS reads its cards from session storage and the call is gone, "CTFS reads its cards from session storage" below; then CTFS takes its csrftoken from its cookie, "CTFS takes its csrftoken from its cookie" below, which supersedes 1.2.0's capture)
 - Builds on ADR-1002 (the runner in the extension) and Il Conto's ADR-0987 (the adapter package, manifest and runtime); stream X-3 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md` (three streams: X-3a, X-3b, X-3c; calls 7, 13 and 14), design Decisions 1, 2 and 7
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
-- One record, one part per stream, each as the stream decided it: X-3a (Tangerine, TD EasyWeb, TD WebBroker, BMO, and since 2026-11-25 CTFS, in the extension only), X-3b (ubank, ING Australia, CommBank, Vanguard Australia, AustralianSuper, Canada Life), X-3c (Wealthsimple, and since 2026-11-25 Morgan Stanley at Work and Fidelity NetBenefits). The parts below are kept as each stream wrote them; "The ports finished" says what the new pin closed and what is still open
+- One record, one part per stream, each as the stream decided it: X-3a (Tangerine, TD EasyWeb, TD WebBroker, BMO, and since 2026-11-25 CTFS, in the extension only until 2026-12-02), X-3b (ubank, ING Australia, CommBank, Vanguard Australia, AustralianSuper, Canada Life), X-3c (Wealthsimple, and since 2026-11-25 Morgan Stanley at Work and Fidelity NetBenefits). The parts below are kept as each stream wrote them; "The ports finished" says what the new pin closed and what is still open
 
 
 ## One layout, a harness per stream (the streams merged, 2026-11-24)
@@ -90,7 +90,7 @@ still leave the notes out (ADR-1004, decision 5) until they are changed to write
 |---|---|
 | TD EasyWeb's bank-account history (X-3a) | **Ported**: `POST /ms/uainq/v1/accounts/{account}/transactions`, the app's 60-day windows back to the last import or TD's online horizon; the window the horizon falls in (TD answers 400) is read from the earliest day TD still accepts, found by halving the window as the content script did (about six more asks), so no online day before the statements is lost. An account whose online history stops before the last import is complete when its eStatements were saved, failed (with what to do) when EasyWeb didn't open them. |
 | TD's eStatements in JSON (X-3a) | **Ported**: saved from their bytes (`download_bytes`, PDF, 16 MiB), a `statements` output each with its period (read from the document's name), those since the last import; the eDelivery API's year-by-year order kept. |
-| CTFS (X-3a) | **Ported, in the extension only** (`ilconto.ctfs`, X-3a's stream): the profile's cards (last four digits as ids), each card's posted, pending and statemented transactions back to the last import, its statements saved from bytes, the app's `csrftoken` captured from its own requests. **Unverified on the live site**: the content script read `csrftoken` from a cookie, which an adapter can't, and the synthetic pages send it as a request header; the live check confirms the CTFS app sends that header (as it confirms CommBank's server action id and Canada Life's `validateRoute`). Without it the run waits the capture's timeout and sends the literal `undefined` (the content script's fallback with no cookie), says so in its log and adds it to the reason of whatever then fails. Its profile call, `POST /bank/v1/profile/retrieveProfile`, is refused by Il Conto's read-only rules for its word `profile`, a read they can't tell from an action, and stays refused ("CTFS's profile call stays refused" below, 2026-12-02): the X-3a suite lists it as the one refusal allowed, so the bundled adapter runs here, never in Il Conto's catalogue or browsers, until the user decides on a reviewed exception or the live check finds the cards without the call. Its statement dates are its billing dates (the content script probed the 14th of each month): the live check confirms they are the same. |
+| CTFS (X-3a) | **Ported** (`ilconto.ctfs`, X-3a's stream): the cards from the profile CTFS's app keeps in session storage (since 1.2.0, "CTFS reads its cards from session storage" below; last four digits as ids), each card's posted, pending and statemented transactions back to the last import, its statements saved from bytes, the app's `csrftoken` header from the site's own `csrftoken` cookie (since 1.2.1, `read_cookie`, Il Conto's ADR-1246: "CTFS takes its csrftoken from its cookie" below), as the content script read it. Without the cookie the run sends nothing and ends signed out. Its profile call, `POST /bank/v1/profile/retrieveProfile`, which Il Conto's read-only rules refuse for its word `profile`, is gone: every write left passes the rules, so CTFS is no longer limited to the extension. Its statement dates are its billing dates (the content script probed the 14th of each month): the live check confirms they are the same. |
 | Statement rows from PDFs (X-3a, X-3b's CommBank) | **Ported** (2026-11-27, the user: "bring back the PDF support we already build for the other banks!! It was already code and not AI that reads the PDFs"): each adapter declares `pdf` and reads the statements its run saved with Il Conto's `ctx.pdf.read` (ADR-1045; the extension's reader, ADR-1002 decision 23), by code as the content scripts did: TD's (`ilconto.td-easyweb` 1.2.0, "TD's eStatements read" below), CTFS's (`ilconto.ctfs` 1.1.0, "CTFS's statements read as code" below), CommBank's before June 2021 (`ilconto.commbank` 1.2.0, "CommBank's statement PDFs" under X-3b's Known limits) and BMO's (`ilconto.bmo` 1.1.0, its part below). Each statement is checked against its own balances or totals; one that doesn't add up or doesn't read fails its account, never the run. Without a reader (no `ctx.pdf`, or a runner answering `pdf_unavailable`) they go to Il Conto as files, as before. Each reads its synthetic site's PDFs end to end ("The ports read end to end" below). |
 | An RPC endpoint opens every action (X-3b, Known limits) | **Narrowed**: Canada Life's Aura write names its three Apex methods (`apex://MclawGrsaActivityPlansController/ACTION$...`) and the app's own route check, `serviceComponent://ui.comm.runtime.components.aura.components.siteforce.qb.QuarterbackController/ACTION$validateRoute`, which the app sends every few seconds while a run waits (its descriptor as the app's request names it; unverified on the live site: in Firefox any other action the app sends during a run is blocked and fails the run, so the live check lists what it sends). CommBank's server action write names its export's id and, since 1.2.0, its statements' (`downloadStatementPDFBase64`): the ids in the bundled manifest are **the synthetic pages' ids**, so the user's live check puts NetBank's current ones in (an adapter update), and every NetBank release that changes them needs one again (the adapter ends `site_changed` saying so for the export, fails the accounts with statements to read for the statements', never sending another id). Chrome holds both to their URL only (above). |
 | Morgan Stanley's three tokens (X-3c) | **Ported** (`ilconto.morgan-stanley`): `authorization`, `employeeid` and `rsafootprint` captured apart under `/graphql`, `/sw-ptpapi/` and `/rest/participant/`, each API called with its own. The activity names no account: it is the first account's, and any other is reported failed, never given the same rows twice. The account's cash isn't read (nor was it before): its balance is 0.00 with its shares as the position. |
@@ -366,7 +366,7 @@ rules refuse. Looked at whole, against Il Conto's `main` at `9ae157def`:
   here.
 
 **Decided: CTFS stays in the extension only, out of Il Conto's catalogue and
-browsers**, until the user decides on a mechanism the rules don't have:
+browsers** (superseded the same day by "CTFS reads its cards from session storage" below), until the user decides on a mechanism the rules don't have:
 
 - *Declaring it as a read* isn't possible: Il Conto has no read-POST for a REST
   call. A `graphql` write is judged at its host's root only because every runner
@@ -398,6 +398,104 @@ check:
 Tests: `tests/adapters-x3a.test.mjs` keeps CTFS's refusal as the one allowed, its other
 writes passing, so a rule change in Il Conto that lets it through fails the suite and is
 looked at here.
+
+### CTFS reads its cards from session storage (2026-12-02)
+
+(Its profile read stands; how it got the `csrftoken`, by capture, is superseded by
+"CTFS takes its csrftoken from its cookie" below: 1.2.0 was reverted after its live run,
+then re-applied in 1.2.1 with the cookie.)
+
+The operator checked the live site, as "CTFS's profile call stays refused" above asked
+(the user signed in; key names and two booleans per key only, no value copied,
+`~/ilconto-tools/queue/ctfs-storage.md`): on the Account Summary
+(`/content/dash/en/private/Summary.html`) the app keeps the retrieveProfile answer in
+`sessionStorage` under `profile`, with `registeredCards` and each card's
+`transientReference`; `selectedCard` and `cardholder` hold one card's reference. Signed
+out, `sessionStorage` is empty. That settles the decision above.
+
+**Decided: CTFS reads its cards from `profile` and the call is gone** (`ilconto.ctfs`
+1.2.0):
+
+- **The capability.** `read_storage` with the one key `profile`, shown at approval as
+  every adapter's storage keys are; the write `POST /bank/v1/profile/retrieveProfile` is
+  dropped. Its three other writes passed the rules already, so the manifest now passes
+  Il Conto's read-only rules whole: the runtime's check and the recipe check of the X-3a
+  suite, and Il Conto's own manifest check with `SafeActions` (`crates/adapter-manifest`
+  with `crates/app-browser`'s rules, at the pinned commit). CTFS is no longer limited to
+  the extension: Il Conto's catalogue takes its pack and its browsers may install it.
+- **The profile is checked, never said.** It must be JSON with a non-empty
+  `registeredCards` list, each card a `transientReference` string and a masked
+  `maskedCardNbr` (mask characters and digits, at least four masked, ending in four
+  digits: a whole card number is refused, never used). The account is the last four
+  digits, as before; a card without its number is no longer named `card-<n>`, the profile
+  is refused instead. No value of it is logged or put in a reason; the runtime keeps its
+  tokens as secrets, as it keeps any value read from storage.
+- **How a run without it ends.** No `profile` (a new tab, or one that never showed the
+  Account Summary): `failed`, "Open your Account Summary on CTFS, then run again", before
+  any request and without waiting for the `csrftoken` capture. One not as above:
+  `site_changed`, the same words and what is wrong ("its card 1 of 2 has no
+  transientReference"). Neither is `signed_out`: a signed-out session holds no profile
+  either, but so does a signed-in tab that never opened the summary, so only CTFS's own
+  answers (401, 403, its sign-in page), and the runner's sign-in redirect check, end a run
+  signed out, as before.
+- **Where it is read.** The run's tab is a copy of the person's (ADR-1002), which copies
+  its session storage, and Update all takes the site's open tab when there is one; a run
+  from a new tab finds no profile and says to open the summary. The guard blocks the
+  app's own retrieveProfile in the run's tab (an undeclared write), so the run relies on
+  the copy, not on the app writing it again.
+
+Not verified live (no live check from here): that the key survives the run's copy and
+the reload the `csrftoken` capture makes, and that its cards are the ones the call
+answered. The operator's one run of CTFS from a tab on the Account Summary checks both.
+
+Tests: `tests/adapters-x3a.test.mjs` holds CTFS's writes to the rules as every other
+adapter's (no refusal is allowed any more) and that the profile call it dropped is still
+refused; `tests/adapter-ctfs.test.mjs` covers a present, a missing and a malformed
+`profile` (the harness's `session_storage` fixture, which the browser suites put in the
+person's tab).
+
+### CTFS takes its csrftoken from its cookie (2026-12-02)
+
+The operator ran 1.2.0 live (the user signed in; values never printed): the profile was
+read in the run's copied tab (one card), but the run ended `signed_out` with no
+transaction. CTFS's app sent no `csrftoken` header while the run waited, so every request
+went out with `undefined`: in the run's tab, a copy of the person's, the app makes no API
+call of its own (its session storage already holds its answers; 29 requests to
+`www.ctfs.com`, only the adapter's own carried the header). 1.1.0 got the header from the
+page's own retrieveProfile, which the page doesn't make there either: after the revert to
+1.1.0 it failed the same way. The site's own requests carry `csrfToken`, the value of its
+`csrftoken` cookie (36 characters, readable by the page's script, not `HttpOnly`), with
+`CSRF-Token: undefined`; retrieveBillingDates answered 200 with that header alone; and
+1.2.0's code read one card, six transactions and a statement in a dry run in the page with
+the cookie's value.
+
+**Decided: 1.2.0's profile read, and the `csrftoken` from the cookie** (`ilconto.ctfs`
+1.2.1):
+
+- **The capability.** Il Conto's `read_cookie` (its ADR-1246, added for this:
+  `{"names": ["csrftoken"]}`), the one cookie name; the run reads it from the run's tab's
+  `document.cookie` on `www.ctfs.com`, so never an `HttpOnly` cookie or another site's.
+  Flagged "needs trust" and shown at approval with its name, as a captured header is; the
+  runtime keeps its value as a credential (never logged, output or put in a reason).
+- **`capture_header` is dropped**, not kept as a fallback: the cookie is what the header
+  carries, and a capture can't see a header the app never sends in the run's tab. With no
+  capture the run's tab is no longer loaded again for it, so the copy keeps the profile as
+  the person's tab had it.
+- **Without the cookie**: the run sends nothing and ends `signed_out`, "CTFS's csrftoken
+  cookie isn't set: sign in to CTFS again, then run again". Signed out, the person's tab
+  holds no profile either, so that tab ends on the profile first ("Open your Account
+  Summary on CTFS, then run again"); a tab with the profile and without the cookie is a
+  session whose cookies went, which signing in sets again.
+- **The manifest passes Il Conto's read-only rules whole**, checked with its manifest
+  parser (`crates/adapter-manifest` with `SafeActions`, at the pin) as well as the
+  runtime's check.
+
+Tests: `tests/adapter-ctfs.test.mjs` covers the cookie present (its value the header on
+every call, each body JSON with the app's content type, the value never said), missing
+or empty (signed out, nothing sent), a name the manifest doesn't declare (refused), and
+the profile present, missing and malformed; the synthetic site serves the profile in
+session storage and the cookie (`harness.json`'s `page.cookies`, which the browser suites
+set in the person's tab), no profile call.
 
 ### Consequences
 

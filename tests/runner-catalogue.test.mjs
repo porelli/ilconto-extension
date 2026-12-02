@@ -91,13 +91,14 @@ test('versions, addresses, what an update widens, a copy\'s id', () => {
   assert.equal(catalogue.isWider(catalogue.widened(before, before)), false);
   const after = {
     hosts: ['a.example', 'b.example'],
-    capabilities: { page_script: true, read_storage: { keys: ['k', 'l'] }, capture_header: { headers: ['authorization'], hosts: ['a.example'] }, pdf: true },
+    capabilities: { page_script: true, read_storage: { keys: ['k', 'l'] }, read_cookie: { names: ['csrftoken'] }, capture_header: { headers: ['authorization'], hosts: ['a.example'] }, pdf: true },
     writes: [{ method: 'POST', url: 'https://a.example/q' }, { method: 'POST', url: 'https://a.example/g', graphql: true, refresh: true }],
   };
   assert.deepEqual(plain(catalogue.widened(before, after)), {
     hosts: ['b.example'],
-    capabilities: ['page_script', 'capture_header', 'pdf'],
+    capabilities: ['page_script', 'capture_header', 'read_cookie', 'pdf'],
     storage: ['l'],
+    cookies: ['csrftoken'],
     headers: ['authorization'],
     captureHosts: ['a.example'],
     capturePaths: [],
@@ -133,6 +134,7 @@ test('versions, addresses, what an update widens, a copy\'s id', () => {
     hosts: [],
     capabilities: [],
     storage: [],
+    cookies: [],
     headers: [],
     captureHosts: [],
     capturePaths: ['/api/'],
@@ -202,6 +204,7 @@ test('a refresh lists what a verified index offers: code adapters and recipes, o
   assert.match(bank.logo, /^data:image\/svg\+xml;base64,/);
   assert.deepEqual(bank.reads, ['read_storage', 'download']);
   assert.deepEqual(bank.storage, ['eb_session']);
+  assert.deepEqual(bank.cookies, []);
   assert.equal(bank.installed, null);
   assert.equal(bank.waiting, null);
   assert.equal(bank.elsewhere, null);

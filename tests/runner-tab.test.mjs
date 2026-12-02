@@ -131,6 +131,14 @@ test('the agent fetches as the page, downloads, reads storage, for its run only'
   for (const [key, value] of [['l', 'from local'], ['s', 'from session'], ['boom', null], ['none', null]]) {
     assert.equal(plain(await ask(onMessage, { ilcontoAgent: 'storage', run: 'r1', key })).value, value);
   }
+  // A cookie as the page's script reads it (Il Conto's ADR-1246): by its exact name, its value whole.
+  const cookie = (name) => ask(onMessage, { ilcontoAgent: 'cookie', run: 'r1', name }).then((r) => plain(r).value);
+  assert.equal(await cookie('csrftoken'), null, 'a document without cookies');
+  root.document.cookie = 'a=1; flag; csrftoken = csrf-SYNTHETIC-v=x ; csrftoken2=no';
+  assert.deepEqual([await cookie('csrftoken'), await cookie('a'), await cookie('csrf'), await cookie('flag')], ['csrf-SYNTHETIC-v=x', '1', null, null]);
+  Object.defineProperty(root.document, 'cookie', { get() { throw new Error('sandboxed'); }, configurable: true });
+  assert.equal(await cookie('csrftoken'), null, 'a document whose cookies are closed');
+  delete root.document.cookie;
   assert.equal(agent.fileName('https://x/a/b.ofx', 'attachment; filename*=UTF-8\'\'na%20me.ofx'), 'na me.ofx');
   assert.deepEqual(plain(await ask(onMessage, { ilcontoAgent: 'end', run: 'r1' })), { ok: true, value: null });
   assert.equal(plain(await ask(onMessage, { ilcontoAgent: 'end', run: 'r1' })).error.code, 'not_running');

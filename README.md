@@ -211,8 +211,9 @@ stream's harness and suites (`tests/adapters-<stream>.test.mjs`, `tests/adapter-
 run it on its pages with Il Conto's runtime and compare `expected.json`, and its browser suite
 (`tests/browser/bundled-<stream>.e2e.mjs`, `stores.e2e.mjs`) runs the same in both browsers, the
 pages served at the adapter's own hosts by the tests' proxy. Every site is ported (ADR-1003,
-"The ports finished"); CTFS runs in the extension only until Il Conto's read-only rules take
-its profile call. The content scripts the extension had before are gone (ADR-1041): every
+"The ports finished"); every one passes Il Conto's read-only rules, CTFS since it reads its
+cards from the profile its app keeps in session storage and its `csrftoken` from the site's
+own cookie (ADR-1003, 2026-12-02; a declared `read_cookie`, Il Conto's ADR-1246). The content scripts the extension had before are gone (ADR-1041): every
 site runs as its adapter, under the guard.
 
 ## Update all, to Il Conto or as files

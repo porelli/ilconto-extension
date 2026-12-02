@@ -15,14 +15,12 @@ import path from 'node:path';
 const names = adapterNames();
 
 /**
- * The writes Il Conto's read-only rules refuse that an adapter here still
- * declares, each a read the rules can't tell from an action (ADR-1003, X-3a):
- * CTFS's profile, for its word `profile`, which stays refused (ADR-1003,
- * "CTFS's profile call stays refused", 2026-12-02). Such an adapter runs in
- * the extension only; nothing else may be refused, and a rule change that
- * lets this one through fails here, to be looked at.
+ * CTFS's cards: once from `POST /bank/v1/profile/retrieveProfile`, the one
+ * write here Il Conto's read-only rules refused (for its word `profile`),
+ * now from the profile CTFS's app keeps in session storage (ADR-1003, "CTFS
+ * reads its cards from session storage", 2026-12-02).
  */
-const REFUSED = { ctfs: /safe_actions\[0\] https:\/\/www\.ctfs\.com\/bank\/v1\/profile\/retrieveProfile: the read-only rules refuse it$/ };
+const PROFILE_CALL = 'https://www.ctfs.com/bank/v1/profile/retrieveProfile';
 
 test('the bundled adapters are each a folder of adapters/, with a distinct id', () => {
   assert.ok(names.length > 0);
@@ -31,17 +29,25 @@ test('the bundled adapters are each a folder of adapters/, with a distinct id', 
   for (const id of ids) assert.match(id, /^ilconto\.[a-z0-9-]+$/, 'bundled adapters are Il Conto\'s');
 });
 
+test('ctfs: its writes pass the read-only rules, its cards read from session storage instead of the profile call they refuse', () => {
+  const { manifest } = adapterPackage('ctfs');
+  assert.equal(readOnlyRefusal(manifest), null);
+  assert.ok(!manifest.writes.some((w) => w.url === PROFILE_CALL), 'the profile call is gone');
+  assert.deepEqual(manifest.capabilities.read_storage, { keys: ['profile'] });
+  // Its csrftoken from the site's one cookie (Il Conto's ADR-1246), no header captured any more.
+  assert.deepEqual(manifest.capabilities.read_cookie, { names: ['csrftoken'] });
+  assert.equal(manifest.capabilities.capture_header, undefined);
+  // The call it no longer sends is still refused: the rules didn't change for it.
+  const call = { ...manifest, writes: [{ method: 'POST', url: PROFILE_CALL }, ...manifest.writes] };
+  assert.match(readOnlyRefusal(call), /safe_actions\[0\] https:\/\/www\.ctfs\.com\/bank\/v1\/profile\/retrieveProfile: the read-only rules refuse it$/);
+});
+
 for (const name of names) {
   const pkg = adapterPackage(name);
 
   test(`${name}: its manifest is valid and its writes pass Il Conto's read-only rules`, () => {
     assert.doesNotThrow(() => runtime.readManifest(pkg.manifest));
-    if (REFUSED[name] === undefined) assert.equal(readOnlyRefusal(pkg.manifest), null);
-    else {
-      assert.match(readOnlyRefusal(pkg.manifest), REFUSED[name]);
-      // Its other writes pass.
-      assert.equal(readOnlyRefusal({ ...pkg.manifest, writes: pkg.manifest.writes.slice(1) }), null);
-    }
+    assert.equal(readOnlyRefusal(pkg.manifest), null);
     assert.equal(pkg.manifest.license, 'AGPL-3.0-or-later');
   });
 

@@ -32,7 +32,7 @@
     looking: 'build_phase_looking', checking: 'build_phase_checking', review: 'build_phase_review', added: 'build_phase_added', gave_up: 'build_phase_gave_up',
   };
   /** What each capability needing trust lets an adapter do. */
-  const TRUST = { page_script: 'adapters_trust_page_script', capture_header: 'adapters_trust_capture_header' };
+  const TRUST = { page_script: 'adapters_trust_page_script', capture_header: 'adapters_trust_capture_header', read_cookie: 'adapters_trust_read_cookie' };
 
   /** A step's shape as the page shows it: every part, in full. */
   function shapeText(payload) {
@@ -58,11 +58,12 @@
       (m.writes || []).length > 0 ? w('adapters_may_send', { writes: m.writes.map((x) => `${x.method} ${x.url}`).join('; ') }) : w('adapters_sends_nothing'),
     ];
     const caps = m.capabilities || {};
-    for (const cap of ['page_script', 'capture_header'].filter((c) => caps[c])) {
+    for (const cap of ['page_script', 'capture_header', 'read_cookie'].filter((c) => caps[c])) {
       const why = draft.reasons.find((r) => r.capability === cap);
       lines.push(w('build_review_trust', { what: w(TRUST[cap]), reason: why ? why.reason : '' }));
     }
     if (caps.read_storage) lines.push(w('adapters_storage', { keys: caps.read_storage.keys.join(', ') }));
+    if (caps.read_cookie) lines.push(w('adapters_cookies', { names: caps.read_cookie.names.join(', ') }));
     if (draft.summary) lines.push(w('build_review_summary', { summary: draft.summary }));
     lines.push(w('build_review_counts', { counts: Object.entries(check.counts).map(([k, n]) => `${k} ${n}`).join(', ') || '0' }));
     lines.push(w('build_review_contacted', { hosts: check.contacted.join(', ') || '-' }));

@@ -94,6 +94,7 @@
     capability_missing: 'activity_reason_not_declared',
     header_not_declared: 'activity_reason_not_declared',
     storage_key_not_declared: 'activity_reason_not_declared',
+    cookie_not_declared: 'activity_reason_not_declared',
     output_not_declared: 'activity_reason_output_not_declared',
     output_invalid: 'activity_reason_output_invalid',
     secret_in_output: 'activity_reason_secret_in_output',

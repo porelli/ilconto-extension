@@ -132,6 +132,8 @@ export function fakeBrowser(site, manifest, setup, { pageGlobals = {}, without =
       },
     },
     storage: { get: async (key) => stored(key) },
+    // The page's own cookies its script reads (Il Conto's ADR-1246), as the harness gives them.
+    cookies: { get: async (name) => (Object.hasOwn(page.cookies || {}, name) ? page.cookies[name] : null) },
     page: {
       run: async (source, args) => {
         const context = vm.createContext({

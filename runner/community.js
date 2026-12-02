@@ -313,7 +313,7 @@
       key_id: fromCatalogue ? kept.catalogue.keyId || null : null,
       official: fromCatalogue ? kept.catalogue.official === true : null,
       // The strongest capabilities, flagged "needs trust" (design, "The guards").
-      trust: [caps.page_script && 'page_script', caps.capture_header && 'capture_header'].filter(Boolean),
+      trust: [caps.page_script && 'page_script', caps.capture_header && 'capture_header', caps.read_cookie && 'read_cookie'].filter(Boolean),
       reads: [caps.read_storage && 'read_storage', caps.download && 'download', caps.pdf && 'pdf', caps.navigate && 'navigate'].filter(Boolean),
       writes: (manifest.writes || []).map((w) => ({
         method: w.method, url: w.url, graphql: w.graphql === true, refresh: w.refresh === true,
@@ -321,6 +321,7 @@
         ...(Array.isArray(w.server_actions) ? { server_actions: [...w.server_actions] } : {}),
       })),
       storage: caps.read_storage ? caps.read_storage.keys : [],
+      cookies: caps.read_cookie ? caps.read_cookie.names : [],
     };
   }
 

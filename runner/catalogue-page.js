@@ -26,7 +26,7 @@
   const english = () => I18n.words(I18n.BASE);
 
   /** What a capability that needs the person's trust does, in words. */
-  const TRUST = { page_script: 'catalogue_trust_page_script', capture_header: 'catalogue_trust_capture_header' };
+  const TRUST = { page_script: 'catalogue_trust_page_script', capture_header: 'catalogue_trust_capture_header', read_cookie: 'catalogue_trust_read_cookie' };
   const CAPABILITY = { ...TRUST, read_storage: 'catalogue_cap_read_storage', download: 'catalogue_cap_download', pdf: 'catalogue_cap_pdf', navigate: 'catalogue_cap_navigate' };
   const OUTPUTS = {
     accounts: 'catalogue_output_accounts',
@@ -96,6 +96,7 @@
     if (added.hosts.length > 0) lines.push(t('catalogue_added_hosts', { hosts: list(added.hosts) }));
     for (const cap of added.capabilities) lines.push(t(TRUST[cap] ? 'catalogue_added_capability_trust' : 'catalogue_added_capability', { what: t(CAPABILITY[cap]) }));
     if (added.storage.length > 0) lines.push(t('catalogue_added_storage', { keys: list(added.storage) }));
+    if ((added.cookies || []).length > 0) lines.push(t('catalogue_added_cookies', { names: list(added.cookies) }));
     if (added.headers.length > 0) lines.push(t('catalogue_added_headers', { headers: list(added.headers) }));
     if (added.captureHosts.length > 0) lines.push(t('catalogue_added_capture_hosts', { hosts: list(added.captureHosts) }));
     if ((added.capturePaths || []).length > 0) lines.push(t('catalogue_added_capture_paths', { paths: list(added.capturePaths) }));
@@ -141,6 +142,7 @@
     for (const cap of review.trust) lines.push(t('catalogue_needs_trust', { what: t(TRUST[cap]) }));
     if (review.capture !== null) lines.push(t('catalogue_reads_headers', { headers: list(review.capture.headers), hosts: list(review.capture.hosts) }));
     if (review.storage.length > 0) lines.push(t('catalogue_reads_storage', { keys: list(review.storage) }));
+    if ((review.cookies || []).length > 0) lines.push(t('catalogue_reads_cookies', { names: list(review.cookies) }));
     if (review.reads.includes('download')) lines.push(t('catalogue_downloads'));
     if (review.reads.includes('pdf')) lines.push(t('catalogue_it', { what: t(CAPABILITY.pdf) }));
     if (review.reads.includes('navigate')) lines.push(t('catalogue_it', { what: t(CAPABILITY.navigate) }));

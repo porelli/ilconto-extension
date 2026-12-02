@@ -101,6 +101,10 @@
       storage: {
         get: (key) => ask('storage', { key }),
       },
+      // The page's own cookie of a declared name, as its script reads it (Il Conto's ADR-1246).
+      cookies: {
+        get: (name) => ask('cookie', { name }),
+      },
       // A file the run saved (its id), read as text: `layout` 'lines' or 'cells'.
       pdf: {
         read: (file, layout) => ask('pdf', { file, layout }),

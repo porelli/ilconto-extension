@@ -140,6 +140,16 @@ test('the words the page uses: review states, what an update adds, what the pers
     'It downloads files from those domains.',
     'It runs as a user script, held to those domains.',
   ]);
+  // A page cookie it reads, flagged and named (Il Conto's ADR-1246); an update adding one says so.
+  assert.deepEqual(page.approval({ ...ENTRY, trust: ['read_cookie'], capture: null, storage: [], reads: [], cookies: ['csrftoken'], update: null, replaces: null }).lines.slice(-3), [
+    "It reads cookies of the site's page: this needs your trust.",
+    "It reads these cookies of the site's page: csrftoken.",
+    'It runs as a user script, held to those domains.',
+  ]);
+  assert.deepEqual(page.addedLines({ ...NONE, capabilities: ['read_cookie'], cookies: ['csrftoken'] }), [
+    "It now reads cookies of the site's page: this needs your trust.",
+    "It reads more cookies of the site's page: csrftoken.",
+  ]);
   assert.deepEqual(page.approval({ ...ENTRY, reads: ['pdf'], update: null, replaces: null }).lines.slice(-2), [
     'It reads the PDF statements this run saved; makes no request.',
     'It runs as a user script, held to those domains.',

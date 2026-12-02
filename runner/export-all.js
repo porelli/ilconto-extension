@@ -141,7 +141,7 @@
    * Conto's web says of the same codes, its BY_ADAPTER_UPDATE).
    */
   const BY_ADAPTER_UPDATE = new Set([
-    'request_blocked', 'host_not_declared', 'header_not_declared', 'storage_key_not_declared', 'output_not_declared', 'output_invalid',
+    'request_blocked', 'host_not_declared', 'header_not_declared', 'storage_key_not_declared', 'cookie_not_declared', 'output_not_declared', 'output_invalid',
     'capability_missing', 'method_not_allowed', 'op_unknown', 'pdf_layout_unknown', 'file_unknown', 'files_too_large', 'recipe_invalid', 'status_invalid',
   ]);
   /** What the extension says, in its own words, of the runner's codes the shared line can't say. */

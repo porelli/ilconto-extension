@@ -165,16 +165,18 @@
     const capture = (m) => caps(m).capture_header || { headers: [], hosts: [] };
     // Reading under every path where the approved one named some is `/`.
     const paths = (m) => (caps(m).capture_header ? (caps(m).capture_header.paths || ['/']) : []);
-    const flags = (m) => ['page_script', 'capture_header', 'read_storage', 'download', 'download_bytes', 'pdf', 'navigate'].filter((c) => Boolean(caps(m)[c]));
+    const flags = (m) => ['page_script', 'capture_header', 'read_cookie', 'read_storage', 'download', 'download_bytes', 'pdf', 'navigate'].filter((c) => Boolean(caps(m)[c]));
     const calls = (w) => (Array.isArray(w.aura_actions) ? ` (Aura actions ${w.aura_actions.join(', ')})` : Array.isArray(w.server_actions) ? ` (server actions ${w.server_actions.join(', ')})` : '');
     const writes = (m) => (m.writes || []).map((w) => `${w.method} ${w.url}${w.graphql ? ' (GraphQL queries only)' : ''}${w.refresh ? ' (token refresh)' : ''}${calls(w)}`);
     const storage = (m) => (caps(m).read_storage ? caps(m).read_storage.keys : []);
+    const cookies = (m) => (caps(m).read_cookie ? caps(m).read_cookie.names : []);
     const bytes = (m) => caps(m).download_bytes || { media_types: [], max_bytes: 0 };
     const was = paths(before);
     return {
       hosts: hostNames(after).filter((h) => !covered(h, hostNames(before))),
       capabilities: missing(flags(after), flags(before)),
       storage: missing(storage(after), storage(before)),
+      cookies: missing(cookies(after), cookies(before)),
       headers: missing(capture(after).headers, capture(before).headers),
       captureHosts: missing(capture(after).hosts, capture(before).hosts),
       // A new capture is a new capability: its paths are no more.
@@ -339,9 +341,10 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
       grants: partyGrants(manifest),
       known_blocked: (manifest.known_blocked || []).map((k) => ({ host: k.host, note: k.note })),
       known_page_writes: (manifest.known_page_writes || []).map((k) => ({ method: k.method, url: k.url, note: k.note })),
-      trust: [caps.page_script && 'page_script', caps.capture_header && 'capture_header'].filter(Boolean),
+      trust: [caps.page_script && 'page_script', caps.capture_header && 'capture_header', caps.read_cookie && 'read_cookie'].filter(Boolean),
       reads: [caps.read_storage && 'read_storage', caps.download && 'download', caps.pdf && 'pdf', caps.navigate && 'navigate'].filter(Boolean),
       storage: caps.read_storage ? caps.read_storage.keys : [],
+      cookies: caps.read_cookie ? caps.read_cookie.names : [],
       capture: caps.capture_header || null,
       writes: (manifest.writes || []).map((w) => ({
         method: w.method, url: w.url, graphql: w.graphql === true, refresh: w.refresh === true,

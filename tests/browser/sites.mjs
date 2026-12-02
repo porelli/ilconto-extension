@@ -94,10 +94,11 @@ export class Site {
     return { status, type: mediaType(file), body: fs.readFileSync(path.join(this.dir, file)) };
   }
 
-  /** What the page holds in its storage, as the harness gives it. */
+  /** What the page holds in its storage and its cookies (`cookies`, Il Conto's ADR-1246), as the harness gives it. */
   storage(setup = {}) {
     const local = { ...(setup.local_storage || {}) };
     const session = { ...(setup.session_storage || {}) };
+    const cookies = { ...(setup.cookies || {}) };
     const token = this.pageToken;
     if (token) {
       const value = token.field
@@ -106,7 +107,7 @@ export class Site {
       if (token.from === 'local-storage') local[token.name] = value;
       if (token.from === 'session-storage') session[token.name] = value;
     }
-    return { local, session };
+    return { local, session, cookies };
   }
 }
 

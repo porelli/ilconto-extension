@@ -164,7 +164,7 @@ test('the description says what needs trust and why, what it sends, its third pa
     hosts: ['www.store.example', { host: 'api.store.example', purpose: 'Its orders' }],
     third_parties: [{ domain: 'cdn.example', purpose: "The site's bot check" }],
     writes: [{ method: 'POST', url: 'https://api.store.example/graphql', graphql: true }, { method: 'POST', url: 'https://api.store.example/search' }],
-    capabilities: { page_script: {}, capture_header: { headers: ['authorization'] }, read_storage: { keys: ['k'] }, download: {} },
+    capabilities: { page_script: {}, capture_header: { headers: ['authorization'] }, read_cookie: { names: ['csrftoken'] }, read_storage: { keys: ['k'] }, download: {} },
   };
   const md = Submit.describe({
     manifest, name: 'example-store',
@@ -174,7 +174,7 @@ test('the description says what needs trust and why, what it sends, its third pa
   });
   for (const line of ['Example Store', '  - `www.store.example`', '  - `api.store.example`: Its orders', '  - `cdn.example`: The site\'s bot check',
     '  - POST `https://api.store.example/graphql` (GraphQL queries)', '  - POST `https://api.store.example/search`',
-    '  - `page_script`: its orders are drawn by the page only', '  - `capture_header`: (no reason given)', '- **Other capabilities:** `read_storage`, `download`',
+    '  - `page_script`: its orders are drawn by the page only', '  - `capture_header`: (no reason given)', '  - `read_cookie`: (no reason given)', '- **Other capabilities:** `read_storage`, `download`',
     '- **Published at:** (no address said), as `alice.example-store`, key A1B2C3D4E5F60718',
     '- **Works for me:** https://github.com/alice/adapters/issues (counted by the maintainer: the extension counts nothing)', '- **It repairs:** `ilconto.example-store` 1.1.0']) assert.ok(md.includes(line), line);
   const bare = Submit.describe({ manifest: { name: 'X', version: '1.0.0' }, name: 'x', record: {}, kept: { keyId: 'K' }, published: 'a.x' });

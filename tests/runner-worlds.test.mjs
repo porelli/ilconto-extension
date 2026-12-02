@@ -28,7 +28,7 @@ const MANIFEST = {
   institutions: [{ name: 'Example Bank', domain: 'bank.example' }],
   hosts: ['bank.example'],
   outputs: ['accounts'],
-  capabilities: { page_script: true, read_storage: { keys: ['k'] }, capture_header: { headers: ['authorization'], hosts: ['bank.example'] }, download: true },
+  capabilities: { page_script: true, read_storage: { keys: ['k'] }, read_cookie: { names: ['csrftoken'] }, capture_header: { headers: ['authorization'], hosts: ['bank.example'] }, download: true },
 };
 
 // The realm's global: this process's, with the realm page's few things.
@@ -67,6 +67,7 @@ function fakeHost(answers = {}) {
       network: { fetch: async () => answers.fetch, captured: async () => 'Bearer t', download: async () => ({ name: 'a.pdf', mediaType: 'application/pdf', bytes: new Uint8Array([1]) }) },
       page: { run: async () => 'from the page' },
       storage: { get: async () => 'v' },
+      cookies: { get: async (name) => (name === 'csrftoken' ? 'csrf-SYNTHETIC-cookie-0042' : null) },
       sink: { output: async (kind, items) => told.push(['output', kind, items]), file: async () => {}, progress: (p) => told.push(['progress', p]), log: (l) => told.push(['log', l]) },
     },
   };
@@ -120,6 +121,7 @@ test("a local adapter's run: the realm holds ctx and answers the world's calls",
   assert.equal((await call(2, 'page', ['() => 1'])).value, 'from the page');
   assert.equal((await call(3, 'storage.get', ['k'])).value, 'v');
   assert.equal((await call(4, 'headers.captured', ['authorization'])).value, 'Bearer t');
+  assert.equal((await call(11, 'cookies.get', ['csrftoken'])).value, 'csrf-SYNTHETIC-cookie-0042');
   assert.equal((await call(5, 'download', ['https://bank.example/a.pdf', null])).value.name, 'a.pdf');
   const refused = await call(6, 'storage.get', ['other']);
   assert.deepEqual(plain(refused.error), { name: 'Refused', code: 'storage_key_not_declared', message: 'storage key other isn\'t declared' });
@@ -189,6 +191,7 @@ test("a local adapter's code runs in a compartment, its every ctx call sent as a
     await ctx.fetch('https://bank.example/b', { method: 'POST', body: { q: 1 } });
     ctx.log(await ctx.page.run(() => 1, 2));
     ctx.log(await ctx.storage.get('k'));
+    ctx.log(await ctx.cookies.get('csrftoken'));
     ctx.log(await ctx.headers.captured('authorization'));
     ctx.log(await ctx.headers.captured('authorization', 'bank.example'));
     await ctx.download('https://bank.example/s.pdf');
@@ -206,7 +209,7 @@ test("a local adapter's code runs in a compartment, its every ctx call sent as a
   const answers = [
     { status: 200, ok: true, url: 'https://bank.example/a', headers: {}, body: Buffer.from('{"n":7}').toString('base64') },
     { status: 200, ok: true, url: 'https://bank.example/b', headers: {}, body: '' },
-    'paged', 'stored', 'Bearer a', 'Bearer b', { id: 'file-1' }, { id: 'file-2' }, null,
+    'paged', 'stored', 'cookie', 'Bearer a', 'Bearer b', { id: 'file-1' }, { id: 'file-2' }, null,
   ];
   for (let i = 0; i < 40 && c.sent.at(-1).op !== 'end'; i += 1) {
     await tick();
@@ -224,7 +227,7 @@ test("a local adapter's code runs in a compartment, its every ctx call sent as a
   assert.deepEqual(calls[2], ['log', ['200 true {"n":7} 7 7 test.realm 2026-01-01']]);
   assert.deepEqual(calls[3], ['fetch', ['https://bank.example/b', { method: 'POST', body: { q: 1 } }]]);
   assert.deepEqual(calls[4], ['page', ['() => 1', 2]]);
-  assert.deepEqual(calls.map((x) => x[0]).slice(5), ['log', 'storage.get', 'log', 'headers.captured', 'log', 'headers.captured', 'log', 'download', 'download', 'output', 'progress', 'status', 'status', 'accountFailed', 'storage.get', 'log', 'storage.get', 'log']);
+  assert.deepEqual(calls.map((x) => x[0]).slice(5), ['log', 'storage.get', 'log', 'cookies.get', 'log', 'headers.captured', 'log', 'headers.captured', 'log', 'download', 'download', 'output', 'progress', 'status', 'status', 'accountFailed', 'storage.get', 'log', 'storage.get', 'log']);
   assert.deepEqual(calls.find((x) => x[0] === 'headers.captured' && x[1].length === 2), ['headers.captured', ['authorization', 'bank.example']]);
   assert.deepEqual(calls.filter((x) => x[0] === 'status'), [['status', ['complete']], ['status', ['partial', { reason: 'r' }]]]);
   assert.deepEqual(calls.at(-3), ['log', ['Refused storage_key_not_declared no']]);
@@ -370,12 +373,14 @@ test("a refusal of an output holding a token the page answered names the field (
   const source = `defineAdapter(async (ctx) => {
     const page = await ctx.page.run(() => 1);
     const kept = await ctx.storage.get('k');
+    const csrf = await ctx.cookies.get('csrftoken');
     const header = await ctx.headers.captured('authorization');
     await ctx.output.accounts([${JSON.stringify(account())}]);
     try {
       await ctx.output.accounts([${JSON.stringify(account())}, { ...${JSON.stringify(account())}, name: 'held: ' + page.picture }]);
     } catch (e) { ctx.progress({ said: e.code }); }
     try { await ctx.output.accounts({ ...${JSON.stringify(account())}, name: 'n ' + kept }); } catch {}
+    try { await ctx.output.accounts({ ...${JSON.stringify(account())}, name: 'c ' + csrf }); } catch {}
     try { await ctx.output.accounts(${JSON.stringify(account())}); } catch {}
   });`;
   const { host, told } = fakeHost();
@@ -386,20 +391,26 @@ test("a refusal of an output holding a token the page answered names the field (
   assert.deepEqual(plain(result.refusals.map((r) => r.message)), [
     'accounts[1].name holds a token the adapter read',
     'accounts[0].name holds a token the adapter read',
+    // A cookie's value is a credential (Il Conto's ADR-1246): its field named, never its value.
+    'accounts[0].name holds a token the adapter read',
   ]);
+  assert.equal(JSON.stringify(result).includes('csrf-SYNTHETIC-cookie-0042'), false);
   assert.equal(JSON.stringify(result).includes('S8c2a1b0e4d6f4b7c9e3a5d8f1b2c4e6aQ'), false, 'never the value');
   assert.deepEqual(plain(told.filter((t) => t[0] === 'progress')), [['progress', { said: 'secret_in_output' }]]);
 });
 
 test("the field's name: a key that holds a token said as one, a token the realm didn't see (a refresh) left as the runtime said it, a path that would hold one not said", () => {
   const runtime = globalThis.IlContoAdapterRuntime;
-  const host = { page: { run: async (s, a) => a[0] }, storage: { get: async () => null }, network: { captured: async () => null } };
+  const host = { page: { run: async (s, a) => a[0] }, storage: { get: async () => null }, cookies: { get: async () => null }, network: { captured: async () => null } };
   const names = realm.fieldNames(runtime, host);
+  // A runner without cookies is watched without them (the runtime refuses ctx.cookies.get there).
+  assert.equal(realm.fieldNames(runtime, { ...host, cookies: undefined }).host.cookies, undefined);
   const seen = [];
   const refusing = (message) => async () => { throw Object.assign(new Error(message), { code: 'secret_in_output' }); };
   return (async () => {
     await names.host.page.run('', ['TOKENISH0token0value00042']);
     assert.equal(await names.host.storage.get('k'), null);
+    assert.equal(await names.host.cookies.get('csrftoken'), null);
     assert.equal(await names.host.network.captured('authorization', ['bank.example']), null);
     const ctx = { output: { receipts: refusing('receipts[0] holds a token the adapter read'), other: async (items) => seen.push(items) } };
     let given;

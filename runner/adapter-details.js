@@ -217,6 +217,9 @@
         trust: true,
       });
     }
+    if (caps.read_cookie) {
+      out.push({ id: 'read_cookie', name: t('details_cap_read_cookie'), text: t('details_cap_read_cookie_text', { names: list(caps.read_cookie.names) }), trust: true });
+    }
     if (caps.read_storage) {
       out.push({ id: 'read_storage', name: t('details_cap_read_storage'), text: t('details_cap_read_storage_text', { keys: list(caps.read_storage.keys) }), trust: false });
     }

@@ -2,7 +2,10 @@
   "pages": "pages",
   "page": {
     "url": "https://www.ctfs.com/content/dash/en/private/Summary.html",
-    "sent_headers": [{ "host": "www.ctfs.com", "name": "csrftoken", "value": "csrf-SYNTHETIC-ctfs-7Qm2" }]
+    "session_storage": {
+      "profile": "{\"registeredCards\":[{\"transientReference\":\"ctfs-tr-SYNTHETIC-a81f\",\"maskedCardNbr\":\"************4417\",\"cardType\":\"MC\"},{\"transientReference\":\"ctfs-tr-SYNTHETIC-b22c\",\"maskedCardNbr\":\"************9035\",\"cardType\":\"MC\"}]}"
+    },
+    "cookies": { "csrftoken": "csrf-SYNTHETIC-ctfs-7Qm2" }
   },
   "since": "2026-09-01",
   "now": "2026-11-20T12:00:00Z"

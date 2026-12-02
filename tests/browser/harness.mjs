@@ -49,10 +49,11 @@ export async function runOn(world, { site, url, setup = {}, adapter, since, cloc
   sites.state.site = site;
   const tab = await browser.open(url);
   try {
-    const { local, session } = site.storage(setup);
+    const { local, session, cookies = {} } = site.storage(setup);
     await browser.evaluate(tab, `(() => {
       for (const [k, v] of Object.entries(${JSON.stringify(local)})) localStorage.setItem(k, v);
       for (const [k, v] of Object.entries(${JSON.stringify(session)})) sessionStorage.setItem(k, v);
+      for (const [k, v] of Object.entries(${JSON.stringify(cookies)})) document.cookie = \`\${k}=\${v}; path=/; secure\`;
       return true;
     })()`);
     const found = await browser.send({ ilcontoTest: 'tab', prefix: url });

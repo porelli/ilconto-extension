@@ -789,6 +789,14 @@
   "adapters_choose_files": {
     "message": "Choose one adapter.json and one adapter.js."
   },
+  "adapters_cookies": {
+    "message": "It reads these cookies of the site's page: $names$.",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      }
+    }
+  },
   "adapters_details": {
     "message": "Details"
   },
@@ -1082,6 +1090,9 @@
   },
   "adapters_trust_page_script": {
     "message": "runs code in the page"
+  },
+  "adapters_trust_read_cookie": {
+    "message": "reads cookies of the site's page, which may be your sign-in"
   },
   "adapters_update_diff": {
     "message": "What changed in its code"
@@ -1523,6 +1534,14 @@
     "message": "It reads headers sent under more addresses: $paths$.",
     "placeholders": {
       "paths": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_cookies": {
+    "message": "It reads more cookies of the site's page: $names$.",
+    "placeholders": {
+      "names": {
         "content": "$1"
       }
     }
@@ -2034,6 +2053,14 @@
       }
     }
   },
+  "catalogue_reads_cookies": {
+    "message": "It reads these cookies of the site's page: $names$.",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      }
+    }
+  },
   "catalogue_reads_headers": {
     "message": "It reads the headers $headers$ sent to $hosts$.",
     "placeholders": {
@@ -2208,6 +2235,9 @@
   },
   "catalogue_trust_page_script": {
     "message": "runs code in the page"
+  },
+  "catalogue_trust_read_cookie": {
+    "message": "reads cookies of the site's page"
   },
   "catalogue_updated": {
     "message": "Updated $name$ from $from$ to $to$: it asks for nothing new.",
@@ -2411,6 +2441,17 @@
   },
   "details_cap_pdf_text": {
     "message": "It reads the PDF statements this run saved; makes no request. Their text only, as lines or positioned cells: never a file it didn't save, and no images (no OCR)."
+  },
+  "details_cap_read_cookie": {
+    "message": "Reads the site's cookies"
+  },
+  "details_cap_read_cookie_text": {
+    "message": "It reads these cookies of the site's page, as the page's own script reads them (never one the page can't read): $names$. They may be your session's sign-in, so their values are never logged, shown or sent anywhere but to the site.",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      }
+    }
   },
   "details_cap_read_storage": {
     "message": "Reads the page's storage"
@@ -3318,6 +3359,14 @@
       },
       "why": {
         "content": "$2"
+      }
+    }
+  },
+  "error_cookie_name": {
+    "message": "cookie $name$ isn't declared",
+    "placeholders": {
+      "name": {
+        "content": "$1"
       }
     }
   },

@@ -542,6 +542,14 @@
         if (run.synthetic) return run.synthetic.storage(m.key);
         return agent(run, 'storage', { key: m.key });
       },
+      // A cookie of the page, by a name the manifest declares (Il Conto's
+      // ADR-1246): the tab's `document.cookie`, so never an HttpOnly one.
+      async cookie(run, m) {
+        const names = (capabilities(run).read_cookie || { names: [] }).names;
+        if (!names.includes(m.name)) throw new Refusal('cookie_not_declared', I18n.coded('error_cookie_name', { name: String(m.name) }));
+        if (run.synthetic) return run.synthetic.cookie(m.name);
+        return agent(run, 'cookie', { name: m.name });
+      },
       async captured(run, m) {
         const declared = capabilities(run).capture_header;
         const hosts = Array.isArray(m.hosts) ? m.hosts : [];

@@ -307,6 +307,10 @@ test('local adapters are kept in local storage, checked, never in place of a shi
   assert.deepEqual(summary.reads, ['read_storage', 'download']);
   assert.deepEqual(summary.writes, [{ method: 'POST', url: 'https://bank.example/graphql', graphql: false, refresh: false }]);
   assert.deepEqual(summary.storage, ['k']);
+  assert.deepEqual(summary.cookies, []);
+  // A page cookie it reads needs trust, and is named (Il Conto's ADR-1246).
+  const cookied = community.summary('local.bank', { ...MANIFEST, capabilities: { read_cookie: { names: ['csrftoken'] } } }, 'local');
+  assert.deepEqual([cookied.trust, cookied.cookies], [['read_cookie'], ['csrftoken']]);
   assert.equal(summary.review, 'local');
   assert.deepEqual([summary.host_purposes, summary.known_blocked, summary.known_page_writes], [[], [], []]);
   const writing = community.summary('local.bank', { ...MANIFEST, known_page_writes: [{ method: 'POST', url: 'https://bank.example/rb_{id}', note: 'A synthetic beacon, not needed, blocked' }] }, 'local');

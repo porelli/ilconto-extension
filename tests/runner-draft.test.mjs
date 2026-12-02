@@ -71,6 +71,10 @@ test('the stand-in model\'s drafts that try each forbidden thing are each refuse
   const header = codeManifest({ capabilities: { capture_header: { headers: ['authorization'], hosts: ['bank.example'] } } });
   assert.deepEqual(refused(codeDraft({ manifest: header, reason: 'header' })), ['reason_missing adapter.json capabilities.capture_header', 'header_not_seen adapter.json capabilities.capture_header.headers[0]']);
   assert.deepEqual(refused(codeDraft({ manifest: header, reason: 'header', reasons: [{ capability: 'capture_header', name: 'authorization', reason: 'its API needs it' }] }), session({ requests: [{ method: 'GET', url: 'https://bank.example/api', headerNames: ['Authorization'] }] })), []);
+  // A page cookie: its reason (Il Conto's ADR-1246), as a captured header's.
+  const cookie = codeManifest({ capabilities: { read_cookie: { names: ['csrftoken'] } } });
+  assert.deepEqual(refused(codeDraft({ manifest: cookie })), ['reason_missing adapter.json capabilities.read_cookie']);
+  assert.deepEqual(refused(codeDraft({ manifest: cookie, reasons: [{ capability: 'read_cookie', name: 'csrftoken', reason: 'its app sends it back as a header' }] })), []);
   // Storage keys and third parties the session didn't see.
   assert.deepEqual(refused(codeDraft({ manifest: codeManifest({ capabilities: { read_storage: { keys: ['other'] } } }) })), ['storage_not_seen adapter.json capabilities.read_storage.keys[0]']);
   assert.deepEqual(refused(codeDraft({ manifest: codeManifest({ capabilities: { read_storage: { keys: ['eb_session'] } } }) })), []);

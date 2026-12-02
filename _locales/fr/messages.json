@@ -727,6 +727,14 @@
       }
     }
   },
+  "adapters_cookies": {
+    "message": "Il lit ces cookies de la page du site : $names$.",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      }
+    }
+  },
   "adapters_filter_clear": {
     "message": "Effacer le filtre"
   },
@@ -801,6 +809,9 @@
   },
   "adapters_review_built": {
     "message": "Fait avec l'IA de votre Il Conto, non relu"
+  },
+  "adapters_trust_read_cookie": {
+    "message": "lit des cookies de la page du site, qui peuvent être votre connexion"
   },
   "adapters_update_diff": {
     "message": "Ce qui change dans son code"
@@ -1122,6 +1133,14 @@
   "build_unknown": {
     "message": "Version inconnue : construisez l’extension avec scripts/build.sh et chargez dist/chrome ou dist/firefox."
   },
+  "catalogue_added_cookies": {
+    "message": "Il lit davantage de cookies de la page du site : $names$.",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      }
+    }
+  },
   "catalogue_cap_navigate": {
     "message": "ouvre des pages de ses propres domaines dans l’onglet de l’exécution, une à la fois, comme vous le feriez, et lit chacune une fois chargée"
   },
@@ -1169,14 +1188,36 @@
       }
     }
   },
+  "catalogue_reads_cookies": {
+    "message": "Il lit ces cookies de la page du site : $names$.",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      }
+    }
+  },
   "catalogue_repo_someones": {
     "message": "Le dépôt de quelqu'un : ses adaptateurs ne sont pas relus par Il Conto, et chaque ajout et mise à jour attend votre approbation."
+  },
+  "catalogue_trust_read_cookie": {
+    "message": "lit des cookies de la page du site"
   },
   "details_cap_navigate": {
     "message": "Ouvre des pages dans l’onglet de l’exécution"
   },
   "details_cap_navigate_text": {
     "message": "Il ouvre des pages de ses propres domaines dans l’onglet de l’exécution, une à la fois, comme vous le feriez, et lit chacune une fois chargée. L’onglet de l’exécution est sa propre copie du vôtre, fermée à la fin de l’exécution : votre onglet reste où il était. Chaque page est vérifiée comme ses autres requêtes, sous la même protection."
+  },
+  "details_cap_read_cookie": {
+    "message": "Lit les cookies du site"
+  },
+  "details_cap_read_cookie_text": {
+    "message": "Il lit ces cookies de la page du site, comme le script de la page les lit (jamais un cookie que la page ne peut pas lire) : $names$. Ils peuvent être la connexion de votre session : leurs valeurs ne sont jamais journalisées, montrées ni envoyées ailleurs qu’au site.",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      }
+    }
   },
   "details_works_for_me": {
     "message": "Fonctionne pour moi"
@@ -1443,6 +1484,14 @@
       },
       "why": {
         "content": "$2"
+      }
+    }
+  },
+  "error_cookie_name": {
+    "message": "le cookie $name$ n’est pas déclaré",
+    "placeholders": {
+      "name": {
+        "content": "$1"
       }
     }
   },

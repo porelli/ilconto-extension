@@ -101,7 +101,7 @@
   const origins = (hosts) => hosts.map((h) => `https://${h}/*`);
 
   /** What each capability needing trust lets an adapter do (its words' key). */
-  const TRUST = { page_script: 'adapters_trust_page_script', capture_header: 'adapters_trust_capture_header' };
+  const TRUST = { page_script: 'adapters_trust_page_script', capture_header: 'adapters_trust_capture_header', read_cookie: 'adapters_trust_read_cookie' };
 
   /** The calls a write is narrowed to (ADR-1009), in plain words. */
   const callsText = (w) => (Array.isArray(w.aura_actions) ? t()('adapters_calls_aura', { actions: w.aura_actions.join(', ') })
@@ -156,6 +156,7 @@
     lines.push(review.writes.length > 0 ? w('adapters_may_send', { writes: review.writes.map(writeText).join('; ') }) : w('adapters_sends_nothing'));
     for (const cap of review.trust) lines.push(w('adapters_trust_line', { what: w(TRUST[cap]) }));
     if (review.storage.length > 0) lines.push(w('adapters_storage', { keys: review.storage.join(', ') }));
+    if ((review.cookies || []).length > 0) lines.push(w('adapters_cookies', { names: review.cookies.join(', ') }));
     if (review.reads.includes('download')) lines.push(w('adapters_downloads'));
     if (review.reads.includes('pdf')) lines.push(w('adapters_pdf'));
     if (review.reads.includes('navigate')) lines.push(w('adapters_navigate'));

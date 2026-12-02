@@ -130,6 +130,10 @@ test('the capability sentences say what each lets the adapter do and why it matt
   });
   assert.equal(caps[1].text, 'It reads the headers authorization, x-bmo-mfa-device-token that the page itself sends to www1.bmo.com. Needs trust: such headers often hold your session, so it can make requests as you there, held to its domains and writes.');
   assert.equal(caps[2].text, 'It downloads files the site offers, such as statements, from its domains.');
+  // A page cookie it reads, by name: needs trust (Il Conto's ADR-1246).
+  assert.deepEqual(details.capabilities({ capabilities: { read_cookie: { names: ['csrftoken'] } } }), [{
+    id: 'read_cookie', name: "Reads the site's cookies", text: "It reads these cookies of the site's page, as the page's own script reads them (never one the page can't read): csrftoken. They may be your session's sign-in, so their values are never logged, shown or sent anywhere but to the site.", trust: true,
+  }]);
   assert.deepEqual(details.capabilities(CATALOGUE_MANIFEST), [{
     id: 'read_storage', name: "Reads the page's storage", text: "It reads these keys of the page's storage: session, token. They may hold your session's tokens.", trust: false,
   }]);

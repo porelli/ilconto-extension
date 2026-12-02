@@ -129,6 +129,25 @@
       return null;
     }
 
+    /**
+     * The page's own cookie `name` as its script reads it (`document.cookie`:
+     * never an HttpOnly cookie, never another site's), or null.
+     */
+    function cookie(name) {
+      let jar = '';
+      try {
+        jar = String(root.document.cookie || '');
+      } catch {
+        // A document whose cookies are closed (a sandbox): as if none.
+      }
+      for (const part of jar.split(';')) {
+        const at = part.indexOf('=');
+        if (at < 0) continue;
+        if (part.slice(0, at).trim() === name) return part.slice(at + 1).trim();
+      }
+      return null;
+    }
+
     /** Injects the page-world bridge (and the adapter's page functions first). */
     function bridge(files, nonce) {
       const doc = root.document;
@@ -221,6 +240,7 @@
         return { name: fileName(got.url, got.headers['content-disposition']), media_type: type, bytes: toBase64(got.bytes) };
       },
       storage: async (message) => storage(message.key),
+      cookie: async (message) => cookie(String(message.name)),
       // The page as it is once it loaded (ADR-1228): where it is, and its markup.
       document: async () => ({ url: win.location.href, html: root.document.documentElement.outerHTML }),
       page: (message) => pageRun(message.source, message.args),
@@ -250,7 +270,7 @@
       );
       return true;
     });
-    return { ops, fileName, storage };
+    return { ops, fileName, storage, cookie };
   }
 
   return { failed, install, CREDENTIALS };

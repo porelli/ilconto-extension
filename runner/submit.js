@@ -117,7 +117,7 @@
       const r = reasons.find((x) => x && x.capability === capability);
       return r && r.reason ? `: ${r.reason}` : ': (no reason given)';
     };
-    const trust = ['page_script', 'capture_header'].filter((c) => caps[c]).map((c) => `\`${c}\`${why(c)}`);
+    const trust = ['page_script', 'capture_header', 'read_cookie'].filter((c) => caps[c]).map((c) => `\`${c}\`${why(c)}`);
     const reads = ['read_storage', 'download', 'pdf', 'navigate'].filter((c) => caps[c]).map((c) => `\`${c}\``);
     const list = (items, none) => (items.length === 0 ? ` ${none}` : `\n${items.map((i) => `  - ${i}`).join('\n')}`);
     const lines = [

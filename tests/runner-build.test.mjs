@@ -330,6 +330,10 @@ test('the build page: what goes to the AI in full, the refusal, the approval wit
   assert.match(lines, /Blocked from: -/);
   assert.match(lines, /It passed on its own synthetic site\./);
   assert.match(lines, /in the AI's words: Reads the cards\./);
+  // A page cookie it reads: flagged with the AI's reason, and named (Il Conto's ADR-1246).
+  const cookieLines = Page.reviewLines({ ...review, draft: { ...review.draft, reasons: [], manifest: { ...review.draft.manifest, capabilities: { read_cookie: { names: ['csrftoken'] } } } } }).join('\n');
+  assert.match(cookieLines, /reads cookies of the site's page, which may be your sign-in: this needs your trust\. The AI's reason: $/m);
+  assert.match(cookieLines, /It reads these cookies of the site's page: csrftoken\./);
   assert.equal(byId('be-build-code').textContent, 'defineAdapter(() => {})');
   const recipeLines = Page.reviewLines({ ...review, draft: DRAFT, check: { counts: {}, contacted: [], blocked: ['x.example'] }, synthetic: { matches: false } }).join('\n');
   assert.match(recipeLines, /A recipe: data the recipe engine reads, no code\./);

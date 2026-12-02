@@ -25,6 +25,7 @@ const MANIFEST = {
   outputs: ['accounts', 'statements'],
   capabilities: {
     read_storage: { keys: ['eb_session'] },
+    read_cookie: { names: ['csrftoken'] },
     download: true,
     download_bytes: { media_types: ['application/pdf'], max_bytes: 1024 },
     page_script: true,
@@ -123,6 +124,7 @@ function fakes(over = {}) {
       calls.push(['agent', m.ilcontoAgent, m, tabId]);
       if (m.ilcontoAgent === 'fetch') return { ok: true, value: { status: 200, url: m.request.url, headers: {}, body: b64('ok') } };
       if (m.ilcontoAgent === 'storage') return { ok: true, value: 'stored' };
+      if (m.ilcontoAgent === 'cookie') return { ok: true, value: m.name === 'csrftoken' ? 'csrf-SYNTHETIC-c' : null };
       if (m.ilcontoAgent === 'download') return { ok: true, value: { name: 's.pdf', media_type: 'application/pdf', bytes: b64('%PDF') } };
       if (m.ilcontoAgent === 'page') return { ok: false, error: { code: 'page', message: 'the page said no' } };
       if (m.ilcontoAgent === 'blocked') return { ok: true, value: [] };
@@ -227,6 +229,8 @@ test('every operation is checked again against the manifest: a refusal ends the 
     [{ op: 'page', source: '(() => 1)', args: [] }, 'capability_missing', 'test.plain'],
     [{ op: 'storage', key: 'other' }, 'storage_key_not_declared', 'test.bank'],
     [{ op: 'storage', key: 'eb_session' }, 'storage_key_not_declared', 'test.plain'],
+    [{ op: 'cookie', name: 'session' }, 'cookie_not_declared', 'test.bank'],
+    [{ op: 'cookie', name: 'csrftoken' }, 'cookie_not_declared', 'test.plain'],
     [{ op: 'captured', name: 'cookie', hosts: ['bank.example'] }, 'header_not_declared', 'test.bank'],
     [{ op: 'captured', name: 'authorization', hosts: ['evil.example'] }, 'header_not_declared', 'test.bank'],
     [{ op: 'captured', name: 'authorization', hosts: 'bank.example' }, 'header_not_declared', 'test.plain'],
@@ -248,6 +252,17 @@ test('every operation is checked again against the manifest: a refusal ends the 
     assert.equal(got.result.reason, code);
     assert.deepEqual(got.result.refusals.map((r) => r.code), [code], code);
   }
+});
+
+test("a declared cookie is read in the run's own tab, by its name (Il Conto's ADR-1246)", async () => {
+  const world = fakes();
+  const { say, report, replies } = await started(world, { adapter: { kind: 'bundled', id: 'test.bank' } });
+  await say({ id: 1, op: 'cookie', name: 'csrftoken' });
+  assert.deepEqual([replies()[0].ok, replies()[0].value], [true, 'csrf-SYNTHETIC-c']);
+  const asked = world.calls.filter((c) => c[0] === 'agent' && c[1] === 'cookie');
+  assert.deepEqual(asked.map((c) => [c[2].name, c[3]]), [['csrftoken', OWN]]);
+  await say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+  assert.equal((await report).result.outcome, 'complete');
 });
 
 test("a run's files have a size limit", async () => {
@@ -1114,16 +1129,20 @@ test("a build's draft runs as a local adapter does; its check run reads only and
 
 test("a draft on its synthetic site: every request answered by its pages, nothing reaching the network; a recipe's without a tab", async () => {
   const files = { 'pages/site.json': JSON.stringify({ page_token: { name: 'eb_session', value: 'SYNTHETIC-t' }, routes: [{ url: 'https://bank.example/a', file: 'a.html' }, { url: 'https://bank.example/s.pdf', file: 's.pdf' }] }), 'pages/a.html': '<p>é</p>', 'pages/s.pdf': '%PDF' };
-  const site = Draft.syntheticSite(files, { page: { sent_headers: [{ host: 'bank.example', name: 'authorization', value: 'Bearer SYNTHETIC' }] } });
+  const site = Draft.syntheticSite(files, { page: { sent_headers: [{ host: 'bank.example', name: 'authorization', value: 'Bearer SYNTHETIC' }], cookies: { csrftoken: 'csrf-SYNTHETIC-s' } } });
+  // A cookie the harness gives the page, or none (Il Conto's ADR-1246).
+  assert.deepEqual([site.cookie('csrftoken'), site.cookie('other'), Draft.syntheticSite(files, { page: {} }).cookie('csrftoken'), Draft.syntheticSite(files, null).cookie('csrftoken')], ['csrf-SYNTHETIC-s', null, null, null]);
   let world = fakes({ draft: Draft });
   let { say, report, replies } = await started(world, { adapter: { kind: 'bundled', id: 'test.bank' }, synthetic: site });
+  await say({ id: 7, op: 'cookie', name: 'csrftoken' });
+  assert.equal(replies()[0].value, 'csrf-SYNTHETIC-s');
   await say({ id: 1, op: 'fetch', request: { method: 'GET', url: 'https://bank.example/a', headers: {}, body: null } });
   await say({ id: 2, op: 'storage', key: 'eb_session' });
   await say({ id: 3, op: 'captured', name: 'authorization', hosts: ['bank.example'] });
   await say({ id: 4, op: 'download', request: { method: 'GET', url: 'https://bank.example/s.pdf', headers: {}, body: null } });
   await say({ id: 5, op: 'download', request: { method: 'GET', url: 'https://bank.example/gone.pdf', headers: {}, body: null } });
   await say({ id: 6, op: 'page', source: '(() => 1)', args: [] });
-  const r = replies();
+  const r = replies().slice(1);
   assert.equal(Buffer.from(r[0].value.body, 'base64').toString('utf8'), '<p>é</p>');
   assert.deepEqual([r[1].value, r[2].value, r[3].value.media_type, r[4].error.code, r[5].error.code], ['SYNTHETIC-t', 'Bearer SYNTHETIC', 'application/octet-stream', 'download_failed', 'synthetic_page']);
   assert.equal(world.calls.filter((c) => c[0] === 'agent' && ['fetch', 'storage', 'download', 'page'].includes(c[1])).length, 0, 'nothing from the tab');

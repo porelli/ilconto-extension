@@ -50,6 +50,7 @@
       // Refused for a local adapter, whose code runs in the tab (ADR-1228): said so, not a missing function.
       'page.navigate': (url) => ctx.page.navigate(url),
       'storage.get': (key) => ctx.storage.get(key),
+      'cookies.get': (name) => ctx.cookies.get(name),
       'headers.captured': (name, host, path) => ctx.headers.captured(name, given(host), path),
       download: (url, init) => ctx.download(url, given(init)),
       saveFile: (init) => ctx.saveFile(init),
@@ -122,6 +123,16 @@
           return value;
         },
       },
+      // A cookie's value is a credential, as a captured header is (ADR-1246).
+      ...(host.cookies === undefined ? {} : {
+        cookies: {
+          async get(name) {
+            const value = await host.cookies.get(name);
+            if (value !== null) secrets.addCredential(value);
+            return value;
+          },
+        },
+      }),
       network: {
         ...host.network,
         async captured(...args) {

@@ -175,6 +175,8 @@
         if (!names.has(String(h).toLowerCase())) problems.push({ code: 'header_not_seen', field: `adapter.json capabilities.capture_header.headers[${i}]` });
       });
     }
+    // A cookie the page's script reads may be the session's credential: said why, as a captured header is.
+    if (caps.read_cookie && !reasoned('read_cookie')) problems.push({ code: 'reason_missing', field: 'adapter.json capabilities.read_cookie' });
     if (caps.read_storage) {
       const keys = new Set(ctx.storageKeys || []);
       caps.read_storage.keys.forEach((k, i) => {
@@ -311,7 +313,8 @@
    * headers, text}` from its pages (a route marked `navigation` answers only a
    * page the tab opens, ADR-1228, which takes it before one that isn't) (`not_found`'s page, else 404, for any
    * other), `storage(key)` the page's stored token, `header(name, host)` a
-   * header the harness says the page sent. Nothing reaches the network.
+   * header the harness says the page sent, `cookie(name)` a cookie it says
+   * the page holds (Il Conto's ADR-1246). Nothing reaches the network.
    */
   function syntheticSite(files, harness) {
     const site = JSON.parse(files['pages/site.json']);
@@ -344,6 +347,10 @@
         const sent = harness && harness.page && Array.isArray(harness.page.sent_headers) ? harness.page.sent_headers : [];
         const found = sent.find((h) => String(h.name).toLowerCase() === String(name).toLowerCase() && (host === undefined || host === null || h.host === host));
         return found === undefined ? null : String(found.value);
+      },
+      cookie(name) {
+        const jar = harness && harness.page && harness.page.cookies !== null && typeof harness.page.cookies === 'object' ? harness.page.cookies : {};
+        return Object.hasOwn(jar, name) ? String(jar[name]) : null;
       },
     };
   }
