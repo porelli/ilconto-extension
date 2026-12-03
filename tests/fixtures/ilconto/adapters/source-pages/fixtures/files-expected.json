@@ -2,7 +2,7 @@
   {
     "name": "example-example-store-2026-11-27-transactions.csv",
     "type": "text/csv",
-    "text": "canonical_id,date,account_id,activity_type,sub_type,amount,currency,status,description,e_transfer_name,institution_name,source,registered_type,place_country,mcc\nt1,2026-10-02,chq-1001,debit,,-12.50,CAD,posted,\"COFFEE, \"\"BEANS\"\"\",,Example Bank,plugin_example_example-store,,,\nt2,2026-10-03,chq-1001,,,100.00,CAD,,\"PAY\nROLL\",,Example Bank,plugin_example_example-store,,,"
+    "text": "canonical_id,date,account_id,activity_type,sub_type,amount,currency,status,description,e_transfer_name,institution_name,source,registered_type,place_country,mcc,place,foreign_amount,foreign_currency\nt1,2026-10-02,chq-1001,debit,,-12.50,CAD,posted,\"COFFEE, \"\"BEANS\"\"\",,Example Bank,plugin_example_example-store,,,,,,\nt2,2026-10-03,chq-1001,,,100.00,CAD,,\"PAY\nROLL\",,Example Bank,plugin_example_example-store,,,,,,"
   },
   {
     "name": "example-example-store-2026-11-27-investments.csv",
