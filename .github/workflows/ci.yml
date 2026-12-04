@@ -115,7 +115,11 @@ jobs:
           node scripts/submission.mjs --base "$BASE" --head "$HEAD" $ai
 
   browsers:
-    runs-on: ubuntu-latest
+    # Ubuntu 24.04, not ubuntu-latest: since 2026-11-30 that is Ubuntu 26.04, and
+    # `playwright-core install --with-deps chromium` (1.58.2) refuses it ("Playwright
+    # does not support chromium on ubuntu26.04-x64"), failing every run. Back to
+    # ubuntu-latest with a playwright-core that supports it.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
