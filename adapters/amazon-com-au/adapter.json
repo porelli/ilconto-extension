@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.amazon-com-au",
   "name": "Amazon.com.au",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "license": "AGPL-3.0-or-later",
   "maintainer": {
     "name": "Il Conto contributors"

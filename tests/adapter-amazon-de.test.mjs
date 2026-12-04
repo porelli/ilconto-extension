@@ -53,5 +53,6 @@ storeSuite(store, {
       "tenders": []
     }
   ],
-  logs: ["Amazon.de: Your Payments lists no charges for this period"],
+  // Its synthetic site has no product pages: every item without a department.
+  logs: ["Amazon.de: Your Payments lists no charges for this period", "Amazon.de: 2 product pages showed no department: their items have none"],
 });

@@ -108,6 +108,9 @@
     tenderPaidOn: 'receipts.tender_paid_on',
     // The receipts format 1.2's optional field: a line's return day (Il Conto's ADR-1261).
     lineReturnBy: 'receipts.line_return_by',
+    // The receipts format 1.3's optional fields: a line's seller and its department's path.
+    lineSeller: 'receipts.line_seller',
+    lineDepartmentPath: 'receipts.line_department_path',
   };
 
   /**
@@ -118,7 +121,9 @@
    * out, as before 1.1 (added to the subtotal, it would count twice); without
    * `receipts.tender_charged` or `receipts.tender_paid_on`, a tender has no
    * `charged` or `paid_on`; without `receipts.line_return_by` (format 1.2,
-   * ADR-1261), a line has no `return_by`. The adapters write them all; a
+   * ADR-1261), a line has no `return_by`; without `receipts.line_seller` or
+   * `receipts.line_department_path` (format 1.3), no `seller` or
+   * `department_path`. The adapters write them all; a
    * receipts file keeps them (it is read by an Il Conto that takes them).
    */
   function receiptsFor(receipts, takes) {
@@ -126,7 +131,13 @@
     const charged = takes.includes(CAPABILITIES.tenderCharged);
     const paidOn = takes.includes(CAPABILITIES.tenderPaidOn);
     const returnBy = takes.includes(CAPABILITIES.lineReturnBy);
-    if (included && charged && paidOn && returnBy) return receipts;
+    const seller = takes.includes(CAPABILITIES.lineSeller);
+    const departmentPath = takes.includes(CAPABILITIES.lineDepartmentPath);
+    if (included && charged && paidOn && returnBy && seller && departmentPath) return receipts;
+    const line = (l) => {
+      const { return_by: r, seller: s, department_path: d, ...rest } = l;
+      return { ...rest, ...(returnBy && r !== undefined ? { return_by: r } : {}), ...(seller && s !== undefined ? { seller: s } : {}), ...(departmentPath && d !== undefined ? { department_path: d } : {}) };
+    };
     const tender = (t) => {
       const { charged: c, paid_on: p, ...rest } = t;
       return { ...rest, ...(charged && c !== undefined ? { charged: c } : {}), ...(paidOn && p !== undefined ? { paid_on: p } : {}) };
@@ -135,7 +146,7 @@
       ...r,
       ...(Array.isArray(r.taxes) && !included ? { taxes: r.taxes.filter((t) => !t.included).map(({ included: _drop, ...t }) => t) } : {}),
       ...(Array.isArray(r.tenders) ? { tenders: r.tenders.map(tender) } : {}),
-      ...(Array.isArray(r.lines) && !returnBy ? { lines: r.lines.map(({ return_by: _drop, ...line }) => line) } : {}),
+      ...(Array.isArray(r.lines) ? { lines: r.lines.map(line) } : {}),
     }));
   }
   /** The runner's codes the shared pages have words for under another code (Il Conto's REASONS). */

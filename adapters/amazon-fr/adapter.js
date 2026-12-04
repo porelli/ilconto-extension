@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Amazon's stores (Amazon.ca, .com, .com.au, .it, .de, .fr): online orders
-// as `ilconto.receipts` receipts (format 1.2), one per order (ADR-1004). The
+// as `ilconto.receipts` receipts (format 1.3), one per order (ADR-1004). The
 // same code serves each store, as its own adapter with its own manifest:
 // the store is the manifest's institution (so its receipts are that
 // store's), and its currency and words follow from it (`SITES`).
@@ -22,6 +22,15 @@
 // its order list says until when it can be returned ("Return or replace
 // items: Eligible through December 31, 2026", by item, matched to its line by
 // its ASIN), that day as its `return_by` (format 1.2, Il Conto's ADR-1261).
+// An item's department is Amazon's own category for it, from its product
+// page's breadcrumb ("Home & Kitchen › Small Appliances › …"): the first
+// level as `department`, the whole as `department_path`; its seller ("Sold
+// by …") is its `seller`, never its department (format 1.3). The product
+// pages are fetched last, after Your Payments, once per ASIN of the run's
+// receipts (the newest first), at most PRODUCT_PAGES a run: one that's busy
+// or asks for the robot check stops them there, the run's receipts kept,
+// those left without a department (said); an item whose page has no
+// breadcrumb (digital, gone) has none.
 // The order
 // summary's shipping, discounts and fees are lines of their own; its taxes
 // (GST/HST, PST/RST/QST) are the receipt's taxes, and in Europe its VAT,
@@ -96,6 +105,13 @@ const PRODUCT_LINK = "a[href*='/dp/'], a[href*='/gp/product/']";
 const RETURN_BY = /\breturn(?: or replace)? items?\s*:\s*eligible through\s+(.+)$/i;
 // The most days after its order an item's return day may be (the format's).
 const RETURN_DAYS = 3650;
+// The product pages a run fetches at most, for its items' departments.
+const PRODUCT_PAGES = 50;
+// A product page's breadcrumb: its levels' links, top to bottom (Amazon.ca, live, 2026-12-04).
+const BREADCRUMB = "#wayfinding-breadcrumbs_feature_div li:not(.a-breadcrumb-divider) a";
+// The format's limits: a department's characters, a path's levels.
+const DEPARTMENT = 50;
+const LEVELS = 8;
 const busy = (site) => `${site.merchant} is busy or limiting requests: try later`;
 // What a rate limit's answer said, for the log: its status and Retry-After (cut, printable only).
 const limited = (response) => {
@@ -203,6 +219,49 @@ function withReturns(receipt, returns, odd) {
   }
 }
 
+/** A product page's breadcrumb, top to bottom, each level cut to the format's limit; empty without one. */
+function breadcrumbOf(doc) {
+  return [...doc.querySelectorAll(BREADCRUMB)].map((a) => clip(textOf(a), DEPARTMENT)).filter((l) => l !== null).slice(0, LEVELS);
+}
+
+/**
+ * Each item line of `receipts` with its department, from its product page
+ * (`get`, a fetch of `/dp/<ASIN>`): once per ASIN, the newest receipts'
+ * first, at most PRODUCT_PAGES. A busy page or the robot check stops them
+ * (said, the receipts kept). Counted in `odd`: `departments` (lines),
+ * `departmentless` (pages without a breadcrumb), `departmentsLeft`
+ * (ASINs not fetched), `departmentsStopped` (why they stopped).
+ */
+async function withDepartments(receipts, get, odd) {
+  const newest = [...receipts].sort((a, b) => b.date.localeCompare(a.date));
+  const asins = [...new Set(newest.flatMap((r) => r.lines.filter((l) => l.kind === "item" && l.item_code).map((l) => l.item_code)))];
+  const paths = new Map();
+  for (const [i, asin] of asins.entries()) {
+    if (i === PRODUCT_PAGES) {
+      odd.departmentsLeft = asins.length - i;
+      break;
+    }
+    const answer = await get(`/dp/${asin}`);
+    if (answer.stop || answer.busy) {
+      odd.departmentsStopped = answer.busy ?? "the robot check or a sign-in";
+      odd.departmentsLeft = asins.length - i;
+      break;
+    }
+    const path = answer.doc ? breadcrumbOf(answer.doc) : [];
+    if (path.length > 0) paths.set(asin, path);
+    else odd.departmentless++;
+  }
+  for (const r of receipts) {
+    for (const line of r.lines) {
+      const path = line.kind === "item" ? paths.get(line.item_code) : undefined;
+      if (path === undefined) continue;
+      line.department = path[0];
+      line.department_path = path;
+      odd.departments++;
+    }
+  }
+}
+
 /** The ASIN of a product link (`/dp/<ASIN>`, `/gp/product/<ASIN>`), or null. */
 function asinOf(href) {
   const m = /\/(?:dp|gp\/product)\/([A-Z0-9]{10})(?:[/?]|$)/.exec(String(href ?? ""));
@@ -242,7 +301,8 @@ function lineOf(item, lineNo, odd, origin) {
     item_code: asin,
     description: shown,
     description_alt: null,
-    department: seller,
+    department: null,
+    ...(seller ? { seller } : {}),
     quantity: String(qty),
     unit_price: money(price),
     amount: money(price * qty),
@@ -770,7 +830,7 @@ defineAdapter(async (ctx) => {
   let early = 0;
   // The details pages that showed an error box, and its headings.
   const noticed = { pages: 0, headings: [] };
-  const odd = { unread: 0, cancelled: 0, refunded: 0, converted: 0, unconverted: 0, shared: 0, uneven: 0, unplaced: 0, refunds: 0, offCharged: 0, chargeless: 0, summed: 0, returnable: 0, returnOff: 0 };
+  const odd = { unread: 0, cancelled: 0, refunded: 0, converted: 0, unconverted: 0, shared: 0, uneven: 0, unplaced: 0, refunds: 0, offCharged: 0, chargeless: 0, summed: 0, returnable: 0, returnOff: 0, departments: 0, departmentless: 0, departmentsLeft: 0, departmentsStopped: null };
   // An order its list shows placed before the day before `since` (a day's slack for the
   // list's time zone) isn't fetched: its details page would only be left out.
   const cutoff = since ? dayBefore(since) : null;
@@ -879,6 +939,15 @@ defineAdapter(async (ctx) => {
     withReturns(receipt, returnable.get(id), odd);
     receipts.push(receipt);
   }
+  // Last, each item's department from its product page: a limit here costs only departments.
+  if (receipts.length) {
+    ctx.progress({ message: `${site.merchant}: product pages` });
+    await withDepartments(receipts, get, odd);
+  }
+  if (odd.departments) ctx.log(`${site.merchant}: ${odd.departments} items have their department from their product page`);
+  if (odd.departmentless) ctx.log(`${site.merchant}: ${odd.departmentless} product pages showed no department: their items have none`);
+  if (odd.departmentsStopped) ctx.log(`${site.merchant}: the product pages stopped (${odd.departmentsStopped}): ${odd.departmentsLeft} items have no department`);
+  else if (odd.departmentsLeft) ctx.log(`${site.merchant}: ${odd.departmentsLeft} items have no department: at most ${PRODUCT_PAGES} product pages are read a run, the newest orders' first`);
   if (shape.shown.error) ctx.log(`${site.merchant}: the order lists showed alert boxes (${describeAlerts({ shown: shape.shown, headings: shape.headings })}): Amazon's notices, read as usual`);
   if (noticed.pages) ctx.log(`${site.merchant}: ${noticed.pages} orders' details showed an error box (${noticed.headings.length ? `error headings: ${noticed.headings.map((h) => `"${h}"`).join(", ")}` : "no error heading"}): Amazon's notices, read as usual`);
   if (opened) ctx.log(`${site.merchant}: an order's details page came without its date, items or summary when fetched: it and the ${opened - 1} after it were opened in the tab`);

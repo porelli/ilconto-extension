@@ -260,6 +260,26 @@
       "method": "GET",
       "url": "https://www.amazon.ca/your-orders/orders?timeFilter=year-2010",
       "file": "list-empty.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/dp/B0SYNTH001",
+      "file": "product-B0SYNTH001.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/dp/B0SYNTH002",
+      "file": "product-B0SYNTH002.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/dp/B0SYNTH003",
+      "file": "product-B0SYNTH003.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.amazon.ca/dp/B0SYNTH007",
+      "file": "product-B0SYNTH007.html"
     }
   ]
 }

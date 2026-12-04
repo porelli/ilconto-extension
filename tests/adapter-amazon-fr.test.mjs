@@ -48,5 +48,6 @@ storeSuite(store, {
       "tenders": []
     }
   ],
-  logs: ["Amazon.fr: Your Payments lists no charges for this period", "Amazon.fr: 1 orders' items, at the prices their page shows, don't make the order's own item subtotal (today's prices, another country's tax, or before tax): their lines share that subtotal, without a unit price", "Amazon.fr: 1 orders were refunded in part or in full after they were paid: each receipt is the order as paid, the refund comes in as its own transaction"],
+  // Its synthetic site has no product pages: every item without a department.
+  logs: ["Amazon.fr: Your Payments lists no charges for this period", "Amazon.fr: 2 product pages showed no department: their items have none", "Amazon.fr: 1 orders' items, at the prices their page shows, don't make the order's own item subtotal (today's prices, another country's tax, or before tax): their lines share that subtotal, without a unit price", "Amazon.fr: 1 orders were refunded in part or in full after they were paid: each receipt is the order as paid, the refund comes in as its own transaction"],
 });

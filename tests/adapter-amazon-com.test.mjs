@@ -59,5 +59,6 @@ storeSuite(store, {
       ]
     }
   ],
-  logs: ["Amazon.com: 1 orders were charged in another currency: each receipt is in USD, as the order is, its card's tender with what it was charged in its own"],
+  // Its synthetic site has no product pages: every item without a department.
+  logs: ["Amazon.com: 2 product pages showed no department: their items have none", "Amazon.com: 1 orders were charged in another currency: each receipt is in USD, as the order is, its card's tender with what it was charged in its own"],
 });

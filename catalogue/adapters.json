@@ -51,6 +51,13 @@
       },
       "changes": [
         {
+          "version": "1.5.0",
+          "summary": {
+            "en": "Each item's department is now Amazon's own category for it, read from its product page's breadcrumb (\"Home & Kitchen › Small Appliances › …\"): the first level as its department, the whole path as department_path, so Il Conto can give the product its type. The seller (\"Sold by …\") is no longer written as the department, but as its own seller field. The product pages are read last, once per item of the run's orders, at most 50 a run (the newest orders' first); a busy page or Amazon's robot check stops them there, the receipts still complete. seller and department_path go only to an Il Conto that takes them (receipts format 1.3).",
+            "fr": "Le rayon de chaque article est désormais la catégorie d'Amazon elle-même, lue dans le fil d'Ariane de sa page produit (« Home & Kitchen › Small Appliances › … ») : le premier niveau comme rayon, le chemin entier comme department_path, pour qu'Il Conto puisse donner son type au produit. Le vendeur (« Vendu par … ») n'est plus écrit comme rayon, mais dans son propre champ seller. Les pages produit sont lues en dernier, une fois par article des commandes de l'exécution, au plus 50 par exécution (les commandes les plus récentes d'abord) ; une page occupée ou la vérification anti-robot d'Amazon les arrête là, les reçus restant complets. seller et department_path ne vont qu'à un Il Conto qui les prend (format de reçus 1.3)."
+          }
+        },
+        {
           "version": "1.4.0",
           "summary": {
             "en": "Each item its order list says can still be returned (“Return or replace items: Eligible through …”) now carries that day as its return_by (receipts format 1.2), matched by its ASIN, so Il Conto lists it on Returns with its own deadline. It's sent only to an Il Conto that takes it (receipts.line_return_by); a closed window, a non-returnable item, or a day before the order or years after it carries none. Read in English (Amazon.ca, .com, .com.au); the other stores' words aren't known yet.",
@@ -142,6 +149,13 @@
         "fr": "Les commandes Amazon.com en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.5.0",
+          "summary": {
+            "en": "Each item's department is now Amazon's own category for it, read from its product page's breadcrumb (\"Home & Kitchen › Small Appliances › …\"): the first level as its department, the whole path as department_path, so Il Conto can give the product its type. The seller (\"Sold by …\") is no longer written as the department, but as its own seller field. The product pages are read last, once per item of the run's orders, at most 50 a run (the newest orders' first); a busy page or Amazon's robot check stops them there, the receipts still complete. seller and department_path go only to an Il Conto that takes them (receipts format 1.3).",
+            "fr": "Le rayon de chaque article est désormais la catégorie d'Amazon elle-même, lue dans le fil d'Ariane de sa page produit (« Home & Kitchen › Small Appliances › … ») : le premier niveau comme rayon, le chemin entier comme department_path, pour qu'Il Conto puisse donner son type au produit. Le vendeur (« Vendu par … ») n'est plus écrit comme rayon, mais dans son propre champ seller. Les pages produit sont lues en dernier, une fois par article des commandes de l'exécution, au plus 50 par exécution (les commandes les plus récentes d'abord) ; une page occupée ou la vérification anti-robot d'Amazon les arrête là, les reçus restant complets. seller et department_path ne vont qu'à un Il Conto qui les prend (format de reçus 1.3)."
+          }
+        },
         {
           "version": "1.4.0",
           "summary": {
@@ -235,6 +249,13 @@
       },
       "changes": [
         {
+          "version": "1.5.0",
+          "summary": {
+            "en": "Each item's department is now Amazon's own category for it, read from its product page's breadcrumb (\"Home & Kitchen › Small Appliances › …\"): the first level as its department, the whole path as department_path, so Il Conto can give the product its type. The seller (\"Sold by …\") is no longer written as the department, but as its own seller field. The product pages are read last, once per item of the run's orders, at most 50 a run (the newest orders' first); a busy page or Amazon's robot check stops them there, the receipts still complete. seller and department_path go only to an Il Conto that takes them (receipts format 1.3).",
+            "fr": "Le rayon de chaque article est désormais la catégorie d'Amazon elle-même, lue dans le fil d'Ariane de sa page produit (« Home & Kitchen › Small Appliances › … ») : le premier niveau comme rayon, le chemin entier comme department_path, pour qu'Il Conto puisse donner son type au produit. Le vendeur (« Vendu par … ») n'est plus écrit comme rayon, mais dans son propre champ seller. Les pages produit sont lues en dernier, une fois par article des commandes de l'exécution, au plus 50 par exécution (les commandes les plus récentes d'abord) ; une page occupée ou la vérification anti-robot d'Amazon les arrête là, les reçus restant complets. seller et department_path ne vont qu'à un Il Conto qui les prend (format de reçus 1.3)."
+          }
+        },
+        {
           "version": "1.4.0",
           "summary": {
             "en": "Each item its order list says can still be returned (“Return or replace items: Eligible through …”) now carries that day as its return_by (receipts format 1.2), matched by its ASIN, so Il Conto lists it on Returns with its own deadline. It's sent only to an Il Conto that takes it (receipts.line_return_by); a closed window, a non-returnable item, or a day before the order or years after it carries none. Read in English (Amazon.ca, .com, .com.au); the other stores' words aren't known yet.",
@@ -326,6 +347,13 @@
         "fr": "Les commandes Amazon.de en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.5.0",
+          "summary": {
+            "en": "Each item's department is now Amazon's own category for it, read from its product page's breadcrumb (\"Home & Kitchen › Small Appliances › …\"): the first level as its department, the whole path as department_path, so Il Conto can give the product its type. The seller (\"Sold by …\") is no longer written as the department, but as its own seller field. The product pages are read last, once per item of the run's orders, at most 50 a run (the newest orders' first); a busy page or Amazon's robot check stops them there, the receipts still complete. seller and department_path go only to an Il Conto that takes them (receipts format 1.3).",
+            "fr": "Le rayon de chaque article est désormais la catégorie d'Amazon elle-même, lue dans le fil d'Ariane de sa page produit (« Home & Kitchen › Small Appliances › … ») : le premier niveau comme rayon, le chemin entier comme department_path, pour qu'Il Conto puisse donner son type au produit. Le vendeur (« Vendu par … ») n'est plus écrit comme rayon, mais dans son propre champ seller. Les pages produit sont lues en dernier, une fois par article des commandes de l'exécution, au plus 50 par exécution (les commandes les plus récentes d'abord) ; une page occupée ou la vérification anti-robot d'Amazon les arrête là, les reçus restant complets. seller et department_path ne vont qu'à un Il Conto qui les prend (format de reçus 1.3)."
+          }
+        },
         {
           "version": "1.4.0",
           "summary": {
@@ -419,6 +447,13 @@
       },
       "changes": [
         {
+          "version": "1.5.0",
+          "summary": {
+            "en": "Each item's department is now Amazon's own category for it, read from its product page's breadcrumb (\"Home & Kitchen › Small Appliances › …\"): the first level as its department, the whole path as department_path, so Il Conto can give the product its type. The seller (\"Sold by …\") is no longer written as the department, but as its own seller field. The product pages are read last, once per item of the run's orders, at most 50 a run (the newest orders' first); a busy page or Amazon's robot check stops them there, the receipts still complete. seller and department_path go only to an Il Conto that takes them (receipts format 1.3).",
+            "fr": "Le rayon de chaque article est désormais la catégorie d'Amazon elle-même, lue dans le fil d'Ariane de sa page produit (« Home & Kitchen › Small Appliances › … ») : le premier niveau comme rayon, le chemin entier comme department_path, pour qu'Il Conto puisse donner son type au produit. Le vendeur (« Vendu par … ») n'est plus écrit comme rayon, mais dans son propre champ seller. Les pages produit sont lues en dernier, une fois par article des commandes de l'exécution, au plus 50 par exécution (les commandes les plus récentes d'abord) ; une page occupée ou la vérification anti-robot d'Amazon les arrête là, les reçus restant complets. seller et department_path ne vont qu'à un Il Conto qui les prend (format de reçus 1.3)."
+          }
+        },
+        {
           "version": "1.4.0",
           "summary": {
             "en": "Each item its order list says can still be returned (“Return or replace items: Eligible through …”) now carries that day as its return_by (receipts format 1.2), matched by its ASIN, so Il Conto lists it on Returns with its own deadline. It's sent only to an Il Conto that takes it (receipts.line_return_by); a closed window, a non-returnable item, or a day before the order or years after it carries none. Read in English (Amazon.ca, .com, .com.au); the other stores' words aren't known yet.",
@@ -510,6 +545,13 @@
         "fr": "Les commandes Amazon.it en reçus, article par article, avec chaque produit."
       },
       "changes": [
+        {
+          "version": "1.5.0",
+          "summary": {
+            "en": "Each item's department is now Amazon's own category for it, read from its product page's breadcrumb (\"Home & Kitchen › Small Appliances › …\"): the first level as its department, the whole path as department_path, so Il Conto can give the product its type. The seller (\"Sold by …\") is no longer written as the department, but as its own seller field. The product pages are read last, once per item of the run's orders, at most 50 a run (the newest orders' first); a busy page or Amazon's robot check stops them there, the receipts still complete. seller and department_path go only to an Il Conto that takes them (receipts format 1.3).",
+            "fr": "Le rayon de chaque article est désormais la catégorie d'Amazon elle-même, lue dans le fil d'Ariane de sa page produit (« Home & Kitchen › Small Appliances › … ») : le premier niveau comme rayon, le chemin entier comme department_path, pour qu'Il Conto puisse donner son type au produit. Le vendeur (« Vendu par … ») n'est plus écrit comme rayon, mais dans son propre champ seller. Les pages produit sont lues en dernier, une fois par article des commandes de l'exécution, au plus 50 par exécution (les commandes les plus récentes d'abord) ; une page occupée ou la vérification anti-robot d'Amazon les arrête là, les reçus restant complets. seller et department_path ne vont qu'à un Il Conto qui les prend (format de reçus 1.3)."
+          }
+        },
         {
           "version": "1.4.0",
           "summary": {

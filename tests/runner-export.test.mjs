@@ -1115,7 +1115,7 @@ test("a line's return day (receipts format 1.2) goes only to a server that lists
   assert.equal(exporter.CAPABILITIES.lineReturnBy, 'receipts.line_return_by');
   // Every field taken: the receipts as they are.
   const all = [receipt];
-  assert.equal(exporter.receiptsFor(all, [...v11, 'receipts.line_return_by']), all);
+  assert.equal(exporter.receiptsFor(all, [...v11, 'receipts.line_return_by', 'receipts.line_seller', 'receipts.line_department_path']), all);
   // Only it taken, or all but it.
   assert.equal(exporter.receiptsFor([receipt], ['receipts.line_return_by'])[0].lines[0].return_by, '2026-12-31');
   for (const takes of [v11, []]) {
@@ -1123,6 +1123,17 @@ test("a line's return day (receipts format 1.2) goes only to a server that lists
   }
   // The receipt itself unchanged.
   assert.equal(receipt.lines[0].return_by, '2026-12-31');
+});
+
+test("a line's seller and department path (receipts format 1.3) go only to a server that lists receipts.line_seller and receipts.line_department_path; the department itself always goes", () => {
+  const receipt = { id: 'r', lines: [{ line_no: 1, kind: 'item', department: 'Books', department_path: ['Books', 'Fiction'], seller: 'A seller', return_by: '2026-12-31' }] };
+  const v12 = ['receipts.tax_included', 'receipts.tender_charged', 'receipts.tender_paid_on', 'receipts.line_return_by'];
+  assert.deepEqual([exporter.CAPABILITIES.lineSeller, exporter.CAPABILITIES.lineDepartmentPath], ['receipts.line_seller', 'receipts.line_department_path']);
+  const lineOf = (takes) => exporter.receiptsFor([receipt], takes)[0].lines[0];
+  assert.deepEqual(lineOf(v12), { line_no: 1, kind: 'item', department: 'Books', return_by: '2026-12-31' });
+  assert.deepEqual(lineOf([...v12, 'receipts.line_seller']), { line_no: 1, kind: 'item', department: 'Books', return_by: '2026-12-31', seller: 'A seller' });
+  assert.deepEqual(lineOf([...v12, 'receipts.line_department_path']), { line_no: 1, kind: 'item', department: 'Books', return_by: '2026-12-31', department_path: ['Books', 'Fiction'] });
+  assert.deepEqual(lineOf(['receipts.line_seller', 'receipts.line_department_path']), { line_no: 1, kind: 'item', department: 'Books', seller: 'A seller', department_path: ['Books', 'Fiction'] });
 });
 
 test("each source's result holds its run's log (names and counts), for the export page's driver and the operator; none before it ran", async () => {

@@ -125,7 +125,7 @@ export function storeSuite(a, want) {
     assert.deepEqual(a.manifest.hosts, [{ host: `www.${domain}`, purpose: "Your orders: the list of each year, opened in the run's tab, and each order's details; Your Payments: each order's charges" }]);
     // Your Payments' next page is the page's own form, a POST that only reads.
     assert.deepEqual([a.manifest.capabilities, a.raw.writes, a.manifest.outputs], [{ navigate: true }, [{ method: 'POST', url: `${origin}/cpe/yourpayments/transactions` }], ['receipts']]);
-    assert.equal(a.manifest.version, '1.4.0');
+    assert.equal(a.manifest.version, '1.5.0');
   });
 }
 
@@ -214,12 +214,12 @@ export function pathsSuite(copy, ca) {
     // Without Your Payments, no card tender to carry it: said.
     const cardless = await five('AUD 16.10', { site: ca.site.withChange('payments-1.signed-out.html') });
     assert.ok(cardless.logs.some((l) => l.startsWith("Amazon.ca: 1 orders were charged in another currency the receipt can't hold")), cardless.logs.join('\n'));
-    // A title and a seller longer than the format takes, and an image address too: cut, or left out.
+    // A title and a seller longer than the format takes, and an image address too: cut, or left out (the seller is its own field, never the department).
     const long = await run({ ...ca, source: copy.source, file: copy.file }, { answer: (request) => (request.url === ONE ? html(page('details-111-0000001-0000001.html')
       .replace('Synthetic Oat Bars, 12 Count</a>', `${'Oat bars è '.repeat(60)}</a>`).replace('Sold by: Amazon.ca', `Sold by: ${'Riverside '.repeat(10)}`)
       .replace('https://m.media-amazon.example/images/I/B0SYNTH001.jpg', `https://m.media-amazon.example/${'x'.repeat(2100)}.jpg`)) : undefined) });
     const line = long.outputs.receipts.find((r) => r.id === 'amazon_111_0000001_0000001').lines[0];
-    assert.deepEqual([[...line.description].length, line.description.endsWith('…'), line.product.name === line.description, [...line.department].length, line.product.image_url], [500, true, true, 50, null]);
+    assert.deepEqual([[...line.description].length, line.description.endsWith('…'), line.product.name === line.description, [...line.seller].length, line.product.image_url], [500, true, true, 50, null]);
     runtime.receiptsFile('amazon.ca', long.outputs.receipts, '2026-11-20T12:00:00Z');
   });
 
@@ -281,7 +281,8 @@ export function pathsSuite(copy, ca) {
     // Before this fix Your Payments came first: no order read, "complete" with no receipt.
     assert.deepEqual(expectedOf(report), ca.expected);
     const firstPost = report.requests.findIndex((r) => r.method === 'POST');
-    assert.ok(firstPost > 0 && report.requests.slice(firstPost).every((r) => r.url === PAY), report.requests.map((r) => `${r.method} ${r.url}`).join('\n'));
+    // After them only Your Payments, and last the product pages (no order list).
+    assert.ok(firstPost > 0 && report.requests.slice(firstPost).every((r) => r.url === PAY || r.url.startsWith('https://www.amazon.ca/dp/')), report.requests.map((r) => `${r.method} ${r.url}`).join('\n'));
     assert.equal(report.logs.some((l) => l.includes('order lists answered')), false);
   });
 
@@ -465,5 +466,32 @@ export function pathsSuite(copy, ca) {
     // Items shown at nothing don't take a share of a subtotal.
     const free = await run({ ...ca, source: copy.source, file: copy.file }, { answer: (request) => (request.url === ONE ? html(page('details-111-0000001-0000001.html').replaceAll('$6.49', '$0.00').replaceAll('$14.99', '$0.00')) : undefined) });
     assert.deepEqual(one(free).lines.slice(0, 2).map((l) => l.amount), ['0.00', '0.00']);
+  });
+
+  test(`${name}'s code: each item's department from its product page, once per ASIN, at most 50 pages a run, the newest orders' first; a busy page or the robot check stops them, the run's receipts kept`, async () => {
+    const DP = 'https://www.amazon.ca/dp/';
+    const dps = (report) => report.requests.filter((r) => r.url.startsWith(DP)).map((r) => r.url.slice(DP.length));
+    // 55 more items on order 1, each its own ASIN (61 in all): 50 pages, order 1's first (the newest), 11 without one.
+    const source = page('details-111-0000001-0000001.html');
+    const start = source.indexOf('<div class="a-fixed-left-grid">');
+    const block = source.slice(start, source.indexOf('<div class="a-fixed-left-grid">', start + 1));
+    const many = Array.from({ length: 55 }, (_, i) => block.replaceAll('B0SYNTH001', `B0CAP${String(i).padStart(5, '0')}`)).join('');
+    const capped = await go({ answer: (request) => (request.url === ONE ? html(source.replace(block, block + many)) : undefined) });
+    assert.equal(capped.result.outcome, 'complete');
+    assert.equal(dps(capped).length, 50);
+    assert.deepEqual(dps(capped).slice(0, 2), ['B0SYNTH001', 'B0CAP00000']);
+    assert.ok(capped.logs.includes("Amazon.ca: 11 items have no department: at most 50 product pages are read a run, the newest orders' first"), capped.logs.join('\n'));
+    // A product page answered 429: the pages stop there; the receipts come, complete, the rest without a department.
+    for (const status of [429, 503]) {
+      const busy = await go({ answer: (request) => (request.url === `${DP}B0SYNTH002` ? html('<html></html>', status, { 'retry-after': '9' }) : undefined) });
+      assert.deepEqual([busy.result.outcome, dps(busy)], ['complete', ['B0SYNTH001', 'B0SYNTH002']], `${status}`);
+      const lines = busy.outputs.receipts.flatMap((r) => r.lines).filter((l) => l.kind === 'item');
+      assert.deepEqual(lines.filter((l) => l.department).map((l) => [l.item_code, l.department]), [['B0SYNTH001', 'Home & Kitchen']], `${status}`);
+      assert.ok(busy.logs.includes(`Amazon.ca: the product pages stopped (HTTP ${status}, Retry-After 9): 5 items have no department`), busy.logs.join('\n'));
+    }
+    // The robot check on one: the same, said without its words.
+    const checked = await go({ answer: (request) => (request.url === `${DP}B0SYNTH003` ? html('<html><body><form action="/errors/validateCaptcha"></form></body></html>') : undefined) });
+    assert.deepEqual([checked.result.outcome, dps(checked)], ['complete', ['B0SYNTH001', 'B0SYNTH002', 'B0SYNTH003']]);
+    assert.ok(checked.logs.includes('Amazon.ca: the product pages stopped (the robot check or a sign-in): 4 items have no department'), checked.logs.join('\n'));
   });
 }

@@ -43,9 +43,16 @@ test('each year\'s list, its next pages, the details of each order its list does
     ['GET', '/cpe/yourpayments/transactions'],
     // Its second page reaches a day before `since` (2025-06-01): no third page.
     ['POST', '/cpe/yourpayments/transactions'],
+    // Last, each ASIN's product page once, the newest orders' first, for its department.
+    ['GET', '/dp/B0SYNTH001'],
+    ['GET', '/dp/B0SYNTH002'],
+    ['GET', '/dp/B0SYNTH003'],
+    ['GET', '/dp/B0SYNTH004'],
+    ['GET', '/dp/B0SYNTH005'],
+    ['GET', '/dp/B0SYNTH007'],
   ]);
   // The form as the page posts it: its hidden fields and the next page's button, by its name.
-  const post = report.requests.at(-1);
+  const post = report.requests.findLast((r) => r.method === 'POST');
   assert.equal(post.headers['content-type'], 'application/x-www-form-urlencoded');
   assert.deepEqual([...new URLSearchParams(post.body)], [['ppw-widgetState', 'SYNTHETIC-state-1'], ['ie', 'UTF-8'], ['ppw-widgetEvent:DefaultNextPageNavigationEvent:{"nextPageKey":"SYNTHETIC-key-2"}', '']]);
   // Without a last import it reads every page: the third, the last.
@@ -80,12 +87,16 @@ test('its receipts make a valid ilconto.receipts file, each adding up as printed
 test('items keep their ASIN, quantity, unit price, seller and product; the summary\'s discounts and fees are lines, its taxes taxes', async () => {
   const report = await run(amazon);
   const one = byId(report, '111-0000001-0000001');
-  assert.deepEqual(one.lines.map((l) => [l.kind, l.item_code, l.description, l.quantity, l.unit_price, l.amount, l.department ?? null]), [
-    ['item', 'B0SYNTH001', 'Synthetic Oat Bars, 12 Count', '2', '6.49', '12.98', 'Amazon.ca'],
-    ['item', 'B0SYNTH002', 'Example Paper Towels, 6 Rolls', '1', '14.99', '14.99', 'Amazon.ca'],
-    ['discount', null, 'Employee Discount', null, null, '-2.80', null],
-    ['discount', null, 'Subscribe & Save', null, null, '-0.75', null],
+  // The seller is the seller, never the department: that is Amazon's category, from the product page's breadcrumb.
+  assert.deepEqual(one.lines.map((l) => [l.kind, l.item_code, l.description, l.quantity, l.unit_price, l.amount, l.department ?? null, l.seller ?? null]), [
+    ['item', 'B0SYNTH001', 'Synthetic Oat Bars, 12 Count', '2', '6.49', '12.98', 'Home & Kitchen', 'Amazon.ca'],
+    ['item', 'B0SYNTH002', 'Example Paper Towels, 6 Rolls', '1', '14.99', '14.99', null, 'Amazon.ca'],
+    ['discount', null, 'Employee Discount', null, null, '-2.80', null, null],
+    ['discount', null, 'Subscribe & Save', null, null, '-0.75', null, null],
   ]);
+  assert.deepEqual(one.lines[0].department_path, ['Home & Kitchen', 'Kitchen & Dining', 'Small Appliances', 'Kettles']);
+  // A page without a breadcrumb (B0SYNTH002), or one Amazon doesn't have (B0SYNTH004, 005): no department, no path.
+  assert.equal('department_path' in one.lines[1], false);
   assert.deepEqual(one.lines[0].product, {
     name: 'Synthetic Oat Bars, 12 Count', brand: null, size: null, gtins: [],
     image_url: 'https://m.media-amazon.example/images/I/B0SYNTH001.jpg', url: `${ORIGIN}/dp/B0SYNTH001`, weighted: false,
@@ -96,7 +107,7 @@ test('items keep their ASIN, quantity, unit price, seller and product; the summa
   // A shipping charge and its free-shipping credit, and a third-party seller.
   const two = byId(report, '111-0000002-0000002');
   assert.deepEqual(two.lines.map((l) => [l.kind, l.description, l.amount]), [['item', 'Example USB-C Cable, 2 Pack', '11.99'], ['fee', 'Shipping & Handling', '5.99'], ['discount', 'FREE Shipping', '-5.99']]);
-  assert.equal(two.lines[0].department, 'Riverside Gadgets');
+  assert.deepEqual([two.lines[0].seller, two.lines[0].department], ['Riverside Gadgets', 'Grocery & Gourmet Food']);
   // A coupon on an item bought three times.
   const five = byId(report, '111-0000005-0000005');
   assert.deepEqual(five.lines.map((l) => [l.kind, l.quantity, l.unit_price, l.amount]), [['item', '3', '4.00', '12.00'], ['discount', null, null, '-1.00']]);
@@ -117,6 +128,8 @@ test('a cancelled item is written cancelled; a refund after the grand total stay
   ]);
   assert.deepEqual([three.subtotal, three.total, three.amount_charged], ['40.49', '45.34', '45.34']);
   assert.deepEqual(report.logs, [
+    'Amazon.ca: 3 items have their department from their product page',
+    'Amazon.ca: 3 product pages showed no department: their items have none',
     'Amazon.ca: 1 items were cancelled: written as cancelled',
     'Amazon.ca: 1 orders were refunded in part or in full after they were paid: each receipt is the order as paid, the refund comes in as its own transaction',
     'Amazon.ca: 1 refunds in Your Payments are of these orders: no tenders of their receipts, each the order as paid',

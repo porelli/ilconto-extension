@@ -26,7 +26,8 @@
             "item_code": "B0SYNTH007",
             "description": "Synthetic Dish Soap 750 mL",
             "description_alt": null,
-            "department": "Amazon.ca",
+            "department": "Books",
+            "seller": "Amazon.ca",
             "quantity": "3",
             "unit_price": "4.00",
             "amount": "12.00",
@@ -39,7 +40,11 @@
               "image_url": "https://m.media-amazon.example/images/I/B0SYNTH007.jpg",
               "url": "https://www.amazon.ca/dp/B0SYNTH007",
               "weighted": false
-            }
+            },
+            "department_path": [
+              "Books",
+              "Literature & Fiction"
+            ]
           },
           {
             "line_no": 2,
@@ -92,7 +97,8 @@
             "item_code": "B0SYNTH004",
             "description": "Synthetic Kettle 1.7 L",
             "description_alt": null,
-            "department": "Amazon.ca",
+            "department": null,
+            "seller": "Amazon.ca",
             "quantity": "1",
             "unit_price": "39.99",
             "amount": "39.99",
@@ -113,7 +119,8 @@
             "item_code": "B0SYNTH005",
             "description": "Example Mug Set",
             "description_alt": null,
-            "department": "Amazon.ca",
+            "department": null,
+            "seller": "Amazon.ca",
             "quantity": "1",
             "unit_price": "19.99",
             "amount": "19.99",
@@ -186,7 +193,8 @@
             "item_code": "B0SYNTH003",
             "description": "Example USB-C Cable, 2 Pack",
             "description_alt": null,
-            "department": "Riverside Gadgets",
+            "department": "Grocery & Gourmet Food",
+            "seller": "Riverside Gadgets",
             "quantity": "1",
             "unit_price": "11.99",
             "amount": "11.99",
@@ -200,7 +208,11 @@
               "url": "https://www.amazon.ca/dp/B0SYNTH003",
               "weighted": false
             },
-            "return_by": "2026-10-03"
+            "return_by": "2026-10-03",
+            "department_path": [
+              "Grocery & Gourmet Food",
+              "Pantry Staples"
+            ]
           },
           {
             "line_no": 2,
@@ -275,7 +287,8 @@
             "item_code": "B0SYNTH001",
             "description": "Synthetic Oat Bars, 12 Count",
             "description_alt": null,
-            "department": "Amazon.ca",
+            "department": "Home & Kitchen",
+            "seller": "Amazon.ca",
             "quantity": "2",
             "unit_price": "6.49",
             "amount": "12.98",
@@ -289,7 +302,13 @@
               "url": "https://www.amazon.ca/dp/B0SYNTH001",
               "weighted": false
             },
-            "return_by": "2026-11-13"
+            "return_by": "2026-11-13",
+            "department_path": [
+              "Home & Kitchen",
+              "Kitchen & Dining",
+              "Small Appliances",
+              "Kettles"
+            ]
           },
           {
             "line_no": 2,
@@ -297,7 +316,8 @@
             "item_code": "B0SYNTH002",
             "description": "Example Paper Towels, 6 Rolls",
             "description_alt": null,
-            "department": "Amazon.ca",
+            "department": null,
+            "seller": "Amazon.ca",
             "quantity": "1",
             "unit_price": "14.99",
             "amount": "14.99",
