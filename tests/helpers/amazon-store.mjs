@@ -216,10 +216,10 @@ export function pathsSuite(copy, ca) {
     assert.ok(cardless.logs.some((l) => l.startsWith("Amazon.ca: 1 orders were charged in another currency the receipt can't hold")), cardless.logs.join('\n'));
     // A title and a seller longer than the format takes, and an image address too: cut, or left out (the seller is its own field, never the department).
     const long = await run({ ...ca, source: copy.source, file: copy.file }, { answer: (request) => (request.url === ONE ? html(page('details-111-0000001-0000001.html')
-      .replace('Synthetic Oat Bars, 12 Count</a>', `${'Oat bars è '.repeat(60)}</a>`).replace('Sold by: Amazon.ca', `Sold by: ${'Riverside '.repeat(10)}`)
+      .replace('Synthetic Oat Bars, 12 Count</a>', `${'Oat bars è '.repeat(60)}</a>`).replace('Sold by: Amazon.ca', `Sold by: ${'Riverside '.repeat(30)}`)
       .replace('https://m.media-amazon.example/images/I/B0SYNTH001.jpg', `https://m.media-amazon.example/${'x'.repeat(2100)}.jpg`)) : undefined) });
     const line = long.outputs.receipts.find((r) => r.id === 'amazon_111_0000001_0000001').lines[0];
-    assert.deepEqual([[...line.description].length, line.description.endsWith('…'), line.product.name === line.description, [...line.seller].length, line.product.image_url], [500, true, true, 50, null]);
+    assert.deepEqual([[...line.description].length, line.description.endsWith('…'), line.product.name === line.description, [...line.seller].length, line.seller.endsWith('…'), line.product.image_url], [500, true, true, 200, true, null]);
     runtime.receiptsFile('amazon.ca', long.outputs.receipts, '2026-11-20T12:00:00Z');
   });
 
@@ -493,5 +493,21 @@ export function pathsSuite(copy, ca) {
     const checked = await go({ answer: (request) => (request.url === `${DP}B0SYNTH003` ? html('<html><body><form action="/errors/validateCaptcha"></form></body></html>') : undefined) });
     assert.deepEqual([checked.result.outcome, dps(checked)], ['complete', ['B0SYNTH001', 'B0SYNTH002', 'B0SYNTH003']]);
     assert.ok(checked.logs.includes('Amazon.ca: the product pages stopped (the robot check or a sign-in): 4 items have no department'), checked.logs.join('\n'));
+  });
+
+  test(`${name}'s code: a breadcrumb past the format's limits is cut to 8 levels of at most 50 characters, its first level the line's department, and Il Conto's schema takes it`, async () => {
+    const level = (text, i) => `<li><span class="a-list-item"><a class="a-link-normal" href="/b/ref=dp_bc_${i}?node=${2000 + i}">\n ${text}\n </a></span></li><li aria-hidden="true" class="a-breadcrumb-divider"><span class="a-list-item">›</span></li>`;
+    const levels = ['Électronique & '.repeat(6), '   ', ...Array.from({ length: 11 }, (_, i) => `Level ${i + 2}`)];
+    const crumbs = `<html><body><div id="wayfinding-breadcrumbs_feature_div"><ul>${levels.map(level).join('')}</ul></div></body></html>`;
+    const long = await go({ answer: (request) => (request.url === 'https://www.amazon.ca/dp/B0SYNTH001' ? html(crumbs) : undefined) });
+    assert.equal(long.result.outcome, 'complete');
+    const line = long.outputs.receipts.flatMap((r) => r.lines).find((l) => l.item_code === 'B0SYNTH001');
+    assert.equal(line.department_path.length, 8);
+    assert.ok(line.department_path.every((l) => l.trim() === l && [...l].length >= 1 && [...l].length <= 50), JSON.stringify(line.department_path));
+    assert.deepEqual([[...line.department_path[0]].length, line.department_path[0].endsWith('…'), line.department_path[1], line.department_path[7]], [50, true, 'Level 2', 'Level 8']);
+    assert.equal(line.department, line.department_path[0]);
+    // Every line with a path has its first level as its department, and the receipts pass the pinned schema.
+    for (const l of long.outputs.receipts.flatMap((r) => r.lines).filter((l) => l.department_path)) assert.equal(l.department, l.department_path[0]);
+    runtime.receiptsFile('amazon.ca', long.outputs.receipts, '2026-11-20T12:00:00Z');
   });
 }

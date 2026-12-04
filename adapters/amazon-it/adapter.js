@@ -112,6 +112,8 @@ const BREADCRUMB = "#wayfinding-breadcrumbs_feature_div li:not(.a-breadcrumb-div
 // The format's limits: a department's characters, a path's levels.
 const DEPARTMENT = 50;
 const LEVELS = 8;
+// A seller's characters (the format's).
+const SELLER = 200;
 const busy = (site) => `${site.merchant} is busy or limiting requests: try later`;
 // What a rate limit's answer said, for the log: its status and Retry-After (cut, printable only).
 const limited = (response) => {
@@ -292,7 +294,7 @@ function lineOf(item, lineNo, odd, origin) {
     return null;
   }
   const qty = item.qty && /^\d+$/.test(item.qty) && Number(item.qty) > 0 ? Number(item.qty) : 1;
-  const seller = clip(item.seller?.replace(/^(Sold by|Vendu par|Venduto da|Verkauf durch|Verkauft von)\s*:?\s*/i, "") ?? null, 50);
+  const seller = clip(item.seller?.replace(/^(Sold by|Vendu par|Venduto da|Verkauf durch|Verkauft von)\s*:?\s*/i, "") ?? null, SELLER);
   const shown = clip(name, 500);
   if (cancelled) odd.cancelled++;
   return {
