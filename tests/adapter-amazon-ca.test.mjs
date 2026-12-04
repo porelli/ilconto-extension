@@ -120,6 +120,8 @@ test('a cancelled item is written cancelled; a refund after the grand total stay
     'Amazon.ca: 1 items were cancelled: written as cancelled',
     'Amazon.ca: 1 orders were refunded in part or in full after they were paid: each receipt is the order as paid, the refund comes in as its own transaction',
     'Amazon.ca: 1 refunds in Your Payments are of these orders: no tenders of their receipts, each the order as paid',
+    'Amazon.ca: 2 items can still be returned: each with the day its order list says',
+    "Amazon.ca: 1 items' return day, as their order list says it, is before their order or years after it: left out",
     'Amazon.ca: 1 charges in Your Payments are of orders not read here: left out',
     'Amazon.ca: 1 charges in Your Payments are pending: left out until they complete',
     'Amazon.ca: 1 orders were placed before the day asked: left out',
@@ -215,3 +217,18 @@ test('the manifest: www.amazon.ca only, its pages opened in the run\'s tab its o
 });
 
 pathsSuite(amazon, amazon);
+
+test("each item its order list says can still be returned has that day as its return_by, matched by its ASIN: not a closed window, nor a day before its order", async () => {
+  const report = await run(amazon);
+  const returnBy = (id) => byId(report, id).lines.map((l) => [l.item_code, l.return_by ?? null]);
+  // Its list: B0SYNTH001 "Eligible through November 13, 2026", B0SYNTH002 "Return window closed".
+  assert.deepEqual(returnBy('111-0000001-0000001').filter(([code]) => code), [['B0SYNTH001', '2026-11-13'], ['B0SYNTH002', null]]);
+  // An order of several items, in the list's carousel: "Return items: Eligible through October 3, 2026".
+  assert.deepEqual(returnBy('111-0000002-0000002').filter(([code]) => code), [['B0SYNTH003', '2026-10-03']]);
+  // A day before the order's (2025-07-04): left out, and said.
+  assert.deepEqual(returnBy('111-0000005-0000005').filter(([code]) => code), [['B0SYNTH007', null]]);
+  // No return day but on an item line.
+  for (const r of report.outputs.receipts) for (const l of r.lines) if (l.kind !== 'item') assert.equal('return_by' in l, false);
+  assert.ok(report.logs.some((l) => l === 'Amazon.ca: 2 items can still be returned: each with the day its order list says'), report.logs.join('\n'));
+  assert.ok(report.logs.some((l) => /1 items' return day, as their order list says it, is before their order or years after it: left out/.test(l)));
+});

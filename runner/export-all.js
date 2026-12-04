@@ -106,6 +106,8 @@
     taxIncluded: 'receipts.tax_included',
     tenderCharged: 'receipts.tender_charged',
     tenderPaidOn: 'receipts.tender_paid_on',
+    // The receipts format 1.2's optional field: a line's return day (Il Conto's ADR-1261).
+    lineReturnBy: 'receipts.line_return_by',
   };
 
   /**
@@ -115,14 +117,16 @@
    * Without `receipts.tax_included`, a tax already in the line prices is left
    * out, as before 1.1 (added to the subtotal, it would count twice); without
    * `receipts.tender_charged` or `receipts.tender_paid_on`, a tender has no
-   * `charged` or `paid_on`. The adapters write them all; a receipts file keeps
-   * them (it is read by an Il Conto that takes them).
+   * `charged` or `paid_on`; without `receipts.line_return_by` (format 1.2,
+   * ADR-1261), a line has no `return_by`. The adapters write them all; a
+   * receipts file keeps them (it is read by an Il Conto that takes them).
    */
   function receiptsFor(receipts, takes) {
     const included = takes.includes(CAPABILITIES.taxIncluded);
     const charged = takes.includes(CAPABILITIES.tenderCharged);
     const paidOn = takes.includes(CAPABILITIES.tenderPaidOn);
-    if (included && charged && paidOn) return receipts;
+    const returnBy = takes.includes(CAPABILITIES.lineReturnBy);
+    if (included && charged && paidOn && returnBy) return receipts;
     const tender = (t) => {
       const { charged: c, paid_on: p, ...rest } = t;
       return { ...rest, ...(charged && c !== undefined ? { charged: c } : {}), ...(paidOn && p !== undefined ? { paid_on: p } : {}) };
@@ -131,6 +135,7 @@
       ...r,
       ...(Array.isArray(r.taxes) && !included ? { taxes: r.taxes.filter((t) => !t.included).map(({ included: _drop, ...t }) => t) } : {}),
       ...(Array.isArray(r.tenders) ? { tenders: r.tenders.map(tender) } : {}),
+      ...(Array.isArray(r.lines) && !returnBy ? { lines: r.lines.map(({ return_by: _drop, ...line }) => line) } : {}),
     }));
   }
   /** The runner's codes the shared pages have words for under another code (Il Conto's REASONS). */

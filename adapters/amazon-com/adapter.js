@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Amazon's stores (Amazon.ca, .com, .com.au, .it, .de, .fr): online orders
-// as `ilconto.receipts` receipts (format 1.1), one per order (ADR-1004). The
+// as `ilconto.receipts` receipts (format 1.2), one per order (ADR-1004). The
 // same code serves each store, as its own adapter with its own manifest:
 // the store is the manifest's institution (so its receipts are that
 // store's), and its currency and words follow from it (`SITES`).
@@ -18,7 +18,11 @@
 // fetched, so it is fetched; one that comes without its date, items or
 // summary is opened in the tab too, and so is every one after it. Every
 // item keeps its ASIN as the store's item code, with its name, picture and
-// product page, so Il Conto can link the product without asking. The order
+// product page, so Il Conto can link the product without asking, and, when
+// its order list says until when it can be returned ("Return or replace
+// items: Eligible through December 31, 2026", by item, matched to its line by
+// its ASIN), that day as its `return_by` (format 1.2, Il Conto's ADR-1261).
+// The order
 // summary's shipping, discounts and fees are lines of their own; its taxes
 // (GST/HST, PST/RST/QST) are the receipt's taxes, and in Europe its VAT,
 // already in the prices, is a tax `included`; a gift card or points balance
@@ -82,6 +86,16 @@ const MAX_TENDERS = 50;
 const CARDS = ".order-card, .js-order-card";
 // An order card's link to its order (`orderID=`, any order number, a digital one's too).
 const CARD_LINK = "a[href*='orderID='], a[href*='orderId=']";
+// An order list's items: each in its card's item box, or in its carousel (an order of several items).
+const LIST_ITEMS = ".item-box, .yo-enhanced-item-carousel__card";
+const PRODUCT_LINK = "a[href*='/dp/'], a[href*='/gp/product/']";
+// The day an item can be returned until, as an order list says it (Amazon.ca, live, 2026-12-03:
+// "Return or replace items: Eligible through December 31, 2026", "Return items: Eligible through ...");
+// an item whose window closed, or that can't be returned, says nothing like it. In English only: the
+// other stores' words for it aren't known yet, so none is read there.
+const RETURN_BY = /\breturn(?: or replace)? items?\s*:\s*eligible through\s+(.+)$/i;
+// The most days after its order an item's return day may be (the format's).
+const RETURN_DAYS = 3650;
 const busy = (site) => `${site.merchant} is busy or limiting requests: try later`;
 // What a rate limit's answer said, for the log: its status and Retry-After (cut, printable only).
 const limited = (response) => {
@@ -142,6 +156,51 @@ function listedDate(card) {
     if (date !== null) return date;
   }
   return null;
+}
+
+/**
+ * The day each item of an order card can be returned until, by its ASIN, as
+ * the list says it (`RETURN_BY`): a Map of ASIN to YYYY-MM-DD, without the
+ * items that say no such day.
+ */
+function returnsOf(card) {
+  const out = new Map();
+  for (const item of card.querySelectorAll(LIST_ITEMS)) {
+    const asin = asinOf(item.querySelector(PRODUCT_LINK)?.getAttribute("href"));
+    if (asin === null || out.has(asin)) continue;
+    for (const el of item.querySelectorAll("span, div")) {
+      const m = RETURN_BY.exec(textOf(el) ?? "");
+      const day = m ? dateOf(m[1]) : null;
+      if (day !== null) {
+        out.set(asin, day);
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * `receipt`'s item lines, each with the day its order list said it can be
+ * returned until (`returns`, by ASIN) as its `return_by`: only a line not
+ * cancelled, and only a day on or after the order's and at most
+ * `RETURN_DAYS` after it (Il Conto holds a receipt back otherwise), the
+ * others counted in `odd.returnOff`.
+ */
+function withReturns(receipt, returns, odd) {
+  if (!returns || returns.size === 0) return;
+  const start = Date.parse(`${receipt.date}T00:00:00Z`);
+  for (const line of receipt.lines) {
+    const day = line.kind === "item" && line.status !== "cancelled" && line.item_code ? returns.get(line.item_code) : undefined;
+    if (day === undefined) continue;
+    const days = (Date.parse(`${day}T00:00:00Z`) - start) / 86400000;
+    if (!(days >= 0 && days <= RETURN_DAYS)) {
+      odd.returnOff++;
+      continue;
+    }
+    line.return_by = day;
+    odd.returnable++;
+  }
 }
 
 /** The ASIN of a product link (`/dp/<ASIN>`, `/gp/product/<ASIN>`), or null. */
@@ -645,6 +704,8 @@ defineAdapter(async (ctx) => {
   const ids = [];
   // The day each order was placed, as its list shows it (when it does).
   const listed = new Map();
+  // The day each order's items can be returned until, by ASIN, as its list says it.
+  const returnable = new Map();
   // What the lists answered, counted, never their words: said when they show no order.
   const shape = { pages: 0, cards: 0, unlinked: 0, orderLinks: 0, links: 0, filter: 0, alerts: { error: 0, warning: 0, info: 0 }, shown: { error: 0, warning: 0, info: 0 }, headings: [], slots: 0, popovers: 0, first: null };
   // The order cards, among cards with their links, that had none.
@@ -685,10 +746,12 @@ defineAdapter(async (ctx) => {
       }
       for (const card of cards) {
         const placed = listedDate(card);
+        const returns = returnsOf(card);
         for (const link of card.querySelectorAll(CARD_LINK)) {
           for (const m of link.getAttribute("href").matchAll(ORDER_LINK)) {
             if (!ids.includes(m[1])) ids.push(m[1]);
             if (placed !== null && !listed.has(m[1])) listed.set(m[1], placed);
+            if (returns.size > 0 && !returnable.has(m[1])) returnable.set(m[1], returns);
           }
         }
       }
@@ -707,7 +770,7 @@ defineAdapter(async (ctx) => {
   let early = 0;
   // The details pages that showed an error box, and its headings.
   const noticed = { pages: 0, headings: [] };
-  const odd = { unread: 0, cancelled: 0, refunded: 0, converted: 0, unconverted: 0, shared: 0, uneven: 0, unplaced: 0, refunds: 0, offCharged: 0, chargeless: 0, summed: 0 };
+  const odd = { unread: 0, cancelled: 0, refunded: 0, converted: 0, unconverted: 0, shared: 0, uneven: 0, unplaced: 0, refunds: 0, offCharged: 0, chargeless: 0, summed: 0, returnable: 0, returnOff: 0 };
   // An order its list shows placed before the day before `since` (a day's slack for the
   // list's time zone) isn't fetched: its details page would only be left out.
   const cutoff = since ? dayBefore(since) : null;
@@ -731,6 +794,7 @@ defineAdapter(async (ctx) => {
       ctx.status(answer.stop[0], { reason: answer.stop[1] });
       if (orders.length) {
         ctx.log(`${site.merchant}: the ${orders.length} orders read before it come without their cards (Your Payments is read after the orders)`);
+        for (const o of orders) withReturns(o.receipt, returnable.get(o.id), odd);
         await ctx.output.receipts(orders.map((o) => o.receipt));
       }
       return;
@@ -812,6 +876,7 @@ defineAdapter(async (ctx) => {
     // A charge in another currency it couldn't read, or without Your Payments' cards to carry it, is said.
     if (payments) withCharges(receipt, charges.get(id) ?? [], odd, converted);
     if (converted === null || (converted && !payments)) odd.unconverted++;
+    withReturns(receipt, returnable.get(id), odd);
     receipts.push(receipt);
   }
   if (shape.shown.error) ctx.log(`${site.merchant}: the order lists showed alert boxes (${describeAlerts({ shown: shape.shown, headings: shape.headings })}): Amazon's notices, read as usual`);
@@ -828,6 +893,8 @@ defineAdapter(async (ctx) => {
   if (odd.refunds) ctx.log(`${site.merchant}: ${odd.refunds} refunds in Your Payments are of these orders: no tenders of their receipts, each the order as paid`);
   if (odd.offCharged) ctx.log(`${site.merchant}: ${odd.offCharged} orders' charges in Your Payments don't make what their summary says was charged: both kept, for Il Conto to flag`);
   if (odd.chargeless) ctx.log(`${site.merchant}: ${odd.chargeless} orders had no charge in Your Payments: their receipts come without their cards`);
+  if (odd.returnable) ctx.log(`${site.merchant}: ${odd.returnable} items can still be returned: each with the day its order list says`);
+  if (odd.returnOff) ctx.log(`${site.merchant}: ${odd.returnOff} items' return day, as their order list says it, is before their order or years after it: left out`);
   if (odd.summed) ctx.log(`${site.merchant}: ${odd.summed} orders had more charges than a receipt holds: each card's charges are summed into one tender`);
   const read = new Set(receipts.map((r) => r.id));
   const others = [...charges].filter(([id]) => !read.has(`${ID_PREFIX}${id.replaceAll("-", "_")}`)).reduce((s, [, list]) => s + list.length, 0);

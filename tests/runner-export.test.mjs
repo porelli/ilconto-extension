@@ -1109,6 +1109,22 @@ test("a receipt's 1.1 fields go to an Il Conto only as it lists each; its files 
   assert.deepEqual([exporter.CAPABILITIES.taxIncluded, exporter.CAPABILITIES.tenderCharged, exporter.CAPABILITIES.tenderPaidOn], ALL);
 });
 
+test("a line's return day (receipts format 1.2) goes only to a server that lists receipts.line_return_by; the others get the line without it", () => {
+  const receipt = { id: 'r', lines: [{ line_no: 1, kind: 'item', return_by: '2026-12-31' }, { line_no: 2, kind: 'fee' }] };
+  const v11 = ['receipts.tax_included', 'receipts.tender_charged', 'receipts.tender_paid_on'];
+  assert.equal(exporter.CAPABILITIES.lineReturnBy, 'receipts.line_return_by');
+  // Every field taken: the receipts as they are.
+  const all = [receipt];
+  assert.equal(exporter.receiptsFor(all, [...v11, 'receipts.line_return_by']), all);
+  // Only it taken, or all but it.
+  assert.equal(exporter.receiptsFor([receipt], ['receipts.line_return_by'])[0].lines[0].return_by, '2026-12-31');
+  for (const takes of [v11, []]) {
+    assert.deepEqual(exporter.receiptsFor([receipt], takes)[0].lines, [{ line_no: 1, kind: 'item' }, { line_no: 2, kind: 'fee' }], String(takes));
+  }
+  // The receipt itself unchanged.
+  assert.equal(receipt.lines[0].return_by, '2026-12-31');
+});
+
 test("each source's result holds its run's log (names and counts), for the export page's driver and the operator; none before it ran", async () => {
   const w = world({ ends: { 'example.example-bank': (r) => ({ ...reportOf(r.adapter), logs: ['Example Bank: 2 accounts read', "Example Bank: 1 statement couldn't be read"] }) } });
   await withSources(w, ['example.example-bank', 'example.example-broker']);
