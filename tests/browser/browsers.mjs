@@ -151,7 +151,10 @@ async function startFirefox(extra) {
   fs.writeFileSync(path.join(profile, 'user.js'), Object.entries(prefs).map(([k, v]) => `user_pref(${JSON.stringify(k)}, ${JSON.stringify(v)});`).join('\n'));
   const proc = spawn(process.env.FIREFOX || 'firefox', ['--headless', '--no-remote', '--profile', profile, '--remote-debugging-port', '0'], {
     stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, TZ: 'UTC', MOZ_CRASHREPORTER_DISABLE: '1' },
+    // MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: since Firefox 161 BiDi evaluates no script in
+    // an extension's page (moz-extension://) without it ("unsupported operation:
+    // System access is required"), so page() never saw one load; older ones ignore it.
+    env: { ...process.env, TZ: 'UTC', MOZ_CRASHREPORTER_DISABLE: '1', MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '1' },
   });
   const endpoint = await new Promise((resolve, reject) => {
     let seen = '';
@@ -223,6 +226,36 @@ async function firefox({ extension, proxyPort, prefs = {} }) {
     await navigate(context, url);
     return context;
   };
+  /**
+   * Since Firefox 161 an extension's page is in BiDi's "privileged scope", where
+   * browsingContext.activate and setViewport refuse it ("The command does not
+   * support browsing contexts in privileged scope"; older ones take it): true
+   * once `command` went through, false when refused so, for the caller to do
+   * the same from the browser's own window (`inChrome`).
+   */
+  const privileged = (command) => command.then(() => true, (e) => {
+    if (/privileged scope/.test(e.message)) return false;
+    throw e;
+  });
+  /**
+   * `body` run in the browser's window (system access, allowed at the start),
+   * with `navigable` the browsing context `context` is, `browser` its <browser>
+   * element, and Firefox's remote agent's TabManager and windowManager, which
+   * its own commands use.
+   */
+  const inChrome = async (context, body) => {
+    const { contexts } = await bidi('browsingContext.getTree', { 'moz:scope': 'chrome', maxDepth: 0 });
+    const module = (name) => `ChromeUtils.importESModule('chrome://remote/content/shared/${name}.sys.mjs')`;
+    await evaluate(contexts[0].context, `(async () => {
+      const { NavigableManager } = ${module('NavigableManager')};
+      const { TabManager } = ${module('TabManager')};
+      const { windowManager } = ${module('WindowManager')};
+      const navigable = NavigableManager.getBrowsingContextById(${JSON.stringify(context)});
+      const browser = navigable.embedderElement;
+      ${body}
+      return true;
+    })()`);
+  };
   const driver = await open(DRIVER);
   await evaluate(driver, `${SEND}; 1`);
   const send = (message) => evaluate(driver, `window.__send(${JSON.stringify(message)}).then((a) => JSON.stringify(a))`).then((t) => JSON.parse(t));
@@ -235,14 +268,16 @@ async function firefox({ extension, proxyPort, prefs = {} }) {
      */
     async page(file, { window = false } = {}) {
       await send({ ilcontoTest: 'open-page', path: file, window });
+      let last = 'not listed';
       for (let i = 0; i < 50; i += 1) {
         const tree = await bidi('browsingContext.getTree', {});
         const found = tree.contexts.find((c) => c.url.startsWith('moz-extension://') && c.url.endsWith(file));
         // Listed once its navigation commits: answered once it has loaded (its script ran).
-        if (found && (await evaluate(found.context, 'document.readyState').catch(() => 'loading')) === 'complete') return found.context;
+        if (found) last = await evaluate(found.context, 'document.readyState').catch((e) => e.message);
+        if (last === 'complete') return found.context;
         await new Promise((r) => setTimeout(r, 100));
       }
-      throw new Error(`${file} didn't open`);
+      throw new Error(`${file} didn't open (${last})`);
     },
     allowUserScripts: async () => {},
     async find(part) {
@@ -319,12 +354,30 @@ async function firefox({ extension, proxyPort, prefs = {} }) {
       });
       await bidi('input.releaseActions', { context });
     },
-    viewport: (context, width, height) => bidi('browsingContext.setViewport', { context, viewport: { width, height } }),
+    async viewport(context, width, height) {
+      const done = await privileged(bidi('browsingContext.setViewport', { context, viewport: { width, height } }));
+      if (done) return;
+      // As setViewport sizes a context: its <browser> element, then the page's resize awaited.
+      await inChrome(context, `browser.style.setProperty('height', '${height}px');
+        browser.style.setProperty('width', '${width}px');
+        browser.ownerDocument.synchronouslyUpdateRemoteBrowserDimensions(true);`);
+      for (let i = 0; i < 100; i += 1) {
+        if (await evaluate(context, `window.innerWidth === ${width} && window.innerHeight === ${height}`)) return;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      throw new Error(`the page didn't take the viewport ${width}x${height}`);
+    },
     async screenshot(context, file) {
       const { data } = await bidi('browsingContext.captureScreenshot', { context, origin: 'document' });
       fs.writeFileSync(file, Buffer.from(data, 'base64'));
     },
-    front: (context) => bidi('browsingContext.activate', { context }),
+    async front(context) {
+      if (await privileged(bidi('browsingContext.activate', { context }))) return;
+      // As activate brings a tab to the front: its window focused, the tab selected.
+      await inChrome(context, `const tab = TabManager.getTabForBrowsingContext(navigable);
+        await Promise.all([windowManager.focusWindow(TabManager.getWindowForTab(tab)), TabManager.selectTab(tab)]);`);
+      for (let i = 0; i < 100 && (await evaluate(context, "document.visibilityState !== 'visible' || !document.hasFocus()")); i += 1) await new Promise((r) => setTimeout(r, 50));
+    },
     open,
     navigate,
     reload: (context) => bidi('browsingContext.reload', { context, wait: 'complete' }),
