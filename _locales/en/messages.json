@@ -4898,6 +4898,14 @@
       }
     }
   },
+  "run_sent_filled_in": {
+    "message": "$n$ filled in",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "run_sent_grants": {
     "message": "grants: $added$ added, $updated$ updated",
     "placeholders": {
@@ -4920,6 +4928,14 @@
       },
       "unmapped": {
         "content": "$3"
+      }
+    }
+  },
+  "run_sent_matched": {
+    "message": "$n$ matched to lines already there",
+    "placeholders": {
+      "n": {
+        "content": "$1"
       }
     }
   },

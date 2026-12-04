@@ -2890,6 +2890,14 @@
       }
     }
   },
+  "run_sent_filled_in": {
+    "message": "$n$ complétées",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "run_sent_grants": {
     "message": "attributions : $added$ ajoutées, $updated$ mises à jour",
     "placeholders": {
@@ -2912,6 +2920,14 @@
       },
       "unmapped": {
         "content": "$3"
+      }
+    }
+  },
+  "run_sent_matched": {
+    "message": "$n$ rapprochées de lignes déjà là",
+    "placeholders": {
+      "n": {
+        "content": "$1"
       }
     }
   },

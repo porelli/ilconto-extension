@@ -201,6 +201,11 @@ test('the day a run starts from, the default page, what a report says', () => {
     'Sent to Il Conto: 1 new, 791 already imported, 0 waiting for review, 3 waiting for their account to be mapped, 1 refused; 2 balances kept; grants: 1 added, 2 updated; receipts: 1 added, 0 updated, 3 unchanged.',
   );
   assert.equal(en(exporter.sentLine({ records: records({}), balances: 0 })), 'Nothing to send.');
+  // Rows Il Conto attached to lines already there are matched, not new; the lines they filled in, said.
+  assert.equal(
+    en(exporter.sentLine({ records: records({ new: 0, matched: 20, duplicates: 4, filled_in: 4 }), balances: 0 })),
+    'Sent to Il Conto: 0 new, 20 matched to lines already there, 4 already imported, 4 filled in, 0 waiting for review.',
+  );
   // Receipts waiting in the Inbox and refused ones, said only when there are some.
   const receipts = (r) => ({ records: null, balances: 0, receipts: { added: 1, updated: 0, unchanged: 3, edited_here: 0, not_yours: 0, ...r } });
   assert.equal(en(exporter.sentLine(receipts({ held: 0, refused: 0 }))), 'Sent to Il Conto: receipts: 1 added, 0 updated, 3 unchanged.');
@@ -223,8 +228,8 @@ test('the day a run starts from, the default page, what a report says', () => {
     assert.doesNotMatch(en(exporter.sentLine({ records: records({ waiting: 1, waiting_because: [code] }) })), new RegExp(`\\(${code}\\)`));
   }
   // From an Il Conto without `counts`: its summary, counted the same way.
-  assert.deepEqual(exporter.countsOf({ summary: { inserted: 1, duplicates: 2, attached: 1, replaced: 1, held: 3, invalid: 1, forbidden: 1, review: 4 } }), { new: 3, duplicates: 2, refused: 2, unmapped: 3, waiting: 4, waiting_because: [] });
-  assert.deepEqual(exporter.countsOf({}), { new: 0, duplicates: 0, refused: 0, unmapped: 0, waiting: 0, waiting_because: [] });
+  assert.deepEqual(exporter.countsOf({ summary: { inserted: 1, duplicates: 2, attached: 1, replaced: 1, held: 3, invalid: 1, forbidden: 1, review: 4 } }), { new: 2, matched: 1, filled_in: 0, duplicates: 2, refused: 2, unmapped: 3, waiting: 4, waiting_because: [] });
+  assert.deepEqual(exporter.countsOf({}), { new: 0, matched: 0, filled_in: 0, duplicates: 0, refused: 0, unmapped: 0, waiting: 0, waiting_because: [] });
 });
 
 test('sources: added for bundled, local and recipe adapters on their own pages, listed, removed', async () => {
@@ -549,7 +554,7 @@ test('a run with more than one batch: the runs Il Conto made are listed', async 
   assert.deepEqual([bank.sent.review_run_ids, bank.sent.run_ids], [['run-r', 'run-r'], ['run-c', 'run-c']]);
   // Each batch's counts, added up; why its rows wait, each reason once.
   const n = formats.LIMITS.records + 30;
-  assert.deepEqual(bank.sent.records, { new: 2, duplicates: n - 6, refused: 0, unmapped: 0, waiting: 4, waiting_because: ['flagged', 'mystery'] });
+  assert.deepEqual(bank.sent.records, { new: 2, matched: 0, filled_in: 0, duplicates: n - 6, refused: 0, unmapped: 0, waiting: 4, waiting_because: ['flagged', 'mystery'] });
   assert.equal(en(bank.sent_line), `Sent to Il Conto: 2 new, ${n - 6} already imported, 4 waiting for review (some rows look unusual; mystery).`);
   // One export: the batches name it alike, so Il Conto makes them one source run (ADR-0996).
   const batches = w.sent.filter((s) => s[0] === 'batch').map((s) => s[1]);
@@ -1107,6 +1112,16 @@ test("a receipt's 1.1 fields go to an Il Conto only as it lists each; its files 
   // A receipt without taxes or tenders goes as it is.
   assert.deepEqual(exporter.receiptsFor([{ id: 'r' }], []), [{ id: 'r' }]);
   assert.deepEqual([exporter.CAPABILITIES.taxIncluded, exporter.CAPABILITIES.tenderCharged, exporter.CAPABILITIES.tenderPaidOn], ALL);
+});
+
+test("a review batch's counts: the rows Il Conto attached to a line already there are matched, not new; the lines filled in come from its summary", () => {
+  // CTFS, live 2026-12-04: Il Conto's counts.new had 20 rows attached to lines already there, none inserted.
+  const answer = { counts: { new: 20, duplicates: 4, refused: 0, unmapped: 0, waiting: 0, waiting_because: [] }, summary: { inserted: 0, attached: 20, replaced: 0, duplicates: 4, filled_in: 4 } };
+  assert.deepEqual(exporter.countsOf(answer), { new: 0, matched: 20, filled_in: 4, duplicates: 4, refused: 0, unmapped: 0, waiting: 0, waiting_because: [] });
+  // Inserted and replaced rows stay new; without a summary, nothing is matched or filled in.
+  assert.deepEqual([exporter.countsOf({ counts: { new: 5 }, summary: { inserted: 3, attached: 2 } }).new, exporter.countsOf({ counts: { new: 5 } }).matched, exporter.countsOf({ counts: { new: 5 } }).filled_in], [3, 0, 0]);
+  // An Il Conto that gives no counts: worked out from its summary, as before, attached ones matched.
+  assert.deepEqual(exporter.countsOf({ summary: { inserted: 1, attached: 2, replaced: 1, duplicates: 3, held: 1, review: 0, filled_in: 1 } }), { new: 2, matched: 2, filled_in: 1, duplicates: 3, refused: 0, unmapped: 1, waiting: 0, waiting_because: [] });
 });
 
 test("a line's return day (receipts format 1.2) goes only to a server that lists receipts.line_return_by; the others get the line without it", () => {

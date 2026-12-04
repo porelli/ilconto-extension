@@ -243,7 +243,7 @@
   const RECEIPT_KEYS = ['added', 'updated', 'unchanged', 'edited_here', 'not_yours', 'held', 'refused'];
 
   /** What Il Conto's review batch did with its rows (ADR-1051), each kind counted. */
-  const COUNT_KEYS = ['new', 'duplicates', 'refused', 'unmapped', 'waiting'];
+  const COUNT_KEYS = ['new', 'matched', 'filled_in', 'duplicates', 'refused', 'unmapped', 'waiting'];
   /** Why a source's rows wait for review, in plain words (Il Conto's `waiting_because`). */
   const WAITING_BECAUSE = {
     unreviewed_adapter: 'run_because_unreviewed_adapter',
@@ -259,13 +259,15 @@
 
   /**
    * A review batch's counts: its `counts`, or, from an Il Conto that gives
-   * none, what its summary says.
+   * none, what its summary says. Il Conto's `new` also has the rows it
+   * attached to a line already there (matched by another key than their
+   * id, ADR-1269): those are `matched`, not new; `filled_in`, the lines
+   * a row gave a field they lacked (a place, an original amount).
    */
   function countsOf(answer) {
-    if (answer.counts) return answer.counts;
     const s = answer.summary || {};
     const n = (k) => s[k] || 0;
-    return {
+    const counts = answer.counts || {
       new: n('inserted') + n('attached') + n('replaced'),
       duplicates: n('duplicates'),
       refused: n('invalid') + n('forbidden'),
@@ -273,6 +275,8 @@
       waiting: n('review'),
       waiting_because: [],
     };
+    const matched = Math.min(counts.new || 0, n('attached'));
+    return { ...counts, new: (counts.new || 0) - matched, matched, filled_in: n('filled_in') };
   }
 
   /** What Il Conto did with a source's data, in one line (coded, runner/i18n.js). */
@@ -280,12 +284,14 @@
     const parts = [];
     const r = sent.records;
     if (r) {
-      const n = COUNT_KEYS.reduce((sum, k) => sum + r[k], 0);
+      const n = COUNT_KEYS.reduce((sum, k) => sum + (r[k] || 0), 0);
       if (n > 0) {
         const why = r.waiting_because && r.waiting_because.length > 0 ? I18n.list(r.waiting_because.map(because), 'run_list_semicolon') : null;
         const rows = [
           I18n.coded('run_sent_new', { n: r.new }),
+          ...(r.matched ? [I18n.coded('run_sent_matched', { n: r.matched })] : []),
           I18n.coded('run_sent_duplicates', { n: r.duplicates }),
+          ...(r.filled_in ? [I18n.coded('run_sent_filled_in', { n: r.filled_in })] : []),
           r.waiting > 0 && why !== null ? I18n.coded('run_sent_waiting_because', { n: r.waiting, why }) : I18n.coded('run_sent_waiting', { n: r.waiting }),
         ];
         if (r.unmapped) rows.push(I18n.coded('run_sent_unmapped', { n: r.unmapped }));
