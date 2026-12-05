@@ -259,10 +259,11 @@
 
   /**
    * A review batch's counts: its `counts`, or, from an Il Conto that gives
-   * none, what its summary says. Il Conto's `new` also has the rows it
-   * attached to a line already there (matched by another key than their
-   * id, ADR-1269): those are `matched`, not new; `filled_in`, the lines
-   * a row gave a field they lacked (a place, an original amount).
+   * none, what its summary says. An older Il Conto's `new` also has the
+   * rows it attached to a line already there (matched by another key than
+   * their id, ADR-1269): those are `matched`, not new; `filled_in`, the
+   * lines a row gave a field they lacked (a place, an original amount). A
+   * newer one gives `matched` and `filled_in` itself, `new` without them.
    */
   function countsOf(answer) {
     const s = answer.summary || {};
@@ -275,6 +276,8 @@
       waiting: n('review'),
       waiting_because: [],
     };
+    // An Il Conto that splits them itself (`matched` and `filled_in` in its counts): its `new` excludes matched.
+    if (typeof counts.matched === 'number') return { ...counts, filled_in: typeof counts.filled_in === 'number' ? counts.filled_in : n('filled_in') };
     const matched = Math.min(counts.new || 0, n('attached'));
     return { ...counts, new: (counts.new || 0) - matched, matched, filled_in: n('filled_in') };
   }

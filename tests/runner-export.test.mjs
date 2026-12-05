@@ -1120,6 +1120,11 @@ test("a review batch's counts: the rows Il Conto attached to a line already ther
   assert.deepEqual(exporter.countsOf(answer), { new: 0, matched: 20, filled_in: 4, duplicates: 4, refused: 0, unmapped: 0, waiting: 0, waiting_because: [] });
   // Inserted and replaced rows stay new; without a summary, nothing is matched or filled in.
   assert.deepEqual([exporter.countsOf({ counts: { new: 5 }, summary: { inserted: 3, attached: 2 } }).new, exporter.countsOf({ counts: { new: 5 } }).matched, exporter.countsOf({ counts: { new: 5 } }).filled_in], [3, 0, 0]);
+  // An Il Conto that splits them itself: its counts as they are, never matched taken out twice.
+  const split = { counts: { new: 1, matched: 20, filled_in: 18, duplicates: 4, refused: 0, unmapped: 0, waiting: 0, waiting_because: [] }, summary: { inserted: 1, attached: 20, duplicates: 4, filled_in: 18 } };
+  assert.deepEqual(exporter.countsOf(split), split.counts);
+  // Its matched without filled_in: that from the summary.
+  assert.deepEqual(exporter.countsOf({ counts: { new: 0, matched: 2 }, summary: { attached: 2, filled_in: 1 } }), { new: 0, matched: 2, filled_in: 1 });
   // An Il Conto that gives no counts: worked out from its summary, as before, attached ones matched.
   assert.deepEqual(exporter.countsOf({ summary: { inserted: 1, attached: 2, replaced: 1, duplicates: 3, held: 1, review: 0, filled_in: 1 } }), { new: 2, matched: 2, filled_in: 1, duplicates: 3, refused: 0, unmapped: 1, waiting: 0, waiting_because: [] });
 });
