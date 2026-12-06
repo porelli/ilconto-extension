@@ -86,10 +86,10 @@ test('in French, where the browser speaks it; English where no table does', asyn
   assert.equal(fr.byId('be-waiting-text').textContent, '2 mises à jour d’adaptateurs attendent votre approbation : Example Bank, Example Store.');
   assert.equal(fr.byId('be-waiting-review').textContent, 'Examiner');
   assert.equal(fr.byId('be-waiting').getAttribute('lang'), 'fr');
-  const de = mount({ ok: true, value: [BANK] }, { language: 'de' });
-  await de.ui.show();
-  assert.equal(de.byId('be-waiting-review').textContent, 'Review');
-  assert.equal(de.byId('be-waiting').getAttribute('lang'), 'en');
+  const ja = mount({ ok: true, value: [BANK] }, { language: 'ja' });
+  await ja.ui.show();
+  assert.equal(ja.byId('be-waiting-review').textContent, 'Review');
+  assert.equal(ja.byId('be-waiting').getAttribute('lang'), 'en');
 });
 
 test('live: a change of the catalogue\'s or the adapters\' storage asks again; others, or another area, don\'t', async () => {

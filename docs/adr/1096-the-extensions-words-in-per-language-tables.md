@@ -83,3 +83,36 @@ Decided with the user on 2026-11-29; the format and the mechanism are the design
   check until it is removed from the tables.
 - The background's messages no longer carry the page's words, so a page in French words them
   in French even though the background has no language of its own.
+
+## Amendment, 2026-12-05: six languages, and their drafts
+
+The user, 2026-12-04: the app and the extension in Italian, German, Spanish and Portuguese,
+beside English and French (Il Conto's ADR-1292; this is its branch 3b, the extension's words).
+
+1. **Every key in six languages.** `_locales` has `en`, `fr`, `it`, `de`, `es` and `pt`
+   (Brazilian Portuguese, as Il Conto's `pt`: Chrome falls back from `pt_BR` and `pt_PT` to
+   `pt`, and the lookup takes `pt-BR` and `pt-PT` as `pt`). French gained the 366 keys decision 7
+   left English. The four new languages were written from Il Conto's glossaries
+   (`docs/i18n/<lang>-glossary.md`) and its French, without machine translation.
+2. **The check holds every language to every key.** `COMPLETE` in `scripts/build-locales.mjs`
+   names the languages that have every key (all six); `tests/runner-i18n.test.mjs` holds each
+   to every English key, with the same placeholders (all of them, not only none extra), its
+   own words, English's line breaks and leading spaces (a fragment that follows other words),
+   and the manifest's description within Chrome's 132 characters. A language added partial is
+   left out of `COMPLETE` until it has every key.
+3. **Drafts are listed, as Il Conto lists its own.** `_locales/<lang>/_unreviewed.json` lists
+   the keys whose words nobody has reviewed yet: the 366 new French ones, and every key of the
+   four new languages. Sorted, each once (`--format` writes them so), each a key the language
+   has, none for English. The build copies only each language's `messages.json`, so the lists
+   never ship. A reviewer reads the words in place, corrects them and takes the keys off.
+4. **The catalogue's notes in the same six** (`catalogue/adapters.json`, each adapter's
+   description and every version's change): JSON has no comments, so the Italian, German,
+   Spanish and Portuguese are first drafts as of this date, as Il Conto's data packs' texts are
+   (ADR-1292's amendment), and its test holds every text to all six.
+5. **Not translated: what an adapter says itself.** Its log lines (`ctx.log`) and the
+   messages it ends a run with are the adapter's own English, passed as values (decision 4):
+   the adapters are code from other repositories as much as this one, and their lines are for
+   reports to their authors. The shared source pages' lines stay in the languages Il Conto's
+   pinned `@ilconto/source-pages` speaks (English and French at this pin): in the four new
+   languages they show in English beside the extension's words until the pin moves to an
+   Il Conto whose source pages speak them.

@@ -12,15 +12,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { fakeDom, inBrowser, load, locales, ROOT } from './helpers/runner.mjs';
-import { fileText, formatTable, placeholdersOf } from '../scripts/build-locales.mjs';
+import { COMPLETE, fileText, formatTable, placeholdersOf, readUnreviewed, unreviewedText } from '../scripts/build-locales.mjs';
 
 const I18n = load('runner/i18n.js');
 const TABLES = locales();
+const DRAFTS = readUnreviewed();
 const EN = TABLES.en;
 
 test('the language: the browser\'s when a table has it (its region dropped), else English', () => {
-  assert.deepEqual(I18n.languages().slice(0, 2), ['en', 'fr']);
-  for (const [tag, want] of [['fr', 'fr'], ['fr-CA', 'fr'], ['FR_be', 'fr'], ['en-AU', 'en'], ['de-DE', 'en'], ['', 'en'], [undefined, 'en']]) {
+  assert.deepEqual(I18n.languages(), ['en', 'de', 'es', 'fr', 'it', 'pt']);
+  for (const [tag, want] of [['fr', 'fr'], ['fr-CA', 'fr'], ['FR_be', 'fr'], ['en-AU', 'en'], ['de-DE', 'de'], ['it-CH', 'it'], ['es-MX', 'es'], ['pt-BR', 'pt'], ['pt-PT', 'pt'], ['ja-JP', 'en'], ['', 'en'], [undefined, 'en']]) {
     assert.equal(I18n.language(tag), want, String(tag));
   }
   assert.equal(I18n.here({ language: 'fr-FR' }), 'fr');
@@ -35,7 +36,7 @@ test('words: placeholders by name, $$ a dollar sign, English (and said so) for a
   assert.equal(I18n.say('en', 'sources_removed', { NAME: 'x' }), 'Removed .', 'by its own name only, as written');
   assert.equal(I18n.say('en', 'sources_removed'), 'Removed .', 'a value not given is empty');
   assert.equal(I18n.langOf('fr', 'sources_removed'), 'fr');
-  assert.equal(I18n.langOf('de', 'sources_removed'), 'en');
+  assert.equal(I18n.langOf('ja', 'sources_removed'), 'en', 'a language with no table');
   assert.equal(I18n.known('sources_removed'), true);
   assert.equal(I18n.known('no_such_key'), false);
   assert.throws(() => I18n.say('en', 'no_such_key'), /no English words for no_such_key/);
@@ -179,5 +180,33 @@ test('each language\'s table: no key English lacks, only the placeholders its En
       assert.deepEqual(extra, [], `${lang} ${key} uses placeholders its English hasn't`);
     }
     assert.equal(fs.readFileSync(path.join(ROOT, '_locales', lang, 'messages.json'), 'utf8'), fileText(formatTable(table, EN)), `_locales/${lang}/messages.json is in its form: node scripts/build-locales.mjs --format`);
+  }
+});
+
+test('every complete language has every English key, with the same placeholders, words of its own and its line breaks', () => {
+  assert.deepEqual(Object.keys(TABLES).sort(), [...COMPLETE].sort(), 'each language a table, each table a complete language');
+  const sorted = (message) => placeholdersOf(message).sort();
+  for (const lang of COMPLETE) {
+    const table = TABLES[lang];
+    // The manifests' description, within the 132 characters Chrome takes.
+    assert.ok(table.ext_description.message.length <= 132, `${lang} ext_description is 132 characters at most`);
+    const lacking = Object.keys(EN).filter((key) => !(key in table));
+    assert.deepEqual(lacking, [], `${lang} lacks ${lacking.length} keys: node scripts/build-locales.mjs --missing ${lang}`);
+    for (const [key, entry] of Object.entries(table)) {
+      assert.match(entry.message, /\S/, `${lang} ${key} has words`);
+      assert.deepEqual(sorted(entry.message), sorted(EN[key].message), `${lang} ${key} uses every placeholder its English does`);
+      assert.equal(entry.message.split('\n').length, EN[key].message.split('\n').length, `${lang} ${key} breaks its lines as English does`);
+      if (/^\s/.test(EN[key].message)) assert.match(entry.message, /^\s/, `${lang} ${key} starts with a space, as English does (it follows other words)`);
+    }
+  }
+});
+
+test("each language's drafts (_locales/<lang>/_unreviewed.json): keys its table has, sorted, once each; English has none", () => {
+  assert.deepEqual(DRAFTS.en, [], 'English is the source: nothing to review');
+  for (const [lang, keys] of Object.entries(DRAFTS)) {
+    assert.ok(Array.isArray(keys) && keys.every((k) => typeof k === 'string'), `${lang}: a list of keys`);
+    for (const key of keys) assert.ok(key in TABLES[lang], `${lang} lists ${key} as a draft, but its table hasn't it`);
+    const file = path.join(ROOT, '_locales', lang, '_unreviewed.json');
+    if (fs.existsSync(file)) assert.equal(fs.readFileSync(file, 'utf8'), unreviewedText(keys), `${file} is in its form: node scripts/build-locales.mjs --format`);
   }
 });

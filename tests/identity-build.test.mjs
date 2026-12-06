@@ -202,7 +202,8 @@ test('the tree holds no private data: no capture folders, no statement or export
   // one entry per adapter: scripts/build-catalogue.mjs, ADR-1016), and Il
   // Conto's synthetic fixtures, pinned file by file to its commit
   // (vendor/ilconto/PIN.json, scripts/check-pin.mjs); and the extension's
-  // word tables (words only, `_locales/<lang>/messages.json`, ADR-1096); and
+  // word tables and their lists of drafts (words and keys only,
+  // `_locales/<lang>/messages.json` and `_unreviewed.json`, ADR-1096); and
   // where "Submit to Il Conto" sends (configuration only, ADR-1183, below).
   const allowed = (f) => ['manifests/firefox.json', 'manifests/chrome.json', 'package.json', 'package-lock.json',
     'lib/LICENSE-pdf.js.txt', 'icons/icon16.png', 'icons/icon48.png', 'icons/icon128.png',
@@ -211,7 +212,7 @@ test('the tree holds no private data: no capture folders, no statement or export
     || /^(adapters|tests\/browser\/adapters)\/[^/]+\/adapter\.json$/.test(f)
     || /^adapters\/[^/]+\/(harness|expected)\.json$/.test(f) || /^adapters\/[^/]+\/pages\//.test(f)
     || f.startsWith('tests/fixtures/ilconto/')
-    || /^_locales\/[A-Za-z_]+\/messages\.json$/.test(f);
+    || /^_locales\/[A-Za-z_]+\/(messages|_unreviewed)\.json$/.test(f);
   const forbidden = files.filter((f) =>
     /(^|\/)(\.playwright-mcp|\.superpowers|dist|node_modules)\//.test(f)
     || /\.(har|csv|ofx|qfx|qif|pdf|xlsx?|png|jpe?g|json|txt|log|zip)$/i.test(f) && !allowed(f));

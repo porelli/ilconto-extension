@@ -116,9 +116,15 @@ runs.
 ## Languages
 
 The extension's own words are in `_locales/<lang>/messages.json`, one file per language, in
-the browsers' format (ADR-1096): English has every key, a language without one says it in
-English. Add a language by adding its file, then `node scripts/build-locales.mjs --format`
-and `npm test`; `node scripts/build-locales.mjs --missing fr` lists what French still lacks.
+the browsers' format (ADR-1096): English, French, Italian, German, Spanish and Portuguese
+(Brazilian), each with every key, the catalogue's adapter notes (`catalogue/adapters.json`) in
+the same six. A key a language lacks is said in English. Words nobody has reviewed yet are
+listed in `_locales/<lang>/_unreviewed.json` (as Il Conto marks its drafts, ADR-1292; the
+browsers read only `messages.json`, and a build copies only that): a reviewer reads them in
+place, corrects them and takes their keys off the list. Add a language by adding its file,
+then `node scripts/build-locales.mjs --format` and `npm test` (which holds every language in
+`COMPLETE` to every key and its placeholders); `node scripts/build-locales.mjs --missing <lang>`
+lists what a language still lacks.
 
 ## Tests
 

@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 
-import { BASE, build, bundleText, fileText, format, formatTable, LOCALES, main, missing, placeholdersOf, readTables, ROOT } from '../scripts/build-locales.mjs';
+import { BASE, build, bundleText, COMPLETE, fileText, format, formatTable, LOCALES, main, missing, placeholdersOf, readTables, readUnreviewed, ROOT, UNREVIEWED, unreviewedText } from '../scripts/build-locales.mjs';
 
 /** A checkout of synthetic tables, `tables` by language, each file as given. */
 function checkout(tables) {
@@ -58,6 +58,27 @@ test('--format writes back only the tables not in their form; --missing lists wh
   assert.equal(main(['--missing', 'fr'], dir, (l) => logged.push(l)), 0);
   assert.deepEqual(logged.slice(-2), ['a_y\tTwo', '1 of 2 keys have no fr words.']);
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("a language's drafts: its _unreviewed.json's keys, written back sorted and once each, never in a build", () => {
+  const en = { a_x: { message: 'One' }, a_y: { message: 'Two' } };
+  const dir = checkout({ en: fileText(formatTable(en, en)), fr: fileText(formatTable(en, en)), it: fileText(formatTable(en, en)) });
+  fs.writeFileSync(path.join(dir, LOCALES, 'fr', UNREVIEWED), unreviewedText(['a_y']));
+  fs.writeFileSync(path.join(dir, LOCALES, 'it', UNREVIEWED), JSON.stringify(['a_y', 'a_x', 'a_y']));
+  assert.deepEqual(readUnreviewed(dir), { en: [], fr: ['a_y'], it: ['a_y', 'a_x', 'a_y'] }, 'none without a list');
+  assert.deepEqual(format(dir), ['it'], 'only the list not in its form');
+  assert.equal(fs.readFileSync(path.join(dir, LOCALES, 'it', UNREVIEWED), 'utf8'), '[\n  "a_x",\n  "a_y"\n]\n');
+  // A table and its list both out of form: the language once.
+  fs.writeFileSync(path.join(dir, LOCALES, 'it', 'messages.json'), JSON.stringify(en));
+  fs.writeFileSync(path.join(dir, LOCALES, 'it', UNREVIEWED), JSON.stringify(['a_y', 'a_x']));
+  assert.deepEqual(format(dir), ['it']);
+  assert.deepEqual(format(dir), []);
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'ilconto-locales-out-'));
+  build(out, dir);
+  for (const lang of ['en', 'fr', 'it']) assert.deepEqual(fs.readdirSync(path.join(out, LOCALES, lang)), ['messages.json'], `${lang}: the browsers' file only`);
+  assert.deepEqual(COMPLETE, ['en', 'fr', 'it', 'de', 'es', 'pt']);
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.rmSync(out, { recursive: true, force: true });
 });
 
 test('a build: the tables as the browsers read them, and runner/locales.js with all of them', () => {

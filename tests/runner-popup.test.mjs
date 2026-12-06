@@ -96,13 +96,13 @@ test('in its page the file shows the active tab, and tells Firefox from Chrome',
   assert.equal(popup.isFirefox({ browser: { runtime: {} } }), false);
 });
 
-test('"Update all…" says it opens the sources, in English or French; the run card follows the tab\'s site', async () => {
+test('"Update all…" says it opens the sources, in the page\'s language, English where no table speaks it; the run card follows the tab\'s site', async () => {
   const wordsOf = (lang) => ({ update: I18n.say(lang, 'popup_update'), updateHint: I18n.say(lang, 'popup_update_hint') });
-  for (const [language, want] of [['en', wordsOf('en')], ['fr-FR', wordsOf('fr')], ['de', wordsOf('en')]]) {
+  for (const [language, want] of [['en', wordsOf('en')], ['fr-FR', wordsOf('fr')], ['ja', wordsOf('en')]]) {
     const { doc, byId } = fakeDom(IDS);
     const api = fakeApi();
     popup.createPopup(doc, api, false, pauseUi.createPauseUi(doc, byId('be-pause-host'), api), { language });
-    assert.deepEqual([byId('be-open-export').textContent, byId('be-open-export').getAttribute('title'), byId('be-open-export').getAttribute('lang')], [want.update, want.updateHint, { en: 'en', 'fr-FR': 'fr', de: 'en' }[language]]);
+    assert.deepEqual([byId('be-open-export').textContent, byId('be-open-export').getAttribute('title'), byId('be-open-export').getAttribute('lang')], [want.update, want.updateHint, { en: 'en', 'fr-FR': 'fr', ja: 'en' }[language]]);
   }
   assert.notEqual(wordsOf('fr').update, wordsOf('en').update);
   // Over a tab of broker.example: its site's last run, asked by its host.

@@ -598,10 +598,10 @@ test("in its page: the adapter of the address's id, read and shown", async () =>
   assert.deepEqual(plain(api.sent), [{ action: 'updates-waiting' }, { action: 'adapter-details', id: 'catalogue.broker' }, { action: 'export-sources' }]);
   assert.equal(ctx.IlContoDetailsWaiting.shown.length, 0);
   assert.equal(text(byId('be-title')), 'Example Broker 2.1.0');
-  // In French where the browser speaks it: its words English until they have French ones.
-  assert.equal(text(byId('be-summary-sends')), 'It may send 2 kinds of request, to www.broker.example and auth.idp.example.');
+  // In French where the browser speaks it.
+  assert.equal(text(byId('be-summary-sends')), 'Il peut envoyer 2 types de requêtes, à www.broker.example et auth.idp.example.');
   assert.equal(text(byId('be-sum-code')), hex(CODE));
-  assert.match(text(byId('be-sums')), /It matches the catalogue's signed entry\./);
+  assert.match(text(byId('be-sums')), /Il correspond à l’entrée signée du catalogue\./);
 });
 
 test('the page loads only its own scripts and styles, nothing from the network, with a heading per section', () => {

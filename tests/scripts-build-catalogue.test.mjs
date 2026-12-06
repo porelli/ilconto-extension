@@ -18,6 +18,7 @@ import { getDomain } from 'tldts';
 
 import * as cat from '../scripts/build-catalogue.mjs';
 import * as adapters from '../scripts/build-adapters.mjs';
+import { COMPLETE } from '../scripts/build-locales.mjs';
 import { load, plain, ROOT } from './helpers/runner.mjs';
 import { ALL } from './helpers/bundled.mjs';
 import { minisignKeys } from './helpers/catalogue.mjs';
@@ -161,8 +162,11 @@ test('the catalogue holds every bundled adapter, as Il Conto\'s schemas and the 
     assert.deepEqual(pack.maintainers, ['a-maintainer']);
     assert.equal(pack.source_repository, 'https://forge.example/owner/ilconto-extension');
     assert.deepEqual([pack.description, pack.changes], [entries[item.id].description, entries[item.id].changes]);
-    assert.deepEqual(Object.keys(pack.description).sort(), ['en', 'fr'], 'in English and French');
-    for (const c of pack.changes) assert.deepEqual(Object.keys(c.summary).sort(), ['en', 'fr']);
+    // In each of the extension's languages, every text with words of its own (it, de, es and pt first drafts, 2026-12-05).
+    for (const text of [pack.description, ...pack.changes.map((c) => c.summary)]) {
+      assert.deepEqual(Object.keys(text).sort(), [...COMPLETE].sort(), 'in every language the extension speaks');
+      for (const lang of COMPLETE) assert.match(text[lang], /\S/, `${item.id} ${lang}`);
+    }
     assert.equal(pack.changes[0].version, pack.version, 'its newest change is its version\'s');
     assert.equal(pack.logo, undefined, 'no institution\'s logo is shipped');
     // Its fixtures: every other file of its folder, its synthetic pages and harness.

@@ -165,7 +165,7 @@ test('in French where the browser speaks it', async () => {
   }
   assert.notEqual(I18n.say('fr', 'sources_connect_first'), I18n.say('en', 'sources_connect_first'));
   // A language the block doesn't speak: English.
-  const other = mount(fakePage(), 'de');
+  const other = mount(fakePage(), 'ja');
   await other.ui.show(null);
   assert.equal(text(other.doc.getElementById('be-here-title')), 'Export this site');
 });

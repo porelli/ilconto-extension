@@ -727,6 +727,68 @@
       }
     }
   },
+  "adapters_add": {
+    "message": "Ajouter"
+  },
+  "adapters_add_note": {
+    "message": "Choisissez son adapter.json et son adapter.js. Un adaptateur local n’est pas relu : il s’exécute comme script utilisateur, limité aux hôtes que son manifeste déclare."
+  },
+  "adapters_add_title": {
+    "message": "Ajouter un adaptateur local"
+  },
+  "adapters_added": {
+    "message": "$id$ ajouté.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_adds": {
+    "message": "Il ajoute des domaines ou des tiers, qui demandent votre approbation : $added$.",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_adds_none": {
+    "message": "Il n’ajoute aucun domaine."
+  },
+  "adapters_approve_add": {
+    "message": "Approuver et ajouter"
+  },
+  "adapters_approve_title": {
+    "message": "Avant de l’ajouter, lisez ce qu’il peut faire :"
+  },
+  "adapters_approve_update": {
+    "message": "Approuver et mettre à jour"
+  },
+  "adapters_calls_aura": {
+    "message": " (seulement les actions Aura $actions$)",
+    "placeholders": {
+      "actions": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_calls_server": {
+    "message": " (seulement les actions serveur $actions$)",
+    "placeholders": {
+      "actions": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_catalogue": {
+    "message": "Catalogue"
+  },
+  "adapters_check_again": {
+    "message": "Vérifier à nouveau"
+  },
+  "adapters_choose_files": {
+    "message": "Choisissez un adapter.json et un adapter.js."
+  },
   "adapters_cookies": {
     "message": "Il lit ces cookies de la page du site : $names$.",
     "placeholders": {
@@ -734,6 +796,15 @@
         "content": "$1"
       }
     }
+  },
+  "adapters_details": {
+    "message": "Détails"
+  },
+  "adapters_downloads": {
+    "message": "Il télécharge des fichiers depuis ces domaines."
+  },
+  "adapters_files_label": {
+    "message": "Les fichiers de l’adaptateur (adapter.json et adapter.js)"
   },
   "adapters_filter_clear": {
     "message": "Effacer le filtre"
@@ -784,8 +855,66 @@
   "adapters_filter_update": {
     "message": "Seulement ceux à mettre à jour"
   },
+  "adapters_host_purpose": {
+    "message": "$host$ : $purpose$.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      },
+      "purpose": {
+        "content": "$2"
+      }
+    }
+  },
+  "adapters_known_blocked": {
+    "message": "Les hôtes que les pages du site chargent, on le sait, sans qu’il en ait besoin, chacun avec sa note. Ils restent bloqués : les lister n’autorise rien."
+  },
+  "adapters_known_writes": {
+    "message": "Les écritures que les pages du site envoient d’elles-mêmes, on le sait, sans qu’il en ait besoin, chacune avec sa note. Elles restent bloquées et n’arrêtent pas une exécution : les lister n’autorise rien."
+  },
+  "adapters_last_run_domains": {
+    "message": "Domaines de la dernière exécution de $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_list_title": {
+    "message": "Adaptateurs"
+  },
+  "adapters_may_send": {
+    "message": "Il peut envoyer : $writes$.",
+    "placeholders": {
+      "writes": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_meta": {
+    "message": "$review$ · par $maintainer$ · n’atteint que $hosts$",
+    "placeholders": {
+      "review": {
+        "content": "$1"
+      },
+      "maintainer": {
+        "content": "$2"
+      },
+      "hosts": {
+        "content": "$3"
+      }
+    }
+  },
   "adapters_navigate": {
     "message": "Il ouvre des pages de ses propres domaines dans l’onglet de l’exécution, une à la fois, comme vous le feriez, et lit chacune une fois chargée."
+  },
+  "adapters_needs_permission": {
+    "message": "L’adaptateur doit pouvoir atteindre $hosts$ : autorisez-le pour ajouter l’adaptateur.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
   },
   "adapters_needs_update_changed": {
     "message": "À mettre à jour : sa dernière exécution a trouvé le site changé"
@@ -793,8 +922,83 @@
   "adapters_needs_update_waiting": {
     "message": "À mettre à jour : une mise à jour attend votre accord"
   },
+  "adapters_no_answer": {
+    "message": "l’extension n’a pas répondu"
+  },
+  "adapters_no_hosts": {
+    "message": "$file$ ne déclare aucun hôte.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_none": {
+    "message": "Aucun adaptateur pour l’instant."
+  },
+  "adapters_not_added": {
+    "message": "Non ajouté : $why$",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_not_json": {
+    "message": "$file$ n’est pas du JSON.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_not_run": {
+    "message": "Il ne s’est pas encore exécuté dans ce navigateur."
+  },
+  "adapters_only_reads": {
+    "message": "Lecture seule"
+  },
+  "adapters_party": {
+    "message": "Autorisé par l’adaptateur : $purpose$. Pendant une exécution, la page peut charger ses $may$ (GET seulement) depuis $host$ ; rien d’autre, aucun cadre, aucune écriture.",
+    "placeholders": {
+      "purpose": {
+        "content": "$1"
+      },
+      "may": {
+        "content": "$2"
+      },
+      "host": {
+        "content": "$3"
+      }
+    }
+  },
+  "adapters_pdf": {
+    "message": "Il lit les relevés PDF que cette exécution a enregistrés ; il ne fait aucune requête."
+  },
   "adapters_publish": {
     "message": "Publier vos adaptateurs"
+  },
+  "adapters_reaches": {
+    "message": "$name$ ne peut atteindre que : $hosts$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      }
+    }
+  },
+  "adapters_remove": {
+    "message": "Retirer"
+  },
+  "adapters_remove_label": {
+    "message": "Retirer $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "adapters_repairs": {
     "message": "Répare $id$ $version$.",
@@ -810,6 +1014,83 @@
   "adapters_review_built": {
     "message": "Fait avec l'IA de votre Il Conto, non relu"
   },
+  "adapters_review_local": {
+    "message": "Local, non relu"
+  },
+  "adapters_review_recipe": {
+    "message": "Recette de $repository$",
+    "placeholders": {
+      "repository": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_review_reviewed": {
+    "message": "De $repository$, relu par $reviewers$",
+    "placeholders": {
+      "repository": {
+        "content": "$1"
+      },
+      "reviewers": {
+        "content": "$2"
+      }
+    }
+  },
+  "adapters_review_shipped": {
+    "message": "Fourni avec l’extension"
+  },
+  "adapters_review_unreviewed": {
+    "message": "De $repository$, non relu",
+    "placeholders": {
+      "repository": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_sends": {
+    "message": "Envoie $writes$",
+    "placeholders": {
+      "writes": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_sends_nothing": {
+    "message": "Il n’envoie rien : il ne fait que lire."
+  },
+  "adapters_storage": {
+    "message": "Il lit le stockage de la page : $keys$.",
+    "placeholders": {
+      "keys": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_title": {
+    "message": "Extension Il Conto : adaptateurs"
+  },
+  "adapters_trust_capture_header": {
+    "message": "lit des en-têtes que la page envoie"
+  },
+  "adapters_trust_flag": {
+    "message": "$what$ : demande votre confiance",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_trust_line": {
+    "message": "Il $what$ : cela demande votre confiance.",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_trust_page_script": {
+    "message": "exécute du code dans la page"
+  },
   "adapters_trust_read_cookie": {
     "message": "lit des cookies de la page du site, qui peuvent être votre connexion"
   },
@@ -818,6 +1099,81 @@
   },
   "adapters_update_title": {
     "message": "Votre réparation attend votre approbation"
+  },
+  "adapters_updated": {
+    "message": "$id$ mis à jour.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_updates": {
+    "message": "Ceci met à jour $name$ de $from$ à $to$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "from": {
+        "content": "$2"
+      },
+      "to": {
+        "content": "$3"
+      }
+    }
+  },
+  "adapters_us_allow": {
+    "message": "Les adaptateurs locaux s’exécutent comme scripts utilisateur, que Chrome vous demande d’autoriser une fois pour l’extension."
+  },
+  "adapters_us_developer": {
+    "message": "Les adaptateurs locaux s’exécutent comme scripts utilisateur, que Chrome $chrome$ n’autorise qu’en mode développeur.",
+    "placeholders": {
+      "chrome": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_us_on": {
+    "message": "Les scripts utilisateur sont autorisés : les adaptateurs locaux peuvent s’exécuter."
+  },
+  "adapters_us_on_firefox": {
+    "message": "Firefox exécute les adaptateurs locaux comme scripts utilisateur : il n’y a rien à activer."
+  },
+  "adapters_us_open_details": {
+    "message": "Ouvrir les détails d’Il Conto"
+  },
+  "adapters_us_open_extensions": {
+    "message": "Ouvrir la page des extensions"
+  },
+  "adapters_us_step_allow": {
+    "message": "Activez Autoriser les scripts utilisateur."
+  },
+  "adapters_us_step_back": {
+    "message": "Revenez ici et appuyez sur Vérifier à nouveau."
+  },
+  "adapters_us_step_developer": {
+    "message": "Activez le mode développeur, en haut à droite."
+  },
+  "adapters_us_step_open_details": {
+    "message": "Appuyez sur Ouvrir les détails d’Il Conto (ou ouvrez chrome://extensions et choisissez Détails sous Il Conto)."
+  },
+  "adapters_us_step_open_extensions": {
+    "message": "Appuyez sur Ouvrir la page des extensions (ou ouvrez chrome://extensions)."
+  },
+  "adapters_us_title": {
+    "message": "Scripts utilisateur"
+  },
+  "adapters_us_unsupported_chrome": {
+    "message": "Cette version de Chrome ne peut pas exécuter de scripts utilisateur, donc les adaptateurs locaux ne peuvent pas s’exécuter : mettez Chrome à jour (135 ou plus récent)."
+  },
+  "adapters_us_unsupported_firefox": {
+    "message": "Cette version de Firefox ne peut pas exécuter de scripts utilisateur, donc les adaptateurs locaux ne peuvent pas s’exécuter : mettez Firefox à jour."
+  },
+  "adapters_write_graphql": {
+    "message": " (requêtes GraphQL seulement)"
+  },
+  "adapters_write_refresh": {
+    "message": " (renouvellement du jeton)"
   },
   "ai_code": {
     "message": "Approuvez le code $code$ sur la page de votre Il Conto, qui vient de s'ouvrir.",
@@ -1133,6 +1489,55 @@
   "build_unknown": {
     "message": "Version inconnue : construisez l’extension avec scripts/build.sh et chargez dist/chrome ou dist/firefox."
   },
+  "catalogue_action_label": {
+    "message": "$action$ : $name$",
+    "placeholders": {
+      "action": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_adapters_link": {
+    "message": "Adaptateurs"
+  },
+  "catalogue_add": {
+    "message": "Ajouter"
+  },
+  "catalogue_added_capability": {
+    "message": "Désormais, il $what$.",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_capability_trust": {
+    "message": "Désormais, il $what$ : cela demande votre confiance.",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_capture_hosts": {
+    "message": "Il lit des en-têtes envoyés à davantage d’hôtes : $hosts$.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_capture_paths": {
+    "message": "Il lit des en-têtes envoyés sous davantage d’adresses : $paths$.",
+    "placeholders": {
+      "paths": {
+        "content": "$1"
+      }
+    }
+  },
   "catalogue_added_cookies": {
     "message": "Il lit davantage de cookies de la page du site : $names$.",
     "placeholders": {
@@ -1141,8 +1546,110 @@
       }
     }
   },
+  "catalogue_added_file_size": {
+    "message": "Il enregistre des fichiers plus grands depuis les réponses du site, jusqu’à $bytes$ octets.",
+    "placeholders": {
+      "bytes": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_file_types": {
+    "message": "Il enregistre davantage de types de fichiers depuis les réponses du site : $types$.",
+    "placeholders": {
+      "types": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_headers": {
+    "message": "Il lit davantage d’en-têtes : $headers$.",
+    "placeholders": {
+      "headers": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_hosts": {
+    "message": "Il ajoute des domaines : $hosts$.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_storage": {
+    "message": "Il lit davantage du stockage de la page : $keys$.",
+    "placeholders": {
+      "keys": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_third_parties": {
+    "message": "Il laisse la page charger davantage depuis des tiers : $parties$.",
+    "placeholders": {
+      "parties": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_writes": {
+    "message": "Il peut envoyer davantage : $writes$.",
+    "placeholders": {
+      "writes": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_approve_add": {
+    "message": "Approuver et ajouter"
+  },
+  "catalogue_approve_title": {
+    "message": "Avant de l’ajouter, lisez ce qu’il peut faire"
+  },
+  "catalogue_approve_update": {
+    "message": "Approuver et mettre à jour"
+  },
+  "catalogue_asks_more": {
+    "message": "Il demande davantage, ce qui demande votre approbation :"
+  },
+  "catalogue_asks_nothing": {
+    "message": "Il ne demande rien de nouveau."
+  },
+  "catalogue_calls_aura": {
+    "message": "(seulement les actions Aura $actions$)",
+    "placeholders": {
+      "actions": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_calls_server": {
+    "message": "(seulement les actions serveur $actions$)",
+    "placeholders": {
+      "actions": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_cancel": {
+    "message": "Annuler"
+  },
+  "catalogue_cap_download": {
+    "message": "télécharge des fichiers"
+  },
   "catalogue_cap_navigate": {
     "message": "ouvre des pages de ses propres domaines dans l’onglet de l’exécution, une à la fois, comme vous le feriez, et lit chacune une fois chargée"
+  },
+  "catalogue_cap_pdf": {
+    "message": "lit les relevés PDF que cette exécution a enregistrés ; ne fait aucune requête"
+  },
+  "catalogue_cap_read_storage": {
+    "message": "lit le stockage de la page"
+  },
+  "catalogue_changes": {
+    "message": "Changements par version"
   },
   "catalogue_clash_bundled": {
     "message": "Non proposé : l'extension a un adaptateur de cet identifiant, et le dépôt de quelqu'un ne le prend jamais."
@@ -1158,6 +1665,194 @@
       }
     }
   },
+  "catalogue_copy": {
+    "message": "Copier comme nouvel adaptateur"
+  },
+  "catalogue_copy_add": {
+    "message": "Approuver et ajouter la copie"
+  },
+  "catalogue_copy_added": {
+    "message": "$id$ ajouté, local et non relu : retrouvez-le sur la page Adaptateurs.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_copy_intro": {
+    "message": "$name$ $version$, identifiant $id$ : un adaptateur local et non relu, à vous, fait à partir de $from$ $from_version$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "id": {
+        "content": "$3"
+      },
+      "from": {
+        "content": "$4"
+      },
+      "from_version": {
+        "content": "$5"
+      }
+    }
+  },
+  "catalogue_copy_label": {
+    "message": "Copier $name$ comme nouvel adaptateur",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_copy_needs_reach": {
+    "message": "La copie doit pouvoir atteindre $hosts$ : autorisez-le pour l’ajouter.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_copy_replaces": {
+    "message": "Elle remplace votre copie $version$.",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_copy_save": {
+    "message": "Enregistrer les fichiers de la copie"
+  },
+  "catalogue_copy_title": {
+    "message": "Une copie à vous"
+  },
+  "catalogue_done_added": {
+    "message": "$name$ $version$ ajouté. Connectez-vous à $institution$ pour l’utiliser.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "institution": {
+        "content": "$3"
+      }
+    }
+  },
+  "catalogue_done_updated": {
+    "message": "$name$ $version$ mis à jour. Connectez-vous à $institution$ pour l’utiliser.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "institution": {
+        "content": "$3"
+      }
+    }
+  },
+  "catalogue_downloads": {
+    "message": "Il télécharge des fichiers depuis ces domaines."
+  },
+  "catalogue_elsewhere": {
+    "message": "Déjà ajouté depuis $where$",
+    "placeholders": {
+      "where": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_entries_empty": {
+    "message": "Rien de listé pour l’instant : ajoutez un dépôt ci-dessous, puis actualisez-le."
+  },
+  "catalogue_entries_title": {
+    "message": "Banques et magasins"
+  },
+  "catalogue_entry_adapter": {
+    "message": "Adaptateur de code pour $institutions$",
+    "placeholders": {
+      "institutions": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_entry_adapter_in": {
+    "message": "Adaptateur de code pour $institutions$ ($countries$)",
+    "placeholders": {
+      "institutions": {
+        "content": "$1"
+      },
+      "countries": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_entry_from": {
+    "message": "$name$ $version$, de $repository$. $review$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "repository": {
+        "content": "$3"
+      },
+      "review": {
+        "content": "$4"
+      }
+    }
+  },
+  "catalogue_entry_recipe": {
+    "message": "Recette pour $institutions$",
+    "placeholders": {
+      "institutions": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_entry_recipe_in": {
+    "message": "Recette pour $institutions$ ($countries$)",
+    "placeholders": {
+      "institutions": {
+        "content": "$1"
+      },
+      "countries": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_fetches": {
+    "message": "Récupère $outputs$",
+    "placeholders": {
+      "outputs": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_installed": {
+    "message": "Ajouté, version $version$",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_it": {
+    "message": "Il $what$.",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
   "catalogue_key_changed": {
     "message": "Ce dépôt a changé de clé : de $from$ à $to$, selon une déclaration signée par son ancienne clé.",
     "placeholders": {
@@ -1166,6 +1861,176 @@
       },
       "to": {
         "content": "$2"
+      }
+    }
+  },
+  "catalogue_known_blocked": {
+    "message": "Les hôtes que les pages du site chargent, on le sait, sans qu’il en ait besoin, chacun avec sa note. Ils restent bloqués : les lister n’autorise rien."
+  },
+  "catalogue_known_writes": {
+    "message": "Les écritures que les pages du site envoient d’elles-mêmes, on le sait, sans qu’il en ait besoin, chacune avec sa note. Elles restent bloquées et n’arrêtent pas une exécution : les lister n’autorise rien."
+  },
+  "catalogue_left_out": {
+    "message": "Laissés de côté : $problems$.",
+    "placeholders": {
+      "problems": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_list_and": {
+    "message": "$rest$ et $last$",
+    "placeholders": {
+      "rest": {
+        "content": "$1"
+      },
+      "last": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_maintained": {
+    "message": "Maintenu par $maintainers$ · de $repository$",
+    "placeholders": {
+      "maintainers": {
+        "content": "$1"
+      },
+      "repository": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_may_fonts": {
+    "message": "polices"
+  },
+  "catalogue_may_reads": {
+    "message": "lectures"
+  },
+  "catalogue_may_scripts": {
+    "message": "scripts"
+  },
+  "catalogue_may_send": {
+    "message": "Il peut envoyer : $writes$.",
+    "placeholders": {
+      "writes": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_may_styles": {
+    "message": "feuilles de style"
+  },
+  "catalogue_needs_reach": {
+    "message": "$name$ doit pouvoir atteindre $hosts$ : autorisez-le pour l’ajouter.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_needs_trust": {
+    "message": "Il $what$ : cela demande votre confiance.",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_no_answer": {
+    "message": "l’extension n’a pas répondu"
+  },
+  "catalogue_not_added": {
+    "message": "Non ajouté : $error$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_not_copied": {
+    "message": "Non copié : $error$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_not_refreshed": {
+    "message": "$name$ n’a pas été actualisé : $error$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "error": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_output_accounts": {
+    "message": "comptes"
+  },
+  "catalogue_output_balances": {
+    "message": "soldes"
+  },
+  "catalogue_output_grants": {
+    "message": "attributions d’actions"
+  },
+  "catalogue_output_investments": {
+    "message": "placements"
+  },
+  "catalogue_output_receipts": {
+    "message": "reçus"
+  },
+  "catalogue_output_statements": {
+    "message": "relevés"
+  },
+  "catalogue_output_transactions": {
+    "message": "transactions"
+  },
+  "catalogue_page_title": {
+    "message": "Extension Il Conto : catalogue"
+  },
+  "catalogue_party": {
+    "message": "$domain$ n’appartient pas à $owner$. Autorisé par l’adaptateur : $purpose$. Pendant une exécution, la page peut y charger $may$ ; rien d’autre, aucun cadre, aucune écriture.",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      },
+      "owner": {
+        "content": "$2"
+      },
+      "purpose": {
+        "content": "$3"
+      },
+      "may": {
+        "content": "$4"
+      }
+    }
+  },
+  "catalogue_party_may": {
+    "message": "ses $may$ (GET seulement)",
+    "placeholders": {
+      "may": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_reach_only": {
+    "message": "Il ne peut atteindre que : $hosts$.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_reaches": {
+    "message": "N’atteint que $hosts$",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
       }
     }
   },
@@ -1196,17 +2061,386 @@
       }
     }
   },
+  "catalogue_reads_headers": {
+    "message": "Il lit les en-têtes $headers$ envoyés à $hosts$.",
+    "placeholders": {
+      "headers": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_reads_storage": {
+    "message": "Il lit le stockage de la page : $keys$.",
+    "placeholders": {
+      "keys": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_refresh": {
+    "message": "Actualiser"
+  },
+  "catalogue_refresh_label": {
+    "message": "Actualiser $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_refreshed_one": {
+    "message": "$name$ : $n$ entrée, signature vérifiée.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "n": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_refreshed_other": {
+    "message": "$name$ : $n$ entrées, signature vérifiée.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "n": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_remove": {
+    "message": "Retirer"
+  },
+  "catalogue_remove_label": {
+    "message": "Retirer $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_replaces": {
+    "message": "Il remplace $what$.",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_repo_add": {
+    "message": "Ajouter le dépôt"
+  },
+  "catalogue_repo_added": {
+    "message": "$name$ ajouté.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_repo_key": {
+    "message": "$url$ · clé $key$",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "key": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_repo_key_label": {
+    "message": "Clé publique minisign"
+  },
+  "catalogue_repo_name": {
+    "message": "Nom"
+  },
+  "catalogue_repo_not_url": {
+    "message": "Non ajouté : l’adresse n’est pas une URL."
+  },
+  "catalogue_repo_permission": {
+    "message": "L’extension doit pouvoir atteindre $host$ pour lire le dépôt : autorisez-le pour ajouter le dépôt.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_repo_removed": {
+    "message": "$name$ retiré. Ce que vous en avez ajouté reste, à la version que vous avez approuvée.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "catalogue_repo_someones": {
     "message": "Le dépôt de quelqu'un : ses adaptateurs ne sont pas relus par Il Conto, et chaque ajout et mise à jour attend votre approbation."
   },
+  "catalogue_repo_url": {
+    "message": "Adresse (https)"
+  },
+  "catalogue_repos_empty": {
+    "message": "Aucun dépôt pour l’instant."
+  },
+  "catalogue_repos_note": {
+    "message": "Le catalogue liste ce que proposent des dépôts signés. Chacun est une adresse https et sa clé publique minisign : son index doit porter la signature de cette clé, sinon rien n’en est listé."
+  },
+  "catalogue_repos_title": {
+    "message": "Dépôts"
+  },
+  "catalogue_review_recipe": {
+    "message": "Une recette : des données seulement, exécutées par le moteur de recettes d’Il Conto"
+  },
+  "catalogue_review_reviewed": {
+    "message": "Relu par $reviewers$",
+    "placeholders": {
+      "reviewers": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_review_unreviewed": {
+    "message": "Non relu : personne n’a relu cette version"
+  },
+  "catalogue_review_update": {
+    "message": "Examiner la mise à jour"
+  },
+  "catalogue_sends_nothing": {
+    "message": "Il n’envoie rien : il ne fait que lire."
+  },
+  "catalogue_sign_in": {
+    "message": "Se connecter à $institution$",
+    "placeholders": {
+      "institution": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_trust_badge": {
+    "message": "$what$ : demande votre confiance",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_trust_capture_header": {
+    "message": "lit des en-têtes que la page envoie"
+  },
+  "catalogue_trust_page_script": {
+    "message": "exécute du code dans la page"
+  },
   "catalogue_trust_read_cookie": {
     "message": "lit des cookies de la page du site"
+  },
+  "catalogue_updated": {
+    "message": "$name$ mis à jour de $from$ à $to$ : il ne demande rien de nouveau.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "from": {
+        "content": "$2"
+      },
+      "to": {
+        "content": "$3"
+      }
+    }
+  },
+  "catalogue_updated_unreviewed": {
+    "message": "Personne n’a relu $to$ : il s’exécute désormais sans relecture.",
+    "placeholders": {
+      "to": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_updated_unreviewed_was": {
+    "message": "Personne n’a relu $to$, contrairement à $from$ : il s’exécute désormais sans relecture.",
+    "placeholders": {
+      "to": {
+        "content": "$1"
+      },
+      "from": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_updates": {
+    "message": "Ceci met à jour $name$ de $from$ à $to$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "from": {
+        "content": "$2"
+      },
+      "to": {
+        "content": "$3"
+      }
+    }
+  },
+  "catalogue_user_script": {
+    "message": "Il s’exécute comme script utilisateur, limité à ces domaines."
+  },
+  "catalogue_waits": {
+    "message": "Ajouté, version $installed$. La version $version$ attend votre approbation : $added$",
+    "placeholders": {
+      "installed": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "added": {
+        "content": "$3"
+      }
+    }
+  },
+  "catalogue_waits_nothing": {
+    "message": "Ajouté, version $installed$. La version $version$ attend votre approbation.",
+    "placeholders": {
+      "installed": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_write_graphql": {
+    "message": "(requêtes GraphQL seulement)"
+  },
+  "catalogue_write_refresh": {
+    "message": "(renouvellement du jeton)"
+  },
+  "details_adapters_link": {
+    "message": "Adaptateurs"
+  },
+  "details_again_all": {
+    "message": "Le prochain export de $name$ relit et renvoie tout son historique, aussi loin que le site remonte. Il Conto écarte les lignes qu’il a déjà ; les fichiers enregistrés contiennent tout.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_again_button": {
+    "message": "Tout exporter à nouveau depuis $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_again_done": {
+    "message": "Le prochain export de $name$ envoie tout son historique.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_again_from": {
+    "message": "Le prochain export de $name$ relit et renvoie tout son historique, depuis le $from$, le jour choisi pour son premier export. Il Conto écarte les lignes qu’il a déjà ; les fichiers enregistrés contiennent tout.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "from": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_again_title": {
+    "message": "Tout exporter à nouveau ?"
+  },
+  "details_again_yes": {
+    "message": "Tout exporter à nouveau"
+  },
+  "details_back": {
+    "message": "Ouvrir la page Adaptateurs"
+  },
+  "details_cancel": {
+    "message": "Annuler"
+  },
+  "details_cap_capture_header": {
+    "message": "Lit des en-têtes que la page envoie"
+  },
+  "details_cap_capture_header_paths_text": {
+    "message": "Il lit les en-têtes $headers$ que la page elle-même envoie à $hosts$, chacun gardé à part pour les adresses sous $paths$. Demande votre confiance : ces en-têtes contiennent souvent votre session, il peut donc y faire des requêtes en votre nom, limité à ses domaines et à ses écritures.",
+    "placeholders": {
+      "headers": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      },
+      "paths": {
+        "content": "$3"
+      }
+    }
+  },
+  "details_cap_capture_header_text": {
+    "message": "Il lit les en-têtes $headers$ que la page elle-même envoie à $hosts$. Demande votre confiance : ces en-têtes contiennent souvent votre session, il peut donc y faire des requêtes en votre nom, limité à ses domaines et à ses écritures.",
+    "placeholders": {
+      "headers": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_cap_download": {
+    "message": "Télécharge des fichiers"
+  },
+  "details_cap_download_bytes": {
+    "message": "Enregistre des fichiers depuis les réponses du site"
+  },
+  "details_cap_download_bytes_text": {
+    "message": "Il enregistre des fichiers que le site envoie dans ses réponses, comme des relevés envoyés en JSON : $types$, jusqu’à $size$ chacun. Jamais un jeton qu’il a lu.",
+    "placeholders": {
+      "types": {
+        "content": "$1"
+      },
+      "size": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_cap_download_text": {
+    "message": "Il télécharge depuis ses domaines des fichiers que le site propose, comme des relevés."
   },
   "details_cap_navigate": {
     "message": "Ouvre des pages dans l’onglet de l’exécution"
   },
   "details_cap_navigate_text": {
     "message": "Il ouvre des pages de ses propres domaines dans l’onglet de l’exécution, une à la fois, comme vous le feriez, et lit chacune une fois chargée. L’onglet de l’exécution est sa propre copie du vôtre, fermée à la fin de l’exécution : votre onglet reste où il était. Chaque page est vérifiée comme ses autres requêtes, sous la même protection."
+  },
+  "details_cap_none": {
+    "message": "Rien de plus"
+  },
+  "details_cap_none_text": {
+    "message": "Il ne demande aucune capacité au-delà de la lecture des pages du site et de leurs API."
+  },
+  "details_cap_page_script": {
+    "message": "Exécute du code dans la page"
+  },
+  "details_cap_page_script_text": {
+    "message": "Il exécute du code dans la page de la banque, pour les clés et jetons que la page garde en mémoire. Demande votre confiance : la garde ne peut pas voir ce qu’il fait dans la page."
+  },
+  "details_cap_pdf": {
+    "message": "Lit des relevés PDF"
+  },
+  "details_cap_pdf_text": {
+    "message": "Il lit les relevés PDF que cette exécution a enregistrés ; il ne fait aucune requête. Leur texte seulement, en lignes ou en cellules positionnées : jamais un fichier qu’il n’a pas enregistré, et aucune image (pas d’OCR)."
   },
   "details_cap_read_cookie": {
     "message": "Lit les cookies du site"
@@ -1219,11 +2453,649 @@
       }
     }
   },
+  "details_cap_read_storage": {
+    "message": "Lit le stockage de la page"
+  },
+  "details_cap_read_storage_text": {
+    "message": "Il lit ces clés du stockage de la page : $keys$. Elles peuvent contenir les jetons de votre session.",
+    "placeholders": {
+      "keys": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_caps_title": {
+    "message": "Ce qu’il peut faire"
+  },
+  "details_code_adapter": {
+    "message": "Son code : adapter.js"
+  },
+  "details_code_lines_one": {
+    "message": "$n$ ligne.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_code_lines_other": {
+    "message": "$n$ lignes.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_code_note": {
+    "message": "En lecture seule, tel qu’installé : affiché ici comme texte, jamais exécuté ici."
+  },
+  "details_code_recipe": {
+    "message": "Sa recette"
+  },
+  "details_code_recipe_label": {
+    "message": "la recette"
+  },
+  "details_code_recipe_note": {
+    "message": "Une recette est faite de données : elle s’exécute dans le moteur de recettes d’Il Conto. Affichée ici comme texte, en lecture seule ; rien ici ne l’exécute."
+  },
+  "details_code_show_one": {
+    "message": "Afficher sa $n$ ligne",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_code_show_other": {
+    "message": "Afficher ses $n$ lignes",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_code_title": {
+    "message": "Son code"
+  },
+  "details_copied": {
+    "message": "Copié : $label$.",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_copy": {
+    "message": "Copier"
+  },
+  "details_copy_failed": {
+    "message": "Copie impossible : sélectionnez le code et copiez-le vous-même."
+  },
+  "details_copy_label": {
+    "message": "Copier $label$",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_export_title": {
+    "message": "Ses exports"
+  },
+  "details_gone": {
+    "message": "Aucun adaptateur $id$ dans ce navigateur : il a peut-être été retiré. La page Adaptateurs liste ceux que vous avez.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_heading": {
+    "message": "Détails de l’adaptateur"
+  },
+  "details_host_no_reason": {
+    "message": "Le manifeste ne donne aucune raison."
+  },
+  "details_host_own": {
+    "message": "Le site de $name$ lui-même",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_host_own_purpose": {
+    "message": "$own$ : $purpose$",
+    "placeholders": {
+      "own": {
+        "content": "$1"
+      },
+      "purpose": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_host_scope": {
+    "message": "Tout hôte sous $domain$.",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_hosts_note": {
+    "message": "La garde bloque tout autre domaine pendant ses exécutions."
+  },
+  "details_hosts_title": {
+    "message": "Domaines qu’il peut atteindre"
+  },
+  "details_institution_domain": {
+    "message": "$domain$ est le domaine de $name$ : les hôtes sous ce domaine sont marqués « $own$ ».",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      },
+      "own": {
+        "content": "$3"
+      }
+    }
+  },
+  "details_institutions_label": {
+    "message": "Les domaines des institutions elles-mêmes"
+  },
+  "details_known_none": {
+    "message": "Il n’en nomme aucun : pour un hôte bloqué, l’exécution dit seulement qu’il ne fait pas partie des domaines de l’adaptateur."
+  },
+  "details_known_note": {
+    "message": "Les hôtes que les pages de ses institutions chargent, on le sait, sans qu’il en ait besoin, chacun avec la note de l’adaptateur. Ils restent bloqués : les lister n’autorise rien."
+  },
+  "details_known_title": {
+    "message": "Hôtes bloqués connus"
+  },
+  "details_known_writes_none": {
+    "message": "Il n’en nomme aucune : une écriture que la page envoie sans qu’il la déclare arrête son exécution."
+  },
+  "details_known_writes_note": {
+    "message": "Les écritures que les pages de ses institutions envoient d’elles-mêmes, on le sait, sans qu’il en ait besoin, chacune avec la note de l’adaptateur. Elles restent bloquées et n’arrêtent pas une exécution : les lister n’autorise rien."
+  },
+  "details_known_writes_title": {
+    "message": "Écritures connues de la page"
+  },
+  "details_last": {
+    "message": "Dernier $parts$",
+    "placeholders": {
+      "parts": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_last_files": {
+    "message": "enregistrement en fichiers le $day$",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_last_ilconto": {
+    "message": "envoi à Il Conto le $day$",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_last_none": {
+    "message": "Pas encore exporté"
+  },
+  "details_list_and": {
+    "message": "$items$ et $last$",
+    "placeholders": {
+      "items": {
+        "content": "$1"
+      },
+      "last": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_may_fonts": {
+    "message": "polices"
+  },
+  "details_may_only": {
+    "message": "Ses $may$ seulement.",
+    "placeholders": {
+      "may": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_may_reads": {
+    "message": "lectures (fetch, XHR)"
+  },
+  "details_may_scripts": {
+    "message": "scripts"
+  },
+  "details_may_styles": {
+    "message": "feuilles de style"
+  },
+  "details_needs_trust": {
+    "message": "Demande votre confiance"
+  },
+  "details_no_id": {
+    "message": "L’adresse de cette page ne nomme aucun adaptateur : ouvrez Détails depuis la page Adaptateurs."
+  },
+  "details_not_done": {
+    "message": "Non fait : $reason$.",
+    "placeholders": {
+      "reason": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_not_given": {
+    "message": "Non indiqué"
+  },
+  "details_not_run": {
+    "message": "Il ne s’est pas encore exécuté dans ce navigateur."
+  },
+  "details_notice_a_request": {
+    "message": "une requête"
+  },
+  "details_notice_blocked": {
+    "message": "$host$ : $what$ à $at$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      },
+      "what": {
+        "content": "$2"
+      },
+      "at": {
+        "content": "$3"
+      }
+    }
+  },
+  "details_notice_gone": {
+    "message": "L’avis de sa dernière exécution n’est plus gardé : l’extension ne garde que celui de l’exécution la plus récente. Ce que la garde a bloqué est listé plus haut, sous Bloqués."
+  },
+  "details_notice_hosts_label": {
+    "message": "Ce qui a été bloqué"
+  },
+  "details_notice_nothing": {
+    "message": "La garde n’a rien bloqué pendant sa dernière exécution, il n’a donc pas d’avis."
+  },
+  "details_notice_title": {
+    "message": "L’avis de la dernière exécution"
+  },
+  "details_origin_bundled": {
+    "message": "Fourni avec l’extension (intégré) : son code fait partie de cette version de l’extension."
+  },
+  "details_origin_local": {
+    "message": "Local, non relu : vous l’avez ajouté depuis ses fichiers. Il s’exécute comme script utilisateur, limité à ses domaines."
+  },
+  "details_origin_recipe": {
+    "message": "Une recette du dépôt de catalogue $repo$ ($url$) : des données, exécutées par le moteur de recettes d’Il Conto.",
+    "placeholders": {
+      "repo": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_origin_reviewed": {
+    "message": "Du dépôt de catalogue $repo$ ($url$), relu par $reviewers$. Il s’exécute comme script utilisateur, limité à ses domaines.",
+    "placeholders": {
+      "repo": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      },
+      "reviewers": {
+        "content": "$3"
+      }
+    }
+  },
+  "details_origin_unreviewed": {
+    "message": "Du dépôt de catalogue $repo$ ($url$), non relu. Il s’exécute comme script utilisateur, limité à ses domaines.",
+    "placeholders": {
+      "repo": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_output_accounts": {
+    "message": "Comptes : leurs noms, types et soldes, tels que le site les affiche"
+  },
+  "details_output_balances": {
+    "message": "Soldes"
+  },
+  "details_output_grants": {
+    "message": "Attributions d’actions et leur acquisition"
+  },
+  "details_output_investments": {
+    "message": "Placements : positions et leurs valeurs"
+  },
+  "details_output_receipts": {
+    "message": "Reçus de magasin, ligne par ligne"
+  },
+  "details_output_statements": {
+    "message": "Relevés, tels que les fichiers que le site propose"
+  },
+  "details_output_transactions": {
+    "message": "Transactions"
+  },
+  "details_outputs_title": {
+    "message": "Ce qu’il produit"
+  },
+  "details_page_named": {
+    "message": "Extension Il Conto : $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_page_title": {
+    "message": "Extension Il Conto : détails de l’adaptateur"
+  },
+  "details_parties_none": {
+    "message": "Il n’en nomme aucun : tout hôte hors de ses domaines reste bloqué, sauf les fichiers de ses institutions elles-mêmes."
+  },
+  "details_parties_note": {
+    "message": "Les hôtes hors des domaines de ses institutions sans lesquels le site ne peut pas fonctionner, chacun avec sa raison. Pendant une exécution, la page peut charger depuis chacun seulement ce qu’il indique, par GET : jamais un cadre ni une écriture."
+  },
+  "details_parties_title": {
+    "message": "Tiers dont le site a besoin"
+  },
+  "details_party_allowed": {
+    "message": "Autorisé par l’adaptateur : $purpose$",
+    "placeholders": {
+      "purpose": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_produces_accounts": {
+    "message": "comptes"
+  },
+  "details_produces_balances": {
+    "message": "soldes"
+  },
+  "details_produces_grants": {
+    "message": "attributions d’actions"
+  },
+  "details_produces_investments": {
+    "message": "placements"
+  },
+  "details_produces_receipts": {
+    "message": "reçus de magasin"
+  },
+  "details_produces_statements": {
+    "message": "relevés"
+  },
+  "details_produces_transactions": {
+    "message": "transactions"
+  },
+  "details_reading": {
+    "message": "Lecture de l’adaptateur..."
+  },
+  "details_run_title": {
+    "message": "Sa dernière exécution"
+  },
+  "details_size_kib": {
+    "message": "$n$ Kio",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_size_mib": {
+    "message": "$n$ Mio",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_sum_code_bundled": {
+    "message": "Le code que l’extension exécute : comparez-le avec le sha256sum de l’adapter.js de l’adaptateur dans le dépôt source de l’extension."
+  },
+  "details_sum_code_local": {
+    "message": "Comparez-le avec le sha256sum de l’adapter.js que vous avez choisi."
+  },
+  "details_sum_json_bundled": {
+    "message": "Le fichier fourni avec l’extension : comparez-le avec l’adapter.json du dépôt."
+  },
+  "details_sum_json_canonical": {
+    "message": "Le catalogue garde le manifeste dans son paquet : voici son SHA-256 en JSON indenté de deux espaces avec un saut de ligne final, comme Copier comme nouvel adaptateur écrit adapter.json."
+  },
+  "details_sum_json_local": {
+    "message": "L’adapter.json que vous avez choisi."
+  },
+  "details_sum_matches": {
+    "message": "Il correspond à l’entrée signée du catalogue."
+  },
+  "details_sum_mismatch": {
+    "message": "Il ne correspond pas à l’entrée signée du catalogue, $expected$.",
+    "placeholders": {
+      "expected": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_sum_pack": {
+    "message": "Son paquet, $path$",
+    "placeholders": {
+      "path": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_sum_pack_note": {
+    "message": "Tel que l’index.json signé du dépôt le donne pour la version $version$, vérifié lors de son ajout.",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_sum_recipe": {
+    "message": "La recette, telle qu’affichée"
+  },
+  "details_sum_recipe_note": {
+    "message": "La recette en JSON indenté de deux espaces, telle que cette page l’affiche."
+  },
+  "details_summary_domains_one": {
+    "message": "$n$ domaine",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_summary_domains_other": {
+    "message": "$n$ domaines",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_summary_reads": {
+    "message": "Lit $produces$ depuis $institutions$, en n’atteignant que $reach$.",
+    "placeholders": {
+      "produces": {
+        "content": "$1"
+      },
+      "institutions": {
+        "content": "$2"
+      },
+      "reach": {
+        "content": "$3"
+      }
+    }
+  },
+  "details_summary_run_link": {
+    "message": "Ses domaines pendant cette exécution"
+  },
+  "details_summary_run_title": {
+    "message": "Sa dernière exécution"
+  },
+  "details_summary_sends_none": {
+    "message": "Il n’envoie rien : il ne fait que lire."
+  },
+  "details_summary_sends_one": {
+    "message": "Il peut envoyer un type de requête, à $hosts$.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_summary_sends_other": {
+    "message": "Il peut envoyer $n$ types de requêtes, à $hosts$.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_summary_title": {
+    "message": "Ce qu’il fait"
+  },
+  "details_summary_trust": {
+    "message": "Il demande votre confiance pour : $capabilities$.",
+    "placeholders": {
+      "capabilities": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_summary_trust_none": {
+    "message": "Il ne demande rien qui exige votre confiance."
+  },
+  "details_sums_title": {
+    "message": "SHA-256, tel qu’installé"
+  },
+  "details_toc_code": {
+    "message": "Son code"
+  },
+  "details_toc_title": {
+    "message": "Sur cette page"
+  },
+  "details_toc_who": {
+    "message": "Qui l’a fait"
+  },
+  "details_unreadable": {
+    "message": "L’extension n’a pas pu lire cet adaptateur pour l’instant : rechargez la page pour réessayer."
+  },
+  "details_who_added": {
+    "message": "Ajouté"
+  },
+  "details_who_countries": {
+    "message": "Pays"
+  },
+  "details_who_id": {
+    "message": "Identifiant"
+  },
+  "details_who_institutions": {
+    "message": "Institutions"
+  },
+  "details_who_licence": {
+    "message": "Licence"
+  },
+  "details_who_maintainer": {
+    "message": "Mainteneur"
+  },
+  "details_who_name": {
+    "message": "Nom"
+  },
+  "details_who_origin": {
+    "message": "D’où il vient"
+  },
+  "details_who_title": {
+    "message": "Qui l’a fait, et d’où il vient"
+  },
+  "details_who_version": {
+    "message": "Version"
+  },
   "details_works_for_me": {
     "message": "Fonctionne pour moi"
   },
   "details_works_note": {
     "message": "ouvre la page de son dépôt prévue pour cela, avec son identifiant et sa version seulement ; rien n'est envoyé sauf si vous l'envoyez là-bas."
+  },
+  "details_write_aura": {
+    "message": "seulement les actions Aura $actions$",
+    "placeholders": {
+      "actions": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_write_graphql": {
+    "message": "requêtes GraphQL seulement, aucune mutation"
+  },
+  "details_write_operations": {
+    "message": "opérations $operations$",
+    "placeholders": {
+      "operations": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_write_refresh": {
+    "message": "le renouvellement du jeton propre au site"
+  },
+  "details_write_server": {
+    "message": "seulement les actions serveur $actions$",
+    "placeholders": {
+      "actions": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_write_slots_one": {
+    "message": "$slots$ est une partie de l’adresse, faite seulement de lettres, de chiffres et de . _ ~ -",
+    "placeholders": {
+      "slots": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_write_slots_other": {
+    "message": "$slots$ sont chacun une partie de l’adresse, faite seulement de lettres, de chiffres et de . _ ~ -",
+    "placeholders": {
+      "slots": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_writes_blocked": {
+    "message": "Tout le reste qui écrit est bloqué : toute autre méthode ou adresse, un remplacement de méthode et une mutation GraphQL. Une écriture bloquée met fin à l’exécution."
+  },
+  "details_writes_narrowed": {
+    "message": "Chrome ne voit ni le corps ni les en-têtes d’une requête : là, les requêtes de la page elle-même vers une écriture limitée à des actions nommées sont limitées à son adresse seulement (Firefox et les requêtes de l’adaptateur lui-même sont limités aux actions)."
+  },
+  "details_writes_none": {
+    "message": "Il ne déclare aucune écriture : il ne fait que lire (GET, HEAD et OPTIONS)."
+  },
+  "details_writes_title": {
+    "message": "Ce qu’il peut envoyer"
   },
   "error_adapter_running": {
     "message": "un adaptateur est en cours : attendez qu’il se termine"
@@ -1396,6 +3268,9 @@
   "error_catalogue_index_json": {
     "message": "index.json n’est pas du JSON"
   },
+  "error_catalogue_index_schema": {
+    "message": "index.json n’est pas un index que cette extension lit (schema_version 1, packs)"
+  },
   "error_catalogue_key_changed": {
     "message": "La clé de ce dépôt a changé ou ses fichiers ont été modifiés : rien n'en est utilisé"
   },
@@ -1495,6 +3370,28 @@
       }
     }
   },
+  "error_download_get": {
+    "message": "un téléchargement est un GET, pas $method$",
+    "placeholders": {
+      "method": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_file_too_large": {
+    "message": "le fichier dépasse download_bytes.max_bytes"
+  },
+  "error_file_unknown": {
+    "message": "$file$ n’est pas un fichier que cette exécution a enregistré",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_files_too_large": {
+    "message": "les fichiers de l’exécution dépassent ce que l’extension garde"
+  },
   "error_first_day": {
     "message": "le premier export commence un jour : AAAA-MM-JJ"
   },
@@ -1545,17 +3442,64 @@
   "error_github_unset": {
     "message": "connectez-vous d'abord à GitHub"
   },
+  "error_header_hosts": {
+    "message": "l’en-tête $name$ n’est pas déclaré pour ces hôtes",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_header_path": {
+    "message": "l’en-tête $name$ n’est pas capturé sous ce chemin",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "error_local_empty": {
     "message": "adapter.js est vide"
+  },
+  "error_local_text": {
+    "message": "le texte d’adapter.json n’est pas son manifeste"
+  },
+  "error_local_third_parties": {
+    "message": "les tiers d’adapter.json : $problems$",
+    "placeholders": {
+      "problems": {
+        "content": "$1"
+      }
+    }
   },
   "error_local_too_large": {
     "message": "adapter.js fait plus de 1 Mio"
   },
+  "error_media_type": {
+    "message": "$type$ ne fait pas partie de download_bytes.media_types",
+    "placeholders": {
+      "type": {
+        "content": "$1"
+      }
+    }
+  },
   "error_navigate_local": {
     "message": "le code d’un adaptateur local s’exécute dans l’onglet : il ne peut pas y ouvrir une autre page"
   },
+  "error_needs_download": {
+    "message": "un téléchargement demande la capacité download"
+  },
+  "error_needs_download_bytes": {
+    "message": "un fichier enregistré depuis des octets demande la capacité download_bytes"
+  },
   "error_needs_navigate": {
     "message": "ouvrir une page demande la capacité navigate"
+  },
+  "error_needs_page_script": {
+    "message": "du code dans la page demande la capacité page_script"
+  },
+  "error_needs_pdf": {
+    "message": "lire un PDF demande la capacité pdf"
   },
   "error_no_adapter": {
     "message": "aucun adaptateur de ce nom"
@@ -1613,11 +3557,35 @@
   "error_not_supported_page": {
     "message": "l’extension ne s’exécute pas sur cette page"
   },
+  "error_op_unknown": {
+    "message": "$op$ n’est pas une opération",
+    "placeholders": {
+      "op": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_output_not_declared": {
+    "message": "$kind$ ne fait pas partie des sorties du manifeste",
+    "placeholders": {
+      "kind": {
+        "content": "$1"
+      }
+    }
+  },
   "error_page_not_opened": {
     "message": "la page que l’adaptateur a ouverte ne s’est pas chargée à temps"
   },
   "error_page_not_reloaded": {
     "message": "la page ne s’est pas rechargée"
+  },
+  "error_pause_until": {
+    "message": "une pause dure jusqu’à $untils$",
+    "placeholders": {
+      "untils": {
+        "content": "$1"
+      }
+    }
   },
   "error_paused_everywhere": {
     "message": "vous avez mis l’extension en pause partout : reprenez-la depuis le bouton de l’extension dans la barre d’outils pour exécuter $name$",
@@ -1635,6 +3603,14 @@
       },
       "name": {
         "content": "$2"
+      }
+    }
+  },
+  "error_pdf_layout": {
+    "message": "un PDF se lit en 'lines' ou en 'cells', pas en $layout$",
+    "placeholders": {
+      "layout": {
+        "content": "$1"
       }
     }
   },
@@ -1955,6 +3931,14 @@
     "message": "la page où démarre une exécution est une page https de $hosts$",
     "placeholders": {
       "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_storage_key": {
+    "message": "la clé de stockage $key$ n’est pas déclarée",
+    "placeholders": {
+      "key": {
         "content": "$1"
       }
     }
@@ -2303,6 +4287,30 @@
         "content": "$3"
       }
     }
+  },
+  "panel_adapters": {
+    "message": "Adaptateurs"
+  },
+  "panel_catalogue": {
+    "message": "Catalogue"
+  },
+  "panel_network_no_site": {
+    "message": "Ouvrez une banque dans cette fenêtre : les domaines de sa dernière exécution s’affichent ici."
+  },
+  "panel_network_none": {
+    "message": "Aucun adaptateur de ce site ne s’est encore exécuté dans ce navigateur."
+  },
+  "panel_sources_page": {
+    "message": "La page des sources, dans un onglet"
+  },
+  "panel_theme_dark": {
+    "message": "Thème : sombre"
+  },
+  "panel_theme_light": {
+    "message": "Thème : clair"
+  },
+  "panel_theme_system": {
+    "message": "Thème : système"
   },
   "pause_adapters": {
     "message": "Les adaptateurs et leurs détails"

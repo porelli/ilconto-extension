@@ -1,0 +1,5515 @@
+{
+  "activity_and": {
+    "message": "$list$ und $last$",
+    "placeholders": {
+      "list": {
+        "content": "$1"
+      },
+      "last": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_at": {
+    "message": "um $time$",
+    "placeholders": {
+      "time": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_badge_download": {
+    "message": "Download"
+  },
+  "activity_badge_expected": {
+    "message": "blockiert, wie erwartet"
+  },
+  "activity_badge_navigation": {
+    "message": "Seite geöffnet"
+  },
+  "activity_badge_writes_blocked_one": {
+    "message": "$n$ Schreibzugriff blockiert",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_badge_writes_blocked_other": {
+    "message": "$n$ Schreibzugriffe blockiert",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_badge_writes_one": {
+    "message": "$n$ Schreibzugriff",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_badge_writes_other": {
+    "message": "$n$ Schreibzugriffe",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_by_domain": {
+    "message": "Nach Domain"
+  },
+  "activity_by_domain_title": {
+    "message": "Jede Anfrage der Ausführung, nach Domain"
+  },
+  "activity_certificate": {
+    "message": "Zertifikat ausgestellt für $organisation$",
+    "placeholders": {
+      "organisation": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_copy_log": {
+    "message": "Protokoll kopieren"
+  },
+  "activity_count_blocked": {
+    "message": "$n$ blockiert",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_count_contacted": {
+    "message": "$n$ kontaktiert",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_count_not_contacted": {
+    "message": "$n$ nicht kontaktiert",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_count_refused_network": {
+    "message": "$n$ von deinem Netzwerk abgelehnt",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_details_of": {
+    "message": "Details von $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_domains_note": {
+    "message": "Jede Anfrage der Ausführung nach Domain, die der Seite wie die des Adapters: Der Schutz kann sie nicht unterscheiden."
+  },
+  "activity_ended": {
+    "message": "Beendet"
+  },
+  "activity_group_blocked": {
+    "message": "Blockiert"
+  },
+  "activity_group_blocked_note": {
+    "message": "Domains, die der Schutz während der Ausführung abgelehnt hat, und eigene Anfragen des Adapters, die sein Manifest nicht erlaubt."
+  },
+  "activity_group_contacted": {
+    "message": "Kontaktiert"
+  },
+  "activity_group_contacted_note": {
+    "message": "Erlaubte Domains, die während der Ausführung erreicht wurden."
+  },
+  "activity_group_count": {
+    "message": "$group$ ($n$)",
+    "placeholders": {
+      "group": {
+        "content": "$1"
+      },
+      "n": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_group_not_contacted": {
+    "message": "Nicht kontaktiert"
+  },
+  "activity_group_not_contacted_note": {
+    "message": "Erlaubte Domains, die während der Ausführung nichts erreicht hat."
+  },
+  "activity_group_refused_network": {
+    "message": "Von deinem Netzwerk abgelehnt"
+  },
+  "activity_group_refused_network_note": {
+    "message": "Domains, die der Schutz die Seite erreichen ließ, die aber dein Netzwerk oder dein Computer abgelehnt hat: Die Verbindung wurde abgelehnt, der Name ließ sich nicht auflösen, oder ein Blocker hat mit 0.0.0.0 geantwortet. Nichts hat sie erreicht; das tut eine Firewall, ein Proxy oder ein Werbeblocker in deinem Netzwerk, nicht die Erweiterung."
+  },
+  "activity_its": {
+    "message": "$what$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_known_write_one": {
+    "message": "$method$ $url$: $note$ ($n$-mal, hat nichts gestoppt)",
+    "placeholders": {
+      "method": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      },
+      "note": {
+        "content": "$3"
+      },
+      "n": {
+        "content": "$4"
+      }
+    }
+  },
+  "activity_known_write_other": {
+    "message": "$method$ $url$: $note$ ($n$-mal, hat nichts gestoppt)",
+    "placeholders": {
+      "method": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      },
+      "note": {
+        "content": "$3"
+      },
+      "n": {
+        "content": "$4"
+      }
+    }
+  },
+  "activity_log_copied": {
+    "message": "Protokoll kopiert"
+  },
+  "activity_log_copy_failed": {
+    "message": "Das Protokoll konnte nicht kopiert werden: Markiere seine Zeilen und kopiere sie"
+  },
+  "activity_log_more_one": {
+    "message": "…und $n$ weitere Zeile, nicht behalten",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_log_more_other": {
+    "message": "…und $n$ weitere Zeilen, nicht behalten",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_log_note": {
+    "message": "Was der Adapter während der Ausführung geschrieben hat: Anzahlen und die Namen von Feldern, nie deine Daten. Kopiere es, um es mit einer Frage zur Ausführung zu schicken."
+  },
+  "activity_log_title": {
+    "message": "Das Protokoll des Adapters"
+  },
+  "activity_lookup_ask": {
+    "message": "$server$ fragen",
+    "placeholders": {
+      "server": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_lookup_ask_label": {
+    "message": "$server$ fragen, wer $domain$ registriert hat",
+    "placeholders": {
+      "server": {
+        "content": "$1"
+      },
+      "domain": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_lookup_asking": {
+    "message": "Registry wird gefragt…"
+  },
+  "activity_lookup_bootstrap": {
+    "message": "Die Liste der Registries der IANA konnte nicht gelesen werden. Versuche es später noch einmal."
+  },
+  "activity_lookup_busy": {
+    "message": "Frag noch einmal, wenn die Ausführung beendet ist: Die Erweiterung sendet nichts von sich aus, solange eine Ausführung läuft."
+  },
+  "activity_lookup_consent": {
+    "message": "Damit wird $server$ gefragt, wer $domain$ registriert hat. Die Bank erfährt davon nichts.",
+    "placeholders": {
+      "server": {
+        "content": "$1"
+      },
+      "domain": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_lookup_failed": {
+    "message": "Die Registry hat mit einem Fehler geantwortet. Versuche es später noch einmal."
+  },
+  "activity_lookup_no_domain": {
+    "message": "Das ist keine Domain, die eine Registry verwaltet, daher gibt es niemanden zu fragen."
+  },
+  "activity_lookup_no_registry": {
+    "message": "Keine Registry veröffentlicht, wer Domains wie diese registriert hat: Die Liste der IANA nennt keine für ihre Endung."
+  },
+  "activity_lookup_not_allowed": {
+    "message": "Dieser Server steht nicht in der Liste der IANA, daher wurde er nicht gefragt."
+  },
+  "activity_lookup_not_found": {
+    "message": "Die Registry hat keinen Eintrag zu dieser Domain."
+  },
+  "activity_lookup_not_now": {
+    "message": "Nicht jetzt"
+  },
+  "activity_lookup_not_now_label": {
+    "message": "Nicht jetzt: nicht nach $domain$ fragen",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_lookup_not_rdap": {
+    "message": "Die Antwort der Registry konnte nicht gelesen werden."
+  },
+  "activity_lookup_other": {
+    "message": "Die Abfrage ist fehlgeschlagen. Versuche es später noch einmal."
+  },
+  "activity_lookup_raw": {
+    "message": "Die Antwort der Registry zu $domain$ (RDAP)",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_lookup_timeout": {
+    "message": "Die Registry hat nicht innerhalb von 10 Sekunden geantwortet. Versuche es später noch einmal."
+  },
+  "activity_lookup_too_large": {
+    "message": "Die Antwort der Registry war zu groß, um sie zu lesen."
+  },
+  "activity_lookup_unreachable": {
+    "message": "Die Registry war nicht erreichbar. Versuche es später noch einmal."
+  },
+  "activity_lookup_who": {
+    "message": "Wem gehört sie?"
+  },
+  "activity_lookup_who_label": {
+    "message": "Wem gehört sie? $domain$",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_may_fonts": {
+    "message": "Schriftarten"
+  },
+  "activity_may_reads": {
+    "message": "Lesezugriffe"
+  },
+  "activity_may_scripts": {
+    "message": "Skripte"
+  },
+  "activity_may_styles": {
+    "message": "Stylesheets"
+  },
+  "activity_network": {
+    "message": "Netzwerk"
+  },
+  "activity_network_note": {
+    "message": "Die Anfragen jeder Ausführung: die eigenen des Adapters und jede Domain, die sie erreicht hat, nicht erreicht hat und die der Schutz blockiert hat. „Wem gehört sie?“ fragt die Registry der Domain, nur wenn du darauf klickst."
+  },
+  "activity_none": {
+    "message": "Keine."
+  },
+  "activity_nothing_yet": {
+    "message": "Noch wurde nichts ausgeführt."
+  },
+  "activity_outcome_complete": {
+    "message": "Vollständig"
+  },
+  "activity_outcome_failed": {
+    "message": "Fehlgeschlagen"
+  },
+  "activity_outcome_partial": {
+    "message": "Teilweise"
+  },
+  "activity_outcome_signed_out": {
+    "message": "Abgemeldet"
+  },
+  "activity_outcome_site_changed": {
+    "message": "Website geändert"
+  },
+  "activity_outcome_skipped": {
+    "message": "Übersprungen"
+  },
+  "activity_outcome_why": {
+    "message": "$outcome$: $why$",
+    "placeholders": {
+      "outcome": {
+        "content": "$1"
+      },
+      "why": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_outside_text": {
+    "message": "$requests$, nicht blockiert, $when$",
+    "placeholders": {
+      "requests": {
+        "content": "$1"
+      },
+      "when": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_own_requests": {
+    "message": "Die eigenen Anfragen des Adapters"
+  },
+  "activity_owner_asked": {
+    "message": "$server$ um $time$ nach $domain$ gefragt",
+    "placeholders": {
+      "server": {
+        "content": "$1"
+      },
+      "domain": {
+        "content": "$2"
+      },
+      "time": {
+        "content": "$3"
+      }
+    }
+  },
+  "activity_owner_date": {
+    "message": "Registriert am $date$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_owner_no_date": {
+    "message": "Registrierungsdatum: nicht angegeben"
+  },
+  "activity_owner_no_registrar": {
+    "message": "Registrar: nicht angegeben"
+  },
+  "activity_owner_redacted": {
+    "message": "Wer sie registriert hat, ist verborgen: Die Registry schwärzt es, wie die meisten zum Schutz der Privatsphäre"
+  },
+  "activity_owner_registrant": {
+    "message": "Registriert auf $who$",
+    "placeholders": {
+      "who": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_owner_registrar": {
+    "message": "Registrar: $who$",
+    "placeholders": {
+      "who": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_owner_unpublished": {
+    "message": "Wer sie registriert hat, veröffentlicht die Registry nicht"
+  },
+  "activity_reason_files_too_large": {
+    "message": "Die Ausführung hat mehr Dateien gespeichert, als die Erweiterung behält: Exportiere einen kürzeren Zeitraum"
+  },
+  "activity_reason_host_not_declared": {
+    "message": "Der Adapter hat eine Domain angefragt, die sein Manifest nicht aufführt, und wurde gestoppt: Sein Autor muss ihn aktualisieren"
+  },
+  "activity_reason_network": {
+    "message": "Eine Anfrage ist in der Seite fehlgeschlagen (das Netzwerk oder die Website): Führe ihn noch einmal aus"
+  },
+  "activity_reason_not_declared": {
+    "message": "Der Adapter hat etwas angefragt, das sein Manifest nicht angibt: Sein Autor muss ihn aktualisieren"
+  },
+  "activity_reason_other": {
+    "message": "Der Adapter ist mit einem Fehler abgebrochen: Führe ihn noch einmal aus, und wenn er wieder scheitert, muss sein Autor ihn aktualisieren"
+  },
+  "activity_reason_output_invalid": {
+    "message": "Der Adapter hat Daten geliefert, die Il Conto nicht lesen kann: Sein Autor muss ihn aktualisieren"
+  },
+  "activity_reason_output_not_declared": {
+    "message": "Der Adapter hat Daten geliefert, die sein Manifest nicht angibt: Sein Autor muss ihn aktualisieren"
+  },
+  "activity_reason_request_blocked": {
+    "message": "Der Schutz hat eine der Anfragen des Adapters blockiert (siehe „Blockiert“): Sein Autor muss ihn aktualisieren"
+  },
+  "activity_reason_secret_in_output": {
+    "message": "Die Daten des Adapters enthielten ein Anmelde-Token, und die Ausführung wurde gestoppt: Sein Autor muss ihn aktualisieren"
+  },
+  "activity_reason_tab_not_on_hosts": {
+    "message": "Der Tab war nicht auf der Website des Adapters: Öffne die Website und führe ihn dann noch einmal aus"
+  },
+  "activity_reason_timeout": {
+    "message": "Die Ausführung hat zu lange gedauert und wurde gestoppt: Führe ihn noch einmal aus"
+  },
+  "activity_reason_user_scripts_off": {
+    "message": "Nutzerskripte sind ausgeschaltet: Erlaube sie auf der Adapter-Seite und führe ihn dann noch einmal aus"
+  },
+  "activity_reason_write_blocked": {
+    "message": "Ein Schreibzugriff, den sein Manifest nicht angibt, wurde während der Ausführung gesendet und blockiert (siehe „Blockiert“): Sein Autor muss ihn aktualisieren"
+  },
+  "activity_reason_write_not_declared": {
+    "message": "Der Adapter hat versucht, etwas zu senden, das sein Manifest nicht erlaubt, und wurde gestoppt: Sein Autor muss ihn aktualisieren"
+  },
+  "activity_refused_network": {
+    "message": "von deinem Netzwerk abgelehnt"
+  },
+  "activity_requests_note": {
+    "message": "Was der Adapter selbst angefragt hat (sein ctx.fetch und seine Downloads), nach Methode, Domain und Pfad, mit Status und Größe der Antwort. Nie eine Query, ein Body, ein Header oder ein Token: Ein Teil eines Pfads, der so etwas enthält, erscheint als {withheld}."
+  },
+  "activity_requests_one": {
+    "message": "$n$ Anfrage",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_requests_other": {
+    "message": "$n$ Anfragen",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_requests_when": {
+    "message": "$requests$, $when$",
+    "placeholders": {
+      "requests": {
+        "content": "$1"
+      },
+      "when": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_requests_when_no_method": {
+    "message": "$requests$ (Methode nicht gesehen), $when$",
+    "placeholders": {
+      "requests": {
+        "content": "$1"
+      },
+      "when": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_running": {
+    "message": "Läuft"
+  },
+  "activity_since": {
+    "message": "ab $time$",
+    "placeholders": {
+      "time": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_span": {
+    "message": "$from$ bis $to$",
+    "placeholders": {
+      "from": {
+        "content": "$1"
+      },
+      "to": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_summary": {
+    "message": "$contacted$ kontaktiert · $not$ nicht kontaktiert · $blocked$ blockiert",
+    "placeholders": {
+      "contacted": {
+        "content": "$1"
+      },
+      "not": {
+        "content": "$2"
+      },
+      "blocked": {
+        "content": "$3"
+      }
+    }
+  },
+  "activity_tab_allowed": {
+    "message": "Erlaubt"
+  },
+  "activity_tab_allowed_note": {
+    "message": "Domains, die die Adapter dieser Website aufführen (während einer Ausführung die des laufenden Adapters), auf diesem Tab erreicht."
+  },
+  "activity_tab_blocked_note": {
+    "message": "Domains, die der Schutz auf diesem Tab während einer Ausführung abgelehnt hat."
+  },
+  "activity_tab_full": {
+    "message": "Diese Seite hat mehr geladen, als ihre Ladezeiten-Liste behält, bevor die Erweiterung nachgesehen hat: Früh erreichte Domains können hier fehlen."
+  },
+  "activity_tab_nothing": {
+    "message": "Auf $site$ noch nichts aufgezeichnet: Die Domains der Website erscheinen hier, während die Seite lädt.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_tab_outside": {
+    "message": "Außerhalb der Liste"
+  },
+  "activity_tab_outside_note": {
+    "message": "Domains, die kein Adapter dieser Website aufführt. Nicht blockiert: Außerhalb einer Ausführung erklärt die Liste nur."
+  },
+  "activity_tab_paused": {
+    "message": "Pausiert auf $site$: Hier wird nichts aufgezeichnet, solange die Erweiterung pausiert ist. Setze sie fort, um die Domains dieses Tabs zu sehen.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_tab_summary": {
+    "message": "$site$, seit $time$: $allowed$ erlaubt, $outside$ außerhalb der Liste, $blocked$ blockiert.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "time": {
+        "content": "$2"
+      },
+      "allowed": {
+        "content": "$3"
+      },
+      "outside": {
+        "content": "$4"
+      },
+      "blocked": {
+        "content": "$5"
+      }
+    }
+  },
+  "activity_tab_title": {
+    "message": "Die Domains dieses Tabs"
+  },
+  "activity_tab_unknown": {
+    "message": "Die Erweiterung hat nicht gesagt, was dieser Tab erreicht hat. Öffne dies noch einmal, um es zu sehen."
+  },
+  "activity_tab_unsupported": {
+    "message": "Dieser Tab ist auf keiner Website, die ein installierter Adapter unterstützt, daher wird hier nichts aufgezeichnet. „Adapter und ihre Details“ listet die Websites auf, die sie unterstützen."
+  },
+  "activity_title_last": {
+    "message": "Domains während der letzten Ausführung"
+  },
+  "activity_title_live": {
+    "message": "Domains während dieser Ausführung"
+  },
+  "activity_what_allowed": {
+    "message": "Vom Adapter erlaubt: $purpose$",
+    "placeholders": {
+      "purpose": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_what_allowed_host": {
+    "message": "Eine der Domains von $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_what_institution": {
+    "message": "Die eigene Website von $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_what_institution_purpose": {
+    "message": "Die eigene Website von $name$: $purpose$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "purpose": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_what_known": {
+    "message": "$organisation$: $category$",
+    "placeholders": {
+      "organisation": {
+        "content": "$1"
+      },
+      "category": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_what_own_files": {
+    "message": "Die eigenen Dateien der Website ($domain$)",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_what_party_blocked": {
+    "message": "$allowed$ (nur $may$; der Rest bleibt blockiert)",
+    "placeholders": {
+      "allowed": {
+        "content": "$1"
+      },
+      "may": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_what_purpose": {
+    "message": "$purpose$ (aus der Liste der Domains von $name$)",
+    "placeholders": {
+      "purpose": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "activity_what_unknown": {
+    "message": "Unbekannt"
+  },
+  "activity_what_unlisted": {
+    "message": "Keine der Domains dieses Adapters; in keiner bekannten Liste"
+  },
+  "activity_whats_this": {
+    "message": "Was ist das?"
+  },
+  "activity_with_writes": {
+    "message": ", $n$ mit Schreibzugriff",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_add": {
+    "message": "Hinzufügen"
+  },
+  "adapters_add_note": {
+    "message": "Wähle seine adapter.json und adapter.js. Ein lokaler Adapter ist nicht geprüft: Er läuft als Nutzerskript, beschränkt auf die Hosts, die sein Manifest angibt."
+  },
+  "adapters_add_title": {
+    "message": "Lokalen Adapter hinzufügen"
+  },
+  "adapters_added": {
+    "message": "$id$ hinzugefügt.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_adds": {
+    "message": "Er fügt Domains oder Drittanbieter hinzu, die deine Freigabe brauchen: $added$.",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_adds_none": {
+    "message": "Er fügt keine Domain hinzu."
+  },
+  "adapters_approve_add": {
+    "message": "Freigeben und hinzufügen"
+  },
+  "adapters_approve_title": {
+    "message": "Bevor du ihn hinzufügst, lies, was er tun darf:"
+  },
+  "adapters_approve_update": {
+    "message": "Freigeben und aktualisieren"
+  },
+  "adapters_calls_aura": {
+    "message": " (nur die Aura-Aktionen $actions$)",
+    "placeholders": {
+      "actions": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_calls_server": {
+    "message": " (nur die Server-Aktionen $actions$)",
+    "placeholders": {
+      "actions": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_catalogue": {
+    "message": "Katalog"
+  },
+  "adapters_check_again": {
+    "message": "Erneut prüfen"
+  },
+  "adapters_choose_files": {
+    "message": "Wähle eine adapter.json und eine adapter.js."
+  },
+  "adapters_cookies": {
+    "message": "Er liest diese Cookies der Seite der Website: $names$.",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_details": {
+    "message": "Details"
+  },
+  "adapters_downloads": {
+    "message": "Er lädt Dateien von diesen Domains herunter."
+  },
+  "adapters_files_label": {
+    "message": "Die Dateien des Adapters (adapter.json und adapter.js)"
+  },
+  "adapters_filter_clear": {
+    "message": "Filter löschen"
+  },
+  "adapters_filter_count": {
+    "message": "Angezeigte Adapter: $shown$ von $total$",
+    "placeholders": {
+      "shown": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "adapters_filter_label": {
+    "message": "Adapter nach Name oder Domain suchen"
+  },
+  "adapters_filter_none": {
+    "message": "Kein Adapter passt: Ändere den Filter oder lösche ihn."
+  },
+  "adapters_filter_origin": {
+    "message": "Herkunft"
+  },
+  "adapters_filter_origin_all": {
+    "message": "Alle"
+  },
+  "adapters_filter_origin_bundled": {
+    "message": "Mit der Erweiterung mitgeliefert"
+  },
+  "adapters_filter_origin_catalogue": {
+    "message": "Katalog von Il Conto"
+  },
+  "adapters_filter_origin_local": {
+    "message": "Deine lokalen Adapter"
+  },
+  "adapters_filter_origin_repository": {
+    "message": "Repository: $repository$",
+    "placeholders": {
+      "repository": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_filter_placeholder": {
+    "message": "Name oder Domain"
+  },
+  "adapters_filter_update": {
+    "message": "Nur solche, die ein Update brauchen"
+  },
+  "adapters_host_purpose": {
+    "message": "$host$: $purpose$.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      },
+      "purpose": {
+        "content": "$2"
+      }
+    }
+  },
+  "adapters_known_blocked": {
+    "message": "Hosts, von denen bekannt ist, dass die Seiten der Website sie laden, obwohl sie sie nicht braucht, jeweils mit einer Notiz. Sie bleiben blockiert: Sie aufzuführen erlaubt nichts."
+  },
+  "adapters_known_writes": {
+    "message": "Schreibzugriffe, von denen bekannt ist, dass die Seiten der Website sie von sich aus senden, obwohl sie sie nicht braucht, jeweils mit einer Notiz. Sie bleiben blockiert und stoppen keine Ausführung: Sie aufzuführen erlaubt nichts."
+  },
+  "adapters_last_run_domains": {
+    "message": "Domains in der letzten Ausführung von $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_list_title": {
+    "message": "Adapter"
+  },
+  "adapters_may_send": {
+    "message": "Er darf senden: $writes$.",
+    "placeholders": {
+      "writes": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_meta": {
+    "message": "$review$ · von $maintainer$ · erreicht nur $hosts$",
+    "placeholders": {
+      "review": {
+        "content": "$1"
+      },
+      "maintainer": {
+        "content": "$2"
+      },
+      "hosts": {
+        "content": "$3"
+      }
+    }
+  },
+  "adapters_navigate": {
+    "message": "Er öffnet Seiten seiner eigenen Domains im Tab der Ausführung, eine nach der anderen, wie du es tun würdest, und liest jede, sobald sie geladen ist."
+  },
+  "adapters_needs_permission": {
+    "message": "Der Adapter muss $hosts$ erreichen: Erlaube es, um den Adapter hinzuzufügen.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_needs_update_changed": {
+    "message": "Braucht ein Update: Seine letzte Ausführung hat eine geänderte Website gefunden"
+  },
+  "adapters_needs_update_waiting": {
+    "message": "Braucht ein Update: Eines wartet auf deine Freigabe"
+  },
+  "adapters_no_answer": {
+    "message": "Die Erweiterung hat nicht geantwortet"
+  },
+  "adapters_no_hosts": {
+    "message": "$file$ gibt keine Hosts an.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_none": {
+    "message": "Noch keine Adapter."
+  },
+  "adapters_not_added": {
+    "message": "Nicht hinzugefügt: $why$",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_not_json": {
+    "message": "$file$ ist kein JSON.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_not_run": {
+    "message": "Er wurde in diesem Browser noch nicht ausgeführt."
+  },
+  "adapters_only_reads": {
+    "message": "Liest nur"
+  },
+  "adapters_party": {
+    "message": "Vom Adapter erlaubt: $purpose$. Während einer Ausführung darf die Seite seine $may$ (nur GET) von $host$ laden; nichts anderes, kein Frame, kein Schreibzugriff.",
+    "placeholders": {
+      "purpose": {
+        "content": "$1"
+      },
+      "may": {
+        "content": "$2"
+      },
+      "host": {
+        "content": "$3"
+      }
+    }
+  },
+  "adapters_pdf": {
+    "message": "Er liest die PDF-Kontoauszüge, die diese Ausführung gespeichert hat; er stellt keine Anfrage."
+  },
+  "adapters_publish": {
+    "message": "Deine Adapter veröffentlichen"
+  },
+  "adapters_reaches": {
+    "message": "$name$ darf nur erreichen: $hosts$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      }
+    }
+  },
+  "adapters_remove": {
+    "message": "Entfernen"
+  },
+  "adapters_remove_label": {
+    "message": "$name$ entfernen",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_repairs": {
+    "message": "Repariert $id$ $version$.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      }
+    }
+  },
+  "adapters_review_built": {
+    "message": "Mit der KI deines Il Conto erstellt, nicht geprüft"
+  },
+  "adapters_review_local": {
+    "message": "Lokal, nicht geprüft"
+  },
+  "adapters_review_recipe": {
+    "message": "Rezept aus $repository$",
+    "placeholders": {
+      "repository": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_review_reviewed": {
+    "message": "Aus $repository$, geprüft von $reviewers$",
+    "placeholders": {
+      "repository": {
+        "content": "$1"
+      },
+      "reviewers": {
+        "content": "$2"
+      }
+    }
+  },
+  "adapters_review_shipped": {
+    "message": "Mit der Erweiterung mitgeliefert"
+  },
+  "adapters_review_unreviewed": {
+    "message": "Aus $repository$, nicht geprüft",
+    "placeholders": {
+      "repository": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_sends": {
+    "message": "Sendet $writes$",
+    "placeholders": {
+      "writes": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_sends_nothing": {
+    "message": "Er sendet nichts: Er liest nur."
+  },
+  "adapters_storage": {
+    "message": "Er liest den Speicher der Seite: $keys$.",
+    "placeholders": {
+      "keys": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_title": {
+    "message": "Il-Conto-Erweiterung: Adapter"
+  },
+  "adapters_trust_capture_header": {
+    "message": "liest Header, die die Seite sendet"
+  },
+  "adapters_trust_flag": {
+    "message": "$what$: braucht Vertrauen",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_trust_line": {
+    "message": "Er $what$: Das braucht dein Vertrauen.",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_trust_page_script": {
+    "message": "führt Code in der Seite aus"
+  },
+  "adapters_trust_read_cookie": {
+    "message": "liest Cookies der Seite der Website, die deine Anmeldung sein können"
+  },
+  "adapters_update_diff": {
+    "message": "Was sich in seinem Code geändert hat"
+  },
+  "adapters_update_title": {
+    "message": "Deine Reparatur wartet auf deine Freigabe"
+  },
+  "adapters_updated": {
+    "message": "$id$ aktualisiert.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_updates": {
+    "message": "Dies aktualisiert $name$ von $from$ auf $to$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "from": {
+        "content": "$2"
+      },
+      "to": {
+        "content": "$3"
+      }
+    }
+  },
+  "adapters_us_allow": {
+    "message": "Lokale Adapter laufen als Nutzerskripte, die du in Chrome einmal für die Erweiterung zulassen musst."
+  },
+  "adapters_us_developer": {
+    "message": "Lokale Adapter laufen als Nutzerskripte, die Chrome $chrome$ nur im Entwicklermodus erlaubt.",
+    "placeholders": {
+      "chrome": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_us_on": {
+    "message": "Nutzerskripte sind zugelassen: Lokale Adapter können laufen."
+  },
+  "adapters_us_on_firefox": {
+    "message": "Firefox führt lokale Adapter als Nutzerskripte aus: Es gibt nichts einzuschalten."
+  },
+  "adapters_us_open_details": {
+    "message": "Details von Il Conto öffnen"
+  },
+  "adapters_us_open_extensions": {
+    "message": "Erweiterungsseite öffnen"
+  },
+  "adapters_us_step_allow": {
+    "message": "Schalte „Nutzerskripte zulassen“ ein."
+  },
+  "adapters_us_step_back": {
+    "message": "Komm hierher zurück und drücke „Erneut prüfen“."
+  },
+  "adapters_us_step_developer": {
+    "message": "Schalte oben rechts den Entwicklermodus ein."
+  },
+  "adapters_us_step_open_details": {
+    "message": "Drücke „Details von Il Conto öffnen“ (oder öffne chrome://extensions und wähle „Details“ unter Il Conto)."
+  },
+  "adapters_us_step_open_extensions": {
+    "message": "Drücke „Erweiterungsseite öffnen“ (oder öffne chrome://extensions)."
+  },
+  "adapters_us_title": {
+    "message": "Nutzerskripte"
+  },
+  "adapters_us_unsupported_chrome": {
+    "message": "Diese Chrome-Version kann keine Nutzerskripte ausführen, daher können lokale Adapter nicht laufen: Aktualisiere Chrome (135 oder neuer)."
+  },
+  "adapters_us_unsupported_firefox": {
+    "message": "Diese Firefox-Version kann keine Nutzerskripte ausführen, daher können lokale Adapter nicht laufen: Aktualisiere Firefox."
+  },
+  "adapters_write_graphql": {
+    "message": " (nur GraphQL-Queries)"
+  },
+  "adapters_write_refresh": {
+    "message": " (Token-Erneuerung)"
+  },
+  "ai_code": {
+    "message": "Bestätige den Code $code$ auf der Seite deines Il Conto, die sich gerade geöffnet hat.",
+    "placeholders": {
+      "code": {
+        "content": "$1"
+      }
+    }
+  },
+  "ai_connect_again": {
+    "message": "Erneut verbinden"
+  },
+  "ai_connect_failed": {
+    "message": "Die Erweiterung konnte sich nicht erneut verbinden: $why$",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "ai_connect_first": {
+    "message": "Verbinde die Erweiterung zuerst mit deinem Il Conto: Die KI ist die deines Il Conto."
+  },
+  "ai_connect_page": {
+    "message": "Mit Il Conto verbinden"
+  },
+  "ai_connected_again": {
+    "message": "Wieder verbunden: Dieser Browser kann Adapter erstellen."
+  },
+  "ai_needs_scope": {
+    "message": "Verbinde erneut, damit dieser Browser Adapter erstellen kann."
+  },
+  "ai_note": {
+    "message": "Standardmäßig aus. Wenn eingeschaltet, bietet die Seitenleiste an, einen Adapter für eine Website zu erstellen, die keinen hat, und einen zu reparieren, den eine Website kaputt gemacht hat. Nur ein maskierter Umriss der Seite geht an die KI deines Il Conto, nie deine Daten; nichts läuft, bevor du es freigibst, und Ausführungen nutzen nie die KI."
+  },
+  "ai_state_off": {
+    "message": "Aus: Nirgends erscheint ein KI-Button."
+  },
+  "ai_state_on": {
+    "message": "Ein: Die Seitenleiste bietet an, Adapter zu erstellen und zu reparieren."
+  },
+  "ai_switch": {
+    "message": "Adapter mit der KI deines Il Conto erstellen und reparieren"
+  },
+  "ai_title": {
+    "message": "Die KI deines Il Conto"
+  },
+  "build_code": {
+    "message": "Sein Code"
+  },
+  "build_confirm": {
+    "message": "Diese Erstellung würde ein Cloud-Modell verwenden, $model$, das dein Haushalt erlaubt. Daran senden?",
+    "placeholders": {
+      "model": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_confirm_yes": {
+    "message": "Für diese Erstellung verwenden"
+  },
+  "build_description_label": {
+    "message": "Was soll er lesen?"
+  },
+  "build_description_placeholder": {
+    "message": "die Buchungen meiner Karte"
+  },
+  "build_engine_cloud": {
+    "message": "Dein Il Conto verwendet $model$ ($engine$), ein Cloud-Modell.",
+    "placeholders": {
+      "model": {
+        "content": "$1"
+      },
+      "engine": {
+        "content": "$2"
+      }
+    }
+  },
+  "build_engine_local": {
+    "message": "Dein Il Conto verwendet $model$ ($engine$), in deinem eigenen Netzwerk.",
+    "placeholders": {
+      "model": {
+        "content": "$1"
+      },
+      "engine": {
+        "content": "$2"
+      }
+    }
+  },
+  "build_leak": {
+    "message": "$field$ ($rule$)",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      },
+      "rule": {
+        "content": "$2"
+      }
+    }
+  },
+  "build_line": {
+    "message": "Build $version$ · $commit$ · $date$",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      },
+      "commit": {
+        "content": "$2"
+      },
+      "date": {
+        "content": "$3"
+      }
+    }
+  },
+  "build_needs_permission": {
+    "message": "Die Erweiterung braucht deine Erlaubnis, die Seiten von $domain$ zu lesen.",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_note": {
+    "message": "Die Erweiterung liest die Seite dieser Website so, wie sie geladen ist, maskiert sie (Ziffern als 9, Buchstaben als a) und zeigt dir, was an die KI deines Il Conto geht, bevor sie es sendet. Sie liest pro Schritt höchstens eine weitere Seite, im Abstand von fünf Sekunden, und hält bei jeder Roboterprüfung an."
+  },
+  "build_part_answer": {
+    "message": "Antwort $n$:",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_part_notes": {
+    "message": "Notizen zum letzten Schritt:"
+  },
+  "build_part_outline": {
+    "message": "Der Umriss der Seite:"
+  },
+  "build_part_requests": {
+    "message": "Die Anfragen, die die Seite gestellt hat:"
+  },
+  "build_phase_added": {
+    "message": "$id$ als lokaler Adapter hinzugefügt.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_phase_checking": {
+    "message": "Der Entwurf wird geprüft und dann einmal auf dieser Seite ausgeführt (vier Wochen zurück, nur lesend)..."
+  },
+  "build_phase_confirm": {
+    "message": "Wähle, ob das Cloud-Modell verwendet werden soll."
+  },
+  "build_phase_gave_up": {
+    "message": "Die KI deines Il Conto hat aufgegeben: $why$",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_phase_looking": {
+    "message": "Eine weitere Seite der Website wird gelesen..."
+  },
+  "build_phase_opened": {
+    "message": "Sag, was er lesen soll, und starte dann."
+  },
+  "build_phase_ready": {
+    "message": "Lies, was an die KI deines Il Conto geht, und sende es dann."
+  },
+  "build_phase_review": {
+    "message": "Der Entwurf hat seine Prüfungen bestanden: Lies ihn und gib ihn dann frei oder schließe diese Seite."
+  },
+  "build_phase_sending": {
+    "message": "Warten auf die KI deines Il Conto..."
+  },
+  "build_phase_waiting": {
+    "message": "Deine Reparatur von $id$ wartet unter „Wartende Updates“ auf deine Freigabe.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_refused": {
+    "message": "Nichts wurde gesendet: Diese Teile enthielten etwas, das wie ein Wert aussieht: $parts$.",
+    "placeholders": {
+      "parts": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_repair_title": {
+    "message": "$name$ reparieren",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_review_blocked": {
+    "message": "Blockiert für: $hosts$",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_review_code": {
+    "message": "Ein Code-Adapter, weil: $reason$ $detail$",
+    "placeholders": {
+      "reason": {
+        "content": "$1"
+      },
+      "detail": {
+        "content": "$2"
+      }
+    }
+  },
+  "build_review_contacted": {
+    "message": "Er hat erreicht: $hosts$",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_review_counts": {
+    "message": "Auf dieser Seite hat er gelesen: $counts$",
+    "placeholders": {
+      "counts": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_review_origin": {
+    "message": "Mit der KI deines Il Conto erstellt, nicht geprüft."
+  },
+  "build_review_recipe": {
+    "message": "Ein Rezept: Daten, die die Rezept-Engine liest, kein Code."
+  },
+  "build_review_summary": {
+    "message": "Was er tut, in den Worten der KI: $summary$",
+    "placeholders": {
+      "summary": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_review_synthetic": {
+    "message": "Er hat auf seiner eigenen synthetischen Website bestanden."
+  },
+  "build_review_synthetic_failed": {
+    "message": "Er hat auf seiner eigenen synthetischen Website nicht bestanden."
+  },
+  "build_review_title": {
+    "message": "Der Entwurf, zur Freigabe"
+  },
+  "build_review_trust": {
+    "message": "Er $what$: Das braucht dein Vertrauen. Die Begründung der KI: $reason$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      },
+      "reason": {
+        "content": "$2"
+      }
+    }
+  },
+  "build_rows": {
+    "message": "Was er auf dieser Seite gelesen hat (nur für dich, nie gesendet)"
+  },
+  "build_send": {
+    "message": "Schritt $n$ an die KI deines Il Conto senden",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_shape_title": {
+    "message": "Was an die KI deines Il Conto geht"
+  },
+  "build_site": {
+    "message": "Für $host$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "build_start": {
+    "message": "Starten"
+  },
+  "build_step_title": {
+    "message": "Dieser Schritt"
+  },
+  "build_stop_busy": {
+    "message": "Die Website ist ausgelastet oder begrenzt Anfragen: Die Erstellung wurde angehalten. Mach später weiter."
+  },
+  "build_stop_robot_check": {
+    "message": "Die Website hat eine Roboterprüfung gezeigt: Die Erstellung wurde angehalten. Beantworte sie auf der Website und mach später weiter."
+  },
+  "build_stop_signed_out": {
+    "message": "Die Website hat dich gebeten, dich anzumelden: Die Erstellung wurde angehalten. Melde dich an und mach später weiter."
+  },
+  "build_title": {
+    "message": "Adapter erstellen"
+  },
+  "build_unknown": {
+    "message": "Build unbekannt: Baue die Erweiterung mit scripts/build.sh und lade dist/chrome oder dist/firefox."
+  },
+  "catalogue_action_label": {
+    "message": "$action$: $name$",
+    "placeholders": {
+      "action": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_adapters_link": {
+    "message": "Adapter"
+  },
+  "catalogue_add": {
+    "message": "Hinzufügen"
+  },
+  "catalogue_added_capability": {
+    "message": "Er $what$, das ist neu.",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_capability_trust": {
+    "message": "Er $what$, das ist neu und braucht dein Vertrauen.",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_capture_hosts": {
+    "message": "Er liest Header, die an weitere Hosts gesendet werden: $hosts$.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_capture_paths": {
+    "message": "Er liest Header, die an weitere Adressen gesendet werden: $paths$.",
+    "placeholders": {
+      "paths": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_cookies": {
+    "message": "Er liest weitere Cookies der Seite der Website: $names$.",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_file_size": {
+    "message": "Er speichert größere Dateien aus den Antworten der Website, bis zu $bytes$ Byte.",
+    "placeholders": {
+      "bytes": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_file_types": {
+    "message": "Er speichert weitere Dateiarten aus den Antworten der Website: $types$.",
+    "placeholders": {
+      "types": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_headers": {
+    "message": "Er liest weitere Header: $headers$.",
+    "placeholders": {
+      "headers": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_hosts": {
+    "message": "Er fügt Domains hinzu: $hosts$.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_storage": {
+    "message": "Er liest mehr vom Speicher der Seite: $keys$.",
+    "placeholders": {
+      "keys": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_third_parties": {
+    "message": "Er lässt die Seite mehr von Drittanbietern laden: $parties$.",
+    "placeholders": {
+      "parties": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_writes": {
+    "message": "Er darf mehr senden: $writes$.",
+    "placeholders": {
+      "writes": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_approve_add": {
+    "message": "Freigeben und hinzufügen"
+  },
+  "catalogue_approve_title": {
+    "message": "Bevor du ihn hinzufügst, lies, was er tun darf"
+  },
+  "catalogue_approve_update": {
+    "message": "Freigeben und aktualisieren"
+  },
+  "catalogue_asks_more": {
+    "message": "Er verlangt mehr, was deine Freigabe braucht:"
+  },
+  "catalogue_asks_nothing": {
+    "message": "Er verlangt nichts Neues."
+  },
+  "catalogue_calls_aura": {
+    "message": "(nur die Aura-Aktionen $actions$)",
+    "placeholders": {
+      "actions": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_calls_server": {
+    "message": "(nur die Server-Aktionen $actions$)",
+    "placeholders": {
+      "actions": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_cancel": {
+    "message": "Abbrechen"
+  },
+  "catalogue_cap_download": {
+    "message": "lädt Dateien herunter"
+  },
+  "catalogue_cap_navigate": {
+    "message": "öffnet Seiten seiner eigenen Domains im Tab der Ausführung, eine nach der anderen, wie du es tun würdest, und liest jede, sobald sie geladen ist"
+  },
+  "catalogue_cap_pdf": {
+    "message": "liest die PDF-Kontoauszüge, die diese Ausführung gespeichert hat, und stellt keine Anfrage"
+  },
+  "catalogue_cap_read_storage": {
+    "message": "liest den Speicher der Seite"
+  },
+  "catalogue_changes": {
+    "message": "Änderungen je Version"
+  },
+  "catalogue_clash_bundled": {
+    "message": "Nicht angeboten: Die Erweiterung hat einen Adapter mit dieser ID, und das Repository einer anderen Person übernimmt sie nie."
+  },
+  "catalogue_clash_local": {
+    "message": "Nicht angeboten: Einer deiner Adapter hat diese ID, und das Repository einer anderen Person übernimmt sie nie."
+  },
+  "catalogue_clash_repository": {
+    "message": "Nicht angeboten: $name$ führt diese ID bereits, und das Repository einer Person übernimmt nie die eines anderen.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_copy": {
+    "message": "Als neuen Adapter kopieren"
+  },
+  "catalogue_copy_add": {
+    "message": "Kopie freigeben und hinzufügen"
+  },
+  "catalogue_copy_added": {
+    "message": "$id$ hinzugefügt, lokal und nicht geprüft: Du findest ihn auf der Adapter-Seite.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_copy_intro": {
+    "message": "$name$ $version$, ID $id$: ein lokaler, nicht geprüfter Adapter von dir, erstellt aus $from$ $from_version$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "id": {
+        "content": "$3"
+      },
+      "from": {
+        "content": "$4"
+      },
+      "from_version": {
+        "content": "$5"
+      }
+    }
+  },
+  "catalogue_copy_label": {
+    "message": "$name$ als neuen Adapter kopieren",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_copy_needs_reach": {
+    "message": "Die Kopie muss $hosts$ erreichen: Erlaube es, um sie hinzuzufügen.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_copy_replaces": {
+    "message": "Sie ersetzt deine Kopie $version$.",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_copy_save": {
+    "message": "Dateien der Kopie speichern"
+  },
+  "catalogue_copy_title": {
+    "message": "Eine eigene Kopie"
+  },
+  "catalogue_done_added": {
+    "message": "$name$ $version$ hinzugefügt. Melde dich bei $institution$ an, um ihn zu verwenden.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "institution": {
+        "content": "$3"
+      }
+    }
+  },
+  "catalogue_done_updated": {
+    "message": "$name$ $version$ aktualisiert. Melde dich bei $institution$ an, um ihn zu verwenden.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "institution": {
+        "content": "$3"
+      }
+    }
+  },
+  "catalogue_downloads": {
+    "message": "Er lädt Dateien von diesen Domains herunter."
+  },
+  "catalogue_elsewhere": {
+    "message": "Bereits hinzugefügt aus $where$",
+    "placeholders": {
+      "where": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_entries_empty": {
+    "message": "Noch nichts aufgeführt: Füge unten ein Repository hinzu und lade es dann neu."
+  },
+  "catalogue_entries_title": {
+    "message": "Banken und Geschäfte"
+  },
+  "catalogue_entry_adapter": {
+    "message": "Code-Adapter für $institutions$",
+    "placeholders": {
+      "institutions": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_entry_adapter_in": {
+    "message": "Code-Adapter für $institutions$ ($countries$)",
+    "placeholders": {
+      "institutions": {
+        "content": "$1"
+      },
+      "countries": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_entry_from": {
+    "message": "$name$ $version$, aus $repository$. $review$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "repository": {
+        "content": "$3"
+      },
+      "review": {
+        "content": "$4"
+      }
+    }
+  },
+  "catalogue_entry_recipe": {
+    "message": "Rezept für $institutions$",
+    "placeholders": {
+      "institutions": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_entry_recipe_in": {
+    "message": "Rezept für $institutions$ ($countries$)",
+    "placeholders": {
+      "institutions": {
+        "content": "$1"
+      },
+      "countries": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_fetches": {
+    "message": "Holt $outputs$",
+    "placeholders": {
+      "outputs": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_installed": {
+    "message": "Hinzugefügt, Version $version$",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_it": {
+    "message": "Er $what$.",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_key_changed": {
+    "message": "Dieses Repository hat seinen Schlüssel geändert: von $from$ auf $to$, laut einer Erklärung, die sein alter Schlüssel signiert hat.",
+    "placeholders": {
+      "from": {
+        "content": "$1"
+      },
+      "to": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_known_blocked": {
+    "message": "Hosts, von denen bekannt ist, dass die Seiten der Website sie laden, obwohl sie sie nicht braucht, jeweils mit einer Notiz. Sie bleiben blockiert: Sie aufzuführen erlaubt nichts."
+  },
+  "catalogue_known_writes": {
+    "message": "Schreibzugriffe, von denen bekannt ist, dass die Seiten der Website sie von sich aus senden, obwohl sie sie nicht braucht, jeweils mit einer Notiz. Sie bleiben blockiert und stoppen keine Ausführung: Sie aufzuführen erlaubt nichts."
+  },
+  "catalogue_left_out": {
+    "message": "Ausgelassen: $problems$.",
+    "placeholders": {
+      "problems": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_list_and": {
+    "message": "$rest$ und $last$",
+    "placeholders": {
+      "rest": {
+        "content": "$1"
+      },
+      "last": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_maintained": {
+    "message": "Gepflegt von $maintainers$ · aus $repository$",
+    "placeholders": {
+      "maintainers": {
+        "content": "$1"
+      },
+      "repository": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_may_fonts": {
+    "message": "Schriftarten"
+  },
+  "catalogue_may_reads": {
+    "message": "Lesezugriffe"
+  },
+  "catalogue_may_scripts": {
+    "message": "Skripte"
+  },
+  "catalogue_may_send": {
+    "message": "Er darf senden: $writes$.",
+    "placeholders": {
+      "writes": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_may_styles": {
+    "message": "Stylesheets"
+  },
+  "catalogue_needs_reach": {
+    "message": "$name$ muss $hosts$ erreichen: Erlaube es, um ihn hinzuzufügen.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_needs_trust": {
+    "message": "Er $what$: Das braucht dein Vertrauen.",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_no_answer": {
+    "message": "Die Erweiterung hat nicht geantwortet"
+  },
+  "catalogue_not_added": {
+    "message": "Nicht hinzugefügt: $error$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_not_copied": {
+    "message": "Nicht kopiert: $error$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_not_refreshed": {
+    "message": "$name$ wurde nicht neu geladen: $error$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "error": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_output_accounts": {
+    "message": "Konten"
+  },
+  "catalogue_output_balances": {
+    "message": "Kontostände"
+  },
+  "catalogue_output_grants": {
+    "message": "Aktienzuteilungen"
+  },
+  "catalogue_output_investments": {
+    "message": "Geldanlagen"
+  },
+  "catalogue_output_receipts": {
+    "message": "Belege"
+  },
+  "catalogue_output_statements": {
+    "message": "Kontoauszüge"
+  },
+  "catalogue_output_transactions": {
+    "message": "Buchungen"
+  },
+  "catalogue_page_title": {
+    "message": "Il-Conto-Erweiterung: Katalog"
+  },
+  "catalogue_party": {
+    "message": "$domain$ gehört nicht $owner$. Vom Adapter erlaubt: $purpose$. Während einer Ausführung darf die Seite $may$ von dort laden; nichts anderes, kein Frame, kein Schreibzugriff.",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      },
+      "owner": {
+        "content": "$2"
+      },
+      "purpose": {
+        "content": "$3"
+      },
+      "may": {
+        "content": "$4"
+      }
+    }
+  },
+  "catalogue_party_may": {
+    "message": "ihre $may$ (nur GET)",
+    "placeholders": {
+      "may": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_reach_only": {
+    "message": "Er darf nur erreichen: $hosts$.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_reaches": {
+    "message": "Erreicht nur $hosts$",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_readd": {
+    "message": "Mit neuem Schlüssel erneut hinzufügen"
+  },
+  "catalogue_readd_label": {
+    "message": "$name$ mit neuem Schlüssel erneut hinzufügen",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_readd_note": {
+    "message": "Füge den neuen öffentlichen Schlüssel von $name$ ein und drücke dann „Hinzufügen“: Es zählt als neues Repository, und seine Adapter warten erneut auf deine Freigabe.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_reads_cookies": {
+    "message": "Er liest diese Cookies der Seite der Website: $names$.",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_reads_headers": {
+    "message": "Er liest die Header $headers$, die an $hosts$ gesendet werden.",
+    "placeholders": {
+      "headers": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_reads_storage": {
+    "message": "Er liest den Speicher der Seite: $keys$.",
+    "placeholders": {
+      "keys": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_refresh": {
+    "message": "Neu laden"
+  },
+  "catalogue_refresh_label": {
+    "message": "$name$ neu laden",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_refreshed_one": {
+    "message": "$name$: $n$ Eintrag, Signatur geprüft.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "n": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_refreshed_other": {
+    "message": "$name$: $n$ Einträge, Signatur geprüft.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "n": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_remove": {
+    "message": "Entfernen"
+  },
+  "catalogue_remove_label": {
+    "message": "$name$ entfernen",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_replaces": {
+    "message": "Er ersetzt $what$.",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_repo_add": {
+    "message": "Repository hinzufügen"
+  },
+  "catalogue_repo_added": {
+    "message": "$name$ hinzugefügt.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_repo_key": {
+    "message": "$url$ · Schlüssel $key$",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "key": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_repo_key_label": {
+    "message": "Öffentlicher minisign-Schlüssel"
+  },
+  "catalogue_repo_name": {
+    "message": "Name"
+  },
+  "catalogue_repo_not_url": {
+    "message": "Nicht hinzugefügt: Die Adresse ist keine URL."
+  },
+  "catalogue_repo_permission": {
+    "message": "Die Erweiterung muss $host$ erreichen, um das Repository zu lesen: Erlaube es, um das Repository hinzuzufügen.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_repo_removed": {
+    "message": "$name$ entfernt. Was du daraus hinzugefügt hast, bleibt, in der Version, die du freigegeben hast.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_repo_someones": {
+    "message": "Repository einer anderen Person: Seine Adapter sind nicht von Il Conto geprüft, und jede Installation und jedes Update wartet auf deine Freigabe."
+  },
+  "catalogue_repo_url": {
+    "message": "Adresse (https)"
+  },
+  "catalogue_repos_empty": {
+    "message": "Noch kein Repository."
+  },
+  "catalogue_repos_note": {
+    "message": "Der Katalog listet auf, was signierte Repositorys anbieten. Jedes ist eine https-Adresse mit ihrem öffentlichen minisign-Schlüssel: Sein Index muss die Signatur dieses Schlüssels tragen, sonst wird nichts davon aufgeführt."
+  },
+  "catalogue_repos_title": {
+    "message": "Repositorys"
+  },
+  "catalogue_review_recipe": {
+    "message": "Ein Rezept: nur Daten, ausgeführt von der Rezept-Engine von Il Conto"
+  },
+  "catalogue_review_reviewed": {
+    "message": "Geprüft von $reviewers$",
+    "placeholders": {
+      "reviewers": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_review_unreviewed": {
+    "message": "Nicht geprüft: Niemand hat diese Version geprüft"
+  },
+  "catalogue_review_update": {
+    "message": "Update prüfen"
+  },
+  "catalogue_sends_nothing": {
+    "message": "Er sendet nichts: Er liest nur."
+  },
+  "catalogue_sign_in": {
+    "message": "Bei $institution$ anmelden",
+    "placeholders": {
+      "institution": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_trust_badge": {
+    "message": "$what$: braucht Vertrauen",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_trust_capture_header": {
+    "message": "liest Header, die die Seite sendet"
+  },
+  "catalogue_trust_page_script": {
+    "message": "führt Code in der Seite aus"
+  },
+  "catalogue_trust_read_cookie": {
+    "message": "liest Cookies der Seite der Website"
+  },
+  "catalogue_updated": {
+    "message": "$name$ von $from$ auf $to$ aktualisiert: Er verlangt nichts Neues.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "from": {
+        "content": "$2"
+      },
+      "to": {
+        "content": "$3"
+      }
+    }
+  },
+  "catalogue_updated_unreviewed": {
+    "message": "Niemand hat $to$ geprüft: Er läuft jetzt ungeprüft.",
+    "placeholders": {
+      "to": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_updated_unreviewed_was": {
+    "message": "Niemand hat $to$ geprüft, anders als $from$: Er läuft jetzt ungeprüft.",
+    "placeholders": {
+      "to": {
+        "content": "$1"
+      },
+      "from": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_updates": {
+    "message": "Dies aktualisiert $name$ von $from$ auf $to$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "from": {
+        "content": "$2"
+      },
+      "to": {
+        "content": "$3"
+      }
+    }
+  },
+  "catalogue_user_script": {
+    "message": "Er läuft als Nutzerskript, beschränkt auf diese Domains."
+  },
+  "catalogue_waits": {
+    "message": "Hinzugefügt, Version $installed$. Version $version$ wartet auf deine Freigabe: $added$",
+    "placeholders": {
+      "installed": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "added": {
+        "content": "$3"
+      }
+    }
+  },
+  "catalogue_waits_nothing": {
+    "message": "Hinzugefügt, Version $installed$. Version $version$ wartet auf deine Freigabe.",
+    "placeholders": {
+      "installed": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      }
+    }
+  },
+  "catalogue_write_graphql": {
+    "message": "(nur GraphQL-Queries)"
+  },
+  "catalogue_write_refresh": {
+    "message": "(Token-Erneuerung)"
+  },
+  "details_adapters_link": {
+    "message": "Adapter"
+  },
+  "details_again_all": {
+    "message": "Der nächste Export von $name$ liest und sendet seinen gesamten Verlauf erneut, so weit zurück, wie die Website reicht. Il Conto verwirft die Zeilen, die es schon hat; gespeicherte Dateien enthalten alles.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_again_button": {
+    "message": "Alles von $name$ erneut exportieren",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_again_done": {
+    "message": "Der nächste Export von $name$ sendet den gesamten Verlauf.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_again_from": {
+    "message": "Der nächste Export von $name$ liest und sendet seinen gesamten Verlauf erneut, ab $from$, dem Tag, den du für seinen ersten Export gewählt hast. Il Conto verwirft die Zeilen, die es schon hat; gespeicherte Dateien enthalten alles.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "from": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_again_title": {
+    "message": "Alles erneut exportieren?"
+  },
+  "details_again_yes": {
+    "message": "Alles erneut exportieren"
+  },
+  "details_back": {
+    "message": "Adapter-Seite öffnen"
+  },
+  "details_cancel": {
+    "message": "Abbrechen"
+  },
+  "details_cap_capture_header": {
+    "message": "Liest Header, die die Seite sendet"
+  },
+  "details_cap_capture_header_paths_text": {
+    "message": "Er liest die Header $headers$, die die Seite selbst an $hosts$ sendet, für die Adressen unter $paths$ jeweils getrennt gehalten. Braucht Vertrauen: Solche Header enthalten oft deine Sitzung, sodass er dort Anfragen als du stellen kann, beschränkt auf seine Domains und Schreibzugriffe.",
+    "placeholders": {
+      "headers": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      },
+      "paths": {
+        "content": "$3"
+      }
+    }
+  },
+  "details_cap_capture_header_text": {
+    "message": "Er liest die Header $headers$, die die Seite selbst an $hosts$ sendet. Braucht Vertrauen: Solche Header enthalten oft deine Sitzung, sodass er dort Anfragen als du stellen kann, beschränkt auf seine Domains und Schreibzugriffe.",
+    "placeholders": {
+      "headers": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_cap_download": {
+    "message": "Lädt Dateien herunter"
+  },
+  "details_cap_download_bytes": {
+    "message": "Speichert Dateien aus den Antworten der Website"
+  },
+  "details_cap_download_bytes_text": {
+    "message": "Er speichert Dateien, die die Website in ihren Antworten sendet, etwa als JSON gesendete Kontoauszüge: $types$, jeweils bis zu $size$. Nie ein Token, das er gelesen hat.",
+    "placeholders": {
+      "types": {
+        "content": "$1"
+      },
+      "size": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_cap_download_text": {
+    "message": "Er lädt Dateien, die die Website anbietet, etwa Kontoauszüge, von ihren Domains herunter."
+  },
+  "details_cap_navigate": {
+    "message": "Öffnet Seiten im Tab der Ausführung"
+  },
+  "details_cap_navigate_text": {
+    "message": "Er öffnet Seiten seiner eigenen Domains im Tab der Ausführung, eine nach der anderen, wie du es tun würdest, und liest jede, sobald sie geladen ist. Der Tab der Ausführung ist seine eigene Kopie deines Tabs und wird geschlossen, wenn die Ausführung endet: Dein Tab bleibt, wo er war. Jede Seite wird wie seine anderen Anfragen geprüft, unter demselben Schutz."
+  },
+  "details_cap_none": {
+    "message": "Nichts weiter"
+  },
+  "details_cap_none_text": {
+    "message": "Er verlangt keine Funktion außer dem Lesen der Seiten der Website und ihrer APIs."
+  },
+  "details_cap_page_script": {
+    "message": "Führt Code in der Seite aus"
+  },
+  "details_cap_page_script_text": {
+    "message": "Er führt Code innerhalb der Seite der Bank aus, für Schlüssel und Tokens, die die Seite im Speicher hält. Braucht Vertrauen: Der Schutz kann nicht sehen, was er innerhalb der Seite tut."
+  },
+  "details_cap_pdf": {
+    "message": "Liest PDF-Kontoauszüge"
+  },
+  "details_cap_pdf_text": {
+    "message": "Er liest die PDF-Kontoauszüge, die diese Ausführung gespeichert hat, und stellt keine Anfrage. Nur ihren Text, als Zeilen oder positionierte Zellen: nie eine Datei, die er nicht gespeichert hat, und keine Bilder (keine Texterkennung)."
+  },
+  "details_cap_read_cookie": {
+    "message": "Liest die Cookies der Website"
+  },
+  "details_cap_read_cookie_text": {
+    "message": "Er liest diese Cookies der Seite der Website, so wie das eigene Skript der Seite sie liest (nie eines, das die Seite nicht lesen kann): $names$. Sie können die Anmeldung deiner Sitzung sein, daher werden ihre Werte nie protokolliert, angezeigt oder irgendwohin gesendet außer an die Website.",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_cap_read_storage": {
+    "message": "Liest den Speicher der Seite"
+  },
+  "details_cap_read_storage_text": {
+    "message": "Er liest diese Schlüssel aus dem Speicher der Seite: $keys$. Sie können die Tokens deiner Sitzung enthalten.",
+    "placeholders": {
+      "keys": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_caps_title": {
+    "message": "Was er tun darf"
+  },
+  "details_code_adapter": {
+    "message": "Sein Code: adapter.js"
+  },
+  "details_code_lines_one": {
+    "message": "$n$ Zeile.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_code_lines_other": {
+    "message": "$n$ Zeilen.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_code_note": {
+    "message": "Nur lesbar, wie installiert: hier als Text angezeigt, hier nie ausgeführt."
+  },
+  "details_code_recipe": {
+    "message": "Sein Rezept"
+  },
+  "details_code_recipe_label": {
+    "message": "das Rezept"
+  },
+  "details_code_recipe_note": {
+    "message": "Ein Rezept ist Daten: Es läuft auf der Rezept-Engine von Il Conto. Hier als Text angezeigt, nur lesbar; nichts hier führt es aus."
+  },
+  "details_code_show_one": {
+    "message": "Seine $n$ Zeile anzeigen",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_code_show_other": {
+    "message": "Seine $n$ Zeilen anzeigen",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_code_title": {
+    "message": "Sein Code"
+  },
+  "details_copied": {
+    "message": "$label$ kopiert.",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_copy": {
+    "message": "Kopieren"
+  },
+  "details_copy_failed": {
+    "message": "Kopieren fehlgeschlagen: Markiere den Code und kopiere ihn selbst."
+  },
+  "details_copy_label": {
+    "message": "$label$ kopieren",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_export_title": {
+    "message": "Seine Exporte"
+  },
+  "details_gone": {
+    "message": "In diesem Browser gibt es keinen Adapter $id$: Er wurde vielleicht entfernt. Die Adapter-Seite listet die auf, die du hast.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_heading": {
+    "message": "Adapter-Details"
+  },
+  "details_host_no_reason": {
+    "message": "Das Manifest nennt keinen Grund dafür."
+  },
+  "details_host_own": {
+    "message": "Die eigene Website von $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_host_own_purpose": {
+    "message": "$own$: $purpose$",
+    "placeholders": {
+      "own": {
+        "content": "$1"
+      },
+      "purpose": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_host_scope": {
+    "message": "Jeder Host unter $domain$.",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_hosts_note": {
+    "message": "Der Schutz blockiert während seiner Ausführungen jede andere Domain."
+  },
+  "details_hosts_title": {
+    "message": "Domains, die er erreichen darf"
+  },
+  "details_institution_domain": {
+    "message": "$domain$ ist die eigene Domain von $name$: Die Hosts darunter sind mit „$own$“ markiert.",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      },
+      "own": {
+        "content": "$3"
+      }
+    }
+  },
+  "details_institutions_label": {
+    "message": "Die eigenen Domains der Institutionen"
+  },
+  "details_known_none": {
+    "message": "Er nennt keine: Die Ausführung meldet bei einem blockierten Host nur, dass er keine der Domains des Adapters ist."
+  },
+  "details_known_note": {
+    "message": "Hosts, von denen bekannt ist, dass die Seiten seiner Institutionen sie laden, obwohl er sie nicht braucht, jeweils mit der Notiz des Adapters. Sie bleiben blockiert: Sie aufzuführen erlaubt nichts."
+  },
+  "details_known_title": {
+    "message": "Bekannte blockierte Hosts"
+  },
+  "details_known_writes_none": {
+    "message": "Er nennt keine: Ein Schreibzugriff der Seite, den er nicht angibt, stoppt seine Ausführung."
+  },
+  "details_known_writes_note": {
+    "message": "Schreibzugriffe, von denen bekannt ist, dass die Seiten seiner Institutionen sie von sich aus senden, obwohl er sie nicht braucht, jeweils mit der Notiz des Adapters. Sie bleiben blockiert und stoppen keine Ausführung: Sie aufzuführen erlaubt nichts."
+  },
+  "details_known_writes_title": {
+    "message": "Bekannte Schreibzugriffe der Seite"
+  },
+  "details_last": {
+    "message": "Zuletzt $parts$",
+    "placeholders": {
+      "parts": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_last_files": {
+    "message": "als Dateien gespeichert am $day$",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_last_ilconto": {
+    "message": "an Il Conto gesendet am $day$",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_last_none": {
+    "message": "Noch nicht exportiert"
+  },
+  "details_list_and": {
+    "message": "$items$ und $last$",
+    "placeholders": {
+      "items": {
+        "content": "$1"
+      },
+      "last": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_may_fonts": {
+    "message": "Schriftarten"
+  },
+  "details_may_only": {
+    "message": "Nur seine $may$.",
+    "placeholders": {
+      "may": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_may_reads": {
+    "message": "Lesezugriffe (fetch, XHR)"
+  },
+  "details_may_scripts": {
+    "message": "Skripte"
+  },
+  "details_may_styles": {
+    "message": "Stylesheets"
+  },
+  "details_needs_trust": {
+    "message": "Braucht Vertrauen"
+  },
+  "details_no_id": {
+    "message": "Die Adresse dieser Seite nennt keinen Adapter: Öffne „Details“ von der Adapter-Seite aus."
+  },
+  "details_not_done": {
+    "message": "Nicht erledigt: $reason$.",
+    "placeholders": {
+      "reason": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_not_given": {
+    "message": "Nicht angegeben"
+  },
+  "details_not_run": {
+    "message": "Er wurde in diesem Browser noch nicht ausgeführt."
+  },
+  "details_notice_a_request": {
+    "message": "eine Anfrage"
+  },
+  "details_notice_blocked": {
+    "message": "$host$: $what$ um $at$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      },
+      "what": {
+        "content": "$2"
+      },
+      "at": {
+        "content": "$3"
+      }
+    }
+  },
+  "details_notice_gone": {
+    "message": "Der Hinweis seiner letzten Ausführung wird nicht mehr aufbewahrt: Die Erweiterung behält nur den der neuesten Ausführung. Was der Schutz blockiert hat, steht oben unter „Blockiert“."
+  },
+  "details_notice_hosts_label": {
+    "message": "Was blockiert wurde"
+  },
+  "details_notice_nothing": {
+    "message": "Der Schutz hat während seiner letzten Ausführung nichts blockiert, daher gibt es keinen Hinweis."
+  },
+  "details_notice_title": {
+    "message": "Der Hinweis der letzten Ausführung"
+  },
+  "details_origin_bundled": {
+    "message": "Mit der Erweiterung mitgeliefert: Sein Code ist Teil dieser Version der Erweiterung."
+  },
+  "details_origin_local": {
+    "message": "Lokal, nicht geprüft: Du hast ihn aus seinen Dateien hinzugefügt. Er läuft als Nutzerskript, beschränkt auf seine Domains."
+  },
+  "details_origin_recipe": {
+    "message": "Ein Rezept aus dem Katalog-Repository $repo$ ($url$): Daten, ausgeführt von der Rezept-Engine von Il Conto.",
+    "placeholders": {
+      "repo": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_origin_reviewed": {
+    "message": "Aus dem Katalog-Repository $repo$ ($url$), geprüft von $reviewers$. Er läuft als Nutzerskript, beschränkt auf seine Domains.",
+    "placeholders": {
+      "repo": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      },
+      "reviewers": {
+        "content": "$3"
+      }
+    }
+  },
+  "details_origin_unreviewed": {
+    "message": "Aus dem Katalog-Repository $repo$ ($url$), nicht geprüft. Er läuft als Nutzerskript, beschränkt auf seine Domains.",
+    "placeholders": {
+      "repo": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_output_accounts": {
+    "message": "Konten: ihre Namen, Arten und Kontostände, wie die Website sie zeigt"
+  },
+  "details_output_balances": {
+    "message": "Kontostände"
+  },
+  "details_output_grants": {
+    "message": "Aktienzuteilungen und ihr Vesting"
+  },
+  "details_output_investments": {
+    "message": "Geldanlagen: Positionen und ihre Werte"
+  },
+  "details_output_receipts": {
+    "message": "Kassenbons von Geschäften, Position für Position"
+  },
+  "details_output_statements": {
+    "message": "Kontoauszüge, als die Dateien, die die Website anbietet"
+  },
+  "details_output_transactions": {
+    "message": "Buchungen"
+  },
+  "details_outputs_title": {
+    "message": "Was er liefert"
+  },
+  "details_page_named": {
+    "message": "Il-Conto-Erweiterung: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_page_title": {
+    "message": "Il-Conto-Erweiterung: Adapter-Details"
+  },
+  "details_parties_none": {
+    "message": "Er nennt keine: Jeder Host außerhalb seiner Domains bleibt blockiert, bis auf die eigenen Dateien seiner Institutionen."
+  },
+  "details_parties_note": {
+    "message": "Hosts außerhalb der Domains seiner Institutionen, ohne die die Website nicht läuft, jeweils mit Begründung. Während einer Ausführung darf die Seite von jedem nur das laden, was dort steht, per GET: nie einen Frame oder einen Schreibzugriff."
+  },
+  "details_parties_title": {
+    "message": "Drittanbieter, die die Website braucht"
+  },
+  "details_party_allowed": {
+    "message": "Vom Adapter erlaubt: $purpose$",
+    "placeholders": {
+      "purpose": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_produces_accounts": {
+    "message": "Konten"
+  },
+  "details_produces_balances": {
+    "message": "Kontostände"
+  },
+  "details_produces_grants": {
+    "message": "Aktienzuteilungen"
+  },
+  "details_produces_investments": {
+    "message": "Geldanlagen"
+  },
+  "details_produces_receipts": {
+    "message": "Kassenbons"
+  },
+  "details_produces_statements": {
+    "message": "Kontoauszüge"
+  },
+  "details_produces_transactions": {
+    "message": "Buchungen"
+  },
+  "details_reading": {
+    "message": "Adapter wird gelesen..."
+  },
+  "details_run_title": {
+    "message": "Seine letzte Ausführung"
+  },
+  "details_size_kib": {
+    "message": "$n$ KiB",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_size_mib": {
+    "message": "$n$ MiB",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_sum_code_bundled": {
+    "message": "Der Code, den die Erweiterung ausführt: Vergleiche ihn mit sha256sum der adapter.js des Adapters im Quell-Repository der Erweiterung."
+  },
+  "details_sum_code_local": {
+    "message": "Vergleiche ihn mit sha256sum der adapter.js, die du gewählt hast."
+  },
+  "details_sum_json_bundled": {
+    "message": "Die mit der Erweiterung mitgelieferte Datei: Vergleiche sie mit der adapter.json des Repositorys."
+  },
+  "details_sum_json_canonical": {
+    "message": "Der Katalog hält das Manifest in seinem Paket: Dies ist sein SHA-256 als JSON mit zwei Leerzeichen Einrückung und einem abschließenden Zeilenende, so wie „Als neuen Adapter kopieren“ die adapter.json schreibt."
+  },
+  "details_sum_json_local": {
+    "message": "Die adapter.json, die du gewählt hast."
+  },
+  "details_sum_matches": {
+    "message": "Er stimmt mit dem signierten Eintrag des Katalogs überein."
+  },
+  "details_sum_mismatch": {
+    "message": "Er stimmt nicht mit dem signierten Eintrag des Katalogs überein, $expected$.",
+    "placeholders": {
+      "expected": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_sum_pack": {
+    "message": "Sein Paket, $path$",
+    "placeholders": {
+      "path": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_sum_pack_note": {
+    "message": "So, wie die signierte index.json des Repositorys ihn für Version $version$ angibt, geprüft beim Hinzufügen.",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_sum_recipe": {
+    "message": "Das Rezept, wie angezeigt"
+  },
+  "details_sum_recipe_note": {
+    "message": "Das Rezept als JSON mit zwei Leerzeichen Einrückung, so wie diese Seite es zeigt."
+  },
+  "details_summary_domains_one": {
+    "message": "$n$ Domain",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_summary_domains_other": {
+    "message": "$n$ Domains",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_summary_reads": {
+    "message": "Liest $produces$ von $institutions$ und erreicht nur $reach$.",
+    "placeholders": {
+      "produces": {
+        "content": "$1"
+      },
+      "institutions": {
+        "content": "$2"
+      },
+      "reach": {
+        "content": "$3"
+      }
+    }
+  },
+  "details_summary_run_link": {
+    "message": "Seine Domains während dieser Ausführung"
+  },
+  "details_summary_run_title": {
+    "message": "Seine letzte Ausführung"
+  },
+  "details_summary_sends_none": {
+    "message": "Er sendet nichts: Er liest nur."
+  },
+  "details_summary_sends_one": {
+    "message": "Er darf eine Art von Anfrage senden, an $hosts$.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_summary_sends_other": {
+    "message": "Er darf $n$ Arten von Anfragen senden, an $hosts$.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      }
+    }
+  },
+  "details_summary_title": {
+    "message": "Was er tut"
+  },
+  "details_summary_trust": {
+    "message": "Er braucht dein Vertrauen für: $capabilities$.",
+    "placeholders": {
+      "capabilities": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_summary_trust_none": {
+    "message": "Er verlangt nichts, was dein Vertrauen braucht."
+  },
+  "details_sums_title": {
+    "message": "SHA-256, wie installiert"
+  },
+  "details_toc_code": {
+    "message": "Sein Code"
+  },
+  "details_toc_title": {
+    "message": "Auf dieser Seite"
+  },
+  "details_toc_who": {
+    "message": "Wer ihn erstellt hat"
+  },
+  "details_unreadable": {
+    "message": "Die Erweiterung konnte diesen Adapter gerade nicht lesen: Lade die Seite neu, um es noch einmal zu versuchen."
+  },
+  "details_who_added": {
+    "message": "Hinzugefügt"
+  },
+  "details_who_countries": {
+    "message": "Länder"
+  },
+  "details_who_id": {
+    "message": "ID"
+  },
+  "details_who_institutions": {
+    "message": "Institutionen"
+  },
+  "details_who_licence": {
+    "message": "Lizenz"
+  },
+  "details_who_maintainer": {
+    "message": "Betreuer"
+  },
+  "details_who_name": {
+    "message": "Name"
+  },
+  "details_who_origin": {
+    "message": "Herkunft"
+  },
+  "details_who_title": {
+    "message": "Wer ihn erstellt hat und woher er kommt"
+  },
+  "details_who_version": {
+    "message": "Version"
+  },
+  "details_works_for_me": {
+    "message": "Funktioniert bei mir"
+  },
+  "details_works_note": {
+    "message": "öffnet die dafür vorgesehene Seite seines Repositorys, nur mit seiner ID und Version; nichts wird gesendet, außer du sendest es dort ab."
+  },
+  "details_write_aura": {
+    "message": "nur die Aura-Aktionen $actions$",
+    "placeholders": {
+      "actions": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_write_graphql": {
+    "message": "nur GraphQL-Queries, keine Mutation"
+  },
+  "details_write_operations": {
+    "message": "Operationen $operations$",
+    "placeholders": {
+      "operations": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_write_refresh": {
+    "message": "die eigene Token-Erneuerung der Website"
+  },
+  "details_write_server": {
+    "message": "nur die Server-Aktionen $actions$",
+    "placeholders": {
+      "actions": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_write_slots_one": {
+    "message": "$slots$ ist ein Teil der Adresse, nur aus Buchstaben, Ziffern und . _ ~ -",
+    "placeholders": {
+      "slots": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_write_slots_other": {
+    "message": "$slots$ sind jeweils ein Teil der Adresse, nur aus Buchstaben, Ziffern und . _ ~ -",
+    "placeholders": {
+      "slots": {
+        "content": "$1"
+      }
+    }
+  },
+  "details_writes_blocked": {
+    "message": "Alles andere, was schreibt, wird blockiert: jede andere Methode oder Adresse, ein Methoden-Override und eine GraphQL-Mutation. Ein blockierter Schreibzugriff beendet die Ausführung."
+  },
+  "details_writes_narrowed": {
+    "message": "Chrome kann Body und Header einer Anfrage nicht sehen: Dort werden die eigenen Anfragen der Seite an einen auf benannte Aktionen beschränkten Schreibzugriff nur auf seine Adresse beschränkt (Firefox und die eigenen Anfragen des Adapters werden auf die Aktionen beschränkt)."
+  },
+  "details_writes_none": {
+    "message": "Er gibt keinen Schreibzugriff an: Er liest nur (GET, HEAD und OPTIONS)."
+  },
+  "details_writes_title": {
+    "message": "Was er senden darf"
+  },
+  "error_adapter_running": {
+    "message": "Ein Adapter läuft: Warte, bis er fertig ist"
+  },
+  "error_ai_connect_first": {
+    "message": "Verbinde die Erweiterung mit deinem Il Conto, bevor du ihre KI einschaltest."
+  },
+  "error_ai_off": {
+    "message": "Das Erstellen von Adaptern ist ausgeschaltet: Schalte es auf der Adapter-Seite ein."
+  },
+  "error_another_running": {
+    "message": "Ein anderer Adapter läuft: Warte, bis er fertig ist"
+  },
+  "error_approve_domains": {
+    "message": "Gib zuerst die Domains frei, die $id$ erreichen darf: $domains$",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      },
+      "domains": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_build_ai_failed": {
+    "message": "Die KI deines Il Conto hat nicht wie erwartet geantwortet: Versuche es später noch einmal."
+  },
+  "error_build_ai_unavailable": {
+    "message": "Dein Il Conto hat dafür keine KI: Ein Admin richtet eine unter Einstellungen › KI ein."
+  },
+  "error_build_busy": {
+    "message": "Eine andere Erstellung von dir ist offen: Schließe sie zuerst ab oder schließe sie."
+  },
+  "error_build_daily_limit": {
+    "message": "Du hast die heutigen Erstellungen auf deinem Il Conto aufgebraucht: Versuche es morgen noch einmal."
+  },
+  "error_build_id_taken": {
+    "message": "Du hast bereits einen Adapter $id$.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_build_missing_scope": {
+    "message": "Verbinde erneut, damit dieser Browser Adapter erstellen kann (Adapter-Seite, „Die KI deines Il Conto“)."
+  },
+  "error_build_module_off": {
+    "message": "KI ist auf deinem Il Conto nicht verfügbar: Ein Admin schaltet die Adapter-Erstellung ein."
+  },
+  "error_build_needs_confirmation": {
+    "message": "Diese Erstellung braucht zuerst dein Ja für ein Cloud-Modell."
+  },
+  "error_build_no_build": {
+    "message": "Diese Erstellung wurde auf deinem Il Conto beendet (zu lange inaktiv): Fang neu an."
+  },
+  "error_build_no_update": {
+    "message": "Für $id$ wartet keine Reparatur.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_build_not_https": {
+    "message": "Öffne zuerst die https-Seite der Website im Tab."
+  },
+  "error_build_shape_missing": {
+    "message": "Die Il-Conto-Dateien dieser Erweiterung können noch keine Seite maskieren, daher wird nichts gesendet."
+  },
+  "error_build_site_limit": {
+    "message": "Für $site$ gab es heute schon $n$ Erstellungen: Versuche es morgen noch einmal, damit die Website nicht zu oft gelesen wird.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "n": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_build_step_limit": {
+    "message": "Die Erstellung hat alle ihre Schritte verbraucht: Fang mit einer klareren Beschreibung neu an."
+  },
+  "error_build_too_large": {
+    "message": "Was dieser Schritt senden würde, ist zu groß: $field$.",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_build_values": {
+    "message": "Dein Il Conto hat den Schritt abgelehnt: $field$ enthielt etwas wie einen Wert ($rule$). Nichts wurde behalten.",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      },
+      "rule": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_busy": {
+    "message": "Ein Export läuft: Warte, bis er fertig ist"
+  },
+  "error_catalogue_added": {
+    "message": "$name$ $version$ ist bereits hinzugefügt",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_catalogue_already": {
+    "message": "$base$ ist bereits ein Repository",
+    "placeholders": {
+      "base": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_catalogue_approve": {
+    "message": "Gib zuerst frei, was er tun darf"
+  },
+  "error_catalogue_changed": {
+    "message": "$name$ hat sich geändert, seit du ihn geprüft hast: Lade neu und prüfe ihn noch einmal",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_catalogue_clash": {
+    "message": "$name$ führt bereits $id$: Ein Adapter aus dem Repository einer anderen Person übernimmt nie die ID eines anderen",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "id": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_catalogue_clash_local": {
+    "message": "Einer deiner Adapter hat bereits die ID $id$: Ein Adapter aus dem Repository einer anderen Person übernimmt sie nie",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_catalogue_copy": {
+    "message": "Nur ein Code-Adapter kann als neuer Adapter kopiert werden"
+  },
+  "error_catalogue_elsewhere": {
+    "message": "$id$ ist bereits aus einer anderen Quelle hinzugefügt: Bestätige, dass er ersetzt wird",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_catalogue_https": {
+    "message": "Die Adresse muss https sein, ohne Benutzer, Passwort, Query oder Fragment"
+  },
+  "error_catalogue_index_json": {
+    "message": "index.json ist kein JSON"
+  },
+  "error_catalogue_index_schema": {
+    "message": "index.json ist kein Index, den diese Erweiterung liest (schema_version 1, packs)"
+  },
+  "error_catalogue_key_changed": {
+    "message": "Der Schlüssel dieses Repositorys hat sich geändert oder seine Dateien wurden verändert: Nichts daraus wird verwendet"
+  },
+  "error_catalogue_late": {
+    "message": "$what$ kam nicht innerhalb von $seconds$ Sekunden an",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      },
+      "seconds": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_catalogue_lists_no": {
+    "message": "Das Repository führt kein $id$: Lade es neu",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_catalogue_name": {
+    "message": "Gib dem Repository einen Namen mit höchstens 80 Zeichen"
+  },
+  "error_catalogue_no_longer": {
+    "message": "Das Repository führt $id$ nicht mehr: Lade es neu",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_catalogue_no_repository": {
+    "message": "Dieses Repository gibt es nicht: Füge es erneut hinzu"
+  },
+  "error_catalogue_not_url": {
+    "message": "Die Adresse ist keine URL"
+  },
+  "error_catalogue_pack": {
+    "message": "$label$: $what$",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      },
+      "what": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_catalogue_signature": {
+    "message": "Die Signatur des Index lässt sich mit dem Schlüssel dieses Repositorys nicht verifizieren: $why$",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_catalogue_status": {
+    "message": "$what$ hat mit $status$ geantwortet",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      },
+      "status": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_catalogue_too_large": {
+    "message": "$what$ ist größer als $limit$ Byte",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      },
+      "limit": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_catalogue_unfetched": {
+    "message": "$what$ konnte nicht abgerufen werden ($why$)",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      },
+      "why": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_cookie_name": {
+    "message": "Cookie $name$ ist nicht angegeben",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_download_get": {
+    "message": "Ein Download ist ein GET, kein $method$",
+    "placeholders": {
+      "method": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_file_too_large": {
+    "message": "Die Datei ist größer als download_bytes.max_bytes"
+  },
+  "error_file_unknown": {
+    "message": "$file$ ist keine Datei, die diese Ausführung gespeichert hat",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_files_too_large": {
+    "message": "Die Dateien der Ausführung sind größer, als die Erweiterung behält"
+  },
+  "error_first_day": {
+    "message": "Der erste Export beginnt an einem Tag: JJJJ-MM-TT"
+  },
+  "error_github_answer": {
+    "message": "Die Antwort von GitHub war keine, die die Erweiterung lesen kann"
+  },
+  "error_github_denied": {
+    "message": "GitHub hat es abgelehnt ($status$): Das Token darf dieses Repository vielleicht nicht erreichen",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_github_failed": {
+    "message": "GitHub hat mit $status$ geantwortet",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_github_no_write": {
+    "message": "Das Token darf die Inhalte von $repo$ nicht schreiben: Gib ihm „Contents“ mit Lesen und Schreiben",
+    "placeholders": {
+      "repo": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_github_repository": {
+    "message": "Das ist kein GitHub-Repository: Schreib es als owner/name"
+  },
+  "error_github_token": {
+    "message": "GitHub hat das Token abgelehnt: Erstelle ein neues"
+  },
+  "error_github_token_form": {
+    "message": "Das ist kein GitHub-Token"
+  },
+  "error_github_unreachable": {
+    "message": "GitHub war nicht erreichbar ($why$)",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_github_unset": {
+    "message": "Melde dich zuerst bei GitHub an"
+  },
+  "error_header_hosts": {
+    "message": "Header $name$ ist für diese Hosts nicht angegeben",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_header_path": {
+    "message": "Header $name$ wird unter diesem Pfad nicht erfasst",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_local_empty": {
+    "message": "adapter.js ist leer"
+  },
+  "error_local_text": {
+    "message": "Der Text der adapter.json ist nicht ihr Manifest"
+  },
+  "error_local_third_parties": {
+    "message": "Drittanbieter der adapter.json: $problems$",
+    "placeholders": {
+      "problems": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_local_too_large": {
+    "message": "adapter.js ist größer als 1 MiB"
+  },
+  "error_media_type": {
+    "message": "$type$ gehört nicht zu download_bytes.media_types",
+    "placeholders": {
+      "type": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_navigate_local": {
+    "message": "Der Code eines lokalen Adapters läuft im Tab: Er kann dort keine andere Seite öffnen"
+  },
+  "error_needs_download": {
+    "message": "Ein Download braucht die Funktion download"
+  },
+  "error_needs_download_bytes": {
+    "message": "Eine aus Bytes gespeicherte Datei braucht die Funktion download_bytes"
+  },
+  "error_needs_navigate": {
+    "message": "Das Öffnen einer Seite braucht die Funktion navigate"
+  },
+  "error_needs_page_script": {
+    "message": "Code in der Seite braucht die Funktion page_script"
+  },
+  "error_needs_pdf": {
+    "message": "Das Lesen eines PDF braucht die Funktion pdf"
+  },
+  "error_no_adapter": {
+    "message": "Diesen Adapter gibt es nicht"
+  },
+  "error_no_bundled_adapter": {
+    "message": "Kein mitgelieferter Adapter $id$",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_no_destination": {
+    "message": "Wähle, wohin es geht: dein Il Conto, Dateien oder beides"
+  },
+  "error_no_file": {
+    "message": "Diese Datei gibt es nicht"
+  },
+  "error_no_files": {
+    "message": "Exportiere es zuerst: Die Dateien werden behalten, bis die Erweiterung neu startet"
+  },
+  "error_no_local_adapter": {
+    "message": "Kein lokaler Adapter $id$",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_no_recipe": {
+    "message": "Kein Rezept $id$: Füge es aus dem Katalog hinzu",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_no_source": {
+    "message": "Diese Quelle gibt es nicht"
+  },
+  "error_no_sources": {
+    "message": "Füge zuerst eine Quelle hinzu"
+  },
+  "error_not_connected": {
+    "message": "Verbinde die Erweiterung zuerst mit deinem Il Conto"
+  },
+  "error_not_supported": {
+    "message": "Die Erweiterung läuft nicht auf $host$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_not_supported_page": {
+    "message": "Die Erweiterung läuft nicht auf dieser Seite"
+  },
+  "error_op_unknown": {
+    "message": "$op$ ist keine Operation",
+    "placeholders": {
+      "op": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_output_not_declared": {
+    "message": "$kind$ gehört nicht zu den Ausgaben des Manifests",
+    "placeholders": {
+      "kind": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_page_not_opened": {
+    "message": "Die Seite, die der Adapter geöffnet hat, wurde nicht rechtzeitig geladen"
+  },
+  "error_page_not_reloaded": {
+    "message": "Die Seite wurde nicht neu geladen"
+  },
+  "error_pause_until": {
+    "message": "Eine Pause dauert bis $untils$",
+    "placeholders": {
+      "untils": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_paused_everywhere": {
+    "message": "Du hast die Erweiterung überall pausiert: Setze sie über die Schaltfläche der Erweiterung in der Symbolleiste fort, um $name$ auszuführen",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_paused_on": {
+    "message": "Du hast die Erweiterung auf $site$ pausiert: Setze sie über die Schaltfläche der Erweiterung in der Symbolleiste fort, um $name$ auszuführen",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_pdf_layout": {
+    "message": "Ein PDF wird als 'lines' oder 'cells' gelesen, nicht als $layout$",
+    "placeholders": {
+      "layout": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_publish_address": {
+    "message": "Das ist keine Adresse"
+  },
+  "error_publish_address_file": {
+    "message": "Ein lokaler Ordner ist nur der Ort, an dem die Dateien vorbereitet werden, nie eine Quelle, die andere hinzufügen: Lade sie irgendwo hoch, das sie per https ausliefert"
+  },
+  "error_publish_address_https": {
+    "message": "Die Adresse muss https sein, ohne Benutzer, Query oder Fragment"
+  },
+  "error_publish_country": {
+    "message": "Gib das Land von $name$ an (zwei Buchstaben): Ein Rezept nennt eines",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_publish_feedback": {
+    "message": "Die Adresse für Rückmeldungen muss https sein"
+  },
+  "error_publish_key": {
+    "message": "Das ist kein Schlüssel, den die Erweiterung erstellt hat: $why$",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_publish_key_pair": {
+    "message": "Die .pub-Datei ist nicht die öffentliche Hälfte dieses Schlüssels"
+  },
+  "error_publish_manifest": {
+    "message": "Die adapter.json von $name$ lässt sich unter deinem Präfix nicht lesen: $why$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "why": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_publish_name": {
+    "message": "Gib deinem Repository einen Namen mit höchstens 80 Zeichen"
+  },
+  "error_publish_no_site": {
+    "message": "$name$ hat keine synthetische Website, mit der er veröffentlicht werden kann",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_publish_none": {
+    "message": "Hake einen Adapter zum Veröffentlichen an"
+  },
+  "error_publish_not_yours": {
+    "message": "$name$ kannst du nicht veröffentlichen: Er stammt aus einem Repository",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_publish_older": {
+    "message": "$id$ $version$ ist älter als die $published$, die du veröffentlicht hast",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "published": {
+        "content": "$3"
+      }
+    }
+  },
+  "error_publish_passphrase": {
+    "message": "Die Passphrase öffnet deinen Schlüssel nicht"
+  },
+  "error_publish_passphrase_short": {
+    "message": "Eine Passphrase hat mindestens 8 Zeichen"
+  },
+  "error_publish_prefix": {
+    "message": "$prefix$ ist kein Präfix, das du nehmen darfst: 2 bis 32 Kleinbuchstaben und Ziffern, nicht ilconto, local, copy, recipe oder example",
+    "placeholders": {
+      "prefix": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_publish_set": {
+    "message": "Das Veröffentlichen ist bereits eingerichtet"
+  },
+  "error_publish_twice": {
+    "message": "Zwei deiner Adapter würden als $id$ veröffentlicht",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_publish_unset": {
+    "message": "Richte zuerst das Veröffentlichen ein"
+  },
+  "error_rdap_bootstrap_invalid": {
+    "message": "Die Liste der Registries der IANA ließ sich nicht lesen"
+  },
+  "error_rdap_bootstrap_status": {
+    "message": "Die Liste der IANA hat mit $status$ geantwortet",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_rdap_busy": {
+    "message": "Eine Ausführung läuft: Frag, wenn sie beendet ist"
+  },
+  "error_rdap_no_domain": {
+    "message": "$host$ ist keine Domain, die eine Registry verwaltet",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_rdap_no_registry": {
+    "message": "Die Liste der IANA nennt keinen RDAP-Server für .$tld$",
+    "placeholders": {
+      "tld": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_rdap_not_allowed": {
+    "message": "$url$ ist keiner der Server, die die Liste der IANA nennt",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_rdap_not_domain": {
+    "message": "Die Antwort der Registry ist keine RDAP-Domain"
+  },
+  "error_rdap_not_found": {
+    "message": "Die Registry hat keinen Eintrag zu $domain$",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_rdap_not_json": {
+    "message": "Die Antwort ist kein JSON"
+  },
+  "error_rdap_status": {
+    "message": "Die Registry hat mit $status$ geantwortet",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_rdap_timeout": {
+    "message": "Keine Antwort innerhalb von $seconds$ s",
+    "placeholders": {
+      "seconds": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_rdap_too_large": {
+    "message": "Die Antwort ist größer als $limit$ Byte",
+    "placeholders": {
+      "limit": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_rdap_unreachable": {
+    "message": "Der Server war nicht erreichbar"
+  },
+  "error_request_blocked": {
+    "message": "Der Schutz hat die Anfrage an $host$ blockiert, oder an das Ziel, auf das sie umgeleitet wurde",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_restore_gone": {
+    "message": "Sie kann nicht mehr zurückgeholt werden: Füge sie unter „Quelle hinzufügen“ erneut hinzu"
+  },
+  "error_run_https": {
+    "message": "Eine Ausführung beginnt auf einer https-Seite der Hosts von $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_run_names": {
+    "message": "Eine Ausführung nennt einen mitgelieferten Adapter, ein Rezept oder einen lokalen Adapter"
+  },
+  "error_run_page_not_loaded": {
+    "message": "Die Seite der Ausführung wurde nicht geladen"
+  },
+  "error_run_permission": {
+    "message": "Die Erweiterung darf $hosts$ nicht erreichen: Erlaube es auf der Seite des Adapters",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_server_address_only": {
+    "message": "Gib nur die Adresse deines Il Conto ein, ohne Query und ohne Anmeldedaten"
+  },
+  "error_server_answered": {
+    "message": "Il Conto hat mit $status$ geantwortet",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_server_answered_said": {
+    "message": "Il Conto hat mit $status$ geantwortet: $message$",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      },
+      "message": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_server_busy": {
+    "message": "Ein Adapter läuft, und die Erweiterung erreicht währenddessen nichts anderes: Verbinde dich, wenn er fertig ist"
+  },
+  "error_server_expired": {
+    "message": "Der Code ist abgelaufen, bevor er bestätigt wurde: Verbinde erneut"
+  },
+  "error_server_not_address": {
+    "message": "Das ist keine Adresse: Gib die deines Il Conto ein, etwa https://money.example.com"
+  },
+  "error_server_not_connecting": {
+    "message": "Starte zuerst das Verbinden"
+  },
+  "error_server_not_https": {
+    "message": "Il Conto muss unter https laufen (oder http auf diesem Computer)"
+  },
+  "error_server_off_origin": {
+    "message": "Il Conto hat zum Freigeben der Erweiterung eine Seite außerhalb von $origin$ genannt",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_server_permission": {
+    "message": "Die Erweiterung darf $origin$ nicht erreichen: Erlaube es, wenn du dich verbindest",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_server_refused": {
+    "message": "Die Erweiterung wurde von deinem Il Conto abgelehnt"
+  },
+  "error_server_signed_out": {
+    "message": "Dein Il Conto hat die Erweiterung abgemeldet: Verbinde sie erneut"
+  },
+  "error_server_timeout": {
+    "message": "Il Conto unter $origin$ hat nicht innerhalb von $seconds$ Sekunden geantwortet",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      },
+      "seconds": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_server_unreachable": {
+    "message": "Il Conto unter $origin$ hat nicht geantwortet ($why$)",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      },
+      "why": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_server_unreviewed": {
+    "message": "Dein Il Conto lehnt Daten von Adaptern ab, die niemand geprüft hat (Verwaltung › Importe)"
+  },
+  "error_shipped": {
+    "message": "$id$ ist ein Adapter, den die Erweiterung mitliefert",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_sites_unknown": {
+    "message": "Die Erweiterung konnte die Websites, die sie unterstützt, nicht lesen"
+  },
+  "error_start_page": {
+    "message": "Die Seite, auf der eine Ausführung beginnt, ist eine https-Seite von $hosts$",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_storage_key": {
+    "message": "Speicherschlüssel $key$ ist nicht angegeben",
+    "placeholders": {
+      "key": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_submit_certify": {
+    "message": "Hake zuerst an, dass du ihn unter seiner Lizenz einreichen darfst"
+  },
+  "error_submit_name": {
+    "message": "„$name$“ kann kein Name im Katalog sein: Verwende Kleinbuchstaben, Ziffern und Bindestriche",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_submit_no_reach": {
+    "message": "Dein GitHub-Token kann $repo$ nicht erreichen: Melde dich erneut bei GitHub an, mit einem Token, das es forken und dort Pull-Requests öffnen darf, oder speichere die Einreichung",
+    "placeholders": {
+      "repo": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_submit_recipe": {
+    "message": "$name$ ist ein Rezept: „Einreichen“ nimmt vorerst Code-Adapter an, da die Erweiterung kein Rezept mitliefert; durch Veröffentlichen teilst du es",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_submit_taken": {
+    "message": "Der Katalog hat bereits $id$: Wähle einen anderen Namen",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_submit_unpublished": {
+    "message": "$name$ ist noch nicht veröffentlicht: Veröffentliche ihn zuerst und reiche ihn dann ein",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_synthetic_download": {
+    "message": "Die synthetische Website hat den Download mit $status$ beantwortet.",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      }
+    }
+  },
+  "error_synthetic_page": {
+    "message": "Eine synthetische Website hat keine Seite, in der Code laufen kann."
+  },
+  "error_tab_closed": {
+    "message": "Der Tab wurde geschlossen"
+  },
+  "error_tab_not_on_hosts": {
+    "message": "Der Tab ist auf $host$, nicht auf einem der Hosts von $name$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_third_parties": {
+    "message": "Drittanbieter von $name$: $problems$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "problems": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_too_many_grants": {
+    "message": "$n$ Zuteilungstranchen sind mehr, als Il Conto auf einmal annimmt ($most$)",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "most": {
+        "content": "$2"
+      }
+    }
+  },
+  "error_user_scripts_off": {
+    "message": "Ein lokaler Adapter läuft als Nutzerskript: Erlaube zuerst Nutzerskripte auf der Adapter-Seite"
+  },
+  "error_write_blocked": {
+    "message": "Der Schutz hat die eigenen $writes$ des Adapters blockiert: einen Schreibzugriff, den sein Manifest nicht angibt, oder das Ziel, auf das er umgeleitet wurde",
+    "placeholders": {
+      "writes": {
+        "content": "$1"
+      }
+    }
+  },
+  "ext_description": {
+    "message": "Browsererweiterung von Il Conto: Exportiere deine Banken, Geldanlagen und Belege in Il Conto"
+  },
+  "ext_title": {
+    "message": "Il-Conto-Erweiterung"
+  },
+  "github_forget": {
+    "message": "GitHub vergessen"
+  },
+  "github_forgotten": {
+    "message": "GitHub vergessen: Das Token ist hier gelöscht. Widerrufe es auch auf GitHub."
+  },
+  "github_kept": {
+    "message": "Das Token bleibt gespeichert, verschlüsselt mit deiner Passphrase."
+  },
+  "github_needs_permission": {
+    "message": "Die Erweiterung braucht deine Erlaubnis, api.github.com von dieser Seite aus zu erreichen."
+  },
+  "github_note": {
+    "message": "Statt das Zip selbst hochzuladen: Erstelle auf GitHub ein Fine-grained-Token für eines deiner öffentlichen Repositorys, mit „Contents“ für Lesen und Schreiben, und füge es hier ein. Es wird verschlüsselt mit deiner Passphrase aufbewahrt, nur von dieser Seite aus verwendet, um die Dateien deines Repositorys in seinen Standard-Branch zu committen, und nie während einer Ausführung. Andere fügen dann die Adresse seiner Rohdateien hinzu."
+  },
+  "github_publish": {
+    "message": "Auf GitHub veröffentlichen"
+  },
+  "github_published": {
+    "message": "$count$ Pakete auf GitHub committet ($commit$).",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      },
+      "commit": {
+        "content": "$2"
+      }
+    }
+  },
+  "github_repo_label": {
+    "message": "Dein GitHub-Repository (owner/name)"
+  },
+  "github_revoke": {
+    "message": "Token auf GitHub widerrufen"
+  },
+  "github_sign_in": {
+    "message": "Bei GitHub anmelden"
+  },
+  "github_signed_in": {
+    "message": "Bei GitHub angemeldet für $repo$: Das Veröffentlichen committet in $branch$.",
+    "placeholders": {
+      "repo": {
+        "content": "$1"
+      },
+      "branch": {
+        "content": "$2"
+      }
+    }
+  },
+  "github_signed_out": {
+    "message": "Nicht bei GitHub angemeldet."
+  },
+  "github_title": {
+    "message": "Auf GitHub veröffentlichen (optional)"
+  },
+  "github_token_label": {
+    "message": "Sein Fine-grained-Token"
+  },
+  "here_accepted_arrived": {
+    "message": "Der eigene Adapter $name$ von Il Conto ist da ($version$), übernommen aus deiner Einreichung: zu ihm wechseln oder deine Kopie behalten?",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      }
+    }
+  },
+  "here_accepted_chose_copy": {
+    "message": "Deine Kopie bleibt; der Adapter $name$ von Il Conto bleibt daneben.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_accepted_chose_official": {
+    "message": "Jetzt läuft der Adapter $name$ von Il Conto; die Dateien deiner Kopie wurden als Zip gespeichert.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_accepted_keep_copy": {
+    "message": "Meine Kopie behalten"
+  },
+  "here_accepted_listed": {
+    "message": "Der Katalog von Il Conto hat jetzt $name$, übernommen aus deiner Einreichung: Füge ihn dort hinzu und wechsle dann hier zu ihm.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_accepted_open": {
+    "message": "Katalog von Il Conto öffnen"
+  },
+  "here_accepted_use_official": {
+    "message": "Zu dem von Il Conto wechseln"
+  },
+  "here_add": {
+    "message": "Als Quelle hinzufügen"
+  },
+  "here_add_label": {
+    "message": "Als Quelle hinzufügen: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_added": {
+    "message": "$name$ ist jetzt eine deiner Quellen: „Alle aktualisieren“ exportiert sie beim nächsten Mal.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_build": {
+    "message": "Diese Website hat keinen Adapter: einen erstellen"
+  },
+  "here_export_label": {
+    "message": "Jetzt exportieren: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_export_now": {
+    "message": "Jetzt exportieren"
+  },
+  "here_fix_arrived": {
+    "message": "Die eigene Korrektur von Il Conto für $name$ ist da ($version$): sie behalten oder deine Reparatur?",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      }
+    }
+  },
+  "here_fix_check": {
+    "message": "Korrektur von Il Conto auf dieser Seite prüfen"
+  },
+  "here_fix_checking": {
+    "message": "Die Korrektur von Il Conto für $name$ wird auf dieser Seite geprüft...",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_fix_chose_official": {
+    "message": "Jetzt läuft die Korrektur von Il Conto für $name$; die Dateien deiner Reparatur wurden als Zip gespeichert.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_fix_chose_repair": {
+    "message": "Deine Reparatur von $name$ bleibt.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_fix_failed": {
+    "message": "Die Korrektur von Il Conto hat ihre Prüfung hier nicht bestanden (sie endete mit $outcome$): Standardmäßig bleibt deine Reparatur.",
+    "placeholders": {
+      "outcome": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_fix_keep_repair": {
+    "message": "Meine Reparatur behalten"
+  },
+  "here_fix_passed": {
+    "message": "Die Korrektur von Il Conto hat ihre Prüfung hier bestanden."
+  },
+  "here_fix_use_official": {
+    "message": "Korrektur von Il Conto verwenden"
+  },
+  "here_none": {
+    "message": "Die Erweiterung hat keinen Adapter für die Website dieser Seite. Öffne in diesem Fenster eine Bank, einen Broker oder ein Geschäft, die sie unterstützt, um von hier aus zu exportieren."
+  },
+  "here_not_source": {
+    "message": "Noch keine deiner Quellen"
+  },
+  "here_repair": {
+    "message": "Diesen Adapter reparieren"
+  },
+  "here_repair_label": {
+    "message": "$name$ reparieren",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_replaced": {
+    "message": "Durch deine Reparatur ersetzt"
+  },
+  "here_source": {
+    "message": "Eine deiner Quellen"
+  },
+  "here_started": {
+    "message": "$name$ wird aus diesem Tab exportiert.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "here_title": {
+    "message": "Diese Website exportieren"
+  },
+  "label_not_reviewed": {
+    "message": "Nicht von Il Conto geprüft: aus $repository$ ($url$), Schlüssel $key$",
+    "placeholders": {
+      "repository": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      },
+      "key": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_adapters": {
+    "message": "Adapter"
+  },
+  "panel_catalogue": {
+    "message": "Katalog"
+  },
+  "panel_network_no_site": {
+    "message": "Öffne in diesem Fenster eine Bank: Die Domains ihrer letzten Ausführung erscheinen hier."
+  },
+  "panel_network_none": {
+    "message": "Für diese Website ist in diesem Browser noch kein Adapter gelaufen."
+  },
+  "panel_sources_page": {
+    "message": "Die Quellen-Seite, in einem Tab"
+  },
+  "panel_theme_dark": {
+    "message": "Design: dunkel"
+  },
+  "panel_theme_light": {
+    "message": "Design: hell"
+  },
+  "panel_theme_system": {
+    "message": "Design: System"
+  },
+  "pause_adapters": {
+    "message": "Adapter und ihre Details"
+  },
+  "pause_blocked_line": {
+    "message": "$host$: $what$ um $time$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      },
+      "what": {
+        "content": "$2"
+      },
+      "time": {
+        "content": "$3"
+      }
+    }
+  },
+  "pause_blocked_list": {
+    "message": "Was blockiert wurde"
+  },
+  "pause_blocked_query": {
+    "message": "$path$ mit einer Query",
+    "placeholders": {
+      "path": {
+        "content": "$1"
+      }
+    }
+  },
+  "pause_blocked_request": {
+    "message": "eine Anfrage"
+  },
+  "pause_details": {
+    "message": "Details von $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "pause_dismiss": {
+    "message": "Schließen"
+  },
+  "pause_everywhere": {
+    "message": "Überall pausieren"
+  },
+  "pause_failed": {
+    "message": "Das hat nicht geklappt. Versuche es gleich noch einmal."
+  },
+  "pause_for_hour": {
+    "message": "Für 1 Stunde"
+  },
+  "pause_for_restart": {
+    "message": "Bis der Browser neu startet"
+  },
+  "pause_for_resume": {
+    "message": "Bis ich fortsetze"
+  },
+  "pause_how_long": {
+    "message": "Wie lange"
+  },
+  "pause_notice_title": {
+    "message": "Die letzte Ausführung"
+  },
+  "pause_on": {
+    "message": "Auf $site$ pausieren",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
+  "pause_paused_everywhere": {
+    "message": "Überall pausiert, $until$. Nichts von der Erweiterung läuft auf irgendeiner Website.",
+    "placeholders": {
+      "until": {
+        "content": "$1"
+      }
+    }
+  },
+  "pause_paused_on": {
+    "message": "Auf $site$ pausiert, $until$. Nichts von der Erweiterung läuft dort.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      },
+      "until": {
+        "content": "$2"
+      }
+    }
+  },
+  "pause_resume": {
+    "message": "Fortsetzen"
+  },
+  "pause_said_no_answer": {
+    "message": "Die Erweiterung hat nicht geantwortet. Versuche es gleich noch einmal."
+  },
+  "pause_said_not_supported": {
+    "message": "Die Erweiterung läuft nicht auf dieser Seite, daher gibt es hier nichts zu pausieren."
+  },
+  "pause_said_sites_unknown": {
+    "message": "Die Erweiterung konnte diese Seite gerade nicht prüfen. Versuche es noch einmal oder pausiere überall."
+  },
+  "pause_said_tab_gone": {
+    "message": "Dieser Tab wurde geschlossen."
+  },
+  "pause_state_none": {
+    "message": "Die Erweiterung läuft nicht auf dieser Seite."
+  },
+  "pause_state_runs": {
+    "message": "Die Erweiterung läuft auf $site$.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
+  "pause_state_unknown": {
+    "message": "Die Erweiterung konnte diese Seite gerade nicht prüfen."
+  },
+  "pause_title": {
+    "message": "Auf dieser Website"
+  },
+  "pause_unfinished": {
+    "message": "Erledigt, aber die Erweiterung konnte es noch nicht auf jede offene Seite anwenden. Sie versucht es von selbst erneut; lade die Seiten neu, um sicherzugehen."
+  },
+  "pause_until_restart": {
+    "message": "bis der Browser neu startet"
+  },
+  "pause_until_resume": {
+    "message": "bis du fortsetzt"
+  },
+  "pause_until_time": {
+    "message": "bis $time$",
+    "placeholders": {
+      "time": {
+        "content": "$1"
+      }
+    }
+  },
+  "popup_open_panel": {
+    "message": "Seitenleiste öffnen"
+  },
+  "popup_update": {
+    "message": "Alle aktualisieren…"
+  },
+  "popup_update_hint": {
+    "message": "Öffnet deine Quellen in einem Tab, um sie alle zu aktualisieren"
+  },
+  "publish_about": {
+    "message": "Beim Veröffentlichen entsteht ein signiertes Repository der Adapter, die du erstellt oder repariert hast, mit ihren synthetischen Testseiten, das andere über seine Adresse und seinen Schlüssel hinzufügen. Nichts wird irgendwohin gesendet: Die Erweiterung bereitet die Dateien als Zip vor, und du lädst sie dort hoch, wo Dateien ohne Anmeldung über https ausgeliefert werden (eine statische Website, die Rohdateien einer Git-Plattform, ein Datei-Hoster). Andere sehen deine Adapter als „Nicht von Il Conto geprüft“, mit dem Namen deines Repositorys, und geben jede Installation und jedes Update frei."
+  },
+  "publish_about_title": {
+    "message": "Dein eigenes signiertes Repository"
+  },
+  "publish_adapters_note": {
+    "message": "Hake die Adapter an, die du veröffentlichen willst. Jeder wird unter deinem Präfix veröffentlicht, nicht geprüft, mit seiner synthetischen Website; seine Dateien werden vorher nach allem gescannt, was von deinen echten Seiten stammt."
+  },
+  "publish_adapters_title": {
+    "message": "Deine Adapter"
+  },
+  "publish_address_kept": {
+    "message": "Gespeichert: Deine nächste Veröffentlichung nennt sie als ihre Quelle."
+  },
+  "publish_address_label": {
+    "message": "Die https-Adresse, unter die du sie hochgeladen hast"
+  },
+  "publish_address_ok": {
+    "message": "Adresse speichern"
+  },
+  "publish_as_code": {
+    "message": "Ein Code-Adapter, veröffentlicht als $id$",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "publish_as_recipe": {
+    "message": "Ein Rezept, veröffentlicht als site-recipes/$id$.json",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "publish_changes_label": {
+    "message": "Was sich in $name$ geändert hat",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "publish_changes_placeholder": {
+    "message": "Was sich in $version$ geändert hat (optional)",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      }
+    }
+  },
+  "publish_country_label": {
+    "message": "Land von $name$ (zwei Buchstaben)",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "publish_done_title": {
+    "message": "Dateien hochladen"
+  },
+  "publish_export": {
+    "message": "Schlüssel exportieren"
+  },
+  "publish_exported": {
+    "message": "$files$ gespeichert: Die .key bleibt mit deiner Passphrase verschlüsselt.",
+    "placeholders": {
+      "files": {
+        "content": "$1"
+      }
+    }
+  },
+  "publish_feedback_kept": {
+    "message": "Gespeichert: Deine nächste Veröffentlichung nennt $address$, und „Funktioniert bei mir“ öffnet sie.",
+    "placeholders": {
+      "address": {
+        "content": "$1"
+      }
+    }
+  },
+  "publish_feedback_label": {
+    "message": "Wo man sagt, dass ein Adapter bei einem funktioniert (ein Issue-Tracker über https, optional)"
+  },
+  "publish_feedback_none": {
+    "message": "Keine Adresse für Rückmeldungen: Andere sehen kein „Funktioniert bei mir“."
+  },
+  "publish_feedback_ok": {
+    "message": "Adresse für Rückmeldungen speichern"
+  },
+  "publish_finding": {
+    "message": "$id$, $file$: $rule$.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      },
+      "file": {
+        "content": "$2"
+      },
+      "rule": {
+        "content": "$3"
+      }
+    }
+  },
+  "publish_finding_open": {
+    "message": "$file$ öffnen",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "publish_found": {
+    "message": "Nichts wurde veröffentlicht: Die Scans haben Folgendes gefunden. Korrigiere den Adapter oder erstelle ihn neu und veröffentliche dann erneut."
+  },
+  "publish_give": {
+    "message": "Gib anderen:\nAdresse: $address$\nÖffentlicher Schlüssel: $key$\nName: $name$",
+    "placeholders": {
+      "address": {
+        "content": "$1"
+      },
+      "key": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "publish_go": {
+    "message": "Veröffentlichen"
+  },
+  "publish_import_choose": {
+    "message": "Wähle die .key- und die .pub-Datei des Schlüssels."
+  },
+  "publish_import_files": {
+    "message": "Die .key- und die .pub-Datei des Schlüssels"
+  },
+  "publish_import_note": {
+    "message": "Ein Schlüssel, den du aus einem anderen Browser oder Profil exportiert hast: seine .key- und .pub-Datei und seine Passphrase. Gib beim ersten Mal hier auch Präfix und Namen oben an."
+  },
+  "publish_import_ok": {
+    "message": "Schlüssel importieren"
+  },
+  "publish_import_title": {
+    "message": "Schlüssel importieren"
+  },
+  "publish_imported": {
+    "message": "Der Schlüssel ist importiert."
+  },
+  "publish_key_changed_signed": {
+    "message": "Dein Schlüssel hat sich von $from$ auf $to$ geändert: Der alte Schlüssel hat die Erklärung signiert, die mit jedem Index veröffentlicht wird.",
+    "placeholders": {
+      "from": {
+        "content": "$1"
+      },
+      "to": {
+        "content": "$2"
+      }
+    }
+  },
+  "publish_key_changed_unsigned": {
+    "message": "Dein Schlüssel hat sich ohne signierte Erklärung von $from$ auf $to$ geändert: Andere müssen dein Repository mit dem neuen Schlüssel erneut hinzufügen.",
+    "placeholders": {
+      "from": {
+        "content": "$1"
+      },
+      "to": {
+        "content": "$2"
+      }
+    }
+  },
+  "publish_key_title": {
+    "message": "Dein Signaturschlüssel"
+  },
+  "publish_name_label": {
+    "message": "Der Name deines Repositorys, wie andere ihn sehen"
+  },
+  "publish_new_key_made": {
+    "message": "Dein neuer Schlüssel ist erstellt. Veröffentliche erneut, damit andere ihn bekommen."
+  },
+  "publish_new_key_note": {
+    "message": "Mit deiner alten Passphrase signiert dein alter Schlüssel eine Erklärung zum neuen (key-change.json, neben deinem Index veröffentlicht), und die Erweiterungen der anderen folgen ihr. Ohne sie (bei vergessener Passphrase) sehen andere, dass sich der Schlüssel deines Repositorys geändert hat, und müssen es erneut hinzufügen."
+  },
+  "publish_new_key_ok": {
+    "message": "Neuen Schlüssel erstellen"
+  },
+  "publish_new_key_title": {
+    "message": "Neuen Schlüssel erstellen"
+  },
+  "publish_new_passphrase": {
+    "message": "Neue Passphrase"
+  },
+  "publish_no_site": {
+    "message": "Er hat keine synthetische Website, mit der er veröffentlicht werden kann: Erstelle oder repariere ihn mit der KI deines Il Conto."
+  },
+  "publish_none": {
+    "message": "Du hast noch keinen eigenen Adapter: Erstelle oder repariere zuerst einen mit der KI deines Il Conto."
+  },
+  "publish_not_yours": {
+    "message": "Du kannst ihn nicht veröffentlichen: Er stammt aus einem Repository."
+  },
+  "publish_old_passphrase": {
+    "message": "Alte Passphrase (leer lassen, wenn du sie vergessen hast)"
+  },
+  "publish_passphrase_again": {
+    "message": "Die Passphrase noch einmal"
+  },
+  "publish_passphrase_label": {
+    "message": "Passphrase"
+  },
+  "publish_passphrase_sign": {
+    "message": "Deine Passphrase, zum Signieren"
+  },
+  "publish_passphrases_differ": {
+    "message": "Die beiden Passphrasen stimmen nicht überein."
+  },
+  "publish_prefix_label": {
+    "message": "ID-Präfix (deine Adapter heißen <prefix>.<site>)"
+  },
+  "publish_public_label": {
+    "message": "Dein öffentlicher Schlüssel: Gib ihn anderen zusammen mit der Adresse deines Repositorys"
+  },
+  "publish_repairs": {
+    "message": "Er repariert $id$ $version$.",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      }
+    }
+  },
+  "publish_rule_seen": {
+    "message": "enthält einen Wert, der auf deiner echten Seite zu sehen war oder von der Prüfausführung gelesen wurde"
+  },
+  "publish_rule_token": {
+    "message": "enthält ein Token, das nicht als SYNTHETIC markiert ist"
+  },
+  "publish_save_again": {
+    "message": "Zip erneut speichern"
+  },
+  "publish_saved": {
+    "message": "$file$ gespeichert: $count$ Pakete, signiert.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "publish_set_up": {
+    "message": "Dein Schlüssel ist erstellt. Exportiere ihn, um eine Kopie zu behalten: Ohne sie und ihre Passphrase bedeutet ein verlorenes Profil einen neuen Schlüssel."
+  },
+  "publish_setup_note": {
+    "message": "Einmalig: ein ID-Präfix für deine Adapter (Buchstaben und Ziffern), ein Name, der als der deines Repositorys angezeigt wird (sonst wird nichts über dich abgefragt oder veröffentlicht), und eine Passphrase, die deinen Signaturschlüssel schützt. Die Passphrase wird nie gespeichert: Vergisst du sie, brauchst du einen neuen Schlüssel, was andere als Schlüsselwechsel sehen."
+  },
+  "publish_setup_ok": {
+    "message": "Meinen Schlüssel erstellen"
+  },
+  "publish_setup_title": {
+    "message": "Veröffentlichen einrichten"
+  },
+  "publish_title": {
+    "message": "Deine Adapter veröffentlichen"
+  },
+  "publish_upload_note": {
+    "message": "Entpacke die Dateien und lade sie unverändert an einen Ort hoch, der Dateien ohne Anmeldung über https ausliefert (eine statische Website, die Rohdateien einer Git-Plattform, ein Datei-Hoster): index.json ganz oben unter der Adresse. Einen lokalen Ordner oder eine http-Adresse können andere nicht hinzufügen. Sag dann, wohin du sie hochgeladen hast."
+  },
+  "publish_who": {
+    "message": "Veröffentlichen als $name$: Deine Adapter heißen $prefix$.<site>, signiert mit dem Schlüssel $key$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "prefix": {
+        "content": "$2"
+      },
+      "key": {
+        "content": "$3"
+      }
+    }
+  },
+  "run_aborted": {
+    "message": "Die Seite der Ausführung wurde neu geladen oder geschlossen, bevor die Ausführung fertig war"
+  },
+  "run_account_why": {
+    "message": "$account$ ($why$)",
+    "placeholders": {
+      "account": {
+        "content": "$1"
+      },
+      "why": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_accounts_not_read_one": {
+    "message": "$n$ Konto nicht gelesen: $accounts$.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "accounts": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_accounts_not_read_other": {
+    "message": "$n$ Konten nicht gelesen: $accounts$.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "accounts": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_adapter_gone": {
+    "message": "Sein Adapter ist nicht mehr installiert: Entferne die Quelle oder füge den Adapter erneut hinzu."
+  },
+  "run_adapter_said": {
+    "message": "Sein Adapter meldete: $text$.",
+    "placeholders": {
+      "text": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_because_balance_differs": {
+    "message": "ein Kontostand stimmt nicht mit deinen Büchern überein"
+  },
+  "run_because_dropped": {
+    "message": "vorgemerkte Zeilen, die die Bank nicht mehr aufführt, würden gelöscht"
+  },
+  "run_because_flagged": {
+    "message": "einige Zeilen sehen ungewöhnlich aus"
+  },
+  "run_because_needs_answer": {
+    "message": "einige Zeilen sind vielleicht Buchungen, die du schon hast"
+  },
+  "run_because_not_trusted": {
+    "message": "du hast saubere Ausführungen dieser Quelle nicht ohne Prüfung durchgelassen"
+  },
+  "run_because_refused": {
+    "message": "einige Zeilen wurden abgelehnt"
+  },
+  "run_because_unchecked": {
+    "message": "ein Konto hatte keinen Kontostand zum Prüfen"
+  },
+  "run_because_unreviewed_adapter": {
+    "message": "sein Adapter ist lokal oder niemand hat ihn geprüft"
+  },
+  "run_failed_in_page": {
+    "message": "Die Anfrage ist in der Seite fehlgeschlagen (CORS oder Netzwerk)"
+  },
+  "run_list_comma": {
+    "message": ", "
+  },
+  "run_list_semicolon": {
+    "message": "; "
+  },
+  "run_needs_update": {
+    "message": "Der Adapter braucht ein Update."
+  },
+  "run_needs_update_because": {
+    "message": "Der Adapter braucht ein Update: $why$",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_notice_known_writes": {
+    "message": "Ein Teil davon waren Schreibzugriffe, von denen $name$ weiß, dass die Seite sie von sich aus sendet und nicht braucht: Sie bleiben blockiert und haben die Ausführung nicht gestoppt.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_notice_may_reach": {
+    "message": "$name$ darf nur $hosts$ erreichen.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "hosts": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_notice_page_writes": {
+    "message": "Die eigenen Schreibzugriffe der Seite an $hosts$ bleiben blockiert und haben die Ausführung nicht gestoppt.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_notice_tried": {
+    "message": "Während dieser Ausführung hat etwas auf der Seite versucht, $hosts$ zu erreichen. Es wurde blockiert.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent": {
+    "message": "An Il Conto gesendet: $parts$.",
+    "placeholders": {
+      "parts": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_balances": {
+    "message": "$n$ Kontostände übernommen",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_duplicates": {
+    "message": "$n$ bereits importiert",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_filled_in": {
+    "message": "$n$ ergänzt",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_grants": {
+    "message": "Zuteilungen: $added$ hinzugefügt, $updated$ aktualisiert",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_sent_grants_unmapped": {
+    "message": "Zuteilungen: $added$ hinzugefügt, $updated$ aktualisiert, $unmapped$ Konten zuzuordnen",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unmapped": {
+        "content": "$3"
+      }
+    }
+  },
+  "run_sent_matched": {
+    "message": "$n$ vorhandenen Zeilen zugeordnet",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_network_not_kept": {
+    "message": "sein Netzwerkbericht nicht gespeichert: $why$",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_new": {
+    "message": "$n$ neu",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_nothing": {
+    "message": "Nichts zu senden."
+  },
+  "run_sent_receipts": {
+    "message": "Belege: $added$ hinzugefügt, $updated$ aktualisiert, $unchanged$ unverändert",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      }
+    }
+  },
+  "run_sent_receipts_held_one": {
+    "message": "$n$ wartet in deinem Eingang",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_receipts_held_other": {
+    "message": "$n$ warten in deinem Eingang",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_receipts_refused_one": {
+    "message": "$n$ abgelehnt",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_receipts_refused_other": {
+    "message": "$n$ abgelehnt",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_refused": {
+    "message": "$n$ abgelehnt",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_refused_which": {
+    "message": "$n$ abgelehnt ($which$)",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "which": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_sent_to_host": {
+    "message": "Die Website hat dich zu $host$ geschickt, das $name$ nicht erreicht: Melde dich in diesem Browser bei $name$ an und führe ihn dann noch einmal aus",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_sent_unmapped": {
+    "message": "$n$ warten darauf, dass ihr Konto zugeordnet wird",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_waiting": {
+    "message": "$n$ warten auf Prüfung",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_sent_waiting_because": {
+    "message": "$n$ warten auf Prüfung ($why$)",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "why": {
+        "content": "$2"
+      }
+    }
+  },
+  "run_setup_network": {
+    "message": "Die Website war nicht erreichbar: Prüfe die Verbindung und exportiere sie dann erneut."
+  },
+  "run_setup_not_running": {
+    "message": "Die Ausführung war bereits beendet."
+  },
+  "run_skipped_paused": {
+    "message": "von dir in der Erweiterung pausiert"
+  },
+  "sources_add": {
+    "message": "Hinzufügen"
+  },
+  "sources_add_adapter": {
+    "message": "Sein Adapter"
+  },
+  "sources_add_from": {
+    "message": "Sein erster Export beginnt am (optional; spätere machen beim letzten weiter)"
+  },
+  "sources_add_page": {
+    "message": "Die Seite, auf der sein Export beginnt"
+  },
+  "sources_add_title": {
+    "message": "Quelle hinzufügen"
+  },
+  "sources_again_all": {
+    "message": "Der nächste Export von $name$ liest und sendet seinen gesamten Verlauf erneut, so weit zurück, wie die Website reicht. Il Conto verwirft die Zeilen, die es schon hat; gespeicherte Dateien enthalten alles.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_again_button": {
+    "message": "Alles von $name$ erneut exportieren",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_again_done": {
+    "message": "Der nächste Export von $name$ sendet den gesamten Verlauf.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_again_from": {
+    "message": "Der nächste Export von $name$ liest und sendet seinen gesamten Verlauf erneut, ab $from$, dem Tag, den du für seinen ersten Export gewählt hast. Il Conto verwirft die Zeilen, die es schon hat; gespeicherte Dateien enthalten alles.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "from": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_again_title": {
+    "message": "Alles erneut exportieren?"
+  },
+  "sources_again_yes": {
+    "message": "Alles erneut exportieren"
+  },
+  "sources_approve_code": {
+    "message": "Gib die Erweiterung auf deinem Il Conto mit diesem Code frei:"
+  },
+  "sources_cancel": {
+    "message": "Abbrechen"
+  },
+  "sources_connect": {
+    "message": "Verbinden"
+  },
+  "sources_connect_first": {
+    "message": "Aus, bis die Erweiterung verbunden ist: Verbinde sie unter „Dein Il Conto“."
+  },
+  "sources_connected": {
+    "message": "Verbunden mit $url$. „Alle aktualisieren“ sendet dorthin, was jede Quelle gelesen hat, damit du es prüfst.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_connected_short": {
+    "message": "Verbunden mit $url$.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_details": {
+    "message": "Details von $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_disconnect": {
+    "message": "Trennen"
+  },
+  "sources_empty": {
+    "message": "Noch keine Quellen: Füge die Banken, Broker und Geschäfte hinzu, die exportiert werden sollen."
+  },
+  "sources_export_again": {
+    "message": "$name$ erneut exportieren",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_ilconto_address": {
+    "message": "Die Adresse deines Il Conto"
+  },
+  "sources_ilconto_title": {
+    "message": "Dein Il Conto"
+  },
+  "sources_last_both": {
+    "message": "Zuletzt an Il Conto gesendet am $ilconto$, als Dateien gespeichert am $files$",
+    "placeholders": {
+      "ilconto": {
+        "content": "$1"
+      },
+      "files": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_last_files": {
+    "message": "Zuletzt als Dateien gespeichert am $date$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_last_ilconto": {
+    "message": "Zuletzt an Il Conto gesendet am $date$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_last_none": {
+    "message": "Noch nicht exportiert"
+  },
+  "sources_list_title": {
+    "message": "Quellen"
+  },
+  "sources_network_none": {
+    "message": "Die Domains der Ausführungen eines Exports erscheinen hier, sobald er beginnt."
+  },
+  "sources_network_not_run": {
+    "message": "In diesem Export wurde noch nichts ausgeführt."
+  },
+  "sources_no_answer": {
+    "message": "Die Erweiterung hat nicht geantwortet"
+  },
+  "sources_no_sources": {
+    "message": "Du hast noch keine Quellen: Füge zuerst eine unter „Quelle hinzufügen“ hinzu oder exportiere die Website, auf der du bist."
+  },
+  "sources_not_connected": {
+    "message": "Nicht verbunden. Verbinde die Erweiterung, um das, was sie liest, an dein Il Conto zu senden."
+  },
+  "sources_not_sent": {
+    "message": "Nicht an Il Conto gesendet: $why$",
+    "placeholders": {
+      "why": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_open_approval": {
+    "message": "Freigabeseite öffnen"
+  },
+  "sources_open_inbox": {
+    "message": "Deinen Eingang öffnen"
+  },
+  "sources_page_title": {
+    "message": "Il-Conto-Erweiterung: deine Quellen"
+  },
+  "sources_permission": {
+    "message": "Die Erweiterung braucht deine Erlaubnis, $origin$ zu erreichen",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_remove": {
+    "message": "$name$ entfernen",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_removed": {
+    "message": "$name$ entfernt.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_run_where": {
+    "message": "$name$ ausführen: wohin es sendet",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_save_files": {
+    "message": "Dateien von $name$ speichern",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_sign_in": {
+    "message": "Bei $name$ anmelden",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_site_changed": {
+    "message": "Nur der Betreuer des Adapters kann das beheben: Die Seite „Details“ von $name$ sagt, wer das ist und welche Version du hast. Bis er aktualisiert ist, exportiere diese Website von Hand.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_title": {
+    "message": "Deine Quellen"
+  },
+  "sources_undo": {
+    "message": "Rückgängig: $name$ zurückholen",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_unreachable": {
+    "message": "Nicht an Il Conto gesendet: $url$ hat nicht geantwortet. Prüfe, ob dein Il Conto läuft und dieser Computer es erreicht, und drücke dann „$name$ erneut exportieren“. Seine Dateien bleiben erhalten.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_update_all": {
+    "message": "Alle aktualisieren"
+  },
+  "sources_waiting": {
+    "message": "Warten darauf, dass du die Erweiterung auf $url$ mit diesem Code freigibst. Diese Seite macht von selbst weiter, sobald du das getan hast.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "stale_button": {
+    "message": "Erweiterung neu laden"
+  },
+  "stale_text": {
+    "message": "Diese Seite und der Hintergrund der Erweiterung führen verschiedene Builds der Erweiterung aus, daher können Ausführungen fehlschlagen: Lade die Erweiterung neu, um den Build auszuführen, den du geladen hast."
+  },
+  "submit_as": {
+    "message": "Vorgeschlagen als ilconto.$name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "submit_certify": {
+    "message": "Ich habe diesen Adapter geschrieben oder darf ihn einreichen und biete ihn unter der AGPL-3.0-or-later an (das Developer Certificate of Origin): Der Commit wird mit dem Namen meines Repositorys abgezeichnet (Signed-off-by)."
+  },
+  "submit_change_fr_label": {
+    "message": "Seine erste Änderung auf Französisch, wenn du kannst"
+  },
+  "submit_change_label": {
+    "message": "Seine erste Änderung, auf Englisch"
+  },
+  "submit_closed": {
+    "message": "Einreichungen öffnen, sobald das Repository der Erweiterung öffentlich ist. Bis dahin kannst du die Einreichung speichern (ihre Dateien und Beschreibung, als Zip) und aufbewahren."
+  },
+  "submit_description_fr_label": {
+    "message": "Auf Französisch, wenn du kannst (sonst ergänzt es eine Person, die das Projekt betreut)"
+  },
+  "submit_description_label": {
+    "message": "Was er liest, auf Englisch"
+  },
+  "submit_found": {
+    "message": "Nichts wurde eingereicht: Die Scans haben Folgendes gefunden. Korrigiere den Adapter oder erstelle ihn neu, veröffentliche ihn erneut und reiche ihn dann ein."
+  },
+  "submit_name_label": {
+    "message": "Sein Name im Katalog (Buchstaben, Ziffern und Bindestriche)"
+  },
+  "submit_needs_github": {
+    "message": "Melde dich oben bei GitHub an, um einen Pull-Request zu öffnen, oder speichere die Einreichung."
+  },
+  "submit_none": {
+    "message": "Noch nichts zum Einreichen: Veröffentliche zuerst einen deiner Adapter."
+  },
+  "submit_note": {
+    "message": "Biete einen Adapter, den du veröffentlicht hast, dem eigenen Katalog von Il Conto an. Er geht als Ordner eines mitgelieferten Adapters mit seiner synthetischen Website ein, nach denselben Scans wie beim Veröffentlichen; die Prüfungen der Erweiterung laufen darauf, und eine Person, die das Projekt betreut, entscheidet. Wird er angenommen, wird er im nächsten Katalog signiert ausgeliefert."
+  },
+  "submit_open": {
+    "message": "Einreichungen sind offen: ein Pull-Request auf $repo$, von deinem GitHub-Konto aus.",
+    "placeholders": {
+      "repo": {
+        "content": "$1"
+      }
+    }
+  },
+  "submit_opened": {
+    "message": "Pull-Request #$number$ geöffnet: $url$",
+    "placeholders": {
+      "number": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      }
+    }
+  },
+  "submit_pick": {
+    "message": "$name$ einreichen",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "submit_pull": {
+    "message": "Pull-Request öffnen"
+  },
+  "submit_save": {
+    "message": "Einreichung speichern"
+  },
+  "submit_saved": {
+    "message": "$file$ gespeichert.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      }
+    }
+  },
+  "submit_send_later": {
+    "message": "Wohin du sie sendest, steht hier, sobald Einreichungen offen sind."
+  },
+  "submit_send_to": {
+    "message": "Sende das gespeicherte Zip an $address$.",
+    "placeholders": {
+      "address": {
+        "content": "$1"
+      }
+    }
+  },
+  "submit_title": {
+    "message": "Bei Il Conto einreichen"
+  },
+  "submit_was_pulled": {
+    "message": "Eingereicht ($version$): $url$",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      },
+      "url": {
+        "content": "$2"
+      }
+    }
+  },
+  "submit_was_saved": {
+    "message": "Einreichung gespeichert ($version$).",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      }
+    }
+  },
+  "updates_badge_title_one": {
+    "message": "Il-Conto-Erweiterung: 1 Adapter-Update wartet auf deine Freigabe"
+  },
+  "updates_badge_title_other": {
+    "message": "Il-Conto-Erweiterung: $n$ Adapter-Updates warten auf deine Freigabe",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "updates_count_one": {
+    "message": "1 Adapter-Update wartet auf deine Freigabe: $names$.",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      }
+    }
+  },
+  "updates_count_other": {
+    "message": "$n$ Adapter-Updates warten auf deine Freigabe: $names$.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "names": {
+        "content": "$2"
+      }
+    }
+  },
+  "updates_review": {
+    "message": "Prüfen"
+  },
+  "updates_review_label": {
+    "message": "Prüfen: $names$",
+    "placeholders": {
+      "names": {
+        "content": "$1"
+      }
+    }
+  },
+  "updates_this": {
+    "message": "Ein Update von $name$ wartet auf deine Freigabe: Version $version$ verlangt mehr als $installed$, die Version, die du freigegeben hast und die läuft, bis du das Update freigibst.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      },
+      "installed": {
+        "content": "$3"
+      }
+    }
+  }
+}
