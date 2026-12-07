@@ -158,10 +158,20 @@ test('what the person approves: the domains, the writes, the capabilities; an up
     "It reads these cookies of the site's page: csrftoken.",
   ]);
   const update = page.approval({ ...review, writes: [], trust: [], reads: [], storage: [], update: { version: '1.0', added: ['api.broker.example'] } });
-  assert.deepEqual(update.lines.slice(0, 2), ['This updates Broker 1.0 to 1.1.', 'It adds domains or third parties, which need your approval: api.broker.example.']);
+  assert.deepEqual(update.lines.slice(0, 2), ['This updates Broker 1.0 to 1.1.', 'It adds domains, third parties or what Il Conto tells it, which need your approval: api.broker.example.']);
   assert.equal(update.lines[3], 'It sends nothing: it only reads.');
   assert.equal(update.button, 'Approve and update');
   assert.equal(page.approval({ ...review, update: { version: '1.0', added: [] } }).lines[1], 'It adds no domain.');
+  // What Il Conto tells it it already has (its `known`, ADR-1329): each kind of the stores, what it is; an update adding one names it.
+  const knowing = page.approval({ ...review, known: ['receipts', 'item_details', 'other'], stores: ['Example Store', 'Outlet'], update: { version: '1.0', added: ['known item_details', 'known other', 'api.broker.example'] } });
+  assert.deepEqual(knowing.lines.slice(1, 6), [
+    "It adds domains, third parties or what Il Conto tells it, which need your approval: which items' details it already has, known other, api.broker.example.",
+    'Broker may reach only: broker.example.',
+    'Il Conto tells this adapter which orders and receipts it already has from Example Store, Outlet.',
+    "Il Conto tells this adapter which items' details it already has from Example Store, Outlet.",
+    'Their numbers only, never names or amounts, and only yours, for a run that sends to your Il Conto alone: it skips the pages it would only read again.',
+  ]);
+  assert.equal(page.grantText('known receipts'), 'which orders and receipts it already has');
   // Each host's own purpose (ADR-1009), and the known blocked hosts with their notes, which stay blocked (ADR-1011).
   const said = page.approval({
     ...review,
@@ -225,7 +235,7 @@ test('adding a local adapter asks for its hosts first, then keeps it', async () 
   assert.deepEqual(api.sent.find((m) => m.action === 'adapter-install'), { action: 'adapter-install', manifest, source: 'defineAdapter(() => {})', json: JSON.stringify(manifest), approved: ['x.example'] });
   // An update, approved with its new domain.
   await p.pick([file('adapter.json', JSON.stringify({ id: 'local.update', hosts: ['x.example', 'new.example'] })), file('adapter.js', 'x')]);
-  assert.match(byId['be-approve-lines'].textContent, /It adds domains or third parties, which need your approval: new\.example\./);
+  assert.match(byId['be-approve-lines'].textContent, /It adds domains, third parties or what Il Conto tells it, which need your approval: new\.example\./);
   assert.equal(await p.add(), true);
   assert.equal(byId['be-add-status'].textContent, 'Updated local.update.');
   // Its third parties (ADR-1002 decision 31) are approved with its domains, each with what it may.

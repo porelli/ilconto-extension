@@ -7,7 +7,8 @@
 //   batches with each adapter's provenance, the grants import, the receipts
 //   file, no cookie; the files "Save files" keeps; a site that signed the
 //   person out is said, its sign-in page opened, and exported again; the
-//   export page shows it all;
+//   export page shows it all; a run told what the stand-in already has
+//   (ADR-1329) leaves out the store's complete receipt;
 // - connecting from the export page with no permission for the instance
 //   yet: the browser asked for it from the person's click (granted in
 //   Firefox, where a pref answers the prompt; left waiting for the person in
@@ -28,7 +29,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 
-import { BROWSERS, suite } from './harness.mjs';
+import { BROWSERS, runOn, suite } from './harness.mjs';
 import { fakeIlConto, realIlConto } from './ilconto.mjs';
 import { action, addSources, connect, exportAll, key, savedFiles, serve, signedIn, sleep, until } from './exporting.mjs';
 import { pages as formats } from '../helpers/source-pages.mjs';
@@ -382,6 +383,25 @@ for (const name of BROWSERS) {
         world.sites.state.inject = inject;
         world.sites.state.pages.delete(OWN);
         ilconto.capabilities = ['import.provenance.countries', 'network.blocked_writes', 'network.own_files'];
+      }
+    });
+
+    test("a run told what Il Conto has (ADR-1329): asked once with the import token, the store's complete receipt left out", async () => {
+      const store = examples[2];
+      const [first, second] = store.expected.outputs.receipts;
+      ilconto.known = { receipts: [{ store: 'store.example', id: first.id, complete: true, imported_at: '2026-11-01T00:00:00Z' }, { store: 'elsewhere.example', id: second.id, complete: true, imported_at: '2026-11-01T00:00:00Z' }] };
+      const before = ilconto.requests.length;
+      try {
+        const report = await runOn(world, { site: store.site, url: store.setup.page.url, setup: store.setup.page, adapter: { kind: 'bundled', id: store.manifest.id }, since: store.setup.since, known: true });
+        assert.equal(report.result.outcome, 'complete');
+        const asked = ilconto.requests.slice(before).filter((r) => r.path === '/api/v1/import/known');
+        assert.equal(asked.length, 1);
+        assert.deepEqual([asked[0].method, asked[0].query], ['GET', { adapter: 'example.example-store', kinds: 'receipts,item_details', stores: 'store.example' }]);
+        assert.match(asked[0].headers.authorization, /^Bearer /);
+        // Only the store's own: the other store's receipt isn't known to this run.
+        assert.deepEqual(report.outputs.receipts.map((r) => r.id), [second.id]);
+      } finally {
+        ilconto.known = {};
       }
     });
 

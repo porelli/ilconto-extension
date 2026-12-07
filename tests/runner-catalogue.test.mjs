@@ -106,8 +106,16 @@ test('versions, addresses, what an update widens, a copy\'s id', () => {
     fileSize: [],
     writes: ['POST https://a.example/g (GraphQL queries only) (token refresh)'],
     thirdParties: [],
+    known: [],
   });
   assert.equal(catalogue.isWider(catalogue.widened(before, after)), true);
+  // A kind of `known` added is an escalation (ADR-1329); one the approved version had, nothing new.
+  const knowing = { ...before, known: ['receipts'] };
+  assert.deepEqual(plain(catalogue.widened(before, { ...before, known: ['receipts', 'item_details'] })).known, ['receipts', 'item_details']);
+  assert.equal(catalogue.isWider(catalogue.widened(before, knowing)), true);
+  assert.equal(catalogue.isWider(catalogue.widened(knowing, knowing)), false);
+  assert.deepEqual(plain(catalogue.widened(knowing, { ...before, known: ['receipts', 'item_details'] })).known, ['item_details']);
+  assert.deepEqual(catalogue.knownGrants(knowing), ['known receipts']);
   // A third party the site can't run without (ADR-1002 decision 31), added or let do more, is more; the same one isn't.
   const bot = { domain: 'p11.techlab-cdn.com', purpose: "the site's bot check" };
   assert.deepEqual(catalogue.partyGrants({ third_parties: [bot, { ...bot, domain: 'r.example', may: ['scripts', 'reads'] }] }), ['p11.techlab-cdn.com (scripts)', 'r.example (scripts, reads)']);
@@ -142,6 +150,7 @@ test('versions, addresses, what an update widens, a copy\'s id', () => {
     fileSize: ['2048'],
     writes: ['POST https://a.example/aura (Aura actions apex://C/ACTION$getA, apex://C/ACTION$getB)', 'POST https://a.example/next (server actions 00ab)'],
     thirdParties: [],
+    known: [],
   });
   assert.deepEqual(plain(catalogue.widened(was, { ...was, capabilities: { ...was.capabilities, capture_header: paths() } }).capturePaths), ['/']);
   assert.deepEqual(plain(catalogue.widened({ ...was, capabilities: { capture_header: paths() } }, was).capturePaths), [], 'narrower');
@@ -649,7 +658,8 @@ test("someone's repository never takes a bundled id, nor one an earlier reposito
   for (const [url, body] of repositoryFiles('https://later.example/', keys2, [adapterPack('example-bank'), adapterPack('example-broker'), adapterPack('example-store'), recipePack()]).files) w.served.files.set(url, body);
   await w.cat.refresh(later.id);
   const store = adapterPack('example-store');
-  await w.env.community.install(store.manifest, store.code, {}, store.manifest.hosts, JSON.stringify(store.manifest));
+  // Its `known` approved with its domains (ADR-1329).
+  await w.env.community.install(store.manifest, store.code, {}, [...store.manifest.hosts, 'known receipts', 'known item_details'], JSON.stringify(store.manifest));
   const bundled = { 'example.example-broker': {} };
   const clashes = Object.fromEntries(plain(await w.cat.entries(bundled)).filter((e) => e.repository.id === later.id).map((e) => [e.id, e.clash]));
   assert.deepEqual(clashes, {

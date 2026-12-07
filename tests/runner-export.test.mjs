@@ -384,6 +384,10 @@ test('Export all to Il Conto and files: every source in turn, its data sent with
   await w.exporter.start({ files: true, keys: ['bundled:example.example-bank'] });
   await w.exporter.settled();
   assert.equal(w.runs.at(-1).since, '2026-11-17', 'files alone: from theirs');
+  // Told what Il Conto already has (ADR-1329) only on a run to Il Conto alone, of a source that reached it before.
+  assert.deepEqual(w.runs.map((r) => r.known), [false, false, false, false, true, false]);
+  assert.equal(exporter.knows({ last: { ilconto: null, files: null } }, { ilconto: true, files: false }), false, 'its first export, or after Export everything again');
+  assert.equal(exporter.knows({}, { ilconto: true }), false);
 });
 
 test('"Export everything again": a source\'s last exports forgotten, its next run from its first day', async () => {

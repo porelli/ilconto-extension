@@ -63,6 +63,11 @@
       saveFile: (init) => call('saveFile', [copy({ ...init, bytes: init && init.bytes instanceof Uint8Array ? Array.from(init.bytes) : init && init.bytes })]),
       // Only for an adapter declaring the pdf capability, as Il Conto's ctx.
       ...((start.manifest.capabilities || {}).pdf ? { pdf: { read: (file, options) => call('pdf.read', [copy(file), copy(options)]) } } : {}),
+      // What Il Conto already has of its stores (Il Conto's ADR-1283): a Map by id, as Il Conto's ctx answers.
+      known: {
+        receipts: async (store) => new Map(await call('known.receipts', store === undefined ? [] : [String(store)])),
+        items: async (store) => new Map(await call('known.items', store === undefined ? [] : [String(store)])),
+      },
       output,
       progress: (progress) => tell('progress', [copy(progress)]),
       log: (message) => tell('log', [String(message)]),

@@ -134,6 +134,15 @@ test("the Host reads a PDF the run saved by the file's id, in a layout: the back
   await assert.rejects(scanned, (e) => e.name === 'RunnerRefused' && e.code === 'pdf_scanned');
 });
 
+test("the Host asks what Il Conto already has (ADR-1283) for the kinds the runtime names: the background's answer as it is", async () => {
+  const posted = [];
+  const { host, answer } = hosts.createHost((m) => posted.push(m));
+  const known = host.known.get(['receipts', 'item_details']);
+  assert.deepEqual(posted[0], { kinds: ['receipts', 'item_details'], id: 1, op: 'known' });
+  answer({ id: 1, ok: true, value: { receipts: [] } });
+  assert.deepEqual(await known, { receipts: [] });
+});
+
 test('base64 holds large files, and a run that never started fails with its reason', () => {
   const big = new Uint8Array(100_000).map((_, i) => i % 251);
   assert.deepEqual(hosts.fromBase64(hosts.toBase64(big)), big);

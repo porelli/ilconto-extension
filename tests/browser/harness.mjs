@@ -44,7 +44,7 @@ export const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
  * Runs `adapter` on a fresh tab at `url` of `site` (its storage set as the
  * harness sets it): answers the report, or throws the driver's error.
  */
-export async function runOn(world, { site, url, setup = {}, adapter, since, clock }) {
+export async function runOn(world, { site, url, setup = {}, adapter, since, clock, known }) {
   const { browser, sites } = world;
   sites.state.site = site;
   const tab = await browser.open(url);
@@ -58,7 +58,7 @@ export async function runOn(world, { site, url, setup = {}, adapter, since, cloc
     })()`);
     const found = await browser.send({ ilcontoTest: 'tab', prefix: url });
     if (!found.ok || found.value === null) throw new Error(`no tab at ${url}`);
-    const ran = await browser.send({ ilcontoTest: 'run', tabId: found.value, adapter, since, clock });
+    const ran = await browser.send({ ilcontoTest: 'run', tabId: found.value, adapter, since, clock, known });
     if (!ran.ok) throw new Error(ran.error);
     // Where the person's own tab is once the run ended (the run works in a copy of it).
     const personUrl = await browser.evaluate(tab, 'location.href');

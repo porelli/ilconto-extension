@@ -24,7 +24,10 @@
 //   (ADR-1037); "Save files" keeps the run's files (the shared source
 //   pages' formats, vendor/ilconto/source-pages.js, ADR-1041) for the
 //   sources page to save, one part of a file per message (a message holds
-//   64 MiB at most in Chrome). Both may be chosen;
+//   64 MiB at most in Chrome). Both may be chosen; a run for Il Conto
+//   alone of a source that reached it before is told what Il Conto already
+//   has of the adapter's stores (its `known`, ADR-1329), so it skips the
+//   pages it would only read again;
 // - each source's last run (when, how it ended, why), for its row.
 // One export at a time, and no run by hand while it goes on (from the moment
 // it is asked for: two clicks start one).
@@ -70,6 +73,15 @@
     if (!lastExport) return from || undefined;
     return new Date(Date.parse(lastExport) - OVERLAP_DAYS * DAY_MS).toISOString().slice(0, 10);
   }
+
+  /**
+   * Whether a source's run for `destinations` is told what Il Conto already
+   * has (ADR-1329): only one whose data goes to Il Conto alone (a file holds
+   * what the run read, whole), and once the source reached Il Conto before
+   * (its first export, and one after "Export everything again", send its
+   * whole history).
+   */
+  const knows = (source, destinations) => Boolean(destinations.ilconto && !destinations.files && source.last && source.last.ilconto);
 
   /**
    * The day `since` a source's run for `destinations` starts from: before the
@@ -493,7 +505,7 @@
       try {
         // "Export now" on the side panel's tab runs on that tab (ADR-1002 decision 28); a source, on one of its site's.
         const where = source.tabId !== undefined ? { tabId: source.tabId } : await whereFrom(source, manifest);
-        report = await env.runner.start({ ...where, adapter: await inPlace(source.adapter), since: sinceFor(source, destinations), trigger: 'all' }, (p) => {
+        report = await env.runner.start({ ...where, adapter: await inPlace(source.adapter), since: sinceFor(source, destinations), trigger: 'all', known: knows(source, destinations) }, (p) => {
           result.progress = p;
         });
       } catch (error) {
@@ -920,5 +932,5 @@
     };
   }
 
-  return { SOURCES, CAPABILITIES, receiptsFor, OVERLAP_DAYS, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, ExportError, sinceOf, sinceFor, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
+  return { SOURCES, CAPABILITIES, receiptsFor, OVERLAP_DAYS, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
 });

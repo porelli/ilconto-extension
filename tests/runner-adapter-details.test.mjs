@@ -150,6 +150,13 @@ test('the capability sentences say what each lets the adapter do and why it matt
     text: "It opens pages of its own domains in the run's tab, one at a time, as you would, and reads each once it loaded. The run's tab is its own copy of yours, closed when the run ends: your tab stays where it was. Each page is checked as its other requests are, under the same guard.",
     trust: false,
   }]);
+  // What Il Conto tells it it already has (its `known`, ADR-1329), of its institutions; not flagged.
+  assert.deepEqual(details.capabilities({ ...LOCAL_MANIFEST, institutions: [{ name: 'Example Store', domain: 'store.example' }], known: ['receipts', 'item_details', 'other'] }), [{
+    id: 'known',
+    name: 'What Il Conto tells it',
+    text: "Il Conto tells this adapter which orders and receipts it already has from Example Store. Il Conto tells this adapter which items' details it already has from Example Store. Their numbers only, never names or amounts, and only yours, for a run that sends to your Il Conto alone: it skips the pages it would only read again.",
+    trust: false,
+  }]);
 });
 
 test('what it does, first (design B): what it reads and from whom, how many domains, what it may send, what needs trust', () => {

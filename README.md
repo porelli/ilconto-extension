@@ -242,6 +242,15 @@ Each source says what Il Conto did with its rows ("1 new, 791 already imported, 
 review", and why rows wait; how many receipts wait in your Inbox, with "Open your Inbox", and how many were refused), or ends failed when Il Conto couldn't import it (and why), and "Export everything again" (on the export page, and on the
 adapter's Details page) makes its next export send its whole history, once you confirm
 ([docs/adr/1052-export-everything-again-counts-and-opening-balances.md](docs/adr/1052-export-everything-again-counts-and-opening-balances.md)).
+An adapter whose manifest declares `known` (Il Conto's ADR-1283; Amazon's stores) is told,
+on a run to Il Conto alone of a source that reached it before, what your Il Conto already
+has of its stores: the receipts' numbers, whether each is complete, and the items whose
+details it has, never names or amounts, asked once before the run's guard goes on and kept
+for that run only. Amazon's then skips the orders and product pages Il Conto has
+([docs/adr/1329-the-extension-tells-a-run-what-il-conto-already-has.md](docs/adr/1329-the-extension-tells-a-run-what-il-conto-already-has.md)).
+A run for files, the first export and the one after "Export everything again" read
+everything. Declaring `known` is approved as a domain is, and an update adding a kind waits
+for your approval.
 
 ## Design
 

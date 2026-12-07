@@ -18,6 +18,9 @@
 //   provenance and the run's network report (ADR-1037), once: a field of a
 //   batch or the grants, a receipts file's after it, with its source run (a
 //   refusal names the field at fault, so a refused report is told apart);
+// - before a run to Il Conto of an adapter declaring `known` (Il Conto's
+//   ADR-1283, ADR-1329), what Il Conto already has of its stores, with the
+//   same import token: ids only, asked before the run's guard goes on;
 // - several browsers link to one Il Conto, each its own grant (2026-11-28):
 //   every connect sends `installation_id`, a random id this installation
 //   makes once (crypto.randomUUID) and keeps in its local storage
@@ -470,6 +473,20 @@
        * for a run whose outputs went as a receipts file, which has no room
        * for one (Il Conto's ADR-1031).
        */
+      /**
+       * What the person's Il Conto already has of `manifest`'s stores
+       * (`GET /api/v1/import/known`, Il Conto's ADR-1283, ADR-1329): asked
+       * with the connection's import token for the `kinds` it declares, its
+       * institutions' domains as the stores. Ids only, the person's own.
+       */
+      known(manifest, kinds) {
+        const query = new URLSearchParams({
+          adapter: manifest.id,
+          kinds: kinds.join(','),
+          stores: manifest.institutions.map((i) => i.domain).join(','),
+        });
+        return call(`/api/v1/import/known?${query}`, { method: 'GET', headers: { accept: 'application/json' } });
+      },
       /** A build or repair of an adapter (ADR-1135 decision 4): its id, engine, confirmation and steps left. */
       buildStart: (body) => build('/api/v1/adapter-builds', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
       /** One step of build `id`: the masked shape sent, the model's answer. */

@@ -59,6 +59,9 @@
         if (ctx.pdf === undefined) throw Object.assign(new Error('ctx.pdf.read needs the pdf capability'), { code: 'capability_missing' });
         return ctx.pdf.read(file, given(options));
       },
+      // What Il Conto already has (ADR-1283), as entries: a Map isn't JSON.
+      'known.receipts': async (store) => [...(await ctx.known.receipts(given(store))).entries()],
+      'known.items': async (store) => [...(await ctx.known.items(given(store))).entries()],
       async output(kind, items) {
         if (!Object.prototype.hasOwnProperty.call(ctx.output, kind)) throw new Error(`${kind} isn't an output`);
         await ctx.output[kind](items);

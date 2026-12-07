@@ -20,6 +20,9 @@
 // `missing_scope` as Il Conto's core refuses it, and each step is answered
 // by a scripted stand-in model (`model`, never a real provider), every body
 // sent kept (`builds`) for the tests' canary sweeps.
+// It also answers what it already has of an adapter's stores (Il Conto's
+// ADR-1283, `GET /api/v1/import/known`): what a test set (`known`), nothing
+// by default.
 // Both answer { url, approve(userCode), close() }; synthetic data only.
 
 import { spawn } from 'node:child_process';
@@ -53,6 +56,8 @@ export async function fakeIlConto() {
     res.writeHead(status, { 'content-type': 'application/json' });
     res.end(JSON.stringify(body));
   };
+  /** What it already has (`GET /api/v1/import/known`'s answer): none until a test says. */
+  const has = { receipts: [], item_details: [] };
   /** Each access token's scope. */
   const scopes = new Map();
   /** The builds: what each request sent, and the scripted model's answers, in order. */
@@ -120,6 +125,22 @@ export async function fakeIlConto() {
       // Revoking a refresh token revokes its grant, as Il Conto does.
       if (tokens.refresh.has(form.token)) revoke(tokens.refresh.get(form.token));
       return json(res, 200, {});
+    }
+    // What it already has of an adapter's stores (Il Conto's ADR-1283): the test's answer, of the stores asked, with a token only.
+    if (req.method === 'GET' && url.pathname === '/api/v1/import/known') {
+      const bearer = (req.headers.authorization || '').replace(/^Bearer /, '');
+      if (!tokens.access.has(bearer)) return json(res, 401, { error: 'unauthorized', message: 'sign in' });
+      entry.grant = tokens.access.get(bearer);
+      const stores = (url.searchParams.get('stores') || '').split(',').filter(Boolean);
+      const kinds = (url.searchParams.get('kinds') || '').split(',');
+      const of = (list) => list.filter((x) => stores.includes(x.store));
+      return json(res, 200, {
+        stores,
+        receipts: kinds.includes('receipts') ? of(has.receipts) : [],
+        item_details: kinds.includes('item_details') ? of(has.item_details) : [],
+        receipts_truncated: false,
+        item_details_truncated: false,
+      });
     }
     if (req.method === 'GET' && url.pathname === '/api/v1/version') {
       return json(res, 200, shape.capabilities === null ? { build: null } : { build: null, capabilities: shape.capabilities });
@@ -212,6 +233,11 @@ export async function fakeIlConto() {
     /** Its capabilities: a list, or `null` for a server from before the list. */
     set capabilities(list) {
       shape.capabilities = list;
+    },
+    /** What it already has of the stores (Il Conto's ADR-1283): `{receipts, item_details}`, each entry with its `store`. */
+    set known(answer) {
+      has.receipts = answer.receipts || [];
+      has.item_details = answer.item_details || [];
     },
     /** The builds' requests and the scripted model's answers to come (`builds.model`). */
     builds,

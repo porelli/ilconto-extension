@@ -38,6 +38,9 @@ const PLAIN = { ...rest, id: 'test.plain' };
 /** PLAIN with a known blocked host and its note (ADR-1011). */
 const KNOWN = { ...PLAIN, id: 'test.known', known_blocked: [{ host: 'pixel.test', note: 'A synthetic pixel, not needed, blocked' }] };
 
+/** PLAIN with receipts and what Il Conto already has of them (`known`, Il Conto's ADR-1283). */
+const STORE = { ...PLAIN, id: 'test.store', institutions: [{ name: 'Example Store', domain: 'store.example' }, { name: 'Example Outlet', domain: 'outlet.example' }], outputs: ['receipts'], known: ['receipts', 'item_details'] };
+
 const b64 = (text) => Buffer.from(text).toString('base64');
 
 /** The owned tab a run gets (the person's is 9). */
@@ -91,6 +94,7 @@ function fakes(over = {}) {
       'test.bank': { manifest: MANIFEST, file: 'runner/adapters/test.bank.js', page: 'runner/adapters/test.bank.page.js' },
       'test.plain': { manifest: PLAIN, file: 'runner/adapters/test.plain.js', page: null },
       'test.known': { manifest: KNOWN, file: 'runner/adapters/test.known.js', page: null },
+      'test.store': { manifest: STORE, file: 'runner/adapters/test.store.js', page: null },
       'test.download': { manifest: { ...PLAIN, id: 'test.download', capabilities: { download: true } }, file: 'runner/adapters/test.download.js', page: null },
       'test.paths': {
         manifest: { ...PLAIN, id: 'test.paths', capabilities: { capture_header: { headers: ['authorization'], hosts: ['bank.example'], paths: ['/graphql', '/api/'] } } },
@@ -236,6 +240,10 @@ test('every operation is checked again against the manifest: a refusal ends the 
     [{ op: 'captured', name: 'authorization', hosts: 'bank.example' }, 'header_not_declared', 'test.plain'],
     [{ op: 'output', kind: 'receipts', items: [] }, 'output_not_declared', 'test.bank'],
     [{ op: 'output', kind: 'accounts', items: 'x' }, 'output_not_declared', 'test.bank'],
+    [{ op: 'known', kinds: ['receipts'] }, 'known_not_declared', 'test.plain'],
+    [{ op: 'known', kinds: ['receipts', 'everything'] }, 'known_not_declared', 'test.store'],
+    [{ op: 'known', kinds: [] }, 'known_not_declared', 'test.store'],
+    [{ op: 'known', kinds: 'receipts' }, 'known_not_declared', 'test.store'],
     [{ op: 'nonsense' }, 'op_unknown', 'test.bank'],
     [{ op: 'toString' }, 'op_unknown', 'test.bank'],
   ];
@@ -263,6 +271,70 @@ test("a declared cookie is read in the run's own tab, by its name (Il Conto's AD
   assert.deepEqual(asked.map((c) => [c[2].name, c[3]]), [['csrftoken', OWN]]);
   await say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
   assert.equal((await report).result.outcome, 'complete');
+});
+
+test("what Il Conto already has (ctx.known, Il Conto's ADR-1283): asked once, before the guard, for a run to Il Conto alone; only the kinds asked, ids and flags only", async () => {
+  const answer = {
+    stores: ['store.example'],
+    receipts: [
+      { store: 'store.example', id: 'R-1', complete: true, imported_at: '2026-12-01T00:00:00Z', total: '12.00' },
+      { store: 'store.example', id: 'R-2', complete: 'yes', imported_at: '2026-12-02T00:00:00Z' },
+      { store: 'store.example', id: 3, complete: true, imported_at: '2026-12-02T00:00:00Z' },
+      null,
+    ],
+    item_details: [{ store: 'store.example', code: 'A1', department: true, seller: false, picture: 1, since: '2026-12-01T00:00:00Z', name: 'Synthetic' }, { code: 'A2' }],
+  };
+  const asked = [];
+  const world = fakes({ known: async (manifest, kinds) => {
+    asked.push([manifest.id, kinds]);
+    world.calls.push(['known']);
+    return answer;
+  } });
+  const { say, report, replies } = await started(world, { adapter: { kind: 'bundled', id: 'test.store' }, known: true });
+  // Asked once, for every kind declared, before the guard holds the extension's own requests.
+  assert.deepEqual(asked, [['test.store', ['receipts', 'item_details']]]);
+  assert.deepEqual(world.calls.slice(0, 2).map(named), ['known', 'guard']);
+  await say({ id: 1, op: 'known', kinds: ['receipts', 'item_details'] });
+  await say({ id: 2, op: 'known', kinds: ['item_details'] });
+  assert.deepEqual(replies()[0].value, {
+    receipts: [
+      { store: 'store.example', id: 'R-1', complete: true, imported_at: '2026-12-01T00:00:00Z' },
+      { store: 'store.example', id: 'R-2', complete: false, imported_at: '2026-12-02T00:00:00Z' },
+    ],
+    item_details: [{ store: 'store.example', code: 'A1', department: true, seller: false, picture: false, since: '2026-12-01T00:00:00Z' }],
+  });
+  assert.deepEqual(Object.keys(replies()[1].value), ['item_details']);
+  assert.equal(asked.length, 1, 'asked once a run');
+  await say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+  assert.equal((await report).result.outcome, 'complete');
+
+  // A run not to Il Conto alone, an adapter declaring nothing, a runner without a connection: never asked, nothing known.
+  for (const [request, over] of [[{ adapter: { kind: 'bundled', id: 'test.store' } }, {}], [{ adapter: { kind: 'bundled', id: 'test.plain' }, known: true }, {}], [{ adapter: { kind: 'bundled', id: 'test.store' }, known: true }, { known: undefined }]]) {
+    const was = asked.length;
+    const other = fakes({ known: async (manifest, kinds) => asked.push([manifest.id, kinds]), ...over });
+    const run = await started(other, request);
+    if (request.adapter.id === 'test.store') {
+      await run.say({ id: 1, op: 'known', kinds: ['receipts'] });
+      assert.deepEqual(run.replies()[0].value, { receipts: [] });
+    }
+    assert.equal(asked.length, was);
+    await run.say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+    assert.equal((await run.report).result.outcome, 'complete');
+  }
+  // Il Conto not answering, or answering something else: nothing known, the run goes on.
+  for (const known of [async () => { throw new Error('unreachable'); }, async () => 'nonsense']) {
+    const failing = fakes({ known });
+    const run = await started(failing, { adapter: { kind: 'bundled', id: 'test.store' }, known: true });
+    await run.say({ id: 1, op: 'known', kinds: ['receipts', 'item_details'] });
+    assert.deepEqual(run.replies()[0].value, { receipts: [], item_details: [] });
+    await run.say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+    assert.equal((await run.report).result.outcome, 'complete');
+  }
+  // At most each kind's limit.
+  const many = runs.knownAnswer({ receipts: Array.from({ length: runs.KNOWN_LIMITS.receipts + 1 }, (_, i) => ({ store: 's.example', id: `R${i}`, imported_at: 't' })) }, ['receipts']);
+  assert.equal(many.receipts.length, runs.KNOWN_LIMITS.receipts);
+  assert.deepEqual(runs.declaredKnown({ known: ['receipts', 'receipts', 'other'] }), ['receipts']);
+  assert.deepEqual(runs.declaredKnown({}), []);
 });
 
 test("a run's files have a size limit", async () => {

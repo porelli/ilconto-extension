@@ -75,6 +75,9 @@
     grants: 'details_produces_grants',
   };
 
+  /** What Il Conto tells it it already has, each kind of its `known` the approval's sentence (ADR-1329). */
+  const KNOWN = { receipts: 'adapters_known_receipts', item_details: 'adapters_known_item_details' };
+
   const list = (items) => items.join(', ');
   /** `items` as words: "a", "a and b", "a, b and c". */
   const andList = (items) => (items.length < 2 ? items.join('') : t('details_list_and', { items: items.slice(0, -1).join(', '), last: items.at(-1) }));
@@ -236,6 +239,12 @@
     }
     if (caps.navigate) {
       out.push({ id: 'navigate', name: t('details_cap_navigate'), text: t('details_cap_navigate_text'), trust: false });
+    }
+    // What Il Conto tells it it already has (its `known`, Il Conto's ADR-1283, ADR-1329).
+    const known = (Array.isArray(manifest.known) ? manifest.known : []).filter((k) => has(KNOWN, k));
+    if (known.length > 0) {
+      const stores = andList((manifest.institutions || []).map((i) => i.name));
+      out.push({ id: 'known', name: t('details_cap_known'), text: [...known.map((k) => t(KNOWN[k], { stores })), t('adapters_known_hint')].join(' '), trust: false });
     }
     if (out.length === 0) {
       out.push({ id: 'none', name: t('details_cap_none'), text: t('details_cap_none_text'), trust: false });

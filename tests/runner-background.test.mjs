@@ -269,7 +269,7 @@ test('local adapters are kept in local storage, checked, never in place of a shi
   await assert.rejects(store.install(MANIFEST, 'defineAdapter(() => {})', {}, ['other.example']), /bank\.example/);
   assert.equal((await store.review(MANIFEST, {})).update, null);
   assert.equal(await store.install(MANIFEST, 'defineAdapter(() => {})', {}, ['bank.example'], JSON.stringify(MANIFEST)), 'local.bank');
-  assert.deepEqual(await store.get('local.bank'), { manifest: MANIFEST, source: 'defineAdapter(() => {})', json: JSON.stringify(MANIFEST), review: 'local', added: '2026-11-24T00:00:00Z', approved: { hosts: ['bank.example'], third_parties: [], at: '2026-11-24T00:00:00Z' } });
+  assert.deepEqual(await store.get('local.bank'), { manifest: MANIFEST, source: 'defineAdapter(() => {})', json: JSON.stringify(MANIFEST), review: 'local', added: '2026-11-24T00:00:00Z', approved: { hosts: ['bank.example'], third_parties: [], known: [], at: '2026-11-24T00:00:00Z' } });
   // An update that adds a domain: shown, and refused until approved.
   const wider = { ...MANIFEST, version: '1.1.0', hosts: ['bank.example', 'api.bank.example'] };
   const review = await store.review(wider, {});
@@ -332,7 +332,7 @@ test("a local adapter's third parties (ADR-1002 decision 31) are approved with i
   assert.deepEqual([review.third_parties, review.grants], [[{ host: 'p11.techlab-cdn.com', purpose: "the site's bot check", may: ['scripts'] }], ['p11.techlab-cdn.com (scripts)']]);
   await assert.rejects(store.install(party, 'x', {}, ['bank.example'], JSON.stringify(party)), (e) => e.code === 'approval_missing' && /p11\.techlab-cdn\.com \(scripts\)/.test(e.message));
   assert.equal(await store.install(party, 'x', {}, ['bank.example', 'p11.techlab-cdn.com (scripts)'], JSON.stringify(party)), 'local.bank');
-  assert.deepEqual((await store.get('local.bank')).approved, { hosts: ['bank.example'], third_parties: ['p11.techlab-cdn.com (scripts)'], at: '2026-11-29T00:00:00Z' });
+  assert.deepEqual((await store.get('local.bank')).approved, { hosts: ['bank.example'], third_parties: ['p11.techlab-cdn.com (scripts)'], known: [], at: '2026-11-29T00:00:00Z' });
   // An update adding a third party waits for it.
   const more = { ...party, version: '1.1.0', third_parties: [bot, { domain: 'cdn.cookielaw.org', purpose: "the site's consent banner" }] };
   assert.deepEqual((await store.review(more, {})).update, { version: '1.0.0', added: ['cdn.cookielaw.org (scripts)'] });
@@ -348,6 +348,23 @@ test("a local adapter's third parties (ADR-1002 decision 31) are approved with i
     await assert.rejects(store.review(bad, {}), /adapter\.json's third parties: third_parties\[0\]\.domain/);
     await assert.rejects(store.install(bad, 'x', {}, ['bank.example', `${domain} (scripts)`], JSON.stringify(bad)), /third_parties\[0\]\.domain/);
   }
+});
+
+test("a local adapter's known (ADR-1329) is approved with its domains: one an update adds waits for approval", async () => {
+  const { api } = rootFor(false);
+  const store = community.createCommunity({ api, runtime, guard: guardModule, guardEnv: { registrable: (host) => getDomain(host, { allowPrivateDomains: true }) }, now: () => '2026-12-07T00:00:00Z' });
+  const knowing = { ...MANIFEST, outputs: ['receipts'], known: ['receipts'] };
+  const review = await store.review(knowing, {});
+  assert.deepEqual([review.known, review.grants, review.stores], [['receipts'], ['known receipts'], ['Example Bank']]);
+  await assert.rejects(store.install(knowing, 'x', {}, ['bank.example'], JSON.stringify(knowing)), (e) => e.code === 'approval_missing' && /known receipts/.test(e.message));
+  assert.equal(await store.install(knowing, 'x', {}, ['bank.example', ...review.grants], JSON.stringify(knowing)), 'local.bank');
+  assert.deepEqual((await store.get('local.bank')).approved.known, ['known receipts']);
+  // An update adding a kind waits for it; one keeping what was approved adds nothing.
+  const more = { ...knowing, version: '1.1.0', known: ['receipts', 'item_details'] };
+  assert.deepEqual((await store.review(more, {})).update, { version: '1.0.0', added: ['known item_details'] });
+  assert.deepEqual((await store.review({ ...knowing, version: '1.1.0' }, {})).update.added, []);
+  assert.deepEqual(community.added({ approved: { hosts: ['bank.example'] } }, knowing), ['known receipts'], 'one approved before known was');
+  assert.deepEqual([community.knownGrants(MANIFEST), community.summary('b', MANIFEST, 'bundled').known], [[], []]);
 });
 
 test('the background listens for runs and the adapters page, from its own pages only', async () => {

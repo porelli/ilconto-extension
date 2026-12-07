@@ -151,7 +151,7 @@ for (const name of BROWSERS) {
         await world.browser.evaluate(page, `IlContoAdaptersPage.pick([new File([${JSON.stringify(JSON.stringify(wider))}], 'adapter.json'), new File([${JSON.stringify(source)}], 'adapter.js')]).then(() => true)`);
         const lines = await text(world.browser, page, 'be-approve-lines');
         assert.match(lines, /This updates Example Store \(local\) 1\.0\.0 to 1\.1\.0\./);
-        assert.match(lines, /It adds domains or third parties, which need your approval: cdn\.store\.example\./);
+        assert.match(lines, /It adds domains, third parties or what Il Conto tells it, which need your approval: cdn\.store\.example\./);
         assert.equal(await text(world.browser, page, 'be-add'), 'Approve and update');
         await world.browser.evaluate(page, 'IlContoAdaptersPage.add()');
         await until(async () => /Updated local\.example-store\./.test(await text(world.browser, page, 'be-add-status')));
@@ -174,7 +174,7 @@ for (const name of BROWSERS) {
         await until(async () => (await world.browser.evaluate(page, "document.getElementById('be-list').children.length")) > 0);
         await world.browser.evaluate(page, `IlContoAdaptersPage.pick([new File([${JSON.stringify(JSON.stringify(wider))}], 'adapter.json'), new File([${JSON.stringify(source)}], 'adapter.js')]).then(() => true)`);
         const lines = await text(world.browser, page, 'be-approve-lines');
-        assert.match(lines, /It adds domains or third parties, which need your approval: p11\.techlab-cdn\.com \(scripts\)\./);
+        assert.match(lines, /It adds domains, third parties or what Il Conto tells it, which need your approval: p11\.techlab-cdn\.com \(scripts\)\./);
         assert.match(lines, /Allowed by the adapter: the site's bot check\. During a run the page may load its scripts \(GET only\) from p11\.techlab-cdn\.com; nothing else, no frame, no write\./);
         await world.browser.evaluate(page, 'IlContoAdaptersPage.add()');
         await until(async () => /Updated local\.party-store\./.test(await text(world.browser, page, 'be-add-status')));

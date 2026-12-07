@@ -745,7 +745,7 @@
     }
   },
   "adapters_adds": {
-    "message": "Ele adiciona domínios ou terceiros, que exigem sua aprovação: $added$.",
+    "message": "Ele adiciona domínios, terceiros ou o que o Il Conto informa a ele, que exigem sua aprovação: $added$.",
     "placeholders": {
       "added": {
         "content": "$1"
@@ -868,6 +868,31 @@
   },
   "adapters_known_blocked": {
     "message": "Hosts que as páginas do site sabidamente carregam sem que ele precise deles, cada um com sua observação. Eles continuam bloqueados: listá-los não permite nada."
+  },
+  "adapters_known_hint": {
+    "message": "Só os números, nunca nomes ou valores, e só os seus, quando uma execução envia só para o seu Il Conto: uma execução pula as páginas que só leria de novo."
+  },
+  "adapters_known_item_details": {
+    "message": "O Il Conto informa a este adaptador de quais itens já tem os detalhes, de $stores$.",
+    "placeholders": {
+      "stores": {
+        "content": "$1"
+      }
+    }
+  },
+  "adapters_known_name_item_details": {
+    "message": "de quais itens já tem os detalhes"
+  },
+  "adapters_known_name_receipts": {
+    "message": "quais pedidos e recibos já tem"
+  },
+  "adapters_known_receipts": {
+    "message": "O Il Conto informa a este adaptador quais pedidos e recibos já tem de $stores$.",
+    "placeholders": {
+      "stores": {
+        "content": "$1"
+      }
+    }
   },
   "adapters_known_writes": {
     "message": "Escritas que as páginas do site sabidamente enviam por conta própria sem que ele precise delas, cada uma com sua observação. Elas continuam bloqueadas e não interrompem uma execução: listá-las não permite nada."
@@ -1574,6 +1599,14 @@
     "message": "Ele adiciona domínios: $hosts$.",
     "placeholders": {
       "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "catalogue_added_known": {
+    "message": "O Il Conto passaria a informar a ele $kinds$.",
+    "placeholders": {
+      "kinds": {
         "content": "$1"
       }
     }
@@ -2417,6 +2450,9 @@
   },
   "details_cap_download_text": {
     "message": "Ele baixa dos domínios dele arquivos que o site oferece, como extratos."
+  },
+  "details_cap_known": {
+    "message": "O que o Il Conto informa a ele"
   },
   "details_cap_navigate": {
     "message": "Abre páginas na aba da execução"
@@ -3457,6 +3493,9 @@
         "content": "$1"
       }
     }
+  },
+  "error_known_not_declared": {
+    "message": "o adaptador perguntou o que o Il Conto já tem de um tipo que o known do seu manifesto não declara"
   },
   "error_local_empty": {
     "message": "adapter.js está vazio"

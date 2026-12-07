@@ -4,7 +4,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Everything that leaves the adapter (requests, page code, storage reads,
-// captured headers, reads of the run's PDFs, outputs, files, progress, logs,
+// captured headers, reads of the run's PDFs, what Il Conto already has,
+// outputs, files, progress, logs,
 // what the runtime refused and the adapter's requests for the run's network
 // report, the run's end) is a message `{id, op, ...}` the background takes, checks
 // again and answers `{id, ok, value}` (or `{id, ok: false, error}`): the
@@ -108,6 +109,12 @@
       // A file the run saved (its id), read as text: `layout` 'lines' or 'cells'.
       pdf: {
         read: (file, layout) => ask('pdf', { file, layout }),
+      },
+      // What the person's Il Conto already has of the adapter's stores (Il
+      // Conto's ADR-1283): the background asked it before the run; a refusal
+      // is the runtime's "nothing known".
+      known: {
+        get: (kinds) => ask('known', { kinds: [...kinds] }),
       },
       sink: {
         async output(kind, items) {

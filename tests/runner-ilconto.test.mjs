@@ -491,3 +491,18 @@ test('a request Il Conto doesn\'t answer in time is given up: unreachable, sayin
   };
   assert.deepEqual(await w.conn.reviewBatch({}), { id: 'r-1' });
 });
+
+test("what Il Conto already has of an adapter's stores (Il Conto's ADR-1283): one GET with the import token, the adapter, its kinds and its institutions' domains", async () => {
+  const w = await connected({
+    'GET /api/v1/import/known': (r) => [200, { stores: ['store.example'], receipts: [{ store: 'store.example', id: 'R-1', complete: true, imported_at: 't' }], item_details: [], seen: r.init.headers.authorization }],
+  });
+  const manifest = { id: 'example.example-store', institutions: [{ name: 'Example Store', domain: 'store.example' }, { name: 'Outlet', domain: 'outlet.example' }] };
+  const got = await w.conn.known(manifest, ['receipts', 'item_details']);
+  assert.deepEqual(got.receipts, [{ store: 'store.example', id: 'R-1', complete: true, imported_at: 't' }]);
+  assert.equal(got.seen, 'Bearer ilca_1');
+  const asked = new URL(w.requests.at(-1).url);
+  assert.deepEqual([asked.pathname, Object.fromEntries(asked.searchParams)], ['/api/v1/import/known', { adapter: 'example.example-store', kinds: 'receipts,item_details', stores: 'store.example,outlet.example' }]);
+  assert.equal(w.requests.at(-1).init.credentials, 'omit');
+  // Not connected: refused, as every import call is (the runner then knows nothing).
+  await assert.rejects(world().conn.known(manifest, ['receipts']), (e) => e.code === 'not_connected');
+});

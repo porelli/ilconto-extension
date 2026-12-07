@@ -121,6 +121,19 @@
   /** A third party the site can't run without, as the approval says it: "Allowed by the adapter: <purpose>". */
   const partyText = (p) => t()('adapters_party', { purpose: p.purpose, may: mayList(p.may), host: p.host });
 
+  /**
+   * What Il Conto tells an adapter it already has (its manifest's `known`,
+   * Il Conto's ADR-1283, ADR-1329), each kind its key: the sentence of the
+   * approval, and its name in an update's additions (a grant `known <kind>`).
+   */
+  const KNOWN = { receipts: 'adapters_known_receipts', item_details: 'adapters_known_item_details' };
+  const KNOWN_NAMES = { receipts: 'adapters_known_name_receipts', item_details: 'adapters_known_name_item_details' };
+  /** A grant of an update's additions in words: a `known <kind>` its name, a domain or third party as it is. */
+  const grantText = (grant) => {
+    const kind = /^known (.+)$/.exec(grant);
+    return kind && Object.prototype.hasOwnProperty.call(KNOWN_NAMES, kind[1]) ? t()(KNOWN_NAMES[kind[1]]) : grant;
+  };
+
   /** A declared write, in plain words. */
   const writeText = (w) => [
     `${w.method} ${w.url}`,
@@ -139,12 +152,15 @@
     const lines = [];
     if (review.update !== null) {
       lines.push(w('adapters_updates', { name: review.name, from: review.update.version, to: review.version }));
-      lines.push(review.update.added.length > 0 ? w('adapters_adds', { added: review.update.added.join(', ') }) : w('adapters_adds_none'));
+      lines.push(review.update.added.length > 0 ? w('adapters_adds', { added: review.update.added.map(grantText).join(', ') }) : w('adapters_adds_none'));
     }
     lines.push(w('adapters_reaches', { name: review.name, hosts: review.hosts.join(', ') }));
     for (const said of review.host_purposes) lines.push(w('adapters_host_purpose', said));
     // The third parties the site can't run without (ADR-1002 decision 31).
     for (const party of review.third_parties) lines.push(partyText(party));
+    const known = (review.known || []).filter((k) => Object.prototype.hasOwnProperty.call(KNOWN, k));
+    for (const kind of known) lines.push(w(KNOWN[kind], { stores: review.stores.join(', ') }));
+    if (known.length > 0) lines.push(w('adapters_known_hint'));
     if (review.known_blocked.length > 0) {
       lines.push(w(KNOWN_BLOCKED));
       for (const k of review.known_blocked) lines.push(`${k.host}: ${k.note}`);
@@ -559,5 +575,5 @@
     if (waiting) page.update(waiting);
   }
 
-  return { SWITCH_CHROME, NOT_RUN, KEY, KNOWN_BLOCKED, KNOWN_WRITES, chromeVersion, guide, chosen, origins, writeText, approval, reviewText, originOf, originOptions, needsUpdate, matches, entry, createPage, isFirefox, start };
+  return { SWITCH_CHROME, NOT_RUN, KEY, KNOWN_BLOCKED, KNOWN_WRITES, chromeVersion, guide, chosen, origins, writeText, grantText, approval, reviewText, originOf, originOptions, needsUpdate, matches, entry, createPage, isFirefox, start };
 });

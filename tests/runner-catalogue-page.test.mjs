@@ -146,6 +146,13 @@ test('the words the page uses: review states, what an update adds, what the pers
     "It reads these cookies of the site's page: csrftoken.",
     'It runs as a user script, held to those domains.',
   ]);
+  // What Il Conto tells it it already has (its `known`, ADR-1329): at approval, and what an update adds of it.
+  assert.deepEqual(page.approval({ ...ENTRY, known: ['receipts'], update: null, replaces: null }).lines.slice(3, 5), [
+    'Il Conto tells this adapter which orders and receipts it already has from Example Bank.',
+    'Their numbers only, never names or amounts, and only yours, for a run that sends to your Il Conto alone: it skips the pages it would only read again.',
+  ]);
+  assert.deepEqual(page.addedLines({ ...NONE, known: ['receipts', 'item_details', 'other'] }), ["Il Conto would newly tell it which orders and receipts it already has, which items' details it already has."]);
+  assert.deepEqual(page.knownLines(undefined, []), []);
   assert.deepEqual(page.addedLines({ ...NONE, capabilities: ['read_cookie'], cookies: ['csrftoken'] }), [
     "It now reads cookies of the site's page: this needs your trust.",
     "It reads more cookies of the site's page: csrftoken.",

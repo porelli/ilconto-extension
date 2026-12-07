@@ -23,7 +23,7 @@
     const listeners = own().actions;
     listeners(message, sender, (answer) => (answer.ok ? resolve(answer.value) : reject(new Error(answer.error.message))));
   });
-  const runOf = (message) => ({ tabId: message.tabId, url: message.url, adapter: message.adapter, since: message.since, clock: message.clock, trigger: message.trigger });
+  const runOf = (message) => ({ tabId: message.tabId, url: message.url, adapter: message.adapter, since: message.since, clock: message.clock, trigger: message.trigger, known: message.known });
   api.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!message || typeof message.ilcontoTest !== 'string') return undefined;
     if (!sender.tab || !String(sender.url).startsWith('https://driver.example/')) return undefined;
@@ -76,7 +76,7 @@
           if (message.window) return (await api.windows.create({ url: api.runtime.getURL(message.path) })).tabs[0].id;
           return (await api.tabs.create({ url: api.runtime.getURL(message.path) })).id;
         case 'install':
-          return globalThis.IlContoRunner.env.community.install(message.manifest, message.source, await globalThis.IlContoRunner.env.bundled(), message.approved === undefined ? message.manifest.hosts : message.approved,
+          return globalThis.IlContoRunner.env.community.install(message.manifest, message.source, await globalThis.IlContoRunner.env.bundled(), message.approved === undefined ? [...message.manifest.hosts, ...globalThis.IlContoCommunity.knownGrants(message.manifest)] : message.approved,
             message.json === undefined ? JSON.stringify(message.manifest) : message.json);
         case 'catalogue-kept': {
           const kept = await globalThis.IlContoRunner.env.community.get(message.id);

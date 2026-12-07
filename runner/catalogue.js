@@ -20,7 +20,8 @@
 // and do: the install names the version and digest they saw (an entry that
 // changed meanwhile is refused) and the domains they were shown. **An update
 // is a new version**: one that asks for nothing new (no host, capability,
-// storage key, captured header or write the approved version lacks) replaces
+// storage key, captured header, write or kind of `known` the approved
+// version lacks) replaces
 // the approved one when the repository is refreshed; one that widens any of
 // them waits, the approved version still in use, until the person approves
 // what it adds (the anti-goal "silent updates"); so does one that adds a
@@ -147,6 +148,9 @@
    */
   const partyGrants = (manifest) => (manifest.third_parties || []).map((t) => `${t.domain} (${(Array.isArray(t.may) ? t.may : ['scripts']).join(', ')})`);
 
+  /** What the person approves of the manifest's `known` (ADR-1329), as runner/community.js says it: `known receipts`. */
+  const knownGrants = (manifest) => (Array.isArray(manifest.known) ? manifest.known : []).map((k) => `known ${k}`);
+
   /** Whether one of the hosts `was` covers `host` (a.x under *.x, *.a.x under *.x). */
   const covered = (host, was) => was.some((p) => p === host || (p.startsWith('*.') && host.replace(/^\*/, '').endsWith(p.slice(1))));
 
@@ -154,8 +158,9 @@
    * What `after` asks for that the approved `before` doesn't: domains,
    * capabilities, storage keys, headers, capture hosts and paths, media types
    * and a larger size for files from bytes, writes (a write's calls are part
-   * of it: one naming other calls, or none, is a new write; ADR-1009), and
-   * third parties (one new, or one that may do more: ADR-1002 decision 31).
+   * of it: one naming other calls, or none, is a new write; ADR-1009),
+   * third parties (one new, or one that may do more: ADR-1002 decision 31),
+   * and kinds of `known` (what Il Conto tells it it has, ADR-1329).
    */
   function widened(before, after) {
     const caps = (m) => m.capabilities || {};
@@ -170,6 +175,7 @@
     const storage = (m) => (caps(m).read_storage ? caps(m).read_storage.keys : []);
     const cookies = (m) => (caps(m).read_cookie ? caps(m).read_cookie.names : []);
     const bytes = (m) => caps(m).download_bytes || { media_types: [], max_bytes: 0 };
+    const known = (m) => (Array.isArray(m.known) ? m.known : []);
     const was = paths(before);
     return {
       hosts: hostNames(after).filter((h) => !covered(h, hostNames(before))),
@@ -184,6 +190,8 @@
       fileSize: bytes(after).max_bytes > bytes(before).max_bytes && bytes(before).max_bytes > 0 ? [String(bytes(after).max_bytes)] : [],
       writes: missing(writes(after), writes(before)),
       thirdParties: missing(partyGrants(after), partyGrants(before)),
+      // A kind of `known` the approved version didn't declare (Il Conto's ADR-1283, ADR-1329).
+      known: missing(known(after), known(before)),
     };
   }
 
@@ -339,7 +347,8 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
       hosts: hostNames(manifest),
       host_purposes: manifest.hosts.filter((h) => typeof h !== 'string').map((h) => ({ host: h.host, purpose: h.purpose })),
       third_parties: (manifest.third_parties || []).map((t) => ({ domain: t.domain, purpose: t.purpose, may: Array.isArray(t.may) ? [...t.may] : ['scripts'] })),
-      grants: partyGrants(manifest),
+      grants: [...partyGrants(manifest), ...knownGrants(manifest)],
+      known: Array.isArray(manifest.known) ? [...manifest.known] : [],
       known_blocked: (manifest.known_blocked || []).map((k) => ({ host: k.host, note: k.note })),
       known_page_writes: (manifest.known_page_writes || []).map((k) => ({ method: k.method, url: k.url, note: k.note })),
       trust: [caps.page_script && 'page_script', caps.capture_header && 'capture_header', caps.read_cookie && 'read_cookie'].filter(Boolean),
@@ -871,7 +880,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
         }
         const { repo, item, checked } = await fetchEntry(repoId, id, approved);
         const seen = Array.isArray(approved.hosts) ? approved.hosts : [];
-        const unapproved = [...hostNames(checked.manifest), ...partyGrants(checked.manifest)].filter((h) => !seen.includes(h));
+        const unapproved = [...hostNames(checked.manifest), ...partyGrants(checked.manifest), ...knownGrants(checked.manifest)].filter((h) => !seen.includes(h));
         if (unapproved.length > 0) {
           throw new CatalogueError('approval_missing', I18n.coded('error_approve_domains', { id, domains: unapproved.join(', ') }));
         }
@@ -948,7 +957,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
 
   return {
     REPOSITORIES, LISTED, RECIPES, INDEX_BYTES, PACK_BYTES, CODE_BYTES, FETCH_MS, TYPES, OFFICIAL_KEYS, KEY_CHANGE,
-    CatalogueError, manifestText, compareVersions, baseUrl, partyGrants, widened, isWider, worksForMe, copyId, copyReadme,
+    CatalogueError, manifestText, compareVersions, baseUrl, partyGrants, knownGrants, widened, isWider, worksForMe, copyId, copyReadme,
     adapterPackProblems, recipeEntry, recipePackProblems, entryOf, createCatalogue,
   };
 });

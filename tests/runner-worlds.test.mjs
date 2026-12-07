@@ -311,6 +311,55 @@ test("a local adapter's ctx.pdf.read is there only with the pdf capability, a ca
   assert.deepEqual(plain(posted.at(-1).error), { name: 'Error', code: 'capability_missing', message: 'ctx.pdf.read needs the pdf capability' });
 });
 
+test("a local adapter's ctx.known (Il Conto's ADR-1283): a Map by id in its world, the realm's runtime answering from what Il Conto told the run", async () => {
+  const source = `defineAdapter(async (ctx) => {
+    const receipts = await ctx.known.receipts('store.example');
+    const items = await ctx.known.items();
+    ctx.log([receipts instanceof Map, receipts.size, receipts.get('R-1').complete, receipts.has('R-9'), items.get('A1').department].join(' '));
+  });`;
+  const c = channel();
+  userWorld.serve(worldRoot, c.channel);
+  c.receive({ op: 'start', manifest: MANIFEST, source });
+  const answers = { 'known.receipts': [['R-1', { store: 'store.example', complete: true, imported_at: 't' }]], 'known.items': [['A1', { store: 'store.example', department: true }]] };
+  for (let i = 0; i < 40 && c.sent.at(-1).op !== 'end'; i += 1) {
+    await tick();
+    for (const m of c.sent.filter((x) => x.op === 'call' && x.id > 0 && !x.answered)) {
+      m.answered = true;
+      c.receive({ op: 'called', id: m.id, ok: true, value: answers[m.method] });
+    }
+  }
+  assert.deepEqual(plain(c.sent.filter((m) => m.op === 'call').map((m) => [m.method, m.args])), [
+    ['known.receipts', ['store.example']], ['known.items', []], ['log', ['true 1 true false true']],
+  ]);
+  // The realm relays both to the runtime's ctx.known, whose Maps go back as entries.
+  const knowing = { ...MANIFEST, outputs: ['receipts'], known: ['receipts', 'item_details'] };
+  const posted = [];
+  const relayed = realm.relay((m) => posted.push(m), hosts.toBase64);
+  const { host } = fakeHost();
+  const asked = [];
+  host.known = { get: async (kinds) => {
+    asked.push(kinds);
+    return { receipts: [{ store: 'store.example', id: 'R-1', complete: true, imported_at: 't' }, { store: 'outlet.example', id: 'R-2', complete: false, imported_at: 't' }], item_details: [{ store: 'store.example', code: 'A1', department: true, seller: false, picture: false, since: 't' }] };
+  } };
+  const ran = realm.start(globalThis, { manifest: knowing, relay: true }, host, relayed);
+  await tick();
+  await relayed.call({ op: 'call', id: 1, method: 'known.receipts', args: ['store.example'] });
+  assert.deepEqual(plain(posted.at(-1)), { op: 'called', id: 1, ok: true, value: [['R-1', { store: 'store.example', complete: true, imported_at: 't' }]] });
+  await relayed.call({ op: 'call', id: 2, method: 'known.items', args: [null] });
+  assert.deepEqual(plain(posted.at(-1).value), [['A1', { store: 'store.example', department: true, seller: false, picture: false, since: 't' }]]);
+  assert.deepEqual(plain(asked), [['receipts', 'item_details']], 'asked once a run');
+  relayed.end({ op: 'end' });
+  assert.equal((await ran).outcome, 'complete');
+  // The runtime refuses a kind the manifest doesn't declare.
+  const undeclared = realm.relay((m) => posted.push(m), hosts.toBase64);
+  const run2 = realm.start(globalThis, { manifest: MANIFEST, relay: true }, fakeHost().host, undeclared);
+  await tick();
+  await undeclared.call({ op: 'call', id: 3, method: 'known.receipts', args: [] });
+  assert.equal(posted.at(-1).error.code, 'known_not_declared');
+  undeclared.end({ op: 'end' });
+  await run2;
+});
+
 test("a local adapter's code that throws, or defines no adapter, tells its end with why", async () => {
   for (const [source, why] of [
     ['defineAdapter(() => { throw new Error("broke"); })', 'broke'],

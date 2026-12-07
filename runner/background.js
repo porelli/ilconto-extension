@@ -523,6 +523,8 @@
         };
       },
     });
+    // What the person's Il Conto already has of a run's stores (Il Conto's ADR-1283, ADR-1329): asked through the connection.
+    env.known = (manifest, kinds) => env.server.known(manifest, kinds);
     env.exporter = root.IlContoExport.createExporter({
       runner,
       server: env.server,

@@ -15,7 +15,9 @@
 // approved the added ones (the user's addition of 2026-11-24). The third
 // parties the site can't run without (ADR-1002 decision 31) are approved the
 // same way, each as its host and what it may (`partyGrants`): an update that
-// adds one, or lets one do more, waits for the person's approval too.
+// adds one, or lets one do more, waits for the person's approval too; and so
+// is each kind of the manifest's `known` (Il Conto's ADR-1283, ADR-1329:
+// what Il Conto tells it it already has, `knownGrants`).
 //
 // An adapter built with the household's AI (ADR-1180 decision 6) is kept the
 // same way, review state `local`, origin `ai`, with its synthetic site and
@@ -105,13 +107,13 @@
         if (new TextEncoder().encode(source).length > SOURCE_BYTES) throw I18n.fail('failed', 'error_local_too_large');
         if (Object.prototype.hasOwnProperty.call(bundled, checked.id)) throw I18n.fail('failed', 'error_shipped', { id: checked.id });
         const seen = Array.isArray(approved) ? approved : [];
-        const unapproved = [...hostNames(checked), ...partyGrants(checked)].filter((h) => !seen.includes(h));
+        const unapproved = [...hostNames(checked), ...partyGrants(checked), ...knownGrants(checked)].filter((h) => !seen.includes(h));
         if (unapproved.length > 0) {
           throw I18n.fail('approval_missing', 'error_approve_domains', { id: checked.id, domains: unapproved.join(', ') });
         }
         if (!sameJson(json, manifest)) throw I18n.fail('failed', 'error_local_text');
         const kept = await all();
-        kept[checked.id] = { manifest, source, json, review: 'local', added: env.now(), approved: { hosts: hostNames(checked), third_parties: partyGrants(checked), at: env.now() } };
+        kept[checked.id] = { manifest, source, json, review: 'local', added: env.now(), approved: { hosts: hostNames(checked), third_parties: partyGrants(checked), known: knownGrants(checked), at: env.now() } };
         await api.storage.local.set({ [KEY]: kept });
         return checked.id;
       },
@@ -125,7 +127,7 @@
         const checked = read(draft.manifest);
         if (Object.prototype.hasOwnProperty.call(bundled, checked.id)) throw I18n.fail('failed', 'error_shipped', { id: checked.id });
         const seen = Array.isArray(approved) ? approved : [];
-        const unapproved = [...hostNames(checked), ...partyGrants(checked)].filter((h) => !seen.includes(h));
+        const unapproved = [...hostNames(checked), ...partyGrants(checked), ...knownGrants(checked)].filter((h) => !seen.includes(h));
         if (unapproved.length > 0) throw I18n.fail('approval_missing', 'error_approve_domains', { id: checked.id, domains: unapproved.join(', ') });
         const recipe = draft.target !== 'code';
         if (!recipe && new TextEncoder().encode(String(draft.source)).length > SOURCE_BYTES) throw I18n.fail('failed', 'error_local_too_large');
@@ -138,7 +140,7 @@
           review: 'local',
           origin: 'ai',
           added: env.now(),
-          approved: { hosts: hostNames(checked), third_parties: partyGrants(checked), at: env.now() },
+          approved: { hosts: hostNames(checked), third_parties: partyGrants(checked), known: knownGrants(checked), at: env.now() },
           site,
           reasons: draft.reasons,
           code_reason: draft.code_reason,
@@ -269,14 +271,23 @@
   const partyGrants = (manifest) => (manifest.third_parties || []).map((t) => `${t.domain} (${(Array.isArray(t.may) ? t.may : ['scripts']).join(', ')})`);
 
   /**
-   * The domains `manifest` reaches, and the third parties' grants, that the
-   * person didn't approve for the kept adapter `before`.
+   * What the person approves of the manifest's `known` (Il Conto's
+   * ADR-1283, ADR-1329): each kind Il Conto tells it of, as `known <kind>`
+   * (`known receipts`), an escalation as a domain is.
+   */
+  const knownGrants = (manifest) => (Array.isArray(manifest.known) ? manifest.known : []).map((k) => `known ${k}`);
+
+  /**
+   * The domains `manifest` reaches, the third parties' grants and its
+   * `known`, that the person didn't approve for the kept adapter `before`.
    */
   function added(before, manifest) {
     const parties = before.approved.third_parties || [];
+    const known = before.approved.known || [];
     return [
       ...hostNames(manifest).filter((h) => !before.approved.hosts.includes(h)),
       ...partyGrants(manifest).filter((g) => !parties.includes(g)),
+      ...knownGrants(manifest).filter((g) => !known.includes(g)),
     ];
   }
 
@@ -297,7 +308,11 @@
       host_purposes: manifest.hosts.filter((h) => typeof h !== 'string').map((h) => ({ host: h.host, purpose: h.purpose })),
       // The third parties the site can't run without (decision 31), and what the person approves of them.
       third_parties: (manifest.third_parties || []).map((t) => ({ host: t.domain, purpose: t.purpose, may: Array.isArray(t.may) ? [...t.may] : ['scripts'] })),
-      grants: partyGrants(manifest),
+      grants: [...partyGrants(manifest), ...knownGrants(manifest)],
+      // What Il Conto tells it it already has (Il Conto's ADR-1283): approved as a domain is.
+      known: Array.isArray(manifest.known) ? [...manifest.known] : [],
+      // The stores it is told of: its institutions.
+      stores: manifest.institutions.map((i) => i.name),
       known_blocked: (manifest.known_blocked || []).map((k) => ({ host: k.host, note: k.note })),
       known_page_writes: (manifest.known_page_writes || []).map((k) => ({ method: k.method, url: k.url, note: k.note })),
       outputs: manifest.outputs,
@@ -325,5 +340,5 @@
     };
   }
 
-  return { KEY, SOURCE_BYTES, userScripts, createCommunity, canonical, sameJson, partyGrants, added, summary, hostNames };
+  return { KEY, SOURCE_BYTES, userScripts, createCommunity, canonical, sameJson, partyGrants, knownGrants, added, summary, hostNames };
 });

@@ -66,6 +66,16 @@
     return t('catalogue_party', { domain: party.domain, owner: review.institutions[0].name, purpose: party.purpose, may });
   }
 
+  /** What Il Conto tells an adapter it already has (its `known`, Il Conto's ADR-1283, ADR-1329): each kind's sentence and name. */
+  const KNOWN = { receipts: 'adapters_known_receipts', item_details: 'adapters_known_item_details' };
+  const KNOWN_NAMES = { receipts: 'adapters_known_name_receipts', item_details: 'adapters_known_name_item_details' };
+  const knownOf = (kinds) => (kinds || []).filter((k) => Object.prototype.hasOwnProperty.call(KNOWN, k));
+  /** The approval's lines for `kinds` of `known`, of `stores` (names): each kind, then what it is. */
+  function knownLines(kinds, stores, t = english()) {
+    const known = knownOf(kinds);
+    return known.length === 0 ? [] : [...known.map((k) => t(KNOWN[k], { stores: list(stores) })), t('adapters_known_hint')];
+  }
+
   /** An entry's review state, in words. */
   function reviewText(entry, t = english()) {
     if (entry.source === 'recipe') return t('catalogue_review_recipe');
@@ -104,6 +114,7 @@
     if ((added.fileSize || []).length > 0) lines.push(t('catalogue_added_file_size', { bytes: added.fileSize[0] }));
     if (added.writes.length > 0) lines.push(t('catalogue_added_writes', { writes: added.writes.join('; ') }));
     if (added.thirdParties.length > 0) lines.push(t('catalogue_added_third_parties', { parties: list(added.thirdParties) }));
+    if (knownOf(added.known).length > 0) lines.push(t('catalogue_added_known', { kinds: list(knownOf(added.known).map((k) => t(KNOWN_NAMES[k]))) }));
     return lines;
   }
 
@@ -130,6 +141,7 @@
     lines.push(t('catalogue_reach_only', { hosts: list(review.hosts) }));
     for (const said of review.host_purposes || []) lines.push(`${said.host}: ${said.purpose}.`);
     for (const party of review.third_parties) lines.push(partyText(review, party, t));
+    lines.push(...knownLines(review.known, review.institutions.map((i) => i.name), t));
     if ((review.known_blocked || []).length > 0) {
       lines.push(t(KNOWN_BLOCKED));
       for (const k of review.known_blocked) lines.push(`${k.host}: ${k.note}`);
@@ -446,6 +458,7 @@
         t('catalogue_copy_intro', { name: r.name, version: r.version, id: copied.id, from: entry.name, from_version: entry.version }),
         t('catalogue_reach_only', { hosts: list(r.hosts) }),
         ...r.third_parties.map((p) => partyText(entry, { domain: p.host, purpose: p.purpose, may: p.may }, t)),
+        ...knownLines(r.known, r.stores, t),
         r.writes.length > 0 ? t('catalogue_may_send', { writes: r.writes.map((w) => writeText(w, t)).join('; ') }) : t('catalogue_sends_nothing'),
         ...r.trust.map((cap) => t('catalogue_needs_trust', { what: t(TRUST[cap]) })),
       ];
@@ -529,5 +542,5 @@
     page.ready = query.has('review') ? page.openReview(query.get('repository'), query.get('review')) : page.refresh();
   }
 
-  return { TRUST, OUTPUTS, KNOWN_BLOCKED, KNOWN_WRITES, reviewText, someonesText, clashText, addedLines, approval, entryLines, updatedText, packageOf, createPage, start, setRoot: (r) => { root = r; } };
+  return { TRUST, OUTPUTS, KNOWN_BLOCKED, KNOWN_WRITES, knownLines, reviewText, someonesText, clashText, addedLines, approval, entryLines, updatedText, packageOf, createPage, start, setRoot: (r) => { root = r; } };
 });

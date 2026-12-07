@@ -47,6 +47,14 @@
 // reader's limits; a PDF that doesn't read fails the adapter's account, not
 // the run.
 //
+// An adapter declaring `known` (Il Conto's ADR-1283, ADR-1329) is told what
+// the person's Il Conto already has of its stores, for the kinds it
+// declares: asked once, through the extension's connection, before the
+// run's guard goes on (which holds every request of the extension's own),
+// only for a run whose data goes to Il Conto alone (`known` in the run's
+// request), kept in memory for that run, ids only. Any other run, and one
+// whose question failed, is told nothing: the runtime's empty answer.
+//
 // A build's draft (ADR-1180 decision 5) runs as a local adapter does
 // (`draft`: a recipe in the realm, code as a user script), never before its
 // checks: its check run on the person's page (`check`) is read-only, the
@@ -220,6 +228,34 @@
 
   /** The manifest's host patterns, without their purposes (a host may be `{host, purpose}`, ADR-1009). */
   const hostNames = (manifest) => manifest.hosts.map((h) => (typeof h === 'string' ? h : h.host));
+
+  /** The kinds of `known` there are (Il Conto's ADR-1283), and the most of each an answer holds. */
+  const KNOWN_LIMITS = { receipts: 20_000, item_details: 50_000 };
+
+  /** The kinds `manifest`'s `known` declares, each once. */
+  const declaredKnown = (manifest) => [...new Set((Array.isArray(manifest.known) ? manifest.known : []).filter((k) => Object.prototype.hasOwnProperty.call(KNOWN_LIMITS, k)))];
+
+  /**
+   * Il Conto's answer `got` (its `GET /api/v1/import/known`) for `kinds`
+   * only: each entry's ids and flags, as the runtime reads them, nothing
+   * else it might hold, at most KNOWN_LIMITS of each.
+   */
+  function knownAnswer(got, kinds) {
+    const text = (v) => typeof v === 'string';
+    const list = (kind) => (got !== null && typeof got === 'object' && Array.isArray(got[kind]) ? got[kind] : []);
+    const out = {};
+    if (kinds.includes('receipts')) {
+      out.receipts = list('receipts').filter((r) => r && text(r.store) && text(r.id) && text(r.imported_at))
+        .slice(0, KNOWN_LIMITS.receipts)
+        .map((r) => ({ store: r.store, id: r.id, complete: r.complete === true, imported_at: r.imported_at }));
+    }
+    if (kinds.includes('item_details')) {
+      out.item_details = list('item_details').filter((i) => i && text(i.store) && text(i.code) && text(i.since))
+        .slice(0, KNOWN_LIMITS.item_details)
+        .map((i) => ({ store: i.store, code: i.code, department: i.department === true, seller: i.seller === true, picture: i.picture === true, since: i.since }));
+    }
+    return out;
+  }
 
   function createRunner(env) {
     const { runtime, recipes, guard, capture } = env;
@@ -591,6 +627,17 @@
         return null;
       },
       /**
+       * What Il Conto already has of the adapter's stores (`ctx.known`, Il
+       * Conto's ADR-1283): only the kinds its manifest declares, from the
+       * answer asked before the run (nothing when it wasn't asked or failed).
+       */
+      async known(run, m) {
+        const declared = declaredKnown(run.manifest);
+        const asked = Array.isArray(m.kinds) ? m.kinds : [];
+        if (asked.length === 0 || asked.some((k) => !declared.includes(k))) throw new Refusal('known_not_declared', I18n.coded('error_known_not_declared'));
+        return knownAnswer(run.known, asked);
+      },
+      /**
        * A PDF this run saved, read as text (`ctx.pdf.read`, runner/pdf.js):
        * no request, only the run's own files. A PDF that doesn't read is
        * answered as the reader's failure, for the adapter to fail that
@@ -803,6 +850,17 @@
       if (away !== null) throw Object.assign(new Error('sent away'), { away });
     }
 
+    /** Il Conto's answer for `run`'s declared kinds, or null: a run not to Il Conto alone, none declared, or a question that failed. */
+    async function knownFor(run) {
+      const kinds = declaredKnown(run.manifest);
+      if (!run.knows || kinds.length === 0 || !env.known) return null;
+      try {
+        return knownAnswer(await env.known(run.manifest, kinds), kinds);
+      } catch {
+        return null;
+      }
+    }
+
     async function prepare(run) {
       // A recipe on its synthetic site needs no tab: its every request is answered here.
       if (run.synthetic && run.kind === 'recipe') {
@@ -831,6 +889,9 @@
       if (!(await env.permitted(origins))) {
         throw new Refusal('permission_missing', I18n.coded('error_run_permission', { hosts: hostNames(run.manifest).join(', ') }));
       }
+      alive(run);
+      // What Il Conto already has of its stores (ADR-1329): asked now, as the guard holds the extension's own requests.
+      run.known = await knownFor(run);
       alive(run);
       // The guard first, before the run's tab exists: what the institution's
       // pages start anywhere but the tabs open now is held from the start.
@@ -897,7 +958,8 @@
        * answers its report. `tabId` is the person's tab, which the run copies;
        * `url` a page the run opens (a scheduled run). Where the person paused
        * the extension a run by hand is refused; a scheduled one, or one of
-       * "Update all" (`trigger`), is reported as skipped.
+       * "Update all" (`trigger`), is reported as skipped. `known` (true for
+       * a run whose data goes to Il Conto alone) tells it what Il Conto has.
        */
       async start(request, onProgress) {
         if (current !== null) throw new Refusal('busy', I18n.coded('error_another_running'));
@@ -943,6 +1005,9 @@
           recipe: resolved.recipe,
           about,
           options: request.since === undefined ? {} : { since: request.since },
+          // Told what Il Conto has (ADR-1329): a run whose data goes to Il Conto alone.
+          knows: request.known === true,
+          known: null,
           clock: request.clock,
           outputs: {},
           files: [],
@@ -1064,5 +1129,5 @@
     };
   }
 
-  return { RUN_MS, FILES_BYTES, BLOCK_WAIT_MS, PAGE_POLL_MS, RECIPE_FILE, SKIPPED, ABORTED, KNOWN_WRITES, PAGE_WRITES, FAILED_IN_PAGE, writeText, aborted, Refusal, Ended, failedRun, sentAway, noticeOf, bodyOf, hostNames, createRunner };
+  return { KNOWN_LIMITS, declaredKnown, knownAnswer, RUN_MS, FILES_BYTES, BLOCK_WAIT_MS, PAGE_POLL_MS, RECIPE_FILE, SKIPPED, ABORTED, KNOWN_WRITES, PAGE_WRITES, FAILED_IN_PAGE, writeText, aborted, Refusal, Ended, failedRun, sentAway, noticeOf, bodyOf, hostNames, createRunner };
 });
