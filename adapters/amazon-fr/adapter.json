@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.amazon-fr",
   "name": "Amazon.fr",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "license": "AGPL-3.0-or-later",
   "maintainer": {
     "name": "Il Conto contributors"
@@ -25,6 +25,10 @@
   "sign_in_url": "https://www.amazon.fr/your-orders/orders",
   "outputs": [
     "receipts"
+  ],
+  "known": [
+    "receipts",
+    "item_details"
   ],
   "capabilities": { "navigate": true },
   "writes": [

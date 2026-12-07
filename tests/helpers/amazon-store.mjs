@@ -125,7 +125,9 @@ export function storeSuite(a, want) {
     assert.deepEqual(a.manifest.hosts, [{ host: `www.${domain}`, purpose: "Your orders: the list of each year, opened in the run's tab, and each order's details; Your Payments: each order's charges" }]);
     // Your Payments' next page is the page's own form, a POST that only reads.
     assert.deepEqual([a.manifest.capabilities, a.raw.writes, a.manifest.outputs], [{ navigate: true }, [{ method: 'POST', url: `${origin}/cpe/yourpayments/transactions` }], ['receipts']]);
-    assert.equal(a.manifest.version, '1.5.0');
+    assert.equal(a.manifest.version, '1.6.0');
+    // Told what Il Conto already has of the store (Il Conto's ADR-1283, ADR-1329).
+    assert.deepEqual(a.manifest.known, ['receipts', 'item_details']);
   });
 }
 
@@ -493,6 +495,44 @@ export function pathsSuite(copy, ca) {
     const checked = await go({ answer: (request) => (request.url === `${DP}B0SYNTH003` ? html('<html><body><form action="/errors/validateCaptcha"></form></body></html>') : undefined) });
     assert.deepEqual([checked.result.outcome, dps(checked)], ['complete', ['B0SYNTH001', 'B0SYNTH002', 'B0SYNTH003']]);
     assert.ok(checked.logs.includes('Amazon.ca: the product pages stopped (the robot check or a sign-in): 4 items have no department'), checked.logs.join('\n'));
+  });
+
+  test(`${name}'s code: what Il Conto already has (its known, Il Conto's ADR-1283): a complete order's details and an item's product page with its department aren't read again; an incomplete one is, as one known only by its seller`, async () => {
+    const DP = 'https://www.amazon.ca/dp/';
+    const dps = (report) => report.requests.filter((r) => r.url.startsWith(DP)).map((r) => r.url.slice(DP.length));
+    const details = (report) => report.requests.filter((r) => r.url.includes('/order-details?')).map((r) => new URL(r.url).searchParams.get('orderID'));
+    const everything = await go();
+    const known = {
+      receipts: [
+        { store: 'amazon.ca', id: 'amazon_111_0000001_0000001', complete: true, imported_at: '2026-11-01T00:00:00Z' },
+        { store: 'amazon.ca', id: 'amazon_111_0000002_0000002', complete: false, imported_at: '2026-11-01T00:00:00Z' },
+        // Another store's: never this one's (the runtime holds the adapter to its store).
+        { store: 'amazon.com', id: 'amazon_111_0000003_0000003', complete: true, imported_at: '2026-11-01T00:00:00Z' },
+      ],
+      item_details: [
+        { store: 'amazon.ca', code: 'B0SYNTH003', department: true, seller: true, picture: true, since: '2026-11-01T00:00:00Z' },
+        { store: 'amazon.ca', code: 'B0SYNTH007', department: false, seller: true, picture: false, since: '2026-11-01T00:00:00Z' },
+      ],
+    };
+    const report = await go({ known });
+    assert.equal(report.result.outcome, 'complete');
+    assert.deepEqual(report.browser.asked, [['receipts', 'item_details']], 'asked once a run, for what the manifest declares');
+    // Order 1 (complete in Il Conto) isn't fetched nor sent; order 2 (incomplete) is, as order 3 (another store's).
+    assert.deepEqual(details(report), details(everything).filter((id) => id !== '111-0000001-0000001'));
+    assert.deepEqual(report.outputs.receipts.map((r) => r.id), everything.outputs.receipts.map((r) => r.id).filter((id) => id !== 'amazon_111_0000001_0000001'));
+    // B0SYNTH003's department is known: its page isn't read, its line without one; B0SYNTH007's only by its seller: read.
+    assert.deepEqual(dps(report), dps(everything).filter((asin) => !['B0SYNTH001', 'B0SYNTH002', 'B0SYNTH003'].includes(asin)));
+    assert.ok(dps(report).includes('B0SYNTH007'));
+    const line = (r, code) => r.outputs.receipts.flatMap((x) => x.lines).find((l) => l.item_code === code);
+    assert.deepEqual([line(everything, 'B0SYNTH003').department, line(report, 'B0SYNTH003').department], ['Grocery & Gourmet Food', null]);
+    assert.equal(line(report, 'B0SYNTH007').department, 'Books');
+    for (const said of ['Amazon.ca: 1 orders Il Conto already has, complete, were not read again', "Amazon.ca: 1 items' departments Il Conto already has: their product pages were not read again"]) {
+      assert.ok(report.logs.includes(said), report.logs.join('\n'));
+    }
+    // Its charges in Your Payments aren't counted as of orders not read.
+    assert.deepEqual(report.logs.filter((l) => /charges in Your Payments are of orders not read here/.test(l)), everything.logs.filter((l) => /charges in Your Payments are of orders not read here/.test(l)));
+    // Nothing known (a run for files, no Il Conto): every page, as before.
+    assert.deepEqual(expectedOf(await go({ known: {} })), ca.expected);
   });
 
   test(`${name}'s code: a breadcrumb past the format's limits is cut to 8 levels of at most 50 characters, its first level the line's department, and Il Conto's schema takes it`, async () => {

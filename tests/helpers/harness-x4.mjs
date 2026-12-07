@@ -290,9 +290,10 @@ export function adapter(id) {
 /**
  * Runs adapter `a` (from `adapter`) on `site` (its own by default), with
  * `since` and `today` from its harness.json unless given, `page` changes to
- * its setup, and `answer` (see FakeBrowser). Answers the report.
+ * its setup, `answer` (see FakeBrowser), and `known`, what Il Conto
+ * already has (`ctx.known`'s answer; nothing without). Answers the report.
  */
-export async function run(a, { site = a.site, since = a.setup.since, today = a.setup.today, page = {}, answer } = {}) {
+export async function run(a, { site = a.site, since = a.setup.since, today = a.setup.today, page = {}, answer, known } = {}) {
   const run = runtime.loadAdapter((defineAdapter) => {
     // DOMParser as the extension's realm gives it (runner/scope.js), from linkedom as Il Conto's harness has it.
     const context = vm.createContext({ defineAdapter, DOMParser, URL, URLSearchParams, TextEncoder, TextDecoder });
@@ -300,6 +301,14 @@ export async function run(a, { site = a.site, since = a.setup.since, today = a.s
     new vm.Script(a.source, { filename: a.file }).runInContext(context);
   });
   const browser = new FakeBrowser(site, a.manifest, { ...a.setup.page, ...page }, answer, { file: a.file, source: a.source });
+  // What Il Conto already has (its `GET /api/v1/import/known`'s answer, Il Conto's ADR-1283), as Il Conto's harness takes it: none without.
+  if (known !== undefined) {
+    browser.asked = [];
+    browser.known = { get: async (kinds) => {
+      browser.asked.push(kinds);
+      return known;
+    } };
+  }
   const result = await runtime.runAdapter(a.manifest, run, browser, since === undefined || since === null ? {} : { since });
   return {
     result: JSON.parse(JSON.stringify(result)),

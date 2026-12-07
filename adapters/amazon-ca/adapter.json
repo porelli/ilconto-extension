@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.amazon-ca",
   "name": "Amazon.ca",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [{ "name": "Amazon.ca", "domain": "amazon.ca" }],
@@ -10,6 +10,7 @@
   "hosts": [{ "host": "www.amazon.ca", "purpose": "Your orders: the list of each year, opened in the run's tab, and each order's details; Your Payments: each order's charges" }],
   "sign_in_url": "https://www.amazon.ca/your-orders/orders",
   "outputs": ["receipts"],
+  "known": ["receipts", "item_details"],
   "capabilities": { "navigate": true },
   "writes": [
     { "method": "POST", "url": "https://www.amazon.ca/cpe/yourpayments/transactions" }

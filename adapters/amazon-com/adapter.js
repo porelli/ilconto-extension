@@ -30,7 +30,12 @@
 // receipts (the newest first), at most PRODUCT_PAGES a run: one that's busy
 // or asks for the robot check stops them there, the run's receipts kept,
 // those left without a department (said); an item whose page has no
-// breadcrumb (digital, gone) has none.
+// breadcrumb (digital, gone) has none. What Il Conto already has of the
+// store (the manifest's `known`, Il Conto's ADR-1283, told to a run that
+// sends to it alone, ADR-1329) is skipped: an order whose receipt it has
+// complete isn't fetched or sent again, and an item whose department it has
+// keeps its product page unread (its line then comes without it: the
+// earlier receipt's has it), so the PRODUCT_PAGES go to new items only.
 // The order
 // summary's shipping, discounts and fees are lines of their own; its taxes
 // (GST/HST, PST/RST/QST) are the receipt's taxes, and in Europe its VAT,
@@ -85,6 +90,8 @@ const SITES = {
   "amazon.fr": { merchant: "Amazon.fr", currency: "EUR", vat: true, payments: ["vos paiements", "mes paiements", "transactions", "your payments"] },
 };
 const ID_PREFIX = "amazon_";
+/** An order's receipt id: its number with underscores (a dashed one would read as a card number). */
+const receiptId = (order) => `${ID_PREFIX}${order.replaceAll("-", "_")}`;
 const ORDER_LINK = /orderI[Dd]=(\d{3}-\d{7}-\d{7})/g;
 const PAGES = 50;
 // Your Payments, 20 charges a page: at most this many pages a run.
@@ -234,9 +241,12 @@ function breadcrumbOf(doc) {
  * `departmentless` (pages without a breadcrumb), `departmentsLeft`
  * (ASINs not fetched), `departmentsStopped` (why they stopped).
  */
-async function withDepartments(receipts, get, odd) {
+async function withDepartments(receipts, get, odd, known) {
   const newest = [...receipts].sort((a, b) => b.date.localeCompare(a.date));
-  const asins = [...new Set(newest.flatMap((r) => r.lines.filter((l) => l.kind === "item" && l.item_code).map((l) => l.item_code)))];
+  const all = [...new Set(newest.flatMap((r) => r.lines.filter((l) => l.kind === "item" && l.item_code).map((l) => l.item_code)))];
+  // An item whose department Il Conto already has (its `known`): its page isn't read again.
+  const asins = all.filter((asin) => known.get(asin)?.department !== true);
+  odd.departmentsKnown = all.length - asins.length;
   const paths = new Map();
   for (const [i, asin] of asins.entries()) {
     if (i === PRODUCT_PAGES) {
@@ -640,7 +650,7 @@ function receiptOf(id, doc, odd, site) {
   const charged = totals.length > 0 ? totals[totals.length - 1] : total - paidOther;
   if (total - paidOther !== charged) odd.uneven++;
   const receipt = {
-    id: `${ID_PREFIX}${id.replaceAll("-", "_")}`,
+    id: receiptId(id),
     kind: "online",
     date,
     time: null,
@@ -832,7 +842,14 @@ defineAdapter(async (ctx) => {
   let early = 0;
   // The details pages that showed an error box, and its headings.
   const noticed = { pages: 0, headings: [] };
-  const odd = { unread: 0, cancelled: 0, refunded: 0, converted: 0, unconverted: 0, shared: 0, uneven: 0, unplaced: 0, refunds: 0, offCharged: 0, chargeless: 0, summed: 0, returnable: 0, returnOff: 0, departments: 0, departmentless: 0, departmentsLeft: 0, departmentsStopped: null };
+  const odd = { unread: 0, cancelled: 0, refunded: 0, converted: 0, unconverted: 0, shared: 0, uneven: 0, unplaced: 0, refunds: 0, offCharged: 0, chargeless: 0, summed: 0, returnable: 0, returnOff: 0, departments: 0, departmentless: 0, departmentsLeft: 0, departmentsStopped: null, departmentsKnown: 0 };
+  // What Il Conto already has of this store (the manifest's `known`, Il Conto's ADR-1283): an order whose
+  // receipt it has complete isn't read again, nor the product page of an item whose department it has.
+  // A run for files, or without an Il Conto, knows nothing: every page is read.
+  const knownReceipts = ctx.known ? await ctx.known.receipts(domain) : new Map();
+  const knownItems = ctx.known ? await ctx.known.items(domain) : new Map();
+  // The orders skipped so, by their number.
+  const had = new Set();
   // An order its list shows placed before the day before `since` (a day's slack for the
   // list's time zone) isn't fetched: its details page would only be left out.
   const cutoff = since ? dayBefore(since) : null;
@@ -843,6 +860,10 @@ defineAdapter(async (ctx) => {
     ctx.progress({ message: `${site.merchant}: orders`, done: i, total: ids.length });
     if (cutoff && listed.has(id) && listed.get(id) < cutoff) {
       early++;
+      continue;
+    }
+    if (knownReceipts.get(receiptId(id))?.complete === true) {
+      had.add(id);
       continue;
     }
     const at = `/your-orders/order-details?orderID=${encodeURIComponent(id)}`;
@@ -944,8 +965,10 @@ defineAdapter(async (ctx) => {
   // Last, each item's department from its product page: a limit here costs only departments.
   if (receipts.length) {
     ctx.progress({ message: `${site.merchant}: product pages` });
-    await withDepartments(receipts, get, odd);
+    await withDepartments(receipts, get, odd, knownItems);
   }
+  if (had.size) ctx.log(`${site.merchant}: ${had.size} orders Il Conto already has, complete, were not read again`);
+  if (odd.departmentsKnown) ctx.log(`${site.merchant}: ${odd.departmentsKnown} items' departments Il Conto already has: their product pages were not read again`);
   if (odd.departments) ctx.log(`${site.merchant}: ${odd.departments} items have their department from their product page`);
   if (odd.departmentless) ctx.log(`${site.merchant}: ${odd.departmentless} product pages showed no department: their items have none`);
   if (odd.departmentsStopped) ctx.log(`${site.merchant}: the product pages stopped (${odd.departmentsStopped}): ${odd.departmentsLeft} items have no department`);
@@ -968,7 +991,7 @@ defineAdapter(async (ctx) => {
   if (odd.returnOff) ctx.log(`${site.merchant}: ${odd.returnOff} items' return day, as their order list says it, is before their order or years after it: left out`);
   if (odd.summed) ctx.log(`${site.merchant}: ${odd.summed} orders had more charges than a receipt holds: each card's charges are summed into one tender`);
   const read = new Set(receipts.map((r) => r.id));
-  const others = [...charges].filter(([id]) => !read.has(`${ID_PREFIX}${id.replaceAll("-", "_")}`)).reduce((s, [, list]) => s + list.length, 0);
+  const others = [...charges].filter(([id]) => !read.has(receiptId(id)) && !had.has(id)).reduce((s, [, list]) => s + list.length, 0);
   if (others) ctx.log(`${site.merchant}: ${others} charges in Your Payments are of orders not read here: left out`);
   if (tally.pending) ctx.log(`${site.merchant}: ${tally.pending} charges in Your Payments are pending: left out until they complete`);
   if (tally.unread) ctx.log(`${site.merchant}: ${tally.unread} charges in Your Payments couldn't be read: left out`);
