@@ -32,7 +32,7 @@ const IDS = ['be-ic', 'be-ic-foot', 'be-ic-foot-text', 'be-ic-state', 'be-ic-con
 function dom() {
   const make = (tag = 'div') => {
     const el = {
-      tag, children: [], hidden: false, disabled: false, checked: false, value: '', className: '', listeners: {}, removed: false,
+      tag, children: [], style: {}, hidden: false, disabled: false, checked: false, value: '', className: '', listeners: {}, removed: false,
       get textContent() { return el.text !== undefined ? el.text : el.children.map((c) => c.textContent).join(' '); },
       set textContent(v) { el.text = String(v); },
       replaceChildren: (...kids) => {
@@ -329,7 +329,7 @@ test("sources: added from the choices with their page, listed in the shared rows
   const [item] = byId['be-src-list'].children;
   assert.deepEqual(lines(item), pagesUi.linesOf(pagesUi.rowNode(doc, pages.sourceRow('en', api.sources[0].row, pagesUi.timeZone()))));
   // No "Sign in" before a run that ended signed out (finding #22): it would only open a site the person is signed in to.
-  assert.deepEqual(lines(item), ['E', 'example.example-store', 'Code adapter', 'Reads receipts', 'Where it runs: the extension', 'For Canada', 'Not run yet', 'Details', 'Run']);
+  assert.deepEqual(lines(item), ['EX', 'example.example-store', 'Code adapter', 'Reads receipts', 'Where it runs: the extension', 'For Canada', 'Not run yet', 'Details', 'Run']);
   assert.match(item.textContent, /https:\/\/www\.store\.example\/orders · Not exported yet/);
   const b = buttons(item);
   // Run opens its menu: where this run sends, chosen before it runs (Design D); Update all's boxes don't choose it.
@@ -610,14 +610,14 @@ test("while an export goes on, the source it runs says so in its row and no row'
   await p.show();
   const row = (i) => byId['be-src-list'].children[i];
   const runOf = (i) => buttons(row(i)).Run;
-  assert.deepEqual(lines(row(0)).slice(0, 3), ['E', 'example.example-bank', 'Running now']);
+  assert.deepEqual(lines(row(0)).slice(0, 3), ['EX', 'example.example-bank', 'Running now']);
   assert.equal(lines(row(1)).includes('Running now'), false);
   assert.deepEqual([runOf(0).attrs.disabled, runOf(1).attrs.disabled], ['', ''], 'one export at a time: every Run off');
   const brokerRow = row(1);
   // Followed: the broker runs now; its row says so, the bank's no longer.
   await env.run();
   assert.equal(lines(row(0)).includes('Running now'), false);
-  assert.deepEqual(lines(row(1)).slice(0, 3), ['E', 'example.example-broker', 'Running now']);
+  assert.deepEqual(lines(row(1)).slice(0, 3), ['EX', 'example.example-broker', 'Running now']);
   assert.notEqual(row(1), brokerRow);
   assert.deepEqual([runOf(0).attrs.disabled, runOf(1).attrs.disabled], ['', '']);
   // A poll with nothing new draws no row again.

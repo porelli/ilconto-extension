@@ -63,7 +63,9 @@ async function problemsOf(dir, name = path.basename(dir)) {
   const site = JSON.parse(fs.readFileSync(path.join(dir, pages, 'site.json'), 'utf8'));
   const served = new Set(['site.json', site.not_found, ...site.routes.map((r) => r.file)].map((f) => `${pages}/${f}`));
   const files = filesOf(dir);
-  for (const f of Object.keys(files)) if (!['adapter.js', 'adapter.json', 'harness.json', 'expected.json'].includes(f) && !served.has(f)) problems.push(`${f} is a page its site doesn't serve`);
+  // Beside its code, manifest and run, only its icon (the file its manifest names, Il Conto's ADR-1282).
+  const own = ['adapter.js', 'adapter.json', 'harness.json', 'expected.json', ...(a.manifest.icon ? [a.manifest.icon] : [])];
+  for (const f of Object.keys(files)) if (!own.includes(f) && !served.has(f)) problems.push(`${f} is a page its site doesn't serve`);
   const synthetic = Object.fromEntries(Object.entries(files).filter(([f]) => f.startsWith(`${pages}/`) || f === 'harness.json' || f === 'expected.json'));
   for (const t of tokenProblems(synthetic)) problems.push(`${t.file}: a token not marked SYNTHETIC`);
   for (const f of (await scan(files)).filter((x) => x.fails)) problems.push(`${f.file}: check_fixture's ${f.rule}`);

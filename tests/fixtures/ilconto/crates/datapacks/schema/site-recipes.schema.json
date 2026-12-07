@@ -37,6 +37,10 @@
       "minLength": 1,
       "description": "An SPDX licence expression."
     },
+    "name": {
+      "description": "What the pack calls itself, per language (ADR-1281).",
+      "$ref": "#/$defs/localText"
+    },
     "bank": {
       "type": "string",
       "pattern": "\\S",

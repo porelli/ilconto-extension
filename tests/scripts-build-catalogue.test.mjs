@@ -168,7 +168,7 @@ test('the catalogue holds every bundled adapter, as Il Conto\'s schemas and the 
       for (const lang of COMPLETE) assert.match(text[lang], /\S/, `${item.id} ${lang}`);
     }
     assert.equal(pack.changes[0].version, pack.version, 'its newest change is its version\'s');
-    assert.equal(pack.logo, undefined, 'no institution\'s logo is shipped');
+    assert.equal(pack.icon, undefined, 'no institution\'s mark is shipped');
     // Its fixtures: every other file of its folder, its synthetic pages and harness.
     const files = fs.readdirSync(dir, { recursive: true }).map((f) => f.split(path.sep).join('/'))
       .filter((f) => fs.statSync(path.join(dir, f)).isFile() && f !== 'adapter.js' && f !== 'adapter.json').sort();
@@ -307,7 +307,8 @@ function synthetic({ entries, change = () => {} } = {}) {
   fs.mkdirSync(path.join(root, path.dirname(cat.SCHEMAS)), { recursive: true });
   fs.symlinkSync(path.join(ROOT, cat.SCHEMAS), path.join(root, cat.SCHEMAS));
   const id = readJson(path.join(example, 'adapter.json')).id;
-  const entry = { description: { en: 'Synthetic.', fr: 'Synthétique.' }, changes: [{ version: '1.0.0', summary: { en: 'First.' } }] };
+  // Its icon (icon.svg, Il Conto's own drawing) ships as the maintainers' own.
+  const entry = { description: { en: 'Synthetic.', fr: 'Synthétique.' }, icon_origin: 'own', changes: [{ version: '1.0.0', summary: { en: 'First.' } }] };
   write(root, cat.ENTRIES, JSON.stringify({ adapters: entries === undefined ? { [id]: entry } : entries(id, entry) }));
   change(root, path.join(root, 'adapters', 'example-bank'));
   return root;
@@ -324,11 +325,9 @@ const problemsOf = (options) => {
   return [];
 };
 
-test('a synthetic adapter: unreviewed without reviewers, no source repository, a logo where its entry names one', () => {
-  const root = synthetic({
-    entries: (id, entry) => ({ [id]: { ...entry, logo: 'logos/bank.svg' } }),
-    change: (r) => write(r, 'catalogue/logos/bank.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>'),
-  });
+test('a synthetic adapter: unreviewed without reviewers, no source repository, its icon as its own drawing', () => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>';
+  const root = synthetic({ change: (r, dir) => write(dir, 'icon.svg', svg) });
   const out = path.join(temp(), 'empty');
   fs.mkdirSync(out);
   const { index, packs } = cat.build({ root, out, key: cat.readSecretKey(cat.newKey().key), maintainers: ['m'] });
@@ -336,14 +335,14 @@ test('a synthetic adapter: unreviewed without reviewers, no source repository, a
   const pack = packs['example.example-bank'];
   assert.deepEqual(pack.review, { state: 'unreviewed' });
   assert.equal('source_repository' in pack, false);
-  assert.deepEqual(pack.logo, { media_type: 'image/svg+xml', data: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>').toString('base64') });
+  assert.deepEqual(pack.icon, { media_type: 'image/svg+xml', data: Buffer.from(svg).toString('base64') });
   assert.deepEqual(Object.keys(pack.fixtures), ['expected.json', 'harness.json']);
   assert.deepEqual(catalogue.adapterPackProblems(pack), []);
   assert.deepEqual(cat.accounts(' a, b ,,c '), ['a', 'b', 'c']);
   assert.deepEqual(cat.accounts(undefined), []);
 });
 
-test('the build stops with every problem, writing nothing: options, entries, manifests, fixtures, logos, changes, sizes', () => {
+test('the build stops with every problem, writing nothing: options, entries, manifests, fixtures, icons, changes, sizes', () => {
   const out = () => path.join(temp(), 'out');
   // The options.
   const full = temp();
@@ -365,11 +364,11 @@ test('the build stops with every problem, writing nothing: options, entries, man
   const refused = problemsOf({ root: synthetic({ change: (r, dir) => write(dir, 'adapter.json', JSON.stringify({ ...readJson(path.join(dir, 'adapter.json')), outputs: ['nothing'] })) }), out: out() });
   assert.equal(refused.length, 1);
   assert.match(refused[0], /^adapters\/example-bank\/adapter\.json: /);
-  // Fixtures that aren't text files, a logo that isn't one, changes out of order and a language Il Conto doesn't name.
+  // Fixtures that aren't text files, an icon not said to be its own drawing, changes out of order and a language Il Conto doesn't name.
   o = out();
   const problems = problemsOf({
     root: synthetic({
-      entries: (id) => ({ [id]: { description: { en: 'x', english: 'x' }, logo: 'logo.gif', changes: [{ version: '0.9.0', summary: { en: 'a' } }, { version: '1.0.0', summary: { en: 'b' } }] } }),
+      entries: (id) => ({ [id]: { description: { en: 'x', english: 'x' }, changes: [{ version: '0.9.0', summary: { en: 'a' } }, { version: '1.0.0', summary: { en: 'b' } }] } }),
       change: (r, dir) => {
         write(dir, 'pages/statement.bin', Buffer.from([0xff, 0xfe, 0x00]));
         fs.symlinkSync('harness.json', path.join(dir, 'pages', 'linked.json'));
@@ -378,17 +377,24 @@ test('the build stops with every problem, writing nothing: options, entries, man
     out: o,
   });
   assert.deepEqual(problems.slice(0, 4), [
-    "adapters/example-bank: the logo logo.gif isn't a PNG, WebP or SVG",
+    'adapters/example-bank: its icon icon.svg ships only as the maintainers\' own drawing, never the institution\'s mark: say so with "icon_origin": "own" in its entry',
     'adapters/example-bank/pages/linked.json: not a file (a fixture is a file of its folder)',
     "adapters/example-bank/pages/statement.bin: not UTF-8 text (a pack's fixtures are text)",
     "adapters/example-bank: its changes aren't newest first, one per version (0.9.0 before 1.0.0)",
   ]);
   assert.ok(problems.some((p) => /^adapters\/example-bank: Il Conto's adapters schema: \/description: must match pattern/.test(p)), problems.join('\n'));
-  // A logo named but not there; changes that aren't a list.
-  assert.deepEqual(problemsOf({ root: synthetic({ entries: (id, entry) => ({ [id]: { ...entry, logo: 'gone.png', changes: 'none' } }) }), out: out() }).slice(0, 2), [
-    "adapters/example-bank: the logo gone.png isn't in catalogue/",
+  // An icon named but not there; changes that aren't a list.
+  const gone = (r, dir) => fs.rmSync(path.join(dir, 'icon.svg'));
+  assert.deepEqual(problemsOf({ root: synthetic({ entries: (id, entry) => ({ [id]: { ...entry, changes: 'none' } }), change: gone }), out: out() }).slice(0, 2), [
+    "adapters/example-bank: its icon icon.svg isn't in its folder",
     'adapters/example-bank: changes: each version with its summary',
   ]);
+  // An icon larger than Il Conto takes; a file no icon may be.
+  const big = (r, dir) => write(dir, 'icon.svg', `<svg xmlns="http://www.w3.org/2000/svg">${' '.repeat(33 * 1024)}</svg>`);
+  assert.deepEqual(problemsOf({ root: synthetic({ change: big }), out: out() }), ['adapters/example-bank: its icon icon.svg is larger than 32 KiB']);
+  const named = [];
+  assert.equal(cat.iconOf(temp(), 'logo.gif', named, 'x'), undefined);
+  assert.deepEqual(named, ["x: its icon logo.gif isn't icon.png or icon.svg"]);
   // A pack larger than Il Conto reads (adapter.js's line ends escaped in JSON), its code within 2 MiB.
   assert.deepEqual(problemsOf({ root: synthetic({ change: (r, dir) => write(dir, 'adapter.js', `defineAdapter(async () => {});${'\n'.repeat(2 * 1024 * 1024 - 40)}`) }), out: out() }), [
     `adapters/example-bank: its pack is larger than ${cat.PACK_BYTES} bytes`,

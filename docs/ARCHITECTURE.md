@@ -56,7 +56,7 @@ unless another repository or an adapter still reaches it.
 
 The sources list, a run's progress and a run's network report are Il Conto's shared source
 pages (`@ilconto/source-pages`, its ADR-1038, pinned as `vendor/ilconto/source-pages.js`):
-their view models and wording in English and French, drawn with the DOM by
+their view models and wording in Il Conto's six languages, drawn with the DOM by
 `runner/source-pages-ui.js`, every line marked `data-line`, held to the package's conformance
 fixtures in Node and in both browsers (ADR-1041).
 

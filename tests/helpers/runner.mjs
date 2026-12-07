@@ -91,7 +91,7 @@ export const plain = (value) => (value === undefined ? undefined : JSON.parse(JS
 
 /**
  * Just enough DOM for the extension's pages that make their elements:
- * elements with attributes, children, text, `hidden`, events and focus,
+ * elements with attributes, children, text, `style`, `hidden`, events and focus,
  * found by id in the document (`body`, and `ids` made in it up front).
  */
 export function fakeDom(ids = []) {
@@ -99,7 +99,7 @@ export function fakeDom(ids = []) {
   const make = (tag = 'div') => {
     const attrs = {};
     const el = {
-      tagName: tag.toUpperCase(), children: [], dataset: {}, hidden: false, className: '', value: '', listeners: {}, attrs,
+      tagName: tag.toUpperCase(), children: [], dataset: {}, style: {}, hidden: false, className: '', value: '', listeners: {}, attrs,
       get textContent() { return el.children.map((c) => c.textContent).join(''); },
       set textContent(v) { el.children = [{ textContent: String(v) }]; },
       get id() { return attrs.id; },

@@ -19,6 +19,21 @@
       },
       "file": "receipts-2026-10.json",
       "bearer": true
+    },
+    {
+      "method": "GET",
+      "url": "https://www.store.example/item/1160552",
+      "file": "item-1160552.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.store.example/item/990104",
+      "file": "item-990104.html"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.store.example/item/1473301",
+      "file": "item-1473301.html"
     }
   ]
 }

@@ -9,6 +9,7 @@
   "countries": ["CA"],
   "hosts": ["www.store.example", "api.store.example"],
   "outputs": ["receipts"],
+  "known": ["receipts", "item_details"],
   "capabilities": {
     "capture_header": { "headers": ["authorization"], "hosts": ["api.store.example"] }
   },

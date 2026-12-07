@@ -43,7 +43,8 @@ close-out re-pins to Il Conto's main once S-6 is merged.
    and the files it gives) into `tests/fixtures/ilconto`. No copy of the models or the words
    lives in the extension.
 2. **One DOM renderer, `runner/source-pages-ui.js`** (`IlContoSourcePagesUi`): a source's
-   row (`rowNode`: its logo or initials, name, badge, what it is, what it reads, where it
+   row (`rowNode`: its icon or, without one, its monogram in the model's colours (Il
+   Conto's ADR-1282), name, badge, what it is, what it reads, where it
    runs, for which countries, its last run in its tone, then "Sign in", "Details" and "Run"
    as buttons), a run's progress (`progressNode`: its title, the count as a status, each
    source's line in its tone, how they ended) and a network report's group (`groupNode`:

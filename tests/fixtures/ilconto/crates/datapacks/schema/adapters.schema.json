@@ -38,6 +38,10 @@
       "minLength": 1,
       "description": "An SPDX licence expression."
     },
+    "name": {
+      "description": "What the pack calls itself, per language (ADR-1281).",
+      "$ref": "#/$defs/localText"
+    },
     "manifest": {
       "type": "object",
       "description": "adapter.json (docs/adapters/adapter-manifest.schema.json): its id and version are the pack's."
@@ -118,7 +122,7 @@
     "source_repository": {
       "$ref": "#/$defs/httpsUrl"
     },
-    "logo": {
+    "icon": {
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -129,7 +133,6 @@
         "media_type": {
           "enum": [
             "image/png",
-            "image/webp",
             "image/svg+xml"
           ]
         },
@@ -138,7 +141,7 @@
           "contentEncoding": "base64"
         }
       },
-      "description": "The institution's logo, at most 64 KiB decoded."
+      "description": "The adapter package's icon (ADR-1282), the file its manifest's icon names: a square PNG of 64 to 512 pixels, at most 64 KiB, or a plain SVG of at most 32 KiB (no script, event attribute, foreignObject, image, external reference or entity), checked and rewritten as a package's is. Never an institution's mark."
     },
     "fixtures": {
       "type": "object",

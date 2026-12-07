@@ -6,7 +6,7 @@
 //
 // - `adapters/<id>.json`: a code adapter (its adapter.json as `manifest`,
 //   adapter.js as `code` with its SHA-256), its licence, description,
-//   review, changes per version, maintainers, source repository, logo,
+//   review, changes per version, maintainers, source repository, icon,
 //   synthetic fixtures and, for a published repair, the adapter it repairs;
 // - `site-recipes/<domain>.json`: a recipe, as Il Conto's catalogue lists
 //   banks' recipes (its ADR-0665), with its synthetic site as fixtures;
@@ -33,7 +33,7 @@
    * An `adapters` pack: `manifest` is adapter.json as read (its id and
    * version the pack's), `code` adapter.js and `sha256` its digest.
    */
-  function adapterPack({ manifest, code, sha256, description, review, changes, maintainers, sourceRepository = '', logo, fixtures, repairs }) {
+  function adapterPack({ manifest, code, sha256, description, review, changes, maintainers, sourceRepository = '', icon, fixtures, repairs }) {
     return {
       schema_version: 1,
       type: 'adapters',
@@ -48,7 +48,7 @@
       changes,
       maintainers,
       ...(sourceRepository ? { source_repository: sourceRepository } : {}),
-      ...(logo === undefined ? {} : { logo }),
+      ...(icon === undefined ? {} : { icon }),
       ...(fixtures === undefined ? {} : { fixtures }),
       ...(repairs === undefined || repairs === null ? {} : { repairs }),
     };

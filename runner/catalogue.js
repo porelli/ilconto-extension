@@ -10,7 +10,7 @@
 //
 // - `adapters`: a code adapter (adapter.json and adapter.js, the code's
 //   digest checked again), with the repository's review state, its changes
-//   per version, maintainers, logo and synthetic fixtures. Added, it runs as
+//   per version, maintainers, icon and synthetic fixtures. Added, it runs as
 //   a user script (design Decision 1), as a local adapter does, under its
 //   manifest; it is kept with the review state the signed index gave it.
 // - `site-recipes`: a bank's recipe, data only, run on Il Conto's recipe
@@ -64,15 +64,14 @@
   const INDEX_BYTES = 1024 * 1024;
   /** The largest pack file read (Il Conto's MAX_PACK_BYTES). */
   const PACK_BYTES = 4 * 1024 * 1024;
-  /** An adapter's code, its logo, its fixtures (Il Conto's limits, ADR-0996). */
+  /** An adapter's code, its icon, its fixtures (Il Conto's limits, ADR-0996 and ADR-1282). */
   const CODE_BYTES = 2 * 1024 * 1024;
-  const LOGO_BYTES = 64 * 1024;
+  const ICON_BYTES = { 'image/png': 64 * 1024, 'image/svg+xml': 32 * 1024 };
   const FIXTURE_FILES = 64;
   const FIXTURE_BYTES = 256 * 1024;
   const FIXTURES_BYTES = 1024 * 1024;
   /** How long one file of a repository may take to arrive. */
   const FETCH_MS = 30 * 1000;
-  const LOGO_TYPES = ['image/png', 'image/webp', 'image/svg+xml'];
   /** The files a copy writes itself, which no fixture may be. */
   const OWN_FILES = ['adapter.json', 'adapter.js', 'README.md', 'SHA256SUMS'];
   const FIXTURE_NAME = /^[A-Za-z0-9_-][A-Za-z0-9._-]*(\/[A-Za-z0-9_-][A-Za-z0-9._-]*){0,7}$/;
@@ -273,10 +272,12 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
     else if (pack.changes.some((c) => compareVersions(c.version, pack.version) > 0)) problems.push(`changes: one newer than ${pack.version}`);
     if (!texts(pack.maintainers)) problems.push('maintainers: none');
     if (pack.source_repository !== undefined && !/^https:\/\/\S+$/.test(String(pack.source_repository))) problems.push('source_repository: not an https URL');
-    if (pack.logo !== undefined) {
-      if (!isObject(pack.logo) || !LOGO_TYPES.includes(pack.logo.media_type) || typeof pack.logo.data !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(pack.logo.data)) {
-        problems.push('logo: a PNG, WebP or SVG in base64');
-      } else if (Math.floor((pack.logo.data.length * 3) / 4) > LOGO_BYTES + 2) problems.push('logo: larger than 64 KiB');
+    if (pack.icon !== undefined) {
+      if (!isObject(pack.icon) || !own(ICON_BYTES, pack.icon.media_type) || typeof pack.icon.data !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(pack.icon.data)) {
+        problems.push('icon: a PNG or SVG in base64');
+      } else if (Math.floor((pack.icon.data.length * 3) / 4) > ICON_BYTES[pack.icon.media_type] + 2) {
+        problems.push(`icon: larger than ${ICON_BYTES[pack.icon.media_type] / 1024} KiB`);
+      }
     }
     if (pack.fixtures !== undefined) {
       const files = isObject(pack.fixtures) ? Object.entries(pack.fixtures) : null;
@@ -317,7 +318,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
   const manifestText = (manifest) => `${JSON.stringify(manifest, null, 2)}\n`;
 
   /** What the catalogue lists of one entry, from its checked pack. */
-  function entryOf(repository, item, pack, manifest, logo) {
+  function entryOf(repository, item, pack, manifest, icon) {
     const caps = manifest.capabilities || {};
     const adapter = item.type === 'adapters';
     return {
@@ -351,7 +352,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
         ...(Array.isArray(w.aura_actions) ? { aura_actions: [...w.aura_actions] } : {}),
         ...(Array.isArray(w.server_actions) ? { server_actions: [...w.server_actions] } : {}),
       })),
-      logo,
+      icon,
       source_repository: typeof pack.source_repository === 'string' ? pack.source_repository : null,
       manifest,
     };
@@ -747,8 +748,8 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
             problems.push(`${item.type}/${item.id}: a second entry ${entryId}`);
             continue;
           }
-          const logo = checked.pack.logo === undefined ? null : `data:${checked.pack.logo.media_type};base64,${checked.pack.logo.data}`;
-          entries[entryId] = entryOf(repo, item, checked.pack, checked.manifest, logo);
+          const icon = checked.pack.icon === undefined ? null : `data:${checked.pack.icon.media_type};base64,${checked.pack.icon.data}`;
+          entries[entryId] = entryOf(repo, item, checked.pack, checked.manifest, icon);
           const kept = own(have, entryId) ? have[entryId] : undefined;
           // A local adapter of that id has no catalogue origin: no update of it.
           // Someone's repository's updates always wait for approval (ADR-1182 decision 6).

@@ -20,9 +20,11 @@
 //   description and every version's changes from catalogue/adapters.json
 //   (an adapter without its entry, or a version without its change, stops
 //   the build), the review (`reviewed` by --reviewers, else `unreviewed`),
-//   the maintainers, the source repository, a logo where the entry names one
-//   and every other file of its folder as its synthetic fixtures (UTF-8
-//   text, within Il Conto's limits);
+//   the maintainers, the source repository, its icon (the file its manifest's
+//   `icon` names, Il Conto's ADR-1282) only where its entry says it is the
+//   maintainers' own drawing (`icon_origin: "own"`, never the institution's
+//   mark: an icon without it stops the build), and every other file of its
+//   folder as its synthetic fixtures (UTF-8 text, within Il Conto's limits);
 // - index.json listing each pack's type, id, version, schema_version, path,
 //   SHA-256 and size;
 // - index.json.minisig, minisign's prehashed signature of index.json (the
@@ -65,13 +67,14 @@ const catalogue = require('../runner/catalogue.js');
 const packs = require('../runner/packs.js');
 const keys = require('../runner/keys.js');
 
-/** What the catalogue says of each bundled adapter: its description, changes and logo. */
+/** What the catalogue says of each bundled adapter: its description, changes and its icon's origin. */
 export const ENTRIES = 'catalogue/adapters.json';
 /** Il Conto's schemas, as pinned. */
 export const SCHEMAS = 'tests/fixtures/ilconto/crates/datapacks/schema';
 /** The largest pack file Il Conto reads (its MAX_PACK_BYTES), and the extension's catalogue. */
 export const PACK_BYTES = catalogue.PACK_BYTES;
-const LOGO_TYPES = { '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
+/** A package's icon files (Il Conto's ADR-1282): each one's type and largest size. */
+const ICONS = { 'icon.png': { type: 'image/png', bytes: 64 * 1024 }, 'icon.svg': { type: 'image/svg+xml', bytes: 32 * 1024 } };
 
 /** A problem with what would be published: every one is listed, by adapter. */
 export class CatalogueBuildError extends Error {
@@ -190,12 +193,12 @@ const schemaProblems = (errors) => errors.map((e) => `${e.instancePath || '/'}: 
  * Every file of an adapter's folder but its adapter.json and adapter.js, by
  * relative path (sorted), as text: its synthetic pages and harness files.
  */
-export function fixtures(folder, problems, what) {
+export function fixtures(folder, problems, what, icon = null) {
   const out = {};
   const files = fs.readdirSync(folder, { recursive: true, withFileTypes: true }).filter((e) => !e.isDirectory())
     .map((e) => path.relative(folder, path.join(e.parentPath, e.name)).split(path.sep).join('/')).sort();
   for (const name of files) {
-    if (name === 'adapter.json' || name === 'adapter.js') continue;
+    if (name === 'adapter.json' || name === 'adapter.js' || name === icon) continue;
     const full = path.join(folder, name);
     if (!fs.lstatSync(full).isFile()) {
       problems.push(`${what}/${name}: not a file (a fixture is a file of its folder)`);
@@ -210,13 +213,14 @@ export function fixtures(folder, problems, what) {
   return out;
 }
 
-/** An entry's logo, by its file under catalogue/: { media_type, data }. */
-export function logoOf(root, file, problems, what) {
-  const type = LOGO_TYPES[path.extname(file).toLowerCase()];
-  const full = path.join(root, 'catalogue', file);
-  if (type === undefined) problems.push(`${what}: the logo ${file} isn't a PNG, WebP or SVG`);
-  else if (!fs.existsSync(full)) problems.push(`${what}: the logo ${file} isn't in catalogue/`);
-  else return { media_type: type, data: b64(fs.readFileSync(full)) };
+/** The package's icon, the file `file` of `folder` its manifest names: { media_type, data }. */
+export function iconOf(folder, file, problems, what) {
+  const icon = ICONS[file];
+  const full = path.join(folder, String(file));
+  if (icon === undefined) problems.push(`${what}: its icon ${file} isn't icon.png or icon.svg`);
+  else if (!fs.existsSync(full)) problems.push(`${what}: its icon ${file} isn't in its folder`);
+  else if (fs.statSync(full).size > icon.bytes) problems.push(`${what}: its icon ${file} is larger than ${icon.bytes / 1024} KiB`);
+  else return { media_type: icon.type, data: b64(fs.readFileSync(full)) };
   return undefined;
 }
 
@@ -270,11 +274,16 @@ export function packOf({ root, folder, entry, options, check, problems }) {
     sourceRepository: options.sourceRepository,
   });
   const before = problems.length;
-  if (entry.logo !== undefined) {
-    const logo = logoOf(root, entry.logo, problems, what);
-    if (logo !== undefined) pack.logo = logo;
+  const named = raw.icon === undefined || raw.icon === null ? null : raw.icon;
+  if (named !== null) {
+    if (entry.icon_origin !== 'own') {
+      problems.push(`${what}: its icon ${named} ships only as the maintainers' own drawing, never the institution's mark: say so with "icon_origin": "own" in its entry`);
+    } else {
+      const icon = iconOf(folder, named, problems, what);
+      if (icon !== undefined) pack.icon = icon;
+    }
   }
-  pack.fixtures = fixtures(folder, problems, what);
+  pack.fixtures = fixtures(folder, problems, what, named);
   const order = Array.isArray(entry.changes) ? orderProblem(entry.changes, what) : null;
   if (order !== null) problems.push(order);
   for (const p of catalogue.adapterPackProblems(pack)) problems.push(`${what}: ${p}`);

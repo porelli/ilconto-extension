@@ -2,6 +2,141 @@
   "about": "Generated from cases.json by source-pages/test/conformance.test.ts (ILCONTO_BLESS=1 npm test): the lines each renderer of the shared source pages shows for each case (ADR-1038).",
   "cases": [
     {
+      "part": "monogram",
+      "name": "two words",
+      "language": "en",
+      "timeZone": "UTC",
+      "input": {
+        "name": "Example Bank",
+        "id": "example.example-bank"
+      },
+      "lines": [
+        "EB",
+        "#0e7490",
+        "#ffffff"
+      ]
+    },
+    {
+      "part": "monogram",
+      "name": "more than two words",
+      "language": "en",
+      "timeZone": "UTC",
+      "input": {
+        "name": "Example Bank of Somewhere",
+        "id": "example.example-bank-2"
+      },
+      "lines": [
+        "EB",
+        "#c2410c",
+        "#ffffff"
+      ]
+    },
+    {
+      "part": "monogram",
+      "name": "one word",
+      "language": "en",
+      "timeZone": "UTC",
+      "input": {
+        "name": "Example",
+        "id": "org.ilconto.example"
+      },
+      "lines": [
+        "EX",
+        "#6d28d9",
+        "#ffffff"
+      ]
+    },
+    {
+      "part": "monogram",
+      "name": "leading punctuation and a dash",
+      "language": "en",
+      "timeZone": "UTC",
+      "input": {
+        "name": "(Example) — store",
+        "id": "example.example-store"
+      },
+      "lines": [
+        "ES",
+        "#0f766e",
+        "#ffffff"
+      ]
+    },
+    {
+      "part": "monogram",
+      "name": "accents kept whole, lower case raised",
+      "language": "en",
+      "timeZone": "UTC",
+      "input": {
+        "name": "épargne Ölbank",
+        "id": "example.epargne"
+      },
+      "lines": [
+        "ÉÖ",
+        "#c2410c",
+        "#ffffff"
+      ]
+    },
+    {
+      "part": "monogram",
+      "name": "a script without case",
+      "language": "en",
+      "timeZone": "UTC",
+      "input": {
+        "name": "例示銀行",
+        "id": "example.cjk"
+      },
+      "lines": [
+        "例示",
+        "#0f766e",
+        "#ffffff"
+      ]
+    },
+    {
+      "part": "monogram",
+      "name": "a right-to-left script",
+      "language": "en",
+      "timeZone": "UTC",
+      "input": {
+        "name": "بنك المثال",
+        "id": "example.rtl"
+      },
+      "lines": [
+        "با",
+        "#0f766e",
+        "#ffffff"
+      ]
+    },
+    {
+      "part": "monogram",
+      "name": "digits",
+      "language": "en",
+      "timeZone": "UTC",
+      "input": {
+        "name": "24 Hour Store",
+        "id": "example.24"
+      },
+      "lines": [
+        "2H",
+        "#1d4ed8",
+        "#ffffff"
+      ]
+    },
+    {
+      "part": "monogram",
+      "name": "nothing to draw",
+      "language": "en",
+      "timeZone": "UTC",
+      "input": {
+        "name": "— —",
+        "id": "example.none"
+      },
+      "lines": [
+        "",
+        "#1d4ed8",
+        "#ffffff"
+      ]
+    },
+    {
       "part": "source",
       "name": "an adapter that ran well, in two places",
       "language": "en",
@@ -44,7 +179,7 @@
     },
     {
       "part": "source",
-      "name": "a store adapter signed out, due, with a logo",
+      "name": "a store adapter signed out, due, with an icon",
       "language": "en",
       "timeZone": "UTC",
       "input": {
@@ -61,7 +196,7 @@
         "places": [
           "remote_browser"
         ],
-        "logo": "data:image/svg+xml;base64,PHN2Zy8+",
+        "icon": "/api/v1/icons/0000000000000000000000000000000000000000000000000000000000000000",
         "sign_in_url": "https://www.store.example/",
         "update_due": true,
         "last_run": {
@@ -592,7 +727,7 @@
     },
     {
       "part": "source",
-      "name": "a store adapter signed out, due, with a logo",
+      "name": "a store adapter signed out, due, with an icon",
       "language": "fr",
       "timeZone": "UTC",
       "input": {
@@ -609,7 +744,7 @@
         "places": [
           "remote_browser"
         ],
-        "logo": "data:image/svg+xml;base64,PHN2Zy8+",
+        "icon": "/api/v1/icons/0000000000000000000000000000000000000000000000000000000000000000",
         "sign_in_url": "https://www.store.example/",
         "update_due": true,
         "last_run": {
@@ -1095,6 +1230,2198 @@
         "Rien dans ce groupe",
         "Les requêtes de l’adaptateur (0)",
         "Rien dans ce groupe"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "an adapter that ran well, in two places",
+      "language": "it",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-bank",
+        "name": "Example Bank",
+        "kind": "adapter",
+        "outputs": [
+          "statements",
+          "accounts",
+          "transactions",
+          "balances"
+        ],
+        "countries": [
+          "CA"
+        ],
+        "places": [
+          "remote_browser",
+          "extension"
+        ],
+        "sign_in_url": "https://bank.example/sign-in",
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "complete"
+        }
+      },
+      "lines": [
+        "EB",
+        "Example Bank",
+        "Adattatore di codice",
+        "Legge conti, movimenti, saldi e estratti conto",
+        "Dove viene eseguita: l’estensione e il browser di Il Conto",
+        "Per Canada",
+        "Ultima esecuzione 20 nov 2026, 14:05: completata",
+        "Accedi",
+        "Dettagli",
+        "Esegui"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "a store adapter signed out, due, with an icon",
+      "language": "it",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-store",
+        "name": "Example Store",
+        "kind": "adapter",
+        "outputs": [
+          "receipts"
+        ],
+        "countries": [
+          "CA",
+          "US"
+        ],
+        "places": [
+          "remote_browser"
+        ],
+        "icon": "/api/v1/icons/0000000000000000000000000000000000000000000000000000000000000000",
+        "sign_in_url": "https://www.store.example/",
+        "update_due": true,
+        "last_run": {
+          "at": "2026-11-02T09:30:00Z",
+          "outcome": "signed_out",
+          "reason": "auth_required"
+        }
+      },
+      "lines": [
+        "Example Store",
+        "Da aggiornare",
+        "Adattatore di codice",
+        "Legge ricevute",
+        "Dove viene eseguita: il browser di Il Conto",
+        "Per Canada e Stati Uniti",
+        "Ultima esecuzione 2 nov 2026, 09:30: disconnessa (il sito ha chiesto di accedere)",
+        "Accedi",
+        "Dettagli",
+        "Esegui"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "an adapter that signs in only after a signed-out run, which ran well",
+      "language": "it",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-broker",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": [
+          "investments"
+        ],
+        "places": [
+          "extension"
+        ],
+        "sign_in_url": "https://broker.example/",
+        "sign_in_when": "signed_out",
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "complete"
+        }
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Adattatore di codice",
+        "Legge investimenti",
+        "Dove viene eseguita: l’estensione",
+        "Ultima esecuzione 20 nov 2026, 14:05: completata",
+        "Dettagli",
+        "Esegui"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "an adapter that signs in only after a signed-out run, signed out",
+      "language": "it",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-broker-2",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": [
+          "investments"
+        ],
+        "places": [
+          "extension"
+        ],
+        "sign_in_url": "https://broker.example/",
+        "sign_in_when": "signed_out",
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "signed_out",
+          "reason": "auth_required"
+        }
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Adattatore di codice",
+        "Legge investimenti",
+        "Dove viene eseguita: l’estensione",
+        "Ultima esecuzione 20 nov 2026, 14:05: disconnessa (il sito ha chiesto di accedere)",
+        "Accedi",
+        "Dettagli",
+        "Esegui"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "an engine entry running, served by its engine",
+      "language": "it",
+      "timeZone": "UTC",
+      "input": {
+        "key": "engine:00000000-0000-0000-0000-000000000001:broker",
+        "name": "Example Broker",
+        "kind": "engine",
+        "via": "Example Engine",
+        "outputs": [
+          "investments",
+          "grants"
+        ],
+        "places": [
+          "server"
+        ],
+        "updating": true,
+        "last_run": {
+          "at": "2026-11-19T08:00:00Z",
+          "outcome": "failed",
+          "reason": "boom_code"
+        }
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "In esecuzione",
+        "Motore esterno, fornito da Example Engine",
+        "Legge investimenti e assegnazioni",
+        "Dove viene eseguita: il server di Il Conto",
+        "Ultima esecuzione 19 nov 2026, 08:00: con errore (codice boom_code)",
+        "Dettagli",
+        "Esegui"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "a connection never run",
+      "language": "it",
+      "timeZone": "UTC",
+      "input": {
+        "key": "00000000-0000-0000-0000-000000000002",
+        "name": "my bank feed",
+        "kind": "connector",
+        "outputs": [],
+        "places": [
+          "server"
+        ]
+      },
+      "lines": [
+        "MB",
+        "my bank feed",
+        "Connessione",
+        "Non legge ancora nulla",
+        "Dove viene eseguita: il server di Il Conto",
+        "Non ancora eseguita",
+        "Dettagli",
+        "Esegui"
+      ]
+    },
+    {
+      "part": "progress",
+      "name": "update all to Il Conto, going on",
+      "language": "it",
+      "timeZone": "UTC",
+      "input": {
+        "destination": "ilconto",
+        "sources": [
+          {
+            "key": "a",
+            "name": "Example Bank",
+            "state": "complete",
+            "rows": 14
+          },
+          {
+            "key": "b",
+            "name": "Example Store",
+            "state": "signed_out",
+            "reason": "not_kept"
+          },
+          {
+            "key": "c",
+            "name": "Example Broker",
+            "state": "running"
+          },
+          {
+            "key": "d",
+            "name": "my bank feed",
+            "state": "waiting"
+          }
+        ]
+      },
+      "lines": [
+        "Aggiorna tutto: verso Il Conto",
+        "2 di 4 completate",
+        "Example Bank",
+        "completata · 14 righe lette",
+        "Example Store",
+        "disconnessa · non ha nessun accesso conservato",
+        "Example Broker",
+        "in corso",
+        "my bank feed",
+        "in attesa"
+      ]
+    },
+    {
+      "part": "progress",
+      "name": "update all to Il Conto, Il Conto didn't answer",
+      "language": "it",
+      "timeZone": "UTC",
+      "input": {
+        "destination": "ilconto",
+        "sources": [
+          {
+            "key": "a",
+            "name": "Example Bank",
+            "state": "failed",
+            "reason": "unreachable",
+            "rows": 14
+          },
+          {
+            "key": "b",
+            "name": "Example Store",
+            "state": "failed",
+            "reason": "import_failed"
+          }
+        ]
+      },
+      "lines": [
+        "Aggiorna tutto: verso Il Conto",
+        "2 di 2 completate",
+        "Example Bank",
+        "con errore · Il Conto non ha risposto · 14 righe lette",
+        "Example Store",
+        "con errore · Il Conto non è riuscito a importarla",
+        "Terminato: 2 con errore"
+      ]
+    },
+    {
+      "part": "progress",
+      "name": "update all to files, ended",
+      "language": "it",
+      "timeZone": "UTC",
+      "input": {
+        "destination": "files",
+        "sources": [
+          {
+            "key": "a",
+            "name": "Example Bank",
+            "state": "complete",
+            "rows": 14,
+            "files": 4
+          },
+          {
+            "key": "b",
+            "name": "Example Store",
+            "state": "partial",
+            "rows": 1,
+            "files": 1
+          },
+          {
+            "key": "c",
+            "name": "my bank feed",
+            "state": "skipped",
+            "reason": "no_files"
+          }
+        ]
+      },
+      "lines": [
+        "Aggiorna tutto: salva i file",
+        "3 di 3 completate",
+        "Example Bank",
+        "completata · 14 righe lette · 4 file da salvare",
+        "Example Store",
+        "parziale · 1 riga letta · 1 file da salvare",
+        "my bank feed",
+        "saltata · solo gli adattatori di codice salvano file",
+        "Terminato: 1 completata, 1 parziale, 1 saltata"
+      ]
+    },
+    {
+      "part": "progress",
+      "name": "one source to files",
+      "language": "it",
+      "timeZone": "UTC",
+      "input": {
+        "destination": "files",
+        "one": true,
+        "sources": [
+          {
+            "key": "a",
+            "name": "Example Bank",
+            "state": "complete",
+            "files": 1
+          }
+        ]
+      },
+      "lines": [
+        "Esegui Example Bank: salva i file",
+        "1 di 1 completate",
+        "Example Bank",
+        "completata · 1 file da salvare",
+        "Terminato: 1 completata"
+      ]
+    },
+    {
+      "part": "network",
+      "name": "a run that contacted its hosts, missed one and was blocked once",
+      "language": "it",
+      "timeZone": "UTC",
+      "input": {
+        "contacted": [
+          {
+            "host": "bank.example",
+            "what": {
+              "kind": "institution",
+              "name": "Example Bank"
+            },
+            "reads": 12,
+            "writes": 1,
+            "unseen": 0
+          },
+          {
+            "host": "cdn.bank.example",
+            "what": {
+              "kind": "host_purpose",
+              "purpose": "Its pages' scripts"
+            },
+            "reads": 1,
+            "writes": 0,
+            "unseen": 2
+          }
+        ],
+        "not_contacted": [
+          {
+            "host": "*.bank.example",
+            "what": {
+              "kind": "declared"
+            }
+          }
+        ],
+        "blocked": [
+          {
+            "host": "tracker.example",
+            "what": {
+              "kind": "known",
+              "note": "An analytics script the bank loads"
+            },
+            "reads": 3,
+            "writes": 0,
+            "unseen": 0
+          },
+          {
+            "host": "ads.example",
+            "what": {
+              "kind": "other"
+            },
+            "reads": 1,
+            "writes": 0,
+            "unseen": 0
+          }
+        ],
+        "requests": [
+          {
+            "kind": "fetch",
+            "method": "GET",
+            "host": "bank.example",
+            "path": "/api/accounts",
+            "status": 200,
+            "size": 2048
+          },
+          {
+            "kind": "download",
+            "method": "GET",
+            "host": "bank.example",
+            "path": "/statements/{withheld}",
+            "status": 200,
+            "size": 1500000
+          },
+          {
+            "kind": "fetch",
+            "method": "POST",
+            "host": "bank.example",
+            "path": "/api/x",
+            "status": 204
+          },
+          {
+            "kind": "fetch",
+            "method": "GET",
+            "host": "bank.example",
+            "path": "/api/gone"
+          }
+        ],
+        "requests_more": 1
+      },
+      "lines": [
+        "Contattati (2)",
+        "bank.example",
+        "Example Bank",
+        "12 letture · 1 scrittura",
+        "cdn.bank.example",
+        "Its pages' scripts",
+        "1 lettura · 2 non viste",
+        "Non contattati (1)",
+        "*.bank.example",
+        "Bloccati (2)",
+        "tracker.example",
+        "An analytics script the bank loads",
+        "3 letture",
+        "ads.example",
+        "1 lettura",
+        "Le richieste dell’adattatore stesso (5)",
+        "GET bank.example/api/accounts",
+        "200, 2 kB",
+        "GET bank.example/statements/{withheld}",
+        "200, 1,5 MB",
+        "POST bank.example/api/x",
+        "204",
+        "GET bank.example/api/gone",
+        "nessuna risposta",
+        "e 1 altra richiesta"
+      ]
+    },
+    {
+      "part": "network",
+      "name": "a run whose page's writes were blocked and whose adapter's write was refused",
+      "language": "it",
+      "timeZone": "UTC",
+      "input": {
+        "contacted": [],
+        "not_contacted": [],
+        "blocked": [
+          {
+            "host": "www.bank.example",
+            "what": {
+              "kind": "institution",
+              "name": "Example Bank"
+            },
+            "reads": 0,
+            "writes": 4,
+            "unseen": 0,
+            "blocked_writes": [
+              {
+                "method": "POST",
+                "path": "/telemetry/{withheld}",
+                "query": true,
+                "count": 3,
+                "refused": false
+              },
+              {
+                "method": "POST",
+                "path": "/api/transfer",
+                "query": false,
+                "count": 1,
+                "refused": true
+              }
+            ]
+          }
+        ]
+      },
+      "lines": [
+        "Contattati (0)",
+        "Niente in questo gruppo",
+        "Non contattati (0)",
+        "Niente in questo gruppo",
+        "Bloccati (1)",
+        "www.bank.example",
+        "Example Bank",
+        "4 scritture",
+        "POST www.bank.example/telemetry/{withheld} con parametri nell’URL · 3 volte",
+        "POST www.bank.example/api/transfer · rifiutata prima dell’invio",
+        "Le richieste dell’adattatore stesso (0)",
+        "Niente in questo gruppo"
+      ]
+    },
+    {
+      "part": "network",
+      "name": "an empty report past its caps",
+      "language": "it",
+      "timeZone": "UTC",
+      "input": {
+        "contacted": [],
+        "not_contacted": [],
+        "blocked": [],
+        "more": 2
+      },
+      "lines": [
+        "Contattati (2)",
+        "e altri 2 host",
+        "Non contattati (0)",
+        "Niente in questo gruppo",
+        "Bloccati (0)",
+        "Niente in questo gruppo",
+        "Le richieste dell’adattatore stesso (0)",
+        "Niente in questo gruppo"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "an adapter that ran well, in two places",
+      "language": "de",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-bank",
+        "name": "Example Bank",
+        "kind": "adapter",
+        "outputs": [
+          "statements",
+          "accounts",
+          "transactions",
+          "balances"
+        ],
+        "countries": [
+          "CA"
+        ],
+        "places": [
+          "remote_browser",
+          "extension"
+        ],
+        "sign_in_url": "https://bank.example/sign-in",
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "complete"
+        }
+      },
+      "lines": [
+        "EB",
+        "Example Bank",
+        "Code-Adapter",
+        "Liest Konten, Buchungen, Salden und Kontoauszüge",
+        "Wo sie läuft: die Browsererweiterung und der Browser von Il Conto",
+        "Für Kanada",
+        "Letzte Ausführung 20.11.2026, 14:05: abgeschlossen",
+        "Anmelden",
+        "Details",
+        "Ausführen"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "a store adapter signed out, due, with an icon",
+      "language": "de",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-store",
+        "name": "Example Store",
+        "kind": "adapter",
+        "outputs": [
+          "receipts"
+        ],
+        "countries": [
+          "CA",
+          "US"
+        ],
+        "places": [
+          "remote_browser"
+        ],
+        "icon": "/api/v1/icons/0000000000000000000000000000000000000000000000000000000000000000",
+        "sign_in_url": "https://www.store.example/",
+        "update_due": true,
+        "last_run": {
+          "at": "2026-11-02T09:30:00Z",
+          "outcome": "signed_out",
+          "reason": "auth_required"
+        }
+      },
+      "lines": [
+        "Example Store",
+        "Aktualisierung fällig",
+        "Code-Adapter",
+        "Liest Belege",
+        "Wo sie läuft: der Browser von Il Conto",
+        "Für Kanada und Vereinigte Staaten",
+        "Letzte Ausführung 02.11.2026, 09:30: abgemeldet (die Website wollte eine Anmeldung)",
+        "Anmelden",
+        "Details",
+        "Ausführen"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "an adapter that signs in only after a signed-out run, which ran well",
+      "language": "de",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-broker",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": [
+          "investments"
+        ],
+        "places": [
+          "extension"
+        ],
+        "sign_in_url": "https://broker.example/",
+        "sign_in_when": "signed_out",
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "complete"
+        }
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Code-Adapter",
+        "Liest Anlagen",
+        "Wo sie läuft: die Browsererweiterung",
+        "Letzte Ausführung 20.11.2026, 14:05: abgeschlossen",
+        "Details",
+        "Ausführen"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "an adapter that signs in only after a signed-out run, signed out",
+      "language": "de",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-broker-2",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": [
+          "investments"
+        ],
+        "places": [
+          "extension"
+        ],
+        "sign_in_url": "https://broker.example/",
+        "sign_in_when": "signed_out",
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "signed_out",
+          "reason": "auth_required"
+        }
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Code-Adapter",
+        "Liest Anlagen",
+        "Wo sie läuft: die Browsererweiterung",
+        "Letzte Ausführung 20.11.2026, 14:05: abgemeldet (die Website wollte eine Anmeldung)",
+        "Anmelden",
+        "Details",
+        "Ausführen"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "an engine entry running, served by its engine",
+      "language": "de",
+      "timeZone": "UTC",
+      "input": {
+        "key": "engine:00000000-0000-0000-0000-000000000001:broker",
+        "name": "Example Broker",
+        "kind": "engine",
+        "via": "Example Engine",
+        "outputs": [
+          "investments",
+          "grants"
+        ],
+        "places": [
+          "server"
+        ],
+        "updating": true,
+        "last_run": {
+          "at": "2026-11-19T08:00:00Z",
+          "outcome": "failed",
+          "reason": "boom_code"
+        }
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Läuft gerade",
+        "Externe Engine, bereitgestellt von Example Engine",
+        "Liest Anlagen und Aktienzuteilungen",
+        "Wo sie läuft: der Server von Il Conto",
+        "Letzte Ausführung 19.11.2026, 08:00: fehlgeschlagen (Code boom_code)",
+        "Details",
+        "Ausführen"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "a connection never run",
+      "language": "de",
+      "timeZone": "UTC",
+      "input": {
+        "key": "00000000-0000-0000-0000-000000000002",
+        "name": "my bank feed",
+        "kind": "connector",
+        "outputs": [],
+        "places": [
+          "server"
+        ]
+      },
+      "lines": [
+        "MB",
+        "my bank feed",
+        "Verbindung",
+        "Liest noch nichts",
+        "Wo sie läuft: der Server von Il Conto",
+        "Noch nicht ausgeführt",
+        "Details",
+        "Ausführen"
+      ]
+    },
+    {
+      "part": "progress",
+      "name": "update all to Il Conto, going on",
+      "language": "de",
+      "timeZone": "UTC",
+      "input": {
+        "destination": "ilconto",
+        "sources": [
+          {
+            "key": "a",
+            "name": "Example Bank",
+            "state": "complete",
+            "rows": 14
+          },
+          {
+            "key": "b",
+            "name": "Example Store",
+            "state": "signed_out",
+            "reason": "not_kept"
+          },
+          {
+            "key": "c",
+            "name": "Example Broker",
+            "state": "running"
+          },
+          {
+            "key": "d",
+            "name": "my bank feed",
+            "state": "waiting"
+          }
+        ]
+      },
+      "lines": [
+        "Alle aktualisieren: an Il Conto",
+        "2 von 4 fertig",
+        "Example Bank",
+        "abgeschlossen · 14 Zeilen gelesen",
+        "Example Store",
+        "abgemeldet · für sie ist keine Anmeldung gespeichert",
+        "Example Broker",
+        "läuft",
+        "my bank feed",
+        "wartet"
+      ]
+    },
+    {
+      "part": "progress",
+      "name": "update all to Il Conto, Il Conto didn't answer",
+      "language": "de",
+      "timeZone": "UTC",
+      "input": {
+        "destination": "ilconto",
+        "sources": [
+          {
+            "key": "a",
+            "name": "Example Bank",
+            "state": "failed",
+            "reason": "unreachable",
+            "rows": 14
+          },
+          {
+            "key": "b",
+            "name": "Example Store",
+            "state": "failed",
+            "reason": "import_failed"
+          }
+        ]
+      },
+      "lines": [
+        "Alle aktualisieren: an Il Conto",
+        "2 von 2 fertig",
+        "Example Bank",
+        "fehlgeschlagen · Il Conto hat nicht geantwortet · 14 Zeilen gelesen",
+        "Example Store",
+        "fehlgeschlagen · Il Conto konnte es nicht importieren",
+        "Fertig: 2 fehlgeschlagen"
+      ]
+    },
+    {
+      "part": "progress",
+      "name": "update all to files, ended",
+      "language": "de",
+      "timeZone": "UTC",
+      "input": {
+        "destination": "files",
+        "sources": [
+          {
+            "key": "a",
+            "name": "Example Bank",
+            "state": "complete",
+            "rows": 14,
+            "files": 4
+          },
+          {
+            "key": "b",
+            "name": "Example Store",
+            "state": "partial",
+            "rows": 1,
+            "files": 1
+          },
+          {
+            "key": "c",
+            "name": "my bank feed",
+            "state": "skipped",
+            "reason": "no_files"
+          }
+        ]
+      },
+      "lines": [
+        "Alle aktualisieren: Dateien speichern",
+        "3 von 3 fertig",
+        "Example Bank",
+        "abgeschlossen · 14 Zeilen gelesen · 4 Dateien zu speichern",
+        "Example Store",
+        "teilweise · 1 Zeile gelesen · 1 Datei zu speichern",
+        "my bank feed",
+        "übersprungen · nur Code-Adapter speichern Dateien",
+        "Fertig: 1 abgeschlossen, 1 teilweise, 1 übersprungen"
+      ]
+    },
+    {
+      "part": "progress",
+      "name": "one source to files",
+      "language": "de",
+      "timeZone": "UTC",
+      "input": {
+        "destination": "files",
+        "one": true,
+        "sources": [
+          {
+            "key": "a",
+            "name": "Example Bank",
+            "state": "complete",
+            "files": 1
+          }
+        ]
+      },
+      "lines": [
+        "Example Bank ausführen: Dateien speichern",
+        "1 von 1 fertig",
+        "Example Bank",
+        "abgeschlossen · 1 Datei zu speichern",
+        "Fertig: 1 abgeschlossen"
+      ]
+    },
+    {
+      "part": "network",
+      "name": "a run that contacted its hosts, missed one and was blocked once",
+      "language": "de",
+      "timeZone": "UTC",
+      "input": {
+        "contacted": [
+          {
+            "host": "bank.example",
+            "what": {
+              "kind": "institution",
+              "name": "Example Bank"
+            },
+            "reads": 12,
+            "writes": 1,
+            "unseen": 0
+          },
+          {
+            "host": "cdn.bank.example",
+            "what": {
+              "kind": "host_purpose",
+              "purpose": "Its pages' scripts"
+            },
+            "reads": 1,
+            "writes": 0,
+            "unseen": 2
+          }
+        ],
+        "not_contacted": [
+          {
+            "host": "*.bank.example",
+            "what": {
+              "kind": "declared"
+            }
+          }
+        ],
+        "blocked": [
+          {
+            "host": "tracker.example",
+            "what": {
+              "kind": "known",
+              "note": "An analytics script the bank loads"
+            },
+            "reads": 3,
+            "writes": 0,
+            "unseen": 0
+          },
+          {
+            "host": "ads.example",
+            "what": {
+              "kind": "other"
+            },
+            "reads": 1,
+            "writes": 0,
+            "unseen": 0
+          }
+        ],
+        "requests": [
+          {
+            "kind": "fetch",
+            "method": "GET",
+            "host": "bank.example",
+            "path": "/api/accounts",
+            "status": 200,
+            "size": 2048
+          },
+          {
+            "kind": "download",
+            "method": "GET",
+            "host": "bank.example",
+            "path": "/statements/{withheld}",
+            "status": 200,
+            "size": 1500000
+          },
+          {
+            "kind": "fetch",
+            "method": "POST",
+            "host": "bank.example",
+            "path": "/api/x",
+            "status": 204
+          },
+          {
+            "kind": "fetch",
+            "method": "GET",
+            "host": "bank.example",
+            "path": "/api/gone"
+          }
+        ],
+        "requests_more": 1
+      },
+      "lines": [
+        "Kontaktiert (2)",
+        "bank.example",
+        "Example Bank",
+        "12 Lesezugriffe · 1 Schreibzugriff",
+        "cdn.bank.example",
+        "Its pages' scripts",
+        "1 Lesezugriff · 2 nicht gesehen",
+        "Nicht kontaktiert (1)",
+        "*.bank.example",
+        "Blockiert (2)",
+        "tracker.example",
+        "An analytics script the bank loads",
+        "3 Lesezugriffe",
+        "ads.example",
+        "1 Lesezugriff",
+        "Die eigenen Anfragen des Adapters (5)",
+        "GET bank.example/api/accounts",
+        "200, 2 kB",
+        "GET bank.example/statements/{withheld}",
+        "200, 1,5 MB",
+        "POST bank.example/api/x",
+        "204",
+        "GET bank.example/api/gone",
+        "keine Antwort",
+        "und 1 weitere Anfrage"
+      ]
+    },
+    {
+      "part": "network",
+      "name": "a run whose page's writes were blocked and whose adapter's write was refused",
+      "language": "de",
+      "timeZone": "UTC",
+      "input": {
+        "contacted": [],
+        "not_contacted": [],
+        "blocked": [
+          {
+            "host": "www.bank.example",
+            "what": {
+              "kind": "institution",
+              "name": "Example Bank"
+            },
+            "reads": 0,
+            "writes": 4,
+            "unseen": 0,
+            "blocked_writes": [
+              {
+                "method": "POST",
+                "path": "/telemetry/{withheld}",
+                "query": true,
+                "count": 3,
+                "refused": false
+              },
+              {
+                "method": "POST",
+                "path": "/api/transfer",
+                "query": false,
+                "count": 1,
+                "refused": true
+              }
+            ]
+          }
+        ]
+      },
+      "lines": [
+        "Kontaktiert (0)",
+        "Nichts in dieser Gruppe",
+        "Nicht kontaktiert (0)",
+        "Nichts in dieser Gruppe",
+        "Blockiert (1)",
+        "www.bank.example",
+        "Example Bank",
+        "4 Schreibzugriffe",
+        "POST www.bank.example/telemetry/{withheld} mit Abfrageparametern · 3-mal",
+        "POST www.bank.example/api/transfer · abgelehnt, bevor sie gesendet wurde",
+        "Die eigenen Anfragen des Adapters (0)",
+        "Nichts in dieser Gruppe"
+      ]
+    },
+    {
+      "part": "network",
+      "name": "an empty report past its caps",
+      "language": "de",
+      "timeZone": "UTC",
+      "input": {
+        "contacted": [],
+        "not_contacted": [],
+        "blocked": [],
+        "more": 2
+      },
+      "lines": [
+        "Kontaktiert (2)",
+        "und 2 weitere Hosts",
+        "Nicht kontaktiert (0)",
+        "Nichts in dieser Gruppe",
+        "Blockiert (0)",
+        "Nichts in dieser Gruppe",
+        "Die eigenen Anfragen des Adapters (0)",
+        "Nichts in dieser Gruppe"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "an adapter that ran well, in two places",
+      "language": "es",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-bank",
+        "name": "Example Bank",
+        "kind": "adapter",
+        "outputs": [
+          "statements",
+          "accounts",
+          "transactions",
+          "balances"
+        ],
+        "countries": [
+          "CA"
+        ],
+        "places": [
+          "remote_browser",
+          "extension"
+        ],
+        "sign_in_url": "https://bank.example/sign-in",
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "complete"
+        }
+      },
+      "lines": [
+        "EB",
+        "Example Bank",
+        "Adaptador de código",
+        "Lee cuentas, movimientos, saldos y extractos",
+        "Dónde se ejecuta: la extensión y el navegador de Il Conto",
+        "Para Canadá",
+        "Última ejecución 20 nov 2026, 14:05: completada",
+        "Iniciar sesión",
+        "Detalles",
+        "Ejecutar"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "a store adapter signed out, due, with an icon",
+      "language": "es",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-store",
+        "name": "Example Store",
+        "kind": "adapter",
+        "outputs": [
+          "receipts"
+        ],
+        "countries": [
+          "CA",
+          "US"
+        ],
+        "places": [
+          "remote_browser"
+        ],
+        "icon": "/api/v1/icons/0000000000000000000000000000000000000000000000000000000000000000",
+        "sign_in_url": "https://www.store.example/",
+        "update_due": true,
+        "last_run": {
+          "at": "2026-11-02T09:30:00Z",
+          "outcome": "signed_out",
+          "reason": "auth_required"
+        }
+      },
+      "lines": [
+        "Example Store",
+        "Pendiente de actualizar",
+        "Adaptador de código",
+        "Lee recibos",
+        "Dónde se ejecuta: el navegador de Il Conto",
+        "Para Canadá y Estados Unidos",
+        "Última ejecución 2 nov 2026, 9:30: sesión cerrada (el sitio pidió iniciar sesión)",
+        "Iniciar sesión",
+        "Detalles",
+        "Ejecutar"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "an adapter that signs in only after a signed-out run, which ran well",
+      "language": "es",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-broker",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": [
+          "investments"
+        ],
+        "places": [
+          "extension"
+        ],
+        "sign_in_url": "https://broker.example/",
+        "sign_in_when": "signed_out",
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "complete"
+        }
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Adaptador de código",
+        "Lee inversiones",
+        "Dónde se ejecuta: la extensión",
+        "Última ejecución 20 nov 2026, 14:05: completada",
+        "Detalles",
+        "Ejecutar"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "an adapter that signs in only after a signed-out run, signed out",
+      "language": "es",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-broker-2",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": [
+          "investments"
+        ],
+        "places": [
+          "extension"
+        ],
+        "sign_in_url": "https://broker.example/",
+        "sign_in_when": "signed_out",
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "signed_out",
+          "reason": "auth_required"
+        }
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Adaptador de código",
+        "Lee inversiones",
+        "Dónde se ejecuta: la extensión",
+        "Última ejecución 20 nov 2026, 14:05: sesión cerrada (el sitio pidió iniciar sesión)",
+        "Iniciar sesión",
+        "Detalles",
+        "Ejecutar"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "an engine entry running, served by its engine",
+      "language": "es",
+      "timeZone": "UTC",
+      "input": {
+        "key": "engine:00000000-0000-0000-0000-000000000001:broker",
+        "name": "Example Broker",
+        "kind": "engine",
+        "via": "Example Engine",
+        "outputs": [
+          "investments",
+          "grants"
+        ],
+        "places": [
+          "server"
+        ],
+        "updating": true,
+        "last_run": {
+          "at": "2026-11-19T08:00:00Z",
+          "outcome": "failed",
+          "reason": "boom_code"
+        }
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Ejecutándose ahora",
+        "Motor externo, servido por Example Engine",
+        "Lee inversiones y concesiones",
+        "Dónde se ejecuta: el servidor de Il Conto",
+        "Última ejecución 19 nov 2026, 8:00: con error (código boom_code)",
+        "Detalles",
+        "Ejecutar"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "a connection never run",
+      "language": "es",
+      "timeZone": "UTC",
+      "input": {
+        "key": "00000000-0000-0000-0000-000000000002",
+        "name": "my bank feed",
+        "kind": "connector",
+        "outputs": [],
+        "places": [
+          "server"
+        ]
+      },
+      "lines": [
+        "MB",
+        "my bank feed",
+        "Conexión",
+        "Aún no lee nada",
+        "Dónde se ejecuta: el servidor de Il Conto",
+        "Aún sin ejecutar",
+        "Detalles",
+        "Ejecutar"
+      ]
+    },
+    {
+      "part": "progress",
+      "name": "update all to Il Conto, going on",
+      "language": "es",
+      "timeZone": "UTC",
+      "input": {
+        "destination": "ilconto",
+        "sources": [
+          {
+            "key": "a",
+            "name": "Example Bank",
+            "state": "complete",
+            "rows": 14
+          },
+          {
+            "key": "b",
+            "name": "Example Store",
+            "state": "signed_out",
+            "reason": "not_kept"
+          },
+          {
+            "key": "c",
+            "name": "Example Broker",
+            "state": "running"
+          },
+          {
+            "key": "d",
+            "name": "my bank feed",
+            "state": "waiting"
+          }
+        ]
+      },
+      "lines": [
+        "Actualizar todo: a Il Conto",
+        "2 de 4 terminadas",
+        "Example Bank",
+        "completada · 14 filas leídas",
+        "Example Store",
+        "sesión cerrada · no hay ningún inicio de sesión guardado para ella",
+        "Example Broker",
+        "en curso",
+        "my bank feed",
+        "en espera"
+      ]
+    },
+    {
+      "part": "progress",
+      "name": "update all to Il Conto, Il Conto didn't answer",
+      "language": "es",
+      "timeZone": "UTC",
+      "input": {
+        "destination": "ilconto",
+        "sources": [
+          {
+            "key": "a",
+            "name": "Example Bank",
+            "state": "failed",
+            "reason": "unreachable",
+            "rows": 14
+          },
+          {
+            "key": "b",
+            "name": "Example Store",
+            "state": "failed",
+            "reason": "import_failed"
+          }
+        ]
+      },
+      "lines": [
+        "Actualizar todo: a Il Conto",
+        "2 de 2 terminadas",
+        "Example Bank",
+        "con error · Il Conto no respondió · 14 filas leídas",
+        "Example Store",
+        "con error · Il Conto no pudo importarlo",
+        "Terminado: 2 con error"
+      ]
+    },
+    {
+      "part": "progress",
+      "name": "update all to files, ended",
+      "language": "es",
+      "timeZone": "UTC",
+      "input": {
+        "destination": "files",
+        "sources": [
+          {
+            "key": "a",
+            "name": "Example Bank",
+            "state": "complete",
+            "rows": 14,
+            "files": 4
+          },
+          {
+            "key": "b",
+            "name": "Example Store",
+            "state": "partial",
+            "rows": 1,
+            "files": 1
+          },
+          {
+            "key": "c",
+            "name": "my bank feed",
+            "state": "skipped",
+            "reason": "no_files"
+          }
+        ]
+      },
+      "lines": [
+        "Actualizar todo: guardar archivos",
+        "3 de 3 terminadas",
+        "Example Bank",
+        "completada · 14 filas leídas · 4 archivos por guardar",
+        "Example Store",
+        "parcial · 1 fila leída · 1 archivo por guardar",
+        "my bank feed",
+        "omitida · solo los adaptadores de código guardan archivos",
+        "Terminado: 1 completada, 1 parcial, 1 omitida"
+      ]
+    },
+    {
+      "part": "progress",
+      "name": "one source to files",
+      "language": "es",
+      "timeZone": "UTC",
+      "input": {
+        "destination": "files",
+        "one": true,
+        "sources": [
+          {
+            "key": "a",
+            "name": "Example Bank",
+            "state": "complete",
+            "files": 1
+          }
+        ]
+      },
+      "lines": [
+        "Ejecutar Example Bank: guardar archivos",
+        "1 de 1 terminadas",
+        "Example Bank",
+        "completada · 1 archivo por guardar",
+        "Terminado: 1 completada"
+      ]
+    },
+    {
+      "part": "network",
+      "name": "a run that contacted its hosts, missed one and was blocked once",
+      "language": "es",
+      "timeZone": "UTC",
+      "input": {
+        "contacted": [
+          {
+            "host": "bank.example",
+            "what": {
+              "kind": "institution",
+              "name": "Example Bank"
+            },
+            "reads": 12,
+            "writes": 1,
+            "unseen": 0
+          },
+          {
+            "host": "cdn.bank.example",
+            "what": {
+              "kind": "host_purpose",
+              "purpose": "Its pages' scripts"
+            },
+            "reads": 1,
+            "writes": 0,
+            "unseen": 2
+          }
+        ],
+        "not_contacted": [
+          {
+            "host": "*.bank.example",
+            "what": {
+              "kind": "declared"
+            }
+          }
+        ],
+        "blocked": [
+          {
+            "host": "tracker.example",
+            "what": {
+              "kind": "known",
+              "note": "An analytics script the bank loads"
+            },
+            "reads": 3,
+            "writes": 0,
+            "unseen": 0
+          },
+          {
+            "host": "ads.example",
+            "what": {
+              "kind": "other"
+            },
+            "reads": 1,
+            "writes": 0,
+            "unseen": 0
+          }
+        ],
+        "requests": [
+          {
+            "kind": "fetch",
+            "method": "GET",
+            "host": "bank.example",
+            "path": "/api/accounts",
+            "status": 200,
+            "size": 2048
+          },
+          {
+            "kind": "download",
+            "method": "GET",
+            "host": "bank.example",
+            "path": "/statements/{withheld}",
+            "status": 200,
+            "size": 1500000
+          },
+          {
+            "kind": "fetch",
+            "method": "POST",
+            "host": "bank.example",
+            "path": "/api/x",
+            "status": 204
+          },
+          {
+            "kind": "fetch",
+            "method": "GET",
+            "host": "bank.example",
+            "path": "/api/gone"
+          }
+        ],
+        "requests_more": 1
+      },
+      "lines": [
+        "Contactados (2)",
+        "bank.example",
+        "Example Bank",
+        "12 lecturas · 1 escritura",
+        "cdn.bank.example",
+        "Its pages' scripts",
+        "1 lectura · 2 no vistas",
+        "Sin contactar (1)",
+        "*.bank.example",
+        "Bloqueados (2)",
+        "tracker.example",
+        "An analytics script the bank loads",
+        "3 lecturas",
+        "ads.example",
+        "1 lectura",
+        "Las solicitudes propias del adaptador (5)",
+        "GET bank.example/api/accounts",
+        "200, 2 kB",
+        "GET bank.example/statements/{withheld}",
+        "200, 1,5 MB",
+        "POST bank.example/api/x",
+        "204",
+        "GET bank.example/api/gone",
+        "sin respuesta",
+        "y 1 solicitud más"
+      ]
+    },
+    {
+      "part": "network",
+      "name": "a run whose page's writes were blocked and whose adapter's write was refused",
+      "language": "es",
+      "timeZone": "UTC",
+      "input": {
+        "contacted": [],
+        "not_contacted": [],
+        "blocked": [
+          {
+            "host": "www.bank.example",
+            "what": {
+              "kind": "institution",
+              "name": "Example Bank"
+            },
+            "reads": 0,
+            "writes": 4,
+            "unseen": 0,
+            "blocked_writes": [
+              {
+                "method": "POST",
+                "path": "/telemetry/{withheld}",
+                "query": true,
+                "count": 3,
+                "refused": false
+              },
+              {
+                "method": "POST",
+                "path": "/api/transfer",
+                "query": false,
+                "count": 1,
+                "refused": true
+              }
+            ]
+          }
+        ]
+      },
+      "lines": [
+        "Contactados (0)",
+        "Nada en este grupo",
+        "Sin contactar (0)",
+        "Nada en este grupo",
+        "Bloqueados (1)",
+        "www.bank.example",
+        "Example Bank",
+        "4 escrituras",
+        "POST www.bank.example/telemetry/{withheld} con parámetros en la URL · 3 veces",
+        "POST www.bank.example/api/transfer · rechazada antes de enviarse",
+        "Las solicitudes propias del adaptador (0)",
+        "Nada en este grupo"
+      ]
+    },
+    {
+      "part": "network",
+      "name": "an empty report past its caps",
+      "language": "es",
+      "timeZone": "UTC",
+      "input": {
+        "contacted": [],
+        "not_contacted": [],
+        "blocked": [],
+        "more": 2
+      },
+      "lines": [
+        "Contactados (2)",
+        "y 2 hosts más",
+        "Sin contactar (0)",
+        "Nada en este grupo",
+        "Bloqueados (0)",
+        "Nada en este grupo",
+        "Las solicitudes propias del adaptador (0)",
+        "Nada en este grupo"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "an adapter that ran well, in two places",
+      "language": "pt",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-bank",
+        "name": "Example Bank",
+        "kind": "adapter",
+        "outputs": [
+          "statements",
+          "accounts",
+          "transactions",
+          "balances"
+        ],
+        "countries": [
+          "CA"
+        ],
+        "places": [
+          "remote_browser",
+          "extension"
+        ],
+        "sign_in_url": "https://bank.example/sign-in",
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "complete"
+        }
+      },
+      "lines": [
+        "EB",
+        "Example Bank",
+        "Adaptador de código",
+        "Lê contas, transações, saldos e extratos",
+        "Onde é executada: a extensão e o navegador do Il Conto",
+        "Para Canadá",
+        "Última execução 20 de nov. de 2026, 14:05: concluída",
+        "Entrar",
+        "Detalhes",
+        "Executar"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "a store adapter signed out, due, with an icon",
+      "language": "pt",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-store",
+        "name": "Example Store",
+        "kind": "adapter",
+        "outputs": [
+          "receipts"
+        ],
+        "countries": [
+          "CA",
+          "US"
+        ],
+        "places": [
+          "remote_browser"
+        ],
+        "icon": "/api/v1/icons/0000000000000000000000000000000000000000000000000000000000000000",
+        "sign_in_url": "https://www.store.example/",
+        "update_due": true,
+        "last_run": {
+          "at": "2026-11-02T09:30:00Z",
+          "outcome": "signed_out",
+          "reason": "auth_required"
+        }
+      },
+      "lines": [
+        "Example Store",
+        "Atualização pendente",
+        "Adaptador de código",
+        "Lê recibos",
+        "Onde é executada: o navegador do Il Conto",
+        "Para Canadá e Estados Unidos",
+        "Última execução 2 de nov. de 2026, 09:30: desconectada (o site pediu para entrar)",
+        "Entrar",
+        "Detalhes",
+        "Executar"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "an adapter that signs in only after a signed-out run, which ran well",
+      "language": "pt",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-broker",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": [
+          "investments"
+        ],
+        "places": [
+          "extension"
+        ],
+        "sign_in_url": "https://broker.example/",
+        "sign_in_when": "signed_out",
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "complete"
+        }
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Adaptador de código",
+        "Lê investimentos",
+        "Onde é executada: a extensão",
+        "Última execução 20 de nov. de 2026, 14:05: concluída",
+        "Detalhes",
+        "Executar"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "an adapter that signs in only after a signed-out run, signed out",
+      "language": "pt",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-broker-2",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": [
+          "investments"
+        ],
+        "places": [
+          "extension"
+        ],
+        "sign_in_url": "https://broker.example/",
+        "sign_in_when": "signed_out",
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "signed_out",
+          "reason": "auth_required"
+        }
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Adaptador de código",
+        "Lê investimentos",
+        "Onde é executada: a extensão",
+        "Última execução 20 de nov. de 2026, 14:05: desconectada (o site pediu para entrar)",
+        "Entrar",
+        "Detalhes",
+        "Executar"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "an engine entry running, served by its engine",
+      "language": "pt",
+      "timeZone": "UTC",
+      "input": {
+        "key": "engine:00000000-0000-0000-0000-000000000001:broker",
+        "name": "Example Broker",
+        "kind": "engine",
+        "via": "Example Engine",
+        "outputs": [
+          "investments",
+          "grants"
+        ],
+        "places": [
+          "server"
+        ],
+        "updating": true,
+        "last_run": {
+          "at": "2026-11-19T08:00:00Z",
+          "outcome": "failed",
+          "reason": "boom_code"
+        }
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Executando agora",
+        "Mecanismo externo, fornecido por Example Engine",
+        "Lê investimentos e concessões",
+        "Onde é executada: o servidor do Il Conto",
+        "Última execução 19 de nov. de 2026, 08:00: com falha (código boom_code)",
+        "Detalhes",
+        "Executar"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "a connection never run",
+      "language": "pt",
+      "timeZone": "UTC",
+      "input": {
+        "key": "00000000-0000-0000-0000-000000000002",
+        "name": "my bank feed",
+        "kind": "connector",
+        "outputs": [],
+        "places": [
+          "server"
+        ]
+      },
+      "lines": [
+        "MB",
+        "my bank feed",
+        "Conexão",
+        "Ainda não lê nada",
+        "Onde é executada: o servidor do Il Conto",
+        "Ainda não executada",
+        "Detalhes",
+        "Executar"
+      ]
+    },
+    {
+      "part": "progress",
+      "name": "update all to Il Conto, going on",
+      "language": "pt",
+      "timeZone": "UTC",
+      "input": {
+        "destination": "ilconto",
+        "sources": [
+          {
+            "key": "a",
+            "name": "Example Bank",
+            "state": "complete",
+            "rows": 14
+          },
+          {
+            "key": "b",
+            "name": "Example Store",
+            "state": "signed_out",
+            "reason": "not_kept"
+          },
+          {
+            "key": "c",
+            "name": "Example Broker",
+            "state": "running"
+          },
+          {
+            "key": "d",
+            "name": "my bank feed",
+            "state": "waiting"
+          }
+        ]
+      },
+      "lines": [
+        "Atualizar tudo: para o Il Conto",
+        "2 de 4 concluídas",
+        "Example Bank",
+        "concluída · 14 linhas lidas",
+        "Example Store",
+        "desconectada · nenhum login está guardado para ela",
+        "Example Broker",
+        "em execução",
+        "my bank feed",
+        "aguardando"
+      ]
+    },
+    {
+      "part": "progress",
+      "name": "update all to Il Conto, Il Conto didn't answer",
+      "language": "pt",
+      "timeZone": "UTC",
+      "input": {
+        "destination": "ilconto",
+        "sources": [
+          {
+            "key": "a",
+            "name": "Example Bank",
+            "state": "failed",
+            "reason": "unreachable",
+            "rows": 14
+          },
+          {
+            "key": "b",
+            "name": "Example Store",
+            "state": "failed",
+            "reason": "import_failed"
+          }
+        ]
+      },
+      "lines": [
+        "Atualizar tudo: para o Il Conto",
+        "2 de 2 concluídas",
+        "Example Bank",
+        "com falha · o Il Conto não respondeu · 14 linhas lidas",
+        "Example Store",
+        "com falha · o Il Conto não conseguiu importar",
+        "Terminado: 2 com falha"
+      ]
+    },
+    {
+      "part": "progress",
+      "name": "update all to files, ended",
+      "language": "pt",
+      "timeZone": "UTC",
+      "input": {
+        "destination": "files",
+        "sources": [
+          {
+            "key": "a",
+            "name": "Example Bank",
+            "state": "complete",
+            "rows": 14,
+            "files": 4
+          },
+          {
+            "key": "b",
+            "name": "Example Store",
+            "state": "partial",
+            "rows": 1,
+            "files": 1
+          },
+          {
+            "key": "c",
+            "name": "my bank feed",
+            "state": "skipped",
+            "reason": "no_files"
+          }
+        ]
+      },
+      "lines": [
+        "Atualizar tudo: salvar arquivos",
+        "3 de 3 concluídas",
+        "Example Bank",
+        "concluída · 14 linhas lidas · 4 arquivos para salvar",
+        "Example Store",
+        "parcial · 1 linha lida · 1 arquivo para salvar",
+        "my bank feed",
+        "ignorada · só os adaptadores de código salvam arquivos",
+        "Terminado: 1 concluída, 1 parcial, 1 ignorada"
+      ]
+    },
+    {
+      "part": "progress",
+      "name": "one source to files",
+      "language": "pt",
+      "timeZone": "UTC",
+      "input": {
+        "destination": "files",
+        "one": true,
+        "sources": [
+          {
+            "key": "a",
+            "name": "Example Bank",
+            "state": "complete",
+            "files": 1
+          }
+        ]
+      },
+      "lines": [
+        "Executar Example Bank: salvar arquivos",
+        "1 de 1 concluídas",
+        "Example Bank",
+        "concluída · 1 arquivo para salvar",
+        "Terminado: 1 concluída"
+      ]
+    },
+    {
+      "part": "network",
+      "name": "a run that contacted its hosts, missed one and was blocked once",
+      "language": "pt",
+      "timeZone": "UTC",
+      "input": {
+        "contacted": [
+          {
+            "host": "bank.example",
+            "what": {
+              "kind": "institution",
+              "name": "Example Bank"
+            },
+            "reads": 12,
+            "writes": 1,
+            "unseen": 0
+          },
+          {
+            "host": "cdn.bank.example",
+            "what": {
+              "kind": "host_purpose",
+              "purpose": "Its pages' scripts"
+            },
+            "reads": 1,
+            "writes": 0,
+            "unseen": 2
+          }
+        ],
+        "not_contacted": [
+          {
+            "host": "*.bank.example",
+            "what": {
+              "kind": "declared"
+            }
+          }
+        ],
+        "blocked": [
+          {
+            "host": "tracker.example",
+            "what": {
+              "kind": "known",
+              "note": "An analytics script the bank loads"
+            },
+            "reads": 3,
+            "writes": 0,
+            "unseen": 0
+          },
+          {
+            "host": "ads.example",
+            "what": {
+              "kind": "other"
+            },
+            "reads": 1,
+            "writes": 0,
+            "unseen": 0
+          }
+        ],
+        "requests": [
+          {
+            "kind": "fetch",
+            "method": "GET",
+            "host": "bank.example",
+            "path": "/api/accounts",
+            "status": 200,
+            "size": 2048
+          },
+          {
+            "kind": "download",
+            "method": "GET",
+            "host": "bank.example",
+            "path": "/statements/{withheld}",
+            "status": 200,
+            "size": 1500000
+          },
+          {
+            "kind": "fetch",
+            "method": "POST",
+            "host": "bank.example",
+            "path": "/api/x",
+            "status": 204
+          },
+          {
+            "kind": "fetch",
+            "method": "GET",
+            "host": "bank.example",
+            "path": "/api/gone"
+          }
+        ],
+        "requests_more": 1
+      },
+      "lines": [
+        "Acessados (2)",
+        "bank.example",
+        "Example Bank",
+        "12 leituras · 1 gravação",
+        "cdn.bank.example",
+        "Its pages' scripts",
+        "1 leitura · 2 não vistas",
+        "Não acessados (1)",
+        "*.bank.example",
+        "Bloqueados (2)",
+        "tracker.example",
+        "An analytics script the bank loads",
+        "3 leituras",
+        "ads.example",
+        "1 leitura",
+        "As solicitações do próprio adaptador (5)",
+        "GET bank.example/api/accounts",
+        "200, 2 kB",
+        "GET bank.example/statements/{withheld}",
+        "200, 1,5 MB",
+        "POST bank.example/api/x",
+        "204",
+        "GET bank.example/api/gone",
+        "sem resposta",
+        "e mais 1 solicitação"
+      ]
+    },
+    {
+      "part": "network",
+      "name": "a run whose page's writes were blocked and whose adapter's write was refused",
+      "language": "pt",
+      "timeZone": "UTC",
+      "input": {
+        "contacted": [],
+        "not_contacted": [],
+        "blocked": [
+          {
+            "host": "www.bank.example",
+            "what": {
+              "kind": "institution",
+              "name": "Example Bank"
+            },
+            "reads": 0,
+            "writes": 4,
+            "unseen": 0,
+            "blocked_writes": [
+              {
+                "method": "POST",
+                "path": "/telemetry/{withheld}",
+                "query": true,
+                "count": 3,
+                "refused": false
+              },
+              {
+                "method": "POST",
+                "path": "/api/transfer",
+                "query": false,
+                "count": 1,
+                "refused": true
+              }
+            ]
+          }
+        ]
+      },
+      "lines": [
+        "Acessados (0)",
+        "Nada neste grupo",
+        "Não acessados (0)",
+        "Nada neste grupo",
+        "Bloqueados (1)",
+        "www.bank.example",
+        "Example Bank",
+        "4 gravações",
+        "POST www.bank.example/telemetry/{withheld} com parâmetros na URL · 3 vezes",
+        "POST www.bank.example/api/transfer · recusada antes de ser enviada",
+        "As solicitações do próprio adaptador (0)",
+        "Nada neste grupo"
+      ]
+    },
+    {
+      "part": "network",
+      "name": "an empty report past its caps",
+      "language": "pt",
+      "timeZone": "UTC",
+      "input": {
+        "contacted": [],
+        "not_contacted": [],
+        "blocked": [],
+        "more": 2
+      },
+      "lines": [
+        "Acessados (2)",
+        "e mais 2 hosts",
+        "Não acessados (0)",
+        "Nada neste grupo",
+        "Bloqueados (0)",
+        "Nada neste grupo",
+        "As solicitações do próprio adaptador (0)",
+        "Nada neste grupo"
       ]
     }
   ]

@@ -26,7 +26,12 @@
             "description": "OAT MILK 6PK",
             "quantity": "1",
             "unit_price": "11.49",
-            "amount": "11.49"
+            "amount": "11.49",
+            "department": "Grocery",
+            "department_path": [
+              "Grocery",
+              "Dairy Alternatives"
+            ]
           },
           {
             "line_no": 2,
@@ -34,7 +39,12 @@
             "description": "FIREWOOD BUNDLE",
             "quantity": "2",
             "unit_price": "7.99",
-            "amount": "15.98"
+            "amount": "15.98",
+            "department": "Outdoor",
+            "department_path": [
+              "Outdoor",
+              "Fuel and Firewood"
+            ]
           },
           {
             "line_no": 3,
@@ -80,7 +90,12 @@
             "description": "Cedar Planter Box, 2-pack",
             "quantity": "1",
             "unit_price": "64.99",
-            "amount": "64.99"
+            "amount": "64.99",
+            "department": "Garden",
+            "department_path": [
+              "Garden",
+              "Planters"
+            ]
           }
         ],
         "subtotal": "64.99",

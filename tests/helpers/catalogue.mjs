@@ -53,7 +53,7 @@ export function adapterPack(which, over = {}) {
     changes: [{ version, summary: { en: `Version ${version}.` } }, ...(version === '1.0.0' ? [] : [{ version: '1.0.0', summary: { en: 'First version.' } }])],
     maintainers: ['a-maintainer'],
     source_repository: 'https://forge.example/owner/adapters',
-    logo: { media_type: 'image/svg+xml', data: b64('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>') },
+    icon: { media_type: 'image/svg+xml', data: b64('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>') },
     fixtures: { 'harness.json': fs.readFileSync(path.join(dir, 'harness.json'), 'utf8'), 'pages/accounts.html': '<!doctype html><title>Synthetic</title>' },
   };
   const out = { ...pack, ...over, manifest };

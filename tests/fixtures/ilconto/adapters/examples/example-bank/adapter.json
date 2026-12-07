@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "license": "MIT OR Apache-2.0",
   "maintainer": { "name": "Il Conto contributors" },
+  "icon": "icon.svg",
   "institutions": [{ "name": "Example Bank", "domain": "bank.example" }],
   "countries": ["CA"],
   "hosts": ["bank.example", "cdn.bank.example"],

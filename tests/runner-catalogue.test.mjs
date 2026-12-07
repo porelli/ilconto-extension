@@ -201,7 +201,7 @@ test('a refresh lists what a verified index offers: code adapters and recipes, o
   assert.deepEqual(bank.countries, ['CA']);
   assert.deepEqual(bank.maintainers, ['a-maintainer']);
   assert.deepEqual(bank.changes, [{ version: '1.0.0', summary: { en: 'Version 1.0.0.' } }]);
-  assert.match(bank.logo, /^data:image\/svg\+xml;base64,/);
+  assert.match(bank.icon, /^data:image\/svg\+xml;base64,/);
   assert.deepEqual(bank.reads, ['read_storage', 'download']);
   assert.deepEqual(bank.storage, ['eb_session']);
   assert.deepEqual(bank.cookies, []);
@@ -213,7 +213,7 @@ test('a refresh lists what a verified index offers: code adapters and recipes, o
   assert.deepEqual(entries[2].trust, ['page_script']);
   const recipe = entries[1];
   assert.equal(recipe.review, null);
-  assert.equal(recipe.logo, null);
+  assert.equal(recipe.icon, null);
   assert.deepEqual(recipe.hosts, ['bank.example', '*.bank.example']);
   assert.equal(recipe.source_repository, null);
 });
@@ -260,8 +260,9 @@ test('each pack must be what the verified index says, and a pack Il Conto would 
     [adapterPack('example-store', { description: { fr: 'Seulement.' } }), /description: no English text/],
     [adapterPack('example-store', { maintainers: [] }), /maintainers: none/],
     [adapterPack('example-store', { source_repository: 'http://forge.example/' }), /source_repository: not an https URL/],
-    [adapterPack('example-store', { logo: { media_type: 'image/gif', data: 'AA==' } }), /logo: a PNG, WebP or SVG/],
-    [adapterPack('example-store', { logo: { media_type: 'image/png', data: 'A'.repeat(90000) } }), /logo: larger than 64 KiB/],
+    [adapterPack('example-store', { icon: { media_type: 'image/webp', data: 'AA==' } }), /icon: a PNG or SVG/],
+    [adapterPack('example-store', { icon: { media_type: 'image/png', data: 'A'.repeat(90000) } }), /icon: larger than 64 KiB/],
+    [adapterPack('example-store', { icon: { media_type: 'image/svg+xml', data: 'A'.repeat(45000) } }), /icon: larger than 32 KiB/],
     [adapterPack('example-store', { fixtures: [] }), /fixtures: at most 64 files/],
     [adapterPack('example-store', { fixtures: { 'adapter.js': 'x' } }), /fixtures: adapter\.js isn't a name a copy may hold/],
     [adapterPack('example-store', { fixtures: { 'x.ilconto-adapter': 'x' } }), /isn't a name a copy may hold/],

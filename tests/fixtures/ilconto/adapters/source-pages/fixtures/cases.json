@@ -16,7 +16,7 @@
       }
     },
     {
-      "name": "a store adapter signed out, due, with a logo",
+      "name": "a store adapter signed out, due, with an icon",
       "input": {
         "key": "example.example-store",
         "name": "Example Store",
@@ -24,7 +24,7 @@
         "outputs": ["receipts"],
         "countries": ["CA", "US"],
         "places": ["remote_browser"],
-        "logo": "data:image/svg+xml;base64,PHN2Zy8+",
+        "icon": "/api/v1/icons/0000000000000000000000000000000000000000000000000000000000000000",
         "sign_in_url": "https://www.store.example/",
         "update_due": true,
         "last_run": {
@@ -87,6 +87,26 @@
         "places": ["server"]
       }
     }
+  ],
+  "monograms": [
+    { "name": "two words", "input": { "name": "Example Bank", "id": "example.example-bank" } },
+    {
+      "name": "more than two words",
+      "input": { "name": "Example Bank of Somewhere", "id": "example.example-bank-2" }
+    },
+    { "name": "one word", "input": { "name": "Example", "id": "org.ilconto.example" } },
+    {
+      "name": "leading punctuation and a dash",
+      "input": { "name": "(Example) — store", "id": "example.example-store" }
+    },
+    {
+      "name": "accents kept whole, lower case raised",
+      "input": { "name": "épargne Ölbank", "id": "example.epargne" }
+    },
+    { "name": "a script without case", "input": { "name": "例示銀行", "id": "example.cjk" } },
+    { "name": "a right-to-left script", "input": { "name": "بنك المثال", "id": "example.rtl" } },
+    { "name": "digits", "input": { "name": "24 Hour Store", "id": "example.24" } },
+    { "name": "nothing to draw", "input": { "name": "— —", "id": "example.none" } }
   ],
   "progress": [
     {

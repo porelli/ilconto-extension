@@ -12,7 +12,7 @@ const page = load('runner/adapters.js');
 function dom(ids) {
   const make = (tag) => {
     const el = {
-      tag, children: [], dataset: {}, hidden: false, disabled: false, className: '', listeners: {},
+      tag, children: [], dataset: {}, style: {}, hidden: false, disabled: false, className: '', listeners: {},
       // As the DOM does: text is a child, before what is appended later.
       get textContent() { return el.children.map((c) => c.textContent).join(''); },
       set textContent(v) { el.children = [{ textContent: String(v) }]; },

@@ -159,17 +159,17 @@ summary { min-height: 24px; padding-block: 4px; }
 .be-status.error { display: block; background: var(--error-bg); color: var(--error); }
 
 /* ---------- The shared source pages (runner/source-pages-ui.js, ADR-1041) ---------- */
-/* A source's row: its logo (or initials), name and badge, what it is, reads, where it runs,
+/* A source's row: its icon (or monogram), name and badge, what it is, reads, where it runs,
    for which countries, its last run (its tone), then "Sign in", "Details" and "Run". */
 .be-tag {
   font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
   background: var(--accent-soft); color: var(--accent-ink);
 }
 .be-source-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.be-source-logo, .be-source-initials { width: 26px; height: 26px; border-radius: 7px; flex: none; }
-.be-source-initials {
-  display: inline-flex; align-items: center; justify-content: center;
-  background: var(--accent-soft); color: var(--accent-ink); font-size: 11px; font-weight: 800;
+.be-source-icon, .be-source-monogram { width: 26px; height: 26px; border-radius: 7px; flex: none; }
+/* Its colours are the model's (Il Conto's ADR-1282), set on the element. */
+.be-source-monogram {
+  display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800;
 }
 .be-source-last.be-tone-ok { color: var(--tone-ok); }
 .be-source-last.be-tone-warn { color: var(--due); }

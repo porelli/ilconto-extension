@@ -4,16 +4,18 @@
 // Il Conto's `@ilconto/source-pages` (its ADR-1038, pinned as
 // vendor/ilconto/source-pages.js, IlContoSourcePages) gives the view models
 // of a source's row, a run's progress (of one source or all, to Il Conto or
-// to files) and a run's network report, with their wording in English and
-// French. The web app draws them with React; this file draws them with the
+// to files) and a run's network report, with their wording in Il Conto's six
+// languages. The web app draws them with React; this file draws them with the
 // extension's DOM, for the export page, the side panel, the popup and the
 // adapters page. Each line a model gives is one element marked `data-line`,
 // in the model's order, so the conformance fixtures (the same cases Il
 // Conto's web app is held to) hold this renderer too: what a page adds of
 // its own (a control, a time, a badge) carries no `data-line`. Each line
 // says its language (`lang`, the model's: the browser's when the shared
-// pages speak it), so a screen reader reads French lines as French beside
-// the extension's English (WCAG 3.1.2).
+// pages speak it), so a screen reader reads each line in its own language
+// beside the extension's words (WCAG 3.1.2). A row's picture is its
+// package's icon, else its monogram (Il Conto's ADR-1282): the model's
+// letters on the model's colours, as the web app draws it.
 (function (root, factory) {
   const api = factory(root);
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -65,8 +67,20 @@
   }
 
   /**
+   * A monogram (the model's `monogram`: letters and colours) as `el` makes
+   * it: its letters a line, on its background, in its foreground; hidden
+   * from assistive technology, which reads the name beside it.
+   */
+  function monogramNode(el, m) {
+    const node = line(el, 'span', m.letters, { class: 'be-source-monogram', 'aria-hidden': 'true' });
+    node.style.backgroundColor = m.background;
+    node.style.color = m.foreground;
+    return node;
+  }
+
+  /**
    * Source `row`'s item (the model's `sourceRow`), its lines in
-   * `rowLines`' order: its logo (or its initials), name, badge, what it
+   * `rowLines`' order: its icon (or its monogram), name, badge, what it
    * is, what it reads, where it runs, for which countries, its last run,
    * then "Sign in", "Details" and "Run", each a button calling `actions`'
    * `signIn(row)`, `details(row)` and `run(row, button)`; `extra` (nodes)
@@ -78,9 +92,9 @@
     const el = maker(doc, lang);
     const none = () => {};
     const head = el('div', { class: 'be-source-head' },
-      row.logo
-        ? el('img', { class: 'be-source-logo', src: row.logo, alt: row.logoAlt, lang })
-        : line(el, 'span', row.initials, { class: 'be-source-initials', 'aria-hidden': 'true' }),
+      row.icon
+        ? el('img', { class: 'be-source-icon', src: row.icon, alt: row.iconAlt, lang })
+        : monogramNode(el, row.monogram),
       line(el, 'span', row.name, { class: 'be-adapter-name' }));
     if (row.badge) head.appendChild(line(el, 'span', row.badge, { class: 'be-tag' }));
     const meta = (text, more = '') => line(el, 'div', text, { class: `be-adapter-meta${more}` });
@@ -179,6 +193,22 @@
     return out;
   }
 
+  /** A CSS colour as `#rrggbb`: as set, or as a browser reads it back (`rgb(r, g, b)`). */
+  function hexOf(colour) {
+    if (colour.startsWith('#')) return colour.toLowerCase();
+    return `#${(colour.match(/\d+/g) || []).slice(0, 3).map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`;
+  }
+
+  /**
+   * What a drawn case shows, as the conformance fixtures hold it: a
+   * monogram's letters, background and foreground (`monogramLines`), else
+   * its lines (`linesOf`).
+   */
+  function shownOf(node, part) {
+    if (part === 'monogram') return [node.textContent, hexOf(node.style.backgroundColor), hexOf(node.style.color)];
+    return linesOf(node);
+  }
+
   /**
    * One case of the conformance fixtures (`{part, language, timeZone,
    * input}`) drawn by this renderer, from the shared models.
@@ -186,10 +216,11 @@
   function drawCase(doc, c) {
     const pages = shared();
     const lang = c.language;
+    if (c.part === 'monogram') return monogramNode(maker(doc, lang), pages.monogram(c.input.name, c.input.id));
     if (c.part === 'source') return rowNode(doc, pages.sourceRow(lang, c.input, c.timeZone), {}, [], { lang });
     if (c.part === 'progress') return progressNode(doc, pages.progress(lang, c.input), { lang });
     return networkNode(doc, pages.networkGroups(lang, c.input), { lang });
   }
 
-  return { shared, languageOf, timeZone, maker, rowNode, progressNode, groupNode, networkNode, linesOf, drawCase, TONES };
+  return { shared, languageOf, timeZone, maker, monogramNode, rowNode, progressNode, groupNode, networkNode, linesOf, hexOf, shownOf, drawCase, TONES };
 });

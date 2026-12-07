@@ -62,7 +62,7 @@ const ENTRY = {
   storage: ['eb_session'],
   capture: { headers: ['authorization'], hosts: ['bank.example'] },
   writes: [{ method: 'POST', url: 'https://bank.example/graphql', graphql: true }, { method: 'POST', url: 'https://bank.example/search', graphql: false }, { method: 'POST', url: 'https://bank.example/token', refresh: true }],
-  logo: 'data:image/svg+xml;base64,PHN2Zy8+',
+  icon: 'data:image/svg+xml;base64,PHN2Zy8+',
   pack: { sha256: 'a'.repeat(64) },
   installed: null,
   waiting: null,
@@ -70,7 +70,7 @@ const ENTRY = {
 };
 const RECIPE = {
   ...ENTRY, source: 'recipe', id: 'recipe.bank.example', name: 'Example Bank', version: '2026.11.0', review: null, changes: [], countries: [], description: undefined,
-  trust: [], reads: [], storage: [], capture: null, writes: [], third_parties: [], logo: 'javascript:alert(1)', outputs: ['accounts'],
+  trust: [], reads: [], storage: [], capture: null, writes: [], third_parties: [], icon: 'javascript:alert(1)', outputs: ['accounts'],
 };
 
 function fakeApi(over = {}) {
@@ -217,7 +217,7 @@ test("a copy's package is the tar Il Conto's package builder writes: three files
   }
 });
 
-test('the page lists repositories and entries, logos as images only, changes per version, and its buttons', async () => {
+test('the page lists repositories and entries, icons as images only, changes per version, and its buttons', async () => {
   const { doc, byId } = dom(IDS);
   const api = fakeApi();
   const p = page.createPage(doc, api, 'en', null);
@@ -230,9 +230,9 @@ test('the page lists repositories and entries, logos as images only, changes per
   assert.equal(bank.dataset.repository, 'repo-1');
   const name = bank.children[0];
   assert.equal(name.children[0].tag, 'img');
-  assert.equal(name.children[0].src, ENTRY.logo);
+  assert.equal(name.children[0].src, ENTRY.icon);
   assert.equal(name.textContent, 'Example Bank 1.1.0runs code in the page: needs trustreads headers the page sends: needs trust');
-  assert.equal(recipe.children[0].children[0].tag, 'span', 'a logo that is no image is not shown');
+  assert.equal(recipe.children[0].children[0].tag, 'span', 'an icon that is no image is not shown');
   const changes = bank.children.find((c) => c.tag === 'details');
   assert.deepEqual(texts(changes.children[1]), ['1.1.0: More.', '1.0.0: First.']);
   assert.equal(recipe.children.find((c) => c.tag === 'details'), undefined);

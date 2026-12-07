@@ -46,7 +46,7 @@ for (const name of BROWSERS) {
       try {
         const drawn = await world.browser.evaluate(panel, `(() => {
           const ui = globalThis.IlContoSourcePagesUi;
-          return ${JSON.stringify(cases)}.map((c) => ui.linesOf(ui.drawCase(document, c)));
+          return ${JSON.stringify(cases)}.map((c) => ui.shownOf(ui.drawCase(document, c), c.part));
         })()`);
         assert.equal(drawn.length, cases.length);
         for (const [i, c] of cases.entries()) assert.deepEqual(drawn[i], c.lines, `${c.part}: ${c.name} (${c.language})`);

@@ -3,7 +3,7 @@
 //
 // The same entries and pages as the app's catalogue: browse what the
 // person's signed repositories list (code adapters and recipes, one kind of
-// entry: the institution and its logo, countries, what it fetches, who
+// entry: the institution and its icon, countries, what it fetches, who
 // maintains it, the version, the permissions with the strongest flagged, the
 // review state and the changes per version), add one (pick it, approve in
 // plain text what it may reach and do, allow the browser to reach its
@@ -270,9 +270,9 @@
       li.dataset.id = entry.id;
       li.dataset.repository = entry.repository.id;
       const name = make('div', { className: 'be-adapter-name' });
-      // A logo is a data: URL of an image, shown in an img (an SVG runs no script there).
-      if (entry.logo !== null && /^data:image\/(png|webp|svg\+xml);base64,/.test(entry.logo)) {
-        name.appendChild(make('img', { className: 'be-entry-logo', src: entry.logo, alt: '', width: 24, height: 24 }));
+      // An icon is a data: URL of an image, shown in an img (an SVG runs no script there).
+      if (entry.icon !== null && /^data:image\/(png|svg\+xml);base64,/.test(entry.icon)) {
+        name.appendChild(make('img', { className: 'be-entry-icon', src: entry.icon, alt: '', width: 24, height: 24 }));
       }
       name.appendChild(make('span', { textContent: `${entry.name} ${entry.version}` }));
       for (const cap of entry.trust) name.appendChild(make('span', { className: 'be-trust', textContent: t('catalogue_trust_badge', { what: t(TRUST[cap]) }) }));

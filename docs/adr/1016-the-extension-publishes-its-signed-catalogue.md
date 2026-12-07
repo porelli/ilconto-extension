@@ -26,8 +26,10 @@ for the project's GitHub organisation, which the user deferred (the plan's Q2).
      `manifest`, `adapter.js` as its `code` with the code's SHA-256 as `sha256`, the manifest's
      `license` as `licence`, the `description` and every version's `changes` (newest first,
      English and French) from **`catalogue/adapters.json`**, the review, the maintainers, the
-     `source_repository`, a `logo` only where an entry names a file under `catalogue/` (none
-     does: no institution's logo is shipped), and every other file of the adapter's folder
+     `source_repository`, an `icon` (Il Conto's ADR-1282: the file the manifest's `icon`
+     names) only where its entry says `"icon_origin": "own"`, the maintainers' own drawing
+     (an icon without it stops the build: no institution's mark is shipped), and every other
+     file of the adapter's folder
      (`harness.json`, `expected.json`, its synthetic `pages/`) as its `fixtures`, which "Copy
      as a new adapter" hands on;
    - `index.json`: each pack's `type`, `id`, `version`, `schema_version`, `path`, SHA-256 and
@@ -37,8 +39,9 @@ for the project's GitHub organisation, which the user deferred (the plan's Q2).
    The same adapters, entries, key and time give the same files.
 2. **One entry per bundled adapter, or no catalogue.** An adapter without its entry in
    `catalogue/adapters.json`, an entry of no adapter, a version without its change, changes out
-   of order, a fixture that isn't a UTF-8 file of the folder (a link, a binary), a logo that
-   isn't a PNG, WebP or SVG, a pack Il Conto's schema or the extension's own checks
+   of order, a fixture that isn't a UTF-8 file of the folder (a link, a binary), an icon that
+   isn't `icon.png` (64 KiB at most) or `icon.svg` (32 KiB), or isn't said to be the
+   maintainers' own, a pack Il Conto's schema or the extension's own checks
    (`runner/catalogue.js`'s `adapterPackProblems`) refuse, or a pack file over 4 MiB, and a
    file that doesn't read (`catalogue/adapters.json` missing, not JSON or without its `adapters`
    object; an adapter's `adapter.json` missing or not JSON; its `adapter.js` missing): the build
