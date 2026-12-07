@@ -179,7 +179,7 @@ for (const name of BROWSERS) {
         await world.browser.evaluate(page, 'IlContoAdaptersPage.add()');
         await until(async () => /Updated local\.party-store\./.test(await text(world.browser, page, 'be-add-status')));
         // Approved: the same update asks for nothing more.
-        assert.equal((await world.browser.send({ ilcontoTest: 'install', manifest: wider, source, approved: [...base.hosts, 'p11.techlab-cdn.com (scripts)'] })).value, base.id);
+        assert.equal((await world.browser.send({ ilcontoTest: 'install', manifest: wider, source, approved: [...base.hosts, 'p11.techlab-cdn.com (scripts)', ...base.known.map((k) => `known ${k}`)] })).value, base.id);
       } finally {
         await world.browser.closeTab(page);
         await world.browser.send({ ilcontoTest: 'action', message: { action: 'adapter-remove', id: base.id } });
