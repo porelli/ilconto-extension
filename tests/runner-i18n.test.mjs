@@ -98,6 +98,34 @@ test("a page's static words: each element's data-i18n keys as its text and attri
   assert.equal(byId('a').textContent, 'Reload the extension');
   // A document that can't be searched: nothing worded.
   assert.equal(I18n.localize({}, 'en'), 0);
+  // A note: its first sentence shown, the rest folded under "What's this?"; one sentence stays whole.
+  const notes = fakeDom(['n', 'one', 'whole']);
+  notes.byId('n').className = 'be-note be-ex-note';
+  notes.byId('n').setAttribute('data-i18n', 'adapters_add_note');
+  notes.byId('one').className = 'be-note';
+  notes.byId('one').setAttribute('data-i18n', 'stale_button');
+  notes.byId('whole').className = 'be-note';
+  notes.byId('whole').setAttribute('data-i18n', 'adapters_add_note');
+  notes.byId('whole').setAttribute('data-i18n-whole', '');
+  notes.doc.querySelectorAll = () => ['n', 'one', 'whole'].map((id) => notes.byId(id));
+  assert.equal(I18n.localize(notes.doc, 'fr'), 3);
+  const [first, more] = notes.byId('n').children;
+  const [whole, rest] = I18n.noteParts('fr', I18n.say('fr', 'adapters_add_note'));
+  assert.ok(whole.length > 0 && rest.length > 0);
+  assert.deepEqual([first.textContent, more.tagName, more.className, notes.byId('n').getAttribute('lang')], [whole, 'DETAILS', 'be-why', 'fr']);
+  assert.deepEqual(more.children.map((kid) => [kid.tagName, kid.textContent, kid.getAttribute('lang')]), [['SUMMARY', 'Qu’est-ce que c’est ?', 'fr'], ['SPAN', rest, null]]);
+  assert.equal(notes.byId('one').textContent, 'Recharger l’extension');
+  assert.equal(notes.byId('whole').textContent, I18n.say('fr', 'adapters_add_note'));
+  assert.deepEqual(I18n.noteParts('en', 'One. Two. Three.'), ['One.', 'Two. Three.']);
+  assert.deepEqual(I18n.noteParts('en', 'Only one'), ['Only one', '']);
+  // A browser that can't split sentences: the note whole.
+  const Segmenter = Intl.Segmenter;
+  try {
+    Intl.Segmenter = undefined;
+    assert.deepEqual(I18n.sentences('en', 'One. Two.'), ['One. Two.']);
+  } finally {
+    Intl.Segmenter = Segmenter;
+  }
 });
 
 test('in a page or the background the tables are the build\'s runner/locales.js (IlContoLocales)', () => {

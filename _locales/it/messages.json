@@ -60,10 +60,10 @@
     }
   },
   "activity_by_domain": {
-    "message": "Per dominio"
+    "message": "Per sito"
   },
   "activity_by_domain_title": {
-    "message": "Ogni richiesta dell’esecuzione, per dominio"
+    "message": "Ogni richiesta dell’esecuzione, per sito"
   },
   "activity_certificate": {
     "message": "Certificato rilasciato a $organisation$",
@@ -117,7 +117,7 @@
     }
   },
   "activity_domains_note": {
-    "message": "Ogni richiesta dell’esecuzione per dominio, sia quelle della pagina sia quelle dell’adattatore: la protezione non sa distinguerle."
+    "message": "Ogni richiesta dell’esecuzione per sito, sia della pagina sia dell’adattatore: l’estensione non riesce a distinguerle."
   },
   "activity_ended": {
     "message": "Terminata"
@@ -126,13 +126,13 @@
     "message": "Bloccati"
   },
   "activity_group_blocked_note": {
-    "message": "Domini che la protezione ha rifiutato durante l’esecuzione, e richieste dell’adattatore stesso che il suo manifesto non consente."
+    "message": "Siti che l’estensione ha bloccato durante l’esecuzione, e richieste dell’adattatore stesso che il suo manifesto non consente."
   },
   "activity_group_contacted": {
     "message": "Contattati"
   },
   "activity_group_contacted_note": {
-    "message": "Domini consentiti raggiunti durante l’esecuzione."
+    "message": "Siti consentiti raggiunti durante l’esecuzione."
   },
   "activity_group_count": {
     "message": "$group$ ($n$)",
@@ -149,13 +149,13 @@
     "message": "Non contattati"
   },
   "activity_group_not_contacted_note": {
-    "message": "Domini consentiti che nulla ha raggiunto durante l’esecuzione."
+    "message": "Siti consentiti che nulla ha raggiunto durante l’esecuzione."
   },
   "activity_group_refused_network": {
     "message": "Rifiutati dalla tua rete"
   },
   "activity_group_refused_network_note": {
-    "message": "Domini che la protezione ha lasciato raggiungere alla pagina, ma che la tua rete o il tuo computer ha rifiutato: la connessione è stata rifiutata, il nome non è stato risolto, oppure un sistema di blocco ha risposto 0.0.0.0. Nulla li ha raggiunti; è opera di un firewall, di un proxy o di un blocco della pubblicità sulla tua rete, non dell’estensione."
+    "message": "Siti che la pagina poteva raggiungere ma che la tua rete o il tuo computer hanno rifiutato. Nulla li ha raggiunti: lo fa un firewall, un proxy o un blocco pubblicità della tua rete, non l’estensione."
   },
   "activity_its": {
     "message": "$what$ da questo dominio",
@@ -339,13 +339,13 @@
     "message": "fogli di stile"
   },
   "activity_more": {
-    "message": "Richieste e domini"
+    "message": "Richieste e siti"
   },
   "activity_network": {
     "message": "Rete"
   },
   "activity_network_note": {
-    "message": "Le richieste di ogni esecuzione: quelle dell’adattatore stesso, e ogni dominio che ha raggiunto, che non ha raggiunto e che la protezione ha bloccato. “Di chi è?” lo chiede all’autorità di registrazione del dominio, solo quando lo premi."
+    "message": "Le richieste di ogni esecuzione: quelle dell’adattatore stesso, e ogni sito che ha raggiunto, non ha raggiunto o che l’estensione ha bloccato. «Di chi è?» chiede al registro del sito, solo quando ci fai clic."
   },
   "activity_none": {
     "message": "Nessuno."
@@ -468,7 +468,7 @@
     "message": "l’adattatore ha restituito dati che il suo manifesto non dichiara: il suo autore deve aggiornarlo"
   },
   "activity_reason_request_blocked": {
-    "message": "la protezione ha bloccato una delle richieste dell’adattatore (vedi Bloccati): il suo autore deve aggiornarlo"
+    "message": "l’estensione ha bloccato una delle richieste dell’adattatore (vedi Bloccati): il suo autore deve aggiornarlo"
   },
   "activity_reason_secret_in_output": {
     "message": "i dati dell’adattatore contenevano un token di accesso, e l’esecuzione è stata fermata: il suo autore deve aggiornarlo"
@@ -480,7 +480,7 @@
     "message": "l’esecuzione ha impiegato troppo tempo ed è stata fermata: eseguilo di nuovo"
   },
   "activity_reason_user_scripts_off": {
-    "message": "gli script utente sono disattivati: consentili nella pagina degli adattatori, poi eseguilo di nuovo"
+    "message": "gli adattatori locali non sono ancora consentiti in questo browser: consentili nella pagina degli adattatori, poi eseguilo di nuovo"
   },
   "activity_reason_write_blocked": {
     "message": "durante l’esecuzione è stata inviata una scrittura che il suo manifesto non dichiara, ed è stata bloccata (vedi Bloccati): il suo autore deve aggiornarlo"
@@ -575,16 +575,16 @@
     "message": "Consentiti"
   },
   "activity_tab_allowed_note": {
-    "message": "Domini elencati dagli adattatori di questo sito (durante un’esecuzione, quelli dell’adattatore in esecuzione), raggiunti in questa scheda."
+    "message": "Siti che gli adattatori di questo sito elencano (durante un’esecuzione, quelli dell’adattatore in corso), raggiunti in questa scheda."
   },
   "activity_tab_blocked_note": {
-    "message": "Domini che la protezione ha rifiutato in questa scheda durante un’esecuzione."
+    "message": "Siti che l’estensione ha bloccato in questa scheda durante un’esecuzione."
   },
   "activity_tab_full": {
     "message": "Questa pagina ha caricato più di quanto i suoi tempi di caricamento conservino prima che l’estensione guardasse: qui potrebbero mancare domini raggiunti all’inizio."
   },
   "activity_tab_more": {
-    "message": "I suoi domini"
+    "message": "I suoi siti"
   },
   "activity_tab_nothing": {
     "message": "Ancora nulla registrato su $site$: i suoi domini appaiono qui mentre la pagina si carica.",
@@ -595,10 +595,10 @@
     }
   },
   "activity_tab_outside": {
-    "message": "Fuori dall’elenco"
+    "message": "Non elencati per questo sito"
   },
   "activity_tab_outside_note": {
-    "message": "Domini che nessun adattatore di questo sito elenca. Non bloccati: fuori da un’esecuzione l’elenco serve solo a spiegare."
+    "message": "Siti che nessun adattatore di questo sito elenca. Non bloccati: fuori da un’esecuzione l’elenco spiega soltanto."
   },
   "activity_tab_paused": {
     "message": "In pausa su $site$: qui non viene registrato nulla mentre l’estensione è in pausa. Riprendi per vedere i domini di questa scheda.",
@@ -629,7 +629,7 @@
     }
   },
   "activity_tab_title": {
-    "message": "I domini di questa scheda"
+    "message": "Siti raggiunti da questa scheda"
   },
   "activity_tab_unknown": {
     "message": "L’estensione non ha indicato cosa ha raggiunto questa scheda. Riaprila per vederlo."
@@ -638,10 +638,10 @@
     "message": "Questa scheda non è su un sito supportato da un adattatore installato, quindi qui non viene registrato nulla. “Gli adattatori e i loro dettagli” elenca i siti che supportano."
   },
   "activity_title_last": {
-    "message": "Domini durante l’ultima esecuzione"
+    "message": "Siti dell’ultima esecuzione"
   },
   "activity_title_live": {
-    "message": "Domini durante questa esecuzione"
+    "message": "Siti di questa esecuzione"
   },
   "activity_what_allowed": {
     "message": "Consentito dall’adattatore: $purpose$",
@@ -740,7 +740,7 @@
     "message": "Aggiungi"
   },
   "adapters_add_note": {
-    "message": "Scegli il suo adapter.json e il suo adapter.js. Un adattatore locale non è revisionato: viene eseguito come script utente, limitato agli host dichiarati dal suo manifesto."
+    "message": "Scegli il suo adapter.json e il suo adapter.js. Un adattatore locale non è revisionato: viene eseguito nella pagina, limitato ai siti che il suo manifesto dichiara."
   },
   "adapters_add_title": {
     "message": "Aggiungi un adattatore locale"
@@ -1157,10 +1157,10 @@
     }
   },
   "adapters_us_allow": {
-    "message": "Gli adattatori locali vengono eseguiti come script utente, che Chrome ti chiede di consentire una volta per l’estensione."
+    "message": "Chrome ti chiede di consentire una volta gli adattatori locali per l’estensione."
   },
   "adapters_us_developer": {
-    "message": "Gli adattatori locali vengono eseguiti come script utente, che Chrome $chrome$ consente solo in Modalità sviluppatore.",
+    "message": "Chrome $chrome$ esegue gli adattatori locali solo in modalità sviluppatore.",
     "placeholders": {
       "chrome": {
         "content": "$1"
@@ -1168,10 +1168,10 @@
     }
   },
   "adapters_us_on": {
-    "message": "Gli script utente sono consentiti: gli adattatori locali possono essere eseguiti."
+    "message": "Consentito: gli adattatori locali possono essere eseguiti."
   },
   "adapters_us_on_firefox": {
-    "message": "Firefox esegue gli adattatori locali come script utente: non c’è niente da attivare."
+    "message": "Firefox esegue gli adattatori locali così come sono: non c’è nulla da attivare."
   },
   "adapters_us_open_details": {
     "message": "Apri i dettagli di Il Conto"
@@ -1195,13 +1195,13 @@
     "message": "Premi “Apri la pagina delle estensioni” (oppure apri chrome://extensions)."
   },
   "adapters_us_title": {
-    "message": "Script utente"
+    "message": "Eseguire adattatori locali"
   },
   "adapters_us_unsupported_chrome": {
-    "message": "Questa versione di Chrome non può eseguire script utente, quindi gli adattatori locali non possono essere eseguiti: aggiorna Chrome (135 o successivo)."
+    "message": "Questa versione di Chrome non può eseguire adattatori locali: aggiorna Chrome (135 o successivo)."
   },
   "adapters_us_unsupported_firefox": {
-    "message": "Questa versione di Firefox non può eseguire script utente, quindi gli adattatori locali non possono essere eseguiti: aggiorna Firefox."
+    "message": "Questa versione di Firefox non può eseguire adattatori locali: aggiorna Firefox."
   },
   "adapters_write_graphql": {
     "message": " (solo query GraphQL)"
@@ -2197,7 +2197,7 @@
     }
   },
   "catalogue_repo_key_label": {
-    "message": "Chiave pubblica minisign"
+    "message": "La chiave di firma del repository"
   },
   "catalogue_repo_name": {
     "message": "Nome"
@@ -2329,7 +2329,7 @@
     }
   },
   "catalogue_user_script": {
-    "message": "Viene eseguito come script utente, limitato a quei domini."
+    "message": "Viene eseguito nella pagina, limitato a quei siti."
   },
   "catalogue_waits": {
     "message": "Aggiunto, versione $installed$. La versione $version$ attende la tua approvazione: $added$",
@@ -2479,7 +2479,7 @@
     "message": "Esegue codice nella pagina"
   },
   "details_cap_page_script_text": {
-    "message": "Esegue codice all’interno della pagina della banca, per chiavi e token che la pagina tiene in memoria. Richiede fiducia: la protezione non può vedere cosa fa all’interno della pagina."
+    "message": "Esegue codice dentro la pagina della banca, per chiavi e token che la pagina tiene in memoria. Richiede fiducia: l’estensione non può vedere cosa fa dentro la pagina."
   },
   "details_cap_pdf": {
     "message": "Legge gli estratti conto PDF"
@@ -2629,10 +2629,10 @@
     }
   },
   "details_hosts_note": {
-    "message": "Durante le sue esecuzioni la protezione blocca ogni altro dominio."
+    "message": "Durante le sue esecuzioni l’estensione blocca ogni altro sito."
   },
   "details_hosts_title": {
-    "message": "Domini che può raggiungere"
+    "message": "Siti che può raggiungere"
   },
   "details_institution_domain": {
     "message": "$domain$ è il dominio di $name$ stesso: gli host sotto di esso sono indicati come “$own$”.",
@@ -2651,17 +2651,11 @@
   "details_institutions_label": {
     "message": "I domini degli istituti stessi"
   },
-  "details_known_none": {
-    "message": "Non ne indica nessuno: per un host bloccato, l’esecuzione dice solo che non è uno dei domini dell’adattatore."
-  },
   "details_known_note": {
     "message": "Host che le pagine dei suoi istituti caricano notoriamente ma di cui l’adattatore non ha bisogno, ciascuno con la nota dell’adattatore. Restano bloccati: elencarli non consente nulla."
   },
   "details_known_title": {
     "message": "Host bloccati noti"
-  },
-  "details_known_writes_none": {
-    "message": "Non ne indica nessuna: una scrittura inviata dalla pagina che l’adattatore non dichiara ferma la sua esecuzione."
   },
   "details_known_writes_note": {
     "message": "Scritture che le pagine dei suoi istituti inviano notoriamente da sole ma di cui l’adattatore non ha bisogno, ciascuna con la nota dell’adattatore. Restano bloccate e non fermano un’esecuzione: elencarle non consente nulla."
@@ -2780,7 +2774,7 @@
     "message": "Incluso nell’estensione: il suo codice fa parte di questa versione dell’estensione."
   },
   "details_origin_local": {
-    "message": "Locale, non revisionato: l’hai aggiunto dai suoi file. Viene eseguito come script utente, limitato ai suoi domini."
+    "message": "Locale, non revisionato: l’hai aggiunto dai suoi file. Viene eseguito nella pagina, limitato ai suoi siti."
   },
   "details_origin_recipe": {
     "message": "Una ricetta dal repository del catalogo $repo$ ($url$): dati, eseguiti dal motore delle ricette di Il Conto.",
@@ -2794,7 +2788,7 @@
     }
   },
   "details_origin_reviewed": {
-    "message": "Dal repository del catalogo $repo$ ($url$), revisionato da $reviewers$. Viene eseguito come script utente, limitato ai suoi domini.",
+    "message": "Dal repository di catalogo $repo$ ($url$), revisionato da $reviewers$. Viene eseguito nella pagina, limitato ai suoi siti.",
     "placeholders": {
       "repo": {
         "content": "$1"
@@ -2808,7 +2802,7 @@
     }
   },
   "details_origin_unreviewed": {
-    "message": "Dal repository del catalogo $repo$ ($url$), non revisionato. Viene eseguito come script utente, limitato ai suoi domini.",
+    "message": "Dal repository di catalogo $repo$ ($url$), non revisionato. Viene eseguito nella pagina, limitato ai suoi siti.",
     "placeholders": {
       "repo": {
         "content": "$1"
@@ -2852,9 +2846,6 @@
   },
   "details_page_title": {
     "message": "Estensione di Il Conto: dettagli dell’adattatore"
-  },
-  "details_parties_none": {
-    "message": "Non ne indica nessuna: ogni host fuori dai suoi domini resta bloccato, tranne i file degli istituti stessi."
   },
   "details_parties_note": {
     "message": "Host fuori dai domini dei suoi istituti senza i quali il sito non funziona, ciascuno con il suo motivo. Durante un’esecuzione la pagina può caricare da ciascuno solo ciò che indica, con GET: mai un frame o una scrittura."
@@ -2992,7 +2983,7 @@
     }
   },
   "details_summary_run_link": {
-    "message": "I suoi domini durante quell’esecuzione"
+    "message": "I suoi siti durante quell’esecuzione"
   },
   "details_summary_run_title": {
     "message": "La sua ultima esecuzione"
@@ -3034,7 +3025,7 @@
     "message": "Non chiede nulla che richieda la tua fiducia."
   },
   "details_sums_title": {
-    "message": "SHA-256, così come è installato"
+    "message": "Impronte, così come è installato"
   },
   "details_toc_code": {
     "message": "Il suo codice"
@@ -3854,7 +3845,7 @@
     "message": "non è stato possibile raggiungere il server"
   },
   "error_request_blocked": {
-    "message": "la protezione ha bloccato la richiesta a $host$, o al punto verso cui è stata reindirizzata",
+    "message": "l’estensione ha bloccato la richiesta a $host$, o al punto verso cui è stata reindirizzata",
     "placeholders": {
       "host": {
         "content": "$1"
@@ -4088,10 +4079,10 @@
     }
   },
   "error_user_scripts_off": {
-    "message": "un adattatore locale viene eseguito come script utente: prima consenti gli script utente nella pagina degli adattatori"
+    "message": "gli adattatori locali non sono ancora consentiti in questo browser: consentili prima nella pagina degli adattatori"
   },
   "error_write_blocked": {
-    "message": "la protezione ha bloccato $writes$ dell’adattatore stesso: una scrittura che il suo manifesto non dichiara, o il punto verso cui è stata reindirizzata",
+    "message": "l’estensione ha bloccato $writes$ dell’adattatore stesso: una scrittura che il suo manifesto non dichiara, o il punto verso cui è stata reindirizzata",
     "placeholders": {
       "writes": {
         "content": "$1"
@@ -4363,6 +4354,9 @@
         "content": "$3"
       }
     }
+  },
+  "note_more": {
+    "message": "Cos’è?"
   },
   "panel_adapters": {
     "message": "Adattatori"
@@ -5206,7 +5200,7 @@
     }
   },
   "run_sent_unmapped": {
-    "message": "$n$ in attesa che il loro conto venga abbinato",
+    "message": "$n$ attendono un conto in Il Conto",
     "placeholders": {
       "n": {
         "content": "$1"
