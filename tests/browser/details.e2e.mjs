@@ -145,7 +145,7 @@ for (const name of BROWSERS) {
         for (let i = 0; i < 50 && !(await text(page, 'be-summary-run')).includes('contacted'); i += 1) await wait(100);
         assert.match(await text(page, 'be-summary-reads'), /^Reads .+ from Example Bank, reaching only 2 domains\.$/);
         assert.equal(await text(page, 'be-summary-sends'), 'It may send one kind of request, to bank.example.');
-        assert.match(await text(page, 'be-summary-run'), / · 1 contacted · 1 not contacted · 1 blocked · Its domains during that run$/);
+        assert.match(await text(page, 'be-summary-run'), / · 1 contacted · 1 not contacted · 1 blocked · Its sites during that run$/);
         // Its words are the tables', the page's own included (no English left in the HTML).
         assert.equal(await evaluate(page, 'document.title'), 'Il Conto extension: Example Bank');
         assert.equal(await text(page, 'be-toc-title'), 'On this page');
@@ -236,7 +236,7 @@ for (const name of BROWSERS) {
         assert.deepEqual(network(world.sites.log.slice(from)), [], 'nothing reached the network');
         assert.deepEqual(own(await loaded(details)), []);
         assert.equal(await text(details, 'be-title'), 'Example Bank 1.0.0');
-        assert.equal(await text(details, 'be-activity-title'), 'Domains during the last run');
+        assert.equal(await text(details, 'be-activity-title'), 'Sites in the last run');
         assert.equal(await text(details, 'be-activity-contacted-title'), 'Contacted (1)');
         assert.equal(await text(details, 'be-activity-blocked-title'), 'Blocked (1)');
         assert.equal(await evaluate(details, "document.querySelectorAll('#be-activity a').length"), 0, 'no link to itself');
