@@ -4448,6 +4448,14 @@
   "pause_notice_title": {
     "message": "A última execução"
   },
+  "pause_notice_title_other": {
+    "message": "A última execução de $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "pause_on": {
     "message": "Pausar em $site$",
     "placeholders": {
