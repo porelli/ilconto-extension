@@ -88,8 +88,9 @@ for (const name of BROWSERS) {
           const shown = await lines('be-src-list');
           return shown.filter((l) => l === 'Run').length === 3 && shown;
         });
-        const bank = rows.slice(0, rows.indexOf('Run') + 1);
-        assert.deepEqual(bank, ['EB', 'Example Bank', 'Code adapter', 'Reads accounts, transactions, balances, and statements', 'Where it runs: the extension', 'For Canada', 'Not run yet', 'Details', 'Run']);
+        const bank = rows.slice(0, rows.indexOf('Remove') + 1);
+        // Compact (the usability review of 2026-12-11): no kind, places or countries; Details and Remove in its "..." menu.
+        assert.deepEqual(bank, ['EB', 'Example Bank', 'Reads accounts, transactions, balances, and statements', 'Not run yet', 'Run', 'Details', 'Remove']);
         // Each shared line says its language; the choices are the shared words, with their hints.
         assert.deepEqual(await world.browser.evaluate(panel, "[...new Set([...document.querySelectorAll('#be-src-list [data-line]')].map((n) => n.lang))]"), ['en']);
         assert.deepEqual(await world.browser.evaluate(panel, "['be-to-ilconto-label', 'be-to-files-label'].map((id) => [document.getElementById(id).textContent, document.getElementById(id).lang])"), [['To Il Conto', 'en'], ['Save files', 'en']]);
@@ -238,8 +239,11 @@ for (const name of BROWSERS) {
         await world.browser.click(panel, selector);
       };
       try {
-        const remove = `#be-src-list li[data-key="${key(store)}"] .be-source-more button:last-child`;
-        assert.equal(await until(() => world.browser.evaluate(panel, `(document.querySelector(${JSON.stringify(remove)}) || {}).textContent || null`)), 'Remove Example Store');
+        const row = `#be-src-list li[data-key="${key(store)}"]`;
+        const remove = `${row} .be-more-item.be-destructive`;
+        assert.equal(await until(() => world.browser.evaluate(panel, `(document.querySelector(${JSON.stringify(remove)}) || {}).ariaLabel || null`)), 'Remove: Example Store');
+        // In its "..." menu: opened, then Remove.
+        await click(`${row} .be-more-btn`);
         await click(remove);
         const said = await until(() => world.browser.evaluate(panel, "(() => { const n = document.getElementById('be-src-status'); return n.querySelector('button') ? [n.textContent, n.getAttribute('role'), document.activeElement === n.querySelector('button')] : null; })()"));
         assert.deepEqual(said, ['Removed Example Store. Undo: put Example Store back', 'status', true]);
