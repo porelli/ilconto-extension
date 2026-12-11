@@ -423,6 +423,18 @@
     const keyOf = (kind, id) => `${kind}:${id}`;
 
     /**
+     * What "Add sources" groups, finds and filters an adapter by (ADR-1350),
+     * from its manifest as kept (`type`, its catalogue entry's, or null).
+     */
+    function facets(manifest, type = null) {
+      const strings = (list) => (Array.isArray(list) ? list.filter((v) => typeof v === 'string') : []);
+      const institutions = Array.isArray(manifest.institutions) ? manifest.institutions.filter((i) => i && typeof i === 'object') : [];
+      const hosts = (Array.isArray(manifest.hosts) ? manifest.hosts : []).map((h) => (h && typeof h === 'object' ? h.host : h)).filter((h) => typeof h === 'string');
+      const terms = [...institutions.flatMap((i) => [i.name, ...strings(i.aliases), i.domain]), ...hosts.map((h) => h.replace(/^\*\./, ''))];
+      return { type, countries: strings(manifest.countries), outputs: strings(manifest.outputs), terms: [...new Set(terms.filter((v) => typeof v === 'string'))] };
+    }
+
+    /**
      * The adapter that runs for `adapter`: the person's repair of it while
      * they keep one (ADR-1181 decision 2: it takes the original's place), else itself.
      */
@@ -1028,15 +1040,19 @@
        * nothing runs, as the guard then holds the background's requests.
        * Each also says where its first export would start (`from`): the day
        * after the last Il Conto has of its accounts, else null (everything).
+       * Every choice has what the checklist groups, finds and filters it by
+       * (ADR-1350): its `countries`, `outputs`, its catalogue `type` (null
+       * for one without, which the page tells from its outputs) and `terms`,
+       * its institutions' names, aliases and domains and its hosts.
        */
       async choices({ windowId, suggest = false } = {}) {
         const taken = new Set((await kept()).map((s) => s.key));
         const out = [];
         for (const [id, a] of Object.entries(await env.bundled())) {
-          if (!taken.has(keyOf('bundled', id))) out.push({ kind: 'bundled', id, name: a.manifest.name, url: startPage(a.manifest), manifest: a.manifest });
+          if (!taken.has(keyOf('bundled', id))) out.push({ kind: 'bundled', id, name: a.manifest.name, url: startPage(a.manifest), ...facets(a.manifest, a.type), manifest: a.manifest });
         }
         for (const [id, a] of Object.entries(await env.community.all())) {
-          if (!taken.has(keyOf('community', id))) out.push({ kind: 'community', id, name: `${a.manifest.name} (local)`, url: startPage(a.manifest), manifest: a.manifest });
+          if (!taken.has(keyOf('community', id))) out.push({ kind: 'community', id, name: `${a.manifest.name} (local)`, url: startPage(a.manifest), ...facets(a.manifest), manifest: a.manifest });
         }
         const plain = ({ manifest: _manifest, ...c }) => c;
         if (!suggest) return out.map(plain);

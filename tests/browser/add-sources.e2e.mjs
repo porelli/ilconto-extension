@@ -5,17 +5,24 @@
 // counted from the moment the side panel is open:
 // - "Add sources": the store ticked as Il Conto has its receipts, the bank
 //   and the broker as they ran in this browser, each with its start page;
-//   three sources take at most three clicks;
+//   three sources take at most three clicks (one today: Add); the adapters
+//   grouped by country, then by type, Canada's (the examples') first and open;
 // - "Remove N sources" on the ticked ones, and one Undo that puts them back;
 // - "Add every supported site open in this window": the three sites open in
 //   tabs beside the panel, added with their tabs' pages in one click;
 // - an Il Conto that says which institutions the person has accounts with
 //   (Il Conto's ADR-1352): the bank and the broker ticked for it, the bank's
 //   first export from the day after the last Il Conto has. Before it, the
-//   stand-in answers 404, as an Il Conto from before the route.
+//   stand-in answers 404, as an Il Conto from before the route;
+// - the search, the country and type filters and a group's "Tick all", by
+//   pointer and keyboard: ticks kept on rows the search hides, counted in
+//   "Add N sources", and the checklist without an axe-core violation.
 
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
+
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
 
 import { BROWSERS, suite } from './harness.mjs';
 import { fakeIlConto } from './ilconto.mjs';
@@ -23,6 +30,16 @@ import { action, addSources, connect, exportAll, key, serve, signedIn, until } f
 
 /** The most clicks adding the three examples may take, once the panel is open (the user's request, 2026-12-11). */
 const MOST_CLICKS = 3;
+/** axe-core, run on the checklist (WCAG 2.0 to 2.2 A and AA). */
+const AXE = fs.readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+/** The checklist's ticked rows, each once, as [key, why, start page]. */
+const TICKED = `(() => {
+  const rows = new Map();
+  for (const li of document.querySelectorAll('#be-add-list li')) {
+    if (li.querySelector('input[type="checkbox"]').checked && !rows.has(li.dataset.key)) rows.set(li.dataset.key, [li.dataset.key, li.querySelector('p.be-note').textContent, li.querySelector('input[type="url"]').value]);
+  }
+  return [...rows.values()];
+})()`;
 
 for (const name of BROWSERS) {
   describe(`adding sources in one screen in ${name}`, { concurrency: false }, () => {
@@ -66,10 +83,10 @@ for (const name of BROWSERS) {
       const { panel, counted, click, evaluate } = await opened({ window: true });
       try {
         // No source yet: "Add sources" is open, those Il Conto and this browser know of ticked.
-        const ticked = await until(() => evaluate(`(() => {
-          const rows = [...document.querySelectorAll('#be-add-list li')].filter((li) => li.querySelector('input[type="checkbox"]').checked);
-          return rows.length === 3 && rows.map((li) => [li.dataset.key, li.querySelector('p.be-note').textContent, li.querySelector('input[type="url"]').value]);
-        })()`));
+        const ticked = await until(async () => {
+          const rows = await evaluate(TICKED);
+          return rows.length === 3 && rows;
+        });
         const [bank, broker, store] = examples;
         assert.deepEqual(new Map(ticked.map(([k, why]) => [k, why])), new Map([
           [key(bank), 'You ran it in this browser'],
@@ -77,6 +94,13 @@ for (const name of BROWSERS) {
           [key(store), 'Your Il Conto has receipts from it'],
         ]));
         assert.equal(await evaluate("document.getElementById('be-add').open"), true);
+        // By country, then by type: Canada first (the three's), open, its count; the other countries folded.
+        const groups = await evaluate(`[...document.querySelectorAll('#be-add-list > details')].map((d) => [d.dataset.group, d.open, d.querySelector('.be-add-count').textContent])`);
+        assert.deepEqual(groups[0].slice(0, 2), ['CA', true]);
+        assert.match(groups[0][2], /^3 of \d+ ticked$/);
+        assert.ok(groups.length > 1 && groups.slice(1).every(([, open]) => !open), JSON.stringify(groups));
+        const types = await evaluate(`[...document.querySelectorAll('#be-add-list > details[data-group="CA"] details')].map((d) => d.dataset.group)`);
+        assert.deepEqual(types.filter((g) => ['CA:bank', 'CA:investments', 'CA:store'].includes(g)), ['CA:bank', 'CA:investments', 'CA:store']);
         // The other adapters are listed, not ticked; the first day stays folded under "Change the start".
         assert.ok(await evaluate("document.querySelectorAll('#be-add-list li').length > 3"));
         assert.deepEqual(await evaluate("[document.getElementById('be-add-from-box').hidden, document.getElementById('be-add-start').getAttribute('aria-expanded')]"), [true, 'false']);
@@ -90,6 +114,7 @@ for (const name of BROWSERS) {
         // Each on its default start page, its first export from as far back as the site goes.
         assert.deepEqual(added.map((s) => [s.url.startsWith('https://'), s.from]), [[true, null], [true, null], [true, null]]);
         assert.ok(counted.clicks <= MOST_CLICKS, `${counted.clicks} clicks`);
+        assert.equal(counted.clicks, 1, 'one click: Add');
         assert.equal(await until(() => evaluate("document.getElementById('be-src-status').textContent === 'Added 3 sources: Update all exports them next time.'")), true);
 
         // Remove N sources: each ticked in the list, then one click; Undo puts them back.
@@ -171,6 +196,72 @@ for (const name of BROWSERS) {
         assert.deepEqual(new Map(added.map((s) => [s.key, s.from])), new Map([[key(bank), '2026-12-01'], [key(broker), null], [key(store), null]]));
       } finally {
         ilconto.institutions = null;
+        await world.browser.closeTab(panel);
+      }
+    });
+
+    test('the search, the filters and "Tick all", by pointer and keyboard: ticks the search hides kept and counted; no axe-core violation', async () => {
+      for (const s of await action(world, { action: 'export-sources' })) await action(world, { action: 'export-source-remove', key: s.key });
+      const [bank, broker, store] = examples;
+      const { panel, counted, click, evaluate } = await opened({ window: true });
+      /** A person typing `text` in `selector` (a field's input, as each key sends it). */
+      const type = (selector, text) => evaluate(`(() => { const n = document.querySelector(${JSON.stringify(selector)}); n.focus(); n.value = ${JSON.stringify(text)}; n.dispatchEvent(new Event('input', { bubbles: true })); n.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+      const shown = () => evaluate("[...new Set([...document.querySelectorAll('#be-add-list li')].map((li) => li.dataset.key))]");
+      const addText = () => evaluate("document.getElementById('be-src-add').textContent");
+      try {
+        assert.equal((await until(async () => {
+          const rows = await evaluate(TICKED);
+          return rows.length === 3 && rows;
+        })).length, 3);
+        // The search, as one types: by an institution's domain, the store alone, its group open.
+        await type('#be-add-search', 'store.example');
+        assert.deepEqual(await shown(), [key(store)]);
+        assert.equal(await evaluate(`document.querySelector('#be-add-list li[data-key="${key(store)}"]').closest('details').open`), true);
+        // The two ticks the search hides stay, counted in Add and said.
+        assert.equal(await addText(), 'Add 3 sources');
+        assert.match(await evaluate("document.getElementById('be-add-shown').textContent"), /^Adapters shown: 1 of \d+\. 2 ticked adapters aren't shown: they are still added\.$/);
+        // Unticked where it shows; the type filter, then the country's, narrow as chosen.
+        await click(`#be-add-list li[data-key="${key(store)}"] input[type="checkbox"]`);
+        assert.equal(await addText(), 'Add 2 sources');
+        await type('#be-add-search', '');
+        await type('#be-add-type', 'investments');
+        assert.ok((await shown()).includes(key(broker)));
+        assert.ok(!(await shown()).includes(key(bank)) && !(await shown()).includes(key(store)));
+        await type('#be-add-type', '');
+        await type('#be-add-country', 'AU');
+        assert.equal(await evaluate("[...document.querySelectorAll('#be-add-list > details')].map((d) => d.dataset.group).join()"), 'AU');
+        assert.ok(!(await shown()).includes(key(bank)));
+        // "Clear the search": everything again, the search focused.
+        await click('#be-add-clear');
+        assert.deepEqual(await evaluate("[document.getElementById('be-add-country').value, document.activeElement.id]"), ['', 'be-add-search']);
+        // Canada's stores, by keyboard: its "Tick all" pressed with Space ticks them all, then "Untick all" unticks them.
+        const all = '#be-add-list details[data-group="CA:store"] > .be-add-group-body > .be-add-all';
+        const stores = `[...document.querySelectorAll('#be-add-list details[data-group="CA:store"] li input[type="checkbox"]')]`;
+        assert.equal(await evaluate(`document.querySelector('${all}').getAttribute('aria-label')`), 'Tick all in Stores in Canada');
+        await evaluate(`document.querySelector('${all}').focus(), true`);
+        await world.browser.press(panel, 'Space');
+        assert.equal(await until(() => evaluate(`${stores}.every((b) => b.checked)`)), true);
+        assert.deepEqual(await evaluate(`[document.querySelector('${all}').textContent, document.querySelector('${all}').getAttribute('aria-label'), document.activeElement === document.querySelector('${all}')]`), ['Untick all', 'Untick all in Stores in Canada', true]);
+        await world.browser.press(panel, 'Space');
+        assert.equal(await until(() => evaluate(`${stores}.every((b) => !b.checked)`)), true);
+        // The checklist has no axe-core violation (WCAG 2.0 to 2.2, A and AA), its groups open.
+        await evaluate("[...document.querySelectorAll('#be-add-list details')].forEach((d) => { d.open = true; }), true");
+        const violations = await evaluate(`(async () => {
+          if (!globalThis.axe) (0, eval)(${JSON.stringify(AXE)});
+          const found = await axe.run(document.getElementById('be-add'), { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } });
+          return found.violations.map((v) => v.id + ': ' + v.nodes.map((n) => n.target.join(' ')).join(', '));
+        })()`);
+        assert.deepEqual(violations, []);
+        // Add: the bank and the broker, as ticked.
+        assert.equal(await addText(), 'Add 2 sources');
+        await click('#be-src-add');
+        const added = await until(async () => {
+          const sources = await action(world, { action: 'export-sources' });
+          return sources.length === 2 && sources;
+        });
+        assert.deepEqual(added.map((s) => s.key).sort(), [key(bank), key(broker)].sort());
+        assert.equal(counted.clicks, 3, 'untick the store, clear the search, Add');
+      } finally {
         await world.browser.closeTab(panel);
       }
     });

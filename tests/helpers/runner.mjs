@@ -24,6 +24,8 @@ globalThis.IlContoLocales = locales();
 globalThis.IlContoI18n = load('runner/i18n.js');
 // "Reload the extension" (runner/stale-ui.js), which the sources page loads before its own script.
 globalThis.IlContoStaleUi = load('runner/stale-ui.js');
+// "Add sources"'s checklist (runner/add-sources-ui.js), which it loads before its own script too.
+globalThis.IlContoAddSources = load('runner/add-sources-ui.js');
 
 /**
  * Scripts run as the browser runs them: in a context of their own (its own

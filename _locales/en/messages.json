@@ -5166,8 +5166,61 @@
   "sources_add_change_start": {
     "message": "Change the start"
   },
+  "sources_add_clear": {
+    "message": "Clear the search"
+  },
+  "sources_add_country": {
+    "message": "Country"
+  },
+  "sources_add_country_all": {
+    "message": "All countries"
+  },
+  "sources_add_country_any": {
+    "message": "Any country"
+  },
+  "sources_add_filter_count": {
+    "message": "Adapters shown: $shown$ of $total$.",
+    "placeholders": {
+      "shown": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_add_filter_none": {
+    "message": "No adapter matches: change the search, or clear it."
+  },
   "sources_add_from": {
     "message": "Their first export starts on (otherwise as far back as each site goes; later ones carry on from the last)"
+  },
+  "sources_add_group_count": {
+    "message": "$ticked$ of $total$ ticked",
+    "placeholders": {
+      "ticked": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_add_hidden_ticked_one": {
+    "message": "$n$ ticked adapter isn't shown: it is still added.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_hidden_ticked_other": {
+    "message": "$n$ ticked adapters aren't shown: they are still added.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
   },
   "sources_add_hint": {
     "message": "Ticked: the sites open in this window, the stores your Il Conto has receipts from and the sites you ran here. Untick what you don't want."
@@ -5199,6 +5252,12 @@
       }
     }
   },
+  "sources_add_search_label": {
+    "message": "Find an adapter by its name, a bank's or a store's name, or a domain"
+  },
+  "sources_add_search_placeholder": {
+    "message": "Name or domain"
+  },
   "sources_add_starts": {
     "message": "Its first export starts on $day$, after the last day your Il Conto has",
     "placeholders": {
@@ -5207,8 +5266,68 @@
       }
     }
   },
+  "sources_add_tick_all": {
+    "message": "Tick all"
+  },
+  "sources_add_tick_all_in": {
+    "message": "Tick all in $group$",
+    "placeholders": {
+      "group": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_add_title": {
     "message": "Add sources"
+  },
+  "sources_add_type": {
+    "message": "Type"
+  },
+  "sources_add_type_all": {
+    "message": "All types"
+  },
+  "sources_add_type_bank": {
+    "message": "Banks"
+  },
+  "sources_add_type_card": {
+    "message": "Credit cards"
+  },
+  "sources_add_type_crypto": {
+    "message": "Crypto"
+  },
+  "sources_add_type_in": {
+    "message": "$type$ in $country$",
+    "placeholders": {
+      "type": {
+        "content": "$1"
+      },
+      "country": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_add_type_investments": {
+    "message": "Investments"
+  },
+  "sources_add_type_pension": {
+    "message": "Pensions"
+  },
+  "sources_add_type_stock_plan": {
+    "message": "Stock plans"
+  },
+  "sources_add_type_store": {
+    "message": "Stores"
+  },
+  "sources_add_untick_all": {
+    "message": "Untick all"
+  },
+  "sources_add_untick_all_in": {
+    "message": "Untick all in $group$",
+    "placeholders": {
+      "group": {
+        "content": "$1"
+      }
+    }
   },
   "sources_add_why_account": {
     "message": "You have an account with it in Il Conto"

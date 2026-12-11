@@ -5166,8 +5166,61 @@
   "sources_add_change_start": {
     "message": "Mudar o início"
   },
+  "sources_add_clear": {
+    "message": "Limpar a busca"
+  },
+  "sources_add_country": {
+    "message": "País"
+  },
+  "sources_add_country_all": {
+    "message": "Todos os países"
+  },
+  "sources_add_country_any": {
+    "message": "Qualquer país"
+  },
+  "sources_add_filter_count": {
+    "message": "Adaptadores exibidos: $shown$ de $total$.",
+    "placeholders": {
+      "shown": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_add_filter_none": {
+    "message": "Nenhum adaptador corresponde: mude a busca ou limpe-a."
+  },
   "sources_add_from": {
     "message": "A primeira exportação delas começa em (senão, até onde cada site for; as seguintes continuam a partir da última)"
+  },
+  "sources_add_group_count": {
+    "message": "$ticked$ de $total$ marcados",
+    "placeholders": {
+      "ticked": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_add_hidden_ticked_one": {
+    "message": "$n$ adaptador marcado não é exibido: ele é adicionado mesmo assim.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_hidden_ticked_other": {
+    "message": "$n$ adaptadores marcados não são exibidos: eles são adicionados mesmo assim.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
   },
   "sources_add_hint": {
     "message": "Marcados: os sites abertos nesta janela, as lojas das quais seu Il Conto tem recibos e os sites que você executou aqui. Desmarque o que não quiser."
@@ -5199,6 +5252,12 @@
       }
     }
   },
+  "sources_add_search_label": {
+    "message": "Encontre um adaptador pelo nome, pelo nome de um banco ou de uma loja, ou por um domínio"
+  },
+  "sources_add_search_placeholder": {
+    "message": "Nome ou domínio"
+  },
   "sources_add_starts": {
     "message": "Sua primeira exportação começa em $day$, depois do último dia que seu Il Conto tem",
     "placeholders": {
@@ -5207,8 +5266,68 @@
       }
     }
   },
+  "sources_add_tick_all": {
+    "message": "Marcar todos"
+  },
+  "sources_add_tick_all_in": {
+    "message": "Marcar todos em $group$",
+    "placeholders": {
+      "group": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_add_title": {
     "message": "Adicionar fontes"
+  },
+  "sources_add_type": {
+    "message": "Tipo"
+  },
+  "sources_add_type_all": {
+    "message": "Todos os tipos"
+  },
+  "sources_add_type_bank": {
+    "message": "Bancos"
+  },
+  "sources_add_type_card": {
+    "message": "Cartões de crédito"
+  },
+  "sources_add_type_crypto": {
+    "message": "Criptomoedas"
+  },
+  "sources_add_type_in": {
+    "message": "$type$ em $country$",
+    "placeholders": {
+      "type": {
+        "content": "$1"
+      },
+      "country": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_add_type_investments": {
+    "message": "Investimentos"
+  },
+  "sources_add_type_pension": {
+    "message": "Previdência"
+  },
+  "sources_add_type_stock_plan": {
+    "message": "Planos de ações"
+  },
+  "sources_add_type_store": {
+    "message": "Lojas"
+  },
+  "sources_add_untick_all": {
+    "message": "Desmarcar todos"
+  },
+  "sources_add_untick_all_in": {
+    "message": "Desmarcar todos em $group$",
+    "placeholders": {
+      "group": {
+        "content": "$1"
+      }
+    }
   },
   "sources_add_why_account": {
     "message": "Você tem uma conta nela no Il Conto"

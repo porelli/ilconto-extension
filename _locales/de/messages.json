@@ -5166,8 +5166,61 @@
   "sources_add_change_start": {
     "message": "Den Beginn ändern"
   },
+  "sources_add_clear": {
+    "message": "Suche löschen"
+  },
+  "sources_add_country": {
+    "message": "Land"
+  },
+  "sources_add_country_all": {
+    "message": "Alle Länder"
+  },
+  "sources_add_country_any": {
+    "message": "Jedes Land"
+  },
+  "sources_add_filter_count": {
+    "message": "Angezeigte Adapter: $shown$ von $total$.",
+    "placeholders": {
+      "shown": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_add_filter_none": {
+    "message": "Kein Adapter passt: Ändere die Suche oder lösche sie."
+  },
   "sources_add_from": {
     "message": "Ihr erster Export beginnt am (sonst so weit zurück, wie jede Seite reicht; spätere machen beim letzten weiter)"
+  },
+  "sources_add_group_count": {
+    "message": "$ticked$ von $total$ angehakt",
+    "placeholders": {
+      "ticked": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_add_hidden_ticked_one": {
+    "message": "$n$ angehakter Adapter wird nicht angezeigt: Er wird trotzdem hinzugefügt.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_hidden_ticked_other": {
+    "message": "$n$ angehakte Adapter werden nicht angezeigt: Sie werden trotzdem hinzugefügt.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
   },
   "sources_add_hint": {
     "message": "Angehakt: die in diesem Fenster offenen Seiten, die Geschäfte, von denen dein Il Conto Belege hat, und die Seiten, die du hier ausgeführt hast. Entferne den Haken bei dem, was du nicht willst."
@@ -5199,6 +5252,12 @@
       }
     }
   },
+  "sources_add_search_label": {
+    "message": "Einen Adapter nach seinem Namen, dem Namen einer Bank oder eines Geschäfts oder einer Domain finden"
+  },
+  "sources_add_search_placeholder": {
+    "message": "Name oder Domain"
+  },
   "sources_add_starts": {
     "message": "Sein erster Export beginnt am $day$, nach dem letzten Tag, den dein Il Conto hat",
     "placeholders": {
@@ -5207,8 +5266,68 @@
       }
     }
   },
+  "sources_add_tick_all": {
+    "message": "Alle anhaken"
+  },
+  "sources_add_tick_all_in": {
+    "message": "Alle anhaken in $group$",
+    "placeholders": {
+      "group": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_add_title": {
     "message": "Quellen hinzufügen"
+  },
+  "sources_add_type": {
+    "message": "Art"
+  },
+  "sources_add_type_all": {
+    "message": "Alle Arten"
+  },
+  "sources_add_type_bank": {
+    "message": "Banken"
+  },
+  "sources_add_type_card": {
+    "message": "Kreditkarten"
+  },
+  "sources_add_type_crypto": {
+    "message": "Kryptowährungen"
+  },
+  "sources_add_type_in": {
+    "message": "$type$ in $country$",
+    "placeholders": {
+      "type": {
+        "content": "$1"
+      },
+      "country": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_add_type_investments": {
+    "message": "Geldanlagen"
+  },
+  "sources_add_type_pension": {
+    "message": "Altersvorsorge"
+  },
+  "sources_add_type_stock_plan": {
+    "message": "Aktienpläne"
+  },
+  "sources_add_type_store": {
+    "message": "Geschäfte"
+  },
+  "sources_add_untick_all": {
+    "message": "Alle Haken entfernen"
+  },
+  "sources_add_untick_all_in": {
+    "message": "Alle Haken entfernen in $group$",
+    "placeholders": {
+      "group": {
+        "content": "$1"
+      }
+    }
   },
   "sources_add_why_account": {
     "message": "Du hast dort ein Konto in Il Conto"

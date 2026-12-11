@@ -19,7 +19,10 @@
 // - <id>.adapter.json: its adapter.json as it is, which the adapter's Details
 //   page shows the SHA-256 of (the code it shows is the wrapped file's own);
 // - the recipe runner (vendor/ilconto/recipe-runner.js), wrapped the same way;
-// - bundled.json, the registry the background reads.
+// - bundled.json, the registry the background reads, each adapter with its
+//   `type` from catalogue/adapters.json (one of TYPES, the group "Add
+//   sources" lists it under, ADR-1350), or none (the page tells it from its
+//   outputs; Il Conto's examples, a submission without one).
 //
 //   node scripts/build-adapters.mjs <out>
 
@@ -134,12 +137,32 @@ export function folders(root = ROOT, extra = process.env.ILCONTO_EXTRA_ADAPTERS)
   return list;
 }
 
+/**
+ * The types "Add sources" groups adapters by (ADR-1350), in its order: the
+ * page's own list (runner/add-sources-ui.js TYPES) is this one.
+ */
+export const TYPES = ['bank', 'card', 'investments', 'pension', 'stock_plan', 'crypto', 'store'];
+
+/** Each bundled adapter's type, by id, from catalogue/adapters.json (none where the file or its entry has none). */
+export function typesOf(root = ROOT) {
+  const file = path.join(root, 'catalogue', 'adapters.json');
+  if (!fs.existsSync(file)) return {};
+  const out = {};
+  for (const [id, entry] of Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')).adapters || {})) {
+    if (entry.type === undefined) continue;
+    if (!TYPES.includes(entry.type)) throw new Error(`catalogue/adapters.json: ${id}'s type ${JSON.stringify(entry.type)} is none of ${TYPES.join(', ')}`);
+    out[id] = entry.type;
+  }
+  return out;
+}
+
 /** Writes `out`/runner/adapters; answers the registry. */
 export function build(out, root = ROOT, extra = process.env.ILCONTO_EXTRA_ADAPTERS) {
   const dir = path.join(out, 'runner', 'adapters');
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
   const adapters = {};
+  const types = typesOf(root);
   for (const folder of folders(root, extra)) {
     const what = path.relative(root, folder) || folder;
     const json = fs.readFileSync(path.join(folder, 'adapter.json'), 'utf8');
@@ -163,7 +186,7 @@ export function build(out, root = ROOT, extra = process.env.ILCONTO_EXTRA_ADAPTE
     }
     const kept = `runner/adapters/${manifest.id}.adapter.json`;
     fs.writeFileSync(path.join(out, kept), json);
-    adapters[manifest.id] = { manifest: raw, file, page, json: kept };
+    adapters[manifest.id] = { manifest: raw, file, page, json: kept, ...(types[manifest.id] ? { type: types[manifest.id] } : {}) };
   }
   const recipes = fs.readFileSync(path.join(root, 'vendor/ilconto/recipe-runner.js'), 'utf8');
   fs.writeFileSync(path.join(dir, 'recipe-runner.js'), HEADER('vendor/ilconto/recipe-runner.js') + wrap(recipes, 'vendor/ilconto/recipe-runner.js'));

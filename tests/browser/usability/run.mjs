@@ -237,10 +237,13 @@ async function measure(name) {
       if (!(await browser.evaluate(panel, "document.getElementById('be-add').open"))) await h.click(panel, '#be-add-title');
       await until(() => browser.evaluate(panel, "document.querySelectorAll('#be-add-list li').length > 0"));
       for (const ex of [bank, store]) {
+        // Found by its name in the search (its group may be folded).
+        await h.type(panel, '#be-add-search', ex.manifest.name);
         const row = `#be-add-list li[data-key="bundled:${ex.manifest.id}"]`;
         if (!(await browser.evaluate(panel, `document.querySelector('${row} input[type="checkbox"]').checked`))) await h.click(panel, `${row} input[type="checkbox"]`);
         await h.type(panel, `${row} input[type="url"]`, ex.setup.page.url);
       }
+      await h.type(panel, '#be-add-search', '');
       notes.push(`ticked: ${await browser.evaluate(panel, "document.getElementById('be-src-add').textContent")}`);
       await h.click(panel, '#be-src-add');
       await sleep(400);
@@ -558,6 +561,7 @@ async function measure(name) {
       } else {
         // Added again by hand: ticked in "Add sources", its page typed.
         if (!(await browser.evaluate(panel, "document.getElementById('be-add').open"))) await h.click(panel, '#be-add-title');
+        await h.type(panel, '#be-add-search', site.manifest.name);
         const row = `#be-add-list li[data-key="bundled:${site.manifest.id}"]`;
         await until(() => browser.evaluate(panel, `Boolean(document.querySelector('${row}'))`));
         if (!(await browser.evaluate(panel, `document.querySelector('${row} input[type="checkbox"]').checked`))) await h.click(panel, `${row} input[type="checkbox"]`);

@@ -1,7 +1,8 @@
 {
-  "//": "SPDX-License-Identifier: AGPL-3.0-or-later. What the catalogue says of each bundled adapter (scripts/build-catalogue.mjs, ADR-1016): its description and each version's change, newest first, in English, French, Italian, German, Spanish and Portuguese (the extension's languages, scripts/build-locales.mjs COMPLETE; the Italian, German, Spanish and Portuguese are first drafts of 2026-12-05, not yet reviewed, as Il Conto's data packs' texts are, ADR-1292). A new version of an adapter adds its change here, or the catalogue isn't built.",
+  "//": "SPDX-License-Identifier: AGPL-3.0-or-later. What the catalogue says of each bundled adapter (scripts/build-catalogue.mjs, ADR-1016): its type, the group \"Add sources\" lists it under (scripts/build-adapters.mjs TYPES, ADR-1350), its description and each version's change, newest first, in English, French, Italian, German, Spanish and Portuguese (the extension's languages, scripts/build-locales.mjs COMPLETE; the Italian, German, Spanish and Portuguese are first drafts of 2026-12-05, not yet reviewed, as Il Conto's data packs' texts are, ADR-1292). A new version of an adapter adds its change here, or the catalogue isn't built.",
   "adapters": {
     "ilconto.aliexpress": {
+      "type": "store",
       "description": {
         "en": "AliExpress orders as receipts, item by item, with each product.",
         "fr": "Les commandes AliExpress en reçus, article par article, avec chaque produit.",
@@ -69,6 +70,7 @@
       ]
     },
     "ilconto.amazon-ca": {
+      "type": "store",
       "description": {
         "en": "Amazon.ca orders as receipts, item by item, with each product.",
         "fr": "Les commandes Amazon.ca en reçus, article par article, avec chaque produit.",
@@ -235,6 +237,7 @@
       ]
     },
     "ilconto.amazon-com": {
+      "type": "store",
       "description": {
         "en": "Amazon.com orders as receipts, item by item, with each product.",
         "fr": "Les commandes Amazon.com en reçus, article par article, avec chaque produit.",
@@ -401,6 +404,7 @@
       ]
     },
     "ilconto.amazon-com-au": {
+      "type": "store",
       "description": {
         "en": "Amazon.com.au orders as receipts, item by item, with each product.",
         "fr": "Les commandes Amazon.com.au en reçus, article par article, avec chaque produit.",
@@ -567,6 +571,7 @@
       ]
     },
     "ilconto.amazon-de": {
+      "type": "store",
       "description": {
         "en": "Amazon.de orders as receipts, item by item, with each product.",
         "fr": "Les commandes Amazon.de en reçus, article par article, avec chaque produit.",
@@ -733,6 +738,7 @@
       ]
     },
     "ilconto.amazon-fr": {
+      "type": "store",
       "description": {
         "en": "Amazon.fr orders as receipts, item by item, with each product.",
         "fr": "Les commandes Amazon.fr en reçus, article par article, avec chaque produit.",
@@ -899,6 +905,7 @@
       ]
     },
     "ilconto.amazon-it": {
+      "type": "store",
       "description": {
         "en": "Amazon.it orders as receipts, item by item, with each product.",
         "fr": "Les commandes Amazon.it en reçus, article par article, avec chaque produit.",
@@ -1065,6 +1072,7 @@
       ]
     },
     "ilconto.australiansuper": {
+      "type": "pension",
       "description": {
         "en": "Your AustralianSuper account: its balance and its transactions.",
         "fr": "Votre compte AustralianSuper : son solde et ses opérations.",
@@ -1088,6 +1096,7 @@
       ]
     },
     "ilconto.bil": {
+      "type": "bank",
       "description": {
         "en": "BIL (Banque Internationale à Luxembourg) accounts and cards: their transactions, balances and statements.",
         "fr": "Comptes et cartes BIL (Banque Internationale à Luxembourg) : leurs opérations, leurs soldes et leurs relevés.",
@@ -1166,6 +1175,7 @@
       ]
     },
     "ilconto.bitstamp": {
+      "type": "crypto",
       "description": {
         "en": "Your Bitstamp account: its holdings, trades, transfers and balances.",
         "fr": "Votre compte Bitstamp : ses avoirs, ses échanges, ses transferts et ses soldes.",
@@ -1189,6 +1199,7 @@
       ]
     },
     "ilconto.bmo": {
+      "type": "bank",
       "description": {
         "en": "BMO bank accounts and cards: their transactions and eStatements.",
         "fr": "Comptes et cartes BMO : leurs opérations et leurs relevés électroniques.",
@@ -1234,6 +1245,7 @@
       ]
     },
     "ilconto.canada-life": {
+      "type": "pension",
       "description": {
         "en": "Canada Life group plans: their holdings, activity and balances.",
         "fr": "Régimes collectifs Canada Vie : leurs placements, leurs opérations et leurs soldes.",
@@ -1279,6 +1291,7 @@
       ]
     },
     "ilconto.commbank": {
+      "type": "bank",
       "description": {
         "en": "CommBank accounts: their transactions and balances.",
         "fr": "Comptes CommBank : leurs opérations et leurs soldes.",
@@ -1346,6 +1359,7 @@
       ]
     },
     "ilconto.costco": {
+      "type": "store",
       "description": {
         "en": "Costco warehouse receipts, line by line.",
         "fr": "Reçus d'entrepôt Costco, ligne par ligne.",
@@ -1391,6 +1405,7 @@
       ]
     },
     "ilconto.ctfs": {
+      "type": "card",
       "description": {
         "en": "CTFS cards: posted, pending and statemented transactions, and statements.",
         "fr": "Cartes CTFS : opérations comptabilisées, en attente et relevées, et relevés.",
@@ -1469,6 +1484,7 @@
       ]
     },
     "ilconto.eurorisparmio": {
+      "type": "pension",
       "description": {
         "en": "The Eurorisparmio pension fund, on Previnet's portal: its contributions, units and balance.",
         "fr": "Le fonds de pension Eurorisparmio, sur le portail de Previnet : ses cotisations, ses parts et son solde.",
@@ -1503,6 +1519,7 @@
       ]
     },
     "ilconto.fidelity": {
+      "type": "stock_plan",
       "description": {
         "en": "Fidelity NetBenefits: plan holdings, activity, balances, and equity grants with their vests.",
         "fr": "Fidelity NetBenefits : placements des régimes, opérations, soldes, et attributions d'actions avec leurs acquisitions.",
@@ -1548,6 +1565,7 @@
       ]
     },
     "ilconto.ing-au": {
+      "type": "bank",
       "description": {
         "en": "ING Australia accounts: their transactions and balances.",
         "fr": "Comptes ING Australie : leurs opérations et leurs soldes.",
@@ -1582,6 +1600,7 @@
       ]
     },
     "ilconto.loblaw": {
+      "type": "store",
       "description": {
         "en": "PC Express orders from Loblaw's stores, line by line, as receipts.",
         "fr": "Commandes PC Express des magasins Loblaw, ligne par ligne, comme reçus.",
@@ -1693,6 +1712,7 @@
       ]
     },
     "ilconto.morgan-stanley": {
+      "type": "stock_plan",
       "description": {
         "en": "Morgan Stanley at Work: holdings, activity, balances, and equity grants with their releases.",
         "fr": "Morgan Stanley at Work : placements, opérations, soldes, et attributions d'actions avec leurs libérations.",
@@ -1727,6 +1747,7 @@
       ]
     },
     "ilconto.selfwealth": {
+      "type": "investments",
       "description": {
         "en": "Your Selfwealth trading account: its holdings, trades, cash and balances.",
         "fr": "Votre compte de courtage Selfwealth : ses avoirs, ses opérations, ses liquidités et ses soldes.",
@@ -1750,6 +1771,7 @@
       ]
     },
     "ilconto.tangerine": {
+      "type": "bank",
       "description": {
         "en": "Tangerine accounts and their transactions.",
         "fr": "Comptes Tangerine et leurs opérations.",
@@ -1784,6 +1806,7 @@
       ]
     },
     "ilconto.td-easyweb": {
+      "type": "bank",
       "description": {
         "en": "TD EasyWeb bank accounts and cards: their transactions, balances and eStatements.",
         "fr": "Comptes et cartes TD EasyWeb : leurs opérations, leurs soldes et leurs relevés électroniques.",
@@ -1829,6 +1852,7 @@
       ]
     },
     "ilconto.td-webbroker": {
+      "type": "investments",
       "description": {
         "en": "TD WebBroker accounts and their activity.",
         "fr": "Comptes TD Courtage Web et leurs opérations.",
@@ -1852,6 +1876,7 @@
       ]
     },
     "ilconto.ubank": {
+      "type": "bank",
       "description": {
         "en": "ubank accounts: their transactions and balances.",
         "fr": "Comptes ubank : leurs opérations et leurs soldes.",
@@ -1886,6 +1911,7 @@
       ]
     },
     "ilconto.vanguard-au": {
+      "type": "investments",
       "description": {
         "en": "Vanguard Australia: holdings, transactions and balances.",
         "fr": "Vanguard Australie : placements, opérations et soldes.",
@@ -1920,6 +1946,7 @@
       ]
     },
     "ilconto.wealthsimple": {
+      "type": "investments",
       "description": {
         "en": "Wealthsimple accounts: their transactions and balances.",
         "fr": "Comptes Wealthsimple : leurs opérations et leurs soldes.",

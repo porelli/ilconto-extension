@@ -123,3 +123,39 @@ Pensione"), Fidelity NetBenefits ("Fidelity") and Vanguard Australia ("Vanguard"
 asked by the names their imports write, not by the adapters' own names. Migrations (Firefly's
 among them) write no external account; files and plugins write what they say. No bundled
 adapter declares aliases yet: none has a name another import is known to write.
+
+## Amended 2026-12-11: grouped by country and type, with a search and filters
+
+The user, after using it (through the operator): "we lost the nice division of adapters per
+country and type and now I need to tick the checkbox one by one without being able to search
+and filter?" The panel's directory before ADR-1041 grouped banks and stores by country, with
+a search over names and aliases; the flat checklist lost both. The checklist now
+(`runner/add-sources-ui.js`):
+
+- **Groups by country, then by type.** A country per code an adapter names (its name in the
+  page's language), an adapter of several countries under each, its rows sharing one tick; one
+  naming none under "Any country", last. The countries with a suggested row come first, by
+  name, and open; the others are folded (all open while the list is narrowed; a group the
+  person folded or opened stays so). The types, in this order: banks, credit cards,
+  investments, pensions, stock plans, crypto, stores. A bundled adapter's is its catalogue
+  entry's `type` (`catalogue/adapters.json`, carried into the build's registry by
+  `scripts/build-adapters.mjs`, which refuses another word); an adapter without one (a local
+  one, Il Conto's examples, a submission) is told from its outputs: receipts alone a store,
+  investments, grants a stock plan, else a bank. Il Conto's adapter manifest has no type
+  (`additionalProperties: false`), so the type stays the extension's.
+- **Each group** (a `details` whose summary is its name and "2 of 9 ticked") has "Tick all",
+  "Untick all" once all its rows are ticked, named for the group ("Tick all in Stores in
+  Canada", its visible words first, WCAG 2.5.3).
+- **A search and two filters** above the groups: the search (each word typed must be found in
+  the adapter's name, its institutions' names and aliases, its domains and hosts, its
+  countries' names and codes, or its type, accents and case aside), a country and a type. They
+  narrow the list as the person types or chooses; a status line says how many show and how many
+  ticked rows they hide ("2 ticked adapters aren't shown: they are still added"), and "Clear
+  the search" brings every adapter back. A tick survives every filter: "Add N sources" counts
+  and adds the hidden ones too, after those shown.
+- The background gives each choice what this needs (`export-choices`: `type`, `countries`,
+  `outputs`, `terms`), with or without the suggestions.
+
+The click test (`tests/browser/add-sources.e2e.mjs`) now also holds the three suggested
+examples to one click (Add), and walks the search, the filters and a group's "Tick all" by
+keyboard, with no axe-core violation in the checklist (WCAG 2.0 to 2.2, A and AA).

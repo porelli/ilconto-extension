@@ -273,6 +273,16 @@ test('sources: added for bundled, local and recipe adapters on their own pages, 
   assert.equal(recipe.name, 'Recipe Bank');
   assert.equal(recipe.row.kind, 'recipe');
   assert.deepEqual((await w.exporter.choices()).map((c) => c.id), ['example.example-broker', 'example.example-store']);
+  // What the checklist groups, finds and filters each by (ADR-1350): its catalogue type (none here), countries, outputs, and its institutions' names, aliases and domains and its hosts.
+  w.env.bundled = async () => ({ ...BUNDLED, 'example.example-store': { ...BUNDLED['example.example-store'], type: 'store' } });
+  w.env.community.all = async () => ({ odd: { manifest: { id: 'odd', name: 'Odd', institutions: [{ name: 'Odd Bank', domain: 'odd.example', aliases: ['Oddity', 7] }, null], hosts: ['*.odd.example', { host: 'api.odd.example', purpose: 'x' }, 3], countries: 'CA' } } });
+  assert.deepEqual((await w.exporter.choices()).map(({ id, type, countries, outputs, terms }) => [id, type, countries, outputs, terms]), [
+    ['example.example-broker', null, ['CA'], ['accounts', 'transactions', 'investments', 'balances', 'grants'], ['Example Broker', 'broker.example']],
+    ['example.example-store', 'store', ['CA'], ['receipts'], ['Example Store', 'store.example', 'www.store.example', 'api.store.example']],
+    ['odd', null, [], [], ['Odd Bank', 'Oddity', 'odd.example', 'api.odd.example']],
+  ]);
+  w.env.bundled = async () => BUNDLED;
+  w.env.community.all = async () => ({ 'local.my-bank': LOCAL });
   // Added again: replaced, not doubled.
   await w.exporter.add({ kind: 'bundled', id: 'example.example-bank' }, 'https://cdn.bank.example/');
   assert.deepEqual((await w.exporter.sources()).map((s) => [s.key, s.url]), [
@@ -974,7 +984,7 @@ test('"Add sources" (ADR-1350): why each adapter is ticked, from the tabs of the
     { windowId: 1, url: 'https://bank.example/no-id' },
   ];
   // Not asked for: no reasons, nothing asked of Il Conto.
-  assert.deepEqual((await w.exporter.choices()).map((c) => Object.keys(c)), [0, 1, 2, 3].map(() => ['kind', 'id', 'name', 'url']));
+  assert.deepEqual((await w.exporter.choices()).map((c) => Object.keys(c)), [0, 1, 2, 3].map(() => ['kind', 'id', 'name', 'url', 'type', 'countries', 'outputs', 'terms']));
   w.kept[activity.KEY] = { runs: { 'local.my-bank': { ended: '2026-11-20T10:00:00.000Z' }, 'example.example-bank': { ended: null } } };
   const why = async (options) => (await w.exporter.choices({ suggest: true, ...options })).map((c) => [c.id, c.why, c.url]);
   assert.deepEqual(await why({ windowId: 1 }), [

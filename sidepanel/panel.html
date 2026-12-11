@@ -84,7 +84,21 @@
         <p class="be-note" id="be-add-none" hidden data-i18n="sources_add_none"></p>
         <fieldset class="be-add-box" id="be-add-box">
           <legend class="be-note" id="be-add-hint" data-i18n="sources_add_hint"></legend>
-          <ul class="be-add-list" id="be-add-list"></ul>
+          <!-- Find an adapter (ADR-1350): by its name, its banks' and stores' names, a domain; by country and type. Ticks stay under any filter -->
+          <div class="be-filter be-add-find" role="search">
+            <label class="be-note" for="be-add-search" data-i18n="sources_add_search_label"></label>
+            <input type="search" id="be-add-search" data-i18n-placeholder="sources_add_search_placeholder" autocomplete="off">
+            <div class="be-filter-row">
+              <label class="be-note" for="be-add-country" data-i18n="sources_add_country"></label>
+              <select id="be-add-country"></select>
+              <label class="be-note" for="be-add-type" data-i18n="sources_add_type"></label>
+              <select id="be-add-type"></select>
+            </div>
+            <p class="be-note" id="be-add-shown" role="status" aria-live="polite"></p>
+            <button class="be-link" id="be-add-clear" type="button" data-i18n="sources_add_clear" hidden></button>
+          </div>
+          <!-- By country, then by type: each group folds, with its count and "Tick all" (runner/add-sources-ui.js) -->
+          <div class="be-add-groups" id="be-add-list"></div>
         </fieldset>
         <button class="be-link" id="be-add-start" type="button" aria-expanded="false" aria-controls="be-add-from-box" data-i18n="sources_add_change_start"></button>
         <div id="be-add-from-box" hidden>
@@ -143,6 +157,7 @@
   <script src="../runner/activity-ui.js"></script>
   <script src="../runner/ilconto.js"></script>
   <script src="../runner/stale-ui.js"></script>
+  <script src="../runner/add-sources-ui.js"></script>
   <script src="../runner/export-page.js"></script>
   <script src="../vendor/libs/libs.js"></script>
   <script src="../runner/ai.js"></script>

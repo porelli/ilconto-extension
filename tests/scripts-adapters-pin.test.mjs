@@ -90,6 +90,18 @@ test('a build bundles adapters/* and the extra folders, the recipe runner, and t
   assert.equal(registry.adapters['own.b'].json, 'runner/adapters/own.b.adapter.json');
   assert.equal(fs.readFileSync(path.join(out, registry.adapters['own.b'].json), 'utf8'), fs.readFileSync(path.join(root, 'adapters/b/adapter.json'), 'utf8'));
 
+  // No catalogue/adapters.json: no type (the page tells it from the outputs).
+  assert.equal('type' in registry.adapters['own.b'], false);
+  // Each type from its catalogue entry (ADR-1350); one without, none; another word stops the build.
+  write(root, 'catalogue/adapters.json', JSON.stringify({ adapters: { 'own.b': { type: 'pension' }, 'extra.a': {} } }));
+  const typed = build.build(temp(), root, 'extra/a');
+  assert.deepEqual([typed.adapters['own.b'].type, 'type' in typed.adapters['extra.a']], ['pension', false]);
+  write(root, 'catalogue/adapters.json', JSON.stringify({ adapters: { 'own.b': { type: 'insurer' } } }));
+  assert.throws(() => build.build(temp(), root, 'extra/a'), /own\.b's type "insurer" is none of bank, card/);
+  write(root, 'catalogue/adapters.json', JSON.stringify({}));
+  assert.deepEqual(build.typesOf(root), {});
+  fs.rmSync(path.join(root, 'catalogue'), { recursive: true });
+
   write(root, 'extra/c/adapter.json', JSON.stringify({ id: 'broken' }));
   write(root, 'extra/c/adapter.js', '1');
   assert.throws(() => build.build(temp(), root, 'extra/c'), /extra\/c\/adapter\.json: invalid adapter\.json/);

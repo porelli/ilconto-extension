@@ -5166,8 +5166,61 @@
   "sources_add_change_start": {
     "message": "Changer le début"
   },
+  "sources_add_clear": {
+    "message": "Effacer la recherche"
+  },
+  "sources_add_country": {
+    "message": "Pays"
+  },
+  "sources_add_country_all": {
+    "message": "Tous les pays"
+  },
+  "sources_add_country_any": {
+    "message": "Tout pays"
+  },
+  "sources_add_filter_count": {
+    "message": "Adaptateurs affichés : $shown$ sur $total$.",
+    "placeholders": {
+      "shown": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_add_filter_none": {
+    "message": "Aucun adaptateur ne correspond : modifiez la recherche ou effacez-la."
+  },
   "sources_add_from": {
     "message": "Leur premier export commence le (sinon aussi loin que chaque site remonte ; les suivants reprennent du dernier)"
+  },
+  "sources_add_group_count": {
+    "message": "$ticked$ sur $total$ cochés",
+    "placeholders": {
+      "ticked": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_add_hidden_ticked_one": {
+    "message": "$n$ adaptateur coché n’est pas affiché : il sera quand même ajouté.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_hidden_ticked_other": {
+    "message": "$n$ adaptateurs cochés ne sont pas affichés : ils seront quand même ajoutés.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
   },
   "sources_add_hint": {
     "message": "Cochés : les sites ouverts dans cette fenêtre, les magasins dont votre Il Conto a des reçus et les sites que vous avez exécutés ici. Décochez ce que vous ne voulez pas."
@@ -5199,6 +5252,12 @@
       }
     }
   },
+  "sources_add_search_label": {
+    "message": "Trouver un adaptateur par son nom, le nom d’une banque ou d’un magasin, ou un domaine"
+  },
+  "sources_add_search_placeholder": {
+    "message": "Nom ou domaine"
+  },
   "sources_add_starts": {
     "message": "Sa première exportation commence le $day$, après le dernier jour que votre Il Conto a",
     "placeholders": {
@@ -5207,8 +5266,68 @@
       }
     }
   },
+  "sources_add_tick_all": {
+    "message": "Tout cocher"
+  },
+  "sources_add_tick_all_in": {
+    "message": "Tout cocher, $group$",
+    "placeholders": {
+      "group": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_add_title": {
     "message": "Ajouter des sources"
+  },
+  "sources_add_type": {
+    "message": "Type"
+  },
+  "sources_add_type_all": {
+    "message": "Tous les types"
+  },
+  "sources_add_type_bank": {
+    "message": "Banques"
+  },
+  "sources_add_type_card": {
+    "message": "Cartes de crédit"
+  },
+  "sources_add_type_crypto": {
+    "message": "Cryptomonnaies"
+  },
+  "sources_add_type_in": {
+    "message": "$type$ : $country$",
+    "placeholders": {
+      "type": {
+        "content": "$1"
+      },
+      "country": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_add_type_investments": {
+    "message": "Placements"
+  },
+  "sources_add_type_pension": {
+    "message": "Retraite"
+  },
+  "sources_add_type_stock_plan": {
+    "message": "Plans d’actions"
+  },
+  "sources_add_type_store": {
+    "message": "Magasins"
+  },
+  "sources_add_untick_all": {
+    "message": "Tout décocher"
+  },
+  "sources_add_untick_all_in": {
+    "message": "Tout décocher, $group$",
+    "placeholders": {
+      "group": {
+        "content": "$1"
+      }
+    }
   },
   "sources_add_why_account": {
     "message": "Vous y avez un compte dans Il Conto"

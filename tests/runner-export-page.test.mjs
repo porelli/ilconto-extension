@@ -25,7 +25,7 @@ const page = load('runner/export-page.js');
 const server = load('runner/ilconto.js');
 
 const IDS = ['be-ic', 'be-ic-foot', 'be-ic-foot-text', 'be-ic-state', 'be-ic-connect', 'be-ic-url', 'be-ic-go', 'be-ic-pending', 'be-ic-code', 'be-ic-open', 'be-ic-cancel', 'be-ic-disconnect',
-  'be-src-empty', 'be-src-list', 'be-add', 'be-add-none', 'be-add-box', 'be-add-list', 'be-add-start', 'be-add-from-box', 'be-src-from', 'be-src-add', 'be-src-bulk', 'be-src-remove-picked', 'be-to-ilconto', 'be-to-files', 'be-to-ilconto-label', 'be-to-ilconto-hint', 'be-to-files-label', 'be-to-files-hint', 'be-ex-ask', 'be-export-all', 'be-ex-stop', 'be-ex-state', 'be-results', 'be-ex-status', 'be-network-host',
+  'be-src-empty', 'be-src-list', 'be-add', 'be-add-none', 'be-add-box', 'be-add-list', 'be-add-search', 'be-add-country', 'be-add-type', 'be-add-shown', 'be-add-clear', 'be-add-start', 'be-add-from-box', 'be-src-from', 'be-src-add', 'be-src-bulk', 'be-src-remove-picked', 'be-to-ilconto', 'be-to-files', 'be-to-ilconto-label', 'be-to-ilconto-hint', 'be-to-files-label', 'be-to-files-hint', 'be-ex-ask', 'be-export-all', 'be-ex-stop', 'be-ex-state', 'be-results', 'be-ex-status', 'be-network-host',
   'be-again', 'be-again-text', 'be-again-yes', 'be-again-no', 'be-stale', 'be-stale-text', 'be-stale-reload', 'be-src-status'];
 
 /** Just enough DOM: elements by id, children (and their parent), text, events, the body. */
@@ -88,10 +88,20 @@ function buttons(el) {
 
 /** "Add sources"'s row of `key` (ADR-1350): its box, name, why, start page's part and field. */
 function choiceOf(byId, key) {
-  const item = byId['be-add-list'].children.find((c) => c.attrs['data-key'] === key);
+  const item = itemsOf(byId).find((c) => c.attrs['data-key'] === key);
   const [box, name, ...rest] = item.children;
   const page = rest.at(-1);
   return { item, box, name, why: rest.length > 1 ? rest[0] : null, page, url: page.children[1] };
+}
+/** "Add sources"'s rows, in the order listed (ADR-1350: under their country's and type's groups). */
+function itemsOf(byId) {
+  const out = [];
+  const walk = (node) => {
+    if (node.tag === 'li' && node.attrs['data-key']) out.push(node);
+    else for (const kid of node.children || []) walk(kid);
+  };
+  walk(byId['be-add-list']);
+  return out;
 }
 /** The person ticks (or unticks) a row. */
 function tickChoice(row, on) {
@@ -523,7 +533,7 @@ test('in its page the file shows everything, with the browser\'s own blobs and t
   const api = fakeApi({ connected: true });
   const revoked = [];
   const created = [];
-  const ctx = inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/ilconto.js', 'runner/stale-ui.js', 'runner/export-page.js'], {
+  const ctx = inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/ilconto.js', 'runner/stale-ui.js', 'runner/add-sources-ui.js', 'runner/export-page.js'], {
     document: doc,
     chrome: api,
     Blob: class { constructor(parts) { this.parts = parts; } },
@@ -771,7 +781,7 @@ test('in its page the build compared is the page\'s build-info.json\'s id; none 
     const api = fakeApi({ connected: true });
     api.answers['build-id'] = () => 'bbbb000011112222';
     const asked = [];
-    inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/ilconto.js', 'runner/stale-ui.js', 'runner/export-page.js'], {
+    inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/ilconto.js', 'runner/stale-ui.js', 'runner/add-sources-ui.js', 'runner/export-page.js'], {
       document: doc,
       chrome: api,
       fetch: async (url) => { asked.push(url); return file; },
@@ -998,7 +1008,7 @@ test('"Add sources" (ADR-1350): those suggested first and ticked, saying why; Ad
     byId['be-add'].open = true;
     await Promise.all(byId['be-add'].listeners.toggle.map((fn) => fn()));
     assert.deepEqual(api.sent.filter((m) => m.action === 'export-choices').at(-1), { action: 'export-choices', suggest: true, windowId: 7 });
-    assert.deepEqual(byId['be-add-list'].children.map((c) => c.attrs['data-key']), ['bundled:example.example-broker', 'bundled:example.example-store', 'community:local.my-bank', 'bundled:example.example-bank']);
+    assert.deepEqual(itemsOf(byId).map((c) => c.attrs['data-key']), ['bundled:example.example-broker', 'bundled:example.example-store', 'community:local.my-bank', 'bundled:example.example-bank']);
     const rows = Object.fromEntries(['bundled:example.example-broker', 'bundled:example.example-store', 'community:local.my-bank', 'bundled:example.example-bank'].map((k) => [k, choiceOf(byId, k)]));
     assert.deepEqual(Object.values(rows).map((r) => [r.box.checked, r.page.hidden, r.why && r.why.textContent]), [
       [true, false, I18n.say(lang, 'sources_add_why_open')],
@@ -1033,7 +1043,7 @@ test('"Add sources" (ADR-1350): those suggested first and ticked, saying why; Ad
       if (m.adapter.id === 'example.example-bank') throw new Error('the page must be on bank.example');
       return add(m);
     })(api.answers['export-source-add']);
-    const left = () => Object.fromEntries(byId['be-add-list'].children.map((c) => [c.attrs['data-key'], choiceOf(byId, c.attrs['data-key'])]));
+    const left = () => Object.fromEntries(itemsOf(byId).map((c) => [c.attrs['data-key'], choiceOf(byId, c.attrs['data-key'])]));
     assert.deepEqual(Object.keys(left()), ['community:local.my-bank', 'bundled:example.example-bank']);
     assert.equal(left()['community:local.my-bank'].box.checked, false, 'as the person left it');
     tickChoice(left()['community:local.my-bank'], true);
@@ -1167,11 +1177,11 @@ test('the list is drawn again only when it changed: a button keeps its node (and
   const p = page.createPage(doc, api, fakeEnv());
   await p.show();
   const [item] = byId['be-src-list'].children;
-  const [row] = byId['be-add-list'].children;
+  const [row] = itemsOf(byId);
   typeIn(choiceOf(byId, 'bundled:example.example-bank').url, 'https://bank.example/typed');
   await p.loadSources();
   assert.equal(byId['be-src-list'].children[0], item, 'the same row');
-  assert.equal(byId['be-add-list'].children[0], row, 'the same choice');
+  assert.equal(itemsOf(byId)[0], row, 'the same choice');
   assert.equal(choiceOf(byId, 'bundled:example.example-bank').url.value, 'https://bank.example/typed');
   api.sources[0].url = 'https://bank.example/other';
   await p.loadSources();
@@ -1179,7 +1189,7 @@ test('the list is drawn again only when it changed: a button keeps its node (and
   // The choices changed: drawn again, what the person typed kept.
   api.answers['export-choices'] = () => [{ kind: 'bundled', id: 'example.example-bank', name: 'Example Bank', url: 'https://bank.example/', why: null }];
   await p.loadSources();
-  assert.notEqual(byId['be-add-list'].children[0], row);
+  assert.notEqual(itemsOf(byId)[0], row);
   assert.equal(choiceOf(byId, 'bundled:example.example-bank').url.value, 'https://bank.example/typed');
 });
 

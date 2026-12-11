@@ -42,11 +42,11 @@
 // (ADR-1002, amendment of 2026-11-29). The page's own words are the
 // extension's tables' (runner/i18n.js), in the page's language.
 (function (root, factory) {
-  // runner/stale-ui.js loads before it, as runner/i18n.js does.
-  const api = factory(root.IlContoI18n, root.IlContoStaleUi);
+  // runner/stale-ui.js and runner/add-sources-ui.js load before it, as runner/i18n.js does.
+  const api = factory(root.IlContoI18n, root.IlContoStaleUi, root.IlContoAddSources);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else api.start(root);
-})(globalThis, (I18n, Stale) => {
+})(globalThis, (I18n, Stale, AddSources) => {
   'use strict';
 
   /** How often the page asks how the export goes. */
@@ -54,8 +54,8 @@
   /** What the Network section says before any export, and before the export's first run (their words' keys). */
   const NO_EXPORT = 'sources_network_none';
   const NOT_RUN = 'sources_network_not_run';
-  /** Why "Add sources" ticks an adapter (ADR-1350), its words' key: a tab open on its site, receipts in Il Conto, a run in this browser. */
-  const WHY = { open: 'sources_add_why_open', account: 'sources_add_why_account', receipts: 'sources_add_why_receipts', ran: 'sources_add_why_ran' };
+  /** Why "Add sources" ticks an adapter (ADR-1350), its words' key (runner/add-sources-ui.js). */
+  const { WHY } = AddSources;
   /** The outputs a run's count of rows adds up (its accounts are not rows). */
   const ROWS = ['transactions', 'investments', 'balances', 'grants', 'receipts'];
 
@@ -140,10 +140,10 @@
       return node;
     };
     let server = { connected: false, url: null, pending: null };
-    /** "Add sources" (ADR-1350): the adapters offered, as last asked; what the person ticked or typed in it, by key. */
+    /** "Add sources" (ADR-1350): the adapters offered, as last asked, in its checklist (runner/add-sources-ui.js). */
     let choices = [];
-    const ticks = new Map();
-    const typed = new Map();
+    let list = null;
+    const checklist = () => (list ||= AddSources.checklist(doc, { $, el, button, words, inWords }));
     /** The sources ticked in the list, for "Remove N sources" (ADR-1350). */
     const picked = new Set();
     const saved = new Set();
@@ -401,68 +401,6 @@
       inWords($('be-src-remove-picked'), 'sources_remove_n_other');
     }
 
-    const keyOf = (c) => `${c.kind}:${c.id}`;
-    /** Whether choice `c` is ticked: as the person left it, else as suggested. */
-    const ticked = (c) => (ticks.has(keyOf(c)) ? ticks.get(keyOf(c)) : c.why !== null && c.why !== undefined);
-    /** Choice `c`'s start page: as the person typed it, else the one offered. */
-    const pageOf = (c) => (typed.has(keyOf(c)) ? typed.get(keyOf(c)) : c.url);
-    /** What the checklist was last drawn from: the same choices aren't drawn again (a typed page keeps its focus). */
-    let choicesFrom = null;
-
-    /**
-     * "Add sources" (ADR-1350): one row per adapter offered, those
-     * suggested first and ticked, each saying why; a ticked row's start
-     * page, filled in and editable; "Add N sources" under them.
-     */
-    function renderChoices() {
-      const from = JSON.stringify(choices);
-      if (from === choicesFrom) return;
-      choicesFrom = from;
-      const t = words();
-      const shown = inOrder();
-      $('be-add-none').hidden = choices.length > 0;
-      $('be-add-box').hidden = choices.length === 0;
-      $('be-add-list').replaceChildren(...shown.map((c, i) => {
-        const id = `be-add-${i}`;
-        const box = el('input', { type: 'checkbox', id, checked: ticked(c) });
-        const name = el('label', { textContent: c.name });
-        name.setAttribute('for', id);
-        const url = el('input', { type: 'url', id: `${id}-url`, value: pageOf(c) });
-        const urlLabel = inWords(el('label', { className: 'be-note', textContent: t('sources_add_page_of', { name: c.name }) }), 'sources_add_page_of');
-        urlLabel.setAttribute('for', `${id}-url`);
-        const page = el('div', { className: 'be-add-page', hidden: !box.checked }, urlLabel, url);
-        // Its first export after the last day Il Conto has of its accounts (Il Conto's ADR-1352).
-        if (c.from) page.appendChild(inWords(el('p', { className: 'be-note', textContent: t('sources_add_starts', { day: c.from }) }), 'sources_add_starts'));
-        box.addEventListener('change', () => {
-          ticks.set(keyOf(c), box.checked);
-          page.hidden = !box.checked;
-          countChoices();
-        });
-        url.addEventListener('input', () => typed.set(keyOf(c), url.value));
-        const item = el('li', { className: 'be-add-item' }, box, name);
-        item.setAttribute('data-key', keyOf(c));
-        if (c.why) {
-          const why = inWords(el('p', { className: 'be-note', id: `${id}-why`, textContent: t(WHY[c.why]) }), WHY[c.why]);
-          box.setAttribute('aria-describedby', `${id}-why`);
-          item.appendChild(why);
-        }
-        item.appendChild(page);
-        return item;
-      }));
-      countChoices();
-    }
-
-    /** The choices as listed: those suggested first. */
-    const inOrder = () => [...choices.filter((c) => c.why), ...choices.filter((c) => !c.why)];
-
-    /** "Add N sources", for the rows ticked (off with none). */
-    function countChoices() {
-      const n = choices.filter(ticked).length;
-      $('be-src-add').textContent = words().plural('sources_add_n', n);
-      inWords($('be-src-add'), 'sources_add_n_other');
-      $('be-src-add').disabled = n === 0;
-    }
-
     /** The window this page is in, for the tabs open in it (none where the browser has no windows). */
     async function windowId() {
       return api.windows ? (await api.windows.getCurrent()).id : undefined;
@@ -472,7 +410,7 @@
     async function loadChoices() {
       const open = $('be-add').open === true;
       choices = await ask(open ? { action: 'export-choices', suggest: true, windowId: await windowId() } : { action: 'export-choices' });
-      renderChoices();
+      checklist().set(choices);
       return choices;
     }
 
@@ -526,10 +464,9 @@
       const from = $('be-src-from').value;
       let added = 0;
       try {
-        for (const c of inOrder().filter(ticked)) {
-          await ask({ action: 'export-source-add', adapter: { kind: c.kind, id: c.id }, url: pageOf(c), from: from || c.from || '' });
-          ticks.delete(keyOf(c));
-          typed.delete(keyOf(c));
+        for (const c of checklist().chosen()) {
+          await ask({ action: 'export-source-add', adapter: { kind: c.kind, id: c.id }, url: checklist().pageOf(c), from: from || c.from || '' });
+          checklist().forget(c);
           added += 1;
         }
       } finally {

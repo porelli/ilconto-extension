@@ -5166,8 +5166,61 @@
   "sources_add_change_start": {
     "message": "Cambia l’inizio"
   },
+  "sources_add_clear": {
+    "message": "Cancella la ricerca"
+  },
+  "sources_add_country": {
+    "message": "Paese"
+  },
+  "sources_add_country_all": {
+    "message": "Tutti i paesi"
+  },
+  "sources_add_country_any": {
+    "message": "Qualsiasi paese"
+  },
+  "sources_add_filter_count": {
+    "message": "Adattatori mostrati: $shown$ di $total$.",
+    "placeholders": {
+      "shown": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_add_filter_none": {
+    "message": "Nessun adattatore corrisponde: cambia la ricerca o cancellala."
+  },
   "sources_add_from": {
     "message": "La loro prima esportazione inizia il (altrimenti fin dove arriva ogni sito; le successive riprendono dall’ultima)"
+  },
+  "sources_add_group_count": {
+    "message": "$ticked$ di $total$ spuntati",
+    "placeholders": {
+      "ticked": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_add_hidden_ticked_one": {
+    "message": "$n$ adattatore spuntato non è mostrato: viene aggiunto comunque.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_hidden_ticked_other": {
+    "message": "$n$ adattatori spuntati non sono mostrati: vengono aggiunti comunque.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
   },
   "sources_add_hint": {
     "message": "Spuntati: i siti aperti in questa finestra, i negozi di cui il tuo Il Conto ha scontrini e i siti che hai eseguito qui. Togli la spunta a ciò che non vuoi."
@@ -5199,6 +5252,12 @@
       }
     }
   },
+  "sources_add_search_label": {
+    "message": "Trova un adattatore per nome, per nome di una banca o di un negozio, o per dominio"
+  },
+  "sources_add_search_placeholder": {
+    "message": "Nome o dominio"
+  },
   "sources_add_starts": {
     "message": "La sua prima esportazione inizia il $day$, dopo l'ultimo giorno che il tuo Il Conto ha",
     "placeholders": {
@@ -5207,8 +5266,68 @@
       }
     }
   },
+  "sources_add_tick_all": {
+    "message": "Spunta tutti"
+  },
+  "sources_add_tick_all_in": {
+    "message": "Spunta tutti in $group$",
+    "placeholders": {
+      "group": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_add_title": {
     "message": "Aggiungi fonti"
+  },
+  "sources_add_type": {
+    "message": "Tipo"
+  },
+  "sources_add_type_all": {
+    "message": "Tutti i tipi"
+  },
+  "sources_add_type_bank": {
+    "message": "Banche"
+  },
+  "sources_add_type_card": {
+    "message": "Carte di credito"
+  },
+  "sources_add_type_crypto": {
+    "message": "Criptovalute"
+  },
+  "sources_add_type_in": {
+    "message": "$type$ in $country$",
+    "placeholders": {
+      "type": {
+        "content": "$1"
+      },
+      "country": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_add_type_investments": {
+    "message": "Investimenti"
+  },
+  "sources_add_type_pension": {
+    "message": "Previdenza"
+  },
+  "sources_add_type_stock_plan": {
+    "message": "Piani azionari"
+  },
+  "sources_add_type_store": {
+    "message": "Negozi"
+  },
+  "sources_add_untick_all": {
+    "message": "Togli tutte le spunte"
+  },
+  "sources_add_untick_all_in": {
+    "message": "Togli tutte le spunte in $group$",
+    "placeholders": {
+      "group": {
+        "content": "$1"
+      }
+    }
   },
   "sources_add_why_account": {
     "message": "Ci hai un conto in Il Conto"

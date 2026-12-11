@@ -227,7 +227,11 @@ site runs as its adapter, under the guard.
 The sources page (the side panel, and Update all in the toolbar popup) keeps your sources: the
 adapters to export, each with the page its export starts on. "Add sources" adds them in one
 screen ([ADR-1350](docs/adr/1350-adding-sources-in-one-screen.md)): every adapter not yet a
-source, those you use ticked and saying why (a tab open on its site in this window, receipts
+source, grouped by country, then by type (banks, credit cards, investments, pensions, stock
+plans, crypto, stores; each group folds, says how many of its rows are ticked and has "Tick
+all"), with a search (a name, a bank's or store's other names, a domain) and a country and a
+type filter that narrow it as you type and keep every tick (those they hide still added),
+those you use ticked and saying why (a tab open on its site in this window, receipts
 your Il Conto has from its stores, an account with it in your Il Conto, a run in this browser),
 each with its start page filled in and, for a bank or broker your Il Conto has, its first export
 from the day after the last day it has (Il Conto's ADR-1352,

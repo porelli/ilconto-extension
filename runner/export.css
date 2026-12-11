@@ -26,6 +26,18 @@
 .be-add-page label { font-size: 12px; margin: 0 0 2px; }
 .be-add-page input { margin-bottom: 4px; }
 #be-add-from-box { margin-top: 6px; }
+/* Its search and filters (the adapters page's .be-filter), then the groups: by country, then by type, each folding with its count and "Tick all". */
+#be-add-search { display: block; width: 100%; box-sizing: border-box; min-height: 28px; margin: 0 0 8px; }
+#be-add-country, #be-add-type { min-height: 28px; max-width: 100%; }
+.be-add-groups { margin: 0 0 6px; }
+.be-add-group { margin: 0 0 4px; }
+.be-add-group > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-height: 24px; cursor: pointer; }
+.be-add-country > summary { font-weight: 600; font-size: 13px; }
+.be-add-type > summary { font-size: 12px; }
+.be-add-count { font-size: 12px; font-weight: 400; color: var(--muted); }
+.be-add-group-body { margin: 2px 0 6px 14px; }
+/* "Tick all": a link 24 px tall (WCAG 2.5.8). */
+.be-add-all { display: inline-block; min-height: 24px; font-size: 12px; }
 /* A source's "Select" box, beside its other actions: 24 px tall (WCAG 2.5.8). */
 .be-section label.be-source-pick { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; margin: 0; font-size: 12px; }
 .be-ex-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
