@@ -349,7 +349,8 @@ test("the last run's notice, when it is this adapter's, or why there is none", (
 const IDS = ['be-title', 'be-state', 'be-back', 'be-details', 'be-who', 'be-sums', 'be-hosts', 'be-institutions', 'be-parties-note', 'be-parties', 'be-s-parties', 'be-known-note', 'be-known', 'be-s-known', 'be-known-writes-note', 'be-known-writes', 'be-s-known-writes', 'be-writes', 'be-writes-blocked', 'be-caps', 'be-outputs',
   'be-code-title', 'be-code-note', 'be-code-copy', 'be-code-status', 'be-code-text', 'be-activity-host', 'be-notice-text', 'be-notice-hosts',
   'be-export', 'be-export-list', 'be-again', 'be-again-text', 'be-again-yes', 'be-again-no', 'be-export-status',
-  'be-summary-reads', 'be-summary-sends', 'be-summary-trust', 'be-summary-run', 'be-code-show', 'be-toc-export'];
+  'be-summary-reads', 'be-summary-sends', 'be-summary-trust', 'be-summary-run', 'be-code-show', 'be-toc-export',
+  'be-toc-select', 'be-toc-parties', 'be-toc-known', 'be-toc-known-writes', 'be-s-hosts', 'be-s-code'];
 
 /** The background's answer for `adapter-details` (and `others`' for other actions; none else), the storage, the clipboard. */
 function fakeApi(answer, stored = {}, others = {}) {
@@ -395,6 +396,19 @@ test('the page shows the adapter as installed: each section, the code read-only 
   // Its code folded: the fold says how many lines it holds.
   assert.equal(text(byId('be-code-show')), `Show its ${BMO_LINES} lines`);
   assert.equal(byId('be-toc-export').hidden, true, 'not a source: no link to its exports');
+  // The sections' nav (the usability review of 2026-12-11): an empty section's link hidden with it; the narrow page's
+  // select lists the sections shown, and takes the keyboard to the one picked.
+  assert.deepEqual(['be-toc-parties', 'be-toc-known', 'be-toc-known-writes'].map((n) => byId(n).hidden), [true, true, true]);
+  const pick = byId('be-toc-select');
+  assert.deepEqual(pick.children.map((o) => [o.attrs.value, o.textContent]), [['', 'Choose…'], ['be-s-hosts', say('details_hosts_title')], ['be-s-code', say('details_toc_code')]]);
+  const code = byId('be-s-code');
+  code.scrollIntoView = (o) => { code.scrolled = o; };
+  pick.value = 'be-s-code';
+  for (const fn of pick.listeners.change) fn();
+  assert.deepEqual([code.scrolled, code.getAttribute('tabindex'), doc.activeElement === code], [{ block: 'start' }, '-1', true]);
+  pick.value = '';
+  for (const fn of pick.listeners.change) fn();
+  assert.equal(doc.activeElement, code, 'nothing picked: the keyboard stays');
   assert.equal(byId('be-state').hidden, true);
   assert.equal(byId('be-back').hidden, true);
   assert.equal(byId('be-details').hidden, false);

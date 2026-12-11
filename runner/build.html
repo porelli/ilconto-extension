@@ -18,8 +18,9 @@
     </div>
   </header>
   <main class="be-body">
-    <section class="be-panel be-section" aria-labelledby="be-build-site">
-      <p class="be-note" id="be-build-site"></p>
+    <section class="be-panel be-section" aria-labelledby="be-build-heading">
+      <!-- Opened without a site: where to start (runner/build-page.js) -->
+      <p class="be-note" id="be-build-site" hidden></p>
       <p class="be-note" data-i18n="build_note"></p>
       <label class="be-note" for="be-build-description" data-i18n="build_description_label"></label>
       <textarea id="be-build-description" maxlength="500" rows="3" data-i18n-placeholder="build_description_placeholder"></textarea>
@@ -27,7 +28,7 @@
     </section>
 
     <section class="be-panel be-section" id="be-build-step" aria-labelledby="be-build-step-title" hidden>
-      <div class="be-section-title"><span id="be-build-step-title" data-i18n="build_step_title"></span></div>
+      <h2 class="be-section-title"><span id="be-build-step-title" data-i18n="build_step_title"></span></h2>
       <p class="be-note" id="be-build-engine"></p>
       <div class="be-confirm" id="be-build-confirm" hidden>
         <p class="be-note" id="be-build-confirm-text"></p>
@@ -42,7 +43,7 @@
     </section>
 
     <section class="be-panel be-section" id="be-build-review" aria-labelledby="be-build-review-title" hidden>
-      <div class="be-section-title"><span id="be-build-review-title" data-i18n="build_review_title"></span></div>
+      <h2 class="be-section-title"><span id="be-build-review-title" data-i18n="build_review_title"></span></h2>
       <ul id="be-build-review-lines" aria-labelledby="be-build-review-title"></ul>
       <details><summary data-i18n="build_rows"></summary><pre id="be-build-rows"></pre></details>
       <details><summary data-i18n="build_code"></summary><pre id="be-build-code"></pre></details>

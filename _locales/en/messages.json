@@ -1327,6 +1327,9 @@
       }
     }
   },
+  "build_no_site": {
+    "message": "Open a site first: on its page, the side panel offers to build one."
+  },
   "build_note": {
     "message": "The extension reads this site's page as it is loaded, masks it (digits as 9, letters as a) and shows you what goes to your Il Conto's AI before sending it. It reads at most one more page a step, five seconds apart, and stops at any robot check."
   },
@@ -1491,14 +1494,6 @@
   "build_shape_title": {
     "message": "What goes to your Il Conto's AI"
   },
-  "build_site": {
-    "message": "For $host$",
-    "placeholders": {
-      "host": {
-        "content": "$1"
-      }
-    }
-  },
   "build_start": {
     "message": "Start"
   },
@@ -1516,6 +1511,14 @@
   },
   "build_title": {
     "message": "Build an adapter"
+  },
+  "build_title_for": {
+    "message": "Build an adapter for $host$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
   },
   "build_unknown": {
     "message": "Build unknown: build the extension with scripts/build.sh and load dist/chrome or dist/firefox."
@@ -3024,8 +3027,14 @@
   "details_sums_title": {
     "message": "Fingerprints, as installed"
   },
+  "details_toc_choose": {
+    "message": "Choose…"
+  },
   "details_toc_code": {
     "message": "Its code"
+  },
+  "details_toc_go": {
+    "message": "Go to a section"
   },
   "details_toc_title": {
     "message": "On this page"

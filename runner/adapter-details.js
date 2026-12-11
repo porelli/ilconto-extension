@@ -47,6 +47,13 @@
 
   /** Where the background keeps the last run's notice (runner/background.js's NOTICE). */
   const NOTICE = 'ilconto.notice';
+  /** The page's sections in order, each with its title's words: "On this page"'s list and select. */
+  const TOC = [
+    ['be-s-hosts', 'details_hosts_title'], ['be-s-parties', 'details_parties_title'], ['be-s-known', 'details_known_title'],
+    ['be-s-known-writes', 'details_known_writes_title'], ['be-s-writes', 'details_writes_title'], ['be-s-caps', 'details_caps_title'],
+    ['be-s-outputs', 'details_outputs_title'], ['be-s-run', 'details_run_title'], ['be-export', 'details_export_title'],
+    ['be-s-who', 'details_toc_who'], ['be-s-code', 'details_toc_code'],
+  ];
   /** The page's words (runner/i18n.js), in its language: English until `useLanguage` (the page's start) says otherwise. */
   let t = I18n.words('en');
   /** The page's words from now on, in `lang`; answers them. */
@@ -415,6 +422,15 @@
     const $ = (name) => doc.getElementById(name);
     /** A note's first sentence, the rest under "What's this?" (runner/i18n.js). */
     const say = (node, text) => I18n.note(doc, node, text, t.lang);
+    // The section picked in the narrow page's select: scrolled to, the keyboard on it.
+    $('be-toc-select').addEventListener('change', () => {
+      const node = $('be-toc-select').value === '' ? null : $($('be-toc-select').value);
+      if (node !== null) {
+        node.setAttribute('tabindex', '-1');
+        node.scrollIntoView({ block: 'start' });
+        node.focus();
+      }
+    });
     const el = (tag, props = {}, ...kids) => {
       const node = doc.createElement(tag);
       for (const [k, v] of Object.entries(props)) {
@@ -525,6 +541,7 @@
         el('code', { class: 'be-host-name', text: `${k.method} ${k.url}` }),
         el('span', { class: 'be-host-reason be-reason-known-blocked', text: ` ${k.note}` }))));
       $('be-s-known-writes').hidden = m.knownWrites.writes.length === 0;
+      for (const part of ['parties', 'known', 'known-writes']) $(`be-toc-${part}`).hidden = $(`be-s-${part}`).hidden;
       $('be-writes').replaceChildren(...m.writes.lines.map((x) => el('li', { text: x })));
       say($('be-writes-blocked'), m.writes.blocked);
       $('be-caps').replaceChildren(...m.capabilities.map((c) => el('li', { class: 'be-cap', 'data-id': c.id },
@@ -539,7 +556,16 @@
       $('be-code-copy').setAttribute('aria-label', t('details_copy_label', { label: m.code.label }));
       $('be-code-text').replaceChildren(...m.code.lines.map((line) => el('span', { class: 'be-code-line', text: line })));
       $('be-details').hidden = false;
+      sectionNav();
       return m;
+    }
+
+    /** The sections' nav as a select (a narrow page's): one option per section shown, the first "Go to a section". */
+    function sectionNav() {
+      const select = $('be-toc-select');
+      const shown = TOC.filter(([section]) => { const node = $(section); return node !== null && !node.hidden; });
+      select.replaceChildren(el('option', { value: '', text: t('details_toc_choose') }), ...shown.map(([section, key]) => el('option', { value: section, text: t(key) })));
+      select.value = '';
     }
 
     async function copy() {
@@ -567,6 +593,7 @@
       }
       $('be-export').hidden = sources.length === 0;
       $('be-toc-export').hidden = sources.length === 0;
+      sectionNav();
       $('be-export-list').replaceChildren(...sources.map((source) => {
         const button = el('button', { type: 'button', class: 'be-link', text: t('details_again_button', { name: source.name }) });
         button.addEventListener('click', () => askAgain(source));

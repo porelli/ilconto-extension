@@ -267,7 +267,7 @@ test('the build page: what goes to the AI in full, the refusal, the approval wit
   const controller = { ...w.build, state: w.build.state, open: (o) => w.build.open(o), begin: (o) => w.build.begin(o), send: () => w.build.send(), confirm: () => w.build.confirm(), approve: (a) => w.build.approve(a) };
   await page.open(controller, 7, null);
   page.draw(w.build.state);
-  assert.equal(byId('be-build-site').textContent, 'For bank.example');
+  assert.deepEqual([byId('be-build-heading').textContent, byId('be-build-site').hidden, byId('be-build-start').disabled], ['Build an adapter for bank.example', true, false]);
   assert.equal(byId('be-build-status').textContent, 'Say what it should read, then start.');
   // The site's permission first.
   await byId('be-build-start').click();
@@ -310,7 +310,9 @@ test('the build page: what goes to the AI in full, the refusal, the approval wit
   page.draw({ ...w.build.state, repair: { name: 'Example Bank' } });
   assert.equal(byId('be-build-heading').textContent, 'Repair Example Bank');
   page.draw({ ...w.build.state, site: null, build: null });
-  assert.equal(byId('be-build-site').textContent, '');
+  // Opened without a site: where to start, and nothing to start yet.
+  assert.deepEqual([byId('be-build-heading').textContent, byId('be-build-site').textContent, byId('be-build-site').hidden, byId('be-build-start').disabled],
+    ['Build an adapter', 'Open a site first: on its page, the side panel offers to build one.', false, true]);
   // The approval: recipe or code and why, what needs trust with the model's reason, the checks.
   const review = {
     ...w.build.state,

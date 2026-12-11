@@ -1327,6 +1327,9 @@
       }
     }
   },
+  "build_no_site": {
+    "message": "Öffne zuerst eine Website: Auf ihrer Seite bietet das Seitenpanel an, einen zu erstellen."
+  },
   "build_note": {
     "message": "Die Erweiterung liest die Seite dieser Website so, wie sie geladen ist, maskiert sie (Ziffern als 9, Buchstaben als a) und zeigt dir, was an die KI deines Il Conto geht, bevor sie es sendet. Sie liest pro Schritt höchstens eine weitere Seite, im Abstand von fünf Sekunden, und hält bei jeder Roboterprüfung an."
   },
@@ -1491,14 +1494,6 @@
   "build_shape_title": {
     "message": "Was an die KI deines Il Conto geht"
   },
-  "build_site": {
-    "message": "Für $host$",
-    "placeholders": {
-      "host": {
-        "content": "$1"
-      }
-    }
-  },
   "build_start": {
     "message": "Starten"
   },
@@ -1516,6 +1511,14 @@
   },
   "build_title": {
     "message": "Adapter erstellen"
+  },
+  "build_title_for": {
+    "message": "Adapter für $host$ erstellen",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
   },
   "build_unknown": {
     "message": "Build unbekannt: Baue die Erweiterung mit scripts/build.sh und lade dist/chrome oder dist/firefox."
@@ -3024,8 +3027,14 @@
   "details_sums_title": {
     "message": "Fingerabdrücke, wie installiert"
   },
+  "details_toc_choose": {
+    "message": "Auswählen…"
+  },
   "details_toc_code": {
     "message": "Sein Code"
+  },
+  "details_toc_go": {
+    "message": "Zu einem Abschnitt"
   },
   "details_toc_title": {
     "message": "Auf dieser Seite"
