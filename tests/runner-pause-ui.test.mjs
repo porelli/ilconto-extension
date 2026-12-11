@@ -203,8 +203,19 @@ test("the last run's notice: shown with its hosts until dismissed", async () => 
   p.render({ ...api.state, notice: coded });
   assert.equal(byId('be-notice-text').textContent, NOTICE.notice.text, 'the same words, from their code');
   await byId('be-notice-seen').click();
-  assert.deepEqual(api.sent.at(-2), { action: 'notice-seen' });
+  assert.deepEqual(api.sent.at(-2), { action: 'notice-seen', adapter: '' });
   assert.equal(byId('be-notice').hidden, true);
+  // Another site's notice (the usability review of 2026-12-11): named, never under this site's; dismissed by its adapter.
+  const other = { ...NOTICE, adapter: { kind: 'bundled', id: 'example.example-bank' }, name: 'Example Bank' };
+  p.render({ ...api.state, notice: null, other });
+  assert.deepEqual([byId('be-notice').hidden, byId('be-notice-title').textContent], [false, "Example Bank's last run"]);
+  api.state = { ...api.state, notice: null, other: { ...other, seen: true } };
+  await byId('be-notice-seen').click();
+  assert.deepEqual(api.sent.at(-2), { action: 'notice-seen', adapter: 'example.example-bank' });
+  assert.equal(byId('be-notice').hidden, true);
+  // This site's own comes first, under "The last run".
+  p.render({ ...api.state, notice: { ...NOTICE, adapter: { id: 'mine' } }, other });
+  assert.equal(byId('be-notice-title').textContent, 'The last run');
 });
 
 test("the keyboard stays on the controls when the one it was on goes away", async () => {
