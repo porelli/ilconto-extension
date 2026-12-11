@@ -99,7 +99,7 @@ for (const name of BROWSERS) {
         assert.match(lines, /Example Bank 1\.0\.0, from Example adapters\. Reviewed by a-reviewer\./);
         assert.match(lines, /It may reach only: bank\.example, cdn\.bank\.example\./);
         assert.match(lines, /It may send: POST https:\/\/bank\.example\/graphql \(GraphQL queries only\)\./);
-        assert.match(lines, /It runs as a user script, held to those domains\./);
+        assert.match(lines, /It runs in the page, held to those sites\./);
         await world.browser.evaluate(page, 'IlContoCataloguePage.approve()');
         assert.equal(await text(world.browser, page, 'be-approve-status'), 'Added Example Bank 1.0.0. Sign in to Example Bank to use it.');
         assert.equal(await text(world.browser, page, 'be-signin'), 'Sign in to Example Bank');

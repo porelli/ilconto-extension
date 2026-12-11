@@ -148,7 +148,9 @@
       const head = el('h3', { class: 'be-section-title' }, el('span', { id: 'be-here-title', text: t('here_title') }));
       const section = el('section', { class: 'be-here be-subsection', id: 'be-here', 'aria-labelledby': 'be-here-title', lang: t.langOf('here_title') }, head);
       if (state.adapters.length === 0) {
-        section.appendChild(el('p', { class: 'be-note', id: 'be-here-none', text: t('here_none') }));
+        const none = el('p', { class: 'be-note', id: 'be-here-none' });
+        I18n.note(doc, none, t('here_none'), t.lang, 'here_none');
+        section.appendChild(none);
         if (state.ai && state.tabId !== null) {
           const build = el('button', { class: 'be-action-btn secondary', type: 'button', id: 'be-here-build', text: t('here_build') });
           build.addEventListener('click', () => openBuild(null));

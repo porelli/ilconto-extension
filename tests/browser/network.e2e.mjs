@@ -148,7 +148,7 @@ for (const name of BROWSERS) {
         assert.match(blocked['unlisted.test'][1], /^\d+ unseen$/);
         // A known blocked host (ADR-1011) says its note; one the manifest doesn't know, the fallback.
         assert.equal(blocked['tracker.example'][2], 'A synthetic tracker the page loads, not needed, blocked');
-        assert.equal(blocked['unlisted.test'][2], "Not one of this adapter's domains; not in a known list");
+        assert.equal(blocked['unlisted.test'][2], "Not one of this adapter's sites; not in a known list");
         assert.deepEqual(await rows(page, 'be-network-not-contacted'), [['api.bank.example', 'Example Bank'], ['auth.idp.example', 'Allowed by the adapter: Signs you in to Example Bank']]);
         // "Who owns it?" is a small action, lighter than the domain.
         assert.ok(await world.browser.evaluate(page, `(() => {
@@ -206,7 +206,7 @@ for (const name of BROWSERS) {
         // "What's this?" opened: its explanations fit too.
         await click(page, '#be-network-explain > summary');
         assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-explain').open"), true);
-        assert.match(await world.browser.evaluate(page, "document.getElementById('be-network-explain').innerText"), /Allowed domains reached during the run\./);
+        assert.match(await world.browser.evaluate(page, "document.getElementById('be-network-explain').innerText"), /Allowed sites reached during the run\./);
         assert.deepEqual(await fits(page, 320, 600), { wide: [], scroll: true });
       } finally {
         await world.browser.closeTab(page);

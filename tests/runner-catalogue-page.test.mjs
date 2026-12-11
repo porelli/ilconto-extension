@@ -138,13 +138,13 @@ test('the words the page uses: review states, what an update adds, what the pers
     'It reads the headers authorization sent to bank.example.',
     "It reads the page's storage: eb_session.",
     'It downloads files from those domains.',
-    'It runs as a user script, held to those domains.',
+    'It runs in the page, held to those sites.',
   ]);
   // A page cookie it reads, flagged and named (Il Conto's ADR-1246); an update adding one says so.
   assert.deepEqual(page.approval({ ...ENTRY, trust: ['read_cookie'], capture: null, storage: [], reads: [], cookies: ['csrftoken'], update: null, replaces: null }).lines.slice(-3), [
     "It reads cookies of the site's page: this needs your trust.",
     "It reads these cookies of the site's page: csrftoken.",
-    'It runs as a user script, held to those domains.',
+    'It runs in the page, held to those sites.',
   ]);
   // What Il Conto tells it it already has (its `known`, ADR-1329): at approval, and what an update adds of it.
   assert.deepEqual(page.approval({ ...ENTRY, known: ['receipts'], update: null, replaces: null }).lines.slice(3, 5), [
@@ -159,7 +159,7 @@ test('the words the page uses: review states, what an update adds, what the pers
   ]);
   assert.deepEqual(page.approval({ ...ENTRY, reads: ['pdf'], update: null, replaces: null }).lines.slice(-2), [
     'It reads the PDF statements this run saved; makes no request.',
-    'It runs as a user script, held to those domains.',
+    'It runs in the page, held to those sites.',
   ]);
   const update = page.approval({ ...ENTRY, update: { version: '1.0.0', added: { ...NONE, hosts: ['cdn.bank.example'] } }, replaces: 'your local adapter of that id' });
   assert.equal(update.button, 'Approve and update');
