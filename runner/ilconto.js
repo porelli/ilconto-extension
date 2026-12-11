@@ -490,19 +490,26 @@
         return call(`/api/v1/import/known?${query}`, { method: 'GET', headers: { accept: 'application/json' } });
       },
       /**
-       * Which of `institutions` ({name, domain}, as manifests name them) the
-       * person has accounts with in their Il Conto, and the last day it has
-       * of each (`GET /api/v1/import/institutions`, Il Conto's ADR-1352):
-       * `[{domain, last_day}]`, a domain and a day only. Asked 64 at a time,
-       * each by its domain and the name its imports write (a name with a
-       * comma by its domain alone). An Il Conto without the route refuses
-       * it (404), as any other failure: the caller does without.
+       * Which of `institutions` ({name, domain, aliases}, as manifests name
+       * them) the person has accounts with in their Il Conto, and the last
+       * day it has of each (`GET /api/v1/import/institutions`, Il Conto's
+       * ADR-1352): `[{domain, last_day}]`, a domain and a day only. Asked 64
+       * at a time, each by its domain and the names its imports write, its
+       * own and its aliases (a name with a comma by its domain alone), in
+       * `countries` (the adapter's), so a bare name finds no other
+       * country's institution of that name. An Il Conto without the route
+       * refuses it (404), as any other failure: the caller does without.
        */
-      async institutions(institutions) {
-        const asked = institutions.map((i) => (i.name.includes(',') ? i.domain : `${i.domain}=${i.name}`));
+      async institutions(institutions, countries = []) {
+        const asked = [];
+        for (const i of institutions) {
+          const names = [i.name, ...(i.aliases || [])].filter((n) => !n.includes(','));
+          asked.push(...(names.length === 0 ? [i.domain] : names.map((n) => `${i.domain}=${n}`)));
+        }
         const found = [];
         for (let at = 0; at < asked.length; at += MAX_INSTITUTIONS) {
           const query = new URLSearchParams({ institutions: asked.slice(at, at + MAX_INSTITUTIONS).join(',') });
+          if (countries.length > 0) query.set('countries', countries.join(','));
           const got = await call(`/api/v1/import/institutions?${query}`, { method: 'GET', headers: { accept: 'application/json' } });
           if (Array.isArray(got)) found.push(...got);
         }

@@ -1009,7 +1009,7 @@ test('"Add sources" (ADR-1350): why each adapter is ticked, from the tabs of the
 test('"Add sources" (Il Conto\'s ADR-1352): the banks and brokers the person has accounts with are ticked, each first export after the last day Il Conto has', async () => {
   const asked = [];
   let answer = [{ domain: 'bank.example', last_day: '2026-11-30' }, { domain: 'broker.example', last_day: null }];
-  const w = world({ server: { institutions: async (institutions) => { asked.push(institutions); return answer; } } });
+  const w = world({ server: { institutions: async (institutions, countries) => { asked.push([institutions, countries]); return answer; } } });
   const why = async () => (await w.exporter.choices({ suggest: true, windowId: 1 })).map((c) => [c.id, c.why, c.from]);
   assert.deepEqual(await why(), [
     // The bank's last day the 30th: its first export from the 1st.
@@ -1020,8 +1020,22 @@ test('"Add sources" (Il Conto\'s ADR-1352): the banks and brokers the person has
     ['example.example-store', null, null],
     ['local.my-bank', 'account', '2026-12-01'],
   ]);
-  // Every adapter reading accounts' institutions, once each.
-  assert.deepEqual(asked, [[{ name: 'Example Bank', domain: 'bank.example' }, { name: 'Example Broker', domain: 'broker.example' }]]);
+  // Every adapter reading accounts' institutions, once each, in their countries.
+  assert.deepEqual(asked, [[[{ name: 'Example Bank', domain: 'bank.example' }, { name: 'Example Broker', domain: 'broker.example' }], ['CA']]]);
+  // Adapters of other countries are asked apart, each answer its own: a bare name is found only in its adapter's countries.
+  asked.length = 0;
+  const elsewhere = { ...BUNDLED['example.example-broker'], manifest: { ...BUNDLED['example.example-broker'].manifest, countries: ['NZ', 'AU', 'AU'], institutions: [{ name: 'Example Broker', domain: 'broker.example', aliases: ['Synthetic Broker'] }] } };
+  const plain = { ...BUNDLED['example.example-bank'], manifest: { ...BUNDLED['example.example-bank'].manifest, countries: undefined } };
+  w.env.bundled = async () => ({ ...BUNDLED, 'example.example-broker': elsewhere, 'example.example-bank': plain });
+  w.env.server.institutions = async (institutions, countries) => {
+    asked.push([institutions, countries]);
+    return countries.length === 0 ? [{ domain: 'bank.example', last_day: '2026-11-29' }] : [{ domain: 'broker.example', last_day: '2026-11-30' }];
+  };
+  assert.deepEqual((await why()).slice(0, 2), [['example.example-bank', 'account', '2026-11-30'], ['example.example-broker', 'account', '2026-12-01']]);
+  assert.deepEqual(asked.map(([institutions, countries]) => [institutions.map((i) => i.domain), countries]), [[['bank.example'], []], [['broker.example'], ['AU', 'NZ']], [['bank.example'], ['CA']]]);
+  assert.deepEqual(asked[1][0], [{ name: 'Example Broker', domain: 'broker.example', aliases: ['Synthetic Broker'] }]);
+  w.env.bundled = async () => BUNDLED;
+  w.env.server.institutions = async (institutions, countries) => { asked.push([institutions, countries]); return answer; };
   // An adapter of several institutions starts after the earliest of those found; a tab open on its site still says so first.
   w.env.bundled = async () => ({ ...BUNDLED, 'example.example-bank': { ...BUNDLED['example.example-bank'], manifest: { ...BUNDLED['example.example-bank'].manifest, institutions: [{ name: 'Example Bank', domain: 'bank.example' }, { name: 'Example, Bank Two', domain: 'two.example' }] } } });
   answer = [{ domain: 'bank.example', last_day: '2026-11-30' }, { domain: 'two.example', last_day: '2026-10-31' }];

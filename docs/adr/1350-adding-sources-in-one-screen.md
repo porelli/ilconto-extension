@@ -98,3 +98,28 @@ extension now:
   its start page ("Its first export starts on ..."); none (null) reads everything, and a day
   under "Change the start" still wins;
 - against an Il Conto without the route (404), or when it fails, ticks and starts as before.
+
+## Amended 2026-12-11: other names, and each adapter's countries
+
+From live use: a question by `domain=name` finds the accounts whose `institution_name` is that
+name, and the names asked are bare ("Vanguard", "Fidelity", "ING", "TD"), so another
+country's institution of the same name, from a file or another tool, would tick the wrong
+adapter. Il Conto's ADR-1352 (amended the same day) takes `countries` and the manifest's
+`aliases`. The extension now:
+
+- asks, for each institution, its `name` and each of its `aliases` (the other names imports
+  write for it), each as a `domain=name` pair (one with a comma not asked; the domain itself
+  always is), still 64 a request;
+- asks once per set of countries the adapters name (`countries`, sorted), with that set, so a
+  name finds an account only in the adapter's countries or one whose country Il Conto doesn't
+  know; an adapter naming none is asked without (any country, as before);
+- reads each adapter's answer from its own question: two adapters of one domain in different
+  countries never share one.
+
+Where the names come from, checked 2026-12-11: each bundled adapter's records write its
+manifest's institution `name` as `institution_name` (one constant per adapter, the same in
+every record, statement and balance), so BIL ("BIL"), Eurorisparmio ("Eurorisparmio – Fondo
+Pensione"), Fidelity NetBenefits ("Fidelity") and Vanguard Australia ("Vanguard") were already
+asked by the names their imports write, not by the adapters' own names. Migrations (Firefly's
+among them) write no external account; files and plugins write what they say. No bundled
+adapter declares aliases yet: none has a name another import is known to write.

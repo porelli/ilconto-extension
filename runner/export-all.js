@@ -815,26 +815,36 @@
     /** Whether `manifest`'s adapter reads accounts (a bank's, a broker's), not only receipts. */
     const readsAccounts = (manifest) => manifest.outputs.some((o) => o !== 'receipts');
 
+    /** The countries `manifest` names, as Il Conto is asked about them: sorted, each once. */
+    const countriesOf = (manifest) => [...new Set(manifest.countries || [])].sort();
+
     /**
      * The institutions of `manifests` (those reading accounts) the person
      * has accounts with in their Il Conto (`GET /api/v1/import/institutions`,
-     * Il Conto's ADR-1352): by domain, the last day it has of them, or null.
-     * Asked once per opening of the checklist; an Il Conto without the route
-     * (an older one), or a question that fails, says none, and the checklist
-     * ticks as before it.
+     * Il Conto's ADR-1352): for each manifest, by domain, the last day it
+     * has of them, or null. Asked once per opening of the checklist, once
+     * for the adapters of the same countries (a name is found only in
+     * them: another country's "Vanguard" isn't this one's); an Il Conto
+     * without the route (an older one), or a question that fails, says
+     * none, and the checklist ticks as before it.
      */
     async function accountsAt(manifests) {
-      const asked = new Map();
+      const groups = new Map();
       for (const manifest of manifests.filter(readsAccounts)) {
-        for (const i of manifest.institutions) asked.set(`${i.domain}=${i.name}`, i);
+        const key = countriesOf(manifest).join(',');
+        if (!groups.has(key)) groups.set(key, new Map());
+        for (const i of manifest.institutions) groups.get(key).set(`${i.domain}=${[i.name, ...(i.aliases || [])].join('|')}`, i);
       }
-      if (asked.size === 0) return new Map();
+      const found = new Map();
       try {
-        const got = await env.server.institutions([...asked.values()]);
-        return new Map(got.map((i) => [i.domain, i.last_day || null]));
+        for (const [key, asked] of groups) {
+          const got = await env.server.institutions([...asked.values()], key === '' ? [] : key.split(','));
+          found.set(key, new Map(got.map((i) => [i.domain, i.last_day || null])));
+        }
       } catch {
-        return new Map();
+        found.clear();
       }
+      return (manifest) => found.get(countriesOf(manifest).join(',')) || new Map();
     }
 
     /**
@@ -1042,11 +1052,12 @@
           }
         };
         const manifests = out.map(read);
-        const at = ask ? await accountsAt(manifests.filter((m) => m !== null)) : new Map();
+        const atOf = ask ? await accountsAt(manifests.filter((m) => m !== null)) : () => new Map();
         return Promise.all(out.map(async (c, n) => {
           const manifest = manifests[n];
           const choice = { ...plain(c), why: null, from: null };
           if (manifest === null) return choice;
+          const at = atOf(manifest);
           choice.from = firstDay(manifest, at);
           const tab = tabs.find((t) => env.runtime.hostAllowed(manifest.hosts, httpsPage(t.url).hostname));
           if (tab !== undefined) return { ...choice, url: tab.url, why: 'open' };

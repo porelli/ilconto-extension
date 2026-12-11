@@ -507,7 +507,7 @@ test("what Il Conto already has of an adapter's stores (Il Conto's ADR-1283): on
   await assert.rejects(world().conn.known(manifest, ['receipts']), (e) => e.code === 'not_connected');
 });
 
-test("the institutions the person has accounts with (Il Conto's ADR-1352): asked by domain and name, 64 at a time, a domain and a day back; an older Il Conto refuses", async () => {
+test("the institutions the person has accounts with (Il Conto's ADR-1352): asked by domain and names, in the adapter's countries, 64 at a time, a domain and a day back; an older Il Conto refuses", async () => {
   let answers = [[200, [{ domain: 'bank.example', last_day: '2026-11-30' }]], [200, null]];
   const w = await connected({ 'GET /api/v1/import/institutions': () => answers.shift() });
   const many = Array.from({ length: 64 }, (_, n) => ({ name: `Bank ${n}`, domain: `bank${n}.example` }));
@@ -518,6 +518,13 @@ test("the institutions the person has accounts with (Il Conto's ADR-1352): asked
   const names = first.searchParams.get('institutions').split(',');
   assert.deepEqual([names.length, names[0], names[1]], [64, 'bank.example=Example Bank', 'comma.example']);
   assert.equal(second.searchParams.get('institutions'), 'bank62.example=Bank 62,bank63.example=Bank 63');
+  assert.equal(first.searchParams.get('countries'), null);
+  // An institution's other names (its aliases) are asked too, in the adapter's countries; a name with a comma isn't.
+  answers = [[200, []]];
+  const aliased = [{ name: 'Fund', domain: 'fund.example', aliases: ['Synthetic Fund', 'Fund, Synthetic'] }, { name: 'A, B', domain: 'ab.example', aliases: ['AB'] }];
+  assert.deepEqual(await w.conn.institutions(aliased, ['AU', 'NZ']), []);
+  const third = new URL(w.requests.at(-1).url);
+  assert.deepEqual(Object.fromEntries(third.searchParams), { institutions: 'fund.example=Fund,fund.example=Synthetic Fund,ab.example=AB', countries: 'AU,NZ' });
   // An Il Conto without the route: refused, and the caller does without.
   answers = [[404, { code: 'not_found', message: 'no such route' }]];
   await assert.rejects(w.conn.institutions(asked.slice(0, 1)), (e) => e.code === 'not_found');

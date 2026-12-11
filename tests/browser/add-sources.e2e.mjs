@@ -154,11 +154,14 @@ for (const name of BROWSERS) {
           [key(broker), ['You have an account with it in Il Conto']],
           [key(store), ['Your Il Conto has receipts from it']],
         ]));
-        // Asked by each bank's and broker's domain and name, never a store's.
-        const asked = ilconto.to('/api/v1/import/institutions').at(-1).query.institutions.split(',');
+        // Asked by each bank's and broker's domain and name, in its adapter's countries, never a store's.
+        const questions = ilconto.to('/api/v1/import/institutions');
+        const asked = questions.flatMap((q) => q.query.institutions.split(','));
         const named = (ex) => `${ex.manifest.institutions[0].domain}=${ex.manifest.institutions[0].name}`;
         assert.ok(asked.includes(named(bank)) && asked.includes(named(broker)), asked.join(','));
         assert.ok(!asked.some((a) => a.startsWith('store.example')), asked.join(','));
+        const theirs = questions.findLast((q) => q.query.institutions.split(',').includes(named(bank)));
+        assert.equal(theirs.query.countries, [...bank.manifest.countries].sort().join(','));
         await click('#be-src-add');
         const added = await until(async () => {
           const sources = (await action(world, { action: 'export-sources' })).filter((s) => [bank, broker, store].map(key).includes(s.key));
