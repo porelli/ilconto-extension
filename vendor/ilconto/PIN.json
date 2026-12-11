@@ -1,11 +1,11 @@
 {
   "about": "Il Conto files pinned by scripts/pin-ilconto.mjs (ADR-1002): rerun it to move the pin; scripts/check-pin.mjs holds the tree to this file.",
-  "commit": "e55634d4a73f55bf1df9fa59e756dea0b916ab1b",
+  "commit": "3650318854219862eedbac3a2e47ba5fd326fbe9",
   "built": {
-    "adapter-runtime.js": "fd76239ce9c7eb71c957511b8d2a5d307775e276c44b55bbe2fe97f49a2ce9dd",
-    "recipe-runner.js": "a1162306156dcb8fbe7eaf992fa6618b4ec48a0e954991362d139e02444aed1c",
-    "recipe-adapter.js": "4b5b235a13688ebae4f6f35e88a1d5f72549a5a2529943f9a9f5c2cc846a8e7c",
-    "source-pages.js": "109e290a61b81cf3a1508b48ca5af7622c654076029834ee1e1b19aafa759176"
+    "adapter-runtime.js": "e2a81d1e002f5137408d1b771a9e2fff776e7efd084723672a820b47ed24cea4",
+    "recipe-runner.js": "3c6b7975798abd7e6b56e37606d1313bc4689bcbefd8b3b582dbe343272e88c3",
+    "recipe-adapter.js": "995a06cee4ecb0e1be2a6357cfd0704f0309159f607651c2ec8f00c32c56fd83",
+    "source-pages.js": "c0ace7bb92fb9940995b4d4f80492ea1bba0980a794db07cb6e2c4c888da8d7f"
   },
   "fixtures": {
     "adapters/examples/example-bank/adapter.js": "1a656878dfdf837489724c1afa6e011ab3989298",
@@ -199,8 +199,8 @@
     "crates/datapacks/schema/adapters.schema.json": "47827b532a1c7320e0fb79c6d41827fdc7cc4fc6",
     "crates/datapacks/schema/site-recipes.schema.json": "89b539ffa108a2f3004f7a4ccf295e0bc822dc2c",
     "crates/datapacks/tests/fixtures/adapters/example.example-bank.json": "19f9fbd634e13ee4fca1215ee602f4af89c22a82",
-    "adapters/source-pages/fixtures/cases.json": "3e01f8ea37a4dc79b97847807fea9036e27949a3",
-    "adapters/source-pages/fixtures/conformance.json": "112fc6a83d36cb41c932a9009233e540ff971cc0",
+    "adapters/source-pages/fixtures/cases.json": "a373d4f9095f4612e8c2cb3726c98a5ae64743ab",
+    "adapters/source-pages/fixtures/conformance.json": "bb0df9398aae286563e94dda0f817b1ec1a2eecd",
     "adapters/source-pages/fixtures/files-expected.json": "035016197909c48ea37bcf42672765f705452d30",
     "adapters/source-pages/fixtures/files-report.json": "6f33468bdcbf01852c2ebcda850bf352f3d63f89",
     "crates/site-recipe/tests/fixtures/shape/check-clean.json": "a0be4ac6437a43f8b6e08b96492c1af4df43fc4e",
