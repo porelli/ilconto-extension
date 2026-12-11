@@ -643,7 +643,7 @@ for (const name of BROWSERS) {
       assert.deepEqual(report.network.blocked.filter((e) => REFUSING.includes(e.host)).map((e) => [e.host, e.reads]), [['styles.refused.example', 1]]);
       const popup = await world.browser.page('runner/popup.html');
       try {
-        assert.match(await popupRow(world, popup, 'refused-network', 'api.refused.example') || '', /^api\.refused\.examplerefused by your networkOne of Test Refused's domains/);
+        assert.match(await popupRow(world, popup, 'refused-network', 'api.refused.example') || '', /^api\.refused\.examplerefused by your networkOne of Test Refused's sites/);
         assert.match(await popupRow(world, popup, 'refused-network', 'styles.refused.example') || '', /^styles\.refused\.examplerefused by your networkAllowed by the adapter: a synthetic style host/);
         assert.equal(await world.browser.evaluate(popup, "document.getElementById('be-activity-refused-network-title').textContent"), 'Refused by your network (2)');
         assert.match(await world.browser.evaluate(popup, "document.getElementById('be-activity-summary').textContent"), / · 2 refused by your network/);

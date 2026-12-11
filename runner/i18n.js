@@ -134,9 +134,56 @@
     return error;
   }
 
+  /** `text`'s sentences in `lang` (the whole text where the browser can't split it). */
+  function sentences(lang, text) {
+    if (typeof Intl.Segmenter !== 'function') return [text];
+    return Array.from(new Intl.Segmenter(lang, { granularity: 'sentence' }).segment(text), (part) => part.segment);
+  }
+
+  /**
+   * A note's words in two: its first sentence, shown, and the rest, folded
+   * (none when it is one sentence). The usability review of 2026-12-11:
+   * every note one visible sentence, "What's this?" for the rest.
+   */
+  function noteParts(lang, text) {
+    const [first, ...rest] = sentences(lang, text);
+    return [first.trim(), rest.join('').trim()];
+  }
+
+  /**
+   * Note `node` (of `doc`) says `text` in `lang` (`key`'s words): its first
+   * sentence, then a folded "What's this?" holding the rest, when there is
+   * a rest. Answers whether it folded.
+   */
+  function note(doc, node, text, lang, key = null) {
+    const [first, rest] = noteParts(lang, text);
+    if (key) node.setAttribute('lang', langOf(lang, key));
+    if (rest === '') {
+      node.textContent = text;
+      return false;
+    }
+    node.textContent = first;
+    const more = doc.createElement('details');
+    more.className = 'be-why';
+    const summary = doc.createElement('summary');
+    summary.textContent = say(lang, 'note_more');
+    summary.setAttribute('lang', langOf(lang, 'note_more'));
+    const body = doc.createElement('span');
+    body.className = 'be-why-text';
+    body.textContent = rest;
+    more.appendChild(summary);
+    more.appendChild(body);
+    node.appendChild(more);
+    return true;
+  }
+
+  /** Whether `node` is a note whose words fold past their first sentence (`.be-note`, unless `data-i18n-whole`). */
+  const folds = (node) => /(^|\s)be-note(\s|$)/.test(node.className || '') && node.getAttribute('data-i18n-whole') === null;
+
   /**
    * Page `doc`'s static words in `lang`: each element's `data-i18n` key as
-   * its text, `data-i18n-<attribute>` keys as those attributes (`title`,
+   * its text (a note's first sentence, the rest folded: `note`),
+   * `data-i18n-<attribute>` keys as those attributes (`title`,
    * `aria-label`, `placeholder`), its `lang` the words' own. Answers how
    * many elements it worded.
    */
@@ -146,7 +193,8 @@
     let n = 0;
     for (const node of doc.querySelectorAll('[data-i18n], [data-i18n-title], [data-i18n-aria-label], [data-i18n-placeholder]')) {
       const key = node.getAttribute('data-i18n');
-      if (key) {
+      if (key && folds(node)) note(doc, node, say(lang, key), lang, key);
+      else if (key) {
         node.textContent = say(lang, key);
         node.setAttribute('lang', langOf(lang, key));
       }
@@ -175,5 +223,5 @@
     return t;
   }
 
-  return { BASE, TABLES, languages, language, here, known, langOf, say, plural, pluralKey, coded, codedPlural, list, sentence, reason, isCoded, word, fail, localize, words };
+  return { BASE, TABLES, languages, language, here, known, langOf, say, plural, pluralKey, coded, codedPlural, list, sentence, reason, isCoded, word, fail, sentences, noteParts, note, localize, words };
 });
