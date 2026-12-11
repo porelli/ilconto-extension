@@ -1,11 +1,11 @@
 {
   "about": "Il Conto files pinned by scripts/pin-ilconto.mjs (ADR-1002): rerun it to move the pin; scripts/check-pin.mjs holds the tree to this file.",
-  "commit": "6ef1c1e07de2fe5283f76a003ddc9c13d197be4c",
+  "commit": "e55634d4a73f55bf1df9fa59e756dea0b916ab1b",
   "built": {
-    "adapter-runtime.js": "5f582d3dd038f822fe53954f88f29bf50db7675979184388a191de69ceb6addd",
-    "recipe-runner.js": "02d193e627505138a77d1ff753bdb87b3c77ecb5f9e9b263e37b46dc700f400c",
-    "recipe-adapter.js": "942846084f0d89d2545256fefeed59257f22223b9f0f6a7400d105e2c9189fb9",
-    "source-pages.js": "9795a4139b56d32c09f8f7937a4379bc2ad263dea9f56c516c2547f56c079684"
+    "adapter-runtime.js": "fd76239ce9c7eb71c957511b8d2a5d307775e276c44b55bbe2fe97f49a2ce9dd",
+    "recipe-runner.js": "a1162306156dcb8fbe7eaf992fa6618b4ec48a0e954991362d139e02444aed1c",
+    "recipe-adapter.js": "4b5b235a13688ebae4f6f35e88a1d5f72549a5a2529943f9a9f5c2cc846a8e7c",
+    "source-pages.js": "109e290a61b81cf3a1508b48ca5af7622c654076029834ee1e1b19aafa759176"
   },
   "fixtures": {
     "adapters/examples/example-bank/adapter.js": "1a656878dfdf837489724c1afa6e011ab3989298",
