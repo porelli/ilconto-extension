@@ -26,16 +26,16 @@
   <!-- Three views (the usability review of 2026-12-11): This site (the pause, the site's export, this tab's
        sites), Sources (getting started, Your Il Conto until connected, the sources, Update all and its progress),
        Network (the runs' sites). One shows at a time; the panel opens on This site when the tab's site has an
-       adapter, else on Sources (sidepanel/panel.js). -->
-  <div class="be-views-row">
-    <nav class="be-views" id="be-views" role="tablist" data-i18n-aria-label="panel_views">
+       adapter, else on Sources (sidepanel/panel.js). The row is a nav landmark (a tablist is none). -->
+  <nav class="be-views-row" data-i18n-aria-label="panel_views">
+    <div class="be-views" id="be-views" role="tablist" data-i18n-aria-label="panel_views">
       <button class="be-view-tab" id="be-view-site-tab" type="button" role="tab" aria-controls="be-view-site" aria-selected="false" tabindex="-1" data-view="site" data-i18n="panel_view_site"></button>
       <button class="be-view-tab" id="be-view-sources-tab" type="button" role="tab" aria-controls="be-view-sources" aria-selected="true" tabindex="0" data-view="sources" data-i18n="panel_view_sources"></button>
       <button class="be-view-tab" id="be-view-network-tab" type="button" role="tab" aria-controls="be-view-network" aria-selected="false" tabindex="-1" data-view="network" data-i18n="panel_view_network"></button>
-    </nav>
+    </div>
     <!-- The connection, one chip beside the views: "Not connected" or "Connected"; it opens Sources, at Your Il Conto (sidepanel/panel.js) -->
     <button class="be-chip" id="be-ic-chip" type="button" hidden></button>
-  </div>
+  </nav>
   <!-- Update all's progress, pinned under the header while it runs and once it ended, until dismissed: which source
        runs, one waiting for you to sign in (Go to its tab, Skip this one), how many are done, failed and skipped, Stop;
        one status region, announced once (runner/export-page.js) -->

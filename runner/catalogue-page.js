@@ -306,7 +306,7 @@
         // A button, not a link: it opens the approval (the usability review of 2026-12-11).
         row.appendChild(button(text, t('catalogue_action_label', { action: text, name: entry.name }), () => review(entry), 'be-action-btn secondary'));
       }
-      if (entry.source === 'adapter') row.appendChild(button(t('catalogue_copy'), t('catalogue_copy_label', { name: entry.name }), () => copy(entry)));
+      if (entry.source === 'adapter') row.appendChild(button(t('catalogue_copy'), t('catalogue_action_label', { action: t('catalogue_copy'), name: entry.name }), () => copy(entry)));
       li.appendChild(row);
       return li;
     }
