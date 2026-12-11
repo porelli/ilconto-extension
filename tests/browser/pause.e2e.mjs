@@ -396,11 +396,11 @@ for (const name of BROWSERS) {
         assert.ok(sites >= 1, 'Example Bank has an adapter');
         const details = [...Array(sites)].map(() => '');
         // The panel and Update all right after the pause (the usability assessment of 2026-11-29); then a run's
-        // domains, once there was one: the adapter's name links to its Details, then its "What's this?" (a summary
-        // without an id: '' here), with its log's "Copy log" between them when the run wrote one.
+        // summary, once there was one: the adapter's name links to its Details, "See in the panel", then its folded
+        // requests and sites (a summary without an id: '' here; its log's "Copy log" inside, out of the order while
+        // folded: the usability review of 2026-12-11).
         const ran = await world.browser.evaluate(popup, "Boolean(document.getElementById('be-activity-adapter'))");
-        const logged = await world.browser.evaluate(popup, "Boolean(document.getElementById('be-activity-copy-log'))");
-        const domains = ran ? ['be-activity-adapter', ...(logged ? ['be-activity-copy-log'] : []), ''] : [];
+        const domains = ran ? ['be-activity-adapter', 'be-activity-see-panel', ''] : [];
         assert.deepEqual(await order(popup, 'be-until', 6 + sites + domains.length), ['be-until', 'be-pause-site', 'be-pause-all', ...details, 'be-open-adapters', 'be-open-panel', 'be-open-export', ...domains]);
         assert.deepEqual(await order(panel, 'be-until', 4 + sites), ['be-until', 'be-pause-site', 'be-pause-all', ...details, 'be-open-adapters']);
         // Paused by keyboard: the keyboard goes to Resume, first in the order; Enter resumes.

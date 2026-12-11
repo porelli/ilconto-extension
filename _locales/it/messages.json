@@ -338,14 +338,14 @@
   "activity_may_styles": {
     "message": "fogli di stile"
   },
+  "activity_more": {
+    "message": "Richieste e domini"
+  },
   "activity_network": {
     "message": "Rete"
   },
   "activity_network_note": {
     "message": "Le richieste di ogni esecuzione: quelle dell’adattatore stesso, e ogni dominio che ha raggiunto, che non ha raggiunto e che la protezione ha bloccato. “Di chi è?” lo chiede all’autorità di registrazione del dominio, solo quando lo premi."
-  },
-  "activity_none": {
-    "message": "Nessuno."
   },
   "activity_nothing_yet": {
     "message": "Non è ancora stato eseguito nulla."
@@ -532,6 +532,9 @@
   "activity_running": {
     "message": "In corso"
   },
+  "activity_see_panel": {
+    "message": "Vedi nel pannello"
+  },
   "activity_since": {
     "message": "dalle $time$",
     "placeholders": {
@@ -576,6 +579,9 @@
   },
   "activity_tab_full": {
     "message": "Questa pagina ha caricato più di quanto i suoi tempi di caricamento conservino prima che l’estensione guardasse: qui potrebbero mancare domini raggiunti all’inizio."
+  },
+  "activity_tab_more": {
+    "message": "I suoi domini"
   },
   "activity_tab_nothing": {
     "message": "Ancora nulla registrato su $site$: i suoi domini appaiono qui mentre la pagina si carica.",

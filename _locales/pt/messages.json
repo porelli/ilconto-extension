@@ -338,14 +338,14 @@
   "activity_may_styles": {
     "message": "folhas de estilo"
   },
+  "activity_more": {
+    "message": "Solicitações e domínios"
+  },
   "activity_network": {
     "message": "Rede"
   },
   "activity_network_note": {
     "message": "As solicitações de cada execução: as do próprio adaptador, e cada domínio que ela alcançou, não alcançou e que a proteção bloqueou. “De quem é?” consulta o registro do domínio, só quando você clica."
-  },
-  "activity_none": {
-    "message": "Nenhum."
   },
   "activity_nothing_yet": {
     "message": "Nada foi executado ainda."
@@ -532,6 +532,9 @@
   "activity_running": {
     "message": "Em execução"
   },
+  "activity_see_panel": {
+    "message": "Ver no painel"
+  },
   "activity_since": {
     "message": "desde $time$",
     "placeholders": {
@@ -576,6 +579,9 @@
   },
   "activity_tab_full": {
     "message": "Esta página carregou mais do que o registro de tempos dela guarda antes que a extensão olhasse: domínios alcançados cedo podem faltar aqui."
+  },
+  "activity_tab_more": {
+    "message": "Seus domínios"
   },
   "activity_tab_nothing": {
     "message": "Nada registrado em $site$ ainda: os domínios dele aparecem aqui conforme a página carrega.",
