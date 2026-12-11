@@ -28,7 +28,15 @@
 //   alone of a source that reached it before is told what Il Conto already
 //   has of the adapter's stores (its `known`, ADR-1329), so it skips the
 //   pages it would only read again;
-// - each source's last run (when, how it ended, why), for its row.
+// - each source's last run (when, how it ended, why), for its row;
+// - a source whose site signed the person out waits for them (ADR-1351)
+//   instead of ending: its sign-in page in a tab of theirs, brought to the
+//   front with a banner saying so, "Skip this one" and "Stop"; each load of
+//   that tab on the adapter's hosts runs it again from there (its own
+//   signed-in check), and once it reads, Update all carries on by itself.
+//   The others run meanwhile; those likely to ask (signed out last time, or
+//   no tab of the person's on their site) go first, so the person signs in
+//   at the start and can then leave it.
 // One export at a time, and no run by hand while it goes on (from the moment
 // it is asked for: two clicks start one).
 (function (root, factory) {
@@ -504,16 +512,21 @@
       let report;
       try {
         // "Export now" on the side panel's tab runs on that tab (ADR-1002 decision 28); a source, on one of its site's.
-        const where = source.tabId !== undefined ? { tabId: source.tabId } : await whereFrom(source, manifest);
+        // A sign-in tab's copy runs behind it, the person kept where they sign in (ADR-1351).
+        const where = source.tabId === undefined ? await whereFrom(source, manifest) : source.behind === true ? { tabId: source.tabId, behind: true } : { tabId: source.tabId };
         report = await env.runner.start({ ...where, adapter: await inPlace(source.adapter), since: sinceFor(source, destinations), trigger: 'all', known: knows(source, destinations) }, (p) => {
           result.progress = p;
+          // The run's own tab, for "Go to its tab" (ADR-1351).
+          const run = env.runner.current;
+          if (run && Number.isInteger(run.tabId)) result.tab_id = run.tabId;
         });
       } catch (error) {
         const why = reasonOf(error.code, wordsOf(error), formats.REASONS);
-        Object.assign(result, { status: 'failed', reason: why.shared, detail: why.detail });
+        Object.assign(result, { status: 'failed', reason: why.shared, detail: why.detail, tab_id: null });
         return;
       }
       const at = new Date(env.now()).toISOString();
+      result.tab_id = null;
       Object.assign(result, ended(report, formats), {
         counts: (report.result && report.result.counts) || {},
         // The notice's words, coded (runner/runs.js), else its text.
@@ -784,17 +797,148 @@
       }
     }
 
+    /**
+     * The sources of the export going on that wait for the person to sign
+     * in (ADR-1351), in the order they asked: each with its tab of the
+     * person's, its manifest's hosts, its end as it was (signed out), and
+     * whether that tab loaded a page of its hosts since it was last tried.
+     */
+    let waiting = [];
+    /** Wakes the export while it waits for a sign-in, a skip or a stop. */
+    let wake = () => {};
+    const resultOf = (key) => state.results.find((r) => r.key === key);
+
+    /** What the banner and the source's line say while it waits: its name, its place in the export. */
+    function waitingWords(key) {
+      const result = resultOf(key);
+      return I18n.coded('run_waiting_sign_in', { name: result.name, position: state.results.indexOf(result) + 1, total: state.results.length });
+    }
+
+    /** The first source waiting: its tab to the front, with its banner. */
+    async function frontWaiting() {
+      const [first] = waiting;
+      if (first === undefined) return;
+      await env.front(first.tabId).catch(() => {});
+      await env.banner(first.tabId, waitingWords(first.source.key)).catch(() => {});
+    }
+
+    /**
+     * Source `source` ended signed out: it waits. Its sign-in page (its
+     * manifest's `sign_in_url`, else its page) opens in a tab of the
+     * person's, in front when no other waits before it.
+     */
+    async function askSignIn(source, result) {
+      const manifest = await manifestOf(source.adapter);
+      const tab = await env.signInTab((manifest && manifest.sign_in_url) || source.url, waiting.length === 0);
+      waiting.push({ source, tabId: tab.id, hosts: manifest.hosts, ended: { status: result.status, reason: result.reason, detail: result.detail }, loaded: false, trying: false, skipped: undefined });
+      Object.assign(result, { status: 'waiting', reason: 'needs_you', detail: waitingWords(source.key), tab_id: tab.id, waiting: true });
+      if (waiting.length === 1) await frontWaiting();
+    }
+
+    /**
+     * Waiting source `w` is done waiting (`said`: why it was skipped, with
+     * what its signed-out run said, else its run read): its banner gone,
+     * the next to the front when it was first, unless all stop (`front`
+     * false).
+     */
+    async function doneWaiting(w, said, front = true) {
+      const first = waiting[0] === w;
+      waiting = waiting.filter((x) => x !== w);
+      const result = resultOf(w.source.key);
+      result.waiting = false;
+      if (said !== undefined) {
+        const detail = w.ended.detail ? I18n.list([I18n.coded(said), w.ended.detail]) : I18n.coded(said);
+        Object.assign(result, { status: 'skipped', reason: null, detail, tab_id: null });
+        await ran(w.source.key, w.ended);
+      }
+      await env.banner(w.tabId, null).catch(() => {});
+      if (first && front) await frontWaiting();
+    }
+
+    /** Source `source`'s run, waiting for the person when its site signed them out (not "Export now", which runs on their tab). */
+    async function runOne(source, destinations, stop) {
+      await exportSource(source, destinations, stop);
+      const result = resultOf(source.key);
+      if (result.status === 'signed_out' && source.tabId === undefined && !state.stopped) {
+        await askSignIn(source, result);
+        return;
+      }
+      await ran(source.key, result);
+    }
+
+    /** Waiting source `w`'s tab loaded a page of its hosts: run again from that tab; still signed out, it waits on. */
+    async function tryAgain(w, destinations, stop) {
+      w.loaded = false;
+      w.trying = true;
+      await exportSource({ ...w.source, tabId: w.tabId, behind: true }, destinations, stop);
+      w.trying = false;
+      const result = resultOf(w.source.key);
+      // Skipped (or its tab closed) while it tried, still signed out: skipped now.
+      if (result.status === 'signed_out' && w.skipped !== undefined) {
+        await doneWaiting(w, w.skipped);
+        return;
+      }
+      if (result.status === 'signed_out' && !state.stopped) {
+        Object.assign(result, { status: 'waiting', reason: 'needs_you', detail: waitingWords(w.source.key), tab_id: w.tabId });
+        return;
+      }
+      await doneWaiting(w);
+      await ran(w.source.key, result);
+    }
+
+    /** Waiting source `w` skipped (`said`, why): at once, or once the try going on ends. */
+    async function skipWaiting(w, said) {
+      if (w.trying) {
+        w.skipped = said;
+        return;
+      }
+      await doneWaiting(w, said);
+      wake();
+    }
+
+    /**
+     * The export's sources, one run at a time: a waiting source whose tab
+     * loaded first, else the next; with only waiting ones left, until one
+     * loads, is skipped, or the person stops it all.
+     */
     async function exportThese(list, destinations) {
       const stop = { error: null, code: null };
+      const queue = [...list];
       try {
-        for (const source of list) {
-          await exportSource(source, destinations, stop);
-          await ran(source.key, state.results.find((r) => r.key === source.key));
+        while (!state.stopped && (queue.length > 0 || waiting.length > 0)) {
+          const ready = waiting.find((w) => w.loaded);
+          if (ready !== undefined) await tryAgain(ready, destinations, stop);
+          else if (queue.length > 0) await runOne(queue.shift(), destinations, stop);
+          else await new Promise((resolve) => { wake = resolve; });
         }
       } finally {
+        // Stopped: those left are skipped, said so.
+        for (const w of [...waiting]) await doneWaiting(w, 'run_stopped_by_you', false);
+        for (const source of queue) Object.assign(resultOf(source.key), { status: 'skipped', reason: null, detail: I18n.coded('run_stopped_by_you') });
         state.running = false;
         state.ended_at = new Date(env.now()).toISOString();
       }
+    }
+
+    /**
+     * The keys of the sources of `list` likely to ask the person to sign in
+     * (ADR-1351): signed out last time, or no tab of theirs open on its site.
+     */
+    async function likelyToAsk(list) {
+      const tabs = await openTabs();
+      const asks = new Set();
+      for (const source of list) {
+        const manifest = await manifestOf(source.adapter);
+        const open = manifest !== null && tabs.some((t) => env.runtime.hostAllowed(manifest.hosts, httpsPage(t.url).hostname));
+        if ((source.last_run && source.last_run.outcome === 'signed_out') || (manifest !== null && !open)) asks.add(source.key);
+      }
+      return asks;
+    }
+
+    /** `list` with those likely to ask for a sign-in first, each part in its order (ADR-1351). */
+    async function signInsFirst(list) {
+      const asks = await likelyToAsk(list);
+      return [...list.filter((s) => asks.has(s.key)), ...list.filter((s) => !asks.has(s.key))];
     }
 
     return {
@@ -972,16 +1116,19 @@
           let list = keys === undefined ? all : all.filter((s) => keys.includes(s.key));
           if (here !== undefined) list = [await hereSource(here, all)];
           if (list.length === 0) throw new ExportError('no_sources', I18n.coded('error_no_sources'));
+          if (here === undefined) list = await signInsFirst(list);
           const names = await Promise.all(list.map(view));
           reports.clear();
           state = {
             running: true,
+            stopped: false,
             // A run of one source asked for alone (its row's "Run", or "Export now"), not "Export all".
             one: (keys !== undefined || here !== undefined) && list.length === 1,
             destinations: { ilconto: Boolean(ilconto), files: Boolean(files) },
             started_at: new Date(env.now()).toISOString(),
-            results: names.map((v) => ({ key: v.key, name: v.name, status: 'waiting', reason: null, detail: null, read: false, counts: {}, files: 0, saved: false, sent: null, sent_line: null, send_error: null, send_code: null, notice: null, logs: [] })),
+            results: names.map((v) => ({ key: v.key, name: v.name, status: 'waiting', reason: null, detail: null, read: false, counts: {}, files: 0, saved: false, sent: null, sent_line: null, send_error: null, send_code: null, notice: null, logs: [], tab_id: null, waiting: false })),
           };
+          waiting = [];
           done = exportThese(list, state.destinations);
         } finally {
           starting = false;
@@ -1030,8 +1177,70 @@
         await env.openTab((manifest && manifest.sign_in_url) || source.url);
       },
 
+      /**
+       * How many of the sources (all, or those `keys` name) will likely ask
+       * the person to sign in (ADR-1351): said before Update all starts.
+       */
+      async signIns(keys) {
+        const all = await kept();
+        const list = keys === undefined ? all : all.filter((s) => keys.includes(s.key));
+        return { asks: (await likelyToAsk(list)).size, of: list.length };
+      },
+
+      /**
+       * Tab `tabId` loaded `url`: a source waiting on it tries again once
+       * it shows a page of its adapter's hosts (never on a timer); the
+       * first waiting shows its banner again on each page.
+       */
+      tabLoaded(tabId, url) {
+        const w = waiting.find((x) => x.tabId === tabId);
+        if (w === undefined) return;
+        if (waiting[0] === w) env.banner(tabId, waitingWords(w.source.key)).catch(() => {});
+        const page = httpsPage(url);
+        if (page === null || !env.runtime.hostAllowed(w.hosts, page.hostname)) return;
+        w.loaded = true;
+        wake();
+      },
+
+      /** Tab `tabId` closed: a source waiting on it is skipped. */
+      async tabClosed(tabId) {
+        const w = waiting.find((x) => x.tabId === tabId);
+        if (w === undefined) return;
+        await skipWaiting(w, 'run_sign_in_closed');
+      },
+
+      /** "Skip this one": source `key` stops waiting, skipped; the export carries on. */
+      async skip(key) {
+        const w = waiting.find((x) => x.source.key === key);
+        if (w === undefined) throw new ExportError('not_waiting', I18n.coded('error_not_waiting'));
+        await skipWaiting(w, 'run_skipped_by_you');
+      },
+
+      /** "Stop": nothing more starts; what runs now ends, those waiting or left are skipped. */
+      stop() {
+        if (!state.running) return;
+        state.stopped = true;
+        wake();
+      },
+
+      /** "Skip this one" or "Stop" on the banner of tab `tabId`: heard only from a waiting source's tab. */
+      async fromBanner(tabId, what) {
+        const w = waiting.find((x) => x.tabId === tabId);
+        if (w === undefined) return;
+        if (what === 'skip') await skipWaiting(w, 'run_skipped_by_you');
+        if (what === 'stop') this.stop();
+      },
+
+      /** "Go to its tab": source `key`'s tab (the one it waits on, or its run's own) to the front. */
+      async front(key) {
+        const result = resultOf(key);
+        if (result === undefined || !Number.isInteger(result.tab_id)) throw new ExportError('no_tab', I18n.coded('error_no_tab'));
+        await env.front(result.tab_id);
+      },
+
       /** Resolves once the export going on has ended (tests). */
       settled: () => done,
+
     };
   }
 

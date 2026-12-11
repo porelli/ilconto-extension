@@ -3582,6 +3582,9 @@
   "error_no_sources": {
     "message": "Füge zuerst eine Quelle hinzu"
   },
+  "error_no_tab": {
+    "message": "Diese Quelle hat gerade keinen Tab, zu dem du wechseln kannst."
+  },
   "error_not_connected": {
     "message": "Verbinde die Erweiterung zuerst mit deinem Il Conto"
   },
@@ -3595,6 +3598,9 @@
   },
   "error_not_supported_page": {
     "message": "Die Erweiterung läuft nicht auf dieser Seite"
+  },
+  "error_not_waiting": {
+    "message": "Diese Quelle wartet nicht mehr auf deine Anmeldung."
   },
   "error_op_unknown": {
     "message": "$op$ ist keine Operation",
@@ -5128,8 +5134,34 @@
   "run_setup_not_running": {
     "message": "Die Ausführung war bereits beendet."
   },
+  "run_sign_in_closed": {
+    "message": "Ihr Anmelde-Tab wurde geschlossen, also wurde sie übersprungen."
+  },
+  "run_skipped_by_you": {
+    "message": "Du hast sie übersprungen, während sie auf deine Anmeldung wartete."
+  },
   "run_skipped_paused": {
     "message": "von dir in der Erweiterung pausiert"
+  },
+  "run_stopped_by_you": {
+    "message": "Alle aktualisieren wurde angehalten, bevor es fertig war."
+  },
+  "run_waiting_sign_in": {
+    "message": "Wartet darauf, dass du dich bei $name$ anmeldest ($position$ von $total$). Alle aktualisieren macht von selbst weiter, sobald du angemeldet bist.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "position": {
+        "content": "$2"
+      },
+      "total": {
+        "content": "$3"
+      }
+    }
+  },
+  "signin_banner_label": {
+    "message": "Il Conto: Alle aktualisieren"
   },
   "sources_add_change_start": {
     "message": "Den Beginn ändern"
@@ -5180,7 +5212,7 @@
     "message": "Dein Il Conto hat Belege davon"
   },
   "sources_added_n_one": {
-    "message": "$n$ Quelle hinzugefügt: Alles aktualisieren exportiert sie beim nächsten Mal.",
+    "message": "$n$ Quelle hinzugefügt: Alle aktualisieren exportiert sie beim nächsten Mal.",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -5188,7 +5220,7 @@
     }
   },
   "sources_added_n_other": {
-    "message": "$n$ Quellen hinzugefügt: Alles aktualisieren exportiert sie beim nächsten Mal.",
+    "message": "$n$ Quellen hinzugefügt: Alle aktualisieren exportiert sie beim nächsten Mal.",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -5280,6 +5312,17 @@
   },
   "sources_export_again": {
     "message": "$name$ erneut exportieren",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_go_tab": {
+    "message": "Zu ihrem Tab"
+  },
+  "sources_go_tab_label": {
+    "message": "Zu ihrem Tab: $name$",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -5448,6 +5491,28 @@
       }
     }
   },
+  "sources_sign_ins_one": {
+    "message": "$n$ von $total$ fragt dich vielleicht nach einer Anmeldung: sie kommt zuerst, damit du dich am Anfang anmeldest und es dann laufen lassen kannst.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_sign_ins_other": {
+    "message": "$n$ von $total$ fragen dich vielleicht nach einer Anmeldung: sie kommen zuerst, damit du dich am Anfang anmeldest und es dann laufen lassen kannst.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
   "sources_site_changed": {
     "message": "Nur der Betreuer des Adapters kann das beheben: Die Seite „Details“ von $name$ sagt, wer das ist und welche Version du hast. Bis er aktualisiert ist, exportiere diese Website von Hand.",
     "placeholders": {
@@ -5455,6 +5520,26 @@
         "content": "$1"
       }
     }
+  },
+  "sources_skip_label": {
+    "message": "Diese überspringen: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_skip_one": {
+    "message": "Diese überspringen"
+  },
+  "sources_stop": {
+    "message": "Anhalten"
+  },
+  "sources_stop_label": {
+    "message": "Anhalten: Alle aktualisieren"
+  },
+  "sources_stopping": {
+    "message": "Wird angehalten: was gerade läuft, endet zuerst, dann startet nichts mehr."
   },
   "sources_title": {
     "message": "Deine Quellen"

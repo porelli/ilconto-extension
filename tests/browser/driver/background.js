@@ -46,7 +46,7 @@
         case 'running':
           return own().runner.current === null ? null : own().runner.current.tabId === undefined ? 'starting' : own().runner.current.tabId;
         case 'tabs':
-          return (await api.tabs.query({})).map((t) => ({ id: t.id, url: t.url, openerTabId: t.openerTabId }));
+          return (await api.tabs.query({})).map((t) => ({ id: t.id, url: t.url, openerTabId: t.openerTabId, active: t.active, windowId: t.windowId }));
         case 'close-tab':
           await api.tabs.remove(message.tabId);
           return null;

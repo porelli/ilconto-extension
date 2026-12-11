@@ -131,12 +131,15 @@
     /**
      * The run's own tab: a copy of the person's tab `from` (its history and
      * session storage), or a new background tab loading `url`; `onCreated`
-     * (its id) guards it before it loads anything of the run's.
+     * (its id) guards it before it loads anything of the run's. A copy
+     * `behind` gives the front back to the person's tab (a sign-in tab of
+     * Update all's, ADR-1351), as the browsers bring a copy to the front.
      */
     async function ownTab(where, onCreated) {
       const tab = where.from !== undefined
         ? await api.tabs.duplicate(where.from)
         : await api.tabs.create({ url: 'about:blank', active: false });
+      if (where.behind === true) await api.tabs.update(where.from, { active: true }).catch(() => {});
       await onCreated(tab.id);
       const loaded = waitLoaded(tab.id);
       if (where.from === undefined) await api.tabs.update(tab.id, { url: where.url });
@@ -292,6 +295,20 @@
         ? api.scripting.executeScript({ target: { tabId, frameIds: [0] }, files: ['runner/watch.js'] })
         : api.tabs.executeScript(tabId, { file: '/runner/watch.js', frameId: 0 })),
       sendAgent: (tabId, message) => api.tabs.sendMessage(tabId, message, { frameId: 0 }),
+      // Update all's sign-in tabs (ADR-1351): one opened, one brought to the
+      // front, and its banner (runner/sign-in-banner.js), given its words.
+      signInTab: (url, active) => api.tabs.create({ url, active }),
+      async front(tabId) {
+        const tab = await api.tabs.update(tabId, { active: true });
+        await api.windows.update(tab.windowId, { focused: true });
+      },
+      async banner(tabId, words) {
+        if (words === null) return api.tabs.sendMessage(tabId, { ilcontoSignIn: 'hide' }, { frameId: 0 });
+        await (mv3
+          ? api.scripting.executeScript({ target: { tabId, frameIds: [0] }, files: ['runner/sign-in-banner.js'] })
+          : api.tabs.executeScript(tabId, { file: '/runner/sign-in-banner.js', frameId: 0 }));
+        return api.tabs.sendMessage(tabId, { ilcontoSignIn: 'show', ...words }, { frameId: 0 });
+      },
       reloadTab,
       navigate: navigateTab,
       openRealm,
@@ -538,12 +555,21 @@
       local: api.storage.local,
       now: env.ms,
       openTab: (url) => api.tabs.create({ url, active: true }),
+      // A source waiting for the person to sign in (ADR-1351): its tab, in front, with its banner in the browser's language.
+      signInTab: env.signInTab,
+      front: env.front,
+      banner: (tabId, said) => env.banner(tabId, said === null ? null : bannerWords(said)),
       // The person's open tabs, for a source's run to copy one on its site.
       tabs: () => api.tabs.query({}),
       sha256: (text) => env.sha256(new TextEncoder().encode(text)),
       // Each source's export, so its batches are one run of it (ADR-0996).
       uuid: () => root.crypto.randomUUID(),
     });
+    /** The sign-in banner's words for line `said` (coded). */
+    function bannerWords(said) {
+      const t = root.IlContoI18n.words();
+      return { lang: t.langOf('run_waiting_sign_in'), label: t('signin_banner_label'), text: t.word(said), skip: t('sources_skip_one'), stop: t('sources_stop'), stop_label: t('sources_stop_label') };
+    }
     // Building and repairing adapters with the household's AI (ADR-1180): off until the person turns it on.
     env.ai = root.IlContoAi.createAi({ local: api.storage.local, now: env.ms, connected: async () => (await env.server.state()).connected, scopes: () => env.server.scopes() });
     env.seen = root.IlContoSeen.createSeen();
@@ -741,6 +767,12 @@
       env.browsing.page(sender.tab.id, String(sender.url), message.entries, message.full === true);
       return undefined;
     });
+    // The sign-in banner's "Skip this one" and "Stop" (runner/sign-in-banner.js), from a tab's top frame only: heard only from a waiting source's tab.
+    api.runtime.onMessage.addListener((message, sender) => {
+      if (!message || (message.ilcontoSignIn !== 'skip' && message.ilcontoSignIn !== 'stop') || sender.id !== api.runtime.id || !sender.tab || sender.frameId !== 0) return undefined;
+      env.exporter.fromBanner(sender.tab.id, message.ilcontoSignIn).catch(() => {});
+      return undefined;
+    });
     // The tabs already open: watched (a background started again keeps their domains).
     env.browsingStarted = api.tabs.query({}).then((list) => env.browsing.start(list)).catch(() => {});
 
@@ -838,6 +870,20 @@
       'export-file-part': (m) => env.exporter.filePart(m.key, m.index, m.part),
       'export-files-saved': (m) => env.exporter.saved(m.key, m.started_at),
       'export-sign-in': (m) => env.exporter.signIn(m.key),
+      // Update all's sign-ins (ADR-1351): how many may ask, Stop, Skip this one, Go to its tab.
+      'export-sign-ins': (m) => env.exporter.signIns(Array.isArray(m.keys) ? m.keys : undefined),
+      'export-stop': () => {
+        env.exporter.stop();
+        return env.exporter.state();
+      },
+      'export-skip': async (m) => {
+        await env.exporter.skip(m.key);
+        return env.exporter.state();
+      },
+      'export-front': async (m) => {
+        await env.exporter.front(m.key);
+        return null;
+      },
       // The side panel's "On this site" (ADR-1002 decision 28): what serves tab `tabId`, each
       // adapter's last run (its source's, else its last run's in this browser); and "Export now" there.
       async 'export-here-state'(m) {
@@ -977,13 +1023,18 @@
     api.tabs.onRemoved.addListener((tabId) => {
       runner.tabClosed(tabId);
       env.browsing.closed(tabId);
+      env.exporter.tabClosed(tabId).catch(() => {});
     });
     api.tabs.onCreated.addListener((tab) => runner.tabOpened(tab));
     api.tabs.onUpdated.addListener((tabId, info, tab) => {
       if (info.url !== undefined || info.status === 'complete') badges().catch(() => {});
       // A tab's domains follow its page: kept on the site, cleared off it, watched once it loaded.
       if (info.url !== undefined) env.browsing.navigated(tabId, info.url);
-      if (info.status === 'complete' && tab && typeof tab.url === 'string') env.browsing.loaded(tabId, tab.url);
+      if (info.status === 'complete' && tab && typeof tab.url === 'string') {
+        env.browsing.loaded(tabId, tab.url);
+        // A sign-in tab of Update all's loaded a page: its source may try again (ADR-1351).
+        env.exporter.tabLoaded(tabId, tab.url);
+      }
     });
     return { env, runner, actions, badges, applied, reloadOn, settled };
   }

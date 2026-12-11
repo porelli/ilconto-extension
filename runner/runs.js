@@ -905,7 +905,7 @@
       // The run's own tab (a copy of the person's, with its session, or a new
       // one at `url`), guarded before it loads anything of the run's; it and
       // the tabs opened from it close when the run ends.
-      await env.ownTab(run.from === undefined ? { url } : { from: run.from }, async (tabId) => {
+      await env.ownTab(run.from === undefined ? { url } : run.behind ? { from: run.from, behind: true } : { from: run.from }, async (tabId) => {
         run.tabId = tabId;
         run.releases.push(() => Promise.all([tabId, ...run.opened].map((id) => env.closeTab(id).catch(() => {}))));
         alive(run);
@@ -991,6 +991,8 @@
           id: `run-${seq}-${env.nonce()}`,
           seq,
           from: request.url === undefined ? request.tabId : undefined,
+          // Its copy opens behind the person's tab (a sign-in tab, ADR-1351).
+          behind: request.url === undefined && request.behind === true,
           url: request.url === undefined ? undefined : String(request.url),
           host,
           tabId: undefined,

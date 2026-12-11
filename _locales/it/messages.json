@@ -3582,6 +3582,9 @@
   "error_no_sources": {
     "message": "prima aggiungi una fonte"
   },
+  "error_no_tab": {
+    "message": "Questa fonte ora non ha una scheda in cui andare."
+  },
   "error_not_connected": {
     "message": "prima collega l’estensione al tuo Il Conto"
   },
@@ -3595,6 +3598,9 @@
   },
   "error_not_supported_page": {
     "message": "l’estensione non funziona su questa pagina"
+  },
+  "error_not_waiting": {
+    "message": "Questa fonte non aspetta più che tu acceda."
   },
   "error_op_unknown": {
     "message": "$op$ non è un’operazione",
@@ -5128,8 +5134,34 @@
   "run_setup_not_running": {
     "message": "L’esecuzione era già terminata."
   },
+  "run_sign_in_closed": {
+    "message": "La sua scheda di accesso è stata chiusa, quindi è stata saltata."
+  },
+  "run_skipped_by_you": {
+    "message": "L’hai saltata mentre aspettava che tu accedessi."
+  },
   "run_skipped_paused": {
     "message": "messo in pausa da te nell’estensione"
+  },
+  "run_stopped_by_you": {
+    "message": "Aggiorna tutto è stato fermato prima della fine."
+  },
+  "run_waiting_sign_in": {
+    "message": "In attesa che tu acceda a $name$ ($position$ di $total$). Aggiorna tutto riprende da solo appena sei dentro.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "position": {
+        "content": "$2"
+      },
+      "total": {
+        "content": "$3"
+      }
+    }
+  },
+  "signin_banner_label": {
+    "message": "Il Conto: Aggiorna tutto"
   },
   "sources_add_change_start": {
     "message": "Cambia l’inizio"
@@ -5280,6 +5312,17 @@
   },
   "sources_export_again": {
     "message": "Esporta di nuovo $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_go_tab": {
+    "message": "Vai alla sua scheda"
+  },
+  "sources_go_tab_label": {
+    "message": "Vai alla sua scheda: $name$",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -5448,6 +5491,28 @@
       }
     }
   },
+  "sources_sign_ins_one": {
+    "message": "$n$ di $total$ potrebbe chiederti di accedere: va per prima, così accedi all’inizio e poi puoi lasciarla fare.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_sign_ins_other": {
+    "message": "$n$ di $total$ potrebbero chiederti di accedere: vanno per prime, così accedi all’inizio e poi puoi lasciarle fare.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
   "sources_site_changed": {
     "message": "Solo il manutentore dell’adattatore può correggerlo: la pagina Dettagli di $name$ indica chi è e quale versione hai. Finché non viene aggiornato, esporta questo sito a mano.",
     "placeholders": {
@@ -5455,6 +5520,26 @@
         "content": "$1"
       }
     }
+  },
+  "sources_skip_label": {
+    "message": "Salta questa: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_skip_one": {
+    "message": "Salta questa"
+  },
+  "sources_stop": {
+    "message": "Ferma"
+  },
+  "sources_stop_label": {
+    "message": "Ferma Aggiorna tutto"
+  },
+  "sources_stopping": {
+    "message": "Arresto: ciò che è in corso finisce prima, poi non parte più niente."
   },
   "sources_title": {
     "message": "Le tue fonti"

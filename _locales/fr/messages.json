@@ -3582,6 +3582,9 @@
   "error_no_sources": {
     "message": "ajoutez d’abord une source"
   },
+  "error_no_tab": {
+    "message": "Cette source n’a pas d’onglet où aller maintenant."
+  },
   "error_not_connected": {
     "message": "connectez d’abord l’extension à votre Il Conto"
   },
@@ -3595,6 +3598,9 @@
   },
   "error_not_supported_page": {
     "message": "l’extension ne s’exécute pas sur cette page"
+  },
+  "error_not_waiting": {
+    "message": "Cette source n’attend plus votre connexion."
   },
   "error_op_unknown": {
     "message": "$op$ n’est pas une opération",
@@ -5128,8 +5134,34 @@
   "run_setup_not_running": {
     "message": "L’exécution était déjà terminée."
   },
+  "run_sign_in_closed": {
+    "message": "Son onglet de connexion a été fermé : elle a été passée."
+  },
+  "run_skipped_by_you": {
+    "message": "Vous l’avez passée pendant qu’elle attendait votre connexion."
+  },
   "run_skipped_paused": {
     "message": "mis en pause par vous dans l’extension"
+  },
+  "run_stopped_by_you": {
+    "message": "Tout mettre à jour a été arrêté avant la fin."
+  },
+  "run_waiting_sign_in": {
+    "message": "En attente de votre connexion à $name$ ($position$ sur $total$). Tout mettre à jour reprend tout seul une fois que vous êtes connecté.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "position": {
+        "content": "$2"
+      },
+      "total": {
+        "content": "$3"
+      }
+    }
+  },
+  "signin_banner_label": {
+    "message": "Il Conto : Tout mettre à jour"
   },
   "sources_add_change_start": {
     "message": "Changer le début"
@@ -5280,6 +5312,17 @@
   },
   "sources_export_again": {
     "message": "Exporter $name$ à nouveau",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_go_tab": {
+    "message": "Aller à son onglet"
+  },
+  "sources_go_tab_label": {
+    "message": "Aller à son onglet : $name$",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -5448,6 +5491,28 @@
       }
     }
   },
+  "sources_sign_ins_one": {
+    "message": "$n$ sur $total$ peut vous demander de vous connecter : elle passe en premier, pour que vous vous connectiez au début et puissiez ensuite la laisser faire.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_sign_ins_other": {
+    "message": "$n$ sur $total$ peuvent vous demander de vous connecter : elles passent en premier, pour que vous vous connectiez au début et puissiez ensuite les laisser faire.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
   "sources_site_changed": {
     "message": "Seul le mainteneur de l’adaptateur peut corriger cela : la page Détails de $name$ dit qui c’est et quelle version vous avez. D’ici sa mise à jour, exportez ce site à la main.",
     "placeholders": {
@@ -5455,6 +5520,26 @@
         "content": "$1"
       }
     }
+  },
+  "sources_skip_label": {
+    "message": "Passer celle-ci : $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_skip_one": {
+    "message": "Passer celle-ci"
+  },
+  "sources_stop": {
+    "message": "Arrêter"
+  },
+  "sources_stop_label": {
+    "message": "Arrêter Tout mettre à jour"
+  },
+  "sources_stopping": {
+    "message": "Arrêt : ce qui s’exécute maintenant finit d’abord, puis plus rien ne démarre."
   },
   "sources_title": {
     "message": "Vos sources"

@@ -161,6 +161,8 @@
     let sentTo;
     /** Whether an export goes on, and the source it runs now (its key), as last followed. */
     let busy = { running: false, key: null };
+    /** Whether the person pressed Stop on the export followed (ADR-1351). */
+    let stopping = false;
 
     function said(text) {
       $('be-ex-status').textContent = text;
@@ -480,7 +482,34 @@
       first = false;
       await loadChoices();
       renderSources(sources);
+      await loadSignIns(sources);
       return sources;
+    }
+
+    /**
+     * Above Update all, how many of the sources may ask the person to sign
+     * in (ADR-1351): they go first. Said only while nothing runs; a
+     * background that can't tell says nothing.
+     */
+    async function loadSignIns(sources) {
+      const note = $('be-ex-ask');
+      let asks = { asks: 0, of: 0 };
+      try {
+        if (sources.length > 0 && !busy.running) asks = await ask({ action: 'export-sign-ins' });
+      } catch {
+        // Nothing said.
+      }
+      note.hidden = asks.asks === 0;
+      note.textContent = asks.asks === 0 ? '' : words().plural('sources_sign_ins', asks.asks, { total: asks.of });
+      note.setAttribute('lang', words().langOf('sources_sign_ins_other'));
+    }
+
+    /** "Stop": nothing more starts; what runs ends first (ADR-1351). */
+    async function stopAll() {
+      await ask({ action: 'export-stop' });
+      stopping = true;
+      $('be-ex-state').textContent = words()('sources_stopping');
+      inWords($('be-ex-state'), 'sources_stopping');
     }
 
     /**
@@ -632,6 +661,17 @@
       }
       if (r.notice) lines.push(el('div', { className: 'be-adapter-meta', textContent: said(r.notice) }));
       const t = words();
+      // Waiting for the person to sign in, or running (ADR-1351): its tab, a click away; one waiting may be skipped.
+      if (Number.isInteger(r.tab_id) && (r.waiting === true || r.status === 'running')) {
+        const go = inWords(button(t('sources_go_tab'), guarded(() => ask({ action: 'export-front', key: r.key }))), 'sources_go_tab');
+        go.setAttribute('aria-label', t('sources_go_tab_label', { name: r.name }));
+        lines.push(go);
+      }
+      if (r.waiting === true) {
+        const skip = inWords(button(t('sources_skip_one'), guarded(async () => renderState(await ask({ action: 'export-skip', key: r.key })))), 'sources_skip_one');
+        skip.setAttribute('aria-label', t('sources_skip_label', { name: r.name }));
+        lines.push(skip);
+      }
       if (r.status === 'signed_out') lines.push(inWords(button(t('sources_sign_in', { name: r.name }), guarded(() => ask({ action: 'export-sign-in', key: r.key }))), 'sources_sign_in'));
       if (['signed_out', 'failed', 'site_changed', 'partial'].includes(r.status) || r.send_error) {
         // Again where that export sent it.
@@ -642,7 +682,7 @@
     }
 
     /** What a result's line is drawn from. */
-    const drawnFrom = (line, r) => JSON.stringify([line, r.detail, r.sent_line, r.send_error, r.send_code, r.notice, r.files]);
+    const drawnFrom = (line, r) => JSON.stringify([line, r.detail, r.sent_line, r.send_error, r.send_code, r.notice, r.files, r.tab_id, r.waiting]);
 
     /**
      * The export's progress, the shared view: drawn again whole when its
@@ -701,6 +741,8 @@
 
     async function renderState(state) {
       $('be-export-all').disabled = state.running;
+      $('be-ex-stop').hidden = !state.running;
+      if (state.running) $('be-ex-ask').hidden = true;
       sentTo = state.destinations || undefined;
       renderRows(state);
       renderProgress(state);
@@ -727,6 +769,8 @@
         env.setTimeout(guarded(track), FOLLOW_MS);
       } else {
         following = false;
+        if (stopping) $('be-ex-state').textContent = '';
+        stopping = false;
         await loadSources();
         for (const fn of ended) await fn(state);
       }
@@ -797,6 +841,7 @@
     $('be-add').addEventListener('toggle', guarded(() => ($('be-add').open ? loadChoices() : undefined)));
     $('be-src-remove-picked').addEventListener('click', guarded(removePicked));
     $('be-export-all').addEventListener('click', guarded(() => exportThese(undefined)));
+    $('be-ex-stop').addEventListener('click', guarded(stopAll));
     $('be-again-yes').addEventListener('click', guarded(confirmAgain));
     $('be-again-no').addEventListener('click', closeAgain);
     $('be-to-files').checked = true;
@@ -809,7 +854,7 @@
     }
 
     return {
-      checkBuild, loadServer, loadSources, loadChoices, connect, follow, disconnect, addSource, remove, restore, removePicked, restoreAll, askAgain, exportThese, track, saveFiles, renderState,
+      checkBuild, loadServer, loadSources, loadChoices, stopAll, connect, follow, disconnect, addSource, remove, restore, removePicked, restoreAll, askAgain, exportThese, track, saveFiles, renderState,
       exportHere: guarded(exportHere),
       /** Asks the background for `message`'s answer (the extension's own actions). */
       ask,

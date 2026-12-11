@@ -110,7 +110,12 @@
           <p class="be-note" id="be-to-files-hint"></p>
         </div>
       </fieldset>
-      <button class="be-action-btn primary" id="be-export-all" type="button" data-i18n="sources_update_all"></button>
+      <!-- Those that may ask the person to sign in, said before Update all starts (ADR-1351) -->
+      <p class="be-note" id="be-ex-ask" hidden></p>
+      <div class="be-ex-buttons">
+        <button class="be-action-btn primary" id="be-export-all" type="button" data-i18n="sources_update_all"></button>
+        <button class="be-action-btn" id="be-ex-stop" type="button" hidden data-i18n="sources_stop" data-i18n-aria-label="sources_stop_label"></button>
+      </div>
       <p class="be-note" id="be-ex-state" role="status" aria-live="polite"></p>
       <!-- The export's progress, the shared pages' view (runner/source-pages-ui.js) -->
       <div id="be-results"></div>

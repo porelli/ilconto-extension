@@ -3582,6 +3582,9 @@
   "error_no_sources": {
     "message": "adicione uma fonte primeiro"
   },
+  "error_no_tab": {
+    "message": "Esta fonte não tem agora uma aba para onde ir."
+  },
   "error_not_connected": {
     "message": "conecte primeiro a extensão ao seu Il Conto"
   },
@@ -3595,6 +3598,9 @@
   },
   "error_not_supported_page": {
     "message": "a extensão não funciona nesta página"
+  },
+  "error_not_waiting": {
+    "message": "Esta fonte não está mais aguardando você entrar."
   },
   "error_op_unknown": {
     "message": "$op$ não é uma operação",
@@ -5128,8 +5134,34 @@
   "run_setup_not_running": {
     "message": "A execução já tinha terminado."
   },
+  "run_sign_in_closed": {
+    "message": "A aba de entrada dela foi fechada, então ela foi pulada."
+  },
+  "run_skipped_by_you": {
+    "message": "Você a pulou enquanto ela aguardava você entrar."
+  },
   "run_skipped_paused": {
     "message": "pausada por você na extensão"
+  },
+  "run_stopped_by_you": {
+    "message": "Atualizar tudo foi interrompido antes de terminar."
+  },
+  "run_waiting_sign_in": {
+    "message": "Aguardando você entrar em $name$ ($position$ de $total$). Atualizar tudo continua sozinho assim que você entrar.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "position": {
+        "content": "$2"
+      },
+      "total": {
+        "content": "$3"
+      }
+    }
+  },
+  "signin_banner_label": {
+    "message": "Il Conto: Atualizar tudo"
   },
   "sources_add_change_start": {
     "message": "Mudar o início"
@@ -5280,6 +5312,17 @@
   },
   "sources_export_again": {
     "message": "Exportar $name$ novamente",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_go_tab": {
+    "message": "Ir para a aba dela"
+  },
+  "sources_go_tab_label": {
+    "message": "Ir para a aba dela: $name$",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -5448,6 +5491,28 @@
       }
     }
   },
+  "sources_sign_ins_one": {
+    "message": "$n$ de $total$ pode pedir que você entre: ela vai primeiro, assim você entra no início e depois pode deixar.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_sign_ins_other": {
+    "message": "$n$ de $total$ podem pedir que você entre: elas vão primeiro, assim você entra no início e depois pode deixar.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
   "sources_site_changed": {
     "message": "Só o mantenedor do adaptador pode corrigir isto: a página Detalhes de $name$ diz quem é e qual versão você tem. Até ele ser atualizado, exporte este site manualmente.",
     "placeholders": {
@@ -5455,6 +5520,26 @@
         "content": "$1"
       }
     }
+  },
+  "sources_skip_label": {
+    "message": "Pular esta: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_skip_one": {
+    "message": "Pular esta"
+  },
+  "sources_stop": {
+    "message": "Parar"
+  },
+  "sources_stop_label": {
+    "message": "Parar Atualizar tudo"
+  },
+  "sources_stopping": {
+    "message": "Parando: o que está rodando agora termina primeiro, depois nada mais começa."
   },
   "sources_title": {
     "message": "Suas fontes"

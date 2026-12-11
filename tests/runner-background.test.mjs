@@ -67,8 +67,11 @@ function browserApis(firefox, over = {}) {
       duplicate: async (tabId) => { calls.push(['duplicate', tabId]); open.push({ id: 60, url: 'https://bank.example/accounts' }); return { id: 60 }; },
       update: async (tabId, details) => {
         calls.push(['update', tabId, details]);
-        open.find((t) => t.id === tabId).url = details.url;
+        const tab = open.find((t) => t.id === tabId);
+        if (details.url === undefined) return { ...tab, windowId: 1 };
+        tab.url = details.url;
         setTimeout(() => tabsUpdated.fire(tabId, { status: 'complete' }, { id: tabId, status: 'complete', url: details.url }));
+        return { ...tab, windowId: 1 };
       },
       remove: async (tabId) => { calls.push(['remove', tabId]); open.splice(open.findIndex((t) => t.id === tabId), 1); },
       reload: async (tabId) => {
@@ -87,6 +90,7 @@ function browserApis(firefox, over = {}) {
     scripting: {
       executeScript: async (details) => calls.push(['scripting', details]),
     },
+    windows: { update: async (windowId, details) => calls.push(['window', windowId, details]) },
     alarms: { onAlarm: event(), create: (name, d) => calls.push(['alarm', name, d]), clear: async (name) => calls.push(['alarm-clear', name]) },
     privacy: { network: { webRTCIPHandlingPolicy: setting('default'), peerConnectionEnabled: setting(true), networkPredictionEnabled: setting(true) } },
     webRequest: { onErrorOccurred: event(), onBeforeRequest: event(), onBeforeSendHeaders: event(), onSendHeaders: event(), onResponseStarted: event(), onBeforeRedirect: event() },
@@ -566,6 +570,9 @@ test("the run's own tab: a copy of the person's, or a new one at a page, guarded
     const guarded = [];
     assert.equal(await env.ownTab({ from: 1 }, async (id) => guarded.push([id, api.calls.at(-1)[0]])), 60);
     assert.deepEqual(guarded, [[60, 'duplicate']], 'guarded once it exists');
+    // A copy of a sign-in tab (ADR-1351): the person's tab given the front back.
+    assert.equal(await env.ownTab({ from: 1, behind: true }, async () => {}), 60);
+    assert.deepEqual(api.calls.slice(-2), [['duplicate', 1], ['update', 1, { active: true }]]);
     assert.equal(await env.ownTab({ url: 'https://bank.example/x' }, async (id) => guarded.push([id, api.calls.at(-1)[0]])), 61);
     assert.deepEqual(guarded[1], [61, 'create'], 'guarded before it goes to the page');
     assert.deepEqual(api.calls.find((c) => c[0] === 'create')[1], { url: 'about:blank', active: false });
@@ -606,6 +613,80 @@ test("Firefox: a local adapter's user script goes as soon as the run's tab conne
 });
 
 /** The background over one browser's fakes, its start done; `ask` sends as one of its own pages. */
+test("Update all's sign-in waits (ADR-1351): its tab opened and brought to the front, its banner put in with its words and hidden, the tabs' loads and closes told, the banner's buttons heard from a tab's top frame only, the panel's actions", async () => {
+  for (const firefox of [false, true]) {
+    // The exporter's environment, as install gives it.
+    let exporterEnv;
+    const { root, api } = rootFor(firefox);
+    const make = root.IlContoExport.createExporter;
+    root.IlContoExport = { ...root.IlContoExport, createExporter: (e) => { exporterEnv = e; return make(e); } };
+    const bg = background.install(root);
+    await bg.env.ready;
+    const ask = (message) => new Promise((resolve) => {
+      api.runtime.onMessage.fire(message, { id: 'ext', url: api.runtime.getURL('runner/export.html') }, resolve);
+    }).then((a) => plain(a));
+    const { env } = bg;
+    // The environment's own: the tab, the front, the banner.
+    api.tabs.create = async (d) => { api.calls.push(['create', d]); return { id: 70 }; };
+    // The calls of the tabs, the windows and the scripts (the background's own reads aside).
+    const last = (n) => api.calls.filter((c) => c[0] !== 'fetch').slice(-n);
+    assert.deepEqual(await env.signInTab('https://bank.example/login', false), { id: 70 });
+    assert.deepEqual(last(1)[0], ['create', { url: 'https://bank.example/login', active: false }]);
+    await env.front(1);
+    assert.deepEqual(last(2), [['update', 1, { active: true }], ['window', 1, { focused: true }]]);
+    // The exporter's banner: put in, then told its words in the browser's language; hidden.
+    const said = globalThis.IlContoI18n.coded('run_waiting_sign_in', { name: 'Example Bank', position: 1, total: 3 });
+    await exporterEnv.banner(1, said);
+    const injected = last(2)[0];
+    assert.deepEqual(injected, firefox
+      ? ['executeScript', 1, { file: '/runner/sign-in-banner.js', frameId: 0 }]
+      : ['scripting', { target: { tabId: 1, frameIds: [0] }, files: ['runner/sign-in-banner.js'] }]);
+    assert.deepEqual(plain(last(1)[0]), ['send', 1, {
+      ilcontoSignIn: 'show', lang: 'en', label: 'Il Conto: Update all',
+      text: "Waiting for you to sign in to Example Bank (1 of 3). Update all carries on by itself once you're in.",
+      skip: 'Skip this one', stop: 'Stop', stop_label: 'Stop Update all',
+    }, { frameId: 0 }]);
+    await exporterEnv.banner(1, null);
+    assert.deepEqual(last(1)[0], ['send', 1, { ilcontoSignIn: 'hide' }, { frameId: 0 }]);
+    assert.equal(exporterEnv.signInTab, env.signInTab);
+    assert.equal(exporterEnv.front, env.front);
+    // The tabs' loads and closes, told the exporter.
+    const told = [];
+    const ex = bg.env.exporter;
+    const kept = { tabLoaded: ex.tabLoaded, tabClosed: ex.tabClosed, fromBanner: ex.fromBanner, stop: ex.stop, skip: ex.skip, front: ex.front, signIns: ex.signIns };
+    ex.tabLoaded = (...a) => told.push(['loaded', ...a]);
+    ex.tabClosed = async (...a) => { told.push(['closed', ...a]); throw new Error('gone'); };
+    ex.fromBanner = async (...a) => { told.push(['banner', ...a]); throw new Error('gone'); };
+    api.tabs.onUpdated.fire(1, { status: 'complete' }, { id: 1, url: 'https://bank.example/accounts' });
+    api.tabs.onUpdated.fire(1, { status: 'loading' }, { id: 1, url: 'https://bank.example/accounts' });
+    api.tabs.onRemoved.fire(1);
+    // The banner's buttons: from this extension, a tab's top frame, Skip or Stop only.
+    const tab = { id: 70, url: 'https://bank.example/login' };
+    for (const [message, sender] of [
+      [{ ilcontoSignIn: 'skip' }, { id: 'other', tab, frameId: 0 }],
+      [{ ilcontoSignIn: 'skip' }, { id: 'ext', frameId: 0 }],
+      [{ ilcontoSignIn: 'skip' }, { id: 'ext', tab, frameId: 3 }],
+      [{ ilcontoSignIn: 'show' }, { id: 'ext', tab, frameId: 0 }],
+      [{ ilcontoSignIn: 'skip' }, { id: 'ext', tab, frameId: 0 }],
+      [{ ilcontoSignIn: 'stop' }, { id: 'ext', tab, frameId: 0 }],
+    ]) api.runtime.onMessage.fire(message, sender, () => {});
+    await tick();
+    assert.deepEqual(told, [['loaded', 1, 'https://bank.example/accounts'], ['closed', 1], ['banner', 70, 'skip'], ['banner', 70, 'stop']]);
+    // The panel's: how many may ask, Stop, Skip this one, Go to its tab.
+    ex.signIns = async (keys) => ({ asks: keys === undefined ? 2 : keys.length, of: 3 });
+    ex.stop = () => told.push(['stop']);
+    ex.skip = async (key) => told.push(['skip', key]);
+    ex.front = async (key) => told.push(['front', key]);
+    assert.deepEqual((await ask({ action: 'export-sign-ins' })).value, { asks: 2, of: 3 });
+    assert.deepEqual((await ask({ action: 'export-sign-ins', keys: ['a'] })).value, { asks: 1, of: 3 });
+    assert.equal((await ask({ action: 'export-stop' })).value.running, false);
+    assert.equal((await ask({ action: 'export-skip', key: 'k' })).value.running, false);
+    assert.deepEqual(await ask({ action: 'export-front', key: 'k' }), { ok: true, value: null });
+    assert.deepEqual(told.slice(4), [['stop'], ['skip', 'k'], ['front', 'k']]);
+    Object.assign(ex, kept);
+  }
+});
+
 async function installed(firefox, over) {
   const { root, api } = rootFor(firefox, over);
   const bg = background.install(root);

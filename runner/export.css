@@ -28,3 +28,4 @@
 #be-add-from-box { margin-top: 6px; }
 /* A source's "Select" box, beside its other actions: 24 px tall (WCAG 2.5.8). */
 .be-section label.be-source-pick { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; margin: 0; font-size: 12px; }
+.be-ex-buttons { display: flex; flex-wrap: wrap; gap: 8px; }

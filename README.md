@@ -233,8 +233,15 @@ then "Add N sources"; a first day only under "Change the start". "On this site" 
 site, or every supported site open in the window, in one click; sources ticked in the list are
 removed at once, with one Undo. Update all (once "Export all")
 runs them one after the other, each in a tab of its own, and says per source how it ended, in
-the words Il Conto's Sources page uses, or that the site signed you out (Sign in opens it for
-you; then Export again); the source running says so in its row. To Il Conto sends what each read
+the words Il Conto's Sources page uses; the source running says so in its row. A site that
+signed you out doesn't end the export: it waits for you
+([ADR-1351](docs/adr/1351-update-all-waits-for-you-to-sign-in.md)). Its sign-in page comes to
+the front, with a strip at its top and the panel both saying "Waiting for you to sign in to
+<name> (2 of 6)", and "Skip this one" and "Stop"; once you're in, the source carries on by
+itself from that tab (each page the tab loads, it checks again; never on a timer), while the
+others run meanwhile. Before it starts, the panel says how many may ask you to sign in, and
+those go first, so you sign in at the start and can then leave it. Each source's line says
+its state (waiting, running, waiting for you, done, skipped, failed), with "Go to its tab". To Il Conto sends what each read
 to your Il Conto, once you connected the extension there (Connect shows a code to approve on
 your Il Conto; it may only import, `import:write`): rows and balances wait for you in Il
 Conto's import review and account mapping, with the adapter that read them. Connect it in

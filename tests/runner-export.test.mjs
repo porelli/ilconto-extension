@@ -61,12 +61,22 @@ function networkOf(manifest) {
   return r.snapshot();
 }
 
+/** Until `fn()` is true, the exporter's promises let run in between (a bounded number of turns). */
+async function until(fn) {
+  for (let i = 0; i < 1000 && !fn(); i += 1) await new Promise((resolve) => setImmediate(resolve));
+  assert.ok(fn(), 'never came');
+}
+
 /** The exporter over fakes: `ends` maps an adapter id to its run's report (or a function of the request). */
 function world({ ends = {}, connected = true, server = {} } = {}) {
   const kept = {};
   const runs = [];
   const sent = [];
   const opened = [];
+  // The tabs a sign-in opened, brought to the front, and the banners shown on them (ADR-1351).
+  const signIns = [];
+  const fronted = [];
+  const banners = [];
   let exports = 0;
   let clock = Date.parse('2026-11-24T10:00:00Z');
   const runner = {
@@ -139,13 +149,19 @@ function world({ ends = {}, connected = true, server = {} } = {}) {
     local: { get: async (key) => ({ [key]: kept[key] }), set: async (values) => Object.assign(kept, structuredClone(values)) },
     now: () => clock,
     openTab: async (url) => opened.push(url),
+    signInTab: async (url, active) => {
+      signIns.push({ url, active });
+      return { id: 100 + signIns.length };
+    },
+    front: async (tabId) => fronted.push(tabId),
+    banner: async (tabId, words) => banners.push([tabId, words === null ? null : en(words)]),
     sha256: async (text) => createHash('sha256').update(text).digest('hex'),
     uuid: () => {
       exports += 1;
       return `00000000-0000-4000-8000-${String(exports).padStart(12, '0')}`;
     },
   };
-  return { env, kept, runs, sent, opened, exporter: exporter.createExporter(env), tick: (ms) => { clock += ms; } };
+  return { env, kept, runs, sent, opened, signIns, fronted, banners, exporter: exporter.createExporter(env), tick: (ms) => { clock += ms; } };
 }
 
 async function withSources(w, ids = ['example.example-bank', 'example.example-broker', 'example.example-store']) {
@@ -474,9 +490,10 @@ test("Export all copies a tab of the person's open on a source's site, as the po
   ];
   await w.exporter.start({ files: true });
   await w.exporter.settled();
+  // The broker, with no tab of the person's on its site, likely asks to sign in: first (ADR-1351).
   assert.deepEqual(w.runs.map((r) => [r.tabId, r.url, r.trigger]), [
-    [2, undefined, 'all'],
     [undefined, 'https://broker.example/portfolio', 'all'],
+    [2, undefined, 'all'],
     [6, undefined, 'all'],
   ]);
   // Another host of its site when none is on its page's; tabs that can't be listed: its page.
@@ -605,9 +622,12 @@ test('signed out, site changed, failed, skipped, partial: said per source; only 
   await w.exporter.add({ kind: 'community', id: 'local.my-bank' }, 'https://bank.example/');
   await w.exporter.add({ kind: 'recipe', entry: RECIPE }, 'https://bank.example/');
   await w.exporter.start({ ilconto: true, files: false });
+  // Signed out, the bank waits for the person (ADR-1351): skipped here, its last run still signed out.
+  await until(() => w.exporter.state().results[0].reason === 'needs_you' && w.exporter.state().results.every((r) => r.status !== 'running'));
+  await w.exporter.skip('bundled:example.example-bank');
   await w.exporter.settled();
   const results = w.exporter.state().results;
-  assert.deepEqual(results.map((r) => r.status), ['signed_out', 'partial', 'skipped', 'failed', 'site_changed']);
+  assert.deepEqual(results.map((r) => r.status), ['skipped', 'partial', 'skipped', 'failed', 'site_changed']);
   assert.deepEqual([results[3].reason, en(results[3].detail)], ['unavailable', 'The extension may not reach bank.example.']);
   assert.deepEqual(results.map((r) => r.read), [false, true, false, false, false]);
   // A partial run's data still goes; nothing else's.
@@ -1266,4 +1286,190 @@ test("receipts held in the Inbox and refused are summed across the receipts file
   const [result] = w.exporter.state().results;
   assert.deepEqual(result.sent.receipts, { added: 1, updated: 1, unchanged: 0, edited_here: 0, not_yours: 0, held: 3, refused: 1 });
   assert.equal(en(result.sent_line), 'Sent to Il Conto: receipts: 1 added, 1 updated, 0 unchanged, 3 waiting in your Inbox, 1 refused.');
+});
+
+test('signed out, a source waits for the person (ADR-1351): its sign-in page in front with its banner, the others run meanwhile, each load of its hosts tries again, then it carries on by itself', async () => {
+  let bankTries = 0;
+  const w = world({
+    ends: {
+      'example.example-bank': (r) => {
+        bankTries += 1;
+        // Signed out until its tab has loaded twice: its own sign-in page, then once signed in.
+        return reportOf(r.adapter, bankTries < 3 ? 'signed_out' : 'complete');
+      },
+    },
+  });
+  await withSources(w);
+  // The bank has a sign-in page of its own.
+  BUNDLED['example.example-bank'].manifest.sign_in_url = 'https://bank.example/login';
+  try {
+    // The broker and the store have a tab open: the bank alone likely asks, and goes first.
+    w.env.tabs = async () => [{ id: 1, url: 'https://broker.example/x' }, { id: 2, url: 'https://www.store.example/x' }];
+    assert.deepEqual(await w.exporter.signIns(), { asks: 1, of: 3 });
+    assert.deepEqual(await w.exporter.signIns(['bundled:example.example-store']), { asks: 0, of: 1 });
+    await w.exporter.start({ files: true });
+    await until(() => w.exporter.state().results.every((r) => r.status !== 'running' && r.status !== 'waiting') || w.exporter.state().results.slice(1).every((r) => r.status === 'complete'));
+    const [bank, broker, store] = w.exporter.state().results;
+    assert.deepEqual([bank.status, bank.reason, bank.tab_id, bank.waiting, en(bank.detail)], ['waiting', 'needs_you', 101, true, 'Waiting for you to sign in to Example Bank (1 of 3). Update all carries on by itself once you\'re in.']);
+    assert.deepEqual([broker.status, store.status], ['complete', 'complete'], 'the others ran meanwhile');
+    assert.deepEqual(w.signIns, [{ url: 'https://bank.example/login', active: true }]);
+    assert.deepEqual(w.fronted, [101]);
+    assert.deepEqual(w.banners, [[101, en(bank.detail)]]);
+    assert.equal(w.exporter.running, true, 'it waits');
+    // Other tabs' loads, and its own off the bank's hosts (a sign-in elsewhere), try nothing; each shows the banner again.
+    w.exporter.tabLoaded(7, 'https://bank.example/accounts');
+    w.exporter.tabLoaded(101, 'https://login.example/sso');
+    w.exporter.tabLoaded(101, 'not a page');
+    assert.equal(w.banners.length, 3);
+    assert.equal(bankTries, 1);
+    // Its sign-in page loaded on its hosts: tried again from that tab, still signed out, waiting on.
+    w.exporter.tabLoaded(101, 'https://bank.example/login');
+    await until(() => bankTries === 2 && w.exporter.state().results[0].waiting === true);
+    assert.deepEqual(w.runs.at(-1).tabId, 101);
+    assert.equal(w.exporter.state().results[0].tab_id, 101);
+    // Signed in: the next load reads, the banner goes, the export ends.
+    w.exporter.tabLoaded(101, 'https://bank.example/accounts');
+    await w.exporter.settled();
+    const ended = w.exporter.state().results;
+    assert.deepEqual(ended.map((r) => [r.status, r.waiting]), [['complete', false], ['complete', false], ['complete', false]]);
+    assert.deepEqual(w.banners.at(-1), [101, null]);
+    assert.equal((await w.exporter.sources()).find((s) => s.key === 'bundled:example.example-bank').row.last_run.outcome, 'complete');
+    // Its last run signed out next time: it likely asks again.
+    await w.exporter.again('bundled:example.example-bank');
+  } finally {
+    delete BUNDLED['example.example-bank'].manifest.sign_in_url;
+  }
+});
+
+test('waiting sources (ADR-1351): the second waits behind the first, Skip and a closed tab skip them, the banner\'s buttons are heard only from their tabs, Stop skips what is left', async () => {
+  const w = world({ ends: { 'example.example-bank': (r) => reportOf(r.adapter, 'signed_out'), 'example.example-broker': (r) => reportOf(r.adapter, 'signed_out') } });
+  await withSources(w);
+  // Its run's own tab, for "Go to its tab".
+  let release;
+  w.env.runner.start = ((start) => async (request, onProgress) => {
+    w.env.runner.current = { tabId: 55 };
+    onProgress({ step: 'reading' });
+    if (request.adapter.id === 'example.example-store') await new Promise((resolve) => { release = resolve; });
+    w.env.runner.current = { tabId: 'starting' };
+    onProgress({ step: 'reading' });
+    w.env.runner.current = null;
+    return start(request, () => {});
+  })(w.env.runner.start);
+  await w.exporter.start({ files: true });
+  await until(() => release !== undefined);
+  const live = w.exporter.state().results;
+  assert.deepEqual(live.map((r) => [r.key, r.status, r.tab_id]), [
+    ['bundled:example.example-bank', 'waiting', 101],
+    ['bundled:example.example-broker', 'waiting', 102],
+    ['bundled:example.example-store', 'running', 55],
+  ]);
+  // The first in front, the second opened behind it.
+  assert.deepEqual(w.signIns.map((t) => t.active), [true, false]);
+  assert.deepEqual(w.fronted, [101]);
+  await w.exporter.front('bundled:example.example-store');
+  await w.exporter.front('bundled:example.example-broker');
+  assert.deepEqual(w.fronted, [101, 55, 102]);
+  await assert.rejects(w.exporter.front('bundled:nope'), (e) => e.code === 'no_tab');
+  release();
+  await until(() => w.exporter.state().results[2].status === 'complete');
+  await assert.rejects(w.exporter.front('bundled:example.example-store'), (e) => e.code === 'no_tab', 'its run tab is gone');
+  // The banner's Skip, from another tab: not heard. From the first's: it is skipped, the second comes to the front.
+  await w.exporter.fromBanner(7, 'skip');
+  assert.equal(w.exporter.state().results[0].status, 'waiting');
+  await w.exporter.fromBanner(101, 'skip');
+  await w.exporter.fromBanner(102, 'other');
+  const [bank] = w.exporter.state().results;
+  assert.deepEqual([bank.status, en(bank.detail), bank.tab_id], ['skipped', 'You skipped it while it waited for you to sign in.', null]);
+  assert.deepEqual(w.fronted.at(-1), 102);
+  assert.deepEqual(w.banners.filter((b) => b[1] === null).map((b) => b[0]), [101]);
+  // Skipped, its last run is how it ended: signed out.
+  assert.equal((await w.exporter.sources())[0].row.last_run.outcome, 'signed_out');
+  await assert.rejects(w.exporter.skip('bundled:example.example-bank'), (e) => e.code === 'not_waiting');
+  // The second's tab closed: skipped too, and the export ends.
+  await w.exporter.tabClosed(7);
+  await w.exporter.tabClosed(102);
+  await w.exporter.settled();
+  assert.deepEqual(w.exporter.state().results.map((r) => r.status), ['skipped', 'skipped', 'complete']);
+  assert.equal(en(w.exporter.state().results[1].detail), 'Its sign-in tab was closed, so it was skipped.');
+  // Stop, from the banner: what waits and what is left are skipped, no tab brought to the front.
+  w.env.runner.start = async (request) => reportOf(request.adapter, request.adapter.id === 'example.example-store' ? 'complete' : 'signed_out');
+  await w.exporter.start({ files: true });
+  await until(() => w.exporter.state().results.slice(0, 2).every((r) => r.waiting === true) && w.exporter.state().results[2].status === 'complete');
+  const fronts = w.fronted.length;
+  await w.exporter.fromBanner(w.exporter.state().results[1].tab_id, 'stop');
+  await w.exporter.settled();
+  assert.deepEqual(w.exporter.state().results.map((r) => [r.status, en(r.detail)]), [
+    ['skipped', 'Update all was stopped before it was done.'],
+    ['skipped', 'Update all was stopped before it was done.'],
+    ['complete', null],
+  ]);
+  assert.equal(w.fronted.length, fronts);
+  w.exporter.stop();
+  // Stopped while one runs: it ends as it ended, signed out, and nothing after it runs.
+  w.env.runner.start = async (request) => {
+    w.exporter.stop();
+    return reportOf(request.adapter, 'signed_out');
+  };
+  await w.exporter.start({ files: true });
+  await w.exporter.settled();
+  assert.deepEqual(w.exporter.state().results.map((r) => r.status), ['signed_out', 'skipped', 'skipped']);
+  // Stopped while it tries again from its tab: it ends signed out.
+  let tries = 0;
+  w.env.runner.start = async (request) => {
+    tries += 1;
+    if (tries === 2) w.exporter.stop();
+    return reportOf(request.adapter, request.adapter.id === 'example.example-bank' ? 'signed_out' : 'complete');
+  };
+  await w.exporter.start({ files: true, keys: ['bundled:example.example-bank'] });
+  await until(() => w.exporter.state().results[0].waiting === true);
+  w.exporter.tabLoaded(w.exporter.state().results[0].tab_id, 'https://bank.example/accounts');
+  await w.exporter.settled();
+  assert.deepEqual(w.exporter.state().results.map((r) => r.status), ['signed_out']);
+});
+
+test('a waiting source skipped while it tries again (ADR-1351): skipped once the try ends, saying what its run said; signed in by then, it ends as it read', async () => {
+  let signedInNow = false;
+  const w = world({
+    ends: {
+      'example.example-bank': (r) => {
+        const report = reportOf(r.adapter, signedInNow ? 'complete' : 'signed_out');
+        if (!signedInNow) report.result.reason_words = 'The page holds no session';
+        return report;
+      },
+    },
+  });
+  await withSources(w);
+  const start = w.env.runner.start;
+  for (const [signed, ends, said] of [
+    [false, 'skipped', 'You skipped it while it waited for you to sign in. The page holds no session.'],
+    [true, 'complete', null],
+  ]) {
+    w.env.runner.start = start;
+    signedInNow = false;
+    await w.exporter.start({ files: true, keys: ['bundled:example.example-bank'] });
+    await until(() => w.exporter.state().results[0].waiting === true);
+    const tab = w.exporter.state().results[0].tab_id;
+    // Its tab loads: it tries again, held there; Skip pressed meanwhile.
+    let release;
+    w.env.runner.start = async (request, onProgress) => {
+      await new Promise((resolve) => { release = resolve; });
+      return start(request, onProgress);
+    };
+    w.exporter.tabLoaded(tab, 'https://bank.example/accounts');
+    await until(() => release !== undefined);
+    await w.exporter.skip('bundled:example.example-bank');
+    assert.equal(w.exporter.running, true, 'the try goes on');
+    signedInNow = signed;
+    release();
+    await w.exporter.settled();
+    const [bank] = w.exporter.state().results;
+    assert.deepEqual([bank.status, bank.detail === null ? null : en(bank.detail), bank.waiting], [ends, said, false]);
+  }
+});
+
+test('"Export now" signed out ends signed out (ADR-1351): it runs on the person\'s own tab, so nothing waits', async () => {
+  const w = world({ ends: { 'example.example-bank': (r) => reportOf(r.adapter, 'signed_out') } });
+  await w.exporter.start({ here: { tabId: 7, url: 'https://bank.example/accounts', adapter: { kind: 'bundled', id: 'example.example-bank' } }, files: true });
+  await w.exporter.settled();
+  assert.deepEqual([w.exporter.state().results[0].status, w.signIns.length], ['signed_out', 0]);
 });

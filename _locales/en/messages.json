@@ -3582,6 +3582,9 @@
   "error_no_sources": {
     "message": "add a source first"
   },
+  "error_no_tab": {
+    "message": "This source has no tab to go to now."
+  },
   "error_not_connected": {
     "message": "connect the extension to your Il Conto first"
   },
@@ -3595,6 +3598,9 @@
   },
   "error_not_supported_page": {
     "message": "the extension doesn't run on this page"
+  },
+  "error_not_waiting": {
+    "message": "This source isn't waiting for you to sign in any more."
   },
   "error_op_unknown": {
     "message": "$op$ isn't an operation",
@@ -5128,8 +5134,34 @@
   "run_setup_not_running": {
     "message": "The run had already ended."
   },
+  "run_sign_in_closed": {
+    "message": "Its sign-in tab was closed, so it was skipped."
+  },
+  "run_skipped_by_you": {
+    "message": "You skipped it while it waited for you to sign in."
+  },
   "run_skipped_paused": {
     "message": "paused by you in the extension"
+  },
+  "run_stopped_by_you": {
+    "message": "Update all was stopped before it was done."
+  },
+  "run_waiting_sign_in": {
+    "message": "Waiting for you to sign in to $name$ ($position$ of $total$). Update all carries on by itself once you're in.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "position": {
+        "content": "$2"
+      },
+      "total": {
+        "content": "$3"
+      }
+    }
+  },
+  "signin_banner_label": {
+    "message": "Il Conto: Update all"
   },
   "sources_add_change_start": {
     "message": "Change the start"
@@ -5280,6 +5312,17 @@
   },
   "sources_export_again": {
     "message": "Export $name$ again",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_go_tab": {
+    "message": "Go to its tab"
+  },
+  "sources_go_tab_label": {
+    "message": "Go to its tab: $name$",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -5448,6 +5491,28 @@
       }
     }
   },
+  "sources_sign_ins_one": {
+    "message": "$n$ of $total$ may ask you to sign in: it goes first, so you sign in at the start and can then leave it.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_sign_ins_other": {
+    "message": "$n$ of $total$ may ask you to sign in: they go first, so you sign in at the start and can then leave it.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
   "sources_site_changed": {
     "message": "Only the adapter's maintainer can fix this: $name$'s Details page says who that is and which version you have. Until it is updated, export this site by hand.",
     "placeholders": {
@@ -5455,6 +5520,26 @@
         "content": "$1"
       }
     }
+  },
+  "sources_skip_label": {
+    "message": "Skip this one: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_skip_one": {
+    "message": "Skip this one"
+  },
+  "sources_stop": {
+    "message": "Stop"
+  },
+  "sources_stop_label": {
+    "message": "Stop Update all"
+  },
+  "sources_stopping": {
+    "message": "Stopping: what runs now ends first, then nothing more starts."
   },
   "sources_title": {
     "message": "Your sources"

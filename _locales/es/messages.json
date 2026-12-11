@@ -3582,6 +3582,9 @@
   "error_no_sources": {
     "message": "primero añade una fuente"
   },
+  "error_no_tab": {
+    "message": "Esta fuente no tiene ahora una pestaña a la que ir."
+  },
   "error_not_connected": {
     "message": "primero conecta la extensión a tu Il Conto"
   },
@@ -3595,6 +3598,9 @@
   },
   "error_not_supported_page": {
     "message": "la extensión no se ejecuta en esta página"
+  },
+  "error_not_waiting": {
+    "message": "Esta fuente ya no espera a que inicies sesión."
   },
   "error_op_unknown": {
     "message": "$op$ no es una operación",
@@ -5128,8 +5134,34 @@
   "run_setup_not_running": {
     "message": "La ejecución ya había terminado."
   },
+  "run_sign_in_closed": {
+    "message": "Su pestaña de inicio de sesión se cerró, así que se omitió."
+  },
+  "run_skipped_by_you": {
+    "message": "La omitiste mientras esperaba a que iniciaras sesión."
+  },
   "run_skipped_paused": {
     "message": "pausada por ti en la extensión"
+  },
+  "run_stopped_by_you": {
+    "message": "Actualizar todo se detuvo antes de terminar."
+  },
+  "run_waiting_sign_in": {
+    "message": "Esperando a que inicies sesión en $name$ ($position$ de $total$). Actualizar todo sigue solo en cuanto entres.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "position": {
+        "content": "$2"
+      },
+      "total": {
+        "content": "$3"
+      }
+    }
+  },
+  "signin_banner_label": {
+    "message": "Il Conto: Actualizar todo"
   },
   "sources_add_change_start": {
     "message": "Cambiar el inicio"
@@ -5280,6 +5312,17 @@
   },
   "sources_export_again": {
     "message": "Volver a exportar $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_go_tab": {
+    "message": "Ir a su pestaña"
+  },
+  "sources_go_tab_label": {
+    "message": "Ir a su pestaña: $name$",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -5448,6 +5491,28 @@
       }
     }
   },
+  "sources_sign_ins_one": {
+    "message": "$n$ de $total$ puede pedirte que inicies sesión: va primero, así inicias sesión al principio y luego puedes dejarla.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_sign_ins_other": {
+    "message": "$n$ de $total$ pueden pedirte que inicies sesión: van primero, así inicias sesión al principio y luego puedes dejarlas.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
   "sources_site_changed": {
     "message": "Solo el mantenedor del adaptador puede arreglar esto: la página Detalles de $name$ dice quién es y qué versión tienes. Hasta que se actualice, exporta este sitio a mano.",
     "placeholders": {
@@ -5455,6 +5520,26 @@
         "content": "$1"
       }
     }
+  },
+  "sources_skip_label": {
+    "message": "Omitir esta: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_skip_one": {
+    "message": "Omitir esta"
+  },
+  "sources_stop": {
+    "message": "Detener"
+  },
+  "sources_stop_label": {
+    "message": "Detener Actualizar todo"
+  },
+  "sources_stopping": {
+    "message": "Deteniendo: lo que se ejecuta ahora termina primero, luego no empieza nada más."
   },
   "sources_title": {
     "message": "Tus fuentes"

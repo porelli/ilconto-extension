@@ -262,6 +262,14 @@ test('every operation is checked again against the manifest: a refusal ends the 
   }
 });
 
+test("a sign-in tab's copy (ADR-1351) opens behind it: the person kept on their tab", async () => {
+  const world = fakes();
+  const { say, report } = await started(world, { adapter: { kind: 'bundled', id: 'test.bank' }, behind: true });
+  assert.deepEqual(world.calls.find((c) => c[0] === 'own')[1], { from: 9, behind: true });
+  await say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+  assert.equal((await report).result.outcome, 'complete');
+});
+
 test("a declared cookie is read in the run's own tab, by its name (Il Conto's ADR-1246)", async () => {
   const world = fakes();
   const { say, report, replies } = await started(world, { adapter: { kind: 'bundled', id: 'test.bank' } });

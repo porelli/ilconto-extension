@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Update all waits for the person to sign in (ADR-1351), in both browsers,
+// with Il Conto's three synthetic examples, saved as files. The bank's site
+// signed out (its storage emptied), the broker's and the store's signed in
+// and open in tabs:
+// - before it starts, the panel says one of the three may ask to sign in;
+// - the bank goes first, ends signed out, and waits: its tab comes to the
+//   front with the banner, the panel says it waits for the person (1 of 3)
+//   with "Go to its tab" and "Skip this one";
+// - the broker and the store run meanwhile, to their end;
+// - the person signs in (the synthetic site's storage set, the page loaded
+//   again): the bank carries on by itself from that tab, and the export
+//   ends with all three complete, the banner gone.
+// Every wait is on a condition, none on the clock.
+
+import assert from 'node:assert/strict';
+import { after, before, describe, test } from 'node:test';
+
+import { BROWSERS, suite } from './harness.mjs';
+import { action, addSources, key, serve, signedIn, sleep } from './exporting.mjs';
+
+/** Until `fn()` answers something truthy: a condition, polled (a run takes its time, the slower browser's too); 2 minutes at most. */
+async function until(fn) {
+  for (let i = 0; i < 1200; i += 1) {
+    const value = await fn();
+    if (value) return value;
+    await sleep(100);
+  }
+  return fn();
+}
+
+for (const name of BROWSERS) {
+  describe(`waiting for the person to sign in in ${name}`, { concurrency: false }, () => {
+    let world;
+    let examples;
+    before(async () => {
+      world = await suite(name);
+      examples = serve(world);
+      const [bank, broker, store] = examples;
+      await signedIn(world, bank, false);
+      for (const ex of [broker, store]) await signedIn(world, ex);
+      await addSources(world, examples);
+    });
+    after(async () => {
+      await world.close();
+    });
+
+    test('a source signed out waits, its tab in front with the banner; the others run meanwhile; signed in, it carries on by itself and all end complete', async () => {
+      const [bank, broker, store] = examples;
+      const opened = [];
+      for (const ex of [broker, store]) opened.push(await world.browser.open(ex.setup.page.url));
+      const panel = await world.browser.page('sidepanel/panel.html', { window: true });
+      const evaluate = (expression) => world.browser.evaluate(panel, expression);
+      const tabs = async () => (await world.browser.send({ ilcontoTest: 'tabs' })).value;
+      let signInTab = null;
+      try {
+        // Said before it starts: the bank has no tab open, so it may ask.
+        const ask = await until(() => evaluate("(() => { const n = document.getElementById('be-ex-ask'); return !n.hidden && n.textContent; })()"));
+        assert.equal(ask, '1 of 3 may ask you to sign in: it goes first, so you sign in at the start and can then leave it.');
+        await evaluate("(() => { const b = document.getElementById('be-to-ilconto'); if (b.checked) b.click(); const f = document.getElementById('be-to-files'); if (!f.checked) f.click(); HTMLAnchorElement.prototype.click = function () {}; return true; })()");
+        await evaluate("document.getElementById('be-export-all').scrollIntoView({ block: 'center' })");
+        await world.browser.click(panel, '#be-export-all');
+
+        // The bank went first and waits for the person, on a tab of its own, in front.
+        const waiting = await until(async () => {
+          const state = await action(world, { action: 'export-state' });
+          const first = state.results[0];
+          return first.waiting === true && state;
+        });
+        assert.deepEqual(waiting.results.map((r) => r.key), [bank, broker, store].map(key), 'sign-ins first');
+        const bankTab = waiting.results[0].tab_id;
+        const shown = await until(async () => {
+          const tab = (await tabs()).find((t) => t.id === bankTab);
+          return tab && tab.active === true && tab;
+        });
+        assert.equal(new URL(shown.url).hostname, 'bank.example');
+        signInTab = await until(() => world.browser.find('bank.example/accounts'));
+        assert.equal(await until(() => world.browser.evaluate(signInTab, "document.querySelector('[data-ilconto-sign-in]') !== null")), true, 'the banner on its page');
+
+        // The panel: waiting for the person, with its tab and Skip; Stop while it goes on.
+        const line = await until(() => evaluate("(() => { const t = document.getElementById('be-results').textContent; return t.includes('Waiting for you to sign in to Example Bank (1 of 3).') && t; })()"));
+        assert.match(line, /Update all carries on by itself once you're in\./);
+        assert.deepEqual(await evaluate("[...document.querySelectorAll('#be-results button')].map((b) => b.getAttribute('aria-label')).filter((l) => l && (l.startsWith('Go to') || l.startsWith('Skip')))"), ['Go to its tab: Example Bank', 'Skip this one: Example Bank']);
+        assert.equal(await evaluate("document.getElementById('be-ex-stop').hidden"), false);
+
+        // The broker and the store meanwhile, to their end; the bank still waiting.
+        const others = await until(async () => {
+          const state = await action(world, { action: 'export-state' });
+          return state.results.slice(1).every((r) => r.status === 'complete') && state;
+        });
+        assert.equal(others.results[0].waiting, true);
+        assert.equal(others.running, true);
+
+        // The person signs in (synthetic): the site's storage set, the page loaded again.
+        const { local, session } = bank.site.storage(bank.setup.page);
+        await world.browser.evaluate(signInTab, `(() => {
+          for (const [k, v] of Object.entries(${JSON.stringify(local)})) localStorage.setItem(k, v);
+          for (const [k, v] of Object.entries(${JSON.stringify(session)})) sessionStorage.setItem(k, v);
+          return true;
+        })()`);
+        await world.browser.reload(signInTab);
+
+        // It carried on by itself: every source done.
+        const done = await until(async () => {
+          const state = await action(world, { action: 'export-state' });
+          return !state.running && state;
+        });
+        assert.deepEqual(done.results.map((r) => [r.key, r.status, r.waiting]), [bank, broker, store].map((ex) => [key(ex), 'complete', false]));
+        assert.equal(await until(() => evaluate("[...document.querySelectorAll('#be-results [data-line]')].some((n) => n.textContent === 'Done: 3 complete')")), true);
+        assert.equal(await until(() => world.browser.evaluate(signInTab, "document.querySelector('[data-ilconto-sign-in]') === null")), true, 'the banner gone');
+        assert.equal(await until(() => evaluate("document.getElementById('be-ex-stop').hidden")), true);
+      } finally {
+        if (signInTab !== null) await world.browser.closeTab(signInTab).catch(() => {});
+        for (const tab of opened) await world.browser.closeTab(tab);
+        await world.browser.closeTab(panel);
+      }
+    });
+  });
+}

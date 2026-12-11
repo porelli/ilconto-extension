@@ -25,7 +25,7 @@ const page = load('runner/export-page.js');
 const server = load('runner/ilconto.js');
 
 const IDS = ['be-ic', 'be-ic-foot', 'be-ic-foot-text', 'be-ic-state', 'be-ic-connect', 'be-ic-url', 'be-ic-go', 'be-ic-pending', 'be-ic-code', 'be-ic-open', 'be-ic-cancel', 'be-ic-disconnect',
-  'be-src-empty', 'be-src-list', 'be-add', 'be-add-none', 'be-add-box', 'be-add-list', 'be-add-start', 'be-add-from-box', 'be-src-from', 'be-src-add', 'be-src-bulk', 'be-src-remove-picked', 'be-to-ilconto', 'be-to-files', 'be-to-ilconto-label', 'be-to-ilconto-hint', 'be-to-files-label', 'be-to-files-hint', 'be-export-all', 'be-ex-state', 'be-results', 'be-ex-status', 'be-network-host',
+  'be-src-empty', 'be-src-list', 'be-add', 'be-add-none', 'be-add-box', 'be-add-list', 'be-add-start', 'be-add-from-box', 'be-src-from', 'be-src-add', 'be-src-bulk', 'be-src-remove-picked', 'be-to-ilconto', 'be-to-files', 'be-to-ilconto-label', 'be-to-ilconto-hint', 'be-to-files-label', 'be-to-files-hint', 'be-ex-ask', 'be-export-all', 'be-ex-stop', 'be-ex-state', 'be-results', 'be-ex-status', 'be-network-host',
   'be-again', 'be-again-text', 'be-again-yes', 'be-again-no', 'be-stale', 'be-stale-text', 'be-stale-reload', 'be-src-status'];
 
 /** Just enough DOM: elements by id, children (and their parent), text, events, the body. */
@@ -652,6 +652,49 @@ test("while an export goes on, the source it runs says so in its row and no row'
   await env.run();
   assert.equal(lines(byId['be-src-list']).includes('Running now'), false);
   assert.deepEqual([runOf(0).attrs.disabled, runOf(1).attrs.disabled], [undefined, undefined]);
+});
+
+test('sign-ins (ADR-1351): how many may ask said before Update all; a source waiting for the person says so with Go to its tab and Skip this one, one running with Go to its tab; Stop while it goes on', async () => {
+  const { byId, doc } = dom();
+  const api = fakeApi({ connected: true });
+  api.sources.push(listedSource('example.example-bank'), listedSource('example.example-broker'));
+  api.answers['export-sign-ins'] = () => ({ asks: 1, of: 2 });
+  const waiting = { ...RESULTS[0], status: 'waiting', reason: 'needs_you', detail: { word: 'run_waiting_sign_in', params: { name: 'Example Bank', position: 1, total: 2 } }, tab_id: 101, waiting: true };
+  const running = { ...RESULTS[1], status: 'running', read: false, files: 0, sent_line: null, notice: null, tab_id: 55, waiting: false };
+  const going = { running: true, started_at: 's', destinations: { ilconto: false, files: true }, results: [waiting, running] };
+  const states = [{ running: false, destinations: null, results: [] }, going, going];
+  api.answers['export-state'] = () => states.shift() || { running: false, started_at: 's', destinations: { ilconto: false, files: true }, results: [{ ...waiting, status: 'skipped', reason: null, detail: { word: 'run_stopped_by_you', params: {} }, tab_id: null, waiting: false }, { ...running, status: 'complete', tab_id: null }] };
+  api.answers['export-front'] = (m) => { api.sent.push(['front', m.key]); return null; };
+  api.answers['export-skip'] = () => going;
+  api.answers['export-stop'] = () => going;
+  const env = fakeEnv();
+  const p = page.createPage(doc, api, env);
+  await p.show();
+  assert.deepEqual([byId['be-ex-ask'].hidden, byId['be-ex-ask'].textContent], [false, '1 of 2 may ask you to sign in: it goes first, so you sign in at the start and can then leave it.']);
+  assert.equal(byId['be-ex-stop'].hidden, true);
+  await byId['be-export-all'].listeners.click[0]();
+  // Going on: no warning, Stop shown; the bank waits, the broker runs.
+  assert.deepEqual([byId['be-ex-ask'].hidden, byId['be-ex-stop'].hidden], [true, false]);
+  const text = byId['be-results'].textContent;
+  assert.match(text, /Waiting for you to sign in to Example Bank \(1 of 2\)\. Update all carries on by itself once you're in\./);
+  const [bankLine, brokerLine] = byId['be-results'].children[0].children[2].children;
+  const bank = buttons(bankLine);
+  assert.deepEqual([bank['Go to its tab'].attrs['aria-label'], bank['Skip this one'].attrs['aria-label']], ['Go to its tab: Example Bank', 'Skip this one: Example Bank']);
+  assert.deepEqual(Object.keys(buttons(brokerLine)).filter((b) => b.startsWith('Go') || b.startsWith('Skip')), ['Go to its tab']);
+  await bank['Go to its tab'].click();
+  assert.deepEqual(api.sent.at(-1), ['front', 'bundled:example.example-bank']);
+  await bank['Skip this one'].click();
+  assert.deepEqual(api.sent.at(-1), { action: 'export-skip', key: 'bundled:example.example-bank' });
+  // Stop: said until the export ends.
+  await byId['be-ex-stop'].listeners.click[0]();
+  assert.equal(byId['be-ex-state'].textContent, 'Stopping: what runs now ends first, then nothing more starts.');
+  await env.run();
+  await env.run();
+  assert.deepEqual([byId['be-ex-state'].textContent, byId['be-ex-stop'].hidden], ['', true]);
+  // A background that can't tell, or none likely to ask: nothing said.
+  delete api.answers['export-sign-ins'];
+  await p.loadSources();
+  assert.deepEqual([byId['be-ex-ask'].hidden, byId['be-ex-ask'].textContent], [true, '']);
 });
 
 test('where it goes, in the shared words and their language: To Il Conto and Save files, each with its hint', async () => {

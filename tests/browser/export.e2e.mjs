@@ -41,6 +41,35 @@ import '../helpers/runner.mjs';
 const SYSTEM = { linux: 'Linux', darwin: 'macOS', win32: 'Windows', openbsd: 'OpenBSD', android: 'Android' }[process.platform];
 const NAMED = (name) => new RegExp(`^${name === 'firefox' ? 'Firefox' : '(Chromium|Chrome|Edge|Brave|Opera)'}${SYSTEM ? ` on ${SYSTEM}` : ''}$`);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+/** A result's detail, in English (the background's lines are coded, runner/i18n.js). */
+const en = (detail) => (typeof detail === 'string' ? detail : globalThis.IlContoI18n.word('en', detail));
+
+/**
+ * Update all of `options` for a source signed out: it waits for the person
+ * (ADR-1351), on its sign-in tab; then that tab closed, which skips it, or
+ * Stop (`stop`). Its end.
+ */
+async function waitedThenSkipped(world, options, { stop = false } = {}) {
+  await action(world, { action: 'export-all', ...options });
+  const waiting = await until(async () => {
+    const state = await action(world, { action: 'export-state' });
+    return state.results[0].waiting === true && state;
+  });
+  assert.equal(en(waiting.results[0].detail), `Waiting for you to sign in to ${waiting.results[0].name} (1 of 1). Update all carries on by itself once you're in.`);
+  const tabId = waiting.results[0].tab_id;
+  // Stopped: it ends, then its tab is closed (left open, as the person may still sign in there).
+  if (stop) await action(world, { action: 'export-stop' });
+  else await world.browser.send({ ilcontoTest: 'close-tab', tabId });
+  for (let i = 0; i < 600; i += 1) {
+    const state = await action(world, { action: 'export-state' });
+    if (!state.running) {
+      if (stop) await world.browser.send({ ilcontoTest: 'close-tab', tabId });
+      return state;
+    }
+    await sleep(100);
+  }
+  throw new Error('the export never ended');
+}
 
 for (const name of BROWSERS) {
   describe(`Export all in ${name}`, { concurrency: false }, () => {
@@ -155,15 +184,16 @@ for (const name of BROWSERS) {
       }
     });
 
-    test('a site that signed the person out: said, its page opened for them, then exported again', async () => {
+    test('a site that signed the person out: it waits for them (ADR-1351), skipped once its sign-in tab is closed, said, its page opened for them, then exported again', async () => {
       const bankEx = examples[0];
       await signedIn(world, bankEx, false);
       // The first export again from the harness's day, as a new source.
       await action(world, { action: 'export-source-add', adapter: { kind: 'bundled', id: bankEx.manifest.id }, url: bankEx.setup.page.url, from: bankEx.setup.since });
       const before = ilconto.sent('/api/v1/import/review-batches').length;
-      const out = await exportAll(world, { ilconto: true, files: false, keys: [key(bankEx)] });
-      // The shared line says "signed out"; the adapter's words, not a shared code, once under it.
-      assert.deepEqual(out.results.map((r) => [r.status, r.reason, r.detail]), [['signed_out', null, 'The page holds no session.']]);
+      // It waits for the person to sign in (ADR-1351); its sign-in tab closed, it is skipped,
+      // saying so and the adapter's words, not a shared code, once under it.
+      const out = await waitedThenSkipped(world, { ilconto: true, files: false, keys: [key(bankEx)] });
+      assert.deepEqual(out.results.map((r) => [r.status, r.reason, en(r.detail)]), [['skipped', null, 'Its sign-in tab was closed, so it was skipped. The page holds no session.']]);
       assert.equal(ilconto.sent('/api/v1/import/review-batches').length, before, 'nothing sent');
       // Its row offers "Sign in" now, after a run that ended signed out (before it, none: sources.e2e.mjs).
       const { row } = (await action(world, { action: 'export-sources' })).find((s) => s.key === key(bankEx));
@@ -216,8 +246,8 @@ for (const name of BROWSERS) {
       const other = await world.browser.open(examples[1].setup.page.url);
       try {
         await world.browser.evaluate(other, "(() => { window.__ilcontoTestKept = 'still here'; return true; })()");
-        const fresh = await exportAll(world, { ilconto: false, files: true, keys: [key(bankEx)] });
-        assert.equal(fresh.results[0].status, 'signed_out');
+        const fresh = await waitedThenSkipped(world, { ilconto: false, files: true, keys: [key(bankEx)] }, { stop: true });
+        assert.deepEqual([fresh.results[0].status, en(fresh.results[0].detail)], ['skipped', 'Update all was stopped before it was done. The page holds no session.']);
         const left = await world.browser.evaluate(other, 'JSON.stringify({ href: location.href, kept: window.__ilcontoTestKept || null })');
         assert.deepEqual(JSON.parse(left), { href: examples[1].setup.page.url, kept: 'still here' });
       } finally {
@@ -228,7 +258,7 @@ for (const name of BROWSERS) {
       assert.equal(back.results[0].status, 'complete');
     });
 
-    test("the site sends the run's tab to a sign-in page on a host the adapter doesn't declare: the source ends signed out, saying where and what to do, never the browser's error", async () => {
+    test("the site sends the run's tab to a sign-in page on a host the adapter doesn't declare: the source waits, and skipped says where and what to do, never the browser's error", async () => {
       // The live Fidelity run of 2026-11-29: "Cannot access contents of url https://nb.fidelity.com/public/...".
       const bankEx = examples[0];
       const origin = new URL(bankEx.setup.page.url).origin;
@@ -243,14 +273,16 @@ for (const name of BROWSERS) {
         await world.browser.send({ ilcontoTest: 'close-tab', tabId: t.id });
       }
       try {
-        const out = await exportAll(world, { ilconto: false, files: true, keys: [key(bankEx)] });
-        assert.deepEqual(out.results.map((r) => [r.status, r.reason]), [['signed_out', null]], JSON.stringify(out.results));
-        const { detail } = out.results[0];
-        const said = typeof detail === 'string' ? detail : globalThis.IlContoI18n.word('en', detail);
+        // It waited for the person (ADR-1351); its sign-in tab closed, it is skipped, saying what its run said.
+        const out = await waitedThenSkipped(world, { ilconto: false, files: true, keys: [key(bankEx)] });
+        assert.deepEqual(out.results.map((r) => [r.status, r.reason]), [['skipped', null]], JSON.stringify(out.results));
+        const closed = 'Its sign-in tab was closed, so it was skipped. ';
+        const said = en(out.results[0].detail);
+        assert.ok(said.startsWith(closed), said);
         const SENT = "The site sent you to signin.elsewhere.example, which Example Bank doesn't reach: sign in to Example Bank in this browser, then run it again.";
         // Chromium lets the tab go there (the guard's block an error page at that address); Firefox's guard keeps the page, whose adapter finds no session.
-        if (name === 'firefox') assert.ok([SENT, 'The page holds no session.'].includes(said), said);
-        else assert.equal(said, SENT);
+        if (name === 'firefox') assert.ok([SENT, 'The page holds no session.'].includes(said.slice(closed.length)), said);
+        else assert.equal(said.slice(closed.length), SENT);
       } finally {
         world.sites.state.inject = inject;
         world.sites.state.pages.delete(`${origin}/__test/away.js`);
