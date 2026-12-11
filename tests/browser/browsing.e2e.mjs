@@ -135,9 +135,11 @@ for (const name of BROWSERS) {
         }, "the run's own tab");
         const record = await until(async () => {
           const r = ((await kept(popup)) || { tabs: {} }).tabs[own];
-          return r && r.seen.some((e) => e.host === 'tracker.example' && e.status === 'blocked') ? r : null;
-        }, "the tracker blocked in the run's tab");
-        assert.ok(record.seen.some((e) => e.host === 'bank.example' && e.status === 'blocked' && e.writes === 1), 'the blocked write');
+          // The tracker's block and the blocked write are reported apart: wait for both.
+          const write = r && r.seen.some((e) => e.host === 'bank.example' && e.status === 'blocked' && e.writes >= 1);
+          return write && r.seen.some((e) => e.host === 'tracker.example' && e.status === 'blocked') ? r : null;
+        }, "the tracker and the write blocked in the run's tab");
+        assert.ok(record.seen.some((e) => e.host === 'bank.example' && e.status === 'blocked' && e.writes === 1), 'the blocked write, once');
         // The page's CDN only the site's other adapter lists: its logo, a file under the bank's own
         // domain, the guard lets through in the run's tab (ADR-1002 decision 29), and the tab says so.
         const cdn = await until(async () => {
