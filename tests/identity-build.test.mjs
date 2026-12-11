@@ -160,9 +160,12 @@ test('the panel shows the name, with Il Conto\'s icon', () => {
   assert.match(html, /<title data-i18n="ext_title"><\/title>/);
   assert.match(html, /<h1 id="be-title" data-i18n="ext_title"><\/h1>/, "the page's one level-one heading");
   assert.equal(JSON.parse(read('_locales/en/messages.json')).ext_title.message, 'Il Conto extension');
-  // In the order of use (Design D, 2026-11-29): the site you are on, Your Il Conto, the sources, Update all, the domains, the foot.
+  // Three views (the usability review of 2026-12-11), behind the tab bar: This site (the pause, the
+  // site's export, this tab's sites), Sources (getting started, Your Il Conto, the sources, Update all,
+  // the foot), Network.
   const at = (id) => html.indexOf(`id="${id}"`);
-  const order = ['be-stale', 'be-site', 'be-pause-host', 'be-here-host', 'be-browsing-host', 'be-ic', 'be-src-list', 'be-export-all', 'be-network-host', 'be-ic-foot'];
+  const order = ['be-ic-chip', 'be-views', 'be-stale', 'be-view-site', 'be-site', 'be-pause-host', 'be-here-host', 'be-browsing-host',
+    'be-view-sources', 'be-setup', 'be-ic', 'be-src-list', 'be-export-all', 'be-ic-foot', 'be-view-network', 'be-network-host'];
   assert.ok(order.every((id) => at(id) > 0), 'each part there');
   assert.deepEqual([...order].sort((a, b) => at(a) - at(b)), order);
   // The sources and the three things, the sources page's (runner/export-page.js, ADR-1041).

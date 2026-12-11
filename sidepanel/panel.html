@@ -17,15 +17,23 @@
       <div class="be-logo" aria-hidden="true"></div>
       <h1 id="be-title" data-i18n="ext_title"></h1>
     </div>
+    <!-- The connection, one chip in the header: "Not connected" or "Connected"; it opens Sources, at Your Il Conto (sidepanel/panel.js) -->
+    <button class="be-chip" id="be-ic-chip" type="button" hidden></button>
     <a class="be-icon-btn" id="be-export-page" href="../runner/export.html" target="_blank" data-i18n-title="panel_sources_page" data-i18n-aria-label="panel_sources_page">⇪</a>
     <a class="be-icon-btn" id="be-catalogue" href="../runner/catalogue.html" target="_blank" data-i18n-title="panel_catalogue" data-i18n-aria-label="panel_catalogue">☰</a>
     <a class="be-icon-btn" id="be-adapters" href="../runner/adapters.html" target="_blank" data-i18n-title="panel_adapters" data-i18n-aria-label="panel_adapters">⚙</a>
     <button class="be-icon-btn" id="be-theme" type="button">◐</button>
   </header>
 
-  <!-- In the order of use (Design D, decided with the user 2026-11-29): the site you are on, connecting to
-       Il Conto until it is done, the sources, Update all under the list it updates, the domains; once connected,
-       Your Il Conto is one line at the foot. -->
+  <!-- Three views (the usability review of 2026-12-11): This site (the pause, the site's export, this tab's
+       sites), Sources (getting started, Your Il Conto until connected, the sources, Update all and its progress),
+       Network (the runs' sites). One shows at a time; the panel opens on This site when the tab's site has an
+       adapter, else on Sources (sidepanel/panel.js). -->
+  <nav class="be-views" id="be-views" role="tablist" data-i18n-aria-label="panel_views">
+    <button class="be-view-tab" id="be-view-site-tab" type="button" role="tab" aria-controls="be-view-site" aria-selected="false" tabindex="-1" data-view="site" data-i18n="panel_view_site"></button>
+    <button class="be-view-tab" id="be-view-sources-tab" type="button" role="tab" aria-controls="be-view-sources" aria-selected="true" tabindex="0" data-view="sources" data-i18n="panel_view_sources"></button>
+    <button class="be-view-tab" id="be-view-network-tab" type="button" role="tab" aria-controls="be-view-network" aria-selected="false" tabindex="-1" data-view="network" data-i18n="panel_view_network"></button>
+  </nav>
   <!-- Update all's progress, pinned under the header while it runs and once it ended, until dismissed: which source
        runs, one waiting for you to sign in (Go to its tab, Skip this one), how many are done, failed and skipped, Stop;
        one status region, announced once (runner/export-page.js) -->
@@ -49,11 +57,24 @@
     <!-- On this site, one block: the pause on the active tab's site and the last run's notice (runner/pause-ui.js),
          its adapters with Export now and Add as a source (runner/here-ui.js), and this tab's domains while you
          browse a supported site, live (runner/activity-ui.js, ADR-1021) -->
+    <div class="be-view" id="be-view-site" role="tabpanel" aria-labelledby="be-view-site-tab" hidden>
     <section class="be-panel be-section be-site" id="be-site" aria-labelledby="be-site-title">
       <h2 class="be-section-title"><span id="be-site-title" data-i18n="pause_title"></span></h2>
       <div id="be-pause-host"></div>
       <div id="be-here-host"></div>
       <div id="be-browsing-host" hidden></div>
+    </section>
+    </div>
+
+    <div class="be-view" id="be-view-sources" role="tabpanel" aria-labelledby="be-view-sources-tab">
+    <!-- Getting started, until each step is done: connect, add sources, update all, each ticked once done (runner/export-page.js) -->
+    <section class="be-panel be-section be-setup" id="be-setup" aria-labelledby="be-setup-title" hidden>
+      <h2 class="be-section-title" id="be-setup-title" data-i18n="panel_setup_title"></h2>
+      <ol class="be-setup-steps">
+        <li class="be-setup-step" id="be-setup-connect"><button class="be-link" type="button" data-go="be-ic-url" data-i18n="panel_setup_connect"></button></li>
+        <li class="be-setup-step" id="be-setup-add"><button class="be-link" type="button" data-go="be-add" data-i18n="panel_setup_add"></button></li>
+        <li class="be-setup-step" id="be-setup-update"><button class="be-link" type="button" data-go="be-export-all" data-i18n="panel_setup_update"></button></li>
+      </ol>
     </section>
 
     <!-- Until the extension is connected, right under the site: connect, then add, then update -->
@@ -148,13 +169,16 @@
     </section>
     <p class="be-status" id="be-ex-status" role="status"></p>
 
-    <!-- Network: the domains of the export's runs, live; before any, of the active tab's site's adapter's last run (runner/activity-ui.js, ADR-1002 decision 17) -->
-    <div id="be-network-host"></div>
-
     <!-- Once connected, Your Il Conto in one line: "Connected to <address>", Disconnect (runner/export-page.js) -->
     <div class="be-ic-foot" id="be-ic-foot" hidden>
       <p class="be-note" id="be-ic-foot-text"></p>
       <button class="be-link" id="be-ic-disconnect" type="button" data-i18n="sources_disconnect"></button>
+    </div>
+    </div>
+
+    <div class="be-view" id="be-view-network" role="tabpanel" aria-labelledby="be-view-network-tab" hidden>
+    <!-- Network: the sites of the export's runs, live; before any, of the active tab's site's adapter's last run (runner/activity-ui.js, ADR-1002 decision 17) -->
+    <div id="be-network-host"></div>
     </div>
   </main>
   <footer class="be-build" id="be-build"></footer>
