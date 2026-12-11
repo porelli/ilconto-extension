@@ -1741,14 +1741,6 @@
       }
     }
   },
-  "catalogue_copy_label": {
-    "message": "Copier $name$ comme nouvel adaptateur",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "catalogue_copy_needs_reach": {
     "message": "La copie doit pouvoir atteindre $hosts$ : autorisez-le pour l’ajouter.",
     "placeholders": {

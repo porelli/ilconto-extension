@@ -246,7 +246,7 @@ test('the page lists repositories and entries, icons as images only, changes per
   const buttons = (li) => li.children.at(-1).children.map((b) => b.textContent);
   assert.deepEqual(buttons(bank), ['Add', 'Copy as a new adapter']);
   assert.deepEqual(buttons(recipe), ['Add']);
-  assert.equal(bank.children.at(-1).children[1].attributes['aria-label'], 'Copy Example Bank as a new adapter');
+  assert.equal(bank.children.at(-1).children[1].attributes['aria-label'], 'Copy as a new adapter: Example Bank', 'its name starts with what it shows (axe label-content-name-mismatch)');
   // Added already: no Add; an update waiting: Review the update.
   api.answers['catalogue-entries'] = [{ ...ENTRY, installed: { version: '1.0.0' } }, { ...RECIPE, installed: { version: '2026.10.0' }, waiting: { version: '2026.11.0', added: NONE } }];
   await p.refresh();
