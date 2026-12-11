@@ -70,7 +70,7 @@ for (const name of BROWSERS) {
         // The popup shows its tab (as it shows the active one): the pixels first, the late call live.
         await world.browser.evaluate(popup, `IlContoPopupBrowsing.show(${tabId}).then(() => true)`);
         await until(async () => /unlisted\.test/.test((await text(popup, 'be-browsing-outside')) || ''), 'the pixels shown');
-        assert.equal(await text(popup, 'be-browsing-title'), "This tab's domains");
+        assert.equal(await text(popup, 'be-browsing-title'), "Sites this tab reached");
         assert.equal(await world.browser.evaluate(popup, "document.getElementById('be-browsing-summary').getAttribute('role')"), 'status');
         await until(async () => /late\.test/.test((await text(popup, 'be-browsing-outside')) || ''), 'the late call shown, live');
         assert.match(await text(popup, 'be-browsing-summary'), /^Example Bank, since \d\d:\d\d:\d\d: 2 allowed, 3 outside the list, 0 blocked\.$/);
@@ -85,7 +85,7 @@ for (const name of BROWSERS) {
         assert.deepEqual(Object.keys(outside).sort(), ['late.test', 'outside.example', 'unlisted.test']);
         assert.match(outside['outside.example'][1], /^1 request, not blocked, at \d\d:\d\d:\d\d$/);
         assert.equal(outside['unlisted.test'][2], UNLISTED);
-        assert.equal(await text(popup, 'be-browsing-outside-title'), 'Outside the list (3)');
+        assert.equal(await text(popup, 'be-browsing-outside-title'), 'Not listed for this site (3)');
         assert.equal(await text(popup, 'be-browsing-blocked'), null, 'a group with no domain left out');
         // Not blocked: each reached its site.
         for (const host of ['outside.example', 'unlisted.test', 'late.test', 'cdn.bank.example']) assert.equal(world.sites.reached(host, from).length, 1, host);

@@ -508,28 +508,28 @@ function recordOf() {
   return r;
 }
 
-test("the tab's section: a heading, the summary as a status, Allowed, Outside the list and Blocked with their counts, each row's lookup", () => {
+test("the tab's section: a heading, the summary as a status, Allowed, Not listed for this site and Blocked with their counts, each row's lookup", () => {
   const v = activity.tabView(recordOf());
   const { doc } = fakeDom();
   const node = ui.tabSection(doc, v, 'be-browsing');
   const [h3, summary, fold] = node.children;
   // Its groups folded under the summary (the usability review of 2026-12-11).
-  assert.deepEqual([fold.tagName, fold.id, text(fold.children[0])], ['DETAILS', 'be-browsing-more', 'Its domains']);
+  assert.deepEqual([fold.tagName, fold.id, text(fold.children[0])], ['DETAILS', 'be-browsing-more', 'Its sites']);
   const [boxes, explain] = fold.children[1].children;
-  assert.equal(text(h3), "This tab's domains");
+  assert.equal(text(h3), "Sites this tab reached");
   assert.equal(node.getAttribute('aria-labelledby'), 'be-browsing-title');
   assert.equal(summary.getAttribute('role'), 'status');
   assert.match(text(summary), /^Example Bank, since \d\d:\d\d:00: 2 allowed, 1 outside the list, 1 blocked\.$/);
   // Each group a box of its own, its tone (and icon) by what it is.
   assert.deepEqual(boxes.children.map((b) => b.className), ['be-group be-tone-ok', 'be-group be-tone-idle', 'be-group be-tone-bad']);
-  assert.deepEqual(boxes.children.map((b) => text(b.children[0])), ['Allowed (2)', 'Outside the list (1)', 'Blocked (1)']);
+  assert.deepEqual(boxes.children.map((b) => text(b.children[0])), ['Allowed (2)', 'Not listed for this site (1)', 'Blocked (1)']);
   // The explanations behind "What's this?", not under each group.
   assert.equal(explain.tagName, 'DETAILS');
   assert.equal(explain.id, 'be-browsing-explain');
   assert.deepEqual(explain.children[1].children.filter((c) => c.tagName === 'DD').map(text), [
-    "Domains this site's adapters list (during a run, the running adapter's), reached on this tab.",
-    'Domains no adapter of this site lists. Not blocked: outside a run the list only explains.',
-    'Domains the guard refused on this tab during a run.',
+    "Sites this site's adapters list (during a run, the running adapter's), reached on this tab.",
+    'Sites no adapter of this site lists. Not blocked: outside a run, the list only explains.',
+    'Sites the extension blocked on this tab during a run.',
   ]);
   const lists = boxes.children.map((b) => b.children[1]);
   const rowTexts = (list) => list.children.map((li) => li.children.map(text));
@@ -546,7 +546,7 @@ test("the tab's section: a heading, the summary as a status, Allowed, Outside th
   assert.equal(bare.children.length, 2);
   const some = ui.tabSection(doc, { ...v, outside: [], blocked: [] }, 'y');
   assert.deepEqual(some.children[2].children[1].children[0].children.map((b) => text(b.children[0])), ['Allowed (2)']);
-  assert.deepEqual(ui.TAB_GROUPS.map((g) => globalThis.IlContoI18n.say('en', g[1])), ['Allowed', 'Outside the list', 'Blocked']);
+  assert.deepEqual(ui.TAB_GROUPS.map((g) => globalThis.IlContoI18n.say('en', g[1])), ['Allowed', 'Not listed for this site', 'Blocked']);
   assert.equal(node.children.some((c) => c.id === 'be-browsing-full'), false, 'no note while nothing may be missing');
   // The page's timing was full when the watcher went in: the tab says domains may be missing, after its summary.
   const full = ui.tabSection(doc, { ...v, full: true }, 'be-browsing');
@@ -580,7 +580,7 @@ test("the tab's domains in the popup and the side panel: asked of the background
   api.storage.onChanged.fire({ [activity.BROWSING]: { newValue: { tabs: { 4: record } } } }, 'session');
   assert.equal(host.children[0], drawn, 'nothing changed: not drawn again');
   api.storage.onChanged.fire({ [activity.BROWSING]: { newValue: { tabs: { 4: more, 9: record } } } }, 'session');
-  assert.equal(text(byId('be-browsing-outside-title')), 'Outside the list (2)');
+  assert.equal(text(byId('be-browsing-outside-title')), 'Not listed for this site (2)');
   // Not its changes.
   api.storage.onChanged.fire({ [activity.BROWSING]: { newValue: {} } }, 'local');
   api.storage.onChanged.fire({ other: { newValue: 1 } }, 'session');
