@@ -114,7 +114,9 @@
    * notice's Dismiss; the adapters page's link last), in words `t`.
    * `embedded` (the side panel): the controls open the page's own "On this
    * site" block, so they have no section or heading of their own, and the
-   * last run's notice is a part of that block (`h3`).
+   * last run's notice is a part of that block (`h3`); how long and what to
+   * pause fold under one "Pause..." (the usability review of 2026-12-11:
+   * the state in one line, the full controls on asking).
    */
   function build(doc, host, t = english(), { embedded = false } = {}) {
     const el = (tag, props = {}, ...kids) => {
@@ -147,7 +149,9 @@
     els.notice = el('section', { class: embedded ? 'be-pause be-subsection' : 'be-panel be-pause', id: 'be-notice', 'aria-labelledby': 'be-notice-title', hidden: true },
       el(embedded ? 'h3' : 'h2', { class: 'be-section-title' }, els.noticeTitle),
       els.noticeText, els.hosts, els.seen);
-    const controls = [els.state, els.resume, els.choose, els.status, els.details];
+    els.moreSummary = embedded ? el('summary', { id: 'be-pause-more-title', text: t('pause_menu') }) : null;
+    els.more = embedded ? el('details', { class: 'be-fold be-pause-more', id: 'be-pause-more' }, els.moreSummary, els.choose) : null;
+    const controls = [els.state, els.resume, els.more || els.choose, els.status, els.details];
     host.appendChild(embedded
       ? el('div', { class: 'be-pause', id: 'be-pause' }, ...controls)
       : el('section', { class: 'be-panel be-pause', id: 'be-pause', 'aria-labelledby': 'be-pause-title' },
@@ -205,7 +209,7 @@
     }
 
     /** Whether a control is out of sight now. */
-    const gone = (node) => node.hidden || (node === els.seen && els.notice.hidden) || ((node === els.site || node === els.all) && els.choose.hidden);
+    const gone = (node) => node.hidden || (node === els.seen && els.notice.hidden) || ((node === els.site || node === els.all) && (els.choose.hidden || (els.more !== null && !els.more.open)));
 
     function render(shown) {
       state = shown;
@@ -222,6 +226,7 @@
       els.site.textContent = d.site || '';
       els.all.hidden = !d.all;
       els.choose.hidden = d.resume !== null && !d.all;
+      if (els.more !== null) els.more.hidden = els.choose.hidden;
       els.resume.hidden = d.resume === null;
       els.resume.dataset.id = d.resume || '';
       // This site's adapters' last notice; else another site's not dismissed, named.
@@ -236,7 +241,7 @@
         els.hosts.replaceChildren(...notice.notice.blocked.map((b) => Object.assign(doc.createElement('li'), { textContent: blockedLine(b, t) })));
       }
       // The keyboard's place, if the control it was on went away: Resume, or what pauses.
-      if ([els.site, els.all, els.resume, els.seen].includes(was) && gone(was)) [els.resume, els.site, els.all].find((node) => !gone(node)).focus();
+      if ([els.site, els.all, els.resume, els.seen].includes(was) && gone(was)) ([els.resume, els.site, els.all].find((node) => !gone(node)) || els.moreSummary).focus();
       return d;
     }
 

@@ -12,6 +12,12 @@
 // when it is opened in a tab). At the top, "On this site" (runner/here-ui.js,
 // ADR-1002 decision 28): the active tab's adapters, "Export now" and "Add as
 // a source".
+//
+// Three views (the usability review of 2026-12-11), one shown at a time
+// behind a tab bar under the header: This site, Sources and Network. The
+// panel opens on This site when the active tab's site has an adapter, else
+// on Sources, and keeps the person's choice once they chose. The connection
+// is a chip in the header; getting started a card on Sources.
 'use strict';
 
 (function () {
@@ -42,6 +48,54 @@
   applyTheme(PanelTheme.readCache());
   ext.storage.local.get('theme').then((got) => applyTheme(['light', 'dark'].includes(got.theme) ? got.theme : 'system'), () => null);
 
+  // The views: a tab bar (ARIA tabs, arrows move between them), one view at a time.
+  const VIEWS = ['site', 'sources', 'network'];
+  const tabs = new Map(VIEWS.map((v) => [v, document.getElementById(`be-view-${v}-tab`)]));
+  let view = 'sources';
+  let chosen = false;
+  function showView(next, { focus = false, person = false } = {}) {
+    view = next;
+    if (person) chosen = true;
+    for (const v of VIEWS) {
+      const on = v === next;
+      tabs.get(v).setAttribute('aria-selected', String(on));
+      tabs.get(v).tabIndex = on ? 0 : -1;
+      document.getElementById(`be-view-${v}`).hidden = !on;
+    }
+    if (focus) tabs.get(next).focus();
+  }
+  for (const [v, tab] of tabs) {
+    tab.addEventListener('click', () => showView(v, { person: true }));
+    tab.addEventListener('keydown', (event) => {
+      const at = VIEWS.indexOf(v);
+      const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: VIEWS.length - 1 }[event.key];
+      if (to === undefined) return;
+      event.preventDefault();
+      showView(VIEWS[(to + VIEWS.length) % VIEWS.length], { focus: true, person: true });
+    });
+  }
+  globalThis.IlContoPanelViews = { show: showView, get view() { return view; } };
+  // What lives in a view the person can't see is shown before it is used: the pinned bar's
+  // "See the results" and getting started's steps go to Sources.
+  document.addEventListener('click', (event) => {
+    const target = event.target && event.target.closest ? event.target.closest('#be-pinned-see, [data-go]') : null;
+    if (target) showView('sources', { person: true });
+  }, true);
+  for (const step of document.querySelectorAll('#be-setup [data-go]')) {
+    step.addEventListener('click', () => {
+      const go = step.getAttribute('data-go');
+      if (go === 'be-add') {
+        const add = document.getElementById('be-add');
+        add.open = true;
+        add.querySelector('summary').focus();
+      } else {
+        const node = document.getElementById(go);
+        node.scrollIntoView({ block: 'center' });
+        node.focus();
+      }
+    });
+  }
+
   // The catalogue updates waiting for approval, with Review (runner/waiting-ui.js, Design C).
   globalThis.IlContoPanelWaiting = IlContoWaitingUi.mount(globalThis).ui;
   // The pause, as in the toolbar popup, on the active tab as it changes: the
@@ -70,6 +124,22 @@
     if (!page.exported) showSite();
   }
   page.setIdle(showSite);
+  // The connection, one chip in the header: it opens Sources, at Your Il Conto.
+  const chip = document.getElementById('be-ic-chip');
+  function renderChip(now) {
+    const state = words(now.connect ? 'panel_chip_connected' : 'panel_chip_not_connected');
+    chip.textContent = state;
+    chip.className = `be-chip ${now.connect ? 'be-chip-on' : 'be-chip-off'}`;
+    chip.setAttribute('aria-label', words('panel_chip_label', { state }));
+    chip.hidden = false;
+  }
+  page.onSteps(renderChip);
+  chip.addEventListener('click', () => {
+    showView('sources', { person: true });
+    const target = page.connected ? document.getElementById('be-ic-disconnect') : document.getElementById('be-ic-url');
+    target.scrollIntoView({ block: 'center' });
+    target.focus();
+  });
   // On this site: the active tab's adapters, followed as the Network section is.
   const here = IlContoHereUi.createHere(document, document.getElementById('be-here-host'), {
     page,
@@ -93,12 +163,17 @@
     const own = ext.tabs.getCurrent ? await ext.tabs.getCurrent() : undefined;
     const windowId = ext.windows ? (await ext.windows.getCurrent()).id : null;
     let followed = null;
+    // The tab's site drawn; until the person chose a view, This site when its site has an adapter, else Sources.
+    const look = async (tabId) => {
+      const shown = await here.show(tabId);
+      if (!chosen && followed === tabId) showView(shown && shown.adapters && shown.adapters.length > 0 ? 'site' : 'sources');
+    };
     const follow = async (tabId) => {
       followed = tabId;
       const tab = await ext.tabs.get(tabId).catch(() => null);
       if (tab && followed === tabId) {
         showNetworkFor(tab.url || '');
-        await here.show(tabId);
+        await look(tabId);
       }
     };
     ext.tabs.onActivated.addListener((info) => {
@@ -107,7 +182,7 @@
     ext.tabs.onUpdated.addListener((tabId, info) => {
       if (tabId === followed && typeof info.url === 'string') {
         showNetworkFor(info.url);
-        here.show(tabId).catch(() => null);
+        look(tabId).catch(() => null);
       }
     });
     const [active] = await ext.tabs.query({ active: true, currentWindow: true });

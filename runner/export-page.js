@@ -167,6 +167,8 @@
     /** The sources listed, and each row drawn with what it was drawn from. */
     let listed = [];
     let rows = new Map();
+    /** Called with where getting started stands each time it may have changed (the side panel's chip). */
+    const changed = [];
     /** Where the export shown sent (its destinations), for its lines' "Export again". */
     let sentTo;
     /** Whether an export goes on, and the source it runs now (its key), as last followed. */
@@ -224,6 +226,7 @@
       $('be-ic-disconnect').hidden = !connected;
       if (url && !$('be-ic-url').value) $('be-ic-url').value = url;
       redrawRows();
+      renderSteps();
       const box = $('be-to-ilconto');
       box.disabled = !connected;
       if (!connected) box.checked = false;
@@ -432,6 +435,50 @@
       rows = new Map(sources.map((s, i) => [s.key, { node: items[i], from: rowFrom(s) }]));
       $('be-src-list').replaceChildren(...items);
       renderBulk();
+      renderSteps();
+    }
+
+    /** The buttons of getting started's steps, in their order: the next one undone is the page's one primary. */
+    const STEPS = [['connect', 'be-ic-go'], ['add', 'be-src-add'], ['update', 'be-export-all']];
+
+    /**
+     * Where getting started stands (the usability review of 2026-12-11):
+     * connected, a source added, one updated (sent to Il Conto or saved as
+     * files); `sources`, how many.
+     */
+    function steps() {
+      return {
+        connect: server.connected === true,
+        add: listed.length > 0,
+        update: listed.some((s) => Boolean(s.last && (s.last.ilconto || s.last.files))),
+        sources: listed.length,
+      };
+    }
+
+    /**
+     * Getting started's card, where the page has one (the side panel's):
+     * each step ticked once done, the card gone once all are. And one
+     * primary action on the page: Update all once there is a source (it can
+     * save files unconnected), else Connect until connected, then Add.
+     */
+    function renderSteps() {
+      const now = steps();
+      const card = $('be-setup');
+      if (card) {
+        card.hidden = now.connect && now.add && now.update;
+        for (const [step] of STEPS) {
+          const item = $(`be-setup-${step}`);
+          item.className = `be-setup-step${now[step] ? ' be-done' : ''}`;
+          item.setAttribute('data-done', String(now[step]));
+          // Done said in words too, not by the tick alone.
+          const go = item.children[0];
+          go.setAttribute('aria-label', now[step] ? `${go.textContent} (${words()('panel_setup_done')})` : go.textContent);
+        }
+      }
+      const next = now.add ? 'be-export-all' : now.connect ? 'be-src-add' : 'be-ic-go';
+      for (const [, id] of STEPS) $(id).className = `be-action-btn ${id === next ? 'primary' : 'secondary'}`;
+      for (const fn of changed) fn(now);
+      return now;
     }
 
     /** "Remove N sources", shown while some are ticked. */
@@ -961,6 +1008,12 @@
       onEnded(fn) {
         ended.push(fn);
       },
+      /** `fn(steps)` is called each time getting started may have moved on (`steps()`: connected, added, updated, sources). */
+      onSteps(fn) {
+        changed.push(fn);
+      },
+      steps,
+      renderSteps,
       /** Whether the person may send to Il Conto (connected). */
       get connected() {
         return server.connected === true;

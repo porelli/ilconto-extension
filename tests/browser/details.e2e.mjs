@@ -259,7 +259,13 @@ for (const name of BROWSERS) {
       throw new Error(`no tab opened at ${part}`);
     }
     /** The popup, and the side panel in a window of its own, as pause.e2e.mjs opens them. */
-    const both = async () => ({ popup: await world.browser.page('runner/popup.html'), panel: await world.browser.page('sidepanel/panel.html', { window: true }) });
+    /** The popup, and the side panel on its This site view (as a person would click it; the usability review of 2026-12-11). */
+    const both = async () => {
+      const popup = await world.browser.page('runner/popup.html');
+      const panel = await world.browser.page('sidepanel/panel.html', { window: true });
+      await world.browser.click(panel, '#be-view-site-tab');
+      return { popup, panel };
+    };
 
     test('from the popup and the side panel: "Adapters and their details" opens the adapters page, its Details buttons', async () => {
       const { popup, panel } = await both();

@@ -470,3 +470,29 @@ test('in the side panel (embedded) the controls open its one "On this site" bloc
   const keys = Object.keys(I18n.TABLES.en).filter((k) => k.startsWith('pause_'));
   assert.deepEqual(keys.filter((k) => I18n.langOf('fr', k) !== 'fr'), []);
 });
+
+test('in the side panel how long and what to pause fold under one "Pause..." (the usability review of 2026-12-11): the state in one line; with the fold closed, the keyboard goes to it', async () => {
+  const { doc, byId } = fakeDom(['be-pause-host']);
+  const api = fakeApi();
+  const p = ui.createPauseUi(doc, byId('be-pause-host'), api, { embedded: true });
+  await p.show({ id: 7, windowId: 3 });
+  const more = byId('be-pause-more');
+  assert.deepEqual([more.tagName, more.open === true, more.hidden, byId('be-pause-more-title').textContent], ['DETAILS', false, false, en('pause_menu')]);
+  // The fold holds the choice: how long, on this site, everywhere.
+  assert.equal(more.children[0], byId('be-pause-more-title'));
+  assert.equal(more.children[1], byId('be-pause-choose'));
+  more.open = true;
+  byId('be-pause-site').focus();
+  await byId('be-pause-site').click();
+  assert.equal(doc.activeElement, byId('be-resume'), 'paused: on Resume');
+  assert.equal(more.hidden, false, 'Pause everywhere still offered');
+  // Paused everywhere: nothing left to choose, the fold goes.
+  await p.pause('everywhere');
+  assert.equal(more.hidden, true);
+  // Resumed with the fold closed: its Pause... has the keyboard.
+  more.open = false;
+  byId('be-resume').focus();
+  await byId('be-resume').click();
+  assert.equal(more.hidden, false);
+  assert.equal(doc.activeElement, byId('be-pause-more-title'));
+});

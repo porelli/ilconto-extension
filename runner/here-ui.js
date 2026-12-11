@@ -157,9 +157,14 @@
       } else {
         const list = el('ul', { class: 'be-adapter-list', id: 'be-here-list', 'aria-labelledby': 'be-here-title' });
         buttons = new Map();
+        // One primary (the usability review of 2026-12-11): the first source's Export now; with none a
+        // source yet, the first adapter's Add as a source. Every other action secondary.
+        const runnable = state.adapters.filter((a) => !a.replaced_by);
+        const lead = runnable.find((a) => a.source) || null;
+        const adding = lead === null ? runnable.find((a) => !a.source) || null : null;
         for (const a of state.adapters) {
           const last = pages.lastRun(language(), a.last_run, env.timeZone()).text;
-          const exportNow = el('button', { class: 'be-action-btn primary', type: 'button', 'aria-label': t('here_export_label', { name: a.name }), text: t('here_export_now') });
+          const exportNow = el('button', { class: `be-action-btn ${a === lead ? 'primary' : 'secondary'}`, type: 'button', 'aria-label': t('here_export_label', { name: a.name }), text: t('here_export_now') });
           exportNow.addEventListener('click', () => exportIt(a));
           buttons.set(a.key, exportNow);
           if (a.replaced_by) {
@@ -180,7 +185,7 @@
             item.appendChild(repair);
           }
           if (!a.source) {
-            const add = el('button', { class: 'be-action-btn secondary', type: 'button', 'aria-label': t('here_add_label', { name: a.name }), text: t('here_add') });
+            const add = el('button', { class: `be-action-btn ${a === adding ? 'primary' : 'secondary'}`, type: 'button', 'aria-label': t('here_add_label', { name: a.name }), text: t('here_add') });
             add.addEventListener('click', () => addIt(a));
             item.appendChild(add);
           }
