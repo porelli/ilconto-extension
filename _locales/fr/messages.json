@@ -1327,6 +1327,9 @@
       }
     }
   },
+  "build_no_site": {
+    "message": "Ouvrez d’abord un site : sur sa page, le panneau latéral propose d’en faire un."
+  },
   "build_note": {
     "message": "L'extension lit la page de ce site telle qu'elle est chargée, la masque (chiffres en 9, lettres en a) et vous montre ce qui va à l'IA de votre Il Conto avant de l'envoyer. Elle lit au plus une page de plus par étape, à cinq secondes d'écart, et s'arrête à toute vérification anti-robot."
   },
@@ -1491,14 +1494,6 @@
   "build_shape_title": {
     "message": "Ce qui va à l'IA de votre Il Conto"
   },
-  "build_site": {
-    "message": "Pour $host$",
-    "placeholders": {
-      "host": {
-        "content": "$1"
-      }
-    }
-  },
   "build_start": {
     "message": "Commencer"
   },
@@ -1516,6 +1511,14 @@
   },
   "build_title": {
     "message": "Faire un adaptateur"
+  },
+  "build_title_for": {
+    "message": "Faire un adaptateur pour $host$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
   },
   "build_unknown": {
     "message": "Version inconnue : construisez l’extension avec scripts/build.sh et chargez dist/chrome ou dist/firefox."
@@ -3024,8 +3027,14 @@
   "details_sums_title": {
     "message": "Empreintes, telles qu’installées"
   },
+  "details_toc_choose": {
+    "message": "Choisir…"
+  },
   "details_toc_code": {
     "message": "Son code"
+  },
+  "details_toc_go": {
+    "message": "Aller à une section"
   },
   "details_toc_title": {
     "message": "Sur cette page"

@@ -1327,6 +1327,9 @@
       }
     }
   },
+  "build_no_site": {
+    "message": "Abra um site primeiro: na página dele, o painel lateral oferece criar um."
+  },
   "build_note": {
     "message": "A extensão lê a página deste site como ela foi carregada, mascara-a (dígitos como 9, letras como a) e mostra a você o que vai para a IA do seu Il Conto antes de enviar. Ela lê no máximo mais uma página por etapa, com cinco segundos de intervalo, e para diante de qualquer verificação contra robôs."
   },
@@ -1491,14 +1494,6 @@
   "build_shape_title": {
     "message": "O que vai para a IA do seu Il Conto"
   },
-  "build_site": {
-    "message": "Para $host$",
-    "placeholders": {
-      "host": {
-        "content": "$1"
-      }
-    }
-  },
   "build_start": {
     "message": "Começar"
   },
@@ -1516,6 +1511,14 @@
   },
   "build_title": {
     "message": "Criar um adaptador"
+  },
+  "build_title_for": {
+    "message": "Criar um adaptador para $host$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
   },
   "build_unknown": {
     "message": "Compilação desconhecida: compile a extensão com scripts/build.sh e carregue dist/chrome ou dist/firefox."
@@ -3024,8 +3027,14 @@
   "details_sums_title": {
     "message": "Impressões digitais, como instalado"
   },
+  "details_toc_choose": {
+    "message": "Escolher…"
+  },
   "details_toc_code": {
     "message": "O código dele"
+  },
+  "details_toc_go": {
+    "message": "Ir para uma seção"
   },
   "details_toc_title": {
     "message": "Nesta página"

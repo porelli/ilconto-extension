@@ -1327,6 +1327,9 @@
       }
     }
   },
+  "build_no_site": {
+    "message": "Apri prima un sito: sulla sua pagina, il pannello laterale propone di crearne uno."
+  },
   "build_note": {
     "message": "L’estensione legge la pagina di questo sito così come è caricata, la maschera (cifre come 9, lettere come a) e ti mostra cosa va all’IA del tuo Il Conto prima di inviarlo. Legge al massimo una pagina in più per passaggio, a cinque secondi di distanza, e si ferma a qualsiasi controllo anti-robot."
   },
@@ -1491,14 +1494,6 @@
   "build_shape_title": {
     "message": "Cosa va all’IA del tuo Il Conto"
   },
-  "build_site": {
-    "message": "Per $host$",
-    "placeholders": {
-      "host": {
-        "content": "$1"
-      }
-    }
-  },
   "build_start": {
     "message": "Inizia"
   },
@@ -1516,6 +1511,14 @@
   },
   "build_title": {
     "message": "Crea un adattatore"
+  },
+  "build_title_for": {
+    "message": "Crea un adattatore per $host$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
   },
   "build_unknown": {
     "message": "Build sconosciuta: compila l’estensione con scripts/build.sh e carica dist/chrome o dist/firefox."
@@ -3024,8 +3027,14 @@
   "details_sums_title": {
     "message": "Impronte, così come è installato"
   },
+  "details_toc_choose": {
+    "message": "Scegli…"
+  },
   "details_toc_code": {
     "message": "Il suo codice"
+  },
+  "details_toc_go": {
+    "message": "Vai a una sezione"
   },
   "details_toc_title": {
     "message": "In questa pagina"

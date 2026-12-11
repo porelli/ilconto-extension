@@ -83,8 +83,10 @@
 
     function draw(state) {
       const w = t();
-      $('be-build-site').textContent = state.site ? w('build_site', { host: state.site.host }) : '';
-      if (state.repair) $('be-build-heading').textContent = w('build_repair_title', { name: state.repair.name });
+      // The site in the title; with none, where to start instead (the usability review of 2026-12-11).
+      $('be-build-heading').textContent = state.repair ? w('build_repair_title', { name: state.repair.name }) : state.site ? w('build_title_for', { host: state.site.host }) : w('build_title');
+      $('be-build-site').textContent = state.site ? '' : w('build_no_site');
+      $('be-build-site').hidden = Boolean(state.site);
       $('be-build-step').hidden = state.build === null;
       if (state.build !== null) {
         const engine = state.build.engine || {};
@@ -110,7 +112,7 @@
       else if (state.phase === 'added') said = w(state.added.waiting ? 'build_phase_waiting' : 'build_phase_added', { id: state.added.id });
       else if (Object.prototype.hasOwnProperty.call(PHASES, state.phase)) said = w(PHASES[state.phase]);
       $('be-build-status').textContent = said;
-      $('be-build-start').disabled = state.build !== null || state.phase === 'failed';
+      $('be-build-start').disabled = !state.site || state.build !== null || state.phase === 'failed';
     }
 
     async function start() {

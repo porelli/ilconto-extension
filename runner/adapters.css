@@ -74,3 +74,26 @@
 /* The Details page's code, folded until asked for (design B). */
 .be-code-fold > summary { cursor: pointer; color: var(--accent-ink); width: max-content; max-width: 100%; }
 .be-code-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- The full pages' layout (the usability review of 2026-12-11) ---------- */
+/* The sources page uses the width: its sources on the left, Update all and its progress on the right at 960 px and wider. */
+.be-sources-page.be-page { max-width: 1200px; }
+.be-cols { display: grid; gap: 0 var(--space-section); }
+@media (min-width: 960px) {
+  .be-cols { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+}
+/* Details: the sections' nav beside them at 1100 px and wider (a list, kept in sight); narrower, a select above them. */
+.be-details-page .be-toc-pick { display: inline-block; width: auto; margin: 0 var(--space-stack) var(--space-block) 0; }
+.be-details-page .be-toc .be-toc-list { display: none; }
+@media (min-width: 1100px) {
+  .be-details-page.be-page { max-width: 1080px; }
+  .be-details-page #be-details:not([hidden]) { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 0 var(--space-section); align-items: start; }
+  .be-details-page #be-details > * { grid-column: 2; }
+  .be-details-page #be-details > .be-toc { grid-column: 1; grid-row: 1 / span 20; position: sticky; top: var(--space-block); }
+  .be-details-page .be-toc .be-toc-pick { display: none; }
+  .be-details-page .be-toc .be-toc-list { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 2px; }
+}
+/* The catalogue's approval as a dialog over the page. */
+.be-dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 64px); overflow: auto; margin: auto; color: var(--text); }
+.be-dialog::backdrop { background: color-mix(in oklch, black 45%, transparent); }
+.be-dialog .be-row { justify-content: flex-end; margin-top: var(--space-block); }

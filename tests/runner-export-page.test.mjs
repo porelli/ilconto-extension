@@ -551,12 +551,14 @@ test('in its page the file shows everything, with the browser\'s own blobs and t
   const revoked = [];
   const created = [];
   const stored = {};
+  const windowListeners = [];
   const ctx = inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/ilconto.js', 'runner/stale-ui.js', 'runner/add-sources-ui.js', 'runner/export-page.js'], {
     document: doc,
     chrome: api,
     Blob: class { constructor(parts) { this.parts = parts; } },
     URL: Object.assign(function (...args) { return new URL(...args); }, { createObjectURL: (b) => { created.push(b); return 'blob:x'; }, revokeObjectURL: (u) => revoked.push(u) }),
     localStorage: { getItem: (k) => (k in stored ? stored[k] : null), setItem: (k, v) => { stored[k] = v; } },
+    addEventListener: (type, fn) => windowListeners.push([type, fn]),
   });
   await tick();
   await tick();
@@ -569,6 +571,16 @@ test('in its page the file shows everything, with the browser\'s own blobs and t
   assert.equal(byId['be-pinned'].hidden, false);
   ctx.IlContoExportPage.dismiss();
   assert.deepEqual([stored['ilconto.pinned.dismissed'], byId['be-pinned'].hidden], ['kept', true]);
+  // Where Update all sends, kept in the extension's own storage: the other page's change shown at once.
+  byId['be-to-files'].checked = false;
+  for (const fn of byId['be-to-files'].listeners.change) fn();
+  assert.deepEqual(JSON.parse(stored[page.OUTPUTS_KEY]), { ilconto: byId['be-to-ilconto'].checked, files: false });
+  stored[page.OUTPUTS_KEY] = JSON.stringify({ ilconto: false, files: true });
+  const storage = windowListeners.filter(([type]) => type === 'storage').map(([, fn]) => fn);
+  for (const fn of storage) fn({ key: 'another' });
+  assert.equal(byId['be-to-files'].checked, false, "another key's change: nothing");
+  for (const fn of storage) fn({ key: page.OUTPUTS_KEY });
+  assert.deepEqual([byId['be-to-ilconto'].checked, byId['be-to-files'].checked], [false, true]);
   assert.equal(created.length, 1);
   // Network, under the log: the export's runs (none of the fake's kept).
   assert.equal(byId['be-network-host'].children[0].children[0].textContent, 'Network');
@@ -879,6 +891,8 @@ test('in its page the build compared is the page\'s build-info.json\'s id; none 
       document: doc,
       chrome: api,
       fetch: async (url) => { asked.push(url); return file; },
+      localStorage: { getItem: () => null, setItem: () => {} },
+      addEventListener: () => {},
     });
     await tick();
     await tick();
@@ -1422,4 +1436,32 @@ test('getting started (the usability review of 2026-12-11): connect, add, update
   await other.show();
   assert.equal(bare.byId['be-ic-go'].className, 'be-action-btn primary');
   assert.deepEqual(other.renderSteps(), { connect: false, add: false, update: false, sources: 0 });
+});
+
+test("Update all's choice of where it sends: one for the panel and the sources page, kept as chosen, To Il Conto only while connected (the usability review of 2026-12-11)", async () => {
+  const { byId, doc } = dom();
+  const api = fakeApi({ connected: true });
+  let kept = { ilconto: true, files: false };
+  const changed = [];
+  const p = page.createPage(doc, api, { ...fakeEnv(), outputs: { get: () => kept, set: (o) => { kept = o; }, onChange: (fn) => changed.push(fn) } });
+  await p.loadServer();
+  assert.deepEqual([byId['be-to-ilconto'].checked, byId['be-to-files'].checked], [true, false], 'as last chosen');
+  // Chosen here: kept for the other page.
+  byId['be-to-files'].checked = true;
+  for (const fn of byId['be-to-files'].listeners.change) fn();
+  assert.deepEqual(kept, { ilconto: true, files: true });
+  // Chosen on the other page: shown here at once.
+  kept = { ilconto: false, files: true };
+  changed[0]();
+  assert.deepEqual([byId['be-to-ilconto'].checked, byId['be-to-files'].checked], [false, true]);
+  // Not connected: To Il Conto off, whatever was kept.
+  api.serverState = { connected: false, url: null, pending: null };
+  kept = { ilconto: true, files: false };
+  await p.loadServer();
+  assert.deepEqual([byId['be-to-ilconto'].checked, byId['be-to-files'].checked], [false, false]);
+  // Nothing kept yet: Save files, as before.
+  const fresh = dom();
+  const q = page.createPage(fresh.doc, fakeApi({ connected: true }), fakeEnv());
+  await q.loadServer();
+  assert.deepEqual([fresh.byId['be-to-ilconto'].checked, fresh.byId['be-to-files'].checked], [false, true]);
 });

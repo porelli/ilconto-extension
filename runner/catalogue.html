@@ -21,22 +21,23 @@
   </header>
   <main class="be-body">
     <section class="be-panel be-section" aria-labelledby="be-entries-title">
-      <div class="be-section-title"><span id="be-entries-title" data-i18n="catalogue_entries_title"></span></div>
+      <h2 class="be-section-title"><span id="be-entries-title" data-i18n="catalogue_entries_title"></span></h2>
       <p class="be-note" id="be-entries-empty" data-i18n="catalogue_entries_empty" hidden></p>
       <ul class="be-adapter-list" id="be-entries"></ul>
     </section>
 
-    <section class="be-panel be-section" id="be-approve" aria-labelledby="be-approve-title" hidden>
-      <div class="be-section-title"><span id="be-approve-title" data-i18n="catalogue_approve_title"></span></div>
+    <!-- The approval, a dialog over the list (the usability review of 2026-12-11): what it may do, Approve and add, Cancel -->
+    <dialog class="be-panel be-dialog" id="be-approve" aria-labelledby="be-approve-title" hidden>
+      <h2 class="be-section-title"><span id="be-approve-title" data-i18n="catalogue_approve_title"></span></h2>
       <ul id="be-approve-lines" aria-labelledby="be-approve-title"></ul>
       <div class="be-row">
         <button class="be-action-btn primary" id="be-approve-ok" type="button" data-i18n="catalogue_approve_add"></button>
         <button class="be-action-btn secondary" id="be-approve-cancel" type="button" data-i18n="catalogue_cancel"></button>
       </div>
-    </section>
+    </dialog>
 
     <section class="be-panel be-section" id="be-copy" aria-labelledby="be-copy-title" hidden>
-      <div class="be-section-title"><span id="be-copy-title" data-i18n="catalogue_copy_title"></span></div>
+      <h2 class="be-section-title"><span id="be-copy-title" data-i18n="catalogue_copy_title"></span></h2>
       <ul id="be-copy-lines" aria-labelledby="be-copy-title"></ul>
       <div class="be-row">
         <button class="be-action-btn primary" id="be-copy-add" type="button" data-i18n="catalogue_copy_add"></button>
@@ -48,7 +49,7 @@
     <button class="be-action-btn primary" id="be-signin" type="button" hidden></button>
 
     <section class="be-panel be-section" aria-labelledby="be-repos-title">
-      <div class="be-section-title"><span id="be-repos-title" data-i18n="catalogue_repos_title"></span></div>
+      <h2 class="be-section-title"><span id="be-repos-title" data-i18n="catalogue_repos_title"></span></h2>
       <p class="be-note" data-i18n="catalogue_repos_note"></p>
       <p class="be-note" id="be-repos-empty" data-i18n="catalogue_repos_empty" hidden></p>
       <ul class="be-adapter-list" id="be-repos"></ul>

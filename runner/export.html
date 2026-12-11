@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="adapters.css">
   <link rel="stylesheet" href="export.css">
 </head>
-<body class="be-page">
+<body class="be-page be-sources-page">
   <header class="be-header">
     <div class="be-brand">
       <div class="be-logo" aria-hidden="true"></div>
@@ -37,102 +37,110 @@
       <p class="be-note" id="be-stale-text"></p>
       <button class="be-action-btn primary" id="be-stale-reload" type="button"></button>
     </div>
-    <!-- Until the extension is connected, first: connect, then add, then update (Design D, 2026-11-29) -->
-    <section class="be-panel be-section" id="be-ic" aria-labelledby="be-ic-title">
-      <h2 class="be-section-title"><span id="be-ic-title" data-i18n="sources_ilconto_title"></span></h2>
-      <p id="be-ic-state" role="status"></p>
-      <div id="be-ic-connect">
-        <label class="be-note" for="be-ic-url" data-i18n="sources_ilconto_address"></label>
-        <input type="url" id="be-ic-url" placeholder="https://money.example.com" autocomplete="url">
-        <button class="be-action-btn primary" id="be-ic-go" type="button" data-i18n="sources_connect"></button>
-      </div>
-      <div id="be-ic-pending" hidden>
-        <p data-i18n="sources_approve_code"></p>
-        <p class="be-code" id="be-ic-code"></p>
-        <button class="be-action-btn secondary" id="be-ic-open" type="button" data-i18n="sources_open_approval"></button>
-        <button class="be-link" id="be-ic-cancel" type="button" data-i18n="sources_cancel"></button>
-      </div>
-    </section>
-
-    <section class="be-panel be-section" aria-labelledby="be-src-title">
-      <h2 class="be-section-title"><span id="be-src-title" data-i18n="sources_list_title"></span></h2>
-      <p class="be-note" id="be-src-empty" hidden data-i18n="sources_empty"></p>
-      <ul class="be-adapter-list" id="be-src-list"></ul>
-      <!-- "Export everything again" (ADR-1052): confirmed before a source's last exports are forgotten -->
-      <div class="be-confirm" id="be-again" role="alertdialog" aria-labelledby="be-again-title" aria-describedby="be-again-text" hidden>
-        <p class="be-adapter-name" id="be-again-title" data-i18n="sources_again_title"></p>
-        <p class="be-note" id="be-again-text"></p>
-        <button class="be-action-btn primary" id="be-again-yes" type="button" data-i18n="sources_again_yes"></button>
-        <button class="be-link" id="be-again-no" type="button" data-i18n="sources_cancel"></button>
-      </div>
-      <!-- Sources ticked in the list: removed at once, with one Undo (ADR-1350) -->
-      <div class="be-src-bulk" id="be-src-bulk" hidden>
-        <button class="be-action-btn secondary" id="be-src-remove-picked" type="button"></button>
-      </div>
-      <!-- A source removed: said, with Undo (runner/export-page.js) -->
-      <p class="be-note" id="be-src-status" role="status" aria-live="polite"></p>
-      <!-- "Add sources" (ADR-1350): every adapter not yet a source, those Il Conto or this browser says you use ticked, each with its start page; the first day under "Change the start" -->
-      <details class="be-add-source" id="be-add">
-        <summary id="be-add-title" data-i18n="sources_add_title"></summary>
-        <p class="be-note" id="be-add-none" hidden data-i18n="sources_add_none"></p>
-        <fieldset class="be-add-box" id="be-add-box">
-          <legend class="be-note" id="be-add-hint" data-i18n="sources_add_hint"></legend>
-          <!-- Find an adapter (ADR-1350): by its name, its banks' and stores' names, a domain; by country and type. Ticks stay under any filter -->
-          <div class="be-filter be-add-find" role="search">
-            <label class="be-note" for="be-add-search" data-i18n="sources_add_search_label"></label>
-            <input type="search" id="be-add-search" data-i18n-placeholder="sources_add_search_placeholder" autocomplete="off">
-            <div class="be-filter-row">
-              <label class="be-note" for="be-add-country" data-i18n="sources_add_country"></label>
-              <select id="be-add-country"></select>
-              <label class="be-note" for="be-add-type" data-i18n="sources_add_type"></label>
-              <select id="be-add-type"></select>
-            </div>
-            <p class="be-note" id="be-add-shown" role="status" aria-live="polite"></p>
-            <button class="be-link" id="be-add-clear" type="button" data-i18n="sources_add_clear" hidden></button>
+    <!-- At 1280 px, two columns (the usability review of 2026-12-11): the sources on the left; Your Il Conto
+         until connected, Update all with its progress, the runs' sites and the connection on the right. One column
+         when narrow, the sources first. -->
+    <div class="be-cols">
+      <div class="be-col-list">
+        <section class="be-panel be-section" aria-labelledby="be-src-title">
+          <h2 class="be-section-title"><span id="be-src-title" data-i18n="sources_list_title"></span></h2>
+          <p class="be-note" id="be-src-empty" hidden data-i18n="sources_empty"></p>
+          <ul class="be-adapter-list" id="be-src-list"></ul>
+          <!-- "Export everything again" (ADR-1052): confirmed before a source's last exports are forgotten -->
+          <div class="be-confirm" id="be-again" role="alertdialog" aria-labelledby="be-again-title" aria-describedby="be-again-text" hidden>
+            <p class="be-adapter-name" id="be-again-title" data-i18n="sources_again_title"></p>
+            <p class="be-note" id="be-again-text"></p>
+            <button class="be-action-btn primary" id="be-again-yes" type="button" data-i18n="sources_again_yes"></button>
+            <button class="be-link" id="be-again-no" type="button" data-i18n="sources_cancel"></button>
           </div>
-          <!-- By country, then by type: each group folds, with its count and "Tick all" (runner/add-sources-ui.js) -->
-          <div class="be-add-groups" id="be-add-list"></div>
-        </fieldset>
-        <button class="be-link" id="be-add-start" type="button" aria-expanded="false" aria-controls="be-add-from-box" data-i18n="sources_add_change_start"></button>
-        <div id="be-add-from-box" hidden>
-          <label class="be-note" for="be-src-from" data-i18n="sources_add_from"></label>
-          <input type="date" id="be-src-from">
-        </div>
-        <button class="be-action-btn primary" id="be-src-add" type="button"></button>
-      </details>
-    </section>
-
-    <section class="be-panel be-section" aria-labelledby="be-ex-title">
-      <h2 class="be-section-title"><span id="be-ex-title" data-i18n="sources_update_all"></span></h2>
-      <!-- Where it goes, in the shared pages' words (their outputsChoice), set by runner/export-page.js -->
-      <fieldset class="be-outputs" aria-labelledby="be-ex-title">
-        <div class="be-output">
-          <input type="checkbox" id="be-to-ilconto" aria-describedby="be-to-ilconto-hint">
-          <label for="be-to-ilconto" id="be-to-ilconto-label"></label>
-          <p class="be-note" id="be-to-ilconto-hint"></p>
-        </div>
-        <div class="be-output">
-          <input type="checkbox" id="be-to-files" aria-describedby="be-to-files-hint">
-          <label for="be-to-files" id="be-to-files-label"></label>
-          <p class="be-note" id="be-to-files-hint"></p>
-        </div>
-      </fieldset>
-      <!-- Those that may ask the person to sign in, said before Update all starts (ADR-1351) -->
-      <p class="be-note" id="be-ex-ask" hidden></p>
-      <div class="be-ex-buttons">
-        <button class="be-action-btn primary" id="be-export-all" type="button" data-i18n="sources_update_all"></button>
+          <!-- Sources ticked in the list: removed at once, with one Undo (ADR-1350) -->
+          <div class="be-src-bulk" id="be-src-bulk" hidden>
+            <button class="be-action-btn secondary" id="be-src-remove-picked" type="button"></button>
+          </div>
+          <!-- A source removed: said, with Undo (runner/export-page.js) -->
+          <p class="be-note" id="be-src-status" role="status" aria-live="polite"></p>
+          <!-- "Add sources" (ADR-1350): every adapter not yet a source, those Il Conto or this browser says you use ticked, each with its start page; the first day under "Change the start" -->
+          <details class="be-add-source" id="be-add">
+            <summary id="be-add-title" data-i18n="sources_add_title"></summary>
+            <p class="be-note" id="be-add-none" hidden data-i18n="sources_add_none"></p>
+            <fieldset class="be-add-box" id="be-add-box">
+              <legend class="be-note" id="be-add-hint" data-i18n="sources_add_hint"></legend>
+              <!-- Find an adapter (ADR-1350): by its name, its banks' and stores' names, a domain; by country and type. Ticks stay under any filter -->
+              <div class="be-filter be-add-find" role="search">
+                <label class="be-note" for="be-add-search" data-i18n="sources_add_search_label"></label>
+                <input type="search" id="be-add-search" data-i18n-placeholder="sources_add_search_placeholder" autocomplete="off">
+                <div class="be-filter-row">
+                  <label class="be-note" for="be-add-country" data-i18n="sources_add_country"></label>
+                  <select id="be-add-country"></select>
+                  <label class="be-note" for="be-add-type" data-i18n="sources_add_type"></label>
+                  <select id="be-add-type"></select>
+                </div>
+                <p class="be-note" id="be-add-shown" role="status" aria-live="polite"></p>
+                <button class="be-link" id="be-add-clear" type="button" data-i18n="sources_add_clear" hidden></button>
+              </div>
+              <!-- By country, then by type: each group folds, with its count and "Tick all" (runner/add-sources-ui.js) -->
+              <div class="be-add-groups" id="be-add-list"></div>
+            </fieldset>
+            <button class="be-link" id="be-add-start" type="button" aria-expanded="false" aria-controls="be-add-from-box" data-i18n="sources_add_change_start"></button>
+            <div id="be-add-from-box" hidden>
+              <label class="be-note" for="be-src-from" data-i18n="sources_add_from"></label>
+              <input type="date" id="be-src-from">
+            </div>
+            <button class="be-action-btn primary" id="be-src-add" type="button"></button>
+          </details>
+        </section>
       </div>
-      <p class="be-note" id="be-ex-state" role="status" aria-live="polite"></p>
-      <!-- The export's progress, the shared pages' view (runner/source-pages-ui.js) -->
-      <div id="be-results"></div>
-    </section>
-    <!-- Network: the domains of the export's runs, live (runner/activity-ui.js, ADR-1002 decision 17) -->
-    <div id="be-network-host"></div>
-    <p class="be-status" id="be-ex-status" role="status"></p>
-    <!-- Once connected, Your Il Conto in one line: "Connected to <address>", Disconnect (runner/export-page.js) -->
-    <div class="be-ic-foot" id="be-ic-foot" hidden>
-      <p class="be-note" id="be-ic-foot-text"></p>
-      <button class="be-link" id="be-ic-disconnect" type="button" data-i18n="sources_disconnect"></button>
+      <div class="be-col-side">
+        <!-- Until the extension is connected, first: connect, then add, then update (Design D, 2026-11-29) -->
+        <section class="be-panel be-section" id="be-ic" aria-labelledby="be-ic-title">
+          <h2 class="be-section-title"><span id="be-ic-title" data-i18n="sources_ilconto_title"></span></h2>
+          <p id="be-ic-state" role="status"></p>
+          <div id="be-ic-connect">
+            <label class="be-note" for="be-ic-url" data-i18n="sources_ilconto_address"></label>
+            <input type="url" id="be-ic-url" placeholder="https://money.example.com" autocomplete="url">
+            <button class="be-action-btn primary" id="be-ic-go" type="button" data-i18n="sources_connect"></button>
+          </div>
+          <div id="be-ic-pending" hidden>
+            <p data-i18n="sources_approve_code"></p>
+            <p class="be-code" id="be-ic-code"></p>
+            <button class="be-action-btn secondary" id="be-ic-open" type="button" data-i18n="sources_open_approval"></button>
+            <button class="be-link" id="be-ic-cancel" type="button" data-i18n="sources_cancel"></button>
+          </div>
+        </section>
+
+        <section class="be-panel be-section" aria-labelledby="be-ex-title">
+          <h2 class="be-section-title"><span id="be-ex-title" data-i18n="sources_update_all"></span></h2>
+          <!-- Where it goes, in the shared pages' words (their outputsChoice), set by runner/export-page.js -->
+          <fieldset class="be-outputs" aria-labelledby="be-ex-title">
+            <div class="be-output">
+              <input type="checkbox" id="be-to-ilconto" aria-describedby="be-to-ilconto-hint">
+              <label for="be-to-ilconto" id="be-to-ilconto-label"></label>
+              <p class="be-note" id="be-to-ilconto-hint"></p>
+            </div>
+            <div class="be-output">
+              <input type="checkbox" id="be-to-files" aria-describedby="be-to-files-hint">
+              <label for="be-to-files" id="be-to-files-label"></label>
+              <p class="be-note" id="be-to-files-hint"></p>
+            </div>
+          </fieldset>
+          <!-- Those that may ask the person to sign in, said before Update all starts (ADR-1351) -->
+          <p class="be-note" id="be-ex-ask" hidden></p>
+          <div class="be-ex-buttons">
+            <button class="be-action-btn primary" id="be-export-all" type="button" data-i18n="sources_update_all"></button>
+          </div>
+          <p class="be-note" id="be-ex-state" role="status" aria-live="polite"></p>
+          <!-- The export's progress, the shared pages' view (runner/source-pages-ui.js) -->
+          <div id="be-results"></div>
+        </section>
+        <!-- Network: the sites of the export's runs, live (runner/activity-ui.js, ADR-1002 decision 17) -->
+        <div id="be-network-host"></div>
+        <p class="be-status" id="be-ex-status" role="status"></p>
+        <!-- Once connected, Your Il Conto in one line: "Connected to <address>", Disconnect (runner/export-page.js) -->
+        <div class="be-ic-foot" id="be-ic-foot" hidden>
+          <p class="be-note" id="be-ic-foot-text"></p>
+          <button class="be-link" id="be-ic-disconnect" type="button" data-i18n="sources_disconnect"></button>
+        </div>
+      </div>
     </div>
   </main>
   <script src="locales.js"></script>
