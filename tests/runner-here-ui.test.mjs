@@ -71,6 +71,9 @@ test('on a supported site: each adapter, whether it is a source, its last run, E
   // Export now on each, Add as a source only where it isn't one; named for screen readers.
   assert.deepEqual(buttonsOf(bank).map((b) => [text(b), b.getAttribute('aria-label')]), [['Export now', 'Export now: Example Bank'], ['Add as a source', 'Add as a source: Example Bank']]);
   assert.deepEqual(buttonsOf(store).map(text), ['Export now']);
+  // One primary (the usability review of 2026-12-11): the source's Export now; the others secondary.
+  const kinds = (node) => buttonsOf(node).map((b) => b.getAttribute('class'));
+  assert.deepEqual([kinds(bank), kinds(store)], [['be-action-btn secondary', 'be-action-btn secondary'], ['be-action-btn primary']]);
   // The destinations, in the shared words: files by default, Il Conto once chosen.
   assert.equal(text(doc.getElementById('be-here-to-ilconto-label')), pages.say('en', 'outputsChoice.ilconto'));
   assert.equal(doc.getElementById('be-here-to-files').checked, true);
@@ -105,12 +108,15 @@ test('Add as a source: this tab\'s page, the sources reloaded, the block drawn a
   assert.deepEqual([doc.getElementById('be-here-to-ilconto').disabled, doc.getElementById('be-here-to-ilconto').checked, ui.chosen.ilconto], [true, false, false]);
   // And says why, and where it is turned on.
   assert.equal(text(doc.getElementById('be-here-to-ilconto-hint')), I18n.say('en', 'sources_connect_first'));
-  const [, add] = buttonsOf(doc.getElementById('be-here-list'));
+  const [first, add] = buttonsOf(doc.getElementById('be-here-list'));
+  // With no source yet, the one primary is Add as a source.
+  assert.deepEqual([first, add].map((b) => b.getAttribute('class')), ['be-action-btn secondary', 'be-action-btn primary']);
   await add.click();
   assert.deepEqual(page.asked[1], { action: 'export-source-add', adapter: { kind: 'bundled', id: 'example.example-bank' }, url: 'https://bank.example/accounts' });
   assert.deepEqual([page.loaded, page.told], [1, ['']]);
   const buttons = buttonsOf(doc.getElementById('be-here-list'));
   assert.deepEqual(buttons.map(text), ['Export now']);
+  assert.equal(buttons[0].getAttribute('class'), 'be-action-btn primary', 'a source now: its Export now the primary');
   assert.equal(doc.activeElement, buttons[0]);
   assert.equal(text(doc.getElementById('be-here-status')), 'Example Bank is one of your sources now: Update all exports it next time.');
   // A refusal is said where the page says its errors.

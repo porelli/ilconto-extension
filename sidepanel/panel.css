@@ -447,3 +447,29 @@ label + input, label + select, label + textarea { margin-bottom: var(--space-blo
 /* In a row of filters, a field takes its own width, its label beside it. */
 .be-filter-row label, .be-add-filters label { display: inline; margin: 0; font-weight: 400; }
 .be-filter-row select, .be-add-filters select, .be-filter-row input, .be-add-filters input { display: inline-block; width: auto; margin: 0; }
+
+/* ---------- The side panel's views (the usability review of 2026-12-11, sidepanel/panel.js) ---------- */
+/* A tab bar under the header: This site, Sources, Network; the chosen one underlined in the accent. */
+/* The connection's chip at its end, so the header keeps the extension's name. */
+.be-views-row { display: flex; flex-shrink: 0; align-items: center; gap: var(--space-stack); padding: 0 var(--space-stack); background: var(--surface); border-bottom: 1px solid var(--border); }
+.be-views { display: flex; flex: 1 1 auto; min-width: 0; gap: 2px; }
+.be-view-tab {
+  flex: 1 1 0; min-height: 36px; padding: 8px 6px; border-bottom: 2px solid transparent;
+  font-size: 13px; font-weight: 600; color: var(--muted); text-align: center;
+}
+.be-view-tab:hover { color: var(--text); }
+.be-view-tab[aria-selected="true"] { color: var(--accent-ink); border-bottom-color: var(--accent); }
+/* The connection, as a chip beside the views: it opens Sources at Your Il Conto. */
+.be-chip {
+  flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 2px 10px;
+  border: 1px solid var(--border); border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+.be-chip::before { content: "\25cf"; content: "\25cf" / ""; font-size: 9px; }
+.be-chip-on { color: var(--success); border-color: color-mix(in oklch, var(--success) 40%, transparent); }
+.be-chip-off { color: var(--muted); }
+/* Getting started: three steps, each ticked once done. */
+.be-setup-steps { margin: 0; padding-left: 22px; display: grid; gap: var(--space-stack); }
+.be-setup-step.be-done > .be-link { color: var(--muted); text-decoration: line-through; text-decoration-color: currentColor; }
+.be-setup-step.be-done::marker { content: "\2713  "; color: var(--success); }
+/* The pause folded to one line: "Pause..." opens how long and what. */
+.be-pause-more { margin-top: var(--space-stack); }

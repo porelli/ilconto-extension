@@ -276,6 +276,9 @@ for (const name of BROWSERS) {
       await wait(300);
       await world.browser.evaluate(panel, `IlContoPanelPause.show({ id: ${tabId}, windowId: 0 }).then(() => true)`);
       await world.browser.evaluate(popup, `IlContoPopup.show({ id: ${tabId}, windowId: 0 }).then(() => true)`);
+      // The panel's This site, its "Pause..." opened, as a person would (the usability review of 2026-12-11).
+      await world.browser.click(panel, '#be-view-site-tab');
+      await world.browser.evaluate(panel, "(() => { const m = document.getElementById('be-pause-more'); return m.hidden || m.open; })()") || await world.browser.click(panel, '#be-pause-more-title');
       return { panel, popup, close: async () => { await world.browser.closeTab(popup); await world.browser.closeTab(panel); } };
     }
     const textOf = (tab, id) => world.browser.evaluate(tab, `document.getElementById(${JSON.stringify(id)}).textContent`);
@@ -412,7 +415,8 @@ for (const name of BROWSERS) {
           assert.match(await becomes(tab, 'be-pause-state', /^Paused/), /^Paused on Example Bank/, which);
           assert.match(await becomes(other, 'be-pause-state', /^Paused/), /^Paused on Example Bank/);
           assert.equal(await focusGoes(tab, 'be-resume'), 'be-resume');
-          assert.deepEqual(await order(tab, 'be-resume', 3), ['be-resume', 'be-until', 'be-pause-all']);
+          // In the panel, "Pause..." (open) comes before what it folds.
+          assert.deepEqual(await order(tab, 'be-resume', 3), which === 'panel' ? ['be-resume', 'be-pause-more-title', 'be-until'] : ['be-resume', 'be-until', 'be-pause-all']);
           await world.browser.evaluate(tab, "document.getElementById('be-resume').focus(); true");
           await world.browser.press(tab, 'Enter');
           assert.match(await becomes(tab, 'be-pause-state', RUNS), RUNS);

@@ -4367,11 +4367,40 @@
   "panel_catalogue": {
     "message": "Catálogo"
   },
+  "panel_chip_connected": {
+    "message": "Conectada"
+  },
+  "panel_chip_label": {
+    "message": "Seu Il Conto: $state$",
+    "placeholders": {
+      "state": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_chip_not_connected": {
+    "message": "Não conectada"
+  },
   "panel_network_no_site": {
     "message": "Abra um banco nesta janela: os domínios da última execução dele aparecem aqui."
   },
   "panel_network_none": {
     "message": "Nenhum adaptador para este site foi executado neste navegador ainda."
+  },
+  "panel_setup_add": {
+    "message": "Adicione fontes"
+  },
+  "panel_setup_connect": {
+    "message": "Conecte o seu Il Conto"
+  },
+  "panel_setup_done": {
+    "message": "feito"
+  },
+  "panel_setup_title": {
+    "message": "Para começar"
+  },
+  "panel_setup_update": {
+    "message": "Atualizar tudo"
   },
   "panel_sources_page": {
     "message": "A página de fontes, em uma aba"
@@ -4384,6 +4413,18 @@
   },
   "panel_theme_system": {
     "message": "Tema: do sistema"
+  },
+  "panel_view_network": {
+    "message": "Rede"
+  },
+  "panel_view_site": {
+    "message": "Este site"
+  },
+  "panel_view_sources": {
+    "message": "Fontes"
+  },
+  "panel_views": {
+    "message": "As visualizações do painel"
   },
   "pause_adapters": {
     "message": "Adaptadores e seus detalhes"
@@ -4444,6 +4485,9 @@
   },
   "pause_how_long": {
     "message": "Por quanto tempo"
+  },
+  "pause_menu": {
+    "message": "Pausar…"
   },
   "pause_notice_title": {
     "message": "A última execução"

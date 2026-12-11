@@ -75,6 +75,9 @@ for (const name of BROWSERS) {
       for (const [page, ui] of [[panel, 'IlContoPanelPause'], [popup, 'IlContoPopup']]) {
         await world.browser.evaluate(page, `${ui}.show({ id: ${tabId}, windowId: 0 }).then(() => true, () => true)`);
       }
+      // The panel's This site, its "Pause..." opened, as a person would (the usability review of 2026-12-11).
+      await world.browser.click(panel, '#be-view-site-tab');
+      await world.browser.evaluate(panel, "(() => { const m = document.getElementById('be-pause-more'); return m.hidden || m.open; })()") || await world.browser.click(panel, '#be-pause-more-title');
       return { popup, panel, close: async () => { await world.browser.closeTab(popup); await world.browser.closeTab(panel); } };
     }
     async function bankPage() {
