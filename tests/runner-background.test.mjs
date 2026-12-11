@@ -710,9 +710,9 @@ test('the pause from the popup: a site, everywhere, resumed; the badge and the o
     // A page on a site the extension supports, one it doesn't, one with no host.
     const state = await ask({ action: 'pause-state', tabId: 1 });
     // The site's adapters, for their Details links in the controls.
-    assert.deepEqual(state.value, { host: 'bank.example', site: { label: 'Example Bank', domains: ['bank.example'], adapters: [{ id: 'test.bundled', name: 'Local Bank' }] }, paused: null, notice: null });
+    assert.deepEqual(state.value, { host: 'bank.example', site: { label: 'Example Bank', domains: ['bank.example'], adapters: [{ id: 'test.bundled', name: 'Local Bank' }] }, paused: null, notice: null, other: null });
     assert.equal((await ask({ action: 'pause-state', tabId: 2 })).value.site, null);
-    assert.deepEqual((await ask({ action: 'pause-state', tabId: 3 })).value, { host: '', site: null, paused: null, notice: null });
+    assert.deepEqual((await ask({ action: 'pause-state', tabId: 3 })).value, { host: '', site: null, paused: null, notice: null, other: null });
     assert.deepEqual((await ask({ action: 'pause', scope: 'site', tabId: 2, until: 'resume' })).error, { code: 'not_supported', message: "the extension doesn't run on elsewhere.example", word: 'error_not_supported', params: { host: 'elsewhere.example' } });
     // Paused on the bank: its tab loaded again (what the extension put in it stands down), the badge says so.
     api.calls.length = 0;
@@ -797,7 +797,7 @@ test("the background's start failed (the browser aborted its reads): every ask s
     assert.equal((await ask2({ action: 'pause-state', tabId: 1 })).value.paused.scope, 'everywhere');
     // A tab that closed: a page of no host, for its state; nothing to pause on it.
     api.tabs.get = async () => { throw new Error('No tab with id: 9'); };
-    assert.deepEqual((await ask2({ action: 'pause-state', tabId: 9 })).value, { host: null, site: null, paused: { scope: 'everywhere', until: 'resume' }, notice: null });
+    assert.deepEqual((await ask2({ action: 'pause-state', tabId: 9 })).value, { host: null, site: null, paused: { scope: 'everywhere', until: 'resume' }, notice: null, other: null });
     assert.equal((await ask2({ action: 'pause', scope: 'site', tabId: 9, until: 'resume' })).error.code, 'tab_gone');
     // A step that fails after a resume is kept: done, not all of it.
     api.tabs.query = async () => { throw Object.assign(new Error('The operation was aborted.'), { name: 'AbortError' }); };
@@ -857,10 +857,51 @@ test("the last run's notice: kept for the popup with a badge, until it is seen",
   await tick(5);
   assert.equal(api.store[background.NOTICE].seen, false);
   assert.equal(api.action.badge.filter((b) => b[0] === 'text' && b[1].tabId === undefined).at(-1)[1].text, '!');
-  assert.equal((await ask({ action: 'pause-state', tabId: 1 })).value.notice.notice.text, notice.text);
+  // On the bank's tab too: no notice of its own, another site's not seen.
+  assert.equal(api.action.badge.filter((b) => b[0] === 'text' && b[1].tabId === 1).at(-1)[1].text, '!');
+  // Kept per adapter (the usability review of 2026-12-11): on a tab of another site, another's, named.
+  let state = (await ask({ action: 'pause-state', tabId: 1 })).value;
+  assert.deepEqual([state.notice, state.other.notice.text, state.other.name], [null, notice.text, 'x'], 'named by its id when no run of it is kept');
+  api.store[bg.env.activity.KEY] = { latest: 'x', runs: { x: { adapter: { id: 'x', name: 'Example X' } } } };
+  assert.equal((await ask({ action: 'pause-state', tabId: 1 })).value.other.name, 'Example X');
+  // The tab's site's adapter's own: its notice, even once another adapter's came after it.
+  bg.env.onNotice({ ...notice, text: 'the bank' }, { kind: 'bundled', id: 'test.bundled', version: '1' });
+  await tick(5);
+  bg.env.onNotice({ ...notice, text: 'later' }, { kind: 'bundled', id: 'y', version: '1' });
+  await tick(5);
+  assert.deepEqual(Object.keys(api.store[background.NOTICES]).sort(), ['test.bundled', 'x', 'y']);
+  state = (await ask({ action: 'pause-state', tabId: 1 })).value;
+  assert.deepEqual([state.notice.notice.text, state.other], ['the bank', null], "the bank's tab: the bank's, not the later one's");
+  // Seen one by one: the latest named, then by id; the badge goes once all are.
   await ask({ action: 'notice-seen' });
   assert.equal(api.store[background.NOTICE].seen, true);
+  assert.equal(api.store[background.NOTICES].y.seen, true);
+  await ask({ action: 'notice-seen', adapter: 'x' });
+  assert.equal(api.store[background.NOTICES].x.seen, true);
+  assert.equal(api.action.badge.filter((b) => b[0] === 'text' && b[1].tabId === undefined).at(-1)[1].text, '!');
+  await ask({ action: 'notice-seen', adapter: 'test.bundled' });
+  await ask({ action: 'notice-seen', adapter: 'gone' });
   assert.equal(api.action.badge.filter((b) => b[0] === 'text' && b[1].tabId === undefined).at(-1)[1].text, '');
+  // All seen: no other site's left to name.
+  assert.deepEqual((await ask({ action: 'pause-state', tabId: 1 })).value.other, null);
+  // A tab's "!" is for the notice its popup shows: on the bank's tab, the bank's (seen), not a later one of another site.
+  const tabBadge = () => api.action.badge.filter((b) => b[0] === 'text' && b[1].tabId === 1).at(-1)[1].text;
+  bg.env.onNotice({ ...notice, text: 'another site' }, { kind: 'bundled', id: 'z', version: '1' });
+  await tick(5);
+  assert.deepEqual([api.action.badge.filter((b) => b[0] === 'text' && b[1].tabId === undefined).at(-1)[1].text, tabBadge()], ['!', '']);
+  bg.env.onNotice({ ...notice, text: 'the bank again' }, { kind: 'bundled', id: 'test.bundled', version: '1' });
+  await tick(5);
+  assert.equal(tabBadge(), '!');
+  await ask({ action: 'notice-seen', adapter: 'test.bundled' });
+  assert.equal(tabBadge(), '');
+  bg.env.onNotice({ ...notice, text: 'another site again' }, { kind: 'bundled', id: 'z', version: '1' });
+  await tick(5);
+  await ask({ action: 'notice-seen' });
+  // As kept before there were several: the latest alone (another site's, seen: nothing).
+  delete api.store[background.NOTICES];
+  assert.deepEqual(Object.values((await ask({ action: 'pause-state', tabId: 1 })).value).slice(3), [null, null]);
+  delete api.store[background.NOTICE];
+  assert.deepEqual(Object.values((await ask({ action: 'pause-state', tabId: 1 })).value).slice(3), [null, null]);
 });
 
 test('the catalogue updates waiting for approval (Design C): answered to the pages, their count on the badge after a pause and a notice', async () => {
