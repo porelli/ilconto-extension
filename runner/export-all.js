@@ -82,6 +82,21 @@
     return new Date(Date.parse(lastExport) - OVERLAP_DAYS * DAY_MS).toISOString().slice(0, 10);
   }
 
+  /** The day after `day` (YYYY-MM-DD). */
+  const dayAfter = (day) => new Date(Date.parse(day) + DAY_MS).toISOString().slice(0, 10);
+
+  /**
+   * Where a new source of `manifest`'s first export starts, by what Il
+   * Conto has (`at`, accountsAt's): the day after the earliest last day of
+   * its institutions found there; null (everything) when none is, or one
+   * has no day.
+   */
+  function firstDay(manifest, at) {
+    const days = manifest.institutions.filter((i) => at.has(i.domain)).map((i) => at.get(i.domain));
+    if (days.length === 0 || days.includes(null)) return null;
+    return dayAfter(days.sort()[0]);
+  }
+
   /**
    * Whether a source's run for `destinations` is told what Il Conto already
    * has (ADR-1329): only one whose data goes to Il Conto alone (a file holds
@@ -822,21 +837,6 @@
       }
     }
 
-    /** The day after `day` (YYYY-MM-DD). */
-    const dayAfter = (day) => new Date(Date.parse(day) + DAY_MS).toISOString().slice(0, 10);
-
-    /**
-     * Where a new source of `manifest`'s first export starts, by what Il
-     * Conto has (`at`, accountsAt's): the day after the earliest last day of
-     * its institutions found there; null (everything) when none is, or one
-     * has no day.
-     */
-    function firstDay(manifest, at) {
-      const days = manifest.institutions.filter((i) => at.has(i.domain)).map((i) => at.get(i.domain));
-      if (days.length === 0 || days.includes(null)) return null;
-      return dayAfter(days.sort()[0]);
-    }
-
     /**
      * The sources of the export going on that wait for the person to sign
      * in (ADR-1351), in the order they asked: each with its tab of the
@@ -906,6 +906,16 @@
       await ran(source.key, result);
     }
 
+    /** Whether tab `tabId` is still open (open, where the browser can't tell). */
+    async function tabOpen(tabId) {
+      if (!env.tabs) return true;
+      try {
+        return (await env.tabs()).some((t) => t.id === tabId);
+      } catch {
+        return true;
+      }
+    }
+
     /** Waiting source `w`'s tab loaded a page of its hosts: run again from that tab; still signed out, it waits on. */
     async function tryAgain(w, destinations, stop) {
       w.loaded = false;
@@ -913,8 +923,10 @@
       await exportSource({ ...w.source, tabId: w.tabId, behind: true }, destinations, stop);
       w.trying = false;
       const result = resultOf(w.source.key);
-      // Skipped (or its tab closed) while it tried, still signed out: skipped now.
-      if (result.status === 'signed_out' && w.skipped !== undefined) {
+      // Its tab closed while it tried, before the browser said so: the try failed on it, and it is skipped as closed.
+      if (result.status === 'failed' && w.skipped === undefined && !(await tabOpen(w.tabId))) w.skipped = 'run_sign_in_closed';
+      // Skipped (or its tab closed) while it tried, still signed out or failing on its closed tab: skipped now.
+      if ((result.status === 'signed_out' || result.status === 'failed') && w.skipped !== undefined) {
         await doneWaiting(w, w.skipped);
         return;
       }

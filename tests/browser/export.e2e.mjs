@@ -55,6 +55,16 @@ async function waitedThenSkipped(world, options, { stop = false } = {}) {
     const state = await action(world, { action: 'export-state' });
     return state.results[0].waiting === true && state;
   });
+  // Its sign-in page's load tries it again from that tab: before a Stop, let that try end, as a Stop
+  // meeting a try lets it end as it read (ADR-1351 decision 5). Its tab may have loaded before it
+  // waited: no try. (A tab closed during the try skips it all the same.)
+  let tried = false;
+  for (let i = 0; stop && i < 150; i += 1) {
+    const { status } = (await action(world, { action: 'export-state' })).results[0];
+    if (status === 'running') tried = true;
+    else if (tried && status === 'waiting') break;
+    await sleep(20);
+  }
   assert.equal(en(waiting.results[0].detail), `Waiting for you to sign in to ${waiting.results[0].name} (1 of 1). Update all carries on by itself once you're in.`);
   const tabId = waiting.results[0].tab_id;
   // Stopped: it ends, then its tab is closed (left open, as the person may still sign in there).
@@ -332,7 +342,8 @@ for (const name of BROWSERS) {
           await world.browser.click(page, selector);
         };
         const hidden = () => world.browser.evaluate(page, "document.getElementById('be-again').hidden");
-        // Asked first: Cancel forgets nothing.
+        // Asked first: Cancel forgets nothing. (Marked again just before: the list may have been drawn again since.)
+        await mark('Export everything again from Example Bank', 'test-again');
         await click('#test-again');
         assert.equal(await hidden(), false);
         assert.match(await world.browser.evaluate(page, "document.getElementById('be-again-text').textContent"), /^The next export of Example Bank reads and sends its whole history again/);

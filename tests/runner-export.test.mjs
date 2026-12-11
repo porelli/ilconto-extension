@@ -1506,6 +1506,43 @@ test('a waiting source skipped while it tries again (ADR-1351): skipped once the
   }
 });
 
+test('a waiting source whose tab closes as it tries again (ADR-1351): the try fails on the closed tab before the browser says so, and it is skipped as closed; a failure on a tab still open is said', async () => {
+  const w = world({
+    ends: {
+      'example.example-bank': (r) => {
+        const report = reportOf(r.adapter, 'signed_out');
+        report.result.reason_words = 'The page holds no session';
+        return report;
+      },
+    },
+  });
+  await withSources(w);
+  const start = w.env.runner.start;
+  for (const [tabs, ends, said] of [
+    // Closed: gone from the browser's tabs.
+    [async () => [], 'skipped', 'Its sign-in tab was closed, so it was skipped. The page holds no session.'],
+    // Still open, or the browser can't tell: the failure is said.
+    [async (tab) => [{ id: tab }], 'failed', 'No tab with id: 7.'],
+    [async () => { throw new Error('no tabs'); }, 'failed', 'No tab with id: 7.'],
+    [undefined, 'failed', 'No tab with id: 7.'],
+  ]) {
+    w.env.runner.start = start;
+    await w.exporter.start({ files: true, keys: ['bundled:example.example-bank'] });
+    await until(() => w.exporter.state().results[0].waiting === true);
+    const tab = w.exporter.state().results[0].tab_id;
+    w.env.tabs = tabs === undefined ? undefined : () => tabs(tab);
+    w.env.runner.start = async () => { throw new Error('No tab with id: 7.'); };
+    w.exporter.tabLoaded(tab, 'https://bank.example/accounts');
+    if (ends === 'failed') {
+      await until(() => w.exporter.state().results[0].status === 'failed');
+      w.exporter.stop();
+    }
+    await w.exporter.settled();
+    const [bank] = w.exporter.state().results;
+    assert.deepEqual([bank.status, en(bank.detail), bank.waiting], [ends, said, false]);
+  }
+});
+
 test('"Export now" signed out ends signed out (ADR-1351): it runs on the person\'s own tab, so nothing waits', async () => {
   const w = world({ ends: { 'example.example-bank': (r) => reportOf(r.adapter, 'signed_out') } });
   await w.exporter.start({ here: { tabId: 7, url: 'https://bank.example/accounts', adapter: { kind: 'bundled', id: 'example.example-bank' } }, files: true });
