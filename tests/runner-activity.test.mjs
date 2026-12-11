@@ -508,7 +508,7 @@ test("the section: a heading, the summary as a status, each group's heading with
   // Its header: the title, then the source, when and how it ended.
   const [head] = node.children;
   assert.equal(head.tagName, 'HEADER');
-  assert.equal(text(head.children[0]), 'Domains during the last run');
+  assert.equal(text(head.children[0]), 'Sites in the last run');
   assert.match(text(inNode(node, 'be-activity-meta')), /^Test Bank · \d\d:\d\d:00 to \d\d:\d\d:20 · Ended$/);
   // One line of three counts, each its group's tone, as a status.
   const summary = inNode(node, 'be-activity-summary');
@@ -519,7 +519,7 @@ test("the section: a heading, the summary as a status, each group's heading with
   assert.deepEqual(summary.children.filter((c) => c.className.startsWith('be-count be-tone')).map((c) => c.className), ['be-count be-tone-ok', 'be-count be-tone-idle', 'be-count be-tone-bad']);
   // The rest folded under the summary (the usability review of 2026-12-11), closed.
   const more = inNode(node, 'be-activity-more');
-  assert.deepEqual([more.tagName, text(more.children[0]), more.open === true], ['DETAILS', 'Requests and domains', false]);
+  assert.deepEqual([more.tagName, text(more.children[0]), more.open === true], ['DETAILS', 'Requests and sites', false]);
   assert.equal(node.children[2], more, 'right under the counts');
   // The adapter's own requests apart: none told, so none shown.
   assert.equal(inNode(node, 'be-activity-requests-title'), undefined);
@@ -554,10 +554,10 @@ test("the section: a heading, the summary as a status, each group's heading with
   const explain = inNode(node, 'be-activity-explain');
   assert.equal(explain.tagName, 'DETAILS');
   assert.equal(text(explain.children[0]), "What's this?");
-  assert.deepEqual(explain.children[1].children.filter((c) => c.tagName === 'DT').map(text), ["The adapter's own requests", 'By domain', 'Contacted', 'Not contacted', 'Blocked']);
+  assert.deepEqual(explain.children[1].children.filter((c) => c.tagName === 'DT').map(text), ["The adapter's own requests", 'By site', 'Contacted', 'Not contacted', 'Blocked']);
   // Live, and an empty group.
   const live = ui.section(doc, activity.view({ ...r.snapshot(), live: true, ended: null, contacted: [], blocked: [] }), 'p');
-  assert.equal(text(live.children[0].children[0]), 'Domains during this run');
+  assert.equal(text(live.children[0].children[0]), 'Sites in this run');
   assert.match(text(inNode(live, 'p-meta')), /^Test Bank · from \d\d:\d\d:00 · Running$/);
   assert.equal(text(inNode(live, 'p-summary')), '0 contacted · 5 not contacted · 0 blocked', 'nothing reached: every host not contacted');
   assert.equal(inNode(live, 'p-summary').getAttribute('aria-live'), 'off', 'not announced at each change while live');
@@ -668,7 +668,7 @@ test('the latest run in the popup and the side panel, shown again as it changes;
   api.storage.onChanged.fire({ [activity.KEY]: { newValue: live } }, 'local');
   assert.equal(byId('be-activity-host').hidden, false);
   assert.equal(view.shown.live, true);
-  assert.equal(text(byId('be-activity-title')), 'Domains during this run');
+  assert.equal(text(byId('be-activity-title')), 'Sites in this run');
   // Other changes are not its.
   api.storage.onChanged.fire({ other: { newValue: 1 } }, 'local');
   api.storage.onChanged.fire({ [activity.KEY]: { newValue: null } }, 'sync');
@@ -1117,7 +1117,7 @@ test("in a French browser the run card's own words are French (the word tables, 
   const before = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   Object.defineProperty(globalThis, 'navigator', { value: { language: 'fr-FR' }, configurable: true });
   try {
-    assert.equal(ui.title({ live: false }), 'Domaines pendant la dernière exécution');
+    assert.equal(ui.title({ live: false }), 'Sites de la dernière exécution');
     assert.deepEqual(ui.outcomeOf({ live: false, outcome: { outcome: 'failed', reason: 'timeout' } }), { text: 'Échouée : l’exécution a pris trop de temps et a été arrêtée : relancez-la', tone: 'bad' });
     assert.equal(ui.failedText('busy'), I18n.say('fr', 'activity_lookup_busy'));
     assert.equal(activity.OWN_FILES('loblaws.ca'), 'Les fichiers du site lui-même (loblaws.ca)');

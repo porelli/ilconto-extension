@@ -214,7 +214,7 @@ test('the day a run starts from, the default page, what a report says', () => {
   const records = (r) => ({ new: 0, duplicates: 0, refused: 0, unmapped: 0, waiting: 0, waiting_because: [], ...r });
   assert.equal(
     en(exporter.sentLine({ records: records({ new: 1, duplicates: 791, unmapped: 3, refused: 1 }), balances: 2, grants: { grants_added: 1, grants_updated: 2, unmapped_accounts: 0 }, receipts: { added: 1, updated: 0, unchanged: 3 } })),
-    'Sent to Il Conto: 1 new, 791 already imported, 0 waiting for review, 3 waiting for their account to be mapped, 1 refused; 2 balances kept; grants: 1 added, 2 updated; receipts: 1 added, 0 updated, 3 unchanged.',
+    'Sent to Il Conto: 1 new, 791 already imported, 0 waiting for review, 3 need an account in Il Conto, 1 refused; 2 balances kept; grants: 1 added, 2 updated; receipts: 1 added, 0 updated, 3 unchanged.',
   );
   assert.equal(en(exporter.sentLine({ records: records({}), balances: 0 })), 'Nothing to send.');
   // Rows Il Conto attached to lines already there are matched, not new; the lines they filled in, said.
@@ -346,7 +346,7 @@ test('Export all to Il Conto and files: every source in turn, its data sent with
   assert.deepEqual(bank.counts, { accounts: 5, balances: 4, transactions: 14, statements: 4 });
   assert.equal(bank.files, 4);
   assert.equal(bank.progress.step, 'reading');
-  assert.match(en(bank.sent_line), /^Sent to Il Conto: 0 new, 0 already imported, 0 waiting for review, 14 waiting for their account to be mapped/);
+  assert.match(en(bank.sent_line), /^Sent to Il Conto: 0 new, 0 already imported, 0 waiting for review, 14 need an account in Il Conto/);
   // Rows and balances as one review batch, with the adapter's provenance.
   const batches = w.sent.filter((s) => s[0] === 'batch').map((s) => s[1]);
   assert.equal(batches.length, 2);
