@@ -14,15 +14,15 @@
   --popover: oklch(1 0 0);
   --border: oklch(0.89 0.008 220);
   --border-soft: oklch(0.93 0.006 220);
-  --text: #1d2330;
+  --text: oklch(0.2 0.01 250);
   /* Muted text: 4.5:1 at least on the page's ground as on a card. */
-  --muted: #5f6673;
+  --muted: oklch(0.47 0.015 250);
   --accent: oklch(0.517 0.093 181);
   --accent-hover: oklch(0.46 0.09 181);
   --accent-soft: oklch(0.945 0.012 185);
   --accent-ink: oklch(0.44 0.085 181);
   --ring: oklch(0.55 0.1 181);
-  --on-accent: #ffffff;
+  --on-accent: oklch(0.99 0 0);
   --due: #a14a08; /* 4.5:1 at least on --accent-soft too (the pinned bar's waiting line was 4.31:1, the usability review of 2026-12-11) */
   --success: #047857;
   --success-bg: #ecfdf5;
@@ -43,14 +43,14 @@
   --popover: oklch(0.25 0.01 240);
   --border: oklch(0.34 0.01 240);
   --border-soft: oklch(0.29 0.01 240);
-  --text: #e6e8ee;
-  --muted: #a3abb9;
+  --text: oklch(0.95 0.004 240);
+  --muted: oklch(0.74 0.01 240);
   --accent: oklch(0.8 0.11 181);
   --accent-hover: oklch(0.86 0.09 181);
   --accent-soft: oklch(0.31 0.02 200);
   --accent-ink: oklch(0.85 0.09 181);
   --ring: oklch(0.72 0.1 181);
-  --on-accent: oklch(0.17 0.008 240);
+  --on-accent: oklch(0.2 0.03 190);
   --due: #f59e0b;
   --success: #34d399;
   --success-bg: #0f2a22;
@@ -65,24 +65,22 @@
 
 /* The spacing scale (ADR-1354), in the side panel's and the popup's compact steps (3.5 px, as
    Il Conto's compact density): inside a section always less than between sections. The full
-   pages take the comfortable steps (4 px) below. */
+   pages take the comfortable steps (4 px) below. The headings are one size in both, as in
+   Il Conto. */
 :root {
   --space-stack: 7px;
   --space-block: 14px;
-  --space-card: 16px;
+  --space-card: 17.5px;
   --space-section: 28px;
-  --heading-page: 20px;
-  --heading-section: 17px;
-  --heading-sub: 15px;
+  --heading-page: 24px;
+  --heading-section: 18px;
+  --heading-sub: 16px;
 }
 :root:has(> body.be-page) {
   --space-stack: 8px;
   --space-block: 16px;
   --space-card: 20px;
   --space-section: 32px;
-  --heading-page: 24px;
-  --heading-section: 18px;
-  --heading-sub: 16px;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -173,7 +171,7 @@ h4.be-section-title { font-size: 14px; }
   text-decoration: underline; text-decoration-color: color-mix(in oklch, var(--accent) 40%, transparent);
   text-underline-offset: 2px;
 }
-.be-link:hover { text-decoration-color: currentColor; background: var(--accent-soft); }
+.be-link:hover { text-decoration-color: currentColor; }
 a { color: var(--accent); text-underline-offset: 2px; }
 /* A link-style button, or a header's link, and every fold's summary: a target 24 px tall at least (WCAG 2.5.8). */
 button.be-link, .be-header a.be-link, a.be-activity-adapter { display: inline-flex; align-items: center; min-height: 24px; }
@@ -461,10 +459,11 @@ label + input, label + select, label + textarea { margin-bottom: var(--space-blo
 /* ---------- The side panel's views (the usability review of 2026-12-11, sidepanel/panel.js) ---------- */
 /* A tab bar under the header: This site, Sources, Network; the chosen one underlined in the accent. */
 /* The connection's chip at its end, so the header keeps the extension's name. */
-.be-views-row { display: flex; flex-shrink: 0; align-items: center; gap: var(--space-stack); padding: 0 var(--space-stack); background: var(--surface); border-bottom: 1px solid var(--border); }
-.be-views { display: flex; flex: 1 1 auto; min-width: 0; gap: 2px; }
+.be-views-row { display: flex; flex-wrap: wrap; flex-shrink: 0; align-items: center; gap: 4px; padding: 0 var(--space-stack); background: var(--surface); border-bottom: 1px solid var(--border); }
+/* A tab's name on one line: when the three and the chip don't fit (a longer language), the chip goes under them. */
+.be-views { display: flex; flex: 1 1 auto; min-width: max-content; gap: 2px; }
 .be-view-tab {
-  flex: 1 1 0; min-height: 36px; padding: 8px 6px; border-bottom: 2px solid transparent;
+  flex: 1 1 auto; min-height: 36px; padding: 8px 3px; border-bottom: 2px solid transparent; white-space: nowrap;
   font-size: 13px; font-weight: 600; color: var(--muted); text-align: center;
 }
 .be-view-tab:hover { color: var(--text); }
