@@ -91,6 +91,8 @@
   const SEND_MS = 90_000;
   const IMPORT_MS = 600_000;
   const BUILD_MS = 600_000;
+  /** Most institutions one question of `GET /api/v1/import/institutions` names (Il Conto's ADR-1352). */
+  const MAX_INSTITUTIONS = 64;
   /** A token this close to its end is refreshed before it is used. */
   const EARLY_MS = 60_000;
   const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
@@ -486,6 +488,25 @@
           stores: manifest.institutions.map((i) => i.domain).join(','),
         });
         return call(`/api/v1/import/known?${query}`, { method: 'GET', headers: { accept: 'application/json' } });
+      },
+      /**
+       * Which of `institutions` ({name, domain}, as manifests name them) the
+       * person has accounts with in their Il Conto, and the last day it has
+       * of each (`GET /api/v1/import/institutions`, Il Conto's ADR-1352):
+       * `[{domain, last_day}]`, a domain and a day only. Asked 64 at a time,
+       * each by its domain and the name its imports write (a name with a
+       * comma by its domain alone). An Il Conto without the route refuses
+       * it (404), as any other failure: the caller does without.
+       */
+      async institutions(institutions) {
+        const asked = institutions.map((i) => (i.name.includes(',') ? i.domain : `${i.domain}=${i.name}`));
+        const found = [];
+        for (let at = 0; at < asked.length; at += MAX_INSTITUTIONS) {
+          const query = new URLSearchParams({ institutions: asked.slice(at, at + MAX_INSTITUTIONS).join(',') });
+          const got = await call(`/api/v1/import/institutions?${query}`, { method: 'GET', headers: { accept: 'application/json' } });
+          if (Array.isArray(got)) found.push(...got);
+        }
+        return found;
       },
       /** A build or repair of an adapter (ADR-1135 decision 4): its id, engine, confirmation and steps left. */
       buildStart: (body) => build('/api/v1/adapter-builds', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),

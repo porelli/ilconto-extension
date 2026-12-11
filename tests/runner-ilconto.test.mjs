@@ -506,3 +506,19 @@ test("what Il Conto already has of an adapter's stores (Il Conto's ADR-1283): on
   // Not connected: refused, as every import call is (the runner then knows nothing).
   await assert.rejects(world().conn.known(manifest, ['receipts']), (e) => e.code === 'not_connected');
 });
+
+test("the institutions the person has accounts with (Il Conto's ADR-1352): asked by domain and name, 64 at a time, a domain and a day back; an older Il Conto refuses", async () => {
+  let answers = [[200, [{ domain: 'bank.example', last_day: '2026-11-30' }]], [200, null]];
+  const w = await connected({ 'GET /api/v1/import/institutions': () => answers.shift() });
+  const many = Array.from({ length: 64 }, (_, n) => ({ name: `Bank ${n}`, domain: `bank${n}.example` }));
+  const asked = [{ name: 'Example Bank', domain: 'bank.example' }, { name: 'Example, Bank', domain: 'comma.example' }, ...many];
+  assert.deepEqual(await w.conn.institutions(asked), [{ domain: 'bank.example', last_day: '2026-11-30' }]);
+  const [first, second] = w.requests.slice(-2).map((r) => new URL(r.url));
+  assert.equal(first.pathname, '/api/v1/import/institutions');
+  const names = first.searchParams.get('institutions').split(',');
+  assert.deepEqual([names.length, names[0], names[1]], [64, 'bank.example=Example Bank', 'comma.example']);
+  assert.equal(second.searchParams.get('institutions'), 'bank62.example=Bank 62,bank63.example=Bank 63');
+  // An Il Conto without the route: refused, and the caller does without.
+  answers = [[404, { code: 'not_found', message: 'no such route' }]];
+  await assert.rejects(w.conn.institutions(asked.slice(0, 1)), (e) => e.code === 'not_found');
+});

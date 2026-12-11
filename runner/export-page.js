@@ -24,9 +24,10 @@
 // runs says so in its row, and no row's "Run" can be pressed. Sources are
 // added in one screen, "Add sources" (ADR-1350): every adapter not yet a
 // source, those the person's Il Conto or this browser says they use ticked
-// (a tab open on its site in this window, receipts from its stores, a run
-// here), each with its start page filled in, then "Add N sources"; the first
-// day under "Change the start". Sources ticked in the list are removed at
+// (a tab open on its site in this window, an account with it in Il Conto,
+// receipts from its stores, a run here), each with its start page filled in
+// and its first export from the day after the last Il Conto has, then "Add N
+// sources"; another first day under "Change the start". Sources ticked in the list are removed at
 // once ("Remove N sources"), with one Undo.
 //
 // The files are saved from this page (the background has no downloads of
@@ -54,7 +55,7 @@
   const NO_EXPORT = 'sources_network_none';
   const NOT_RUN = 'sources_network_not_run';
   /** Why "Add sources" ticks an adapter (ADR-1350), its words' key: a tab open on its site, receipts in Il Conto, a run in this browser. */
-  const WHY = { open: 'sources_add_why_open', receipts: 'sources_add_why_receipts', ran: 'sources_add_why_ran' };
+  const WHY = { open: 'sources_add_why_open', account: 'sources_add_why_account', receipts: 'sources_add_why_receipts', ran: 'sources_add_why_ran' };
   /** The outputs a run's count of rows adds up (its accounts are not rows). */
   const ROWS = ['transactions', 'investments', 'balances', 'grants', 'receipts'];
 
@@ -430,6 +431,8 @@
         const urlLabel = inWords(el('label', { className: 'be-note', textContent: t('sources_add_page_of', { name: c.name }) }), 'sources_add_page_of');
         urlLabel.setAttribute('for', `${id}-url`);
         const page = el('div', { className: 'be-add-page', hidden: !box.checked }, urlLabel, url);
+        // Its first export after the last day Il Conto has of its accounts (Il Conto's ADR-1352).
+        if (c.from) page.appendChild(inWords(el('p', { className: 'be-note', textContent: t('sources_add_starts', { day: c.from }) }), 'sources_add_starts'));
         box.addEventListener('change', () => {
           ticks.set(keyOf(c), box.checked);
           page.hidden = !box.checked;
@@ -514,8 +517,9 @@
 
     /**
      * "Add N sources": each ticked row as a source on its page, its first
-     * export from the day under "Change the start" if one is set; said
-     * once they are in. Those added before a refused one stay.
+     * export from the day under "Change the start" if one is set, else
+     * from the day after the last Il Conto has of its accounts, if it has
+     * one; said once they are in. Those added before a refused one stay.
      */
     async function addSource() {
       const t = words();
@@ -523,7 +527,7 @@
       let added = 0;
       try {
         for (const c of inOrder().filter(ticked)) {
-          await ask({ action: 'export-source-add', adapter: { kind: c.kind, id: c.id }, url: pageOf(c), from });
+          await ask({ action: 'export-source-add', adapter: { kind: c.kind, id: c.id }, url: pageOf(c), from: from || c.from || '' });
           ticks.delete(keyOf(c));
           typed.delete(keyOf(c));
           added += 1;

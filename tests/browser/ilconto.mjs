@@ -22,7 +22,9 @@
 // sent kept (`builds`) for the tests' canary sweeps.
 // It also answers what it already has of an adapter's stores (Il Conto's
 // ADR-1283, `GET /api/v1/import/known`): what a test set (`known`), nothing
-// by default.
+// by default; and, once a test sets them (`institutions`), the institutions
+// the person has accounts with (Il Conto's ADR-1352,
+// `GET /api/v1/import/institutions`), else 404 as an Il Conto from before it.
 // Both answer { url, approve(userCode), close() }; synthetic data only.
 
 import { spawn } from 'node:child_process';
@@ -58,6 +60,8 @@ export async function fakeIlConto() {
   };
   /** What it already has (`GET /api/v1/import/known`'s answer): none until a test says. */
   const has = { receipts: [], item_details: [] };
+  /** The institutions the person has accounts with (`[{domain, last_day}]`), or null: no such route (an older Il Conto). */
+  let institutions = null;
   /** Each access token's scope. */
   const scopes = new Map();
   /** The builds: what each request sent, and the scripted model's answers, in order. */
@@ -141,6 +145,14 @@ export async function fakeIlConto() {
         receipts_truncated: false,
         item_details_truncated: false,
       });
+    }
+    // The institutions asked about that the person has accounts with (Il Conto's ADR-1352): the test's, of the domains asked.
+    if (req.method === 'GET' && url.pathname === '/api/v1/import/institutions') {
+      if (institutions === null) return json(res, 404, { error: 'not_found' });
+      const bearer = (req.headers.authorization || '').replace(/^Bearer /, '');
+      if (!tokens.access.has(bearer)) return json(res, 401, { error: 'unauthorized', message: 'sign in' });
+      const asked = (url.searchParams.get('institutions') || '').split(',').map((i) => i.split('=')[0]);
+      return json(res, 200, institutions.filter((i) => asked.includes(i.domain)));
     }
     if (req.method === 'GET' && url.pathname === '/api/v1/version') {
       return json(res, 200, shape.capabilities === null ? { build: null } : { build: null, capabilities: shape.capabilities });
@@ -238,6 +250,10 @@ export async function fakeIlConto() {
     set known(answer) {
       has.receipts = answer.receipts || [];
       has.item_details = answer.item_details || [];
+    },
+    /** The institutions the person has accounts with (Il Conto's ADR-1352): `[{domain, last_day}]`, or `null` for an Il Conto without the route. */
+    set institutions(answer) {
+      institutions = answer;
     },
     /** The builds' requests and the scripted model's answers to come (`builds.model`). */
     builds,

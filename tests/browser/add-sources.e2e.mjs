@@ -8,7 +8,11 @@
 //   three sources take at most three clicks;
 // - "Remove N sources" on the ticked ones, and one Undo that puts them back;
 // - "Add every supported site open in this window": the three sites open in
-//   tabs beside the panel, added with their tabs' pages in one click.
+//   tabs beside the panel, added with their tabs' pages in one click;
+// - an Il Conto that says which institutions the person has accounts with
+//   (Il Conto's ADR-1352): the bank and the broker ticked for it, the bank's
+//   first export from the day after the last Il Conto has. Before it, the
+//   stand-in answers 404, as an Il Conto from before the route.
 
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
@@ -129,6 +133,41 @@ for (const name of BROWSERS) {
         assert.equal(await until(() => evaluate("document.getElementById('be-here-status').textContent === 'Added 3 sources: Update all exports them next time.' && !document.getElementById('be-here-add-open')")), true);
       } finally {
         for (const tab of tabs) await world.browser.closeTab(tab);
+        await world.browser.closeTab(panel);
+      }
+    });
+
+    test('an Il Conto with the person\'s accounts: the bank and the broker ticked for them, the bank\'s first export after the last day Il Conto has', async () => {
+      for (const s of await action(world, { action: 'export-sources' })) await action(world, { action: 'export-source-remove', key: s.key });
+      const [bank, broker, store] = examples;
+      ilconto.institutions = [{ domain: 'bank.example', last_day: '2026-11-30' }, { domain: 'broker.example', last_day: null }];
+      const { panel, click, evaluate } = await opened({ window: true });
+      const keys = JSON.stringify([bank, broker, store].map(key));
+      try {
+        // The three examples ticked (another adapter of the bank's site may be too), each saying why.
+        const ticked = await until(() => evaluate(`(() => {
+          const rows = [...document.querySelectorAll('#be-add-list li')].filter((li) => ${keys}.includes(li.dataset.key) && li.querySelector('input[type="checkbox"]').checked);
+          return rows.length === 3 && rows.map((li) => [li.dataset.key, [...li.querySelectorAll('p.be-note')].map((p) => p.textContent)]);
+        })()`));
+        assert.deepEqual(new Map(ticked), new Map([
+          [key(bank), ['You have an account with it in Il Conto', 'Its first export starts on 2026-12-01, after the last day your Il Conto has']],
+          [key(broker), ['You have an account with it in Il Conto']],
+          [key(store), ['Your Il Conto has receipts from it']],
+        ]));
+        // Asked by each bank's and broker's domain and name, never a store's.
+        const asked = ilconto.to('/api/v1/import/institutions').at(-1).query.institutions.split(',');
+        const named = (ex) => `${ex.manifest.institutions[0].domain}=${ex.manifest.institutions[0].name}`;
+        assert.ok(asked.includes(named(bank)) && asked.includes(named(broker)), asked.join(','));
+        assert.ok(!asked.some((a) => a.startsWith('store.example')), asked.join(','));
+        await click('#be-src-add');
+        const added = await until(async () => {
+          const sources = (await action(world, { action: 'export-sources' })).filter((s) => [bank, broker, store].map(key).includes(s.key));
+          return sources.length === 3 && sources;
+        });
+        // The bank's first export after the last day Il Conto has; the broker's account has none yet: from its start.
+        assert.deepEqual(new Map(added.map((s) => [s.key, s.from])), new Map([[key(bank), '2026-12-01'], [key(broker), null], [key(store), null]]));
+      } finally {
+        ilconto.institutions = null;
         await world.browser.closeTab(panel);
       }
     });

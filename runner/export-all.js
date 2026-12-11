@@ -797,6 +797,46 @@
       }
     }
 
+    /** Whether `manifest`'s adapter reads accounts (a bank's, a broker's), not only receipts. */
+    const readsAccounts = (manifest) => manifest.outputs.some((o) => o !== 'receipts');
+
+    /**
+     * The institutions of `manifests` (those reading accounts) the person
+     * has accounts with in their Il Conto (`GET /api/v1/import/institutions`,
+     * Il Conto's ADR-1352): by domain, the last day it has of them, or null.
+     * Asked once per opening of the checklist; an Il Conto without the route
+     * (an older one), or a question that fails, says none, and the checklist
+     * ticks as before it.
+     */
+    async function accountsAt(manifests) {
+      const asked = new Map();
+      for (const manifest of manifests.filter(readsAccounts)) {
+        for (const i of manifest.institutions) asked.set(`${i.domain}=${i.name}`, i);
+      }
+      if (asked.size === 0) return new Map();
+      try {
+        const got = await env.server.institutions([...asked.values()]);
+        return new Map(got.map((i) => [i.domain, i.last_day || null]));
+      } catch {
+        return new Map();
+      }
+    }
+
+    /** The day after `day` (YYYY-MM-DD). */
+    const dayAfter = (day) => new Date(Date.parse(day) + DAY_MS).toISOString().slice(0, 10);
+
+    /**
+     * Where a new source of `manifest`'s first export starts, by what Il
+     * Conto has (`at`, accountsAt's): the day after the earliest last day of
+     * its institutions found there; null (everything) when none is, or one
+     * has no day.
+     */
+    function firstDay(manifest, at) {
+      const days = manifest.institutions.filter((i) => at.has(i.domain)).map((i) => at.get(i.domain));
+      if (days.length === 0 || days.includes(null)) return null;
+      return dayAfter(days.sort()[0]);
+    }
+
     /**
      * The sources of the export going on that wait for the person to sign
      * in (ADR-1351), in the order they asked: each with its tab of the
@@ -958,11 +998,14 @@
        * The adapters a source may be added for: bundled and local ones, with
        * their default page ("Add sources", ADR-1350). With `suggest`, each
        * says why it is ticked, if it is (`why`): a tab of the person's open
-       * on its site in window `windowId` (its page that tab's, `open`),
-       * receipts the person's Il Conto has from its stores (`receipts`:
-       * asked only connected, and while nothing runs, as the guard then
-       * holds the background's requests), or a run of it in this browser
-       * (`ran`); else `why` is null.
+       * on its site in window `windowId` (its page that tab's, `open`), an
+       * account the person has with one of its institutions in their Il
+       * Conto (`account`, Il Conto's ADR-1352), receipts their Il Conto has
+       * from its stores (`receipts`), or a run of it in this browser (`ran`);
+       * else `why` is null. Il Conto is asked only connected, and while
+       * nothing runs, as the guard then holds the background's requests.
+       * Each also says where its first export would start (`from`): the day
+       * after the last Il Conto has of its accounts, else null (everything).
        */
       async choices({ windowId, suggest = false } = {}) {
         const taken = new Set((await kept()).map((s) => s.key));
@@ -978,17 +1021,24 @@
         const tabs = await openTabs(windowId);
         const runs = await lastRuns();
         const ask = !starting && !state.running && env.runner.current === null && (await env.server.state()).connected;
-        return Promise.all(out.map(async (c) => {
-          const choice = { ...plain(c), why: null };
-          let manifest;
+        const read = (c) => {
           try {
-            manifest = env.runtime.readManifest(c.manifest);
+            return env.runtime.readManifest(c.manifest);
           } catch {
             // A manifest that no longer reads: offered, never ticked.
-            return choice;
+            return null;
           }
+        };
+        const manifests = out.map(read);
+        const at = ask ? await accountsAt(manifests.filter((m) => m !== null)) : new Map();
+        return Promise.all(out.map(async (c, n) => {
+          const manifest = manifests[n];
+          const choice = { ...plain(c), why: null, from: null };
+          if (manifest === null) return choice;
+          choice.from = firstDay(manifest, at);
           const tab = tabs.find((t) => env.runtime.hostAllowed(manifest.hosts, httpsPage(t.url).hostname));
           if (tab !== undefined) return { ...choice, url: tab.url, why: 'open' };
+          if (readsAccounts(manifest) && manifest.institutions.some((i) => at.has(i.domain))) return { ...choice, why: 'account' };
           if (ask && (await hasReceipts(manifest))) return { ...choice, why: 'receipts' };
           return ranHere(runs, manifest.id) ? { ...choice, why: 'ran' } : choice;
         }));

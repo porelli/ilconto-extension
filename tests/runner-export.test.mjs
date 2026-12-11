@@ -1006,6 +1006,45 @@ test('"Add sources" (ADR-1350): why each adapter is ticked, from the tabs of the
   assert.deepEqual((await why({ windowId: 1 })).map((c) => c[1]), [null, null, null, null]);
 });
 
+test('"Add sources" (Il Conto\'s ADR-1352): the banks and brokers the person has accounts with are ticked, each first export after the last day Il Conto has', async () => {
+  const asked = [];
+  let answer = [{ domain: 'bank.example', last_day: '2026-11-30' }, { domain: 'broker.example', last_day: null }];
+  const w = world({ server: { institutions: async (institutions) => { asked.push(institutions); return answer; } } });
+  const why = async () => (await w.exporter.choices({ suggest: true, windowId: 1 })).map((c) => [c.id, c.why, c.from]);
+  assert.deepEqual(await why(), [
+    // The bank's last day the 30th: its first export from the 1st.
+    ['example.example-bank', 'account', '2026-12-01'],
+    // An account with no day yet (not mapped): everything.
+    ['example.example-broker', 'account', null],
+    // A store's adapter isn't asked about, nor ticked by them.
+    ['example.example-store', null, null],
+    ['local.my-bank', 'account', '2026-12-01'],
+  ]);
+  // Every adapter reading accounts' institutions, once each.
+  assert.deepEqual(asked, [[{ name: 'Example Bank', domain: 'bank.example' }, { name: 'Example Broker', domain: 'broker.example' }]]);
+  // An adapter of several institutions starts after the earliest of those found; a tab open on its site still says so first.
+  w.env.bundled = async () => ({ ...BUNDLED, 'example.example-bank': { ...BUNDLED['example.example-bank'], manifest: { ...BUNDLED['example.example-bank'].manifest, institutions: [{ name: 'Example Bank', domain: 'bank.example' }, { name: 'Example, Bank Two', domain: 'two.example' }] } } });
+  answer = [{ domain: 'bank.example', last_day: '2026-11-30' }, { domain: 'two.example', last_day: '2026-10-31' }];
+  w.env.tabs = async () => [{ id: 1, windowId: 1, url: 'https://bank.example/accounts' }];
+  assert.deepEqual((await why())[0], ['example.example-bank', 'open', '2026-11-01']);
+  // An older Il Conto (no route: 404), or one that fails: ticked as before, every export from the start.
+  w.env.server.institutions = async () => { throw new Error('404'); };
+  w.env.tabs = async () => [];
+  assert.deepEqual((await why()).map((c) => c.slice(1)), [[null, null], [null, null], [null, null], [null, null]]);
+  // Not connected, or a run going on: not asked.
+  asked.length = 0;
+  w.env.server.institutions = async (institutions) => { asked.push(institutions); return answer; };
+  w.env.server.state = async () => ({ connected: false });
+  assert.deepEqual((await why())[0], ['example.example-bank', null, null]);
+  assert.deepEqual(asked, []);
+  // Only receipts adapters: nothing to ask.
+  w.env.server.state = async () => ({ connected: true });
+  w.env.bundled = async () => ({ 'example.example-store': BUNDLED['example.example-store'] });
+  w.env.community.all = async () => ({});
+  assert.deepEqual(await why(), [['example.example-store', null, null]]);
+  assert.deepEqual(asked, []);
+});
+
 test('"Add every supported site open in this window" (ADR-1350): each site once with its tab\'s page, none a source covers, several adapters left to the person unless one ran here', async () => {
   const w = world();
   w.env.tabs = async () => [

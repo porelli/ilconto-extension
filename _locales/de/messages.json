@@ -5199,8 +5199,19 @@
       }
     }
   },
+  "sources_add_starts": {
+    "message": "Sein erster Export beginnt am $day$, nach dem letzten Tag, den dein Il Conto hat",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_add_title": {
     "message": "Quellen hinzufügen"
+  },
+  "sources_add_why_account": {
+    "message": "Du hast dort ein Konto in Il Conto"
   },
   "sources_add_why_open": {
     "message": "In diesem Fenster offen"

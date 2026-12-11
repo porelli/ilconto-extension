@@ -940,6 +940,41 @@ function pickOf(item) {
   return found;
 }
 
+test('"Add sources" (Il Conto\'s ADR-1352): an account in Il Conto ticks its row, saying so, and its first export starts after the last day Il Conto has, unless Change the start says otherwise', async () => {
+  for (const lang of ['en', 'it']) {
+    const { byId, doc } = dom();
+    const api = fakeApi({ connected: true });
+    api.answers['export-choices'] = (m) => [
+      { kind: 'bundled', id: 'example.example-bank', name: 'Example Bank', url: 'https://bank.example/', ...(m.suggest ? { why: 'account', from: '2026-12-01' } : {}) },
+      { kind: 'bundled', id: 'example.example-broker', name: 'Example Broker', url: 'https://broker.example/', ...(m.suggest ? { why: 'account', from: null } : {}) },
+    ].filter((c) => !api.sources.some((x) => x.key === `${c.kind}:${c.id}`));
+    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
+    await p.show();
+    const bank = choiceOf(byId, 'bundled:example.example-bank');
+    const broker = choiceOf(byId, 'bundled:example.example-broker');
+    assert.deepEqual([bank.box.checked, bank.why.textContent, broker.why.textContent], [true, I18n.say(lang, 'sources_add_why_account'), I18n.say(lang, 'sources_add_why_account')]);
+    // The bank's first day said under its start page; the broker's (everything) not.
+    assert.deepEqual([bank.page.children.length, bank.page.children[2].textContent, bank.page.children[2].attrs.lang], [3, I18n.say(lang, 'sources_add_starts', { day: '2026-12-01' }), lang]);
+    assert.equal(broker.page.children.length, 2);
+    // Added: the bank from that day, the broker from its start.
+    tickChoice(broker, false);
+    await byId['be-src-add'].click();
+    assert.deepEqual(api.sent.filter((m) => m.action === 'export-source-add').at(-1), { action: 'export-source-add', adapter: { kind: 'bundled', id: 'example.example-bank' }, url: 'https://bank.example/', from: '2026-12-01' });
+    tickChoice(choiceOf(byId, 'bundled:example.example-broker'), true);
+    await byId['be-src-add'].click();
+    assert.equal(api.sent.filter((m) => m.action === 'export-source-add').at(-1).from, '');
+  }
+  // A day under Change the start wins.
+  const { byId, doc } = dom();
+  const api = fakeApi({ connected: true });
+  api.answers['export-choices'] = (m) => [{ kind: 'bundled', id: 'example.example-bank', name: 'Example Bank', url: 'https://bank.example/', ...(m.suggest ? { why: 'account', from: '2026-12-01' } : {}) }];
+  const p = page.createPage(doc, api, fakeEnv());
+  await p.show();
+  byId['be-src-from'].value = '2026-01-01';
+  await byId['be-src-add'].click();
+  assert.equal(api.sent.filter((m) => m.action === 'export-source-add').at(-1).from, '2026-01-01');
+});
+
 test('"Add sources" (ADR-1350): those suggested first and ticked, saying why; Add N sources on their pages, the first day under Change the start; asked again with the window once opened', async () => {
   for (const lang of ['en', 'fr']) {
     const { byId, doc, focused } = dom();

@@ -80,3 +80,21 @@ Until then a first export reads everything, as before.
 - A store's receipts are asked of Il Conto once per opening of the checklist, per store
   adapter (at most 20,000 ids each); nothing is kept.
 - The usability harness's "add a source" task uses the checklist.
+
+## Amended 2026-12-11: Il Conto's route, used
+
+Il Conto's ADR-1352 (main 6d6ba2190) added `GET /api/v1/import/institutions?institutions=`
+for the extension's grant: each domain asked about (`domain=name`, the name its imports write
+in `institution_name`) that the person has an account with, and `last_day`, the last day Il
+Conto has of its accounts (null while one has none, an account not mapped yet). The
+extension now:
+
+- asks it once per opening of the checklist, under the same conditions as `known` (connected,
+  nothing running), with the institutions of every adapter reading accounts (none for a store's
+  receipts alone), 64 at a time;
+- ticks such an adapter's row with "You have an account with it in Il Conto" (`account`, after
+  an open tab and before receipts and runs here);
+- starts its first export from the day after its institutions' earliest `last_day`, said under
+  its start page ("Its first export starts on ..."); none (null) reads everything, and a day
+  under "Change the start" still wins;
+- against an Il Conto without the route (404), or when it fails, ticks and starts as before.
