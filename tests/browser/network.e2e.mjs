@@ -114,6 +114,9 @@ for (const name of BROWSERS) {
         // Live: still running, the tracker blocked already.
         await until(async () => / · Running$/.test((await text(page, 'be-network-meta')) || '') && /tracker\.example/.test((await text(page, 'be-network-blocked')) || ''), 'the run live');
         assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-summary').getAttribute('role')"), 'status');
+        // Its requests and domains folded under the summary; opened, they stay open as the run goes on.
+        assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-more').open"), false);
+        await click(page, '#be-network-more > summary');
         // While the run goes on the lookup waits for its end: nothing goes out.
         await click(page, ask('blocked', 'tracker.example'));
         await until(async () => /Ask again once the run has ended/.test((await said(page, 'blocked', 'tracker.example')) || ''), 'busy said');
@@ -121,6 +124,7 @@ for (const name of BROWSERS) {
         // The run ends; the three groups, what each domain is.
         // The page's own write stays blocked and stops nothing (ADR-1002 decision 26).
         await until(async () => /^\d\d:\d\d:\d\d to \d\d:\d\d:\d\d · Complete$/.test((await text(page, 'be-network-meta')) || ''), 'the run ended');
+        assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-more').open"), true, 'still open once the run ended');
         // Contacted: the bank, and its own CDN, whose files the guard lets through (ADR-1002 decision 29).
         assert.match(await text(page, 'be-network-summary'), /^2 contacted · 2 not contacted · \d+ blocked, 1 with a write$/);
         assert.equal(await text(page, 'be-network-adapter'), 'Test Domains');

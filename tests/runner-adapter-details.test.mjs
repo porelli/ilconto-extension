@@ -443,7 +443,8 @@ test('the page shows the adapter as installed: each section, the code read-only 
   assert.equal(byId('be-notice-hosts').hidden, true);
   api.storage.onChanged.fire({ [activity.KEY]: { newValue: activity.keep(kept, record('ilconto.bmo', false)) } }, 'local');
   assert.equal(text(byId('be-notice-text')), 'The guard blocked nothing during its last run, so it has no notice.');
-  assert.match(text(byId('be-activity-host')), /Blocked \(0\)/);
+  assert.match(text(byId('be-activity-host')), /0 blocked/);
+  assert.doesNotMatch(text(byId('be-activity-host')), /Blocked \(0\)/, 'a group with no domain left out');
   api.storage.onChanged.fire({ [details.NOTICE]: { newValue: undefined } }, 'local');
   api.storage.onChanged.fire({ [activity.KEY]: { newValue: undefined } }, 'local');
   assert.equal(text(byId('be-notice-text')), say('details_not_run'));

@@ -512,7 +512,10 @@ test("the tab's section: a heading, the summary as a status, Allowed, Outside th
   const v = activity.tabView(recordOf());
   const { doc } = fakeDom();
   const node = ui.tabSection(doc, v, 'be-browsing');
-  const [h3, summary, boxes, explain] = node.children;
+  const [h3, summary, fold] = node.children;
+  // Its groups folded under the summary (the usability review of 2026-12-11).
+  assert.deepEqual([fold.tagName, fold.id, text(fold.children[0])], ['DETAILS', 'be-browsing-more', 'Its domains']);
+  const [boxes, explain] = fold.children[1].children;
   assert.equal(text(h3), "This tab's domains");
   assert.equal(node.getAttribute('aria-labelledby'), 'be-browsing-title');
   assert.equal(summary.getAttribute('role'), 'status');
@@ -538,9 +541,11 @@ test("the tab's section: a heading, the summary as a status, Allowed, Outside th
   assert.equal(rowTexts(lists[1])[0][1], globalThis.IlContoI18n.say('en', activity.UNLISTED));
   assert.deepEqual(rowTexts(lists[2])[0][1], '1 write blocked');
   assert.match(rowTexts(lists[2])[0][3], /^1 request, at /);
-  // With nothing in a group: "None."
+  // With nothing in any group: the summary alone, no fold; a group with none left out.
   const bare = ui.tabSection(doc, activity.tabView(activity.tabRecord(SITE, 'bank.example', [BANK], T(0))), 'x');
-  assert.deepEqual(bare.children[2].children.map((b) => text(b.children[1])), ['None.', 'None.', 'None.']);
+  assert.equal(bare.children.length, 2);
+  const some = ui.tabSection(doc, { ...v, outside: [], blocked: [] }, 'y');
+  assert.deepEqual(some.children[2].children[1].children[0].children.map((b) => text(b.children[0])), ['Allowed (2)']);
   assert.deepEqual(ui.TAB_GROUPS.map((g) => globalThis.IlContoI18n.say('en', g[1])), ['Allowed', 'Outside the list', 'Blocked']);
   assert.equal(node.children.some((c) => c.id === 'be-browsing-full'), false, 'no note while nothing may be missing');
   // The page's timing was full when the watcher went in: the tab says domains may be missing, after its summary.

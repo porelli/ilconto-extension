@@ -338,14 +338,14 @@
   "activity_may_styles": {
     "message": "Stylesheets"
   },
+  "activity_more": {
+    "message": "Anfragen und Domains"
+  },
   "activity_network": {
     "message": "Netzwerk"
   },
   "activity_network_note": {
     "message": "Die Anfragen jeder Ausführung: die eigenen des Adapters und jede Domain, die sie erreicht hat, nicht erreicht hat und die der Schutz blockiert hat. „Wem gehört sie?“ fragt die Registry der Domain, nur wenn du darauf klickst."
-  },
-  "activity_none": {
-    "message": "Keine."
   },
   "activity_nothing_yet": {
     "message": "Noch wurde nichts ausgeführt."
@@ -532,6 +532,9 @@
   "activity_running": {
     "message": "Läuft"
   },
+  "activity_see_panel": {
+    "message": "In der Seitenleiste ansehen"
+  },
   "activity_since": {
     "message": "ab $time$",
     "placeholders": {
@@ -576,6 +579,9 @@
   },
   "activity_tab_full": {
     "message": "Diese Seite hat mehr geladen, als ihre Ladezeiten-Liste behält, bevor die Erweiterung nachgesehen hat: Früh erreichte Domains können hier fehlen."
+  },
+  "activity_tab_more": {
+    "message": "Seine Domains"
   },
   "activity_tab_nothing": {
     "message": "Auf $site$ noch nichts aufgezeichnet: Die Domains der Website erscheinen hier, während die Seite lädt.",
