@@ -249,8 +249,11 @@ test('when a source was last exported, the rows a run read, and the progress mod
   assert.equal(page.rowsOf({ accounts: 2, transactions: 3, balances: 2, receipts: 1 }), 6, 'accounts are not rows');
   // To Il Conto when it sends there, the files counted too; else to files.
   const state = { one: false, destinations: { ilconto: true, files: true }, results: [{ ...RESULTS[1], counts: { transactions: 3 }, reason: null }] };
-  assert.deepEqual(page.progressInput(state), { destination: 'ilconto', one: false, sources: [{ key: 'bundled:example.example-broker', name: 'Example Broker', state: 'complete', reason: null, rows: 3, files: 2 }] });
-  assert.deepEqual(page.progressInput({ one: true, destinations: { ilconto: false, files: false }, results: [{ ...RESULTS[0], reason: 'auth_required' }] }).sources[0], { key: 'bundled:example.example-bank', name: 'Example Bank', state: 'signed_out', reason: 'auth_required', rows: null, files: null });
+  assert.deepEqual(page.progressInput(state), { destination: 'ilconto', one: false, sources: [{ key: 'bundled:example.example-broker', name: 'Example Broker', state: 'complete', reason: null, rows: 3, files: 2, unmapped: null }] });
+  // The rows Il Conto keeps until their account is mapped, from what it said of the run.
+  const sent = { ...state, results: [{ ...state.results[0], sent: { records: { new: 2, unmapped: 3 } } }, { ...state.results[0], sent: { records: { new: 2 } } }] };
+  assert.deepEqual(page.progressInput(sent).sources.map((x) => x.unmapped), [3, 0]);
+  assert.deepEqual(page.progressInput({ one: true, destinations: { ilconto: false, files: false }, results: [{ ...RESULTS[0], reason: 'auth_required' }] }).sources[0], { key: 'bundled:example.example-bank', name: 'Example Bank', state: 'signed_out', reason: 'auth_required', rows: null, files: null, unmapped: null });
   assert.equal(page.progressInput({ destinations: null, results: [] }).destination, 'files');
 });
 
@@ -337,6 +340,19 @@ test('connect: a bad address, a permission refused, a refusal while waiting, a c
 
 /** The lines a node shows of the shared pages' (its `data-line` elements' texts). */
 const lines = (node) => pagesUi.linesOf(node);
+/** Source `name`'s Remove, in its row's "..." menu (the shared word, destructive). */
+function removeOf(list, name) {
+  let found;
+  const walk = (node) => {
+    if (node.tag === 'button' && node.className === 'be-more-item be-destructive' && node.attrs['aria-label'].endsWith(`: ${name}`)) found = node;
+    for (const kid of node.children || []) walk(kid);
+  };
+  walk(list);
+  return found;
+}
+
+/** How the page has the shared model draw its rows: compact, Details and Remove in "...". */
+const COMPACT = { hide: ['kind', 'places', 'countries'], menu: true, removable: true };
 
 test("sources: added from the choices with their page, listed in the shared rows, run alone, their Details and sign-in, exported everything again, removed", async () => {
   const { byId, doc, focused } = dom();
@@ -362,9 +378,9 @@ test("sources: added from the choices with their page, listed in the shared rows
   assert.equal(byId['be-src-list'].children.length, 1);
   // Its row: the shared one (the same lines as Il Conto's Sources page), then the extension's own.
   const [item] = byId['be-src-list'].children;
-  assert.deepEqual(lines(item), pagesUi.linesOf(pagesUi.rowNode(doc, pages.sourceRow('en', api.sources[0].row, pagesUi.timeZone()))));
+  assert.deepEqual(lines(item), pagesUi.linesOf(pagesUi.rowNode(doc, pages.sourceRow('en', { ...api.sources[0].row, ...COMPACT }, pagesUi.timeZone()))));
   // No "Sign in" before a run that ended signed out (finding #22): it would only open a site the person is signed in to.
-  assert.deepEqual(lines(item), ['EX', 'example.example-store', 'Code adapter', 'Reads receipts', 'Where it runs: the extension', 'For Canada', 'Not run yet', 'Details', 'Run']);
+  assert.deepEqual(lines(item), ['EX', 'example.example-store', 'Reads receipts', 'Not run yet', 'Run', 'Details', 'Remove']);
   assert.match(item.textContent, /https:\/\/www\.store\.example\/orders · Not exported yet/);
   const b = buttons(item);
   // Run opens its menu: where this run sends, chosen before it runs (Design D); Update all's boxes don't choose it.
@@ -427,7 +443,7 @@ test("sources: added from the choices with their page, listed in the shared rows
   p.askAgain(api.sources[0]);
   await byId['be-again-yes'].click();
   assert.equal(byId['be-ex-status'].textContent, 'an export is going on: wait for it to end');
-  await buttons(byId['be-src-list'])['Remove example.example-store'].click();
+  await buttons(byId['be-src-list']).Remove.click();
   assert.equal(byId['be-src-list'].children.length, 0);
   // No choices left: nothing to add, said.
   api.answers['export-choices'] = () => [];
@@ -1239,7 +1255,7 @@ test('Remove N sources (ADR-1350): ticked in the list, removed at once in its or
     const box = pickOf(byId['be-src-list'].children[0]);
     box.checked = true;
     for (const fn of box.listeners.change) fn();
-    await buttons(byId['be-src-list'])[I18n.say(lang, 'sources_remove', { name: 'b.two' })].click();
+    await removeOf(byId['be-src-list'], 'b.two').click();
     assert.equal(byId['be-src-bulk'].hidden, true);
     // Ticked, then gone from the list another way: no longer counted.
     const next = pickOf(byId['be-src-list'].children[0]);
@@ -1265,7 +1281,7 @@ test('Remove says so with an Undo that puts the source back as it was; Update al
     const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
     await p.show();
     const name = api.sources[0].name;
-    await buttons(byId['be-src-list'])[I18n.say(lang, 'sources_remove', { name })].click();
+    await removeOf(byId['be-src-list'], name).click();
     assert.deepEqual(byId['be-src-list'].children, []);
     const words = wordsOf(lang);
     assert.equal(byId['be-src-status'].textContent, `${words.removed(name)}  ${words.undo(name)}`);
@@ -1333,7 +1349,7 @@ test('in the order of use (Design D): Your Il Conto shown until connected, then 
     assert.deepEqual([why.textContent, why.attrs.id, choices()[toIlconto].attrs['aria-describedby'], why.attrs.lang], [I18n.say(lang, 'sources_connect_first'), `${menuOf().attrs.id}-off`, `${menuOf().attrs.id}-off`, lang]);
     // Opened, the focus on the first choice that can be pressed: Save files.
     const actions = row().children.find((c) => c.className === 'be-source-actions');
-    await actions.children.at(-1).click();
+    await actions.children.find((c) => c.className.includes('be-source-run')).click();
     assert.equal(focused.at, choices()[toFiles]);
     // Connected: the section folds into the foot's line, and the row's menu is drawn again with To Il Conto on.
     const drawn = row();

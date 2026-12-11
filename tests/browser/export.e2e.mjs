@@ -342,7 +342,10 @@ for (const name of BROWSERS) {
           await world.browser.click(page, selector);
         };
         const hidden = () => world.browser.evaluate(page, "document.getElementById('be-again').hidden");
+        // It is in the row's "..." menu (the usability review of 2026-12-11): opened first.
+        const more = `#be-src-list li[data-key="${key(bankEx)}"] .be-more-btn`;
         // Asked first: Cancel forgets nothing. (Marked again just before: the list may have been drawn again since.)
+        await click(more);
         await mark('Export everything again from Example Bank', 'test-again');
         await click('#test-again');
         assert.equal(await hidden(), false);
@@ -352,6 +355,7 @@ for (const name of BROWSERS) {
         assert.equal(await hidden(), true);
         assert.notEqual((await action(world, { action: 'export-sources' })).find((s) => s.key === key(bankEx)).last.ilconto, null);
         // Confirmed: this source's last exports go, the others' stay.
+        await click(more);
         await mark('Export everything again from Example Bank', 'test-again');
         await click('#test-again');
         await click('#be-again-yes');

@@ -5773,14 +5773,6 @@
       }
     }
   },
-  "sources_remove": {
-    "message": "Remover $name$",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
-  },
   "sources_remove_n_one": {
     "message": "Remover $n$ fonte",
     "placeholders": {

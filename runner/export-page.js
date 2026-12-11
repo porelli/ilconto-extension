@@ -109,6 +109,8 @@
         rows: rowsOf(r.counts),
         // Files only of a run that read (its data maybe not sent): one that didn't saved none.
         files: files && r.read === true ? r.files : null,
+        // The rows Il Conto keeps until their account is mapped there: "Map them" on the line.
+        unmapped: r.sent && r.sent.records ? r.sent.records.unmapped || 0 : null,
       })),
     };
   }
@@ -304,12 +306,14 @@
     function sourceItem(s) {
       const t = words();
       const updating = busy.running && busy.key === s.key;
-      const row = pages.sourceRow(language(), { ...s.row, updating }, pagesUi.timeZone());
+      // Compact (the usability review of 2026-12-11): each is a code adapter
+      // that runs here, so what it is, where it runs and its countries say
+      // nothing; Details, Export everything again and Remove in its "..." menu.
+      const compact = { hide: ['kind', 'places', 'countries'], menu: true, removable: true };
+      const row = pages.sourceRow(language(), { ...s.row, ...compact, updating }, pagesUi.timeZone());
       if (busy.running) row.run = { ...row.run, disabled: true };
       const stands = liveTag(live.get(s.key), t);
       const menu = runMenu(s);
-      const again = button(t('sources_again_button', { name: s.name }), () => askAgain(s));
-      const gone = button(t('sources_remove', { name: s.name }), guarded(() => remove(s)));
       const extra = inWords(el('div', { className: 'be-adapter-meta be-source-extra', textContent: `${s.url} · ${lastText(s.last, t)}` }), 'sources_last_none');
       // Ticked for "Remove N sources": its box named for the source, its visible word in the name (WCAG 2.5.3).
       const pick = el('input', { type: 'checkbox', checked: picked.has(s.key) });
@@ -323,17 +327,18 @@
       const node = pagesUi.rowNode(doc, row, {
         signIn: guarded(() => ask({ action: 'export-sign-in', key: s.key })),
         details: guarded(() => openDetails(s)),
+        remove: guarded(() => remove(s)),
         run: (_, b) => menu.toggle(b),
       }, [
         menu.node,
         extra,
-        el('div', { className: 'be-source-more' }, pickBox, inWords(again, 'sources_again_button'), inWords(gone, 'sources_remove')),
-      ], { lang: language(), menu: menu.id });
+        el('div', { className: 'be-source-more' }, pickBox),
+      ], { lang: language(), menu: menu.id, more: [{ text: t('sources_again_button', { name: s.name }), onClick: () => askAgain(s) }] });
       // Where it stands in the export going on, beside its name (the shared badge says "Running now" itself).
       if (stands !== null) node.children[0].appendChild(stands);
       // Its Run off: why, said where the pointer and a screen reader find it.
       if (busy.running) {
-        const run = Array.from(Array.from(node.children).find((kid) => kid.className === 'be-source-actions').children).at(-1);
+        const run = Array.from(Array.from(node.children).find((kid) => kid.className === 'be-source-actions').children).find((kid) => kid.className.includes('be-source-run'));
         run.setAttribute('title', t('sources_run_busy'));
         run.setAttribute('aria-label', `${run.getAttribute('aria-label')} (${t('sources_run_busy')})`);
       }
@@ -771,7 +776,7 @@
         return null;
       }
       const model = pages.progress(language(), progressInput(state));
-      const fresh = pagesUi.progressNode(doc, model, { prefix: 'be-progress', lang: language(), live: false, extra: (line, i) => resultExtra(state.results[i]) });
+      const fresh = pagesUi.progressNode(doc, model, { prefix: 'be-progress', lang: language(), live: false, ilconto: server.url || null, extra: (line, i) => resultExtra(state.results[i]) });
       // Taken out before any moves (an element's children are live).
       const [title, counted, list, ended] = Array.from(fresh.children);
       const lines = Array.from(list.children);

@@ -71,6 +71,9 @@ for (const name of BROWSERS) {
        * Until the export's progress (its first line `first`: this export's,
        * never the one before still shown) says it is done, its lines then.
        */
+      // A result's "N rows need an account in Il Conto" and its "Map them" link (the source pages' map line).
+      const MAP = /need an account in Il Conto|^Map them$/;
+      const plain = (shown) => shown.filter((l) => !MAP.test(l));
       const ended = async (first) => until(async () => {
         const shown = await lines('be-results');
         return shown[0] === first && shown.some((l) => l.startsWith('Done: ')) && !(await world.browser.evaluate(panel, "document.getElementById('be-export-all').disabled")) && shown;
@@ -88,8 +91,9 @@ for (const name of BROWSERS) {
           const shown = await lines('be-src-list');
           return shown.filter((l) => l === 'Run').length === 3 && shown;
         });
-        const bank = rows.slice(0, rows.indexOf('Run') + 1);
-        assert.deepEqual(bank, ['EB', 'Example Bank', 'Code adapter', 'Reads accounts, transactions, balances, and statements', 'Where it runs: the extension', 'For Canada', 'Not run yet', 'Details', 'Run']);
+        const bank = rows.slice(0, rows.indexOf('Remove') + 1);
+        // Compact (the usability review of 2026-12-11): no kind, places or countries; Details and Remove in its "..." menu.
+        assert.deepEqual(bank, ['EB', 'Example Bank', 'Reads accounts, transactions, balances, and statements', 'Not run yet', 'Run', 'Details', 'Remove']);
         // Each shared line says its language; the choices are the shared words, with their hints.
         assert.deepEqual(await world.browser.evaluate(panel, "[...new Set([...document.querySelectorAll('#be-src-list [data-line]')].map((n) => n.lang))]"), ['en']);
         assert.deepEqual(await world.browser.evaluate(panel, "['be-to-ilconto-label', 'be-to-files-label'].map((id) => [document.getElementById(id).textContent, document.getElementById(id).lang])"), [['To Il Conto', 'en'], ['Save files', 'en']]);
@@ -115,8 +119,11 @@ for (const name of BROWSERS) {
         assert.ok(seen.some((r) => r.running === 1 && r.off), JSON.stringify(seen));
         assert.ok(seen.every((r) => r.running <= 1), 'one source runs at a time');
         assert.deepEqual(all.slice(0, 2), ['Update all: to Il Conto', '3 of 3 done'], JSON.stringify(all));
-        assert.deepEqual(all.slice(2, 8).filter((_, i) => i % 2 === 0), ['Example Bank', 'Example Broker', 'Example Store']);
-        assert.ok(all.slice(2, 8).filter((_, i) => i % 2 === 1).every((l) => l.startsWith('complete')), JSON.stringify(all));
+        // Each source's name and state; a source whose rows need an account in Il Conto says so under them, with "Map them".
+        const done = plain(all.slice(2));
+        assert.ok(all.some((l) => MAP.test(l)) && all.includes('Map them'), JSON.stringify(all));
+        assert.deepEqual(done.slice(0, 6).filter((_, i) => i % 2 === 0), ['Example Bank', 'Example Broker', 'Example Store']);
+        assert.ok(done.slice(0, 6).filter((_, i) => i % 2 === 1).every((l) => l.startsWith('complete')), JSON.stringify(all));
         assert.equal(all.at(-1), 'Done: 3 complete');
         assert.equal(ilconto.sent('/api/v1/import/review-batches').length, 2, 'the bank and the broker');
         assert.equal(ilconto.sent('/api/v1/import/receipts').length, 1, 'the store');
@@ -147,7 +154,8 @@ for (const name of BROWSERS) {
         assert.equal(ilconto.sent('/api/v1/import/review-batches').length, batches, 'nothing runs until a destination is chosen');
         await click('#test-run-bank-ilconto');
         const one = await ended('Run Example Bank: to Il Conto');
-        assert.deepEqual(one, ['Run Example Bank: to Il Conto', '1 of 1 done', 'Example Bank', one[3], 'Done: 1 complete']);
+        assert.deepEqual(plain(one), ['Run Example Bank: to Il Conto', '1 of 1 done', 'Example Bank', one[3], 'Done: 1 complete']);
+        assert.ok(one.includes('Map them'), JSON.stringify(one));
         assert.match(one[3], /^complete · \d+ rows? read$/);
         assert.equal(ilconto.sent('/api/v1/import/review-batches').length, batches + 1);
         await sleep(500);
@@ -238,8 +246,11 @@ for (const name of BROWSERS) {
         await world.browser.click(panel, selector);
       };
       try {
-        const remove = `#be-src-list li[data-key="${key(store)}"] .be-source-more button:last-child`;
-        assert.equal(await until(() => world.browser.evaluate(panel, `(document.querySelector(${JSON.stringify(remove)}) || {}).textContent || null`)), 'Remove Example Store');
+        const row = `#be-src-list li[data-key="${key(store)}"]`;
+        const remove = `${row} .be-more-item.be-destructive`;
+        assert.equal(await until(() => world.browser.evaluate(panel, `(document.querySelector(${JSON.stringify(remove)}) || {}).ariaLabel || null`)), 'Remove: Example Store');
+        // In its "..." menu: opened, then Remove.
+        await click(`${row} .be-more-btn`);
         await click(remove);
         const said = await until(() => world.browser.evaluate(panel, "(() => { const n = document.getElementById('be-src-status'); return n.querySelector('button') ? [n.textContent, n.getAttribute('role'), document.activeElement === n.querySelector('button')] : null; })()"));
         assert.deepEqual(said, ['Removed Example Store. Undo: put Example Store back', 'status', true]);
