@@ -125,17 +125,18 @@
    * status), each source's name and how it stands (its tone a class),
    * then how they ended; `extra(line, i)` answers nodes of the page's own
    * under source `i`'s line; `lang` the model's language (the browser's,
-   * by default).
+   * by default); `live` false when the page announces the progress itself
+   * (the extension's pinned bar: one status region, not one per view).
    */
-  function progressNode(doc, progress, { level = 3, prefix = 'be-progress', extra = () => [], lang = languageOf() } = {}) {
+  function progressNode(doc, progress, { level = 3, prefix = 'be-progress', extra = () => [], lang = languageOf(), live = true } = {}) {
     const el = maker(doc, lang);
     const items = progress.lines.map((l, i) => el('li', { class: `be-adapter be-progress-line be-tone-${l.tone}`, 'data-key': l.key },
       line(el, 'div', l.name, { class: 'be-adapter-name' }),
       line(el, 'div', l.text, { class: `be-adapter-meta be-outcome-${l.outcome}` }),
       ...extra(l, i)));
     return el('section', { class: 'be-progress-view', id: prefix, 'aria-labelledby': `${prefix}-title` },
-      line(el, `h${level}`, progress.title, { class: 'be-progress-title', id: `${prefix}-title` }),
-      line(el, 'p', progress.counted, { class: 'be-note', id: `${prefix}-counted`, role: 'status', 'aria-live': 'polite' }),
+      line(el, `h${level}`, progress.title, { class: 'be-progress-title', id: `${prefix}-title`, tabindex: '-1' }),
+      line(el, 'p', progress.counted, { class: 'be-note', id: `${prefix}-counted`, role: live ? 'status' : null, 'aria-live': live ? 'polite' : null }),
       el('ul', { class: 'be-adapter-list', id: `${prefix}-lines` }, ...items),
       ...(progress.ended ? [line(el, 'p', progress.ended, { class: 'be-note be-progress-ended', id: `${prefix}-ended` })] : []));
   }

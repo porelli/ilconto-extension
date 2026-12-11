@@ -26,7 +26,8 @@ const server = load('runner/ilconto.js');
 
 const IDS = ['be-ic', 'be-ic-foot', 'be-ic-foot-text', 'be-ic-state', 'be-ic-connect', 'be-ic-url', 'be-ic-go', 'be-ic-pending', 'be-ic-code', 'be-ic-open', 'be-ic-cancel', 'be-ic-disconnect',
   'be-src-empty', 'be-src-list', 'be-add', 'be-add-none', 'be-add-box', 'be-add-list', 'be-add-search', 'be-add-country', 'be-add-type', 'be-add-shown', 'be-add-clear', 'be-add-start', 'be-add-from-box', 'be-src-from', 'be-src-add', 'be-src-bulk', 'be-src-remove-picked', 'be-to-ilconto', 'be-to-files', 'be-to-ilconto-label', 'be-to-ilconto-hint', 'be-to-files-label', 'be-to-files-hint', 'be-ex-ask', 'be-export-all', 'be-ex-stop', 'be-ex-state', 'be-results', 'be-ex-status', 'be-network-host',
-  'be-again', 'be-again-text', 'be-again-yes', 'be-again-no', 'be-stale', 'be-stale-text', 'be-stale-reload', 'be-src-status'];
+  'be-again', 'be-again-text', 'be-again-yes', 'be-again-no', 'be-stale', 'be-stale-text', 'be-stale-reload', 'be-src-status',
+  'be-pinned', 'be-pinned-text', 'be-pinned-counts', 'be-pinned-waits', 'be-pinned-see', 'be-pinned-dismiss'];
 
 /** Just enough DOM: elements by id, children (and their parent), text, events, the body. */
 function dom() {
@@ -533,11 +534,13 @@ test('in its page the file shows everything, with the browser\'s own blobs and t
   const api = fakeApi({ connected: true });
   const revoked = [];
   const created = [];
+  const stored = {};
   const ctx = inBrowser(['vendor/ilconto/source-pages.js', 'runner/source-pages-ui.js', 'runner/activity.js', 'runner/activity-ui.js', 'runner/ilconto.js', 'runner/stale-ui.js', 'runner/add-sources-ui.js', 'runner/export-page.js'], {
     document: doc,
     chrome: api,
     Blob: class { constructor(parts) { this.parts = parts; } },
     URL: Object.assign(function (...args) { return new URL(...args); }, { createObjectURL: (b) => { created.push(b); return 'blob:x'; }, revokeObjectURL: (u) => revoked.push(u) }),
+    localStorage: { getItem: (k) => (k in stored ? stored[k] : null), setItem: (k, v) => { stored[k] = v; } },
   });
   await tick();
   await tick();
@@ -545,6 +548,11 @@ test('in its page the file shows everything, with the browser\'s own blobs and t
   assert.deepEqual(plain(api.sent[0]), { action: 'ilconto-state' });
   assert.equal(typeof ctx.IlContoExportPage.saveFiles, 'function');
   assert.equal(await ctx.IlContoExportPage.saveFiles('bundled:example.example-store'), 1);
+  // The ended export dismissed from the pinned bar is kept in the extension's own storage, for its other pages.
+  await ctx.IlContoExportPage.renderState({ running: false, started_at: 'kept', destinations: { ilconto: true, files: false }, results: [{ ...RESULTS[1] }] });
+  assert.equal(byId['be-pinned'].hidden, false);
+  ctx.IlContoExportPage.dismiss();
+  assert.deepEqual([stored['ilconto.pinned.dismissed'], byId['be-pinned'].hidden], ['kept', true]);
   assert.equal(created.length, 1);
   // Network, under the log: the export's runs (none of the fake's kept).
   assert.equal(byId['be-network-host'].children[0].children[0].textContent, 'Network');
@@ -574,7 +582,7 @@ test('while an export is followed, only the sources whose line changed are drawn
   assert.equal(progressOf(byId).items[0], bankLine);
   assert.equal(buttons(progressOf(byId).items[0])['Sign in to Example Bank'], signIn);
   assert.notEqual(progressOf(byId).items[1], brokerLine);
-  assert.match(progressOf(byId).items[1].textContent, /^Example Broker partial 1 account not read: chq-1\./);
+  assert.match(progressOf(byId).items[1].textContent, /^Example Broker partial Export Example Broker again Details 1 account not read: chq-1\./, 'what to do in sight, the rest under Details');
   assert.equal(brokerLine.parent, undefined, 'the old line is gone');
   assert.deepEqual([section.children[1].textContent, section.children.at(-1).textContent], ['2 of 2 done', 'Done: 1 signed out, 1 partial']);
   // The same sources exported again: the end goes until they end again.
@@ -705,6 +713,76 @@ test('sign-ins (ADR-1351): how many may ask said before Update all; a source wai
   delete api.answers['export-sign-ins'];
   await p.loadSources();
   assert.deepEqual([byId['be-ex-ask'].hidden, byId['be-ex-ask'].textContent], [true, '']);
+});
+
+test('the pinned bar (usability review of 2026-12-11): the source running, one waiting with its tab and its skip, done, failed, skipped and to go, Stop; once ended how it ended, See results and Dismiss; the rows\' live states', async () => {
+  const { byId, doc, focused } = dom();
+  const api = fakeApi({ connected: true });
+  api.sources.push(listedSource('example.example-bank'), listedSource('example.example-broker'), listedSource('example.example-store'));
+  const env = fakeEnv();
+  const p = page.createPage(doc, api, env);
+  await p.show();
+  assert.equal(byId['be-pinned'].hidden, true, 'no export: no bar');
+  const going = (at, results) => ({ running: true, started_at: at, destinations: { ilconto: true, files: false }, results });
+  const waiting = { ...RESULTS[0], status: 'waiting', reason: 'needs_you', detail: { word: 'run_waiting_sign_in', params: { name: 'Example Bank', position: 1, total: 3 } }, tab_id: 101, waiting: true };
+  const broker = { ...RESULTS[1], status: 'running', read: false, files: 0, sent_line: null, notice: null, tab_id: 55 };
+  const store = { ...RESULTS[2], status: 'waiting', reason: null, read: false, files: 0, send_error: null };
+  api.answers['export-front'] = (m) => { api.sent.push(['front', m.key]); return null; };
+  await p.renderState(going('s', [waiting, broker, store]));
+  assert.equal(byId['be-pinned'].hidden, false);
+  assert.deepEqual([byId['be-pinned-text'].textContent, byId['be-pinned-counts'].textContent, byId['be-pinned-counts'].hidden], ['Updating 2 of 3: Example Broker', '0 done · 3 to go', false]);
+  assert.deepEqual([byId['be-ex-stop'].hidden, byId['be-pinned-see'].hidden, byId['be-pinned-dismiss'].hidden], [false, true, true]);
+  const [wait] = byId['be-pinned-waits'].children;
+  assert.match(wait.children[0].textContent, /^Waiting for you to sign in to Example Bank \(1 of 3\)\./);
+  const b = buttons(wait);
+  assert.deepEqual([b['Go to its tab'].attrs['aria-label'], b['Skip this one'].attrs['aria-label']], ['Go to its tab: Example Bank', 'Skip this one: Example Bank']);
+  await b['Go to its tab'].click();
+  assert.deepEqual(api.sent.at(-1), ['front', 'bundled:example.example-bank']);
+  // Each row says where it stands: waiting for you, running (the shared badge), up next; its Run off, saying why.
+  const row = (i) => byId['be-src-list'].children[i];
+  const tag = (i) => row(i).children[0].children.find((c) => /be-live/.test(c.className));
+  assert.deepEqual([tag(0).textContent, tag(1), tag(2).textContent], ['Waiting for you to sign in', undefined, 'Up next']);
+  assert.equal(tag(0).className, 'be-tag be-live be-live-sign-in');
+  const run = buttons(row(2)).Run;
+  assert.deepEqual([run.attrs.title, run.attrs['aria-label']], ['Update all is running', 'Run: example.example-store (Update all is running)']);
+  // The bank skipped, the broker done, the store running: counted as they end.
+  const skipped = { ...waiting, status: 'skipped', reason: null, detail: { word: 'run_stopped_by_you', params: {} }, tab_id: null, waiting: false };
+  const done = { ...RESULTS[1], tab_id: null };
+  await p.renderState(going('s', [skipped, done, { ...store, status: 'running' }]));
+  assert.deepEqual([byId['be-pinned-text'].textContent, byId['be-pinned-counts'].textContent, byId['be-pinned-waits'].children.length], ['Updating 3 of 3: Example Store', '1 done · 1 skipped · 1 to go', 0]);
+  assert.deepEqual([tag(0).textContent, tag(1).textContent, tag(2)], ['This update: skipped', 'This update: complete', undefined]);
+  // Between two runs, nothing running: how many are done.
+  await p.renderState(going('s', [skipped, done, store]));
+  assert.equal(byId['be-pinned-text'].textContent, '2 of 3 done');
+  // Ended: how it ended in the shared words; See results and Dismiss; no live states left.
+  const failed = { ...RESULTS[2] };
+  const ended = { ...going('s', [skipped, done, failed]), running: false };
+  await p.renderState(ended);
+  assert.deepEqual([byId['be-pinned'].hidden, byId['be-pinned-text'].textContent, byId['be-pinned-counts'].hidden], [false, 'Done: 1 skipped, 1 complete, 1 failed', true]);
+  assert.deepEqual([byId['be-ex-stop'].hidden, byId['be-pinned-see'].hidden, byId['be-pinned-dismiss'].hidden], [true, false, false]);
+  assert.equal(tag(0), undefined);
+  // One line per result: what to do in sight, an error too; what Il Conto did and the notice under Details.
+  const { section, items: [, brokerLine, storeLine] } = progressOf(byId);
+  const more = brokerLine.children.find((c) => c.tag === 'details');
+  assert.deepEqual([more.children[0].textContent, more.children[0].attrs['aria-label']], ['Details', 'Details: Example Broker']);
+  assert.deepEqual(more.children.slice(1).map((c) => c.textContent), ['Sent to Il Conto: 3 rows.', 'During this run, something on the page tried to reach evil.example. It was blocked.']);
+  assert.equal(storeLine.children.find((c) => /be-error/.test(c.className)).textContent, 'Not sent to Il Conto: your Il Conto signed the extension out');
+  // See results: the progress view in sight, its title focused.
+  const [title] = section.children;
+  let scrolled = null;
+  title.scrollIntoView = (o) => { scrolled = o; };
+  await byId['be-pinned-see'].listeners.click[0]();
+  assert.deepEqual([scrolled, focused.at], [{ block: 'start' }, title]);
+  // Dismissed: gone, and it stays gone for that export.
+  byId['be-pinned-dismiss'].listeners.click[0]();
+  assert.equal(byId['be-pinned'].hidden, true);
+  await p.renderState(ended);
+  assert.equal(byId['be-pinned'].hidden, true);
+  // Another export: the bar again.
+  await p.renderState(going('t', [{ ...store, status: 'running' }]));
+  assert.deepEqual([byId['be-pinned'].hidden, byId['be-pinned-text'].textContent], [false, 'Updating 1 of 1: Example Store']);
+  await p.renderState({ running: false, destinations: null, results: [] });
+  assert.equal(byId['be-pinned'].hidden, true);
 });
 
 test('where it goes, in the shared words and their language: To Il Conto and Save files, each with its hint', async () => {

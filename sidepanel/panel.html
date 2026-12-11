@@ -26,6 +26,19 @@
   <!-- In the order of use (Design D, decided with the user 2026-11-29): the site you are on, connecting to
        Il Conto until it is done, the sources, Update all under the list it updates, the domains; once connected,
        Your Il Conto is one line at the foot. -->
+  <!-- Update all's progress, pinned under the header while it runs and once it ended, until dismissed: which source
+       runs, one waiting for you to sign in (Go to its tab, Skip this one), how many are done, failed and skipped, Stop;
+       one status region, announced once (runner/export-page.js) -->
+  <section class="be-pinned" id="be-pinned" aria-labelledby="be-pinned-text" hidden>
+    <p class="be-pinned-text" id="be-pinned-text" role="status" aria-live="polite"></p>
+    <p class="be-pinned-counts" id="be-pinned-counts"></p>
+    <div class="be-pinned-waits" id="be-pinned-waits"></div>
+    <div class="be-pinned-actions">
+      <button class="be-action-btn secondary be-quiet" id="be-ex-stop" type="button" hidden data-i18n="sources_stop" data-i18n-aria-label="sources_stop_label"></button>
+      <button class="be-link" id="be-pinned-see" type="button" hidden data-i18n="pinned_see"></button>
+      <button class="be-link" id="be-pinned-dismiss" type="button" hidden data-i18n="pinned_dismiss" data-i18n-aria-label="pinned_dismiss_label"></button>
+    </div>
+  </section>
   <main class="be-body">
     <!-- When the background runs another build than this page: "Reload the extension" (runner/export-page.js) -->
     <div class="be-confirm" id="be-stale" role="alert" hidden>
@@ -128,7 +141,6 @@
       <p class="be-note" id="be-ex-ask" hidden></p>
       <div class="be-ex-buttons">
         <button class="be-action-btn primary" id="be-export-all" type="button" data-i18n="sources_update_all"></button>
-        <button class="be-action-btn" id="be-ex-stop" type="button" hidden data-i18n="sources_stop" data-i18n-aria-label="sources_stop_label"></button>
       </div>
       <p class="be-note" id="be-ex-state" role="status" aria-live="polite"></p>
       <!-- The export's progress, the shared pages' view (runner/source-pages-ui.js) -->

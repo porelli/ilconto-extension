@@ -4518,6 +4518,93 @@
       }
     }
   },
+  "pinned_dismiss": {
+    "message": "Dismiss"
+  },
+  "pinned_dismiss_label": {
+    "message": "Dismiss: how the update ended"
+  },
+  "pinned_done_one": {
+    "message": "$n$ done",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_done_other": {
+    "message": "$n$ done",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_failed_one": {
+    "message": "$n$ failed",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_failed_other": {
+    "message": "$n$ failed",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_running": {
+    "message": "Updating $n$ of $total$: $name$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_see": {
+    "message": "See results"
+  },
+  "pinned_skipped_one": {
+    "message": "$n$ skipped",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_skipped_other": {
+    "message": "$n$ skipped",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_to_go_one": {
+    "message": "$n$ to go",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_to_go_other": {
+    "message": "$n$ to go",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "popup_open_panel": {
     "message": "Open the panel"
   },
@@ -5563,6 +5650,20 @@
   "sources_list_title": {
     "message": "Sources"
   },
+  "sources_live_ended": {
+    "message": "This update: $outcome$",
+    "placeholders": {
+      "outcome": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_live_next": {
+    "message": "Up next"
+  },
+  "sources_live_sign_in": {
+    "message": "Waiting for you to sign in"
+  },
   "sources_network_none": {
     "message": "The domains of an export's runs show here once it starts."
   },
@@ -5661,6 +5762,20 @@
         "content": "$1"
       }
     }
+  },
+  "sources_result_more": {
+    "message": "Details"
+  },
+  "sources_result_more_label": {
+    "message": "Details: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_run_busy": {
+    "message": "Update all is running"
   },
   "sources_run_where": {
     "message": "Run $name$: where it sends",

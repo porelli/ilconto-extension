@@ -4518,6 +4518,93 @@
       }
     }
   },
+  "pinned_dismiss": {
+    "message": "Chiudi"
+  },
+  "pinned_dismiss_label": {
+    "message": "Chiudi: com’è finito l’aggiornamento"
+  },
+  "pinned_done_one": {
+    "message": "$n$ completata",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_done_other": {
+    "message": "$n$ completate",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_failed_one": {
+    "message": "$n$ non riuscita",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_failed_other": {
+    "message": "$n$ non riuscite",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_running": {
+    "message": "Aggiornamento $n$ di $total$: $name$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_see": {
+    "message": "Vedi i risultati"
+  },
+  "pinned_skipped_one": {
+    "message": "$n$ saltata",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_skipped_other": {
+    "message": "$n$ saltate",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_to_go_one": {
+    "message": "$n$ da fare",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_to_go_other": {
+    "message": "$n$ da fare",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "popup_open_panel": {
     "message": "Apri il pannello"
   },
@@ -5563,6 +5650,20 @@
   "sources_list_title": {
     "message": "Fonti"
   },
+  "sources_live_ended": {
+    "message": "Questo aggiornamento: $outcome$",
+    "placeholders": {
+      "outcome": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_live_next": {
+    "message": "In coda"
+  },
+  "sources_live_sign_in": {
+    "message": "Aspetta che tu acceda"
+  },
   "sources_network_none": {
     "message": "I domini delle esecuzioni di un’esportazione appaiono qui appena inizia."
   },
@@ -5661,6 +5762,20 @@
         "content": "$1"
       }
     }
+  },
+  "sources_result_more": {
+    "message": "Dettagli"
+  },
+  "sources_result_more_label": {
+    "message": "Dettagli: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_run_busy": {
+    "message": "Aggiorna tutto è in corso"
   },
   "sources_run_where": {
     "message": "Esegui $name$: dove inviare",

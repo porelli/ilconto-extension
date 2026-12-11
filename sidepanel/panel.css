@@ -315,3 +315,29 @@ h2.be-section-title, h3.be-section-title { margin-top: 0; }
 .be-ic-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 10px; }
 .be-ic-foot .be-note { margin: 0; }
 .be-run-menu .be-action-btn { width: auto; flex: 1 1 auto; margin-top: 0; }
+
+/* ---------- Update all's pinned progress (runner/export-page.js) ---------- */
+/* Under the header, outside the scrolling body: in sight wherever the person scrolled, while it runs and once it
+   ended until dismissed. One status region. */
+.be-pinned {
+  flex-shrink: 0; padding: 8px 12px 8px 14px;
+  background: var(--accent-soft); border-bottom: 1px solid var(--border);
+  font-size: 12px; line-height: 1.4;
+}
+.be-pinned-text { font-size: 13px; font-weight: 650; color: var(--text); overflow-wrap: anywhere; }
+.be-pinned-counts { color: var(--text); margin-top: 2px; }
+.be-pinned-wait { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 4px; font-weight: 600; color: var(--due); }
+.be-pinned-wait .be-link { font-size: 12px; }
+.be-pinned-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.be-pinned-actions:has(> :not([hidden])) { margin-top: 6px; }
+.be-pinned-actions .be-action-btn { width: auto; margin: 0; padding: 4px 12px; }
+.be-pinned-actions .be-link { font-size: 12px; }
+/* A source's live state in the export going on, beside its name. */
+.be-live.be-live-sign-in { background: var(--due); color: var(--on-accent); }
+/* One line per result: what to do on one row, the rest under "Details". */
+.be-result-actions { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 2px; }
+.be-result-actions .be-link { font-size: 12px; }
+.be-result-more { margin-top: 2px; font-size: 12px; }
+.be-result-more > summary { cursor: pointer; color: var(--accent-ink); width: max-content; max-width: 100%; }
+.be-result-more > .be-adapter-meta { margin: 2px 0 0; }
+.be-progress-view .be-progress-line + .be-progress-line { margin-top: 6px; }

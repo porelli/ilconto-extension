@@ -4518,6 +4518,93 @@
       }
     }
   },
+  "pinned_dismiss": {
+    "message": "Ausblenden"
+  },
+  "pinned_dismiss_label": {
+    "message": "Ausblenden: wie die Aktualisierung endete"
+  },
+  "pinned_done_one": {
+    "message": "$n$ fertig",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_done_other": {
+    "message": "$n$ fertig",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_failed_one": {
+    "message": "$n$ fehlgeschlagen",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_failed_other": {
+    "message": "$n$ fehlgeschlagen",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_running": {
+    "message": "Aktualisierung $n$ von $total$: $name$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_see": {
+    "message": "Ergebnisse ansehen"
+  },
+  "pinned_skipped_one": {
+    "message": "$n$ übersprungen",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_skipped_other": {
+    "message": "$n$ übersprungen",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_to_go_one": {
+    "message": "$n$ ausstehend",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_to_go_other": {
+    "message": "$n$ ausstehend",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "popup_open_panel": {
     "message": "Seitenleiste öffnen"
   },
@@ -5563,6 +5650,20 @@
   "sources_list_title": {
     "message": "Quellen"
   },
+  "sources_live_ended": {
+    "message": "Diese Aktualisierung: $outcome$",
+    "placeholders": {
+      "outcome": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_live_next": {
+    "message": "Als Nächstes"
+  },
+  "sources_live_sign_in": {
+    "message": "Wartet auf deine Anmeldung"
+  },
   "sources_network_none": {
     "message": "Die Domains der Ausführungen eines Exports erscheinen hier, sobald er beginnt."
   },
@@ -5661,6 +5762,20 @@
         "content": "$1"
       }
     }
+  },
+  "sources_result_more": {
+    "message": "Details"
+  },
+  "sources_result_more_label": {
+    "message": "Details: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_run_busy": {
+    "message": "Alle aktualisieren läuft"
   },
   "sources_run_where": {
     "message": "$name$ ausführen: wohin es sendet",
