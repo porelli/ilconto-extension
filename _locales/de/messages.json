@@ -60,10 +60,10 @@
     }
   },
   "activity_by_domain": {
-    "message": "Nach Domain"
+    "message": "Nach Website"
   },
   "activity_by_domain_title": {
-    "message": "Jede Anfrage der Ausführung, nach Domain"
+    "message": "Jede Anfrage der Ausführung, nach Website"
   },
   "activity_certificate": {
     "message": "Zertifikat ausgestellt für $organisation$",
@@ -117,7 +117,7 @@
     }
   },
   "activity_domains_note": {
-    "message": "Jede Anfrage der Ausführung nach Domain, die der Seite wie die des Adapters: Der Schutz kann sie nicht unterscheiden."
+    "message": "Jede Anfrage der Ausführung nach Website, die der Seite wie die des Adapters: Die Erweiterung kann sie nicht unterscheiden."
   },
   "activity_ended": {
     "message": "Beendet"
@@ -126,13 +126,13 @@
     "message": "Blockiert"
   },
   "activity_group_blocked_note": {
-    "message": "Domains, die der Schutz während der Ausführung abgelehnt hat, und eigene Anfragen des Adapters, die sein Manifest nicht erlaubt."
+    "message": "Websites, die die Erweiterung während der Ausführung blockiert hat, und eigene Anfragen des Adapters, die sein Manifest nicht erlaubt."
   },
   "activity_group_contacted": {
     "message": "Kontaktiert"
   },
   "activity_group_contacted_note": {
-    "message": "Erlaubte Domains, die während der Ausführung erreicht wurden."
+    "message": "Erlaubte Websites, die während der Ausführung erreicht wurden."
   },
   "activity_group_count": {
     "message": "$group$ ($n$)",
@@ -149,13 +149,13 @@
     "message": "Nicht kontaktiert"
   },
   "activity_group_not_contacted_note": {
-    "message": "Erlaubte Domains, die während der Ausführung nichts erreicht hat."
+    "message": "Erlaubte Websites, die während der Ausführung nichts erreicht hat."
   },
   "activity_group_refused_network": {
     "message": "Von deinem Netzwerk abgelehnt"
   },
   "activity_group_refused_network_note": {
-    "message": "Domains, die der Schutz die Seite erreichen ließ, die aber dein Netzwerk oder dein Computer abgelehnt hat: Die Verbindung wurde abgelehnt, der Name ließ sich nicht auflösen, oder ein Blocker hat mit 0.0.0.0 geantwortet. Nichts hat sie erreicht; das tut eine Firewall, ein Proxy oder ein Werbeblocker in deinem Netzwerk, nicht die Erweiterung."
+    "message": "Websites, die die Seite erreichen durfte, die aber dein Netzwerk oder dein Computer abgelehnt hat. Nichts hat sie erreicht: Das tut eine Firewall, ein Proxy oder ein Werbeblocker in deinem Netzwerk, nicht die Erweiterung."
   },
   "activity_its": {
     "message": "$what$",
@@ -339,13 +339,13 @@
     "message": "Stylesheets"
   },
   "activity_more": {
-    "message": "Anfragen und Domains"
+    "message": "Anfragen und Websites"
   },
   "activity_network": {
     "message": "Netzwerk"
   },
   "activity_network_note": {
-    "message": "Die Anfragen jeder Ausführung: die eigenen des Adapters und jede Domain, die sie erreicht hat, nicht erreicht hat und die der Schutz blockiert hat. „Wem gehört sie?“ fragt die Registry der Domain, nur wenn du darauf klickst."
+    "message": "Die Anfragen jeder Ausführung: die eigenen des Adapters und jede Website, die sie erreicht, nicht erreicht oder die die Erweiterung blockiert hat. „Wem gehört sie?“ fragt das Register der Website, nur wenn du darauf klickst."
   },
   "activity_nothing_yet": {
     "message": "Noch wurde nichts ausgeführt."
@@ -465,7 +465,7 @@
     "message": "Der Adapter hat Daten geliefert, die sein Manifest nicht angibt: Sein Autor muss ihn aktualisieren"
   },
   "activity_reason_request_blocked": {
-    "message": "Der Schutz hat eine der Anfragen des Adapters blockiert (siehe „Blockiert“): Sein Autor muss ihn aktualisieren"
+    "message": "Die Erweiterung hat eine der Anfragen des Adapters blockiert (siehe Blockiert): Sein Autor muss ihn aktualisieren"
   },
   "activity_reason_secret_in_output": {
     "message": "Die Daten des Adapters enthielten ein Anmelde-Token, und die Ausführung wurde gestoppt: Sein Autor muss ihn aktualisieren"
@@ -477,7 +477,7 @@
     "message": "Die Ausführung hat zu lange gedauert und wurde gestoppt: Führe ihn noch einmal aus"
   },
   "activity_reason_user_scripts_off": {
-    "message": "Nutzerskripte sind ausgeschaltet: Erlaube sie auf der Adapter-Seite und führe ihn dann noch einmal aus"
+    "message": "Lokale Adapter sind in diesem Browser noch nicht erlaubt: Erlaube sie auf der Adapter-Seite und führe ihn dann noch einmal aus"
   },
   "activity_reason_write_blocked": {
     "message": "Ein Schreibzugriff, den sein Manifest nicht angibt, wurde während der Ausführung gesendet und blockiert (siehe „Blockiert“): Sein Autor muss ihn aktualisieren"
@@ -572,16 +572,16 @@
     "message": "Erlaubt"
   },
   "activity_tab_allowed_note": {
-    "message": "Domains, die die Adapter dieser Website aufführen (während einer Ausführung die des laufenden Adapters), auf diesem Tab erreicht."
+    "message": "Websites, die die Adapter dieser Website auflisten (während einer Ausführung die des laufenden Adapters), auf diesem Tab erreicht."
   },
   "activity_tab_blocked_note": {
-    "message": "Domains, die der Schutz auf diesem Tab während einer Ausführung abgelehnt hat."
+    "message": "Websites, die die Erweiterung auf diesem Tab während einer Ausführung blockiert hat."
   },
   "activity_tab_full": {
     "message": "Diese Seite hat mehr geladen, als ihre Ladezeiten-Liste behält, bevor die Erweiterung nachgesehen hat: Früh erreichte Domains können hier fehlen."
   },
   "activity_tab_more": {
-    "message": "Seine Domains"
+    "message": "Seine Websites"
   },
   "activity_tab_nothing": {
     "message": "Auf $site$ noch nichts aufgezeichnet: Die Domains der Website erscheinen hier, während die Seite lädt.",
@@ -592,10 +592,10 @@
     }
   },
   "activity_tab_outside": {
-    "message": "Außerhalb der Liste"
+    "message": "Nicht für diese Website aufgelistet"
   },
   "activity_tab_outside_note": {
-    "message": "Domains, die kein Adapter dieser Website aufführt. Nicht blockiert: Außerhalb einer Ausführung erklärt die Liste nur."
+    "message": "Websites, die kein Adapter dieser Website auflistet. Nicht blockiert: außerhalb einer Ausführung erklärt die Liste nur."
   },
   "activity_tab_paused": {
     "message": "Pausiert auf $site$: Hier wird nichts aufgezeichnet, solange die Erweiterung pausiert ist. Setze sie fort, um die Domains dieses Tabs zu sehen.",
@@ -626,7 +626,7 @@
     }
   },
   "activity_tab_title": {
-    "message": "Die Domains dieses Tabs"
+    "message": "Websites, die dieser Tab erreicht hat"
   },
   "activity_tab_unknown": {
     "message": "Die Erweiterung hat nicht gesagt, was dieser Tab erreicht hat. Öffne dies noch einmal, um es zu sehen."
@@ -635,10 +635,10 @@
     "message": "Dieser Tab ist auf keiner Website, die ein installierter Adapter unterstützt, daher wird hier nichts aufgezeichnet. „Adapter und ihre Details“ listet die Websites auf, die sie unterstützen."
   },
   "activity_title_last": {
-    "message": "Domains während der letzten Ausführung"
+    "message": "Websites der letzten Ausführung"
   },
   "activity_title_live": {
-    "message": "Domains während dieser Ausführung"
+    "message": "Websites dieser Ausführung"
   },
   "activity_what_allowed": {
     "message": "Vom Adapter erlaubt: $purpose$",
@@ -737,7 +737,7 @@
     "message": "Hinzufügen"
   },
   "adapters_add_note": {
-    "message": "Wähle seine adapter.json und adapter.js. Ein lokaler Adapter ist nicht geprüft: Er läuft als Nutzerskript, beschränkt auf die Hosts, die sein Manifest angibt."
+    "message": "Wähle seine adapter.json und adapter.js. Ein lokaler Adapter ist nicht geprüft: Er läuft in der Seite, beschränkt auf die Websites, die sein Manifest angibt."
   },
   "adapters_add_title": {
     "message": "Lokalen Adapter hinzufügen"
@@ -1154,10 +1154,10 @@
     }
   },
   "adapters_us_allow": {
-    "message": "Lokale Adapter laufen als Nutzerskripte, die du in Chrome einmal für die Erweiterung zulassen musst."
+    "message": "Chrome bittet dich, lokale Adapter einmal für die Erweiterung zu erlauben."
   },
   "adapters_us_developer": {
-    "message": "Lokale Adapter laufen als Nutzerskripte, die Chrome $chrome$ nur im Entwicklermodus erlaubt.",
+    "message": "Chrome $chrome$ führt lokale Adapter nur im Entwicklermodus aus.",
     "placeholders": {
       "chrome": {
         "content": "$1"
@@ -1165,10 +1165,10 @@
     }
   },
   "adapters_us_on": {
-    "message": "Nutzerskripte sind zugelassen: Lokale Adapter können laufen."
+    "message": "Erlaubt: Lokale Adapter können laufen."
   },
   "adapters_us_on_firefox": {
-    "message": "Firefox führt lokale Adapter als Nutzerskripte aus: Es gibt nichts einzuschalten."
+    "message": "Firefox führt lokale Adapter direkt aus: Es gibt nichts einzuschalten."
   },
   "adapters_us_open_details": {
     "message": "Details von Il Conto öffnen"
@@ -1192,13 +1192,13 @@
     "message": "Drücke „Erweiterungsseite öffnen“ (oder öffne chrome://extensions)."
   },
   "adapters_us_title": {
-    "message": "Nutzerskripte"
+    "message": "Lokale Adapter ausführen"
   },
   "adapters_us_unsupported_chrome": {
-    "message": "Diese Chrome-Version kann keine Nutzerskripte ausführen, daher können lokale Adapter nicht laufen: Aktualisiere Chrome (135 oder neuer)."
+    "message": "Diese Chrome-Version kann keine lokalen Adapter ausführen: Aktualisiere Chrome (135 oder neuer)."
   },
   "adapters_us_unsupported_firefox": {
-    "message": "Diese Firefox-Version kann keine Nutzerskripte ausführen, daher können lokale Adapter nicht laufen: Aktualisiere Firefox."
+    "message": "Diese Firefox-Version kann keine lokalen Adapter ausführen: Aktualisiere Firefox."
   },
   "adapters_write_graphql": {
     "message": " (nur GraphQL-Queries)"
@@ -2194,7 +2194,7 @@
     }
   },
   "catalogue_repo_key_label": {
-    "message": "Öffentlicher minisign-Schlüssel"
+    "message": "Der Signaturschlüssel des Repositorys"
   },
   "catalogue_repo_name": {
     "message": "Name"
@@ -2326,7 +2326,7 @@
     }
   },
   "catalogue_user_script": {
-    "message": "Er läuft als Nutzerskript, beschränkt auf diese Domains."
+    "message": "Er läuft in der Seite, beschränkt auf diese Websites."
   },
   "catalogue_waits": {
     "message": "Hinzugefügt, Version $installed$. Version $version$ wartet auf deine Freigabe: $added$",
@@ -2476,7 +2476,7 @@
     "message": "Führt Code in der Seite aus"
   },
   "details_cap_page_script_text": {
-    "message": "Er führt Code innerhalb der Seite der Bank aus, für Schlüssel und Tokens, die die Seite im Speicher hält. Braucht Vertrauen: Der Schutz kann nicht sehen, was er innerhalb der Seite tut."
+    "message": "Er führt Code in der Seite der Bank aus, für Schlüssel und Tokens, die die Seite im Speicher hält. Erfordert Vertrauen: Die Erweiterung kann nicht sehen, was er in der Seite tut."
   },
   "details_cap_pdf": {
     "message": "Liest PDF-Kontoauszüge"
@@ -2626,10 +2626,10 @@
     }
   },
   "details_hosts_note": {
-    "message": "Der Schutz blockiert während seiner Ausführungen jede andere Domain."
+    "message": "Während seiner Ausführungen blockiert die Erweiterung jede andere Website."
   },
   "details_hosts_title": {
-    "message": "Domains, die er erreichen darf"
+    "message": "Websites, die er erreichen darf"
   },
   "details_institution_domain": {
     "message": "$domain$ ist die eigene Domain von $name$: Die Hosts darunter sind mit „$own$“ markiert.",
@@ -2648,17 +2648,11 @@
   "details_institutions_label": {
     "message": "Die eigenen Domains der Institutionen"
   },
-  "details_known_none": {
-    "message": "Er nennt keine: Die Ausführung meldet bei einem blockierten Host nur, dass er keine der Domains des Adapters ist."
-  },
   "details_known_note": {
     "message": "Hosts, von denen bekannt ist, dass die Seiten seiner Institutionen sie laden, obwohl er sie nicht braucht, jeweils mit der Notiz des Adapters. Sie bleiben blockiert: Sie aufzuführen erlaubt nichts."
   },
   "details_known_title": {
     "message": "Bekannte blockierte Hosts"
-  },
-  "details_known_writes_none": {
-    "message": "Er nennt keine: Ein Schreibzugriff der Seite, den er nicht angibt, stoppt seine Ausführung."
   },
   "details_known_writes_note": {
     "message": "Schreibzugriffe, von denen bekannt ist, dass die Seiten seiner Institutionen sie von sich aus senden, obwohl er sie nicht braucht, jeweils mit der Notiz des Adapters. Sie bleiben blockiert und stoppen keine Ausführung: Sie aufzuführen erlaubt nichts."
@@ -2777,7 +2771,7 @@
     "message": "Mit der Erweiterung mitgeliefert: Sein Code ist Teil dieser Version der Erweiterung."
   },
   "details_origin_local": {
-    "message": "Lokal, nicht geprüft: Du hast ihn aus seinen Dateien hinzugefügt. Er läuft als Nutzerskript, beschränkt auf seine Domains."
+    "message": "Lokal, nicht geprüft: Du hast ihn aus seinen Dateien hinzugefügt. Er läuft in der Seite, beschränkt auf seine Websites."
   },
   "details_origin_recipe": {
     "message": "Ein Rezept aus dem Katalog-Repository $repo$ ($url$): Daten, ausgeführt von der Rezept-Engine von Il Conto.",
@@ -2791,7 +2785,7 @@
     }
   },
   "details_origin_reviewed": {
-    "message": "Aus dem Katalog-Repository $repo$ ($url$), geprüft von $reviewers$. Er läuft als Nutzerskript, beschränkt auf seine Domains.",
+    "message": "Aus dem Katalog-Repository $repo$ ($url$), geprüft von $reviewers$. Er läuft in der Seite, beschränkt auf seine Websites.",
     "placeholders": {
       "repo": {
         "content": "$1"
@@ -2805,7 +2799,7 @@
     }
   },
   "details_origin_unreviewed": {
-    "message": "Aus dem Katalog-Repository $repo$ ($url$), nicht geprüft. Er läuft als Nutzerskript, beschränkt auf seine Domains.",
+    "message": "Aus dem Katalog-Repository $repo$ ($url$), nicht geprüft. Er läuft in der Seite, beschränkt auf seine Websites.",
     "placeholders": {
       "repo": {
         "content": "$1"
@@ -2849,9 +2843,6 @@
   },
   "details_page_title": {
     "message": "Il-Conto-Erweiterung: Adapter-Details"
-  },
-  "details_parties_none": {
-    "message": "Er nennt keine: Jeder Host außerhalb seiner Domains bleibt blockiert, bis auf die eigenen Dateien seiner Institutionen."
   },
   "details_parties_note": {
     "message": "Hosts außerhalb der Domains seiner Institutionen, ohne die die Website nicht läuft, jeweils mit Begründung. Während einer Ausführung darf die Seite von jedem nur das laden, was dort steht, per GET: nie einen Frame oder einen Schreibzugriff."
@@ -2989,7 +2980,7 @@
     }
   },
   "details_summary_run_link": {
-    "message": "Seine Domains während dieser Ausführung"
+    "message": "Seine Websites während dieser Ausführung"
   },
   "details_summary_run_title": {
     "message": "Seine letzte Ausführung"
@@ -3031,7 +3022,7 @@
     "message": "Er verlangt nichts, was dein Vertrauen braucht."
   },
   "details_sums_title": {
-    "message": "SHA-256, wie installiert"
+    "message": "Fingerabdrücke, wie installiert"
   },
   "details_toc_code": {
     "message": "Sein Code"
@@ -3851,7 +3842,7 @@
     "message": "Der Server war nicht erreichbar"
   },
   "error_request_blocked": {
-    "message": "Der Schutz hat die Anfrage an $host$ blockiert, oder an das Ziel, auf das sie umgeleitet wurde",
+    "message": "Die Erweiterung hat die Anfrage an $host$ blockiert, oder an das Ziel, auf das sie umgeleitet wurde",
     "placeholders": {
       "host": {
         "content": "$1"
@@ -4085,10 +4076,10 @@
     }
   },
   "error_user_scripts_off": {
-    "message": "Ein lokaler Adapter läuft als Nutzerskript: Erlaube zuerst Nutzerskripte auf der Adapter-Seite"
+    "message": "Lokale Adapter sind in diesem Browser noch nicht erlaubt: Erlaube sie zuerst auf der Adapter-Seite"
   },
   "error_write_blocked": {
-    "message": "Der Schutz hat die eigenen $writes$ des Adapters blockiert: einen Schreibzugriff, den sein Manifest nicht angibt, oder das Ziel, auf das er umgeleitet wurde",
+    "message": "Die Erweiterung hat $writes$ des Adapters selbst blockiert: einen Schreibzugriff, den sein Manifest nicht angibt, oder das Ziel, auf das er umgeleitet wurde",
     "placeholders": {
       "writes": {
         "content": "$1"
@@ -4360,6 +4351,9 @@
         "content": "$3"
       }
     }
+  },
+  "note_more": {
+    "message": "Was ist das?"
   },
   "panel_adapters": {
     "message": "Adapter"
@@ -5247,7 +5241,7 @@
     }
   },
   "run_sent_unmapped": {
-    "message": "$n$ warten darauf, dass ihr Konto zugeordnet wird",
+    "message": "$n$ brauchen ein Konto in Il Conto",
     "placeholders": {
       "n": {
         "content": "$1"
