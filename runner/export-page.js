@@ -63,6 +63,8 @@
   const NOT_RUN = 'sources_network_not_run';
   /** Where the page keeps the ended export the person dismissed from the pinned bar (its `started_at`). */
   const DISMISSED = 'ilconto.pinned.dismissed';
+  /** Update all's choice of where it sends, one for the side panel and the sources page (the usability review of 2026-12-11). */
+  const OUTPUTS_KEY = 'ilconto.outputs';
   /** Why "Add sources" ticks an adapter (ADR-1350), its words' key (runner/add-sources-ui.js). */
   const { WHY } = AddSources;
   /** The outputs a run's count of rows adds up (its accounts are not rows). */
@@ -124,6 +126,7 @@
    * words': the browser's by default) }.
    */
   function createPage(doc, api, env) {
+    const outputs = env.outputs || { get: () => null, set: () => {} };
     const { pages, pagesUi } = env;
     const $ = (id) => doc.getElementById(id);
     const ask = async (message) => {
@@ -236,6 +239,20 @@
       const hint = $('be-to-ilconto-hint');
       hint.textContent = connected ? pages.say(language(), 'outputsChoice.ilcontoHint') : words()('sources_connect_first');
       hint.setAttribute('lang', connected ? language() : words().langOf('sources_connect_first'));
+      applyOutputs();
+    }
+
+    /** Where Update all sends, as last chosen here or on the extension's other page (To Il Conto only while connected). */
+    function applyOutputs() {
+      const kept = outputs.get();
+      if (kept === null) return;
+      $('be-to-files').checked = kept.files;
+      $('be-to-ilconto').checked = kept.ilconto && !$('be-to-ilconto').disabled;
+    }
+
+    /** The choice kept, for the next time and the other page. */
+    function keepOutputs() {
+      outputs.set({ ilconto: $('be-to-ilconto').checked, files: $('be-to-files').checked });
     }
 
     async function loadServer() {
@@ -262,6 +279,7 @@
         connecting = false;
         await loadServer();
         $('be-to-ilconto').checked = true;
+        keepOutputs();
         return 'connected';
       }
       env.setTimeout(guarded(follow), answer.interval * 1000);
@@ -994,6 +1012,8 @@
     $('be-again-yes').addEventListener('click', guarded(confirmAgain));
     $('be-again-no').addEventListener('click', closeAgain);
     $('be-to-files').checked = true;
+    for (const choice of ['ilconto', 'files']) $(`be-to-${choice}`).addEventListener('change', keepOutputs);
+    if (outputs.onChange) outputs.onChange(applyOutputs);
     // Where it goes, in the shared words and their language.
     for (const choice of ['ilconto', 'files']) {
       for (const [id, key] of [[`be-to-${choice}-label`, `outputsChoice.${choice}`], [`be-to-${choice}-hint`, `outputsChoice.${choice}Hint`]]) {
@@ -1068,6 +1088,12 @@
         get: () => root.localStorage.getItem(DISMISSED),
         set: (at) => root.localStorage.setItem(DISMISSED, at),
       },
+      // Where Update all sends, the same on the panel and the sources page (each sees the other's change at once).
+      outputs: {
+        get: () => JSON.parse(root.localStorage.getItem(OUTPUTS_KEY)),
+        set: (o) => root.localStorage.setItem(OUTPUTS_KEY, JSON.stringify(o)),
+        onChange: (fn) => root.addEventListener('storage', (event) => { if (event.key === OUTPUTS_KEY) fn(); }),
+      },
       // This page's build, from its build-info.json (scripts/build-info.mjs): its id, none if it has no stamp.
       buildId: () => Stale.pageBuild(api, (url) => root.fetch(url)),
     });
@@ -1076,5 +1102,5 @@
     return page.show();
   }
 
-  return { FOLLOW_MS, NO_EXPORT, NOT_RUN, WHY, ROWS, lastText, againText, rowsOf, progressInput, createPage, start };
+  return { FOLLOW_MS, NO_EXPORT, NOT_RUN, WHY, ROWS, OUTPUTS_KEY, lastText, againText, rowsOf, progressInput, createPage, start };
 });

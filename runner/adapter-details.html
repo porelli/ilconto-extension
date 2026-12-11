@@ -35,13 +35,17 @@
         <p class="be-run-meta" id="be-summary-run"></p>
       </section>
 
+      <!-- The sections' nav (the usability review of 2026-12-11, Il Conto's section nav): a list beside the sections
+           on a wide page, a select above them on a narrow one; a section hidden, its link too (runner/adapter-details.js) -->
       <nav class="be-toc" id="be-toc" aria-labelledby="be-toc-title">
         <p class="be-details-sub" id="be-toc-title" data-i18n="details_toc_title"></p>
-        <ul class="be-toc-list">
+        <label class="be-toc-pick" for="be-toc-select" data-i18n="details_toc_go"></label>
+        <select class="be-toc-pick" id="be-toc-select"></select>
+        <ul class="be-toc-list" id="be-toc-list">
           <li><a class="be-link" href="#be-s-hosts" data-i18n="details_hosts_title"></a></li>
-          <li><a class="be-link" href="#be-s-parties" data-i18n="details_parties_title"></a></li>
-          <li><a class="be-link" href="#be-s-known" data-i18n="details_known_title"></a></li>
-          <li><a class="be-link" href="#be-s-known-writes" data-i18n="details_known_writes_title"></a></li>
+          <li id="be-toc-parties"><a class="be-link" href="#be-s-parties" data-i18n="details_parties_title"></a></li>
+          <li id="be-toc-known"><a class="be-link" href="#be-s-known" data-i18n="details_known_title"></a></li>
+          <li id="be-toc-known-writes"><a class="be-link" href="#be-s-known-writes" data-i18n="details_known_writes_title"></a></li>
           <li><a class="be-link" href="#be-s-writes" data-i18n="details_writes_title"></a></li>
           <li><a class="be-link" href="#be-s-caps" data-i18n="details_caps_title"></a></li>
           <li><a class="be-link" href="#be-s-outputs" data-i18n="details_outputs_title"></a></li>

@@ -163,17 +163,23 @@ for (const name of BROWSERS) {
         // The code folded; Copy outside the fold, seen without opening it.
         assert.deepEqual(await evaluate(page, "(() => { const f = document.getElementById('be-code-fold'); const c = document.getElementById('be-code-copy'); return [f.open, f.contains(c), c.checkVisibility(), document.getElementById('be-code').checkVisibility()]; })()"), [false, false, true, false]);
         assert.match(await text(page, 'be-code-show'), /^Show its \d+ lines$/);
-        // Each "On this page" link goes to its section.
+        // "On this page": at 1280 px a list of links in a column of its own, each to its section; none to
+        // the sections hidden (Example Bank names no third party, no known blocked host, no known page write).
+        const sections = ['be-s-hosts', 'be-s-writes', 'be-s-caps', 'be-s-outputs', 'be-s-run', 'be-s-who', 'be-s-code'];
+        await world.browser.viewport(page, 1280, 800);
         const links = await evaluate(page, "[...document.querySelectorAll('#be-toc a')].filter((a) => a.offsetParent !== null).map((a) => a.getAttribute('href'))");
-        assert.deepEqual(links, ['#be-s-hosts', '#be-s-parties', '#be-s-known', '#be-s-known-writes', '#be-s-writes', '#be-s-caps', '#be-s-outputs', '#be-s-run', '#be-s-who', '#be-s-code']);
-        // At 320 px, where the page is longer than the screen.
+        assert.deepEqual(links, sections.map((s) => `#${s}`));
+        assert.equal(await evaluate(page, "document.getElementById('be-toc-select').checkVisibility()"), false);
+        // At 320 px, where the page is longer than the screen, a select of the same sections instead.
         await world.browser.viewport(page, 320, 640);
-        await evaluate(page, "window.scrollTo(0, 0); document.querySelector('#be-toc a[href=\\x22#be-s-code\\x22]').scrollIntoView({ block: 'center' }); true");
-        await world.browser.click(page, '#be-toc a[href="#be-s-code"]');
-        for (let i = 0; i < 20 && !(await evaluate(page, "location.hash === '#be-s-code'")); i += 1) await wait(50);
-        assert.equal(await evaluate(page, 'location.hash'), '#be-s-code');
+        assert.equal(await evaluate(page, "document.getElementById('be-toc-list').checkVisibility()"), false);
+        assert.deepEqual(await evaluate(page, "[...document.getElementById('be-toc-select').options].map((o) => o.value)"), ['', ...sections]);
+        await evaluate(page, "window.scrollTo(0, 0); document.querySelector('main').scrollTop = 0; (() => { const s = document.getElementById('be-toc-select'); s.value = 'be-s-code'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()");
+        for (let i = 0; i < 20 && !(await evaluate(page, "document.activeElement && document.activeElement.id === 'be-s-code'")); i += 1) await wait(50);
+        assert.equal(await evaluate(page, 'document.activeElement.id'), 'be-s-code', 'the focus on the section chosen');
         // Scrolled down to it, by the page's own scroller (the last section may not reach the top: the page ends).
         const scrolled = "Math.max(window.scrollY, document.querySelector('main').scrollTop)";
+        for (let i = 0; i < 20 && !(await evaluate(page, `${scrolled} > 0`)); i += 1) await wait(50);
         assert.ok(await evaluate(page, scrolled) > 0 && await top('be-s-code') >= -1 && await top('be-s-code') < 640, 'scrolled to its code');
         // The last run's link goes down to its domains.
         await evaluate(page, "window.scrollTo(0, 0); document.getElementById('be-summary-run-link').scrollIntoView({ block: 'center' }); true");

@@ -237,8 +237,8 @@
       el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
     }
 
-    function button(text, label, onClick) {
-      const b = make('button', { type: 'button', className: 'be-link', textContent: text });
+    function button(text, label, onClick, className = 'be-link') {
+      const b = make('button', { type: 'button', className, textContent: text });
       b.setAttribute('aria-label', label);
       b.addEventListener('click', onClick);
       return b;
@@ -303,7 +303,8 @@
         // Nothing to add: the id is another's.
       } else if (entry.installed === null || entry.waiting !== null) {
         const text = entry.waiting !== null ? t('catalogue_review_update') : t('catalogue_add');
-        row.appendChild(button(text, t('catalogue_action_label', { action: text, name: entry.name }), () => review(entry)));
+        // A button, not a link: it opens the approval (the usability review of 2026-12-11).
+        row.appendChild(button(text, t('catalogue_action_label', { action: text, name: entry.name }), () => review(entry), 'be-action-btn secondary'));
       }
       if (entry.source === 'adapter') row.appendChild(button(t('catalogue_copy'), t('catalogue_copy_label', { name: entry.name }), () => copy(entry)));
       li.appendChild(row);
@@ -371,13 +372,22 @@
       await refresh();
     }
 
+    /**
+     * The approval, a dialog over the list (the usability review of
+     * 2026-12-11: next to what was pressed, not under the whole list): what
+     * the entry may do, "Approve and add" and Cancel; Escape cancels.
+     */
     function showApproval(said) {
       const box = $('be-approve');
       box.hidden = said === null;
       $('be-signin').hidden = true;
-      if (said === null) return;
+      if (said === null) {
+        if (box.open) box.close();
+        return;
+      }
       $('be-approve-lines').replaceChildren(...said.lines.map((l) => make('li', { textContent: l })));
       $('be-approve-ok').textContent = said.button;
+      if (typeof box.showModal === 'function' && !box.open) box.showModal();
     }
 
     async function review(entry) {
@@ -523,6 +533,8 @@
     $('be-repo-add').addEventListener('click', () => addRepository());
     $('be-approve-ok').addEventListener('click', () => approve());
     $('be-approve-cancel').addEventListener('click', () => cancel());
+    // Escape closes the dialog: the approval is cancelled.
+    $('be-approve').addEventListener('cancel', () => cancel());
     $('be-signin').addEventListener('click', () => api.tabs.create({ url: $('be-signin').dataset.url }));
     $('be-copy-add').addEventListener('click', () => addCopy());
     $('be-copy-save').addEventListener('click', () => saveCopy());
