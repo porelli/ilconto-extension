@@ -835,7 +835,7 @@ test("the run's notice: what the guard and the page saw blocked; the page's own 
   await ownRun.say({ id: 0, op: 'done', result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
   const failed = await ownRun.report;
   assert.deepEqual([failed.result.outcome, failed.result.reason], ['failed', 'write_blocked']);
-  assert.equal(failed.result.refusals.at(-1).message, "the guard blocked the adapter's own POST bank.example/graphql with a query: a write its manifest doesn't declare, or where it was redirected");
+  assert.equal(failed.result.refusals.at(-1).message, "the extension blocked the adapter's own POST bank.example/graphql with a query: a write its manifest doesn't declare, or where it was redirected");
   assert.deepEqual([failed.notice.write, failed.notice.own, failed.notice.page_writes], [true, ['POST bank.example/graphql with a query'], []]);
   assert.equal(failed.notice.text, 'During this run, something on the page tried to reach bank.example. It was blocked. Test Bank may reach only bank.example.');
 

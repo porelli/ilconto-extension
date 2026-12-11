@@ -143,33 +143,34 @@
 
   /**
    * The third parties the site can't run without (ADR-1002 decision 31):
-   * [{host, text, may, scope}] ("Allowed by the adapter: <purpose>"), and
-   * the line when it lists none.
+   * [{host, text, may, scope}] ("Allowed by the adapter: <purpose>"); a
+   * manifest that lists none hides the section (the usability review of
+   * 2026-12-11: empty sections hidden, not explained).
    */
   function parties(manifest) {
     const listed = (manifest.third_parties || []).map((p) => {
       const may = Array.isArray(p.may) ? p.may : ['scripts'];
       return { host: p.domain, text: t('details_party_allowed', { purpose: p.purpose }), may: mayText(may), scope: p.domain.startsWith('*.') ? t('details_host_scope', { domain: p.domain.slice(2) }) : null };
     });
-    return { text: t('details_parties_note'), parties: listed, none: listed.length === 0 ? t('details_parties_none') : null };
+    return { text: t('details_parties_note'), parties: listed };
   }
 
   /**
    * The known blocked hosts (ADR-1011): [{host, note}] as the manifest
-   * gives them, the note as written, and the line when it lists none.
+   * gives them, the note as written (none: the section hidden).
    */
   function known(manifest) {
     const hosts = (manifest.known_blocked || []).map((k) => ({ host: k.host, note: k.note }));
-    return { text: t('details_known_note'), hosts, none: hosts.length === 0 ? t('details_known_none') : null };
+    return { text: t('details_known_note'), hosts };
   }
 
   /**
    * The known page writes (ADR-1011's amendment of 2026-11-27): [{method,
-   * url, note}] as the manifest gives them, and the line when it lists none.
+   * url, note}] as the manifest gives them (none: the section hidden).
    */
   function knownWrites(manifest) {
     const writes = (manifest.known_page_writes || []).map((k) => ({ method: k.method, url: k.url, note: k.note }));
-    return { text: t('details_known_writes_note'), writes, none: writes.length === 0 ? t('details_known_writes_none') : null };
+    return { text: t('details_known_writes_note'), writes };
   }
 
   /** A write's `{name}` path segments (ADR-1009), as written. */
@@ -511,23 +512,17 @@
         el('span', { class: 'be-host-reason be-reason-third-party', text: ` ${p.text}.` }),
         el('span', { class: 'be-host-scope', text: ` ${p.may}` }),
         ...(p.scope === null ? [] : [el('span', { class: 'be-host-scope', text: ` ${p.scope}` })]))));
-      $('be-parties').hidden = m.parties.parties.length === 0;
-      $('be-parties-none').textContent = m.parties.none || '';
-      $('be-parties-none').hidden = m.parties.none === null;
+      $('be-s-parties').hidden = m.parties.parties.length === 0;
       $('be-known-note').textContent = m.known.text;
       $('be-known').replaceChildren(...m.known.hosts.map((k) => el('li', { class: 'be-host' },
         el('code', { class: 'be-host-name', text: k.host }),
         el('span', { class: 'be-host-reason be-reason-known-blocked', text: ` ${k.note}` }))));
-      $('be-known').hidden = m.known.hosts.length === 0;
-      $('be-known-none').textContent = m.known.none || '';
-      $('be-known-none').hidden = m.known.none === null;
+      $('be-s-known').hidden = m.known.hosts.length === 0;
       $('be-known-writes-note').textContent = m.knownWrites.text;
       $('be-known-writes').replaceChildren(...m.knownWrites.writes.map((k) => el('li', { class: 'be-host' },
         el('code', { class: 'be-host-name', text: `${k.method} ${k.url}` }),
         el('span', { class: 'be-host-reason be-reason-known-blocked', text: ` ${k.note}` }))));
-      $('be-known-writes').hidden = m.knownWrites.writes.length === 0;
-      $('be-known-writes-none').textContent = m.knownWrites.none || '';
-      $('be-known-writes-none').hidden = m.knownWrites.none === null;
+      $('be-s-known-writes').hidden = m.knownWrites.writes.length === 0;
       $('be-writes').replaceChildren(...m.writes.lines.map((x) => el('li', { text: x })));
       $('be-writes-blocked').textContent = m.writes.blocked;
       $('be-caps').replaceChildren(...m.capabilities.map((c) => el('li', { class: 'be-cap', 'data-id': c.id },
