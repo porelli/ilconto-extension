@@ -338,6 +338,9 @@
   "activity_may_styles": {
     "message": "Stylesheets"
   },
+  "activity_more": {
+    "message": "Anfragen und Domains"
+  },
   "activity_network": {
     "message": "Netzwerk"
   },
@@ -532,6 +535,9 @@
   "activity_running": {
     "message": "Läuft"
   },
+  "activity_see_panel": {
+    "message": "In der Seitenleiste ansehen"
+  },
   "activity_since": {
     "message": "ab $time$",
     "placeholders": {
@@ -576,6 +582,9 @@
   },
   "activity_tab_full": {
     "message": "Diese Seite hat mehr geladen, als ihre Ladezeiten-Liste behält, bevor die Erweiterung nachgesehen hat: Früh erreichte Domains können hier fehlen."
+  },
+  "activity_tab_more": {
+    "message": "Seine Domains"
   },
   "activity_tab_nothing": {
     "message": "Auf $site$ noch nichts aufgezeichnet: Die Domains der Website erscheinen hier, während die Seite lädt.",

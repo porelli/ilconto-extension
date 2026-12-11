@@ -341,3 +341,9 @@ h2.be-section-title, h3.be-section-title { margin-top: 0; }
 .be-result-more > summary { cursor: pointer; color: var(--accent-ink); width: max-content; max-width: 100%; }
 .be-result-more > .be-adapter-meta { margin: 2px 0 0; }
 .be-progress-view .be-progress-line + .be-progress-line { margin-top: 6px; }
+
+/* ---------- A run's or a tab's details, folded under their summary (runner/activity-ui.js) ---------- */
+.be-fold { margin: 6px 0 0; font-size: 12px; }
+.be-fold > summary { cursor: pointer; color: var(--accent-ink); font-weight: 600; width: max-content; max-width: 100%; }
+.be-fold > .be-run-more { margin-top: 6px; }
+.be-see-panel { font-size: 12px; }

@@ -517,13 +517,15 @@ test("the section: a heading, the summary as a status, each group's heading with
   assert.equal(text(summary), '3 contacted · 2 not contacted · 4 blocked, 2 with a write');
   assert.equal(ui.summary(v), text(summary), 'the line says what summary() does');
   assert.deepEqual(summary.children.filter((c) => c.className.startsWith('be-count be-tone')).map((c) => c.className), ['be-count be-tone-ok', 'be-count be-tone-idle', 'be-count be-tone-bad']);
-  // The adapter's own requests apart: none told.
-  assert.equal(text(inNode(node, 'be-activity-requests-title')), "The adapter's own requests (0)");
-  assert.equal(text(inNode(node, 'be-activity-requests')), 'Nothing in this group');
+  // The rest folded under the summary (the usability review of 2026-12-11), closed.
+  const more = inNode(node, 'be-activity-more');
+  assert.deepEqual([more.tagName, text(more.children[0]), more.open === true], ['DETAILS', 'Requests and domains', false]);
+  assert.equal(node.children[2], more, 'right under the counts');
+  // The adapter's own requests apart: none told, so none shown.
+  assert.equal(inNode(node, 'be-activity-requests-title'), undefined);
   // The three groups, each a box of its own with its tone, its heading and its list.
   const boxes = all(node, (n) => n.tagName === 'SECTION' && n.className.startsWith('be-group '));
-  assert.deepEqual(boxes.map((b) => b.className), ['be-group be-tone-own be-requests', 'be-group be-tone-ok', 'be-group be-tone-idle', 'be-group be-tone-bad']);
-  boxes.shift();
+  assert.deepEqual(boxes.map((b) => b.className), ['be-group be-tone-ok', 'be-group be-tone-idle', 'be-group be-tone-bad']);
   const headings = boxes.map((b) => b.children[0]);
   assert.deepEqual(headings.map(text), ['Contacted (3)', 'Not contacted (2)', 'Blocked (4)']);
   assert.deepEqual(headings.map((h) => h.tagName), ['H4', 'H4', 'H4']);
@@ -559,10 +561,32 @@ test("the section: a heading, the summary as a status, each group's heading with
   assert.match(text(inNode(live, 'p-meta')), /^Test Bank · from \d\d:\d\d:00 · Running$/);
   assert.equal(text(inNode(live, 'p-summary')), '0 contacted · 5 not contacted · 0 blocked', 'nothing reached: every host not contacted');
   assert.equal(inNode(live, 'p-summary').getAttribute('aria-live'), 'off', 'not announced at each change while live');
-  assert.equal(text(inNode(live, 'p-requests')), 'Nothing in this group');
-  const none = all(live, (c) => c.className === 'be-activity-none' && c.getAttribute('id') !== 'p-requests');
-  assert.deepEqual(none.map(text), ['Nothing in this group', 'Nothing in this group']);
-  assert.equal(none[0].id, 'p-contacted');
+  // A group with no domain left out: only Not contacted shown.
+  assert.equal(inNode(live, 'p-requests'), undefined);
+  assert.deepEqual(all(live, (n) => n.tagName === 'SECTION' && n.className.startsWith('be-group ')).map((b) => b.getAttribute('data-group')), ['not_contacted']);
+  assert.equal(all(live, (c) => c.className === 'be-activity-none').length, 0);
+  // Nothing at all by domain: no title for it.
+  const empty = ui.section(doc, activity.view({ ...r.snapshot(), live: true, ended: null, contacted: [], blocked: [], hosts: [] }), 'q');
+  assert.equal(all(empty, (n) => n.className === 'be-groups-title').length, 0);
+  // A fold the person opened stays open when the card is drawn again; closed, it stays closed.
+  const opened = new Set();
+  const first = ui.section(doc, v, 'o', null, { opened });
+  const fold = inNode(first, 'o-more');
+  fold.open = true;
+  for (const fn of fold.listeners.toggle) fn();
+  assert.equal(inNode(ui.section(doc, v, 'o', null, { opened }), 'o-more').open, true);
+  fold.open = false;
+  for (const fn of fold.listeners.toggle) fn();
+  assert.equal(inNode(ui.section(doc, v, 'o', null, { opened }), 'o-more').open === true, false);
+  // Unkept (no set): a toggle changes nothing.
+  for (const fn of inNode(node, 'be-activity-more').listeners.toggle) fn();
+  // The popup's: "See in the panel" under the summary, the rest folded.
+  let asked = 0;
+  const popup = ui.section(doc, v, 'pp', null, { panel: () => { asked += 1; } });
+  assert.deepEqual(popup.children.map((c) => c.getAttribute('id')), [null, 'pp-summary', 'pp-see-panel', 'pp-more']);
+  assert.equal(text(inNode(popup, 'pp-see-panel')), 'See in the panel');
+  for (const fn of inNode(popup, 'pp-see-panel').listeners.click) fn();
+  assert.equal(asked, 1);
 });
 
 test("a page the adapter opened goes in Il Conto's report as `navigation` only when it knows the kind; else as a `fetch` of the same page, never dropped", () => {
@@ -799,7 +823,16 @@ test('Network: one adapter\'s groups with a "Details of" link; a part per adapte
   assert.equal(byId('n-card-title').tagName, 'H3');
   await details.listeners.click[0]({ preventDefault: () => {} });
   assert.deepEqual(api.opened.at(-1), { url: details.getAttribute('href') });
-  assert.deepEqual(['n-requests-title', 'n-contacted-title', 'n-not-contacted-title', 'n-blocked-title'].map((id) => [byId(id).tagName, text(byId(id))]), [['H4', "The adapter's own requests (0)"], ['H4', 'Contacted (3)'], ['H4', 'Not contacted (2)'], ['H4', 'Blocked (4)']]);
+  assert.equal(byId('n-requests-title'), null, 'no request of its own: not shown');
+  assert.deepEqual(['n-contacted-title', 'n-not-contacted-title', 'n-blocked-title'].map((id) => [byId(id).tagName, text(byId(id))]), [['H4', 'Contacted (3)'], ['H4', 'Not contacted (2)'], ['H4', 'Blocked (4)']]);
+  // Folded under the summary; opened, it stays open as the section is drawn again.
+  const fold = byId('n-more');
+  assert.equal(fold.tagName, 'DETAILS');
+  fold.open = true;
+  for (const fn of fold.listeners.toggle) fn();
+  network.select((k) => ui.runsOf(k, ['test.bank']), 'Not run again.');
+  assert.notEqual(byId('n-more'), fold);
+  assert.equal(byId('n-more').open, true);
   // Each row has its "Who owns it?", named for its domain.
   const ask = byFocus(byId('n'), 'n-blocked tracker.example ask');
   assert.deepEqual([text(ask), ask.getAttribute('aria-label')], ['Who owns it?', 'Who owns it? tracker.example']);

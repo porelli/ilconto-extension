@@ -20,16 +20,21 @@
 // Blocked (red), each with an icon as well as its colour, each domain with
 // what it is in one line (runner/activity.js), a write a badge of its own,
 // a known page write or known blocked host "blocked, as expected", muted.
-// The explanations are folded behind "What's this?". Live while a run goes
+// The explanations are folded behind "What's this?". A run shows its summary
+// (how it ended, its counts) and folds the rest under "Requests and domains",
+// a group with no domain left out (the usability review of 2026-12-11); a
+// fold the person opened stays open as the card is drawn again. The popup
+// adds "See in the panel" under the summary. Live while a run goes
 // on, then the last run, as the background keeps them (`storage.local`):
 // every copy shows a change at once. The domains never say who sent a
 // request: the run is guarded whole (ADR-1002).
 //
 // While the person browses a supported site (ADR-1021), the popup and the
-// side panel also show the tab's domains, live (`createTabUi`): Allowed,
-// Outside the list (not blocked) and Blocked (the guard's, during a run),
-// each with its counts and "Who owns it?"; or why there are none (not a
-// supported site, paused there, nothing yet).
+// side panel also show the tab's domains, live (`createTabUi`): one line of
+// counts, and folded under it Allowed, Outside the list (not blocked) and
+// Blocked (the guard's, during a run), only those with a domain, each with
+// its counts and "Who owns it?"; or why there are none (not a supported
+// site, paused there, nothing yet).
 //
 // The export page and the side panel show a Network section under their
 // log (`createNetworkUi`, decision 17): the same card for the run of the
@@ -195,6 +200,24 @@
     return el('details', { class: 'be-explain', id }, el('summary', { text: t()('activity_whats_this') }), list);
   }
 
+  /**
+   * A fold of `doc` (`details`, id `id`) under `label`, holding `kids`:
+   * open when `opened` (a Set of the folds the person opened, kept by the
+   * page across redraws) has it, and kept there as the person opens or
+   * closes it.
+   */
+  function fold(doc, id, label, kids, opened = null) {
+    const el = maker(doc);
+    const node = el('details', { class: 'be-fold', id }, el('summary', { text: label }), ...kids);
+    if (opened !== null && opened.has(id)) node.open = true;
+    node.addEventListener('toggle', () => {
+      if (opened === null) return;
+      if (node.open) opened.add(id);
+      else opened.delete(id);
+    });
+    return node;
+  }
+
   /** A row's badges: a write, a write blocked, or blocked as the manifest expects. */
   function badges(doc, r, group) {
     const el = maker(doc);
@@ -225,11 +248,8 @@
       const head = `${prefix}-${id}-title`;
       const box = el('section', { class: `be-group be-tone-${tone}`, 'aria-labelledby': owner === null ? head : `${head} ${owner}` },
         el(`h${level}`, { class: 'be-activity-group', id: head, text: t()('activity_group_count', { group: t()(heading), n: rows.length }) }));
-      if (rows.length === 0) {
-        box.appendChild(el('p', { class: 'be-activity-none', id: `${prefix}-${id}`, text: t()('activity_none') }));
-        boxes.appendChild(box);
-        continue;
-      }
+      // A group with no domain is left out: the summary's count says it (the usability review of 2026-12-11).
+      if (rows.length === 0) continue;
       const row = (r) => el('li', { class: 'be-activity-row' },
         el('span', { class: 'be-activity-host', text: r.host }),
         ...badges(doc, r, id),
@@ -314,7 +334,8 @@
   function runGroups(doc, node, view, report, prefix, level, lookup, owner = null) {
     const el = maker(doc);
     const boxes = el('div', { class: 'be-groups' });
-    for (const group of report.filter((g) => g.id !== 'requests')) {
+    // A group with no domain is left out: the summary's counts say it.
+    for (const group of report.filter((g) => g.id !== 'requests' && g.lines.length > 0)) {
       const rows = view[VIEW_ROWS[group.id]];
       const ids = { contacted: 'contacted', not_contacted: 'not-contacted', blocked: 'blocked' };
       boxes.appendChild(named(pages().groupNode(doc, group, {
@@ -423,20 +444,29 @@
   }
 
   /**
-   * A run's card body into `node`: its counts, the adapter's own requests,
-   * its log, then every request by domain in three boxes, and "What's
-   * this?"; ids from `prefix`, headings `h<level>`.
+   * A run's card body into `node`: its counts (then `under`, nodes of the
+   * page's own), and folded under them the adapter's own requests, its
+   * log, every request by domain in a box per group that has one, and
+   * "What's this?"; ids from `prefix`, headings `h<level>`; a fold kept
+   * open in `opened`.
    */
-  function runBody(doc, node, view, prefix, level, lookup, owner = null) {
+  function runBody(doc, node, view, prefix, level, lookup, owner = null, opened = null, under = []) {
     const el = maker(doc);
     const report = pages().shared().networkGroups(pages().languageOf(), view.report);
     node.appendChild(countsLine(doc, view, prefix));
-    node.appendChild(named(requestsPart(doc, view, report.find((g) => g.id === 'requests'), prefix, level), owner));
+    for (const kid of under) node.appendChild(kid);
+    // The rest folded under the summary (the usability review of 2026-12-11).
+    const more = el('div', { class: 'be-run-more' });
+    node.appendChild(fold(doc, `${prefix}-more`, t()('activity_more'), [more], opened));
+    const own = report.find((g) => g.id === 'requests');
+    if (own.lines.length > 0) more.appendChild(named(requestsPart(doc, view, own, prefix, level), owner));
     const log = logPart(doc, view, prefix, level);
-    if (log !== null) node.appendChild(log);
-    node.appendChild(el('p', { class: 'be-groups-title', text: t()('activity_by_domain_title') }));
-    runGroups(doc, node, view, report, prefix, level, lookup, owner);
-    node.appendChild(explain(doc, `${prefix}-explain`, [
+    if (log !== null) more.appendChild(log);
+    if (report.some((g) => g.id !== 'requests' && g.lines.length > 0) || refusedOf(view).length > 0) {
+      more.appendChild(el('p', { class: 'be-groups-title', text: t()('activity_by_domain_title') }));
+      runGroups(doc, more, view, report, prefix, level, lookup, owner);
+    }
+    more.appendChild(explain(doc, `${prefix}-explain`, [
       [t()('activity_own_requests'), t()(REQUESTS_NOTE)],
       ...(log !== null ? [[t()('activity_log_title'), t()('activity_log_note')]] : []),
       [t()('activity_by_domain'), t()(DOMAINS_NOTE)],
@@ -471,13 +501,17 @@
    * page, unless null; when; how it ended), its counts, the adapter's own
    * requests, and each group.
    */
-  function section(doc, view, prefix, link = null) {
+  function section(doc, view, prefix, link = null, { opened = null, panel = null } = {}) {
     const el = maker(doc);
     const node = el('section', { class: 'be-panel be-activity be-run-card', id: prefix, 'aria-labelledby': `${prefix}-title` },
       el('header', { class: 'be-run-head' },
         el('h3', { class: 'be-section-title' }, el('span', { id: `${prefix}-title`, text: title(view) })),
         metaLine(doc, view, `${prefix}-meta`, link, `${prefix}-adapter`)));
-    return runBody(doc, node, view, prefix, 4, null, `${prefix}-title`);
+    if (panel === null) return runBody(doc, node, view, prefix, 4, null, `${prefix}-title`, opened);
+    // The popup: under the summary, the panel a click away (its Network shows the run whole).
+    const see = el('button', { type: 'button', class: 'be-link be-see-panel', id: `${prefix}-see-panel`, text: t()('activity_see_panel') });
+    see.addEventListener('click', () => panel());
+    return runBody(doc, node, view, prefix, 4, null, `${prefix}-title`, opened, [see]);
   }
 
   /** What a lookup's answer says, line by line (runner/rdap.js's result). */
@@ -624,7 +658,7 @@
    * several, each its adapter's), each headed by the source's name (a link
    * to its Details page), when and how it ended; `empty` when there is none.
    */
-  function network(doc, views, prefix, { api, lookup = null, empty }) {
+  function network(doc, views, prefix, { api, lookup = null, empty, opened = null }) {
     const el = maker(doc);
     const node = el('section', { class: 'be-panel be-section be-activity be-network', id: prefix, 'aria-labelledby': `${prefix}-title` },
       el('h2', { class: 'be-section-title' }, el('span', { id: `${prefix}-title`, text: t()('activity_network') })),
@@ -641,7 +675,7 @@
           el('h3', { class: 'be-network-adapter-title', id: `${part}-card-title` }, adapterLink(doc, view, link, `${part}-adapter`)),
           metaLine(doc, view, `${part}-meta`, false)));
       // Its headings one level under the card's (h2 Network, h3 the card, h4 its boxes: never a level skipped).
-      node.appendChild(runBody(doc, card, view, part, 4, lookup, `${part}-card-title`));
+      node.appendChild(runBody(doc, card, view, part, 4, lookup, `${part}-card-title`, opened));
     }
     return node;
   }
@@ -659,6 +693,8 @@
     let drawn = null;
     let shown = [];
     let lookup = null;
+    /** The folds the person opened, open again when the section is drawn again. */
+    const opened = new Set();
 
     function draw() {
       const records = chosen(kept) || [];
@@ -667,7 +703,7 @@
       if (signature === drawn) return shown;
       drawn = signature;
       const focus = lookup === null ? null : lookup.focused();
-      host.replaceChildren(network(doc, shown, prefix, { api, lookup, empty }));
+      host.replaceChildren(network(doc, shown, prefix, { api, lookup, empty, opened }));
       host.hidden = false;
       if (lookup !== null) lookup.restore(focus);
       return shown;
@@ -727,11 +763,13 @@
    * With `listen` false the page passes on the storage's changes itself
    * (`render`), as the adapters page does for all its adapters at once.
    * With `details` false the adapter's name links nowhere (its own Details
-   * page shows its last run).
+   * page shows its last run). With `panel` (a function opening the side
+   * panel: the popup's) the card has "See in the panel" under its summary.
    */
-  function createActivityUi(doc, host, api, { adapter = null, prefix = 'be-activity', empty = null, listen = true, details = true, activity = globalThis.IlContoActivity } = {}) {
+  function createActivityUi(doc, host, api, { adapter = null, prefix = 'be-activity', empty = null, listen = true, details = true, panel = null, activity = globalThis.IlContoActivity } = {}) {
     const { KEY, view } = activity;
     let shown = null;
+    const opened = new Set();
     /** The site of the tab the popup is over (`forSite`): its adapter's last run first. */
     let site = null;
 
@@ -753,7 +791,7 @@
         host.hidden = empty === null;
         return null;
       }
-      host.replaceChildren(section(doc, shown, prefix, details ? detailsLink(api, shown.id) : null));
+      host.replaceChildren(section(doc, shown, prefix, details ? detailsLink(api, shown.id) : null, { opened, panel }));
       host.hidden = false;
       return shown;
     }
@@ -814,14 +852,18 @@
    * heading, the summary as a status, that domains may be missing (when
    * the page's timing was full), the three groups.
    */
-  function tabSection(doc, view, prefix, lookup = null) {
+  function tabSection(doc, view, prefix, lookup = null, opened = null) {
     const el = maker(doc);
     const node = el('section', { class: 'be-panel be-activity be-browsing', id: prefix, 'aria-labelledby': `${prefix}-title` },
       el('h3', { class: 'be-section-title' }, el('span', { id: `${prefix}-title`, text: t()('activity_tab_title') })),
       el('p', { class: 'be-activity-summary', id: `${prefix}-summary`, role: 'status', text: tabSummary(view) }));
     if (view.full) node.appendChild(el('p', { class: 'be-note', id: `${prefix}-full`, text: t()(TAB_FULL) }));
-    groups(doc, node, view, prefix, 4, lookup, TAB_GROUPS, `${prefix}-title`);
-    node.appendChild(explain(doc, `${prefix}-explain`, TAB_GROUPS.map(([, heading, note]) => [t()(heading), t()(note)])));
+    // Its groups folded under the summary, only those with a domain (the usability review of 2026-12-11).
+    if (TAB_GROUPS.some(([id]) => view[id].length > 0)) {
+      const more = groups(doc, el('div', { class: 'be-run-more' }), view, prefix, 4, lookup, TAB_GROUPS, `${prefix}-title`);
+      more.appendChild(explain(doc, `${prefix}-explain`, TAB_GROUPS.map(([, heading, note]) => [t()(heading), t()(note)])));
+      node.appendChild(fold(doc, `${prefix}-more`, t()('activity_tab_more'), [more], opened));
+    }
     return node;
   }
 
@@ -841,6 +883,7 @@
     let drawn = null;
     let shown = null;
     let lookup = null;
+    const opened = new Set();
 
     function draw() {
       shown = record === null ? null : activity.tabView(record);
@@ -849,7 +892,7 @@
       drawn = signature;
       const focus = lookup === null ? null : lookup.focused();
       if (shown === null) host.replaceChildren(maker(doc)('p', { class: 'be-note be-browsing-empty', id: `${prefix}-empty`, text: tabEmpty(state) }));
-      else host.replaceChildren(tabSection(doc, shown, prefix, lookup));
+      else host.replaceChildren(tabSection(doc, shown, prefix, lookup, opened));
       host.hidden = false;
       if (lookup !== null) lookup.restore(focus);
       return shown;
@@ -920,15 +963,15 @@
   }
 
   /** In a page: the latest run's domains in `#be-activity-host`. */
-  function mount(root) {
+  function mount(root, options = {}) {
     const api = root.browser || root.chrome;
-    const ui = createActivityUi(root.document, root.document.getElementById('be-activity-host'), api);
+    const ui = createActivityUi(root.document, root.document.getElementById('be-activity-host'), api, options);
     return { ui, ready: ui.refresh().catch(() => null) };
   }
 
   return {
     GROUPS, TAB_GROUPS, TAB_FULL, FAILED, OUTCOMES, REQUESTS_NOTE, DOMAINS_NOTE, clock, when, knownWriteText, blockedText, allowedText, outsideText,
-    REASONS, reasonText, outcomeOf, span, summary, tabSummary, tabEmpty, title, detailsLink, maker, certificateText, explain, badges, groups, rowExtra, runGroups, adapterLink, countsLine, requestsPart, runBody,
+    REASONS, reasonText, outcomeOf, span, summary, tabSummary, tabEmpty, title, detailsLink, maker, certificateText, explain, fold, badges, groups, rowExtra, runGroups, adapterLink, countsLine, requestsPart, runBody,
     metaLine, section, tabSection, ownerLines, failedText, createLookups, slug, network, createNetworkUi, runsOf, runFor, createActivityUi, createTabUi, mountTab, mount,
   };
 });

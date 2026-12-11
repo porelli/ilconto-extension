@@ -5,8 +5,9 @@
 // addition of 2026-11-24): the pause's controls (runner/pause-ui.js, the
 // same as the side panel's), "Pause on <site>" and "Pause everywhere", with
 // Resume and the last run's notice; the tab's domains while the person
-// browses a supported site (ADR-1021), live; and the run's domains
-// (runner/activity-ui.js), live while a run goes on. Above it all, when the
+// browses a supported site (ADR-1021), live, their groups folded; and the
+// run's summary (runner/activity-ui.js), live while a run goes on, with "See
+// in the panel" for its requests and domains. Above it all, when the
 // popup and the background run different builds, "Reload the extension"
 // (runner/stale-ui.js), as the side panel and the sources page say it.
 (function (root, factory) {
@@ -72,7 +73,8 @@
 
   function start(root) {
     const { ui, ready } = root.IlContoPauseUi.mount(root);
-    const domains = root.IlContoActivityUi.mount(root);
+    // The last run's summary alone, with "See in the panel" (the usability review of 2026-12-11).
+    const domains = root.IlContoActivityUi.mount(root, { panel: () => root.IlContoPopup.openPanel() });
     const tab = root.IlContoActivityUi.mountTab(root);
     const language = root.IlContoI18n.here();
     // The popup's static words (its data-i18n keys).
