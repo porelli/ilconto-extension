@@ -529,3 +529,34 @@ test("the institutions the person has accounts with (Il Conto's ADR-1352): asked
   answers = [[404, { code: 'not_found', message: 'no such route' }]];
   await assert.rejects(w.conn.institutions(asked.slice(0, 1)), (e) => e.code === 'not_found');
 });
+
+test("the person's adapters (Il Conto's ADR-1353): read, a use said, a suggestion stopped and back, with the import token; an older Il Conto's 404 is none", async () => {
+  const mine = { used: [{ adapter_id: 'example.example-bank', adapter_version: '1.0.0', package_sha256: 'a'.repeat(64), last_used: '2026-12-10' }], stopped: [] };
+  let list = [200, mine];
+  let again = [204, null];
+  const w = await connected({
+    'GET /api/v1/import/adapters': () => list,
+    'POST /api/v1/import/adapters/used': (r) => [200, { ...JSON.parse(r.init.body), last_used: '2026-12-11' }],
+    'PUT /api/v1/import/adapters/stopped/example.example-bank': () => [200, { adapter_id: 'example.example-bank', stopped_at: '2026-12-11T10:00:00Z' }],
+    'DELETE /api/v1/import/adapters/stopped/example.example-bank': () => again,
+  });
+  assert.deepEqual(await w.conn.adapters(), mine);
+  assert.equal(w.requests.at(-1).init.headers.authorization, 'Bearer ilca_1');
+  const body = { adapter_id: 'example.example-bank', adapter_version: '1.1.0', package_sha256: 'b'.repeat(64) };
+  assert.deepEqual(await w.conn.adapterUsed(body), { ...body, last_used: '2026-12-11' });
+  assert.deepEqual(JSON.parse(w.requests.at(-1).init.body), body);
+  assert.equal((await w.conn.stopSuggesting('example.example-bank')).adapter_id, 'example.example-bank');
+  assert.equal(w.requests.at(-1).init.method, 'PUT');
+  assert.equal(await w.conn.suggestAgain('example.example-bank'), undefined);
+  assert.equal(w.requests.at(-1).init.method, 'DELETE');
+  // Suggested again already (404): done; another refusal is said.
+  again = [404, { error: 'not_found', message: 'stopped suggestion' }];
+  assert.equal(await w.conn.suggestAgain('example.example-bank'), undefined);
+  again = [500, { message: 'down' }];
+  await assert.rejects(w.conn.suggestAgain('example.example-bank'), (e) => e.code === 'failed' && I18n.word('en', e.message).includes('down'));
+  // An Il Conto without the route, or an answer that isn't the list: none.
+  list = [404, { code: 'not_found', message: 'no such route' }];
+  assert.equal(await w.conn.adapters(), null);
+  list = [200, { used: [] }];
+  assert.equal(await w.conn.adapters(), null);
+});

@@ -16,7 +16,11 @@
 //   stand-in answers 404, as an Il Conto from before the route;
 // - the search, the country and type filters and a group's "Tick all", by
 //   pointer and keyboard: ticks kept on rows the search hides, counted in
-//   "Add N sources", and the checklist without an axe-core violation.
+//   "Add N sources", and the checklist without an axe-core violation;
+// - a returning person (Il Conto's ADR-1353): the adapters that brought their
+//   data are kept by Il Conto after an export, and "Add sources" opens on
+//   "Yours", ticked, added in one click; "Stop suggesting this" with its
+//   Undo, and "Suggest again" from "Stopped suggesting (n)".
 
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
@@ -263,6 +267,95 @@ for (const name of BROWSERS) {
         assert.equal(counted.clicks, 3, 'untick the store, clear the search, Add');
       } finally {
         await world.browser.closeTab(panel);
+      }
+    });
+
+    test('a returning person: the adapters that brought their data are "Yours", ticked first, added in one click; Stop suggesting this and its Undo, Suggest again', async () => {
+      for (const s of await action(world, { action: 'export-sources' })) await action(world, { action: 'export-source-remove', key: s.key });
+      const [bank, broker, store] = examples;
+      // Their Il Conto keeps the person's adapters: the bank and the broker bring data to it.
+      ilconto.adapters = { used: [], stopped: [] };
+      try {
+        await addSources(world, [bank, broker]);
+        await exportAll(world, { ilconto: true });
+        const used = ilconto.adapters.used.map((u) => [u.adapter_id, u.adapter_version, /^[0-9a-f]{64}$/.test(u.package_sha256)]);
+        assert.deepEqual(new Map(used.map(([id, ...rest]) => [id, rest])), new Map([bank, broker].map((ex) => [ex.manifest.id, [ex.manifest.version, true]])));
+        for (const ex of [bank, broker]) await action(world, { action: 'export-source-remove', key: key(ex) });
+        const today = ilconto.adapters.used[0].last_used;
+        const { panel, counted, click, evaluate } = await opened({ window: true });
+        const yoursIn = (on) => on(`[...document.querySelectorAll('#be-add-list > details[data-group="yours"] li')].map((li) => [li.dataset.key, li.querySelector('input[type="checkbox"]').checked, li.querySelector('p.be-note').textContent])`);
+        let yours = () => yoursIn(evaluate);
+        try {
+          // "Yours" first and open: the two, ticked, each with its last day.
+          const mine = await until(async () => {
+            const rows = await yours();
+            return rows.length === 2 && rows;
+          });
+          assert.deepEqual(new Map(mine.map(([k, ...rest]) => [k, rest])), new Map([bank, broker].map((ex) => [key(ex), [true, `It brought your data: last used ${today}`]])));
+          assert.deepEqual(await evaluate("[...document.querySelectorAll('#be-add-list > details')].slice(0, 1).map((d) => [d.dataset.group, d.open])"), [['yours', true]]);
+          // Their usual sources (theirs, and the store Il Conto has receipts from): one click after opening the panel.
+          assert.equal(await evaluate("document.getElementById('be-src-add').textContent"), 'Add 3 sources');
+          await click('#be-src-add');
+          const added = await until(async () => {
+            const sources = await action(world, { action: 'export-sources' });
+            return sources.length === 3 && sources;
+          });
+          assert.deepEqual(added.map((s) => s.key).sort(), [bank, broker, store].map(key).sort());
+          assert.equal(counted.clicks, 1, 'one click: Add');
+        } finally {
+          await world.browser.closeTab(panel);
+        }
+        for (const s of await action(world, { action: 'export-sources' })) await action(world, { action: 'export-source-remove', key: s.key });
+
+        // "Stop suggesting this" on the broker: said with an Undo, focused; no longer ticked; listed with the stopped.
+        const again = await opened({ window: true });
+        yours = () => yoursIn(again.evaluate);
+        try {
+          await until(async () => (await yours()).length === 2);
+          const stop = `#be-add-list > details[data-group="yours"] li[data-key="${key(broker)}"] .be-add-stop`;
+          assert.equal(await again.evaluate(`document.querySelector('${stop}').getAttribute('aria-label')`), `Stop suggesting this: ${broker.manifest.name}`);
+          await again.click(stop);
+          const said = await until(() => again.evaluate("(() => { const n = document.getElementById('be-src-status'); return n.querySelector('button') && document.activeElement === n.querySelector('button') && n.textContent; })()"));
+          assert.equal(said, `${broker.manifest.name} is no longer suggested. Its sources and what it imported stay. Undo: suggest ${broker.manifest.name} again`);
+          assert.deepEqual(ilconto.adapters.stopped.map((x) => x.adapter_id), [broker.manifest.id]);
+          assert.deepEqual((await until(async () => {
+            const rows = await yours();
+            return rows.length === 1 && rows;
+          })).map((r) => r[0]), [key(bank)]);
+          assert.equal(await again.evaluate(`document.querySelector('#be-add-list > details[data-group="stopped"] > summary').textContent`), 'Stopped suggesting (1)');
+          assert.equal(await again.evaluate(`[...document.querySelectorAll('#be-add-list li[data-key="${key(broker)}"] input[type="checkbox"]')].some((b) => b.checked)`), false);
+          // Undo: Il Conto's way back; the broker yours again, ticked.
+          await again.click('#be-src-status button');
+          assert.equal((await until(async () => {
+            const rows = await yours();
+            return rows.length === 2 && rows;
+          })).every((r) => r[1]), true);
+          assert.deepEqual(ilconto.adapters.stopped, []);
+          // Stopped again, then "Suggest again" from the stopped list, by keyboard.
+          await again.click(stop);
+          await until(async () => (await yours()).length === 1);
+          await again.evaluate("document.querySelector('#be-add-list > details[data-group=\"stopped\"]').open = true, true");
+          const back = `#be-add-list > details[data-group="stopped"] li[data-key="${key(broker)}"] .be-add-again`;
+          assert.equal(await again.evaluate(`document.querySelector('${back}').getAttribute('aria-label')`), `Suggest again: ${broker.manifest.name}`);
+          await again.evaluate(`document.querySelector('${back}').focus(), true`);
+          await world.browser.press(again.panel, 'Enter');
+          assert.equal(await until(() => again.evaluate(`document.getElementById('be-src-status').textContent === '${broker.manifest.name} is suggested again.'`)), true);
+          await until(async () => (await yours()).length === 2);
+          // "Yours" and the stopped list without an axe-core violation.
+          await again.click(stop);
+          await until(async () => (await yours()).length === 1);
+          await again.evaluate("[...document.querySelectorAll('#be-add-list details')].forEach((d) => { d.open = true; }), true");
+          const violations = await again.evaluate(`(async () => {
+            if (!globalThis.axe) (0, eval)(${JSON.stringify(AXE)});
+            const found = await axe.run(document.getElementById('be-add'), { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } });
+            return found.violations.map((v) => v.id + ': ' + v.nodes.map((n) => n.target.join(' ')).join(', '));
+          })()`);
+          assert.deepEqual(violations, []);
+        } finally {
+          await world.browser.closeTab(again.panel);
+        }
+      } finally {
+        ilconto.adapters = null;
       }
     });
   });

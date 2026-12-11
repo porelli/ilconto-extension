@@ -143,7 +143,7 @@
     /** "Add sources" (ADR-1350): the adapters offered, as last asked, in its checklist (runner/add-sources-ui.js). */
     let choices = [];
     let list = null;
-    const checklist = () => (list ||= AddSources.checklist(doc, { $, el, button, words, inWords }));
+    const checklist = () => (list ||= AddSources.checklist(doc, { $, el, button, words, inWords, onStop: guarded(stopSuggesting), onAgain: guarded((c) => suggestAgain(c, true)) }));
     /** The sources ticked in the list, for "Remove N sources" (ADR-1350). */
     const picked = new Set();
     const saved = new Set();
@@ -513,6 +513,28 @@
       inWords($('be-ex-state'), 'sources_again_done');
     }
 
+    /**
+     * "Stop suggesting this" (Il Conto's ADR-1353): adapter `c` leaves
+     * "Yours" and is ticked by nothing, said with an Undo, the way back Il
+     * Conto keeps. It removes no source and nothing imported.
+     */
+    async function stopSuggesting(c) {
+      await ask({ action: 'export-adapter-stop', id: c.id });
+      await loadChoices();
+      const t = words();
+      const undo = button(t('sources_add_stop_undo', { name: c.name }), guarded(() => suggestAgain(c, false)));
+      $('be-src-status').replaceChildren(inWords(el('span', { textContent: `${t('sources_add_stopped_done', { name: c.name })} ` }), 'sources_add_stopped_done'), inWords(undo, 'sources_add_stop_undo'));
+      undo.focus();
+    }
+
+    /** "Suggest again" (`say`: said so), and the stop's Undo: adapter `c` back in "Yours". */
+    async function suggestAgain(c, say) {
+      $('be-src-status').replaceChildren();
+      await ask({ action: 'export-adapter-again', id: c.id });
+      await loadChoices();
+      if (say) $('be-src-status').replaceChildren(inWords(el('span', { textContent: words()('sources_add_again_done', { name: c.name }) }), 'sources_add_again_done'));
+    }
+
     /** Removes source `s`, saying so with an Undo that puts it back as it was. */
     async function remove(s) {
       await ask({ action: 'export-source-remove', key: s.key });
@@ -795,7 +817,7 @@
     }
 
     return {
-      checkBuild, loadServer, loadSources, loadChoices, stopAll, connect, follow, disconnect, addSource, remove, restore, removePicked, restoreAll, askAgain, exportThese, track, saveFiles, renderState,
+      checkBuild, loadServer, loadSources, loadChoices, stopSuggesting, suggestAgain, stopAll, connect, follow, disconnect, addSource, remove, restore, removePicked, restoreAll, askAgain, exportThese, track, saveFiles, renderState,
       exportHere: guarded(exportHere),
       /** Asks the background for `message`'s answer (the extension's own actions). */
       ask,

@@ -985,6 +985,49 @@ test('"Add sources" (Il Conto\'s ADR-1352): an account in Il Conto ticks its row
   assert.equal(api.sent.filter((m) => m.action === 'export-source-add').at(-1).from, '2026-01-01');
 });
 
+test('"Add sources" (Il Conto\'s ADR-1353): yours first, ticked, with the last day; Stop suggesting this says so with an Undo, Il Conto\'s way back; Suggest again from the stopped', async () => {
+  for (const lang of ['en', 'fr']) {
+    const { byId, doc, focused } = dom();
+    const api = fakeApi({ connected: true });
+    const stopped = new Set(['example.example-broker']);
+    api.answers['export-choices'] = (m) => [
+      { kind: 'bundled', id: 'example.example-bank', name: 'Example Bank', url: 'https://bank.example/', countries: ['CA'], ...(m.suggest ? (stopped.has('example.example-bank') ? { why: null, from: null, stopped: true } : { why: 'yours', last_used: '2026-12-01', from: null }) : {}) },
+      { kind: 'bundled', id: 'example.example-broker', name: 'Example Broker', url: 'https://broker.example/', countries: ['CA'], ...(m.suggest ? (stopped.has('example.example-broker') ? { why: null, from: null, stopped: true } : { why: 'yours', last_used: '2026-11-01', from: null }) : {}) },
+    ];
+    api.answers['export-adapter-stop'] = (m) => { stopped.add(m.id); return { adapter_id: m.id }; };
+    api.answers['export-adapter-again'] = (m) => { stopped.delete(m.id); return null; };
+    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
+    await p.show();
+    const bank = choiceOf(byId, 'bundled:example.example-bank');
+    assert.deepEqual([bank.box.checked, bank.why.textContent], [true, I18n.say(lang, 'sources_add_why_yours', { day: '2026-12-01' })]);
+    assert.equal(byId['be-src-add'].textContent, I18n.plural(lang, 'sources_add_n', 1));
+    const stop = buttons(bank.item)[I18n.say(lang, 'sources_add_stop')];
+    await stop.click();
+    assert.deepEqual(api.sent.filter((m) => m.action === 'export-adapter-stop'), [{ action: 'export-adapter-stop', id: 'example.example-bank' }]);
+    // Said, with an Undo focused; no longer ticked, listed with the stopped.
+    const undoWords = I18n.say(lang, 'sources_add_stop_undo', { name: 'Example Bank' });
+    assert.equal(byId['be-src-status'].textContent, `${I18n.say(lang, 'sources_add_stopped_done', { name: 'Example Bank' })}  ${undoWords}`);
+    const undo = buttons(byId['be-src-status'])[undoWords];
+    assert.deepEqual([focused.at, undo.attrs.lang], [undo, lang]);
+    assert.equal(choiceOf(byId, 'bundled:example.example-bank').box.checked, false);
+    assert.equal(byId['be-src-add'].disabled, true);
+    // Undo: Il Conto's way back, the bank yours again, ticked; nothing said.
+    await undo.click();
+    assert.deepEqual(api.sent.filter((m) => m.action === 'export-adapter-again'), [{ action: 'export-adapter-again', id: 'example.example-bank' }]);
+    assert.equal(byId['be-src-status'].children.length, 0);
+    assert.equal(choiceOf(byId, 'bundled:example.example-bank').box.checked, true);
+    // "Suggest again" from "Stopped suggesting (1)": said.
+    const again = buttons(byId['be-add-list'])[I18n.say(lang, 'sources_add_again')];
+    await again.click();
+    assert.equal(byId['be-src-status'].textContent, I18n.say(lang, 'sources_add_again_done', { name: 'Example Broker' }));
+    assert.equal(byId['be-src-add'].textContent, I18n.plural(lang, 'sources_add_n', 2));
+    // Refused (an export going on): said, nothing changed.
+    api.answers['export-adapter-stop'] = () => { throw Object.assign(new Error('busy'), { code: 'busy' }); };
+    await buttons(choiceOf(byId, 'bundled:example.example-bank').item)[I18n.say(lang, 'sources_add_stop')].click();
+    assert.equal(choiceOf(byId, 'bundled:example.example-bank').box.checked, true);
+  }
+});
+
 test('"Add sources" (ADR-1350): those suggested first and ticked, saying why; Add N sources on their pages, the first day under Change the start; asked again with the window once opened', async () => {
   for (const lang of ['en', 'fr']) {
     const { byId, doc, focused } = dom();

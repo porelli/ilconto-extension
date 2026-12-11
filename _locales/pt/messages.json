@@ -5163,6 +5163,25 @@
   "signin_banner_label": {
     "message": "Il Conto: Atualizar tudo"
   },
+  "sources_add_again": {
+    "message": "Sugerir de novo"
+  },
+  "sources_add_again_done": {
+    "message": "$name$ volta a ser sugerido.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_again_label": {
+    "message": "Sugerir de novo: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_add_change_start": {
     "message": "Mudar o início"
   },
@@ -5266,6 +5285,41 @@
       }
     }
   },
+  "sources_add_stop": {
+    "message": "Parar de sugerir"
+  },
+  "sources_add_stop_label": {
+    "message": "Parar de sugerir: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_stop_undo": {
+    "message": "Desfazer: sugerir $name$ de novo",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_stopped": {
+    "message": "Não mais sugeridos ($n$)",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_stopped_done": {
+    "message": "$name$ não é mais sugerido. As suas fontes e o que importou ficam.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_add_tick_all": {
     "message": "Marcar todos"
   },
@@ -5340,6 +5394,17 @@
   },
   "sources_add_why_receipts": {
     "message": "Seu Il Conto tem recibos dela"
+  },
+  "sources_add_why_yours": {
+    "message": "Trouxe os seus dados: usado pela última vez em $day$",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_yours": {
+    "message": "Os seus"
   },
   "sources_added_n_one": {
     "message": "$n$ fonte adicionada: Atualizar tudo a exporta na próxima vez.",

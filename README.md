@@ -236,7 +236,12 @@ your Il Conto has from its stores, an account with it in your Il Conto, a run in
 each with its start page filled in and, for a bank or broker your Il Conto has, its first export
 from the day after the last day it has (Il Conto's ADR-1352,
 `GET /api/v1/import/institutions`; an Il Conto without it: from the start, as before),
-then "Add N sources"; another first day only under "Change the start". "On this site" adds the tab's
+then "Add N sources"; another first day only under "Change the start". It opens on "Yours":
+the adapters that brought your data (your Il Conto keeps them for you after each export it
+takes, Il Conto's ADR-1353), ticked first with the day each last did, so your usual sources
+are one click away on any browser; "Stop suggesting this" leaves one out (with an Undo, and
+"Suggest again" under "Stopped suggesting"), removing no source and nothing imported; an Il
+Conto without it: no "Yours", the rest as before. "On this site" adds the tab's
 site, or every supported site open in the window, in one click; sources ticked in the list are
 removed at once, with one Undo. Update all (once "Export all")
 runs them one after the other, each in a tab of its own, and says per source how it ended, in

@@ -5163,6 +5163,25 @@
   "signin_banner_label": {
     "message": "Il Conto: Aggiorna tutto"
   },
+  "sources_add_again": {
+    "message": "Suggerisci di nuovo"
+  },
+  "sources_add_again_done": {
+    "message": "$name$ viene di nuovo suggerito.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_again_label": {
+    "message": "Suggerisci di nuovo: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_add_change_start": {
     "message": "Cambia l’inizio"
   },
@@ -5266,6 +5285,41 @@
       }
     }
   },
+  "sources_add_stop": {
+    "message": "Non suggerirlo più"
+  },
+  "sources_add_stop_label": {
+    "message": "Non suggerirlo più: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_stop_undo": {
+    "message": "Annulla: suggerisci di nuovo $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_stopped": {
+    "message": "Non più suggeriti ($n$)",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_stopped_done": {
+    "message": "$name$ non viene più suggerito. Le sue fonti e ciò che ha importato restano.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_add_tick_all": {
     "message": "Spunta tutti"
   },
@@ -5340,6 +5394,17 @@
   },
   "sources_add_why_receipts": {
     "message": "Il tuo Il Conto ne ha degli scontrini"
+  },
+  "sources_add_why_yours": {
+    "message": "Ha portato i tuoi dati: usato l’ultima volta il $day$",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_yours": {
+    "message": "I tuoi"
   },
   "sources_added_n_one": {
     "message": "$n$ fonte aggiunta: Aggiorna tutto la esporta la prossima volta.",

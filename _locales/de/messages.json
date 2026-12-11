@@ -5163,6 +5163,25 @@
   "signin_banner_label": {
     "message": "Il Conto: Alle aktualisieren"
   },
+  "sources_add_again": {
+    "message": "Wieder vorschlagen"
+  },
+  "sources_add_again_done": {
+    "message": "$name$ wird wieder vorgeschlagen.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_again_label": {
+    "message": "Wieder vorschlagen: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_add_change_start": {
     "message": "Den Beginn ändern"
   },
@@ -5266,6 +5285,41 @@
       }
     }
   },
+  "sources_add_stop": {
+    "message": "Nicht mehr vorschlagen"
+  },
+  "sources_add_stop_label": {
+    "message": "Nicht mehr vorschlagen: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_stop_undo": {
+    "message": "Rückgängig: $name$ wieder vorschlagen",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_stopped": {
+    "message": "Nicht mehr vorgeschlagen ($n$)",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_stopped_done": {
+    "message": "$name$ wird nicht mehr vorgeschlagen. Seine Quellen und was er importiert hat, bleiben.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_add_tick_all": {
     "message": "Alle anhaken"
   },
@@ -5340,6 +5394,17 @@
   },
   "sources_add_why_receipts": {
     "message": "Dein Il Conto hat Belege davon"
+  },
+  "sources_add_why_yours": {
+    "message": "Er hat deine Daten gebracht: zuletzt verwendet am $day$",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_yours": {
+    "message": "Deine"
   },
   "sources_added_n_one": {
     "message": "$n$ Quelle hinzugefügt: Alle aktualisieren exportiert sie beim nächsten Mal.",

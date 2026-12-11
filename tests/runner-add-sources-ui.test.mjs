@@ -38,7 +38,7 @@ function dom() {
 }
 
 /** The checklist over a fake page, in `lang`. */
-function page(lang = 'en') {
+function page(lang = 'en', calls = null) {
   const { byId, focused, doc } = dom();
   const el = (tag, props = {}, ...kids) => {
     const node = Object.assign(doc.createElement(tag), props);
@@ -55,7 +55,8 @@ function page(lang = 'en') {
     node.setAttribute('lang', words().langOf(key));
     return node;
   };
-  const list = ui.checklist(doc, { $: (id) => byId[id], el, button, words, inWords });
+  const asked = calls === null ? {} : { onStop: (c) => calls.push(['stop', c.id]), onAgain: (c) => calls.push(['again', c.id]) };
+  const list = ui.checklist(doc, { $: (id) => byId[id], el, button, words, inWords, ...asked });
   return { byId, focused, list };
 }
 
@@ -71,7 +72,8 @@ function all(node, pick) {
 }
 const groupsOf = (byId) => all(byId['be-add-list'], (n) => n.tag === 'details').map((d) => {
   const [summary, body] = d.children;
-  const [name, count] = summary.children;
+  // "Stopped suggesting (n)": its summary its words alone.
+  const [name = summary, count = { textContent: null }] = summary.children;
   return { node: d, id: d.attrs['data-group'], name: name.textContent, count: count.textContent, all: body.children[0], open: d.open };
 });
 const rowsOf = (node) => all(node, (n) => n.tag === 'li').map((li) => ({ key: li.attrs['data-key'], box: li.children[0], page: li.children.at(-1), url: li.children.at(-1).children[1] }));
@@ -264,4 +266,65 @@ test('drawn again only when the choices changed; a filter chosen kept while it s
   assert.equal(groupsOf(byId)[0].all.attrs['aria-label'], 'Tout cocher, Canada');
   list.set([]);
   assert.deepEqual([byId['be-add-none'].hidden, byId['be-add-box'].hidden, keys(byId)], [false, true, []]);
+});
+
+test('"Yours" first (Il Conto\'s ADR-1353): the adapters that brought the person\'s data, ticked, each with its last day and "Stop suggesting this"; "Stopped suggesting (n)" last, each with "Suggest again"', () => {
+  const calls = [];
+  const { byId, list } = page('en', calls);
+  const mine = [
+    { ...CHOICES[0], why: 'yours', last_used: '2026-12-01' },
+    { ...CHOICES[3], why: 'yours', last_used: '2026-11-20' },
+    CHOICES[1], CHOICES[2],
+    { ...CHOICES[5], stopped: true },
+    { ...CHOICES[6], stopped: true },
+  ];
+  list.set(mine);
+  const groups = groupsOf(byId);
+  // Yours first and open, by name; then the countries; the stopped last, folded.
+  assert.deepEqual(groups.slice(0, 2).map((g) => [g.id, g.name, g.count, g.open]), [['yours', 'Yours', '2 of 2 ticked', true], ['AU', 'Australia', '1 of 1 ticked', true]]);
+  const yours = rowsOf(groups[0].node);
+  assert.deepEqual(yours.map((r) => [r.key, r.box.checked]), [['bundled:example.north-bank', true], ['bundled:example.reef-broker', true]]);
+  const north = groups[0].node.children[1].children[1].children[0];
+  const [, , why, stop] = north.children;
+  assert.equal(why.textContent, 'It brought your data: last used 2026-12-01');
+  assert.deepEqual([stop.textContent, stop.attrs['aria-label'], stop.attrs.lang], ['Stop suggesting this', 'Stop suggesting this: North Bank', 'en']);
+  // Its row in its country shares its tick: unticked in Yours, unticked there.
+  tick(yours[0], false);
+  const inCanada = rowsOf(groups.find((g) => g.id === 'CA:bank').node).find((r) => r.key === 'bundled:example.north-bank');
+  assert.equal(inCanada.box.checked, false);
+  // Only those counted once: Maple's tab and the broker.
+  assert.equal(byId['be-src-add'].textContent, 'Add 2 sources');
+  stop.fire('click');
+  const stopped = byId['be-add-list'].children.at(-1);
+  assert.deepEqual([stopped.tag, stopped.attrs['data-group'], stopped.open, stopped.children[0].textContent], ['details', 'stopped', false, 'Stopped suggesting (2)']);
+  const items = stopped.children[1].children;
+  assert.deepEqual(items.map((i) => [i.attrs['data-key'], i.children[0].textContent, i.children[1].textContent, i.children[1].attrs['aria-label']]), [
+    ['bundled:example.fondo', 'Fondo Pensione', 'Suggest again', 'Suggest again: Fondo Pensione'],
+    ['community:local.nowhere', 'Nowhere (local)', 'Suggest again', 'Suggest again: Nowhere (local)'],
+  ]);
+  items[0].children[1].fire('click');
+  assert.deepEqual(calls, [['stop', 'example.north-bank'], ['again', 'example.fondo']]);
+  // Folded or opened by the person: kept when drawn again; a stopped one is still offered, unticked, in its country.
+  stopped.open = true;
+  stopped.fire('toggle');
+  groups[0].node.open = false;
+  groups[0].node.fire('toggle');
+  list.set(mine.map((c) => ({ ...c })).concat([CHOICES[4]]));
+  const again = groupsOf(byId);
+  assert.deepEqual([again[0].id, again[0].open, byId['be-add-list'].children.at(-1).open], ['yours', false, true]);
+  assert.equal(rowsOf(again.find((g) => g.id === 'IT:pension').node)[0].box.checked, false);
+  // The search narrows Yours too: none of it shown, no Yours.
+  typeIn(byId['be-add-search'], 'maple');
+  assert.deepEqual(groupsOf(byId).map((g) => g.id), ['CA', 'CA:bank', 'stopped']);
+  typeIn(byId['be-add-search'], 'reef');
+  assert.deepEqual(groupsOf(byId).map((g) => [g.id, g.open]), [['yours', true], ['AU', true], ['AU:investments', true], ['stopped', true]]);
+  // Without the callbacks (an older page): nothing happens.
+  const quiet = page();
+  quiet.list.set(mine);
+  const row = groupsOf(quiet.byId)[0].node.children[1].children[1].children[0];
+  row.children[3].fire('click');
+  quiet.byId['be-add-list'].children.at(-1).children[1].children[0].children[1].fire('click');
+  // None of the person's, none stopped: neither shows.
+  list.set(CHOICES);
+  assert.deepEqual(groupsOf(byId).filter((g) => g.id === 'yours' || g.id === 'stopped'), []);
 });

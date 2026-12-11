@@ -24,7 +24,10 @@
 // ADR-1283, `GET /api/v1/import/known`): what a test set (`known`), nothing
 // by default; and, once a test sets them (`institutions`), the institutions
 // the person has accounts with (Il Conto's ADR-1352,
-// `GET /api/v1/import/institutions`), else 404 as an Il Conto from before it.
+// `GET /api/v1/import/institutions`), else 404 as an Il Conto from before it;
+// and, once a test sets them (`adapters`), the person's adapters (Il Conto's
+// ADR-1353): those that brought data, kept as the extension says, and those
+// stopped, else 404 for each of those routes too.
 // Both answer { url, approve(userCode), close() }; synthetic data only.
 
 import { spawn } from 'node:child_process';
@@ -62,6 +65,8 @@ export async function fakeIlConto() {
   const has = { receipts: [], item_details: [] };
   /** The institutions the person has accounts with (`[{domain, last_day}]`), or null: no such route (an older Il Conto). */
   let institutions = null;
+  /** The person's adapters (`{used, stopped}`), or null: no such routes (an older Il Conto). */
+  let mine = null;
   /** Each access token's scope. */
   const scopes = new Map();
   /** The builds: what each request sent, and the scripted model's answers, in order. */
@@ -153,6 +158,33 @@ export async function fakeIlConto() {
       if (!tokens.access.has(bearer)) return json(res, 401, { error: 'unauthorized', message: 'sign in' });
       const asked = (url.searchParams.get('institutions') || '').split(',').map((i) => i.split('=')[0]);
       return json(res, 200, institutions.filter((i) => asked.includes(i.domain)));
+    }
+    // The person's adapters (Il Conto's ADR-1353): read, a use kept (today, per id and package), a suggestion stopped and back.
+    if (url.pathname.startsWith('/api/v1/import/adapters')) {
+      if (mine === null) return json(res, 404, { error: 'not_found' });
+      const bearer = (req.headers.authorization || '').replace(/^Bearer /, '');
+      if (!tokens.access.has(bearer)) return json(res, 401, { error: 'unauthorized', message: 'sign in' });
+      const stopped = url.pathname.match(/^\/api\/v1\/import\/adapters\/stopped\/([^/]+)$/);
+      if (req.method === 'GET' && url.pathname === '/api/v1/import/adapters') return json(res, 200, mine);
+      if (req.method === 'POST' && url.pathname === '/api/v1/import/adapters/used') {
+        const value = JSON.parse(body);
+        entry.json = value;
+        const kept = { ...value, last_used: new Date().toISOString().slice(0, 10) };
+        mine.used = [kept, ...mine.used.filter((u) => u.adapter_id !== value.adapter_id || u.package_sha256 !== value.package_sha256)];
+        return json(res, 200, kept);
+      }
+      if (req.method === 'PUT' && stopped) {
+        const id = decodeURIComponent(stopped[1]);
+        if (!mine.stopped.some((x) => x.adapter_id === id)) mine.stopped.unshift({ adapter_id: id, stopped_at: new Date().toISOString() });
+        return json(res, 200, mine.stopped.find((x) => x.adapter_id === id));
+      }
+      if (req.method === 'DELETE' && stopped) {
+        const id = decodeURIComponent(stopped[1]);
+        if (!mine.stopped.some((x) => x.adapter_id === id)) return json(res, 404, { error: 'not_found', message: 'stopped suggestion' });
+        mine.stopped = mine.stopped.filter((x) => x.adapter_id !== id);
+        res.writeHead(204);
+        return res.end();
+      }
     }
     if (req.method === 'GET' && url.pathname === '/api/v1/version') {
       return json(res, 200, shape.capabilities === null ? { build: null } : { build: null, capabilities: shape.capabilities });
@@ -254,6 +286,13 @@ export async function fakeIlConto() {
     /** The institutions the person has accounts with (Il Conto's ADR-1352): `[{domain, last_day}]`, or `null` for an Il Conto without the route. */
     set institutions(answer) {
       institutions = answer;
+    },
+    /** The person's adapters (Il Conto's ADR-1353): `{used, stopped}` (kept as the extension says), or `null` for an Il Conto without the routes. */
+    set adapters(answer) {
+      mine = answer === null ? null : { used: [...answer.used], stopped: [...answer.stopped] };
+    },
+    get adapters() {
+      return mine;
     },
     /** The builds' requests and the scripted model's answers to come (`builds.model`). */
     builds,

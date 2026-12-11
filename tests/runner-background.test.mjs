@@ -492,6 +492,9 @@ test("the export page's actions: the person's Il Conto, their sources, Export al
     assert.equal(added.value.key, 'bundled:test.bundled');
     assert.equal((await ask({ action: 'export-sources' })).value.length, 1);
     assert.deepEqual((await ask({ action: 'export-source-again', key: 'bundled:test.bundled' })).value.last, { ilconto: null, files: null });
+    // "Stop suggesting this" and "Suggest again" (Il Conto's ADR-1353) ask the person's Il Conto: not connected here.
+    assert.equal((await ask({ action: 'export-adapter-stop', id: 'test.bundled' })).error.code, 'not_connected');
+    assert.equal((await ask({ action: 'export-adapter-again', id: 'test.bundled' })).error.code, 'not_connected');
     assert.equal((await ask({ action: 'export-state' })).value.running, false);
     assert.equal((await ask({ action: 'export-files', key: 'bundled:test.bundled' })).error.code, 'no_files');
     assert.equal((await ask({ action: 'export-file-part', key: 'bundled:test.bundled', index: 0, part: 0 })).error.code, 'no_files');
@@ -526,6 +529,9 @@ test("the export page's actions: the person's Il Conto, their sources, Export al
     Object.defineProperty(installed.env.exporter, 'running', { value: true });
     assert.deepEqual((await ask({ action: 'export-all', files: true })).value, { running: true });
     assert.deepEqual((await ask({ action: 'adapter-run', tabId: 1, adapter: { kind: 'bundled', id: 'test.bundled' } })).error, { code: 'busy', message: 'an export is going on: wait for it to end', word: 'error_busy', params: {} });
+    // Nor is Il Conto asked to stop or suggest again (the guard holds the background's requests).
+    assert.equal((await ask({ action: 'export-adapter-stop', id: 'test.bundled' })).error.code, 'busy');
+    assert.equal((await ask({ action: 'export-adapter-again', id: 'test.bundled' })).error.code, 'busy');
     assert.deepEqual(await ask({ action: 'export-source-remove', key: 'bundled:test.bundled' }), { ok: true, value: null });
     // And put back, as the sources page's Undo asks.
     assert.equal((await ask({ action: 'export-source-restore', key: 'bundled:test.bundled' })).value.key, 'bundled:test.bundled');
@@ -1289,4 +1295,24 @@ test("Il Conto's own catalogue's keys: the release's and the one Submit's target
   assert.deepEqual(await env.submissions(), {});
   await api.storage.local.set({ 'ilconto.submissions': { 'local.x': { id: 'ilconto.x', version: '1.0.0' } } });
   assert.deepEqual(await env.submissions(), { 'local.x': { id: 'ilconto.x', version: '1.0.0' } });
+});
+
+test("an adapter's package (Il Conto's ADR-1353): the SHA-256 of its files' list as sha256sum writes it, bundled, local or a recipe; none for no such adapter", async () => {
+  const { createHash } = await import('node:crypto');
+  const hex = (text) => createHash('sha256').update(text).digest('hex');
+  const code = 'adapter.run = async () => ({});\n';
+  const json = '{"id":"test.bundled"}\n';
+  const recipe = { steps: [] };
+  const env = {
+    sha256: async (bytes) => createHash('sha256').update(bytes).digest('hex'),
+    bundled: async () => ({ 'test.bundled': { manifest: { id: 'test.bundled' }, file: 'a.js', json: 'a.json' } }),
+    packagedText: async (file) => (file === 'a.js' ? `${background.WRAP_OPEN}${code}${background.WRAP_CLOSE}` : json),
+    community: { get: async (id) => (id === 'local.mine' ? { manifest: { id }, json, source: `${code}// mine\n`, origin: 'local' } : undefined) },
+    catalogue: { recipe: async (id) => (id === 'recipe.bank' ? { manifest: { id }, entry: { recipe: JSON.stringify(recipe) } } : undefined), worksFor: async () => null },
+  };
+  assert.equal(await background.packageOf(env, 'test.bundled'), hex(`${hex(code)}  adapter.js\n${hex(json)}  adapter.json\n`));
+  // Someone's copy of the same id, its code changed: another package.
+  assert.equal(await background.packageOf(env, 'local.mine'), hex(`${hex(`${code}// mine\n`)}  adapter.js\n${hex(json)}  adapter.json\n`));
+  assert.equal(await background.packageOf(env, 'recipe.bank'), hex(`${hex(`${JSON.stringify(recipe, null, 2)}\n`)}  recipe.json\n`));
+  await assert.rejects(background.packageOf(env, 'gone'), /no adapter gone/);
 });

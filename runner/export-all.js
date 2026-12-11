@@ -367,7 +367,8 @@
    * The exporter over `env`: { runner, server (runner/ilconto.js), formats,
    * activity (runner/activity.js: a run's network report), runtime, recipes,
    * bundled(), community, local (get/set), now() (ms), openTab(url),
-   * sha256(text) (hex), uuid() (an export's id) }.
+   * sha256(text) (hex), uuid() (an export's id), packageOf({kind, id}) (the
+   * SHA-256 of an adapter's package, as `sha256sum` lists its files) }.
    */
   function createExporter(env) {
     const { formats } = env;
@@ -582,7 +583,44 @@
         if (STOPS.has(error.code)) Object.assign(stop, { error: wordsOf(error), code: error.code });
         return;
       }
+      if (took(result.sent)) await used(source.adapter, report.adapter);
       if (complete) await exported(source.key, 'ilconto', at);
+    }
+
+    /** Whether Il Conto took something of a run: a batch of its records (kept or held for review), its grants or receipts. */
+    const took = (sent) => sent.records !== null || sent.grants !== null || sent.receipts !== null;
+
+    /**
+     * Adapter `adapter` ({kind, id}; `about`, the run's {id, version})
+     * brought the person's data: Il Conto keeps it among theirs, which
+     * "Add sources" opens on (Il Conto's ADR-1353). An Il Conto without the
+     * route (404), or a failure, changes nothing of the run.
+     */
+    async function used(adapter, about) {
+      try {
+        await env.server.adapterUsed({ adapter_id: about.id, adapter_version: about.version, package_sha256: await env.packageOf(adapter) });
+      } catch {
+        // Not kept: "Add sources" ticks it by its other signals.
+      }
+    }
+
+    /**
+     * The person's adapters in their Il Conto (ADR-1353): by id, the last
+     * day each brought data (`used`), and those they stopped suggesting
+     * (`stopped`); null from an Il Conto without the route, or a failure.
+     */
+    async function yours() {
+      try {
+        const got = await env.server.adapters();
+        if (got === null) return null;
+        const last = new Map();
+        for (const u of got.used) {
+          if (!last.has(u.adapter_id) || u.last_used > last.get(u.adapter_id)) last.set(u.adapter_id, u.last_used);
+        }
+        return { used: last, stopped: new Set(got.stopped.map((x) => x.adapter_id)) };
+      } catch {
+        return null;
+      }
     }
 
     /** Source `key` got everything since its run's day at `destination`, as of `at`. */
@@ -1031,12 +1069,16 @@
       /**
        * The adapters a source may be added for: bundled and local ones, with
        * their default page ("Add sources", ADR-1350). With `suggest`, each
-       * says why it is ticked, if it is (`why`): a tab of the person's open
+       * says why it is ticked, if it is (`why`): it brought the person's
+       * data before (`yours`, with the last day, `last_used`: Il Conto's
+       * ADR-1353; the signals after it count only for an adapter that
+       * hasn't), a tab of the person's open
        * on its site in window `windowId` (its page that tab's, `open`), an
        * account the person has with one of its institutions in their Il
        * Conto (`account`, Il Conto's ADR-1352), receipts their Il Conto has
        * from its stores (`receipts`), or a run of it in this browser (`ran`);
-       * else `why` is null. Il Conto is asked only connected, and while
+       * else `why` is null; one the person stopped suggesting is ticked by
+       * nothing and says so (`stopped`). Il Conto is asked only connected, and while
        * nothing runs, as the guard then holds the background's requests.
        * Each also says where its first export would start (`from`): the day
        * after the last Il Conto has of its accounts, else null (everything).
@@ -1069,6 +1111,7 @@
         };
         const manifests = out.map(read);
         const atOf = ask ? await accountsAt(manifests.filter((m) => m !== null)) : () => new Map();
+        const mine = ask ? await yours() : null;
         return Promise.all(out.map(async (c, n) => {
           const manifest = manifests[n];
           const choice = { ...plain(c), why: null, from: null };
@@ -1076,12 +1119,20 @@
           const at = atOf(manifest);
           choice.from = firstDay(manifest, at);
           const tab = tabs.find((t) => env.runtime.hostAllowed(manifest.hosts, httpsPage(t.url).hostname));
+          if (mine !== null && mine.stopped.has(c.id)) return { ...choice, stopped: true };
+          if (mine !== null && mine.used.has(c.id)) return { ...choice, url: tab === undefined ? choice.url : tab.url, why: 'yours', last_used: mine.used.get(c.id) };
           if (tab !== undefined) return { ...choice, url: tab.url, why: 'open' };
           if (readsAccounts(manifest) && manifest.institutions.some((i) => at.has(i.domain))) return { ...choice, why: 'account' };
           if (ask && (await hasReceipts(manifest))) return { ...choice, why: 'receipts' };
           return ranHere(runs, manifest.id) ? { ...choice, why: 'ran' } : choice;
         }));
       },
+
+      /** "Stop suggesting this" (ADR-1353): adapter `id` no longer suggested to the person, in their Il Conto. */
+      stopSuggesting: (id) => env.server.stopSuggesting(id),
+
+      /** "Suggest again", and the stop's Undo: adapter `id` suggested again. */
+      suggestAgain: (id) => env.server.suggestAgain(id),
 
       /**
        * "Add every supported site open in this window" (ADR-1350): each

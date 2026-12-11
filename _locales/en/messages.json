@@ -5163,6 +5163,25 @@
   "signin_banner_label": {
     "message": "Il Conto: Update all"
   },
+  "sources_add_again": {
+    "message": "Suggest again"
+  },
+  "sources_add_again_done": {
+    "message": "$name$ is suggested again.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_again_label": {
+    "message": "Suggest again: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_add_change_start": {
     "message": "Change the start"
   },
@@ -5266,6 +5285,41 @@
       }
     }
   },
+  "sources_add_stop": {
+    "message": "Stop suggesting this"
+  },
+  "sources_add_stop_label": {
+    "message": "Stop suggesting this: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_stop_undo": {
+    "message": "Undo: suggest $name$ again",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_stopped": {
+    "message": "Stopped suggesting ($n$)",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_stopped_done": {
+    "message": "$name$ is no longer suggested. Its sources and what it imported stay.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_add_tick_all": {
     "message": "Tick all"
   },
@@ -5340,6 +5394,17 @@
   },
   "sources_add_why_receipts": {
     "message": "Your Il Conto has receipts from it"
+  },
+  "sources_add_why_yours": {
+    "message": "It brought your data: last used $day$",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_yours": {
+    "message": "Yours"
   },
   "sources_added_n_one": {
     "message": "Added $n$ source: Update all exports it next time.",

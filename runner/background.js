@@ -408,6 +408,22 @@
     return { id, origin: 'recipe', manifest: recipe.manifest, code: { kind: 'recipe', text: `${JSON.stringify(JSON.parse(recipe.entry.recipe), null, 2)}\n` }, json: null, works: await env.catalogue.worksFor(recipe), kept: provenance(recipe) };
   }
 
+  /**
+   * The SHA-256 (hex) of adapter `id`'s package, as installed: of its files'
+   * list as `sha256sum adapter.js adapter.json` writes it (a recipe's, of
+   * its recipe as `recipe.json`), so a repaired or someone else's copy of
+   * one id is another package.
+   */
+  async function packageOf(env, id) {
+    const found = await details(env, id);
+    if (found === null) throw new Error(`no adapter ${id}`);
+    const sum = (text) => env.sha256(new TextEncoder().encode(text));
+    const files = found.json === null ? [['recipe.json', found.code.text]] : [['adapter.js', found.code.text], ['adapter.json', found.json.text]];
+    let list = '';
+    for (const [name, text] of files) list += `${await sum(text)}  ${name}\n`;
+    return sum(list);
+  }
+
   /** Every installed adapter's manifest: the bundled ones, the local ones, the catalogue's recipes. */
   async function adapterManifests(env) {
     const bundled = Object.values(await env.bundled()).map((a) => a.manifest);
@@ -562,6 +578,8 @@
       // The person's open tabs, for a source's run to copy one on its site.
       tabs: () => api.tabs.query({}),
       sha256: (text) => env.sha256(new TextEncoder().encode(text)),
+      // Which package of an adapter brought data, for the person's adapters in Il Conto (its ADR-1353).
+      packageOf: (adapter) => packageOf(env, adapter.id),
       // Each source's export, so its batches are one run of it (ADR-0996).
       uuid: () => root.crypto.randomUUID(),
     });
@@ -863,6 +881,15 @@
       'export-source-remove': (m) => env.exporter.remove(m.key),
       'export-source-restore': (m) => env.exporter.restore(m.key),
       'export-source-again': (m) => env.exporter.again(m.key),
+      // "Stop suggesting this" and its way back (Il Conto's ADR-1353): while nothing runs, as the guard then holds the background's requests.
+      'export-adapter-stop': (m) => {
+        if (env.exporter.running) throw root.IlContoI18n.fail('busy', 'error_busy');
+        return env.exporter.stopSuggesting(m.id);
+      },
+      'export-adapter-again': (m) => {
+        if (env.exporter.running) throw root.IlContoI18n.fail('busy', 'error_busy');
+        return env.exporter.suggestAgain(m.id);
+      },
       'export-state': () => env.exporter.state(),
       'export-all': (m) => env.exporter.start({ keys: m.keys, ilconto: m.ilconto, files: m.files }),
       // One file's part per answer: a message holds 64 MiB at most in Chrome.
@@ -1039,5 +1066,5 @@
     return { env, runner, actions, badges, applied, reloadOn, settled };
   }
 
-  return { REALM, NOTICE, ALARM, ACTIVITY_MS, WORLD_FILES, WORLD_CSP, WRAP_OPEN, WRAP_CLOSE, environment, ownPage, unwrapped, provenance, details, adapterManifests, siteReader, guardedBy, siteGroups, activityWriter, install };
+  return { REALM, NOTICE, ALARM, ACTIVITY_MS, WORLD_FILES, WORLD_CSP, WRAP_OPEN, WRAP_CLOSE, environment, ownPage, unwrapped, provenance, details, packageOf, adapterManifests, siteReader, guardedBy, siteGroups, activityWriter, install };
 });

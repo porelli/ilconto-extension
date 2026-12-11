@@ -5163,6 +5163,25 @@
   "signin_banner_label": {
     "message": "Il Conto : Tout mettre à jour"
   },
+  "sources_add_again": {
+    "message": "Suggérer de nouveau"
+  },
+  "sources_add_again_done": {
+    "message": "$name$ est de nouveau suggéré.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_again_label": {
+    "message": "Suggérer de nouveau: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_add_change_start": {
     "message": "Changer le début"
   },
@@ -5266,6 +5285,41 @@
       }
     }
   },
+  "sources_add_stop": {
+    "message": "Ne plus le suggérer"
+  },
+  "sources_add_stop_label": {
+    "message": "Ne plus le suggérer: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_stop_undo": {
+    "message": "Annuler : suggérer de nouveau $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_stopped": {
+    "message": "Plus suggérés ($n$)",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_stopped_done": {
+    "message": "$name$ n’est plus suggéré. Ses sources et ce qu’il a importé restent.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_add_tick_all": {
     "message": "Tout cocher"
   },
@@ -5340,6 +5394,17 @@
   },
   "sources_add_why_receipts": {
     "message": "Votre Il Conto en a des reçus"
+  },
+  "sources_add_why_yours": {
+    "message": "Il a apporté vos données : utilisé pour la dernière fois le $day$",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_yours": {
+    "message": "Les vôtres"
   },
   "sources_added_n_one": {
     "message": "$n$ source ajoutée : Tout mettre à jour l’exporte la prochaine fois.",

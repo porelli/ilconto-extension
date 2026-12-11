@@ -38,6 +38,11 @@
 .be-add-group-body { margin: 2px 0 6px 14px; }
 /* "Tick all": a link 24 px tall (WCAG 2.5.8). */
 .be-add-all { display: inline-block; min-height: 24px; font-size: 12px; }
+/* "Yours" first (Il Conto's ADR-1353), its rows' "Stop suggesting this", and "Stopped suggesting (n)" last, each "Suggest again": links 24 px tall. */
+.be-add-yours > summary, .be-add-stopped > summary { font-weight: 600; font-size: 13px; }
+.be-add-stop, .be-add-again { display: inline-block; min-height: 24px; font-size: 12px; }
+.be-add-stopped > .be-add-list { margin: 2px 0 6px 14px; }
+.be-add-stopped-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 /* A source's "Select" box, beside its other actions: 24 px tall (WCAG 2.5.8). */
 .be-section label.be-source-pick { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; margin: 0; font-size: 12px; }
 .be-ex-buttons { display: flex; flex-wrap: wrap; gap: 8px; }

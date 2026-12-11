@@ -21,6 +21,10 @@
 // - before a run to Il Conto of an adapter declaring `known` (Il Conto's
 //   ADR-1283, ADR-1329), what Il Conto already has of its stores, with the
 //   same import token: ids only, asked before the run's guard goes on;
+// - for "Add sources" (ADR-1350), with the same token: the institutions the
+//   person has accounts with (Il Conto's ADR-1352), and the adapters that
+//   brought their data and those they stopped suggesting (ADR-1353), the
+//   extension saying which adapter brought data after each run Il Conto took;
 // - several browsers link to one Il Conto, each its own grant (2026-11-28):
 //   every connect sends `installation_id`, a random id this installation
 //   makes once (crypto.randomUUID) and keeps in its local storage
@@ -514,6 +518,26 @@
           if (Array.isArray(got)) found.push(...got);
         }
         return found;
+      },
+      /**
+       * The adapters that brought the person's data, and those they stopped
+       * suggesting (`GET /api/v1/import/adapters`, Il Conto's ADR-1353):
+       * `{used: [{adapter_id, adapter_version, package_sha256, last_used}],
+       * stopped: [{adapter_id, stopped_at}]}`, or null from an Il Conto
+       * without the route (an older one, 404) or one that refuses it.
+       */
+      async adapters() {
+        const got = await call('/api/v1/import/adapters', { method: 'GET', headers: { accept: 'application/json' } }, true);
+        return got !== null && Array.isArray(got.used) && Array.isArray(got.stopped) ? got : null;
+      },
+      /** Adapter `adapter_id` (at `adapter_version`, package `package_sha256`) brought the person's data today. */
+      adapterUsed: (body) => call('/api/v1/import/adapters/used', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+      /** "Stop suggesting this": adapter `id` is no longer suggested to the person. */
+      stopSuggesting: (id) => call(`/api/v1/import/adapters/stopped/${encodeURIComponent(id)}`, { method: 'PUT', headers: {} }),
+      /** The way back ("Suggest again", the Undo): adapter `id` is suggested again (one no longer stopped, 404, already is). */
+      async suggestAgain(id) {
+        const got = await call(`/api/v1/import/adapters/stopped/${encodeURIComponent(id)}`, { method: 'DELETE', headers: {} }, true);
+        if (got !== null && got.refused && got.refused.status !== 404) throw new ServerError('failed', said(got.refused.status, got.refused.body));
       },
       /** A build or repair of an adapter (ADR-1135 decision 4): its id, engine, confirmation and steps left. */
       buildStart: (body) => build('/api/v1/adapter-builds', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),

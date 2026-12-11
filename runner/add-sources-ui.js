@@ -15,6 +15,12 @@
 // filter hides too, and the status under the filter says how many it hides.
 // An adapter naming several countries is listed under each; its rows share
 // one tick. A ticked row shows its start page, filled in and editable.
+// Above the countries, "Yours" (Il Conto's ADR-1353): every adapter that
+// brought the person's data and that they didn't stop suggesting, ticked,
+// each with the last day it did and "Stop suggesting this" (its row in its
+// country shares its tick). Below them, "Stopped suggesting (n)", folded,
+// each with "Suggest again". Against an Il Conto that doesn't keep them,
+// neither shows.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -34,7 +40,9 @@
   };
   const TYPES = Object.keys(NAMES);
   /** Why a row is ticked (ADR-1350), its words' key: a tab open on its site, an account in Il Conto, receipts in Il Conto, a run in this browser. */
-  const WHY = { open: 'sources_add_why_open', account: 'sources_add_why_account', receipts: 'sources_add_why_receipts', ran: 'sources_add_why_ran' };
+  const WHY = { yours: 'sources_add_why_yours', open: 'sources_add_why_open', account: 'sources_add_why_account', receipts: 'sources_add_why_receipts', ran: 'sources_add_why_ran' };
+  /** The group of the person's own adapters, by its id. */
+  const YOURS = 'yours';
   /** The country filter's value for the adapters naming no country. */
   const ANY = '-';
 
@@ -105,9 +113,10 @@
    * `set(choices)` lists them (drawn again only when they changed);
    * `chosen()` answers the ticked ones, each once, in the order listed (the
    * hidden ones last); `pageOf(c)` a choice's start page; `forget(c)` drops
-   * what the person ticked and typed of one once it is added.
+   * what the person ticked and typed of one once it is added. `onStop(c)`
+   * and `onAgain(c)` are its "Stop suggesting this" and "Suggest again".
    */
-  function checklist(doc, { $, el, button, words, inWords }) {
+  function checklist(doc, { $, el, button, words, inWords, onStop = () => {}, onAgain = () => {} }) {
     let choices = [];
     const ticks = new Map();
     const typed = new Map();
@@ -127,8 +136,8 @@
     const pageOf = (c) => (typed.has(keyOf(c)) ? typed.get(keyOf(c)) : c.url);
     const filterOf = () => ({ text: $('be-add-search').value, country: $('be-add-country').value, type: $('be-add-type').value });
 
-    /** One row of choice `c`, its ids from `id`: its box, name, why, and its start page once ticked. */
-    function rowOf(c, id) {
+    /** One row of choice `c`, its ids from `id`: its box, name, why, `extra` (none, or a node), and its start page once ticked. */
+    function rowOf(c, id, extra = null) {
       const t = words();
       const box = el('input', { type: 'checkbox', id, checked: ticked(c) });
       const name = el('label', { textContent: c.name });
@@ -150,10 +159,11 @@
       const item = el('li', { className: 'be-add-item' }, box, name);
       item.setAttribute('data-key', keyOf(c));
       if (c.why) {
-        const why = inWords(el('p', { className: 'be-note', id: `${id}-why`, textContent: t(WHY[c.why]) }), WHY[c.why]);
+        const why = inWords(el('p', { className: 'be-note', id: `${id}-why`, textContent: t(WHY[c.why], { day: c.last_used || '' }) }), WHY[c.why]);
         box.setAttribute('aria-describedby', `${id}-why`);
         item.appendChild(why);
       }
+      if (extra !== null) item.appendChild(extra);
       item.appendChild(page);
       rows.push({ c, box, page, url });
       return item;
@@ -184,6 +194,39 @@
       return node;
     }
 
+    /** "Yours": the person's own adapters the filter shows, each a row with "Stop suggesting this"; none, nothing. */
+    function yoursOf(next, narrow) {
+      const t = words();
+      const byName = (a, b) => a.name.localeCompare(b.name, t.lang);
+      const list = choices.filter((c) => c.why === YOURS && matches(c, filterOf(), t)).sort(byName);
+      if (list.length === 0) return [];
+      const items = list.map((c) => {
+        const stop = button(t('sources_add_stop'), () => onStop(c), 'be-link be-add-stop');
+        stop.setAttribute('aria-label', t('sources_add_stop_label', { name: c.name }));
+        return rowOf(c, next(), inWords(stop, 'sources_add_stop_label'));
+      });
+      return [groupOf(YOURS, 'be-add-yours', t('sources_add_yours'), 'sources_add_yours', t('sources_add_yours'), list, [el('ul', { className: 'be-add-list' }, ...items)], narrow || opened.get(YOURS) !== false)];
+    }
+
+    /** "Stopped suggesting (n)", folded, each with "Suggest again"; none, nothing. Not narrowed by the filter. */
+    function stoppedOf() {
+      const t = words();
+      const list = choices.filter((c) => c.stopped === true).sort((a, b) => a.name.localeCompare(b.name, t.lang));
+      if (list.length === 0) return [];
+      const items = list.map((c) => {
+        const again = button(t('sources_add_again'), () => onAgain(c), 'be-link be-add-again');
+        again.setAttribute('aria-label', t('sources_add_again_label', { name: c.name }));
+        const item = el('li', { className: 'be-add-stopped-item' }, el('span', { textContent: c.name }), inWords(again, 'sources_add_again_label'));
+        item.setAttribute('data-key', keyOf(c));
+        return item;
+      });
+      const title = inWords(el('summary', { textContent: t('sources_add_stopped', { n: String(list.length) }) }), 'sources_add_stopped');
+      const node = el('details', { className: 'be-add-group be-add-stopped', open: opened.get('stopped') === true }, title, el('ul', { className: 'be-add-list' }, ...items));
+      node.setAttribute('data-group', 'stopped');
+      node.addEventListener('toggle', () => opened.set('stopped', node.open));
+      return [node];
+    }
+
     /** The groups and rows for the filter as it stands. */
     function draw() {
       const t = words();
@@ -192,9 +235,10 @@
       rows = [];
       groups = [];
       let n = 0;
+      const yours = yoursOf(() => `be-add-${n++}`, narrow);
       const listed = grouped(choices, filter, t);
-      const one = listed.length === 1;
-      $('be-add-list').replaceChildren(...listed.map((country) => {
+      const one = listed.length === 1 && yours.length === 0;
+      $('be-add-list').replaceChildren(...yours, ...listed.map((country) => {
         const types = country.types.map((g) => {
           const id = `${country.code}:${g.type}`;
           const items = g.choices.map((c) => rowOf(c, `be-add-${n++}`));
@@ -204,7 +248,7 @@
         const all = [...new Set(country.types.flatMap((g) => g.choices))];
         const open = narrow || (opened.has(country.code) ? opened.get(country.code) : country.suggested || one);
         return groupOf(country.code, 'be-add-country', country.name, country.code === ANY ? 'sources_add_country_any' : null, country.name, all, types, open);
-      }));
+      }), ...stoppedOf());
       visible = new Set(listed.flatMap((country) => country.types.flatMap((g) => g.choices)));
       order = [...visible, ...choices.filter((c) => !visible.has(c))];
       refresh();
@@ -301,5 +345,5 @@
     };
   }
 
-  return { TYPES, WHY, ANY, typeOf, fold, countryName, matches, grouped, checklist };
+  return { TYPES, WHY, ANY, YOURS, typeOf, fold, countryName, matches, grouped, checklist };
 });

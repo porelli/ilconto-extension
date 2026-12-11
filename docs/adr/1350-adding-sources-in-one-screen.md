@@ -159,3 +159,36 @@ a search over names and aliases; the flat checklist lost both. The checklist now
 The click test (`tests/browser/add-sources.e2e.mjs`) now also holds the three suggested
 examples to one click (Add), and walks the search, the filters and a group's "Tick all" by
 keyboard, with no axe-core violation in the checklist (WCAG 2.0 to 2.2, A and AA).
+
+## Amended 2026-12-11: yours, kept by Il Conto, and "Stop suggesting this"
+
+The user, in the same message: "After I do one import, would ilconto (app) remember what
+adapter we used (possibly hash) so that we have an automatic list of favorites? Can we also
+allow users to 'de-favorite' adapters they don't want to use anymore?" Il Conto keeps them,
+per person (its ADR-1353: `GET /api/v1/import/adapters`, `POST .../used`, `PUT` and
+`DELETE .../stopped/{adapter_id}`, with the extension's `import:write` grant):
+
+- **After a run whose data Il Conto took** (a batch of its records answered, kept or held for
+  review, or its grants or receipts), the extension says which adapter brought it: its id and
+  version, as the run's provenance names them, and its package's SHA-256, of its files' list
+  as `sha256sum adapter.js adapter.json` writes it (a recipe's of its `recipe.json`), so a
+  repaired or someone else's copy of one id is another package. A failure (an older Il Conto's
+  404) changes nothing of the run.
+- **"Yours" first.** With the suggestions, Il Conto is asked once for the person's adapters
+  (connected, nothing running, as for the other questions). An adapter that brought their
+  data and that they didn't stop suggesting is ticked first (`why: 'yours'`, its last day in
+  `last_used`), in a "Yours" group above the countries, open, "It brought your data: last used
+  2026-12-01", its row in its country sharing its tick. The other signals (a tab, an account,
+  receipts, a run here) tick only adapters that haven't brought data. Against an Il Conto
+  without the routes there is no "Yours" and the checklist ticks as before.
+- **"Stop suggesting this"**, on each of Yours' rows: Il Conto keeps it stopped; the adapter is
+  ticked by nothing (still offered, unticked, in its country) and listed under "Stopped
+  suggesting (n)", folded, at the bottom, each with "Suggest again". The stop is said with an
+  Undo (focused), which is Il Conto's way back (the `DELETE`), as Il Conto's ADR-1323 asks. It
+  removes no source and nothing imported. While an export runs, the background refuses both
+  (its guard holds the background's requests).
+
+The click test now holds a returning person (the bank and the broker brought data, then stopped
+being sources) to one click after opening the panel: "Yours" ticks them, Il Conto's receipts
+the store, and "Add 3 sources" adds them; it walks the stop, its Undo and "Suggest again" by
+keyboard, with no axe-core violation.

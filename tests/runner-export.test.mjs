@@ -1069,6 +1069,85 @@ test('"Add sources" (Il Conto\'s ADR-1352): the banks and brokers the person has
   assert.deepEqual(asked, []);
 });
 
+test('"Add sources" (Il Conto\'s ADR-1353): the adapters that brought the person\'s data are theirs, ticked first with the last day; one stopped is ticked by nothing; an older Il Conto says none', async () => {
+  let answer = {
+    used: [
+      { adapter_id: 'example.example-bank', adapter_version: '1.0.0', package_sha256: 'a'.repeat(64), last_used: '2026-11-02' },
+      { adapter_id: 'example.example-bank', adapter_version: '1.1.0', package_sha256: 'b'.repeat(64), last_used: '2026-12-01' },
+      { adapter_id: 'example.example-bank', adapter_version: '0.9.0', package_sha256: 'c'.repeat(64), last_used: '2026-10-01' },
+      { adapter_id: 'example.example-broker', adapter_version: '1.0.0', package_sha256: 'a'.repeat(64), last_used: '2026-12-02' },
+    ],
+    stopped: [{ adapter_id: 'example.example-broker', stopped_at: '2026-12-03T10:00:00Z' }, { adapter_id: 'local.my-bank', stopped_at: '2026-12-03T10:00:00Z' }],
+  };
+  const w = world({ server: { adapters: async () => answer, institutions: async () => [{ domain: 'bank.example', last_day: '2026-11-30' }, { domain: 'broker.example', last_day: null }] } });
+  // The bank's tab open: still "yours" (its page the tab's); the broker's and the local bank's, stopped, ticked by nothing, though an account or a tab would.
+  w.env.tabs = async () => [{ id: 1, windowId: 1, url: 'https://bank.example/accounts' }, { id: 2, windowId: 1, url: 'https://broker.example/portfolio' }];
+  const why = async () => (await w.exporter.choices({ suggest: true, windowId: 1 })).map((c) => [c.id, c.why, c.last_used, c.stopped, c.url]);
+  assert.deepEqual(await why(), [
+    ['example.example-bank', 'yours', '2026-12-01', undefined, 'https://bank.example/accounts'],
+    ['example.example-broker', null, undefined, true, 'https://broker.example/'],
+    ['example.example-store', null, undefined, undefined, 'https://www.store.example/'],
+    ['local.my-bank', null, undefined, true, 'https://bank.example/'],
+  ]);
+  // Its page as it is without a tab.
+  w.env.tabs = async () => [];
+  assert.deepEqual((await why())[0], ['example.example-bank', 'yours', '2026-12-01', undefined, 'https://bank.example/']);
+  // An older Il Conto (null, no route), or one that fails: the other signals, as before.
+  for (const older of [async () => null, async () => { throw new Error('unreachable'); }]) {
+    w.env.server.adapters = older;
+    assert.deepEqual((await why()).map((c) => c[1]), ['account', 'account', null, 'account']);
+  }
+  // Not connected: not asked.
+  answer = null;
+  w.env.server.state = async () => ({ connected: false });
+  w.env.server.adapters = async () => assert.fail('asked');
+  assert.deepEqual((await why()).map((c) => c[1]), [null, null, null, null]);
+  // "Stop suggesting this" and its way back go to Il Conto.
+  const said = [];
+  w.env.server.stopSuggesting = async (id) => said.push(['stop', id]);
+  w.env.server.suggestAgain = async (id) => said.push(['again', id]);
+  await w.exporter.stopSuggesting('example.example-bank');
+  await w.exporter.suggestAgain('example.example-bank');
+  assert.deepEqual(said, [['stop', 'example.example-bank'], ['again', 'example.example-bank']]);
+});
+
+test("a run Il Conto took something of: its adapter and package said as the person's (Il Conto's ADR-1353); nothing taken, a refusal, or an Il Conto without the route changes nothing", async () => {
+  const used = [];
+  const w = world({ server: { adapterUsed: async (body) => { used.push(body); return body; } } });
+  w.env.packageOf = async (adapter) => `${adapter.id.length.toString(16)}`.padStart(64, '0');
+  await withSources(w);
+  await w.exporter.start({ ilconto: true, files: true });
+  await w.exporter.settled();
+  const sum = (id) => `${id.length.toString(16)}`.padStart(64, '0');
+  assert.deepEqual(used, ['example.example-bank', 'example.example-broker', 'example.example-store'].map((id) => ({ adapter_id: id, adapter_version: '1.0.0', package_sha256: sum(id) })));
+  // To files only: nothing went to Il Conto, nothing said.
+  used.length = 0;
+  await w.exporter.start({ files: true });
+  await w.exporter.settled();
+  assert.deepEqual(used, []);
+  // A run that read nothing to send (no batch, grants or receipts): not one that brought data.
+  w.env.runner.start = async (request) => ({ ...reportOf(request.adapter), outputs: {}, result: { outcome: 'complete', accounts: [], refusals: [], counts: {} } });
+  await w.exporter.start({ ilconto: true, keys: ['bundled:example.example-bank'] });
+  await w.exporter.settled();
+  assert.deepEqual(used, []);
+  // Refused: nothing taken.
+  const refusing = world({ server: { adapterUsed: async (body) => used.push(body), reviewBatch: async () => { throw Object.assign(new Error('refused'), { code: 'unreviewed_source' }); } } });
+  refusing.env.packageOf = w.env.packageOf;
+  await withSources(refusing, ['example.example-bank']);
+  await refusing.exporter.start({ ilconto: true });
+  await refusing.exporter.settled();
+  assert.deepEqual(used, []);
+  // An Il Conto without the route (404), or a package that can't be read: the run is as it was.
+  for (const broken of [{ adapterUsed: async () => { throw Object.assign(new Error('no such route'), { code: 'not_found' }); } }, {}]) {
+    const older = world({ server: broken });
+    older.env.packageOf = async () => { throw new Error('no adapter'); };
+    await withSources(older, ['example.example-bank']);
+    await older.exporter.start({ ilconto: true });
+    await older.exporter.settled();
+    assert.deepEqual(older.exporter.state().results.map((r) => [r.status, r.send_error || null]), [['complete', null]]);
+  }
+});
+
 test('"Add every supported site open in this window" (ADR-1350): each site once with its tab\'s page, none a source covers, several adapters left to the person unless one ran here', async () => {
   const w = world();
   w.env.tabs = async () => [
