@@ -30,8 +30,14 @@
 
   const REALM = 'runner/realm.html';
   const RELOAD_MS = 30_000;
-  /** The last run's notice of what the guard blocked, for the popup. */
+  /** The last run's notice of what the guard blocked (the latest of any adapter: the Details page's, the badge's). */
   const NOTICE = 'ilconto.notice';
+  /**
+   * Each adapter's last run's notice, by its id (the usability review of
+   * 2026-12-11): the popup and the side panel show the one of the tab's
+   * site's adapters, never another site's under its name.
+   */
+  const NOTICES = 'ilconto.notices';
   const ALARM = 'ilconto-pause';
   /** How often a run's live domains are written while it goes on. */
   const ACTIVITY_MS = 500;
@@ -532,7 +538,10 @@
     env.pause = Pause.createPause({ api, now: env.ms });
     env.onActivity = activityWriter(env);
     env.onNotice = (notice, adapter) => {
-      api.storage.local.set({ [NOTICE]: { notice, adapter, at: env.now(), seen: false } }).then(() => badges(), () => {});
+      const record = { notice, adapter, at: env.now(), seen: false };
+      api.storage.local.get(NOTICES)
+        .then((got) => api.storage.local.set({ [NOTICE]: record, [NOTICES]: { ...(got[NOTICES] || {}), [adapter.id]: record } }))
+        .then(() => badges(), () => {});
     };
     const runner = root.IlContoRuns.createRunner(env);
     env.server = root.IlContoServer.createServer({
@@ -621,6 +630,34 @@
       return (await api.storage.local.get(NOTICE))[NOTICE] || null;
     }
 
+    /** Every adapter's last notice, by id (the latest alone, as kept before there were several). */
+    async function notices() {
+      const all = (await api.storage.local.get(NOTICES))[NOTICES];
+      if (all) return all;
+      const latest = await notice();
+      return latest === null ? {} : { [latest.adapter.id]: latest };
+    }
+
+    /** The newest of `records` (notices), or null. */
+    const newest = (records) => records.reduce((a, b) => (a === null || b.at > a.at ? b : a), null);
+
+    /**
+     * The notices for a tab of `site` (its adapters'): `notice`, the newest
+     * of the site's adapters' last runs; `other`, else the newest not seen
+     * of another site's, named (its adapter's name, from its kept run).
+     */
+    async function noticesFor(site) {
+      const all = Object.values(await notices());
+      const ids = new Set(((site && site.adapters) || []).map((a) => a.id));
+      const mine = newest(all.filter((n) => ids.has(n.adapter.id)));
+      if (mine !== null) return { notice: mine, other: null };
+      const other = newest(all.filter((n) => !n.seen));
+      if (other === null) return { notice: null, other: null };
+      const kept = (await api.storage.local.get(env.activity.KEY))[env.activity.KEY];
+      const run = kept && kept.runs ? kept.runs[other.adapter.id] : undefined;
+      return { notice: null, other: { ...other, name: run && run.adapter && run.adapter.name ? run.adapter.name : other.adapter.id } };
+    }
+
     /** How many catalogue updates wait for the person's approval (none when the catalogue can't be read). */
     const updatesWaiting = () => env.catalogue.waiting().then((list) => list.length, () => 0);
 
@@ -633,8 +670,7 @@
      * does now; the updates wait until the person reviews them.
      */
     async function badges() {
-      const seen = await notice();
-      const waiting = seen !== null && !seen.seen;
+      const waiting = Object.values(await notices()).some((n) => !n.seen);
       const updates = await updatesWaiting();
       const { everywhere } = env.pause.view();
       const count = updates > 9 ? '9+' : updates > 0 ? String(updates) : '';
@@ -991,8 +1027,8 @@
       async 'pause-state'(m) {
         await settled();
         const { host, site } = await siteOfTab(m.tabId);
-        const seen = await notice().catch(() => null);
-        return { host, site, paused: env.pause.paused(host === null ? '' : host), notice: seen };
+        const said = await noticesFor(site).catch(() => ({ notice: null, other: null }));
+        return { host, site, paused: env.pause.paused(host === null ? '' : host), ...said };
       },
       /**
        * Pauses on tab `tabId`'s site, or everywhere (`scope`), for `until`.
@@ -1031,9 +1067,16 @@
         const supported = site && site.adapters.length > 0 ? site.label : null;
         return { host, site: supported, paused: host !== null && env.pause.paused(host) !== null, record: env.browsing.record(m.tabId) };
       },
-      async 'notice-seen'() {
-        const seen = await notice();
-        if (seen !== null) await api.storage.local.set({ [NOTICE]: { ...seen, seen: true } });
+      /** Adapter `m.adapter`'s last notice seen (none named: the latest's). */
+      async 'notice-seen'(m) {
+        const latest = await notice();
+        const id = m.adapter || (latest === null ? null : latest.adapter.id);
+        const all = await notices();
+        if (id !== null && all[id]) {
+          const set = { [NOTICES]: { ...all, [id]: { ...all[id], seen: true } } };
+          if (latest !== null && latest.adapter.id === id) set[NOTICE] = { ...latest, seen: true };
+          await api.storage.local.set(set);
+        }
         await badges().catch(() => {});
         return null;
       },
@@ -1066,5 +1109,5 @@
     return { env, runner, actions, badges, applied, reloadOn, settled };
   }
 
-  return { REALM, NOTICE, ALARM, ACTIVITY_MS, WORLD_FILES, WORLD_CSP, WRAP_OPEN, WRAP_CLOSE, environment, ownPage, unwrapped, provenance, details, packageOf, adapterManifests, siteReader, guardedBy, siteGroups, activityWriter, install };
+  return { REALM, NOTICE, NOTICES, ALARM, ACTIVITY_MS, WORLD_FILES, WORLD_CSP, WRAP_OPEN, WRAP_CLOSE, environment, ownPage, unwrapped, provenance, details, packageOf, adapterManifests, siteReader, guardedBy, siteGroups, activityWriter, install };
 });
