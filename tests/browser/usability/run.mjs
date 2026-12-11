@@ -8,7 +8,9 @@
 // by clicks and keys on the pages (never by the background's actions, but
 // for what a test sets up: the person's sign-in on a site, a run having
 // happened), each counting its clicks, fields and keys and timing itself.
-// Measured, never asserted (no suite picks it up: it isn't `*.e2e.mjs`).
+// The states no task passes through (Update all waiting, the catalogue, Build, Publish) are
+// tests/browser/usability/states.mjs's. Measured, never asserted (no suite picks it up: it
+// isn't `*.e2e.mjs`).
 //
 //   node tests/browser/usability/run.mjs [out-dir]   # default usability-results/
 //   ILCONTO_BROWSERS=firefox node tests/browser/usability/run.mjs
@@ -23,6 +25,7 @@ import { fakeIlConto } from '../ilconto.mjs';
 import { serve, signedIn, sleep } from '../exporting.mjs';
 import { Sites } from '../sites.mjs';
 import { audit } from './audit.mjs';
+import { states } from './states.mjs';
 import { adapterPack, minisignKeys, repositoryFiles } from '../../helpers/catalogue.mjs';
 
 const OUT = path.resolve(process.argv[2] || 'usability-results');
@@ -98,7 +101,8 @@ async function measure(name) {
   const dir = path.join(OUT, name);
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
-  const world = await suite(name);
+  // The tests' own adapters left out: on Example Bank's site they would add 13 of their own.
+  const world = await suite(name, { testAdapters: false });
   const ilconto = await fakeIlConto();
   world.sites.state.loopback.add(ilconto.port);
   const examples = serve(world);
@@ -128,6 +132,7 @@ async function measure(name) {
    * Answers whether it asked.
    */
   const runRow = async (h, page, row, to) => {
+    await show(h, page, 'sources');
     await h.click(page, `${row} .be-source-run`);
     const choice = `${row} .be-run-menu [data-to="${to}"]`;
     const asked = await until(() => browser.evaluate(page, `(() => { const n = document.querySelector(${JSON.stringify(choice)}); return Boolean(n && n.checkVisibility()); })()`), 1500);
@@ -183,6 +188,46 @@ async function measure(name) {
     await browser.front(panel);
     await until(() => browser.evaluate(panel, `Boolean(document.querySelector(${JSON.stringify(HERE)}))`), 5000);
   };
+  /** The side panel's view `v` ('site', 'sources' or 'network'), picked by its tab as a person does (a click, when not shown). */
+  const show = async (h, page, v) => {
+    const tab = `#be-view-${v}-tab`;
+    const shown = () => browser.evaluate(page, `(() => { const t = document.querySelector(${JSON.stringify(tab)}); return !t || t.getAttribute('aria-selected') === 'true'; })()`);
+    if (await shown()) return;
+    await h.click(page, tab);
+    // The panel here is a tab, so bringing it to the front is a tab change it may answer by choosing
+    // its view again, after the click: picked again then (not the person's doing, not counted).
+    for (let i = 0; i < 5; i += 1) {
+      await sleep(300);
+      if (await shown()) return;
+      await browser.click(page, tab);
+    }
+  };
+  /** The button in `scope` named `label` (a row's actions have no ids), once there: its selector. */
+  const byText = async (page, scope, label) => {
+    const found = await until(() => browser.evaluate(page, `(() => {
+      const b = [...document.querySelectorAll(${JSON.stringify(`${scope} button`)})].find((x) => x.textContent.trim() === ${JSON.stringify(label)} && x.checkVisibility());
+      if (b) b.setAttribute('data-ux', ${JSON.stringify(label)});
+      return Boolean(b);
+    })()`), 5000);
+    if (!found) throw new Error(`no "${label}" in ${scope}`);
+    return `${scope} button[data-ux=${JSON.stringify(label)}]`;
+  };
+  /** The folds around `sel` opened by their summaries, outermost first, as a person opens them. */
+  const unfold = async (h, page, sel) => {
+    for (let i = 0; i < 5; i += 1) {
+      const closed = await browser.evaluate(page, `(() => {
+        const n = document.querySelector(${JSON.stringify(sel)});
+        const folds = [];
+        for (let d = n && n.parentElement; d; d = d.parentElement) if (d.tagName === 'DETAILS' && !d.open) folds.unshift(d);
+        if (folds.length === 0) return false;
+        document.querySelectorAll('[data-ux="fold"]').forEach((x) => x.removeAttribute('data-ux'));
+        folds[0].querySelector(':scope > summary').setAttribute('data-ux', 'fold');
+        return true;
+      })()`);
+      if (!closed) return;
+      await h.click(page, '[data-ux="fold"]');
+    }
+  };
 
   // Fresh: nothing connected, no sources, no run.
   {
@@ -228,12 +273,14 @@ async function measure(name) {
     // T5: add the site you're on as a source ("On this site"), then the other two by the form.
     await task('T5', 'Add a site as a source (the one you are on)', 'side panel', async (h) => {
       await beside(panel);
-      await h.click(panel, `${HERE} .be-action-btn.secondary`);
+      await show(h, panel, 'site');
+      await h.click(panel, await byText(panel, HERE, 'Add as a source'));
       await until(async () => /one of your sources/.test((await text(panel, '#be-here-status')) || ''));
       return [await text(panel, '#be-here-status')];
     });
     await task('T5b', 'Add sources by the checklist (not on their sites, ADR-1350)', 'side panel', async (h) => {
       const notes = [];
+      await show(h, panel, 'sources');
       if (!(await browser.evaluate(panel, "document.getElementById('be-add').open"))) await h.click(panel, '#be-add-title');
       await until(() => browser.evaluate(panel, "document.querySelectorAll('#be-add-list li').length > 0"));
       for (const ex of [bank, store]) {
@@ -255,21 +302,23 @@ async function measure(name) {
     // T3: export the site you're on, to Il Conto.
     await task('T3', 'Export the site you are on, to Il Conto', 'side panel', async (h) => {
       await beside(panel);
+      await show(h, panel, 'site');
       const box = '#be-here-to-ilconto';
       if (!(await browser.evaluate(panel, `document.querySelector(${JSON.stringify(box)}).checked`))) await h.click(panel, box);
       if (await browser.evaluate(panel, "document.querySelector('#be-here-to-files').checked")) await h.click(panel, '#be-here-to-files');
       const before = await text(panel, '#be-results');
-      await h.click(panel, `${HERE} .be-action-btn.primary`);
+      await h.click(panel, await byText(panel, HERE, 'Export now'));
       const end = await ended(browser, panel, before);
       return [`progress: ${end}`];
     });
     await surface(panel, 'panel-exported', PANEL);
     await task('T3b', 'Export the site you are on, as files', 'side panel', async (h) => {
       await beside(panel);
+      await show(h, panel, 'site');
       if (await browser.evaluate(panel, "document.querySelector('#be-here-to-ilconto').checked")) await h.click(panel, '#be-here-to-ilconto');
       if (!(await browser.evaluate(panel, "document.querySelector('#be-here-to-files').checked"))) await h.click(panel, '#be-here-to-files');
       const before = await text(panel, '#be-results');
-      await h.click(panel, `${HERE} .be-action-btn.primary`);
+      await h.click(panel, await byText(panel, HERE, 'Export now'));
       const end = await ended(browser, panel, before);
       return [`progress: ${end}`];
     });
@@ -277,6 +326,7 @@ async function measure(name) {
     // T4: Update all, to Il Conto and files.
     await task('T4', 'Update all (to Il Conto)', 'side panel', async (h) => {
       await beside(panel);
+      await show(h, panel, 'sources');
       if (!(await browser.evaluate(panel, "document.getElementById('be-to-ilconto').checked"))) await h.click(panel, '#be-to-ilconto');
       if (await browser.evaluate(panel, "document.getElementById('be-to-files').checked")) await h.click(panel, '#be-to-files');
       const before = await text(panel, '#be-results');
@@ -286,9 +336,24 @@ async function measure(name) {
     });
     await surface(panel, 'panel-updated', PANEL);
 
+    // T6: what Update all's runs contacted and blocked, and who owns a domain (the side panel's Network section).
+    await task('T6', 'See what a run contacted and blocked, and who owns a domain', 'side panel', async (h) => {
+      await show(h, panel, 'network');
+      const summary = await text(panel, '#be-network-host');
+      const ask = '#be-network-host [data-focus$=" broker.example ask"]';
+      if (!(await until(() => browser.evaluate(panel, `Boolean(document.querySelector(${JSON.stringify(ask)}))`), 5000))) throw new Error(`no lookup for broker.example in: ${(summary || '').slice(0, 200)}`);
+      await unfold(h, panel, ask);
+      await h.click(panel, ask);
+      const yes = '#be-network-host [data-focus$=" broker.example yes"]';
+      if (await until(() => browser.evaluate(panel, `Boolean(document.querySelector(${JSON.stringify(yes)}))`), 3000)) await h.click(panel, yes);
+      const owner = await until(() => browser.evaluate(panel, `(() => { const b = document.querySelector(${JSON.stringify(ask)}); const s = b && b.parentElement.querySelector('.be-owner-said'); return s && /Example Broker Ltd|couldn/.test(s.innerText) ? s.innerText.replace(/\\s+/g, ' ') : null; })()`), 10000);
+      await surface(panel, 'panel-domains-owner', PANEL, { tabs: 0 });
+      return [`network: ${(summary || '').slice(0, 300)}`, `owner: ${owner}`];
+    });
     // T12: one source's own Run, as files, with Update all's boxes left on To Il Conto (T4's).
     await task('T12', "Run one source as files (its row's Run)", 'side panel', async (h) => {
       const row = `#be-src-list li[data-key="bundled:${bank.manifest.id}"]`;
+      await show(h, panel, 'sources');
       const boxes = "[document.getElementById('be-to-ilconto').checked, document.getElementById('be-to-files').checked]";
       const kept = await browser.evaluate(panel, boxes);
       const before = await text(panel, '#be-results');
@@ -305,17 +370,6 @@ async function measure(name) {
       return [`asked where before it ran: ${asked ? 'yes' : 'no'}`, `progress: ${end}`];
     });
 
-    // T6: what the export's runs contacted and blocked, and who owns a domain (the side panel's Network section).
-    await task('T6', 'See what a run contacted and blocked, and who owns a domain', 'side panel', async (h) => {
-      const summary = await text(panel, '#be-network-host');
-      const ask = '#be-network-host [data-focus$=" broker.example ask"]';
-      await h.click(panel, ask);
-      const yes = '#be-network-host [data-focus$=" broker.example yes"]';
-      if (await until(() => browser.evaluate(panel, `Boolean(document.querySelector(${JSON.stringify(yes)}))`), 3000)) await h.click(panel, yes);
-      const owner = await until(() => browser.evaluate(panel, `(() => { const b = document.querySelector(${JSON.stringify(ask)}); const s = b && b.parentElement.querySelector('.be-owner-said'); return s && /Example Broker Ltd|couldn/.test(s.innerText) ? s.innerText.replace(/\\s+/g, ' ') : null; })()`), 10000);
-      await surface(panel, 'panel-domains-owner', PANEL, { tabs: 0 });
-      return [`network: ${(summary || '').slice(0, 300)}`, `owner: ${owner}`];
-    });
     await browser.closeTab(panel);
   }
 
@@ -428,7 +482,7 @@ async function measure(name) {
         return true;
       })()`);
       publish([pack({ version: '1.1.0', hosts: [...pack().manifest.hosts, 'api.bank.example'] })]);
-      await browser.evaluate(cat, "(async () => { document.querySelector('#be-repos li').children[2].click(); return true; })()");
+      await browser.evaluate(cat, "(async () => { document.querySelector('#be-repos li [aria-label^=\"Refresh \"]').click(); return true; })()");
       await until(() => browser.evaluate(cat, `/waits for your approval/.test((document.querySelector('#be-entries [data-id="${id}"]') || { textContent: '' }).textContent)`));
       await browser.closeTab(cat);
       await browser.reload(popup);
@@ -469,8 +523,9 @@ async function measure(name) {
     await beside(panel);
     const exportHere = async (h) => {
       await beside(panel);
+      await show(h, panel, 'site');
       const before = await text(panel, '#be-results');
-      await h.click(panel, `${HERE} .be-action-btn.primary`);
+      await h.click(panel, await byText(panel, HERE, 'Export now'));
       return ended(browser, panel, before);
     };
     /** A source's own "Run" in its row, then the export's end. */
@@ -483,23 +538,32 @@ async function measure(name) {
     await task('T9a', 'Recover from being signed out of a site (a source run)', 'side panel', async (h) => {
       await beside(panel);
       await signedIn(world, bank, false);
-      const said = await runSource(h, bank);
-      await surface(panel, 'panel-signed-out', PANEL, { tabs: 0 });
-      const buttons = await browser.evaluate(panel, "[...document.querySelectorAll('#be-results button')].map((b) => b.textContent)");
-      const signIn = await browser.evaluate(panel, "(() => { const b = [...document.querySelectorAll('#be-results button')].find((x) => /^Sign in/.test(x.textContent)); if (b) b.setAttribute('data-ux', 'sign-in'); return Boolean(b); })()");
-      if (signIn) await h.click(panel, '[data-ux="sign-in"]');
-      await sleep(800);
-      const opened = await browser.find('bank.example');
-      // The person signs in on the page it opened.
-      await signedIn(world, bank, true);
-      h.count.fields += 1;
-      if (opened && opened !== bankTab) await browser.closeTab(opened).catch(() => null);
-      await browser.front(panel);
-      const again = await browser.evaluate(panel, "(() => { const b = [...document.querySelectorAll('#be-results button')].find((x) => /again$/.test(x.textContent)); if (b) b.setAttribute('data-ux', 'again'); return Boolean(b); })()");
+      // The run waits for the person to sign in, on the site's tab in front, and carries on once they are.
       const before = await text(panel, '#be-results');
-      if (again) await h.click(panel, '[data-ux="again"]');
-      const after = await ended(browser, panel, before);
-      return [`said: ${said}`, `buttons: ${buttons.join(' | ')}`, `sign-in page opened: ${Boolean(opened)}`, `after: ${after}`];
+      await runRow(h, panel, `#be-src-list li[data-key="bundled:${bank.manifest.id}"]`, 'files');
+      const said = await until(() => browser.evaluate(panel, "(() => { const t = document.getElementById('be-results').textContent.replace(/\\s+/g, ' '); return /Waiting for you to sign in/.test(t) ? t : null; })()"), 30000);
+      const signInTab = await until(() => browser.find('bank.example/accounts'), 20000);
+      const banner = signInTab ? await until(() => browser.evaluate(signInTab, "document.querySelector('[data-ilconto-sign-in]') !== null"), 10000) : false;
+      await browser.front(panel);
+      await show(h, panel, 'sources');
+      await surface(panel, 'panel-signed-out', PANEL, { tabs: 0 });
+      const buttons = await browser.evaluate(panel, "[...document.querySelectorAll('#be-results button')].map((b) => b.getAttribute('aria-label') || b.textContent)");
+      // The person signs in on that tab (synthetic): one field, the page loaded again.
+      if (signInTab) {
+        const { local, session } = bank.site.storage(bank.setup.page);
+        await browser.evaluate(signInTab, `(() => {
+          for (const [k, v] of Object.entries(${JSON.stringify(local)})) localStorage.setItem(k, v);
+          for (const [k, v] of Object.entries(${JSON.stringify(session)})) sessionStorage.setItem(k, v);
+          return true;
+        })()`);
+        h.count.fields += 1;
+        await browser.reload(signInTab);
+      }
+      const after = await ended(browser, panel, before, 90000);
+      if (signInTab && signInTab !== bankTab) await browser.closeTab(signInTab).catch(() => null);
+      await signedIn(world, bank, true);
+      await browser.front(panel);
+      return [`said: ${said}`, `buttons: ${buttons.join(' | ')}`, `sign-in tab with its banner: ${Boolean(signInTab)}, ${Boolean(banner)}`, `after: ${after}`];
     });
     results.messages.push({ where: 'signed out (side panel)', text: results.tasks.at(-1).notes[0] });
 
@@ -518,6 +582,7 @@ async function measure(name) {
       await beside(panel);
       const port = ilconto.port;
       await ilconto.close();
+      await show(h, panel, 'site');
       if (!(await browser.evaluate(panel, "document.querySelector('#be-here-to-ilconto').checked"))) await h.click(panel, '#be-here-to-ilconto');
       const said = await exportHere(h);
       await surface(panel, 'panel-ilconto-down', PANEL, { tabs: 0 });
@@ -531,6 +596,7 @@ async function measure(name) {
     older.capabilities = null;
     await task('T9d', 'Export to an Il Conto too old for the extension', 'side panel', async (h) => {
       await beside(panel);
+      await show(h, panel, 'sources');
       await h.click(panel, '#be-ic-disconnect');
       await h.type(panel, '#be-ic-url', older.url);
       await h.click(panel, '#be-ic-go');
@@ -542,6 +608,7 @@ async function measure(name) {
       const approval = await browser.find(`${older.url}/`);
       if (approval) await browser.closeTab(approval);
       await beside(panel);
+      await show(h, panel, 'site');
       if (!(await browser.evaluate(panel, "document.querySelector('#be-here-to-ilconto').checked"))) await h.click(panel, '#be-here-to-ilconto');
       const said = await exportHere(h);
       return [`said: ${said}`, `status: ${await text(panel, '#be-ex-status')}`];
@@ -550,7 +617,11 @@ async function measure(name) {
 
     // T10: find and undo: a source removed by mistake, put back.
     await task('T10', 'Undo removing a source', 'side panel', async (h) => {
-      const remove = `#be-src-list li[data-key="bundled:${site.manifest.id}"] .be-source-more button:last-child`;
+      await show(h, panel, 'sources');
+      // Remove is the last entry of the row's "..." menu.
+      const row = `#be-src-list li[data-key="bundled:${site.manifest.id}"]`;
+      await h.click(panel, `${row} .be-more-btn`);
+      const remove = `${row} .be-more-menu button:last-child`;
       const removed = await text(panel, remove);
       await h.click(panel, remove);
       await sleep(500);
@@ -562,10 +633,10 @@ async function measure(name) {
         // Added again by hand: ticked in "Add sources", its page typed.
         if (!(await browser.evaluate(panel, "document.getElementById('be-add').open"))) await h.click(panel, '#be-add-title');
         await h.type(panel, '#be-add-search', site.manifest.name);
-        const row = `#be-add-list li[data-key="bundled:${site.manifest.id}"]`;
-        await until(() => browser.evaluate(panel, `Boolean(document.querySelector('${row}'))`));
-        if (!(await browser.evaluate(panel, `document.querySelector('${row} input[type="checkbox"]').checked`))) await h.click(panel, `${row} input[type="checkbox"]`);
-        await h.type(panel, `${row} input[type="url"]`, site.setup.page.url);
+        const add = `#be-add-list li[data-key="bundled:${site.manifest.id}"]`;
+        await until(() => browser.evaluate(panel, `Boolean(document.querySelector('${add}'))`));
+        if (!(await browser.evaluate(panel, `document.querySelector('${add} input[type="checkbox"]').checked`))) await h.click(panel, `${add} input[type="checkbox"]`);
+        await h.type(panel, `${add} input[type="url"]`, site.setup.page.url);
         await h.click(panel, '#be-src-add');
       }
       await sleep(400);
@@ -595,6 +666,10 @@ async function measure(name) {
 
   await browser.closeTab(bankTab);
   await world.close();
+  // The states no task passes through, in a world of their own.
+  const extra = await states(name, dir);
+  results.surfaces.push(...extra.surfaces);
+  results.messages.push(...extra.notes.map((said) => ({ where: 'states (states.mjs)', text: said })));
   fs.writeFileSync(path.join(OUT, `${name}.json`), JSON.stringify(results, null, 2));
   return results;
 }

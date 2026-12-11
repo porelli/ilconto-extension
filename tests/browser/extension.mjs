@@ -34,9 +34,14 @@ const MARK = "\n// Tests only: the page's mark that the watcher went in.\nif (ty
 /** Where the test build reads IANA's RDAP bootstrap: the synthetic one the sites serve (tests/browser/network.e2e.mjs). */
 export const TEST_BOOTSTRAP = 'https://rdap-bootstrap.example/rdap/dns.json';
 
-export function buildTestExtension({ loopback = true, submit } = {}) {
+/**
+ * The test build: the examples' adapters and, unless `testAdapters` is false, the tests' own
+ * (tests/browser/adapters), which share bank.example with Example Bank. The usability harness
+ * leaves them out, so the person's sites show what a real build shows.
+ */
+export function buildTestExtension({ loopback = true, submit, testAdapters = true } = {}) {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'ilconto-ext-e2e-'));
-  const own = fs.readdirSync(TEST_ADAPTERS).map((d) => path.join(TEST_ADAPTERS, d));
+  const own = testAdapters ? fs.readdirSync(TEST_ADAPTERS).map((d) => path.join(TEST_ADAPTERS, d)) : [];
   execFileSync('bash', [path.join(ROOT, 'scripts/build.sh')], {
     env: { ...process.env, OUT: out, ILCONTO_EXTRA_ADAPTERS: [...EXAMPLES, ...own].join(':') },
     stdio: 'ignore',

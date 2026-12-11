@@ -21,8 +21,8 @@ const DRIVER_PAGE = { status: 200, type: 'text/html', body: Buffer.from('<!docty
  * Chromium's `locale` and its command line's own `args`). Answers the
  * suite's world.
  */
-export async function suite(name, { loopback, submit, prefs, locale, args } = {}) {
-  const built = buildTestExtension({ loopback, submit });
+export async function suite(name, { loopback, submit, prefs, locale, args, testAdapters } = {}) {
+  const built = buildTestExtension({ loopback, submit, testAdapters });
   const sites = await startSites();
   sites.state.pages.set('https://driver.example/', DRIVER_PAGE);
   const browser = await launch(name, { extension: name === 'chromium' ? built.chrome : built.firefox, proxyPort: sites.proxyPort, prefs, locale, args });
