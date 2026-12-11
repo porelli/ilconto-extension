@@ -5180,7 +5180,7 @@
     "message": "Dein Il Conto hat Belege davon"
   },
   "sources_added_n_one": {
-    "message": "$n$ Quelle hinzugefügt: Alles aktualisieren exportiert sie beim nächsten Mal.",
+    "message": "$n$ Quelle hinzugefügt: Alle aktualisieren exportiert sie beim nächsten Mal.",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -5188,7 +5188,7 @@
     }
   },
   "sources_added_n_other": {
-    "message": "$n$ Quellen hinzugefügt: Alles aktualisieren exportiert sie beim nächsten Mal.",
+    "message": "$n$ Quellen hinzugefügt: Alle aktualisieren exportiert sie beim nächsten Mal.",
     "placeholders": {
       "n": {
         "content": "$1"
