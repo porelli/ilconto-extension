@@ -345,7 +345,7 @@ async function firefox({ extension, proxyPort, prefs = {} }) {
         await new Promise((r) => setTimeout(r, 50));
       }
     },
-    /** A person's key: 'Tab', 'Shift+Tab', 'Enter' or 'Space' (Firefox clicks for Enter only in the tab at the front). */
+    /** A person's key: 'Tab', 'Shift+Tab', 'Enter', 'Space', 'ArrowLeft' or 'ArrowRight' (Firefox clicks for Enter only in the tab at the front). */
     async press(context, key) {
       const keys = key.split('+').map((k) => KEYS[k] || k);
       await bidi('input.performActions', {
@@ -389,7 +389,7 @@ async function firefox({ extension, proxyPort, prefs = {} }) {
 }
 
 /** WebDriver's codes for the keys the tests press. */
-const KEYS = { Tab: '\uE004', Shift: '\uE008', Enter: '\uE006', Space: ' ' };
+const KEYS = { Tab: '\uE004', Shift: '\uE008', Enter: '\uE006', Space: ' ', ArrowLeft: '\uE012', ArrowRight: '\uE014' };
 
 /** A BiDi remote value as plain JSON. */
 function deserialize(value) {

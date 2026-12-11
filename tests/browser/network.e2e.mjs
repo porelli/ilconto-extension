@@ -235,7 +235,7 @@ for (const name of BROWSERS) {
       }
     });
 
-    test("the side panel: its site's adapter's last run, at its foot, following the active tab", async () => {
+    test("the side panel: its site's adapter's last run, in its Network view, following the active tab", async () => {
       const panel = await world.browser.page('sidepanel/panel.html');
       let tab;
       try {
@@ -243,8 +243,10 @@ for (const name of BROWSERS) {
         const own = /Open a bank|No adapter/;
         await until(async () => own.test((await text(panel, 'be-network-empty')) || ''), 'nothing for the panel\'s own page');
         assert.match(await text(panel, 'be-network-empty'), own);
-        // At its foot: only the one line of a connected Il Conto after it (Design D).
-        assert.deepEqual(await world.browser.evaluate(panel, "[...document.querySelector('main').children].slice(-2).map((n) => n.id)"), ['be-network-host', 'be-ic-foot'], 'at its foot');
+        // A view of its own, the last (the usability review of 2026-12-11).
+        assert.deepEqual(await world.browser.evaluate(panel, "[...document.querySelector('main').children].at(-1).id"), 'be-view-network');
+        assert.equal(await world.browser.evaluate(panel, "document.getElementById('be-view-network').contains(document.getElementById('be-network-host'))"), true);
+        await world.browser.click(panel, '#be-view-network-tab');
         tab = await world.browser.open(URL_);
         // The latest run on the bank's site (Export all's last: the trackers' page).
         await until(async () => /^Test/.test((await text(panel, 'be-network-adapter')) || ''), 'the bank\'s run');

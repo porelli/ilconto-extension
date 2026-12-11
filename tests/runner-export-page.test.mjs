@@ -1365,3 +1365,45 @@ test('the page asks for the browser\'s permission first: refused, said in its wo
   api.runtime.sendMessage = async () => undefined;
   await assert.rejects(p.loadServer(), (e) => e.code === 'no_answer' && e.word === 'sources_no_answer');
 });
+
+test('getting started (the usability review of 2026-12-11): connect, add, update, each ticked once done, the card gone once all are; one primary, the next step\'s', async () => {
+  const { byId, doc } = dom();
+  for (const id of ['be-setup', 'be-setup-connect', 'be-setup-add', 'be-setup-update']) byId[id] = doc.createElement('li');
+  doc.getElementById = (id) => byId[id];
+  for (const step of ['connect', 'add', 'update']) {
+    const go = doc.createElement('button');
+    go.textContent = { connect: 'Connect to your Il Conto', add: 'Add sources', update: 'Update all' }[step];
+    byId[`be-setup-${step}`].appendChild(go);
+  }
+  const api = fakeApi();
+  const p = page.createPage(doc, api, fakeEnv());
+  const seen = [];
+  p.onSteps((now) => seen.push(now));
+  await p.show();
+  const primary = () => ['be-ic-go', 'be-src-add', 'be-export-all'].filter((id) => byId[id].className === 'be-action-btn primary');
+  const ticked = () => ['connect', 'add', 'update'].filter((step) => byId[`be-setup-${step}`].className === 'be-setup-step be-done');
+  assert.deepEqual([byId['be-setup'].hidden, ticked(), primary()], [false, [], ['be-ic-go']]);
+  assert.equal(byId['be-setup-connect'].children[0].attrs['aria-label'], 'Connect to your Il Conto');
+  assert.deepEqual(seen.at(-1), { connect: false, add: false, update: false, sources: 0 });
+  // Connected: Add next.
+  api.serverState = { connected: true, url: 'https://money.example', pending: null };
+  await p.loadServer();
+  assert.deepEqual([ticked(), primary(), byId['be-setup-connect'].children[0].attrs['aria-label']], [['connect'], ['be-src-add'], 'Connect to your Il Conto (done)']);
+  // A source: Update all, the page's one primary from then on, connected or not.
+  api.sources.push(listedSource('example.example-bank'));
+  await p.loadSources();
+  assert.deepEqual([ticked(), primary(), byId['be-setup'].hidden], [['connect', 'add'], ['be-export-all'], false]);
+  // Updated once: every step done, the card gone.
+  api.sources[0] = { ...api.sources[0], last: { ilconto: null, files: '2026-12-11T10:00:00Z' } };
+  await p.loadSources();
+  assert.deepEqual([ticked(), byId['be-setup'].hidden, p.steps()], [['connect', 'add', 'update'], true, { connect: true, add: true, update: true, sources: 1 }]);
+  api.serverState = { connected: false, url: null, pending: null };
+  await p.loadServer();
+  assert.deepEqual([primary(), byId['be-setup'].hidden], [['be-export-all'], false]);
+  // The sources page has no card: it still ranks its buttons.
+  const bare = dom();
+  const other = page.createPage(bare.doc, fakeApi(), fakeEnv());
+  await other.show();
+  assert.equal(bare.byId['be-ic-go'].className, 'be-action-btn primary');
+  assert.deepEqual(other.renderSteps(), { connect: false, add: false, update: false, sources: 0 });
+});

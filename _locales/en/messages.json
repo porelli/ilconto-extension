@@ -4367,11 +4367,40 @@
   "panel_catalogue": {
     "message": "Catalogue"
   },
+  "panel_chip_connected": {
+    "message": "Connected"
+  },
+  "panel_chip_label": {
+    "message": "Your Il Conto: $state$",
+    "placeholders": {
+      "state": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_chip_not_connected": {
+    "message": "Not connected"
+  },
   "panel_network_no_site": {
     "message": "Open a bank in this window: the domains of its last run show here."
   },
   "panel_network_none": {
     "message": "No adapter for this site has run in this browser yet."
+  },
+  "panel_setup_add": {
+    "message": "Add sources"
+  },
+  "panel_setup_connect": {
+    "message": "Connect to your Il Conto"
+  },
+  "panel_setup_done": {
+    "message": "done"
+  },
+  "panel_setup_title": {
+    "message": "Get started"
+  },
+  "panel_setup_update": {
+    "message": "Update all"
   },
   "panel_sources_page": {
     "message": "The sources page, in a tab"
@@ -4384,6 +4413,18 @@
   },
   "panel_theme_system": {
     "message": "Theme: system"
+  },
+  "panel_view_network": {
+    "message": "Network"
+  },
+  "panel_view_site": {
+    "message": "This site"
+  },
+  "panel_view_sources": {
+    "message": "Sources"
+  },
+  "panel_views": {
+    "message": "The panel's views"
   },
   "pause_adapters": {
     "message": "Adapters and their details"
@@ -4444,6 +4485,9 @@
   },
   "pause_how_long": {
     "message": "For how long"
+  },
+  "pause_menu": {
+    "message": "Pause…"
   },
   "pause_notice_title": {
     "message": "The last run"

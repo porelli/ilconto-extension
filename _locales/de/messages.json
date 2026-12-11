@@ -4367,11 +4367,40 @@
   "panel_catalogue": {
     "message": "Katalog"
   },
+  "panel_chip_connected": {
+    "message": "Verbunden"
+  },
+  "panel_chip_label": {
+    "message": "Dein Il Conto: $state$",
+    "placeholders": {
+      "state": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_chip_not_connected": {
+    "message": "Nicht verbunden"
+  },
   "panel_network_no_site": {
     "message": "Öffne in diesem Fenster eine Bank: Die Domains ihrer letzten Ausführung erscheinen hier."
   },
   "panel_network_none": {
     "message": "Für diese Website ist in diesem Browser noch kein Adapter gelaufen."
+  },
+  "panel_setup_add": {
+    "message": "Füge Quellen hinzu"
+  },
+  "panel_setup_connect": {
+    "message": "Verbinde dein Il Conto"
+  },
+  "panel_setup_done": {
+    "message": "erledigt"
+  },
+  "panel_setup_title": {
+    "message": "Erste Schritte"
+  },
+  "panel_setup_update": {
+    "message": "Alle aktualisieren"
   },
   "panel_sources_page": {
     "message": "Die Quellen-Seite, in einem Tab"
@@ -4384,6 +4413,18 @@
   },
   "panel_theme_system": {
     "message": "Design: System"
+  },
+  "panel_view_network": {
+    "message": "Netzwerk"
+  },
+  "panel_view_site": {
+    "message": "Diese Website"
+  },
+  "panel_view_sources": {
+    "message": "Quellen"
+  },
+  "panel_views": {
+    "message": "Die Ansichten der Seitenleiste"
   },
   "pause_adapters": {
     "message": "Adapter und ihre Details"
@@ -4444,6 +4485,9 @@
   },
   "pause_how_long": {
     "message": "Wie lange"
+  },
+  "pause_menu": {
+    "message": "Pausieren…"
   },
   "pause_notice_title": {
     "message": "Die letzte Ausführung"
