@@ -86,6 +86,32 @@
         "outputs": [],
         "places": ["server"]
       }
+    },
+    {
+      "name": "a code adapter in the extension, compact with its menu",
+      "input": {
+        "key": "example.example-broker",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": ["accounts", "balances"],
+        "countries": ["CA"],
+        "places": ["extension"],
+        "last_run": { "at": "2026-11-20T14:05:00Z", "outcome": "partial" },
+        "hide": ["kind", "places", "countries"],
+        "menu": true,
+        "removable": true
+      }
+    },
+    {
+      "name": "a source with a menu it can't be removed from",
+      "input": {
+        "key": "example.example-store",
+        "name": "Example Store",
+        "kind": "recipe",
+        "outputs": ["transactions"],
+        "places": ["extension"],
+        "menu": true
+      }
     }
   ],
   "monograms": [
@@ -164,6 +190,17 @@
         "destination": "files",
         "one": true,
         "sources": [{ "key": "a", "name": "Example Bank", "state": "complete", "files": 1 }]
+      }
+    },
+    {
+      "name": "update all to Il Conto, done, with rows to map",
+      "input": {
+        "destination": "ilconto",
+        "sources": [
+          { "key": "a", "name": "Example Bank", "state": "complete", "rows": 14, "unmapped": 3 },
+          { "key": "b", "name": "Example Broker", "state": "partial", "rows": 2, "unmapped": 1 },
+          { "key": "c", "name": "Example Store", "state": "complete", "rows": 5, "unmapped": 0 }
+        ]
       }
     }
   ],
