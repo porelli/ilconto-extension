@@ -4,20 +4,26 @@
    sets data-theme to the resolved theme ("system" follows
    prefers-color-scheme via matchMedia), so there is no media-query copy. */
 
+/* The colours, spacing and headings are Il Conto's design tokens (its ADR-1354, 2026-12-11:
+   web/src/design-system/tokens.css), copied so the extension looks like the same product:
+   the page under cards under popovers, the logo's teal as the accent. */
 :root {
-  --bg: #f5f6f8;
-  --surface: #ffffff;
-  --surface-2: #f1f3f6;
-  --border: #e4e7ec;
-  --border-soft: #eef0f3;
+  --bg: oklch(0.965 0.005 190);
+  --surface: oklch(1 0 0);
+  --surface-2: oklch(0.955 0.006 200);
+  --popover: oklch(1 0 0);
+  --border: oklch(0.89 0.008 220);
+  --border-soft: oklch(0.93 0.006 220);
   --text: #1d2330;
-  --muted: #6b7280;
-  --accent: #4f46e5;
-  --accent-hover: #4338ca;
-  --accent-soft: #eef2ff;
-  --accent-ink: #4338ca;
+  /* Muted text: 4.5:1 at least on the page's ground as on a card. */
+  --muted: #5f6673;
+  --accent: oklch(0.517 0.093 181);
+  --accent-hover: oklch(0.46 0.09 181);
+  --accent-soft: oklch(0.945 0.012 185);
+  --accent-ink: oklch(0.44 0.085 181);
+  --ring: oklch(0.55 0.1 181);
   --on-accent: #ffffff;
-  --due: #b45309;
+  --due: #a14a08; /* 4.5:1 at least on --accent-soft too (the pinned bar's waiting line was 4.31:1, the usability review of 2026-12-11) */
   --success: #047857;
   --success-bg: #ecfdf5;
   --error: #b91c1c;
@@ -31,18 +37,20 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #101217;
-  --surface: #191c23;
-  --surface-2: #22262f;
-  --border: #2a2f3a;
-  --border-soft: #232731;
+  --bg: oklch(0.17 0.008 240);
+  --surface: oklch(0.23 0.01 240);
+  --surface-2: oklch(0.29 0.01 240);
+  --popover: oklch(0.25 0.01 240);
+  --border: oklch(0.34 0.01 240);
+  --border-soft: oklch(0.29 0.01 240);
   --text: #e6e8ee;
-  --muted: #9aa3b2;
-  --accent: #818cf8;
-  --accent-hover: #a5b4fc;
-  --accent-soft: #272b47;
-  --accent-ink: #c7d2fe;
-  --on-accent: #0f1022;
+  --muted: #a3abb9;
+  --accent: oklch(0.8 0.11 181);
+  --accent-hover: oklch(0.86 0.09 181);
+  --accent-soft: oklch(0.31 0.02 200);
+  --accent-ink: oklch(0.85 0.09 181);
+  --ring: oklch(0.72 0.1 181);
+  --on-accent: oklch(0.17 0.008 240);
   --due: #f59e0b;
   --success: #34d399;
   --success-bg: #0f2a22;
@@ -53,6 +61,28 @@
   --faint: #9aa3b2;
   --shadow: 0 1px 2px rgba(0, 0, 0, .4);
   color-scheme: dark;
+}
+
+/* The spacing scale (ADR-1354), in the side panel's and the popup's compact steps (3.5 px, as
+   Il Conto's compact density): inside a section always less than between sections. The full
+   pages take the comfortable steps (4 px) below. */
+:root {
+  --space-stack: 7px;
+  --space-block: 14px;
+  --space-card: 16px;
+  --space-section: 28px;
+  --heading-page: 20px;
+  --heading-section: 17px;
+  --heading-sub: 15px;
+}
+:root:has(> body.be-page) {
+  --space-stack: 8px;
+  --space-block: 16px;
+  --space-card: 20px;
+  --space-section: 32px;
+  --heading-page: 24px;
+  --heading-section: 18px;
+  --heading-sub: 16px;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -75,7 +105,7 @@ body {
 
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 button:disabled { cursor: not-allowed; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 6px; }
 
 /* ---------- Header ---------- */
 
@@ -106,7 +136,7 @@ button:disabled { cursor: not-allowed; }
 
 /* ---------- Layout ---------- */
 
-.be-body { flex: 1; overflow-y: auto; padding: 12px; }
+.be-body { flex: 1; overflow-y: auto; padding: var(--space-block); }
 /* Where adapters' details are (runner/pause-ui.js): the site's adapters' Details, the adapters page. */
 .be-site-details { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 2px 0 6px; }
 .be-site-details .be-link { display: inline-flex; align-items: center; min-height: 24px; font-size: 12px; padding: 4px 6px; }
@@ -123,20 +153,28 @@ button:disabled { cursor: not-allowed; }
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 12px;
-  margin-bottom: 10px;
+  padding: var(--space-card);
+  margin-bottom: var(--space-section);
   box-shadow: var(--shadow);
 }
+/* A section's heading: larger and darker than the text under it (ADR-1354: section 18 px, a
+   sub-block 16 px, semibold), so the eye reads the titles first. */
 .be-section-title {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
-  color: var(--muted); margin-bottom: 8px;
+  font-size: var(--heading-section); font-weight: 600; line-height: 1.3;
+  color: var(--text); margin-bottom: var(--space-stack);
 }
+h3.be-section-title, .be-subsection .be-section-title, .be-run-card .be-section-title { font-size: var(--heading-sub); }
+h4.be-section-title { font-size: 14px; }
+/* A link: in the accent, a light underline at rest, solid on hover (ADR-1354's TEXT_LINK). */
 .be-link {
-  font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none;
+  font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none;
   color: var(--accent); padding: 2px 4px; border-radius: 5px;
+  text-decoration: underline; text-decoration-color: color-mix(in oklch, var(--accent) 40%, transparent);
+  text-underline-offset: 2px;
 }
-.be-link:hover { background: var(--accent-soft); }
+.be-link:hover { text-decoration-color: currentColor; background: var(--accent-soft); }
+a { color: var(--accent); text-underline-offset: 2px; }
 /* A link-style button, or a header's link, and every fold's summary: a target 24 px tall at least (WCAG 2.5.8). */
 button.be-link, .be-header a.be-link, a.be-activity-adapter { display: inline-flex; align-items: center; min-height: 24px; }
 summary { min-height: 24px; padding-block: 4px; }
@@ -152,6 +190,32 @@ summary { min-height: 24px; padding-block: 4px; }
 .be-action-btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
 .be-action-btn.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
 .be-action-btn.secondary:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-ink); }
+/* A quiet button: an action that matters less than the view's one primary, as wide as its words. */
+.be-action-btn.be-quiet, .be-quiet {
+  display: inline-flex; align-items: center; justify-content: center; width: auto; min-height: 32px;
+  margin-top: 0; padding: 5px 12px; border: 1px solid var(--border); border-radius: 8px;
+  background: transparent; color: var(--text); font-weight: 500;
+}
+.be-quiet:hover:not(:disabled) { background: var(--surface-2); border-color: var(--accent); }
+/* A destructive action (Remove, Forget, Export everything again): red words, never the accent. */
+.be-destructive, .be-action-btn.be-destructive, .be-link.be-destructive { color: var(--error); text-decoration-color: color-mix(in oklch, var(--error) 40%, transparent); }
+.be-action-btn.be-destructive { border-color: color-mix(in oklch, var(--error) 50%, transparent); background: transparent; }
+.be-action-btn.be-destructive:hover:not(:disabled) { background: var(--error-bg); border-color: var(--error); color: var(--error); }
+/* A menu: a "..." button (.be-menu-btn) opening a list of actions over the page (.be-menu). */
+.be-menu-wrap { position: relative; display: inline-flex; }
+.be-menu {
+  position: absolute; top: 100%; left: 0; z-index: 5; display: flex; flex-direction: column;
+  min-width: 180px; margin-top: 4px; padding: 4px 0;
+  background: var(--popover); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .14);
+}
+.be-menu[hidden] { display: none; }
+.be-menu > button, .be-menu > a {
+  display: block; width: 100%; min-height: 32px; padding: 6px 12px; border: 0; background: none;
+  color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer;
+}
+.be-menu > button:hover, .be-menu > button:focus-visible, .be-menu > a:hover { background: var(--surface-2); }
+.be-menu > .be-destructive { color: var(--error); }
 .be-action-btn:disabled { opacity: .45; }
 
 .be-status { display: none; padding: 9px 11px; border-radius: 10px; margin-bottom: 10px; font-size: 12px; font-weight: 500; }
@@ -347,3 +411,39 @@ h2.be-section-title, h3.be-section-title { margin-top: 0; }
 .be-fold > summary { cursor: pointer; color: var(--accent-ink); font-weight: 600; width: max-content; max-width: 100%; }
 .be-fold > .be-run-more { margin-top: 6px; }
 .be-see-panel { font-size: 12px; }
+
+/* ---------- One section style (the usability review of 2026-12-11, Il Conto's ADR-1354) ---------- */
+/* Body text 14 px on the full pages (13 px in the side panel and its compact steps). */
+body.be-page { font-size: 14px; line-height: 1.45; }
+.be-side { line-height: 1.45; }
+/* No cards in cards: a run, a confirmation or a group inside a section is a block under a rule. */
+.be-panel .be-run-card, .be-panel .be-confirm {
+  border: 0; border-top: 1px solid var(--border-soft); border-radius: 0; box-shadow: none;
+  background: transparent; padding: var(--space-block) 0 0;
+}
+.be-panel article.be-run-card { margin-top: var(--space-block); }
+.be-panel .be-run-card:first-child, .be-panel .be-confirm:first-child { border-top: 0; padding-top: 0; }
+/* A sub-block inside a section: its own heading, a block's space above, no hairline alone. */
+.be-subsection, .be-site .be-browsing { margin-top: var(--space-block); padding-top: var(--space-block); }
+/* Consecutive items (sources, adapters, results): a real gap between them. */
+.be-adapter-list > li + li { margin-top: var(--space-stack); }
+.be-adapter { padding-block: var(--space-block); }
+/* Notes: muted, a stack's space under them. */
+.be-note { color: var(--muted); }
+/* Fields: one style everywhere (inputs, selects, text areas), their labels above them. */
+input:is([type="text"], [type="url"], [type="search"], [type="email"], [type="password"], [type="number"], [type="date"], :not([type])),
+select, textarea {
+  display: block; width: 100%; max-width: 100%; min-height: 32px; padding: 6px 8px;
+  font: inherit; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 8px;
+}
+textarea { min-height: 72px; resize: vertical; }
+input:is([type="text"], [type="url"], [type="search"], [type="email"], [type="password"], [type="number"], [type="date"], :not([type])):focus-visible,
+select:focus-visible, textarea:focus-visible { border-color: var(--ring); }
+input[type="file"] { display: block; max-width: 100%; font: inherit; }
+label { display: block; margin: 0 0 4px; font-weight: 500; }
+label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; }
+label + input, label + select, label + textarea { margin-bottom: var(--space-block); }
+/* In a row of filters, a field takes its own width, its label beside it. */
+.be-filter-row label, .be-add-filters label { display: inline; margin: 0; font-weight: 400; }
+.be-filter-row select, .be-add-filters select, .be-filter-row input, .be-add-filters input { display: inline-block; width: auto; margin: 0; }

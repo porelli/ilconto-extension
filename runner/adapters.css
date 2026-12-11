@@ -2,7 +2,7 @@
 .be-page { max-width: 720px; margin: 0 auto; }
 .be-row { display: flex; gap: 8px; }
 .be-row .be-action-btn { width: auto; padding: 8px 14px; }
-.be-note { color: var(--text-2, inherit); font-size: 12px; margin: 0 0 10px; }
+.be-note { color: var(--muted); font-size: 13px; margin: 0 0 var(--space-stack); }
 #be-us-steps { margin: 0 0 10px 18px; padding: 0; font-size: 13px; }
 .be-adapter-list { list-style: none; margin: 0; padding: 0; }
 /* Find an adapter (usability finding #23). */
@@ -31,8 +31,8 @@
 .be-adapter .be-adapter-details { display: inline-block; width: auto; margin: 8px 8px 0 0; padding: 6px 16px; text-decoration: none; }
 /* An adapter's Details page (runner/adapter-details.html). */
 .be-brand-title { font-size: 14px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.be-details-title { font-size: 20px; font-weight: 650; margin: 4px 0 10px; overflow-wrap: anywhere; }
-.be-details-sub { font-size: 13px; font-weight: 650; margin: 12px 0 6px; }
+.be-details-title { font-size: var(--heading-page); font-weight: 600; margin: 4px 0 var(--space-block); overflow-wrap: anywhere; }
+.be-details-sub { font-size: var(--heading-sub); font-weight: 600; margin: var(--space-block) 0 var(--space-stack); }
 /* The Details page's top (design B): what it does in plain sentences, and the links to each section. */
 .be-details-page .be-summary-line { margin: 0 0 6px; font-size: 14px; }
 .be-details-page .be-toc { margin: 0 0 12px; }
