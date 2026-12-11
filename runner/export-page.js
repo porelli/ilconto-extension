@@ -20,8 +20,15 @@
 // each progress line (only what the shared line doesn't say: the accounts a
 // partial run didn't read, what to do, what Il Conto did with it, why it
 // wasn't sent, a notice, "Sign in" and "Export again" where the site signed
-// the person out, and "Save files"). While an export goes on, the source it
-// runs says so in its row, and no row's "Run" can be pressed. Sources are
+// the person out, and "Save files"), each line one sentence, the rest folded
+// under "Details". While an export goes on, each source's row says where it
+// stands (up next, running, waiting for the person to sign in, how it ended),
+// and no row's "Run" can be pressed. Its progress is pinned under the page's
+// header (`#be-pinned`, one status region): the source running, those
+// waiting for the person with "Go to its tab" and "Skip this one", how many
+// are done, failed and skipped, and Stop; once it ended, how it ended with
+// "See results", until the person dismisses it (kept, `env.dismissed`, so
+// another page of the extension doesn't show it again). Sources are
 // added in one screen, "Add sources" (ADR-1350): every adapter not yet a
 // source, those the person's Il Conto or this browser says they use ticked
 // (a tab open on its site in this window, an account with it in Il Conto,
@@ -54,6 +61,8 @@
   /** What the Network section says before any export, and before the export's first run (their words' keys). */
   const NO_EXPORT = 'sources_network_none';
   const NOT_RUN = 'sources_network_not_run';
+  /** Where the page keeps the ended export the person dismissed from the pinned bar (its `started_at`). */
+  const DISMISSED = 'ilconto.pinned.dismissed';
   /** Why "Add sources" ticks an adapter (ADR-1350), its words' key (runner/add-sources-ui.js). */
   const { WHY } = AddSources;
   /** The outputs a run's count of rows adds up (its accounts are not rows). */
@@ -164,6 +173,10 @@
     let busy = { running: false, key: null };
     /** Whether the person pressed Stop on the export followed (ADR-1351). */
     let stopping = false;
+    /** Where each source of the export followed stands (its result), by key, while it runs: the rows' live states. */
+    let live = new Map();
+    /** The export whose ended summary the person dismissed (its `started_at`), kept by the page's host. */
+    const dismissed = env.dismissed || { at: null, get() { return this.at; }, set(v) { this.at = v; } };
 
     function said(text) {
       $('be-ex-status').textContent = text;
@@ -290,6 +303,7 @@
       const updating = busy.running && busy.key === s.key;
       const row = pages.sourceRow(language(), { ...s.row, updating }, pagesUi.timeZone());
       if (busy.running) row.run = { ...row.run, disabled: true };
+      const stands = liveTag(live.get(s.key), t);
       const menu = runMenu(s);
       const again = button(t('sources_again_button', { name: s.name }), () => askAgain(s));
       const gone = button(t('sources_remove', { name: s.name }), guarded(() => remove(s)));
@@ -303,7 +317,7 @@
         renderBulk();
       });
       const pickBox = inWords(el('label', { className: 'be-source-pick' }, pick, el('span', { textContent: t('sources_pick') })), 'sources_pick');
-      return pagesUi.rowNode(doc, row, {
+      const node = pagesUi.rowNode(doc, row, {
         signIn: guarded(() => ask({ action: 'export-sign-in', key: s.key })),
         details: guarded(() => openDetails(s)),
         run: (_, b) => menu.toggle(b),
@@ -312,6 +326,30 @@
         extra,
         el('div', { className: 'be-source-more' }, pickBox, inWords(again, 'sources_again_button'), inWords(gone, 'sources_remove')),
       ], { lang: language(), menu: menu.id });
+      // Where it stands in the export going on, beside its name (the shared badge says "Running now" itself).
+      if (stands !== null) node.children[0].appendChild(stands);
+      // Its Run off: why, said where the pointer and a screen reader find it.
+      if (busy.running) {
+        const run = Array.from(Array.from(node.children).find((kid) => kid.className === 'be-source-actions').children).at(-1);
+        run.setAttribute('title', t('sources_run_busy'));
+        run.setAttribute('aria-label', `${run.getAttribute('aria-label')} (${t('sources_run_busy')})`);
+      }
+      return node;
+    }
+
+    /**
+     * A source's live state in the export going on (its `result`), as a tag
+     * beside its name: up next, waiting for the person to sign in, how it
+     * ended; none while it runs (the shared badge says it) or outside one.
+     */
+    function liveTag(result, t) {
+      if (!busy.running || result === undefined || result.status === 'running') return null;
+      let text;
+      let key;
+      if (result.waiting === true) [text, key] = [t('sources_live_sign_in'), 'sources_live_sign_in'];
+      else if (result.status === 'waiting') [text, key] = [t('sources_live_next'), 'sources_live_next'];
+      else [text, key] = [t('sources_live_ended', { outcome: pages.outcomeText(language(), pages.outcomeOf(result.status)) }), 'sources_live_ended'];
+      return inWords(el('span', { className: `be-tag be-live be-live-${result.waiting === true ? 'sign-in' : result.status}`, textContent: text }), key);
     }
 
     /**
@@ -375,7 +413,10 @@
     }
 
     /** What source `s`'s row is drawn from (its menu's "To Il Conto" follows the connection). */
-    const rowFrom = (s) => JSON.stringify([s, busy.running, busy.running && busy.key === s.key, server.connected]);
+    const rowFrom = (s) => {
+      const r = busy.running ? live.get(s.key) : undefined;
+      return JSON.stringify([s, busy.running, busy.running && busy.key === s.key, server.connected, r === undefined ? null : [r.status, r.waiting === true]]);
+    };
 
     /** What the list was last drawn from: the same sources aren't drawn again (a button keeps its focus). */
     let sourcesFrom = null;
@@ -582,6 +623,7 @@
     function renderRows(state) {
       const now = state.running ? state.results.find((r) => r.status === 'running') : undefined;
       busy = { running: state.running === true, key: now === undefined ? null : now.key };
+      live = new Map(state.running ? state.results.map((r) => [r.key, r]) : []);
       redrawRows();
     }
 
@@ -598,50 +640,72 @@
     }
 
     /**
-     * What the extension adds under a source's progress line: only what the
-     * shared line doesn't say (the accounts not read, what to do), what Il
-     * Conto did or why it wasn't sent, and what to do next.
+     * What the extension adds under a source's progress line: what to do
+     * next, as buttons on one row, and folded under "Details" (one line per
+     * source, usability review of 2026-12-11) what the shared line doesn't
+     * say (the accounts not read, what to do), what Il Conto did or why it
+     * wasn't sent, and the run's notice. An error stays in sight.
      */
     function resultExtra(r) {
-      const lines = [];
+      const more = [];
+      const shown = [];
+      const actions = [];
+      const lines = more;
       // The background's lines are coded (runner/i18n.js): worded here, in the page's language.
       const said = (value) => words().word(value);
       if (r.detail) lines.push(el('div', { className: 'be-adapter-meta', textContent: said(r.detail) }));
       if (r.sent_line) lines.push(el('div', { className: 'be-adapter-meta', textContent: said(r.sent_line) }));
       // Receipts waiting in the person's Inbox: a way there, on the Il Conto they went to.
       if (r.sent && r.sent.receipts && r.sent.receipts.held > 0 && server.url) {
-        lines.push(inWords(button(words()('sources_open_inbox'), guarded(() => api.tabs.create({ url: `${server.url}/inbox` }))), 'sources_open_inbox'));
+        actions.push(inWords(button(words()('sources_open_inbox'), guarded(() => api.tabs.create({ url: `${server.url}/inbox` }))), 'sources_open_inbox'));
       }
       if (r.send_error && r.send_code === 'unreachable') {
-        lines.push(inWords(el('div', { className: 'be-adapter-meta be-error', textContent: words()('sources_unreachable', { url: server.url || 'Il Conto', name: r.name }) }), 'sources_unreachable'));
+        shown.push(inWords(el('div', { className: 'be-adapter-meta be-error', textContent: words()('sources_unreachable', { url: server.url || 'Il Conto', name: r.name }) }), 'sources_unreachable'));
       } else if (r.send_error) {
-        lines.push(el('div', { className: 'be-adapter-meta be-error', textContent: words()('sources_not_sent', { why: r.send_error }) }));
+        shown.push(el('div', { className: 'be-adapter-meta be-error', textContent: words()('sources_not_sent', { why: r.send_error }) }));
       }
       if (r.status === 'site_changed') {
         lines.push(inWords(el('div', { className: 'be-adapter-meta', textContent: words()('sources_site_changed', { name: r.name }) }), 'sources_site_changed'));
         const source = listed.find((x) => x.key === r.key);
-        lines.push(inWords(button(words()('sources_details', { name: r.name }), guarded(() => openDetails(source || { adapter_id: r.key.slice(r.key.indexOf(':') + 1) }))), 'sources_details'));
+        actions.push(inWords(button(words()('sources_details', { name: r.name }), guarded(() => openDetails(source || { adapter_id: r.key.slice(r.key.indexOf(':') + 1) }))), 'sources_details'));
       }
       if (r.notice) lines.push(el('div', { className: 'be-adapter-meta', textContent: said(r.notice) }));
       const t = words();
       // Waiting for the person to sign in, or running (ADR-1351): its tab, a click away; one waiting may be skipped.
       if (Number.isInteger(r.tab_id) && (r.waiting === true || r.status === 'running')) {
-        const go = inWords(button(t('sources_go_tab'), guarded(() => ask({ action: 'export-front', key: r.key }))), 'sources_go_tab');
-        go.setAttribute('aria-label', t('sources_go_tab_label', { name: r.name }));
-        lines.push(go);
+        actions.push(goButton(r));
       }
-      if (r.waiting === true) {
-        const skip = inWords(button(t('sources_skip_one'), guarded(async () => renderState(await ask({ action: 'export-skip', key: r.key })))), 'sources_skip_one');
-        skip.setAttribute('aria-label', t('sources_skip_label', { name: r.name }));
-        lines.push(skip);
-      }
-      if (r.status === 'signed_out') lines.push(inWords(button(t('sources_sign_in', { name: r.name }), guarded(() => ask({ action: 'export-sign-in', key: r.key }))), 'sources_sign_in'));
+      if (r.waiting === true) actions.push(skipButton(r));
+      if (r.status === 'signed_out') actions.push(inWords(button(t('sources_sign_in', { name: r.name }), guarded(() => ask({ action: 'export-sign-in', key: r.key }))), 'sources_sign_in'));
       if (['signed_out', 'failed', 'site_changed', 'partial'].includes(r.status) || r.send_error) {
         // Again where that export sent it.
-        lines.push(inWords(button(t('sources_export_again', { name: r.name }), guarded(() => exportThese([r.key], sentTo))), 'sources_export_again'));
+        actions.push(inWords(button(t('sources_export_again', { name: r.name }), guarded(() => exportThese([r.key], sentTo))), 'sources_export_again'));
       }
-      if (r.files > 0) lines.push(inWords(button(t('sources_save_files', { name: r.name }), guarded(() => saveFiles(r.key))), 'sources_save_files'));
-      return lines;
+      if (r.files > 0) actions.push(inWords(button(t('sources_save_files', { name: r.name }), guarded(() => saveFiles(r.key))), 'sources_save_files'));
+      const out = [...shown];
+      if (actions.length > 0) out.push(el('div', { className: 'be-result-actions' }, ...actions));
+      if (more.length > 0) {
+        const summary = inWords(el('summary', { textContent: t('sources_result_more') }), 'sources_result_more');
+        summary.setAttribute('aria-label', t('sources_result_more_label', { name: r.name }));
+        out.push(el('details', { className: 'be-result-more' }, summary, ...more));
+      }
+      return out;
+    }
+
+    /** "Go to its tab" of result `r`: its run's tab, or the sign-in tab it waits on, to the front. */
+    function goButton(r) {
+      const t = words();
+      const go = inWords(button(t('sources_go_tab'), guarded(() => ask({ action: 'export-front', key: r.key }))), 'sources_go_tab');
+      go.setAttribute('aria-label', t('sources_go_tab_label', { name: r.name }));
+      return go;
+    }
+
+    /** "Skip this one" of result `r`, waiting for the person: it stops waiting, the export carries on. */
+    function skipButton(r) {
+      const t = words();
+      const skip = inWords(button(t('sources_skip_one'), guarded(async () => renderState(await ask({ action: 'export-skip', key: r.key })))), 'sources_skip_one');
+      skip.setAttribute('aria-label', t('sources_skip_label', { name: r.name }));
+      return skip;
     }
 
     /** What a result's line is drawn from. */
@@ -660,7 +724,7 @@
         return null;
       }
       const model = pages.progress(language(), progressInput(state));
-      const fresh = pagesUi.progressNode(doc, model, { prefix: 'be-progress', lang: language(), extra: (line, i) => resultExtra(state.results[i]) });
+      const fresh = pagesUi.progressNode(doc, model, { prefix: 'be-progress', lang: language(), live: false, extra: (line, i) => resultExtra(state.results[i]) });
       // Taken out before any moves (an element's children are live).
       const [title, counted, list, ended] = Array.from(fresh.children);
       const lines = Array.from(list.children);
@@ -685,6 +749,73 @@
       return model;
     }
 
+    /** How the export's ended sources stand, by the pinned bar's three words, and how many are still to go. */
+    const DONE = ['complete', 'partial'];
+    const SKIPPED = ['skipped', 'left_for_you'];
+    const TO_GO = ['running', 'waiting'];
+
+    /**
+     * The pinned bar (`#be-pinned`, under the header): while the export
+     * runs, the source running ("Updating 2 of 5: Example Bank", else how
+     * many are done), each source waiting for the person to sign in with
+     * "Go to its tab" and "Skip this one", how many are done, failed,
+     * skipped and still to go, and Stop; once it ended, how it ended (the
+     * shared words), "See results" and "Dismiss", until dismissed. Hidden
+     * with no export to show.
+     */
+    function renderPinned(state, model) {
+      const t = words();
+      const bar = $('be-pinned');
+      if (model === null || (!state.running && dismissed.get() === state.started_at)) {
+        bar.hidden = true;
+        return;
+      }
+      bar.hidden = false;
+      const text = $('be-pinned-text');
+      const now = state.results.findIndex((r) => r.status === 'running');
+      if (!state.running) {
+        text.textContent = model.ended || model.counted;
+        text.setAttribute('lang', language());
+      } else if (now >= 0) {
+        text.textContent = t('pinned_running', { n: now + 1, total: state.results.length, name: state.results[now].name });
+        inWords(text, 'pinned_running');
+      } else {
+        text.textContent = model.counted;
+        text.setAttribute('lang', language());
+      }
+      const count = (list) => state.results.filter((r) => list.includes(r.status)).length;
+      const parts = [['pinned_done', count(DONE)], ['pinned_failed', state.results.length - count(DONE) - count(SKIPPED) - count(TO_GO)], ['pinned_skipped', count(SKIPPED)], ['pinned_to_go', count(TO_GO)]];
+      const counts = $('be-pinned-counts');
+      counts.hidden = !state.running;
+      counts.textContent = parts.filter(([key, n]) => n > 0 || key === 'pinned_done').map(([key, n]) => t.plural(key, n)).join(' · ');
+      inWords(counts, 'pinned_done_other');
+      // Waiting for the person, each with its tab and its skip (the strip on the site says the same, ADR-1351).
+      const waits = state.running ? state.results.filter((r) => r.waiting === true) : [];
+      $('be-pinned-waits').replaceChildren(...waits.map((r) => el('div', { className: 'be-pinned-wait' },
+        el('span', { textContent: words().word(r.detail) }),
+        ...(Number.isInteger(r.tab_id) ? [goButton(r)] : []),
+        skipButton(r))));
+      $('be-pinned-see').hidden = state.running;
+      $('be-pinned-dismiss').hidden = state.running;
+    }
+
+    /** "See results": the progress view in sight, its title focused. */
+    function seeResults() {
+      const { title } = drawn;
+      title.scrollIntoView({ block: 'start' });
+      title.focus();
+    }
+
+    /** "Dismiss": the ended export's summary goes, and stays gone on the extension's other pages. */
+    function dismiss() {
+      const state = shownState;
+      dismissed.set(state.started_at);
+      $('be-pinned').hidden = true;
+    }
+
+    /** The export state last drawn. */
+    let shownState = null;
+
     /**
      * The Network section: the runs of the export's adapters, from its
      * start; with the page's own (`idle`), that unless an export goes on or
@@ -707,8 +838,9 @@
       $('be-ex-stop').hidden = !state.running;
       if (state.running) $('be-ex-ask').hidden = true;
       sentTo = state.destinations || undefined;
+      shownState = state;
       renderRows(state);
-      renderProgress(state);
+      renderPinned(state, renderProgress(state));
       showNetwork(state);
       // Files saved as each source ends, when the person chose them; once (the background remembers).
       if (state.destinations && state.destinations.files) {
@@ -805,6 +937,8 @@
     $('be-src-remove-picked').addEventListener('click', guarded(removePicked));
     $('be-export-all').addEventListener('click', guarded(() => exportThese(undefined)));
     $('be-ex-stop').addEventListener('click', guarded(stopAll));
+    $('be-pinned-see').addEventListener('click', seeResults);
+    $('be-pinned-dismiss').addEventListener('click', dismiss);
     $('be-again-yes').addEventListener('click', guarded(confirmAgain));
     $('be-again-no').addEventListener('click', closeAgain);
     $('be-to-files').checked = true;
@@ -817,7 +951,7 @@
     }
 
     return {
-      checkBuild, loadServer, loadSources, loadChoices, stopSuggesting, suggestAgain, stopAll, connect, follow, disconnect, addSource, remove, restore, removePicked, restoreAll, askAgain, exportThese, track, saveFiles, renderState,
+      checkBuild, loadServer, loadSources, loadChoices, stopSuggesting, suggestAgain, stopAll, connect, follow, disconnect, addSource, remove, restore, removePicked, restoreAll, askAgain, exportThese, track, saveFiles, renderState, seeResults, dismiss,
       exportHere: guarded(exportHere),
       /** Asks the background for `message`'s answer (the extension's own actions). */
       ask,
@@ -871,6 +1005,11 @@
       pagesUi: root.IlContoSourcePagesUi,
       network,
       runsOf: root.IlContoActivityUi.runsOf,
+      // The ended export the person dismissed, kept for the extension's other pages (the panel, the sources page).
+      dismissed: {
+        get: () => root.localStorage.getItem(DISMISSED),
+        set: (at) => root.localStorage.setItem(DISMISSED, at),
+      },
       // This page's build, from its build-info.json (scripts/build-info.mjs): its id, none if it has no stamp.
       buildId: () => Stale.pageBuild(api, (url) => root.fetch(url)),
     });

@@ -4518,6 +4518,93 @@
       }
     }
   },
+  "pinned_dismiss": {
+    "message": "Dispensar"
+  },
+  "pinned_dismiss_label": {
+    "message": "Dispensar: como a atualização terminou"
+  },
+  "pinned_done_one": {
+    "message": "$n$ concluída",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_done_other": {
+    "message": "$n$ concluídas",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_failed_one": {
+    "message": "$n$ com falha",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_failed_other": {
+    "message": "$n$ com falha",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_running": {
+    "message": "Atualizando $n$ de $total$: $name$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_see": {
+    "message": "Ver os resultados"
+  },
+  "pinned_skipped_one": {
+    "message": "$n$ pulada",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_skipped_other": {
+    "message": "$n$ puladas",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_to_go_one": {
+    "message": "$n$ pendente",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_to_go_other": {
+    "message": "$n$ pendentes",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "popup_open_panel": {
     "message": "Abrir o painel"
   },
@@ -5563,6 +5650,20 @@
   "sources_list_title": {
     "message": "Fontes"
   },
+  "sources_live_ended": {
+    "message": "Esta atualização: $outcome$",
+    "placeholders": {
+      "outcome": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_live_next": {
+    "message": "A seguir"
+  },
+  "sources_live_sign_in": {
+    "message": "Aguardando você entrar"
+  },
   "sources_network_none": {
     "message": "Os domínios das execuções de uma exportação aparecem aqui quando ela começa."
   },
@@ -5661,6 +5762,20 @@
         "content": "$1"
       }
     }
+  },
+  "sources_result_more": {
+    "message": "Detalhes"
+  },
+  "sources_result_more_label": {
+    "message": "Detalhes: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_run_busy": {
+    "message": "Atualizar tudo está em andamento"
   },
   "sources_run_where": {
     "message": "Executar $name$: para onde envia",

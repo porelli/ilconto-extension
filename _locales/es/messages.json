@@ -4518,6 +4518,93 @@
       }
     }
   },
+  "pinned_dismiss": {
+    "message": "Ocultar"
+  },
+  "pinned_dismiss_label": {
+    "message": "Ocultar: cómo terminó la actualización"
+  },
+  "pinned_done_one": {
+    "message": "$n$ terminada",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_done_other": {
+    "message": "$n$ terminadas",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_failed_one": {
+    "message": "$n$ fallida",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_failed_other": {
+    "message": "$n$ fallidas",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_running": {
+    "message": "Actualizando $n$ de $total$: $name$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_see": {
+    "message": "Ver los resultados"
+  },
+  "pinned_skipped_one": {
+    "message": "$n$ omitida",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_skipped_other": {
+    "message": "$n$ omitidas",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_to_go_one": {
+    "message": "$n$ pendiente",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_to_go_other": {
+    "message": "$n$ pendientes",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "popup_open_panel": {
     "message": "Abrir el panel"
   },
@@ -5563,6 +5650,20 @@
   "sources_list_title": {
     "message": "Fuentes"
   },
+  "sources_live_ended": {
+    "message": "Esta actualización: $outcome$",
+    "placeholders": {
+      "outcome": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_live_next": {
+    "message": "A continuación"
+  },
+  "sources_live_sign_in": {
+    "message": "Espera a que inicies sesión"
+  },
   "sources_network_none": {
     "message": "Los dominios de las ejecuciones de una exportación aparecen aquí en cuanto empieza."
   },
@@ -5661,6 +5762,20 @@
         "content": "$1"
       }
     }
+  },
+  "sources_result_more": {
+    "message": "Detalles"
+  },
+  "sources_result_more_label": {
+    "message": "Detalles: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_run_busy": {
+    "message": "Actualizar todo está en curso"
   },
   "sources_run_where": {
     "message": "Ejecutar $name$: adónde envía",

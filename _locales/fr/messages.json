@@ -4518,6 +4518,93 @@
       }
     }
   },
+  "pinned_dismiss": {
+    "message": "Masquer"
+  },
+  "pinned_dismiss_label": {
+    "message": "Masquer : comment la mise à jour s’est terminée"
+  },
+  "pinned_done_one": {
+    "message": "$n$ terminée",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_done_other": {
+    "message": "$n$ terminées",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_failed_one": {
+    "message": "$n$ en échec",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_failed_other": {
+    "message": "$n$ en échec",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_running": {
+    "message": "Mise à jour $n$ sur $total$ : $name$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_see": {
+    "message": "Voir les résultats"
+  },
+  "pinned_skipped_one": {
+    "message": "$n$ passée",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_skipped_other": {
+    "message": "$n$ passées",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_to_go_one": {
+    "message": "$n$ restante",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_to_go_other": {
+    "message": "$n$ restantes",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "popup_open_panel": {
     "message": "Ouvrir le panneau"
   },
@@ -5563,6 +5650,20 @@
   "sources_list_title": {
     "message": "Sources"
   },
+  "sources_live_ended": {
+    "message": "Cette mise à jour : $outcome$",
+    "placeholders": {
+      "outcome": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_live_next": {
+    "message": "À suivre"
+  },
+  "sources_live_sign_in": {
+    "message": "Attend que vous vous connectiez"
+  },
   "sources_network_none": {
     "message": "Les domaines des exécutions d’un export s’affichent ici dès qu’il commence."
   },
@@ -5661,6 +5762,20 @@
         "content": "$1"
       }
     }
+  },
+  "sources_result_more": {
+    "message": "Détails"
+  },
+  "sources_result_more_label": {
+    "message": "Détails : $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_run_busy": {
+    "message": "Tout mettre à jour est en cours"
   },
   "sources_run_where": {
     "message": "Exécuter $name$ : où l’envoyer",
