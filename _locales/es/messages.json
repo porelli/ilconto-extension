@@ -338,6 +338,9 @@
   "activity_may_styles": {
     "message": "hojas de estilo"
   },
+  "activity_more": {
+    "message": "Solicitudes y dominios"
+  },
   "activity_network": {
     "message": "Red"
   },
@@ -532,6 +535,9 @@
   "activity_running": {
     "message": "En curso"
   },
+  "activity_see_panel": {
+    "message": "Ver en el panel"
+  },
   "activity_since": {
     "message": "desde las $time$",
     "placeholders": {
@@ -576,6 +582,9 @@
   },
   "activity_tab_full": {
     "message": "Esta página cargó más de lo que conserva su registro de tiempos antes de que la extensión mirara: pueden faltar aquí dominios a los que llegó al principio."
+  },
+  "activity_tab_more": {
+    "message": "Sus dominios"
   },
   "activity_tab_nothing": {
     "message": "Todavía no hay nada registrado en $site$: sus dominios aparecen aquí a medida que se carga la página.",

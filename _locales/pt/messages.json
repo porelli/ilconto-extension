@@ -338,6 +338,9 @@
   "activity_may_styles": {
     "message": "folhas de estilo"
   },
+  "activity_more": {
+    "message": "Solicitações e domínios"
+  },
   "activity_network": {
     "message": "Rede"
   },
@@ -532,6 +535,9 @@
   "activity_running": {
     "message": "Em execução"
   },
+  "activity_see_panel": {
+    "message": "Ver no painel"
+  },
   "activity_since": {
     "message": "desde $time$",
     "placeholders": {
@@ -576,6 +582,9 @@
   },
   "activity_tab_full": {
     "message": "Esta página carregou mais do que o registro de tempos dela guarda antes que a extensão olhasse: domínios alcançados cedo podem faltar aqui."
+  },
+  "activity_tab_more": {
+    "message": "Seus domínios"
   },
   "activity_tab_nothing": {
     "message": "Nada registrado em $site$ ainda: os domínios dele aparecem aqui conforme a página carrega.",

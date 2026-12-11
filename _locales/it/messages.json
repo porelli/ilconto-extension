@@ -338,6 +338,9 @@
   "activity_may_styles": {
     "message": "fogli di stile"
   },
+  "activity_more": {
+    "message": "Richieste e domini"
+  },
   "activity_network": {
     "message": "Rete"
   },
@@ -532,6 +535,9 @@
   "activity_running": {
     "message": "In corso"
   },
+  "activity_see_panel": {
+    "message": "Vedi nel pannello"
+  },
   "activity_since": {
     "message": "dalle $time$",
     "placeholders": {
@@ -576,6 +582,9 @@
   },
   "activity_tab_full": {
     "message": "Questa pagina ha caricato più di quanto i suoi tempi di caricamento conservino prima che l’estensione guardasse: qui potrebbero mancare domini raggiunti all’inizio."
+  },
+  "activity_tab_more": {
+    "message": "I suoi domini"
   },
   "activity_tab_nothing": {
     "message": "Ancora nulla registrato su $site$: i suoi domini appaiono qui mentre la pagina si carica.",

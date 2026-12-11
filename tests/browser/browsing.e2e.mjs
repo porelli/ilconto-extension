@@ -86,7 +86,7 @@ for (const name of BROWSERS) {
         assert.match(outside['outside.example'][1], /^1 request, not blocked, at \d\d:\d\d:\d\d$/);
         assert.equal(outside['unlisted.test'][2], UNLISTED);
         assert.equal(await text(popup, 'be-browsing-outside-title'), 'Outside the list (3)');
-        assert.equal(await text(popup, 'be-browsing-blocked'), 'None.');
+        assert.equal(await text(popup, 'be-browsing-blocked'), null, 'a group with no domain left out');
         // Not blocked: each reached its site.
         for (const host of ['outside.example', 'unlisted.test', 'late.test', 'cdn.bank.example']) assert.equal(world.sites.reached(host, from).length, 1, host);
         // "Who owns it?" on each row, asked only on a click.

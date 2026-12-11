@@ -338,6 +338,9 @@
   "activity_may_styles": {
     "message": "feuilles de style"
   },
+  "activity_more": {
+    "message": "Requêtes et domaines"
+  },
   "activity_network": {
     "message": "Réseau"
   },
@@ -532,6 +535,9 @@
   "activity_running": {
     "message": "En cours"
   },
+  "activity_see_panel": {
+    "message": "Voir dans le panneau"
+  },
   "activity_since": {
     "message": "depuis $time$",
     "placeholders": {
@@ -576,6 +582,9 @@
   },
   "activity_tab_full": {
     "message": "Cette page a chargé plus que ce que garde son minutage avant que l’extension regarde : des domaines atteints tôt peuvent manquer ici."
+  },
+  "activity_tab_more": {
+    "message": "Ses domaines"
   },
   "activity_tab_nothing": {
     "message": "Rien d’enregistré sur $site$ pour l’instant : ses domaines s’affichent ici à mesure que la page se charge.",

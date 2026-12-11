@@ -338,6 +338,9 @@
   "activity_may_styles": {
     "message": "style sheets"
   },
+  "activity_more": {
+    "message": "Requests and domains"
+  },
   "activity_network": {
     "message": "Network"
   },
@@ -532,6 +535,9 @@
   "activity_running": {
     "message": "Running"
   },
+  "activity_see_panel": {
+    "message": "See in the panel"
+  },
   "activity_since": {
     "message": "from $time$",
     "placeholders": {
@@ -576,6 +582,9 @@
   },
   "activity_tab_full": {
     "message": "This page loaded more than its timing keeps before the extension looked: domains it reached early may be missing here."
+  },
+  "activity_tab_more": {
+    "message": "Its domains"
   },
   "activity_tab_nothing": {
     "message": "Nothing recorded on $site$ yet: its domains show here as the page loads.",
