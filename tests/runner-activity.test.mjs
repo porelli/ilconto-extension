@@ -228,12 +228,12 @@ test("a host's own purpose (ADR-1009) is what it is for: first, the institution'
   assert.equal(activity.purposeOf({ ...kept, host_purposes: undefined }, 'www.bank.example'), null, 'a record kept before purposes has none');
   assert.deepEqual(activity.classify(kept, 'www.bank.example'), { kind: 'institution', text: "Example Bank's own site: Your accounts and their history" });
   assert.deepEqual(activity.classify(kept, 'api.bank.example'), { kind: 'institution', text: "Example Bank's own site" });
-  assert.deepEqual(activity.classify(kept, 'a.cdn.example'), { kind: 'purpose', text: "The app's scripts (from Test Bank's list of domains)" });
+  assert.deepEqual(activity.classify(kept, 'a.cdn.example'), { kind: 'purpose', text: "The app's scripts (from Test Bank's list of sites)" });
   const seen = activity.view(kept);
-  assert.deepEqual(seen.contacted.map((e) => e.what.text), ["Example Bank's own site: Your accounts and their history", "The app's scripts (from Test Bank's list of domains)"]);
+  assert.deepEqual(seen.contacted.map((e) => e.what.text), ["Example Bank's own site: Your accounts and their history", "The app's scripts (from Test Bank's list of sites)"]);
   assert.deepEqual(seen.notContacted.map((e) => [e.host, e.what.text]), [
     ['api.bank.example', "Example Bank's own site"],
-    ['auth.idp.example', "The sign-in page (from Test Bank's list of domains)"],
+    ['auth.idp.example', "The sign-in page (from Test Bank's list of sites)"],
   ]);
 });
 
@@ -270,10 +270,10 @@ test('what each domain is: the institution\'s own site, the manifest\'s purpose,
   const record = r.snapshot();
   assert.deepEqual(activity.classify(record, 'www.bank.example'), { kind: 'institution', text: "Example Bank's own site" });
   assert.deepEqual(activity.classify(record, 'bank.example'), { kind: 'institution', text: "Example Bank's own site" });
-  assert.deepEqual(activity.classify(record, 'auth.idp.example'), { kind: 'purpose', text: "Signs you in (from Test Bank's list of domains)" });
-  assert.deepEqual(activity.classify(record, 'a.cdn.example'), { kind: 'allowed', text: "One of Test Bank's domains" });
+  assert.deepEqual(activity.classify(record, 'auth.idp.example'), { kind: 'purpose', text: "Signs you in (from Test Bank's list of sites)" });
+  assert.deepEqual(activity.classify(record, 'a.cdn.example'), { kind: 'allowed', text: "One of Test Bank's sites" });
   assert.deepEqual(activity.classify(record, 'evilbank.example'), { kind: 'unlisted', text: globalThis.IlContoI18n.say('en', activity.UNLISTED) });
-  assert.equal(globalThis.IlContoI18n.say('en', activity.UNLISTED), "Not one of this adapter's domains; not in a known list");
+  assert.equal(globalThis.IlContoI18n.say('en', activity.UNLISTED), "Not one of this adapter's sites; not in a known list");
   // The hook for a known list (none is bundled: ADR-1002).
   const known = (host) => (host === 'tracker.example' ? { organisation: 'Synthetic Analytics Ltd', category: 'analytics' } : null);
   assert.deepEqual(activity.classify(record, 'tracker.example', known), { kind: 'known', text: 'Synthetic Analytics Ltd: analytics' });
@@ -298,7 +298,7 @@ test('a run grouped: contacted with counts, not contacted, blocked with whether 
   const quiet = activity.view({ ...r.snapshot(), blocked: [], contacted: [] });
   assert.equal(quiet.writeBlocked, false);
   assert.deepEqual(quiet.notContacted.map((e) => e.host), MANIFEST.hosts);
-  assert.deepEqual(quiet.notContacted[2].what, { kind: 'allowed', text: "One of Test Bank's domains" }, 'a wildcard is said of its domain');
+  assert.deepEqual(quiet.notContacted[2].what, { kind: 'allowed', text: "One of Test Bank's sites" }, 'a wildcard is said of its domain');
 });
 
 test("the page's own files the guard let through (ADR-1002 decision 29) are contacted, said as the site's own files; the rest of their host's requests blocked", () => {
@@ -443,7 +443,7 @@ test("the third parties the guard let the page fetch from (ADR-1002 decision 31)
   const v = activity.view(kept);
   assert.deepEqual(v.contacted.map((e) => [e.host, e.what]), [
     // A third party the hosts already cover is one of the adapter's domains, as before.
-    ['auth.idp.example', { kind: 'purpose', text: "Signs you in (from Test Bank's list of domains)" }],
+    ['auth.idp.example', { kind: 'purpose', text: "Signs you in (from Test Bank's list of sites)" }],
     ['p11.techlab-cdn.com', { kind: 'third-party-allowed', text: "Allowed by the adapter: the site's bot check" }],
   ]);
   assert.deepEqual(v.blocked.map((e) => [e.host, e.what.kind, e.what.text]), [
@@ -451,7 +451,7 @@ test("the third parties the guard let the page fetch from (ADR-1002 decision 31)
     ['x.reader.example', 'third-party-allowed', 'Allowed by the adapter: a reader (its scripts and reads only; the rest stays blocked)'],
     ['api.reads.example', 'third-party-allowed', 'Allowed by the adapter: reads only (its reads only; the rest stays blocked)'],
     // Exactly as written: a subdomain of a host isn't the host's.
-    ['x.p11.techlab-cdn.com', 'purpose', "the site's bot check (from Test Bank's list of domains)"],
+    ['x.p11.techlab-cdn.com', 'purpose', "the site's bot check (from Test Bank's list of sites)"],
   ]);
   // Il Conto's report says it is a third party, with its purpose.
   assert.deepEqual(v.report.contacted.find((e) => e.host === 'p11.techlab-cdn.com').what, { kind: 'third_party', purpose: "the site's bot check" });
@@ -508,7 +508,7 @@ test("the section: a heading, the summary as a status, each group's heading with
   // Its header: the title, then the source, when and how it ended.
   const [head] = node.children;
   assert.equal(head.tagName, 'HEADER');
-  assert.equal(text(head.children[0]), 'Domains during the last run');
+  assert.equal(text(head.children[0]), 'Sites in the last run');
   assert.match(text(inNode(node, 'be-activity-meta')), /^Test Bank · \d\d:\d\d:00 to \d\d:\d\d:20 · Ended$/);
   // One line of three counts, each its group's tone, as a status.
   const summary = inNode(node, 'be-activity-summary');
@@ -519,7 +519,7 @@ test("the section: a heading, the summary as a status, each group's heading with
   assert.deepEqual(summary.children.filter((c) => c.className.startsWith('be-count be-tone')).map((c) => c.className), ['be-count be-tone-ok', 'be-count be-tone-idle', 'be-count be-tone-bad']);
   // The rest folded under the summary (the usability review of 2026-12-11), closed.
   const more = inNode(node, 'be-activity-more');
-  assert.deepEqual([more.tagName, text(more.children[0]), more.open === true], ['DETAILS', 'Requests and domains', false]);
+  assert.deepEqual([more.tagName, text(more.children[0]), more.open === true], ['DETAILS', 'Requests and sites', false]);
   assert.equal(node.children[2], more, 'right under the counts');
   // The adapter's own requests apart: none told, so none shown.
   assert.equal(inNode(node, 'be-activity-requests-title'), undefined);
@@ -554,10 +554,10 @@ test("the section: a heading, the summary as a status, each group's heading with
   const explain = inNode(node, 'be-activity-explain');
   assert.equal(explain.tagName, 'DETAILS');
   assert.equal(text(explain.children[0]), "What's this?");
-  assert.deepEqual(explain.children[1].children.filter((c) => c.tagName === 'DT').map(text), ["The adapter's own requests", 'By domain', 'Contacted', 'Not contacted', 'Blocked']);
+  assert.deepEqual(explain.children[1].children.filter((c) => c.tagName === 'DT').map(text), ["The adapter's own requests", 'By site', 'Contacted', 'Not contacted', 'Blocked']);
   // Live, and an empty group.
   const live = ui.section(doc, activity.view({ ...r.snapshot(), live: true, ended: null, contacted: [], blocked: [] }), 'p');
-  assert.equal(text(live.children[0].children[0]), 'Domains during this run');
+  assert.equal(text(live.children[0].children[0]), 'Sites in this run');
   assert.match(text(inNode(live, 'p-meta')), /^Test Bank · from \d\d:\d\d:00 · Running$/);
   assert.equal(text(inNode(live, 'p-summary')), '0 contacted · 5 not contacted · 0 blocked', 'nothing reached: every host not contacted');
   assert.equal(inNode(live, 'p-summary').getAttribute('aria-live'), 'off', 'not announced at each change while live');
@@ -641,7 +641,7 @@ test("a card's header says how the run ended; the adapter's own requests are lis
   assert.equal(said({ outcome: 'failed', reason: null }), 'Failed');
   assert.equal(said({ outcome: 'something new', reason: 'the tab closed' }), 'Failed: the tab closed', 'a reason in words: as said');
   // A reason code in plain words with what to do next, never the code itself.
-  assert.equal(said({ outcome: 'failed', reason: 'host_not_declared' }), "Failed: the adapter asked for a domain its manifest doesn't list, and was stopped: its author needs to update it");
+  assert.equal(said({ outcome: 'failed', reason: 'host_not_declared' }), "Failed: the adapter asked for a site its manifest doesn't list, and was stopped: its author needs to update it");
   assert.equal(said({ outcome: 'failed', reason: 'timeout' }), 'Failed: the run took too long and was stopped: run it again');
   assert.equal(said({ outcome: 'failed', reason: 'some_new_code' }), 'Failed: the adapter stopped with an error: run it again, and if it fails again its author needs to update it');
   for (const key of Object.values(ui.REASONS)) assert.doesNotMatch(I18n.say('en', key), /_/, key);
@@ -668,7 +668,7 @@ test('the latest run in the popup and the side panel, shown again as it changes;
   api.storage.onChanged.fire({ [activity.KEY]: { newValue: live } }, 'local');
   assert.equal(byId('be-activity-host').hidden, false);
   assert.equal(view.shown.live, true);
-  assert.equal(text(byId('be-activity-title')), 'Domains during this run');
+  assert.equal(text(byId('be-activity-title')), 'Sites in this run');
   // Other changes are not its.
   api.storage.onChanged.fire({ other: { newValue: 1 } }, 'local');
   api.storage.onChanged.fire({ [activity.KEY]: { newValue: null } }, 'sync');
@@ -1117,7 +1117,7 @@ test("in a French browser the run card's own words are French (the word tables, 
   const before = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   Object.defineProperty(globalThis, 'navigator', { value: { language: 'fr-FR' }, configurable: true });
   try {
-    assert.equal(ui.title({ live: false }), 'Domaines pendant la dernière exécution');
+    assert.equal(ui.title({ live: false }), 'Sites de la dernière exécution');
     assert.deepEqual(ui.outcomeOf({ live: false, outcome: { outcome: 'failed', reason: 'timeout' } }), { text: 'Échouée : l’exécution a pris trop de temps et a été arrêtée : relancez-la', tone: 'bad' });
     assert.equal(ui.failedText('busy'), I18n.say('fr', 'activity_lookup_busy'));
     assert.equal(activity.OWN_FILES('loblaws.ca'), 'Les fichiers du site lui-même (loblaws.ca)');

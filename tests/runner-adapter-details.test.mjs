@@ -15,6 +15,8 @@ import './helpers/source-pages.mjs';
 const details = load('runner/adapter-details.js');
 const I18n = load('runner/i18n.js');
 const say = (key, params) => I18n.say('en', key, params);
+/** A note's text as shown: its first sentence, then "What's this?" and the rest, folded (when there is a rest). */
+const folded = (words) => { const [first, rest] = I18n.noteParts('en', words); return rest === '' ? first : `${first}What's this?${rest}`; };
 const activity = load('runner/activity.js');
 const activityUi = load('runner/activity-ui.js');
 const { subtle } = crypto.webcrypto;
@@ -125,7 +127,7 @@ test('the capability sentences say what each lets the adapter do and why it matt
   assert.deepEqual(caps[0], {
     id: 'page_script',
     name: 'Runs code in the page',
-    text: "It runs code inside the bank's page, for keys and tokens the page holds in memory. Needs trust: the guard can't see what it does inside the page.",
+    text: "It runs code inside the bank's page, for keys and tokens the page holds in memory. Needs trust: the extension can't see what it does inside the page.",
     trust: true,
   });
   assert.equal(caps[1].text, 'It reads the headers authorization, x-bmo-mfa-device-token that the page itself sends to www1.bmo.com. Needs trust: such headers often hold your session, so it can make requests as you there, held to its domains and writes.');
@@ -181,13 +183,13 @@ test('what it does, first (design B): what it reads and from whom, how many doma
 test('a catalogue adapter: where it came from, reviewed or not, each domain with its reason, and its writes with what holds them', () => {
   const m = details.model(CATALOGUE, activity);
   const who = Object.fromEntries(m.who);
-  assert.equal(who['Where it came from'], 'From the catalogue repository Example adapters (https://catalogue.example/adapters/), reviewed by a-reviewer, b-reviewer. It runs as a user script, held to its domains.');
+  assert.equal(who['Where it came from'], 'From the catalogue repository Example adapters (https://catalogue.example/adapters/), reviewed by a-reviewer, b-reviewer. It runs in the page, held to its sites.');
   assert.equal(who.Countries, 'CA, US');
   assert.equal(who.Added, '2026-11-25T09:00:00.000Z');
-  assert.equal(details.originText({ ...CATALOGUE, kept: { ...CATALOGUE.kept, review: 'unreviewed', reviewers: [] } }), 'From the catalogue repository Example adapters (https://catalogue.example/adapters/), unreviewed. It runs as a user script, held to its domains.');
+  assert.equal(details.originText({ ...CATALOGUE, kept: { ...CATALOGUE.kept, review: 'unreviewed', reviewers: [] } }), 'From the catalogue repository Example adapters (https://catalogue.example/adapters/), unreviewed. It runs in the page, held to its sites.');
   // From someone's repository: "Not reviewed by Il Conto", its key (ADR-1182 decision 6).
   const someones = { ...CATALOGUE, kept: { ...CATALOGUE.kept, catalogue: { ...SIGNED, name: "Alice's adapters", url: 'https://alice.example/', keyId: 'A1B2C3D4E5F60718', official: false } } };
-  assert.equal(details.originText(someones), "From the catalogue repository Alice's adapters (https://alice.example/), reviewed by a-reviewer, b-reviewer. It runs as a user script, held to its domains. Not reviewed by Il Conto: from Alice's adapters (https://alice.example/), key A1B2C3D4E5F60718.");
+  assert.equal(details.originText(someones), "From the catalogue repository Alice's adapters (https://alice.example/), reviewed by a-reviewer, b-reviewer. It runs in the page, held to its sites. Not reviewed by Il Conto: from Alice's adapters (https://alice.example/), key A1B2C3D4E5F60718.");
   const before = { ...CATALOGUE, kept: { ...CATALOGUE.kept, catalogue: { ...SIGNED, official: undefined, keyId: undefined } } };
   assert.match(details.originText(before), /Not reviewed by Il Conto: from Example adapters \(https:\/\/catalogue\.example\/adapters\/\), key \.$/, 'one added before keys were kept');
   assert.deepEqual(m.domains.hosts, [
@@ -199,7 +201,6 @@ test('a catalogue adapter: where it came from, reviewed or not, each domain with
   assert.deepEqual(m.known, {
     text: say('details_known_note'),
     hosts: [{ host: 'analytics.example', note: 'Synthetic analytics, not needed, blocked' }, { host: '*.ads.example', note: '<b>Synthetic</b> ads' }],
-    none: null,
   }, 'the known blocked hosts, each note as written (ADR-1011)');
   assert.match(say('details_known_note'), /They stay blocked: listing them allows nothing\.$/);
   assert.deepEqual(m.writes.lines, [
@@ -270,7 +271,7 @@ test("each domain shows its own entry's purpose, a *. entry's not its bare domai
 test('a local adapter and a recipe: where each came from, no writes, no capability, and a recipe shown as data', () => {
   const m = details.model(LOCAL, activity);
   const who = Object.fromEntries(m.who);
-  assert.equal(who['Where it came from'], 'Local, unreviewed: you added it from its files. It runs as a user script, held to its domains.');
+  assert.equal(who['Where it came from'], 'Local, unreviewed: you added it from its files. It runs in the page, held to its sites.');
   assert.equal(who.Licence, 'Not given');
   assert.equal(who.Countries, 'Not given');
   assert.deepEqual(m.writes.lines, ['It declares no write: it only reads (GET, HEAD and OPTIONS).']);
@@ -340,12 +341,12 @@ test("the last run's notice, when it is this adapter's, or why there is none", (
   const beacon = { ...NOTICE, notice: { ...NOTICE.notice, blocked: [{ host: 'www1.bmo.com', method: 'POST', at: '2026-11-25T10:00:07.000Z', note: 'A synthetic beacon', known: { method: 'POST', url: 'https://www1.bmo.com/rb_{id}' } }] } };
   assert.deepEqual(details.noticeView(beacon, 'ilconto.bmo', undefined).blocked.map((l) => l.replace(/\d\d:\d\d:\d\d/, 'T')), ['www1.bmo.com (A synthetic beacon): POST https://www1.bmo.com/rb_{id} at T']);
   assert.deepEqual(details.noticeView(null, 'ilconto.bmo', undefined), { text: say('details_not_run'), blocked: [] });
-  assert.deepEqual(details.noticeView(NOTICE, 'other', { blocked: [] }), { text: 'The guard blocked nothing during its last run, so it has no notice.', blocked: [] });
+  assert.deepEqual(details.noticeView(NOTICE, 'other', { blocked: [] }), { text: 'The extension blocked nothing during its last run, so it has no notice.', blocked: [] });
   assert.match(details.noticeView({ notice: NOTICE.notice }, 'other', { blocked: [{ host: 'x.example' }] }).text, /^Its last run's notice isn't kept any more/);
   assert.equal(details.clock('2026-11-25T10:00:00.000Z').length, 8);
 });
 
-const IDS = ['be-title', 'be-state', 'be-back', 'be-details', 'be-who', 'be-sums', 'be-hosts', 'be-institutions', 'be-parties-note', 'be-parties', 'be-parties-none', 'be-known-note', 'be-known', 'be-known-none', 'be-known-writes-note', 'be-known-writes', 'be-known-writes-none', 'be-writes', 'be-writes-blocked', 'be-caps', 'be-outputs',
+const IDS = ['be-title', 'be-state', 'be-back', 'be-details', 'be-who', 'be-sums', 'be-hosts', 'be-institutions', 'be-parties-note', 'be-parties', 'be-s-parties', 'be-known-note', 'be-known', 'be-s-known', 'be-known-writes-note', 'be-known-writes', 'be-s-known-writes', 'be-writes', 'be-writes-blocked', 'be-caps', 'be-outputs',
   'be-code-title', 'be-code-note', 'be-code-copy', 'be-code-status', 'be-code-text', 'be-activity-host', 'be-notice-text', 'be-notice-hosts',
   'be-export', 'be-export-list', 'be-again', 'be-again-text', 'be-again-yes', 'be-again-no', 'be-export-status',
   'be-summary-reads', 'be-summary-sends', 'be-summary-trust', 'be-summary-run', 'be-code-show', 'be-toc-export'];
@@ -389,7 +390,7 @@ test('the page shows the adapter as installed: each section, the code read-only 
   // What it does, at the top, and its last run in short, with a link down to its domains.
   assert.equal(text(byId('be-summary-reads')), 'Reads accounts, transactions, balances and statements from BMO, reaching only 1 domain.');
   assert.match(text(byId('be-summary-trust')), /^It needs your trust for: runs code in the page/);
-  assert.match(text(byId('be-summary-run')), /^\d\d:\d\d:\d\d to \d\d:\d\d:\d\d · .+ · 1 contacted · 0 not contacted · 1 blocked · Its domains during that run$/);
+  assert.match(text(byId('be-summary-run')), /^\d\d:\d\d:\d\d to \d\d:\d\d:\d\d · .+ · 1 contacted · 0 not contacted · 1 blocked · Its sites during that run$/);
   assert.equal(byId('be-summary-run').children.at(-1).getAttribute('href'), '#be-s-run');
   // Its code folded: the fold says how many lines it holds.
   assert.equal(text(byId('be-code-show')), `Show its ${BMO_LINES} lines`);
@@ -404,31 +405,31 @@ test('the page shows the adapter as installed: each section, the code read-only 
   assert.equal(shown.sums.length, 2);
   assert.equal(text(byId('be-hosts')), "www1.bmo.com BMO's own site");
   assert.match(text(byId('be-institutions')), /^bmo\.com is BMO's own domain/);
-  // Nor a third party (ADR-1002 decision 31): the section says so.
-  assert.equal(text(byId('be-parties-note')), say('details_parties_note'));
-  assert.deepEqual([byId('be-parties').hidden, byId('be-parties').children.length], [true, 0]);
-  assert.deepEqual([byId('be-parties-none').hidden, text(byId('be-parties-none'))], [false, "It names none: every host outside its domains stays blocked, but its institutions' own files."]);
-  // A bundled adapter starts with no known blocked host (ADR-1011): the section says so.
-  assert.equal(text(byId('be-known-note')), say('details_known_note'));
-  assert.deepEqual([byId('be-known').hidden, byId('be-known').children.length], [true, 0]);
-  assert.deepEqual([byId('be-known-none').hidden, text(byId('be-known-none'))], [false, "It names none: a blocked host's run says only that it isn't one of the adapter's domains."]);
-  assert.equal(text(byId('be-known-writes-note')), say('details_known_writes_note'));
-  assert.deepEqual([byId('be-known-writes').hidden, byId('be-known-writes').children.length], [true, 0]);
-  assert.deepEqual([byId('be-known-writes-none').hidden, text(byId('be-known-writes-none'))], [false, "It names none: a write the page sends that it doesn't declare stops its run."]);
+  // Nor a third party (ADR-1002 decision 31): the section hidden (the usability review of 2026-12-11), not explained.
+  assert.equal(text(byId('be-parties-note')), folded(say('details_parties_note')));
+  assert.equal(byId('be-parties').children.length, 0);
+  assert.equal(byId('be-s-parties').hidden, true);
+  // A bundled adapter starts with no known blocked host (ADR-1011): the section hidden.
+  assert.equal(text(byId('be-known-note')), folded(say('details_known_note')));
+  assert.equal(byId('be-known').children.length, 0);
+  assert.equal(byId('be-s-known').hidden, true);
+  assert.equal(text(byId('be-known-writes-note')), folded(say('details_known_writes_note')));
+  assert.equal(byId('be-known-writes').children.length, 0);
+  assert.equal(byId('be-s-known-writes').hidden, true);
   assert.equal(byId('be-writes').children.length, 4);
-  assert.equal(text(byId('be-writes-blocked')), say('details_writes_blocked'));
+  assert.equal(text(byId('be-writes-blocked')), folded(say('details_writes_blocked')));
   const caps = byId('be-caps').children;
   assert.equal(caps.length, 4);
   assert.deepEqual(caps[0].children.map(text).slice(0, 2), ['Runs code in the page', 'Needs trust']);
   assert.equal(caps[2].children.length, 2, 'download needs no trust');
   assert.equal(byId('be-outputs').children.length, 4);
   assert.equal(text(byId('be-code-title')), 'Its code: adapter.js');
-  assert.equal(text(byId('be-code-note')), `Read-only, as installed: shown here as text, never run here. ${BMO_LINES} lines.`);
+  assert.equal(text(byId('be-code-note')), folded(`Read-only, as installed: shown here as text, never run here. ${BMO_LINES} lines.`));
   assert.equal(byId('be-code-copy').getAttribute('aria-label'), 'Copy adapter.js');
   assert.equal(byId('be-code-text').children.length, BMO_LINES);
   assert.equal(text(byId('be-code-text')), BUNDLED.code.text, 'the code shown is the installed adapter.js');
   // Its last run, and its notice.
-  assert.match(text(byId('be-activity-host')), /Domains during the last run.*Contacted \(1\).*Blocked \(1\)/);
+  assert.match(text(byId('be-activity-host')), /Sites in the last run.*Contacted \(1\).*Blocked \(1\)/);
   assert.equal(byId('be-activity-meta').children[0].tagName, 'SPAN', "no link to the page it's on");
   assert.equal(text(byId('be-notice-text')), NOTICE.notice.text);
   assert.equal(byId('be-notice-hosts').children.length, 2);
@@ -442,7 +443,7 @@ test('the page shows the adapter as installed: each section, the code read-only 
   assert.match(text(byId('be-notice-text')), /^Its last run's notice isn't kept any more/);
   assert.equal(byId('be-notice-hosts').hidden, true);
   api.storage.onChanged.fire({ [activity.KEY]: { newValue: activity.keep(kept, record('ilconto.bmo', false)) } }, 'local');
-  assert.equal(text(byId('be-notice-text')), 'The guard blocked nothing during its last run, so it has no notice.');
+  assert.equal(text(byId('be-notice-text')), 'The extension blocked nothing during its last run, so it has no notice.');
   assert.match(text(byId('be-activity-host')), /0 blocked/);
   assert.doesNotMatch(text(byId('be-activity-host')), /Blocked \(0\)/, 'a group with no domain left out');
   api.storage.onChanged.fire({ [details.NOTICE]: { newValue: undefined } }, 'local');
@@ -524,19 +525,19 @@ test('the page lists the known blocked hosts with their notes, as text', async (
     ['analytics.example', ' Synthetic analytics, not needed, blocked'],
     ['*.ads.example', ' <b>Synthetic</b> ads'],
   ]);
-  assert.equal(byId('be-known-none').hidden, true);
+  assert.equal(byId('be-s-known').hidden, false);
   // Its known page writes (ADR-1011's amendment of 2026-11-27), as text too.
   assert.equal(byId('be-known-writes').hidden, false);
   assert.deepEqual(byId('be-known-writes').children.map((li) => li.children.map(text)), [
     ['POST https://broker.example/rb_{id}', ' The broker\'s <i>synthetic</i> beacon'],
   ]);
-  assert.equal(byId('be-known-writes-none').hidden, true);
+  assert.equal(byId('be-s-known-writes').hidden, false);
   // Its third party (ADR-1002 decision 31): "Allowed by the adapter", what it may, as text.
   assert.equal(byId('be-parties').hidden, false);
   assert.deepEqual(byId('be-parties').children.map((li) => li.children.map(text)), [
     ['idp.example', ' Allowed by the adapter: Signs you in.', ' Its scripts only.'],
   ]);
-  assert.equal(byId('be-parties-none').hidden, true);
+  assert.equal(byId('be-s-parties').hidden, false);
 });
 
 test('the third parties the site needs, in words (ADR-1002 decision 31): what each may, a wildcard its scope', () => {
@@ -549,7 +550,6 @@ test('the third parties the site needs, in words (ADR-1002 decision 31): what ea
     ],
   });
   assert.equal(m.text, say('details_parties_note'));
-  assert.equal(m.none, null);
   assert.deepEqual(m.parties, [
     { host: 'p11.techlab-cdn.com', text: "Allowed by the adapter: the site's bot check", may: 'Its scripts only.', scope: null },
     { host: '*.reader.example', text: 'Allowed by the adapter: a reader', may: 'Its scripts and reads (fetch, XHR) only.', scope: 'Any host under reader.example.' },

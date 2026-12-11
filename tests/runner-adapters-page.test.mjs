@@ -70,8 +70,8 @@ function fakeApi(state, over = {}) {
 }
 
 test('the guide says what each browser needs, and how', () => {
-  assert.equal(page.guide('on', true).text, 'Firefox runs local adapters as user scripts: there is nothing to switch on.');
-  assert.equal(page.guide('on', false).text, 'User scripts are allowed: local adapters can run.');
+  assert.equal(page.guide('on', true).text, 'Firefox runs local adapters as they are: there is nothing to switch on.');
+  assert.equal(page.guide('on', false).text, 'Allowed: local adapters can run.');
   assert.match(page.guide('unsupported', true).text, /update Firefox/);
   assert.match(page.guide('unsupported', false).text, /update Chrome \(135 or later\)/);
   const off = page.guide('off', false, 'ext', 145);
@@ -81,7 +81,7 @@ test('the guide says what each browser needs, and how', () => {
   assert.equal(page.guide('off', false, 'ext', null).steps[1], 'Switch on Allow User Scripts.');
   // Before Chrome 138 there is no switch of the extension's: Developer mode allows them.
   const old = page.guide('off', false, 'ext', 137);
-  assert.equal(old.text, 'Local adapters run as user scripts, which Chrome 137 allows only in Developer mode.');
+  assert.equal(old.text, 'Chrome 137 runs local adapters only in Developer mode.');
   assert.equal(old.steps[1], 'Switch on Developer mode, at the top right.');
   assert.deepEqual([old.open, old.url], ['Open the extensions page', 'chrome://extensions/']);
   assert.equal(page.chromeVersion('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36'), 137);
@@ -101,7 +101,7 @@ test('the page lists the adapters, flags what needs trust, removes a local one, 
   const api = fakeApi('off');
   const p = page.createPage(doc, api, false, 145);
   await p.refresh();
-  assert.equal(byId['be-us-state'].textContent, 'Local adapters run as user scripts, which Chrome asks you to allow once for the extension.');
+  assert.equal(byId['be-us-state'].textContent, 'Chrome asks you to allow local adapters once for the extension.');
   assert.equal(byId['be-us-open'].textContent, "Open Il Conto's details");
   assert.equal(byId['be-us-steps'].hidden, false);
   assert.equal(byId['be-us-steps'].children.length, 3);
@@ -125,7 +125,7 @@ test('the page lists the adapters, flags what needs trust, removes a local one, 
   api.listed = { userScripts: 'on', adapters: [] };
   byId['be-us-check'].click();
   await tick();
-  assert.equal(byId['be-us-state'].textContent, 'User scripts are allowed: local adapters can run.');
+  assert.equal(byId['be-us-state'].textContent, 'Allowed: local adapters can run.');
   assert.equal(byId['be-us-open'].hidden, true);
   assert.equal(byId['be-list-empty'].hidden, false);
   api.listed = LISTED('on');
@@ -277,7 +277,7 @@ test('in its page the file starts the page, and tells Firefox from Chrome', asyn
   const api = fakeApi('on');
   const ctx = inBrowser(['runner/adapters.js'], { document: doc, chrome: api, navigator: { userAgent: 'Chrome/145.0' } });
   await tick();
-  assert.equal(byId['be-us-state'].textContent, 'User scripts are allowed: local adapters can run.');
+  assert.equal(byId['be-us-state'].textContent, 'Allowed: local adapters can run.');
   assert.equal(typeof ctx.IlContoAdaptersPage.add, 'function');
   assert.equal(page.isFirefox({ browser: { runtime: { getBrowserInfo() {} } } }), true);
   assert.equal(page.isFirefox({ browser: { runtime: {} } }), false);
@@ -318,7 +318,7 @@ test("each adapter shows its last run's domains, or that it hasn't run, and foll
   await tick();
   const [shipped, local] = byId['be-list'].children;
   const details = (li) => li.children.find((c) => c.className === 'be-adapter-activity');
-  assert.equal(details(shipped).children[0].textContent, "Domains in Shipped's last run");
+  assert.equal(details(shipped).children[0].textContent, "Sites in Shipped's last run");
   assert.match(details(shipped).textContent, /Contacted \(1\).*bank\.example.*Example Bank.*Blocked \(1\).*tracker\.example/);
   assert.equal(details(local).children[1].textContent, globalThis.IlContoI18n.say('en', page.NOT_RUN));
   // One listener for the page; a run of the local adapter shows at once.
@@ -327,7 +327,7 @@ test("each adapter shows its last run's domains, or that it hasn't run, and foll
   kept = activity.keep(kept, other.snapshot());
   api.storage.onChanged.fire({ [page.KEY]: { newValue: kept } }, 'local');
   api.storage.onChanged.fire({ unrelated: { newValue: 1 } }, 'local');
-  assert.match(details(local).textContent, /Domains during this run.*Not contacted \(2\)/);
+  assert.match(details(local).textContent, /Sites in this run.*Not contacted \(2\)/);
   // Listed again: the domains are read again.
   await ctx.IlContoAdaptersPage.refresh();
   assert.match(details(byId['be-list'].children[1]).textContent, /Not contacted \(2\)/);

@@ -60,10 +60,10 @@
     }
   },
   "activity_by_domain": {
-    "message": "By domain"
+    "message": "By site"
   },
   "activity_by_domain_title": {
-    "message": "Every request of the run, by domain"
+    "message": "Every request of the run, by site"
   },
   "activity_certificate": {
     "message": "Certificate issued to $organisation$",
@@ -117,7 +117,7 @@
     }
   },
   "activity_domains_note": {
-    "message": "Every request of the run by domain, the page's and the adapter's alike: the guard can't tell them apart."
+    "message": "Every request of the run by site, the page's and the adapter's alike: the extension can't tell them apart."
   },
   "activity_ended": {
     "message": "Ended"
@@ -126,13 +126,13 @@
     "message": "Blocked"
   },
   "activity_group_blocked_note": {
-    "message": "Domains the guard refused during the run, and requests of the adapter's own its manifest doesn't allow."
+    "message": "Sites the extension blocked during the run, and the adapter's own requests its manifest doesn't allow."
   },
   "activity_group_contacted": {
     "message": "Contacted"
   },
   "activity_group_contacted_note": {
-    "message": "Allowed domains reached during the run."
+    "message": "Allowed sites reached during the run."
   },
   "activity_group_count": {
     "message": "$group$ ($n$)",
@@ -149,13 +149,13 @@
     "message": "Not contacted"
   },
   "activity_group_not_contacted_note": {
-    "message": "Allowed domains nothing reached during the run."
+    "message": "Allowed sites nothing reached during the run."
   },
   "activity_group_refused_network": {
     "message": "Refused by your network"
   },
   "activity_group_refused_network_note": {
-    "message": "Domains the guard let the page reach that your network or computer refused: the connection was refused, the name didn't resolve, or a blocker answered 0.0.0.0. Nothing reached them; a firewall, a proxy or an ad blocker on your network does this, not the extension."
+    "message": "Sites the page was let reach that your network or computer refused. Nothing reached them: a firewall, a proxy or an ad blocker on your network does this, not the extension."
   },
   "activity_its": {
     "message": "its $what$",
@@ -339,13 +339,13 @@
     "message": "style sheets"
   },
   "activity_more": {
-    "message": "Requests and domains"
+    "message": "Requests and sites"
   },
   "activity_network": {
     "message": "Network"
   },
   "activity_network_note": {
-    "message": "Each run's requests: the adapter's own, and every domain it reached, didn't reach and the guard blocked. \"Who owns it?\" asks the domain's registry, only when you click it."
+    "message": "Each run's requests: the adapter's own, and every site it reached, didn't reach or the extension blocked. \"Who owns it?\" asks the site's registry, only when you click it."
   },
   "activity_nothing_yet": {
     "message": "Nothing has run yet."
@@ -447,7 +447,7 @@
     "message": "the run saved more files than the extension keeps: export a shorter period"
   },
   "activity_reason_host_not_declared": {
-    "message": "the adapter asked for a domain its manifest doesn't list, and was stopped: its author needs to update it"
+    "message": "the adapter asked for a site its manifest doesn't list, and was stopped: its author needs to update it"
   },
   "activity_reason_network": {
     "message": "a request failed in the page (the network or the site): run it again"
@@ -465,7 +465,7 @@
     "message": "the adapter gave data its manifest doesn't declare: its author needs to update it"
   },
   "activity_reason_request_blocked": {
-    "message": "the guard blocked one of the adapter's requests (see Blocked): its author needs to update it"
+    "message": "the extension blocked one of the adapter's requests (see Blocked): its author needs to update it"
   },
   "activity_reason_secret_in_output": {
     "message": "the adapter's data held a sign-in token, and the run was stopped: its author needs to update it"
@@ -477,7 +477,7 @@
     "message": "the run took too long and was stopped: run it again"
   },
   "activity_reason_user_scripts_off": {
-    "message": "user scripts are off: allow them on the adapters page, then run it again"
+    "message": "local adapters aren't allowed in this browser yet: allow them on the adapters page, then run it again"
   },
   "activity_reason_write_blocked": {
     "message": "a write its manifest doesn't declare was sent during the run and blocked (see Blocked): its author needs to update it"
@@ -572,19 +572,19 @@
     "message": "Allowed"
   },
   "activity_tab_allowed_note": {
-    "message": "Domains this site's adapters list (during a run, the running adapter's), reached on this tab."
+    "message": "Sites this site's adapters list (during a run, the running adapter's), reached on this tab."
   },
   "activity_tab_blocked_note": {
-    "message": "Domains the guard refused on this tab during a run."
+    "message": "Sites the extension blocked on this tab during a run."
   },
   "activity_tab_full": {
-    "message": "This page loaded more than its timing keeps before the extension looked: domains it reached early may be missing here."
+    "message": "This page loaded more than its timing keeps before the extension looked: sites it reached early may be missing here."
   },
   "activity_tab_more": {
-    "message": "Its domains"
+    "message": "Its sites"
   },
   "activity_tab_nothing": {
-    "message": "Nothing recorded on $site$ yet: its domains show here as the page loads.",
+    "message": "Nothing recorded on $site$ yet: the sites it reaches show here as the page loads.",
     "placeholders": {
       "site": {
         "content": "$1"
@@ -592,13 +592,13 @@
     }
   },
   "activity_tab_outside": {
-    "message": "Outside the list"
+    "message": "Not listed for this site"
   },
   "activity_tab_outside_note": {
-    "message": "Domains no adapter of this site lists. Not blocked: outside a run the list only explains."
+    "message": "Sites no adapter of this site lists. Not blocked: outside a run, the list only explains."
   },
   "activity_tab_paused": {
-    "message": "Paused on $site$: nothing is recorded here while the extension is paused. Resume to see this tab's domains.",
+    "message": "Paused on $site$: nothing is recorded here while the extension is paused. Resume to see the sites this tab reaches.",
     "placeholders": {
       "site": {
         "content": "$1"
@@ -626,7 +626,7 @@
     }
   },
   "activity_tab_title": {
-    "message": "This tab's domains"
+    "message": "Sites this tab reached"
   },
   "activity_tab_unknown": {
     "message": "The extension didn't say what this tab reached. Open this again to see it."
@@ -635,10 +635,10 @@
     "message": "This tab isn't on a site an installed adapter supports, so nothing is recorded here. \"Adapters and their details\" lists the sites they support."
   },
   "activity_title_last": {
-    "message": "Domains during the last run"
+    "message": "Sites in the last run"
   },
   "activity_title_live": {
-    "message": "Domains during this run"
+    "message": "Sites in this run"
   },
   "activity_what_allowed": {
     "message": "Allowed by the adapter: $purpose$",
@@ -649,7 +649,7 @@
     }
   },
   "activity_what_allowed_host": {
-    "message": "One of $name$'s domains",
+    "message": "One of $name$'s sites",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -706,7 +706,7 @@
     }
   },
   "activity_what_purpose": {
-    "message": "$purpose$ (from $name$'s list of domains)",
+    "message": "$purpose$ (from $name$'s list of sites)",
     "placeholders": {
       "purpose": {
         "content": "$1"
@@ -720,7 +720,7 @@
     "message": "Unknown"
   },
   "activity_what_unlisted": {
-    "message": "Not one of this adapter's domains; not in a known list"
+    "message": "Not one of this adapter's sites; not in a known list"
   },
   "activity_whats_this": {
     "message": "What's this?"
@@ -737,7 +737,7 @@
     "message": "Add"
   },
   "adapters_add_note": {
-    "message": "Choose its adapter.json and adapter.js. A local adapter is unreviewed: it runs as a user script, held to the hosts its manifest declares."
+    "message": "Choose its adapter.json and adapter.js. A local adapter is unreviewed: it runs in the page, held to the sites its manifest declares."
   },
   "adapters_add_title": {
     "message": "Add a local adapter"
@@ -827,7 +827,7 @@
     }
   },
   "adapters_filter_label": {
-    "message": "Find an adapter by its name or a domain"
+    "message": "Find an adapter by its name or a web address"
   },
   "adapters_filter_none": {
     "message": "No adapter matches: change the filter, or clear it."
@@ -856,7 +856,7 @@
     }
   },
   "adapters_filter_placeholder": {
-    "message": "Name or domain"
+    "message": "Name or web address"
   },
   "adapters_filter_update": {
     "message": "Only those that need an update"
@@ -904,7 +904,7 @@
     "message": "Writes the site's pages are known to send on their own that it doesn't need, each with its note. They stay blocked, and don't stop a run: listing them allows nothing."
   },
   "adapters_last_run_domains": {
-    "message": "Domains in $name$'s last run",
+    "message": "Sites in $name$'s last run",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -1154,10 +1154,10 @@
     }
   },
   "adapters_us_allow": {
-    "message": "Local adapters run as user scripts, which Chrome asks you to allow once for the extension."
+    "message": "Chrome asks you to allow local adapters once for the extension."
   },
   "adapters_us_developer": {
-    "message": "Local adapters run as user scripts, which Chrome $chrome$ allows only in Developer mode.",
+    "message": "Chrome $chrome$ runs local adapters only in Developer mode.",
     "placeholders": {
       "chrome": {
         "content": "$1"
@@ -1165,10 +1165,10 @@
     }
   },
   "adapters_us_on": {
-    "message": "User scripts are allowed: local adapters can run."
+    "message": "Allowed: local adapters can run."
   },
   "adapters_us_on_firefox": {
-    "message": "Firefox runs local adapters as user scripts: there is nothing to switch on."
+    "message": "Firefox runs local adapters as they are: there is nothing to switch on."
   },
   "adapters_us_open_details": {
     "message": "Open Il Conto's details"
@@ -1192,13 +1192,13 @@
     "message": "Press Open the extensions page (or open chrome://extensions)."
   },
   "adapters_us_title": {
-    "message": "User scripts"
+    "message": "Running local adapters"
   },
   "adapters_us_unsupported_chrome": {
-    "message": "This version of Chrome can't run user scripts, so local adapters can't run: update Chrome (135 or later)."
+    "message": "This version of Chrome can't run local adapters: update Chrome (135 or later)."
   },
   "adapters_us_unsupported_firefox": {
-    "message": "This version of Firefox can't run user scripts, so local adapters can't run: update Firefox."
+    "message": "This version of Firefox can't run local adapters: update Firefox."
   },
   "adapters_write_graphql": {
     "message": " (GraphQL queries only)"
@@ -2194,7 +2194,7 @@
     }
   },
   "catalogue_repo_key_label": {
-    "message": "Minisign public key"
+    "message": "The repository's signing key"
   },
   "catalogue_repo_name": {
     "message": "Name"
@@ -2326,7 +2326,7 @@
     }
   },
   "catalogue_user_script": {
-    "message": "It runs as a user script, held to those domains."
+    "message": "It runs in the page, held to those sites."
   },
   "catalogue_waits": {
     "message": "Added, version $installed$. Version $version$ waits for your approval: $added$",
@@ -2476,7 +2476,7 @@
     "message": "Runs code in the page"
   },
   "details_cap_page_script_text": {
-    "message": "It runs code inside the bank's page, for keys and tokens the page holds in memory. Needs trust: the guard can't see what it does inside the page."
+    "message": "It runs code inside the bank's page, for keys and tokens the page holds in memory. Needs trust: the extension can't see what it does inside the page."
   },
   "details_cap_pdf": {
     "message": "Reads PDF statements"
@@ -2626,10 +2626,10 @@
     }
   },
   "details_hosts_note": {
-    "message": "The guard blocks every other domain during its runs."
+    "message": "During its runs, the extension blocks every other site."
   },
   "details_hosts_title": {
-    "message": "Domains it may reach"
+    "message": "Sites it may reach"
   },
   "details_institution_domain": {
     "message": "$domain$ is $name$'s own domain: the hosts under it are marked \"$own$\".",
@@ -2648,17 +2648,11 @@
   "details_institutions_label": {
     "message": "The institutions' own domains"
   },
-  "details_known_none": {
-    "message": "It names none: a blocked host's run says only that it isn't one of the adapter's domains."
-  },
   "details_known_note": {
     "message": "Hosts its institutions' pages are known to load that it doesn't need, each with the adapter's note. They stay blocked: listing them allows nothing."
   },
   "details_known_title": {
     "message": "Known blocked hosts"
-  },
-  "details_known_writes_none": {
-    "message": "It names none: a write the page sends that it doesn't declare stops its run."
   },
   "details_known_writes_note": {
     "message": "Writes its institutions' pages are known to send on their own that it doesn't need, each with the adapter's note. They stay blocked, and don't stop a run: listing them allows nothing."
@@ -2762,13 +2756,13 @@
     }
   },
   "details_notice_gone": {
-    "message": "Its last run's notice isn't kept any more: the extension keeps the latest run's only. What the guard blocked is listed above, under Blocked."
+    "message": "Its last run's notice isn't kept any more: the extension keeps the latest run's only. What the extension blocked is listed above, under Blocked."
   },
   "details_notice_hosts_label": {
     "message": "What was blocked"
   },
   "details_notice_nothing": {
-    "message": "The guard blocked nothing during its last run, so it has no notice."
+    "message": "The extension blocked nothing during its last run, so it has no notice."
   },
   "details_notice_title": {
     "message": "The last run's notice"
@@ -2777,7 +2771,7 @@
     "message": "Shipped with the extension (bundled): its code is part of this release of the extension."
   },
   "details_origin_local": {
-    "message": "Local, unreviewed: you added it from its files. It runs as a user script, held to its domains."
+    "message": "Local, unreviewed: you added it from its files. It runs in the page, held to its sites."
   },
   "details_origin_recipe": {
     "message": "A recipe from the catalogue repository $repo$ ($url$): data, run on Il Conto's recipe engine.",
@@ -2791,7 +2785,7 @@
     }
   },
   "details_origin_reviewed": {
-    "message": "From the catalogue repository $repo$ ($url$), reviewed by $reviewers$. It runs as a user script, held to its domains.",
+    "message": "From the catalogue repository $repo$ ($url$), reviewed by $reviewers$. It runs in the page, held to its sites.",
     "placeholders": {
       "repo": {
         "content": "$1"
@@ -2805,7 +2799,7 @@
     }
   },
   "details_origin_unreviewed": {
-    "message": "From the catalogue repository $repo$ ($url$), unreviewed. It runs as a user script, held to its domains.",
+    "message": "From the catalogue repository $repo$ ($url$), unreviewed. It runs in the page, held to its sites.",
     "placeholders": {
       "repo": {
         "content": "$1"
@@ -2849,9 +2843,6 @@
   },
   "details_page_title": {
     "message": "Il Conto extension: adapter details"
-  },
-  "details_parties_none": {
-    "message": "It names none: every host outside its domains stays blocked, but its institutions' own files."
   },
   "details_parties_note": {
     "message": "Hosts outside its institutions' domains that the site can't run without, each with why. During a run the page may load from each only what it says, by GET: never a frame or a write."
@@ -2989,7 +2980,7 @@
     }
   },
   "details_summary_run_link": {
-    "message": "Its domains during that run"
+    "message": "Its sites during that run"
   },
   "details_summary_run_title": {
     "message": "Its last run"
@@ -3031,7 +3022,7 @@
     "message": "It asks for nothing that needs your trust."
   },
   "details_sums_title": {
-    "message": "SHA-256, as installed"
+    "message": "Fingerprints, as installed"
   },
   "details_toc_code": {
     "message": "Its code"
@@ -3851,7 +3842,7 @@
     "message": "the server couldn't be reached"
   },
   "error_request_blocked": {
-    "message": "the guard blocked the request to $host$, or where it was redirected",
+    "message": "the extension blocked the request to $host$, or where it was redirected",
     "placeholders": {
       "host": {
         "content": "$1"
@@ -4085,10 +4076,10 @@
     }
   },
   "error_user_scripts_off": {
-    "message": "a local adapter runs as a user script: allow user scripts on the adapters page first"
+    "message": "local adapters aren't allowed in this browser yet: allow them on the adapters page first"
   },
   "error_write_blocked": {
-    "message": "the guard blocked the adapter's own $writes$: a write its manifest doesn't declare, or where it was redirected",
+    "message": "the extension blocked the adapter's own $writes$: a write its manifest doesn't declare, or where it was redirected",
     "placeholders": {
       "writes": {
         "content": "$1"
@@ -4361,6 +4352,9 @@
       }
     }
   },
+  "note_more": {
+    "message": "What's this?"
+  },
   "panel_adapters": {
     "message": "Adapters"
   },
@@ -4382,7 +4376,7 @@
     "message": "Not connected"
   },
   "panel_network_no_site": {
-    "message": "Open a bank in this window: the domains of its last run show here."
+    "message": "Open a bank in this window: the sites of its last run show here."
   },
   "panel_network_none": {
     "message": "No adapter for this site has run in this browser yet."
@@ -5247,7 +5241,7 @@
     }
   },
   "run_sent_unmapped": {
-    "message": "$n$ waiting for their account to be mapped",
+    "message": "$n$ need an account in Il Conto",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -5417,10 +5411,10 @@
     }
   },
   "sources_add_search_label": {
-    "message": "Find an adapter by its name, a bank's or a store's name, or a domain"
+    "message": "Find an adapter by its name, a bank's or a store's name, or a web address"
   },
   "sources_add_search_placeholder": {
-    "message": "Name or domain"
+    "message": "Name or web address"
   },
   "sources_add_starts": {
     "message": "Its first export starts on $day$, after the last day your Il Conto has",
@@ -5723,7 +5717,7 @@
     "message": "Waiting for you to sign in"
   },
   "sources_network_none": {
-    "message": "The domains of an export's runs show here once it starts."
+    "message": "The sites of an export's runs show here once it starts."
   },
   "sources_network_not_run": {
     "message": "Nothing has run yet in this export."

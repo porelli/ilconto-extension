@@ -60,10 +60,10 @@
     }
   },
   "activity_by_domain": {
-    "message": "Par domaine"
+    "message": "Par site"
   },
   "activity_by_domain_title": {
-    "message": "Chaque requête de l’exécution, par domaine"
+    "message": "Chaque requête de l’exécution, par site"
   },
   "activity_certificate": {
     "message": "Certificat délivré à $organisation$",
@@ -117,7 +117,7 @@
     }
   },
   "activity_domains_note": {
-    "message": "Chaque requête de l’exécution par domaine, celles de la page comme celles de l’adaptateur : la garde ne peut pas les distinguer."
+    "message": "Chaque requête de l’exécution par site, celles de la page comme celles de l’adaptateur : l’extension ne peut pas les distinguer."
   },
   "activity_ended": {
     "message": "Terminée"
@@ -126,13 +126,13 @@
     "message": "Bloqués"
   },
   "activity_group_blocked_note": {
-    "message": "Domaines que la garde a refusés pendant l’exécution, et requêtes de l’adaptateur lui-même que son manifeste ne permet pas."
+    "message": "Sites que l’extension a bloqués pendant l’exécution, et requêtes de l’adaptateur lui-même que son manifeste ne permet pas."
   },
   "activity_group_contacted": {
     "message": "Contactés"
   },
   "activity_group_contacted_note": {
-    "message": "Domaines autorisés atteints pendant l’exécution."
+    "message": "Sites autorisés atteints pendant l’exécution."
   },
   "activity_group_count": {
     "message": "$group$ ($n$)",
@@ -149,13 +149,13 @@
     "message": "Non contactés"
   },
   "activity_group_not_contacted_note": {
-    "message": "Domaines autorisés que rien n’a atteints pendant l’exécution."
+    "message": "Sites autorisés que rien n’a atteints pendant l’exécution."
   },
   "activity_group_refused_network": {
     "message": "Refusés par votre réseau"
   },
   "activity_group_refused_network_note": {
-    "message": "Les domaines que le garde a laissé la page joindre, mais que votre réseau ou votre ordinateur a refusés : la connexion a été refusée, le nom n’a pas été résolu, ou un bloqueur a répondu 0.0.0.0. Rien ne les a atteints ; c’est le fait d’un pare-feu, d’un proxy ou d’un bloqueur de publicité de votre réseau, pas de l’extension."
+    "message": "Sites que la page pouvait joindre, mais que votre réseau ou votre ordinateur a refusés. Rien ne les a atteints : c’est le fait d’un pare-feu, d’un proxy ou d’un bloqueur de publicité de votre réseau, pas de l’extension."
   },
   "activity_its": {
     "message": "ses $what$",
@@ -339,13 +339,13 @@
     "message": "feuilles de style"
   },
   "activity_more": {
-    "message": "Requêtes et domaines"
+    "message": "Requêtes et sites"
   },
   "activity_network": {
     "message": "Réseau"
   },
   "activity_network_note": {
-    "message": "Les requêtes de chaque exécution : celles de l’adaptateur lui-même, et chaque domaine qu’elle a atteint, pas atteint et que la garde a bloqué. « À qui est-il ? » interroge le registre du domaine, seulement quand vous cliquez."
+    "message": "Les requêtes de chaque exécution : celles de l’adaptateur lui-même, et chaque site qu’elle a atteint, pas atteint ou que l’extension a bloqué. « À qui est-il ? » interroge le registre du site, seulement quand vous cliquez."
   },
   "activity_nothing_yet": {
     "message": "Rien ne s’est encore exécuté."
@@ -447,7 +447,7 @@
     "message": "l’exécution a enregistré plus de fichiers que l’extension n’en garde : exportez une période plus courte"
   },
   "activity_reason_host_not_declared": {
-    "message": "l’adaptateur a demandé un domaine que son manifeste ne liste pas, et a été arrêté : son auteur doit le mettre à jour"
+    "message": "l’adaptateur a demandé un site que son manifeste ne liste pas, et a été arrêté : son auteur doit le mettre à jour"
   },
   "activity_reason_network": {
     "message": "une requête a échoué dans la page (le réseau ou le site) : relancez-la"
@@ -465,7 +465,7 @@
     "message": "l’adaptateur a donné des données que son manifeste ne déclare pas : son auteur doit le mettre à jour"
   },
   "activity_reason_request_blocked": {
-    "message": "la garde a bloqué une des requêtes de l’adaptateur (voir Bloqués) : son auteur doit le mettre à jour"
+    "message": "l’extension a bloqué une des requêtes de l’adaptateur (voir Bloqués) : son auteur doit le mettre à jour"
   },
   "activity_reason_secret_in_output": {
     "message": "les données de l’adaptateur contenaient un jeton de connexion, et l’exécution a été arrêtée : son auteur doit le mettre à jour"
@@ -477,7 +477,7 @@
     "message": "l’exécution a pris trop de temps et a été arrêtée : relancez-la"
   },
   "activity_reason_user_scripts_off": {
-    "message": "les scripts utilisateur sont désactivés : autorisez-les sur la page des adaptateurs, puis relancez"
+    "message": "les adaptateurs locaux ne sont pas encore autorisés dans ce navigateur : autorisez-les sur la page des adaptateurs, puis relancez"
   },
   "activity_reason_write_blocked": {
     "message": "une écriture que son manifeste ne déclare pas a été envoyée pendant l’exécution et bloquée (voir Bloqués) : son auteur doit le mettre à jour"
@@ -572,19 +572,19 @@
     "message": "Autorisés"
   },
   "activity_tab_allowed_note": {
-    "message": "Domaines que listent les adaptateurs de ce site (pendant une exécution, ceux de l’adaptateur en cours), atteints sur cet onglet."
+    "message": "Sites que listent les adaptateurs de ce site (pendant une exécution, ceux de l’adaptateur en cours), atteints sur cet onglet."
   },
   "activity_tab_blocked_note": {
-    "message": "Domaines que la garde a refusés sur cet onglet pendant une exécution."
+    "message": "Sites que l’extension a bloqués sur cet onglet pendant une exécution."
   },
   "activity_tab_full": {
-    "message": "Cette page a chargé plus que ce que garde son minutage avant que l’extension regarde : des domaines atteints tôt peuvent manquer ici."
+    "message": "Cette page a chargé plus que ce que garde son minutage avant que l’extension regarde : des sites atteints tôt peuvent manquer ici."
   },
   "activity_tab_more": {
-    "message": "Ses domaines"
+    "message": "Ses sites"
   },
   "activity_tab_nothing": {
-    "message": "Rien d’enregistré sur $site$ pour l’instant : ses domaines s’affichent ici à mesure que la page se charge.",
+    "message": "Rien d’enregistré sur $site$ pour l’instant : les sites qu’il atteint s’affichent ici à mesure que la page se charge.",
     "placeholders": {
       "site": {
         "content": "$1"
@@ -592,13 +592,13 @@
     }
   },
   "activity_tab_outside": {
-    "message": "Hors de la liste"
+    "message": "Pas listés pour ce site"
   },
   "activity_tab_outside_note": {
-    "message": "Domaines qu’aucun adaptateur de ce site ne liste. Non bloqués : hors d’une exécution la liste ne fait qu’expliquer."
+    "message": "Sites qu’aucun adaptateur de ce site ne liste. Non bloqués : hors d’une exécution, la liste ne fait qu’expliquer."
   },
   "activity_tab_paused": {
-    "message": "En pause sur $site$ : rien n’est enregistré ici tant que l’extension est en pause. Reprenez pour voir les domaines de cet onglet.",
+    "message": "En pause sur $site$ : rien n’est enregistré ici tant que l’extension est en pause. Reprenez pour voir les sites que cet onglet atteint.",
     "placeholders": {
       "site": {
         "content": "$1"
@@ -626,7 +626,7 @@
     }
   },
   "activity_tab_title": {
-    "message": "Les domaines de cet onglet"
+    "message": "Sites atteints par cet onglet"
   },
   "activity_tab_unknown": {
     "message": "L’extension n’a pas dit ce que cet onglet a atteint. Rouvrez ceci pour le voir."
@@ -635,10 +635,10 @@
     "message": "Cet onglet n’est pas sur un site que prend en charge un adaptateur installé, donc rien n’est enregistré ici. « Adapters and their details » liste les sites qu’ils prennent en charge."
   },
   "activity_title_last": {
-    "message": "Domaines pendant la dernière exécution"
+    "message": "Sites de la dernière exécution"
   },
   "activity_title_live": {
-    "message": "Domaines pendant cette exécution"
+    "message": "Sites de cette exécution"
   },
   "activity_what_allowed": {
     "message": "Autorisé par l’adaptateur : $purpose$",
@@ -649,7 +649,7 @@
     }
   },
   "activity_what_allowed_host": {
-    "message": "Un des domaines de $name$",
+    "message": "Un des sites de $name$",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -706,7 +706,7 @@
     }
   },
   "activity_what_purpose": {
-    "message": "$purpose$ (de la liste de domaines de $name$)",
+    "message": "$purpose$ (de la liste de sites de $name$)",
     "placeholders": {
       "purpose": {
         "content": "$1"
@@ -720,7 +720,7 @@
     "message": "Inconnu"
   },
   "activity_what_unlisted": {
-    "message": "Pas un des domaines de cet adaptateur ; dans aucune liste connue"
+    "message": "Pas un des sites de cet adaptateur ; dans aucune liste connue"
   },
   "activity_whats_this": {
     "message": "Qu’est-ce que c’est ?"
@@ -737,7 +737,7 @@
     "message": "Ajouter"
   },
   "adapters_add_note": {
-    "message": "Choisissez son adapter.json et son adapter.js. Un adaptateur local n’est pas relu : il s’exécute comme script utilisateur, limité aux hôtes que son manifeste déclare."
+    "message": "Choisissez son adapter.json et son adapter.js. Un adaptateur local n’est pas relu : il s’exécute dans la page, limité aux sites que son manifeste déclare."
   },
   "adapters_add_title": {
     "message": "Ajouter un adaptateur local"
@@ -827,7 +827,7 @@
     }
   },
   "adapters_filter_label": {
-    "message": "Trouver un adaptateur par son nom ou un domaine"
+    "message": "Trouver un adaptateur par son nom ou une adresse web"
   },
   "adapters_filter_none": {
     "message": "Aucun adaptateur ne correspond : changez le filtre, ou effacez-le."
@@ -856,7 +856,7 @@
     }
   },
   "adapters_filter_placeholder": {
-    "message": "Nom ou domaine"
+    "message": "Nom ou adresse web"
   },
   "adapters_filter_update": {
     "message": "Seulement ceux à mettre à jour"
@@ -904,7 +904,7 @@
     "message": "Les écritures que les pages du site envoient d’elles-mêmes, on le sait, sans qu’il en ait besoin, chacune avec sa note. Elles restent bloquées et n’arrêtent pas une exécution : les lister n’autorise rien."
   },
   "adapters_last_run_domains": {
-    "message": "Domaines de la dernière exécution de $name$",
+    "message": "Sites de la dernière exécution de $name$",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -1154,10 +1154,10 @@
     }
   },
   "adapters_us_allow": {
-    "message": "Les adaptateurs locaux s’exécutent comme scripts utilisateur, que Chrome vous demande d’autoriser une fois pour l’extension."
+    "message": "Chrome vous demande d’autoriser une fois les adaptateurs locaux pour l’extension."
   },
   "adapters_us_developer": {
-    "message": "Les adaptateurs locaux s’exécutent comme scripts utilisateur, que Chrome $chrome$ n’autorise qu’en mode développeur.",
+    "message": "Chrome $chrome$ n’exécute les adaptateurs locaux qu’en mode développeur.",
     "placeholders": {
       "chrome": {
         "content": "$1"
@@ -1165,10 +1165,10 @@
     }
   },
   "adapters_us_on": {
-    "message": "Les scripts utilisateur sont autorisés : les adaptateurs locaux peuvent s’exécuter."
+    "message": "Autorisé : les adaptateurs locaux peuvent s’exécuter."
   },
   "adapters_us_on_firefox": {
-    "message": "Firefox exécute les adaptateurs locaux comme scripts utilisateur : il n’y a rien à activer."
+    "message": "Firefox exécute les adaptateurs locaux tels quels : il n’y a rien à activer."
   },
   "adapters_us_open_details": {
     "message": "Ouvrir les détails d’Il Conto"
@@ -1192,13 +1192,13 @@
     "message": "Appuyez sur Ouvrir la page des extensions (ou ouvrez chrome://extensions)."
   },
   "adapters_us_title": {
-    "message": "Scripts utilisateur"
+    "message": "Exécuter des adaptateurs locaux"
   },
   "adapters_us_unsupported_chrome": {
-    "message": "Cette version de Chrome ne peut pas exécuter de scripts utilisateur, donc les adaptateurs locaux ne peuvent pas s’exécuter : mettez Chrome à jour (135 ou plus récent)."
+    "message": "Cette version de Chrome ne peut pas exécuter d’adaptateurs locaux : mettez Chrome à jour (135 ou plus récent)."
   },
   "adapters_us_unsupported_firefox": {
-    "message": "Cette version de Firefox ne peut pas exécuter de scripts utilisateur, donc les adaptateurs locaux ne peuvent pas s’exécuter : mettez Firefox à jour."
+    "message": "Cette version de Firefox ne peut pas exécuter d’adaptateurs locaux : mettez Firefox à jour."
   },
   "adapters_write_graphql": {
     "message": " (requêtes GraphQL seulement)"
@@ -2194,7 +2194,7 @@
     }
   },
   "catalogue_repo_key_label": {
-    "message": "Clé publique minisign"
+    "message": "La clé de signature du dépôt"
   },
   "catalogue_repo_name": {
     "message": "Nom"
@@ -2326,7 +2326,7 @@
     }
   },
   "catalogue_user_script": {
-    "message": "Il s’exécute comme script utilisateur, limité à ces domaines."
+    "message": "Il s’exécute dans la page, limité à ces sites."
   },
   "catalogue_waits": {
     "message": "Ajouté, version $installed$. La version $version$ attend votre approbation : $added$",
@@ -2476,7 +2476,7 @@
     "message": "Exécute du code dans la page"
   },
   "details_cap_page_script_text": {
-    "message": "Il exécute du code dans la page de la banque, pour les clés et jetons que la page garde en mémoire. Demande votre confiance : la garde ne peut pas voir ce qu’il fait dans la page."
+    "message": "Il exécute du code dans la page de la banque, pour les clés et jetons que la page garde en mémoire. Demande votre confiance : l’extension ne peut pas voir ce qu’il fait dans la page."
   },
   "details_cap_pdf": {
     "message": "Lit des relevés PDF"
@@ -2626,10 +2626,10 @@
     }
   },
   "details_hosts_note": {
-    "message": "La garde bloque tout autre domaine pendant ses exécutions."
+    "message": "Pendant ses exécutions, l’extension bloque tout autre site."
   },
   "details_hosts_title": {
-    "message": "Domaines qu’il peut atteindre"
+    "message": "Sites qu’il peut atteindre"
   },
   "details_institution_domain": {
     "message": "$domain$ est le domaine de $name$ : les hôtes sous ce domaine sont marqués « $own$ ».",
@@ -2648,17 +2648,11 @@
   "details_institutions_label": {
     "message": "Les domaines des institutions elles-mêmes"
   },
-  "details_known_none": {
-    "message": "Il n’en nomme aucun : pour un hôte bloqué, l’exécution dit seulement qu’il ne fait pas partie des domaines de l’adaptateur."
-  },
   "details_known_note": {
     "message": "Les hôtes que les pages de ses institutions chargent, on le sait, sans qu’il en ait besoin, chacun avec la note de l’adaptateur. Ils restent bloqués : les lister n’autorise rien."
   },
   "details_known_title": {
     "message": "Hôtes bloqués connus"
-  },
-  "details_known_writes_none": {
-    "message": "Il n’en nomme aucune : une écriture que la page envoie sans qu’il la déclare arrête son exécution."
   },
   "details_known_writes_note": {
     "message": "Les écritures que les pages de ses institutions envoient d’elles-mêmes, on le sait, sans qu’il en ait besoin, chacune avec la note de l’adaptateur. Elles restent bloquées et n’arrêtent pas une exécution : les lister n’autorise rien."
@@ -2762,13 +2756,13 @@
     }
   },
   "details_notice_gone": {
-    "message": "L’avis de sa dernière exécution n’est plus gardé : l’extension ne garde que celui de l’exécution la plus récente. Ce que la garde a bloqué est listé plus haut, sous Bloqués."
+    "message": "L’avis de sa dernière exécution n’est plus gardé : l’extension ne garde que celui de l’exécution la plus récente. Ce que l’extension a bloqué est listé plus haut, sous Bloqués."
   },
   "details_notice_hosts_label": {
     "message": "Ce qui a été bloqué"
   },
   "details_notice_nothing": {
-    "message": "La garde n’a rien bloqué pendant sa dernière exécution, il n’a donc pas d’avis."
+    "message": "L’extension n’a rien bloqué pendant sa dernière exécution, il n’a donc pas d’avis."
   },
   "details_notice_title": {
     "message": "L’avis de la dernière exécution"
@@ -2777,7 +2771,7 @@
     "message": "Fourni avec l’extension (intégré) : son code fait partie de cette version de l’extension."
   },
   "details_origin_local": {
-    "message": "Local, non relu : vous l’avez ajouté depuis ses fichiers. Il s’exécute comme script utilisateur, limité à ses domaines."
+    "message": "Local, non relu : vous l’avez ajouté depuis ses fichiers. Il s’exécute dans la page, limité à ses sites."
   },
   "details_origin_recipe": {
     "message": "Une recette du dépôt de catalogue $repo$ ($url$) : des données, exécutées par le moteur de recettes d’Il Conto.",
@@ -2791,7 +2785,7 @@
     }
   },
   "details_origin_reviewed": {
-    "message": "Du dépôt de catalogue $repo$ ($url$), relu par $reviewers$. Il s’exécute comme script utilisateur, limité à ses domaines.",
+    "message": "Du dépôt de catalogue $repo$ ($url$), relu par $reviewers$. Il s’exécute dans la page, limité à ses sites.",
     "placeholders": {
       "repo": {
         "content": "$1"
@@ -2805,7 +2799,7 @@
     }
   },
   "details_origin_unreviewed": {
-    "message": "Du dépôt de catalogue $repo$ ($url$), non relu. Il s’exécute comme script utilisateur, limité à ses domaines.",
+    "message": "Du dépôt de catalogue $repo$ ($url$), non relu. Il s’exécute dans la page, limité à ses sites.",
     "placeholders": {
       "repo": {
         "content": "$1"
@@ -2849,9 +2843,6 @@
   },
   "details_page_title": {
     "message": "Extension Il Conto : détails de l’adaptateur"
-  },
-  "details_parties_none": {
-    "message": "Il n’en nomme aucun : tout hôte hors de ses domaines reste bloqué, sauf les fichiers de ses institutions elles-mêmes."
   },
   "details_parties_note": {
     "message": "Les hôtes hors des domaines de ses institutions sans lesquels le site ne peut pas fonctionner, chacun avec sa raison. Pendant une exécution, la page peut charger depuis chacun seulement ce qu’il indique, par GET : jamais un cadre ni une écriture."
@@ -2989,7 +2980,7 @@
     }
   },
   "details_summary_run_link": {
-    "message": "Ses domaines pendant cette exécution"
+    "message": "Ses sites pendant cette exécution"
   },
   "details_summary_run_title": {
     "message": "Sa dernière exécution"
@@ -3031,7 +3022,7 @@
     "message": "Il ne demande rien qui exige votre confiance."
   },
   "details_sums_title": {
-    "message": "SHA-256, tel qu’installé"
+    "message": "Empreintes, telles qu’installées"
   },
   "details_toc_code": {
     "message": "Son code"
@@ -3851,7 +3842,7 @@
     "message": "le serveur n’a pas pu être atteint"
   },
   "error_request_blocked": {
-    "message": "la garde a bloqué la requête vers $host$, ou là où elle a été redirigée",
+    "message": "l’extension a bloqué la requête vers $host$, ou là où elle a été redirigée",
     "placeholders": {
       "host": {
         "content": "$1"
@@ -4085,10 +4076,10 @@
     }
   },
   "error_user_scripts_off": {
-    "message": "un adaptateur local s’exécute comme script utilisateur : autorisez d’abord les scripts utilisateur sur la page des adaptateurs"
+    "message": "les adaptateurs locaux ne sont pas encore autorisés dans ce navigateur : autorisez-les d’abord sur la page des adaptateurs"
   },
   "error_write_blocked": {
-    "message": "la garde a bloqué $writes$, de l’adaptateur lui-même : une écriture que son manifeste ne déclare pas, ou là où elle a été redirigée",
+    "message": "l’extension a bloqué $writes$, de l’adaptateur lui-même : une écriture que son manifeste ne déclare pas, ou là où elle a été redirigée",
     "placeholders": {
       "writes": {
         "content": "$1"
@@ -4361,6 +4352,9 @@
       }
     }
   },
+  "note_more": {
+    "message": "Qu’est-ce que c’est ?"
+  },
   "panel_adapters": {
     "message": "Adaptateurs"
   },
@@ -4382,7 +4376,7 @@
     "message": "Non connectée"
   },
   "panel_network_no_site": {
-    "message": "Ouvrez une banque dans cette fenêtre : les domaines de sa dernière exécution s’affichent ici."
+    "message": "Ouvrez une banque dans cette fenêtre : les sites de sa dernière exécution s’affichent ici."
   },
   "panel_network_none": {
     "message": "Aucun adaptateur de ce site ne s’est encore exécuté dans ce navigateur."
@@ -5247,7 +5241,7 @@
     }
   },
   "run_sent_unmapped": {
-    "message": "$n$ en attente de l’association de leur compte",
+    "message": "$n$ attendent un compte dans Il Conto",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -5417,10 +5411,10 @@
     }
   },
   "sources_add_search_label": {
-    "message": "Trouver un adaptateur par son nom, le nom d’une banque ou d’un magasin, ou un domaine"
+    "message": "Trouver un adaptateur par son nom, le nom d’une banque ou d’un magasin, ou une adresse web"
   },
   "sources_add_search_placeholder": {
-    "message": "Nom ou domaine"
+    "message": "Nom ou adresse web"
   },
   "sources_add_starts": {
     "message": "Sa première exportation commence le $day$, après le dernier jour que votre Il Conto a",
@@ -5723,7 +5717,7 @@
     "message": "Attend que vous vous connectiez"
   },
   "sources_network_none": {
-    "message": "Les domaines des exécutions d’un export s’affichent ici dès qu’il commence."
+    "message": "Les sites des exécutions d’un export s’affichent ici dès qu’il commence."
   },
   "sources_network_not_run": {
     "message": "Rien ne s’est encore exécuté dans cet export."

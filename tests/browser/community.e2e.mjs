@@ -54,11 +54,11 @@ for (const name of BROWSERS) {
       try {
         await until(async () => (await text(world.browser, page, 'be-us-state')) !== '');
         if (name === 'firefox') {
-          assert.equal(await text(world.browser, page, 'be-us-state'), 'Firefox runs local adapters as user scripts: there is nothing to switch on.');
+          assert.equal(await text(world.browser, page, 'be-us-state'), 'Firefox runs local adapters as they are: there is nothing to switch on.');
           assert.equal(await world.browser.evaluate(page, "document.getElementById('be-us-steps').hidden"), true);
           return;
         }
-        assert.equal(await text(world.browser, page, 'be-us-state'), 'Local adapters run as user scripts, which Chrome asks you to allow once for the extension.');
+        assert.equal(await text(world.browser, page, 'be-us-state'), 'Chrome asks you to allow local adapters once for the extension.');
         assert.match(await text(world.browser, page, 'be-us-steps'), /Switch on Allow User Scripts\./);
         assert.equal(await world.browser.evaluate(page, "document.getElementById('be-us-open').hidden"), false);
         // A local adapter doesn't run until then, and says why.
@@ -68,7 +68,7 @@ for (const name of BROWSERS) {
         assert.match(String(refused.message), /allow user scripts/);
         await world.browser.allowUserScripts();
         await page.locator('#be-us-check').click();
-        await until(async () => (await text(world.browser, page, 'be-us-state')) === 'User scripts are allowed: local adapters can run.');
+        await until(async () => (await text(world.browser, page, 'be-us-state')) === 'Allowed: local adapters can run.');
         assert.equal(await world.browser.evaluate(page, "document.getElementById('be-us-open').hidden"), true);
       } finally {
         await world.browser.closeTab(page);
