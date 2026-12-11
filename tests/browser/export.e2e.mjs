@@ -382,7 +382,7 @@ for (const name of BROWSERS) {
       assert.equal(out.results[0].status, 'complete');
       assert.deepEqual(ilconto.sent('/api/v1/import/review-batches').at(-1).records, formats.sourced(bankEx.expected.outputs.transactions, 'plugin_example_example-bank'));
       const rows = bankEx.expected.outputs.transactions.length;
-      assert.match(globalThis.IlContoI18n.word('en', out.results[0].sent_line), new RegExp(`^Sent to Il Conto: 0 new, 0 already imported, 0 waiting for review, ${rows} waiting for their account to be mapped`));
+      assert.match(globalThis.IlContoI18n.word('en', out.results[0].sent_line), new RegExp(`^Sent to Il Conto: 0 new, 0 already imported, 0 waiting for review, ${rows} need an account in Il Conto`));
     });
 
     test("an Il Conto from before the capabilities list: no field it doesn't know is sent, and the export goes through", async () => {
