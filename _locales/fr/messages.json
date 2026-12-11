@@ -4202,6 +4202,17 @@
       }
     }
   },
+  "here_add_open_one": {
+    "message": "Ajouter le site pris en charge ouvert dans cette fenêtre"
+  },
+  "here_add_open_other": {
+    "message": "Ajouter chaque site pris en charge ouvert dans cette fenêtre ($n$)",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "here_added": {
     "message": "$name$ fait maintenant partie de vos sources : la prochaine mise à jour de toutes l’exportera.",
     "placeholders": {
@@ -4284,6 +4295,17 @@
   },
   "here_not_source": {
     "message": "Pas encore une de vos sources"
+  },
+  "here_open_several_one": {
+    "message": "Un site ouvert dans cette fenêtre a plus d’un adaptateur : choisissez le sien dans Ajouter des sources."
+  },
+  "here_open_several_other": {
+    "message": "$n$ sites ouverts dans cette fenêtre ont plus d’un adaptateur : choisissez les leurs dans Ajouter des sources.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
   },
   "here_repair": {
     "message": "Réparer cet adaptateur"
@@ -5109,20 +5131,69 @@
   "run_skipped_paused": {
     "message": "mis en pause par vous dans l’extension"
   },
-  "sources_add": {
-    "message": "Ajouter"
-  },
-  "sources_add_adapter": {
-    "message": "Son adaptateur"
+  "sources_add_change_start": {
+    "message": "Changer le début"
   },
   "sources_add_from": {
-    "message": "Son premier export commence le (facultatif ; les suivants reprennent du dernier)"
+    "message": "Leur premier export commence le (sinon aussi loin que chaque site remonte ; les suivants reprennent du dernier)"
   },
-  "sources_add_page": {
-    "message": "La page où commence son export"
+  "sources_add_hint": {
+    "message": "Cochés : les sites ouverts dans cette fenêtre, les magasins dont votre Il Conto a des reçus et les sites que vous avez exécutés ici. Décochez ce que vous ne voulez pas."
+  },
+  "sources_add_n_one": {
+    "message": "Ajouter $n$ source",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_n_other": {
+    "message": "Ajouter $n$ sources",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_none": {
+    "message": "Chaque adaptateur de cette extension est déjà l’une de vos sources."
+  },
+  "sources_add_page_of": {
+    "message": "Page de départ de $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "sources_add_title": {
-    "message": "Ajouter une source"
+    "message": "Ajouter des sources"
+  },
+  "sources_add_why_open": {
+    "message": "Ouvert dans cette fenêtre"
+  },
+  "sources_add_why_ran": {
+    "message": "Vous l’avez exécuté dans ce navigateur"
+  },
+  "sources_add_why_receipts": {
+    "message": "Votre Il Conto en a des reçus"
+  },
+  "sources_added_n_one": {
+    "message": "$n$ source ajoutée : Tout mettre à jour l’exporte la prochaine fois.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_added_n_other": {
+    "message": "$n$ sources ajoutées : Tout mettre à jour les exporte la prochaine fois.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
   },
   "sources_again_all": {
     "message": "Le prochain export de $name$ relit et renvoie tout son historique, aussi loin que le site remonte. Il Conto écarte les lignes qu’il a déjà ; les fichiers enregistrés contiennent tout.",
@@ -5294,6 +5365,17 @@
       }
     }
   },
+  "sources_pick": {
+    "message": "Sélectionner"
+  },
+  "sources_pick_label": {
+    "message": "Sélectionner $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_remove": {
     "message": "Retirer $name$",
     "placeholders": {
@@ -5302,10 +5384,42 @@
       }
     }
   },
+  "sources_remove_n_one": {
+    "message": "Retirer $n$ source",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_remove_n_other": {
+    "message": "Retirer $n$ sources",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_removed": {
     "message": "$name$ retiré.",
     "placeholders": {
       "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_removed_n_one": {
+    "message": "$n$ source retirée.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_removed_n_other": {
+    "message": "$n$ sources retirées.",
+    "placeholders": {
+      "n": {
         "content": "$1"
       }
     }
@@ -5349,6 +5463,22 @@
     "message": "Annuler : remettre $name$",
     "placeholders": {
       "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_undo_n_one": {
+    "message": "Annuler : remettre $n$ source",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_undo_n_other": {
+    "message": "Annuler : remettre les $n$ sources",
+    "placeholders": {
+      "n": {
         "content": "$1"
       }
     }

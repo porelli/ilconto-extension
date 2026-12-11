@@ -13,8 +13,11 @@
 // navigating it, and is followed in the panel's progress and Network as any
 // export is; the site needn't be a source) and, when it isn't a source yet,
 // "Add as a source" (its page this tab's, so "Update all" exports it next
-// time). Off a supported site it says so. Its own words are the extension's
-// tables' (runner/i18n.js), in the page's language.
+// time). Off a supported site it says so. Under it, while other tabs of the
+// window are on supported sites no source covers yet, "Add every supported
+// site open in this window" adds each with its tab's page in one click
+// (ADR-1350). Its own words are the extension's tables' (runner/i18n.js),
+// in the page's language.
 //
 // With AI on (ADR-1180 decision 2; off, none of this shows): "This site has
 // no adapter: build one" on a site no adapter serves, and "Repair this
@@ -196,9 +199,41 @@
         section.appendChild(el('fieldset', { class: 'be-outputs', 'aria-labelledby': 'be-here-title' }, ilconto.node, files.node));
       }
       for (const f of state.fixes || []) section.appendChild(fixBlock(t, f));
+      openSites(t, section, state.open_sites || { sites: [], several: 0 }, state.tabId);
       section.appendChild(status);
       host.replaceChildren(section);
       return section;
+    }
+
+    /**
+     * "Add every supported site open in this window" (ADR-1350), when a tab
+     * other than this one is on one: the active tab's alone has its own
+     * "Add as a source". A site several adapters serve is said, to choose
+     * in "Add sources".
+     */
+    function openSites(t, section, open, tabId) {
+      if (open.sites.some((site) => site.tabId !== tabId)) {
+        const all = el('button', { class: 'be-action-btn secondary', type: 'button', id: 'be-here-add-open', lang: t.langOf('here_add_open_other'), text: t.plural('here_add_open', open.sites.length) });
+        all.addEventListener('click', () => addOpen(open.sites));
+        section.appendChild(all);
+      }
+      if (open.several > 0) section.appendChild(el('p', { class: 'be-note', id: 'be-here-several', lang: t.langOf('here_open_several_other'), text: t.plural('here_open_several', open.several) }));
+    }
+
+    async function addOpen(sites) {
+      let added = 0;
+      try {
+        page.said('');
+        for (const site of sites) {
+          await page.ask({ action: 'export-source-add', adapter: { kind: site.kind, id: site.id }, url: site.url });
+          added += 1;
+        }
+      } catch (error) {
+        page.said(words().word(error));
+      }
+      await page.loadSources();
+      await show(shown.tabId);
+      if (added > 0) status.textContent = words().plural('sources_added_n', added);
     }
 
     async function show(id) {

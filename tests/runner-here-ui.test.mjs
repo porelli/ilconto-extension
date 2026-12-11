@@ -314,3 +314,58 @@ test("Il Conto's own version of what the person submitted: added from its catalo
   await action('fix-keep').click();
   assert.match(text(body), /Your copy stays; Il Conto's Example Bank \(AI code\) stays beside it\./);
 });
+
+test('"Add every supported site open in this window" (ADR-1350): offered while another tab is on one, adding each with its tab\'s page in one click; several adapters said', async () => {
+  const broker = { kind: 'bundled', id: 'example.example-broker', key: 'bundled:example.example-broker', name: 'Example Broker', url: 'https://broker.example/portfolio', tabId: 8 };
+  const store = { kind: 'bundled', id: 'example.example-store', key: 'bundled:example.example-store', name: 'Example Store', url: 'https://www.store.example/orders', tabId: 9 };
+  const bank = { kind: 'bundled', id: 'example.example-bank', key: 'bundled:example.example-bank', name: 'Example Bank', url: 'https://bank.example/accounts', tabId: 7 };
+  for (const lang of ['en', 'fr']) {
+    let state = { tabId: 7, url: 'https://bank.example/accounts', host: 'bank.example', adapters: [BANK], open_sites: { sites: [bank, broker, store], several: 2 } };
+    const page = fakePage({
+      answers: {
+        'export-here-state': () => state,
+        'export-source-add': (m) => {
+          if (m.adapter.id === 'example.example-store') state = { ...state, adapters: [{ ...BANK, source: true }], open_sites: { sites: [], several: 0 } };
+          return {};
+        },
+      },
+    });
+    const { ui, doc } = mount(page, lang);
+    await ui.show(7);
+    const all = doc.getElementById('be-here-add-open');
+    assert.deepEqual([text(all), all.getAttribute('lang')], [I18n.plural(lang, 'here_add_open', 3), lang]);
+    assert.equal(text(doc.getElementById('be-here-several')), I18n.plural(lang, 'here_open_several', 2));
+    await all.click();
+    assert.deepEqual(page.asked.filter((m) => m.action === 'export-source-add'), [bank, broker, store].map((s) => ({ action: 'export-source-add', adapter: { kind: s.kind, id: s.id }, url: s.url })));
+    assert.equal(page.loaded, 1);
+    assert.equal(text(doc.getElementById('be-here-status')), I18n.plural(lang, 'sources_added_n', 3));
+    assert.equal(doc.getElementById('be-here-add-open'), null, 'none left');
+  }
+  // The active tab's site alone: its own "Add as a source" is enough. Off any supported site, the others still.
+  const only = fakePage({ answers: { 'export-here-state': () => ({ tabId: 7, url: 'https://bank.example/', host: 'bank.example', adapters: [BANK], open_sites: { sites: [bank], several: 0 } }) } });
+  const one = mount(only);
+  await one.ui.show(7);
+  assert.equal(one.doc.getElementById('be-here-add-open'), null);
+  assert.equal(one.doc.getElementById('be-here-several'), null);
+  // A refusal on the second: the first stays added, the refusal said, the block drawn again.
+  const refusing = fakePage({
+    answers: {
+      'export-here-state': () => ({ tabId: 7, url: 'https://elsewhere.example/', host: 'elsewhere.example', adapters: [], open_sites: { sites: [broker, store], several: 0 } }),
+      'export-source-add': (m) => {
+        if (m.adapter.id === 'example.example-store') throw new Error('the page a run starts on is an https page of www.store.example');
+        return {};
+      },
+    },
+  });
+  const other = mount(refusing);
+  await other.ui.show(7);
+  await other.doc.getElementById('be-here-add-open').click();
+  assert.deepEqual(refusing.told, ['', 'the page a run starts on is an https page of www.store.example']);
+  assert.equal(text(other.doc.getElementById('be-here-status')), I18n.plural('en', 'sources_added_n', 1));
+  // The first refused: nothing said as added.
+  const none = fakePage({ answers: { 'export-here-state': () => ({ tabId: 7, url: 'https://elsewhere.example/', host: 'elsewhere.example', adapters: [], open_sites: { sites: [store], several: 0 } }), 'export-source-add': () => { throw new Error('no'); } } });
+  const third = mount(none);
+  await third.ui.show(7);
+  await third.doc.getElementById('be-here-add-open').click();
+  assert.equal(text(third.doc.getElementById('be-here-status')), '');
+});

@@ -4202,6 +4202,17 @@
       }
     }
   },
+  "here_add_open_one": {
+    "message": "Adicionar o site compatível aberto nesta janela"
+  },
+  "here_add_open_other": {
+    "message": "Adicionar cada site compatível aberto nesta janela ($n$)",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "here_added": {
     "message": "$name$ agora é uma das suas fontes: Atualizar tudo o exporta da próxima vez.",
     "placeholders": {
@@ -4284,6 +4295,17 @@
   },
   "here_not_source": {
     "message": "Ainda não é uma das suas fontes"
+  },
+  "here_open_several_one": {
+    "message": "Um site aberto nesta janela tem mais de um adaptador: escolha o dele em Adicionar fontes."
+  },
+  "here_open_several_other": {
+    "message": "$n$ sites abertos nesta janela têm mais de um adaptador: escolha os deles em Adicionar fontes.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
   },
   "here_repair": {
     "message": "Reparar este adaptador"
@@ -5109,20 +5131,69 @@
   "run_skipped_paused": {
     "message": "pausada por você na extensão"
   },
-  "sources_add": {
-    "message": "Adicionar"
-  },
-  "sources_add_adapter": {
-    "message": "O adaptador dela"
+  "sources_add_change_start": {
+    "message": "Mudar o início"
   },
   "sources_add_from": {
-    "message": "A primeira exportação começa em (opcional; as seguintes continuam a partir da última)"
+    "message": "A primeira exportação delas começa em (senão, até onde cada site for; as seguintes continuam a partir da última)"
   },
-  "sources_add_page": {
-    "message": "A página em que a exportação dela começa"
+  "sources_add_hint": {
+    "message": "Marcados: os sites abertos nesta janela, as lojas das quais seu Il Conto tem recibos e os sites que você executou aqui. Desmarque o que não quiser."
+  },
+  "sources_add_n_one": {
+    "message": "Adicionar $n$ fonte",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_n_other": {
+    "message": "Adicionar $n$ fontes",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_none": {
+    "message": "Cada adaptador desta extensão já é uma das suas fontes."
+  },
+  "sources_add_page_of": {
+    "message": "Página inicial de $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "sources_add_title": {
-    "message": "Adicionar uma fonte"
+    "message": "Adicionar fontes"
+  },
+  "sources_add_why_open": {
+    "message": "Aberto nesta janela"
+  },
+  "sources_add_why_ran": {
+    "message": "Você o executou neste navegador"
+  },
+  "sources_add_why_receipts": {
+    "message": "Seu Il Conto tem recibos dela"
+  },
+  "sources_added_n_one": {
+    "message": "$n$ fonte adicionada: Atualizar tudo a exporta na próxima vez.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_added_n_other": {
+    "message": "$n$ fontes adicionadas: Atualizar tudo as exporta na próxima vez.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
   },
   "sources_again_all": {
     "message": "A próxima exportação de $name$ lê e envia todo o histórico novamente, desde o ponto mais antigo que o site oferece. O Il Conto descarta as linhas que já tem; os arquivos salvos contêm tudo.",
@@ -5294,6 +5365,17 @@
       }
     }
   },
+  "sources_pick": {
+    "message": "Selecionar"
+  },
+  "sources_pick_label": {
+    "message": "Selecionar $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_remove": {
     "message": "Remover $name$",
     "placeholders": {
@@ -5302,10 +5384,42 @@
       }
     }
   },
+  "sources_remove_n_one": {
+    "message": "Remover $n$ fonte",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_remove_n_other": {
+    "message": "Remover $n$ fontes",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_removed": {
     "message": "$name$ removido.",
     "placeholders": {
       "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_removed_n_one": {
+    "message": "$n$ fonte removida.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_removed_n_other": {
+    "message": "$n$ fontes removidas.",
+    "placeholders": {
+      "n": {
         "content": "$1"
       }
     }
@@ -5349,6 +5463,22 @@
     "message": "Desfazer: restaurar $name$",
     "placeholders": {
       "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_undo_n_one": {
+    "message": "Desfazer: colocar $n$ fonte de volta",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_undo_n_other": {
+    "message": "Desfazer: colocar as $n$ fontes de volta",
+    "placeholders": {
+      "n": {
         "content": "$1"
       }
     }

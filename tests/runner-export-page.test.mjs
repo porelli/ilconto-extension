@@ -25,7 +25,7 @@ const page = load('runner/export-page.js');
 const server = load('runner/ilconto.js');
 
 const IDS = ['be-ic', 'be-ic-foot', 'be-ic-foot-text', 'be-ic-state', 'be-ic-connect', 'be-ic-url', 'be-ic-go', 'be-ic-pending', 'be-ic-code', 'be-ic-open', 'be-ic-cancel', 'be-ic-disconnect',
-  'be-src-empty', 'be-src-list', 'be-src-choice', 'be-src-url', 'be-src-from', 'be-src-add', 'be-to-ilconto', 'be-to-files', 'be-to-ilconto-label', 'be-to-ilconto-hint', 'be-to-files-label', 'be-to-files-hint', 'be-export-all', 'be-ex-state', 'be-results', 'be-ex-status', 'be-network-host',
+  'be-src-empty', 'be-src-list', 'be-add', 'be-add-none', 'be-add-box', 'be-add-list', 'be-add-start', 'be-add-from-box', 'be-src-from', 'be-src-add', 'be-src-bulk', 'be-src-remove-picked', 'be-to-ilconto', 'be-to-files', 'be-to-ilconto-label', 'be-to-ilconto-hint', 'be-to-files-label', 'be-to-files-hint', 'be-export-all', 'be-ex-state', 'be-results', 'be-ex-status', 'be-network-host',
   'be-again', 'be-again-text', 'be-again-yes', 'be-again-no', 'be-stale', 'be-stale-text', 'be-stale-reload', 'be-src-status'];
 
 /** Just enough DOM: elements by id, children (and their parent), text, events, the body. */
@@ -65,6 +65,8 @@ function dom() {
   const focused = { at: null };
   const byId = Object.fromEntries(IDS.map((id) => [id, make()]));
   byId['be-again'].hidden = true;
+  byId['be-add-from-box'].hidden = true;
+  byId['be-add'].open = false;
   const body = make('body');
   // What was ever added to the body (the downloads' links, removed once clicked).
   const added = [];
@@ -82,6 +84,24 @@ function buttons(el) {
   };
   walk(el);
   return out;
+}
+
+/** "Add sources"'s row of `key` (ADR-1350): its box, name, why, start page's part and field. */
+function choiceOf(byId, key) {
+  const item = byId['be-add-list'].children.find((c) => c.attrs['data-key'] === key);
+  const [box, name, ...rest] = item.children;
+  const page = rest.at(-1);
+  return { item, box, name, why: rest.length > 1 ? rest[0] : null, page, url: page.children[1] };
+}
+/** The person ticks (or unticks) a row. */
+function tickChoice(row, on) {
+  row.box.checked = on;
+  for (const fn of row.box.listeners.change) fn();
+}
+/** The person types in a field. */
+function typeIn(field, text) {
+  field.value = text;
+  for (const fn of field.listeners.input) fn();
 }
 
 /** The background's files, in parts as it gives them (the PDF's base64 in two). */
@@ -314,11 +334,15 @@ test("sources: added from the choices with their page, listed in the shared rows
   const p = page.createPage(doc, api, env);
   await p.show();
   assert.equal(byId['be-src-empty'].hidden, false);
-  assert.equal(byId['be-src-url'].value, 'https://bank.example/');
-  byId['be-src-choice'].value = '1';
-  for (const fn of byId['be-src-choice'].listeners.change) fn();
-  assert.equal(byId['be-src-url'].value, 'https://www.store.example/');
-  byId['be-src-url'].value = 'https://www.store.example/orders';
+  // No source yet: "Add sources" opens by itself (ADR-1350); nothing ticked here, so Add is off.
+  assert.equal(byId['be-add'].open, true);
+  assert.deepEqual([byId['be-src-add'].textContent, byId['be-src-add'].disabled], ['Add 0 sources', true]);
+  const store = choiceOf(byId, 'bundled:example.example-store');
+  assert.equal(store.page.hidden, true, 'its start page shown once ticked');
+  tickChoice(store, true);
+  assert.equal(store.url.value, 'https://www.store.example/');
+  typeIn(store.url, 'https://www.store.example/orders');
+  await byId['be-add-start'].click();
   byId['be-src-from'].value = '2026-10-01';
   await byId['be-src-add'].click();
   assert.deepEqual(api.sent.find((m) => m.action === 'export-source-add'), { action: 'export-source-add', adapter: { kind: 'bundled', id: 'example.example-store' }, url: 'https://www.store.example/orders', from: '2026-10-01' });
@@ -394,11 +418,11 @@ test("sources: added from the choices with their page, listed in the shared rows
   assert.equal(byId['be-ex-status'].textContent, 'an export is going on: wait for it to end');
   await buttons(byId['be-src-list'])['Remove example.example-store'].click();
   assert.equal(byId['be-src-list'].children.length, 0);
-  // No choices left: nothing to add.
+  // No choices left: nothing to add, said.
   api.answers['export-choices'] = () => [];
   await p.loadSources();
   assert.equal(byId['be-src-add'].disabled, true);
-  assert.equal(byId['be-src-url'].value, '');
+  assert.deepEqual([byId['be-add-none'].hidden, byId['be-add-box'].hidden], [false, true]);
 });
 
 /** The progress view drawn in `byId['be-results']`: its section, and its lines' items. */
@@ -862,6 +886,162 @@ test('receipts waiting in the Inbox: a way to the Inbox on the Il Conto they wen
   assert.equal(buttons(progressOf(byId).items[0])['Open your Inbox'], undefined);
 });
 
+/** Source row `item`'s "Select" box (ADR-1350). */
+function pickOf(item) {
+  let found = null;
+  const walk = (node) => {
+    if (node.tag === 'input' && node.type === 'checkbox') found = found || node;
+    for (const kid of node.children || []) walk(kid);
+  };
+  walk(item);
+  return found;
+}
+
+test('"Add sources" (ADR-1350): those suggested first and ticked, saying why; Add N sources on their pages, the first day under Change the start; asked again with the window once opened', async () => {
+  for (const lang of ['en', 'fr']) {
+    const { byId, doc, focused } = dom();
+    const api = fakeApi({ connected: true });
+    api.windows = { getCurrent: async () => ({ id: 7 }) };
+    api.answers['export-choices'] = (m) => [
+      // Those added since aren't offered.
+      { kind: 'bundled', id: 'example.example-bank', name: 'Example Bank', url: 'https://bank.example/', ...(m.suggest ? { why: null } : {}) },
+      { kind: 'bundled', id: 'example.example-broker', name: 'Example Broker', url: m.suggest ? 'https://broker.example/portfolio' : 'https://broker.example/', ...(m.suggest ? { why: 'open' } : {}) },
+      { kind: 'bundled', id: 'example.example-store', name: 'Example Store', url: 'https://www.store.example/', ...(m.suggest ? { why: 'receipts' } : {}) },
+      { kind: 'community', id: 'local.my-bank', name: 'My Bank (local)', url: 'https://bank.example/', ...(m.suggest ? { why: 'ran' } : {}) },
+    ].filter((c) => !api.sources.some((x) => x.key === `${c.kind}:${c.id}`));
+    api.sources.push(listedSource('example.other'));
+    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
+    await p.show();
+    // A source already: folded, and Il Conto not asked why.
+    assert.equal(byId['be-add'].open, false);
+    assert.ok(api.sent.filter((m) => m.action === 'export-choices').every((m) => m.suggest === undefined));
+    assert.equal(byId['be-src-add'].textContent, I18n.plural(lang, 'sources_add_n', 0));
+    // Opened: asked with this window, those suggested first, ticked, each saying why.
+    byId['be-add'].open = true;
+    await Promise.all(byId['be-add'].listeners.toggle.map((fn) => fn()));
+    assert.deepEqual(api.sent.filter((m) => m.action === 'export-choices').at(-1), { action: 'export-choices', suggest: true, windowId: 7 });
+    assert.deepEqual(byId['be-add-list'].children.map((c) => c.attrs['data-key']), ['bundled:example.example-broker', 'bundled:example.example-store', 'community:local.my-bank', 'bundled:example.example-bank']);
+    const rows = Object.fromEntries(['bundled:example.example-broker', 'bundled:example.example-store', 'community:local.my-bank', 'bundled:example.example-bank'].map((k) => [k, choiceOf(byId, k)]));
+    assert.deepEqual(Object.values(rows).map((r) => [r.box.checked, r.page.hidden, r.why && r.why.textContent]), [
+      [true, false, I18n.say(lang, 'sources_add_why_open')],
+      [true, false, I18n.say(lang, 'sources_add_why_receipts')],
+      [true, false, I18n.say(lang, 'sources_add_why_ran')],
+      [false, true, null],
+    ]);
+    const broker = rows['bundled:example.example-broker'];
+    // Its box named by its label, why it is ticked its description; its start page's field labelled with its name.
+    assert.deepEqual([broker.name.attrs.for, broker.box.id, broker.box.attrs['aria-describedby'], broker.why.id], ['be-add-0', 'be-add-0', 'be-add-0-why', 'be-add-0-why']);
+    assert.deepEqual([broker.page.children[0].textContent, broker.page.children[0].attrs.for, broker.url.id, broker.url.value], [I18n.say(lang, 'sources_add_page_of', { name: 'Example Broker' }), 'be-add-0-url', 'be-add-0-url', 'https://broker.example/portfolio']);
+    assert.deepEqual([byId['be-src-add'].textContent, byId['be-src-add'].disabled, byId['be-src-add'].attrs.lang], [I18n.plural(lang, 'sources_add_n', 3), false, lang]);
+    // The person unticks the local one: two.
+    tickChoice(rows['community:local.my-bank'], false);
+    assert.equal(rows['community:local.my-bank'].page.hidden, true);
+    assert.equal(byId['be-src-add'].textContent, I18n.plural(lang, 'sources_add_n', 2));
+    // Change the start: the first day's field, shown and focused, then folded again.
+    await byId['be-add-start'].click();
+    assert.deepEqual([byId['be-add-from-box'].hidden, byId['be-add-start'].attrs['aria-expanded'], focused.at], [false, 'true', byId['be-src-from']]);
+    await byId['be-add-start'].click();
+    assert.deepEqual([byId['be-add-from-box'].hidden, byId['be-add-start'].attrs['aria-expanded']], [true, 'false']);
+    // Add 2 sources: each on its page; said once in.
+    await byId['be-src-add'].click();
+    assert.deepEqual(api.sent.filter((m) => m.action === 'export-source-add'), [
+      { action: 'export-source-add', adapter: { kind: 'bundled', id: 'example.example-broker' }, url: 'https://broker.example/portfolio', from: '' },
+      { action: 'export-source-add', adapter: { kind: 'bundled', id: 'example.example-store' }, url: 'https://www.store.example/', from: '' },
+    ]);
+    assert.equal(byId['be-src-status'].textContent, I18n.plural(lang, 'sources_added_n', 2));
+    assert.equal(byId['be-src-list'].children.length, 3);
+    // One refused: those before it stay added, the refusal said.
+    api.answers['export-source-add'] = ((add) => (m) => {
+      if (m.adapter.id === 'example.example-bank') throw new Error('the page must be on bank.example');
+      return add(m);
+    })(api.answers['export-source-add']);
+    const left = () => Object.fromEntries(byId['be-add-list'].children.map((c) => [c.attrs['data-key'], choiceOf(byId, c.attrs['data-key'])]));
+    assert.deepEqual(Object.keys(left()), ['community:local.my-bank', 'bundled:example.example-bank']);
+    assert.equal(left()['community:local.my-bank'].box.checked, false, 'as the person left it');
+    tickChoice(left()['community:local.my-bank'], true);
+    tickChoice(left()['bundled:example.example-bank'], true);
+    await byId['be-src-add'].click();
+    assert.equal(byId['be-ex-status'].textContent, 'the page must be on bank.example');
+    assert.equal(api.sources.at(-1).key, 'community:local.my-bank');
+    assert.equal(byId['be-src-status'].textContent, I18n.plural(lang, 'sources_added_n', 1));
+    // The first refused: nothing added, nothing said, the day kept.
+    byId['be-src-status'].replaceChildren();
+    const adds = api.sent.filter((m) => m.action === 'export-source-add').length;
+    byId['be-src-from'].value = '2026-10-01';
+    await byId['be-src-add'].click();
+    assert.equal(api.sent.filter((m) => m.action === 'export-source-add').length, adds + 1);
+    assert.deepEqual([byId['be-src-status'].children.length, byId['be-src-from'].value], [0, '2026-10-01']);
+    // Folded: asked again without the window.
+    byId['be-add'].open = false;
+    await Promise.all(byId['be-add'].listeners.toggle.map((fn) => fn()));
+    await p.loadChoices();
+    assert.deepEqual(api.sent.filter((m) => m.action === 'export-choices').at(-1), { action: 'export-choices' });
+  }
+  // Where the browser has no windows: none said.
+  const { byId, doc } = dom();
+  const api = fakeApi({ connected: true });
+  const p = page.createPage(doc, api, fakeEnv());
+  await p.show();
+  assert.equal(byId['be-add'].open, true);
+  assert.deepEqual(api.sent.filter((m) => m.action === 'export-choices').at(-1), { action: 'export-choices', suggest: true, windowId: undefined });
+});
+
+test('Remove N sources (ADR-1350): ticked in the list, removed at once in its order, said with one Undo that puts them back in their places', async () => {
+  for (const lang of ['en', 'fr']) {
+    const { byId, doc, focused } = dom();
+    const api = fakeApi({ connected: true });
+    const restored = [];
+    api.answers['export-source-restore'] = (m) => {
+      restored.push(m.key);
+      api.sources.push(listedSource(m.key.slice('bundled:'.length)));
+      return api.sources.at(-1);
+    };
+    for (const id of ['a.one', 'b.two', 'c.three']) api.sources.push(listedSource(id));
+    const p = page.createPage(doc, api, { ...fakeEnv(), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
+    await p.show();
+    assert.equal(byId['be-src-bulk'].hidden, true);
+    const [one, two, three] = byId['be-src-list'].children.map(pickOf);
+    assert.equal(one.attrs['aria-label'], I18n.say(lang, 'sources_pick_label', { name: 'a.one' }));
+    for (const box of [three, one]) {
+      box.checked = true;
+      for (const fn of box.listeners.change) fn();
+    }
+    assert.deepEqual([byId['be-src-bulk'].hidden, byId['be-src-remove-picked'].textContent], [false, I18n.plural(lang, 'sources_remove_n', 2)]);
+    // Unticked again, then ticked: still two.
+    one.checked = false;
+    for (const fn of one.listeners.change) fn();
+    assert.equal(byId['be-src-remove-picked'].textContent, I18n.plural(lang, 'sources_remove_n', 1));
+    one.checked = true;
+    for (const fn of one.listeners.change) fn();
+    assert.equal(two.checked, false);
+    await byId['be-src-remove-picked'].click();
+    assert.deepEqual(api.sent.filter((m) => m.action === 'export-source-remove').map((m) => m.key), ['bundled:a.one', 'bundled:c.three']);
+    assert.deepEqual(api.sources.map((s) => s.key), ['bundled:b.two']);
+    assert.equal(byId['be-src-bulk'].hidden, true, 'nothing ticked now');
+    const undoWords = I18n.plural(lang, 'sources_undo_n', 2);
+    assert.equal(byId['be-src-status'].textContent, `${I18n.plural(lang, 'sources_removed_n', 2)}  ${undoWords}`);
+    const undo = buttons(byId['be-src-status'])[undoWords];
+    assert.equal(focused.at, undo);
+    await undo.click();
+    // The last removed back first, so each takes its own place.
+    assert.deepEqual(restored, ['bundled:c.three', 'bundled:a.one']);
+    assert.equal(byId['be-src-status'].children.length, 0);
+    // A ticked source removed by its own Remove leaves the count.
+    const box = pickOf(byId['be-src-list'].children[0]);
+    box.checked = true;
+    for (const fn of box.listeners.change) fn();
+    await buttons(byId['be-src-list'])[I18n.say(lang, 'sources_remove', { name: 'b.two' })].click();
+    assert.equal(byId['be-src-bulk'].hidden, true);
+    // Ticked, then gone from the list another way: no longer counted.
+    const next = pickOf(byId['be-src-list'].children[0]);
+    next.checked = true;
+    for (const fn of next.listeners.change) fn();
+    api.sources.splice(0, 1);
+    await p.loadSources();
+    assert.equal(byId['be-src-bulk'].hidden, true);
+  }
+});
+
 test('Remove says so with an Undo that puts the source back as it was; Update all with no source says where sources come from', async () => {
   for (const lang of ['en', 'fr']) {
     const { byId, doc, focused } = dom();
@@ -909,13 +1089,20 @@ test('the list is drawn again only when it changed: a button keeps its node (and
   const p = page.createPage(doc, api, fakeEnv());
   await p.show();
   const [item] = byId['be-src-list'].children;
-  byId['be-src-url'].value = 'https://bank.example/typed';
+  const [row] = byId['be-add-list'].children;
+  typeIn(choiceOf(byId, 'bundled:example.example-bank').url, 'https://bank.example/typed');
   await p.loadSources();
   assert.equal(byId['be-src-list'].children[0], item, 'the same row');
-  assert.equal(byId['be-src-url'].value, 'https://bank.example/typed');
+  assert.equal(byId['be-add-list'].children[0], row, 'the same choice');
+  assert.equal(choiceOf(byId, 'bundled:example.example-bank').url.value, 'https://bank.example/typed');
   api.sources[0].url = 'https://bank.example/other';
   await p.loadSources();
   assert.notEqual(byId['be-src-list'].children[0], item, 'changed: drawn again');
+  // The choices changed: drawn again, what the person typed kept.
+  api.answers['export-choices'] = () => [{ kind: 'bundled', id: 'example.example-bank', name: 'Example Bank', url: 'https://bank.example/', why: null }];
+  await p.loadSources();
+  assert.notEqual(byId['be-add-list'].children[0], row);
+  assert.equal(choiceOf(byId, 'bundled:example.example-bank').url.value, 'https://bank.example/typed');
 });
 
 test('in the order of use (Design D): Your Il Conto shown until connected, then folded into one line with Disconnect; a row\'s Run menu says To Il Conto is off, and why, until then', async () => {

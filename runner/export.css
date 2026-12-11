@@ -1,6 +1,6 @@
 /* Il Conto extension: the export page. SPDX-License-Identifier: AGPL-3.0-or-later */
 .be-code { font-size: 22px; font-weight: 700; letter-spacing: 2px; margin: 6px 0 10px; }
-#be-ic-url, #be-src-url, #be-src-from, #be-src-choice { display: block; width: 100%; box-sizing: border-box; margin: 0 0 10px; padding: 6px 8px; font-size: 13px; }
+#be-ic-url, #be-src-from, .be-add-page input { display: block; width: 100%; box-sizing: border-box; margin: 0 0 10px; padding: 6px 8px; font-size: 13px; }
 .be-section label { display: block; font-size: 13px; margin: 0 0 6px; }
 .be-error { color: var(--error); }
 /* Where Update all goes: each choice, its label beside it, its hint under it */
@@ -12,3 +12,19 @@
 .be-output .be-note { grid-column: 2; margin: 0; font-size: 12px; color: var(--muted); }
 /* Under the last source's buttons, a gap: each box keeps its 24 px target's spacing (WCAG 2.5.8). */
 #be-here .be-outputs { margin-top: 10px; }
+/* "Add sources" (ADR-1350): each adapter a row, its box and name on one line, why it is ticked and its start page under them. */
+.be-add-box { border: 0; margin: 0; padding: 0; }
+.be-add-box legend { padding: 0; margin: 0 0 6px; font-size: 12px; color: var(--muted); }
+.be-add-list { list-style: none; margin: 0 0 6px; padding: 0; }
+.be-add-item { display: grid; grid-template-columns: auto 1fr; column-gap: 6px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--border-soft); }
+.be-add-item > label { margin: 0; }
+/* A box 20 px square, with its row's padding a 24 px target (WCAG 2.5.8). */
+.be-add-item input[type="checkbox"], .be-source-pick input[type="checkbox"] { width: 20px; height: 20px; margin: 0; }
+.be-add-item > .be-note, .be-add-page { grid-column: 2; margin: 0; }
+.be-add-item > .be-note { font-size: 12px; color: var(--muted); }
+.be-add-page { margin-top: 4px; }
+.be-add-page label { font-size: 12px; margin: 0 0 2px; }
+.be-add-page input { margin-bottom: 4px; }
+#be-add-from-box { margin-top: 6px; }
+/* A source's "Select" box, beside its other actions: 24 px tall (WCAG 2.5.8). */
+.be-section label.be-source-pick { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; margin: 0; font-size: 12px; }

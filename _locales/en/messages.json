@@ -4202,6 +4202,17 @@
       }
     }
   },
+  "here_add_open_one": {
+    "message": "Add the supported site open in this window"
+  },
+  "here_add_open_other": {
+    "message": "Add every supported site open in this window ($n$)",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "here_added": {
     "message": "$name$ is one of your sources now: Update all exports it next time.",
     "placeholders": {
@@ -4284,6 +4295,17 @@
   },
   "here_not_source": {
     "message": "Not one of your sources yet"
+  },
+  "here_open_several_one": {
+    "message": "A site open in this window has more than one adapter: choose its own in Add sources."
+  },
+  "here_open_several_other": {
+    "message": "$n$ sites open in this window have more than one adapter: choose theirs in Add sources.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
   },
   "here_repair": {
     "message": "Repair this adapter"
@@ -5109,20 +5131,69 @@
   "run_skipped_paused": {
     "message": "paused by you in the extension"
   },
-  "sources_add": {
-    "message": "Add"
-  },
-  "sources_add_adapter": {
-    "message": "Its adapter"
+  "sources_add_change_start": {
+    "message": "Change the start"
   },
   "sources_add_from": {
-    "message": "Its first export starts on (optional; later ones carry on from the last)"
+    "message": "Their first export starts on (otherwise as far back as each site goes; later ones carry on from the last)"
   },
-  "sources_add_page": {
-    "message": "The page its export starts on"
+  "sources_add_hint": {
+    "message": "Ticked: the sites open in this window, the stores your Il Conto has receipts from and the sites you ran here. Untick what you don't want."
+  },
+  "sources_add_n_one": {
+    "message": "Add $n$ source",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_n_other": {
+    "message": "Add $n$ sources",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_none": {
+    "message": "Every adapter of this extension is one of your sources already."
+  },
+  "sources_add_page_of": {
+    "message": "Start page of $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "sources_add_title": {
-    "message": "Add a source"
+    "message": "Add sources"
+  },
+  "sources_add_why_open": {
+    "message": "Open in this window"
+  },
+  "sources_add_why_ran": {
+    "message": "You ran it in this browser"
+  },
+  "sources_add_why_receipts": {
+    "message": "Your Il Conto has receipts from it"
+  },
+  "sources_added_n_one": {
+    "message": "Added $n$ source: Update all exports it next time.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_added_n_other": {
+    "message": "Added $n$ sources: Update all exports them next time.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
   },
   "sources_again_all": {
     "message": "The next export of $name$ reads and sends its whole history again, from as far back as the site goes. Il Conto drops the rows it already has; saved files hold all of it.",
@@ -5294,6 +5365,17 @@
       }
     }
   },
+  "sources_pick": {
+    "message": "Select"
+  },
+  "sources_pick_label": {
+    "message": "Select $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_remove": {
     "message": "Remove $name$",
     "placeholders": {
@@ -5302,10 +5384,42 @@
       }
     }
   },
+  "sources_remove_n_one": {
+    "message": "Remove $n$ source",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_remove_n_other": {
+    "message": "Remove $n$ sources",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_removed": {
     "message": "Removed $name$.",
     "placeholders": {
       "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_removed_n_one": {
+    "message": "Removed $n$ source.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_removed_n_other": {
+    "message": "Removed $n$ sources.",
+    "placeholders": {
+      "n": {
         "content": "$1"
       }
     }
@@ -5349,6 +5463,22 @@
     "message": "Undo: put $name$ back",
     "placeholders": {
       "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_undo_n_one": {
+    "message": "Undo: put $n$ source back",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_undo_n_other": {
+    "message": "Undo: put the $n$ sources back",
+    "placeholders": {
+      "n": {
         "content": "$1"
       }
     }

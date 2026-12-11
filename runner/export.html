@@ -52,15 +52,27 @@
         <button class="be-action-btn primary" id="be-again-yes" type="button" data-i18n="sources_again_yes"></button>
         <button class="be-link" id="be-again-no" type="button" data-i18n="sources_cancel"></button>
       </div>
+      <!-- Sources ticked in the list: removed at once, with one Undo (ADR-1350) -->
+      <div class="be-src-bulk" id="be-src-bulk" hidden>
+        <button class="be-action-btn secondary" id="be-src-remove-picked" type="button"></button>
+      </div>
       <!-- A source removed: said, with Undo (runner/export-page.js) -->
       <p class="be-note" id="be-src-status" role="status" aria-live="polite"></p>
-      <label class="be-note" for="be-src-choice" data-i18n="sources_add_title"></label>
-      <select id="be-src-choice"></select>
-      <label class="be-note" for="be-src-url" data-i18n="sources_add_page"></label>
-      <input type="url" id="be-src-url">
-      <label class="be-note" for="be-src-from" data-i18n="sources_add_from"></label>
-      <input type="date" id="be-src-from">
-      <button class="be-action-btn secondary" id="be-src-add" type="button" data-i18n="sources_add"></button>
+      <!-- "Add sources" (ADR-1350): every adapter not yet a source, those Il Conto or this browser says you use ticked, each with its start page; the first day under "Change the start" -->
+      <details class="be-add-source" id="be-add">
+        <summary id="be-add-title" data-i18n="sources_add_title"></summary>
+        <p class="be-note" id="be-add-none" hidden data-i18n="sources_add_none"></p>
+        <fieldset class="be-add-box" id="be-add-box">
+          <legend class="be-note" id="be-add-hint" data-i18n="sources_add_hint"></legend>
+          <ul class="be-add-list" id="be-add-list"></ul>
+        </fieldset>
+        <button class="be-link" id="be-add-start" type="button" aria-expanded="false" aria-controls="be-add-from-box" data-i18n="sources_add_change_start"></button>
+        <div id="be-add-from-box" hidden>
+          <label class="be-note" for="be-src-from" data-i18n="sources_add_from"></label>
+          <input type="date" id="be-src-from">
+        </div>
+        <button class="be-action-btn primary" id="be-src-add" type="button"></button>
+      </details>
     </section>
 
     <section class="be-panel be-section" aria-labelledby="be-ex-title">

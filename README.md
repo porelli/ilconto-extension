@@ -225,7 +225,13 @@ site runs as its adapter, under the guard.
 ## Update all, to Il Conto or as files
 
 The sources page (the side panel, and Update all in the toolbar popup) keeps your sources: the
-adapters to export, each with the page its export starts on. Update all (once "Export all")
+adapters to export, each with the page its export starts on. "Add sources" adds them in one
+screen ([ADR-1350](docs/adr/1350-adding-sources-in-one-screen.md)): every adapter not yet a
+source, those you use ticked and saying why (a tab open on its site in this window, receipts
+your Il Conto has from its stores, a run in this browser), each with its start page filled in,
+then "Add N sources"; a first day only under "Change the start". "On this site" adds the tab's
+site, or every supported site open in the window, in one click; sources ticked in the list are
+removed at once, with one Undo. Update all (once "Export all")
 runs them one after the other, each in a tab of its own, and says per source how it ended, in
 the words Il Conto's Sources page uses, or that the site signed you out (Sign in opens it for
 you; then Export again); the source running says so in its row. To Il Conto sends what each read

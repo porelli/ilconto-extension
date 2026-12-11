@@ -21,7 +21,13 @@
 // partial run didn't read, what to do, what Il Conto did with it, why it
 // wasn't sent, a notice, "Sign in" and "Export again" where the site signed
 // the person out, and "Save files"). While an export goes on, the source it
-// runs says so in its row, and no row's "Run" can be pressed.
+// runs says so in its row, and no row's "Run" can be pressed. Sources are
+// added in one screen, "Add sources" (ADR-1350): every adapter not yet a
+// source, those the person's Il Conto or this browser says they use ticked
+// (a tab open on its site in this window, receipts from its stores, a run
+// here), each with its start page filled in, then "Add N sources"; the first
+// day under "Change the start". Sources ticked in the list are removed at
+// once ("Remove N sources"), with one Undo.
 //
 // The files are saved from this page (the background has no downloads of
 // its own), each asked for in parts. While an export is followed, only a
@@ -47,6 +53,8 @@
   /** What the Network section says before any export, and before the export's first run (their words' keys). */
   const NO_EXPORT = 'sources_network_none';
   const NOT_RUN = 'sources_network_not_run';
+  /** Why "Add sources" ticks an adapter (ADR-1350), its words' key: a tab open on its site, receipts in Il Conto, a run in this browser. */
+  const WHY = { open: 'sources_add_why_open', receipts: 'sources_add_why_receipts', ran: 'sources_add_why_ran' };
   /** The outputs a run's count of rows adds up (its accounts are not rows). */
   const ROWS = ['transactions', 'investments', 'balances', 'grants', 'receipts'];
 
@@ -131,7 +139,12 @@
       return node;
     };
     let server = { connected: false, url: null, pending: null };
+    /** "Add sources" (ADR-1350): the adapters offered, as last asked; what the person ticked or typed in it, by key. */
     let choices = [];
+    const ticks = new Map();
+    const typed = new Map();
+    /** The sources ticked in the list, for "Remove N sources" (ADR-1350). */
+    const picked = new Set();
     const saved = new Set();
     let following = false;
     /** The progress drawn: its sources' keys, its parts, and each line with what it was drawn from. */
@@ -278,6 +291,15 @@
       const again = button(t('sources_again_button', { name: s.name }), () => askAgain(s));
       const gone = button(t('sources_remove', { name: s.name }), guarded(() => remove(s)));
       const extra = inWords(el('div', { className: 'be-adapter-meta be-source-extra', textContent: `${s.url} · ${lastText(s.last, t)}` }), 'sources_last_none');
+      // Ticked for "Remove N sources": its box named for the source, its visible word in the name (WCAG 2.5.3).
+      const pick = el('input', { type: 'checkbox', checked: picked.has(s.key) });
+      pick.setAttribute('aria-label', t('sources_pick_label', { name: s.name }));
+      pick.addEventListener('change', () => {
+        if (pick.checked) picked.add(s.key);
+        else picked.delete(s.key);
+        renderBulk();
+      });
+      const pickBox = inWords(el('label', { className: 'be-source-pick' }, pick, el('span', { textContent: t('sources_pick') })), 'sources_pick');
       return pagesUi.rowNode(doc, row, {
         signIn: guarded(() => ask({ action: 'export-sign-in', key: s.key })),
         details: guarded(() => openDetails(s)),
@@ -285,7 +307,7 @@
       }, [
         menu.node,
         extra,
-        el('div', { className: 'be-source-more' }, inWords(again, 'sources_again_button'), inWords(gone, 'sources_remove')),
+        el('div', { className: 'be-source-more' }, pickBox, inWords(again, 'sources_again_button'), inWords(gone, 'sources_remove')),
       ], { lang: language(), menu: menu.id });
     }
 
@@ -352,41 +374,146 @@
     /** What source `s`'s row is drawn from (its menu's "To Il Conto" follows the connection). */
     const rowFrom = (s) => JSON.stringify([s, busy.running, busy.running && busy.key === s.key, server.connected]);
 
-    /** What the list was last drawn from: the same sources and choices aren't drawn again (a button keeps its focus, a typed page its text). */
+    /** What the list was last drawn from: the same sources aren't drawn again (a button keeps its focus). */
     let sourcesFrom = null;
 
     function renderSources(sources) {
-      const from = JSON.stringify([sources, choices, busy, server.connected]);
+      const from = JSON.stringify([sources, busy, server.connected]);
       if (from === sourcesFrom) return;
       sourcesFrom = from;
       listed = sources;
       $('be-src-empty').hidden = sources.length > 0;
+      for (const key of [...picked]) if (!sources.some((s) => s.key === key)) picked.delete(key);
       const items = sources.map(sourceItem);
       rows = new Map(sources.map((s, i) => [s.key, { node: items[i], from: rowFrom(s) }]));
       $('be-src-list').replaceChildren(...items);
-      $('be-src-choice').replaceChildren(...choices.map((c, i) => el('option', { value: String(i), textContent: c.name })));
-      $('be-src-add').disabled = choices.length === 0;
-      chose();
+      renderBulk();
     }
 
-    /** The page a chosen adapter starts on, offered. */
-    function chose() {
-      const choice = choices[Number($('be-src-choice').value)];
-      $('be-src-url').value = choice ? choice.url : '';
+    /** "Remove N sources", shown while some are ticked. */
+    function renderBulk() {
+      const n = picked.size;
+      $('be-src-bulk').hidden = n === 0;
+      $('be-src-remove-picked').textContent = words().plural('sources_remove_n', n);
+      inWords($('be-src-remove-picked'), 'sources_remove_n_other');
     }
+
+    const keyOf = (c) => `${c.kind}:${c.id}`;
+    /** Whether choice `c` is ticked: as the person left it, else as suggested. */
+    const ticked = (c) => (ticks.has(keyOf(c)) ? ticks.get(keyOf(c)) : c.why !== null && c.why !== undefined);
+    /** Choice `c`'s start page: as the person typed it, else the one offered. */
+    const pageOf = (c) => (typed.has(keyOf(c)) ? typed.get(keyOf(c)) : c.url);
+    /** What the checklist was last drawn from: the same choices aren't drawn again (a typed page keeps its focus). */
+    let choicesFrom = null;
+
+    /**
+     * "Add sources" (ADR-1350): one row per adapter offered, those
+     * suggested first and ticked, each saying why; a ticked row's start
+     * page, filled in and editable; "Add N sources" under them.
+     */
+    function renderChoices() {
+      const from = JSON.stringify(choices);
+      if (from === choicesFrom) return;
+      choicesFrom = from;
+      const t = words();
+      const shown = inOrder();
+      $('be-add-none').hidden = choices.length > 0;
+      $('be-add-box').hidden = choices.length === 0;
+      $('be-add-list').replaceChildren(...shown.map((c, i) => {
+        const id = `be-add-${i}`;
+        const box = el('input', { type: 'checkbox', id, checked: ticked(c) });
+        const name = el('label', { textContent: c.name });
+        name.setAttribute('for', id);
+        const url = el('input', { type: 'url', id: `${id}-url`, value: pageOf(c) });
+        const urlLabel = inWords(el('label', { className: 'be-note', textContent: t('sources_add_page_of', { name: c.name }) }), 'sources_add_page_of');
+        urlLabel.setAttribute('for', `${id}-url`);
+        const page = el('div', { className: 'be-add-page', hidden: !box.checked }, urlLabel, url);
+        box.addEventListener('change', () => {
+          ticks.set(keyOf(c), box.checked);
+          page.hidden = !box.checked;
+          countChoices();
+        });
+        url.addEventListener('input', () => typed.set(keyOf(c), url.value));
+        const item = el('li', { className: 'be-add-item' }, box, name);
+        item.setAttribute('data-key', keyOf(c));
+        if (c.why) {
+          const why = inWords(el('p', { className: 'be-note', id: `${id}-why`, textContent: t(WHY[c.why]) }), WHY[c.why]);
+          box.setAttribute('aria-describedby', `${id}-why`);
+          item.appendChild(why);
+        }
+        item.appendChild(page);
+        return item;
+      }));
+      countChoices();
+    }
+
+    /** The choices as listed: those suggested first. */
+    const inOrder = () => [...choices.filter((c) => c.why), ...choices.filter((c) => !c.why)];
+
+    /** "Add N sources", for the rows ticked (off with none). */
+    function countChoices() {
+      const n = choices.filter(ticked).length;
+      $('be-src-add').textContent = words().plural('sources_add_n', n);
+      inWords($('be-src-add'), 'sources_add_n_other');
+      $('be-src-add').disabled = n === 0;
+    }
+
+    /** The window this page is in, for the tabs open in it (none where the browser has no windows). */
+    async function windowId() {
+      return api.windows ? (await api.windows.getCurrent()).id : undefined;
+    }
+
+    /** The adapters offered, each with why it is ticked once "Add sources" is open (Il Conto is asked only then). */
+    async function loadChoices() {
+      const open = $('be-add').open === true;
+      choices = await ask(open ? { action: 'export-choices', suggest: true, windowId: await windowId() } : { action: 'export-choices' });
+      renderChoices();
+      return choices;
+    }
+
+    /** Whether the sources were asked for once: with none then, "Add sources" opens by itself. */
+    let first = true;
 
     async function loadSources() {
-      choices = await ask({ action: 'export-choices' });
       const sources = await ask({ action: 'export-sources' });
+      if (first && sources.length === 0) $('be-add').open = true;
+      first = false;
+      await loadChoices();
       renderSources(sources);
       return sources;
     }
 
+    /**
+     * "Add N sources": each ticked row as a source on its page, its first
+     * export from the day under "Change the start" if one is set; said
+     * once they are in. Those added before a refused one stay.
+     */
     async function addSource() {
-      const choice = choices[Number($('be-src-choice').value)];
-      await ask({ action: 'export-source-add', adapter: { kind: choice.kind, id: choice.id }, url: $('be-src-url').value, from: $('be-src-from').value });
-      $('be-src-from').value = '';
-      await loadSources();
+      const t = words();
+      const from = $('be-src-from').value;
+      let added = 0;
+      try {
+        for (const c of inOrder().filter(ticked)) {
+          await ask({ action: 'export-source-add', adapter: { kind: c.kind, id: c.id }, url: pageOf(c), from });
+          ticks.delete(keyOf(c));
+          typed.delete(keyOf(c));
+          added += 1;
+        }
+      } finally {
+        if (added > 0) {
+          $('be-src-from').value = '';
+          await loadSources();
+          $('be-src-status').replaceChildren(inWords(el('span', { textContent: t.plural('sources_added_n', added) }), 'sources_added_n_other'));
+        }
+      }
+    }
+
+    /** "Change the start": the first day's field, shown or folded. */
+    function changeStart() {
+      const box = $('be-add-from-box');
+      box.hidden = !box.hidden;
+      $('be-add-start').setAttribute('aria-expanded', String(!box.hidden));
+      if (!box.hidden) $('be-src-from').focus();
     }
 
     /** The source "Export everything again" waits to be confirmed for. */
@@ -419,6 +546,7 @@
     /** Removes source `s`, saying so with an Undo that puts it back as it was. */
     async function remove(s) {
       await ask({ action: 'export-source-remove', key: s.key });
+      picked.delete(s.key);
       await loadSources();
       const t = words();
       const undo = button(t('sources_undo', { name: s.name }), guarded(() => restore(s)));
@@ -430,6 +558,27 @@
     async function restore(s) {
       $('be-src-status').replaceChildren();
       await ask({ action: 'export-source-restore', key: s.key });
+      await loadSources();
+    }
+
+    /** "Remove N sources": every ticked one, in the list's order, said with one Undo that puts them all back (ADR-1350). */
+    async function removePicked() {
+      const gone = listed.filter((s) => picked.has(s.key));
+      for (const s of gone) {
+        await ask({ action: 'export-source-remove', key: s.key });
+        picked.delete(s.key);
+      }
+      await loadSources();
+      const t = words();
+      const undo = button(t.plural('sources_undo_n', gone.length), guarded(() => restoreAll(gone)));
+      $('be-src-status').replaceChildren(inWords(el('span', { textContent: `${t.plural('sources_removed_n', gone.length)} ` }), 'sources_removed_n_other'), inWords(undo, 'sources_undo_n_other'));
+      undo.focus();
+    }
+
+    /** Undo of "Remove N sources": each back in its place, the last removed first. */
+    async function restoreAll(gone) {
+      $('be-src-status').replaceChildren();
+      for (const s of [...gone].reverse()) await ask({ action: 'export-source-restore', key: s.key });
       await loadSources();
     }
 
@@ -642,8 +791,11 @@
     $('be-ic-open').addEventListener('click', guarded(openApproval));
     $('be-ic-cancel').addEventListener('click', guarded(disconnect));
     $('be-ic-disconnect').addEventListener('click', guarded(disconnect));
-    $('be-src-choice').addEventListener('change', chose);
     $('be-src-add').addEventListener('click', guarded(addSource));
+    $('be-add-start').addEventListener('click', changeStart);
+    // Opened: the adapters again, with why each is ticked.
+    $('be-add').addEventListener('toggle', guarded(() => ($('be-add').open ? loadChoices() : undefined)));
+    $('be-src-remove-picked').addEventListener('click', guarded(removePicked));
     $('be-export-all').addEventListener('click', guarded(() => exportThese(undefined)));
     $('be-again-yes').addEventListener('click', guarded(confirmAgain));
     $('be-again-no').addEventListener('click', closeAgain);
@@ -657,7 +809,7 @@
     }
 
     return {
-      checkBuild, loadServer, loadSources, connect, follow, disconnect, addSource, remove, restore, askAgain, exportThese, track, saveFiles, renderState,
+      checkBuild, loadServer, loadSources, loadChoices, connect, follow, disconnect, addSource, remove, restore, removePicked, restoreAll, askAgain, exportThese, track, saveFiles, renderState,
       exportHere: guarded(exportHere),
       /** Asks the background for `message`'s answer (the extension's own actions). */
       ask,
@@ -719,5 +871,5 @@
     return page.show();
   }
 
-  return { FOLLOW_MS, NO_EXPORT, NOT_RUN, ROWS, lastText, againText, rowsOf, progressInput, createPage, start };
+  return { FOLLOW_MS, NO_EXPORT, NOT_RUN, WHY, ROWS, lastText, againText, rowsOf, progressInput, createPage, start };
 });

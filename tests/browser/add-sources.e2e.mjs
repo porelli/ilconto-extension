@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Adding sources in one screen (ADR-1350), in both browsers, with Il Conto's
+// three synthetic examples (a bank, a broker, a store: three institutions)
+// and the stand-in Il Conto on this computer. Every click is a person's and
+// counted from the moment the side panel is open:
+// - "Add sources": the store ticked as Il Conto has its receipts, the bank
+//   and the broker as they ran in this browser, each with its start page;
+//   three sources take at most three clicks;
+// - "Remove N sources" on the ticked ones, and one Undo that puts them back;
+// - "Add every supported site open in this window": the three sites open in
+//   tabs beside the panel, added with their tabs' pages in one click.
+
+import assert from 'node:assert/strict';
+import { after, before, describe, test } from 'node:test';
+
+import { BROWSERS, suite } from './harness.mjs';
+import { fakeIlConto } from './ilconto.mjs';
+import { action, addSources, connect, exportAll, key, serve, signedIn, until } from './exporting.mjs';
+
+/** The most clicks adding the three examples may take, once the panel is open (the user's request, 2026-12-11). */
+const MOST_CLICKS = 3;
+
+for (const name of BROWSERS) {
+  describe(`adding sources in one screen in ${name}`, { concurrency: false }, () => {
+    let world;
+    let ilconto;
+    let examples;
+    before(async () => {
+      world = await suite(name);
+      ilconto = await fakeIlConto();
+      world.sites.state.loopback.add(ilconto.port);
+      examples = serve(world);
+      for (const ex of examples) await signedIn(world, ex);
+      await connect(world, ilconto);
+      // Il Conto has a receipt of the store's (synthetic): the store is ticked for it.
+      ilconto.known = { receipts: [{ store: 'store.example', id: 'SYNTHETIC-R-1', complete: true, imported_at: '2026-11-20T10:00:00Z' }] };
+      // The bank and the broker ran in this browser, then stopped being sources.
+      const [bank, broker] = examples;
+      await addSources(world, [bank, broker]);
+      await exportAll(world, { files: true });
+      for (const ex of [bank, broker]) await action(world, { action: 'export-source-remove', key: key(ex) });
+    });
+    after(async () => {
+      await world.close();
+      await ilconto.close();
+    });
+
+    /** The panel at `file`, and a person's clicks on it, counted. */
+    async function opened(options) {
+      const panel = await world.browser.page('sidepanel/panel.html', options);
+      const counted = { clicks: 0 };
+      const click = async (selector) => {
+        await world.browser.evaluate(panel, `document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: 'center' })`);
+        await world.browser.click(panel, selector);
+        counted.clicks += 1;
+      };
+      const evaluate = (expression) => world.browser.evaluate(panel, expression);
+      return { panel, counted, click, evaluate };
+    }
+
+    test(`"Add sources": the three examples ticked, each saying why, added in at most ${MOST_CLICKS} clicks; then removed at once and put back with one Undo`, async () => {
+      const { panel, counted, click, evaluate } = await opened({ window: true });
+      try {
+        // No source yet: "Add sources" is open, those Il Conto and this browser know of ticked.
+        const ticked = await until(() => evaluate(`(() => {
+          const rows = [...document.querySelectorAll('#be-add-list li')].filter((li) => li.querySelector('input[type="checkbox"]').checked);
+          return rows.length === 3 && rows.map((li) => [li.dataset.key, li.querySelector('p.be-note').textContent, li.querySelector('input[type="url"]').value]);
+        })()`));
+        const [bank, broker, store] = examples;
+        assert.deepEqual(new Map(ticked.map(([k, why]) => [k, why])), new Map([
+          [key(bank), 'You ran it in this browser'],
+          [key(broker), 'You ran it in this browser'],
+          [key(store), 'Your Il Conto has receipts from it'],
+        ]));
+        assert.equal(await evaluate("document.getElementById('be-add').open"), true);
+        // The other adapters are listed, not ticked; the first day stays folded under "Change the start".
+        assert.ok(await evaluate("document.querySelectorAll('#be-add-list li').length > 3"));
+        assert.deepEqual(await evaluate("[document.getElementById('be-add-from-box').hidden, document.getElementById('be-add-start').getAttribute('aria-expanded')]"), [true, 'false']);
+        assert.equal(await evaluate("document.getElementById('be-src-add').textContent"), 'Add 3 sources');
+        await click('#be-src-add');
+        const added = await until(async () => {
+          const sources = await action(world, { action: 'export-sources' });
+          return sources.length === 3 && sources;
+        });
+        assert.deepEqual(added.map((s) => s.key).sort(), examples.map(key).sort());
+        // Each on its default start page, its first export from as far back as the site goes.
+        assert.deepEqual(added.map((s) => [s.url.startsWith('https://'), s.from]), [[true, null], [true, null], [true, null]]);
+        assert.ok(counted.clicks <= MOST_CLICKS, `${counted.clicks} clicks`);
+        assert.equal(await until(() => evaluate("document.getElementById('be-src-status').textContent === 'Added 3 sources: Update all exports them next time.'")), true);
+
+        // Remove N sources: each ticked in the list, then one click; Undo puts them back.
+        await until(() => evaluate("document.querySelectorAll('#be-src-list .be-source-pick input').length === 3"));
+        const boxes = await evaluate(`[...document.querySelectorAll('#be-src-list .be-source-pick input')].map((b, i) => { b.id = 'test-pick-' + i; return b.getAttribute('aria-label'); })`);
+        assert.deepEqual(boxes.sort(), examples.map((ex) => `Select ${ex.manifest.name}`).sort());
+        for (const i of [0, 1, 2]) await click(`#test-pick-${i}`);
+        assert.equal(await evaluate("document.getElementById('be-src-remove-picked').textContent"), 'Remove 3 sources');
+        await click('#be-src-remove-picked');
+        await until(async () => (await action(world, { action: 'export-sources' })).length === 0);
+        const said = await until(() => evaluate("(() => { const n = document.getElementById('be-src-status'); return n.querySelector('button') && document.activeElement === n.querySelector('button') && n.textContent; })()"));
+        assert.equal(said, 'Removed 3 sources. Undo: put the 3 sources back');
+        await click('#be-src-status button');
+        const back = await until(async () => {
+          const sources = await action(world, { action: 'export-sources' });
+          return sources.length === 3 && sources;
+        });
+        assert.deepEqual(back.map((s) => s.key), added.map((s) => s.key), 'each in its place');
+      } finally {
+        await world.browser.closeTab(panel);
+      }
+    });
+
+    test('"Add every supported site open in this window": the three sites open beside the panel, added with their tabs\' pages in one click', async () => {
+      for (const s of await action(world, { action: 'export-sources' })) await action(world, { action: 'export-source-remove', key: s.key });
+      // The panel in a tab; the three sites opened after it, in its window, the bank's the active tab.
+      const { panel, counted, click, evaluate } = await opened();
+      const [bank, broker, store] = examples;
+      const tabs = [];
+      try {
+        for (const ex of [broker, store, bank]) tabs.push(await world.browser.open(ex.setup.page.url));
+        // The bank's site has several adapters in the test build: the one that ran here is taken.
+        assert.equal(await until(() => evaluate("(document.getElementById('be-here-add-open') || {}).textContent === 'Add every supported site open in this window (3)'")), true);
+        await click('#be-here-add-open');
+        const added = await until(async () => {
+          const sources = await action(world, { action: 'export-sources' });
+          return sources.length === 3 && sources;
+        });
+        assert.deepEqual(new Map(added.map((s) => [s.key, s.url])), new Map([broker, store, bank].map((ex) => [key(ex), ex.setup.page.url])));
+        assert.equal(counted.clicks, 1);
+        assert.equal(await until(() => evaluate("document.getElementById('be-here-status').textContent === 'Added 3 sources: Update all exports them next time.' && !document.getElementById('be-here-add-open')")), true);
+      } finally {
+        for (const tab of tabs) await world.browser.closeTab(tab);
+        await world.browser.closeTab(panel);
+      }
+    });
+  });
+}

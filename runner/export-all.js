@@ -703,6 +703,87 @@
       return { ...source, tabId };
     }
 
+    /**
+     * What serves the page at `url` (the side panel's tab, ADR-1002
+     * decision 28): each bundled or installed adapter whose hosts hold its
+     * https page, with whether it is a source already and that source's
+     * last run. None off such a page.
+     */
+    async function here(url) {
+      let page = null;
+      try {
+        page = new URL(String(url));
+      } catch {
+        // Not a page's address: nothing serves it.
+      }
+      if (page === null || page.protocol !== 'https:') return { host: null, adapters: [] };
+      const sources = await kept();
+      const candidates = [
+        ...Object.entries(await env.bundled()).map(([id, a]) => ({ kind: 'bundled', id, manifest: a.manifest })),
+        ...Object.entries(await env.community.all()).map(([id, a]) => ({ kind: 'community', id, manifest: a.manifest, repairs: a.repairs || null })),
+      ];
+      const adapters = [];
+      // A repair takes its original's place (ADR-1181 decision 2): the original says so.
+      const repairs = new Map(candidates.filter((c) => c.kind === 'community' && c.repairs).map((c) => [c.repairs.id, c.id]));
+      for (const c of candidates) {
+        let manifest;
+        try {
+          manifest = env.runtime.readManifest(c.manifest);
+        } catch {
+          continue;
+        }
+        if (!env.runtime.hostAllowed(manifest.hosts, page.hostname)) continue;
+        const key = keyOf(c.kind, manifest.id);
+        const source = sources.find((s) => s.key === key);
+        adapters.push({ kind: c.kind, id: manifest.id, key, name: manifest.name, source: source !== undefined, last_run: (source && source.last_run) || null, replaced_by: repairs.get(manifest.id) || null });
+      }
+      return { host: page.hostname, adapters };
+    }
+
+    /** An https page's address, or null. */
+    function httpsPage(url) {
+      try {
+        const page = new URL(String(url));
+        return page.protocol === 'https:' ? page : null;
+      } catch {
+        return null;
+      }
+    }
+
+    /** The person's tabs on an https page, of window `windowId` when one is given. */
+    async function openTabs(windowId) {
+      let tabs = [];
+      try {
+        tabs = env.tabs ? await env.tabs() : [];
+      } catch {
+        // No tabs to look at: none open.
+      }
+      const inWindow = (t) => windowId === undefined || windowId === null || t.windowId === windowId;
+      return tabs.filter((t) => typeof t.id === 'number' && inWindow(t) && httpsPage(t.url) !== null);
+    }
+
+    /** Each adapter's last run in this browser (runner/activity.js's records), by its id. */
+    async function lastRuns() {
+      const got = (await env.local.get(env.activity.KEY))[env.activity.KEY];
+      return (got && got.runs) || {};
+    }
+    const ranHere = (runs, id) => Boolean(runs[id] && runs[id].ended);
+
+    /**
+     * Whether the person's Il Conto has receipts from `manifest`'s stores
+     * (`GET /api/v1/import/known`, its ids only, ADR-1350): only for an
+     * adapter that reads receipts; a question that fails says no.
+     */
+    async function hasReceipts(manifest) {
+      if (!manifest.outputs.includes('receipts')) return false;
+      try {
+        const got = await env.server.known(manifest, ['receipts']);
+        return Boolean(got) && Array.isArray(got.receipts) && got.receipts.length > 0;
+      } catch {
+        return false;
+      }
+    }
+
     async function exportThese(list, destinations) {
       const stop = { error: null, code: null };
       try {
@@ -727,54 +808,76 @@
         return Promise.all((await kept()).map(view));
       },
 
+      here,
+
       /**
-       * What serves the page at `url` (the side panel's tab, ADR-1002
-       * decision 28): each bundled or installed adapter whose hosts hold its
-       * https page, with whether it is a source already and that source's
-       * last run. None off such a page.
+       * The adapters a source may be added for: bundled and local ones, with
+       * their default page ("Add sources", ADR-1350). With `suggest`, each
+       * says why it is ticked, if it is (`why`): a tab of the person's open
+       * on its site in window `windowId` (its page that tab's, `open`),
+       * receipts the person's Il Conto has from its stores (`receipts`:
+       * asked only connected, and while nothing runs, as the guard then
+       * holds the background's requests), or a run of it in this browser
+       * (`ran`); else `why` is null.
        */
-      async here(url) {
-        let page = null;
-        try {
-          page = new URL(String(url));
-        } catch {
-          // Not a page's address: nothing serves it.
+      async choices({ windowId, suggest = false } = {}) {
+        const taken = new Set((await kept()).map((s) => s.key));
+        const out = [];
+        for (const [id, a] of Object.entries(await env.bundled())) {
+          if (!taken.has(keyOf('bundled', id))) out.push({ kind: 'bundled', id, name: a.manifest.name, url: startPage(a.manifest), manifest: a.manifest });
         }
-        if (page === null || page.protocol !== 'https:') return { host: null, adapters: [] };
-        const sources = await kept();
-        const candidates = [
-          ...Object.entries(await env.bundled()).map(([id, a]) => ({ kind: 'bundled', id, manifest: a.manifest })),
-          ...Object.entries(await env.community.all()).map(([id, a]) => ({ kind: 'community', id, manifest: a.manifest, repairs: a.repairs || null })),
-        ];
-        const adapters = [];
-        // A repair takes its original's place (ADR-1181 decision 2): the original says so.
-        const repairs = new Map(candidates.filter((c) => c.kind === 'community' && c.repairs).map((c) => [c.repairs.id, c.id]));
-        for (const c of candidates) {
+        for (const [id, a] of Object.entries(await env.community.all())) {
+          if (!taken.has(keyOf('community', id))) out.push({ kind: 'community', id, name: `${a.manifest.name} (local)`, url: startPage(a.manifest), manifest: a.manifest });
+        }
+        const plain = ({ manifest: _manifest, ...c }) => c;
+        if (!suggest) return out.map(plain);
+        const tabs = await openTabs(windowId);
+        const runs = await lastRuns();
+        const ask = !starting && !state.running && env.runner.current === null && (await env.server.state()).connected;
+        return Promise.all(out.map(async (c) => {
+          const choice = { ...plain(c), why: null };
           let manifest;
           try {
             manifest = env.runtime.readManifest(c.manifest);
           } catch {
-            continue;
+            // A manifest that no longer reads: offered, never ticked.
+            return choice;
           }
-          if (!env.runtime.hostAllowed(manifest.hosts, page.hostname)) continue;
-          const key = keyOf(c.kind, manifest.id);
-          const source = sources.find((s) => s.key === key);
-          adapters.push({ kind: c.kind, id: manifest.id, key, name: manifest.name, source: source !== undefined, last_run: (source && source.last_run) || null, replaced_by: repairs.get(manifest.id) || null });
-        }
-        return { host: page.hostname, adapters };
+          const tab = tabs.find((t) => env.runtime.hostAllowed(manifest.hosts, httpsPage(t.url).hostname));
+          if (tab !== undefined) return { ...choice, url: tab.url, why: 'open' };
+          if (ask && (await hasReceipts(manifest))) return { ...choice, why: 'receipts' };
+          return ranHere(runs, manifest.id) ? { ...choice, why: 'ran' } : choice;
+        }));
       },
 
-      /** The adapters a source may be added for: bundled and local ones, with their default page. */
-      async choices() {
-        const taken = new Set((await kept()).map((s) => s.key));
-        const out = [];
-        for (const [id, a] of Object.entries(await env.bundled())) {
-          if (!taken.has(keyOf('bundled', id))) out.push({ kind: 'bundled', id, name: a.manifest.name, url: startPage(a.manifest) });
+      /**
+       * "Add every supported site open in this window" (ADR-1350): each
+       * https site of window `windowId`'s tabs that an adapter serves and
+       * no source covers yet, once, with its tab's page (`sites`). A site
+       * several adapters serve takes the one that ran in this browser, if
+       * only one did; else it is left to the person (`several` counts them).
+       */
+      async openSites(windowId) {
+        const runs = await lastRuns();
+        const sites = [];
+        const hosts = new Set();
+        let several = 0;
+        for (const tab of await openTabs(windowId)) {
+          const { host, adapters } = await here(tab.url);
+          if (hosts.has(host)) continue;
+          hosts.add(host);
+          const usable = adapters.filter((a) => a.replaced_by === null);
+          if (usable.length === 0 || usable.some((a) => a.source)) continue;
+          const ran = usable.filter((a) => ranHere(runs, a.id));
+          const one = usable.length === 1 ? usable[0] : ran.length === 1 ? ran[0] : null;
+          if (one === null) {
+            several += 1;
+            continue;
+          }
+          if (sites.some((s) => s.key === one.key)) continue;
+          sites.push({ kind: one.kind, id: one.id, key: one.key, name: one.name, url: tab.url, tabId: tab.id });
         }
-        for (const [id, a] of Object.entries(await env.community.all())) {
-          if (!taken.has(keyOf('community', id))) out.push({ kind: 'community', id, name: `${a.manifest.name} (local)`, url: startPage(a.manifest) });
-        }
-        return out;
+        return { sites, several };
       },
 
       /**

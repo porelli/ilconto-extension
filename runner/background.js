@@ -826,7 +826,7 @@
       'ilconto-disconnect': () => env.server.disconnect(),
       // Their sources and "Export all".
       'export-sources': () => env.exporter.sources(),
-      'export-choices': () => env.exporter.choices(),
+      'export-choices': (m) => env.exporter.choices({ windowId: m.windowId, suggest: m.suggest === true }),
       'export-source-add': (m) => env.exporter.add(m.adapter, m.url, m.from),
       'export-source-remove': (m) => env.exporter.remove(m.key),
       'export-source-restore': (m) => env.exporter.restore(m.key),
@@ -858,7 +858,9 @@
         const listed = (await env.catalogue.entries(bundled)).filter((e) => e.repository.official && e.installed === null).map((e) => e.id);
         const accepted = await env.community.accepted(bundled, await env.submissions(), listed);
         const fixes = [...repaired, ...accepted].filter((f) => ids.has(f.id));
-        return { tabId: tab ? tab.id : null, url: tab ? tab.url : null, ...here, ai, fixes };
+        // The supported sites open in the tab's window that no source covers yet (ADR-1350).
+        const open = tab ? await env.exporter.openSites(tab.windowId) : { sites: [], several: 0 };
+        return { tabId: tab ? tab.id : null, url: tab ? tab.url : null, ...here, ai, fixes, open_sites: open };
       },
       async 'export-here'(m) {
         const tab = await api.tabs.get(m.tabId).catch(() => null);

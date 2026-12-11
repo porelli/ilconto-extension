@@ -31,7 +31,7 @@ for (const name of BROWSERS) {
         await until(() => world.browser.evaluate(page, "document.getElementById('be-to-files').checked"));
         // Once the page has shown its sources (none) and what may be added: until then the
         // sections above the box grow, and a click could land beside it as it moves (Firefox).
-        await until(() => world.browser.evaluate(page, "!document.getElementById('be-src-empty').hidden && document.getElementById('be-src-choice').options.length > 0"));
+        await until(() => world.browser.evaluate(page, "!document.getElementById('be-src-empty').hidden && document.querySelectorAll('#be-add-list li').length > 0"));
         // Nowhere to send it: the background refuses (`no_destination`), the page words it.
         await world.browser.click(page, '#be-to-files');
         assert.equal(await world.browser.evaluate(page, "document.getElementById('be-to-files').checked"), false, 'the click took the box');

@@ -482,6 +482,8 @@ test("the export page's actions: the person's Il Conto, their sources, Export al
     assert.equal(installed.runner.current, null);
     assert.deepEqual(await ask({ action: 'ilconto-disconnect' }), { ok: true, value: null });
     assert.deepEqual((await ask({ action: 'export-choices' })).value.map((c) => c.id), ['test.bundled']);
+    // "Add sources" opened (ADR-1350): why each is ticked, the tabs of the window asked for looked at.
+    assert.deepEqual((await ask({ action: 'export-choices', suggest: true, windowId: 1 })).value.map((c) => [c.id, c.why]), [['test.bundled', null]]);
     const added = await ask({ action: 'export-source-add', adapter: { kind: 'bundled', id: 'test.bundled' }, url: 'https://bank.example/accounts' });
     assert.equal(added.value.key, 'bundled:test.bundled');
     assert.equal((await ask({ action: 'export-sources' })).value.length, 1);
@@ -495,6 +497,8 @@ test("the export page's actions: the person's Il Conto, their sources, Export al
     // "On this site" (ADR-1002 decision 28): what serves the tab, the last run of one that isn't a source from this browser's runs.
     const here = (await ask({ action: 'export-here-state', tabId: 4 })).value;
     assert.deepEqual([here.tabId, here.url, here.host, here.adapters.map((a) => [a.id, a.source])], [4, 'https://bank.example/accounts', 'bank.example', [['test.bundled', true]]]);
+    // The window's other supported sites (ADR-1350): none, the bank a source already.
+    assert.deepEqual(here.open_sites, { sites: [], several: 0 });
     await ask({ action: 'export-source-remove', key: 'bundled:test.bundled' });
     api.store[installed.env.activity.KEY] = { latest: 'test.bundled', runs: { 'test.bundled': { ended: '2026-11-28T10:00:00.000Z', outcome: { outcome: 'partial', reason: null } } } };
     assert.deepEqual((await ask({ action: 'export-here-state', tabId: 4 })).value.adapters[0].last_run, { at: '2026-11-28T10:00:00.000Z', outcome: 'partial', reason: null });
@@ -503,7 +507,7 @@ test("the export page's actions: the person's Il Conto, their sources, Export al
     delete api.store[installed.env.activity.KEY];
     const tabOf = api.tabs.get;
     api.tabs.get = async () => { throw new Error('No tab with id: 4'); };
-    assert.deepEqual((await ask({ action: 'export-here-state', tabId: 4 })).value, { tabId: null, url: null, host: null, adapters: [], ai: false, fixes: [] });
+    assert.deepEqual((await ask({ action: 'export-here-state', tabId: 4 })).value, { tabId: null, url: null, host: null, adapters: [], ai: false, fixes: [], open_sites: { sites: [], several: 0 } });
     assert.equal((await ask({ action: 'export-here', tabId: 4, adapter: { kind: 'bundled', id: 'test.bundled' }, files: true })).error.code, 'tab_gone');
     api.tabs.get = tabOf;
     const asked = [];

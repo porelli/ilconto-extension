@@ -1,0 +1,82 @@
+# ADR-1350: Adding sources in one screen
+
+- Status: Accepted
+- Date: 2026-12-11
+- The user's request (2026-12-11, through the operator): "the way we have to add a source for
+  bulk updates is very clunky and forces me to do a million clicks". The operator's suggestion
+  shaped here; the details below the designer's call
+- Builds on ADR-1005 (the sources and Update all), ADR-1041 (the shared source pages),
+  ADR-1095 (the side panel in the order of use), ADR-1002 decision 28 ("On this site") and
+  ADR-1329 (what Il Conto already has, `GET /api/v1/import/known`)
+- Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for
+  both repositories)
+
+## Context
+
+Sources were added one at a time, in the panel's "Add a source" form (open it, choose an
+adapter in a list, check the start page, optionally a first day, Add) or with "Add as a
+source" on the site's own tab. Counted on main 67b021a, from the panel open, for Il Conto's
+three examples (a bank, a broker, a store):
+
+| Way | Clicks for three sources |
+|---|---|
+| The form, no first day | 10: open it (1), then per source the adapter list (open, pick: 2) and Add (1) |
+| The form, a first day each | 13 and up: as above, plus the date field each time, and typing |
+| "Add as a source" | 6, with each site already open and signed in: per site its tab (1) and Add as a source (1) |
+
+## Decision
+
+1. **A checklist replaces the form.** "Add sources" lists every adapter the extension has that
+   isn't a source yet (bundled and local ones, as the form did). A row is ticked, and says
+   why, when the person uses it, by what the extension may already read: a tab of theirs on its
+   site in this window ("Open in this window", its page that tab's), receipts their Il Conto
+   has from its stores ("Your Il Conto has receipts from it": `GET /api/v1/import/known`
+   with `kinds=receipts`, asked only for an adapter that reads receipts, only while connected,
+   and only while nothing runs, as the guard then holds the background's requests; its answer
+   is counted, never kept), or a run of it in this browser ("You ran it in this browser").
+   Suggested rows come first. A ticked row shows its start page, filled in and editable.
+   "Add N sources" adds them all; it is off with none ticked. Il Conto is asked only when the
+   checklist is opened, which it is by itself while there is no source.
+2. **No first-day question by default.** The day is under "Change the start" (a button that
+   shows the field); without one, a new source's first export reads as far back as its site
+   goes, and Il Conto drops what it already has (ADR-1005).
+3. **One click for the open sites.** "On this site" keeps "Add as a source" for the active tab,
+   and offers "Add every supported site open in this window (N)" while another tab of the
+   window is on a supported site no source covers: each site once, with its tab's page. A site
+   several adapters serve takes the one that ran in this browser if only one did; else it is
+   left out and said ("choose its own in Add sources").
+4. **Bulk remove.** Each source row has a "Select" box; "Remove N sources" removes the ticked
+   ones at once, said with one Undo that puts each back in its place (the last removed first).
+   A source's own page isn't edited in place: remove it and add it again.
+5. **Clicks are a test.** `tests/browser/add-sources.e2e.mjs` adds the three examples in at
+   most three clicks from the panel open (two today: none to open the checklist, one Add, as
+   the three are ticked), and the open sites in one.
+
+| Way, after | Clicks for three sources |
+|---|---|
+| "Add sources", the three ticked | 1 (2 when sources exist already: the checklist opened first) |
+| "Add sources", none ticked | 5: open it, three ticks, Add |
+| "Add every supported site open in this window" | 1 |
+
+## What Il Conto's API would need
+
+The extension's grant (`import:write`, client `ilconto-extension`) reads only
+`GET /api/v1/import/known`. `GET /api/v1/browser/sources` and `/browser/banks` hold each bank's
+`institution`, its accounts' `covered_to` and its `default_since`, but refuse every token but
+the apps' (`person_or_app`). So two of the operator's suggestions wait for a route:
+
+- **Ticking banks and brokers by the person's accounts:** the institutions (registrable
+  domains, as the import names them) of the external accounts the person can see, for the
+  extension's grant, e.g. `GET /api/v1/import/institutions` → `[{ "domain": "bank.example",
+  "last_day": "2026-12-01" }]`.
+- **A new source's first export from the day after the last Il Conto has:** that `last_day`
+  per institution (the latest transaction or statement end of its accounts, as
+  `default_since` is worked out), so a first export asks from it instead of from the start.
+
+Until then a first export reads everything, as before.
+
+## Consequences
+
+- A store's receipts are asked of Il Conto once per opening of the checklist, per store
+  adapter (at most 20,000 ids each); nothing is kept.
+- The usability harness's "add a source" task uses the checklist.

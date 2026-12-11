@@ -4202,6 +4202,17 @@
       }
     }
   },
+  "here_add_open_one": {
+    "message": "Aggiungi il sito supportato aperto in questa finestra"
+  },
+  "here_add_open_other": {
+    "message": "Aggiungi ogni sito supportato aperto in questa finestra ($n$)",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "here_added": {
     "message": "$name$ ora è una delle tue fonti: “Aggiorna tutto” la esporterà la prossima volta.",
     "placeholders": {
@@ -4284,6 +4295,17 @@
   },
   "here_not_source": {
     "message": "Non è ancora una delle tue fonti"
+  },
+  "here_open_several_one": {
+    "message": "Un sito aperto in questa finestra ha più di un adattatore: scegli il suo in Aggiungi fonti."
+  },
+  "here_open_several_other": {
+    "message": "$n$ siti aperti in questa finestra hanno più di un adattatore: scegli i loro in Aggiungi fonti.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
   },
   "here_repair": {
     "message": "Ripara questo adattatore"
@@ -5109,20 +5131,69 @@
   "run_skipped_paused": {
     "message": "messo in pausa da te nell’estensione"
   },
-  "sources_add": {
-    "message": "Aggiungi"
-  },
-  "sources_add_adapter": {
-    "message": "Il suo adattatore"
+  "sources_add_change_start": {
+    "message": "Cambia l’inizio"
   },
   "sources_add_from": {
-    "message": "La sua prima esportazione inizia il (facoltativo; le successive riprendono dall’ultima)"
+    "message": "La loro prima esportazione inizia il (altrimenti fin dove arriva ogni sito; le successive riprendono dall’ultima)"
   },
-  "sources_add_page": {
-    "message": "La pagina da cui inizia la sua esportazione"
+  "sources_add_hint": {
+    "message": "Spuntati: i siti aperti in questa finestra, i negozi di cui il tuo Il Conto ha scontrini e i siti che hai eseguito qui. Togli la spunta a ciò che non vuoi."
+  },
+  "sources_add_n_one": {
+    "message": "Aggiungi $n$ fonte",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_n_other": {
+    "message": "Aggiungi $n$ fonti",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_none": {
+    "message": "Ogni adattatore di questa estensione è già una delle tue fonti."
+  },
+  "sources_add_page_of": {
+    "message": "Pagina iniziale di $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "sources_add_title": {
-    "message": "Aggiungi una fonte"
+    "message": "Aggiungi fonti"
+  },
+  "sources_add_why_open": {
+    "message": "Aperto in questa finestra"
+  },
+  "sources_add_why_ran": {
+    "message": "L’hai eseguito in questo browser"
+  },
+  "sources_add_why_receipts": {
+    "message": "Il tuo Il Conto ne ha degli scontrini"
+  },
+  "sources_added_n_one": {
+    "message": "$n$ fonte aggiunta: Aggiorna tutto la esporta la prossima volta.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_added_n_other": {
+    "message": "$n$ fonti aggiunte: Aggiorna tutto le esporta la prossima volta.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
   },
   "sources_again_all": {
     "message": "La prossima esportazione di $name$ legge e invia di nuovo tutto il suo storico, fin dove arriva il sito. Il Conto scarta le righe che ha già; i file salvati lo contengono tutto.",
@@ -5294,6 +5365,17 @@
       }
     }
   },
+  "sources_pick": {
+    "message": "Seleziona"
+  },
+  "sources_pick_label": {
+    "message": "Seleziona $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_remove": {
     "message": "Rimuovi $name$",
     "placeholders": {
@@ -5302,10 +5384,42 @@
       }
     }
   },
+  "sources_remove_n_one": {
+    "message": "Rimuovi $n$ fonte",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_remove_n_other": {
+    "message": "Rimuovi $n$ fonti",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_removed": {
     "message": "$name$ rimossa.",
     "placeholders": {
       "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_removed_n_one": {
+    "message": "$n$ fonte rimossa.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_removed_n_other": {
+    "message": "$n$ fonti rimosse.",
+    "placeholders": {
+      "n": {
         "content": "$1"
       }
     }
@@ -5349,6 +5463,22 @@
     "message": "Annulla: rimetti $name$",
     "placeholders": {
       "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_undo_n_one": {
+    "message": "Annulla: rimetti $n$ fonte",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_undo_n_other": {
+    "message": "Annulla: rimetti le $n$ fonti",
+    "placeholders": {
+      "n": {
         "content": "$1"
       }
     }

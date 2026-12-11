@@ -4202,6 +4202,17 @@
       }
     }
   },
+  "here_add_open_one": {
+    "message": "Die unterstützte Seite hinzufügen, die in diesem Fenster offen ist"
+  },
+  "here_add_open_other": {
+    "message": "Jede unterstützte Seite hinzufügen, die in diesem Fenster offen ist ($n$)",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "here_added": {
     "message": "$name$ ist jetzt eine deiner Quellen: „Alle aktualisieren“ exportiert sie beim nächsten Mal.",
     "placeholders": {
@@ -4284,6 +4295,17 @@
   },
   "here_not_source": {
     "message": "Noch keine deiner Quellen"
+  },
+  "here_open_several_one": {
+    "message": "Eine in diesem Fenster offene Seite hat mehr als einen Adapter: wähle ihren in Quellen hinzufügen."
+  },
+  "here_open_several_other": {
+    "message": "$n$ in diesem Fenster offene Seiten haben mehr als einen Adapter: wähle ihre in Quellen hinzufügen.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
   },
   "here_repair": {
     "message": "Diesen Adapter reparieren"
@@ -5109,20 +5131,69 @@
   "run_skipped_paused": {
     "message": "von dir in der Erweiterung pausiert"
   },
-  "sources_add": {
-    "message": "Hinzufügen"
-  },
-  "sources_add_adapter": {
-    "message": "Sein Adapter"
+  "sources_add_change_start": {
+    "message": "Den Beginn ändern"
   },
   "sources_add_from": {
-    "message": "Sein erster Export beginnt am (optional; spätere machen beim letzten weiter)"
+    "message": "Ihr erster Export beginnt am (sonst so weit zurück, wie jede Seite reicht; spätere machen beim letzten weiter)"
   },
-  "sources_add_page": {
-    "message": "Die Seite, auf der sein Export beginnt"
+  "sources_add_hint": {
+    "message": "Angehakt: die in diesem Fenster offenen Seiten, die Geschäfte, von denen dein Il Conto Belege hat, und die Seiten, die du hier ausgeführt hast. Entferne den Haken bei dem, was du nicht willst."
+  },
+  "sources_add_n_one": {
+    "message": "$n$ Quelle hinzufügen",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_n_other": {
+    "message": "$n$ Quellen hinzufügen",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_add_none": {
+    "message": "Jeder Adapter dieser Erweiterung ist schon eine deiner Quellen."
+  },
+  "sources_add_page_of": {
+    "message": "Startseite von $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "sources_add_title": {
-    "message": "Quelle hinzufügen"
+    "message": "Quellen hinzufügen"
+  },
+  "sources_add_why_open": {
+    "message": "In diesem Fenster offen"
+  },
+  "sources_add_why_ran": {
+    "message": "Du hast es in diesem Browser ausgeführt"
+  },
+  "sources_add_why_receipts": {
+    "message": "Dein Il Conto hat Belege davon"
+  },
+  "sources_added_n_one": {
+    "message": "$n$ Quelle hinzugefügt: Alles aktualisieren exportiert sie beim nächsten Mal.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_added_n_other": {
+    "message": "$n$ Quellen hinzugefügt: Alles aktualisieren exportiert sie beim nächsten Mal.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
   },
   "sources_again_all": {
     "message": "Der nächste Export von $name$ liest und sendet seinen gesamten Verlauf erneut, so weit zurück, wie die Website reicht. Il Conto verwirft die Zeilen, die es schon hat; gespeicherte Dateien enthalten alles.",
@@ -5294,6 +5365,17 @@
       }
     }
   },
+  "sources_pick": {
+    "message": "Auswählen"
+  },
+  "sources_pick_label": {
+    "message": "$name$ auswählen",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_remove": {
     "message": "$name$ entfernen",
     "placeholders": {
@@ -5302,10 +5384,42 @@
       }
     }
   },
+  "sources_remove_n_one": {
+    "message": "$n$ Quelle entfernen",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_remove_n_other": {
+    "message": "$n$ Quellen entfernen",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_removed": {
     "message": "$name$ entfernt.",
     "placeholders": {
       "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_removed_n_one": {
+    "message": "$n$ Quelle entfernt.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_removed_n_other": {
+    "message": "$n$ Quellen entfernt.",
+    "placeholders": {
+      "n": {
         "content": "$1"
       }
     }
@@ -5349,6 +5463,22 @@
     "message": "Rückgängig: $name$ zurückholen",
     "placeholders": {
       "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_undo_n_one": {
+    "message": "Rückgängig: $n$ Quelle zurückholen",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_undo_n_other": {
+    "message": "Rückgängig: die $n$ Quellen zurückholen",
+    "placeholders": {
+      "n": {
         "content": "$1"
       }
     }

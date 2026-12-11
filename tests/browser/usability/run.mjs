@@ -232,18 +232,18 @@ async function measure(name) {
       await until(async () => /one of your sources/.test((await text(panel, '#be-here-status')) || ''));
       return [await text(panel, '#be-here-status')];
     });
-    await task('T5b', 'Add a source by the form (not on its site)', 'side panel', async (h) => {
+    await task('T5b', 'Add sources by the checklist (not on their sites, ADR-1350)', 'side panel', async (h) => {
       const notes = [];
+      if (!(await browser.evaluate(panel, "document.getElementById('be-add').open"))) await h.click(panel, '#be-add-title');
+      await until(() => browser.evaluate(panel, "document.querySelectorAll('#be-add-list li').length > 0"));
       for (const ex of [bank, store]) {
-        if (!(await browser.evaluate(panel, "document.querySelector('.be-add-source').open"))) await h.click(panel, '.be-add-source summary');
-        const index = await browser.evaluate(panel, `[...document.getElementById('be-src-choice').options].findIndex((o) => o.textContent === ${JSON.stringify(ex.manifest.name)})`);
-        await h.type(panel, '#be-src-choice', String(index));
-        await h.type(panel, '#be-src-url', ex.setup.page.url);
-        await h.type(panel, '#be-src-from', ex.setup.since);
-        await h.click(panel, '#be-src-add');
-        await sleep(400);
-        notes.push(`options: ${await browser.evaluate(panel, "document.getElementById('be-src-choice').options.length")}`);
+        const row = `#be-add-list li[data-key="bundled:${ex.manifest.id}"]`;
+        if (!(await browser.evaluate(panel, `document.querySelector('${row} input[type="checkbox"]').checked`))) await h.click(panel, `${row} input[type="checkbox"]`);
+        await h.type(panel, `${row} input[type="url"]`, ex.setup.page.url);
       }
+      notes.push(`ticked: ${await browser.evaluate(panel, "document.getElementById('be-src-add').textContent")}`);
+      await h.click(panel, '#be-src-add');
+      await sleep(400);
       notes.push(`sources: ${await browser.evaluate(panel, "document.getElementById('be-src-list').children.length")}`);
       return notes;
     });
@@ -556,12 +556,12 @@ async function measure(name) {
         await browser.evaluate(panel, "[...document.querySelectorAll('button')].find((b) => /undo|restore|put back/i.test(b.textContent) && b.checkVisibility()).setAttribute('data-ux', 'undo'), true");
         await h.click(panel, '[data-ux="undo"]');
       } else {
-        // Added again by hand: the adapter, its page and its first day.
-        if (!(await browser.evaluate(panel, "document.querySelector('.be-add-source').open"))) await h.click(panel, '.be-add-source summary');
-        const index = await browser.evaluate(panel, `[...document.getElementById('be-src-choice').options].findIndex((o) => o.textContent === ${JSON.stringify(site.manifest.name)})`);
-        await h.type(panel, '#be-src-choice', String(index));
-        await h.type(panel, '#be-src-url', site.setup.page.url);
-        await h.type(panel, '#be-src-from', site.setup.since);
+        // Added again by hand: ticked in "Add sources", its page typed.
+        if (!(await browser.evaluate(panel, "document.getElementById('be-add').open"))) await h.click(panel, '#be-add-title');
+        const row = `#be-add-list li[data-key="bundled:${site.manifest.id}"]`;
+        await until(() => browser.evaluate(panel, `Boolean(document.querySelector('${row}'))`));
+        if (!(await browser.evaluate(panel, `document.querySelector('${row} input[type="checkbox"]').checked`))) await h.click(panel, `${row} input[type="checkbox"]`);
+        await h.type(panel, `${row} input[type="url"]`, site.setup.page.url);
         await h.click(panel, '#be-src-add');
       }
       await sleep(400);
