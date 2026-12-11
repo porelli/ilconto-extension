@@ -348,6 +348,75 @@
       ]
     },
     {
+      "part": "source",
+      "name": "a code adapter in the extension, compact with its menu",
+      "language": "en",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-broker",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": [
+          "accounts",
+          "balances"
+        ],
+        "countries": [
+          "CA"
+        ],
+        "places": [
+          "extension"
+        ],
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "partial"
+        },
+        "hide": [
+          "kind",
+          "places",
+          "countries"
+        ],
+        "menu": true,
+        "removable": true
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Reads accounts and balances",
+        "Last run Nov 20, 2026, 2:05 PM: partial",
+        "Run",
+        "Details",
+        "Remove"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "a source with a menu it can't be removed from",
+      "language": "en",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-store",
+        "name": "Example Store",
+        "kind": "recipe",
+        "outputs": [
+          "transactions"
+        ],
+        "places": [
+          "extension"
+        ],
+        "menu": true
+      },
+      "lines": [
+        "ES",
+        "Example Store",
+        "Site recipe",
+        "Reads transactions",
+        "Where it runs: the extension",
+        "Not run yet",
+        "Run",
+        "Details"
+      ]
+    },
+    {
       "part": "progress",
       "name": "update all to Il Conto, going on",
       "language": "en",
@@ -490,6 +559,53 @@
         "Example Bank",
         "complete · 1 file to save",
         "Done: 1 complete"
+      ]
+    },
+    {
+      "part": "progress",
+      "name": "update all to Il Conto, done, with rows to map",
+      "language": "en",
+      "timeZone": "UTC",
+      "input": {
+        "destination": "ilconto",
+        "sources": [
+          {
+            "key": "a",
+            "name": "Example Bank",
+            "state": "complete",
+            "rows": 14,
+            "unmapped": 3
+          },
+          {
+            "key": "b",
+            "name": "Example Broker",
+            "state": "partial",
+            "rows": 2,
+            "unmapped": 1
+          },
+          {
+            "key": "c",
+            "name": "Example Store",
+            "state": "complete",
+            "rows": 5,
+            "unmapped": 0
+          }
+        ]
+      },
+      "lines": [
+        "Update all: to Il Conto",
+        "3 of 3 done",
+        "Example Bank",
+        "complete · 14 rows read",
+        "3 rows need an account in Il Conto",
+        "Map them",
+        "Example Broker",
+        "partial · 2 rows read",
+        "1 row needs an account in Il Conto",
+        "Map them",
+        "Example Store",
+        "complete · 5 rows read",
+        "Done: 2 complete, 1 partial"
       ]
     },
     {
@@ -896,6 +1012,75 @@
       ]
     },
     {
+      "part": "source",
+      "name": "a code adapter in the extension, compact with its menu",
+      "language": "fr",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-broker",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": [
+          "accounts",
+          "balances"
+        ],
+        "countries": [
+          "CA"
+        ],
+        "places": [
+          "extension"
+        ],
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "partial"
+        },
+        "hide": [
+          "kind",
+          "places",
+          "countries"
+        ],
+        "menu": true,
+        "removable": true
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Lit les comptes et les soldes",
+        "Dernière exécution 20 nov. 2026, 14:05 : partielle",
+        "Exécuter",
+        "Détails",
+        "Retirer"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "a source with a menu it can't be removed from",
+      "language": "fr",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-store",
+        "name": "Example Store",
+        "kind": "recipe",
+        "outputs": [
+          "transactions"
+        ],
+        "places": [
+          "extension"
+        ],
+        "menu": true
+      },
+      "lines": [
+        "ES",
+        "Example Store",
+        "Recette de site",
+        "Lit les opérations",
+        "Où elle s’exécute : l’extension",
+        "Jamais exécuté",
+        "Exécuter",
+        "Détails"
+      ]
+    },
+    {
       "part": "progress",
       "name": "update all to Il Conto, going on",
       "language": "fr",
@@ -1038,6 +1223,53 @@
         "Example Bank",
         "terminée · 1 fichier à enregistrer",
         "Terminé : 1 terminée"
+      ]
+    },
+    {
+      "part": "progress",
+      "name": "update all to Il Conto, done, with rows to map",
+      "language": "fr",
+      "timeZone": "UTC",
+      "input": {
+        "destination": "ilconto",
+        "sources": [
+          {
+            "key": "a",
+            "name": "Example Bank",
+            "state": "complete",
+            "rows": 14,
+            "unmapped": 3
+          },
+          {
+            "key": "b",
+            "name": "Example Broker",
+            "state": "partial",
+            "rows": 2,
+            "unmapped": 1
+          },
+          {
+            "key": "c",
+            "name": "Example Store",
+            "state": "complete",
+            "rows": 5,
+            "unmapped": 0
+          }
+        ]
+      },
+      "lines": [
+        "Tout mettre à jour : vers Il Conto",
+        "3 sur 3 terminées",
+        "Example Bank",
+        "terminée · 14 lignes lues",
+        "3 lignes attendent un compte dans Il Conto",
+        "Les associer",
+        "Example Broker",
+        "partielle · 2 lignes lues",
+        "1 ligne attend un compte dans Il Conto",
+        "Les associer",
+        "Example Store",
+        "terminée · 5 lignes lues",
+        "Terminé : 2 terminée, 1 partielle"
       ]
     },
     {
@@ -1444,6 +1676,75 @@
       ]
     },
     {
+      "part": "source",
+      "name": "a code adapter in the extension, compact with its menu",
+      "language": "it",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-broker",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": [
+          "accounts",
+          "balances"
+        ],
+        "countries": [
+          "CA"
+        ],
+        "places": [
+          "extension"
+        ],
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "partial"
+        },
+        "hide": [
+          "kind",
+          "places",
+          "countries"
+        ],
+        "menu": true,
+        "removable": true
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Legge conti e saldi",
+        "Ultima esecuzione 20 nov 2026, 14:05: parziale",
+        "Esegui",
+        "Dettagli",
+        "Rimuovi"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "a source with a menu it can't be removed from",
+      "language": "it",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-store",
+        "name": "Example Store",
+        "kind": "recipe",
+        "outputs": [
+          "transactions"
+        ],
+        "places": [
+          "extension"
+        ],
+        "menu": true
+      },
+      "lines": [
+        "ES",
+        "Example Store",
+        "Ricetta del sito",
+        "Legge movimenti",
+        "Dove viene eseguita: l’estensione",
+        "Non ancora eseguita",
+        "Esegui",
+        "Dettagli"
+      ]
+    },
+    {
       "part": "progress",
       "name": "update all to Il Conto, going on",
       "language": "it",
@@ -1586,6 +1887,53 @@
         "Example Bank",
         "completata · 1 file da salvare",
         "Terminato: 1 completata"
+      ]
+    },
+    {
+      "part": "progress",
+      "name": "update all to Il Conto, done, with rows to map",
+      "language": "it",
+      "timeZone": "UTC",
+      "input": {
+        "destination": "ilconto",
+        "sources": [
+          {
+            "key": "a",
+            "name": "Example Bank",
+            "state": "complete",
+            "rows": 14,
+            "unmapped": 3
+          },
+          {
+            "key": "b",
+            "name": "Example Broker",
+            "state": "partial",
+            "rows": 2,
+            "unmapped": 1
+          },
+          {
+            "key": "c",
+            "name": "Example Store",
+            "state": "complete",
+            "rows": 5,
+            "unmapped": 0
+          }
+        ]
+      },
+      "lines": [
+        "Aggiorna tutto: verso Il Conto",
+        "3 di 3 completate",
+        "Example Bank",
+        "completata · 14 righe lette",
+        "3 righe attendono un conto in Il Conto",
+        "Associale",
+        "Example Broker",
+        "parziale · 2 righe lette",
+        "1 riga attende un conto in Il Conto",
+        "Associale",
+        "Example Store",
+        "completata · 5 righe lette",
+        "Terminato: 2 completata, 1 parziale"
       ]
     },
     {
@@ -1992,6 +2340,75 @@
       ]
     },
     {
+      "part": "source",
+      "name": "a code adapter in the extension, compact with its menu",
+      "language": "de",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-broker",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": [
+          "accounts",
+          "balances"
+        ],
+        "countries": [
+          "CA"
+        ],
+        "places": [
+          "extension"
+        ],
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "partial"
+        },
+        "hide": [
+          "kind",
+          "places",
+          "countries"
+        ],
+        "menu": true,
+        "removable": true
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Liest Konten und Salden",
+        "Letzte Ausführung 20.11.2026, 14:05: teilweise",
+        "Ausführen",
+        "Details",
+        "Entfernen"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "a source with a menu it can't be removed from",
+      "language": "de",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-store",
+        "name": "Example Store",
+        "kind": "recipe",
+        "outputs": [
+          "transactions"
+        ],
+        "places": [
+          "extension"
+        ],
+        "menu": true
+      },
+      "lines": [
+        "ES",
+        "Example Store",
+        "Website-Rezept",
+        "Liest Buchungen",
+        "Wo sie läuft: die Browsererweiterung",
+        "Noch nicht ausgeführt",
+        "Ausführen",
+        "Details"
+      ]
+    },
+    {
       "part": "progress",
       "name": "update all to Il Conto, going on",
       "language": "de",
@@ -2134,6 +2551,53 @@
         "Example Bank",
         "abgeschlossen · 1 Datei zu speichern",
         "Fertig: 1 abgeschlossen"
+      ]
+    },
+    {
+      "part": "progress",
+      "name": "update all to Il Conto, done, with rows to map",
+      "language": "de",
+      "timeZone": "UTC",
+      "input": {
+        "destination": "ilconto",
+        "sources": [
+          {
+            "key": "a",
+            "name": "Example Bank",
+            "state": "complete",
+            "rows": 14,
+            "unmapped": 3
+          },
+          {
+            "key": "b",
+            "name": "Example Broker",
+            "state": "partial",
+            "rows": 2,
+            "unmapped": 1
+          },
+          {
+            "key": "c",
+            "name": "Example Store",
+            "state": "complete",
+            "rows": 5,
+            "unmapped": 0
+          }
+        ]
+      },
+      "lines": [
+        "Alle aktualisieren: an Il Conto",
+        "3 von 3 fertig",
+        "Example Bank",
+        "abgeschlossen · 14 Zeilen gelesen",
+        "3 Zeilen brauchen ein Konto in Il Conto",
+        "Zuordnen",
+        "Example Broker",
+        "teilweise · 2 Zeilen gelesen",
+        "1 Zeile braucht ein Konto in Il Conto",
+        "Zuordnen",
+        "Example Store",
+        "abgeschlossen · 5 Zeilen gelesen",
+        "Fertig: 2 abgeschlossen, 1 teilweise"
       ]
     },
     {
@@ -2540,6 +3004,75 @@
       ]
     },
     {
+      "part": "source",
+      "name": "a code adapter in the extension, compact with its menu",
+      "language": "es",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-broker",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": [
+          "accounts",
+          "balances"
+        ],
+        "countries": [
+          "CA"
+        ],
+        "places": [
+          "extension"
+        ],
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "partial"
+        },
+        "hide": [
+          "kind",
+          "places",
+          "countries"
+        ],
+        "menu": true,
+        "removable": true
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Lee cuentas y saldos",
+        "Última ejecución 20 nov 2026, 14:05: parcial",
+        "Ejecutar",
+        "Detalles",
+        "Quitar"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "a source with a menu it can't be removed from",
+      "language": "es",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-store",
+        "name": "Example Store",
+        "kind": "recipe",
+        "outputs": [
+          "transactions"
+        ],
+        "places": [
+          "extension"
+        ],
+        "menu": true
+      },
+      "lines": [
+        "ES",
+        "Example Store",
+        "Receta del sitio",
+        "Lee movimientos",
+        "Dónde se ejecuta: la extensión",
+        "Aún sin ejecutar",
+        "Ejecutar",
+        "Detalles"
+      ]
+    },
+    {
       "part": "progress",
       "name": "update all to Il Conto, going on",
       "language": "es",
@@ -2682,6 +3215,53 @@
         "Example Bank",
         "completada · 1 archivo por guardar",
         "Terminado: 1 completada"
+      ]
+    },
+    {
+      "part": "progress",
+      "name": "update all to Il Conto, done, with rows to map",
+      "language": "es",
+      "timeZone": "UTC",
+      "input": {
+        "destination": "ilconto",
+        "sources": [
+          {
+            "key": "a",
+            "name": "Example Bank",
+            "state": "complete",
+            "rows": 14,
+            "unmapped": 3
+          },
+          {
+            "key": "b",
+            "name": "Example Broker",
+            "state": "partial",
+            "rows": 2,
+            "unmapped": 1
+          },
+          {
+            "key": "c",
+            "name": "Example Store",
+            "state": "complete",
+            "rows": 5,
+            "unmapped": 0
+          }
+        ]
+      },
+      "lines": [
+        "Actualizar todo: a Il Conto",
+        "3 de 3 terminadas",
+        "Example Bank",
+        "completada · 14 filas leídas",
+        "3 filas necesitan una cuenta en Il Conto",
+        "Asignarlas",
+        "Example Broker",
+        "parcial · 2 filas leídas",
+        "1 fila necesita una cuenta en Il Conto",
+        "Asignarlas",
+        "Example Store",
+        "completada · 5 filas leídas",
+        "Terminado: 2 completada, 1 parcial"
       ]
     },
     {
@@ -3088,6 +3668,75 @@
       ]
     },
     {
+      "part": "source",
+      "name": "a code adapter in the extension, compact with its menu",
+      "language": "pt",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-broker",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": [
+          "accounts",
+          "balances"
+        ],
+        "countries": [
+          "CA"
+        ],
+        "places": [
+          "extension"
+        ],
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "partial"
+        },
+        "hide": [
+          "kind",
+          "places",
+          "countries"
+        ],
+        "menu": true,
+        "removable": true
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Lê contas e saldos",
+        "Última execução 20 de nov. de 2026, 14:05: parcial",
+        "Executar",
+        "Detalhes",
+        "Remover"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "a source with a menu it can't be removed from",
+      "language": "pt",
+      "timeZone": "UTC",
+      "input": {
+        "key": "example.example-store",
+        "name": "Example Store",
+        "kind": "recipe",
+        "outputs": [
+          "transactions"
+        ],
+        "places": [
+          "extension"
+        ],
+        "menu": true
+      },
+      "lines": [
+        "ES",
+        "Example Store",
+        "Receita do site",
+        "Lê transações",
+        "Onde é executada: a extensão",
+        "Ainda não executada",
+        "Executar",
+        "Detalhes"
+      ]
+    },
+    {
       "part": "progress",
       "name": "update all to Il Conto, going on",
       "language": "pt",
@@ -3230,6 +3879,53 @@
         "Example Bank",
         "concluída · 1 arquivo para salvar",
         "Terminado: 1 concluída"
+      ]
+    },
+    {
+      "part": "progress",
+      "name": "update all to Il Conto, done, with rows to map",
+      "language": "pt",
+      "timeZone": "UTC",
+      "input": {
+        "destination": "ilconto",
+        "sources": [
+          {
+            "key": "a",
+            "name": "Example Bank",
+            "state": "complete",
+            "rows": 14,
+            "unmapped": 3
+          },
+          {
+            "key": "b",
+            "name": "Example Broker",
+            "state": "partial",
+            "rows": 2,
+            "unmapped": 1
+          },
+          {
+            "key": "c",
+            "name": "Example Store",
+            "state": "complete",
+            "rows": 5,
+            "unmapped": 0
+          }
+        ]
+      },
+      "lines": [
+        "Atualizar tudo: para o Il Conto",
+        "3 de 3 concluídas",
+        "Example Bank",
+        "concluída · 14 linhas lidas",
+        "3 linhas precisam de uma conta no Il Conto",
+        "Associá-las",
+        "Example Broker",
+        "parcial · 2 linhas lidas",
+        "1 linha precisa de uma conta no Il Conto",
+        "Associá-las",
+        "Example Store",
+        "concluída · 5 linhas lidas",
+        "Terminado: 2 concluída, 1 parcial"
       ]
     },
     {

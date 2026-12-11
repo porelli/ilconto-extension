@@ -87,8 +87,13 @@
    * after; `lang` the model's language (the browser's, by default); `menu`,
    * the id of the page's own menu "Run" opens (the extension's: where the
    * run sends, Design D), which "Run" then says it opens and controls.
+   * A row the model gives a "..." menu (`row.menu`, the usability review of
+   * 2026-12-11) has "Run", then "...": its entries Details and Remove
+   * (`actions.remove(row)`, drawn destructive), with the page's own
+   * entries (`more`: `{ text, onClick, destructive }`, in the page's
+   * words) between them.
    */
-  function rowNode(doc, row, actions = {}, extra = [], { lang = languageOf(), menu = null } = {}) {
+  function rowNode(doc, row, actions = {}, extra = [], { lang = languageOf(), menu = null, more = [] } = {}) {
     const el = maker(doc, lang);
     const none = () => {};
     const head = el('div', { class: 'be-source-head' },
@@ -98,14 +103,14 @@
       line(el, 'span', row.name, { class: 'be-adapter-name' }));
     if (row.badge) head.appendChild(line(el, 'span', row.badge, { class: 'be-tag' }));
     const meta = (text, more = '') => line(el, 'div', text, { class: `be-adapter-meta${more}` });
-    const lines = [meta(row.about), meta(row.reads), meta(row.runsIn)];
-    if (row.countries) lines.push(meta(row.countries));
+    // The lines the host left out (the model's null) aren't drawn.
+    const lines = [row.about, row.reads, row.runsIn, row.countries].filter((text) => text !== null).map((text) => meta(text));
     lines.push(meta(row.last.text, ` be-source-last be-tone-${row.last.tone}`));
     const buttons = el('div', { class: 'be-source-actions' });
     if (row.signIn) {
       buttons.appendChild(lineButton(el, row.signIn.label, () => (actions.signIn || none)(row), { label: `${row.signIn.label}: ${row.name}` }));
     }
-    buttons.appendChild(lineButton(el, row.details.label, () => (actions.details || none)(row), { label: `${row.details.label}: ${row.name}` }));
+    if (!row.menu) buttons.appendChild(lineButton(el, row.details.label, () => (actions.details || none)(row), { label: `${row.details.label}: ${row.name}` }));
     const run = lineButton(el, row.run.label, (b) => (actions.run || none)(row, b), {
       className: 'be-action-btn secondary be-source-run',
       label: `${row.run.label}: ${row.name}`,
@@ -116,7 +121,66 @@
       run.setAttribute('aria-controls', menu);
     }
     buttons.appendChild(run);
+    if (row.menu) buttons.appendChild(moreNode(doc, el, row, actions, more));
     return el('li', { class: 'be-adapter be-source', 'data-key': row.key }, head, ...lines, buttons, ...extra);
+  }
+
+  /**
+   * Row `row`'s "..." menu (the model's `row.menu`): a button named for the
+   * row that opens and closes a menu of its entries, the shared ones lines
+   * (Details first, Remove last and destructive), the page's own (`more`)
+   * between them. Opening it focuses its first entry; Escape closes it, the
+   * focus back on "..."; choosing an entry closes it.
+   */
+  function moreNode(doc, el, row, actions, more) {
+    const id = `be-more-${row.key.replace(/[^A-Za-z0-9]/g, '-')}`;
+    const opener = el('button', {
+      type: 'button',
+      class: 'be-action-btn secondary be-quiet be-more-btn',
+      'aria-label': row.menu.label,
+      'aria-haspopup': 'menu',
+      'aria-expanded': 'false',
+      'aria-controls': id,
+      lang: el.lang,
+      text: '\u2026',
+    });
+    const box = el('div', { class: 'be-more-menu', id, role: 'menu', 'aria-label': row.menu.label });
+    box.hidden = true;
+    const close = (focus) => {
+      box.hidden = true;
+      opener.setAttribute('aria-expanded', 'false');
+      if (focus) opener.focus();
+    };
+    // A shared entry is named for the row; the page's own say their name already.
+    const entry = (text, onClick, destructive, shared) => {
+      const props = { type: 'button', role: 'menuitem', class: `be-more-item${destructive ? ' be-destructive' : ''}`, 'aria-label': shared ? `${text}: ${row.name}` : null };
+      const b = shared ? line(el, 'button', text, props) : el('button', { ...props, text });
+      b.addEventListener('click', () => {
+        close(false);
+        return onClick(row, b);
+      });
+      return b;
+    };
+    const none = () => {};
+    const [first, ...rest] = row.menu.items;
+    const items = [
+      entry(first.label, actions.details || none, first.destructive, true),
+      ...more.map((m) => entry(m.text, m.onClick, m.destructive === true, false)),
+      ...rest.map((item) => entry(item.label, actions[item.id] || none, item.destructive, true)),
+    ];
+    for (const item of items) box.appendChild(item);
+    opener.addEventListener('click', () => {
+      const open = box.hidden;
+      box.hidden = !open;
+      opener.setAttribute('aria-expanded', String(open));
+      if (open) items[0].focus();
+    });
+    box.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      close(true);
+    });
+    return el('span', { class: 'be-more' }, opener, box);
   }
 
   /**
@@ -126,19 +190,35 @@
    * then how they ended; `extra(line, i)` answers nodes of the page's own
    * under source `i`'s line; `lang` the model's language (the browser's,
    * by default); `live` false when the page announces the progress itself
-   * (the extension's pinned bar: one status region, not one per view).
+   * (the extension's pinned bar: one status region, not one per view);
+   * `ilconto` the Il Conto the run sent to (its address), which a source's
+   * rows waiting for an account link to ("Map them", on Il Conto's page).
    */
-  function progressNode(doc, progress, { level = 3, prefix = 'be-progress', extra = () => [], lang = languageOf(), live = true } = {}) {
+  function progressNode(doc, progress, { level = 3, prefix = 'be-progress', extra = () => [], lang = languageOf(), live = true, ilconto = null } = {}) {
     const el = maker(doc, lang);
     const items = progress.lines.map((l, i) => el('li', { class: `be-adapter be-progress-line be-tone-${l.tone}`, 'data-key': l.key },
       line(el, 'div', l.name, { class: 'be-adapter-name' }),
       line(el, 'div', l.text, { class: `be-adapter-meta be-outcome-${l.outcome}` }),
+      ...(l.map ? [mapNode(el, l.map, ilconto)] : []),
       ...extra(l, i)));
     return el('section', { class: 'be-progress-view', id: prefix, 'aria-labelledby': `${prefix}-title` },
       line(el, `h${level}`, progress.title, { class: 'be-progress-title', id: `${prefix}-title`, tabindex: '-1' }),
       line(el, 'p', progress.counted, { class: 'be-note', id: `${prefix}-counted`, role: live ? 'status' : null, 'aria-live': live ? 'polite' : null }),
       el('ul', { class: 'be-adapter-list', id: `${prefix}-lines` }, ...items),
       ...(progress.ended ? [line(el, 'p', progress.ended, { class: 'be-note be-progress-ended', id: `${prefix}-ended` })] : []));
+  }
+
+  /**
+   * A source's rows waiting for an account in Il Conto (its line's `map`):
+   * how many, and "Map them", a link to Il Conto's page for it on
+   * `ilconto` (opened in a tab of its own); without an address, the words
+   * alone.
+   */
+  function mapNode(el, map, ilconto) {
+    const to = ilconto
+      ? line(el, 'a', map.label, { class: 'be-link', href: `${String(ilconto).replace(/\/+$/, '')}${map.path}`, target: '_blank', rel: 'noopener' })
+      : line(el, 'span', map.label, { class: 'be-map-label' });
+    return el('div', { class: 'be-adapter-meta be-map' }, line(el, 'span', map.text, {}), el('span', { text: ' ' }), to);
   }
 
   /** How each group of a network report looks: Contacted green, Not contacted grey, Blocked red (never colour alone: each its icon). */
