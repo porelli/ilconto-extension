@@ -4451,6 +4451,14 @@
   "pause_notice_title": {
     "message": "Die letzte Ausführung"
   },
+  "pause_notice_title_other": {
+    "message": "Die letzte Ausführung von $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "pause_on": {
     "message": "Auf $site$ pausieren",
     "placeholders": {

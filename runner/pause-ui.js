@@ -6,7 +6,9 @@
 // paused there or everywhere, and offers "Pause on <site>" and "Pause
 // everywhere" (until the person resumes, for an hour or until the browser
 // restarts) or Resume; and the last run's notice of what the guard blocked,
-// until dismissed. The pause itself is the background's (runner/pause.js);
+// until dismissed: that of the tab's site's adapters, kept per adapter;
+// on another site, another's not yet dismissed, named ("Example Bank's last
+// run", the usability review of 2026-12-11), never under this site's name. The pause itself is the background's (runner/pause.js);
 // this asks it and shows its answer. Every copy of it shows the change made
 // from another at once: it listens for the pause's and the notice's storage
 // changes. The side panel's copy follows the window's active tab.
@@ -30,7 +32,7 @@
   'use strict';
 
   /** The storage the background keeps the pause and the last notice in (runner/pause.js, runner/background.js). */
-  const KEYS = ['ilconto.pause', 'ilconto.notice'];
+  const KEYS = ['ilconto.pause', 'ilconto.notice', 'ilconto.notices'];
   /** How long a pause lasts, as the person picks it (runner/pause.js's UNTIL), with its words' key. */
   const DURATIONS = [
     ['resume', 'pause_for_resume'],
@@ -135,6 +137,7 @@
       site: button('be-pause-site', 'secondary', '', true),
       all: button('be-pause-all', 'secondary', t('pause_everywhere')),
       status: el('p', { id: 'be-pause-status', class: 'be-status', role: 'alert' }),
+      noticeTitle: el('span', { id: 'be-notice-title', text: t('pause_notice_title') }),
       noticeText: el('p', { id: 'be-notice-text' }),
       hosts: el('ul', { id: 'be-notice-hosts', class: 'be-notice-hosts', 'aria-label': t('pause_blocked_list') }),
       seen: el('button', { class: 'be-link', id: 'be-notice-seen', type: 'button', text: t('pause_dismiss') }),
@@ -142,7 +145,7 @@
     els.choose = el('div', { id: 'be-pause-choose', class: 'be-pause-choose' },
       el('label', { class: 'be-note', for: 'be-until', text: t('pause_how_long') }), els.until, els.site, els.all);
     els.notice = el('section', { class: embedded ? 'be-pause be-subsection' : 'be-panel be-pause', id: 'be-notice', 'aria-labelledby': 'be-notice-title', hidden: true },
-      el(embedded ? 'h3' : 'h2', { class: 'be-section-title' }, el('span', { id: 'be-notice-title', text: t('pause_notice_title') })),
+      el(embedded ? 'h3' : 'h2', { class: 'be-section-title' }, els.noticeTitle),
       els.noticeText, els.hosts, els.seen);
     const controls = [els.state, els.resume, els.choose, els.status, els.details];
     host.appendChild(embedded
@@ -221,8 +224,12 @@
       els.choose.hidden = d.resume !== null && !d.all;
       els.resume.hidden = d.resume === null;
       els.resume.dataset.id = d.resume || '';
-      const { notice } = shown;
+      // This site's adapters' last notice; else another site's not dismissed, named.
+      const other = shown.notice === null && shown.other ? shown.other : null;
+      const notice = other || shown.notice;
       els.notice.hidden = notice === null || notice.seen;
+      els.noticeTitle.textContent = other === null ? t('pause_notice_title') : t('pause_notice_title_other', { name: other.name });
+      els.seen.dataset.adapter = notice === null || !notice.adapter ? '' : notice.adapter.id;
       if (notice !== null) {
         // Its words, coded by the background (runner/runs.js), in the page's language; else its text.
         els.noticeText.textContent = notice.notice.words ? t.word(notice.notice.words) : notice.notice.text;
@@ -267,7 +274,8 @@
       if (state === null) return false;
       if (message.action === 'pause') return state.paused !== null && (message.scope !== 'everywhere' || state.paused.scope === 'everywhere');
       if (message.action === 'resume') return state.paused === null || (state.paused.scope === 'everywhere' ? 'everywhere' : state.paused.id) !== message.id;
-      return state.notice === null || state.notice.seen;
+      const left = [state.notice, state.other].find((n) => n && (n.adapter ? n.adapter.id : '') === (message.adapter || ''));
+      return left === undefined || left.seen;
     }
 
     /**
@@ -297,7 +305,7 @@
 
     const pause = (scope) => act({ action: 'pause', scope, tabId: tab.id, until: els.until.value });
     const resume = () => act({ action: 'resume', id: els.resume.dataset.id });
-    const seen = () => act({ action: 'notice-seen' });
+    const seen = () => act({ action: 'notice-seen', adapter: els.seen.dataset.adapter });
 
     els.site.addEventListener('click', () => pause('site'));
     els.all.addEventListener('click', () => pause('everywhere'));
