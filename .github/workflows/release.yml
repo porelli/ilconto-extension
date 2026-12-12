@@ -10,8 +10,12 @@ name: Release
 # - build: both loadable builds (scripts/build.sh), zipped, with their
 #   SHA256SUMS, and the catalogue (scripts/build-catalogue.mjs): one signed
 #   `adapters` pack per bundled adapter and index.json, signed with minisign
-#   by the catalogue's key; the catalogue uploaded for Pages, then the tag's
-#   GitHub release made as a draft with the builds and the signed index;
+#   by the catalogue's key; then the same-bytes check (ADR-1358,
+#   scripts/check-release.mjs): every pack's code, adapter.json text, package
+#   hash and runtime are those of the copy bundled in both store zips, or the
+#   release stops before anything is public; the catalogue uploaded for
+#   Pages, then the tag's GitHub release made as a draft with the builds and
+#   the signed index;
 # - pages: the catalogue published as static files on the repository's
 #   GitHub Pages, which Il Conto's instances and the extension's catalogue
 #   page add as a repository with the key's public half. Pages, not the
@@ -110,6 +114,14 @@ jobs:
           done
           cp dist/catalogue/index.json dist/catalogue/index.json.minisig dist/release/
           (cd dist/release && sha256sum -- * > SHA256SUMS)
+      - name: The catalogue's adapters are the store zips' own, byte for byte
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          for target in chrome firefox; do
+            mkdir -p "dist/unzipped/$target"
+            unzip -q "dist/release/ilconto-extension-$target-$version.zip" -d "dist/unzipped/$target"
+          done
+          node scripts/check-release.mjs dist/catalogue dist/unzipped/chrome dist/unzipped/firefox
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: dist/catalogue

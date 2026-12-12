@@ -558,11 +558,16 @@ test('the release builds, signs and publishes the catalogue; no key but the rsig
     assert.ok(m, `${re}`);
     return m.index;
   };
+  // The same-bytes check (ADR-1358) reads the zips once they are made, before anything is uploaded.
+  const zips = at(/zip -q -X -r "\.\.\/release\/ilconto-extension-\$target-\$version\.zip" \./);
+  const same = at(/node scripts\/check-release\.mjs dist\/catalogue dist\/unzipped\/chrome dist\/unzipped\/firefox\n/);
+  assert.match(release, /unzip -q "dist\/release\/ilconto-extension-\$target-\$version\.zip" -d "dist\/unzipped\/\$target"/);
   const upload = at(/uses: actions\/upload-pages-artifact@/);
   const draft = at(/gh release create "\$GITHUB_REF_NAME" dist\/release\/\* --draft --verify-tag/);
   const deploy = at(/^ {2}pages:\n {4}needs: build\n/m);
   const publish = at(/^ {2}publish:\n {4}needs: pages\n/m);
   assert.ok(upload < draft && draft < deploy && deploy < publish, 'the Pages artifact, the draft, Pages, then the public release');
+  assert.ok(zips < same && same < upload, 'the zips, the same-bytes check, then the Pages artifact');
   assert.match(release.slice(publish), /gh release edit "\$GITHUB_REF_NAME" --repo "\$GITHUB_REPOSITORY" --draft=false/);
   assert.equal(release.match(/gh release create/g).length, 1);
   assert.doesNotMatch(release.slice(0, draft), /gh release create/);
