@@ -103,6 +103,17 @@ test('minisign keys: made unencrypted as minisign -G -W makes them, read back, a
   const made = cat.newKey();
   const key = cat.readSecretKey(made.key);
   assert.equal(made.pub.split('\n')[1], key.publicKey);
+  // minisign 0.x (Ubuntu's 0.12, minisign -G -W) writes an unencrypted key's checksum as zeros: read, its
+  // public half still held to its secret key; a zero checksum on an encrypted key stays refused.
+  const made0 = Buffer.from(made.key.split('\n')[1], 'base64');
+  const zeroed = Buffer.concat([made0.subarray(0, 126), Buffer.alloc(32)]);
+  assert.equal(cat.readSecretKey(zeroed.toString('base64')).publicKey, key.publicKey);
+  const halves = Buffer.from(zeroed);
+  halves[125] ^= 1;
+  assert.throws(() => cat.readSecretKey(halves.toString('base64')), /its public half isn't its secret key's/);
+  const scrypted = Buffer.from(zeroed);
+  scrypted.write('Sc', 2, 'latin1');
+  assert.throws(() => cat.readSecretKey(scrypted.toString('base64')), /doesn't open/);
   assert.match(made.key, new RegExp(`^untrusted comment: minisign secret key ${key.keyId}\n`));
   const data = Buffer.from('{"schema_version":1,"packs":[]}\n');
   const signature = key.sign(data, 'index.json', SEMI);

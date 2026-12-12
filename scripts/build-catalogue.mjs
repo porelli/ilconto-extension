@@ -161,7 +161,10 @@ export function readSecretKey(text, password = '') {
   }
   const keyId = keynum.subarray(0, 8);
   const sk = keynum.subarray(8, 72);
-  if (!checksum(keyId, sk).equals(keynum.subarray(72))) {
+  // minisign 0.x writes an unencrypted key's checksum as zeros (minisign -G -W, Ubuntu's 0.12): nothing
+  // to check then but that the public half is the secret key's, below.
+  const unchecked = kdf.equals(KDF_NONE) && keynum.subarray(72).equals(Buffer.alloc(32));
+  if (!unchecked && !checksum(keyId, sk).equals(keynum.subarray(72))) {
     throw new Error("the catalogue's key doesn't open: it has a password (the catalogue's key has none: minisign -G -E -W), or it is damaged");
   }
   const privateKey = crypto.createPrivateKey({ key: Buffer.concat([PKCS8, sk.subarray(0, 32)]), format: 'der', type: 'pkcs8' });
