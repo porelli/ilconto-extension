@@ -24,7 +24,7 @@ import { unzipSync } from 'fflate';
 import { parseTar } from 'nanotar';
 
 import { BROWSERS, CASES, example, expectedOf, readJson, rustRecords, runOn, Site, suite, FIXTURES } from './harness.mjs';
-import { adapterPack, minisignKeys, recipePack, repositoryFiles } from '../helpers/catalogue.mjs';
+import { adapterPack, manifestOf, minisignKeys, recipePack, repositoryFiles } from '../helpers/catalogue.mjs';
 import { build as buildCatalogue, readSecretKey } from '../../scripts/build-catalogue.mjs';
 import { ROOT } from '../helpers/runner.mjs';
 
@@ -156,7 +156,7 @@ for (const name of BROWSERS) {
     });
 
     test('an update that widens what the adapter may do waits, the approved version still running, until the person approves it', async () => {
-      const base = bankPack().manifest;
+      const base = manifestOf(bankPack());
       publish([bankPack({ version: '1.1.0', hosts: [...base.hosts, 'api.bank.example'] }), recipePack()]);
       const page = await world.browser.page('runner/catalogue.html');
       try {
@@ -217,7 +217,7 @@ for (const name of BROWSERS) {
         await until(async () => (await entryText(world.browser, page, 'catalogue.example-bank')) === '', 'still offered');
         assert.match(await world.browser.evaluate(page, "document.querySelector('#be-repos li').textContent"), /nothing from it is used.*Add it again with a new key/);
         // Its files as its key signed them again: it is read again.
-        publish([bankPack({ version: '1.1.0', hosts: [...bankPack().manifest.hosts, 'api.bank.example'] }), recipePack()]);
+        publish([bankPack({ version: '1.1.0', hosts: [...manifestOf(bankPack()).hosts, 'api.bank.example'] }), recipePack()]);
         await refresh();
         await until(async () => /Example Bank 1\.1\.0/.test(await entryText(world.browser, page, 'catalogue.example-bank')), 'not listed again');
       } finally {
@@ -226,7 +226,7 @@ for (const name of BROWSERS) {
     });
 
     test('"Copy as a new adapter" adds a local, unreviewed copy once approved', async () => {
-      publish([bankPack({ version: '1.1.0', hosts: [...bankPack().manifest.hosts, 'api.bank.example'] }), recipePack()]);
+      publish([bankPack({ version: '1.1.0', hosts: [...manifestOf(bankPack()).hosts, 'api.bank.example'] }), recipePack()]);
       const page = await world.browser.page('runner/catalogue.html');
       try {
         await until(async () => (await entryText(world.browser, page, 'catalogue.example-bank')) !== '');

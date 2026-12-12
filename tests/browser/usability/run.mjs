@@ -26,7 +26,7 @@ import { serve, signedIn, sleep } from '../exporting.mjs';
 import { Sites } from '../sites.mjs';
 import { audit } from './audit.mjs';
 import { states } from './states.mjs';
-import { adapterPack, minisignKeys, repositoryFiles } from '../../helpers/catalogue.mjs';
+import { adapterPack, manifestOf, minisignKeys, repositoryFiles } from '../../helpers/catalogue.mjs';
 
 const OUT = path.resolve(process.argv[2] || 'usability-results');
 const REGISTRY = 'https://rdap.registry.example/rdap/';
@@ -481,7 +481,7 @@ async function measure(name) {
         await IlContoCataloguePage.approve();
         return true;
       })()`);
-      publish([pack({ version: '1.1.0', hosts: [...pack().manifest.hosts, 'api.bank.example'] })]);
+      publish([pack({ version: '1.1.0', hosts: [...manifestOf(pack()).hosts, 'api.bank.example'] })]);
       await browser.evaluate(cat, "(async () => { document.querySelector('#be-repos li [aria-label^=\"Refresh \"]').click(); return true; })()");
       await until(() => browser.evaluate(cat, `/waits for your approval/.test((document.querySelector('#be-entries [data-id="${id}"]') || { textContent: '' }).textContent)`));
       await browser.closeTab(cat);
