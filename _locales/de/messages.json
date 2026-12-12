@@ -2905,9 +2905,6 @@
   "details_sum_json_bundled": {
     "message": "Die mit der Erweiterung mitgelieferte Datei: Vergleiche sie mit der adapter.json des Repositorys."
   },
-  "details_sum_json_canonical": {
-    "message": "Der Katalog hält das Manifest in seinem Paket: Dies ist sein SHA-256 als JSON mit zwei Leerzeichen Einrückung und einem abschließenden Zeilenende, so wie „Als neuen Adapter kopieren“ die adapter.json schreibt."
-  },
   "details_sum_json_local": {
     "message": "Die adapter.json, die du gewählt hast."
   },

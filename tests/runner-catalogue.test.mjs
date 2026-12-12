@@ -10,7 +10,7 @@ import { blake2b } from '@noble/hashes/blake2.js';
 import { getDomain } from 'tldts';
 
 import { inBrowser, load, plain } from './helpers/runner.mjs';
-import { adapterPack, minisignKeys, recipePack, repositoryFiles } from './helpers/catalogue.mjs';
+import { adapterPack, manifestOf, minisignKeys, recipePack, repositoryFiles } from './helpers/catalogue.mjs';
 
 const catalogue = load('runner/catalogue.js');
 const community = load('runner/community.js');
@@ -259,6 +259,13 @@ test('each pack must be what the verified index says, and a pack Il Conto would 
     // A third party over a public suffix (ADR-1002 decision 31).
     [adapterPack('example-store', { manifest: { third_parties: [{ domain: '*.co.uk', purpose: 'Synthetic' }] } }), /adapter\.json's third parties: third_parties\[0\]\.domain: `\*\.co\.uk`: a wildcard only over a registrable domain/],
     [adapterPack('example-store', { schema_version: 2 }), /schema_version 2 isn't one this extension reads/],
+    // adapter.json as text, the package hash of the very bytes (Il Conto's ADR-1357), the runtime API it was tested against.
+    [adapterPack('example-store', { manifestText: '' }), /manifest: adapter\.json's text is missing/],
+    [adapterPack('example-store', { manifestText: '{ "id": ' }), /adapter\.json: it isn't JSON/],
+    [adapterPack('example-store', { package_sha256: 'nope', runtime: '1.0' }), /package_sha256: not a SHA-256; runtime: not the adapter runtime API's version/],
+    [adapterPack('example-store', { package_sha256: 'f'.repeat(64) }), /adapters\/example\.example-store: its package hash isn't the pack's/],
+    // The same manifest written again another way: other bytes, another package.
+    [adapterPack('example-store', { manifestText: JSON.stringify(manifestOf(adapterPack('example-store'))), package_sha256: adapterPack('example-store').package_sha256 }), /its package hash isn't the pack's/],
     [adapterPack('example-store', { licence: '' }), /no licence/],
     [adapterPack('example-store', { review: { state: 'reviewed' } }), /a reviewed version names its reviewers/],
     [adapterPack('example-store', { review: { state: 'unreviewed', reviewers: ['x'] } }), /an unreviewed version names no reviewer/],
@@ -362,6 +369,11 @@ test('an entry is added once the person approved the version and domains they we
   assert.equal(kept.origin, 'catalogue');
   assert.equal(kept.catalogue.version, '1.0.0');
   assert.equal(kept.source, adapterPack('example-bank').code);
+  // adapter.json kept as the pack's bytes, with its digest and the package hash the signed pack gives (Il Conto's ADR-1357).
+  const signed = adapterPack('example-bank');
+  assert.equal(kept.json, signed.manifest);
+  assert.deepEqual(plain(kept.manifest), manifestOf(signed));
+  assert.deepEqual([kept.catalogue.code, kept.catalogue.manifest, kept.catalogue.package], [signed.sha256, crypto.createHash('sha256').update(signed.manifest).digest('hex'), signed.package_sha256]);
   assert.deepEqual(plain(community.summary('example.example-bank', kept.manifest, 'catalogue', kept)).review, 'reviewed');
   assert.deepEqual(plain(community.summary('example.example-bank', kept.manifest, 'catalogue', kept)).repository, 'Example adapters');
   const listed = plain(await w.cat.entries());
@@ -390,7 +402,7 @@ test('an update that widens what it may do waits for approval; one asking for no
   await w.cat.refresh(w.repo.id);
   await w.cat.install(w.repo.id, 'example.example-bank', approvedOf(await w.cat.review(w.repo.id, 'example.example-bank', {})), {});
   await w.cat.install(w.repo.id, 'recipe.bank.example', approvedOf(await w.cat.review(w.repo.id, 'recipe.bank.example', {})), {});
-  const base = adapterPack('example-bank').manifest;
+  const base = manifestOf(adapterPack('example-bank'));
   // 1.1.0 adds a domain and a capability: it waits.
   const wider = adapterPack('example-bank', { manifest: { version: '1.1.0', hosts: [...base.hosts, 'api.bank.example'], capabilities: { ...base.capabilities, page_script: true } } });
   const write = [{ method: 'POST', url: 'https://bank.example/api/graphql', graphql: true }];
@@ -420,12 +432,12 @@ test('an update that widens what it may do waits for approval; one asking for no
   assert.equal(now.catalogue.version, '1.1.0');
   assert.deepEqual(now.approved.hosts, [...base.hosts, 'api.bank.example']);
   // 1.2.0 asks for nothing new: the refresh puts it in place.
-  w.publish([adapterPack('example-bank', { manifest: { ...wider.manifest, version: '1.2.0' } }), recipePack({ version: '2026.11.0' })]);
+  w.publish([adapterPack('example-bank', { manifest: { ...manifestOf(wider), version: '1.2.0' } }), recipePack({ version: '2026.11.0' })]);
   const second = await w.cat.refresh(w.repo.id);
   assert.deepEqual(plain(second.updated), [{ id: 'example.example-bank', name: 'Example Bank', from: '1.1.0', to: '1.2.0', unreviewed: false, wasReviewed: false }]);
   assert.equal((await w.env.community.get('example.example-bank')).catalogue.version, '1.2.0');
   // A version only goes up: an older one in the index is no update.
-  w.publish([adapterPack('example-bank', { manifest: { ...wider.manifest, version: '1.1.5' } })]);
+  w.publish([adapterPack('example-bank', { manifest: { ...manifestOf(wider), version: '1.1.5' } })]);
   assert.deepEqual(plain((await w.cat.refresh(w.repo.id)).updated), []);
   assert.equal((await w.env.community.get('example.example-bank')).catalogue.version, '1.2.0');
   assert.equal(plain(await w.cat.entries())[0].waiting, null);
@@ -437,7 +449,7 @@ test("an update adding a third party the site can't run without (ADR-1002 decisi
   const w = await published([adapterPack('example-bank')]);
   await w.cat.refresh(w.repo.id);
   await w.cat.install(w.repo.id, 'example.example-bank', approvedOf(await w.cat.review(w.repo.id, 'example.example-bank', {})), {});
-  const base = adapterPack('example-bank').manifest;
+  const base = manifestOf(adapterPack('example-bank'));
   const bot = { domain: 'p11.techlab-cdn.com', purpose: "the site's bot check" };
   w.publish([adapterPack('example-bank', { manifest: { version: '1.1.0', third_parties: [...(base.third_parties || []), bot] } })]);
   assert.deepEqual(plain((await w.cat.refresh(w.repo.id)).updated), [], 'it waits');
@@ -457,7 +469,7 @@ test('an entry of Il Conto\'s catalogue of an id added from elsewhere is replace
   const w = await published([adapterPack('example-bank'), recipePack()], minisignKeys(), { official: true, alsoOfficial: [keys2.publicKey] });
   await w.cat.refresh(w.repo.id);
   const pack = adapterPack('example-bank');
-  await w.env.community.install(pack.manifest, pack.code, {}, pack.manifest.hosts, JSON.stringify(pack.manifest));
+  await w.env.community.install(manifestOf(pack), pack.code, {}, manifestOf(pack).hosts, JSON.stringify(manifestOf(pack)));
   assert.equal(plain(await w.cat.entries())[0].elsewhere, 'a local adapter');
   const review = plain(await w.cat.review(w.repo.id, 'example.example-bank', {}));
   assert.equal(review.replaces, 'your local adapter of that id');
@@ -560,7 +572,7 @@ test('a file is read as it arrives: refused past its limit whatever its length s
 test('a refresh leaves a local adapter of an entry\'s id alone', async () => {
   const w = await published([adapterPack('example-bank')], minisignKeys(), { official: true });
   const pack = adapterPack('example-bank');
-  await w.env.community.install(pack.manifest, pack.code, {}, pack.manifest.hosts, JSON.stringify(pack.manifest));
+  await w.env.community.install(manifestOf(pack), pack.code, {}, manifestOf(pack).hosts, JSON.stringify(manifestOf(pack)));
   // A newer version listed than the local adapter's: no update of it, and the listing is kept.
   w.publish([adapterPack('example-bank', { manifest: { version: '1.0.1' } })]);
   assert.deepEqual(plain(await w.cat.refresh(w.repo.id)), { entries: 1, problems: [], updated: [] });
@@ -604,8 +616,8 @@ test("removing a repository answers its host's permission to give back, unless s
   let repo = await only();
   assert.deepEqual(plain(await w.cat.removeRepository(repo.id, { 'example.shipped': { manifest: { hosts: ['*.example'] } } })), { origins: [] });
   repo = await only();
-  const pack = adapterPack('example-bank', { manifest: { hosts: [...adapterPack('example-bank').manifest.hosts] } });
-  await w.env.community.install(pack.manifest, pack.code, {}, pack.manifest.hosts, JSON.stringify(pack.manifest));
+  const pack = adapterPack('example-bank', { manifest: { hosts: [...manifestOf(adapterPack('example-bank')).hosts] } });
+  await w.env.community.install(manifestOf(pack), pack.code, {}, manifestOf(pack).hosts, JSON.stringify(manifestOf(pack)));
   w.store['ilconto.adapters']['example.example-bank'].approved.hosts.push('catalogue.example');
   assert.deepEqual(plain(await w.cat.removeRepository(repo.id)), { origins: [] });
   await w.env.community.remove('example.example-bank');
@@ -659,7 +671,7 @@ test("someone's repository never takes a bundled id, nor one an earlier reposito
   await w.cat.refresh(later.id);
   const store = adapterPack('example-store');
   // Its `known` approved with its domains (ADR-1329).
-  await w.env.community.install(store.manifest, store.code, {}, [...store.manifest.hosts, 'known receipts', 'known item_details'], JSON.stringify(store.manifest));
+  await w.env.community.install(manifestOf(store), store.code, {}, [...manifestOf(store).hosts, 'known receipts', 'known item_details'], JSON.stringify(manifestOf(store)));
   const bundled = { 'example.example-broker': {} };
   const clashes = Object.fromEntries(plain(await w.cat.entries(bundled)).filter((e) => e.repository.id === later.id).map((e) => [e.id, e.clash]));
   assert.deepEqual(clashes, {

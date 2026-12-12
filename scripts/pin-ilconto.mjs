@@ -13,8 +13,11 @@
 // generates the validators and the recipe runner (`npm run gen`: the wasm
 // component needs ILCONTO_RECIPE_RUNNER_WASM or ILCONTO_WASM_CARGO, ADR-0988),
 // bundles adapters/runtime with Il Conto's own esbuild as one classic script,
-// and copies the fixtures. vendor/ilconto/PIN.json records the commit, each
-// built file's SHA-256 and each fixture's git blob, which
+// and copies the fixtures. vendor/ilconto/PIN.json records the commit, the
+// adapter runtime API's version (adapters/runtime's package version, Il
+// Conto's ADAPTER_RUNTIME_API, ADR-1357: what the catalogue's packs say they
+// were tested against), each built file's SHA-256 and each fixture's git
+// blob, which
 // scripts/check-pin.mjs holds the tree to on every CI run.
 //
 // --check builds into a temporary folder and fails when anything differs from
@@ -119,6 +122,22 @@ Promise.all([
   build({ ...common, entryPoints: ['source-pages/src/index.ts'], globalName: 'IlContoSourcePages' }),
 ]).then((built) => process.stdout.write(JSON.stringify(built.map((b) => b.outputFiles[0].text))));
 `;
+
+/** A semantic version, as Il Conto's adapters schema takes a pack's `runtime`. */
+export const SEMVER = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/;
+
+/** The adapter runtime API's version in Il Conto's `tree`: adapters/runtime's package version. */
+export function runtimeVersion(tree) {
+  const file = path.join(tree, 'adapters', 'runtime', 'package.json');
+  let version;
+  try {
+    version = JSON.parse(fs.readFileSync(file, 'utf8')).version;
+  } catch (error) {
+    throw new Error(`adapters/runtime/package.json: ${error.code === 'ENOENT' ? 'missing' : error.message}`);
+  }
+  if (typeof version !== 'string' || !SEMVER.test(version)) throw new Error(`adapters/runtime/package.json: its version ${JSON.stringify(version)} isn't a semantic version`);
+  return version;
+}
 
 export const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
@@ -272,6 +291,7 @@ function buildIn({ commit, repo, out, exec, env, log, work }) {
     const tree = path.join(work, 'tree');
     fs.mkdirSync(tree);
     exec('tar', ['-xf', archive, '-C', tree]);
+    const runtimeApi = runtimeVersion(tree);
     fs.mkdirSync(path.join(tree, '.cargo'));
     const remap = [[tree, '/ilconto'], [os.homedir(), '/home']].map(([from, to]) => `"--remap-path-prefix=${from}=${to}"`);
     fs.writeFileSync(path.join(tree, '.cargo', 'config.toml'), `[build]\nrustflags = [${remap.join(', ')}]\n`);
@@ -308,6 +328,7 @@ function buildIn({ commit, repo, out, exec, env, log, work }) {
     const pin = {
       about: 'Il Conto files pinned by scripts/pin-ilconto.mjs (ADR-1002): rerun it to move the pin; scripts/check-pin.mjs holds the tree to this file.',
       commit,
+      runtime: runtimeApi,
       built: Object.fromEntries([RUNTIME, RECIPES, RECIPE_ADAPTER, SOURCE_PAGES].map((f) => [f, sha256(fs.readFileSync(path.join(vendor, f)))])),
       fixtures: blobs,
     };

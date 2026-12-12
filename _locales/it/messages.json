@@ -2905,9 +2905,6 @@
   "details_sum_json_bundled": {
     "message": "Il file incluso nell’estensione: confrontalo con l’adapter.json del repository."
   },
-  "details_sum_json_canonical": {
-    "message": "Il catalogo conserva il manifesto all’interno del suo pacchetto: questo è il suo SHA-256 come JSON con rientri di due spazi e un a capo finale, come “Copia come nuovo adattatore” scrive adapter.json."
-  },
   "details_sum_json_local": {
     "message": "L’adapter.json che hai scelto."
   },

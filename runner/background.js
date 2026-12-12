@@ -326,6 +326,8 @@
       sleep,
       nonce: () => root.crypto.randomUUID(),
       sha256: async (bytes) => hex(await root.crypto.subtle.digest('SHA-256', bytes)),
+      // The packs' module (runner/packs.js): the package hash's definition, the catalogue's.
+      packs: root.IlContoPacks,
       // A PDF the run saved, read by pdf.js here (Chrome's service worker
       // runs its worker in this thread; Firefox's background page a worker).
       readPdf: (bytes, layout) => root.IlContoPdf.read(root.pdfjsLib, bytes, layout, {
@@ -380,15 +382,14 @@
       review: kept.review,
       reviewers: kept.reviewers || [],
       added: kept.added,
-      catalogue: from === undefined ? null : { name: from.name, url: from.url, keyId: from.keyId || null, official: from.official === true, version: from.version, path: from.path, sha256: from.sha256, code: from.code === undefined ? null : from.code },
+      catalogue: from === undefined ? null : { name: from.name, url: from.url, keyId: from.keyId || null, official: from.official === true, version: from.version, path: from.path, sha256: from.sha256, code: from.code === undefined ? null : from.code, manifest: from.manifest === undefined ? null : from.manifest, package: from.package === undefined ? null : from.package },
     };
   }
 
   /**
    * What adapter `id`'s Details page shows, as installed: where it came
    * from, its manifest, its code (a recipe's recipe) and adapter.json's text
-   * as kept (`form` 'file' as shipped or chosen, 'canonical' for one from
-   * the catalogue, written as its copy writes it), or null for no such
+   * as kept (as shipped, chosen or signed in its catalogue's pack), or null for no such
    * adapter. Read from the extension's own files and storage only.
    */
   async function details(env, id) {
@@ -397,12 +398,12 @@
     if (has(bundled)) {
       const found = bundled[id];
       const [wrapped, json] = await Promise.all([env.packagedText(found.file), env.packagedText(found.json)]);
-      return { id, origin: 'bundled', manifest: found.manifest, code: { kind: 'adapter', text: unwrapped(wrapped) }, json: { text: json, form: 'file' }, kept: null };
+      return { id, origin: 'bundled', manifest: found.manifest, code: { kind: 'adapter', text: unwrapped(wrapped) }, json: { text: json }, kept: null };
     }
     const local = await env.community.get(id);
     if (local !== undefined) {
       const catalogue = local.origin === 'catalogue';
-      const json = { text: local.json, form: catalogue ? 'canonical' : 'file' };
+      const json = { text: local.json };
       // A recipe of the person's own (built with the household's AI) shows its recipe.
       const code = local.entry ? { kind: 'recipe', text: `${JSON.stringify(JSON.parse(local.entry.recipe), null, 2)}\n` } : { kind: 'adapter', text: local.source };
       // "Works for me" for an adapter of someone's repository naming its feedback address (ADR-1184).
@@ -415,8 +416,10 @@
   }
 
   /**
-   * The SHA-256 (hex) of adapter `id`'s package, as installed: of its files'
-   * list as `sha256sum adapter.js adapter.json` writes it (a recipe's, of
+   * The SHA-256 (hex) of adapter `id`'s package, as installed (Il Conto's
+   * ADR-1353): of its files' list as `sha256sum adapter.js adapter.json`
+   * writes it (runner/packs.js's packageList, the catalogue's
+   * `package_sha256` and Il Conto's own copy's, ADR-1357; a recipe's, of
    * its recipe as `recipe.json`), so a repaired or someone else's copy of
    * one id is another package.
    */
@@ -424,10 +427,8 @@
     const found = await details(env, id);
     if (found === null) throw new Error(`no adapter ${id}`);
     const sum = (text) => env.sha256(new TextEncoder().encode(text));
-    const files = found.json === null ? [['recipe.json', found.code.text]] : [['adapter.js', found.code.text], ['adapter.json', found.json.text]];
-    let list = '';
-    for (const [name, text] of files) list += `${await sum(text)}  ${name}\n`;
-    return sum(list);
+    if (found.json === null) return sum(`${await sum(found.code.text)}  recipe.json\n`);
+    return sum(env.packs.packageList(await sum(found.code.text), await sum(found.json.text)));
   }
 
   /** Every installed adapter's manifest: the bundled ones, the local ones, the catalogue's recipes. */

@@ -435,6 +435,8 @@
       shape: root.IlContoRecipeAdapter,
       draft: root.IlContoDraft,
       runtime: root.IlContoAdapterRuntime,
+      // The pinned runtime API's version, as the build's registry names it (scripts/build-adapters.mjs).
+      runtimeApi: async () => (await packaged('runner/adapters/bundled.json')).runtime,
       github,
       githubApi: root.IlContoGitHub,
       sha256: async (bytes) => hex(await subtle.digest('SHA-256', bytes)),

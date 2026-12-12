@@ -4,8 +4,10 @@
 // published repository (runner/publishing.js, ADR-1182 decision 2).
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// - `adapters/<id>.json`: a code adapter (its adapter.json as `manifest`,
-//   adapter.js as `code` with its SHA-256), its licence, description,
+// - `adapters/<id>.json`: a code adapter (adapter.json's exact text as
+//   `manifest`, adapter.js as `code` with its SHA-256, the package hash
+//   both give as `package_sha256`, and the adapter runtime API it was
+//   tested against as `runtime`: Il Conto's ADR-1357), its licence, description,
 //   review, changes per version, maintainers, source repository, icon,
 //   synthetic fixtures and, for a published repair, the adapter it repairs;
 // - `site-recipes/<domain>.json`: a recipe, as Il Conto's catalogue lists
@@ -30,19 +32,33 @@
   const pathOf = (pack) => `${pack.type}/${pack.id}.json`;
 
   /**
-   * An `adapters` pack: `manifest` is adapter.json as read (its id and
-   * version the pack's), `code` adapter.js and `sha256` its digest.
+   * An adapter package's file list (Il Conto's ADR-1353, as ADR-1357 defines
+   * it for every runner): `sha256sum adapter.js adapter.json`'s two lines, of
+   * the files' SHA-256s (lower-case hex) over their UTF-8 bytes. Its own
+   * SHA-256 is the package hash: the catalogue's `package_sha256`, and the
+   * one the extension records of an adapter that brought data.
    */
-  function adapterPack({ manifest, code, sha256, description, review, changes, maintainers, sourceRepository = '', icon, fixtures, repairs }) {
+  const packageList = (codeSha256, manifestSha256) => `${codeSha256}  adapter.js\n${manifestSha256}  adapter.json\n`;
+
+  /**
+   * An `adapters` pack: `manifest` is adapter.json's text, as written (its
+   * id and version the pack's), `code` adapter.js and `sha256` its digest,
+   * `packageSha256` the package hash of the two (packageList's SHA-256)
+   * and `runtime` the adapter runtime API's version it was tested against.
+   */
+  function adapterPack({ manifest, code, sha256, packageSha256, runtime, description, review, changes, maintainers, sourceRepository = '', icon, fixtures, repairs }) {
+    const about = JSON.parse(manifest);
     return {
       schema_version: 1,
       type: 'adapters',
-      id: manifest.id,
-      version: manifest.version,
-      licence: manifest.license,
+      id: about.id,
+      version: about.version,
+      licence: about.license,
       manifest,
       code,
       sha256,
+      package_sha256: packageSha256,
+      runtime,
       description,
       review,
       changes,
@@ -101,5 +117,5 @@
     };
   }
 
-  return { ACCOUNT_KINDS, packText, pathOf, adapterPack, recipePack, indexOf };
+  return { ACCOUNT_KINDS, packText, pathOf, packageList, adapterPack, recipePack, indexOf };
 });

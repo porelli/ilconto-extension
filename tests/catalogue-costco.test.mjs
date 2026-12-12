@@ -145,7 +145,9 @@ test("Costco installs from the extension's signed catalogue, its code the signed
   assert.deepEqual(review.approve, { version: pack.version, sha256: listed.sha256 });
   assert.equal(installed.source, pack.code);
   assert.equal(sha256(Buffer.from(installed.source)), pack.sha256);
-  assert.deepEqual(installed.manifest, pack.manifest);
+  assert.deepEqual(installed.manifest, JSON.parse(pack.manifest));
+  // adapter.json kept as the pack's bytes, which are the bundled file's (Il Conto's ADR-1357).
+  assert.equal(installed.json, pack.manifest);
   assert.equal(installed.catalogue.version, pack.version);
   assert.deepEqual(pack.review, { state: 'reviewed', reviewers: ['il-conto-contributors'] });
 });
@@ -185,8 +187,9 @@ test('Il Conto takes it: the adapter uploaded and approved, its receipts importe
   const ilconto = await realIlConto(BIN);
   try {
     // The installed adapter as Il Conto's adapter package (adapter.json, adapter.js, SHA256SUMS).
-    const json = catalogue.manifestText(installed.manifest);
-    const sums = [['adapter.js', installed.source], ['adapter.json', json]].map(([n, t]) => `${sha256(Buffer.from(t))}  ${n}\n`).join('');
+    const json = installed.json;
+    const sums = globalThis.IlContoPacks.packageList(sha256(Buffer.from(installed.source)), sha256(Buffer.from(json)));
+    assert.equal(sha256(Buffer.from(sums)), pack.package_sha256);
     const tar = page.packageOf({ 'adapter.json': json, 'adapter.js': installed.source, SHA256SUMS: sums }, { createTar, strToU8 });
     const form = new FormData();
     form.append('file', new Blob([tar]), `${ID}.ilconto-adapter`);

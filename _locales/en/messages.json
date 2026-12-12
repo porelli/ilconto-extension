@@ -2905,9 +2905,6 @@
   "details_sum_json_bundled": {
     "message": "The file shipped with the extension: compare it with the repository's adapter.json."
   },
-  "details_sum_json_canonical": {
-    "message": "The catalogue keeps the manifest inside its pack: this is its SHA-256 as JSON with two-space indents and a last line end, as Copy as a new adapter writes adapter.json."
-  },
   "details_sum_json_local": {
     "message": "The adapter.json you chose."
   },

@@ -328,12 +328,15 @@
       out.push({ id: 'code', label: 'adapter.js', sha256: codeSum, note, match: expected === null ? null : expected === codeSum });
     }
     if (json !== null) {
-      const note = json.form === 'canonical'
-        ? t('details_sum_json_canonical')
+      // From a catalogue, adapter.json is the pack's text as signed (Il Conto's ADR-1357).
+      const jsonSum = await sha256(json.text, subtle);
+      const expected = signed === null ? null : signed.manifest;
+      const note = expected !== null
+        ? (expected === jsonSum ? t('details_sum_matches') : t('details_sum_mismatch', { expected }))
         : origin === 'bundled'
           ? t('details_sum_json_bundled')
           : t('details_sum_json_local');
-      out.push({ id: 'json', label: 'adapter.json', sha256: await sha256(json.text, subtle), note, match: null });
+      out.push({ id: 'json', label: 'adapter.json', sha256: jsonSum, note, match: expected === null ? null : expected === jsonSum });
     }
     if (signed !== null) {
       out.push({ id: 'pack', label: t('details_sum_pack', { path: signed.path }), sha256: signed.sha256, note: t('details_sum_pack_note', { version: signed.version }), match: null });

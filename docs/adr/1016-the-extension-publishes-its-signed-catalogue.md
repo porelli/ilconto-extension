@@ -4,6 +4,10 @@
 - Date: 2026-11-26
 - Builds on Il Conto's ADR-0096 (signed data pack repositories), ADR-0665 (further repositories, each verified with its own key), ADR-0980 (real banks' and stores' adapters live in this repository) and ADR-0996 (the catalogue: pack type `adapters`, one kind of entry), and on ADR-1002 (the runner, the pin, the Details page) and ADR-1003 (the bundled adapters); stream E-1 of Il Conto's `docs/superpowers/plans/2026-11-26-sources-purchases-figures-navigation.md` (the sources design's step 3, the extension's half; S-3 is Il Conto's)
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
+- Amended by ADR-1358 (2026-12-12, branch X-1): the pack carries adapter.json's exact text as
+  `manifest`, the package hash as `package_sha256` and the pinned runtime API's version as
+  `runtime`; the release stops unless every pack is the store zips' bundled copy (decisions 6
+  and 7 below, as amended)
 
 ## Context
 
@@ -95,6 +99,13 @@ for the project's GitHub organisation, which the user deferred (the plan's Q2).
    signed index gives it. Its adapter.json digest differs from the bundled file's: the
    catalogue keeps the manifest inside its pack, and the Details page already says it shows it
    as JSON with two-space indents (the bundled files are kept as written).
+   *Amended by ADR-1358 (2026-12-12):* the pack's `manifest` is adapter.json's text as
+   written, kept as those bytes when added, so its digest is the bundled file's and the Details
+   page shows it as matching the signed entry; `package_sha256` is the package hash of the two
+   files (`runner/packs.js`'s `packageList`, the one the extension records of a run, Il Conto's
+   ADR-1353), and `runtime` the pinned runtime API's version (`vendor/ilconto/PIN.json`). The
+   release's build job checks, after zipping both builds, that every pack's code, manifest text,
+   package hash and runtime are the zips' bundled copies (`scripts/check-release.mjs`).
 8. **The pin moves to Il Conto's `main` at `219270fef`** with the schemas: the old pin
    (`5b3154a28`) is no longer on `main` since it was rewritten for the sign-off. The runtime
    changes in three ways (ADR-1003): an optional host callback the extension doesn't give

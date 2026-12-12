@@ -32,7 +32,7 @@ const BUNDLED = {
   origin: 'bundled',
   manifest: JSON.parse(read('adapters/bmo/adapter.json')),
   code: { kind: 'adapter', text: read('adapters/bmo/adapter.js') },
-  json: { text: read('adapters/bmo/adapter.json'), form: 'file' },
+  json: { text: read('adapters/bmo/adapter.json') },
   kept: null,
 };
 
@@ -57,13 +57,14 @@ const CATALOGUE_MANIFEST = {
   ],
 };
 const CODE = 'defineAdapter(async (ctx) => {\n  return ctx;\n});\n';
-const SIGNED = { name: 'Example adapters', url: 'https://catalogue.example/adapters/', keyId: 'ABCD', official: true, version: '2.1.0', path: 'adapters/catalogue.broker.json', sha256: 'b'.repeat(64), code: hex(CODE) };
+const CATALOGUE_JSON = `${JSON.stringify(CATALOGUE_MANIFEST, null, 2)}\n`;
+const SIGNED = { name: 'Example adapters', url: 'https://catalogue.example/adapters/', keyId: 'ABCD', official: true, version: '2.1.0', path: 'adapters/catalogue.broker.json', sha256: 'b'.repeat(64), code: hex(CODE), manifest: hex(CATALOGUE_JSON), package: 'c'.repeat(64) };
 const CATALOGUE = {
   id: 'catalogue.broker',
   origin: 'catalogue',
   manifest: CATALOGUE_MANIFEST,
   code: { kind: 'adapter', text: CODE },
-  json: { text: `${JSON.stringify(CATALOGUE_MANIFEST, null, 2)}\n`, form: 'canonical' },
+  json: { text: CATALOGUE_JSON },
   kept: { review: 'reviewed', reviewers: ['a-reviewer', 'b-reviewer'], added: '2026-11-25T09:00:00.000Z', catalogue: SIGNED },
 };
 
@@ -83,7 +84,7 @@ const LOCAL = {
   origin: 'local',
   manifest: LOCAL_MANIFEST,
   code: { kind: 'adapter', text: 'defineAdapter(() => {})' },
-  json: { text: LOCAL_JSON, form: 'file' },
+  json: { text: LOCAL_JSON },
   kept: { review: 'local', reviewers: [], added: '2026-11-24T08:00:00.000Z', catalogue: null },
 };
 
@@ -296,17 +297,20 @@ test("the digests are of what is installed, the catalogue's signed one compared"
   const catalogue = await details.checksums(CATALOGUE, subtle);
   assert.deepEqual(catalogue.map((s) => [s.id, s.sha256, s.match]), [
     ['code', hex(CODE), true],
-    ['json', hex(CATALOGUE.json.text), null],
+    ['json', hex(CATALOGUE.json.text), true],
     ['pack', 'b'.repeat(64), null],
   ]);
   assert.equal(catalogue[0].note, "It matches the catalogue's signed entry.");
-  assert.match(catalogue[1].note, /^The catalogue keeps the manifest inside its pack/);
+  // adapter.json is the pack's text as signed (Il Conto's ADR-1357): compared as the code is.
+  assert.equal(catalogue[1].note, "It matches the catalogue's signed entry.");
   assert.equal(catalogue[2].label, 'Its pack, adapters/catalogue.broker.json');
   assert.equal(catalogue[2].note, "As the repository's signed index.json gives it for version 2.1.0, checked when it was added.");
   // Code that isn't what the catalogue signed says so.
   const changed = await details.checksums({ ...CATALOGUE, code: { kind: 'adapter', text: 'other' } }, subtle);
   assert.equal(changed[0].match, false);
   assert.equal(changed[0].note, `It doesn't match the catalogue's signed entry, ${hex(CODE)}.`);
+  const rewritten = await details.checksums({ ...CATALOGUE, json: { text: JSON.stringify(CATALOGUE_MANIFEST) } }, subtle);
+  assert.deepEqual([rewritten[1].match, rewritten[1].note], [false, `It doesn't match the catalogue's signed entry, ${hex(CATALOGUE_JSON)}.`]);
   const local = await details.checksums(LOCAL, subtle);
   assert.deepEqual(local.map((s) => [s.id, s.sha256, s.note]), [
     ['code', hex('defineAdapter(() => {})'), 'Compare it with sha256sum of the adapter.js you chose.'],

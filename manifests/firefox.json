@@ -90,6 +90,7 @@
       "runner/ai.js",
       "runner/seen.js",
       "runner/minisign.js",
+      "runner/packs.js",
       "runner/catalogue.js",
       "runner/submit.js",
       "runner/pdf.js",

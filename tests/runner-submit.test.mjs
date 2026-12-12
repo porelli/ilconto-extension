@@ -59,7 +59,7 @@ async function world({ config = JSON.parse(fs.readFileSync(path.join(ROOT, 'cata
   const keys = nodeKeys();
   const gh = githubModule.createGitHub({ fetch: (u, i) => fetch(u, i), api, sleep: async () => {} });
   const pub = publishing.createPublishing({
-    api: ext, keys, packs, shape: runtime.recipes, draft: Draft, runtime, github: gh, githubApi: githubModule,
+    api: ext, keys, packs, shape: runtime.recipes, draft: Draft, runtime, runtimeApi: async () => '0.1.0', github: gh, githubApi: githubModule,
     sha256: async (bytes) => sha256(bytes), now: () => '2026-12-01T10:00:00.000Z', seconds: () => 1795700000,
   });
   await pub.setup({ prefix: 'alice', name: "Alice's adapters", passphrase: PASS });

@@ -14,9 +14,14 @@
 // Il Conto's pinned runtime), it writes into <out>, which must be new or
 // empty:
 //
-// - adapters/<id>.json, one `adapters` pack per adapter: adapter.json as its
-//   manifest, adapter.js as its code with the code's SHA-256 (the digest the
-//   adapter's Details page shows for adapter.js), the licence, the
+// - adapters/<id>.json, one `adapters` pack per adapter: adapter.json's
+//   exact text as its manifest (never re-serialised, so an Il Conto installs
+//   the very bytes the store builds bundle, Il Conto's ADR-1357), adapter.js
+//   as its code with the code's SHA-256 (the digest the adapter's Details
+//   page shows for adapter.js), the package hash of the two as
+//   `package_sha256` (runner/packs.js's packageList: what the extension
+//   records of an adapter that brought data, ADR-1353), the adapter runtime
+//   API's version the pin names as `runtime` (vendor/ilconto/PIN.json), the licence, the
 //   description and every version's changes from catalogue/adapters.json
 //   (an adapter without its entry, or a version without its change, stops
 //   the build), the review (`reviewed` by --reviewers, else `unreviewed`),
@@ -52,7 +57,7 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import { blake2b } from '@noble/hashes/blake2.js';
 import { scrypt } from '@noble/hashes/scrypt.js';
 
-import { folders, runtime } from './build-adapters.mjs';
+import { folders, runtime, runtimeApi } from './build-adapters.mjs';
 import { readTables } from './build-locales.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -62,9 +67,11 @@ if (!globalThis.IlContoI18n) {
   globalThis.IlContoLocales = readTables(ROOT);
   globalThis.IlContoI18n = require('../runner/i18n.js');
 }
-const catalogue = require('../runner/catalogue.js');
-// The packs and index as the person's own published repository writes them too (ADR-1182).
+// The packs and index as the person's own published repository writes them too (ADR-1182),
+// and the package hash's definition, which the extension's catalogue reads from them.
 const packs = require('../runner/packs.js');
+if (!globalThis.IlContoPacks) globalThis.IlContoPacks = packs;
+const catalogue = require('../runner/catalogue.js');
 const keys = require('../runner/keys.js');
 
 /** What the catalogue says of each bundled adapter: its description, changes and its icon's origin. */
@@ -242,6 +249,8 @@ export function packOf({ root, folder, entry, options, check, problems }) {
   const what = path.relative(root, folder) || folder;
   const raw = readInput(path.join(folder, 'adapter.json'), problems, `${what}/adapter.json`);
   if (raw === undefined) return null;
+  // Its text as written, which the pack carries and the store builds bundle (scripts/build-adapters.mjs).
+  const text = fs.readFileSync(path.join(folder, 'adapter.json'), 'utf8');
   let manifest;
   try {
     manifest = runtime(root).readManifest(raw);
@@ -263,10 +272,13 @@ export function packOf({ root, folder, entry, options, check, problems }) {
     return null;
   }
   const reviewers = options.reviewers;
+  const codeSum = sha256(Buffer.from(code));
   const pack = packs.adapterPack({
-    manifest: raw,
+    manifest: text,
     code,
-    sha256: sha256(Buffer.from(code)),
+    sha256: codeSum,
+    packageSha256: sha256(Buffer.from(packs.packageList(codeSum, sha256(Buffer.from(text))))),
+    runtime: options.runtime,
     description: entry.description,
     review: reviewers.length > 0 ? { state: 'reviewed', reviewers } : { state: 'unreviewed' },
     changes: entry.changes,
@@ -311,7 +323,7 @@ export function build({ root = ROOT, out, key, maintainers, reviewers = [], sour
   const entries = listed !== null && typeof listed === 'object' && !Array.isArray(listed) ? listed : null;
   if (file !== undefined && entries === null) problems.push(`${ENTRIES}: no \`adapters\` object (each bundled adapter's entry, by id)`);
   const check = validators(root);
-  const options = { maintainers, reviewers, sourceRepository };
+  const options = { maintainers, reviewers, sourceRepository, runtime: runtimeApi(root) };
   const built = [];
   const seen = new Set();
   for (const folder of folders(root, '')) {

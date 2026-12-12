@@ -153,10 +153,13 @@ test('the catalogue holds every bundled adapter, as Il Conto\'s schemas and the 
     const name = ALL.find((n) => readJson(path.join(ROOT, 'adapters', n, 'adapter.json')).id === item.id);
     const dir = path.join(ROOT, 'adapters', name);
     // The adapter as the release bundles it, its code's digest, and the repository's word on it.
-    assert.deepEqual(pack.manifest, readJson(path.join(dir, 'adapter.json')));
+    // adapter.json's very text, the package hash of the two files' bytes, the pinned runtime API (Il Conto's ADR-1357).
+    assert.equal(pack.manifest, fs.readFileSync(path.join(dir, 'adapter.json'), 'utf8'));
     assert.equal(pack.code, fs.readFileSync(path.join(dir, 'adapter.js'), 'utf8'));
     assert.equal(pack.sha256, sha256(fs.readFileSync(path.join(dir, 'adapter.js'))));
-    assert.equal(pack.version, pack.manifest.version);
+    assert.equal(pack.package_sha256, sha256(`${sha256(fs.readFileSync(path.join(dir, 'adapter.js')))}  adapter.js\n${sha256(fs.readFileSync(path.join(dir, 'adapter.json')))}  adapter.json\n`));
+    assert.equal(pack.runtime, readJson(path.join(ROOT, 'vendor/ilconto/PIN.json')).runtime);
+    assert.equal(pack.version, JSON.parse(pack.manifest).version);
     assert.equal(pack.licence, 'AGPL-3.0-or-later');
     assert.deepEqual(pack.review, { state: 'reviewed', reviewers: ['a-reviewer', 'b-reviewer'] });
     assert.deepEqual(pack.maintainers, ['a-maintainer']);
@@ -194,7 +197,15 @@ test("Il Conto's own synthetic pack meets the pinned schema and the extension's 
   assert.ok(check.adapters(pack), JSON.stringify(check.adapters.errors));
   assert.deepEqual(catalogue.adapterPackProblems(pack), []);
   assert.equal(pack.sha256, sha256(Buffer.from(pack.code)));
+  // Its package hash is the one this extension's definition gives (runner/packs.js).
+  assert.equal(pack.package_sha256, sha256(globalThis.IlContoPacks.packageList(pack.sha256, sha256(Buffer.from(pack.manifest)))));
   assert.ok(!check.adapters({ ...pack, reviewed: true }), 'a field Il Conto doesn\'t know is refused');
+  for (const field of ['manifest', 'package_sha256', 'runtime']) {
+    const without = { ...pack };
+    delete without[field];
+    assert.ok(!check.adapters(without), `${field} is required`);
+  }
+  assert.ok(!check.adapters({ ...pack, manifest: JSON.parse(pack.manifest) }), 'a manifest re-serialised as an object is refused');
 });
 
 test('the extension adds the catalogue, and each adapter has the digests its Details page shows', async () => {
@@ -240,7 +251,42 @@ test('the extension adds the catalogue, and each adapter has the digests its Det
   assert.equal(byId.code.note, "It matches the catalogue's signed entry.");
   assert.equal(byId.pack.sha256, review.approve.sha256);
   assert.equal(byId.pack.label, `Its pack, adapters/${id}.json`);
-  assert.equal(byId.json.sha256, sha256(Buffer.from(catalogue.manifestText(packs[id].manifest))));
+  // adapter.json as the pack carries it, the bundled file's bytes: its digest matches the signed entry's.
+  assert.equal(byId.json.sha256, sha256(Buffer.from(packs[id].manifest)));
+  assert.equal(byId.json.match, true);
+});
+
+test("one definition of the package hash: the catalogue's package_sha256 of an adapter is what the extension records of its runs (ADR-1353), bundled or added, and sha256sum's", async () => {
+  const packList = globalThis.IlContoPacks.packageList;
+  // Il Conto's C-1 vector (ADR-1357): adapter.js `a`, adapter.json `b`.
+  assert.equal(sha256(packList(sha256('a'), sha256('b'))), 'f2a32aed48eb0626ba83184a7bba2fac241033faa9ab99dd728a4407c1bb578b');
+  const { out, packs, publicKey } = built();
+  const id = 'ilconto.costco';
+  const pack = packs[id];
+  const dir = path.join(ROOT, 'adapters', 'costco');
+  assert.equal(readJson(path.join(dir, 'adapter.json')).id, id);
+  // What `sha256sum adapter.js adapter.json | sha256sum` prints in its folder.
+  const shell = execFileSync('sh', ['-c', 'sha256sum adapter.js adapter.json | sha256sum'], { cwd: dir, encoding: 'utf8' }).split(' ')[0];
+  assert.equal(pack.package_sha256, shell);
+  // As the store builds bundle it: the package the background records after a run.
+  const build = path.join(temp(), 'build');
+  const registry = adapters.build(build, ROOT, '');
+  const w = served(out);
+  const env = {
+    sha256: async (bytes) => sha256(bytes),
+    packs: globalThis.IlContoPacks,
+    bundled: async () => registry.adapters,
+    packagedText: async (file) => fs.readFileSync(path.join(build, file), 'utf8'),
+    community: w.env.community,
+    catalogue: { recipe: async () => undefined, worksFor: w.cat.worksFor },
+  };
+  assert.equal(await background.packageOf(env, id), pack.package_sha256, 'bundled');
+  // Added from the catalogue in a build that doesn't bundle it: the same package.
+  const repo = await w.cat.addRepository("Il Conto's extension", BASE, publicKey);
+  await w.cat.refresh(repo.id);
+  const review = plain(await w.cat.review(repo.id, id, {}));
+  await w.cat.install(repo.id, id, { ...review.approve, hosts: [...review.hosts, ...review.grants] }, {});
+  assert.equal(await background.packageOf({ ...env, bundled: async () => ({}) }, id), pack.package_sha256, 'added from the catalogue');
 });
 
 test('anything changed in the published files is refused: a pack, its code, the index, the signature', async () => {

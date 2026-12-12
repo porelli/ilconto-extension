@@ -22,6 +22,8 @@ export function locales() {
 // them before the extension's other scripts (runner/i18n.js).
 globalThis.IlContoLocales = locales();
 globalThis.IlContoI18n = load('runner/i18n.js');
+// The packs' module (runner/packs.js), which the background loads before the catalogue's.
+globalThis.IlContoPacks = load('runner/packs.js');
 // "Reload the extension" (runner/stale-ui.js), which the sources page loads before its own script.
 globalThis.IlContoStaleUi = load('runner/stale-ui.js');
 // "Add sources"'s checklist (runner/add-sources-ui.js), which it loads before its own script too.

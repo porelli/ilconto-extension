@@ -8,8 +8,9 @@
 // the size and SHA-256 the index gives. Two pack types are read, one kind of
 // entry:
 //
-// - `adapters`: a code adapter (adapter.json and adapter.js, the code's
-//   digest checked again), with the repository's review state, its changes
+// - `adapters`: a code adapter (adapter.json's exact text and adapter.js,
+//   the code's digest and the package hash of the two checked again, Il
+//   Conto's ADR-1357; installed, adapter.json is kept as those bytes), with the repository's review state, its changes
 //   per version, maintainers, icon and synthetic fixtures. Added, it runs as
 //   a user script (design Decision 1), as a local adapter does, under its
 //   manifest; it is kept with the review state the signed index gave it.
@@ -51,10 +52,11 @@
 // storage only; the packs' code is fetched again, and checked against the
 // verified index, when it is added or copied.
 (function (root, factory) {
-  const api = factory(root.IlContoI18n);
+  // The packs' module (runner/packs.js) is read when used: it holds the package hash's definition.
+  const api = factory(root.IlContoI18n, () => root.IlContoPacks);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.IlContoCatalogue = api;
-})(globalThis, (I18n) => {
+})(globalThis, (I18n, Packs) => {
   'use strict';
 
   const REPOSITORIES = 'ilconto.catalogue.repositories';
@@ -267,7 +269,10 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
     const problems = [];
     if (typeof pack.code !== 'string' || pack.code.length === 0) problems.push('code: adapter.js is missing');
     else if (utf8(pack.code).length > CODE_BYTES) problems.push('code: adapter.js is larger than 2 MiB');
+    if (typeof pack.manifest !== 'string' || pack.manifest.length === 0) problems.push("manifest: adapter.json's text is missing");
     if (typeof pack.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(pack.sha256)) problems.push('sha256: not a SHA-256');
+    if (typeof pack.package_sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(pack.package_sha256)) problems.push('package_sha256: not a SHA-256');
+    if (typeof pack.runtime !== 'string' || !SEMVER.test(pack.runtime)) problems.push("runtime: not the adapter runtime API's version");
     if (!localText(pack.description)) problems.push('description: no English text');
     const review = pack.review;
     if (!isObject(review) || !['reviewed', 'unreviewed'].includes(review.state)) problems.push('review: neither reviewed nor unreviewed');
@@ -586,9 +591,16 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
       if (item.type === 'adapters') {
         const problems = adapterPackProblems(pack);
         if (problems.length > 0) throw bad(problems.join('; '));
+        // adapter.json as written: read from its text, kept as those bytes.
+        let raw;
+        try {
+          raw = JSON.parse(pack.manifest);
+        } catch {
+          throw bad("adapter.json: it isn't JSON");
+        }
         let manifest;
         try {
-          manifest = runtime.readManifest(pack.manifest);
+          manifest = runtime.readManifest(raw);
         } catch (error) {
           throw bad(`adapter.json: ${error.message}`);
         }
@@ -596,7 +608,9 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
         if (parties.length > 0) throw bad(`adapter.json's third parties: ${env.guard.problemsText(parties)}`);
         if (manifest.id !== pack.id || manifest.version !== pack.version) throw bad("adapter.json's id and version aren't the pack's");
         if ((await env.sha256(utf8(pack.code))) !== pack.sha256) throw bad("adapter.js's SHA-256 isn't the pack's");
-        return { pack, manifest };
+        const json = await env.sha256(utf8(pack.manifest));
+        if ((await env.sha256(utf8(Packs().packageList(pack.sha256, json)))) !== pack.package_sha256) throw bad("its package hash isn't the pack's");
+        return { pack, manifest, raw, json };
       }
       const problems = recipePackProblems(pack);
       if (problems.length > 0) throw bad(problems.join('; '));
@@ -622,14 +636,15 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
     /** Keeps `checked` (checkedPack's, from `repo`) as the installed entry, approved as `manifest` asks. */
     async function keep(repo, item, checked) {
       // The pack's place and SHA-256 in the signed index, and for a code adapter its adapter.js's (the pack's own).
+      // For a code adapter, adapter.json's too, and the package hash of the two (Il Conto's ADR-1357).
       const from = { repository: repo.id, name: repo.name, url: repo.url, keyId: repo.keyId, official: repo.official === true, version: checked.manifest.version, path: item.path, sha256: item.sha256 };
-      if (item.type === 'adapters') from.code = checked.pack.sha256;
+      if (item.type === 'adapters') Object.assign(from, { code: checked.pack.sha256, manifest: checked.json, package: checked.pack.package_sha256 });
       const approved = { manifest: checked.manifest, at: env.now() };
       if (item.type === 'adapters') {
         await env.community.keep(checked.manifest.id, {
-          manifest: checked.pack.manifest,
-          // As text, in the pack's order: a browser's storage may reorder the manifest's keys.
-          json: manifestText(checked.pack.manifest),
+          manifest: checked.raw,
+          // adapter.json's bytes as the pack gives them: the package hash Il Conto's copy has too.
+          json: checked.pack.manifest,
           source: checked.pack.code,
           review: checked.pack.review.state,
           reviewers: checked.pack.review.reviewers || [],
@@ -936,12 +951,12 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
         const { checked } = await fetchEntry(repoId, id);
         if (checked.pack.type !== 'adapters') throw new CatalogueError('not_an_adapter', I18n.coded('error_catalogue_copy'));
         const copied = copyId(id);
-        const manifest = { ...checked.pack.manifest, id: copied, name: `${checked.manifest.name.slice(0, 73)} (copy)`, version: '0.1.0' };
+        const manifest = { ...checked.raw, id: copied, name: `${checked.manifest.name.slice(0, 73)} (copy)`, version: '0.1.0' };
         runtime.readManifest(manifest);
         const json = manifestText(manifest);
         const source = checked.pack.code;
         // sha256sum's lines, by name, as Il Conto's packages hold them.
-        const sums = `${await env.sha256(utf8(source))}  adapter.js\n${await env.sha256(utf8(json))}  adapter.json\n`;
+        const sums = Packs().packageList(await env.sha256(utf8(source)), await env.sha256(utf8(json)));
         const files = {
           ...(checked.pack.fixtures || {}),
           'adapter.json': json,

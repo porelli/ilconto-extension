@@ -72,6 +72,7 @@ test('a build bundles adapters/* and the extra folders, the recipe runner, and t
   const root = temp();
   fs.cpSync(path.join(pin.ROOT, 'vendor/ilconto/adapter-runtime.js'), path.join(root, 'vendor/ilconto/adapter-runtime.js'), { recursive: true });
   write(root, 'vendor/ilconto/recipe-runner.js', '"use strict";(()=>{defineAdapter(()=>{});})();');
+  write(root, 'vendor/ilconto/PIN.json', JSON.stringify({ commit: 'a'.repeat(40), runtime: '0.4.2' }));
   assert.deepEqual(build.folders(root, ''), []);
   write(root, 'adapters/b/adapter.json', JSON.stringify(MANIFEST('own.b', { capabilities: { page_script: true } })));
   write(root, 'adapters/b/adapter.js', 'defineAdapter(async (ctx) => ctx.page.run(() => 1));');
@@ -82,6 +83,8 @@ test('a build bundles adapters/* and the extra folders, the recipe runner, and t
   const out = temp();
   const registry = build.build(out, root, 'extra/a');
   assert.deepEqual(Object.keys(registry.adapters), ['own.b', 'extra.a']);
+  assert.equal(registry.runtime, '0.4.2', "the pinned runtime API's version, which a published pack names");
+  assert.equal(build.runtimeApi(), JSON.parse(fs.readFileSync(path.join(pin.ROOT, 'vendor/ilconto/PIN.json'), 'utf8')).runtime);
   assert.deepEqual(registry.adapters['own.b'].page, 'runner/adapters/own.b.page.js');
   assert.equal(registry.adapters['extra.a'].page, null);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(out, 'runner/adapters/bundled.json'), 'utf8')), registry);
@@ -128,7 +131,7 @@ test('git blob ids and stored entries are as git keeps them', () => {
 });
 
 /** A fake of the commands the pin runs: an Il Conto tree with every pinned path, its build's outputs. */
-function fakeExec({ commit = 'a'.repeat(40), recipe = 'R', runtime = 'RT' } = {}) {
+function fakeExec({ commit = 'a'.repeat(40), recipe = 'R', runtime = 'RT', api = '{"name":"@ilconto/adapter-runtime","version":"0.1.0"}' } = {}) {
   const ran = [];
   const exec = (cmd, args, options = {}) => {
     ran.push([cmd, args[0] === '-C' ? args[2] : args[0]]);
@@ -141,6 +144,7 @@ function fakeExec({ commit = 'a'.repeat(40), recipe = 'R', runtime = 'RT' } = {}
         else write(tree, `${fixture}/page.html`, `<p>${fixture}</p>`);
       }
       fs.symlinkSync('page.html', path.join(tree, pin.FIXTURES[1], 'linked.html'));
+      if (api !== null) write(tree, 'adapters/runtime/package.json', api);
       return '';
     }
     if (cmd === 'npm' && args[0] === 'run') {
@@ -161,6 +165,7 @@ test('the pin builds the vendored files and fixtures from one Il Conto commit, a
   const work = path.join(temp(), 'ilconto-pin-build');
   const made = pin.build({ repo: '/il-conto', rev: 'eq/a-3', out, exec, env: {}, log: (l) => logs.push(l), work });
   assert.equal(made.commit, 'a'.repeat(40));
+  assert.equal(made.runtime, '0.1.0', "the runtime API's version, adapters/runtime's package version");
   assert.deepEqual(ran.map((r) => r.join(' ')), ['git rev-parse', 'git archive', 'tar -xf', 'npm ci', 'npm run', 'node -e']);
   assert.equal(fs.readFileSync(path.join(out, 'vendor/ilconto/adapter-runtime.js'), 'utf8'), `${pin.runtimeHeader(made.commit)}RT`);
   assert.equal(fs.readFileSync(path.join(out, 'vendor/ilconto/recipe-runner.js'), 'utf8'), `${pin.recipesHeader(made.commit)}R`);
@@ -173,6 +178,21 @@ test('the pin builds the vendored files and fixtures from one Il Conto commit, a
   assert.ok(!fs.existsSync(work), 'its work folder is gone');
   assert.ok(!fs.existsSync(`${work}.lock`), 'and its lock');
   assert.equal(pin.workFolder(), path.join(os.tmpdir(), 'ilconto-pin-build'), 'one fixed folder by default');
+});
+
+test("the pin refuses a tree without the runtime API's version, and writes nothing", () => {
+  for (const [api, problem] of [
+    [null, /adapters\/runtime\/package\.json: missing/],
+    ['{', /adapters\/runtime\/package\.json: .*JSON/],
+    ['{"version":"1.0"}', /its version "1\.0" isn't a semantic version/],
+    ['{}', /its version undefined isn't a semantic version/],
+  ]) {
+    const out = temp();
+    const work = path.join(temp(), 'w');
+    assert.throws(() => pin.build({ repo: '/r', rev: 'x', out, exec: fakeExec({ api }).exec, env: {}, work }), problem);
+    assert.deepEqual(fs.readdirSync(out), []);
+    assert.ok(!fs.existsSync(work) && !fs.existsSync(`${work}.lock`));
+  }
 });
 
 test('the pin check finds every file out of step, missing or not pinned', () => {
@@ -202,7 +222,9 @@ test('the pin check finds every file out of step, missing or not pinned', () => 
   // A PIN.json without a full commit id, and no fixtures at all.
   const bare = temp();
   write(bare, 'vendor/ilconto/PIN.json', JSON.stringify({ commit: 'abc', built: {}, fixtures: {} }));
-  assert.deepEqual(check.problems(bare), ['PIN.json: commit is not a full commit id']);
+  assert.deepEqual(check.problems(bare), ['PIN.json: commit is not a full commit id', "PIN.json: runtime is not the adapter runtime API's version (semver)"]);
+  write(bare, 'vendor/ilconto/PIN.json', JSON.stringify({ commit: 'a'.repeat(40), runtime: '0.1', built: {}, fixtures: {} }));
+  assert.deepEqual(check.problems(bare), ["PIN.json: runtime is not the adapter runtime API's version (semver)"]);
   // This tree is in step.
   const ok = [];
   assert.equal(check.main(pin.ROOT, (l) => ok.push(l)), 0);

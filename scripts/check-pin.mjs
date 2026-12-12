@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Holds vendor/ilconto/ and tests/fixtures/ilconto/ to vendor/ilconto/PIN.json
-// (ADR-1002): each built file has its SHA-256, each fixture its git blob at the
-// pinned Il Conto commit, and nothing else is there. CI runs it on every push;
+// (ADR-1002): the runtime API's version is a semantic version, each built
+// file has its SHA-256, each fixture its git blob at the pinned Il Conto
+// commit, and nothing else is there. CI runs it on every push;
 // scripts/pin-ilconto.mjs --check (where Il Conto is checked out) also rebuilds
 // the files from that commit and compares them.
 
@@ -10,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { ROOT, sha256, stored, storedId, walk } from './pin-ilconto.mjs';
+import { ROOT, SEMVER, sha256, stored, storedId, walk } from './pin-ilconto.mjs';
 
 /** What is wrong with the pinned files under `root`: none when in step with PIN.json. */
 export function problems(root = ROOT) {
@@ -19,6 +20,7 @@ export function problems(root = ROOT) {
   const pin = JSON.parse(fs.readFileSync(path.join(vendor, 'PIN.json'), 'utf8'));
   const out = [];
   if (!/^[0-9a-f]{40}$/.test(pin.commit)) out.push('PIN.json: commit is not a full commit id');
+  if (typeof pin.runtime !== 'string' || !SEMVER.test(pin.runtime)) out.push("PIN.json: runtime is not the adapter runtime API's version (semver)");
 
   const built = new Set(walk(vendor).filter((f) => f !== 'PIN.json'));
   for (const [file, want] of Object.entries(pin.built)) {

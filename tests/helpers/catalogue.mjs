@@ -33,10 +33,24 @@ export function minisignKeys() {
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 
-/** Il Conto's example `which` as an `adapters` pack (its manifest, code and fixtures), changed by `over`. */
+/** The package hash of adapter.js `code` and adapter.json's text `manifest` (Il Conto's ADR-1357). */
+export const packageSha256 = (code, manifest) => sha256(Buffer.from(`${sha256(Buffer.from(code))}  adapter.js\n${sha256(Buffer.from(manifest))}  adapter.json\n`));
+
+/** An `adapters` pack's adapter.json, read from its text. */
+export const manifestOf = (pack) => JSON.parse(pack.manifest);
+
+/**
+ * Il Conto's example `which` as an `adapters` pack (adapter.json's text as
+ * written, its code and fixtures), changed by `over`: `over.manifest`'s
+ * fields merged into adapter.json (then written with two-space indents),
+ * or `over.manifestText` as its text,
+ * the digests made to match unless `over` gives them.
+ */
 export function adapterPack(which, over = {}) {
   const dir = path.join(FIXTURES, 'adapters', 'examples', which);
-  const manifest = { ...readJson(path.join(dir, 'adapter.json')), ...(over.manifest || {}) };
+  const file = fs.readFileSync(path.join(dir, 'adapter.json'), 'utf8');
+  const manifest = { ...JSON.parse(file), ...(over.manifest || {}) };
+  const text = over.manifestText !== undefined ? over.manifestText : over.manifest === undefined ? file : `${JSON.stringify(manifest, null, 2)}\n`;
   const code = over.code !== undefined ? over.code : fs.readFileSync(path.join(dir, 'adapter.js'), 'utf8');
   const version = manifest.version;
   const pack = {
@@ -45,9 +59,11 @@ export function adapterPack(which, over = {}) {
     id: manifest.id,
     version,
     licence: 'MIT OR Apache-2.0',
-    manifest,
+    manifest: text,
     code,
     sha256: sha256(Buffer.from(code)),
+    package_sha256: packageSha256(code, text),
+    runtime: '0.1.0',
     description: { en: `${manifest.name}: synthetic example.`, fr: `${manifest.name} : exemple synthétique.` },
     review: { state: 'reviewed', reviewers: ['a-reviewer'] },
     changes: [{ version, summary: { en: `Version ${version}.` } }, ...(version === '1.0.0' ? [] : [{ version: '1.0.0', summary: { en: 'First version.' } }])],
@@ -56,9 +72,10 @@ export function adapterPack(which, over = {}) {
     icon: { media_type: 'image/svg+xml', data: b64('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>') },
     fixtures: { 'harness.json': fs.readFileSync(path.join(dir, 'harness.json'), 'utf8'), 'pages/accounts.html': '<!doctype html><title>Synthetic</title>' },
   };
-  const out = { ...pack, ...over, manifest };
+  const out = { ...pack, ...over, manifest: text };
   delete out.code;
-  return { ...out, code, sha256: over.sha256 || sha256(Buffer.from(code)) };
+  delete out.manifestText;
+  return { ...out, code, sha256: over.sha256 || sha256(Buffer.from(code)), package_sha256: over.package_sha256 || packageSha256(code, text) };
 }
 
 /** Il Conto's recipe template for bank.example as a `site-recipes` pack. */

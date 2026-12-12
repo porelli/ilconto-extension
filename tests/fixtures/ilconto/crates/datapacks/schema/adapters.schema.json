@@ -13,6 +13,8 @@
     "manifest",
     "code",
     "sha256",
+    "package_sha256",
+    "runtime",
     "description",
     "review",
     "changes",
@@ -43,8 +45,9 @@
       "$ref": "#/$defs/localText"
     },
     "manifest": {
-      "type": "object",
-      "description": "adapter.json (docs/adapters/adapter-manifest.schema.json): its id and version are the pack's."
+      "type": "string",
+      "minLength": 1,
+      "description": "adapter.json's exact text (docs/adapters/adapter-manifest.schema.json), installed as those bytes, never re-serialised (ADR-1357): its id and version are the pack's."
     },
     "code": {
       "type": "string",
@@ -56,6 +59,16 @@
       "type": "string",
       "pattern": "^[0-9a-f]{64}$",
       "description": "The SHA-256 of the code's UTF-8 bytes."
+    },
+    "package_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "ADR-1353's package hash (ADR-1357): the SHA-256 of `<sha256 of adapter.js>  adapter.js\\n<sha256 of adapter.json>  adapter.json\\n`, over the code's and the manifest text's UTF-8 bytes."
+    },
+    "runtime": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$",
+      "description": "The adapter runtime API version it was built and tested against (ADR-1357); an Il Conto installs it only when its own is caret-compatible with it."
     },
     "description": {
       "$ref": "#/$defs/localText"

@@ -83,7 +83,7 @@ test('signed in to GitHub: the token kept under the passphrase, never shown; pub
   const draft = Draft.checkDraft(codeDraft(), { domain: 'bank.example', hosts: [], requests: [], storageKeys: [], description: '', bundled: [], installed: [], repair: null }, { runtime, recipes: runtime.recipes, registrable }).draft;
   await kept.keepBuilt(draft, {}, ['bank.example'], null, []);
   const pub = publishing.createPublishing({
-    api, keys: nodeKeys(), packs, shape: runtime.recipes, draft: Draft, runtime,
+    api, keys: nodeKeys(), packs, shape: runtime.recipes, draft: Draft, runtime, runtimeApi: async () => '0.1.0',
     github: githubModule.createGitHub({ fetch: (u, i) => fetch(u, i), api: served.api }), githubApi: githubModule,
     sha256: async (b) => crypto.createHash('sha256').update(b).digest('hex'), now: () => '2026-12-01T10:00:00.000Z', seconds: () => 1795700000,
   });

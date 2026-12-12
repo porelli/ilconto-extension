@@ -2905,9 +2905,6 @@
   "details_sum_json_bundled": {
     "message": "Le fichier fourni avec l’extension : comparez-le avec l’adapter.json du dépôt."
   },
-  "details_sum_json_canonical": {
-    "message": "Le catalogue garde le manifeste dans son paquet : voici son SHA-256 en JSON indenté de deux espaces avec un saut de ligne final, comme Copier comme nouvel adaptateur écrit adapter.json."
-  },
   "details_sum_json_local": {
     "message": "L’adapter.json que vous avez choisi."
   },

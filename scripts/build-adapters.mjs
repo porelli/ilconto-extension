@@ -19,7 +19,9 @@
 // - <id>.adapter.json: its adapter.json as it is, which the adapter's Details
 //   page shows the SHA-256 of (the code it shows is the wrapped file's own);
 // - the recipe runner (vendor/ilconto/recipe-runner.js), wrapped the same way;
-// - bundled.json, the registry the background reads, each adapter with its
+// - bundled.json, the registry the background reads: the adapter runtime
+//   API's version the adapters are tested against (vendor/ilconto/PIN.json's
+//   `runtime`, which a published pack names, Il Conto's ADR-1357), and each adapter with its
 //   `type` from catalogue/adapters.json (one of TYPES, the group "Add
 //   sources" lists it under, ADR-1350), or none (the page tells it from its
 //   outputs; Il Conto's examples, a submission without one).
@@ -48,6 +50,11 @@ const HEADER = (what) => `// SPDX-License-Identifier: AGPL-3.0-or-later
 `;
 export const OPEN = '__ilcontoAdapterFile(function (scope) { with (scope) { return (function () { "use strict";\n';
 export const CLOSE = '\n}).call(undefined); } });\n';
+
+/** The pinned adapter runtime API's version (vendor/ilconto/PIN.json's `runtime`, scripts/pin-ilconto.mjs). */
+export function runtimeApi(root = ROOT) {
+  return JSON.parse(fs.readFileSync(path.join(root, 'vendor/ilconto/PIN.json'), 'utf8')).runtime;
+}
 
 /** Il Conto's runtime, loaded once into a context of its own. */
 let loaded = null;
@@ -190,7 +197,7 @@ export function build(out, root = ROOT, extra = process.env.ILCONTO_EXTRA_ADAPTE
   }
   const recipes = fs.readFileSync(path.join(root, 'vendor/ilconto/recipe-runner.js'), 'utf8');
   fs.writeFileSync(path.join(dir, 'recipe-runner.js'), HEADER('vendor/ilconto/recipe-runner.js') + wrap(recipes, 'vendor/ilconto/recipe-runner.js'));
-  const registry = { adapters };
+  const registry = { runtime: runtimeApi(root), adapters };
   fs.writeFileSync(path.join(dir, 'bundled.json'), `${JSON.stringify(registry, null, 2)}\n`);
   return registry;
 }

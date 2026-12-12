@@ -128,7 +128,9 @@
    * The publishing over `env`: { api (storage), keys (runner/keys.js's
    * createKeys), packs (runner/packs.js), shape ({checkFixture}, Il
    * Conto's pinned), draft (runner/draft.js, for siteName), runtime (Il
-   * Conto's pinned, readManifest), github (runner/github.js's createGitHub)
+   * Conto's pinned, readManifest), runtimeApi() (a promise of the pinned
+   * adapter runtime API's version, which a code adapter's pack names as
+   * `runtime`, Il Conto's ADR-1357), github (runner/github.js's createGitHub)
    * and githubApi (the module), sha256(bytes) (a promise of hex), now()
    * (ISO), seconds() }.
    */
@@ -203,10 +205,15 @@
       } catch (error) {
         throw fail('manifest_invalid', 'error_publish_manifest', { name: r.manifest.name, why: error.message });
       }
+      // adapter.json as the copy installed from this pack holds it, and the package hash of the two.
+      const text = `${JSON.stringify(manifest, null, 2)}\n`;
+      const code = await env.sha256(utf8(r.source));
       const pack = env.packs.adapterPack({
-        manifest,
+        manifest: text,
         code: r.source,
-        sha256: await env.sha256(utf8(r.source)),
+        sha256: code,
+        packageSha256: await env.sha256(utf8(env.packs.packageList(code, await env.sha256(utf8(text))))),
+        runtime: await env.runtimeApi(),
         description,
         review: { state: 'unreviewed' },
         changes: [],

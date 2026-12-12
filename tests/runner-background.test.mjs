@@ -134,6 +134,7 @@ function rootFor(firefox, over = {}) {
     IlContoCommunity: community,
     IlContoCatalogue: load('runner/catalogue.js'),
     IlContoMinisign: load('runner/minisign.js'),
+    IlContoPacks: load('runner/packs.js'),
     IlContoLibs: { blake2b, getDomain },
     IlContoPause: load('runner/pause.js'),
     IlContoPrivacy: load('runner/privacy.js'),
@@ -553,13 +554,14 @@ test('in the background the file builds the runner only once the runtime is ther
   const { root } = rootFor(false);
   const without = inBrowser(['runner/background.js'], { chrome: root.chrome });
   assert.equal(without.IlContoRunner, undefined);
-  const files = ['vendor/ilconto/source-pages.js', ...['scope', 'host', 'guard', 'privacy', 'pause', 'capture', 'community', 'minisign', 'catalogue', 'runs', 'ilconto', 'export-all', 'background'].map((f) => `runner/${f}.js`)];
+  const files = ['vendor/ilconto/source-pages.js', ...['scope', 'host', 'guard', 'privacy', 'pause', 'capture', 'community', 'minisign', 'packs', 'catalogue', 'runs', 'ilconto', 'export-all', 'background'].map((f) => `runner/${f}.js`)];
   const withIt = inBrowser(files, {
     ...root, IlContoGuard: undefined, IlContoCapture: undefined, IlContoRuns: undefined, IlContoCommunity: undefined, IlContoPause: undefined, IlContoPrivacy: undefined,
     IlContoSourcePages: undefined, IlContoServer: undefined, IlContoExport: undefined,
-    IlContoCatalogue: undefined, IlContoMinisign: undefined,
+    IlContoCatalogue: undefined, IlContoMinisign: undefined, IlContoPacks: undefined,
   });
   assert.equal(typeof withIt.IlContoCatalogue.createCatalogue, 'function');
+  assert.equal(withIt.IlContoRunner.env.packs, withIt.IlContoPacks, "the package hash's definition, the catalogue's");
   assert.equal(typeof withIt.IlContoMinisign.verify, 'function');
   assert.equal(typeof withIt.IlContoRunner.runner.start, 'function');
   assert.equal(typeof withIt.IlContoScope.adapterScope, 'function');
@@ -1030,8 +1032,10 @@ test('the catalogue from the extension\'s pages: a signed repository, entries ad
     // Their Details: the code as kept, the signed entry's digests, the recipe as data.
     const pack = adapterPack('example-bank');
     const shown = await ask({ action: 'adapter-details', id: 'example.example-bank' });
-    assert.deepEqual([shown.origin, shown.code, shown.json.form, shown.kept.review, shown.kept.reviewers], ['catalogue', { kind: 'adapter', text: pack.code }, 'canonical', 'reviewed', ['a-reviewer']]);
-    assert.equal(shown.json.text, `${JSON.stringify(pack.manifest, null, 2)}\n`);
+    assert.deepEqual([shown.origin, shown.code, shown.kept.review, shown.kept.reviewers], ['catalogue', { kind: 'adapter', text: pack.code }, 'reviewed', ['a-reviewer']]);
+    assert.equal(shown.json.text, pack.manifest, "adapter.json as the pack's text (Il Conto's ADR-1357)");
+    // The package recorded of a run is the signed pack's package hash.
+    assert.equal(await background.packageOf(installed.env, 'example.example-bank'), pack.package_sha256);
     assert.deepEqual([shown.kept.catalogue.name, shown.kept.catalogue.url, shown.kept.catalogue.path, shown.kept.catalogue.code], ['Example adapters', base, 'adapters/example.example-bank.json', pack.sha256]);
     assert.match(shown.kept.catalogue.sha256, /^[0-9a-f]{64}$/);
     assert.equal(shown.works, null, 'no feedback address: no "Works for me"');
@@ -1078,14 +1082,14 @@ test("an adapter's Details: a bundled one's code unwrapped from the file the rea
     const own = { id: 'ext', url: api.runtime.getURL('runner/adapter-details.html?id=test.bundled'), tab: { id: 1 } };
     const ask = async (message) => plain(await new Promise((resolve) => api.runtime.onMessage.fire(message, own, resolve)));
     const bundled = (await ask({ action: 'adapter-details', id: 'test.bundled' })).value;
-    assert.deepEqual(bundled, { id: 'test.bundled', origin: 'bundled', manifest: { ...MANIFEST, id: 'test.bundled' }, code: { kind: 'adapter', text: source }, json: { text: json, form: 'file' }, kept: null });
+    assert.deepEqual(bundled, { id: 'test.bundled', origin: 'bundled', manifest: { ...MANIFEST, id: 'test.bundled' }, code: { kind: 'adapter', text: source }, json: { text: json }, kept: null });
     // A local adapter, with adapter.json's text as the person chose it, which must read as its manifest.
     const text = JSON.stringify(MANIFEST);
     assert.match((await ask({ action: 'adapter-install', manifest: MANIFEST, source, approved: MANIFEST.hosts, json: '{"id":"other"}' })).error.message, /adapter\.json's text isn't its manifest/);
     assert.match((await ask({ action: 'adapter-install', manifest: MANIFEST, source, approved: MANIFEST.hosts, json: '{' })).error.message, /isn't its manifest/);
     assert.equal((await ask({ action: 'adapter-install', manifest: MANIFEST, source, approved: MANIFEST.hosts, json: text })).value, 'local.bank');
     const local = (await ask({ action: 'adapter-details', id: 'local.bank' })).value;
-    assert.deepEqual([local.origin, local.code.text, local.json, local.kept.review, local.kept.catalogue], ['local', source, { text, form: 'file' }, 'local', null]);
+    assert.deepEqual([local.origin, local.code.text, local.json, local.kept.review, local.kept.catalogue], ['local', source, { text }, 'local', null]);
     assert.match(local.kept.added, /^\d{4}-/);
     assert.match((await ask({ action: 'adapter-install', manifest: MANIFEST, source, approved: MANIFEST.hosts })).error.message, /isn't its manifest/);
     assert.deepEqual(await ask({ action: 'adapter-details', id: 'nope' }), { ok: true, value: null });
@@ -1346,6 +1350,7 @@ test("an adapter's package (Il Conto's ADR-1353): the SHA-256 of its files' list
   const recipe = { steps: [] };
   const env = {
     sha256: async (bytes) => createHash('sha256').update(bytes).digest('hex'),
+    packs: load('runner/packs.js'),
     bundled: async () => ({ 'test.bundled': { manifest: { id: 'test.bundled' }, file: 'a.js', json: 'a.json' } }),
     packagedText: async (file) => (file === 'a.js' ? `${background.WRAP_OPEN}${code}${background.WRAP_CLOSE}` : json),
     community: { get: async (id) => (id === 'local.mine' ? { manifest: { id }, json, source: `${code}// mine\n`, origin: 'local' } : undefined) },

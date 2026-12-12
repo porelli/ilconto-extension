@@ -17,6 +17,7 @@ import { inBrowser, load, plain } from './helpers/runner.mjs';
 import { codeDraft, recipeDraft } from './helpers/drafts.mjs';
 import { nodeKeys } from './helpers/keys.mjs';
 import * as cat from '../scripts/build-catalogue.mjs';
+import { runtimeApi } from '../scripts/build-adapters.mjs';
 
 const publishing = load('runner/publishing.js');
 const packs = load('runner/packs.js');
@@ -31,6 +32,8 @@ const PASS = 'correct horse battery';
 const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 const registrable = (h) => getDomain(h, { allowPrivateDomains: true });
 /** What the build saw on the person's live page and read in its check run: made up here, as a person's would be. */
+/** The pinned adapter runtime API's version, which a code adapter's pack names. */
+const RUNTIME_API = runtimeApi();
 const SEEN = ['Morgan Livepage', 'CANARY-SYNTH-4417', 'Example Bank'];
 
 /** A browser profile: its storage, the person's adapters (built with the AI), the publishing over Il Conto's pinned scans. */
@@ -45,6 +48,7 @@ function world({ store = {}, clock = 1795700000 } = {}) {
     shape: runtime.recipes,
     draft: Draft,
     runtime,
+    runtimeApi: async () => RUNTIME_API,
     sha256: async (bytes) => sha256(bytes),
     now: () => '2026-12-01T10:00:00.000Z',
     seconds: () => (seconds += 1),
@@ -130,7 +134,12 @@ test("published: the catalogue's packs under the person's prefix, unreviewed, ea
   const code = JSON.parse(got.files['adapters/alice.example-bank-code.json']);
   assert.ok(check.adapters(code), JSON.stringify(check.adapters.errors));
   assert.deepEqual(catalogue.adapterPackProblems(code), []);
-  assert.deepEqual([code.id, code.manifest.id, code.manifest.maintainer.name, code.maintainers, code.review], ['alice.example-bank-code', 'alice.example-bank-code', "Alice's adapters", ['alice'], { state: 'unreviewed' }]);
+  const manifest = JSON.parse(code.manifest);
+  assert.deepEqual([code.id, manifest.id, manifest.maintainer.name, code.maintainers, code.review], ['alice.example-bank-code', 'alice.example-bank-code', "Alice's adapters", ['alice'], { state: 'unreviewed' }]);
+  // adapter.json's text as the installed copy holds it, the package hash of the two, the pinned runtime API (Il Conto's ADR-1357).
+  assert.equal(code.manifest, `${JSON.stringify(manifest, null, 2)}\n`);
+  assert.equal(code.package_sha256, sha256(Buffer.from(packs.packageList(sha256(Buffer.from(code.code)), sha256(Buffer.from(code.manifest))))));
+  assert.equal(code.runtime, RUNTIME_API);
   assert.deepEqual(code.changes, [{ version: '0.1.0', summary: { en: 'Reads the accounts page.' } }]);
   assert.deepEqual(Object.keys(code.fixtures).sort(), ['expected.json', 'harness.json', 'pages/accounts.html', 'pages/activity.html', 'pages/not-found.html', 'pages/site.json']);
   const recipe = JSON.parse(got.files['site-recipes/bank.example.json']);
@@ -162,6 +171,7 @@ test("published: the catalogue's packs under the person's prefix, unreviewed, ea
   const review = plain(await readerCatalogue.review(repo.id, 'alice.example-bank-code', {}));
   await readerCatalogue.install(repo.id, 'alice.example-bank-code', { ...review.approve, hosts: [...review.hosts, ...review.grants] }, {});
   assert.equal((await reader.kept.get('alice.example-bank-code')).review, 'unreviewed');
+  assert.equal((await reader.kept.get('alice.example-bank-code')).json, code.manifest, 'installed as the pack\'s bytes');
 
   // Published again: the same version keeps its changes; a new one adds its own; an older one is refused.
   const again = JSON.parse((await w.pub.prepare({ ids: ['local.example-bank-code'], passphrase: PASS })).files['adapters/alice.example-bank-code.json']);
