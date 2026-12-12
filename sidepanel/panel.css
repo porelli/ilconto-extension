@@ -182,8 +182,13 @@ summary { min-height: 24px; padding-block: 4px; }
 .be-action-btn {
   display: block; width: 100%; padding: 9px 12px; margin-top: 8px;
   border-radius: 9px; font-size: 13px; font-weight: 600; text-align: center;
-  transition: background .15s, opacity .15s;
+  transition: opacity .15s;
 }
+/* The ground eases only into a hover, never across a theme change: the words change at
+   once, and Firefox runs no transition in a tab out of sight, so an eased ground kept the
+   old theme's under the new theme's words (the pairing's Open at 1.28:1, the usability
+   review of 2026-12-11; tests/browser/usability.e2e.mjs). */
+.be-action-btn:hover:not(:disabled) { transition: background-color .15s, opacity .15s; }
 .be-action-btn.primary { background: var(--accent); color: var(--on-accent); }
 .be-action-btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
 .be-action-btn.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }

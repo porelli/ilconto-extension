@@ -30,10 +30,15 @@ const TARGETS = `(() => {
   return { small, sideways: Math.max(0, page.scrollWidth - page.clientWidth), height: page.scrollHeight };
 })()`;
 
-/** The focused element, and whether its focus shows (an outline or a ring). */
+/**
+ * The focused element, and whether its focus shows (an outline or a ring); null when
+ * the focus is on no control of the page, or not in the page at all (it went on to the
+ * browser's own controls: Firefox under BiDi then moves activeElement on a Tab without
+ * focusing the page again, so nothing there could show a focus).
+ */
 const FOCUSED = `(() => {
   const n = document.activeElement;
-  if (!n || n === document.body) return null;
+  if (!n || n === document.body || !document.hasFocus()) return null;
   const s = getComputedStyle(n);
   const ring = (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || (s.boxShadow && s.boxShadow !== 'none');
   const name = (n.getAttribute('aria-label') || n.textContent || n.value || n.id || '').trim().slice(0, 40);
@@ -66,11 +71,25 @@ export async function audit(browser, page, { name, dir, width, height, theme = '
   let reached = 0;
   if (tabs > 0) {
     await browser.front(page);
-    await browser.evaluate(page, '(() => { document.activeElement && document.activeElement.blur && document.activeElement.blur(); window.scrollTo(0, 0); return true; })()');
+    // From the page's top: a blur() alone leaves the next Tab where the focus was (a click
+    // part way down), and a walk that wrapped round through the browser's controls found
+    // Firefox's page unfocused (FOCUSED). The body focused for a moment is the start.
+    await browser.evaluate(page, `(() => {
+      document.activeElement && document.activeElement.blur && document.activeElement.blur();
+      const b = document.body;
+      const had = b.getAttribute('tabindex');
+      b.setAttribute('tabindex', '-1');
+      b.focus({ preventScroll: true });
+      if (had === null) b.removeAttribute('tabindex'); else b.setAttribute('tabindex', had);
+      window.scrollTo(0, 0);
+      return true;
+    })()`);
     const first = new Set();
     for (let i = 0; i < tabs; i += 1) {
       await browser.press(page, 'Tab');
       const f = await browser.evaluate(page, FOCUSED);
+      // Past the page's last control: every one was reached once.
+      if (f === null && reached > 0) break;
       if (f === null) continue;
       if (first.has(f.what)) break;
       first.add(f.what);

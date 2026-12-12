@@ -213,6 +213,21 @@ No axe findings in Chromium; Firefox's are the theme switching under the audit (
 screen reader hears h2/h3/h4, a sighted person sees one style), and a pinned progress bar should
 be one `role="status"` region, so a run's progress is announced once rather than per row.
 
+Firefox's two baseline findings, explained and fixed (2026-12-12, `fix/firefox-a11y`; held by
+`tests/browser/usability.e2e.mjs` in both browsers):
+
+- The pairing's "Open the approval page" at 1.28:1 (1.01:1 dark): `.be-action-btn` eased its
+  ground (`transition: background .15s`) on every change, a theme change too, while its words
+  changed at once; Firefox runs no transition in a tab out of sight (the panel is behind the
+  approval page Connect opens), so the button kept the old theme's ground. The ground now
+  eases only into a hover; its tokens (`--surface-2` and `--text`, ADR-1354's `--secondary`)
+  were right all along.
+- Focus unseen on the Sources view (25 of 29): the audit's Tab walk, not the panel. After a
+  click, `blur()` left the next Tab part way down, the walk went past the page's end into
+  Firefox's own controls and on, and Firefox under WebDriver BiDi moves the focus back into
+  the page without focusing it (no focus event, no `:focus-visible`). The walk now starts at
+  the page's top and ends where the focus leaves the page. Firefox: 0 of 228 unseen.
+
 ## Fix plan, in branches
 
 One branch at a time (the cross-cutting style first, as the others build on it). Sizes are
