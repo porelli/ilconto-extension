@@ -27,6 +27,8 @@ const runtime = load('tests/helpers/ilconto-runtime.cjs');
 const PASS = 'correct horse battery';
 const ID = 'local.example-bank-code';
 const UPSTREAM = 'ilconto/ilconto-extension';
+// Submit's target closed, as it was built in before the repository went public (2026-12-12).
+const CLOSED = { open: false, forge: 'github', repository: null, catalogue: { address: null, key: null }, send_to: null };
 const OPEN = { open: true, forge: 'github', repository: `https://github.com/${UPSTREAM}`, catalogue: { address: null, key: null }, send_to: null };
 const ENTRIES = `${JSON.stringify({ adapters: {} }, null, 2)}\n`;
 const MANIFESTS = {
@@ -95,10 +97,10 @@ const fill = (world, page) => world.browser.evaluate(page, `(() => {
 })()`);
 
 for (const name of BROWSERS) {
-  describe(`Submit to Il Conto, closed as built in, in ${name}`, { concurrency: false }, () => {
+  describe(`Submit to Il Conto, closed, in ${name}`, { concurrency: false }, () => {
     let world;
     before(async () => {
-      world = await suite(name);
+      world = await suite(name, { submit: CLOSED });
     });
     after(() => world.close());
     const text = (page, id) => world.browser.evaluate(page, `document.getElementById(${JSON.stringify(id)}).textContent`);

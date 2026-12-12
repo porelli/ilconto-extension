@@ -1333,10 +1333,11 @@ test("Il Conto's own catalogue's keys: the release's and the one Submit's target
     return { json: async () => ({ open: false, catalogue: { address: 'https://catalogue.example/', key: KEY } }) };
   };
   const env = background.environment(root);
-  assert.deepEqual(await env.official(), [KEY]);
+  const RELEASE = ['RWSbjDAwCVXB9DGb5pVpILai+WQCp4OGlq/HNK2qumRNC4fM2vtGplqV'];
+  assert.deepEqual(await env.official(), [...RELEASE, KEY]);
   // A configuration that doesn't read names none: the release's only.
   root.fetch = async () => { throw new Error('no file'); };
-  assert.deepEqual(await background.environment(root).official(), []);
+  assert.deepEqual(await background.environment(root).official(), RELEASE);
   assert.deepEqual(await env.submissions(), {});
   await api.storage.local.set({ 'ilconto.submissions': { 'local.x': { id: 'ilconto.x', version: '1.0.0' } } });
   assert.deepEqual(await env.submissions(), { 'local.x': { id: 'ilconto.x', version: '1.0.0' } });

@@ -221,10 +221,14 @@ test('the tree holds no private data: no capture folders, no statement or export
     || /\.(har|csv|ofx|qfx|qif|pdf|xlsx?|png|jpe?g|json|txt|log|zip)$/i.test(f) && !allowed(f));
   assert.deepEqual(forbidden, []);
   assert.equal(read('tests/fixtures/catalogue/rsign/index.json'), '{"schema_version":1,"packs":[]}\n');
-  // Submit's target: addresses and a public key only, closed until the repository is public (ADR-1183 decision 1).
+  // Submit's target: addresses and a public key only, open since the repository went public (ADR-1183 decision 1).
   const submit = JSON.parse(read('catalogue/submit.json'));
   assert.deepEqual(Object.keys(submit).sort(), ['//', 'catalogue', 'forge', 'open', 'repository', 'send_to']);
-  assert.deepEqual({ ...submit, '//': undefined }, { '//': undefined, open: false, forge: 'github', repository: null, catalogue: { address: null, key: null }, send_to: null });
+  assert.deepEqual({ ...submit, '//': undefined }, {
+    '//': undefined, open: true, forge: 'github', repository: 'https://github.com/porelli/ilconto-extension',
+    catalogue: { address: 'https://porelli.github.io/ilconto-extension/', key: 'RWSbjDAwCVXB9DGb5pVpILai+WQCp4OGlq/HNK2qumRNC4fM2vtGplqV' },
+    send_to: 'https://github.com/porelli/ilconto-extension/issues/new',
+  });
 });
 
 // The made-up membership number (a repeating pattern) and approval and

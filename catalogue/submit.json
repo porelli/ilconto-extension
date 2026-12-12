@@ -1,8 +1,8 @@
 {
-  "//": "SPDX-License-Identifier: AGPL-3.0-or-later. Where \"Submit to Il Conto\" sends a published adapter (runner/submit.js, ADR-1183 decision 1): the extension's repository on its forge, Il Conto's own catalogue (its address and minisign public key), where a saved submission is sent (an https address or a mailto:) and whether submissions are open. Closed until the repository is public: set repository, catalogue, send_to and open then.",
-  "open": false,
+  "//": "SPDX-License-Identifier: AGPL-3.0-or-later. Where \"Submit to Il Conto\" sends a published adapter (runner/submit.js, ADR-1183 decision 1): the extension's repository on its forge, Il Conto's own catalogue (its address and minisign public key), where a saved submission is sent (an https address or a mailto:) and whether submissions are open. Open since the repository went public (2026-12-12).",
+  "open": true,
   "forge": "github",
-  "repository": null,
-  "catalogue": { "address": null, "key": null },
-  "send_to": null
+  "repository": "https://github.com/porelli/ilconto-extension",
+  "catalogue": { "address": "https://porelli.github.io/ilconto-extension/", "key": "RWSbjDAwCVXB9DGb5pVpILai+WQCp4OGlq/HNK2qumRNC4fM2vtGplqV" },
+  "send_to": "https://github.com/porelli/ilconto-extension/issues/new"
 }

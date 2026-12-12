@@ -148,7 +148,7 @@ public yet; the user asked to build Submit anyway, its target being configuratio
   Labelled without the runner set up, a job on a hosted runner writes the note "AI review:
   skipped" in its summary; unlabelled, the `submission` job's summary says how to ask.
 - **After acceptance (decision 6).** Il Conto's own catalogue is the one Submit's target
-  names (`catalogue.key`), besides the release's `OFFICIAL_KEYS` (none yet): the background
+  names (`catalogue.key`), besides the release's `OFFICIAL_KEYS` (the catalogue key since 2026-12-12): the background
   reads it from the build's `catalogue/submit.json`, so a repository someone else publishes
   can never pass for it. Once Il Conto's version of what the person submitted (the
   submission's proposed id) is in their build as a bundled adapter, or they added it from

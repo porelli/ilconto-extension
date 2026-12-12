@@ -86,9 +86,12 @@
   /**
    * Il Conto's own catalogue's public keys (the base64 lines): a repository
    * signed by one is Il Conto's, every other someone's (ADR-1182 decision
-   * 6). None until the project publishes its catalogue (ADR-1016 decision 6).
+   * 6). The release key since 2026-12-12 (ADR-1016 decision 6, ADR-1358).
    */
-  const OFFICIAL_KEYS = [];
+  const OFFICIAL_KEYS = [
+    // catalogue/minisign.pub (key id F4C1550930308C9B), made 2026-12-12.
+    'RWSbjDAwCVXB9DGb5pVpILai+WQCp4OGlq/HNK2qumRNC4fM2vtGplqV',
+  ];
   /** A signed key change beside the index (ADR-1182 decision 5): its file, and the largest read. */
   const KEY_CHANGE = 'key-change.json';
   const KEY_CHANGE_BYTES = 4096;

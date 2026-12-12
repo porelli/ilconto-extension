@@ -90,9 +90,13 @@ function built(root) {
   return cat.build({ root, out, key: cat.readSecretKey(cat.newKey().key), maintainers: ['ilconto'], seconds: 1795700000 }).packs;
 }
 
-test('the target is configuration: built in closed, open only with the repository, nothing else read as an address', () => {
+test('the target is configuration: built in open (the repository is public), open only with the repository, nothing else read as an address', () => {
   const closed = { open: false, forge: 'github', repository: null, url: null, catalogue: { address: null, key: null }, sendTo: null };
-  assert.deepEqual(plain(Submit.configOf(JSON.parse(fs.readFileSync(path.join(ROOT, Submit.CONFIG), 'utf8')))), closed);
+  assert.deepEqual(plain(Submit.configOf(JSON.parse(fs.readFileSync(path.join(ROOT, Submit.CONFIG), 'utf8')))), {
+    open: true, forge: 'github', repository: 'porelli/ilconto-extension', url: 'https://github.com/porelli/ilconto-extension',
+    catalogue: { address: 'https://porelli.github.io/ilconto-extension/', key: 'RWSbjDAwCVXB9DGb5pVpILai+WQCp4OGlq/HNK2qumRNC4fM2vtGplqV' },
+    sendTo: 'https://github.com/porelli/ilconto-extension/issues/new',
+  });
   for (const broken of [null, 'open', 7]) assert.deepEqual(plain(Submit.configOf(broken)), closed);
   assert.deepEqual(plain(Submit.configOf(OPEN)), { open: true, forge: 'github', repository: UPSTREAM, url: `https://github.com/${UPSTREAM}`, catalogue: { address: 'https://catalogue.example/', key: KEY }, sendTo: 'mailto:submissions@ilconto.example' });
   // Open without a repository, on another forge, or set to anything but true: closed.
@@ -122,7 +126,7 @@ test('names: the published id after its prefix, as a folder name; the person\'s 
 });
 
 test('closed: the state says so; the submission saved is a bundled adapter\'s folder the release\'s catalogue builder accepts', async () => {
-  const w = await world();
+  const w = await world({ config: { open: false, forge: 'github', repository: null, catalogue: { address: null, key: null }, send_to: null } });
   const state = plain(await w.submit.state());
   assert.equal(state.config.open, false);
   assert.deepEqual(state.adapters.map((a) => [a.id, a.as, a.why, a.submitted]), [
@@ -210,7 +214,7 @@ test('what can\'t be submitted is refused, saying why; the scans stop a submissi
   delete none.store['ilconto.publishing'];
   assert.deepEqual(plain(await none.submit.state()).adapters, []);
   await assert.rejects(none.submit.save({ id: ID }), (e) => e.code === 'publishing_unset');
-  await assert.rejects(none.submit.pullRequest({ id: ID, said: { certify: true }, passphrase: PASS }), (e) => e.code === 'submit_closed');
+  await assert.rejects(none.submit.pullRequest({ id: ID, said: { certify: true }, passphrase: PASS }), (e) => e.code === 'publishing_unset');
 });
 
 test('open, with GitHub: a fork of the repository, one commit signed off, a pull request whose files the catalogue builder accepts', async () => {

@@ -273,11 +273,15 @@ test('its buttons, and in the browser the page starts itself over its own crypto
   await ctx.IlContoPublishPage.ready;
   assert.equal(byId['be-pub-key'].hidden, false, 'set up in this profile');
   assert.equal(byId['be-pub-who'].textContent, 'Publishing as A: your adapters are alice.<site>, signed with key ' + made.keyId + '.');
-  // Submit, as built in: closed until the repository is public.
+  // Submit, as built in: open, the repository being public.
   assert.equal(byId['be-sub'].hidden, false);
-  assert.match(byId['be-sub-state'].textContent, /^Submissions open when the extension's repository is public\./);
+  assert.equal(byId['be-sub-state'].textContent, 'Submissions are open: a pull request on porelli/ilconto-extension, from your GitHub account.');
   assert.equal(byId['be-sub-none'].hidden, false);
-  assert.deepEqual(plain(await env.submit.state()), { config: { open: false, forge: 'github', repository: null, url: null, catalogue: { address: null, key: null }, sendTo: null }, adapters: [] });
+  assert.deepEqual(plain(await env.submit.state()), { config: {
+    open: true, forge: 'github', repository: 'porelli/ilconto-extension', url: 'https://github.com/porelli/ilconto-extension',
+    catalogue: { address: 'https://porelli.github.io/ilconto-extension/', key: 'RWSbjDAwCVXB9DGb5pVpILai+WQCp4OGlq/HNK2qumRNC4fM2vtGplqV' },
+    sendTo: 'https://github.com/porelli/ilconto-extension/issues/new',
+  }, adapters: [] });
 });
 
 test('GitHub, optional: signed in from the page with the browser\'s leave, publishing there, forgotten; the feedback address', async () => {
