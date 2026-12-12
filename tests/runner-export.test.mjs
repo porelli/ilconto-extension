@@ -1646,6 +1646,59 @@ test('a waiting source whose tab closes as it tries again (ADR-1351): the try fa
   }
 });
 
+test("a waiting source whose tab has left its page when the try reads it (ADR-1351): nothing ran, it waits on, and its tab closed then skips it, never failed as couldn't run here", async () => {
+  // Firefox, X-1's full runs: the sign-in tab's page of the bank loaded, the try began, and by the time
+  // the run read the tab it was on its way to a sign-in page elsewhere, or closing (not an https page).
+  const w = world({
+    ends: {
+      'example.example-bank': (r) => {
+        const report = reportOf(r.adapter, 'signed_out');
+        report.result.reason_words = 'The page holds no session';
+        return report;
+      },
+    },
+  });
+  await withSources(w);
+  const start = w.env.runner.start;
+  const refused = (code) => async (request) => ({
+    ...reportOf(request.adapter, 'failed'),
+    result: { outcome: 'failed', reason: code, accounts: [], refusals: [{ code, message: `refused: ${code}` }], counts: {} },
+  });
+  for (const code of ['url_invalid', 'tab_not_on_hosts']) {
+    w.env.runner.start = start;
+    await w.exporter.start({ files: true, keys: ['bundled:example.example-bank'] });
+    await until(() => w.exporter.state().results[0].waiting === true);
+    const tab = w.exporter.state().results[0].tab_id;
+    // The browser still lists the tab: it hasn't said it closed yet.
+    w.env.tabs = async () => [{ id: tab }];
+    let tries = 0;
+    w.env.runner.start = async (request) => {
+      tries += 1;
+      return refused(code)(request);
+    };
+    w.exporter.tabLoaded(tab, 'https://bank.example/accounts');
+    await until(() => tries === 1 && w.exporter.state().results[0].status === 'waiting');
+    const waiting = w.exporter.state().results[0];
+    assert.deepEqual([waiting.status, waiting.reason, waiting.waiting, waiting.tab_id, en(waiting.detail)], ['waiting', 'needs_you', true, tab, 'Waiting for you to sign in to Example Bank (1 of 1). Update all carries on by itself once you\'re in.'], code);
+    assert.equal(w.exporter.running, true, 'it waits on');
+    // Then the browser says the tab closed: skipped, saying what its signed-out run said.
+    await w.exporter.tabClosed(tab);
+    await w.exporter.settled();
+    const [bank] = w.exporter.state().results;
+    assert.deepEqual([bank.status, bank.reason, en(bank.detail), bank.waiting], ['skipped', null, 'Its sign-in tab was closed, so it was skipped. The page holds no session.', false], code);
+  }
+  // Another refusal on a tab still open is said, as before.
+  w.env.runner.start = start;
+  await w.exporter.start({ files: true, keys: ['bundled:example.example-bank'] });
+  await until(() => w.exporter.state().results[0].waiting === true);
+  const open = w.exporter.state().results[0].tab_id;
+  w.env.tabs = async () => [{ id: open }];
+  w.env.runner.start = refused('permission_missing');
+  w.exporter.tabLoaded(open, 'https://bank.example/accounts');
+  await w.exporter.settled();
+  assert.deepEqual(w.exporter.state().results.map((r) => [r.status, r.reason]), [['failed', 'unavailable']]);
+});
+
 test('"Export now" signed out ends signed out (ADR-1351): it runs on the person\'s own tab, so nothing waits', async () => {
   const w = world({ ends: { 'example.example-bank': (r) => reportOf(r.adapter, 'signed_out') } });
   await w.exporter.start({ here: { tabId: 7, url: 'https://bank.example/accounts', adapter: { kind: 'bundled', id: 'example.example-bank' } }, files: true });

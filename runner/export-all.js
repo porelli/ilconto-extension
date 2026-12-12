@@ -130,6 +130,8 @@
    * shared words as "it couldn't run here", what to do in the extension's.
    */
   const SETUP = new Set(['user_scripts_off', 'permission_missing', 'tab_not_on_hosts', 'url_invalid', 'privacy_locked', 'approval_missing', 'network', 'not_running']);
+  /** The runner's refusals of a run from a tab that wasn't on an https page of the adapter's hosts: nothing ran there. */
+  const OFF_THE_PAGE = new Set(['url_invalid', 'tab_not_on_hosts']);
   /** What a server lists in its capabilities when it takes an optional field the extension sends (Il Conto's `GET /api/v1/version`). */
   const CAPABILITIES = {
     countries: 'import.provenance.countries',
@@ -562,17 +564,17 @@
         // Its log, as the runtime let it through (names and counts, never a value), for whoever looks into the run.
         logs: [...(report.logs || [])],
       });
-      if (!READ.has(result.status)) return;
+      if (!READ.has(result.status)) return report;
       result.read = true;
       const runSource = formats.runSource(manifest.id, await env.sha256(manifest.id));
       const files = formats.files(report, manifest, at, runSource);
       // Its files count for its last export to files once saved, if the run was for files.
       reports.set(source.key, { files, at, counts: result.status === 'complete' && destinations.files });
       result.files = files.length;
-      if (!destinations.ilconto) return;
+      if (!destinations.ilconto) return report;
       if (stop.error !== null) {
         notSent(result, stop.error, stop.code);
-        return;
+        return report;
       }
       const complete = result.status === 'complete';
       try {
@@ -581,10 +583,11 @@
       } catch (error) {
         notSent(result, wordsOf(error), error.code);
         if (STOPS.has(error.code)) Object.assign(stop, { error: wordsOf(error), code: error.code });
-        return;
+        return report;
       }
       if (took(result.sent)) await used(source.adapter, report.adapter);
       if (complete) await exported(source.key, 'ilconto', at);
+      return report;
     }
 
     /** Whether Il Conto took something of a run: a batch of its records (kept or held for review), its grants or receipts. */
@@ -980,7 +983,7 @@
     async function tryAgain(w, destinations, stop) {
       w.loaded = false;
       w.trying = true;
-      await exportSource({ ...w.source, tabId: w.tabId, behind: true }, destinations, stop);
+      const report = await exportSource({ ...w.source, tabId: w.tabId, behind: true }, destinations, stop);
       w.trying = false;
       const result = resultOf(w.source.key);
       // Its tab closed while it tried, before the browser said so: the try failed on it, and it is skipped as closed.
@@ -988,6 +991,13 @@
       // Skipped (or its tab closed) while it tried, still signed out or failing on its closed tab: skipped now.
       if ((result.status === 'signed_out' || result.status === 'failed') && w.skipped !== undefined) {
         await doneWaiting(w, w.skipped);
+        return;
+      }
+      // Its tab was no longer on the page that loaded when the try read it (the site sent it on to a
+      // sign-in page elsewhere, or it was closing, no longer an https page, before the browser said it
+      // closed): nothing ran, so it waits on, for its tab's next page of its hosts or its close.
+      if (result.status === 'failed' && report !== undefined && OFF_THE_PAGE.has(report.result && report.result.reason)) {
+        Object.assign(result, { status: 'waiting', reason: 'needs_you', detail: waitingWords(w.source.key), tab_id: w.tabId });
         return;
       }
       if (result.status === 'signed_out' && !state.stopped) {
