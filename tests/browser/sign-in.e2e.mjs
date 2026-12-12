@@ -71,7 +71,8 @@ for (const name of BROWSERS) {
         const bankTab = waiting.results[0].tab_id;
         const shown = await until(async () => {
           const tab = (await tabs()).find((t) => t.id === bankTab);
-          return tab && tab.active === true && tab;
+          // Firefox shows a new tab active while its address is still about:blank: wait for the page's.
+          return tab && tab.active === true && tab.url.startsWith('http') && tab;
         });
         assert.equal(new URL(shown.url).hostname, 'bank.example');
         signInTab = await until(() => world.browser.find('bank.example/accounts'));

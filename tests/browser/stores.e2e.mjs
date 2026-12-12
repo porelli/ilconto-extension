@@ -181,7 +181,9 @@ for (const name of BROWSERS) {
           // A manifest's host is a name or `{ host, purpose }`; Amazon.ca reads its pages on the page's own host.
           const hosts = s.manifest.hosts.map((h) => (typeof h === 'string' ? h : h.host));
           const own = hosts.includes(new URL(origin).hostname);
-          const apis = world.sites.log.slice(from).filter((e) => e.url && !e.proxied && !e.url.includes('/__test/') && (own || new URL(e.url).origin !== origin));
+          // The browser's own favicon request for a tab (Firefox's lands in the log at times) is no read of the adapter's.
+          const browsers = (e) => new URL(e.url).pathname === '/favicon.ico' && e.method === 'GET';
+          const apis = world.sites.log.slice(from).filter((e) => e.url && !e.proxied && !e.url.includes('/__test/') && !browsers(e) && (own || new URL(e.url).origin !== origin));
           assert.ok(apis.length > 0);
           // The third parties the site can't run without: their scripts only (ADR-1002 decision 31).
           const parties = (s.manifest.third_parties || []).map((p) => p.domain);

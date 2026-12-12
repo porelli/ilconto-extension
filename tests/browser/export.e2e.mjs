@@ -257,7 +257,11 @@ for (const name of BROWSERS) {
       try {
         await world.browser.evaluate(other, "(() => { window.__ilcontoTestKept = 'still here'; return true; })()");
         const fresh = await waitedThenSkipped(world, { ilconto: false, files: true, keys: [key(bankEx)] }, { stop: true });
-        assert.deepEqual([fresh.results[0].status, en(fresh.results[0].detail)], ['skipped', 'Update all was stopped before it was done. The page holds no session.']);
+        // Stopped while waiting: skipped. A Stop that meets its sign-in tab's try (the tab's load can come
+        // late on a slow host) lets the try end as it read, signed out (ADR-1351 decision 5): either way it ends.
+        const end = [fresh.results[0].status, en(fresh.results[0].detail)];
+        if (end[0] === 'signed_out') assert.deepEqual(end, ['signed_out', 'The page holds no session.']);
+        else assert.deepEqual(end, ['skipped', 'Update all was stopped before it was done. The page holds no session.']);
         const left = await world.browser.evaluate(other, 'JSON.stringify({ href: location.href, kept: window.__ilcontoTestKept || null })');
         assert.deepEqual(JSON.parse(left), { href: examples[1].setup.page.url, kept: 'still here' });
       } finally {
