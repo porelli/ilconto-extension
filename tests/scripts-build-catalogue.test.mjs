@@ -119,10 +119,13 @@ test('minisign keys: made unencrypted as minisign -G -W makes them, read back, a
   // rsign's key (`rsign generate -W`: scrypt over an empty password), and its own public key.
   const rsign = cat.readSecretKey(fs.readFileSync(path.join(RSIGN, 'test.key'), 'utf8'));
   assert.equal(rsign.publicKey, fs.readFileSync(path.join(RSIGN, 'test.pub'), 'utf8').split('\n')[1]);
-  assert.throws(() => cat.readSecretKey(fs.readFileSync(path.join(RSIGN, 'test.key'), 'utf8'), 'not the password'), /doesn't open: a wrong ILCONTO_CATALOGUE_KEY_PASSWORD/);
+  // A key with a password (here rsign's, its encrypted part changed: as a password other than the empty one reads it) doesn't open.
+  const rsignBox = Buffer.from(fs.readFileSync(path.join(RSIGN, 'test.key'), 'utf8').split('\n')[1], 'base64');
+  rsignBox[100] ^= 1;
+  assert.throws(() => cat.readSecretKey(rsignBox.toString('base64')), /doesn't open: it has a password \(the catalogue's key has none: minisign -G -E -W\), or it is damaged/);
 
   // Not keys.
-  for (const text of ['', 'x', made.pub, `${made.key}${made.key}`]) assert.throws(() => cat.readSecretKey(text), /isn't a minisign secret key/, text);
+  for (const text of ['', 'x', made.pub, `${made.key}${made.key}`]) assert.throws(() => cat.readSecretKey(text), /isn't a minisign Ed25519 secret key \(minisign -G -E -W's \.key file\)/, text);
   const box = Buffer.from(made.key.split('\n')[1], 'base64');
   const other = Buffer.from(box);
   other.write('Xx', 2);
@@ -510,9 +513,13 @@ test('the command line: a new key, the build, and what it needs', () => {
   assert.equal(cat.main([], { log, env: {} }), 2);
   assert.equal(logs.pop(), 'name the folder to build into: --out <dir>');
   assert.equal(cat.main(['--out', path.join(dir, 'c')], { log, env: {} }), 2);
-  assert.match(logs.pop(), /^set ILCONTO_CATALOGUE_KEY to the minisign secret key/);
+  assert.match(logs.pop(), /^set ILCONTO_CATALOGUE_KEY_FILE to the minisign secret key's file \(or ILCONTO_CATALOGUE_KEY to its text\)/);
+  assert.equal(cat.main(['--check-key', 'catalogue/minisign.pub'], { log, env: {} }), 2, 'a check needs the key too');
+  assert.match(logs.pop(), /^set ILCONTO_CATALOGUE_KEY_FILE/);
   assert.equal(cat.main(['--out', path.join(dir, 'c')], { log, env: { ILCONTO_CATALOGUE_KEY: 'x' } }), 1);
-  assert.match(logs.pop(), /isn't a minisign secret key/);
+  assert.match(logs.pop(), /isn't a minisign Ed25519 secret key/);
+  assert.equal(cat.main(['--out', path.join(dir, 'c')], { log, env: { ILCONTO_CATALOGUE_KEY_FILE: path.join(dir, 'none.key') } }), 1);
+  assert.match(logs.pop(), /ENOENT/);
 
   const env = { ILCONTO_CATALOGUE_KEY: fs.readFileSync(path.join(RSIGN, 'test.key'), 'utf8') };
   const root = synthetic();
@@ -524,6 +531,49 @@ test('the command line: a new key, the build, and what it needs', () => {
   const pack = readJson(path.join(dir, 'c', 'adapters', 'example.example-bank.json'));
   assert.deepEqual([pack.review, pack.maintainers, pack.source_repository], [{ state: 'reviewed', reviewers: ['a-reviewer'] }, ['a-maintainer'], 'https://forge.example/o/r']);
   assert.match(fs.readFileSync(path.join(dir, 'c', 'index.json.minisig'), 'utf8'), new RegExp(`trusted comment: timestamp:${SEMI}\tfile:index.json\thashed`));
+
+  // As the release signs (ADR-1358): the key from its mode-600 file, held to the committed public key.
+  const keyFile = `${base}.key`;
+  const pubFile = `${base}.pub`;
+  const fromFile = { ILCONTO_CATALOGUE_KEY_FILE: keyFile, ILCONTO_CATALOGUE_KEY: env.ILCONTO_CATALOGUE_KEY };
+  const keyId = cat.readSecretKey(fs.readFileSync(keyFile, 'utf8')).keyId;
+  assert.equal(cat.main(['--check-key', pubFile], { log, env: fromFile }), 0, 'the file, before the text');
+  assert.equal(logs.pop(), `the catalogue's key is ${pubFile}'s (key id ${keyId})`);
+  assert.equal(cat.main([...args.map((a) => (a === path.join(dir, 'c') ? path.join(dir, 'd') : a)), '--public-key', pubFile], { log, env: fromFile, root, now: () => SEMI * 1000 }), 0);
+  assert.equal(logs.pop(), `built 1 adapters into ${path.join(dir, 'd')}, signed by key ${keyId}`);
+  // Another key than the public key's, or the placeholder: nothing is built.
+  const rsignId = cat.readSecretKey(env.ILCONTO_CATALOGUE_KEY).keyId;
+  for (const argv of [['--check-key', pubFile], [...args.map((a) => (a === path.join(dir, 'c') ? path.join(dir, 'e') : a)), '--public-key', pubFile]]) {
+    assert.equal(cat.main(argv, { log, env, root }), 1);
+    assert.equal(logs.pop(), `the catalogue's key (key id ${rsignId}) isn't the secret half of ${pubFile} (key id ${keyId}): nothing is signed`);
+  }
+  assert.equal(fs.existsSync(path.join(dir, 'e')), false);
+  // The placeholder committed until the key is made (catalogue/minisign.pub's text then).
+  const placeholder = path.join(dir, 'placeholder.pub');
+  fs.writeFileSync(placeholder, `untrusted comment: ${cat.PLACEHOLDER}, not a key\n${cat.PLACEHOLDER}\n`);
+  assert.equal(cat.main(['--check-key', placeholder], { log, env: fromFile }), 1);
+  assert.equal(logs.pop(), `${placeholder} is still the placeholder: replace it with the catalogue key's public half (README, "Publishing the catalogue")`);
+});
+
+test("the catalogue's public key: catalogue/minisign.pub is the placeholder until the key is made, which every reader refuses; a key file is read as minisign writes it", () => {
+  const committed = fs.readFileSync(path.join(ROOT, 'catalogue/minisign.pub'), 'utf8');
+  // Until the operator commits the key's public half (README, "Publishing the catalogue"): the release's newest job greps for it.
+  const release = fs.readFileSync(path.join(ROOT, '.github/workflows/release.yml'), 'utf8');
+  assert.match(release, new RegExp(`if grep -q ${cat.PLACEHOLDER} catalogue/minisign\\.pub; then`));
+  // Either the placeholder, which every reader refuses, or the key itself, minisign's .pub file with its comment.
+  if (committed.includes(cat.PLACEHOLDER)) assert.throws(() => cat.readPublicKeyFile(path.join(ROOT, 'catalogue/minisign.pub')), /is still the placeholder/);
+  else assert.match(committed, new RegExp(`^untrusted comment: minisign public key ${cat.readPublicKeyFile(path.join(ROOT, 'catalogue/minisign.pub')).keyId}\n`));
+  const dir = temp();
+  const made = cat.newKey();
+  fs.writeFileSync(path.join(dir, 'k.pub'), made.pub);
+  const key = cat.readSecretKey(made.key);
+  assert.deepEqual(cat.readPublicKeyFile(path.join(dir, 'k.pub')), { keyId: key.keyId, publicKey: key.publicKey });
+  assert.deepEqual(cat.holdTo(key, path.join(dir, 'k.pub')), { keyId: key.keyId, publicKey: key.publicKey });
+  // Its line alone, as Il Conto compiles it in, reads too.
+  fs.writeFileSync(path.join(dir, 'line.pub'), `${key.publicKey}\n`);
+  assert.equal(cat.readPublicKeyFile(path.join(dir, 'line.pub')).publicKey, key.publicKey);
+  fs.writeFileSync(path.join(dir, 'bad.pub'), 'untrusted comment: minisign public key\nnot base64!\n');
+  assert.throws(() => cat.readPublicKeyFile(path.join(dir, 'bad.pub')), new RegExp(`^Error: ${path.join(dir, 'bad.pub').replaceAll('.', '\\.')}: the public key isn't base64$`));
 });
 
 /** The tracked files (git), or the tree without git-ignored folders in a copy without .git (the build hosts). */
@@ -543,9 +593,27 @@ test('the release builds, signs and publishes the catalogue; no key but the rsig
   assert.match(release, /^ {4}tags: \['v\*'\]$/m);
   assert.match(release, /^ {4}uses: \.\/\.github\/workflows\/ci\.yml$/m, 'every check first');
   assert.match(fs.readFileSync(path.join(ROOT, '.github/workflows/ci.yml'), 'utf8'), /^ {2}workflow_call:$/m);
-  assert.match(release, /ILCONTO_CATALOGUE_KEY: \$\{\{ secrets\.CATALOGUE_MINISIGN_KEY \}\}/);
   assert.match(release, /if \[ -z "\$REVIEWERS" \]; then/, 'never published without its reviewers');
-  assert.match(release, /node scripts\/build-catalogue\.mjs --out dist\/catalogue \\\n +--maintainers "\$MAINTAINERS" --reviewers "\$REVIEWERS" --source-repository "\$SOURCE"/);
+  assert.match(release, /node scripts\/build-catalogue\.mjs --out dist\/catalogue --public-key catalogue\/minisign\.pub \\\n +--maintainers "\$MAINTAINERS" --reviewers "\$REVIEWERS" --source-repository "\$SOURCE"/);
+  // The key (ADR-1358, as the merchants repository's ADR-0009): read only by the build job, in the
+  // `release` environment (its required reviewer approves first), from a mode-600 file under the
+  // runner's temporary folder, held to catalogue/minisign.pub, deleted whatever happened; no password.
+  assert.doesNotMatch(release, /PASSWORD/);
+  assert.equal(release.match(/secrets\.\w+/g).join(), 'secrets.CATALOGUE_MINISIGN_KEY,secrets.CATALOGUE_MINISIGN_KEY');
+  assert.match(release, /^ {2}build:\n(?: {4}.*\n|\n)*? {4}environment: release\n/m);
+  const buildJob = release.slice(release.indexOf('\n  build:\n'), release.indexOf('\n  deploy:\n'));
+  assert.equal(release.split('secrets.CATALOGUE_MINISIGN_KEY').length - 1, buildJob.split('secrets.CATALOGUE_MINISIGN_KEY').length - 1, 'only the build job reads it');
+  assert.match(buildJob, /key="\$RUNNER_TEMP\/catalogue-minisign\.key"\n +\(umask 077 && printf '%s\\n' "\$CATALOGUE_MINISIGN_KEY" > "\$key"\)\n +chmod 600 "\$key"\n +echo "ILCONTO_CATALOGUE_KEY_FILE=\$key" >> "\$GITHUB_ENV"\n/);
+  assert.match(buildJob, /ILCONTO_CATALOGUE_KEY_FILE="\$key" node scripts\/build-catalogue\.mjs --check-key catalogue\/minisign\.pub\n/);
+  assert.match(buildJob, /- name: Forget the key\n +if: always\(\)\n +run: rm -f "\$RUNNER_TEMP\/catalogue-minisign\.key"\n/);
+  assert.match(buildJob, /node scripts\/verify-catalogue\.mjs dist\/catalogue catalogue\/minisign\.pub\n +minisign -V -H -p catalogue\/minisign\.pub -m dist\/catalogue\/index\.json -x dist\/catalogue\/index\.json\.minisig\n/);
+  const inBuild = (re) => {
+    const m = re.exec(buildJob);
+    assert.ok(m, `${re}`);
+    return m.index;
+  };
+  const order = [/- name: The signing key is there\n/, /--check-key/, /--out dist\/catalogue --public-key/, /- name: Forget the key/, /verify-catalogue/, /uses: actions\/upload-pages-artifact@/].map(inBuild);
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), 'the key there, checked, used, forgotten; the catalogue verified, then uploaded');
   assert.match(release, /uses: actions\/upload-pages-artifact@[0-9a-f]{40} # v[\d.]+\n {8}with:\n {10}path: dist\/catalogue/);
   assert.match(release, /uses: actions\/deploy-pages@[0-9a-f]{40} # v[\d.]+/);
   // Only the newest tag publishes: an older one, or a re-run of one, never rolls the catalogue back.
@@ -564,8 +632,9 @@ test('the release builds, signs and publishes the catalogue; no key but the rsig
   assert.match(release, /unzip -q "dist\/release\/ilconto-extension-\$target-\$version\.zip" -d "dist\/unzipped\/\$target"/);
   const upload = at(/uses: actions\/upload-pages-artifact@/);
   const draft = at(/gh release create "\$GITHUB_REF_NAME" dist\/release\/\* --draft --verify-tag/);
-  const deploy = at(/^ {2}pages:\n {4}needs: build\n/m);
-  const publish = at(/^ {2}publish:\n {4}needs: pages\n/m);
+  const deploy = at(/^ {2}deploy:\n {4}needs: build\n/m);
+  const publish = at(/^ {2}publish:\n {4}needs: deploy\n/m);
+  assert.match(release.slice(deploy, publish), /environment:\n {6}name: github-pages\n[\s\S]*uses: actions\/deploy-pages@/);
   assert.ok(upload < draft && draft < deploy && deploy < publish, 'the Pages artifact, the draft, Pages, then the public release');
   assert.ok(zips < same && same < upload, 'the zips, the same-bytes check, then the Pages artifact');
   assert.match(release.slice(publish), /gh release edit "\$GITHUB_REF_NAME" --repo "\$GITHUB_REPOSITORY" --draft=false/);

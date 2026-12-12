@@ -67,6 +67,8 @@ jobs:
         run: npm run lint
       - name: Il Conto's pinned files
         run: npm run check:pin
+      - name: minisign (the tests check the catalogue's signature with it too)
+        run: sudo apt-get update && sudo apt-get install -y minisign
       - name: Tests (node:test) with the coverage gate
         run: npm run coverage
       - name: Build both manifests

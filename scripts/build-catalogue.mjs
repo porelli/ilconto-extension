@@ -4,10 +4,17 @@
 // its docs/adapters/catalogue.md): the repository Il Conto's instances and
 // the extension's catalogue page add, with the bundled adapters as packs.
 //
-//   ILCONTO_CATALOGUE_KEY="$(cat catalogue.key)" [ILCONTO_CATALOGUE_KEY_PASSWORD=...] \
+//   ILCONTO_CATALOGUE_KEY_FILE=catalogue.key \
 //     node scripts/build-catalogue.mjs --out <dir> --maintainers <account>[,...] \
-//       [--reviewers <account>[,...]] [--source-repository <https URL>]
+//       [--reviewers <account>[,...]] [--source-repository <https URL>] [--public-key <minisign.pub>]
+//   ILCONTO_CATALOGUE_KEY_FILE=catalogue.key node scripts/build-catalogue.mjs --check-key <minisign.pub>
 //   node scripts/build-catalogue.mjs --new-key <path>   (writes <path>.key and <path>.pub)
+//
+// The key is the file ILCONTO_CATALOGUE_KEY_FILE names, else the text of
+// ILCONTO_CATALOGUE_KEY. --public-key signs only with the secret half of
+// that public key file (the release's catalogue/minisign.pub, the key Il
+// Conto compiles in), and --check-key checks just that, building nothing;
+// both refuse catalogue/minisign.pub's placeholder.
 //
 // From the bundled adapters as the release builds them (adapters/<name>/,
 // read as scripts/build-adapters.mjs reads them, their manifests checked by
@@ -33,11 +40,12 @@
 // - index.json listing each pack's type, id, version, schema_version, path,
 //   SHA-256 and size;
 // - index.json.minisig, minisign's prehashed signature of index.json (the
-//   only kind Il Conto takes), by the minisign secret key in
-//   ILCONTO_CATALOGUE_KEY: the key file's text, unencrypted (`minisign -G
-//   -W`) or encrypted with ILCONTO_CATALOGUE_KEY_PASSWORD (empty by
-//   default, as `rsign generate -W` leaves it). The key lives only in the
-//   release job's secrets; tests sign with keys of their own.
+//   only kind Il Conto takes), by the minisign secret key: an Ed25519 key
+//   without a password (`minisign -G -E -W`; minisign 2 makes SLH-DSA keys
+//   without -E, which neither this script nor Il Conto reads), or rsign's
+//   `generate -W` key (scrypt over the empty password). The key lives only
+//   in the release job's secret, CATALOGUE_MINISIGN_KEY (ADR-1358); tests
+//   sign with keys of their own.
 //
 // Every pack and the index are held to Il Conto's schemas as pinned
 // (tests/fixtures/ilconto/crates/datapacks/schema, scripts/pin-ilconto.mjs)
@@ -73,6 +81,7 @@ const packs = require('../runner/packs.js');
 if (!globalThis.IlContoPacks) globalThis.IlContoPacks = packs;
 const catalogue = require('../runner/catalogue.js');
 const keys = require('../runner/keys.js');
+const minisign = require('../runner/minisign.js');
 
 /** What the catalogue says of each bundled adapter: its description, changes and its icon's origin. */
 export const ENTRIES = 'catalogue/adapters.json';
@@ -129,13 +138,16 @@ export const scryptParams = keys.scryptParams;
 
 /**
  * The minisign secret key file `text` (its base64 line, or the whole file),
- * decrypted with `password` when it is encrypted: a signer of files.
+ * decrypted with `password` when it is encrypted: a signer of files. The
+ * catalogue's key has none (the command line gives none); an scrypt one is
+ * then opened with the empty password, as `rsign generate -W` writes it. A
+ * person's own publishing key passes its passphrase (runner/keys.js).
  */
 export function readSecretKey(text, password = '') {
   const lines = String(text).split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('untrusted comment:'));
   const bytes = lines.length === 1 && /^[A-Za-z0-9+/]+={0,2}$/.test(lines[0]) ? Buffer.from(lines[0], 'base64') : Buffer.alloc(0);
   if (bytes.length !== 158 || !bytes.subarray(0, 2).equals(ALG) || !bytes.subarray(4, 6).equals(CHK)) {
-    throw new Error("ILCONTO_CATALOGUE_KEY isn't a minisign secret key (minisign -G's .key file)");
+    throw new Error("the catalogue's key isn't a minisign Ed25519 secret key (minisign -G -E -W's .key file)");
   }
   const kdf = bytes.subarray(2, 4);
   // keynum_sk: the key id (8 bytes), the secret key (64) and their checksum (32).
@@ -145,16 +157,16 @@ export function readSecretKey(text, password = '') {
     const stream = scrypt(Buffer.from(password), bytes.subarray(6, 38), { N, r, p, dkLen: keynum.length, maxmem: 2 ** 31 });
     for (let i = 0; i < keynum.length; i += 1) keynum[i] ^= stream[i];
   } else if (!kdf.equals(KDF_NONE)) {
-    throw new Error("ILCONTO_CATALOGUE_KEY's key is encrypted in a way minisign doesn't write");
+    throw new Error("the catalogue's key is encrypted in a way minisign doesn't write");
   }
   const keyId = keynum.subarray(0, 8);
   const sk = keynum.subarray(8, 72);
   if (!checksum(keyId, sk).equals(keynum.subarray(72))) {
-    throw new Error("ILCONTO_CATALOGUE_KEY doesn't open: a wrong ILCONTO_CATALOGUE_KEY_PASSWORD, or a damaged key");
+    throw new Error("the catalogue's key doesn't open: it has a password (the catalogue's key has none: minisign -G -E -W), or it is damaged");
   }
   const privateKey = crypto.createPrivateKey({ key: Buffer.concat([PKCS8, sk.subarray(0, 32)]), format: 'der', type: 'pkcs8' });
   const raw = crypto.createPublicKey(privateKey).export({ format: 'der', type: 'spki' }).subarray(-32);
-  if (!raw.equals(sk.subarray(32))) throw new Error("ILCONTO_CATALOGUE_KEY's public half isn't its secret key's");
+  if (!raw.equals(sk.subarray(32))) throw new Error("the catalogue's key: its public half isn't its secret key's");
   return {
     keyId: keyIdText(keyId),
     publicKey: b64(Buffer.concat([ALG, keyId, raw])),
@@ -181,6 +193,35 @@ export function newKey(random = crypto.randomBytes) {
     key: `untrusted comment: minisign secret key ${id}\n${b64(box)}\n`,
     pub: `untrusted comment: minisign public key ${id}\n${b64(Buffer.concat([ALG, keyId, raw]))}\n`,
   };
+}
+
+/** What marks catalogue/minisign.pub as the placeholder the catalogue key's public half replaces. */
+export const PLACEHOLDER = 'PLACEHOLDER';
+
+/**
+ * The minisign public key file at `file`: { keyId, publicKey } (its base64
+ * line). Throws, saying what to do, when it is the placeholder or no key.
+ */
+export function readPublicKeyFile(file) {
+  const text = fs.readFileSync(file, 'utf8');
+  if (text.includes(PLACEHOLDER)) {
+    throw new Error(`${file} is still the placeholder: replace it with the catalogue key's public half (README, "Publishing the catalogue")`);
+  }
+  try {
+    const { keyId } = minisign.readPublicKey(text);
+    return { keyId, publicKey: text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== '' && !l.startsWith('untrusted comment:'))[0] };
+  } catch (error) {
+    throw new Error(`${file}: ${error.message}`);
+  }
+}
+
+/** Throws unless `key` (readSecretKey's) is the secret half of the public key file `file`. */
+export function holdTo(key, file) {
+  const pub = readPublicKeyFile(file);
+  if (key.publicKey !== pub.publicKey) {
+    throw new Error(`the catalogue's key (key id ${key.keyId}) isn't the secret half of ${file} (key id ${pub.keyId}): nothing is signed`);
+  }
+  return pub;
 }
 
 // ---- the packs ----
@@ -370,6 +411,8 @@ export function main(argv, { env = process.env, root = ROOT, log = console.error
         maintainers: { type: 'string' },
         reviewers: { type: 'string' },
         'source-repository': { type: 'string' },
+        'public-key': { type: 'string' },
+        'check-key': { type: 'string' },
         'new-key': { type: 'string' },
       },
     }));
@@ -377,9 +420,12 @@ export function main(argv, { env = process.env, root = ROOT, log = console.error
     log(error.message);
     return 2;
   }
-  const missing = values['new-key'] === undefined && (values.out === undefined
+  const checking = values['check-key'] !== undefined;
+  const missing = values['new-key'] === undefined && (values.out === undefined && !checking
     ? 'name the folder to build into: --out <dir>'
-    : !env.ILCONTO_CATALOGUE_KEY ? "set ILCONTO_CATALOGUE_KEY to the minisign secret key (the .key file's text) that signs the index" : null);
+    : !env.ILCONTO_CATALOGUE_KEY_FILE && !env.ILCONTO_CATALOGUE_KEY
+      ? "set ILCONTO_CATALOGUE_KEY_FILE to the minisign secret key's file (or ILCONTO_CATALOGUE_KEY to its text) that signs the index"
+      : null);
   if (missing) {
     log(missing);
     return 2;
@@ -393,7 +439,13 @@ export function main(argv, { env = process.env, root = ROOT, log = console.error
       log(`wrote ${values['new-key']}.key and ${values['new-key']}.pub (unencrypted: keep the .key secret)`);
       return 0;
     }
-    const key = readSecretKey(env.ILCONTO_CATALOGUE_KEY, env.ILCONTO_CATALOGUE_KEY_PASSWORD || '');
+    const key = readSecretKey(env.ILCONTO_CATALOGUE_KEY_FILE ? fs.readFileSync(env.ILCONTO_CATALOGUE_KEY_FILE, 'utf8') : env.ILCONTO_CATALOGUE_KEY);
+    if (checking) {
+      holdTo(key, values['check-key']);
+      log(`the catalogue's key is ${values['check-key']}'s (key id ${key.keyId})`);
+      return 0;
+    }
+    if (values['public-key'] !== undefined) holdTo(key, values['public-key']);
     const { index } = build({
       root,
       out: values.out,
