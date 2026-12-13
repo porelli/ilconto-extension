@@ -24,9 +24,17 @@
 //   needs an Il Conto with the import API's provenance, grants and receipts):
 //   rows reach the account-mapping inbox and then review with their
 //   provenance, the grants and the receipts are imported, and each run's
-//   network report is kept with its source run (ADR-1037).
+//   network report is kept with its source run (ADR-1037); the adapters that
+//   brought the data are kept once each, with the package hash Il Conto's
+//   example catalogue has (Il Conto's ADR-1353, ADR-1357), "Add sources"
+//   opens on them as the person's, "Stop suggesting this" and "Suggest
+//   again" are kept there; and a run told what Il Conto has (its ADR-1283)
+//   leaves out the receipts it imported.
 
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
 import { BROWSERS, runOn, suite } from './harness.mjs';
@@ -474,6 +482,20 @@ for (const name of BROWSERS) {
 
 // Il Conto's own release binary, where one is given.
 const BIN = process.env.ILCONTO_BIN;
+const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
+/** An example's package hash (Il Conto's ADR-1357): of its pinned adapter.js and adapter.json, as the extension records it. */
+const packageOf = (ex) => sha256(globalThis.IlContoPacks.packageList(sha256(fs.readFileSync(path.join(ex.dir, 'adapter.js'))), sha256(fs.readFileSync(path.join(ex.dir, 'adapter.json')))));
+/**
+ * The examples' `package_sha256` in Il Conto's example catalogue
+ * (crates/datapacks/tests/fixtures/example-catalogue, built by this
+ * repository's builder; checked 2026-12-13). A pin move that changes an
+ * example changes these: rebuild that catalogue in Il Conto, then copy them.
+ */
+const EXAMPLE_CATALOGUE = {
+  'example.example-bank': 'fae59eaf43455dca4230dfe77a255c69b033bb62854e5071db29635be4873531',
+  'example.example-broker': '27f5def53716d9224427379864161b2ce66096b5a0f3327ae3a3b3344b706eed',
+  'example.example-store': 'cfaecbb0dffb3dd675f3ef79f54d11836a3e4ff8e502afc46459ad70cb2a3a43',
+};
 for (const name of BROWSERS) {
   describe(`Export to Il Conto's release binary in ${name}`, { concurrency: false, skip: BIN ? false : 'set ILCONTO_BIN to an Il Conto release binary' }, () => {
     let world;
@@ -540,6 +562,75 @@ for (const name of BROWSERS) {
       const waiting = await ilconto.api('GET', `/api/v1/imports/${review}`);
       assert.equal(waiting.body.run.status, 'previewed');
       assert.deepEqual(waiting.body.run.provenance, { adapter_id: 'example.example-bank', adapter_name: 'Example Bank', adapter_version: '1.0.0', review: 'reviewed' });
+    });
+
+    test("the adapters that brought the data (Il Conto's ADR-1353): kept once each after another Update all, with the package hash of Il Conto's example catalogue", async () => {
+      const [bank, broker] = examples;
+      const again = await exportAll(world, { ilconto: true, files: false, keys: [key(bank), key(broker)] });
+      assert.deepEqual(again.results.map((r) => [r.status, r.send_error]), [['complete', null], ['complete', null]], JSON.stringify(again.results));
+      const mine = await ilconto.api('GET', '/api/v1/import/adapters');
+      assert.equal(mine.status, 200, JSON.stringify(mine.body));
+      const today = new Date().toISOString().slice(0, 10);
+      const rows = mine.body.used.map((u) => [u.adapter_id, u.adapter_version, u.package_sha256, u.last_used]).sort();
+      assert.deepEqual(rows, examples.map((ex) => [ex.manifest.id, ex.manifest.version, packageOf(ex), today]).sort(), JSON.stringify(mine.body));
+      // The same hashes as the packs Il Conto's tests hold its installed copies to.
+      assert.deepEqual(Object.fromEntries(examples.map((ex) => [ex.manifest.id, packageOf(ex)])), EXAMPLE_CATALOGUE);
+      assert.deepEqual(mine.body.stopped, []);
+    });
+
+    test('"Add sources" opens on them as the person\'s; "Stop suggesting this" and "Suggest again" are kept by Il Conto', async () => {
+      // Only an adapter without a source is offered.
+      for (const ex of examples) await action(world, { action: 'export-source-remove', key: key(ex) });
+      try {
+        const choices = async () => {
+          const all = await action(world, { action: 'export-choices', suggest: true });
+          return (ex) => all.find((c) => c.kind === 'bundled' && c.id === ex.manifest.id);
+        };
+        const kept = async () => {
+          const got = await ilconto.api('GET', '/api/v1/import/adapters');
+          assert.equal(got.status, 200, JSON.stringify(got.body));
+          return got.body;
+        };
+        const used = new Map((await kept()).used.map((u) => [u.adapter_id, u.last_used]));
+        let of = await choices();
+        for (const ex of examples) assert.deepEqual([of(ex).why, of(ex).last_used], ['yours', used.get(ex.manifest.id)], ex.manifest.id);
+        const broker = examples[1];
+        // Stopped, twice: one entry, and the broker ticked for nothing.
+        await action(world, { action: 'export-adapter-stop', id: broker.manifest.id });
+        await action(world, { action: 'export-adapter-stop', id: broker.manifest.id });
+        assert.deepEqual((await kept()).stopped.map((x) => x.adapter_id), [broker.manifest.id]);
+        of = await choices();
+        assert.deepEqual([of(broker).why, of(broker).stopped], [null, true]);
+        assert.equal(of(examples[0]).why, 'yours');
+        // Suggested again: no longer stopped, then again (Il Conto's 404, taken as done).
+        await action(world, { action: 'export-adapter-again', id: broker.manifest.id });
+        assert.deepEqual((await kept()).stopped, []);
+        await action(world, { action: 'export-adapter-again', id: broker.manifest.id });
+        of = await choices();
+        assert.deepEqual([of(broker).why, of(broker).stopped], ['yours', undefined]);
+      } finally {
+        await addSources(world, examples);
+      }
+    });
+
+    test("a run told what Il Conto has (its ADR-1283): the store's receipts it imported are left out", async () => {
+      const store = examples[2];
+      const query = new URLSearchParams({ adapter: store.manifest.id, kinds: 'receipts,item_details', stores: 'store.example' });
+      const known = await ilconto.api('GET', `/api/v1/import/known?${query}`);
+      assert.equal(known.status, 200, JSON.stringify(known.body));
+      const ids = store.expected.outputs.receipts.map((r) => r.id);
+      assert.deepEqual(known.body.receipts.map((r) => r.id).sort(), [...ids].sort(), JSON.stringify(known.body));
+      const complete = new Set(known.body.receipts.filter((r) => r.complete).map((r) => r.id));
+      assert.ok(complete.size > 0, JSON.stringify(known.body));
+      const sites = world.sites.state.site;
+      try {
+        const report = await runOn(world, { site: store.site, url: store.setup.page.url, setup: store.setup.page, adapter: { kind: 'bundled', id: store.manifest.id }, since: store.setup.since, known: true });
+        assert.equal(report.result.outcome, 'complete', JSON.stringify(report.result));
+        // Each it has complete left out; none left, the run emits none.
+        assert.deepEqual((report.outputs.receipts || []).map((r) => r.id), ids.filter((id) => !complete.has(id)), JSON.stringify(report.outputs));
+      } finally {
+        world.sites.state.site = sites;
+      }
     });
   });
 }
