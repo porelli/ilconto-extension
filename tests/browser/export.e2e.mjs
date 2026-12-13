@@ -522,8 +522,11 @@ for (const name of BROWSERS) {
       assert.ok(chequing && chequing.held_records > 0, 'Example Bank\'s chequing waits for its mapping');
       // Its country suggested from the one its adapter's manifest names, which the provenance carries (Il Conto's ADR-1056).
       assert.equal(chequing.source_country, 'CA', JSON.stringify(chequing));
-      // Mapped: its held rows become a run that says which adapter sent them.
-      const mapped = await ilconto.api('POST', `/api/v1/import/external-accounts/${chequing.id}/map`, { new_account: { name: 'Everyday Chequing', kind: 'asset', currency: 'CAD' } });
+      // Mapped, as Il Conto's account-mapping page maps it (a new account in the country suggested,
+      // which Il Conto requires since 2026-11-28, and the institution the rows came from): its held
+      // rows become a run that says which adapter sent them.
+      const newAccount = { name: 'Everyday Chequing', kind: 'asset', currency: 'CAD', country: chequing.source_country, institution: chequing.institution_name };
+      const mapped = await ilconto.api('POST', `/api/v1/import/external-accounts/${chequing.id}/map`, { new_account: newAccount });
       assert.equal(mapped.status, 200, JSON.stringify(mapped.body));
       const runId = mapped.body.import.review_run_id || mapped.body.import.run_id;
       const run = await ilconto.api('GET', `/api/v1/imports/${runId}`);
