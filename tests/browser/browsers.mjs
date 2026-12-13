@@ -166,6 +166,8 @@ async function startFirefox(extra) {
     proc.stdout.on('data', on);
     proc.stderr.on('data', on);
     proc.on('exit', (code) => reject(new Error(`firefox exited (${code}): ${seen.slice(-2000)}`)));
+    // Not started at all (no `firefox` on PATH, FIREFOX naming none): said, rather than waiting forever.
+    proc.on('error', (error) => reject(new Error(`firefox didn't start (${error.message}): set FIREFOX to its binary`)));
   });
   const socket = new WebSocket(`${endpoint}/session`);
   await new Promise((resolve, reject) => {
