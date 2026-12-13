@@ -341,9 +341,17 @@ export async function realIlConto(bin) {
     ILCONTO_LISTEN_ADDR: `127.0.0.1:${port}`,
     ILCONTO_PUBLIC_URL: base,
     ILCONTO_LOG_LEVEL: 'warn',
+    // Offline, as Il Conto's own end-to-end servers (web/e2e/support/server.ts):
+    // no default catalogue (its ADR-1357, fetched by default from the
+    // extension's published one) and no merchant lists, else the server
+    // downloads them into the data directory while a test reads it.
+    ILCONTO_ADAPTERS__DEFAULT_CATALOGUE: '',
+    ILCONTO_ADAPTERS__DEFAULT_CATALOGUE_KEY: '',
+    ILCONTO_MERCHANTS__REPOSITORY: '',
+    ILCONTO_MERCHANTS__REPOSITORY_KEY: '',
     // Nothing else: Il Conto's defaults reach no market data provider and
-    // leave the ECB's rates off (its own web/e2e/support/server.ts), and it
-    // refuses settings it no longer has (market_data.enabled is gone).
+    // leave the ECB's rates off, and it refuses settings it no longer has
+    // (market_data.enabled is gone).
   });
   const child = spawn(bin, ['serve'], { env, stdio: ['ignore', 'ignore', 'pipe'] });
   let log = '';
