@@ -48,6 +48,8 @@ import '../helpers/runner.mjs';
 /** The name an installation in browser `name` gives itself on this computer: "<browser> on <OS>". */
 const SYSTEM = { linux: 'Linux', darwin: 'macOS', win32: 'Windows', openbsd: 'OpenBSD', android: 'Android' }[process.platform];
 const NAMED = (name) => new RegExp(`^${name === 'firefox' ? 'Firefox' : '(Chromium|Chrome|Edge|Brave|Opera)'}${SYSTEM ? ` on ${SYSTEM}` : ''}$`);
+/** The review batches Il Conto's shared reviewBatches makes of each example's run (pinned from its adapters/source-pages). */
+const REVIEW_BATCHES = Object.fromEntries(JSON.parse(fs.readFileSync(new URL('../fixtures/ilconto/adapters/source-pages/fixtures/review-batches.json', import.meta.url), 'utf8')).examples.map((e) => [e.example, e.batches]));
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 /** A result's detail, in English (the background's lines are coded, runner/i18n.js). */
 const en = (detail) => (typeof detail === 'string' ? detail : globalThis.IlContoI18n.word('en', detail));
@@ -132,10 +134,14 @@ for (const name of BROWSERS) {
       assert.deepEqual(batches[0].provenance, { adapter_id: 'example.example-bank', adapter_name: 'Example Bank', adapter_version: '1.0.0', review: 'reviewed', countries: ['CA'] });
       // Under the source Il Conto's own runners give an adapter's rows.
       assert.deepEqual(batches[0].records, formats.sourced(bank.transactions, 'plugin_example_example-bank'));
-      assert.deepEqual(batches[0].balances, formats.sourced(bank.balances, 'plugin_example_example-bank'));
+      // Its balances and, read whole, its savings statement's closing balance with its lines: the five
+      // Il Conto's own runners send (its adapters/source-pages/fixtures/review-batches.json, pinned).
+      assert.equal(batches[0].balances.length, 5);
+      assert.deepEqual(batches[0].balances, REVIEW_BATCHES['example-bank'][0].balances);
       assert.deepEqual(batches[1].provenance, { adapter_id: 'example.example-broker', adapter_name: 'Example Broker', adapter_version: '1.0.0', review: 'reviewed', countries: ['CA'] });
       assert.deepEqual(batches[1].records, formats.sourced([...broker.transactions, ...broker.investments], 'plugin_example_example-broker'));
       assert.deepEqual(batches[1].balances, formats.sourced(broker.balances, 'plugin_example_example-broker'));
+      assert.deepEqual(batches[1].balances, REVIEW_BATCHES['example-broker'][0].balances);
       // Grants and receipts, each with the adapter's provenance under its run source.
       const [grants] = ilconto.sent('/api/v1/import/grants');
       assert.deepEqual(grants.rows, broker.grants);
@@ -523,6 +529,8 @@ for (const name of BROWSERS) {
       // as unmapped (Il Conto's ADR-1051).
       assert.equal(bank.sent.records.unmapped, examples[0].expected.outputs.transactions.length, JSON.stringify(bank.sent));
       assert.equal(broker.sent.records.unmapped, examples[1].expected.outputs.transactions.length + examples[1].expected.outputs.investments.length);
+      // Every balance kept, the bank's statement read whole among them: five, as Il Conto's own runners send.
+      assert.deepEqual([bank.sent.balances, broker.sent.balances], [5, 3], JSON.stringify([bank.sent, broker.sent]));
       assert.ok(broker.sent.grants, 'the grants import answered');
       assert.equal(store.sent.receipts.added, examples[2].expected.outputs.receipts.length);
       assert.deepEqual(state.results.map((r) => r.sent.network), ['kept', 'kept', 'kept'], 'each run\'s network report kept with it');

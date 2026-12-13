@@ -353,7 +353,8 @@ test('Export all to Il Conto and files: every source in turn, its data sent with
   // The countries its manifest names go with it: Il Conto suggests them for an account it doesn't know yet (its ADR-1056).
   assert.deepEqual(batches[0].provenance, { adapter_id: 'example.example-bank', adapter_name: 'Example Bank', adapter_version: '1.0.0', review: 'reviewed', countries: ['CA'] });
   assert.equal(batches[0].records.length, 14);
-  assert.equal(batches[0].balances.length, 4);
+  // Its 4 balances and its savings statement read whole, sent as the balance it ends on (Il Conto's reviewBatches).
+  assert.equal(batches[0].balances.length, 5);
   // Under the source Il Conto's own runners give the adapter's rows.
   assert.ok([...batches[0].records, ...batches[0].balances].every((r) => r.source === 'plugin_example_example-bank'));
   assert.deepEqual(broker.sent.review_run_ids, []);

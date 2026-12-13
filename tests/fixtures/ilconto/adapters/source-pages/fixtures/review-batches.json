@@ -1,0 +1,621 @@
+{
+  "about": "Generated from adapters/examples/*/expected.json by source-pages/test/formats.test.ts (ILCONTO_BLESS=1 npm test): the review batches the shared reviewBatches makes of each synthetic example's run. crates/adapter-run's tests hold Il Conto's own runners to the same records and balances.",
+  "examples": [
+    {
+      "example": "example-bank",
+      "id": "example.example-bank",
+      "source": "plugin_example_example-bank",
+      "batches": [
+        {
+          "records": [
+            {
+              "canonical_id": "chq-tx-5112",
+              "date": "2026-11-12",
+              "account_id": "chq-1001",
+              "activity_type": "pos",
+              "amount": "-84.27",
+              "currency": "CAD",
+              "status": "posted",
+              "description": "Larkspur Grocers",
+              "institution_name": "Example Bank",
+              "source": "plugin_example_example-bank"
+            },
+            {
+              "canonical_id": "chq-tx-5107",
+              "date": "2026-11-07",
+              "account_id": "chq-1001",
+              "activity_type": "deposit",
+              "amount": "2316.45",
+              "currency": "CAD",
+              "status": "posted",
+              "description": "Tamarack Payroll",
+              "institution_name": "Example Bank",
+              "source": "plugin_example_example-bank"
+            },
+            {
+              "canonical_id": "chq-tx-5103",
+              "date": "2026-11-03",
+              "account_id": "chq-1001",
+              "activity_type": "bill_payment",
+              "amount": "-112.06",
+              "currency": "CAD",
+              "status": "posted",
+              "description": "Fernhollow Hydro",
+              "institution_name": "Example Bank",
+              "source": "plugin_example_example-bank"
+            },
+            {
+              "canonical_id": "chq-tx-5028",
+              "date": "2026-10-28",
+              "account_id": "chq-1001",
+              "activity_type": "pos",
+              "amount": "-6.85",
+              "currency": "CAD",
+              "status": "posted",
+              "description": "Cobblestone Cafe",
+              "institution_name": "Example Bank",
+              "source": "plugin_example_example-bank"
+            },
+            {
+              "canonical_id": "chq-tx-5015",
+              "date": "2026-10-15",
+              "account_id": "chq-1001",
+              "activity_type": "deposit",
+              "amount": "2316.45",
+              "currency": "CAD",
+              "status": "posted",
+              "description": "Tamarack Payroll",
+              "institution_name": "Example Bank",
+              "source": "plugin_example_example-bank"
+            },
+            {
+              "canonical_id": "chq-tx-5002",
+              "date": "2026-10-02",
+              "account_id": "chq-1001",
+              "activity_type": "bill_payment",
+              "amount": "-1450.00",
+              "currency": "CAD",
+              "status": "posted",
+              "description": "Juniper Rent Co",
+              "institution_name": "Example Bank",
+              "source": "plugin_example_example-bank"
+            },
+            {
+              "canonical_id": "cc-tx-9001",
+              "date": "2026-11-10",
+              "account_id": "cc-2002",
+              "activity_type": "purchase",
+              "amount": "-42.18",
+              "currency": "CAD",
+              "status": "posted",
+              "description": "Mossbank Books",
+              "institution_name": "Example Bank",
+              "source": "plugin_example_example-bank"
+            },
+            {
+              "canonical_id": "cc-tx-9002",
+              "date": "2026-11-04",
+              "account_id": "cc-2002",
+              "activity_type": "payment",
+              "amount": "-437.50",
+              "currency": "CAD",
+              "status": "posted",
+              "description": "Payment - Thank you",
+              "institution_name": "Example Bank",
+              "source": "plugin_example_example-bank"
+            },
+            {
+              "canonical_id": "cc-tx-9003",
+              "date": "2026-10-22",
+              "account_id": "cc-2002",
+              "activity_type": "purchase",
+              "amount": "-61.93",
+              "currency": "CAD",
+              "status": "posted",
+              "description": "Driftwood Fuel",
+              "institution_name": "Example Bank",
+              "source": "plugin_example_example-bank"
+            },
+            {
+              "canonical_id": "cc-tx-9004",
+              "date": "2026-10-09",
+              "account_id": "cc-2002",
+              "activity_type": "purchase",
+              "amount": "-18.40",
+              "currency": "CAD",
+              "status": "posted",
+              "description": "Pinecone Pharmacy",
+              "institution_name": "Example Bank",
+              "source": "plugin_example_example-bank"
+            },
+            {
+              "canonical_id": "sav-tx-7091",
+              "date": "2026-09-01",
+              "account_id": "sav-3003",
+              "activity_type": "activity",
+              "amount": "20.11",
+              "currency": "CAD",
+              "status": "posted",
+              "description": "Monthly interest",
+              "institution_name": "Example Bank",
+              "source": "plugin_example_example-bank"
+            },
+            {
+              "canonical_id": "sav-tx-7115",
+              "date": "2026-10-15",
+              "account_id": "sav-3003",
+              "activity_type": "activity",
+              "amount": "362.75",
+              "currency": "CAD",
+              "status": "posted",
+              "description": "Transfer from chequing",
+              "institution_name": "Example Bank",
+              "source": "plugin_example_example-bank"
+            },
+            {
+              "canonical_id": "sav-tx-7101",
+              "date": "2026-10-01",
+              "account_id": "sav-3003",
+              "activity_type": "activity",
+              "amount": "20.94",
+              "currency": "CAD",
+              "status": "posted",
+              "description": "Monthly interest",
+              "institution_name": "Example Bank",
+              "source": "plugin_example_example-bank"
+            },
+            {
+              "canonical_id": "sav-tx-7111",
+              "date": "2026-11-01",
+              "account_id": "sav-3003",
+              "activity_type": "activity",
+              "amount": "21.36",
+              "currency": "CAD",
+              "status": "posted",
+              "description": "Monthly interest",
+              "institution_name": "Example Bank",
+              "source": "plugin_example_example-bank"
+            }
+          ],
+          "balances": [
+            {
+              "institution_name": "Example Bank",
+              "account_id": "chq-1001",
+              "source": "plugin_example_example-bank",
+              "date": "2026-11-15",
+              "amount": "4843.17",
+              "currency": "CAD"
+            },
+            {
+              "institution_name": "Example Bank",
+              "account_id": "cc-2002",
+              "source": "plugin_example_example-bank",
+              "date": "2026-11-15",
+              "amount": "-612.40",
+              "currency": "CAD"
+            },
+            {
+              "institution_name": "Example Bank",
+              "account_id": "sav-3003",
+              "source": "plugin_example_example-bank",
+              "date": "2026-11-15",
+              "amount": "10250.88",
+              "currency": "CAD"
+            },
+            {
+              "institution_name": "Example Bank",
+              "account_id": "usd-4004",
+              "source": "plugin_example_example-bank",
+              "date": "2026-11-15",
+              "amount": "135.62",
+              "currency": "USD"
+            },
+            {
+              "institution_name": "Example Bank",
+              "account_id": "sav-3003",
+              "date": "2026-10-31",
+              "amount": "10229.52",
+              "currency": "CAD",
+              "lines": [
+                {
+                  "date": "2026-10-01",
+                  "description": "Monthly interest",
+                  "amount": "20.94",
+                  "running_balance": "9866.77"
+                },
+                {
+                  "date": "2026-10-15",
+                  "description": "Transfer from chequing",
+                  "amount": "362.75",
+                  "running_balance": "10229.52"
+                }
+              ],
+              "period_start": "2026-10-01",
+              "source": "plugin_example_example-bank"
+            }
+          ],
+          "provenance": {
+            "adapter_id": "example.example-bank"
+          }
+        }
+      ]
+    },
+    {
+      "example": "example-broker",
+      "id": "example.example-broker",
+      "source": "plugin_example_example-broker",
+      "batches": [
+        {
+          "records": [
+            {
+              "canonical_id": "tfsa-e-308",
+              "date": "2026-10-15",
+              "account_id": "tfsa-5150",
+              "activity_type": "contribution",
+              "amount": "2000.00",
+              "currency": "CAD",
+              "status": "posted",
+              "description": "Contribution from chequing",
+              "institution_name": "Example Broker",
+              "source": "plugin_example_example-broker"
+            },
+            {
+              "canonical_id": "tfsa-e-301",
+              "date": "2026-09-01",
+              "account_id": "tfsa-5150",
+              "activity_type": "contribution",
+              "amount": "3000.00",
+              "currency": "CAD",
+              "status": "posted",
+              "description": "Opening contribution",
+              "institution_name": "Example Broker",
+              "source": "plugin_example_example-broker"
+            },
+            {
+              "canonical_id": "rrsp-e-401",
+              "date": "2026-10-20",
+              "account_id": "rrsp-6160",
+              "activity_type": "contribution",
+              "amount": "500.00",
+              "currency": "USD",
+              "status": "posted",
+              "description": "Contribution received",
+              "institution_name": "Example Broker",
+              "source": "plugin_example_example-broker"
+            },
+            {
+              "canonical_id": "tfsa-e-311",
+              "date": "2026-11-10",
+              "account_id": "tfsa-5150",
+              "activity_type": "dividend",
+              "amount": "18.42",
+              "currency": "CAD",
+              "status": "posted",
+              "description": "Example Equity ETF distribution",
+              "institution_name": "Example Broker",
+              "source": "plugin_example_example-broker",
+              "investment": {
+                "kind": "dividend",
+                "security": {
+                  "symbol": "EXQE",
+                  "name": "Example Equity ETF"
+                },
+                "quantity": null,
+                "price": null,
+                "fee": null,
+                "withholding": null
+              }
+            },
+            {
+              "canonical_id": "tfsa-e-310",
+              "date": "2026-11-03",
+              "account_id": "tfsa-5150",
+              "activity_type": "bought",
+              "amount": "-541.45",
+              "currency": "CAD",
+              "status": "posted",
+              "description": "Bought Example Bond Fund",
+              "institution_name": "Example Broker",
+              "source": "plugin_example_example-broker",
+              "investment": {
+                "kind": "buy",
+                "security": {
+                  "symbol": "EXBF",
+                  "name": "Example Bond Fund"
+                },
+                "quantity": "25",
+                "price": "21.4600",
+                "fee": "4.95",
+                "withholding": null
+              }
+            },
+            {
+              "canonical_id": "tfsa-e-309",
+              "date": "2026-10-28",
+              "account_id": "tfsa-5150",
+              "activity_type": "sold",
+              "amount": "467.55",
+              "currency": "CAD",
+              "status": "posted",
+              "description": "Sold Maplewood Robotics",
+              "institution_name": "Example Broker",
+              "source": "plugin_example_example-broker",
+              "investment": {
+                "kind": "sell",
+                "security": {
+                  "symbol": "MAPLR",
+                  "name": "Maplewood Robotics"
+                },
+                "quantity": "10",
+                "price": "47.2500",
+                "fee": "4.95",
+                "withholding": null
+              }
+            },
+            {
+              "canonical_id": "tfsa-e-307",
+              "date": "2026-09-30",
+              "account_id": "tfsa-5150",
+              "activity_type": "interest",
+              "amount": "1.37",
+              "currency": "CAD",
+              "status": "posted",
+              "description": "Interest on cash",
+              "institution_name": "Example Broker",
+              "source": "plugin_example_example-broker",
+              "investment": {
+                "kind": "interest",
+                "security": null,
+                "quantity": null,
+                "price": null,
+                "fee": null,
+                "withholding": null
+              }
+            },
+            {
+              "canonical_id": "tfsa-e-306",
+              "date": "2026-09-22",
+              "account_id": "tfsa-5150",
+              "activity_type": "split",
+              "amount": "0",
+              "currency": "CAD",
+              "status": "posted",
+              "description": "Maplewood Robotics 2-for-1 split",
+              "institution_name": "Example Broker",
+              "source": "plugin_example_example-broker",
+              "investment": {
+                "kind": "split",
+                "security": {
+                  "symbol": "MAPLR",
+                  "name": "Maplewood Robotics"
+                },
+                "quantity": null,
+                "price": null,
+                "fee": null,
+                "withholding": null,
+                "split": {
+                  "new_units": "2",
+                  "old_units": "1"
+                }
+              }
+            },
+            {
+              "canonical_id": "tfsa-e-304",
+              "date": "2026-09-15",
+              "account_id": "tfsa-5150",
+              "activity_type": "bought",
+              "amount": "-455.45",
+              "currency": "CAD",
+              "status": "posted",
+              "description": "Bought Maplewood Robotics",
+              "institution_name": "Example Broker",
+              "source": "plugin_example_example-broker",
+              "investment": {
+                "kind": "buy",
+                "security": {
+                  "symbol": "MAPLR",
+                  "name": "Maplewood Robotics"
+                },
+                "quantity": "5",
+                "price": "90.1000",
+                "fee": "4.95",
+                "withholding": null
+              }
+            },
+            {
+              "canonical_id": "tfsa-e-303",
+              "date": "2026-09-10",
+              "account_id": "tfsa-5150",
+              "activity_type": "bought",
+              "amount": "-1310.00",
+              "currency": "CAD",
+              "status": "posted",
+              "description": "Bought Example Equity ETF",
+              "institution_name": "Example Broker",
+              "source": "plugin_example_example-broker",
+              "investment": {
+                "kind": "buy",
+                "security": {
+                  "symbol": "EXQE",
+                  "name": "Example Equity ETF"
+                },
+                "quantity": "40",
+                "price": "32.7500",
+                "fee": null,
+                "withholding": null
+              }
+            },
+            {
+              "canonical_id": "tfsa-e-302",
+              "date": "2026-09-02",
+              "account_id": "tfsa-5150",
+              "activity_type": "fee",
+              "amount": "-25.00",
+              "currency": "CAD",
+              "status": "posted",
+              "description": "Account administration fee",
+              "institution_name": "Example Broker",
+              "source": "plugin_example_example-broker",
+              "investment": {
+                "kind": "fee",
+                "security": null,
+                "quantity": null,
+                "price": null,
+                "fee": null,
+                "withholding": null
+              }
+            },
+            {
+              "canonical_id": "rrsp-e-404",
+              "date": "2026-11-12",
+              "account_id": "rrsp-6160",
+              "activity_type": "dividend",
+              "amount": "7.65",
+              "currency": "USD",
+              "status": "posted",
+              "description": "Sylvan Utilities dividend",
+              "institution_name": "Example Broker",
+              "source": "plugin_example_example-broker",
+              "investment": {
+                "kind": "dividend",
+                "security": {
+                  "symbol": "SYLVU",
+                  "name": "Sylvan Utilities"
+                },
+                "quantity": null,
+                "price": null,
+                "fee": null,
+                "withholding": "1.35"
+              }
+            },
+            {
+              "canonical_id": "rrsp-e-403",
+              "date": "2026-10-21",
+              "account_id": "rrsp-6160",
+              "activity_type": "bought",
+              "amount": "-458.20",
+              "currency": "USD",
+              "status": "posted",
+              "description": "Bought Quartzline Mining",
+              "institution_name": "Example Broker",
+              "source": "plugin_example_example-broker",
+              "investment": {
+                "kind": "buy",
+                "security": {
+                  "symbol": "QRTZX",
+                  "name": "Quartzline Mining"
+                },
+                "quantity": "12",
+                "price": "38.1000",
+                "fee": "1.00",
+                "withholding": null
+              }
+            },
+            {
+              "canonical_id": "rrsp-e-402",
+              "date": "2026-10-20",
+              "account_id": "rrsp-6160",
+              "activity_type": "transfer in",
+              "amount": "1245.60",
+              "currency": "USD",
+              "status": "posted",
+              "description": "Transfer in from another broker",
+              "institution_name": "Example Broker",
+              "source": "plugin_example_example-broker",
+              "investment": {
+                "kind": "transfer_in",
+                "security": {
+                  "symbol": "SYLVU",
+                  "name": "Sylvan Utilities"
+                },
+                "quantity": "30",
+                "price": null,
+                "fee": null,
+                "withholding": null
+              }
+            }
+          ],
+          "balances": [
+            {
+              "institution_name": "Example Broker",
+              "account_id": "tfsa-5150",
+              "source": "plugin_example_example-broker",
+              "date": "2026-11-15",
+              "amount": "3155.44",
+              "currency": "CAD",
+              "positions": [
+                {
+                  "security": {
+                    "symbol": "EXQE",
+                    "isin": "ZZ000EXQE014",
+                    "name": "Example Equity ETF"
+                  },
+                  "quantity": "40",
+                  "price": "33.1200",
+                  "value": "1324.80"
+                },
+                {
+                  "security": {
+                    "symbol": "EXBF",
+                    "isin": "ZZ000EXBF021",
+                    "name": "Example Bond Fund"
+                  },
+                  "quantity": "25",
+                  "price": "21.5100",
+                  "value": "537.75"
+                }
+              ]
+            },
+            {
+              "institution_name": "Example Broker",
+              "account_id": "rrsp-6160",
+              "source": "plugin_example_example-broker",
+              "date": "2026-11-15",
+              "amount": "49.45",
+              "currency": "USD",
+              "positions": [
+                {
+                  "security": {
+                    "symbol": "SYLVU",
+                    "isin": "ZZ000SYLV041",
+                    "name": "Sylvan Utilities"
+                  },
+                  "quantity": "30",
+                  "price": "41.6000",
+                  "value": "1248.00"
+                },
+                {
+                  "security": {
+                    "symbol": "QRTZX",
+                    "isin": "ZZ000QRTZ050",
+                    "name": "Quartzline Mining"
+                  },
+                  "quantity": "12",
+                  "price": "39.0500",
+                  "value": "468.60"
+                }
+              ]
+            },
+            {
+              "institution_name": "Example Broker",
+              "account_id": "loan-7170",
+              "source": "plugin_example_example-broker",
+              "date": "2026-11-15",
+              "amount": "-1200.00",
+              "currency": "CAD"
+            }
+          ],
+          "provenance": {
+            "adapter_id": "example.example-broker"
+          }
+        }
+      ]
+    },
+    {
+      "example": "example-store",
+      "id": "example.example-store",
+      "source": "plugin_example_example-store",
+      "batches": []
+    }
+  ]
+}
