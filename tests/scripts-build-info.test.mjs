@@ -31,6 +31,15 @@ function fakeGit(status, hash = 'abc1234', count = '214') {
 /** The background entry a build carries, unstamped. */
 const ENTRY_CODE = `'use strict';\n\n${UNBUILT}\n`;
 
+/** This checkout's git answer to `args`, or null in a copy without git history (a build host's, which has no .git). */
+function gitHere(...args) {
+  try {
+    return execFileSync('git', ['-C', ROOT, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return null;
+  }
+}
+
 /** A synthetic build folder: a package.json, and for each target its manifest and background entry. */
 function folder(manifest = { manifest_version: 3, name: 'Il Conto', version: '2.3.4' }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ilconto-build-info-'));
@@ -49,9 +58,10 @@ test('the commit: its short hash, "-dirty" when a tracked file changed, "unknown
   assert.deepEqual(clean.asked, [['git', '-C', '/repo', 'rev-parse', '--short', 'HEAD'], ['git', '-C', '/repo', 'status', '--porcelain', '--untracked-files=no']]);
   assert.equal(commitOf('/repo', fakeGit(' M runner/popup.js\n').run), 'abc1234-dirty');
   assert.equal(commitOf('/repo', () => { throw new Error('not a git repository'); }), 'unknown');
-  // This checkout's, as git says.
-  const head = execFileSync('git', ['-C', ROOT, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim();
-  assert.match(commitOf(ROOT), new RegExp(`^${head}(-dirty)?$`));
+  // This checkout's, as git says; a copy without its history (a build host's), unknown.
+  const head = gitHere('rev-parse', '--short', 'HEAD');
+  if (head === null) assert.equal(commitOf(ROOT), 'unknown');
+  else assert.match(commitOf(ROOT), new RegExp(`^${head}(-dirty)?$`));
   // A folder outside any repository.
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'ilconto-no-git-'));
   try {
@@ -67,8 +77,9 @@ test('the build number: the commits of the history, 0 without git or with a coun
   assert.deepEqual(git.asked, [['git', '-C', '/repo', 'rev-list', '--count', 'HEAD']]);
   assert.equal(buildOf('/repo', fakeGit('', 'abc1234', 'many').run), 0);
   assert.equal(buildOf('/repo', () => { throw new Error('not a git repository'); }), 0);
-  const count = Number(execFileSync('git', ['-C', ROOT, 'rev-list', '--count', 'HEAD'], { encoding: 'utf8' }).trim());
-  assert.equal(buildOf(ROOT), count);
+  // This checkout's, as git counts it; a copy without its history (a build host's), 0.
+  const count = gitHere('rev-list', '--count', 'HEAD');
+  assert.equal(buildOf(ROOT), count === null ? 0 : Number(count));
 });
 
 test('the date: to the minute, in UTC, SOURCE_DATE_EPOCH if set', () => {
