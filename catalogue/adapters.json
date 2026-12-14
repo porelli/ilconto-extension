@@ -13,6 +13,17 @@
       },
       "changes": [
         {
+          "version": "1.1.3",
+          "summary": {
+            "en": "Signing in works in Il Conto’s own browser: the adapter names aidcgroup.net, the domain of Alibaba International Digital Commerce, the Alibaba company AliExpress belongs to, whose services the sign-in page reaches and Il Conto’s browser blocked. During a run it may load only its scripts. You approve it as you approve a domain.",
+            "fr": "La connexion fonctionne dans le navigateur d’Il Conto : l’adaptateur nomme aidcgroup.net, le domaine d’Alibaba International Digital Commerce, la société d’Alibaba dont fait partie AliExpress, dont la page de connexion joint les services et que le navigateur d’Il Conto bloquait. Pendant une exécution, il ne peut charger que ses scripts. Vous l’approuvez comme un domaine.",
+            "it": "L’accesso funziona nel browser di Il Conto: l’adattatore indica aidcgroup.net, il dominio di Alibaba International Digital Commerce, la società di Alibaba di cui fa parte AliExpress, i cui servizi la pagina di accesso raggiunge e che il browser di Il Conto bloccava. Durante un’esecuzione può caricare solo i suoi script. Lo approvi come approvi un dominio.",
+            "de": "Die Anmeldung funktioniert in Il Contos eigenem Browser: Der Adapter nennt aidcgroup.net, die Domain von Alibaba International Digital Commerce, der Alibaba-Firma, zu der AliExpress gehört, deren Dienste die Anmeldeseite erreicht und die Il Contos Browser blockierte. Während eines Laufs darf sie nur ihre Skripte laden. Du genehmigst sie wie eine Domain.",
+            "es": "El inicio de sesión funciona en el navegador de Il Conto: el adaptador nombra aidcgroup.net, el dominio de Alibaba International Digital Commerce, la empresa de Alibaba a la que pertenece AliExpress, cuyos servicios alcanza la página de inicio de sesión y que el navegador de Il Conto bloqueaba. Durante una ejecución solo puede cargar sus scripts. Lo apruebas como apruebas un dominio.",
+            "pt": "O login funciona no navegador do Il Conto: o adaptador nomeia aidcgroup.net, o domínio da Alibaba International Digital Commerce, a empresa da Alibaba a que o AliExpress pertence, cujos serviços a página de login alcança e que o navegador do Il Conto bloqueava. Durante uma execução, ela só pode carregar seus scripts. Você a aprova como aprova um domínio."
+          }
+        },
+        {
           "version": "1.1.2",
           "summary": {
             "en": "AliExpress’s sign-in page draws in full in Il Conto’s own browser: the adapter now names AliExpress’s own file hosts, on Alibaba’s CDN (alicdn.com) and its media domain (aliexpress-media.com), whose scripts, style sheets and pictures the page needs, where it named only two of them. They are AliExpress’s own, never its trackers; you approve them as you approve a domain.",

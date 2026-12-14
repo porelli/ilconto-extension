@@ -142,17 +142,19 @@ test("a request the network fails leaves that order out, partial, said in the lo
   assert.ok(report.logs.includes('AliExpress: order 1 of 6 couldn\'t be read: left out'));
 });
 
-test('the manifest: its pages and their API as hosts, AliExpress\'s own file hosts (its app, its security check, the sign-in page\'s files) as third parties, page code', () => {
+test('the manifest: its pages and their API as hosts, AliExpress\'s own file hosts (its app, its security check, the sign-in page\'s files) and its company\'s domain as third parties, page code', () => {
   assert.equal(ali.manifest.id, 'ilconto.aliexpress');
-  assert.equal(ali.manifest.version, '1.1.2');
+  assert.equal(ali.manifest.version, '1.1.3');
   assert.deepEqual(ali.manifest.hosts.map((h) => h.host), ['www.aliexpress.com', 'acs.aliexpress.com']);
   // Its own CDNs, off aliexpress.com (the sign-in page draws from o.alicdn.com and
   // ae-pic-a1.aliexpress-media.com, among others): every host of theirs, never a lookalike.
   const files = ['scripts', 'styles', 'fonts', 'reads'];
-  assert.deepEqual(ali.manifest.third_parties.map((p) => [p.domain, p.may]), [['*.alicdn.com', files], ['*.aliexpress-media.com', files]]);
+  // And Alibaba International Digital Commerce's domain, which the sign-in page reaches
+  // (Il Conto's browser refused it, 2026-12-14): scripts only during a run.
+  assert.deepEqual(ali.manifest.third_parties.map((p) => [p.domain, p.may]), [['*.alicdn.com', files], ['*.aliexpress-media.com', files], ['*.aidcgroup.net', undefined]]);
   const parties = ali.manifest.third_parties.map((p) => p.domain);
-  for (const host of ['assets.alicdn.com', 'o.alicdn.com', 'g.alicdn.com', 'assets.aliexpress-media.com', 'ae-pic-a1.aliexpress-media.com']) assert.ok(runtime.hostAllowed(parties, host), host);
-  for (const host of ['alicdn.com', 'assets.alicdn.com.evil.example', 'evil-alicdn.com']) assert.equal(runtime.hostAllowed(parties, host), false, host);
+  for (const host of ['assets.alicdn.com', 'o.alicdn.com', 'g.alicdn.com', 'assets.aliexpress-media.com', 'ae-pic-a1.aliexpress-media.com', 'ipp.aidcgroup.net']) assert.ok(runtime.hostAllowed(parties, host), host);
+  for (const host of ['alicdn.com', 'assets.alicdn.com.evil.example', 'evil-alicdn.com', 'aidcgroup.net', 'evil-aidcgroup.net']) assert.equal(runtime.hostAllowed(parties, host), false, host);
   assert.deepEqual(ali.manifest.capabilities, { page_script: true });
   assert.deepEqual(ali.manifest.outputs, ['receipts']);
 });
