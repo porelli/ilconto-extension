@@ -185,11 +185,12 @@ for (const name of BROWSERS) {
           const browsers = (e) => new URL(e.url).pathname === '/favicon.ico' && e.method === 'GET';
           const apis = world.sites.log.slice(from).filter((e) => e.url && !e.proxied && !e.url.includes('/__test/') && !browsers(e) && (own || new URL(e.url).origin !== origin));
           assert.ok(apis.length > 0);
-          // The third parties the site can't run without: their scripts only (ADR-1002 decision 31).
+          // The third parties the site can't run without: GETs of what each may only (ADR-1002 decision 31).
           const parties = (s.manifest.third_parties || []).map((p) => p.domain);
+          const party = (host) => parties.some((d) => (d.startsWith('*.') ? host.endsWith(d.slice(1)) : host === d));
           for (const e of apis) {
             const url = new URL(e.url);
-            if (parties.includes(url.hostname) && e.method === 'GET') continue;
+            if (party(url.hostname) && e.method === 'GET') continue;
             assert.ok(hosts.includes(url.hostname), e.url);
             assert.ok(['GET', 'OPTIONS'].includes(e.method) || (s.manifest.writes || []).some((w) => w.url === `${url.origin}${url.pathname}`), `${e.method} ${e.url}`);
           }
@@ -226,10 +227,10 @@ for (const name of BROWSERS) {
       }
     });
 
-    test("AliExpress's orders page boots its app from its declared third parties' scripts and the run goes through the page's own client; an undeclared third party, a lookalike and a script host's fetch and write stay blocked", async () => {
+    test("AliExpress's orders page boots its app from its declared third parties' scripts and the run goes through the page's own client; an undeclared third party, a lookalike and a declared host's write stay blocked; its fetch, which it may, passes", async () => {
       const s = store('aliexpress');
       const origin = new URL(s.setup.page.url).origin;
-      // A declared script host's script that tries what that host may not: a fetch and a write;
+      // A declared host's script that tries a fetch, which AliExpress's CDNs may (1.1.2), and a write, which no third party may;
       // an undeclared third party's and a lookalike's. Never cached, so the run's copy of the
       // person's tab asks for them again (Firefox's copy would take them from its cache).
       const fresh = (type, body) => ({ status: 200, type, body: Buffer.from(body), headers: { 'cache-control': 'no-store' } });
@@ -267,10 +268,10 @@ for (const name of BROWSERS) {
         assert.deepEqual(expectedOf(report), s.expected, JSON.stringify(report.result));
         const reached = (test) => world.sites.log.slice(from).filter((e) => e.url && !e.proxied && test(new URL(e.url)));
         const seen = (host) => [...new Set(reached((u) => u.hostname === host).map((e) => `${e.method} ${new URL(e.url).pathname}`))].sort();
-        // Of the declared script hosts only their scripts came (the app's and the SDK's may come
-        // from the browser's cache, as the person's tab loaded them): the probe, never its fetch or write.
+        // Of the declared hosts only what they may came (the app's and the SDK's may come
+        // from the browser's cache, as the person's tab loaded them): the probe and its fetch, never its write.
         const app = ['GET /g/ae-fe/order-list/app.js', 'GET /g/ae-fe/sec/lzd_sec.js'];
-        assert.deepEqual(seen('assets.alicdn.com').filter((r) => !app.includes(r)), ['GET /__test/probe.js']);
+        assert.deepEqual(seen('assets.alicdn.com').filter((r) => !app.includes(r)), ['GET /__test/probe.js', 'GET /__test/read']);
         assert.deepEqual(seen('assets.aliexpress-media.com').filter((r) => !app.includes(r)), []);
         const contacted = new Set(report.network.contacted.map((c) => c.host));
         for (const host of ['assets.alicdn.com', 'assets.aliexpress-media.com', 'acs.aliexpress.com']) assert.ok(contacted.has(host), `${host}: ${[...contacted].join()}`);
@@ -285,8 +286,9 @@ for (const name of BROWSERS) {
         ]);
         for (const e of api) assert.equal(e.headers.origin, origin, e.url);
         const blocked = new Set(report.notice.blocked.map((b) => b.host));
-        for (const host of ['tags.undeclared.example', 'assets.alicdn.com.evil.example', 'assets.alicdn.com']) assert.ok(blocked.has(host), `${host}: ${[...blocked].join()}`);
-        assert.deepEqual(report.network.third_parties, s.manifest.third_parties.map((p) => ({ ...p, may: ['scripts'] })));
+        // Its write never reached the server (above); the notice names the hosts blocked outright.
+        for (const host of ['tags.undeclared.example', 'assets.alicdn.com.evil.example']) assert.ok(blocked.has(host), `${host}: ${[...blocked].join()}`);
+        assert.deepEqual(report.network.third_parties, s.manifest.third_parties.map((p) => ({ ...p, may: p.may ?? ['scripts'] })));
       } finally {
         await world.browser.closeTab(tab);
         for (const url of [s.setup.page.url, 'https://assets.alicdn.com/__test/probe.js']) world.sites.state.pages.delete(url);
@@ -440,6 +442,7 @@ for (const name of BROWSERS) {
           { domain: 'cdn.cookielaw.org', purpose: "the site's consent banner", may: ['scripts'] },
           { domain: 'fonts.googleapis.com', purpose: "the site's fonts", may: ['styles'] },
           { domain: 'fonts.gstatic.com', purpose: "the site's fonts", may: ['fonts'] },
+          { domain: '*.pcid.ca', purpose: "PC iD, Loblaw's own sign-in for all its banners, where the orders page sends you to sign in", may: ['reads'] },
         ]);
         const popup = await world.browser.page('runner/popup.html');
         try {
@@ -458,12 +461,13 @@ for (const name of BROWSERS) {
         const details = await world.browser.page(`runner/adapter-details.html?id=${s.manifest.id}`);
         try {
           let parties = '';
-          for (let i = 0; i < 50 && !parties.includes('fonts.gstatic.com'); i += 1) {
+          for (let i = 0; i < 50 && !parties.includes('pcid.ca'); i += 1) {
             parties = await world.browser.evaluate(details, "document.getElementById('be-parties').textContent");
-            if (!parties.includes('fonts.gstatic.com')) await new Promise((r) => setTimeout(r, 100));
+            if (!parties.includes('pcid.ca')) await new Promise((r) => setTimeout(r, 100));
           }
           assert.equal(parties, "p11.techlab-cdn.com Allowed by the adapter: the site's bot check. Its scripts only.cdn.cookielaw.org Allowed by the adapter: the site's consent banner. Its scripts only."
-            + "fonts.googleapis.com Allowed by the adapter: the site's fonts. Its style sheets only.fonts.gstatic.com Allowed by the adapter: the site's fonts. Its fonts only.");
+            + "fonts.googleapis.com Allowed by the adapter: the site's fonts. Its style sheets only.fonts.gstatic.com Allowed by the adapter: the site's fonts. Its fonts only."
+            + "*.pcid.ca Allowed by the adapter: PC iD, Loblaw's own sign-in for all its banners, where the orders page sends you to sign in. Its reads (fetch, XHR) only. Any host under pcid.ca.");
         } finally {
           await world.browser.closeTab(details);
         }
