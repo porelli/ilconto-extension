@@ -10,6 +10,8 @@
 //   h64.online-metrix.net, <org><session>sac.d.aa.online-metrix.net (one per
 //   session) and aa.online-metrix.net (a TURN server). So the pattern is the
 //   wildcard, and during a run it may load only scripts.
+// - Canada Life: its Auth0 sign-in is on secureme.canadalife.com (its own
+//   domain), which draws with cdn.auth0.com's style sheet and script.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -39,4 +41,15 @@ test("ThreatMetrix's hosts for the sign-ins that run it, scripts only during a r
   }
   // The others' sign-ins don't run it.
   for (const name of ['canada-life', 'fidelity', 'aliexpress']) assert.ok(!(manifest(name).third_parties || []).some((p) => p.domain === TMX), name);
+});
+
+test("Canada Life: Auth0's file host alone, not its tenants, nor the page's trackers and tag managers", () => {
+  const m = manifest('canada-life');
+  assert.equal(m.version, '1.1.2');
+  assert.deepEqual(m.third_parties.map((p) => [p.domain, p.may]), [['cdn.auth0.com', undefined]]);
+  const parties = m.third_parties.map((p) => p.domain);
+  assert.equal(runtime.hostAllowed(parties, 'cdn.auth0.com'), true);
+  for (const host of ['canadalife.auth0.com', 'auth0.com', 'cdn.launchdarkly.com', 'cdn.cookielaw.org', 'assets.adobedtm.com', 'www.googletagmanager.com']) {
+    assert.equal(runtime.hostAllowed(parties, host), false, host);
+  }
 });

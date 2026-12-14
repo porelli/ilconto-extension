@@ -1344,6 +1344,17 @@
       },
       "changes": [
         {
+          "version": "1.1.2",
+          "summary": {
+            "en": "Canada Life’s sign-in page draws in Il Conto’s own browser: the adapter names Auth0’s file host (cdn.auth0.com), whose style sheet and script the sign-in page of Canada Life’s sign-in provider needs. During a run it may load only its scripts. Its trackers stay out. You approve it as you approve a domain.",
+            "fr": "La page de connexion de Canada Vie s’affiche dans le navigateur d’Il Conto : l’adaptateur nomme l’hôte des fichiers d’Auth0 (cdn.auth0.com), dont la page de connexion du fournisseur de connexion de Canada Vie a besoin pour sa feuille de style et son script. Pendant une exécution, il ne peut charger que ses scripts. Ses traceurs restent bloqués. Vous l’approuvez comme un domaine.",
+            "it": "La pagina di accesso di Canada Life si apre nel browser di Il Conto: l’adattatore indica l’host dei file di Auth0 (cdn.auth0.com), di cui la pagina di accesso del fornitore di accesso di Canada Life ha bisogno per il suo foglio di stile e il suo script. Durante un’esecuzione può caricare solo i suoi script. I suoi tracker restano bloccati. Lo approvi come approvi un dominio.",
+            "de": "Die Anmeldeseite von Canada Life erscheint in Il Contos eigenem Browser: Der Adapter nennt den Datei-Host von Auth0 (cdn.auth0.com), dessen Stylesheet und Skript die Anmeldeseite von Canada Lifes Anmeldedienst braucht. Während eines Laufs darf er nur seine Skripte laden. Ihre Tracker bleiben blockiert. Du genehmigst ihn wie eine Domain.",
+            "es": "La página de inicio de sesión de Canada Life se muestra en el navegador de Il Conto: el adaptador nombra el host de archivos de Auth0 (cdn.auth0.com), cuya hoja de estilo y script necesita la página de inicio de sesión del proveedor de inicio de sesión de Canada Life. Durante una ejecución solo puede cargar sus scripts. Sus rastreadores siguen bloqueados. Lo apruebas como apruebas un dominio.",
+            "pt": "A página de login da Canada Life aparece no navegador do Il Conto: o adaptador nomeia o host de arquivos da Auth0 (cdn.auth0.com), cuja folha de estilo e script a página de login do provedor de login da Canada Life precisa. Durante uma execução, ele só pode carregar seus scripts. Seus rastreadores continuam bloqueados. Você o aprova como aprova um domínio."
+          }
+        },
+        {
           "version": "1.1.1",
           "summary": {
             "en": "“Sign in” opens the institution's sign-in page.",

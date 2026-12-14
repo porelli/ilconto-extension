@@ -2,13 +2,16 @@
   "manifest_version": 1,
   "id": "ilconto.canada-life",
   "name": "Canada Life",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [{ "name": "Canada Life", "domain": "canadalife.com" }],
   "countries": ["CA"],
   "hosts": [{ "host": "my.canadalife.com", "purpose": "Your plans, their holdings and their activity" }],
   "sign_in_url": "https://my.canadalife.com/s/savings/your-portfolio",
+  "third_parties": [
+    { "domain": "cdn.auth0.com", "purpose": "Auth0, Canada Life's sign-in provider: the sign-in page (secureme.canadalife.com) draws with its style sheet and script" }
+  ],
   "outputs": ["accounts", "transactions", "investments", "balances"],
   "capabilities": { "page_script": true },
   "writes": [
