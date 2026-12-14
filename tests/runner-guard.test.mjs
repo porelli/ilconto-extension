@@ -417,14 +417,17 @@ function dnrAction(rules, request) {
   return hit.some((r) => r.priority === top && r.action.type === 'allow') ? 'allow' : 'block';
 }
 
-test("every bundled adapter's run has rules of its own: one's writes (Amazon's Your Payments form) never let another's scripts-only third party fetch or write, on its tab or from its pages", async () => {
+test("every bundled adapter's run has rules of its own: one's writes (Amazon's Your Payments form) never let another's third parties fetch more than they may, or write, on its tab or from its pages", async () => {
   const adapters = path.join(ROOT, 'adapters');
   const manifests = fs.readdirSync(adapters).filter((d) => fs.existsSync(path.join(adapters, d, 'adapter.json'))).sort()
     .map((d) => JSON.parse(fs.readFileSync(path.join(adapters, d, 'adapter.json'), 'utf8')));
   assert.ok(manifests.some((m) => (m.writes || []).length > 0 && m.id.startsWith('ilconto.amazon-')));
-  const aliexpress = manifests.find((m) => m.id === 'ilconto.aliexpress');
-  assert.ok(aliexpress.third_parties.every((p) => p.may === undefined), 'scripts only');
-  // Every bundled adapter's run at once, each in its own tab, AliExpress's among them.
+  const parties = manifests.filter((m) => (m.third_parties || []).length > 0);
+  // Scripts-only third parties (Loblaw's bot check, Amazon's sign-in script) and ones that may read (AliExpress's CDNs).
+  const mays = parties.flatMap((m) => m.third_parties.map((p) => p.may || ['scripts']));
+  assert.ok(mays.some((may) => may.length === 1 && may[0] === 'scripts'), 'scripts only');
+  assert.ok(mays.some((may) => may.includes('reads')), 'reads');
+  // Every bundled adapter's run at once, each in its own tab.
   const api = { declarativeNetRequest: dnr(), webRequest: webRequest() };
   const runs = [];
   for (const [seq, m] of manifests.entries()) {
@@ -434,17 +437,22 @@ test("every bundled adapter's run has rules of its own: one's writes (Amazon's Y
   }
   const rules = [...api.declarativeNetRequest.session.values()];
   assert.equal(new Set(rules.map((r) => r.id)).size, rules.length);
-  const tabId = runs.find((r) => r.m === aliexpress).tabId;
-  for (const [where, tab] of [['its tab', tabId], ['its pages in another tab', 1]]) {
-    const ask = (method, type, url) => dnrAction(rules, { method, type, url, tabId: tab, initiator: 'www.aliexpress.com' });
-    for (const { domain } of aliexpress.third_parties) {
-      assert.equal(ask('get', 'script', `https://${domain}/app.js`), 'allow', `${where}: ${domain}'s scripts`);
-      assert.equal(ask('get', 'xmlhttprequest', `https://${domain}/__test/read`), 'block', `${where}: ${domain}'s fetch`);
-      assert.equal(ask('post', 'xmlhttprequest', `https://${domain}/__test/collect`), 'block', `${where}: ${domain}'s write`);
-      assert.equal(ask('post', 'ping', `https://${domain}/__test/collect`), 'block', `${where}: ${domain}'s beacon`);
+  for (const m of parties) {
+    const tabId = runs.find((r) => r.m === m).tabId;
+    // Its pages: the first of its hosts.
+    const initiator = m.hosts.map((h) => (typeof h === 'string' ? h : h.host)).find((h) => !h.startsWith('*.'));
+    for (const [where, tab] of [[`${m.id}'s tab`, tabId], [`${m.id}'s pages in another tab`, 1]]) {
+      const ask = (method, type, url) => dnrAction(rules, { method, type, url, tabId: tab, initiator });
+      for (const { domain, may = ['scripts'] } of m.third_parties) {
+        const host = domain.replace(/^\*\./, 'files.');
+        assert.equal(ask('get', 'script', `https://${host}/app.js`), may.includes('scripts') ? 'allow' : 'block', `${where}: ${host}'s scripts`);
+        assert.equal(ask('get', 'xmlhttprequest', `https://${host}/__test/read`), may.includes('reads') ? 'allow' : 'block', `${where}: ${host}'s fetch`);
+        assert.equal(ask('post', 'xmlhttprequest', `https://${host}/__test/collect`), 'block', `${where}: ${host}'s write`);
+        assert.equal(ask('post', 'ping', `https://${host}/__test/collect`), 'block', `${where}: ${host}'s beacon`);
+      }
+      // Another adapter's declared write is no write of this one's.
+      if (!m.id.startsWith('ilconto.amazon-')) assert.equal(ask('post', 'xmlhttprequest', 'https://www.amazon.ca/cpe/yourpayments/transactions'), 'block', where);
     }
-    // Another adapter's declared write is no write of AliExpress's.
-    assert.equal(ask('post', 'xmlhttprequest', 'https://www.amazon.ca/cpe/yourpayments/transactions'), 'block', where);
   }
   for (const { g } of runs) await g.remove();
   assert.equal(api.declarativeNetRequest.session.size, 0);

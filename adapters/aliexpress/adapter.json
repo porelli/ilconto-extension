@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.aliexpress",
   "name": "AliExpress",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [{ "name": "AliExpress", "domain": "aliexpress.com" }],
@@ -13,8 +13,8 @@
   ],
   "sign_in_url": "https://www.aliexpress.com/p/order/index.html",
   "third_parties": [
-    { "domain": "assets.alicdn.com", "purpose": "the orders page's app, whose client asks for your orders" },
-    { "domain": "assets.aliexpress-media.com", "purpose": "the site's scripts, its security check among them" }
+    { "domain": "*.alicdn.com", "purpose": "AliExpress's own files on Alibaba's CDN: the orders page's app, whose client asks for your orders, and the sign-in page's scripts, style sheets and pictures", "may": ["scripts", "styles", "fonts", "reads"] },
+    { "domain": "*.aliexpress-media.com", "purpose": "AliExpress's own files: the site's scripts, its security check among them, style sheets and pictures", "may": ["scripts", "styles", "fonts", "reads"] }
   ],
   "outputs": ["receipts"],
   "capabilities": { "page_script": true },

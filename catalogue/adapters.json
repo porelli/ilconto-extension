@@ -13,6 +13,17 @@
       },
       "changes": [
         {
+          "version": "1.1.2",
+          "summary": {
+            "en": "AliExpress’s sign-in page draws in full in Il Conto’s own browser: the adapter now names AliExpress’s own file hosts, on Alibaba’s CDN (alicdn.com) and its media domain (aliexpress-media.com), whose scripts, style sheets and pictures the page needs, where it named only two of them. They are AliExpress’s own, never its trackers; you approve them as you approve a domain.",
+            "fr": "La page de connexion d’AliExpress s’affiche en entier dans le navigateur d’Il Conto : l’adaptateur nomme désormais les hôtes des fichiers d’AliExpress, sur le CDN d’Alibaba (alicdn.com) et son domaine de médias (aliexpress-media.com), dont la page a besoin pour ses scripts, ses feuilles de style et ses images, là où il n’en nommait que deux. Ce sont ceux d’AliExpress, jamais ses traceurs ; vous les approuvez comme un domaine.",
+            "it": "La pagina di accesso di AliExpress si vede per intero nel browser di Il Conto: l’adattatore ora indica gli host dei file di AliExpress, sulla CDN di Alibaba (alicdn.com) e sul suo dominio dei media (aliexpress-media.com), di cui la pagina ha bisogno per script, fogli di stile e immagini, dove prima ne indicava solo due. Sono di AliExpress, mai i suoi tracker; li approvi come approvi un dominio.",
+            "de": "Die Anmeldeseite von AliExpress wird in Il Contos eigenem Browser vollständig angezeigt: Der Adapter nennt jetzt die eigenen Datei-Hosts von AliExpress, auf Alibabas CDN (alicdn.com) und seiner Mediendomain (aliexpress-media.com), deren Skripte, Stylesheets und Bilder die Seite braucht, wo er bisher nur zwei davon nannte. Es sind die von AliExpress, nie seine Tracker; du genehmigst sie wie eine Domain.",
+            "es": "La página de inicio de sesión de AliExpress se muestra completa en el navegador de Il Conto: el adaptador ahora nombra los hosts de archivos propios de AliExpress, en la CDN de Alibaba (alicdn.com) y su dominio de medios (aliexpress-media.com), cuyos scripts, hojas de estilo e imágenes necesita la página, donde antes nombraba solo dos. Son de AliExpress, nunca sus rastreadores; los apruebas como apruebas un dominio.",
+            "pt": "A página de login do AliExpress aparece inteira no navegador do Il Conto: o adaptador agora nomeia os hosts de arquivos do próprio AliExpress, na CDN do Alibaba (alicdn.com) e no seu domínio de mídia (aliexpress-media.com), cujos scripts, folhas de estilo e imagens a página precisa, onde antes nomeava só dois. São do AliExpress, nunca os seus rastreadores; você os aprova como aprova um domínio."
+          }
+        },
+        {
           "version": "1.1.1",
           "summary": {
             "en": "The run waits for My Orders’ own app to load its client before asking for the orders, as long as a page load may take: a run no longer ends “signed out” when you are signed in. A page whose client never loads ends failed, saying so (“AliExpress’s page didn’t load its own client (lib.mtop)”), and a page that isn’t My Orders as a changed site.",
