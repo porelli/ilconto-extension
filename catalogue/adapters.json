@@ -1651,6 +1651,17 @@
       },
       "changes": [
         {
+          "version": "1.1.2",
+          "summary": {
+            "en": "“Sign in” opens NetBenefits’ sign-in page, where it opened a blank page: the stock plan site’s root is empty, so the adapter now starts at its stock plan pages, which send a signed-out visit to sign in and bring you back after.",
+            "fr": "« Se connecter » ouvre la page de connexion de NetBenefits, là où il ouvrait une page blanche : la racine du site du régime d’actions est vide, alors l’adaptateur commence désormais à ses pages du régime d’actions, qui envoient une visite non connectée se connecter puis vous ramènent.",
+            "it": "“Accedi” apre la pagina di accesso di NetBenefits, dove apriva una pagina bianca: la radice del sito del piano azionario è vuota, quindi l’adattatore ora parte dalle sue pagine del piano azionario, che mandano una visita senza accesso ad accedere e poi ti riportano indietro.",
+            "de": "„Anmelden“ öffnet die Anmeldeseite von NetBenefits, wo es eine leere Seite öffnete: Die Startseite der Aktienplan-Website ist leer, also beginnt der Adapter jetzt bei ihren Aktienplan-Seiten, die einen nicht angemeldeten Besuch zur Anmeldung schicken und dich danach zurückbringen.",
+            "es": "“Iniciar sesión” abre la página de inicio de sesión de NetBenefits, donde abría una página en blanco: la raíz del sitio del plan de acciones está vacía, así que el adaptador ahora empieza en sus páginas del plan de acciones, que envían a iniciar sesión una visita sin sesión y luego te traen de vuelta.",
+            "pt": "“Entrar” abre a página de login do NetBenefits, onde abria uma página em branco: a raiz do site do plano de ações está vazia, então o adaptador agora começa nas páginas do plano de ações, que mandam uma visita sem login entrar e depois trazem você de volta."
+          }
+        },
+        {
           "version": "1.1.1",
           "summary": {
             "en": "The run waits, as long as a page load may take, for the stock plan page’s app to show the links that name your plan, so a page that draws them after it loaded no longer asks you to open the summary page.",

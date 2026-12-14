@@ -12,6 +12,9 @@
 //   wildcard, and during a run it may load only scripts.
 // - Canada Life: its Auth0 sign-in is on secureme.canadalife.com (its own
 //   domain), which draws with cdn.auth0.com's style sheet and script.
+// - Fidelity: netbenefitsww.fidelity.com's root is an empty page (a blank
+//   white page in the remote browser); its stock plan pages send a signed-out
+//   visit to NetBenefits' sign-in (nb.fidelity.com) and back.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -52,4 +55,14 @@ test("Canada Life: Auth0's file host alone, not its tenants, nor the page's trac
   for (const host of ['canadalife.auth0.com', 'auth0.com', 'cdn.launchdarkly.com', 'cdn.cookielaw.org', 'assets.adobedtm.com', 'www.googletagmanager.com']) {
     assert.equal(runtime.hostAllowed(parties, host), false, host);
   }
+});
+
+test('Fidelity: Sign in opens its stock plan pages, which send a signed-out visit to sign in, not its empty root', () => {
+  const m = manifest('fidelity');
+  assert.equal(m.version, '1.1.2');
+  const url = new URL(m.sign_in_url);
+  assert.equal(url.protocol, 'https:');
+  assert.equal(url.hostname, m.hosts[0].host);
+  assert.equal(url.pathname, '/mybenefitsww/');
+  assert.equal(m.third_parties, undefined);
 });
