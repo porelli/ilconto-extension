@@ -92,6 +92,17 @@
       },
       "changes": [
         {
+          "version": "1.6.1",
+          "summary": {
+            "en": "Amazon’s sign-in page draws and signs you in within Il Conto’s own browser: the adapter names Amazon’s own file hosts (media-amazon.com and ssl-images-amazon.com, for its pages’ scripts, style sheets and pictures) and the sign-in page’s script that encrypts what you type (static.siege-amazon.com). They are Amazon’s own, never its ads or trackers; you approve them as you approve a domain.",
+            "fr": "La page de connexion d’Amazon s’affiche et vous connecte dans le navigateur d’Il Conto : l’adaptateur nomme les hôtes des fichiers d’Amazon (media-amazon.com et ssl-images-amazon.com, pour les scripts, feuilles de style et images de ses pages) et le script de la page de connexion qui chiffre ce que vous tapez (static.siege-amazon.com). Ce sont ceux d’Amazon, jamais ses publicités ni ses traceurs ; vous les approuvez comme un domaine.",
+            "it": "La pagina di accesso di Amazon si vede e ti fa accedere nel browser di Il Conto: l’adattatore indica gli host dei file di Amazon (media-amazon.com e ssl-images-amazon.com, per script, fogli di stile e immagini delle sue pagine) e lo script della pagina di accesso che cifra ciò che digiti (static.siege-amazon.com). Sono di Amazon, mai le sue pubblicità o i suoi tracker; li approvi come approvi un dominio.",
+            "de": "Die Anmeldeseite von Amazon wird in Il Contos eigenem Browser angezeigt und meldet dich an: Der Adapter nennt die eigenen Datei-Hosts von Amazon (media-amazon.com und ssl-images-amazon.com, für Skripte, Stylesheets und Bilder seiner Seiten) und das Skript der Anmeldeseite, das verschlüsselt, was du eingibst (static.siege-amazon.com). Es sind die von Amazon, nie seine Werbung oder Tracker; du genehmigst sie wie eine Domain.",
+            "es": "La página de inicio de sesión de Amazon se muestra y te deja entrar en el navegador de Il Conto: el adaptador nombra los hosts de archivos propios de Amazon (media-amazon.com y ssl-images-amazon.com, para los scripts, hojas de estilo e imágenes de sus páginas) y el script de la página de inicio de sesión que cifra lo que escribes (static.siege-amazon.com). Son de Amazon, nunca sus anuncios ni rastreadores; los apruebas como apruebas un dominio.",
+            "pt": "A página de login da Amazon aparece e deixa você entrar no navegador do Il Conto: o adaptador nomeia os hosts de arquivos da própria Amazon (media-amazon.com e ssl-images-amazon.com, para os scripts, folhas de estilo e imagens das suas páginas) e o script da página de login que criptografa o que você digita (static.siege-amazon.com). São da Amazon, nunca os seus anúncios ou rastreadores; você os aprova como aprova um domínio."
+          }
+        },
+        {
           "version": "1.6.0",
           "summary": {
             "en": "Asks your Il Conto what it already has of the store (the manifest's new known: receipts and item_details, which you approve as a domain): an order whose receipt it has complete isn't read or sent again, and an item whose department it has keeps its product page unread, so the 50 product pages a run go to new items only. Told only on a run that sends to your Il Conto alone, after its first export; a run for files reads everything, as before. Numbers only, never names or amounts.",
@@ -258,6 +269,17 @@
         "pt": "Os pedidos da Amazon.com como recibos, item por item, com cada produto."
       },
       "changes": [
+        {
+          "version": "1.6.1",
+          "summary": {
+            "en": "Amazon’s sign-in page draws and signs you in within Il Conto’s own browser: the adapter names Amazon’s own file hosts (media-amazon.com and ssl-images-amazon.com, for its pages’ scripts, style sheets and pictures) and the sign-in page’s script that encrypts what you type (static.siege-amazon.com). They are Amazon’s own, never its ads or trackers; you approve them as you approve a domain.",
+            "fr": "La page de connexion d’Amazon s’affiche et vous connecte dans le navigateur d’Il Conto : l’adaptateur nomme les hôtes des fichiers d’Amazon (media-amazon.com et ssl-images-amazon.com, pour les scripts, feuilles de style et images de ses pages) et le script de la page de connexion qui chiffre ce que vous tapez (static.siege-amazon.com). Ce sont ceux d’Amazon, jamais ses publicités ni ses traceurs ; vous les approuvez comme un domaine.",
+            "it": "La pagina di accesso di Amazon si vede e ti fa accedere nel browser di Il Conto: l’adattatore indica gli host dei file di Amazon (media-amazon.com e ssl-images-amazon.com, per script, fogli di stile e immagini delle sue pagine) e lo script della pagina di accesso che cifra ciò che digiti (static.siege-amazon.com). Sono di Amazon, mai le sue pubblicità o i suoi tracker; li approvi come approvi un dominio.",
+            "de": "Die Anmeldeseite von Amazon wird in Il Contos eigenem Browser angezeigt und meldet dich an: Der Adapter nennt die eigenen Datei-Hosts von Amazon (media-amazon.com und ssl-images-amazon.com, für Skripte, Stylesheets und Bilder seiner Seiten) und das Skript der Anmeldeseite, das verschlüsselt, was du eingibst (static.siege-amazon.com). Es sind die von Amazon, nie seine Werbung oder Tracker; du genehmigst sie wie eine Domain.",
+            "es": "La página de inicio de sesión de Amazon se muestra y te deja entrar en el navegador de Il Conto: el adaptador nombra los hosts de archivos propios de Amazon (media-amazon.com y ssl-images-amazon.com, para los scripts, hojas de estilo e imágenes de sus páginas) y el script de la página de inicio de sesión que cifra lo que escribes (static.siege-amazon.com). Son de Amazon, nunca sus anuncios ni rastreadores; los apruebas como apruebas un dominio.",
+            "pt": "A página de login da Amazon aparece e deixa você entrar no navegador do Il Conto: o adaptador nomeia os hosts de arquivos da própria Amazon (media-amazon.com e ssl-images-amazon.com, para os scripts, folhas de estilo e imagens das suas páginas) e o script da página de login que criptografa o que você digita (static.siege-amazon.com). São da Amazon, nunca os seus anúncios ou rastreadores; você os aprova como aprova um domínio."
+          }
+        },
         {
           "version": "1.6.0",
           "summary": {
@@ -426,6 +448,17 @@
       },
       "changes": [
         {
+          "version": "1.6.1",
+          "summary": {
+            "en": "Amazon’s sign-in page draws and signs you in within Il Conto’s own browser: the adapter names Amazon’s own file hosts (media-amazon.com and ssl-images-amazon.com, for its pages’ scripts, style sheets and pictures) and the sign-in page’s script that encrypts what you type (static.siege-amazon.com). They are Amazon’s own, never its ads or trackers; you approve them as you approve a domain.",
+            "fr": "La page de connexion d’Amazon s’affiche et vous connecte dans le navigateur d’Il Conto : l’adaptateur nomme les hôtes des fichiers d’Amazon (media-amazon.com et ssl-images-amazon.com, pour les scripts, feuilles de style et images de ses pages) et le script de la page de connexion qui chiffre ce que vous tapez (static.siege-amazon.com). Ce sont ceux d’Amazon, jamais ses publicités ni ses traceurs ; vous les approuvez comme un domaine.",
+            "it": "La pagina di accesso di Amazon si vede e ti fa accedere nel browser di Il Conto: l’adattatore indica gli host dei file di Amazon (media-amazon.com e ssl-images-amazon.com, per script, fogli di stile e immagini delle sue pagine) e lo script della pagina di accesso che cifra ciò che digiti (static.siege-amazon.com). Sono di Amazon, mai le sue pubblicità o i suoi tracker; li approvi come approvi un dominio.",
+            "de": "Die Anmeldeseite von Amazon wird in Il Contos eigenem Browser angezeigt und meldet dich an: Der Adapter nennt die eigenen Datei-Hosts von Amazon (media-amazon.com und ssl-images-amazon.com, für Skripte, Stylesheets und Bilder seiner Seiten) und das Skript der Anmeldeseite, das verschlüsselt, was du eingibst (static.siege-amazon.com). Es sind die von Amazon, nie seine Werbung oder Tracker; du genehmigst sie wie eine Domain.",
+            "es": "La página de inicio de sesión de Amazon se muestra y te deja entrar en el navegador de Il Conto: el adaptador nombra los hosts de archivos propios de Amazon (media-amazon.com y ssl-images-amazon.com, para los scripts, hojas de estilo e imágenes de sus páginas) y el script de la página de inicio de sesión que cifra lo que escribes (static.siege-amazon.com). Son de Amazon, nunca sus anuncios ni rastreadores; los apruebas como apruebas un dominio.",
+            "pt": "A página de login da Amazon aparece e deixa você entrar no navegador do Il Conto: o adaptador nomeia os hosts de arquivos da própria Amazon (media-amazon.com e ssl-images-amazon.com, para os scripts, folhas de estilo e imagens das suas páginas) e o script da página de login que criptografa o que você digita (static.siege-amazon.com). São da Amazon, nunca os seus anúncios ou rastreadores; você os aprova como aprova um domínio."
+          }
+        },
+        {
           "version": "1.6.0",
           "summary": {
             "en": "Asks your Il Conto what it already has of the store (the manifest's new known: receipts and item_details, which you approve as a domain): an order whose receipt it has complete isn't read or sent again, and an item whose department it has keeps its product page unread, so the 50 product pages a run go to new items only. Told only on a run that sends to your Il Conto alone, after its first export; a run for files reads everything, as before. Numbers only, never names or amounts.",
@@ -592,6 +625,17 @@
         "pt": "Os pedidos da Amazon.de como recibos, item por item, com cada produto."
       },
       "changes": [
+        {
+          "version": "1.6.1",
+          "summary": {
+            "en": "Amazon’s sign-in page draws and signs you in within Il Conto’s own browser: the adapter names Amazon’s own file hosts (media-amazon.com and ssl-images-amazon.com, for its pages’ scripts, style sheets and pictures) and the sign-in page’s script that encrypts what you type (static.siege-amazon.com). They are Amazon’s own, never its ads or trackers; you approve them as you approve a domain.",
+            "fr": "La page de connexion d’Amazon s’affiche et vous connecte dans le navigateur d’Il Conto : l’adaptateur nomme les hôtes des fichiers d’Amazon (media-amazon.com et ssl-images-amazon.com, pour les scripts, feuilles de style et images de ses pages) et le script de la page de connexion qui chiffre ce que vous tapez (static.siege-amazon.com). Ce sont ceux d’Amazon, jamais ses publicités ni ses traceurs ; vous les approuvez comme un domaine.",
+            "it": "La pagina di accesso di Amazon si vede e ti fa accedere nel browser di Il Conto: l’adattatore indica gli host dei file di Amazon (media-amazon.com e ssl-images-amazon.com, per script, fogli di stile e immagini delle sue pagine) e lo script della pagina di accesso che cifra ciò che digiti (static.siege-amazon.com). Sono di Amazon, mai le sue pubblicità o i suoi tracker; li approvi come approvi un dominio.",
+            "de": "Die Anmeldeseite von Amazon wird in Il Contos eigenem Browser angezeigt und meldet dich an: Der Adapter nennt die eigenen Datei-Hosts von Amazon (media-amazon.com und ssl-images-amazon.com, für Skripte, Stylesheets und Bilder seiner Seiten) und das Skript der Anmeldeseite, das verschlüsselt, was du eingibst (static.siege-amazon.com). Es sind die von Amazon, nie seine Werbung oder Tracker; du genehmigst sie wie eine Domain.",
+            "es": "La página de inicio de sesión de Amazon se muestra y te deja entrar en el navegador de Il Conto: el adaptador nombra los hosts de archivos propios de Amazon (media-amazon.com y ssl-images-amazon.com, para los scripts, hojas de estilo e imágenes de sus páginas) y el script de la página de inicio de sesión que cifra lo que escribes (static.siege-amazon.com). Son de Amazon, nunca sus anuncios ni rastreadores; los apruebas como apruebas un dominio.",
+            "pt": "A página de login da Amazon aparece e deixa você entrar no navegador do Il Conto: o adaptador nomeia os hosts de arquivos da própria Amazon (media-amazon.com e ssl-images-amazon.com, para os scripts, folhas de estilo e imagens das suas páginas) e o script da página de login que criptografa o que você digita (static.siege-amazon.com). São da Amazon, nunca os seus anúncios ou rastreadores; você os aprova como aprova um domínio."
+          }
+        },
         {
           "version": "1.6.0",
           "summary": {
@@ -760,6 +804,17 @@
       },
       "changes": [
         {
+          "version": "1.6.1",
+          "summary": {
+            "en": "Amazon’s sign-in page draws and signs you in within Il Conto’s own browser: the adapter names Amazon’s own file hosts (media-amazon.com and ssl-images-amazon.com, for its pages’ scripts, style sheets and pictures) and the sign-in page’s script that encrypts what you type (static.siege-amazon.com). They are Amazon’s own, never its ads or trackers; you approve them as you approve a domain.",
+            "fr": "La page de connexion d’Amazon s’affiche et vous connecte dans le navigateur d’Il Conto : l’adaptateur nomme les hôtes des fichiers d’Amazon (media-amazon.com et ssl-images-amazon.com, pour les scripts, feuilles de style et images de ses pages) et le script de la page de connexion qui chiffre ce que vous tapez (static.siege-amazon.com). Ce sont ceux d’Amazon, jamais ses publicités ni ses traceurs ; vous les approuvez comme un domaine.",
+            "it": "La pagina di accesso di Amazon si vede e ti fa accedere nel browser di Il Conto: l’adattatore indica gli host dei file di Amazon (media-amazon.com e ssl-images-amazon.com, per script, fogli di stile e immagini delle sue pagine) e lo script della pagina di accesso che cifra ciò che digiti (static.siege-amazon.com). Sono di Amazon, mai le sue pubblicità o i suoi tracker; li approvi come approvi un dominio.",
+            "de": "Die Anmeldeseite von Amazon wird in Il Contos eigenem Browser angezeigt und meldet dich an: Der Adapter nennt die eigenen Datei-Hosts von Amazon (media-amazon.com und ssl-images-amazon.com, für Skripte, Stylesheets und Bilder seiner Seiten) und das Skript der Anmeldeseite, das verschlüsselt, was du eingibst (static.siege-amazon.com). Es sind die von Amazon, nie seine Werbung oder Tracker; du genehmigst sie wie eine Domain.",
+            "es": "La página de inicio de sesión de Amazon se muestra y te deja entrar en el navegador de Il Conto: el adaptador nombra los hosts de archivos propios de Amazon (media-amazon.com y ssl-images-amazon.com, para los scripts, hojas de estilo e imágenes de sus páginas) y el script de la página de inicio de sesión que cifra lo que escribes (static.siege-amazon.com). Son de Amazon, nunca sus anuncios ni rastreadores; los apruebas como apruebas un dominio.",
+            "pt": "A página de login da Amazon aparece e deixa você entrar no navegador do Il Conto: o adaptador nomeia os hosts de arquivos da própria Amazon (media-amazon.com e ssl-images-amazon.com, para os scripts, folhas de estilo e imagens das suas páginas) e o script da página de login que criptografa o que você digita (static.siege-amazon.com). São da Amazon, nunca os seus anúncios ou rastreadores; você os aprova como aprova um domínio."
+          }
+        },
+        {
           "version": "1.6.0",
           "summary": {
             "en": "Asks your Il Conto what it already has of the store (the manifest's new known: receipts and item_details, which you approve as a domain): an order whose receipt it has complete isn't read or sent again, and an item whose department it has keeps its product page unread, so the 50 product pages a run go to new items only. Told only on a run that sends to your Il Conto alone, after its first export; a run for files reads everything, as before. Numbers only, never names or amounts.",
@@ -926,6 +981,17 @@
         "pt": "Os pedidos da Amazon.it como recibos, item por item, com cada produto."
       },
       "changes": [
+        {
+          "version": "1.6.1",
+          "summary": {
+            "en": "Amazon’s sign-in page draws and signs you in within Il Conto’s own browser: the adapter names Amazon’s own file hosts (media-amazon.com and ssl-images-amazon.com, for its pages’ scripts, style sheets and pictures) and the sign-in page’s script that encrypts what you type (static.siege-amazon.com). They are Amazon’s own, never its ads or trackers; you approve them as you approve a domain.",
+            "fr": "La page de connexion d’Amazon s’affiche et vous connecte dans le navigateur d’Il Conto : l’adaptateur nomme les hôtes des fichiers d’Amazon (media-amazon.com et ssl-images-amazon.com, pour les scripts, feuilles de style et images de ses pages) et le script de la page de connexion qui chiffre ce que vous tapez (static.siege-amazon.com). Ce sont ceux d’Amazon, jamais ses publicités ni ses traceurs ; vous les approuvez comme un domaine.",
+            "it": "La pagina di accesso di Amazon si vede e ti fa accedere nel browser di Il Conto: l’adattatore indica gli host dei file di Amazon (media-amazon.com e ssl-images-amazon.com, per script, fogli di stile e immagini delle sue pagine) e lo script della pagina di accesso che cifra ciò che digiti (static.siege-amazon.com). Sono di Amazon, mai le sue pubblicità o i suoi tracker; li approvi come approvi un dominio.",
+            "de": "Die Anmeldeseite von Amazon wird in Il Contos eigenem Browser angezeigt und meldet dich an: Der Adapter nennt die eigenen Datei-Hosts von Amazon (media-amazon.com und ssl-images-amazon.com, für Skripte, Stylesheets und Bilder seiner Seiten) und das Skript der Anmeldeseite, das verschlüsselt, was du eingibst (static.siege-amazon.com). Es sind die von Amazon, nie seine Werbung oder Tracker; du genehmigst sie wie eine Domain.",
+            "es": "La página de inicio de sesión de Amazon se muestra y te deja entrar en el navegador de Il Conto: el adaptador nombra los hosts de archivos propios de Amazon (media-amazon.com y ssl-images-amazon.com, para los scripts, hojas de estilo e imágenes de sus páginas) y el script de la página de inicio de sesión que cifra lo que escribes (static.siege-amazon.com). Son de Amazon, nunca sus anuncios ni rastreadores; los apruebas como apruebas un dominio.",
+            "pt": "A página de login da Amazon aparece e deixa você entrar no navegador do Il Conto: o adaptador nomeia os hosts de arquivos da própria Amazon (media-amazon.com e ssl-images-amazon.com, para os scripts, folhas de estilo e imagens das suas páginas) e o script da página de login que criptografa o que você digita (static.siege-amazon.com). São da Amazon, nunca os seus anúncios ou rastreadores; você os aprova como aprova um domínio."
+          }
+        },
         {
           "version": "1.6.0",
           "summary": {

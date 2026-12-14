@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.amazon-com",
   "name": "Amazon.com",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "license": "AGPL-3.0-or-later",
   "maintainer": {
     "name": "Il Conto contributors"
@@ -23,6 +23,11 @@
     }
   ],
   "sign_in_url": "https://www.amazon.com/your-orders/orders",
+  "third_parties": [
+    { "domain": "*.media-amazon.com", "purpose": "Amazon's own files: the scripts, style sheets and pictures of its pages, the sign-in page's among them", "may": ["scripts", "styles", "fonts"] },
+    { "domain": "*.ssl-images-amazon.com", "purpose": "Amazon's own files: more of its pages' scripts, style sheets and pictures", "may": ["scripts", "styles", "fonts"] },
+    { "domain": "static.siege-amazon.com", "purpose": "Amazon's own sign-in script, which encrypts what you type on the sign-in page before it is sent" }
+  ],
   "outputs": [
     "receipts"
   ],

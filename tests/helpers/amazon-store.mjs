@@ -125,7 +125,13 @@ export function storeSuite(a, want) {
     assert.deepEqual(a.manifest.hosts, [{ host: `www.${domain}`, purpose: "Your orders: the list of each year, opened in the run's tab, and each order's details; Your Payments: each order's charges" }]);
     // Your Payments' next page is the page's own form, a POST that only reads.
     assert.deepEqual([a.manifest.capabilities, a.raw.writes, a.manifest.outputs], [{ navigate: true }, [{ method: 'POST', url: `${origin}/cpe/yourpayments/transactions` }], ['receipts']]);
-    assert.equal(a.manifest.version, '1.6.0');
+    assert.equal(a.manifest.version, '1.6.1');
+    // Amazon's own file hosts, off the store's domain, which its pages (the sign-in
+    // page's among them) draw with, and the sign-in page's encryption script.
+    const files = ['scripts', 'styles', 'fonts'];
+    assert.deepEqual(a.manifest.third_parties.map((p) => [p.domain, p.may ?? ['scripts']]), [
+      ['*.media-amazon.com', files], ['*.ssl-images-amazon.com', files], ['static.siege-amazon.com', ['scripts']],
+    ]);
     // Told what Il Conto already has of the store (Il Conto's ADR-1283, ADR-1329).
     assert.deepEqual(a.manifest.known, ['receipts', 'item_details']);
   });
