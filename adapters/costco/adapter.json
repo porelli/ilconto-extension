@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.costco",
   "name": "Costco",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [
@@ -12,6 +12,9 @@
   "countries": ["CA"],
   "hosts": ["www.costco.ca", "ecom-api.costco.com", "signin.costco.com"],
   "sign_in_url": "https://www.costco.ca/OrderStatusCmd",
+  "third_parties": [
+    { "domain": "*.online-metrix.net", "purpose": "ThreatMetrix (LexisNexis Risk Solutions), the anti-fraud check of your device that Costco's sign-in runs" }
+  ],
   "outputs": ["receipts"],
   "capabilities": {
     "read_storage": { "keys": ["idToken", "clientID"] }

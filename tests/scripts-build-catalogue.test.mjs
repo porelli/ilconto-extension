@@ -254,7 +254,7 @@ test('the extension adds the catalogue, and each adapter has the digests its Det
   const id = 'ilconto.costco';
   const review = plain(await w.cat.review(repo.id, id, {}));
   assert.deepEqual(review.approve, { version: packs[id].version, sha256: index.packs.find((p) => p.id === id).sha256 });
-  await w.cat.install(repo.id, id, { ...review.approve, hosts: review.hosts }, {});
+  await w.cat.install(repo.id, id, { ...review.approve, hosts: [...review.hosts, ...review.grants] }, {});
   const kept = { ...bundledEnv, bundled: async () => ({}) };
   const shown = await background.details(kept, id);
   assert.equal(shown.origin, 'catalogue');

@@ -2,12 +2,15 @@
   "manifest_version": 1,
   "id": "ilconto.td-webbroker",
   "name": "TD WebBroker",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [{ "name": "TD", "domain": "td.com" }],
   "countries": ["CA"],
   "hosts": ["webbroker.td.com"],
+  "third_parties": [
+    { "domain": "*.online-metrix.net", "purpose": "ThreatMetrix (LexisNexis Risk Solutions), the anti-fraud check of your device that TD's sign-in runs" }
+  ],
   "outputs": ["accounts", "transactions"],
   "writes": [
     { "method": "POST", "url": "https://webbroker.td.com/waw/brk/wb/services/rest/v2/accountsV2/activity/search-requests" }

@@ -1287,6 +1287,17 @@
       },
       "changes": [
         {
+          "version": "1.1.2",
+          "summary": {
+            "en": "Signing in works in Il Conto’s own browser: the adapter names ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), the anti-fraud check of your device that BMO’s sign-in runs, which Il Conto’s browser blocked. During a run it may load only its scripts. You approve it as you approve a domain.",
+            "fr": "La connexion fonctionne dans le navigateur d’Il Conto : l’adaptateur nomme ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), le contrôle antifraude de votre appareil que lance la connexion de BMO, que le navigateur d’Il Conto bloquait. Pendant une exécution, il ne peut charger que ses scripts. Vous l’approuvez comme un domaine.",
+            "it": "L’accesso funziona nel browser di Il Conto: l’adattatore indica ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), il controllo antifrode del tuo dispositivo che esegue l’accesso di BMO, che il browser di Il Conto bloccava. Durante un’esecuzione può caricare solo i suoi script. Lo approvi come approvi un dominio.",
+            "de": "Die Anmeldung funktioniert in Il Contos eigenem Browser: Der Adapter nennt ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), die Betrugsprüfung deines Geräts, die BMOs Anmeldung ausführt und die Il Contos Browser blockierte. Während eines Laufs darf sie nur ihre Skripte laden. Du genehmigst sie wie eine Domain.",
+            "es": "El inicio de sesión funciona en el navegador de Il Conto: el adaptador nombra ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), la comprobación antifraude de tu dispositivo que hace el inicio de sesión de BMO, que el navegador de Il Conto bloqueaba. Durante una ejecución solo puede cargar sus scripts. Lo apruebas como apruebas un dominio.",
+            "pt": "O login funciona no navegador do Il Conto: o adaptador nomeia a ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), a verificação antifraude do seu dispositivo que o login do BMO executa, que o navegador do Il Conto bloqueava. Durante uma execução, ela só pode carregar seus scripts. Você a aprova como aprova um domínio."
+          }
+        },
+        {
           "version": "1.1.1",
           "summary": {
             "en": "“Sign in” opens the institution's sign-in page.",
@@ -1446,6 +1457,17 @@
         "pt": "Recibos dos armazéns Costco, linha por linha."
       },
       "changes": [
+        {
+          "version": "1.0.3",
+          "summary": {
+            "en": "Signing in works in Il Conto’s own browser: the adapter names ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), the anti-fraud check of your device that Costco’s sign-in runs, which Il Conto’s browser blocked. During a run it may load only its scripts. You approve it as you approve a domain.",
+            "fr": "La connexion fonctionne dans le navigateur d’Il Conto : l’adaptateur nomme ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), le contrôle antifraude de votre appareil que lance la connexion de Costco, que le navigateur d’Il Conto bloquait. Pendant une exécution, il ne peut charger que ses scripts. Vous l’approuvez comme un domaine.",
+            "it": "L’accesso funziona nel browser di Il Conto: l’adattatore indica ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), il controllo antifrode del tuo dispositivo che esegue l’accesso di Costco, che il browser di Il Conto bloccava. Durante un’esecuzione può caricare solo i suoi script. Lo approvi come approvi un dominio.",
+            "de": "Die Anmeldung funktioniert in Il Contos eigenem Browser: Der Adapter nennt ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), die Betrugsprüfung deines Geräts, die Costcos Anmeldung ausführt und die Il Contos Browser blockierte. Während eines Laufs darf sie nur ihre Skripte laden. Du genehmigst sie wie eine Domain.",
+            "es": "El inicio de sesión funciona en el navegador de Il Conto: el adaptador nombra ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), la comprobación antifraude de tu dispositivo que hace el inicio de sesión de Costco, que el navegador de Il Conto bloqueaba. Durante una ejecución solo puede cargar sus scripts. Lo apruebas como apruebas un dominio.",
+            "pt": "O login funciona no navegador do Il Conto: o adaptador nomeia a ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), a verificação antifraude do seu dispositivo que o login da Costco executa, que o navegador do Il Conto bloqueava. Durante uma execução, ela só pode carregar seus scripts. Você a aprova como aprova um domínio."
+          }
+        },
         {
           "version": "1.0.2",
           "summary": {
@@ -1688,6 +1710,17 @@
       },
       "changes": [
         {
+          "version": "1.0.10",
+          "summary": {
+            "en": "Signing in works in Il Conto’s own browser: the adapter names ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), the anti-fraud check of your device that PC iD’s sign-in runs, which Il Conto’s browser blocked. During a run it may load only its scripts. You approve it as you approve a domain.",
+            "fr": "La connexion fonctionne dans le navigateur d’Il Conto : l’adaptateur nomme ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), le contrôle antifraude de votre appareil que lance la connexion PC iD, que le navigateur d’Il Conto bloquait. Pendant une exécution, il ne peut charger que ses scripts. Vous l’approuvez comme un domaine.",
+            "it": "L’accesso funziona nel browser di Il Conto: l’adattatore indica ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), il controllo antifrode del tuo dispositivo che esegue l’accesso PC iD, che il browser di Il Conto bloccava. Durante un’esecuzione può caricare solo i suoi script. Lo approvi come approvi un dominio.",
+            "de": "Die Anmeldung funktioniert in Il Contos eigenem Browser: Der Adapter nennt ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), die Betrugsprüfung deines Geräts, die die Anmeldung von PC iD ausführt und die Il Contos Browser blockierte. Während eines Laufs darf sie nur ihre Skripte laden. Du genehmigst sie wie eine Domain.",
+            "es": "El inicio de sesión funciona en el navegador de Il Conto: el adaptador nombra ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), la comprobación antifraude de tu dispositivo que hace el inicio de sesión de PC iD, que el navegador de Il Conto bloqueaba. Durante una ejecución solo puede cargar sus scripts. Lo apruebas como apruebas un dominio.",
+            "pt": "O login funciona no navegador do Il Conto: o adaptador nomeia a ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), a verificação antifraude do seu dispositivo que o login do PC iD executa, que o navegador do Il Conto bloqueava. Durante uma execução, ela só pode carregar seus scripts. Você a aprova como aprova um domínio."
+          }
+        },
+        {
           "version": "1.0.9",
           "summary": {
             "en": "Signing in works in Il Conto’s own browser: the adapter names PC iD (pcid.ca), Loblaw’s own sign-in for all its banners, where the orders page sends you to sign in. You approve it as you approve a domain.",
@@ -1905,6 +1938,17 @@
       },
       "changes": [
         {
+          "version": "1.2.1",
+          "summary": {
+            "en": "Signing in works in Il Conto’s own browser: the adapter names ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), the anti-fraud check of your device that TD’s sign-in runs, which Il Conto’s browser blocked. During a run it may load only its scripts. You approve it as you approve a domain.",
+            "fr": "La connexion fonctionne dans le navigateur d’Il Conto : l’adaptateur nomme ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), le contrôle antifraude de votre appareil que lance la connexion de TD, que le navigateur d’Il Conto bloquait. Pendant une exécution, il ne peut charger que ses scripts. Vous l’approuvez comme un domaine.",
+            "it": "L’accesso funziona nel browser di Il Conto: l’adattatore indica ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), il controllo antifrode del tuo dispositivo che esegue l’accesso di TD, che il browser di Il Conto bloccava. Durante un’esecuzione può caricare solo i suoi script. Lo approvi come approvi un dominio.",
+            "de": "Die Anmeldung funktioniert in Il Contos eigenem Browser: Der Adapter nennt ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), die Betrugsprüfung deines Geräts, die TDs Anmeldung ausführt und die Il Contos Browser blockierte. Während eines Laufs darf sie nur ihre Skripte laden. Du genehmigst sie wie eine Domain.",
+            "es": "El inicio de sesión funciona en el navegador de Il Conto: el adaptador nombra ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), la comprobación antifraude de tu dispositivo que hace el inicio de sesión de TD, que el navegador de Il Conto bloqueaba. Durante una ejecución solo puede cargar sus scripts. Lo apruebas como apruebas un dominio.",
+            "pt": "O login funciona no navegador do Il Conto: o adaptador nomeia a ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), a verificação antifraude do seu dispositivo que o login do TD executa, que o navegador do Il Conto bloqueava. Durante uma execução, ela só pode carregar seus scripts. Você a aprova como aprova um domínio."
+          }
+        },
+        {
           "version": "1.2.0",
           "summary": {
             "en": "Reads the eStatements' rows from their PDFs.",
@@ -1950,6 +1994,17 @@
         "pt": "Contas do TD WebBroker e suas operações."
       },
       "changes": [
+        {
+          "version": "1.0.1",
+          "summary": {
+            "en": "Signing in works in Il Conto’s own browser: the adapter names ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), the anti-fraud check of your device that TD’s sign-in runs, which Il Conto’s browser blocked. During a run it may load only its scripts. You approve it as you approve a domain.",
+            "fr": "La connexion fonctionne dans le navigateur d’Il Conto : l’adaptateur nomme ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), le contrôle antifraude de votre appareil que lance la connexion de TD, que le navigateur d’Il Conto bloquait. Pendant une exécution, il ne peut charger que ses scripts. Vous l’approuvez comme un domaine.",
+            "it": "L’accesso funziona nel browser di Il Conto: l’adattatore indica ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), il controllo antifrode del tuo dispositivo che esegue l’accesso di TD, che il browser di Il Conto bloccava. Durante un’esecuzione può caricare solo i suoi script. Lo approvi come approvi un dominio.",
+            "de": "Die Anmeldung funktioniert in Il Contos eigenem Browser: Der Adapter nennt ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), die Betrugsprüfung deines Geräts, die TDs Anmeldung ausführt und die Il Contos Browser blockierte. Während eines Laufs darf sie nur ihre Skripte laden. Du genehmigst sie wie eine Domain.",
+            "es": "El inicio de sesión funciona en el navegador de Il Conto: el adaptador nombra ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), la comprobación antifraude de tu dispositivo que hace el inicio de sesión de TD, que el navegador de Il Conto bloqueaba. Durante una ejecución solo puede cargar sus scripts. Lo apruebas como apruebas un dominio.",
+            "pt": "O login funciona no navegador do Il Conto: o adaptador nomeia a ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), a verificação antifraude do seu dispositivo que o login do TD executa, que o navegador do Il Conto bloqueava. Durante uma execução, ela só pode carregar seus scripts. Você a aprova como aprova um domínio."
+          }
+        },
         {
           "version": "1.0.0",
           "summary": {

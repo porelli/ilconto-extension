@@ -443,6 +443,7 @@ for (const name of BROWSERS) {
           { domain: 'fonts.googleapis.com', purpose: "the site's fonts", may: ['styles'] },
           { domain: 'fonts.gstatic.com', purpose: "the site's fonts", may: ['fonts'] },
           { domain: '*.pcid.ca', purpose: "PC iD, Loblaw's own sign-in for all its banners, where the orders page sends you to sign in", may: ['reads'] },
+          { domain: '*.online-metrix.net', purpose: "ThreatMetrix (LexisNexis Risk Solutions), the anti-fraud check of your device that PC iD's sign-in runs", may: ['scripts'] },
         ]);
         const popup = await world.browser.page('runner/popup.html');
         try {
@@ -461,13 +462,14 @@ for (const name of BROWSERS) {
         const details = await world.browser.page(`runner/adapter-details.html?id=${s.manifest.id}`);
         try {
           let parties = '';
-          for (let i = 0; i < 50 && !parties.includes('pcid.ca'); i += 1) {
+          for (let i = 0; i < 50 && !parties.includes('online-metrix.net'); i += 1) {
             parties = await world.browser.evaluate(details, "document.getElementById('be-parties').textContent");
-            if (!parties.includes('pcid.ca')) await new Promise((r) => setTimeout(r, 100));
+            if (!parties.includes('online-metrix.net')) await new Promise((r) => setTimeout(r, 100));
           }
           assert.equal(parties, "p11.techlab-cdn.com Allowed by the adapter: the site's bot check. Its scripts only.cdn.cookielaw.org Allowed by the adapter: the site's consent banner. Its scripts only."
             + "fonts.googleapis.com Allowed by the adapter: the site's fonts. Its style sheets only.fonts.gstatic.com Allowed by the adapter: the site's fonts. Its fonts only."
-            + "*.pcid.ca Allowed by the adapter: PC iD, Loblaw's own sign-in for all its banners, where the orders page sends you to sign in. Its reads (fetch, XHR) only. Any host under pcid.ca.");
+            + "*.pcid.ca Allowed by the adapter: PC iD, Loblaw's own sign-in for all its banners, where the orders page sends you to sign in. Its reads (fetch, XHR) only. Any host under pcid.ca."
+            + "*.online-metrix.net Allowed by the adapter: ThreatMetrix (LexisNexis Risk Solutions), the anti-fraud check of your device that PC iD's sign-in runs. Its scripts only. Any host under online-metrix.net.");
         } finally {
           await world.browser.closeTab(details);
         }

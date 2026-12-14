@@ -2,12 +2,15 @@
   "manifest_version": 1,
   "id": "ilconto.td-easyweb",
   "name": "TD EasyWeb",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [{ "name": "TD", "domain": "td.com" }],
   "countries": ["CA"],
   "hosts": [{ "host": "easyweb.td.com", "purpose": "Your accounts, their balances and history, and your eStatements" }],
+  "third_parties": [
+    { "domain": "*.online-metrix.net", "purpose": "ThreatMetrix (LexisNexis Risk Solutions), the anti-fraud check of your device that TD's sign-in runs" }
+  ],
   "outputs": ["accounts", "transactions", "balances", "statements"],
   "capabilities": {
     "download": true,

@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.loblaw",
   "name": "Loblaw (PC Express)",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [
@@ -44,7 +44,8 @@
     { "domain": "cdn.cookielaw.org", "purpose": "the site's consent banner" },
     { "domain": "fonts.googleapis.com", "purpose": "the site's fonts", "may": ["styles"] },
     { "domain": "fonts.gstatic.com", "purpose": "the site's fonts", "may": ["fonts"] },
-    { "domain": "*.pcid.ca", "purpose": "PC iD, Loblaw's own sign-in for all its banners, where the orders page sends you to sign in", "may": ["reads"] }
+    { "domain": "*.pcid.ca", "purpose": "PC iD, Loblaw's own sign-in for all its banners, where the orders page sends you to sign in", "may": ["reads"] },
+    { "domain": "*.online-metrix.net", "purpose": "ThreatMetrix (LexisNexis Risk Solutions), the anti-fraud check of your device that PC iD's sign-in runs" }
   ],
   "outputs": ["receipts"],
   "capabilities": {

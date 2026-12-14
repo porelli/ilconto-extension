@@ -130,7 +130,8 @@ async function fromCatalogue() {
   const repo = await w.cat.addRepository("Il Conto's extension", BASE, fs.readFileSync(path.join(RSIGN, 'test.pub'), 'utf8'));
   const refreshed = plain(await w.cat.refresh(repo.id));
   const review = plain(await w.cat.review(repo.id, ID, {}));
-  await w.cat.install(repo.id, ID, { ...review.approve, hosts: review.hosts }, {});
+  // Its domains and the third party its sign-in needs (ThreatMetrix), as the person approves them.
+  await w.cat.install(repo.id, ID, { ...review.approve, hosts: [...review.hosts, ...review.grants] }, {});
   const installed = await w.env.community.get(ID);
   const pack = built.packs[ID];
   const adapter = installedAdapter(installed, pack);

@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// What the packs' sign-ins need in Il Conto's own browser, which lets a
+// session reach only a pack's hosts, its institutions' domains and its third
+// parties (the operator's sweep of 2026-12-14, sign-in sessions only).
+//
+// - ThreatMetrix: BMO's, TD's, Costco's and PC iD's sign-ins run its device
+//   check. Its script comes from a host of the bank's own (content22.bmo.com,
+//   tmx.td.com, h.costco.com, CNAMEs of h-<org>.online-metrix.net), and its
+//   check.js then reaches ThreatMetrix's own hosts: h.online-metrix.net,
+//   h64.online-metrix.net, <org><session>sac.d.aa.online-metrix.net (one per
+//   session) and aa.online-metrix.net (a TURN server). So the pattern is the
+//   wildcard, and during a run it may load only scripts.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { ADAPTERS, runtime } from './helpers/harness-x4.mjs';
+
+const manifest = (name) => JSON.parse(fs.readFileSync(path.join(ADAPTERS, name, 'adapter.json'), 'utf8'));
+const TMX = '*.online-metrix.net';
+
+test("ThreatMetrix's hosts for the sign-ins that run it, scripts only during a run, never its lookalikes", () => {
+  for (const [name, version] of [['bmo', '1.1.2'], ['td-easyweb', '1.2.1'], ['td-webbroker', '1.0.1'], ['costco', '1.0.3'], ['loblaw', '1.0.10']]) {
+    const m = manifest(name);
+    assert.equal(m.version, version, name);
+    const tmx = m.third_parties.filter((p) => p.domain === TMX);
+    assert.equal(tmx.length, 1, name);
+    assert.equal(tmx[0].may, undefined, `${name}: scripts only`);
+    assert.match(tmx[0].purpose, /^ThreatMetrix \(LexisNexis Risk Solutions\), the anti-fraud check of your device/, name);
+    assert.ok(m.third_parties.length <= 8, name);
+    const parties = m.third_parties.map((p) => p.domain);
+    for (const host of ['h.online-metrix.net', 'h64.online-metrix.net', 'aa.online-metrix.net', 'sac-canary-h.online-metrix.net', 'orgsession0123sac.d.aa.online-metrix.net']) {
+      assert.ok(runtime.hostAllowed(parties, host), `${name}: ${host}`);
+    }
+    for (const host of ['online-metrix.net', 'h.online-metrix.net.evil.example', 'evil-online-metrix.net']) {
+      assert.equal(runtime.hostAllowed(parties, host), false, `${name}: ${host}`);
+    }
+  }
+  // The others' sign-ins don't run it.
+  for (const name of ['canada-life', 'fidelity', 'aliexpress']) assert.ok(!(manifest(name).third_parties || []).some((p) => p.domain === TMX), name);
+});
