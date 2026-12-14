@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.loblaw",
   "name": "Loblaw (PC Express)",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [
@@ -43,7 +43,8 @@
     { "domain": "p11.techlab-cdn.com", "purpose": "the site's bot check" },
     { "domain": "cdn.cookielaw.org", "purpose": "the site's consent banner" },
     { "domain": "fonts.googleapis.com", "purpose": "the site's fonts", "may": ["styles"] },
-    { "domain": "fonts.gstatic.com", "purpose": "the site's fonts", "may": ["fonts"] }
+    { "domain": "fonts.gstatic.com", "purpose": "the site's fonts", "may": ["fonts"] },
+    { "domain": "*.pcid.ca", "purpose": "PC iD, Loblaw's own sign-in for all its banners, where the orders page sends you to sign in", "may": ["reads"] }
   ],
   "outputs": ["receipts"],
   "capabilities": {

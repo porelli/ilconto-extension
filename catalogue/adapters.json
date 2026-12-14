@@ -1688,6 +1688,17 @@
       },
       "changes": [
         {
+          "version": "1.0.9",
+          "summary": {
+            "en": "Signing in works in Il Conto’s own browser: the adapter names PC iD (pcid.ca), Loblaw’s own sign-in for all its banners, where the orders page sends you to sign in. You approve it as you approve a domain.",
+            "fr": "La connexion fonctionne dans le navigateur d’Il Conto : l’adaptateur nomme PC iD (pcid.ca), la connexion de Loblaw pour toutes ses bannières, où la page des commandes vous envoie vous connecter. Vous l’approuvez comme un domaine.",
+            "it": "L’accesso funziona nel browser di Il Conto: l’adattatore indica PC iD (pcid.ca), l’accesso di Loblaw per tutte le sue insegne, dove la pagina degli ordini ti manda ad accedere. Lo approvi come approvi un dominio.",
+            "de": "Die Anmeldung funktioniert in Il Contos eigenem Browser: Der Adapter nennt PC iD (pcid.ca), Loblaws eigene Anmeldung für alle seine Marken, zu der dich die Bestellseite zum Anmelden schickt. Du genehmigst sie wie eine Domain.",
+            "es": "El inicio de sesión funciona en el navegador de Il Conto: el adaptador nombra PC iD (pcid.ca), el inicio de sesión propio de Loblaw para todas sus marcas, adonde la página de pedidos te envía para iniciar sesión. Lo apruebas como apruebas un dominio.",
+            "pt": "O login funciona no navegador do Il Conto: o adaptador nomeia o PC iD (pcid.ca), o login próprio da Loblaw para todas as suas marcas, para onde a página de pedidos manda você entrar. Você o aprova como aprova um domínio."
+          }
+        },
+        {
           "version": "1.0.8",
           "summary": {
             "en": "The run log describes the receipts whose lines don't reach Loblaw's subtotal in one line for the whole run rather than one per receipt: how many there are, how far each is short or over, and the shape most of their orders share, with the others only where they differ. Those gaps are fees, deposits and multi-buy savings Loblaw's order history doesn't carry: Il Conto shows them as the store's own gap.",
