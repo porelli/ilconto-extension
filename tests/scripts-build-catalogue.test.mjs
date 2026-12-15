@@ -157,10 +157,14 @@ test('the catalogue holds every bundled adapter, as Il Conto\'s schemas and the 
   const ids = ALL.map((name) => readJson(path.join(ROOT, 'adapters', name, 'adapter.json')).id).sort();
   assert.deepEqual(index.packs.map((p) => p.id), ids);
   const entries = readJson(path.join(ROOT, cat.ENTRIES)).adapters;
-  // No bundled adapter carries a remote_browser note yet (Il Conto's ADR-1369): Il Conto
-  // releases before 1c71a6ff2d refuse an index that has one.
-  assert.deepEqual(Object.keys(entries).filter((id) => 'remote_browser' in entries[id]), []);
-  assert.deepEqual(index.packs.filter((p) => 'remote_browser' in p), []);
+  // The sites that refuse remote browsers carry a remote_browser note (Il Conto's ADR-1369,
+  // checked 2026-12-15 from three addresses), in the index beside their pack and never in it.
+  const NOTED = ['ilconto.australiansuper', 'ilconto.bitstamp', 'ilconto.commbank', 'ilconto.morgan-stanley', 'ilconto.ubank'];
+  assert.deepEqual(Object.keys(entries).filter((id) => 'remote_browser' in entries[id]).sort(), NOTED);
+  assert.deepEqual(index.packs.filter((p) => 'remote_browser' in p).map((p) => p.id).sort(), NOTED);
+  for (const item of index.packs.filter((p) => 'remote_browser' in p)) {
+    assert.deepEqual(item.remote_browser, entries[item.id].remote_browser);
+  }
   for (const item of index.packs) {
     const bytes = fs.readFileSync(path.join(out, item.path));
     assert.deepEqual([item.type, item.schema_version, item.path, item.size, item.sha256], ['adapters', 1, `adapters/${item.id}.json`, bytes.length, sha256(bytes)]);

@@ -1181,7 +1181,18 @@
             "pt": "Primeira versão no formato de adaptadores do Il Conto."
           }
         }
-      ]
+      ],
+      "remote_browser": {
+        "reason": {
+          "en": "The site's bot protection (Akamai) answers remote browsers with \"Access Denied\". Use the extension in your own browser.",
+          "fr": "La protection anti-robots du site (Akamai) répond « Access Denied » aux navigateurs distants. Utilisez l'extension dans votre propre navigateur.",
+          "it": "La protezione anti-bot del sito (Akamai) risponde « Access Denied » ai browser remoti. Usa l'estensione nel tuo browser.",
+          "de": "Der Bot-Schutz der Website (Akamai) beantwortet entfernte Browser mit „Access Denied“. Verwenden Sie die Erweiterung in Ihrem eigenen Browser.",
+          "es": "La protección contra bots del sitio (Akamai) responde «Access Denied» a los navegadores remotos. Use la extensión en su propio navegador.",
+          "pt": "A proteção contra bots do site (Akamai) responde «Access Denied» aos navegadores remotos. Use a extensão no seu próprio navegador."
+        },
+        "checked": "2026-12-15"
+      }
     },
     "ilconto.bil": {
       "type": "bank",
@@ -1284,7 +1295,18 @@
             "pt": "Primeira versão no formato de adaptadores do Il Conto."
           }
         }
-      ]
+      ],
+      "remote_browser": {
+        "reason": {
+          "en": "The site's security service (Imperva Incapsula) blocks remote browsers (\"Error 15\"). Use the extension in your own browser.",
+          "fr": "Le service de sécurité du site (Imperva Incapsula) bloque les navigateurs distants (« Error 15 »). Utilisez l'extension dans votre propre navigateur.",
+          "it": "Il servizio di sicurezza del sito (Imperva Incapsula) blocca i browser remoti (« Error 15 »). Usa l'estensione nel tuo browser.",
+          "de": "Der Sicherheitsdienst der Website (Imperva Incapsula) sperrt entfernte Browser („Error 15“). Verwenden Sie die Erweiterung in Ihrem eigenen Browser.",
+          "es": "El servicio de seguridad del sitio (Imperva Incapsula) bloquea los navegadores remotos («Error 15»). Use la extensión en su propio navegador.",
+          "pt": "O serviço de segurança do site (Imperva Incapsula) bloqueia navegadores remotos («Error 15»). Use a extensão no seu próprio navegador."
+        },
+        "checked": "2026-12-15"
+      }
     },
     "ilconto.bmo": {
       "type": "bank",
@@ -1466,7 +1488,18 @@
             "pt": "Primeira versão no formato de adaptadores do Il Conto."
           }
         }
-      ]
+      ],
+      "remote_browser": {
+        "reason": {
+          "en": "NetBank answers remote browsers with \"There's a problem on our end\". Use the extension in your own browser.",
+          "fr": "NetBank répond « There's a problem on our end » aux navigateurs distants. Utilisez l'extension dans votre propre navigateur.",
+          "it": "NetBank risponde « There's a problem on our end » ai browser remoti. Usa l'estensione nel tuo browser.",
+          "de": "NetBank beantwortet entfernte Browser mit „There's a problem on our end“. Verwenden Sie die Erweiterung in Ihrem eigenen Browser.",
+          "es": "NetBank responde «There's a problem on our end» a los navegadores remotos. Use la extensión en su propio navegador.",
+          "pt": "O NetBank responde «There's a problem on our end» aos navegadores remotos. Use a extensão no seu próprio navegador."
+        },
+        "checked": "2026-12-15"
+      }
     },
     "ilconto.costco": {
       "type": "store",
@@ -1909,7 +1942,18 @@
             "pt": "Primeira versão no formato de adaptadores do Il Conto."
           }
         }
-      ]
+      ],
+      "remote_browser": {
+        "reason": {
+          "en": "Morgan Stanley at Work never answers remote browsers: the page stays blank. Use the extension in your own browser.",
+          "fr": "Morgan Stanley at Work ne répond jamais aux navigateurs distants : la page reste vide. Utilisez l'extension dans votre propre navigateur.",
+          "it": "Morgan Stanley at Work non risponde mai ai browser remoti: la pagina resta vuota. Usa l'estensione nel tuo browser.",
+          "de": "Morgan Stanley at Work antwortet entfernten Browsern nie: Die Seite bleibt leer. Verwenden Sie die Erweiterung in Ihrem eigenen Browser.",
+          "es": "Morgan Stanley at Work nunca responde a los navegadores remotos: la página queda en blanco. Use la extensión en su propio navegador.",
+          "pt": "O Morgan Stanley at Work nunca responde aos navegadores remotos: a página fica em branco. Use a extensão no seu próprio navegador."
+        },
+        "checked": "2026-12-15"
+      }
     },
     "ilconto.selfwealth": {
       "type": "investments",
@@ -2095,7 +2139,18 @@
             "pt": "Primeira versão no formato de adaptadores do Il Conto."
           }
         }
-      ]
+      ],
+      "remote_browser": {
+        "reason": {
+          "en": "The site's bot protection (Akamai) answers remote browsers with \"Access Denied\". Use the extension in your own browser.",
+          "fr": "La protection anti-robots du site (Akamai) répond « Access Denied » aux navigateurs distants. Utilisez l'extension dans votre propre navigateur.",
+          "it": "La protezione anti-bot del sito (Akamai) risponde « Access Denied » ai browser remoti. Usa l'estensione nel tuo browser.",
+          "de": "Der Bot-Schutz der Website (Akamai) beantwortet entfernte Browser mit „Access Denied“. Verwenden Sie die Erweiterung in Ihrem eigenen Browser.",
+          "es": "La protección contra bots del sitio (Akamai) responde «Access Denied» a los navegadores remotos. Use la extensión en su propio navegador.",
+          "pt": "A proteção contra bots do site (Akamai) responde «Access Denied» aos navegadores remotos. Use a extensão no seu próprio navegador."
+        },
+        "checked": "2026-12-15"
+      }
     },
     "ilconto.vanguard-au": {
       "type": "investments",
