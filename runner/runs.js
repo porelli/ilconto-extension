@@ -426,7 +426,7 @@
           byHost.set(h.host, { ...h });
           continue;
         }
-        for (const k of ['count', 'files', 'scripts', 'styles', 'fonts', 'reads', 'others']) seen[k] = (seen[k] || 0) + (h[k] || 0);
+        for (const k of ['count', 'files', 'scripts', 'styles', 'fonts', 'images', 'reads', 'others']) seen[k] = (seen[k] || 0) + (h[k] || 0);
         if (h.at < seen.at) seen.at = h.at;
         if (h.last > seen.last) seen.last = h.last;
       }

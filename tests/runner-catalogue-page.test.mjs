@@ -55,8 +55,8 @@ const ENTRY = {
   review: { state: 'reviewed', reviewers: ['a-reviewer', 'b-reviewer'] },
   changes: [{ version: '1.1.0', summary: { en: 'More.', fr: 'Plus.' } }, { version: '1.0.0', summary: { en: 'First.' } }],
   hosts: ['bank.example', 'cdn.bank.example'],
-  third_parties: [{ domain: 'cdn.example', purpose: 'its documents', may: ['scripts'] }],
-  grants: ['cdn.example (scripts)'],
+  third_parties: [{ domain: 'cdn.example', purpose: 'its documents', may: ['scripts', 'images'] }],
+  grants: ['cdn.example (scripts, images)'],
   trust: ['page_script', 'capture_header'],
   reads: ['read_storage', 'download'],
   storage: ['eb_session'],
@@ -131,7 +131,7 @@ test('the words the page uses: review states, what an update adds, what the pers
   assert.deepEqual(added.lines, [
     'Example Bank 1.1.0, from Example adapters. Reviewed by a-reviewer, b-reviewer.',
     'It may reach only: bank.example, cdn.bank.example.',
-    "cdn.example isn't Example Bank's. Allowed by the adapter: its documents. During a run the page may load its scripts (GET only) from it; nothing else, no frame, no write.",
+    "cdn.example isn't Example Bank's. Allowed by the adapter: its documents. During a run the page may load its scripts and pictures (GET only) from it; nothing else, no frame, no write.",
     'It may send: POST https://bank.example/graphql (GraphQL queries only); POST https://bank.example/search; POST https://bank.example/token (token refresh).',
     'It runs code in the page: this needs your trust.',
     'It reads headers the page sends: this needs your trust.',
@@ -328,7 +328,7 @@ test('an entry is added once the person approved what it may do, the browser all
   api.answers['catalogue-install'] = ENTRY.id;
   assert.equal(await Promise.all(byId['be-approve-ok'].click()).then((r) => r[0]), true);
   assert.deepEqual(api.sent.find((m) => m.action === 'catalogue-install'), {
-    action: 'catalogue-install', repository: 'repo-1', id: ENTRY.id, approved: { version: '1.1.0', sha256: 'a'.repeat(64), hosts: [...ENTRY.hosts, 'cdn.example (scripts)'] }, replace: false,
+    action: 'catalogue-install', repository: 'repo-1', id: ENTRY.id, approved: { version: '1.1.0', sha256: 'a'.repeat(64), hosts: [...ENTRY.hosts, 'cdn.example (scripts, images)'] }, replace: false,
   });
   assert.equal(byId['be-approve'].hidden, true);
   assert.equal(byId['be-approve-status'].textContent, 'Added Example Bank 1.1.0. Sign in to Example Bank to use it.');

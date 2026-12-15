@@ -329,6 +329,9 @@
   "activity_may_fonts": {
     "message": "Schriftarten"
   },
+  "activity_may_images": {
+    "message": "Bilder"
+  },
   "activity_may_reads": {
     "message": "Lesezugriffe"
   },
@@ -1937,6 +1940,9 @@
   "catalogue_may_fonts": {
     "message": "Schriftarten"
   },
+  "catalogue_may_images": {
+    "message": "Bilder"
+  },
   "catalogue_may_reads": {
     "message": "Lesezugriffe"
   },
@@ -2695,6 +2701,9 @@
   },
   "details_may_fonts": {
     "message": "Schriftarten"
+  },
+  "details_may_images": {
+    "message": "Bilder"
   },
   "details_may_only": {
     "message": "Nur seine $may$.",

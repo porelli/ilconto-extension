@@ -567,6 +567,7 @@ test('the third parties the site needs, in words (ADR-1002 decision 31): what ea
       { domain: '*.reader.example', purpose: 'a reader', may: ['scripts', 'reads'] },
       { domain: 'api.reader.example', purpose: 'reads only', may: ['reads'] },
       { domain: 'fonts.example', purpose: 'its fonts', may: ['fonts', 'styles'] },
+      { domain: 'pictures.example', purpose: 'its pictures', may: ['images'] },
     ],
   });
   assert.equal(m.text, say('details_parties_note'));
@@ -575,6 +576,7 @@ test('the third parties the site needs, in words (ADR-1002 decision 31): what ea
     { host: '*.reader.example', text: 'Allowed by the adapter: a reader', may: 'Its scripts and reads (fetch, XHR) only.', scope: 'Any host under reader.example.' },
     { host: 'api.reader.example', text: 'Allowed by the adapter: reads only', may: 'Its reads (fetch, XHR) only.', scope: null },
     { host: 'fonts.example', text: 'Allowed by the adapter: its fonts', may: 'Its style sheets and fonts only.', scope: null },
+    { host: 'pictures.example', text: 'Allowed by the adapter: its pictures', may: 'Its pictures only.', scope: null },
   ]);
 });
 

@@ -1122,6 +1122,7 @@ test("in a French browser the run card's own words are French (the word tables, 
     assert.equal(ui.failedText('busy'), I18n.say('fr', 'activity_lookup_busy'));
     assert.equal(activity.OWN_FILES('loblaws.ca'), 'Les fichiers du site lui-même (loblaws.ca)');
     assert.equal(activity.MAY_TEXT(['styles', 'fonts', 'reads']), 'ses feuilles de style, polices et lectures');
+    assert.equal(activity.MAY_TEXT(['reads', 'images']), 'ses images et lectures');
   } finally {
     if (before) Object.defineProperty(globalThis, 'navigator', before);
     else delete globalThis.navigator;

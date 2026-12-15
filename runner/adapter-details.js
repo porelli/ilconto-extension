@@ -144,8 +144,8 @@
   }
 
   /** A third party's grants (ADR-1002 decision 31) as words: "scripts", "style sheets and fonts", ...: each its key. */
-  const MAY_WORDS = { scripts: 'details_may_scripts', styles: 'details_may_styles', fonts: 'details_may_fonts', reads: 'details_may_reads' };
-  const mayList = (may) => andList(['scripts', 'styles', 'fonts', 'reads'].filter((m) => may.includes(m)).map((m) => t(MAY_WORDS[m])));
+  const MAY_WORDS = { scripts: 'details_may_scripts', styles: 'details_may_styles', fonts: 'details_may_fonts', images: 'details_may_images', reads: 'details_may_reads' };
+  const mayList = (may) => andList(['scripts', 'styles', 'fonts', 'images', 'reads'].filter((m) => may.includes(m)).map((m) => t(MAY_WORDS[m])));
   const mayText = (may) => t('details_may_only', { may: mayList(may) });
 
   /**

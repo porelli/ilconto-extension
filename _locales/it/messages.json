@@ -329,6 +329,9 @@
   "activity_may_fonts": {
     "message": "font"
   },
+  "activity_may_images": {
+    "message": "immagini"
+  },
   "activity_may_reads": {
     "message": "letture"
   },
@@ -1937,6 +1940,9 @@
   "catalogue_may_fonts": {
     "message": "font"
   },
+  "catalogue_may_images": {
+    "message": "immagini"
+  },
   "catalogue_may_reads": {
     "message": "letture"
   },
@@ -2695,6 +2701,9 @@
   },
   "details_may_fonts": {
     "message": "font"
+  },
+  "details_may_images": {
+    "message": "immagini"
   },
   "details_may_only": {
     "message": "Solo $may$.",

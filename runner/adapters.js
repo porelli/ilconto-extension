@@ -113,9 +113,9 @@
   const KNOWN_WRITES = 'adapters_known_writes';
 
   /** A third party's grants (ADR-1002 decision 31) as words: "scripts", "style sheets and fonts", ... */
-  const MAY_WORDS = { scripts: 'activity_may_scripts', styles: 'activity_may_styles', fonts: 'activity_may_fonts', reads: 'activity_may_reads' };
+  const MAY_WORDS = { scripts: 'activity_may_scripts', styles: 'activity_may_styles', fonts: 'activity_may_fonts', images: 'activity_may_images', reads: 'activity_may_reads' };
   const mayList = (may) => {
-    const words = ['scripts', 'styles', 'fonts', 'reads'].filter((m) => may.includes(m)).map((m) => t()(MAY_WORDS[m]));
+    const words = ['scripts', 'styles', 'fonts', 'images', 'reads'].filter((m) => may.includes(m)).map((m) => t()(MAY_WORDS[m]));
     return words.length === 1 ? words[0] : t()('activity_and', { list: words.slice(0, -1).join(', '), last: words.at(-1) });
   };
   /** A third party the site can't run without, as the approval says it: "Allowed by the adapter: <purpose>". */

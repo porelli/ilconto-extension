@@ -120,10 +120,10 @@
    */
   const OWN_TYPES = [...FILE_TYPES, 'xmlhttprequest', 'other'];
   /** What a declared third party may let the page fetch (decision 31), and the default. */
-  const MAY = ['scripts', 'styles', 'fonts', 'reads'];
+  const MAY = ['scripts', 'styles', 'fonts', 'images', 'reads'];
   const MAY_DEFAULT = ['scripts'];
   /** The resource types each of a third party's grants lets through. */
-  const MAY_TYPES = { scripts: ['script'], styles: ['stylesheet'], fonts: ['font'], reads: ['xmlhttprequest'] };
+  const MAY_TYPES = { scripts: ['script'], styles: ['stylesheet'], fonts: ['font'], images: ['image', 'imageset'], reads: ['xmlhttprequest'] };
   /** The resource types every browser has (the rest come from its own list). */
   const RESOURCE_TYPES = ['main_frame', 'sub_frame', 'stylesheet', 'script', 'image', 'font', 'object', 'xmlhttprequest', 'ping', 'csp_report', 'media', 'websocket', 'other'];
 
@@ -285,10 +285,10 @@
 
   /**
    * What is wrong with the manifest's third parties (decision 31), as the
-   * runtime's problems (`[{at, what}]`): what one may do is `scripts`,
-   * `reads` or both, each once; its host is a host, never a public suffix,
-   * and a wildcard `*.x` only over a registrable domain x (`registrable`,
-   * the Public Suffix List's); and it isn't one of the known blocked hosts,
+   * runtime's problems (`[{at, what}]`): what one may do is one or more of
+   * `scripts`, `styles`, `fonts`, `images` and `reads`, each once; its host
+   * is a host, never a public suffix, and a wildcard `*.x` only over a
+   * registrable domain x (`registrable`, the Public Suffix List's); and it isn't one of the known blocked hosts,
    * which stay blocked. Neither a host nor a third party may be GitHub's API
    * (RESERVED_HOSTS), which only the publishing page reaches: the adding,
    * the catalogue and each run's start check it here.
@@ -308,7 +308,7 @@
       const at = `third_parties[${i}]`;
       if (t.may !== undefined) {
         const ok = Array.isArray(t.may) && t.may.length > 0 && t.may.every((m) => MAY.includes(m)) && new Set(t.may).size === t.may.length;
-        if (!ok) problems.push({ at: `${at}.may`, what: 'must be one or more of "scripts", "styles", "fonts" and "reads", each once' });
+        if (!ok) problems.push({ at: `${at}.may`, what: 'must be one or more of "scripts", "styles", "fonts", "images" and "reads", each once' });
       }
       const host = String(t.domain).toLowerCase();
       if (host.startsWith('*.')) {

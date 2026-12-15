@@ -198,12 +198,14 @@ test('what the person approves: the domains, the writes, the capabilities; an up
       { host: 'p11.techlab-cdn.com', purpose: "the site's bot check", may: ['scripts'] },
       { host: 'reader.example', purpose: 'a reader', may: ['scripts', 'reads'] },
       { host: 'api.reader.example', purpose: 'reads only', may: ['reads'] },
+      { host: 'pictures.example', purpose: 'its pictures', may: ['images'] },
     ],
   });
-  assert.deepEqual(parties.lines.slice(1, 4), [
+  assert.deepEqual(parties.lines.slice(1, 5), [
     "Allowed by the adapter: the site's bot check. During a run the page may load its scripts (GET only) from p11.techlab-cdn.com; nothing else, no frame, no write.",
     'Allowed by the adapter: a reader. During a run the page may load its scripts and reads (GET only) from reader.example; nothing else, no frame, no write.',
     'Allowed by the adapter: reads only. During a run the page may load its reads (GET only) from api.reader.example; nothing else, no frame, no write.',
+    'Allowed by the adapter: its pictures. During a run the page may load its pictures (GET only) from pictures.example; nothing else, no frame, no write.',
   ]);
 });
 

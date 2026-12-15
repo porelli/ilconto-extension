@@ -329,6 +329,9 @@
   "activity_may_fonts": {
     "message": "fuentes tipográficas"
   },
+  "activity_may_images": {
+    "message": "imágenes"
+  },
   "activity_may_reads": {
     "message": "lecturas"
   },
@@ -1937,6 +1940,9 @@
   "catalogue_may_fonts": {
     "message": "fuentes tipográficas"
   },
+  "catalogue_may_images": {
+    "message": "imágenes"
+  },
   "catalogue_may_reads": {
     "message": "lecturas"
   },
@@ -2695,6 +2701,9 @@
   },
   "details_may_fonts": {
     "message": "fuentes tipográficas"
+  },
+  "details_may_images": {
+    "message": "imágenes"
   },
   "details_may_only": {
     "message": "Solo sus $may$.",

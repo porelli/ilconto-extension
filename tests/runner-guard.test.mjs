@@ -279,6 +279,16 @@ test('third parties (ADR-1002 decision 31): scripts unless they say, their hosts
   for (const [type, url] of [['script', 'https://fonts.googleapis.com/x.js'], ['font', 'https://fonts.googleapis.com/x.woff2'], ['stylesheet', 'https://fonts.gstatic.com/x.css'], ['xmlhttprequest', 'https://fonts.gstatic.com/x']]) {
     assert.equal(get(type, url), undefined, `${type} ${url}`);
   }
+  // A picture host's images (Il Conto's runtime API 0.1.1, Loblaw's dis-prod.assetful.loblaw.ca): images
+  // (Firefox's imagesets too, where the browser has them), nothing else of it.
+  assert.deepEqual(guard.partyTypes({ may: ['images'] }, ['image', 'imageset', 'script', 'xmlhttprequest']), ['image', 'imageset']);
+  assert.deepEqual(guard.partyTypes({ may: ['images'] }, ['image', 'script']), ['image']);
+  assert.deepEqual(guard.thirdPartyProblems({ hosts: [], third_parties: [{ domain: 'pictures.example', purpose: "the site's pictures", may: ['images'] }] }, registrable), []);
+  const pictures = guard.thirdParties({ third_parties: [{ domain: 'pictures.example', purpose: 'p', may: ['images'] }] });
+  for (const type of ['image', 'imageset']) assert.equal(guard.partyRequest(pictures, { method: 'GET', type, url: 'https://pictures.example/p.png' }).host, 'pictures.example', type);
+  for (const [method, type] of [['GET', 'script'], ['GET', 'xmlhttprequest'], ['GET', 'stylesheet'], ['GET', 'sub_frame'], ['POST', 'image']]) {
+    assert.equal(guard.partyRequest(pictures, { method, type, url: 'https://pictures.example/p.png' }), undefined, `${method} ${type}`);
+  }
   assert.deepEqual(guard.partiesOf(PARTIES, ['main_frame']), []);
   assert.deepEqual(guard.partiesOf(PARTIES, all).length, 3);
   // The method-override headers come off a reader's requests too.
@@ -308,7 +318,7 @@ test('third parties (ADR-1002 decision 31): scripts unless they say, their hosts
   ]);
   assert.match(bad[0].what, /a wildcard only over a registrable domain/);
   assert.match(bad[2].what, /`github\.io` is a public suffix/);
-  assert.match(bad[3].what, /one or more of "scripts", "styles", "fonts" and "reads"/);
+  assert.match(bad[3].what, /one or more of "scripts", "styles", "fonts", "images" and "reads"/);
   assert.match(bad[7].what, /overlaps known_blocked/);
   assert.match(guard.problemsText(bad.slice(0, 2)), /^third_parties\[0\]\.domain: .*; third_parties\[1\]\.domain: /);
   // Without the Public Suffix List every host is refused.

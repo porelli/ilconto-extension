@@ -51,9 +51,9 @@
   const say = (text, lang) => (text && Object.prototype.hasOwnProperty.call(text, lang) ? text[lang] : text && text.en) || '';
 
   /** A third party's grants (ADR-1002 decision 31) as words: "scripts", "style sheets and fonts", ... */
-  const MAY_WORDS = { scripts: 'catalogue_may_scripts', styles: 'catalogue_may_styles', fonts: 'catalogue_may_fonts', reads: 'catalogue_may_reads' };
+  const MAY_WORDS = { scripts: 'catalogue_may_scripts', styles: 'catalogue_may_styles', fonts: 'catalogue_may_fonts', images: 'catalogue_may_images', reads: 'catalogue_may_reads' };
   const mayList = (may, t) => {
-    const words = ['scripts', 'styles', 'fonts', 'reads'].filter((m) => may.includes(m)).map((m) => t(MAY_WORDS[m]));
+    const words = ['scripts', 'styles', 'fonts', 'images', 'reads'].filter((m) => may.includes(m)).map((m) => t(MAY_WORDS[m]));
     return words.length === 1 ? words[0] : t('catalogue_list_and', { rest: words.slice(0, -1).join(', '), last: words.at(-1) });
   };
 
