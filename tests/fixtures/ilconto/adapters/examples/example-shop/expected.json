@@ -1,0 +1,84 @@
+{
+  "result": {
+    "outcome": "complete",
+    "accounts": [],
+    "refusals": [],
+    "counts": {
+      "receipts": 3
+    }
+  },
+  "outputs": {
+    "receipts": [
+      {
+        "id": "SH-2026-1001",
+        "kind": "online",
+        "date": "2026-10-04",
+        "merchant": "Example Shop",
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "description": "WALNUT CUTTING BOARD",
+            "amount": "34.50"
+          }
+        ],
+        "total": "34.50",
+        "tenders": [
+          {
+            "method": "card",
+            "card_brand": "VISA",
+            "card_last4": "4417",
+            "amount": "34.50"
+          }
+        ]
+      },
+      {
+        "id": "SH-2026-1002",
+        "kind": "online",
+        "date": "2026-10-11",
+        "merchant": "Example Shop",
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "description": "LINEN TEA TOWELS, 3-PACK",
+            "amount": "18.75"
+          }
+        ],
+        "total": "18.75",
+        "tenders": [
+          {
+            "method": "card",
+            "card_brand": "MASTERCARD",
+            "card_last4": "9032",
+            "amount": "18.75"
+          }
+        ]
+      },
+      {
+        "id": "SH-2026-1003",
+        "kind": "online",
+        "date": "2026-10-19",
+        "merchant": "Example Shop",
+        "currency": "CAD",
+        "lines": [
+          {
+            "line_no": 1,
+            "description": "CERAMIC POUR-OVER",
+            "amount": "27.20"
+          }
+        ],
+        "total": "27.20",
+        "tenders": [
+          {
+            "method": "card",
+            "card_brand": "VISA",
+            "card_last4": "4417",
+            "amount": "27.20"
+          }
+        ]
+      }
+    ]
+  },
+  "files": []
+}

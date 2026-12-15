@@ -616,6 +616,12 @@
       "id": "example.example-store",
       "source": "plugin_example_example-store",
       "batches": []
+    },
+    {
+      "example": "example-shop",
+      "id": "example.example-shop",
+      "source": "plugin_example_example-shop",
+      "batches": []
     }
   ]
 }

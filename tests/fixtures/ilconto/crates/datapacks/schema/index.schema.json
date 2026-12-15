@@ -51,8 +51,85 @@
           "size": {
             "type": "integer",
             "minimum": 0
+          },
+          "remote_browser": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "reason",
+              "checked"
+            ],
+            "properties": {
+              "reason": {
+                "type": "object",
+                "required": [
+                  "en"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "en": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 400
+                  },
+                  "fr": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 400
+                  },
+                  "it": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 400
+                  },
+                  "de": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 400
+                  },
+                  "es": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 400
+                  },
+                  "pt": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "maxLength": 400
+                  }
+                },
+                "description": "Why, in English and any of Il Conto's other complete languages (fr, it, de, es, pt), at most 400 characters each."
+              },
+              "checked": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "format": "date",
+                "description": "The day the maintainers last saw the site refuse a remote browser, YYYY-MM-DD."
+              }
+            },
+            "description": "An adapters entry's: the site may refuse remote browsers (a server's datacenter or transit address, bot checks) and works in the browser extension (ADR-1369). Il Conto shows it on the bank's card and when a session of it starts; it never disguises its browser. Beside the pack, not in it, so it changes without a new version or approval."
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "not": {
+                "properties": {
+                  "type": {
+                    "const": "adapters"
+                  }
+                }
+              }
+            },
+            "then": {
+              "not": {
+                "required": [
+                  "remote_browser"
+                ]
+              }
+            }
+          }
+        ]
       }
     },
     "feedback": {

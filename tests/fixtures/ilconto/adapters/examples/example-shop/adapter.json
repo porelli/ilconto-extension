@@ -1,0 +1,16 @@
+{
+  "manifest_version": 1,
+  "id": "example.example-shop",
+  "name": "Example Shop",
+  "version": "1.0.0",
+  "license": "MIT OR Apache-2.0",
+  "maintainer": { "name": "Il Conto contributors" },
+  "institutions": [{ "name": "Example Shop", "domain": "shop.example" }],
+  "countries": ["CA"],
+  "hosts": [
+    { "host": "www.shop.example", "purpose": "Your orders, and Your payments: each order's charge" }
+  ],
+  "sign_in_url": "https://www.shop.example/account/orders",
+  "outputs": ["receipts"],
+  "writes": [{ "method": "POST", "url": "https://www.shop.example/account/payments/transactions" }]
+}
