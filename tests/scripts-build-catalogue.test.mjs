@@ -157,6 +157,10 @@ test('the catalogue holds every bundled adapter, as Il Conto\'s schemas and the 
   const ids = ALL.map((name) => readJson(path.join(ROOT, 'adapters', name, 'adapter.json')).id).sort();
   assert.deepEqual(index.packs.map((p) => p.id), ids);
   const entries = readJson(path.join(ROOT, cat.ENTRIES)).adapters;
+  // No bundled adapter carries a remote_browser note yet (Il Conto's ADR-1369): Il Conto
+  // releases before 1c71a6ff2d refuse an index that has one.
+  assert.deepEqual(Object.keys(entries).filter((id) => 'remote_browser' in entries[id]), []);
+  assert.deepEqual(index.packs.filter((p) => 'remote_browser' in p), []);
   for (const item of index.packs) {
     const bytes = fs.readFileSync(path.join(out, item.path));
     assert.deepEqual([item.type, item.schema_version, item.path, item.size, item.sha256], ['adapters', 1, `adapters/${item.id}.json`, bytes.length, sha256(bytes)]);
@@ -400,6 +404,58 @@ test('a synthetic adapter: unreviewed without reviewers, no source repository, i
   assert.deepEqual(catalogue.adapterPackProblems(pack), []);
   assert.deepEqual(cat.accounts(' a, b ,,c '), ['a', 'b', 'c']);
   assert.deepEqual(cat.accounts(undefined), []);
+});
+
+/** A remote_browser note as Il Conto's ADR-1369 has one: synthetic words. */
+const NOTE = { reason: { en: 'The synthetic bank refuses remote browsers.', fr: 'La banque synthétique refuse les navigateurs distants.' }, checked: '2026-12-14' };
+
+test("a remote_browser note (Il Conto's ADR-1369): in the signed index beside its pack, never in it; Il Conto's index schema and the extension's catalogue take it", async () => {
+  const root = synthetic({ entries: (id, entry) => ({ [id]: { ...entry, remote_browser: NOTE } }) });
+  const out = path.join(temp(), 'noted');
+  const made = cat.newKey();
+  const { index, packs } = cat.build({ root, out, key: cat.readSecretKey(made.key), maintainers: ['m'] });
+  const [item] = index.packs;
+  assert.deepEqual(Object.keys(item), ['type', 'id', 'version', 'schema_version', 'path', 'sha256', 'size', 'remote_browser']);
+  assert.deepEqual(item.remote_browser, NOTE);
+  assert.deepEqual(readJson(path.join(out, 'index.json')), index);
+  assert.ok(cat.validators().index(index), JSON.stringify(cat.validators().index.errors));
+  // The pack is the one it would be without the note: the note changes without a new version.
+  const pack = readJson(path.join(out, item.path));
+  assert.equal('remote_browser' in pack, false);
+  assert.deepEqual(pack, packs['example.example-bank']);
+  const plainOut = path.join(temp(), 'plain');
+  const without = cat.build({ root: synthetic(), out: plainOut, key: cat.readSecretKey(made.key), maintainers: ['m'] });
+  assert.ok(fs.readFileSync(path.join(plainOut, item.path)).equals(fs.readFileSync(path.join(out, item.path))));
+  assert.equal('remote_browser' in without.index.packs[0], false);
+  // The extension's catalogue lists it with the entry; an entry without one has none.
+  const w = served(out);
+  const repo = await w.cat.addRepository('A noted repository', BASE, made.pub);
+  assert.deepEqual(plain(await w.cat.refresh(repo.id)).problems, []);
+  const [entry] = plain(await w.cat.entries());
+  assert.deepEqual(entry.remote_browser, NOTE);
+  const bare = served(plainOut);
+  const bareRepo = await bare.cat.addRepository('A plain repository', BASE, made.pub);
+  await bare.cat.refresh(bareRepo.id);
+  assert.equal('remote_browser' in plain(await bare.cat.entries())[0], false);
+});
+
+test("a remote_browser note Il Conto would refuse stops the build: no English, another language, an empty or long text, a day that isn't one", () => {
+  const noted = (note) => problemsOf({ root: synthetic({ entries: (id, entry) => ({ [id]: { ...entry, remote_browser: note } }) }), out: path.join(temp(), 'out') });
+  const at = `adapters/example-bank: ${cat.ENTRIES}'s remote_browser`;
+  assert.deepEqual(noted({ reason: { fr: 'Refusé.' }, checked: '2026-12-14' }), [`${at}.reason: no English text`]);
+  assert.deepEqual(noted({ reason: { en: 'Refused.', nl: 'Geweigerd.' }, checked: '2026-12-14' }), [`${at}.reason: "nl" is not one of en, fr, it, de, es, pt`]);
+  assert.deepEqual(noted({ reason: { en: ' \n', de: 7 }, checked: '2026-12-14' }), [`${at}.reason: the en text is empty`, `${at}.reason: the de text is empty`]);
+  // 400 characters are taken (counted as characters, not UTF-16 units), 401 aren't.
+  assert.deepEqual(noted({ reason: { en: '€'.repeat(cat.NOTE_CHARS), it: '😀'.repeat(cat.NOTE_CHARS) }, checked: '2026-12-14' }), []);
+  assert.deepEqual(noted({ reason: { en: 'x'.repeat(cat.NOTE_CHARS + 1) }, checked: '2026-12-14' }), [`${at}.reason: the en text is longer than 400 characters`]);
+  for (const checked of ['2026-02-30', '2026-13-01', '14/12/2026', '2026-12-14T00:00:00Z', 20261214, undefined]) {
+    assert.deepEqual(noted({ reason: { en: 'Refused.' }, checked }), [`${at}.checked: not a day (YYYY-MM-DD)`], String(checked));
+  }
+  assert.deepEqual(noted({ reason: 'Refused.', checked: '2026-12-14', since: '2026-12-01' }), [`${at}: "since" isn't one of reason and checked`, `${at}.reason: not its text by language`]);
+  assert.deepEqual(noted('Refused.'), [`${at}: not a note ({"reason": {"en": ...}, "checked": "YYYY-MM-DD"})`]);
+  assert.deepEqual(noted(null), [`${at}: not a note ({"reason": {"en": ...}, "checked": "YYYY-MM-DD"})`]);
+  assert.deepEqual(cat.remoteBrowserProblems(NOTE), []);
+  assert.deepEqual(cat.NOTE_LANGUAGES, COMPLETE, "Il Conto's complete languages, the extension's");
 });
 
 test('the build stops with every problem, writing nothing: options, entries, manifests, fixtures, icons, changes, sizes', () => {

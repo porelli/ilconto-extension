@@ -9,7 +9,8 @@
 // - index.json.minisig verifies index.json with the key in <minisign.pub>
 //   (runner/minisign.js, the extension's own reader), and is minisign's
 //   prehashed signature, the only kind Il Conto takes;
-// - index.json is Il Conto's index (its pinned schema), and every pack it
+// - index.json is Il Conto's index (its pinned schema: an adapter's
+//   `remote_browser` note beside its pack too, ADR-1369), and every pack it
 //   lists is at its path with the size and SHA-256 it gives, with its type,
 //   id and version, and is an `adapters` pack Il Conto's schema and the
 //   extension's checks (runner/catalogue.js) take, its `sha256` its code's

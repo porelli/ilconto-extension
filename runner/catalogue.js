@@ -371,6 +371,8 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
       })),
       icon,
       source_repository: typeof pack.source_repository === 'string' ? pack.source_repository : null,
+      // The index's note beside an adapter's pack: its site may refuse remote browsers (Il Conto's ADR-1369).
+      ...(adapter && isObject(item.remote_browser) ? { remote_browser: item.remote_browser } : {}),
       manifest,
     };
   }

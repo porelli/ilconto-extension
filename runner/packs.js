@@ -102,16 +102,18 @@
   }
 
   /**
-   * The index of `made` ([{pack, sha256, size}], each pack's file's digest
-   * and length), sorted by type and id; `feedback` its https address, if
-   * any.
+   * The index of `made` ([{pack, sha256, size, remoteBrowser}], each pack's
+   * file's digest and length, and an adapters entry's `remote_browser` note
+   * if it has one, Il Conto's ADR-1369: beside the pack, never in it),
+   * sorted by type and id; `feedback` its https address, if any.
    */
   function indexOf(made, feedback = null) {
     const sorted = [...made].sort((a, b) => (a.pack.type === b.pack.type ? (a.pack.id < b.pack.id ? -1 : 1) : a.pack.type < b.pack.type ? -1 : 1));
     return {
       schema_version: 1,
-      packs: sorted.map(({ pack, sha256, size }) => ({
+      packs: sorted.map(({ pack, sha256, size, remoteBrowser }) => ({
         type: pack.type, id: pack.id, version: pack.version, schema_version: pack.schema_version, path: pathOf(pack), sha256, size,
+        ...(remoteBrowser ? { remote_browser: remoteBrowser } : {}),
       })),
       ...(feedback ? { feedback } : {}),
     };

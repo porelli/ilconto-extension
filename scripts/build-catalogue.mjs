@@ -38,7 +38,13 @@
 //   mark: an icon without it stops the build), and every other file of its
 //   folder as its synthetic fixtures (UTF-8 text, within Il Conto's limits);
 // - index.json listing each pack's type, id, version, schema_version, path,
-//   SHA-256 and size;
+//   SHA-256 and size, and the `remote_browser` note of an adapter whose entry
+//   has one (Il Conto's ADR-1369: the site may refuse remote browsers and
+//   works in the extension; `{reason: {en, ...}, checked: "YYYY-MM-DD"}`),
+//   which sits in the signed index beside the pack, never in it, so a note
+//   changes without a new version. A note Il Conto would refuse (no English,
+//   a language other than en, fr, it, de, es and pt, an empty text or one
+//   over 400 characters, a day that isn't a date) stops the build;
 // - index.json.minisig, minisign's prehashed signature of index.json (the
 //   only kind Il Conto takes), by the minisign secret key: an Ed25519 key
 //   without a password (`minisign -G -E -W`; minisign 2 makes SLH-DSA keys
@@ -232,7 +238,8 @@ export function holdTo(key, file) {
 /** Il Conto's index and adapters pack schemas, as pinned: a validator of each. */
 export function validators(root = ROOT) {
   // Not strict: the schemas are Il Conto's, which ajv's strict mode would lint.
-  const ajv = new Ajv2020({ allErrors: true, strict: false });
+  // Their one format, `date` (a remote_browser note's day), as Il Conto reads it.
+  const ajv = new Ajv2020({ allErrors: true, strict: false, formats: { date: isDay } });
   const at = (name) => ajv.compile(readJson(path.join(root, SCHEMAS, name)));
   return { index: at('index.schema.json'), adapters: at('adapters.schema.json') };
 }
@@ -275,6 +282,42 @@ export function iconOf(folder, file, problems, what) {
   return undefined;
 }
 
+/** The languages a `remote_browser` note's reason may be in (Il Conto's NOTE_LANGUAGES, ADR-1369). */
+export const NOTE_LANGUAGES = ['en', 'fr', 'it', 'de', 'es', 'pt'];
+/** The most characters of a note's reason in one language (Il Conto's MAX_REASON_CHARS). */
+export const NOTE_CHARS = 400;
+
+/** Whether `text` is a real day, `YYYY-MM-DD`. */
+function isDay(text) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (m === null) return false;
+  const day = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return day.getUTCFullYear() === Number(m[1]) && day.getUTCMonth() === Number(m[2]) - 1 && day.getUTCDate() === Number(m[3]);
+}
+
+/**
+ * What Il Conto would refuse in an adapters entry's `remote_browser` note
+ * (its crates/datapacks notes.rs and index schema, ADR-1369), each problem
+ * naming its field under `at`: none for a good one.
+ */
+export function remoteBrowserProblems(note, at = 'remote_browser') {
+  if (note === null || typeof note !== 'object' || Array.isArray(note)) return [`${at}: not a note ({"reason": {"en": ...}, "checked": "YYYY-MM-DD"})`];
+  const problems = Object.keys(note).filter((k) => k !== 'reason' && k !== 'checked').map((k) => `${at}: ${JSON.stringify(k)} isn't one of reason and checked`);
+  const { reason, checked } = note;
+  if (reason === null || typeof reason !== 'object' || Array.isArray(reason)) {
+    problems.push(`${at}.reason: not its text by language`);
+  } else {
+    if (!Object.prototype.hasOwnProperty.call(reason, 'en')) problems.push(`${at}.reason: no English text`);
+    for (const [tag, text] of Object.entries(reason)) {
+      if (!NOTE_LANGUAGES.includes(tag)) problems.push(`${at}.reason: ${JSON.stringify(tag)} is not one of ${NOTE_LANGUAGES.join(', ')}`);
+      if (typeof text !== 'string' || !/\S/.test(text)) problems.push(`${at}.reason: the ${tag} text is empty`);
+      else if ([...text].length > NOTE_CHARS) problems.push(`${at}.reason: the ${tag} text is longer than ${NOTE_CHARS} characters`);
+    }
+  }
+  if (typeof checked !== 'string' || !isDay(checked)) problems.push(`${at}.checked: not a day (YYYY-MM-DD)`);
+  return problems;
+}
+
 /** `changes`' versions, newest first (each after the next), or a problem. */
 function orderProblem(changes, what) {
   for (let i = 1; i < changes.length; i += 1) {
@@ -287,7 +330,9 @@ function orderProblem(changes, what) {
 
 /**
  * One adapter's pack (the folder's adapter.json and adapter.js, its entry),
- * with every problem with it pushed to `problems`.
+ * with every problem with it pushed to `problems`: { pack, bytes }, and its
+ * entry's `remoteBrowser` note when it has one (for the index, never the
+ * pack), or null.
  */
 export function packOf({ root, folder, entry, options, check, problems }) {
   const what = path.relative(root, folder) || folder;
@@ -330,6 +375,8 @@ export function packOf({ root, folder, entry, options, check, problems }) {
     sourceRepository: options.sourceRepository,
   });
   const before = problems.length;
+  const note = entry.remote_browser;
+  if (note !== undefined) for (const p of remoteBrowserProblems(note)) problems.push(`${what}: ${ENTRIES}'s ${p}`);
   const named = raw.icon === undefined || raw.icon === null ? null : raw.icon;
   if (named !== null) {
     if (entry.icon_origin !== 'own') {
@@ -346,7 +393,8 @@ export function packOf({ root, folder, entry, options, check, problems }) {
   if (!check(pack)) for (const p of schemaProblems(check.errors)) problems.push(`${what}: Il Conto's adapters schema: ${p}`);
   const bytes = Buffer.from(packs.packText(pack));
   if (bytes.length > PACK_BYTES) problems.push(`${what}: its pack is larger than ${PACK_BYTES} bytes`);
-  return problems.length > before ? null : { pack, bytes };
+  if (problems.length > before) return null;
+  return note === undefined ? { pack, bytes } : { pack, bytes, remoteBrowser: note };
 }
 
 /**
@@ -392,7 +440,7 @@ export function build({ root = ROOT, out, key, maintainers, reviewers = [], sour
   if (problems.length > 0) throw new CatalogueBuildError(problems);
 
   built.sort((a, b) => (a.pack.id < b.pack.id ? -1 : 1));
-  const index = packs.indexOf(built.map(({ pack, bytes }) => ({ pack, sha256: sha256(bytes), size: bytes.length })));
+  const index = packs.indexOf(built.map(({ pack, bytes, remoteBrowser }) => ({ pack, sha256: sha256(bytes), size: bytes.length, remoteBrowser })));
   // The index's fields are the packs' own, which passed their schema (the
   // tests hold the index to Il Conto's index schema too).
   const indexBytes = Buffer.from(packs.packText(index));

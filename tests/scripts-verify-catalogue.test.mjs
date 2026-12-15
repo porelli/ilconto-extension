@@ -14,7 +14,7 @@ import path from 'node:path';
 
 import * as cat from '../scripts/build-catalogue.mjs';
 import * as verify from '../scripts/verify-catalogue.mjs';
-import { load } from './helpers/runner.mjs';
+import { load, ROOT } from './helpers/runner.mjs';
 
 const packs = load('runner/packs.js');
 
@@ -149,6 +149,52 @@ test('the catalogue the release signs verifies with its public key alone, and ev
   assert.deepEqual(found.filter((p) => p.startsWith(`${listed[3].path}:`)), [`${listed[3].path}: a site-recipes pack, which the extension's catalogue doesn't publish`]);
   assert.equal(await verify.main([wrong, pub], { log }), 1);
   assert.deepEqual(logs.splice(-found.length), found);
+});
+
+/**
+ * A catalogue of one test-only entry (Il Conto's synthetic Example Bank) whose
+ * entry carries a remote_browser note (Il Conto's ADR-1369), signed by `key`
+ * into a new folder: its folder.
+ */
+function noted(key, note) {
+  const root = temp();
+  const example = path.join(ROOT, 'tests/fixtures/ilconto/adapters/examples/example-bank');
+  fs.cpSync(example, path.join(root, 'adapters', 'example-bank'), { recursive: true });
+  fs.symlinkSync(path.join(ROOT, 'vendor'), path.join(root, 'vendor'));
+  fs.mkdirSync(path.join(root, path.dirname(cat.SCHEMAS)), { recursive: true });
+  fs.symlinkSync(path.join(ROOT, cat.SCHEMAS), path.join(root, cat.SCHEMAS));
+  fs.mkdirSync(path.join(root, path.dirname(cat.ENTRIES)), { recursive: true });
+  const entry = { description: { en: 'Synthetic.' }, icon_origin: 'own', changes: [{ version: '1.0.0', summary: { en: 'First.' } }], remote_browser: note };
+  fs.writeFileSync(path.join(root, cat.ENTRIES), JSON.stringify({ adapters: { [readJson(path.join(example, 'adapter.json')).id]: entry } }));
+  const out = path.join(temp(), 'catalogue');
+  cat.build({ root, out, key, maintainers: ['a-maintainer'], seconds: SEMI });
+  return out;
+}
+
+test("an adapter's remote_browser note in the signed index verifies, and a note Il Conto would refuse is listed", async () => {
+  const made = cat.newKey();
+  const key = cat.readSecretKey(made.key);
+  const pub = path.join(temp(), 'minisign.pub');
+  fs.writeFileSync(pub, made.pub);
+  const note = { reason: { en: 'The synthetic bank refuses remote browsers.', pt: 'O banco sintético recusa navegadores remotos.' }, checked: '2026-12-14' };
+  const out = noted(key, note);
+  const [item] = readJson(path.join(out, 'index.json')).packs;
+  assert.deepEqual(item.remote_browser, note);
+  assert.equal('remote_browser' in readJson(path.join(out, item.path)), false, 'beside the pack, never in it');
+  assert.deepEqual(await verify.problems(out, pub), []);
+  // The index's note changed and signed again: each one Il Conto refuses is listed.
+  const at = "index.json: Il Conto's index schema: /packs/0/remote_browser";
+  const bad = async (change) => verify.problems(changed(out, (d) => {
+    const index = readJson(path.join(d, 'index.json'));
+    change(index.packs[0].remote_browser);
+    writeIndex(d, index);
+  }, key), pub);
+  assert.deepEqual(await bad((n) => delete n.reason.en), [`${at}/reason: must have required property 'en'`]);
+  assert.deepEqual(await bad((n) => Object.assign(n.reason, { nl: 'Geweigerd.' })), [`${at}/reason: must NOT have additional properties`]);
+  assert.deepEqual(await bad((n) => Object.assign(n.reason, { en: '  ' })), [`${at}/reason/en: must match pattern "\\S"`]);
+  assert.deepEqual(await bad((n) => Object.assign(n.reason, { en: 'x'.repeat(401) })), [`${at}/reason/en: must NOT have more than 400 characters`]);
+  assert.deepEqual(await bad((n) => Object.assign(n, { checked: '2026-02-30' })), [`${at}/checked: must match format "date"`]);
+  assert.deepEqual(await bad((n) => Object.assign(n, { since: '2026-12-01' })), [`${at}: must NOT have additional properties`]);
 });
 
 /** minisign, when it is installed (the release installs it): its path, else null. */
