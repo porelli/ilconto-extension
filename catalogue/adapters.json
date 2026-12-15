@@ -1743,6 +1743,17 @@
       },
       "changes": [
         {
+          "version": "1.0.11",
+          "summary": {
+            "en": "The site’s product pictures load during a run and in Il Conto’s own browser: the adapter names Loblaw’s own picture host (dis-prod.assetful.loblaw.ca), which Il Conto’s browser blocked. It may load only its pictures, nothing else. You approve it as you approve a domain.",
+            "fr": "Les images des produits du site se chargent pendant une exécution et dans le navigateur d’Il Conto : l’adaptateur nomme l’hôte d’images de Loblaw (dis-prod.assetful.loblaw.ca), que le navigateur d’Il Conto bloquait. Il ne peut charger que ses images, rien d’autre. Vous l’approuvez comme un domaine.",
+            "it": "Le immagini dei prodotti del sito si caricano durante un’esecuzione e nel browser di Il Conto: l’adattatore indica l’host delle immagini di Loblaw (dis-prod.assetful.loblaw.ca), che il browser di Il Conto bloccava. Può caricare solo le sue immagini, nient’altro. Lo approvi come approvi un dominio.",
+            "de": "Die Produktbilder der Website laden während eines Laufs und in Il Contos eigenem Browser: Der Adapter nennt Loblaws eigenen Bild-Host (dis-prod.assetful.loblaw.ca), den Il Contos Browser blockierte. Er darf nur seine Bilder laden, sonst nichts. Du genehmigst ihn wie eine Domain.",
+            "es": "Las imágenes de los productos del sitio se cargan durante una ejecución y en el navegador de Il Conto: el adaptador nombra el host de imágenes propio de Loblaw (dis-prod.assetful.loblaw.ca), que el navegador de Il Conto bloqueaba. Solo puede cargar sus imágenes, nada más. Lo apruebas como apruebas un dominio.",
+            "pt": "As imagens dos produtos do site carregam durante uma execução e no navegador do Il Conto: o adaptador nomeia o host de imagens próprio da Loblaw (dis-prod.assetful.loblaw.ca), que o navegador do Il Conto bloqueava. Ele só pode carregar as suas imagens, nada mais. Você o aprova como aprova um domínio."
+          }
+        },
+        {
           "version": "1.0.10",
           "summary": {
             "en": "Signing in works in Il Conto’s own browser: the adapter names ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), the anti-fraud check of your device that PC iD’s sign-in runs, which Il Conto’s browser blocked. During a run it may load only its scripts. You approve it as you approve a domain.",

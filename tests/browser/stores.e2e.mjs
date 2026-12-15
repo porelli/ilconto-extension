@@ -16,7 +16,9 @@
 // and lookalikes don't. Its app also needs its fonts' style sheet
 // (fonts.googleapis.com, `may: ["styles"]`) and that style sheet's font
 // (fonts.gstatic.com, `may: ["fonts"]`, Loblaw 1.0.5): it boots with them,
-// and their other files and Google Tag Manager stay blocked. A third party
+// and their other files and Google Tag Manager stay blocked. Its product
+// pictures' host (dis-prod.assetful.loblaw.ca, `may: ["images"]`, Loblaw
+// 1.0.11) serves its pictures, never a script or a read. A third party
 // that may read is held by the guard itself, on a tab. AliExpress's orders
 // page boots its app from two third parties its manifest declares (scripts
 // only: assets.alicdn.com, assets.aliexpress-media.com with the site's
@@ -50,6 +52,9 @@ function store(id) {
   const setup = readJson(path.join(dir, 'harness.json'));
   return { dir, setup, manifest: readJson(path.join(dir, 'adapter.json')), site: new Site(path.resolve(dir, setup.pages)), expected: readJson(path.join(dir, 'expected.json')) };
 }
+
+/** Loblaw's product pictures' host, a third party that may serve only images (Loblaw 1.0.11). */
+const PICTURES = 'https://dis-prod.assetful.loblaw.ca';
 
 /** Google Fonts' two hosts, as Loblaw's app loads them (ADR-1002 decision 31, amended 2026-11-29). */
 const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Synthetic';
@@ -325,12 +330,18 @@ for (const name of BROWSERS) {
         // A read of that host by fetch: since decision 31, let through; a write there stays blocked.
         "fetch('https://assets.loblaws.ca/__test/api', { mode: 'no-cors' }).catch(() => {});",
         "fetch('https://assets.loblaws.ca/__test/write', { method: 'POST', mode: 'no-cors', body: 'x' }).catch(() => {});",
+        `fetch('${PICTURES}/__test/read', { mode: 'no-cors' }).catch(() => {});`,
       ].join('\n')));
       world.sites.state.pages.set('https://assets.loblaws.ca/__test/api', page('application/json', '{}'));
       world.sites.state.pages.set('https://assets.loblaws.ca/__test/write', page('application/json', '{}'));
       world.sites.state.pages.set('https://assets.loblaws.ca/__test/app.css', page('text/css', "@font-face { font-family: Synthetic; src: url(https://assets.loblaws.ca/__test/font.woff2); } body { font-family: Synthetic; }"));
       world.sites.state.pages.set('https://assets.loblaws.ca/__test/font.woff2', page('font/woff2', 'not a font'));
       world.sites.state.pages.set('https://assets.shop.loblaws.ca/__test/logo.svg', page('image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'));
+      // Its product pictures' host, a third party that may serve only its images (Loblaw 1.0.11):
+      // a product's picture comes, a script and a read of that host stay blocked.
+      world.sites.state.pages.set(`${PICTURES}/__test/product.svg`, page('image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'));
+      world.sites.state.pages.set(`${PICTURES}/__test/x.js`, page('text/javascript', ''));
+      world.sites.state.pages.set(`${PICTURES}/__test/read`, page('application/json', '{}'));
       // A third party its manifest doesn't declare, and a lookalike domain's script.
       world.sites.state.pages.set('https://tags.undeclared.example/__test/tag.js', page('text/javascript', ''));
       world.sites.state.pages.set('https://loblaws.ca.evil.example/__test/x.js', page('text/javascript', ''));
@@ -342,8 +353,10 @@ for (const name of BROWSERS) {
         '<script src="https://tags.undeclared.example/__test/tag.js"></script>',
         '<script src="https://loblaws.ca.evil.example/__test/x.js"></script>',
         '<img src="https://assets.shop.loblaws.ca/__test/logo.svg" alt="">',
+        `<img src="${PICTURES}/__test/product.svg" alt="">`,
+        `<script src="${PICTURES}/__test/x.js"></script>`,
       ].join('') : '');
-      world.sites.state.hosts = new Set([...s.site.hosts(), 'assets.loblaws.ca', 'assets.shop.loblaws.ca']);
+      world.sites.state.hosts = new Set([...s.site.hosts(), 'assets.loblaws.ca', 'assets.shop.loblaws.ca', new URL(PICTURES).hostname]);
       const from = world.sites.log.length;
       try {
         const report = await runOn(world, { site: s.site, url: s.setup.page.url, setup: s.setup.page, adapter: { kind: 'bundled', id: s.manifest.id }, since: s.setup.since });
@@ -353,10 +366,11 @@ for (const name of BROWSERS) {
         const paths = (host) => [...new Set(reached((u) => u.hostname === host).map((e) => new URL(e.url).pathname))].sort();
         assert.deepEqual(paths('assets.loblaws.ca'), ['/__test/api', '/__test/app.css', '/__test/app.js', '/__test/font.woff2']);
         assert.deepEqual(paths('assets.shop.loblaws.ca'), ['/__test/logo.svg']);
+        assert.deepEqual(paths(new URL(PICTURES).hostname), ['/__test/product.svg'], 'its pictures only');
         assert.deepEqual(reached((u) => ['tags.undeclared.example', 'loblaws.ca.evil.example'].includes(u.hostname)), []);
         // The notice names what stayed blocked: the undeclared third party and the lookalike.
         const blocked = new Set(report.notice.blocked.map((b) => b.host));
-        for (const host of ['tags.undeclared.example', 'loblaws.ca.evil.example']) assert.ok(blocked.has(host), `${host}: ${[...blocked].join()}`);
+        for (const host of ['tags.undeclared.example', 'loblaws.ca.evil.example', new URL(PICTURES).hostname]) assert.ok(blocked.has(host), `${host}: ${[...blocked].join()}`);
         assert.equal(blocked.has('assets.shop.loblaws.ca'), false, 'its files came, nothing of it was blocked');
         // The run's domains: the files' hosts contacted, said as the site's own files.
         const contacted = new Set(report.network.contacted.map((c) => c.host));
@@ -444,6 +458,7 @@ for (const name of BROWSERS) {
           { domain: 'fonts.gstatic.com', purpose: "the site's fonts", may: ['fonts'] },
           { domain: '*.pcid.ca', purpose: "PC iD, Loblaw's own sign-in for all its banners, where the orders page sends you to sign in", may: ['reads'] },
           { domain: '*.online-metrix.net', purpose: "ThreatMetrix (LexisNexis Risk Solutions), the anti-fraud check of your device that PC iD's sign-in runs", may: ['scripts'] },
+          { domain: 'dis-prod.assetful.loblaw.ca', purpose: "Loblaw's own host of the site's product pictures", may: ['images'] },
         ]);
         const popup = await world.browser.page('runner/popup.html');
         try {
@@ -462,14 +477,15 @@ for (const name of BROWSERS) {
         const details = await world.browser.page(`runner/adapter-details.html?id=${s.manifest.id}`);
         try {
           let parties = '';
-          for (let i = 0; i < 50 && !parties.includes('online-metrix.net'); i += 1) {
+          for (let i = 0; i < 50 && !parties.includes('assetful.loblaw.ca'); i += 1) {
             parties = await world.browser.evaluate(details, "document.getElementById('be-parties').textContent");
-            if (!parties.includes('online-metrix.net')) await new Promise((r) => setTimeout(r, 100));
+            if (!parties.includes('assetful.loblaw.ca')) await new Promise((r) => setTimeout(r, 100));
           }
           assert.equal(parties, "p11.techlab-cdn.com Allowed by the adapter: the site's bot check. Its scripts only.cdn.cookielaw.org Allowed by the adapter: the site's consent banner. Its scripts only."
             + "fonts.googleapis.com Allowed by the adapter: the site's fonts. Its style sheets only.fonts.gstatic.com Allowed by the adapter: the site's fonts. Its fonts only."
             + "*.pcid.ca Allowed by the adapter: PC iD, Loblaw's own sign-in for all its banners, where the orders page sends you to sign in. Its reads (fetch, XHR) only. Any host under pcid.ca."
-            + "*.online-metrix.net Allowed by the adapter: ThreatMetrix (LexisNexis Risk Solutions), the anti-fraud check of your device that PC iD's sign-in runs. Its scripts only. Any host under online-metrix.net.");
+            + "*.online-metrix.net Allowed by the adapter: ThreatMetrix (LexisNexis Risk Solutions), the anti-fraud check of your device that PC iD's sign-in runs. Its scripts only. Any host under online-metrix.net."
+            + "dis-prod.assetful.loblaw.ca Allowed by the adapter: Loblaw's own host of the site's product pictures. Its pictures only.");
         } finally {
           await world.browser.closeTab(details);
         }

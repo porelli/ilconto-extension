@@ -593,11 +593,11 @@ test('the manifest: its banners\' sites and the API, GETs only, headers read fro
   assert.equal(m.hosts.length, 14);
   assert.ok(m.hosts.every((h) => m.institutions.some((i) => h === `www.${i.domain}` || h === `api.${i.domain}`)));
   assert.deepEqual(m.writes, undefined);
-  // PC iD, Loblaw's own sign-in (off its banners' domains), and the ThreatMetrix check its
-  // sign-in runs, beside the site's third parties.
+  // PC iD, Loblaw's own sign-in (off its banners' domains), the ThreatMetrix check its
+  // sign-in runs and its product pictures' host (images only), beside the site's third parties.
   assert.deepEqual(m.third_parties.map((p) => [p.domain, p.may ?? ['scripts']]), [
     ['p11.techlab-cdn.com', ['scripts']], ['cdn.cookielaw.org', ['scripts']], ['fonts.googleapis.com', ['styles']], ['fonts.gstatic.com', ['fonts']], ['*.pcid.ca', ['reads']],
-    ['*.online-metrix.net', ['scripts']],
+    ['*.online-metrix.net', ['scripts']], ['dis-prod.assetful.loblaw.ca', ['images']],
   ]);
   assert.deepEqual(m.capabilities.capture_header.hosts, ['api.pcexpress.ca']);
   assert.ok(!m.capabilities.capture_header.headers.includes('site-banner'));

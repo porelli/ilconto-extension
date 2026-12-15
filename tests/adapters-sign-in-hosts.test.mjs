@@ -26,7 +26,7 @@ const manifest = (name) => JSON.parse(fs.readFileSync(path.join(ADAPTERS, name, 
 const TMX = '*.online-metrix.net';
 
 test("ThreatMetrix's hosts for the sign-ins that run it, scripts only during a run, never its lookalikes", () => {
-  for (const [name, version] of [['bmo', '1.1.2'], ['td-easyweb', '1.2.1'], ['td-webbroker', '1.0.1'], ['costco', '1.0.3'], ['loblaw', '1.0.10']]) {
+  for (const [name, version] of [['bmo', '1.1.2'], ['td-easyweb', '1.2.1'], ['td-webbroker', '1.0.1'], ['costco', '1.0.3'], ['loblaw', '1.0.11']]) {
     const m = manifest(name);
     assert.equal(m.version, version, name);
     const tmx = m.third_parties.filter((p) => p.domain === TMX);
