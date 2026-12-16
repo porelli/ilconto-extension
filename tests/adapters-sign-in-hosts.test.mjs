@@ -26,7 +26,7 @@ const manifest = (name) => JSON.parse(fs.readFileSync(path.join(ADAPTERS, name, 
 const TMX = '*.online-metrix.net';
 
 test("ThreatMetrix's hosts for the sign-ins that run it, scripts only during a run, never its lookalikes", () => {
-  for (const [name, version] of [['bmo', '1.1.2'], ['td-easyweb', '1.2.1'], ['td-webbroker', '1.0.1'], ['costco', '1.0.3'], ['loblaw', '1.0.11']]) {
+  for (const [name, version] of [['bmo', '1.1.2'], ['td-easyweb', '1.2.1'], ['td-webbroker', '1.0.1'], ['costco', '1.0.3'], ['loblaw', '1.0.11'], ['fidelity', '1.1.3']]) {
     const m = manifest(name);
     assert.equal(m.version, version, name);
     const tmx = m.third_parties.filter((p) => p.domain === TMX);
@@ -43,7 +43,7 @@ test("ThreatMetrix's hosts for the sign-ins that run it, scripts only during a r
     }
   }
   // The others' sign-ins don't run it.
-  for (const name of ['canada-life', 'fidelity', 'aliexpress']) assert.ok(!(manifest(name).third_parties || []).some((p) => p.domain === TMX), name);
+  for (const name of ['canada-life', 'aliexpress']) assert.ok(!(manifest(name).third_parties || []).some((p) => p.domain === TMX), name);
 });
 
 test("Canada Life: Auth0's file host alone, not its tenants, nor the page's trackers and tag managers", () => {
@@ -59,10 +59,17 @@ test("Canada Life: Auth0's file host alone, not its tenants, nor the page's trac
 
 test('Fidelity: Sign in opens its stock plan pages, which send a signed-out visit to sign in, not its empty root', () => {
   const m = manifest('fidelity');
-  assert.equal(m.version, '1.1.2');
+  assert.equal(m.version, '1.1.3');
   const url = new URL(m.sign_in_url);
   assert.equal(url.protocol, 'https:');
   assert.equal(url.hostname, m.hosts[0].host);
   assert.equal(url.pathname, '/mybenefitsww/');
-  assert.equal(m.third_parties, undefined);
+  // ThreatMetrix alone (the operator's session, 2026-12-16): not the
+  // page's tag manager (nexus.ensighten.com) nor its feature flags
+  // (*.launchdarkly.com).
+  const parties = m.third_parties.map((p) => p.domain);
+  assert.deepEqual(parties, ['*.online-metrix.net']);
+  for (const host of ['nexus.ensighten.com', 'app.launchdarkly.com', 'events.launchdarkly.com']) {
+    assert.equal(runtime.hostAllowed(parties, host), false, host);
+  }
 });

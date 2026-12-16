@@ -2,13 +2,16 @@
   "manifest_version": 1,
   "id": "ilconto.fidelity",
   "name": "Fidelity NetBenefits",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [{ "name": "Fidelity", "domain": "fidelity.com" }],
   "countries": ["US"],
   "hosts": [{ "host": "netbenefitsww.fidelity.com", "purpose": "Your stock plan: its activity, grants, holdings and cash" }],
   "sign_in_url": "https://netbenefitsww.fidelity.com/mybenefitsww/",
+  "third_parties": [
+    { "domain": "*.online-metrix.net", "purpose": "ThreatMetrix (LexisNexis Risk Solutions), the anti-fraud check of your device that Fidelity's sign-in runs" }
+  ],
   "outputs": ["accounts", "investments", "transactions", "balances", "grants"],
   "capabilities": { "page_script": true },
   "writes": [

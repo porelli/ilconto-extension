@@ -1684,6 +1684,17 @@
       },
       "changes": [
         {
+          "version": "1.1.3",
+          "summary": {
+            "en": "Signing in works in Il Conto’s own browser: the adapter names ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), the anti-fraud check of your device that Fidelity’s sign-in runs, which Il Conto’s browser blocked. During a run it may load only its scripts. You approve it as you approve a domain.",
+            "fr": "La connexion fonctionne dans le navigateur d’Il Conto : l’adaptateur nomme ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), le contrôle antifraude de votre appareil que lance la connexion de Fidelity, que le navigateur d’Il Conto bloquait. Pendant une exécution, il ne peut charger que ses scripts. Vous l’approuvez comme un domaine.",
+            "it": "L’accesso funziona nel browser di Il Conto: l’adattatore indica ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), il controllo antifrode del tuo dispositivo che esegue l’accesso di Fidelity, che il browser di Il Conto bloccava. Durante un’esecuzione può caricare solo i suoi script. Lo approvi come approvi un dominio.",
+            "de": "Die Anmeldung funktioniert in Il Contos eigenem Browser: Der Adapter nennt ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), die Betrugsprüfung deines Geräts, die Fidelitys Anmeldung ausführt und die Il Contos Browser blockierte. Während eines Laufs darf sie nur ihre Skripte laden. Du genehmigst sie wie eine Domain.",
+            "es": "El inicio de sesión funciona en el navegador de Il Conto: el adaptador nombra ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), la comprobación antifraude de tu dispositivo que hace el inicio de sesión de Fidelity, que el navegador de Il Conto bloqueaba. Durante una ejecución solo puede cargar sus scripts. Lo apruebas como apruebas un dominio.",
+            "pt": "O login funciona no navegador do Il Conto: o adaptador nomeia a ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), a verificação antifraude do seu dispositivo que o login da Fidelity executa, que o navegador do Il Conto bloqueava. Durante uma execução, ela só pode carregar seus scripts. Você a aprova como aprova um domínio."
+          }
+        },
+        {
           "version": "1.1.2",
           "summary": {
             "en": "“Sign in” opens NetBenefits’ sign-in page, where it opened a blank page: the stock plan site’s root is empty, so the adapter now starts at its stock plan pages, which send a signed-out visit to sign in and bring you back after.",
