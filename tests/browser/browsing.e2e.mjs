@@ -103,7 +103,7 @@ for (const name of BROWSERS) {
         await world.browser.navigate(tab, 'https://elsewhere.example/');
         await until(async () => ((await kept(popup)) || { tabs: {} }).tabs[tabId] === undefined, 'cleared off the site');
         await world.browser.evaluate(popup, `IlContoPopupBrowsing.show(${tabId}).then(() => true)`);
-        assert.match(await text(popup, 'be-browsing-empty'), /^This tab isn't on a site an installed adapter supports, so nothing is recorded here\./);
+        assert.match(await text(popup, 'be-browsing-empty'), /^This tab isn't on a site an installed site script supports, so nothing is recorded here\./);
       } finally {
         if (panel) await world.browser.closeTab(panel);
         await world.browser.closeTab(popup);

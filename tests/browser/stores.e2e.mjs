@@ -453,7 +453,7 @@ for (const name of BROWSERS) {
           const row = (list, host) => world.browser.evaluate(popup, `(([...document.querySelectorAll(${JSON.stringify(`#be-activity-${list} li`)})].find((li) => li.firstElementChild && li.firstElementChild.textContent === ${JSON.stringify(host)})) || { textContent: null }).textContent`);
           const line = await settled(() => row('contacted', 'p11.techlab-cdn.com'));
           assert.match(line || '', /Allowed by the adapter: the site's bot check/);
-          assert.match(await row('blocked', 'p11.techlab-cdn.com') || '', /Allowed by the adapter: the site's bot check \(its scripts only; the rest stays blocked\)/);
+          assert.match(await row('blocked', 'p11.techlab-cdn.com') || '', /Allowed by the site script: the site's bot check \(its scripts only; the rest stays blocked\)/);
         } finally {
           await world.browser.closeTab(popup);
         }
@@ -496,8 +496,8 @@ for (const name of BROWSERS) {
         const popup = await world.browser.page('runner/popup.html');
         try {
           assert.match(await popupRow(world, popup, 'contacted', 'fonts.googleapis.com') || '', /Allowed by the adapter: the site's fonts/);
-          assert.match(await popupRow(world, popup, 'blocked', 'fonts.googleapis.com') || '', /Allowed by the adapter: the site's fonts \(its style sheets only; the rest stays blocked\)/);
-          assert.match(await popupRow(world, popup, 'blocked', 'fonts.gstatic.com') || '', /Allowed by the adapter: the site's fonts \(its fonts only; the rest stays blocked\)/);
+          assert.match(await popupRow(world, popup, 'blocked', 'fonts.googleapis.com') || '', /Allowed by the site script: the site's fonts \(its style sheets only; the rest stays blocked\)/);
+          assert.match(await popupRow(world, popup, 'blocked', 'fonts.gstatic.com') || '', /Allowed by the site script: the site's fonts \(its fonts only; the rest stays blocked\)/);
         } finally {
           await world.browser.closeTab(popup);
         }
@@ -649,7 +649,7 @@ for (const name of BROWSERS) {
       const popup = await world.browser.page('runner/popup.html');
       try {
         assert.match(await popupRow(world, popup, 'refused-network', 'api.refused.example') || '', /^api\.refused\.examplerefused by your networkOne of Test Refused's sites/);
-        assert.match(await popupRow(world, popup, 'refused-network', 'styles.refused.example') || '', /^styles\.refused\.examplerefused by your networkAllowed by the adapter: a synthetic style host/);
+        assert.match(await popupRow(world, popup, 'refused-network', 'styles.refused.example') || '', /^styles\.refused\.examplerefused by your networkAllowed by the site script: a synthetic style host/);
         assert.equal(await world.browser.evaluate(popup, "document.getElementById('be-activity-refused-network-title').textContent"), 'Refused by your network (2)');
         assert.match(await world.browser.evaluate(popup, "document.getElementById('be-activity-summary').textContent"), / · 2 refused by your network/);
       } finally {

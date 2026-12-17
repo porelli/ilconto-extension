@@ -229,7 +229,7 @@ for (const name of BROWSERS) {
         assert.match(await item(), /^Example BankOne of your sources/);
         // Another site's page: none of its adapters.
         await world.browser.navigate(tab, 'https://driver.example/');
-        assert.equal(await until(async () => /no adapter for this page's site/.test(await text('be-here'))), true);
+        assert.equal(await until(async () => /no site script for this page's site/.test(await text('be-here'))), true);
       } finally {
         await world.browser.closeTab(tab);
         await world.browser.closeTab(panel);

@@ -126,7 +126,7 @@ for (const name of BROWSERS) {
           const shown = await textOf(panel, '#be-results');
           return shown && /Report it/.test(shown) && shown;
         }, 'the changed site\'s line never offered Report it');
-        assert.match(line, /Example Bank's site changed, so its adapter can't read it/);
+        assert.match(line, /Example Bank's site changed, so its site script can't read it/);
         assert.match(line, /the fixed version comes with an update of the extension/);
         assert.match(line, /Details of Example Bank/);
         assert.doesNotMatch(line, /Export Example Bank again/);
@@ -169,7 +169,7 @@ for (const name of BROWSERS) {
           await world.browser.evaluate(popup, `IlContoPopup.show({ id: ${tabId}, windowId: 0 }).then(() => true)`);
           assert.equal(await textOf(popup, '#be-pause-state'), 'The extension runs on Example Broker.');
           const sites = await eventually(() => textOf(popup, '#be-browsing-host'), 'the popup showed no sites');
-          assert.doesNotMatch(sites, /isn't on a site an installed adapter supports/, sites);
+          assert.doesNotMatch(sites, /isn't on a site an installed site script supports/, sites);
           assert.match(sites, /^Sites this tab reached ?Example Broker, since /);
         } finally {
           await world.browser.closeTab(popup);

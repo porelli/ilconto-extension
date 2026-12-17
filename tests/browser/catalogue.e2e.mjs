@@ -226,7 +226,7 @@ for (const name of BROWSERS) {
         await until(async () => (await entryText(world.browser, page, 'catalogue.example-bank')) !== '');
         await world.browser.evaluate(page, `IlContoCataloguePage.copy({ repository: { id: document.querySelector('[data-id="catalogue.example-bank"]').dataset.repository }, id: 'catalogue.example-bank', name: 'Example Bank', version: '1.1.0' }).then(() => true)`);
         assert.equal(await world.browser.evaluate(page, "document.getElementById('be-copy').hidden"), false);
-        assert.match(await text(world.browser, page, 'be-copy-lines'), /Example Bank \(copy\) 0\.1\.0, id copy\.catalogue\.example-bank: a local, unreviewed adapter of yours/);
+        assert.match(await text(world.browser, page, 'be-copy-lines'), /Example Bank \(copy\) 0\.1\.0, id copy\.catalogue\.example-bank: a local, unreviewed site script of yours/);
         await world.browser.evaluate(page, 'IlContoCataloguePage.addCopy()');
         assert.equal(await text(world.browser, page, 'be-approve-status'), 'Added copy.catalogue.example-bank, local and unreviewed: find it on the Site scripts page.');
         // Its folder as a zip, with the package an admin uploads as is (the download itself not followed).

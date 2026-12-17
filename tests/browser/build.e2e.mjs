@@ -148,7 +148,7 @@ for (const name of BROWSERS) {
         assert.deepEqual(JSON.parse(await evaluate(adapters, "JSON.stringify([document.getElementById('be-ai-on').checked, document.getElementById('be-ai-on').disabled, document.getElementById('be-ai-connect-page').hidden])")), [false, true, false]);
         await world.browser.closeTab(adapters);
         // A build is refused while AI is off.
-        await assert.rejects(action(world, { action: 'build-open', tabId }), /Building adapters is off/);
+        await assert.rejects(action(world, { action: 'build-open', tabId }), /Building site scripts is off/);
       } finally {
         await world.browser.closeTab(tab);
         await world.browser.closeTab(other);
@@ -161,7 +161,7 @@ for (const name of BROWSERS) {
       assert.deepEqual(asked, ['import:write'], 'AI off: import only');
       assert.deepEqual(await action(world, { action: 'ai-set', on: true }), { on: true, connected: true, scope: false });
       // A build with a token that may only import: Il Conto refuses it, and the extension says how to fix it.
-      await assert.rejects(action(world, { action: 'build-start', body: { kind: 'build', domain: 'bank.example', hosts: ['bank.example'], description: '', target: 'recipe' } }), /Connect again to let this browser build adapters/);
+      await assert.rejects(action(world, { action: 'build-start', body: { kind: 'build', domain: 'bank.example', hosts: ['bank.example'], description: '', target: 'recipe' } }), /Connect again to let this browser build site scripts/);
       const adapters = await world.browser.page('runner/adapters.html');
       try {
         await until(async () => (await evaluate(adapters, "document.getElementById('be-ai-state').textContent")) === 'Connect again to let this browser build site scripts.');
@@ -304,7 +304,7 @@ for (const name of BROWSERS) {
         assert.equal(state.synthetic.matches, true);
         const lines = await evaluate(page, "document.getElementById('be-build-review-lines').textContent");
         assert.match(lines, /Built with your Il Conto's AI, not reviewed\./);
-        assert.match(lines, /A recipe: data the recipe engine reads, no code\./);
+        assert.match(lines, /A site script of data only, no code: Il Conto's engine reads it\./);
         assert.match(lines, /It passed on its own synthetic site\./);
         // What went to the model: no canary of the live site, its rows the person's only.
         const canaries = canariesOf(bank.site.dir);

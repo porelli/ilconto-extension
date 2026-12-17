@@ -104,7 +104,7 @@ for (const name of BROWSERS) {
           return IlContoPublishPage.setup();
         })()`);
         assert.equal(made, true, await text(page, 'be-pub-setup-status'));
-        assert.match(await text(page, 'be-pub-who'), /^Publishing as Alice's adapters: your adapters are alice\.<site>, signed with key [0-9A-F]{16}\.$/);
+        assert.match(await text(page, 'be-pub-who'), /^Publishing as Alice's adapters: your site scripts are alice\.<site>, signed with key [0-9A-F]{16}\.$/);
         // The leaky one stops the publish, naming its file and the rule.
         const stopped = await world.browser.evaluate(page, `(async () => {
           await IlContoPublishPage.refresh();
@@ -156,7 +156,7 @@ for (const name of BROWSERS) {
         assert.equal(await text(page, 'be-repo-status'), "Alice's adapters: 1 entry, the signature checked.");
         const label = `Not reviewed by Il Conto: from Alice's adapters (https://alice.example/adapters/), key ${keyId(firstKey)}`;
         assert.ok((await entryText(page, PUBLISHED)).includes(label), await entryText(page, PUBLISHED));
-        assert.match(await repoText(page), /Someone's repository: its adapters aren't reviewed by Il Conto/);
+        assert.match(await repoText(page), /Someone's repository: its site scripts aren't reviewed by Il Conto/);
         // Installed once approved, the label first.
         assert.ok((await review(page, PUBLISHED)).startsWith(label));
         await world.browser.evaluate(page, 'IlContoCataloguePage.approve()');
@@ -244,7 +244,7 @@ for (const name of BROWSERS) {
           document.getElementById('be-repo-key').value = ${JSON.stringify(keys.publicKey)};
           return IlContoCataloguePage.addRepository();
         })()`);
-        await until(async () => /Not offered: the extension has an adapter of that id/.test(await world.browser.evaluate(page, `[...document.querySelectorAll('#be-entries [data-id="example.example-bank"]')].map((e) => e.textContent).join('')`)), 'the clash not shown');
+        await until(async () => /Not offered: the extension has a site script of that id/.test(await world.browser.evaluate(page, `[...document.querySelectorAll('#be-entries [data-id="example.example-bank"]')].map((e) => e.textContent).join('')`)), 'the clash not shown');
         assert.equal(await world.browser.evaluate(page, `[...document.querySelectorAll('#be-entries [data-id="example.example-bank"] button')].some((b) => /^Add/.test(b.textContent))`), false, 'no Add');
         const refused = await world.browser.evaluate(page, `${ext}.runtime.sendMessage({ action: 'catalogue-review', repository: document.querySelector('#be-entries [data-id="example.example-bank"]').dataset.repository, id: 'example.example-bank' })`);
         assert.equal(refused.ok, false);

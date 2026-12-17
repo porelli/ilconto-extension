@@ -223,7 +223,7 @@ for (const name of BROWSERS) {
         assert.equal(await evaluate(`document.querySelector('#be-add-list li[data-key="${key(store)}"]').closest('details').open`), true);
         // The two ticks the search hides stay, counted in Add and said.
         assert.equal(await addText(), 'Add 3 sources');
-        assert.match(await evaluate("document.getElementById('be-add-shown').textContent"), /^Site scripts shown: 1 of \d+\. 2 ticked adapters aren't shown: they are still added\.$/);
+        assert.match(await evaluate("document.getElementById('be-add-shown').textContent"), /^Site scripts shown: 1 of \d+\. 2 ticked site scripts aren't shown: they are still added\.$/);
         // Unticked where it shows; the type filter, then the country's, narrow as chosen.
         await click(`#be-add-list li[data-key="${key(store)}"] input[type="checkbox"]`);
         assert.equal(await addText(), 'Add 2 sources');
