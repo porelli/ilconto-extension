@@ -11,13 +11,16 @@
 // decision 17), following the window's active tab (never the panel's own,
 // when it is opened in a tab). At the top, "On this site" (runner/here-ui.js,
 // ADR-1002 decision 28): the active tab's adapters, "Export now" and "Add as
-// a source".
+// a source". The pause, the tab's domains, "On this site" and Network follow
+// one tab together, so they never say different things of two; when it
+// closes (a run's copy of the person's tab), the window's active tab, else
+// the last one followed still open (the usability review of 2026-12-17, S16).
 //
 // Three views (the usability review of 2026-12-11), one shown at a time
 // behind a tab bar under the header: This site, Sources and Network. The
 // panel opens on This site when the active tab's site has an adapter, else
 // on Sources, and keeps the person's choice once they chose. The connection
-// is a chip beside the views; getting started a card on Sources.
+// is said beside the panel's short name (S29); getting started a card on Sources.
 'use strict';
 
 (function () {
@@ -100,9 +103,12 @@
   globalThis.IlContoPanelWaiting = IlContoWaitingUi.mount(globalThis).ui;
   // The pause, as in the toolbar popup, on the active tab as it changes: the
   // start of the panel's one "On this site" block (Design D, 2026-11-29).
-  globalThis.IlContoPanelPause = IlContoPauseUi.mount(globalThis, { follow: true, embedded: true }).ui;
+  // Followed below with the rest of "On this site", one tab for all of it (S16).
+  const pause = IlContoPauseUi.mount(globalThis, { embedded: true }).ui;
+  globalThis.IlContoPanelPause = pause;
   // The active tab's domains while you browse a supported site, live (ADR-1021).
-  globalThis.IlContoPanelBrowsing = IlContoActivityUi.mountTab(globalThis, { follow: true }).ui;
+  const browsing = IlContoActivityUi.mountTab(globalThis).ui;
+  globalThis.IlContoPanelBrowsing = browsing;
 
   // Network: before any export, the active tab's site's adapter's last run.
   const page = globalThis.IlContoExportPage;
@@ -163,33 +169,66 @@
     const own = ext.tabs.getCurrent ? await ext.tabs.getCurrent() : undefined;
     const windowId = ext.windows ? (await ext.windows.getCurrent()).id : null;
     let followed = null;
+    /** The tabs followed or shown, the latest last: where the panel goes back to when the one it follows closes. */
+    let trail = [];
     // The tab's site drawn; until the person chose a view, This site when its site has an adapter, else Sources.
     const look = async (tabId) => {
       const shown = await here.show(tabId);
       if (!chosen && followed === tabId) showView(shown && shown.adapters && shown.adapters.length > 0 ? 'site' : 'sources');
     };
+    /**
+     * Follows tab `tabId`: the pause, the sites it reached, its export and
+     * Network, all of that one tab, so they never say different things of
+     * two (the usability review of 2026-12-17, S16).
+     */
     const follow = async (tabId) => {
+      // The tab "On this site" showed is one to go back to too, however it came to show it.
+      const was = here.shown ? here.shown.tabId : null;
+      if (typeof was === 'number' && was !== tabId) trail = [...trail.filter((id) => id !== was), was];
       followed = tabId;
       const tab = await ext.tabs.get(tabId).catch(() => null);
       if (tab && followed === tabId) {
+        trail = [...trail.filter((id) => id !== tabId), tabId].slice(-20);
+        pause.showFrom({ id: tab.id, windowId: tab.windowId });
+        browsing.show(tab.id);
         showNetworkFor(tab.url || '');
         await look(tabId);
       }
+    };
+    /** None to follow (the panel opened in a tab of its own, alone): nothing said of any tab's site. */
+    const none = async () => {
+      followed = null;
+      showNetworkFor('');
+      await here.show(null);
     };
     ext.tabs.onActivated.addListener((info) => {
       if ((windowId === null || info.windowId === windowId) && (!own || info.tabId !== own.id)) follow(info.tabId);
     });
     ext.tabs.onUpdated.addListener((tabId, info) => {
-      if (tabId === followed && typeof info.url === 'string') {
+      if (tabId !== followed) return;
+      if (typeof info.url === 'string' || info.status === 'complete') {
+        pause.refresh();
+        browsing.show(tabId);
+      }
+      if (typeof info.url === 'string') {
         showNetworkFor(info.url);
         look(tabId).catch(() => null);
       }
     });
+    // The tab it follows closed (a run's copy of the person's tab, once the run ended): the window's
+    // active tab, else the last one followed still open, rather than a tab that is gone.
+    ext.tabs.onRemoved.addListener(async (tabId) => {
+      trail = trail.filter((id) => id !== tabId);
+      if (tabId !== followed) return;
+      const [active] = await ext.tabs.query(windowId === null ? { active: true, currentWindow: true } : { active: true, windowId }).catch(() => []);
+      if (followed !== tabId) return;
+      const open = (id) => ext.tabs.get(id).then(() => true, () => false);
+      if (active && active.id !== tabId && (!own || active.id !== own.id)) return follow(active.id);
+      for (const id of [...trail].reverse()) if (await open(id)) return follow(id);
+      return none();
+    });
     const [active] = await ext.tabs.query({ active: true, currentWindow: true });
     if (active && (!own || active.id !== own.id)) await follow(active.id);
-    else {
-      showNetworkFor('');
-      await here.show(null);
-    }
+    else await none();
   })().catch(() => null);
 })();

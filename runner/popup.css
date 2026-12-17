@@ -4,7 +4,10 @@
    body the viewport's height (100vh, overflow hidden), which in a popup is
    the tiny one it opened at: so the popup's body takes its content's height,
    has a width of its own, and the page scrolls when the popup is at its
-   largest (at 200% zoom, 400x300 CSS pixels). */
+   largest (at 200% zoom, 400x300 CSS pixels). A scroll bar that takes room (Firefox's 12 px)
+   comes out of the body's own right padding rather than scrolling the popup sideways (the
+   usability review of 2026-12-17, S27): the popup keeps its width, as it must to open at it. */
+html:has(> body.be-popup) { overflow-x: hidden; }
 .be-popup {
   display: block;
   width: 340px;

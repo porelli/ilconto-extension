@@ -4415,6 +4415,9 @@
   "panel_theme_system": {
     "message": "Theme: system"
   },
+  "panel_title": {
+    "message": "Il Conto"
+  },
   "panel_view_network": {
     "message": "Network"
   },
@@ -5615,6 +5618,57 @@
   "sources_cancel": {
     "message": "Cancel"
   },
+  "sources_changed_bundled": {
+    "message": "Its adapter is one of the extension's own: the fixed version comes with an update of the extension."
+  },
+  "sources_changed_check": {
+    "message": "Check for an updated adapter"
+  },
+  "sources_changed_checking": {
+    "message": "Checking for an updated adapter…"
+  },
+  "sources_changed_none": {
+    "message": "No newer version yet. Until there is one, export this site by hand."
+  },
+  "sources_changed_repair": {
+    "message": "Repair it with the AI"
+  },
+  "sources_changed_report": {
+    "message": "Report it"
+  },
+  "sources_changed_report_label": {
+    "message": "Report to $name$'s maintainers that its site changed",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_changed_review": {
+    "message": "Review the update"
+  },
+  "sources_changed_updated": {
+    "message": "$name$'s adapter is now version $version$: export it again.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_changed_waiting": {
+    "message": "A newer version waits for your approval: review what it may reach first."
+  },
+  "sources_changed_what": {
+    "message": "$name$'s site changed, so its adapter can't read it: exporting it again fails the same way until the adapter is updated.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_connect": {
     "message": "Connect"
   },
@@ -5708,14 +5762,6 @@
   },
   "sources_list_title": {
     "message": "Sources"
-  },
-  "sources_live_ended": {
-    "message": "This update: $outcome$",
-    "placeholders": {
-      "outcome": {
-        "content": "$1"
-      }
-    }
   },
   "sources_live_next": {
     "message": "Up next"
@@ -5827,6 +5873,9 @@
   },
   "sources_run_busy": {
     "message": "Update all is running"
+  },
+  "sources_run_busy_note": {
+    "message": "Update all is running: each source's Run is off until it ends."
   },
   "sources_run_where": {
     "message": "Run $name$: where it sends",

@@ -156,15 +156,17 @@ for (const [file, target, version] of [['manifests/firefox.json', 'firefox', 2],
 
 test('the panel shows the name, with Il Conto\'s icon', () => {
   const html = read('sidepanel/panel.html');
-  // Its title and its one level-one heading, the extension's name from the word tables (ADR-1096).
+  // Its title, the extension's name from the word tables (ADR-1096), and its one level-one heading, the
+  // short name that fits at 320 px, the connection beside it (the usability review of 2026-12-17, S29).
   assert.match(html, /<title data-i18n="ext_title"><\/title>/);
-  assert.match(html, /<h1 id="be-title" data-i18n="ext_title"><\/h1>/, "the page's one level-one heading");
+  assert.match(html, /<h1 id="be-title" data-i18n="panel_title"><\/h1>/, "the page's one level-one heading");
   assert.equal(JSON.parse(read('_locales/en/messages.json')).ext_title.message, 'Il Conto extension');
+  assert.equal(JSON.parse(read('_locales/en/messages.json')).panel_title.message, 'Il Conto');
   // Three views (the usability review of 2026-12-11), behind the tab bar: This site (the pause, the
   // site's export, this tab's sites), Sources (getting started, Your Il Conto, the sources, Update all,
   // the foot), Network.
   const at = (id) => html.indexOf(`id="${id}"`);
-  const order = ['be-views', 'be-ic-chip', 'be-stale', 'be-view-site', 'be-site', 'be-pause-host', 'be-here-host', 'be-browsing-host',
+  const order = ['be-title', 'be-ic-chip', 'be-views', 'be-stale', 'be-view-site', 'be-site', 'be-pause-host', 'be-here-host', 'be-browsing-host',
     'be-view-sources', 'be-setup', 'be-ic', 'be-src-list', 'be-export-all', 'be-ic-foot', 'be-view-network', 'be-network-host'];
   assert.ok(order.every((id) => at(id) > 0), 'each part there');
   assert.deepEqual([...order].sort((a, b) => at(a) - at(b)), order);

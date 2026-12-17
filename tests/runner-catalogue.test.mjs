@@ -767,6 +767,10 @@ test('"Works for me" (ADR-1184): the feedback address someone\'s index names, pr
   assert.equal(await w.cat.worksFor(await w.cat.recipe('recipe.bank.example')), catalogue.worksForMe(feedback, 'recipe.bank.example', '2026.11.0'));
   assert.equal(await w.cat.worksFor({ manifest: {} }), null, 'a local adapter');
   assert.equal(await w.cat.worksFor(null), null);
+  // "Report it" of a site that changed (S11 of 2026-12-17): the same address, its own title, nothing else.
+  assert.equal(catalogue.siteChangedReport(feedback, 'alice.bank', '1.2.0'), 'https://github.com/alice/adapters/issues/new?title=Site+changed%3A+alice.bank+1.2.0&body=alice.bank+1.2.0');
+  assert.equal(await w.cat.reportFor(bank), catalogue.siteChangedReport(feedback, 'example.example-bank', '1.0.0'));
+  assert.equal(await w.cat.reportFor({ manifest: {} }), null, 'a local adapter: none');
   // An index without one, or an address that isn't https: no button.
   w.publish([adapterPack('example-bank')], { indexOver: (i) => ({ ...i, feedback: 'http://tracker.example/' }) });
   await w.cat.refresh(w.repo.id);

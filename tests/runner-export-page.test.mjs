@@ -27,7 +27,7 @@ const server = load('runner/ilconto.js');
 const IDS = ['be-ic', 'be-ic-foot', 'be-ic-foot-text', 'be-ic-state', 'be-ic-connect', 'be-ic-url', 'be-ic-go', 'be-ic-pending', 'be-ic-code', 'be-ic-open', 'be-ic-cancel', 'be-ic-disconnect',
   'be-src-empty', 'be-src-list', 'be-add', 'be-add-none', 'be-add-box', 'be-add-list', 'be-add-search', 'be-add-country', 'be-add-type', 'be-add-shown', 'be-add-clear', 'be-add-start', 'be-add-from-box', 'be-src-from', 'be-src-add', 'be-src-bulk', 'be-src-remove-picked', 'be-to-ilconto', 'be-to-files', 'be-to-ilconto-label', 'be-to-ilconto-hint', 'be-to-files-label', 'be-to-files-hint', 'be-ex-ask', 'be-export-all', 'be-ex-stop', 'be-ex-state', 'be-results', 'be-ex-status', 'be-network-host',
   'be-again', 'be-again-text', 'be-again-yes', 'be-again-no', 'be-stale', 'be-stale-text', 'be-stale-reload', 'be-src-status',
-  'be-pinned', 'be-pinned-text', 'be-pinned-counts', 'be-pinned-waits', 'be-pinned-see', 'be-pinned-dismiss'];
+  'be-pinned', 'be-pinned-text', 'be-pinned-counts', 'be-pinned-waits', 'be-pinned-unwell', 'be-pinned-see', 'be-pinned-dismiss', 'be-src-busy'];
 
 /** Just enough DOM: elements by id, children (and their parent), text, events, the body. */
 function dom() {
@@ -773,15 +773,28 @@ test('the pinned bar (usability review of 2026-12-11): the source running, one w
   assert.equal(tag(0).className, 'be-tag be-live be-live-sign-in');
   const run = buttons(row(2)).Run;
   assert.deepEqual([run.attrs.title, run.attrs['aria-label']], ['Update all is running', 'Run: example.example-store (Update all is running)']);
-  // The bank skipped, the broker done, the store running: counted as they end.
+  // Its Run off, said once above the rows too.
+  assert.equal(byId['be-src-busy'].hidden, false);
+  // The bank skipped, the broker done, the store running: counted as they end. An ended source's row
+  // is read again, its last run the one that just ended, with no tag beside it (S13 of 2026-12-17).
   const skipped = { ...waiting, status: 'skipped', reason: null, detail: { word: 'run_stopped_by_you', params: {} }, tab_id: null, waiting: false };
   const done = { ...RESULTS[1], tab_id: null };
+  api.sources[1].row.last_run = { at: '2026-12-17T08:00:00.000Z', outcome: 'complete', reason: null };
+  const reads = () => api.sent.filter((m) => m.action === 'export-sources').length;
+  const before = reads();
   await p.renderState(going('s', [skipped, done, { ...store, status: 'running' }]));
   assert.deepEqual([byId['be-pinned-text'].textContent, byId['be-pinned-counts'].textContent, byId['be-pinned-waits'].children.length], ['Updating 3 of 3: Example Store', '1 done · 1 skipped · 1 to go', 0]);
-  assert.deepEqual([tag(0).textContent, tag(1).textContent, tag(2)], ['This update: skipped', 'This update: complete', undefined]);
-  // Between two runs, nothing running: how many are done.
+  assert.deepEqual([tag(0), tag(1), tag(2)], [undefined, undefined, undefined]);
+  assert.equal(reads(), before + 1);
+  const said = (node) => [node.textContent || '', ...(node.children || []).map(said)].join(' ');
+  assert.match(said(row(1)), /Last run .*complete/);
+  assert.doesNotMatch(said(row(1)), /Not run yet/);
+  // Nothing else ended: not read again.
+  await p.renderState(going('s', [skipped, done, { ...store, status: 'running' }]));
+  assert.equal(reads(), before + 1);
+  // Between two runs, nothing running: how many are done, said once.
   await p.renderState(going('s', [skipped, done, store]));
-  assert.equal(byId['be-pinned-text'].textContent, '2 of 3 done');
+  assert.deepEqual([byId['be-pinned-text'].textContent, byId['be-pinned-counts'].hidden], ['1 done · 1 skipped · 1 to go', true]);
   // Ended: how it ended in the shared words; See results and Dismiss; no live states left.
   const failed = { ...RESULTS[2] };
   const ended = { ...going('s', [skipped, done, failed]), running: false };
@@ -789,6 +802,9 @@ test('the pinned bar (usability review of 2026-12-11): the source running, one w
   assert.deepEqual([byId['be-pinned'].hidden, byId['be-pinned-text'].textContent, byId['be-pinned-counts'].hidden], [false, 'Done: 1 skipped, 1 complete, 1 failed', true]);
   assert.deepEqual([byId['be-ex-stop'].hidden, byId['be-pinned-see'].hidden, byId['be-pinned-dismiss'].hidden], [true, false, false]);
   assert.equal(tag(0), undefined);
+  assert.equal(byId['be-src-busy'].hidden, true);
+  // What didn't end well, each named with how (S16 of 2026-12-17).
+  assert.deepEqual([byId['be-pinned-unwell'].hidden, byId['be-pinned-unwell'].children.map((c) => c.textContent)], [false, ['Example Bank: skipped', "Example Store: failed · Il Conto couldn't import it"]]);
   // One line per result: what to do in sight, an error too; what Il Conto did and the notice under Details.
   const { section, items: [, brokerLine, storeLine] } = progressOf(byId);
   const more = brokerLine.children.find((c) => c.tag === 'details');
@@ -993,6 +1009,86 @@ test('Il Conto not answering says what to check and what to press; a site that c
   const quiet = page.createPage(none.doc, fakeApi(), fakeEnv());
   await quiet.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [unreachable] });
   assert.ok(progressOf(none.byId).items[0].textContent.includes(wordsOf('en').unreachable('Il Conto', 'Example Store')));
+});
+
+test('a site that changed (the usability review of 2026-12-17, S11): what changed in sight, only the ways on its adapter has, Export again only once a newer one came', async () => {
+  const changed = { key: 'bundled:example.example-bank', name: 'Example Bank', status: 'site_changed', reason: null, detail: null, read: false, files: 0, sent_line: null, send_error: null, send_code: null, notice: null };
+  const ended = (r) => ({ running: false, started_at: 's', destinations: { ilconto: false, files: true }, results: [r] });
+  const names = (line) => Object.keys(buttons(line));
+  const said = (line) => line.children.filter((c) => /be-site-changed|be-error/.test(c.className || '')).map((c) => c.textContent);
+  const settle = async () => {
+    for (let i = 0; i < 5; i += 1) await tick();
+  };
+  // One of the extension's own: a fix comes with the extension, Report it to its repository, its Details; never Export again.
+  {
+    const { byId, doc } = dom();
+    const api = fakeApi({ connected: true });
+    api.sources.push(listedSource('example.example-bank'));
+    api.answers['export-site-changed'] = (m) => ({ origin: 'bundled', version: '1.0.0', report: `https://github.com/o/r/issues/new?title=${m.id}`, repository: null, repair: false });
+    const p = page.createPage(doc, api, fakeEnv());
+    await p.show();
+    await p.renderState(ended(changed));
+    await settle();
+    const [line] = progressOf(byId).items;
+    assert.deepEqual(said(line), ["Example Bank's site changed, so its adapter can't read it: exporting it again fails the same way until the adapter is updated.", "Its adapter is one of the extension's own: the fixed version comes with an update of the extension."]);
+    assert.deepEqual(names(line), ['Report it', 'Details of Example Bank']);
+    assert.equal(buttons(line)['Report it'].attrs['aria-label'], "Report to Example Bank's maintainers that its site changed");
+    await buttons(line)['Report it'].click();
+    assert.deepEqual(api.sent.at(-1), ['tab', { url: 'https://github.com/o/r/issues/new?title=example.example-bank' }]);
+    assert.equal(api.sent.filter((m) => m.action === 'export-site-changed').length, 1, 'asked once');
+  }
+  // A catalogue repository's, with AI on: Check for an updated adapter (none, waiting, failed, updated), Repair it with the AI.
+  {
+    const { byId, doc } = dom();
+    const api = fakeApi({ connected: true });
+    api.sources.push(listedSource('example.example-bank'));
+    api.answers['export-site-changed'] = () => ({ origin: 'catalogue', version: '1.0.0', report: null, repository: 'repo-1', repair: true });
+    const checks = [{ status: 'none' }, { status: 'waiting', repository: 'repo-1' }, null, { status: 'updated', version: '1.1.0' }];
+    api.answers['export-site-changed-check'] = () => {
+      const next = checks.shift();
+      if (next === null) throw Object.assign(new Error('x'), { code: 'failed', word: 'error_no_adapter', params: {} });
+      return next;
+    };
+    let tabs = 0;
+    api.tabs.create = async (d) => {
+      api.sent.push(['tab', d]);
+      tabs += 1;
+      return { id: 40 + tabs };
+    };
+    const p = page.createPage(doc, api, fakeEnv());
+    await p.show();
+    await p.renderState(ended(changed));
+    await settle();
+    const line = () => progressOf(byId).items[0];
+    assert.deepEqual(names(line()), ['Check for an updated adapter', 'Repair it with the AI', 'Details of Example Bank']);
+    await buttons(line())['Repair it with the AI'].click();
+    assert.deepEqual(api.sent.slice(-2), [['tab', { url: 'https://example.example-bank/', active: true }], ['tab', { url: 'chrome-extension://ext/runner/build.html?tab=41&repair=example.example-bank', active: true }]]);
+    const check = async () => {
+      const pressed = buttons(line())['Check for an updated adapter'].click();
+      assert.deepEqual(said(line()).slice(1), ['Checking for an updated adapter…'], 'said while it checks');
+      assert.equal(names(line()).includes('Check for an updated adapter'), false, 'not pressed twice');
+      await pressed;
+      return said(line()).slice(1);
+    };
+    assert.deepEqual(await check(), ['No newer version yet. Until there is one, export this site by hand.']);
+    assert.deepEqual(await check(), ['A newer version waits for your approval: review what it may reach first.']);
+    await buttons(line())['Review the update'].click();
+    assert.deepEqual(api.sent.at(-1), ['tab', { url: 'chrome-extension://ext/runner/catalogue.html?repository=repo-1&review=example.example-bank' }]);
+    assert.deepEqual(await check(), ['no such adapter']);
+    assert.deepEqual(await check(), ["Example Bank's adapter is now version 1.1.0: export it again."]);
+    assert.deepEqual(names(line()), ['Repair it with the AI', 'Details of Example Bank', 'Export Example Bank again']);
+  }
+  // No answer from the background, a source no longer listed: what changed, and its Details only.
+  {
+    const { byId, doc } = dom();
+    const p = page.createPage(doc, fakeApi({ connected: true }), fakeEnv());
+    await p.show();
+    await p.renderState(ended({ ...changed, key: 'bundled:example.example-gone', name: 'Gone' }));
+    await settle();
+    const [line] = progressOf(byId).items;
+    assert.deepEqual(said(line), ["Gone's site changed, so its adapter can't read it: exporting it again fails the same way until the adapter is updated."]);
+    assert.deepEqual(names(line), ['Details of Gone']);
+  }
 });
 
 test("the background's coded lines (a run's detail, what Il Conto did, why it wasn't sent, the notice) are worded in the page's language", async () => {

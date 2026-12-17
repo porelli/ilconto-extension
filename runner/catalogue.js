@@ -210,6 +210,21 @@
    * Null without an https address.
    */
   function worksForMe(feedback, id, version) {
+    return issueAt(feedback, 'Works for me', id, version);
+  }
+
+  /**
+   * "Report it" of a source whose site changed (the usability review of
+   * 2026-12-17, S11): as "Works for me", a new issue titled "Site changed:
+   * <id> <version>" with the id and version and nothing else, opened only
+   * on the person's press.
+   */
+  function siteChangedReport(feedback, id, version) {
+    return issueAt(feedback, 'Site changed', id, version);
+  }
+
+  /** An https `feedback` address; for a GitHub repository's issues, a new issue `what: <id> <version>`. */
+  function issueAt(feedback, what, id, version) {
     let url;
     try {
       url = new URL(String(feedback));
@@ -220,7 +235,7 @@
     const issues = /^\/([A-Za-z0-9-]+\/[A-Za-z0-9._-]+)\/issues\/?$/.exec(url.pathname);
     if (url.hostname !== 'github.com' || issues === null || url.search !== '' || url.hash !== '') return url.href;
     const said = `${id} ${version}`;
-    return `https://github.com/${issues[1]}/issues/new?${new URLSearchParams({ title: `Works for me: ${said}`, body: said })}`;
+    return `https://github.com/${issues[1]}/issues/new?${new URLSearchParams({ title: `${what}: ${said}`, body: said })}`;
   }
 
   /** A copy's id: `copy.` and the original's, cut to 64 characters and still an id. */
@@ -922,15 +937,17 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
        * still added whose index names a feedback address (ADR-1184). Nothing
        * is fetched.
        */
-      async worksFor(kept) {
+      async worksFor(kept, address = worksForMe) {
         const from = kept && kept.catalogue;
         if (!from) return null;
         const repos = await allRepositories();
         if (!own(repos, from.repository) || repos[from.repository].official) return null;
         const listed = await read(LISTED);
         const feedback = own(listed, from.repository) ? listed[from.repository].feedback : null;
-        return feedback ? worksForMe(feedback, kept.manifest.id || kept.entry && kept.entry.domain, from.version) : null;
+        return feedback ? address(feedback, kept.manifest.id || kept.entry && kept.entry.domain, from.version) : null;
       },
+      /** "Report it" of installed `kept` whose site changed (S11): its repository's feedback address, as worksFor's. */
+      reportFor: (kept) => catalogue.worksFor(kept, siteChangedReport),
       /** The recipe entry of installed recipe `id`, for a run, or undefined. */
       async recipe(id) {
         const kept = await read(RECIPES);
@@ -977,7 +994,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
 
   return {
     REPOSITORIES, LISTED, RECIPES, INDEX_BYTES, PACK_BYTES, CODE_BYTES, FETCH_MS, TYPES, OFFICIAL_KEYS, KEY_CHANGE,
-    CatalogueError, manifestText, compareVersions, baseUrl, partyGrants, knownGrants, widened, isWider, worksForMe, copyId, copyReadme,
+    CatalogueError, manifestText, compareVersions, baseUrl, partyGrants, knownGrants, widened, isWider, worksForMe, siteChangedReport, copyId, copyReadme,
     adapterPackProblems, recipeEntry, recipePackProblems, entryOf, createCatalogue,
   };
 });

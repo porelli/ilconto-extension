@@ -382,7 +382,10 @@ for (const name of BROWSERS) {
         // folded: the usability review of 2026-12-11).
         const ran = await world.browser.evaluate(popup, "Boolean(document.getElementById('be-activity-adapter'))");
         const domains = ran ? ['be-activity-adapter', 'be-activity-see-panel', ''] : [];
-        assert.deepEqual(await order(popup, 'be-until', 6 + sites + domains.length), ['be-until', 'be-pause-site', 'be-pause-all', ...details, 'be-open-adapters', 'be-open-panel', 'be-open-export', ...domains]);
+        // Before it, the sites the pause's tab reached, their groups folded (summaries without ids), when it reached any (S16).
+        const reached = await world.browser.evaluate(popup, "[...document.querySelectorAll('#be-browsing-host summary')].filter((n) => n.offsetParent !== null && !n.parentElement.parentElement.closest('details:not([open])')).length");
+        const browsed = [...Array(reached)].map(() => '');
+        assert.deepEqual(await order(popup, 'be-until', 6 + sites + browsed.length + domains.length), ['be-until', 'be-pause-site', 'be-pause-all', ...details, 'be-open-adapters', 'be-open-panel', 'be-open-export', ...browsed, ...domains]);
         assert.deepEqual(await order(panel, 'be-until', 4 + sites), ['be-until', 'be-pause-site', 'be-pause-all', ...details, 'be-open-adapters']);
         // Paused by keyboard: the keyboard goes to Resume, first in the order; Enter resumes.
         for (const [tab, other, which] of [[popup, panel, 'popup'], [panel, popup, 'panel']]) {

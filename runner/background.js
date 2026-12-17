@@ -986,6 +986,41 @@
         if (tab === null) throw new root.IlContoRuns.Refusal('tab_gone', root.IlContoI18n.coded('error_tab_closed'));
         return env.exporter.start({ here: { tabId: tab.id, url: tab.url, adapter: m.adapter }, ilconto: m.ilconto, files: m.files });
       },
+      /**
+       * A source whose site changed (the usability review of 2026-12-17,
+       * S11): what really exists to go on with, by where adapter `id` came
+       * from. `report`: its maintainers' tracker (the extension's
+       * repository for its own adapters and Il Conto's catalogue's, else
+       * the repository's feedback address; none for the person's own);
+       * `repository`: the catalogue repository a newer version may come
+       * from; `repair`: whether the household's AI may repair it (on).
+       */
+      async 'export-site-changed'(m) {
+        const found = await details(env, String(m.id));
+        if (found === null) return null;
+        const kept = found.origin === 'bundled' ? undefined : (await env.community.get(found.id)) || (await env.catalogue.recipe(found.id));
+        const from = (kept && kept.catalogue) || null;
+        const version = found.manifest.version;
+        let report = null;
+        if (found.origin === 'bundled' || (from !== null && found.kept.catalogue.official)) {
+          const { url } = root.IlContoSubmit.configOf(await env.packagedText(root.IlContoSubmit.CONFIG).then(JSON.parse).catch(() => null));
+          report = url === null ? null : root.IlContoCatalogue.siteChangedReport(`${url}/issues`, found.id, version);
+        } else if (from !== null) {
+          report = await env.catalogue.reportFor(kept);
+        }
+        return { origin: found.origin, version, report, repository: from === null ? null : from.repository, repair: (await env.ai.state()).on };
+      },
+      /** "Check for an updated adapter" of adapter `id` (S11): its repository read again; `updated` (to `version`), `waiting` for approval (in `repository`), or `none`. */
+      async 'export-site-changed-check'(m) {
+        const id = String(m.id);
+        const kept = (await env.community.get(id)) || (await env.catalogue.recipe(id));
+        if (!kept || !kept.catalogue) return { status: 'none' };
+        const { updated } = await badged(env.catalogue.refresh(kept.catalogue.repository));
+        const mine = updated.find((u) => u.id === id);
+        if (mine !== undefined) return { status: 'updated', version: mine.to };
+        const waits = (await env.catalogue.waiting()).some((u) => u.id === id);
+        return waits ? { status: 'waiting', repository: kept.catalogue.repository } : { status: 'none' };
+      },
       async 'adapters-list'() {
         const bundled = await env.bundled();
         const local = await env.community.all();

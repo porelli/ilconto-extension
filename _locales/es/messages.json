@@ -4415,6 +4415,9 @@
   "panel_theme_system": {
     "message": "Tema: el del sistema"
   },
+  "panel_title": {
+    "message": "Il Conto"
+  },
   "panel_view_network": {
     "message": "Red"
   },
@@ -5615,6 +5618,57 @@
   "sources_cancel": {
     "message": "Cancelar"
   },
+  "sources_changed_bundled": {
+    "message": "Su adaptador es uno de los de la extensión: la versión corregida llega con una actualización de la extensión."
+  },
+  "sources_changed_check": {
+    "message": "Buscar un adaptador actualizado"
+  },
+  "sources_changed_checking": {
+    "message": "Buscando un adaptador actualizado…"
+  },
+  "sources_changed_none": {
+    "message": "Todavía no hay una versión más reciente. Hasta entonces, exporta este sitio a mano."
+  },
+  "sources_changed_repair": {
+    "message": "Repararlo con la IA"
+  },
+  "sources_changed_report": {
+    "message": "Informar"
+  },
+  "sources_changed_report_label": {
+    "message": "Informar a los mantenedores de $name$ de que su sitio cambió",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_changed_review": {
+    "message": "Revisar la actualización"
+  },
+  "sources_changed_updated": {
+    "message": "El adaptador de $name$ ya está en la versión $version$: vuelve a exportarlo.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_changed_waiting": {
+    "message": "Una versión más reciente espera tu aprobación: revisa primero a qué puede acceder."
+  },
+  "sources_changed_what": {
+    "message": "El sitio de $name$ cambió y su adaptador ya no puede leerlo: volver a exportarlo falla igual hasta que se actualice el adaptador.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_connect": {
     "message": "Conectar"
   },
@@ -5708,14 +5762,6 @@
   },
   "sources_list_title": {
     "message": "Fuentes"
-  },
-  "sources_live_ended": {
-    "message": "Esta actualización: $outcome$",
-    "placeholders": {
-      "outcome": {
-        "content": "$1"
-      }
-    }
   },
   "sources_live_next": {
     "message": "A continuación"
@@ -5827,6 +5873,9 @@
   },
   "sources_run_busy": {
     "message": "Actualizar todo está en curso"
+  },
+  "sources_run_busy_note": {
+    "message": "Actualizar todo está en curso: el botón Ejecutar de cada fuente está desactivado hasta que termine."
   },
   "sources_run_where": {
     "message": "Ejecutar $name$: adónde envía",

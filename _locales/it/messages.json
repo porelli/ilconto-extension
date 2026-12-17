@@ -4415,6 +4415,9 @@
   "panel_theme_system": {
     "message": "Tema: di sistema"
   },
+  "panel_title": {
+    "message": "Il Conto"
+  },
   "panel_view_network": {
     "message": "Rete"
   },
@@ -5615,6 +5618,57 @@
   "sources_cancel": {
     "message": "Annulla"
   },
+  "sources_changed_bundled": {
+    "message": "Il suo adattatore è uno di quelli dell’estensione: la versione corretta arriva con un aggiornamento dell’estensione."
+  },
+  "sources_changed_check": {
+    "message": "Cerca un adattatore aggiornato"
+  },
+  "sources_changed_checking": {
+    "message": "Ricerca di un adattatore aggiornato…"
+  },
+  "sources_changed_none": {
+    "message": "Ancora nessuna versione più recente. Fino ad allora, esporta questo sito a mano."
+  },
+  "sources_changed_repair": {
+    "message": "Riparalo con l’IA"
+  },
+  "sources_changed_report": {
+    "message": "Segnalalo"
+  },
+  "sources_changed_report_label": {
+    "message": "Segnala ai manutentori di $name$ che il suo sito è cambiato",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_changed_review": {
+    "message": "Controlla l’aggiornamento"
+  },
+  "sources_changed_updated": {
+    "message": "L’adattatore di $name$ ora è alla versione $version$: esportalo di nuovo.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_changed_waiting": {
+    "message": "Una versione più recente attende la tua approvazione: controlla prima cosa può raggiungere."
+  },
+  "sources_changed_what": {
+    "message": "Il sito di $name$ è cambiato e il suo adattatore non riesce più a leggerlo: esportarlo di nuovo fallisce allo stesso modo finché l’adattatore non viene aggiornato.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_connect": {
     "message": "Collega"
   },
@@ -5708,14 +5762,6 @@
   },
   "sources_list_title": {
     "message": "Fonti"
-  },
-  "sources_live_ended": {
-    "message": "Questo aggiornamento: $outcome$",
-    "placeholders": {
-      "outcome": {
-        "content": "$1"
-      }
-    }
   },
   "sources_live_next": {
     "message": "In coda"
@@ -5827,6 +5873,9 @@
   },
   "sources_run_busy": {
     "message": "Aggiorna tutto è in corso"
+  },
+  "sources_run_busy_note": {
+    "message": "Aggiorna tutto è in corso: il pulsante Esegui di ogni fonte è disattivato fino alla fine."
   },
   "sources_run_where": {
     "message": "Esegui $name$: dove inviare",

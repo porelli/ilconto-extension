@@ -350,7 +350,13 @@
       return show(active);
     }
 
-    return { show, render, refresh, pause, resume, seen, said, start, words: t, get tab() { return tab; }, get state() { return state; } };
+    /** Shows `forTab` from now on, saying plainly what failed (the side panel's one follower of its tab, S16). */
+    function showFrom(forTab) {
+      tab = forTab;
+      return refresh();
+    }
+
+    return { show, showFrom, render, refresh, pause, resume, seen, said, start, words: t, get tab() { return tab; }, get state() { return state; } };
   }
 
   /** In a page: the controls in `#be-pause-host`, on the active tab (the side panel's, following it). */

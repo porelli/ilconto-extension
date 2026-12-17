@@ -90,7 +90,7 @@ for (const name of BROWSERS) {
       try {
         await until(() => evaluate("document.getElementById('be-ic-state').textContent.length > 0 && Boolean(document.querySelector('#be-here-list'))"));
         assert.deepEqual(await until(async () => { const v = await evaluate(VIEWS); return v.selected[0] === 'site' && v; }), { tabs: ['This site', 'Sources', 'Network'], selected: ['site'], shown: ['be-view-site'] });
-        // The connection, a chip beside the views.
+        // The connection, said beside the panel's name (S29 of 2026-12-17).
         assert.deepEqual(await evaluate("(() => { const c = document.getElementById('be-ic-chip'); return [c.hidden, c.textContent, c.getAttribute('aria-label')]; })()"), [false, 'Not connected', 'Your Il Conto: Not connected']);
         // This site: one "On this site", the pause and the site's export in it.
         assert.deepEqual(await evaluate(`(() => {
@@ -103,7 +103,7 @@ for (const name of BROWSERS) {
         // The pause's choice folded under "Pause…".
         assert.deepEqual(await evaluate("(() => { const m = document.getElementById('be-pause-more'); return [m.hidden, m.open, document.getElementById('be-pause-more-title').textContent]; })()"), [false, false, 'Pause…']);
         const headings = await evaluate("[...document.querySelectorAll('h1, h2, h3')].filter((n) => n.offsetParent !== null).map((n) => [n.tagName, n.textContent.trim()])");
-        assert.deepEqual(headings.slice(0, 3), [['H1', 'Il Conto extension'], ['H2', 'On this site'], ['H3', 'Export this site']]);
+        assert.deepEqual(headings.slice(0, 3), [['H1', 'Il Conto'], ['H2', 'On this site'], ['H3', 'Export this site']]);
         assert.equal((await evaluate(PRIMARIES)).length, 1, 'one primary on This site');
         // Sources, from its tab; the arrow keys move between the views.
         await world.browser.click(panel, '#be-view-sources-tab');

@@ -4415,6 +4415,9 @@
   "panel_theme_system": {
     "message": "Design: System"
   },
+  "panel_title": {
+    "message": "Il Conto"
+  },
   "panel_view_network": {
     "message": "Netzwerk"
   },
@@ -5615,6 +5618,57 @@
   "sources_cancel": {
     "message": "Abbrechen"
   },
+  "sources_changed_bundled": {
+    "message": "Sein Adapter gehört zur Erweiterung: Die korrigierte Version kommt mit einem Update der Erweiterung."
+  },
+  "sources_changed_check": {
+    "message": "Nach aktualisiertem Adapter suchen"
+  },
+  "sources_changed_checking": {
+    "message": "Suche nach einem aktualisierten Adapter…"
+  },
+  "sources_changed_none": {
+    "message": "Noch keine neuere Version. Bis dahin exportiere diese Website von Hand."
+  },
+  "sources_changed_repair": {
+    "message": "Mit der KI reparieren"
+  },
+  "sources_changed_report": {
+    "message": "Melden"
+  },
+  "sources_changed_report_label": {
+    "message": "Den Betreuern von $name$ melden, dass sich die Website geändert hat",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_changed_review": {
+    "message": "Update prüfen"
+  },
+  "sources_changed_updated": {
+    "message": "Der Adapter von $name$ hat jetzt Version $version$: Exportiere erneut.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "version": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_changed_waiting": {
+    "message": "Eine neuere Version wartet auf deine Zustimmung: Prüfe zuerst, was sie erreichen darf."
+  },
+  "sources_changed_what": {
+    "message": "Die Website von $name$ hat sich geändert, sein Adapter kann sie nicht mehr lesen: Ein erneuter Export scheitert genauso, bis der Adapter aktualisiert ist.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_connect": {
     "message": "Verbinden"
   },
@@ -5708,14 +5762,6 @@
   },
   "sources_list_title": {
     "message": "Quellen"
-  },
-  "sources_live_ended": {
-    "message": "Diese Aktualisierung: $outcome$",
-    "placeholders": {
-      "outcome": {
-        "content": "$1"
-      }
-    }
   },
   "sources_live_next": {
     "message": "Als Nächstes"
@@ -5827,6 +5873,9 @@
   },
   "sources_run_busy": {
     "message": "Alle aktualisieren läuft"
+  },
+  "sources_run_busy_note": {
+    "message": "Alle aktualisieren läuft: „Ausführen“ ist bei jeder Quelle bis zum Ende aus."
   },
   "sources_run_where": {
     "message": "$name$ ausführen: wohin es sendet",

@@ -20,14 +20,17 @@
 // each progress line (only what the shared line doesn't say: the accounts a
 // partial run didn't read, what to do, what Il Conto did with it, why it
 // wasn't sent, a notice, "Sign in" and "Export again" where the site signed
-// the person out, and "Save files"), each line one sentence, the rest folded
-// under "Details". While an export goes on, each source's row says where it
-// stands (up next, running, waiting for the person to sign in, how it ended),
-// and no row's "Run" can be pressed. Its progress is pinned under the page's
+// the person out, and "Save files"; for a site that changed, the ways on
+// its adapter really has, and no "Export again" until a newer one came, the
+// usability review of 2026-12-17, S11), each line one sentence, the rest
+// folded under "Details". While an export goes on, each source's row says
+// where it stands (up next, running, waiting for the person to sign in; one
+// that ended, its last run and exports read again, S13), and no row's "Run"
+// can be pressed, said once above the rows. Its progress is pinned under the page's
 // header (`#be-pinned`, one status region): the source running, those
 // waiting for the person with "Go to its tab" and "Skip this one", how many
 // are done, failed and skipped, and Stop; once it ended, how it ended with
-// "See results", until the person dismisses it (kept, `env.dismissed`, so
+// "See results" and each source that didn't end well, until the person dismisses it (kept, `env.dismissed`, so
 // another page of the extension doesn't show it again). Sources are
 // added in one screen, "Add sources" (ADR-1350): every adapter not yet a
 // source, those the person's Il Conto or this browser says they use ticked
@@ -365,8 +368,9 @@
 
     /**
      * A source's live state in the export going on (its `result`), as a tag
-     * beside its name: up next, waiting for the person to sign in, how it
-     * ended; none while it runs (the shared badge says it) or outside one.
+     * beside its name: up next, or waiting for the person to sign in; none
+     * while it runs (the shared badge says it), once it ended (its row says
+     * how) or outside one.
      */
     function liveTag(result, t) {
       if (!busy.running || result === undefined || result.status === 'running') return null;
@@ -374,7 +378,8 @@
       let key;
       if (result.waiting === true) [text, key] = [t('sources_live_sign_in'), 'sources_live_sign_in'];
       else if (result.status === 'waiting') [text, key] = [t('sources_live_next'), 'sources_live_next'];
-      else [text, key] = [t('sources_live_ended', { outcome: pages.outcomeText(language(), pages.outcomeOf(result.status)) }), 'sources_live_ended'];
+      // Ended: its row's last run and last exports say how (the usability review of 2026-12-17, S13), not a tag beside them.
+      else return null;
       return inWords(el('span', { className: `be-tag be-live be-live-${result.waiting === true ? 'sign-in' : result.status}`, textContent: text }), key);
     }
 
@@ -690,12 +695,23 @@
      * and every "Run" is off until it ends; only a row that changed is
      * drawn again, in place.
      */
-    function renderRows(state) {
+    async function renderRows(state) {
       const now = state.running ? state.results.find((r) => r.status === 'running') : undefined;
       busy = { running: state.running === true, key: now === undefined ? null : now.key };
       live = new Map(state.running ? state.results.map((r) => [r.key, r]) : []);
+      $('be-src-busy').hidden = !busy.running || listed.length === 0;
+      // A source that ended while the export goes on: its row's last run and exports as the background
+      // wrote them, so it says one thing (the usability review of 2026-12-17, S13).
+      const over = state.running ? JSON.stringify(state.results.filter((r) => !TO_GO.includes(r.status)).map((r) => [r.key, r.status])) : null;
+      if (over !== null && over !== endedFrom) {
+        endedFrom = over;
+        renderSources(await ask({ action: 'export-sources' }));
+      }
+      if (over === null) endedFrom = null;
       redrawRows();
     }
+    /** The sources that had ended when the rows were last read again. */
+    let endedFrom = null;
 
     /** Each row that changed (an export going on, the connection), drawn again in place. */
     function redrawRows() {
@@ -734,21 +750,18 @@
       } else if (r.send_error) {
         shown.push(el('div', { className: 'be-adapter-meta be-error', textContent: words()('sources_not_sent', { why: r.send_error }) }));
       }
-      if (r.status === 'site_changed') {
-        lines.push(inWords(el('div', { className: 'be-adapter-meta', textContent: words()('sources_site_changed', { name: r.name }) }), 'sources_site_changed'));
-        const source = listed.find((x) => x.key === r.key);
-        actions.push(inWords(button(words()('sources_details', { name: r.name }), guarded(() => openDetails(source || { adapter_id: r.key.slice(r.key.indexOf(':') + 1) }))), 'sources_details'));
-      }
-      if (r.notice) lines.push(el('div', { className: 'be-adapter-meta', textContent: said(r.notice) }));
       const t = words();
+      const changed = r.status === 'site_changed' ? siteChanged(r, shown, actions) : null;
+      if (changed !== null) lines.push(inWords(el('div', { className: 'be-adapter-meta', textContent: t('sources_site_changed', { name: r.name }) }), 'sources_site_changed'));
+      if (r.notice) lines.push(el('div', { className: 'be-adapter-meta', textContent: said(r.notice) }));
       // Waiting for the person to sign in, or running (ADR-1351): its tab, a click away; one waiting may be skipped.
       if (Number.isInteger(r.tab_id) && (r.waiting === true || r.status === 'running')) {
         actions.push(goButton(r));
       }
       if (r.waiting === true) actions.push(skipButton(r));
       if (r.status === 'signed_out') actions.push(inWords(button(t('sources_sign_in', { name: r.name }), guarded(() => ask({ action: 'export-sign-in', key: r.key }))), 'sources_sign_in'));
-      if (['signed_out', 'failed', 'site_changed', 'partial'].includes(r.status) || r.send_error) {
-        // Again where that export sent it.
+      // Again where that export sent it; a changed site only once a newer adapter came (it would fail the same way).
+      if (['signed_out', 'failed', 'partial'].includes(r.status) || r.send_error || (changed !== null && changed.updated)) {
         actions.push(inWords(button(t('sources_export_again', { name: r.name }), guarded(() => exportThese([r.key], sentTo))), 'sources_export_again'));
       }
       if (r.files > 0) actions.push(inWords(button(t('sources_save_files', { name: r.name }), guarded(() => saveFiles(r.key))), 'sources_save_files'));
@@ -760,6 +773,89 @@
         out.push(el('details', { className: 'be-result-more' }, summary, ...more));
       }
       return out;
+    }
+
+    /** What the background said a source whose site changed may go on with (S11), by its adapter's id; null while asked. */
+    const changedHelp = new Map();
+    /** Each such adapter's "Check for an updated adapter": 'checking', then the background's answer. */
+    const changedChecks = new Map();
+    const adapterOf = (key) => key.slice(key.indexOf(':') + 1);
+    /** The progress drawn again, its lines that changed only (an answer about a changed site came). */
+    const redrawProgress = () => {
+      if (shownState !== null) renderPinned(shownState, renderProgress(shownState));
+    };
+
+    /** What it may go on with, asked of the background once per adapter (drawn again when it answers). */
+    function helpOf(id) {
+      if (changedHelp.has(id)) return changedHelp.get(id);
+      changedHelp.set(id, null);
+      ask({ action: 'export-site-changed', id }).catch(() => null).then((help) => {
+        changedHelp.set(id, help || { origin: null, version: null, report: null, repository: null, repair: false });
+        redrawProgress();
+      });
+      return null;
+    }
+
+    async function checkUpdate(id) {
+      changedChecks.set(id, 'checking');
+      redrawProgress();
+      let answer;
+      try {
+        answer = await ask({ action: 'export-site-changed-check', id });
+      } catch (error) {
+        answer = { status: 'failed', said: words().word(error) };
+      }
+      changedChecks.set(id, answer);
+      redrawProgress();
+    }
+
+    /** "Repair it with the AI" (ADR-1181): the source's page in a tab of its own, the build page beside it repairing its adapter. */
+    async function repairChanged(source, id) {
+      const tab = await api.tabs.create({ url: source.url, active: true });
+      await api.tabs.create({ url: api.runtime.getURL(`runner/build.html?tab=${encodeURIComponent(tab.id)}&repair=${encodeURIComponent(id)}`), active: true });
+    }
+
+    /**
+     * A source whose site changed (the usability review of 2026-12-17,
+     * S11): what changed, in sight, and only the ways on that exist for its
+     * adapter: a check for a newer version where one may come (a catalogue
+     * repository's), what a fix of one of the extension's own comes with,
+     * "Report it" to its maintainers, "Repair it with the AI" with AI on,
+     * and its Details. Answers whether a newer adapter came (`updated`):
+     * only then is it exported again.
+     */
+    function siteChanged(r, shown, actions) {
+      const t = words();
+      const id = adapterOf(r.key);
+      const help = helpOf(id);
+      const check = changedChecks.get(id);
+      const line = (key, params = {}) => shown.push(inWords(el('div', { className: 'be-adapter-meta be-site-changed', textContent: t(key, params) }), key));
+      line('sources_changed_what', { name: r.name });
+      if (help !== null && help.origin === 'bundled') line('sources_changed_bundled');
+      if (check === 'checking') line('sources_changed_checking');
+      else if (check !== undefined && check.status === 'updated') line('sources_changed_updated', { name: r.name, version: check.version });
+      else if (check !== undefined && check.status === 'waiting') line('sources_changed_waiting');
+      else if (check !== undefined && check.status === 'none') line('sources_changed_none');
+      else if (check !== undefined) shown.push(el('div', { className: 'be-adapter-meta be-error', textContent: check.said }));
+      const updated = check !== undefined && check !== 'checking' && check.status === 'updated';
+      if (help !== null && help.repository !== null && !updated && check !== 'checking') {
+        actions.push(inWords(button(t('sources_changed_check'), guarded(() => checkUpdate(id))), 'sources_changed_check'));
+      }
+      if (check !== undefined && check.status === 'waiting') {
+        const review = `runner/catalogue.html?repository=${encodeURIComponent(check.repository)}&review=${encodeURIComponent(id)}`;
+        actions.push(inWords(button(t('sources_changed_review'), guarded(() => api.tabs.create({ url: api.runtime.getURL(review) }))), 'sources_changed_review'));
+      }
+      if (help !== null && help.report !== null) {
+        const report = inWords(button(t('sources_changed_report'), guarded(() => api.tabs.create({ url: help.report }))), 'sources_changed_report');
+        report.setAttribute('aria-label', t('sources_changed_report_label', { name: r.name }));
+        actions.push(report);
+      }
+      const source = listed.find((x) => x.key === r.key);
+      if (help !== null && help.repair && source !== undefined) {
+        actions.push(inWords(button(t('sources_changed_repair'), guarded(() => repairChanged(source, id))), 'sources_changed_repair'));
+      }
+      actions.push(inWords(button(t('sources_details', { name: r.name }), guarded(() => openDetails(source || { adapter_id: id }))), 'sources_details'));
+      return { updated };
     }
 
     /** "Go to its tab" of result `r`: its run's tab, or the sign-in tab it waits on, to the front. */
@@ -779,7 +875,8 @@
     }
 
     /** What a result's line is drawn from. */
-    const drawnFrom = (line, r) => JSON.stringify([line, r.detail, r.sent_line, r.send_error, r.send_code, r.notice, r.files, r.tab_id, r.waiting]);
+    const drawnFrom = (line, r) => JSON.stringify([line, r.detail, r.sent_line, r.send_error, r.send_code, r.notice, r.files, r.tab_id, r.waiting,
+      r.status === 'site_changed' ? [changedHelp.get(adapterOf(r.key)), changedChecks.get(adapterOf(r.key))] : null]);
 
     /**
      * The export's progress, the shared view: drawn again whole when its
@@ -849,16 +946,23 @@
       } else if (now >= 0) {
         text.textContent = t('pinned_running', { n: now + 1, total: state.results.length, name: state.results[now].name });
         inWords(text, 'pinned_running');
-      } else {
-        text.textContent = model.counted;
-        text.setAttribute('lang', language());
       }
       const count = (list) => state.results.filter((r) => list.includes(r.status)).length;
       const parts = [['pinned_done', count(DONE)], ['pinned_failed', state.results.length - count(DONE) - count(SKIPPED) - count(TO_GO)], ['pinned_skipped', count(SKIPPED)], ['pinned_to_go', count(TO_GO)]];
+      const counted = parts.filter(([key, n]) => n > 0 || key === 'pinned_done').map(([key, n]) => t.plural(key, n)).join(' · ');
       const counts = $('be-pinned-counts');
-      counts.hidden = !state.running;
-      counts.textContent = parts.filter(([key, n]) => n > 0 || key === 'pinned_done').map(([key, n]) => t.plural(key, n)).join(' · ');
+      // One count (S13): with none running, the counts are the line itself.
+      if (state.running && now < 0) {
+        text.textContent = counted;
+        inWords(text, 'pinned_done_other');
+      }
+      counts.hidden = !state.running || now < 0;
+      counts.textContent = counted;
       inWords(counts, 'pinned_done_other');
+      // Once it ended, each source that didn't end well named with how (S16), its way on under See results.
+      const unwell = state.running ? [] : model.lines.filter((line) => line.tone !== 'ok');
+      $('be-pinned-unwell').replaceChildren(...unwell.map((line) => el('li', { lang: language(), textContent: `${line.name}: ${line.text}` })));
+      $('be-pinned-unwell').hidden = unwell.length === 0;
       // Waiting for the person, each with its tab and its skip (the strip on the site says the same, ADR-1351).
       const waits = state.running ? state.results.filter((r) => r.waiting === true) : [];
       $('be-pinned-waits').replaceChildren(...waits.map((r) => el('div', { className: 'be-pinned-wait' },
@@ -909,7 +1013,9 @@
       if (state.running) $('be-ex-ask').hidden = true;
       sentTo = state.destinations || undefined;
       shownState = state;
-      renderRows(state);
+      await renderRows(state);
+      // A newer state came while the rows were read again: it draws the rest, never this older one after it.
+      if (shownState !== state) return;
       renderPinned(state, renderProgress(state));
       showNetwork(state);
       // Files saved as each source ends, when the person chose them; once (the background remembers).

@@ -15,7 +15,10 @@
   <header class="be-header" id="be-header">
     <div class="be-brand">
       <div class="be-logo" aria-hidden="true"></div>
-      <h1 id="be-title" data-i18n="ext_title"></h1>
+      <!-- A short name, so it fits at 320 px (the usability review of 2026-12-17, S29); the page's title is the full one -->
+      <h1 id="be-title" data-i18n="panel_title"></h1>
+      <!-- The connection, as words beside the name: "Not connected" or "Connected"; it opens Sources, at Your Il Conto (sidepanel/panel.js) -->
+      <button class="be-chip" id="be-ic-chip" type="button" hidden></button>
     </div>
     <a class="be-icon-btn" id="be-export-page" href="../runner/export.html" target="_blank" data-i18n-title="panel_sources_page" data-i18n-aria-label="panel_sources_page">⇪</a>
     <a class="be-icon-btn" id="be-catalogue" href="../runner/catalogue.html" target="_blank" data-i18n-title="panel_catalogue" data-i18n-aria-label="panel_catalogue">☰</a>
@@ -33,8 +36,6 @@
       <button class="be-view-tab" id="be-view-sources-tab" type="button" role="tab" aria-controls="be-view-sources" aria-selected="true" tabindex="0" data-view="sources" data-i18n="panel_view_sources"></button>
       <button class="be-view-tab" id="be-view-network-tab" type="button" role="tab" aria-controls="be-view-network" aria-selected="false" tabindex="-1" data-view="network" data-i18n="panel_view_network"></button>
     </div>
-    <!-- The connection, one chip beside the views: "Not connected" or "Connected"; it opens Sources, at Your Il Conto (sidepanel/panel.js) -->
-    <button class="be-chip" id="be-ic-chip" type="button" hidden></button>
   </nav>
   <!-- Update all's progress, pinned under the header while it runs and once it ended, until dismissed: which source
        runs, one waiting for you to sign in (Go to its tab, Skip this one), how many are done, failed and skipped, Stop;
@@ -43,6 +44,7 @@
     <p class="be-pinned-text" id="be-pinned-text" role="status" aria-live="polite"></p>
     <p class="be-pinned-counts" id="be-pinned-counts"></p>
     <div class="be-pinned-waits" id="be-pinned-waits"></div>
+    <ul class="be-pinned-unwell" id="be-pinned-unwell" hidden></ul>
     <div class="be-pinned-actions">
       <button class="be-action-btn secondary be-quiet" id="be-ex-stop" type="button" hidden data-i18n="sources_stop" data-i18n-aria-label="sources_stop_label"></button>
       <button class="be-link" id="be-pinned-see" type="button" hidden data-i18n="pinned_see"></button>
@@ -100,6 +102,7 @@
     <section class="be-panel be-section" aria-labelledby="be-src-title">
       <h2 class="be-section-title"><span id="be-src-title" data-i18n="sources_title"></span></h2>
       <p class="be-note" id="be-src-empty" hidden data-i18n="sources_empty"></p>
+      <p class="be-note" id="be-src-busy" hidden data-i18n="sources_run_busy_note"></p>
       <ul class="be-adapter-list" id="be-src-list"></ul>
       <!-- "Export everything again" (ADR-1052): confirmed before a source's last exports are forgotten -->
       <div class="be-confirm" id="be-again" role="alertdialog" aria-labelledby="be-again-title" aria-describedby="be-again-text" hidden>

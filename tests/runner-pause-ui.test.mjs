@@ -315,6 +315,17 @@ test('the side panel follows its window\'s active tab and the page loading in it
   assert.deepEqual(p.tab, { id: 9, windowId: 3 });
 });
 
+test("showFrom: the side panel's one follower moves it to a tab, saying plainly what failed (S16 of 2026-12-17)", async () => {
+  const { doc, byId } = fakeDom(['be-pause-host']);
+  const api = fakeApi();
+  const p = ui.createPauseUi(doc, byId('be-pause-host'), api);
+  assert.equal((await p.showFrom({ id: 8, windowId: 3 })).text, "The extension doesn't run on this page.");
+  assert.deepEqual(p.tab, { id: 8, windowId: 3 });
+  api.runtime.sendMessage = async () => ({ ok: false, error: { code: 'failed', message: 'no tab 9' } });
+  assert.equal(await p.showFrom({ id: 9, windowId: 3 }), null);
+  assert.equal(byId('be-pause-status').textContent, en(ui.FAILED));
+});
+
 test('without a window or a tab of its own it follows every window\'s active tab; the popup follows none', async () => {
   const { doc, byId } = fakeDom(['be-pause-host']);
   const api = fakeApi({ windows: undefined });

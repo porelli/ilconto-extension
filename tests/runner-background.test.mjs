@@ -1363,3 +1363,54 @@ test("an adapter's package (Il Conto's ADR-1353): the SHA-256 of its files' list
   assert.equal(await background.packageOf(env, 'recipe.bank'), hex(`${hex(`${JSON.stringify(recipe, null, 2)}\n`)}  recipe.json\n`));
   await assert.rejects(background.packageOf(env, 'gone'), /no adapter gone/);
 });
+
+test('a site that changed (the usability review of 2026-12-17, S11): Report it where its maintainers are, the repository a newer version may come from, Repair with AI on; Check for an updated adapter', async () => {
+  const { root, api } = rootFor(false);
+  const bundled = { adapters: { 'test.bundled': { manifest: { ...MANIFEST, id: 'test.bundled' }, file: 'runner/adapters/test.bundled.js', json: 'adapters/test.bundled/adapter.json', page: null } } };
+  let submit = { open: true, forge: 'github', repository: 'https://github.com/example/ilconto-extension' };
+  root.fetch = async (url) => {
+    if (String(url).endsWith('catalogue/submit.json')) return { json: async () => submit, text: async () => JSON.stringify(submit) };
+    return { json: async () => bundled, text: async () => `${background.WRAP_OPEN}adapter.run = 1;\n${background.WRAP_CLOSE}` };
+  };
+  const installed = background.install(root);
+  await installed.env.ready;
+  const ask = async (m) => plain(await new Promise((resolve) => installed.actions(m, { id: api.runtime.id, url: api.runtime.getURL('runner/export.html') }, resolve)));
+  const version = MANIFEST.version;
+  // One of the extension's own: its repository's issues, nothing to check, no repair with AI off.
+  assert.deepEqual((await ask({ action: 'export-site-changed', id: 'test.bundled' })).value, {
+    origin: 'bundled', version, repository: null, repair: false,
+    report: `https://github.com/example/ilconto-extension/issues/new?title=Site+changed%3A+test.bundled+${version}&body=test.bundled+${version}`,
+  });
+  // A configuration that names no repository: no Report it.
+  submit = { open: false };
+  assert.equal((await ask({ action: 'export-site-changed', id: 'test.bundled' })).value.report, null);
+  // No such adapter.
+  assert.equal((await ask({ action: 'export-site-changed', id: 'gone' })).value, null);
+  // A catalogue's: Il Conto's own (the extension's repository), someone's (its feedback), and the person's own (none).
+  submit = { open: true, forge: 'github', repository: 'https://github.com/example/ilconto-extension' };
+  const kept = (id, official) => ({ manifest: { ...MANIFEST, id }, source: 'src', json: '{}', review: 'reviewed', origin: 'catalogue', added: 'x', catalogue: { repository: official ? 'repo-official' : 'repo-alice', name: 'R', url: 'https://r.example/', official, version } });
+  api.store['ilconto.adapters'] = { 'cat.official': kept('cat.official', true), 'cat.alice': kept('cat.alice', false), 'local.mine': { manifest: { ...MANIFEST, id: 'local.mine' }, source: 'src', json: '{}', review: 'local', added: 'x' } };
+  installed.env.catalogue.reportFor = async (k) => `https://tracker.example/${k.manifest.id}`;
+  api.store['ilconto.ai'] = { on: true };
+  const official = (await ask({ action: 'export-site-changed', id: 'cat.official' })).value;
+  assert.deepEqual([official.origin, official.repository, new URL(official.report).pathname], ['catalogue', 'repo-official', '/example/ilconto-extension/issues/new']);
+  const alice = (await ask({ action: 'export-site-changed', id: 'cat.alice' })).value;
+  assert.deepEqual([alice.origin, alice.repository, alice.report], ['catalogue', 'repo-alice', 'https://tracker.example/cat.alice']);
+  const mine = (await ask({ action: 'export-site-changed', id: 'local.mine' })).value;
+  assert.deepEqual([mine.origin, mine.repository, mine.report], ['local', null, null]);
+  // Check for an updated adapter: its repository read again; updated, waiting for approval, or none; none without a repository.
+  const refreshed = [];
+  let updated = [{ id: 'cat.alice', to: '1.1.0' }];
+  let waiting = [];
+  installed.env.catalogue.refresh = async (repo) => { refreshed.push(repo); return { entries: 1, problems: [], updated }; };
+  installed.env.catalogue.waiting = async () => waiting;
+  assert.deepEqual((await ask({ action: 'export-site-changed-check', id: 'cat.alice' })).value, { status: 'updated', version: '1.1.0' });
+  updated = [];
+  waiting = [{ id: 'cat.alice' }];
+  assert.deepEqual((await ask({ action: 'export-site-changed-check', id: 'cat.alice' })).value, { status: 'waiting', repository: 'repo-alice' });
+  waiting = [];
+  assert.deepEqual((await ask({ action: 'export-site-changed-check', id: 'cat.alice' })).value, { status: 'none' });
+  assert.deepEqual(refreshed, ['repo-alice', 'repo-alice', 'repo-alice']);
+  for (const id of ['local.mine', 'test.bundled']) assert.deepEqual((await ask({ action: 'export-site-changed-check', id })).value, { status: 'none' });
+  assert.equal(refreshed.length, 3, 'nothing to read again');
+});

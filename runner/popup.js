@@ -21,12 +21,13 @@
    * The popup over `doc`: the pause's controls `pause` (runner/pause-ui.js),
    * the panel and the export page through `api`, in `language`; `domains`
    * (runner/activity-ui.js's run card, or none) shows the last run of the
-   * site of the tab it is over. Its words are the extension's tables'
+   * site of the tab it is over, and `browsing` (runner/activity-ui.js's
+   * tab section, or none) the sites that tab reached. Its words are the extension's tables'
    * (runner/i18n.js): "Update all…" opens the sources page (it updates
    * nothing itself, so its name says it leads on, the usability assessment
    * of 2026-11-29).
    */
-  function createPopup(doc, api, firefox, pause, { language = 'en', domains = null } = {}) {
+  function createPopup(doc, api, firefox, pause, { language = 'en', domains = null, browsing = null } = {}) {
     const $ = (id) => doc.getElementById(id);
     const t = I18n.words(I18n.language(language));
     const update = $('be-open-export');
@@ -46,12 +47,17 @@
       await domains.forSite(host);
       return host;
     }
-    /** The tab the popup is over: its pause and its site's last run. */
+    /**
+     * The tab the popup is over: its pause, its site's last run and the
+     * sites it reached, all of that one tab (one answer per tab, the
+     * usability review of 2026-12-17, S16).
+     */
     async function show(tab) {
       try {
         return await pause.show(tab);
       } finally {
         await follow(tab);
+        if (browsing !== null && tab) await browsing.show(tab.id);
       }
     }
 
@@ -85,7 +91,7 @@
     const stale = root.IlContoStaleUi.mount(root);
     root.IlContoPopupStale = stale.ui;
     root.IlContoPopupWaiting = waiting.ui;
-    root.IlContoPopup = createPopup(root.document, root.browser || root.chrome, isFirefox(root), ui, { language, domains: domains.ui });
+    root.IlContoPopup = createPopup(root.document, root.browser || root.chrome, isFirefox(root), ui, { language, domains: domains.ui, browsing: tab.ui });
     root.IlContoPopupActivity = domains.ui;
     root.IlContoPopupBrowsing = tab.ui;
     return Promise.all([ready.then(() => root.IlContoPopup.follow(ui.tab)), domains.ready, tab.ready, waiting.ready, stale.ready]);

@@ -120,6 +120,17 @@ test('"Update all…" says it opens the sources, in the page\'s language, Englis
   assert.equal(await made().p.follow({ id: 7 }), null);
 });
 
+test('the sites a tab reached are the tab the pause is over (S16 of 2026-12-17: one answer per tab)', async () => {
+  const { doc, byId } = fakeDom(IDS);
+  const api = fakeApi();
+  const shown = [];
+  const browsing = { show: async (id) => shown.push(id) };
+  const p = popup.createPopup(doc, api, false, pauseUi.createPauseUi(doc, byId('be-pause-host'), api), { browsing });
+  await p.show({ id: 9, windowId: 3 });
+  await p.show(null).catch(() => null);
+  assert.deepEqual(shown, [9], 'that tab, none for no tab');
+});
+
 test('the popup says "Reload the extension" when the background runs another build, as the panel does (finding #15)', async () => {
   for (const [theirs, stale] of [['aaaa000011112222', false], ['bbbb000011112222', true], [undefined, true]]) {
     const { doc, byId } = fakeDom(IDS);

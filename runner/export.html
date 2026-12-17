@@ -25,6 +25,7 @@
     <p class="be-pinned-text" id="be-pinned-text" role="status" aria-live="polite"></p>
     <p class="be-pinned-counts" id="be-pinned-counts"></p>
     <div class="be-pinned-waits" id="be-pinned-waits"></div>
+    <ul class="be-pinned-unwell" id="be-pinned-unwell" hidden></ul>
     <div class="be-pinned-actions">
       <button class="be-action-btn secondary be-quiet" id="be-ex-stop" type="button" hidden data-i18n="sources_stop" data-i18n-aria-label="sources_stop_label"></button>
       <button class="be-link" id="be-pinned-see" type="button" hidden data-i18n="pinned_see"></button>
@@ -45,6 +46,7 @@
         <section class="be-panel be-section" aria-labelledby="be-src-title">
           <h2 class="be-section-title"><span id="be-src-title" data-i18n="sources_list_title"></span></h2>
           <p class="be-note" id="be-src-empty" hidden data-i18n="sources_empty"></p>
+          <p class="be-note" id="be-src-busy" hidden data-i18n="sources_run_busy_note"></p>
           <ul class="be-adapter-list" id="be-src-list"></ul>
           <!-- "Export everything again" (ADR-1052): confirmed before a source's last exports are forgotten -->
           <div class="be-confirm" id="be-again" role="alertdialog" aria-labelledby="be-again-title" aria-describedby="be-again-text" hidden>
