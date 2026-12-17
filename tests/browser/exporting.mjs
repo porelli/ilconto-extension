@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 
-import { eventually, example, settled } from './harness.mjs';
+import { BOUND_MS, eventually, example, settled } from './harness.mjs';
 import { Sites } from './sites.mjs';
 
 export const STRICT = "default-src 'self' https://*.example; script-src 'self'; object-src 'none'";
@@ -93,7 +93,9 @@ export async function exportAll(world, options) {
   return eventually(async () => {
     const state = await action(world, { action: 'export-state' });
     return !state.running && state;
-  }, 'the export never ended');
+    // A whole export runs every source's pages: it had 5 minutes before
+    // the waits were bounded by time, and keeps them.
+  }, 'the export never ended', Math.max(BOUND_MS, 300_000));
 }
 
 export const key = (ex) => `bundled:${ex.manifest.id}`;

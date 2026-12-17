@@ -127,11 +127,11 @@ export const BOUND_MS = 1000 * (Number(process.env.ILCONTO_TEST_STARTUP_SECS) ||
 
 /**
  * `check()`'s first truthy answer, asked every 100 ms, or its last answer
- * once {@link BOUND_MS} has passed: for a wait the test asserts on after it,
+ * once `bound` ({@link BOUND_MS} unless given) has passed: for a wait the test asserts on after it,
  * so that a miss fails with the assertion's own message.
  */
-export async function settled(check) {
-  const end = Date.now() + BOUND_MS;
+export async function settled(check, bound = BOUND_MS) {
+  const end = Date.now() + bound;
   for (;;) {
     const value = await check();
     if (value || Date.now() > end) return value;
@@ -139,9 +139,9 @@ export async function settled(check) {
   }
 }
 
-/** `check()`'s first truthy answer, asked every 100 ms; `message` thrown once {@link BOUND_MS} has passed. */
-export async function eventually(check, message = 'the page never got there') {
-  const value = await settled(check);
+/** `check()`'s first truthy answer, asked every 100 ms; `message` thrown once `bound` ({@link BOUND_MS} unless given) has passed. */
+export async function eventually(check, message = 'the page never got there', bound = BOUND_MS) {
+  const value = await settled(check, bound);
   if (!value) throw new Error(message);
   return value;
 }
