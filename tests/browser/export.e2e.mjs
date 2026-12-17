@@ -37,7 +37,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
-import { BROWSERS, runOn, suite } from './harness.mjs';
+import { BROWSERS, eventually, runOn, settled, suite } from './harness.mjs';
 import { fakeIlConto, realIlConto } from './ilconto.mjs';
 import { action, addSources, connect, exportAll, key, savedFiles, serve, signedIn, sleep, until } from './exporting.mjs';
 import { pages as formats } from '../helpers/source-pages.mjs';
@@ -69,6 +69,7 @@ async function waitedThenSkipped(world, options, { stop = false } = {}) {
   // meeting a try lets it end as it read (ADR-1351 decision 5). Its tab may have loaded before it
   // waited: no try. (A tab closed during the try skips it all the same.)
   let tried = false;
+  // timing: a short window, not a wait for a condition: when the tab loaded before it waited, no try comes.
   for (let i = 0; stop && i < 150; i += 1) {
     const { status } = (await action(world, { action: 'export-state' })).results[0];
     if (status === 'running') tried = true;
@@ -80,15 +81,12 @@ async function waitedThenSkipped(world, options, { stop = false } = {}) {
   // Stopped: it ends, then its tab is closed (left open, as the person may still sign in there).
   if (stop) await action(world, { action: 'export-stop' });
   else await world.browser.send({ ilcontoTest: 'close-tab', tabId });
-  for (let i = 0; i < 600; i += 1) {
-    const state = await action(world, { action: 'export-state' });
-    if (!state.running) {
-      if (stop) await world.browser.send({ ilcontoTest: 'close-tab', tabId });
-      return state;
-    }
-    await sleep(100);
-  }
-  throw new Error('the export never ended');
+  const state = await eventually(async () => {
+    const now = await action(world, { action: 'export-state' });
+    return !now.running && now;
+  }, 'the export never ended');
+  if (stop) await world.browser.send({ ilcontoTest: 'close-tab', tabId });
+  return state;
 }
 
 for (const name of BROWSERS) {
@@ -226,10 +224,7 @@ for (const name of BROWSERS) {
       const tabsBefore = (await world.browser.send({ ilcontoTest: 'tabs' })).value.length;
       await action(world, { action: 'export-sign-in', key: key(bankEx) });
       let tabs = [];
-      for (let i = 0; i < 50 && !tabs.some((t) => t.url === bankEx.setup.page.url); i += 1) {
-        await sleep(100);
-        tabs = (await world.browser.send({ ilcontoTest: 'tabs' })).value;
-      }
+      await settled(async () => (tabs = (await world.browser.send({ ilcontoTest: 'tabs' })).value).some((t) => t.url === bankEx.setup.page.url));
       assert.equal(tabs.length, tabsBefore + 1);
       assert.ok(tabs.some((t) => t.url === bankEx.setup.page.url), 'the bank\'s page, in a tab of the person\'s');
       // The person signs in there; the extension is told to export it again.
@@ -325,10 +320,7 @@ for (const name of BROWSERS) {
       const page = await world.browser.page('runner/export.html');
       try {
         let text = '';
-        for (let i = 0; i < 50 && !/Example Bank\s*complete/.test(text); i += 1) {
-          await sleep(100);
-          text = await world.browser.evaluate(page, "document.getElementById('be-results').textContent");
-        }
+        await settled(async () => /Example Bank\s*complete/.test(text = await world.browser.evaluate(page, "document.getElementById('be-results').textContent")));
         assert.match(text, /Example Bank\s*complete/);
         assert.match(await world.browser.evaluate(page, "document.getElementById('be-ic-state').textContent"), new RegExp(`^Connected to ${ilconto.url.replaceAll('.', '\\.')}`));
         const sources = await world.browser.evaluate(page, "document.getElementById('be-src-list').textContent");
@@ -348,11 +340,7 @@ for (const name of BROWSERS) {
           if (b) b.id = ${JSON.stringify(id)};
           return Boolean(b);
         })()`);
-        let found = false;
-        for (let i = 0; i < 50 && !found; i += 1) {
-          found = await mark('Export everything again from Example Bank', 'test-again');
-          if (!found) await sleep(100);
-        }
+        const found = await settled(() => mark('Export everything again from Example Bank', 'test-again'));
         assert.ok(found, 'the button, on its source');
         // A person's click, the button scrolled into view first (Firefox's pointer stays in the viewport).
         const click = async (selector) => {
@@ -378,18 +366,11 @@ for (const name of BROWSERS) {
         await click('#test-again');
         await click('#be-again-yes');
         let sources = [];
-        for (let i = 0; i < 50; i += 1) {
-          sources = await action(world, { action: 'export-sources' });
-          if (sources.find((s) => s.key === key(bankEx)).last.ilconto === null) break;
-          await sleep(100);
-        }
+        await settled(async () => (sources = await action(world, { action: 'export-sources' })).find((s) => s.key === key(bankEx)).last.ilconto === null);
         assert.deepEqual(sources.find((s) => s.key === key(bankEx)).last, { ilconto: null, files: null });
         assert.ok(sources.filter((s) => s.key !== key(bankEx)).every((s) => s.last.ilconto !== null));
         let said = '';
-        for (let i = 0; i < 50 && !/whole history/.test(said); i += 1) {
-          said = await world.browser.evaluate(page, "document.getElementById('be-ex-state').textContent");
-          if (!/whole history/.test(said)) await sleep(100);
-        }
+        await settled(async () => /whole history/.test(said = await world.browser.evaluate(page, "document.getElementById('be-ex-state').textContent")));
         assert.equal(said, "Example Bank's next export sends its whole history.");
         assert.match(await world.browser.evaluate(page, "document.getElementById('be-src-list').textContent"), /Not exported yet/);
       } finally {

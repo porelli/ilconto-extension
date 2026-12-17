@@ -7,9 +7,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 
-import { BROWSERS, suite } from './harness.mjs';
-
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+import { BROWSERS, settled, suite } from './harness.mjs';
 
 for (const name of BROWSERS) {
   describe(`the adapters page's filter in ${name}`, { concurrency: false }, () => {
@@ -25,10 +23,7 @@ for (const name of BROWSERS) {
       const text = (id) => world.browser.evaluate(page, `document.getElementById(${JSON.stringify(id)}).textContent`);
       try {
         let all = [];
-        for (let i = 0; i < 100 && all.length === 0; i += 1) {
-          all = await shown().catch(() => []);
-          if (all.length === 0) await wait(100);
-        }
+        await settled(async () => (all = await shown().catch(() => [])).length > 0);
         assert.ok(all.length > 10, `the bundled adapters listed (${all.length})`);
         assert.equal(await world.browser.evaluate(page, "document.getElementById('be-filter').hidden"), false);
         assert.equal(await text('be-filter-count'), '', 'nothing said before a filter');
@@ -36,10 +31,7 @@ for (const name of BROWSERS) {
         await world.browser.click(page, '#be-filter-text');
         for (const key of 'refused.example') await world.browser.press(page, key);
         let only = [];
-        for (let i = 0; i < 50 && only.length !== 1; i += 1) {
-          only = await shown();
-          if (only.length !== 1) await wait(100);
-        }
+        await settled(async () => (only = await shown()).length === 1);
         assert.deepEqual(only, ['test.refused'], 'its domain api.refused.example');
         assert.equal(await text('be-filter-count'), `Adapters shown: 1 of ${all.length}`);
         // Cleared: every one back, the field empty and focused.

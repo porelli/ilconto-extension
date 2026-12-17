@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
-import { BROWSERS, FIXTURES, Site, suite } from './harness.mjs';
+import { BROWSERS, eventually, FIXTURES, settled, Site, suite } from './harness.mjs';
 
 const EXAMPLES = path.join(FIXTURES, 'adapters', 'examples');
 const read = (file) => fs.readFileSync(path.join(EXAMPLES, file), 'utf8');
@@ -62,13 +62,8 @@ for (const name of BROWSERS) {
     const text = (page, id) => evaluate(page, `(document.getElementById(${JSON.stringify(id)}) || { textContent: null }).textContent`);
     /** Until the Details page in `page` has shown its adapter and its digests (it may still be navigating to it). */
     async function shown(page) {
-      for (let i = 0; i < 100; i += 1) {
-        const ready = await evaluate(page, `location.pathname.endsWith('/runner/adapter-details.html') && document.readyState === 'complete'
-          && document.getElementById('be-details').hidden === false && Boolean(document.getElementById('be-sum-code'))`).catch(() => false);
-        if (ready) return;
-        await wait(100);
-      }
-      throw new Error("the Details page didn't show its adapter");
+      await eventually(() => evaluate(page, `location.pathname.endsWith('/runner/adapter-details.html') && document.readyState === 'complete'
+        && document.getElementById('be-details').hidden === false && Boolean(document.getElementById('be-sum-code'))`).catch(() => false), "the Details page didn't show its adapter");
     }
     /** What the page loaded: every resource's URL (its own files only, if nothing came from the network). */
     const loaded = (page) => evaluate(page, "[location.href, ...performance.getEntriesByType('resource').map((e) => e.name)]");
@@ -78,7 +73,7 @@ for (const name of BROWSERS) {
       const adapters = await world.browser.page('runner/adapters.html');
       try {
         const link = `li[data-id="${ID}"] a.be-adapter-details`;
-        for (let i = 0; i < 100 && !(await evaluate(adapters, `Boolean(document.querySelector(${JSON.stringify(link)}))`)); i += 1) await wait(100);
+        await settled(() => evaluate(adapters, `Boolean(document.querySelector(${JSON.stringify(link)}))`));
         assert.equal(await evaluate(adapters, `document.querySelector(${JSON.stringify(link)}).getAttribute('aria-label')`), 'Details of Example Bank');
         const from = world.sites.log.length;
         await evaluate(adapters, `document.querySelector(${JSON.stringify(link)}).scrollIntoView({ block: 'center' })`);
@@ -142,7 +137,7 @@ for (const name of BROWSERS) {
         await evaluate(page, `(globalThis.browser || globalThis.chrome).storage.local.set(${JSON.stringify({ 'ilconto.activity': { latest: ID, runs: { [ID]: RECORD } } })}).then(() => true)`);
         await world.browser.reload(page);
         await shown(page);
-        for (let i = 0; i < 50 && !(await text(page, 'be-summary-run')).includes('contacted'); i += 1) await wait(100);
+        await settled(async () => (await text(page, 'be-summary-run')).includes('contacted'));
         assert.match(await text(page, 'be-summary-reads'), /^Reads .+ from Example Bank, reaching only 2 domains\.$/);
         assert.equal(await text(page, 'be-summary-sends'), 'It may send one kind of request, to bank.example.');
         assert.match(await text(page, 'be-summary-run'), / · 1 contacted · 1 not contacted · 1 blocked · Its sites during that run$/);
@@ -175,16 +170,16 @@ for (const name of BROWSERS) {
         assert.equal(await evaluate(page, "document.getElementById('be-toc-list').checkVisibility()"), false);
         assert.deepEqual(await evaluate(page, "[...document.getElementById('be-toc-select').options].map((o) => o.value)"), ['', ...sections]);
         await evaluate(page, "window.scrollTo(0, 0); document.querySelector('main').scrollTop = 0; (() => { const s = document.getElementById('be-toc-select'); s.value = 'be-s-code'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()");
-        for (let i = 0; i < 20 && !(await evaluate(page, "document.activeElement && document.activeElement.id === 'be-s-code'")); i += 1) await wait(50);
+        await settled(() => evaluate(page, "document.activeElement && document.activeElement.id === 'be-s-code'"));
         assert.equal(await evaluate(page, 'document.activeElement.id'), 'be-s-code', 'the focus on the section chosen');
         // Scrolled down to it, by the page's own scroller (the last section may not reach the top: the page ends).
         const scrolled = "Math.max(window.scrollY, document.querySelector('main').scrollTop)";
-        for (let i = 0; i < 20 && !(await evaluate(page, `${scrolled} > 0`)); i += 1) await wait(50);
+        await settled(() => evaluate(page, `${scrolled} > 0`));
         assert.ok(await evaluate(page, scrolled) > 0 && await top('be-s-code') >= -1 && await top('be-s-code') < 640, 'scrolled to its code');
         // The last run's link goes down to its domains.
         await evaluate(page, "window.scrollTo(0, 0); document.getElementById('be-summary-run-link').scrollIntoView({ block: 'center' }); true");
         await world.browser.click(page, '#be-summary-run-link');
-        for (let i = 0; i < 20 && !(await evaluate(page, "location.hash === '#be-s-run'")); i += 1) await wait(50);
+        await settled(() => evaluate(page, "location.hash === '#be-s-run'"));
         assert.ok(Math.abs(await top('be-s-run') - await evaluate(page, "document.querySelector('main').getBoundingClientRect().top")) < 50, 'scrolled to its last run');
         // Every link and the fold 24 px tall at least (WCAG 2.5.8).
         assert.deepEqual(await evaluate(page, "[...document.querySelectorAll('#be-toc a, #be-summary-run-link, #be-code-show')].filter((a) => a.offsetParent !== null && a.getBoundingClientRect().height < 24).map((a) => a.id || a.getAttribute('href'))"), []);
@@ -225,17 +220,14 @@ for (const name of BROWSERS) {
       try {
         await evaluate(popup, `(globalThis.browser || globalThis.chrome).storage.local.set(${JSON.stringify({ 'ilconto.activity': { latest: ID, runs: { [ID]: RECORD } }, 'ilconto.notice': NOTICE })}).then(() => true)`);
         const link = '#be-activity .be-activity-adapter';
-        for (let i = 0; i < 100 && !(await evaluate(popup, `Boolean(document.querySelector(${JSON.stringify(link)}))`)); i += 1) await wait(100);
+        await settled(() => evaluate(popup, `Boolean(document.querySelector(${JSON.stringify(link)}))`));
         assert.equal(await evaluate(popup, `document.querySelector(${JSON.stringify(link)}).textContent`), 'Example Bank');
         // The only links are to the extension's own Details page.
         assert.deepEqual(await evaluate(popup, "[...document.querySelectorAll('#be-activity a')].map((a) => new URL(a.href).pathname)"), ['/runner/adapter-details.html']);
         const from = world.sites.log.length;
         await evaluate(popup, `document.querySelector(${JSON.stringify(link)}).scrollIntoView({ block: 'center' })`);
         await world.browser.click(popup, link);
-        for (let i = 0; i < 100 && details === null; i += 1) {
-          details = await world.browser.find(`${PAGE}${ID}`);
-          if (details === null) await wait(100);
-        }
+        details = await settled(() => world.browser.find(`${PAGE}${ID}`));
         assert.ok(details !== null, 'the Details page opened in a tab');
         await shown(details);
         await wait(500);
@@ -257,12 +249,7 @@ for (const name of BROWSERS) {
 
     /** The tab the extension opened at `part` of its URL, once it has. */
     async function opened(part) {
-      for (let i = 0; i < 100; i += 1) {
-        const found = await world.browser.find(part);
-        if (found !== null) return found;
-        await wait(100);
-      }
-      throw new Error(`no tab opened at ${part}`);
+      return eventually(() => world.browser.find(part), `no tab opened at ${part}`);
     }
     /** The popup, and the side panel in a window of its own, as pause.e2e.mjs opens them. */
     /** The popup, and the side panel on its This site view (as a person would click it; the usability review of 2026-12-11). */
@@ -282,7 +269,7 @@ for (const name of BROWSERS) {
           const adapters = await opened('runner/adapters.html');
           try {
             const link = `li[data-id="${ID}"] a.be-adapter-details`;
-            for (let i = 0; i < 100 && !(await evaluate(adapters, `Boolean(document.querySelector(${JSON.stringify(link)}))`)); i += 1) await wait(100);
+            await settled(() => evaluate(adapters, `Boolean(document.querySelector(${JSON.stringify(link)}))`));
             // A button's look: a box with a border, as big as a button, its word "Details".
             const looks = await evaluate(adapters, `(() => {
               const a = document.querySelector(${JSON.stringify(link)});
@@ -355,7 +342,7 @@ for (const name of BROWSERS) {
       };
       try {
         await shown(page);
-        for (let i = 0; i < 50 && (await evaluate(page, "document.getElementById('be-export').hidden")); i += 1) await wait(100);
+        await settled(async () => !(await evaluate(page, "document.getElementById('be-export').hidden")));
         assert.equal(await evaluate(page, "document.getElementById('be-export').hidden"), false);
         assert.match(await text(page, 'be-export-list'), /https:\/\/bank\.example\/accounts · Not exported yet/);
         assert.equal(await evaluate(page, "(() => { const b = document.querySelector('#be-export-list button'); b.id = 'test-again'; return b.textContent; })()"), 'Export everything again from Example Bank');
@@ -367,11 +354,7 @@ for (const name of BROWSERS) {
         assert.equal(await text(page, 'be-export-status'), '');
         await click('#test-again');
         await click('#be-again-yes');
-        let said = '';
-        for (let i = 0; i < 50 && said === ''; i += 1) {
-          said = await text(page, 'be-export-status');
-          if (said === '') await wait(100);
-        }
+        const said = await settled(() => text(page, 'be-export-status'));
         assert.equal(said, "Example Bank's next export sends its whole history.");
         assert.deepEqual((await ask({ action: 'export-sources' })).find((s) => s.key === `bundled:${ID}`).last, { ilconto: null, files: null });
       } finally {

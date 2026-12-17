@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { after, afterEach, before, describe, test } from 'node:test';
 
-import { BROWSERS, FIXTURES, Site, suite } from './harness.mjs';
+import { BROWSERS, FIXTURES, settled, Site, suite } from './harness.mjs';
 
 const bank = () => new Site(path.join(FIXTURES, 'crates/plugin-sdk/examples/example-site/pages'));
 const URL_ = 'https://bank.example/accounts';
@@ -54,11 +54,7 @@ for (const name of BROWSERS) {
     /** The controls of `tab` once their state matches `want`, or what they show last. */
     async function shows(tab, want) {
       let got;
-      for (let i = 0; i < 60; i += 1) {
-        got = await look(tab);
-        if (want.test(got.state)) return got;
-        await wait(100);
-      }
+      await settled(async () => want.test((got = await look(tab)).state));
       return got;
     }
     /** Paused, with Resume, and nothing else said. */
@@ -91,10 +87,7 @@ for (const name of BROWSERS) {
       try {
         const id = await send({ ilcontoTest: 'run-start', tabId: page.id, adapter: { kind: 'bundled', id: 'test.slow' } });
         let running = null;
-        for (let i = 0; i < 100 && typeof running !== 'number'; i += 1) {
-          running = await send({ ilcontoTest: 'running' });
-          await wait(100);
-        }
+        await settled(async () => typeof (running = await send({ ilcontoTest: 'running' })) === 'number');
         assert.equal(typeof running, 'number', 'the run is going on');
         await world.browser.click(popup, '#be-pause-site');
         const ended = await send({ ilcontoTest: 'run-wait', id });

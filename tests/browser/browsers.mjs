@@ -24,6 +24,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { eventually, settled } from './harness.mjs';
+
 const DRIVER = 'https://driver.example/';
 
 /** The driver's page script: `send(message)` to the extension, answered. */
@@ -271,15 +273,15 @@ async function firefox({ extension, proxyPort, prefs = {} }) {
     async page(file, { window = false } = {}) {
       await send({ ilcontoTest: 'open-page', path: file, window });
       let last = 'not listed';
-      for (let i = 0; i < 50; i += 1) {
+      const opened = await settled(async () => {
         const tree = await bidi('browsingContext.getTree', {});
         const found = tree.contexts.find((c) => c.url.startsWith('moz-extension://') && c.url.endsWith(file));
         // Listed once its navigation commits: answered once it has loaded (its script ran).
         if (found) last = await evaluate(found.context, 'document.readyState').catch((e) => e.message);
-        if (last === 'complete') return found.context;
-        await new Promise((r) => setTimeout(r, 100));
-      }
-      throw new Error(`${file} didn't open (${last})`);
+        return last === 'complete' && found.context;
+      });
+      if (!opened) throw new Error(`${file} didn't open (${last})`);
+      return opened;
     },
     allowUserScripts: async () => {},
     async find(part) {
@@ -295,14 +297,11 @@ async function firefox({ extension, proxyPort, prefs = {} }) {
     /** After the extension loaded again (its storage stays): the driver's page loaded again, once the background answers. */
     async reconnect() {
       await new Promise((r) => setTimeout(r, 1500));
-      for (let i = 0; i < 50; i += 1) {
+      await eventually(async () => {
         await navigate(driver, DRIVER);
         await evaluate(driver, `${SEND}; 1`);
-        const answer = await Promise.race([send({ ilcontoTest: 'tabs' }), new Promise((r) => setTimeout(() => r(null), 1000))]);
-        if (answer) return;
-        await new Promise((r) => setTimeout(r, 200));
-      }
-      throw new Error("the extension's background didn't start again");
+        return Promise.race([send({ ilcontoTest: 'tabs' }), new Promise((r) => setTimeout(() => r(null), 1000))]);
+      }, "the extension's background didn't start again");
     },
     /**
      * A person's click on `selector`: the pointer's input, as a user's
@@ -363,11 +362,7 @@ async function firefox({ extension, proxyPort, prefs = {} }) {
       await inChrome(context, `browser.style.setProperty('height', '${height}px');
         browser.style.setProperty('width', '${width}px');
         browser.ownerDocument.synchronouslyUpdateRemoteBrowserDimensions(true);`);
-      for (let i = 0; i < 100; i += 1) {
-        if (await evaluate(context, `window.innerWidth === ${width} && window.innerHeight === ${height}`)) return;
-        await new Promise((r) => setTimeout(r, 50));
-      }
-      throw new Error(`the page didn't take the viewport ${width}x${height}`);
+      await eventually(() => evaluate(context, `window.innerWidth === ${width} && window.innerHeight === ${height}`), `the page didn't take the viewport ${width}x${height}`);
     },
     async screenshot(context, file) {
       const { data } = await bidi('browsingContext.captureScreenshot', { context, origin: 'document' });
@@ -378,7 +373,7 @@ async function firefox({ extension, proxyPort, prefs = {} }) {
       // As activate brings a tab to the front: its window focused, the tab selected.
       await inChrome(context, `const tab = TabManager.getTabForBrowsingContext(navigable);
         await Promise.all([windowManager.focusWindow(TabManager.getWindowForTab(tab)), TabManager.selectTab(tab)]);`);
-      for (let i = 0; i < 100 && (await evaluate(context, "document.visibilityState !== 'visible' || !document.hasFocus()")); i += 1) await new Promise((r) => setTimeout(r, 50));
+      await settled(() => evaluate(context, "document.visibilityState === 'visible' && document.hasFocus()"));
     },
     open,
     navigate,

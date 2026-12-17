@@ -18,7 +18,7 @@ import dgram from 'node:dgram';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
-import { BROWSERS, FIXTURES, runOn, Site, suite } from './harness.mjs';
+import { BROWSERS, FIXTURES, runOn, settled, Site, suite } from './harness.mjs';
 
 const bank = () => new Site(path.join(FIXTURES, 'crates/plugin-sdk/examples/example-site/pages'));
 const URL_ = 'https://bank.example/accounts';
@@ -196,7 +196,7 @@ for (const name of BROWSERS) {
       try {
         const found = (await tabs()).find((t) => t.url === URL_);
         const id = (await world.browser.send({ ilcontoTest: 'run-start', tabId: found.id, adapter: { kind: 'bundled', id: 'test.slow' } })).value;
-        for (let i = 0; i < 100 && typeof (await world.browser.send({ ilcontoTest: 'running' })).value !== 'number'; i += 1) await wait(100);
+        await settled(async () => typeof (await world.browser.send({ ilcontoTest: 'running' })).value === 'number');
         assert.ok((await rules()).length > 0, 'the run is guarded');
         const from = world.sites.log.length;
         const status = await world.browser.evaluate(mine, "fetch('https://evil.example/mine').then((r) => r.status, () => 'blocked')");

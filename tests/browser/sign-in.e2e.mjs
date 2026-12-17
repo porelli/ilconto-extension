@@ -17,17 +17,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 
 import { BROWSERS, suite } from './harness.mjs';
-import { action, addSources, key, serve, signedIn, sleep } from './exporting.mjs';
-
-/** Until `fn()` answers something truthy: a condition, polled (a run takes its time, the slower browser's too); 2 minutes at most. */
-async function until(fn) {
-  for (let i = 0; i < 1200; i += 1) {
-    const value = await fn();
-    if (value) return value;
-    await sleep(100);
-  }
-  return fn();
-}
+import { action, addSources, key, serve, signedIn, until } from './exporting.mjs';
 
 for (const name of BROWSERS) {
   describe(`waiting for the person to sign in in ${name}`, { concurrency: false }, () => {

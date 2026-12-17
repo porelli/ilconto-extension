@@ -12,12 +12,11 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
-import { BROWSERS, FIXTURES, Site, suite } from './harness.mjs';
+import { BROWSERS, FIXTURES, settled, Site, suite } from './harness.mjs';
 
 const bank = () => new Site(path.join(FIXTURES, 'crates/plugin-sdk/examples/example-site/pages'));
 const URL_ = 'https://bank.example/accounts';
 const KEY = 'ilconto.activity';
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const UNLISTED = "Not one of this adapter's sites; not in a known list";
 /** The note test.domains's manifest gives the tracker, a known blocked host (ADR-1011). */
 const NOTE = 'A synthetic tracker the page loads, not needed, blocked';
@@ -57,14 +56,12 @@ for (const name of BROWSERS) {
       try {
         const id = await send({ ilcontoTest: 'run-start', tabId: found, adapter: { kind: 'bundled', id: 'test.domains' } });
         // Live: the bank reached and the tracker blocked, while the run waits.
-        let live = null;
-        for (let i = 0; i < 80 && live === null; i += 1) {
+        const live = await settled(async () => {
           const title = await text(popup, 'be-activity-title');
           const blocked = await text(popup, 'be-activity-blocked');
-          if (title === 'Sites in this run' && /tracker\.example/.test(blocked || '')) live = { title, blocked };
-          else await wait(100);
-        }
-        assert.ok(live !== null, 'the popup shows the run live');
+          return title === 'Sites in this run' && /tracker\.example/.test(blocked || '');
+        });
+        assert.ok(live, 'the popup shows the run live');
         assert.match(await text(popup, 'be-activity-meta'), /^Test Domains · from \d\d:\d\d:\d\d · Running$/);
         assert.equal(await world.browser.evaluate(popup, "document.getElementById('be-activity-summary').getAttribute('role')"), 'status');
         assert.equal(await world.browser.evaluate(popup, "document.getElementById('be-activity-summary').getAttribute('aria-live')"), 'off', 'not announced at each change while live');
@@ -78,11 +75,8 @@ for (const name of BROWSERS) {
         assert.deepEqual(world.sites.log.slice(from).filter((e) => e.url && !e.proxied && (new URL(e.url).hostname === 'tracker.example' || new URL(e.url).pathname === '/transfers')), []);
 
         // The last run, as kept: hosts, kinds of method, counts and times; a blocked write's method and path.
-        let record = await kept(popup);
-        for (let i = 0; i < 50 && record.runs['test.domains'].live; i += 1) {
-          await wait(100);
-          record = await kept(popup);
-        }
+        let record;
+        await settled(async () => !(record = await kept(popup)).runs['test.domains'].live);
         const run = record.runs['test.domains'];
         assert.equal(record.latest, 'test.domains');
         assert.equal(run.live, false);
@@ -109,7 +103,7 @@ for (const name of BROWSERS) {
         assert.doesNotMatch(JSON.stringify(record), /SYNTHETIC|collect|pixel|amount/, 'no path of the page\'s reads, no query or body');
 
         // The popup: the three groups, their counts in the headings, what each domain is.
-        for (let i = 0; i < 50 && (await text(popup, 'be-activity-title')) !== 'Sites in the last run'; i += 1) await wait(100);
+        await settled(async () => (await text(popup, 'be-activity-title')) === 'Sites in the last run');
         assert.equal(await text(popup, 'be-activity-title'), 'Sites in the last run');
         assert.match(await text(popup, 'be-activity-meta'), /^Test Domains · \d\d:\d\d:\d\d to \d\d:\d\d:\d\d · Complete$/);
         assert.match(await text(popup, 'be-activity-summary'), /^2 contacted · 2 not contacted · \d+ blocked, 1 with a write$/);
@@ -176,7 +170,7 @@ for (const name of BROWSERS) {
         // The side panel shows the same under its log (its Network section), for the bank's tab.
         panel = await world.browser.page('sidepanel/panel.html');
         const again = await world.browser.open(URL_);
-        for (let i = 0; i < 50 && (await text(panel, 'be-network-adapter')) !== 'Test Domains'; i += 1) await wait(100);
+        await settled(async () => (await text(panel, 'be-network-adapter')) === 'Test Domains');
         assert.equal(await text(panel, 'be-network-adapter'), 'Test Domains');
         assert.match(await text(panel, 'be-network-meta'), /^\d\d:\d\d:\d\d to \d\d:\d\d:\d\d · Complete$/);
         assert.equal(await text(panel, 'be-network-not-contacted-title'), 'Not contacted (2)');
@@ -189,14 +183,14 @@ for (const name of BROWSERS) {
         // Its Details page: the known blocked hosts, said to stay blocked, and its last run's blocked tracker with its note.
         const details = await world.browser.page('runner/adapter-details.html?id=test.domains');
         try {
-          for (let i = 0; i < 100 && (await text(details, 'be-known-title')) !== 'Known blocked hosts'; i += 1) await wait(100);
-          for (let i = 0; i < 100 && (await world.browser.evaluate(details, "document.getElementById('be-details').hidden")); i += 1) await wait(100);
+          await settled(async () => (await text(details, 'be-known-title')) === 'Known blocked hosts');
+          await settled(async () => !(await world.browser.evaluate(details, "document.getElementById('be-details').hidden")));
           assert.equal(await text(details, 'be-known-title'), 'Known blocked hosts');
           assert.match(await text(details, 'be-known-note'), /They stay blocked: listing them allows nothing\.$/);
           assert.deepEqual(await plainRows(details, 'be-known'), [['tracker.example', ` ${NOTE}`]]);
           assert.equal(await world.browser.evaluate(details, "document.getElementById('be-s-known').hidden"), false);
           assert.doesNotMatch(await text(details, 'be-hosts'), /tracker\.example/, 'not among the domains it may reach');
-          for (let i = 0; i < 50 && !(await text(details, 'be-activity-blocked')); i += 1) await wait(100);
+          await settled(() => text(details, 'be-activity-blocked'));
           const ran = Object.fromEntries((await rows(details, 'be-activity-blocked')).map((r) => [r[0], r]));
           assert.equal(ran['tracker.example'][2], NOTE);
           assert.match(await text(details, 'be-notice-hosts'), new RegExp(`tracker\\.example \\(${NOTE}\\): GET at `));
@@ -208,11 +202,7 @@ for (const name of BROWSERS) {
         const adapters = await world.browser.page('runner/adapters.html');
         try {
           const entry = (id) => world.browser.evaluate(adapters, `(() => { const li = document.querySelector('li[data-id=${JSON.stringify(id)}]'); return li ? li.querySelector('.be-adapter-activity').textContent : null; })()`);
-          let mine = null;
-          for (let i = 0; i < 50 && !mine; i += 1) {
-            mine = await entry('test.domains');
-            if (!mine) await wait(100);
-          }
+          const mine = await settled(() => entry('test.domains'));
           assert.match(mine, /^Sites in Test Domains's last runSites in the last run/);
           assert.match(mine, /Contacted \(2\).*Not contacted \(2\).*Blocked \(\d+\)/);
           assert.match(await entry('test.slow'), /It has not run in this browser yet\./);

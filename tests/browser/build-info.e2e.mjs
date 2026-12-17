@@ -19,9 +19,7 @@ import { after, before, describe, test } from 'node:test';
 
 import { loadError } from './browsers.mjs';
 import { ROOT } from './extension.mjs';
-import { BROWSERS, suite } from './harness.mjs';
-
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+import { BROWSERS, settled, suite } from './harness.mjs';
 const LINE = /^Build \d+\.\d+\.\d+\.\d+ · ([0-9a-f]{7,}(-dirty)?|unknown) · \d{4}-\d\d-\d\d \d\d:\d\d UTC$/;
 const PAGES = ['runner/popup.html', 'sidepanel/panel.html', 'runner/adapter-details.html?id=example.example-bank'];
 /** Each browser's own words for a folder without a manifest. */
@@ -41,11 +39,7 @@ for (const name of BROWSERS) {
       test(`${file.split('?')[0]} ends with the build's line`, async () => {
         const page = await world.browser.page(file);
         try {
-          let text = '';
-          for (let i = 0; i < 100 && !text; i += 1) {
-            text = await world.browser.evaluate(page, "(document.getElementById('be-build') || { textContent: '' }).textContent").catch(() => '');
-            if (!text) await wait(100);
-          }
+          const text = await settled(() => world.browser.evaluate(page, "(document.getElementById('be-build') || { textContent: '' }).textContent").catch(() => ''));
           assert.equal(text, `Build ${info.version}.${info.build} · ${info.commit} · ${info.date}`);
           assert.match(text, LINE);
           // At the bottom of the page: the last element of its body before the scripts.
@@ -74,16 +68,12 @@ for (const name of BROWSERS) {
     /** The sources page (or `file`, the popup): what the background says it runs, and whether the page asks to reload the extension. */
     async function sources(file = 'runner/export.html') {
       const page = await world.browser.page(file);
-      let seen = null;
-      for (let i = 0; i < 100 && seen === null; i += 1) {
-        seen = await world.browser.evaluate(page, `(async () => {
+      const seen = await settled(() => world.browser.evaluate(page, `(async () => {
           if (!document.getElementById('be-stale-reload').textContent) return null;
           const answer = await ${api}.runtime.sendMessage({ action: 'build-id' });
           const stale = document.getElementById('be-stale');
           return JSON.stringify({ id: answer && answer.value, stale: !stale.hidden, text: stale.textContent.trim().replace(/\\s+/g, ' ') });
-        })()`).catch(() => null);
-        if (seen === null) await wait(100);
-      }
+        })()`).catch(() => null));
       return { page, ...JSON.parse(seen) };
     }
 
@@ -136,11 +126,7 @@ for (const name of BROWSERS) {
       if (name === 'chromium') {
         // Chromium reloads an extension loaded from the command line disabled (its pages refused), so
         // that the page went is all this browser shows; Firefox shows the background on the new build.
-        let gone = false;
-        for (let i = 0; i < 50 && !gone; i += 1) {
-          gone = before.page.isClosed() || !(await world.browser.evaluate(before.page, 'location.href').catch(() => null));
-          if (!gone) await wait(100);
-        }
+        const gone = await settled(async () => before.page.isClosed() || !(await world.browser.evaluate(before.page, 'location.href').catch(() => null)));
         assert.ok(gone, 'the extension reloaded');
         return;
       }

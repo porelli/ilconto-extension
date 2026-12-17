@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 
-import { example } from './harness.mjs';
+import { eventually, example, settled } from './harness.mjs';
 import { Sites } from './sites.mjs';
 
 export const STRICT = "default-src 'self' https://*.example; script-src 'self'; object-src 'none'";
@@ -58,11 +58,11 @@ export async function connect(world, instance) {
   assert.equal(new URL(started.verification_uri_complete).origin, instance.url);
   assert.equal((await action(world, { action: 'ilconto-poll' })).status, 'pending');
   await instance.approve(started.user_code);
-  for (let i = 0; i < 30; i += 1) {
+  // Polled at the interval Il Conto gave.
+  await eventually(async () => {
     await sleep(started.interval * 1000 + 100);
-    if ((await action(world, { action: 'ilconto-poll' })).status === 'connected') return;
-  }
-  throw new Error('never connected');
+    return (await action(world, { action: 'ilconto-poll' })).status === 'connected';
+  }, 'never connected');
 }
 
 /** Adds the examples as sources, each on its harness page, its first export from the harness's day. */
@@ -84,25 +84,16 @@ export async function savedFiles(world, k) {
   return out;
 }
 
-/** Until `fn()` answers something truthy (or 10 s). */
-export async function until(fn) {
-  for (let i = 0; i < 100; i += 1) {
-    const value = await fn();
-    if (value) return value;
-    await sleep(100);
-  }
-  return fn();
-}
+/** Until `fn()` answers something truthy, or its last answer once BOUND_MS has passed (for the test to assert on). */
+export const until = (fn) => settled(fn);
 
 /** Runs "Export all" (or those `keys` name) and waits for its end. */
 export async function exportAll(world, options) {
   await action(world, { action: 'export-all', ...options });
-  for (let i = 0; i < 600; i += 1) {
+  return eventually(async () => {
     const state = await action(world, { action: 'export-state' });
-    if (!state.running) return state;
-    await sleep(500);
-  }
-  throw new Error('the export never ended');
+    return !state.running && state;
+  }, 'the export never ended');
 }
 
 export const key = (ex) => `bundled:${ex.manifest.id}`;

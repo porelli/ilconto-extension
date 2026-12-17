@@ -35,7 +35,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
-import { BROWSERS, expectedOf, FIXTURES, readJson, runOn, Site, suite } from './harness.mjs';
+import { BROWSERS, expectedOf, FIXTURES, readJson, runOn, settled, Site, suite } from './harness.mjs';
 import { ROOT } from './extension.mjs';
 import { STREAMS } from '../helpers/bundled.mjs';
 import { action, exportAll } from './exporting.mjs';
@@ -105,12 +105,7 @@ function fontsApp(world, fonts) {
 /** The popup's row for `host` in its `list` box (`#be-activity-<list>`), waiting for it: its text, or null. */
 async function popupRow(world, popup, list, host) {
   const row = () => world.browser.evaluate(popup, `(([...document.querySelectorAll(${JSON.stringify(`#be-activity-${list} li`)})].find((li) => li.firstElementChild && li.firstElementChild.textContent === ${JSON.stringify(host)})) || { textContent: null }).textContent`);
-  for (let i = 0; i < 50; i += 1) {
-    const line = await row();
-    if (line !== null) return line;
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  return null;
+  return settled(row);
 }
 
 for (const name of BROWSERS) {
@@ -159,10 +154,7 @@ for (const name of BROWSERS) {
             try {
               const lines = () => world.browser.evaluate(details, "JSON.stringify([...document.querySelectorAll('#be-activity-log-lines li')].map((li) => li.textContent))");
               let shown = [];
-              for (let i = 0; i < 100 && shown.length === 0; i += 1) {
-                shown = JSON.parse(await lines());
-                if (shown.length === 0) await new Promise((r) => setTimeout(r, 100));
-              }
+              await settled(async () => (shown = JSON.parse(await lines())).length > 0);
               assert.deepEqual(shown, report.logs);
               assert.equal(await world.browser.evaluate(details, "document.getElementById('be-activity-copy-log').textContent"), 'Copy log');
             } finally {
@@ -263,7 +255,7 @@ for (const name of BROWSERS) {
         // wait for them: they can come after it, and would be taken for the run's. Both first, so
         // whatever comes after the run starts is the run's own.
         const probed = () => new Set(world.sites.log.slice(before).filter((e) => e.url && !e.proxied && /^https:\/\/assets\.alicdn\.com\/__test\/(?:read|collect)$/.test(e.url)).map((e) => `${e.method} ${e.url}`));
-        for (let i = 0; i < 100 && probed().size < 2; i += 1) await new Promise((r) => setTimeout(r, 100));
+        await settled(() => probed().size >= 2);
         assert.deepEqual([...probed()].sort(), ['GET https://assets.alicdn.com/__test/read', 'POST https://assets.alicdn.com/__test/collect'], "the person's tab is left alone");
         const from = world.sites.log.length;
         const ran = await world.browser.send({ ilcontoTest: 'run', tabId: found.value, adapter: { kind: 'bundled', id: s.manifest.id }, since: s.setup.since, clock: STORES.aliexpress.clock });
@@ -379,11 +371,7 @@ for (const name of BROWSERS) {
         const popup = await world.browser.page('runner/popup.html');
         try {
           const row = (host) => world.browser.evaluate(popup, `[...document.querySelectorAll('#be-activity-contacted li')].map((li) => li.textContent).find((t) => t.startsWith(${JSON.stringify(host)})) || null`);
-          let line = null;
-          for (let i = 0; i < 50 && line === null; i += 1) {
-            line = await row('assets.shop.loblaws.ca');
-            if (line === null) await new Promise((r) => setTimeout(r, 100));
-          }
+          const line = await settled(() => row('assets.shop.loblaws.ca'));
           assert.match(line || '', /The site's own files \(loblaws\.ca\)/);
           // Said once: by the shared line, from the report Il Conto gets, which says `own_files`.
           assert.equal(line.split("The site's own files").length, 2, line);
@@ -463,11 +451,7 @@ for (const name of BROWSERS) {
         const popup = await world.browser.page('runner/popup.html');
         try {
           const row = (list, host) => world.browser.evaluate(popup, `(([...document.querySelectorAll(${JSON.stringify(`#be-activity-${list} li`)})].find((li) => li.firstElementChild && li.firstElementChild.textContent === ${JSON.stringify(host)})) || { textContent: null }).textContent`);
-          let line = null;
-          for (let i = 0; i < 50 && line === null; i += 1) {
-            line = await row('contacted', 'p11.techlab-cdn.com');
-            if (line === null) await new Promise((r) => setTimeout(r, 100));
-          }
+          const line = await settled(() => row('contacted', 'p11.techlab-cdn.com'));
           assert.match(line || '', /Allowed by the adapter: the site's bot check/);
           assert.match(await row('blocked', 'p11.techlab-cdn.com') || '', /Allowed by the adapter: the site's bot check \(its scripts only; the rest stays blocked\)/);
         } finally {
@@ -477,10 +461,7 @@ for (const name of BROWSERS) {
         const details = await world.browser.page(`runner/adapter-details.html?id=${s.manifest.id}`);
         try {
           let parties = '';
-          for (let i = 0; i < 50 && !parties.includes('assetful.loblaw.ca'); i += 1) {
-            parties = await world.browser.evaluate(details, "document.getElementById('be-parties').textContent");
-            if (!parties.includes('assetful.loblaw.ca')) await new Promise((r) => setTimeout(r, 100));
-          }
+          await settled(async () => (parties = await world.browser.evaluate(details, "document.getElementById('be-parties').textContent")).includes('assetful.loblaw.ca'));
           assert.equal(parties, "p11.techlab-cdn.com Allowed by the adapter: the site's bot check. Its scripts only.cdn.cookielaw.org Allowed by the adapter: the site's consent banner. Its scripts only."
             + "fonts.googleapis.com Allowed by the adapter: the site's fonts. Its style sheets only.fonts.gstatic.com Allowed by the adapter: the site's fonts. Its fonts only."
             + "*.pcid.ca Allowed by the adapter: PC iD, Loblaw's own sign-in for all its banners, where the orders page sends you to sign in. Its reads (fetch, XHR) only. Any host under pcid.ca."

@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { after, afterEach, before, describe, test } from 'node:test';
 
-import { BROWSERS, example, expectedOf, FIXTURES, runOn, Site, suite } from './harness.mjs';
+import { BROWSERS, example, expectedOf, FIXTURES, runOn, settled, Site, suite } from './harness.mjs';
 import { MARKED } from './extension.mjs';
 
 const bank = () => new Site(path.join(FIXTURES, 'crates/plugin-sdk/examples/example-site/pages'));
@@ -44,11 +44,7 @@ for (const name of BROWSERS) {
     const tabOf = async (url) => (await send({ ilcontoTest: 'tabs' })).filter((t) => t.url === url).sort((a, b) => b.id - a.id)[0];
     const badge = async (tabId, want) => {
       let got;
-      for (let i = 0; i < 50; i += 1) {
-        got = await send({ ilcontoTest: 'badge', tabId });
-        if (got === want) return got;
-        await wait(100);
-      }
+      await settled(async () => (got = await send({ ilcontoTest: 'badge', tabId })) === want);
       return got;
     };
     const mark = (tab) => world.browser.evaluate(tab, 'document.documentElement.dataset.ilcontoInjected || null');
@@ -58,12 +54,9 @@ for (const name of BROWSERS) {
      */
     async function visit(url, want = true) {
       const tab = await world.browser.open(url);
-      let marked = await mark(tab);
-      for (let i = 0; want && marked === null && i < 50; i += 1) {
-        await wait(100);
-        marked = await mark(tab);
-      }
+      let marked = want ? await settled(() => mark(tab)) : await mark(tab);
       if (!want) {
+        // timing: none is expected, so a short window for one that would come late.
         await wait(500);
         marked = await mark(tab);
       }
@@ -153,10 +146,7 @@ for (const name of BROWSERS) {
       try {
         const id = await send({ ilcontoTest: 'run-start', tabId: page.id, adapter: { kind: 'bundled', id: 'test.slow' } });
         let running = null;
-        for (let i = 0; i < 100 && typeof running !== 'number'; i += 1) {
-          running = await send({ ilcontoTest: 'running' });
-          await wait(100);
-        }
+        await settled(async () => typeof (running = await send({ ilcontoTest: 'running' })) === 'number');
         assert.ok((await send({ ilcontoTest: 'rules' })).length > 0);
         await wait(500);
         const at = Date.now();
@@ -286,11 +276,7 @@ for (const name of BROWSERS) {
     /** `id`'s text once it matches `want` (a change shown without asking), or its last. */
     async function becomes(tab, id, want) {
       let got;
-      for (let i = 0; i < 50; i += 1) {
-        got = await textOf(tab, id);
-        if (want.test(got)) return got;
-        await wait(100);
-      }
+      await settled(async () => want.test(got = await textOf(tab, id)));
       return got;
     }
     const RUNS = /^The extension runs on Example Bank\.$/;
@@ -339,11 +325,7 @@ for (const name of BROWSERS) {
           for (const b of report.notice.blocked) assert.match(hosts, new RegExp(`${b.host.replaceAll('.', '\\.')}: .+ at \\d\\d:\\d\\d:\\d\\d`));
         }
         await world.browser.click(panel, '#be-notice-seen');
-        let hidden = false;
-        for (let i = 0; i < 50 && !hidden; i += 1) {
-          hidden = await hiddenOf(popup, 'be-notice');
-          if (!hidden) await wait(100);
-        }
+        const hidden = await settled(() => hiddenOf(popup, 'be-notice'));
         assert.equal(hidden, true, "the popup's notice went too");
         assert.equal(await hiddenOf(panel, 'be-notice'), true);
         assert.equal(await badge(page.id, ''), '');
@@ -360,11 +342,7 @@ for (const name of BROWSERS) {
       /** Where the keyboard is once it is on `want` (it moves when the answer is shown), or its last place. */
       async function focusGoes(tab, want) {
         let got;
-        for (let i = 0; i < 50; i += 1) {
-          got = await focused(tab);
-          if (got === want) return got;
-          await wait(100);
-        }
+        await settled(async () => (got = await focused(tab)) === want);
         return got;
       }
       /** The ids the keyboard reaches from `first` on, `n` of them. */
