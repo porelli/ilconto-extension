@@ -540,7 +540,7 @@ test("the section: a heading, the summary as a status, each group's heading with
   assert.match(contacted[0][4], /^\d\d:\d\d:01 to \d\d:\d\d:03$/);
   assert.deepEqual(contacted[1].slice(0, 2), ['a.cdn.example', '1 read'], 'one of its hosts says nothing more');
   assert.match(contacted[1][2], /^at \d\d:\d\d:04$/);
-  assert.deepEqual(contacted[2].slice(0, 3), ['auth.idp.example', 'Allowed by the adapter: Signs you in', '1 read']);
+  assert.deepEqual(contacted[2].slice(0, 3), ['auth.idp.example', 'Allowed by the site script: Signs you in', '1 read']);
   assert.deepEqual(notContacted[0], ['api.bank.example', 'Example Bank'], 'no counts for what nothing reached');
   // A domain none of the adapter's lists names: the card says so.
   assert.deepEqual(blocked[0].slice(0, 4), ['tracker.example', '1 read · 1 write', globalThis.IlContoI18n.say('en', activity.UNLISTED), '1 write blocked']);
@@ -627,7 +627,7 @@ test("a card's header says how the run ended; the adapter's own requests are lis
   const { doc } = fakeDom();
   const node = ui.section(doc, v, 'x');
   assert.match(text(inNode(node, 'x-meta')), / · Failed: a write its manifest doesn't declare was sent during the run and blocked \(see Blocked\): its author needs to update it$/);
-  assert.equal(text(inNode(node, 'x-requests-title')), "The adapter's own requests (5)");
+  assert.equal(text(inNode(node, 'x-requests-title')), "The site script's own requests (5)");
   assert.deepEqual(inNode(node, 'x-requests').children.map((li) => li.children.map(text)), [
     ['GET www.bank.example/accounts', '200, 2.1 kB'],
     ['GET www.bank.example/statements/1.pdf', '200, 3.4 MB', 'download'],
@@ -649,7 +649,7 @@ test("a card's header says how the run ended; the adapter's own requests are lis
   // Past the caps: counted, said.
   const many = activity.view({ ...r.snapshot(), requests_more: 3, more: 2 });
   const capped = ui.section(doc, many, 'y');
-  assert.equal(text(inNode(capped, 'y-requests-title')), "The adapter's own requests (8)");
+  assert.equal(text(inNode(capped, 'y-requests-title')), "The site script's own requests (8)");
   assert.equal(text(inNode(capped, 'y-requests-more')), 'and 3 more requests');
   assert.equal(text(inNode(capped, 'y-contacted-more')), 'and 2 more hosts');
   assert.equal(text(inNode(capped, 'y-contacted-title')), 'Contacted (5)', 'hosts past the caps count with the contacted ones');

@@ -167,7 +167,7 @@
       "lines": [
         "EB",
         "Example Bank",
-        "Code adapter",
+        "Site script with code",
         "Reads accounts, transactions, balances, and statements",
         "Where it runs: the extension and Il Conto's browser",
         "For Canada",
@@ -207,8 +207,8 @@
       },
       "lines": [
         "Example Store",
-        "Due for an update",
-        "Code adapter",
+        "Due to run again",
+        "Site script with code",
         "Reads receipts",
         "Where it runs: Il Conto's browser",
         "For Canada and United States",
@@ -243,7 +243,7 @@
       "lines": [
         "EB",
         "Example Broker",
-        "Code adapter",
+        "Site script with code",
         "Reads investments",
         "Where it runs: the extension",
         "Last run Nov 20, 2026, 2:05 PM: complete",
@@ -277,7 +277,7 @@
       "lines": [
         "EB",
         "Example Broker",
-        "Code adapter",
+        "Site script with code",
         "Reads investments",
         "Where it runs: the extension",
         "Last run Nov 20, 2026, 2:05 PM: signed out (the site asked to sign in)",
@@ -408,7 +408,7 @@
       "lines": [
         "ES",
         "Example Store",
-        "Site recipe",
+        "Site script, data only",
         "Reads transactions",
         "Where it runs: the extension",
         "Not run yet",
@@ -449,7 +449,7 @@
         ]
       },
       "lines": [
-        "Update all: to Il Conto",
+        "All sources: to Il Conto",
         "2 of 4 done",
         "Example Bank",
         "complete · 14 rows read",
@@ -485,7 +485,7 @@
         ]
       },
       "lines": [
-        "Update all: to Il Conto",
+        "All sources: to Il Conto",
         "2 of 2 done",
         "Example Bank",
         "failed · Il Conto didn't answer · 14 rows read",
@@ -525,14 +525,14 @@
         ]
       },
       "lines": [
-        "Update all: save files",
+        "All sources: save files",
         "3 of 3 done",
         "Example Bank",
         "complete · 14 rows read · 4 files to save",
         "Example Store",
         "partial · 1 row read · 1 file to save",
         "my bank feed",
-        "skipped · only code adapters save files",
+        "skipped · only site scripts with code save files",
         "Done: 1 complete, 1 partial, 1 skipped"
       ]
     },
@@ -593,7 +593,7 @@
         ]
       },
       "lines": [
-        "Update all: to Il Conto",
+        "All sources: to Il Conto",
         "3 of 3 done",
         "Example Bank",
         "complete · 14 rows read",
@@ -714,7 +714,7 @@
         "3 reads",
         "ads.example",
         "1 read",
-        "The adapter's own requests (5)",
+        "The site script's own requests (5)",
         "GET bank.example/api/accounts",
         "200, 2 kB",
         "GET bank.example/statements/{withheld}",
@@ -774,7 +774,7 @@
         "4 writes",
         "POST www.bank.example/telemetry/{withheld} with a query · 3 times",
         "POST www.bank.example/api/transfer · refused before it was sent",
-        "The adapter's own requests (0)",
+        "The site script's own requests (0)",
         "Nothing in this group"
       ]
     },
@@ -796,7 +796,7 @@
         "Nothing in this group",
         "Blocked (0)",
         "Nothing in this group",
-        "The adapter's own requests (0)",
+        "The site script's own requests (0)",
         "Nothing in this group"
       ]
     },
@@ -831,7 +831,7 @@
       "lines": [
         "EB",
         "Example Bank",
-        "Adaptateur de code",
+        "Script de site avec du code",
         "Lit les comptes, les opérations, les soldes et les relevés",
         "Où elle s’exécute : l’extension et le navigateur d’Il Conto",
         "Pour Canada",
@@ -871,8 +871,8 @@
       },
       "lines": [
         "Example Store",
-        "Mise à jour attendue",
-        "Adaptateur de code",
+        "À relancer",
+        "Script de site avec du code",
         "Lit les reçus",
         "Où elle s’exécute : le navigateur d’Il Conto",
         "Pour Canada et États-Unis",
@@ -907,7 +907,7 @@
       "lines": [
         "EB",
         "Example Broker",
-        "Adaptateur de code",
+        "Script de site avec du code",
         "Lit les placements",
         "Où elle s’exécute : l’extension",
         "Dernière exécution 20 nov. 2026, 14:05 : terminée",
@@ -941,7 +941,7 @@
       "lines": [
         "EB",
         "Example Broker",
-        "Adaptateur de code",
+        "Script de site avec du code",
         "Lit les placements",
         "Où elle s’exécute : l’extension",
         "Dernière exécution 20 nov. 2026, 14:05 : déconnecté (le site a demandé de se connecter)",
@@ -1072,7 +1072,7 @@
       "lines": [
         "ES",
         "Example Store",
-        "Recette de site",
+        "Script de site, données seules",
         "Lit les opérations",
         "Où elle s’exécute : l’extension",
         "Jamais exécuté",
@@ -1113,7 +1113,7 @@
         ]
       },
       "lines": [
-        "Tout mettre à jour : vers Il Conto",
+        "Toutes les sources : vers Il Conto",
         "2 sur 4 terminées",
         "Example Bank",
         "terminée · 14 lignes lues",
@@ -1149,7 +1149,7 @@
         ]
       },
       "lines": [
-        "Tout mettre à jour : vers Il Conto",
+        "Toutes les sources : vers Il Conto",
         "2 sur 2 terminées",
         "Example Bank",
         "échouée · Il Conto n’a pas répondu · 14 lignes lues",
@@ -1189,14 +1189,14 @@
         ]
       },
       "lines": [
-        "Tout mettre à jour : enregistrer les fichiers",
+        "Toutes les sources : enregistrer les fichiers",
         "3 sur 3 terminées",
         "Example Bank",
         "terminée · 14 lignes lues · 4 fichiers à enregistrer",
         "Example Store",
         "partielle · 1 ligne lue · 1 fichier à enregistrer",
         "my bank feed",
-        "passée · seuls les adaptateurs de code enregistrent des fichiers",
+        "passée · seuls les scripts de site avec du code enregistrent des fichiers",
         "Terminé : 1 terminée, 1 partielle, 1 passée"
       ]
     },
@@ -1257,7 +1257,7 @@
         ]
       },
       "lines": [
-        "Tout mettre à jour : vers Il Conto",
+        "Toutes les sources : vers Il Conto",
         "3 sur 3 terminées",
         "Example Bank",
         "terminée · 14 lignes lues",
@@ -1378,7 +1378,7 @@
         "3 lectures",
         "ads.example",
         "1 lecture",
-        "Les requêtes de l’adaptateur (5)",
+        "Les requêtes du script de site lui-même (5)",
         "GET bank.example/api/accounts",
         "200, 2 ko",
         "GET bank.example/statements/{withheld}",
@@ -1438,7 +1438,7 @@
         "4 écritures",
         "POST www.bank.example/telemetry/{withheld} avec des paramètres d’URL · 3 fois",
         "POST www.bank.example/api/transfer · refusée avant d’être envoyée",
-        "Les requêtes de l’adaptateur (0)",
+        "Les requêtes du script de site lui-même (0)",
         "Rien dans ce groupe"
       ]
     },
@@ -1460,7 +1460,7 @@
         "Rien dans ce groupe",
         "Bloqués (0)",
         "Rien dans ce groupe",
-        "Les requêtes de l’adaptateur (0)",
+        "Les requêtes du script de site lui-même (0)",
         "Rien dans ce groupe"
       ]
     },
@@ -1495,7 +1495,7 @@
       "lines": [
         "EB",
         "Example Bank",
-        "Adattatore di codice",
+        "Script del sito con codice",
         "Legge conti, movimenti, saldi e estratti conto",
         "Dove viene eseguita: l’estensione e il browser di Il Conto",
         "Per Canada",
@@ -1535,8 +1535,8 @@
       },
       "lines": [
         "Example Store",
-        "Da aggiornare",
-        "Adattatore di codice",
+        "Da eseguire di nuovo",
+        "Script del sito con codice",
         "Legge ricevute",
         "Dove viene eseguita: il browser di Il Conto",
         "Per Canada e Stati Uniti",
@@ -1571,7 +1571,7 @@
       "lines": [
         "EB",
         "Example Broker",
-        "Adattatore di codice",
+        "Script del sito con codice",
         "Legge investimenti",
         "Dove viene eseguita: l’estensione",
         "Ultima esecuzione 20 nov 2026, 14:05: completata",
@@ -1605,7 +1605,7 @@
       "lines": [
         "EB",
         "Example Broker",
-        "Adattatore di codice",
+        "Script del sito con codice",
         "Legge investimenti",
         "Dove viene eseguita: l’estensione",
         "Ultima esecuzione 20 nov 2026, 14:05: disconnessa (il sito ha chiesto di accedere)",
@@ -1736,7 +1736,7 @@
       "lines": [
         "ES",
         "Example Store",
-        "Ricetta del sito",
+        "Script del sito, solo dati",
         "Legge movimenti",
         "Dove viene eseguita: l’estensione",
         "Non ancora eseguita",
@@ -1777,7 +1777,7 @@
         ]
       },
       "lines": [
-        "Aggiorna tutto: verso Il Conto",
+        "Tutte le fonti: verso Il Conto",
         "2 di 4 completate",
         "Example Bank",
         "completata · 14 righe lette",
@@ -1813,7 +1813,7 @@
         ]
       },
       "lines": [
-        "Aggiorna tutto: verso Il Conto",
+        "Tutte le fonti: verso Il Conto",
         "2 di 2 completate",
         "Example Bank",
         "con errore · Il Conto non ha risposto · 14 righe lette",
@@ -1853,14 +1853,14 @@
         ]
       },
       "lines": [
-        "Aggiorna tutto: salva i file",
+        "Tutte le fonti: salva i file",
         "3 di 3 completate",
         "Example Bank",
         "completata · 14 righe lette · 4 file da salvare",
         "Example Store",
         "parziale · 1 riga letta · 1 file da salvare",
         "my bank feed",
-        "saltata · solo gli adattatori di codice salvano file",
+        "saltata · solo gli script dei siti con codice salvano file",
         "Terminato: 1 completata, 1 parziale, 1 saltata"
       ]
     },
@@ -1921,7 +1921,7 @@
         ]
       },
       "lines": [
-        "Aggiorna tutto: verso Il Conto",
+        "Tutte le fonti: verso Il Conto",
         "3 di 3 completate",
         "Example Bank",
         "completata · 14 righe lette",
@@ -2042,7 +2042,7 @@
         "3 letture",
         "ads.example",
         "1 lettura",
-        "Le richieste dell’adattatore stesso (5)",
+        "Le richieste dello script del sito stesso (5)",
         "GET bank.example/api/accounts",
         "200, 2 kB",
         "GET bank.example/statements/{withheld}",
@@ -2102,7 +2102,7 @@
         "4 scritture",
         "POST www.bank.example/telemetry/{withheld} con parametri nell’URL · 3 volte",
         "POST www.bank.example/api/transfer · rifiutata prima dell’invio",
-        "Le richieste dell’adattatore stesso (0)",
+        "Le richieste dello script del sito stesso (0)",
         "Niente in questo gruppo"
       ]
     },
@@ -2124,7 +2124,7 @@
         "Niente in questo gruppo",
         "Bloccati (0)",
         "Niente in questo gruppo",
-        "Le richieste dell’adattatore stesso (0)",
+        "Le richieste dello script del sito stesso (0)",
         "Niente in questo gruppo"
       ]
     },
@@ -2159,7 +2159,7 @@
       "lines": [
         "EB",
         "Example Bank",
-        "Code-Adapter",
+        "Seitenskript mit Code",
         "Liest Konten, Buchungen, Salden und Kontoauszüge",
         "Wo sie läuft: die Browsererweiterung und der Browser von Il Conto",
         "Für Kanada",
@@ -2199,8 +2199,8 @@
       },
       "lines": [
         "Example Store",
-        "Aktualisierung fällig",
-        "Code-Adapter",
+        "Wieder fällig",
+        "Seitenskript mit Code",
         "Liest Belege",
         "Wo sie läuft: der Browser von Il Conto",
         "Für Kanada und Vereinigte Staaten",
@@ -2235,7 +2235,7 @@
       "lines": [
         "EB",
         "Example Broker",
-        "Code-Adapter",
+        "Seitenskript mit Code",
         "Liest Anlagen",
         "Wo sie läuft: die Browsererweiterung",
         "Letzte Ausführung 20.11.2026, 14:05: abgeschlossen",
@@ -2269,7 +2269,7 @@
       "lines": [
         "EB",
         "Example Broker",
-        "Code-Adapter",
+        "Seitenskript mit Code",
         "Liest Anlagen",
         "Wo sie läuft: die Browsererweiterung",
         "Letzte Ausführung 20.11.2026, 14:05: abgemeldet (die Website wollte eine Anmeldung)",
@@ -2400,7 +2400,7 @@
       "lines": [
         "ES",
         "Example Store",
-        "Website-Rezept",
+        "Seitenskript, nur Daten",
         "Liest Buchungen",
         "Wo sie läuft: die Browsererweiterung",
         "Noch nicht ausgeführt",
@@ -2441,7 +2441,7 @@
         ]
       },
       "lines": [
-        "Alle aktualisieren: an Il Conto",
+        "Alle Quellen: an Il Conto",
         "2 von 4 fertig",
         "Example Bank",
         "abgeschlossen · 14 Zeilen gelesen",
@@ -2477,7 +2477,7 @@
         ]
       },
       "lines": [
-        "Alle aktualisieren: an Il Conto",
+        "Alle Quellen: an Il Conto",
         "2 von 2 fertig",
         "Example Bank",
         "fehlgeschlagen · Il Conto hat nicht geantwortet · 14 Zeilen gelesen",
@@ -2517,14 +2517,14 @@
         ]
       },
       "lines": [
-        "Alle aktualisieren: Dateien speichern",
+        "Alle Quellen: Dateien speichern",
         "3 von 3 fertig",
         "Example Bank",
         "abgeschlossen · 14 Zeilen gelesen · 4 Dateien zu speichern",
         "Example Store",
         "teilweise · 1 Zeile gelesen · 1 Datei zu speichern",
         "my bank feed",
-        "übersprungen · nur Code-Adapter speichern Dateien",
+        "übersprungen · nur Seitenskripte mit Code speichern Dateien",
         "Fertig: 1 abgeschlossen, 1 teilweise, 1 übersprungen"
       ]
     },
@@ -2585,7 +2585,7 @@
         ]
       },
       "lines": [
-        "Alle aktualisieren: an Il Conto",
+        "Alle Quellen: an Il Conto",
         "3 von 3 fertig",
         "Example Bank",
         "abgeschlossen · 14 Zeilen gelesen",
@@ -2706,7 +2706,7 @@
         "3 Lesezugriffe",
         "ads.example",
         "1 Lesezugriff",
-        "Die eigenen Anfragen des Adapters (5)",
+        "Die eigenen Anfragen des Seitenskripts (5)",
         "GET bank.example/api/accounts",
         "200, 2 kB",
         "GET bank.example/statements/{withheld}",
@@ -2766,7 +2766,7 @@
         "4 Schreibzugriffe",
         "POST www.bank.example/telemetry/{withheld} mit Abfrageparametern · 3-mal",
         "POST www.bank.example/api/transfer · abgelehnt, bevor sie gesendet wurde",
-        "Die eigenen Anfragen des Adapters (0)",
+        "Die eigenen Anfragen des Seitenskripts (0)",
         "Nichts in dieser Gruppe"
       ]
     },
@@ -2788,7 +2788,7 @@
         "Nichts in dieser Gruppe",
         "Blockiert (0)",
         "Nichts in dieser Gruppe",
-        "Die eigenen Anfragen des Adapters (0)",
+        "Die eigenen Anfragen des Seitenskripts (0)",
         "Nichts in dieser Gruppe"
       ]
     },
@@ -2823,7 +2823,7 @@
       "lines": [
         "EB",
         "Example Bank",
-        "Adaptador de código",
+        "Script del sitio con código",
         "Lee cuentas, movimientos, saldos y extractos",
         "Dónde se ejecuta: la extensión y el navegador de Il Conto",
         "Para Canadá",
@@ -2863,8 +2863,8 @@
       },
       "lines": [
         "Example Store",
-        "Pendiente de actualizar",
-        "Adaptador de código",
+        "Toca ejecutarla de nuevo",
+        "Script del sitio con código",
         "Lee recibos",
         "Dónde se ejecuta: el navegador de Il Conto",
         "Para Canadá y Estados Unidos",
@@ -2899,7 +2899,7 @@
       "lines": [
         "EB",
         "Example Broker",
-        "Adaptador de código",
+        "Script del sitio con código",
         "Lee inversiones",
         "Dónde se ejecuta: la extensión",
         "Última ejecución 20 nov 2026, 14:05: completada",
@@ -2933,7 +2933,7 @@
       "lines": [
         "EB",
         "Example Broker",
-        "Adaptador de código",
+        "Script del sitio con código",
         "Lee inversiones",
         "Dónde se ejecuta: la extensión",
         "Última ejecución 20 nov 2026, 14:05: sesión cerrada (el sitio pidió iniciar sesión)",
@@ -3064,7 +3064,7 @@
       "lines": [
         "ES",
         "Example Store",
-        "Receta del sitio",
+        "Script del sitio, solo datos",
         "Lee movimientos",
         "Dónde se ejecuta: la extensión",
         "Aún sin ejecutar",
@@ -3105,7 +3105,7 @@
         ]
       },
       "lines": [
-        "Actualizar todo: a Il Conto",
+        "Todas las fuentes: a Il Conto",
         "2 de 4 terminadas",
         "Example Bank",
         "completada · 14 filas leídas",
@@ -3141,7 +3141,7 @@
         ]
       },
       "lines": [
-        "Actualizar todo: a Il Conto",
+        "Todas las fuentes: a Il Conto",
         "2 de 2 terminadas",
         "Example Bank",
         "con error · Il Conto no respondió · 14 filas leídas",
@@ -3181,14 +3181,14 @@
         ]
       },
       "lines": [
-        "Actualizar todo: guardar archivos",
+        "Todas las fuentes: guardar archivos",
         "3 de 3 terminadas",
         "Example Bank",
         "completada · 14 filas leídas · 4 archivos por guardar",
         "Example Store",
         "parcial · 1 fila leída · 1 archivo por guardar",
         "my bank feed",
-        "omitida · solo los adaptadores de código guardan archivos",
+        "omitida · solo los scripts del sitio con código guardan archivos",
         "Terminado: 1 completada, 1 parcial, 1 omitida"
       ]
     },
@@ -3249,7 +3249,7 @@
         ]
       },
       "lines": [
-        "Actualizar todo: a Il Conto",
+        "Todas las fuentes: a Il Conto",
         "3 de 3 terminadas",
         "Example Bank",
         "completada · 14 filas leídas",
@@ -3370,7 +3370,7 @@
         "3 lecturas",
         "ads.example",
         "1 lectura",
-        "Las solicitudes propias del adaptador (5)",
+        "Las solicitudes propias del script del sitio (5)",
         "GET bank.example/api/accounts",
         "200, 2 kB",
         "GET bank.example/statements/{withheld}",
@@ -3430,7 +3430,7 @@
         "4 escrituras",
         "POST www.bank.example/telemetry/{withheld} con parámetros en la URL · 3 veces",
         "POST www.bank.example/api/transfer · rechazada antes de enviarse",
-        "Las solicitudes propias del adaptador (0)",
+        "Las solicitudes propias del script del sitio (0)",
         "Nada en este grupo"
       ]
     },
@@ -3452,7 +3452,7 @@
         "Nada en este grupo",
         "Bloqueados (0)",
         "Nada en este grupo",
-        "Las solicitudes propias del adaptador (0)",
+        "Las solicitudes propias del script del sitio (0)",
         "Nada en este grupo"
       ]
     },
@@ -3487,7 +3487,7 @@
       "lines": [
         "EB",
         "Example Bank",
-        "Adaptador de código",
+        "Script do site com código",
         "Lê contas, transações, saldos e extratos",
         "Onde é executada: a extensão e o navegador do Il Conto",
         "Para Canadá",
@@ -3527,8 +3527,8 @@
       },
       "lines": [
         "Example Store",
-        "Atualização pendente",
-        "Adaptador de código",
+        "Hora de executar de novo",
+        "Script do site com código",
         "Lê recibos",
         "Onde é executada: o navegador do Il Conto",
         "Para Canadá e Estados Unidos",
@@ -3563,7 +3563,7 @@
       "lines": [
         "EB",
         "Example Broker",
-        "Adaptador de código",
+        "Script do site com código",
         "Lê investimentos",
         "Onde é executada: a extensão",
         "Última execução 20 de nov. de 2026, 14:05: concluída",
@@ -3597,7 +3597,7 @@
       "lines": [
         "EB",
         "Example Broker",
-        "Adaptador de código",
+        "Script do site com código",
         "Lê investimentos",
         "Onde é executada: a extensão",
         "Última execução 20 de nov. de 2026, 14:05: desconectada (o site pediu para entrar)",
@@ -3728,7 +3728,7 @@
       "lines": [
         "ES",
         "Example Store",
-        "Receita do site",
+        "Script do site, só dados",
         "Lê transações",
         "Onde é executada: a extensão",
         "Ainda não executada",
@@ -3769,7 +3769,7 @@
         ]
       },
       "lines": [
-        "Atualizar tudo: para o Il Conto",
+        "Todas as fontes: para o Il Conto",
         "2 de 4 concluídas",
         "Example Bank",
         "concluída · 14 linhas lidas",
@@ -3805,7 +3805,7 @@
         ]
       },
       "lines": [
-        "Atualizar tudo: para o Il Conto",
+        "Todas as fontes: para o Il Conto",
         "2 de 2 concluídas",
         "Example Bank",
         "com falha · o Il Conto não respondeu · 14 linhas lidas",
@@ -3845,14 +3845,14 @@
         ]
       },
       "lines": [
-        "Atualizar tudo: salvar arquivos",
+        "Todas as fontes: salvar arquivos",
         "3 de 3 concluídas",
         "Example Bank",
         "concluída · 14 linhas lidas · 4 arquivos para salvar",
         "Example Store",
         "parcial · 1 linha lida · 1 arquivo para salvar",
         "my bank feed",
-        "ignorada · só os adaptadores de código salvam arquivos",
+        "ignorada · só os scripts de sites com código salvam arquivos",
         "Terminado: 1 concluída, 1 parcial, 1 ignorada"
       ]
     },
@@ -3913,7 +3913,7 @@
         ]
       },
       "lines": [
-        "Atualizar tudo: para o Il Conto",
+        "Todas as fontes: para o Il Conto",
         "3 de 3 concluídas",
         "Example Bank",
         "concluída · 14 linhas lidas",
@@ -4034,7 +4034,7 @@
         "3 leituras",
         "ads.example",
         "1 leitura",
-        "As solicitações do próprio adaptador (5)",
+        "As solicitações do próprio script do site (5)",
         "GET bank.example/api/accounts",
         "200, 2 kB",
         "GET bank.example/statements/{withheld}",
@@ -4094,7 +4094,7 @@
         "4 gravações",
         "POST www.bank.example/telemetry/{withheld} com parâmetros na URL · 3 vezes",
         "POST www.bank.example/api/transfer · recusada antes de ser enviada",
-        "As solicitações do próprio adaptador (0)",
+        "As solicitações do próprio script do site (0)",
         "Nada neste grupo"
       ]
     },
@@ -4116,7 +4116,7 @@
         "Nada neste grupo",
         "Bloqueados (0)",
         "Nada neste grupo",
-        "As solicitações do próprio adaptador (0)",
+        "As solicitações do próprio script do site (0)",
         "Nada neste grupo"
       ]
     }

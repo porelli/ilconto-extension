@@ -467,7 +467,7 @@ test('Export all: followed to its end in the shared progress view, each source s
   assert.deepEqual(byId['be-results'].children, []);
   await byId['be-export-all'].click();
   assert.deepEqual(api.sent.find((m) => m.action === 'export-all'), { action: 'export-all', ilconto: false, files: true });
-  assert.deepEqual(lines(byId['be-results']), ['Update all: to Il Conto', '0 of 2 done', 'Example Bank', 'running', 'Example Broker', 'waiting']);
+  assert.deepEqual(lines(byId['be-results']), ['All sources: to Il Conto', '0 of 2 done', 'Example Bank', 'running', 'Example Broker', 'waiting']);
   assert.equal(byId['be-export-all'].disabled, true);
   assert.deepEqual(env.timers.map((t) => t.ms), [page.FOLLOW_MS]);
   // A second click while it is followed asks nothing more of the state.
@@ -477,7 +477,7 @@ test('Export all: followed to its end in the shared progress view, each source s
   await env.run();
   // The shared lines (as Il Conto's run of the same sources shows them), then the extension's own under each.
   assert.deepEqual(lines(byId['be-results']), [
-    'Update all: to Il Conto', '3 of 3 done',
+    'All sources: to Il Conto', '3 of 3 done',
     'Example Bank', 'signed out · the site asked to sign in',
     'Example Broker', 'complete · 2 files to save',
     'Example Store', "failed · Il Conto couldn't import it · 1 file to save",
@@ -538,7 +538,7 @@ test('Export all: followed to its end in the shared progress view, each source s
   await p.renderState({ running: false, destinations: null, results: [] });
   assert.deepEqual(byId['be-results'].children, []);
   await p.renderState({ running: false, destinations: { ilconto: false, files: true }, results: [{ ...RESULTS[1], sent_line: null, notice: null }] });
-  assert.deepEqual(lines(byId['be-results']), ['Update all: save files', '1 of 1 done', 'Example Broker', 'complete · 2 files to save', 'Done: 1 complete']);
+  assert.deepEqual(lines(byId['be-results']), ['All sources: save files', '1 of 1 done', 'Example Broker', 'complete · 2 files to save', 'Done: 1 complete']);
   // A refusal of the background's is said.
   api.answers['export-all'] = () => { throw new Error('connect the extension to your Il Conto first'); };
   await byId['be-export-all'].click();
@@ -848,7 +848,7 @@ test('where it goes, in the shared words and their language: To Il Conto and Sav
   assert.equal(buttons(item)['Exécuter'].attrs.lang, 'fr');
   await p.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [{ ...RESULTS[1], files: 0 }] });
   const { section } = progressOf(french.byId);
-  assert.deepEqual([section.children[0].textContent, section.children[0].attrs.lang], ['Tout mettre à jour : vers Il Conto', 'fr']);
+  assert.deepEqual([section.children[0].textContent, section.children[0].attrs.lang], ['Toutes les sources : vers Il Conto', 'fr']);
 });
 
 test('"Reload the extension" when the background runs another build than the page (or knows no build-id), in English or French', async () => {

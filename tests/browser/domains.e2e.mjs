@@ -109,7 +109,7 @@ for (const name of BROWSERS) {
         assert.match(await text(popup, 'be-activity-summary'), /^2 contacted · 2 not contacted · \d+ blocked, 1 with a write$/);
         assert.equal(await text(popup, 'be-activity-contacted-title'), 'Contacted (2)');
         assert.equal(await text(popup, 'be-activity-not-contacted-title'), 'Not contacted (2)');
-        assert.equal(await text(popup, 'be-activity-requests-title'), "The adapter's own requests (1)");
+        assert.equal(await text(popup, 'be-activity-requests-title'), "The site script's own requests (1)");
         assert.deepEqual(await plainRows(popup, 'be-activity-requests'), [['GET bank.example/accounts', (await plainRows(popup, 'be-activity-requests'))[0][1]]]);
         assert.match((await plainRows(popup, 'be-activity-requests'))[0][1], /^200, \d+(\.\d)? (B|kB)$/);
         const [bankRow] = await rows(popup, 'be-activity-contacted');
@@ -124,7 +124,7 @@ for (const name of BROWSERS) {
         assert.equal(await world.browser.evaluate(popup, "document.getElementById('be-activity-explain').open"), false);
         assert.deepEqual(await unused(popup, 'be-activity-not-contacted'), [
           ['api.bank.example', 'Example Bank'],
-          ['auth.idp.example', 'Allowed by the adapter: Signs you in to Example Bank'],
+          ['auth.idp.example', 'Allowed by the site script: Signs you in to Example Bank'],
         ]);
         const shown = Object.fromEntries((await rows(popup, 'be-activity-blocked')).map((r) => [r[0], r]));
         assert.equal(shown['tracker.example'][1], '2 reads');

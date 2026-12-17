@@ -118,7 +118,7 @@
     const words = ['scripts', 'styles', 'fonts', 'images', 'reads'].filter((m) => may.includes(m)).map((m) => t()(MAY_WORDS[m]));
     return words.length === 1 ? words[0] : t()('activity_and', { list: words.slice(0, -1).join(', '), last: words.at(-1) });
   };
-  /** A third party the site can't run without, as the approval says it: "Allowed by the adapter: <purpose>". */
+  /** A third party the site can't run without, as the approval says it: "Allowed by the site script: <purpose>". */
   const partyText = (p) => t()('adapters_party', { purpose: p.purpose, may: mayList(p.may), host: p.host });
 
   /**

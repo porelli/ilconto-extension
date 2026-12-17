@@ -141,7 +141,7 @@ for (const name of BROWSERS) {
         // A known blocked host (ADR-1011) says its note; one the manifest doesn't know, the fallback.
         assert.equal(blocked['tracker.example'][2], 'A synthetic tracker the page loads, not needed, blocked');
         assert.equal(blocked['unlisted.test'][2], "Not one of this site script's sites; not in a known list");
-        assert.deepEqual(await rows(page, 'be-network-not-contacted'), [['api.bank.example', 'Example Bank'], ['auth.idp.example', 'Allowed by the adapter: Signs you in to Example Bank']]);
+        assert.deepEqual(await rows(page, 'be-network-not-contacted'), [['api.bank.example', 'Example Bank'], ['auth.idp.example', 'Allowed by the site script: Signs you in to Example Bank']]);
         // "Who owns it?" is a small action, lighter than the domain.
         assert.ok(await world.browser.evaluate(page, `(() => {
           const b = document.querySelector(${JSON.stringify(ask('blocked', 'tracker.example'))});

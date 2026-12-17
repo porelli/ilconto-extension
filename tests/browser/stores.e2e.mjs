@@ -452,7 +452,7 @@ for (const name of BROWSERS) {
         try {
           const row = (list, host) => world.browser.evaluate(popup, `(([...document.querySelectorAll(${JSON.stringify(`#be-activity-${list} li`)})].find((li) => li.firstElementChild && li.firstElementChild.textContent === ${JSON.stringify(host)})) || { textContent: null }).textContent`);
           const line = await settled(() => row('contacted', 'p11.techlab-cdn.com'));
-          assert.match(line || '', /Allowed by the adapter: the site's bot check/);
+          assert.match(line || '', /Allowed by the site script: the site's bot check/);
           assert.match(await row('blocked', 'p11.techlab-cdn.com') || '', /Allowed by the site script: the site's bot check \(its scripts only; the rest stays blocked\)/);
         } finally {
           await world.browser.closeTab(popup);
@@ -495,7 +495,7 @@ for (const name of BROWSERS) {
         // can't decode out of the page's timing, so only the sites' log shows it came.)
         const popup = await world.browser.page('runner/popup.html');
         try {
-          assert.match(await popupRow(world, popup, 'contacted', 'fonts.googleapis.com') || '', /Allowed by the adapter: the site's fonts/);
+          assert.match(await popupRow(world, popup, 'contacted', 'fonts.googleapis.com') || '', /Allowed by the site script: the site's fonts/);
           assert.match(await popupRow(world, popup, 'blocked', 'fonts.googleapis.com') || '', /Allowed by the site script: the site's fonts \(its style sheets only; the rest stays blocked\)/);
           assert.match(await popupRow(world, popup, 'blocked', 'fonts.gstatic.com') || '', /Allowed by the site script: the site's fonts \(its fonts only; the rest stays blocked\)/);
         } finally {

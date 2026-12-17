@@ -553,7 +553,7 @@ test('the page lists the known blocked hosts with their notes, as text', async (
     ['POST https://broker.example/rb_{id}', ' The broker\'s <i>synthetic</i> beacon'],
   ]);
   assert.equal(byId('be-s-known-writes').hidden, false);
-  // Its third party (ADR-1002 decision 31): "Allowed by the adapter", what it may, as text.
+  // Its third party (ADR-1002 decision 31): "Allowed by the site script", what it may, as text.
   assert.equal(byId('be-parties').hidden, false);
   assert.deepEqual(byId('be-parties').children.map((li) => li.children.map(text)), [
     ['idp.example', ' Allowed by the site script: Signs you in.', ' Its scripts only.'],

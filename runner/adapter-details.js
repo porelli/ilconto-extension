@@ -150,7 +150,7 @@
 
   /**
    * The third parties the site can't run without (ADR-1002 decision 31):
-   * [{host, text, may, scope}] ("Allowed by the adapter: <purpose>"); a
+   * [{host, text, may, scope}] ("Allowed by the site script: <purpose>"); a
    * manifest that lists none hides the section (the usability review of
    * 2026-12-11: empty sections hidden, not explained).
    */

@@ -1,12 +1,12 @@
 {
   "about": "Il Conto files pinned by scripts/pin-ilconto.mjs (ADR-1002): rerun it to move the pin; scripts/check-pin.mjs holds the tree to this file.",
-  "commit": "1c71a6ff2d6178c9974f3c7793b0516db4decc3c",
+  "commit": "c918b5155025795a3e46cf63bec3956b1e5959b8",
   "runtime": "0.1.1",
   "built": {
-    "adapter-runtime.js": "81e05cd904bd075ee1b01219688fa5ea3d82219d5ec2e8b830405dce86baa779",
-    "recipe-runner.js": "a8ae5cd832ca2aea2bfaddd0a4237a673e1354f3a11123f677854fbfa291e251",
-    "recipe-adapter.js": "f431a1b11c7aabe633574601856e0240dd2c6bc8f924b0a517559dacf1fda83e",
-    "source-pages.js": "064e7ff8b360ded46f276c2f011625b6b59f3c1182f4c1fdfb93d6e00806214a"
+    "adapter-runtime.js": "28461bafca33781a103094dd8d7ec515bfaef4770e65318b9fd14b3122bd49f9",
+    "recipe-runner.js": "b352eb0806daf876c08186c9569fd8fea21ac418d23e1805a0bf92633de98d4f",
+    "recipe-adapter.js": "ef85123a3c6c99adb405f4a52e4361d217b678ee4ea1f3baaafcfe07666a09dc",
+    "source-pages.js": "b5bf832e78e93f15037c07de2f6d68b9d388f37558a4a12358adc7b741fe435a"
   },
   "fixtures": {
     "adapters/examples/example-bank/adapter.js": "1a656878dfdf837489724c1afa6e011ab3989298",
@@ -205,7 +205,7 @@
     "crates/datapacks/schema/site-recipes.schema.json": "89b539ffa108a2f3004f7a4ccf295e0bc822dc2c",
     "crates/datapacks/tests/fixtures/adapters/example.example-bank.json": "dd79c4e76315cf7f683940e6dd19df8087600363",
     "adapters/source-pages/fixtures/cases.json": "a373d4f9095f4612e8c2cb3726c98a5ae64743ab",
-    "adapters/source-pages/fixtures/conformance.json": "bb0df9398aae286563e94dda0f817b1ec1a2eecd",
+    "adapters/source-pages/fixtures/conformance.json": "15f509385ada29f9a1eb8d5a8551e4dae75a641a",
     "adapters/source-pages/fixtures/files-expected.json": "035016197909c48ea37bcf42672765f705452d30",
     "adapters/source-pages/fixtures/files-report.json": "6f33468bdcbf01852c2ebcda850bf352f3d63f89",
     "adapters/source-pages/fixtures/review-batches.json": "4492554eadfcab0c80a04ecc62012692129ab703",

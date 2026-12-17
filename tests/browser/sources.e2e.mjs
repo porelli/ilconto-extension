@@ -114,11 +114,11 @@ for (const name of BROWSERS) {
         assert.equal(await set('be-to-ilconto', true), true);
         assert.equal(await set('be-to-files', true), true);
         await click('#be-export-all');
-        const all = await ended('Update all: to Il Conto');
+        const all = await ended('All sources: to Il Conto');
         const seen = await world.browser.evaluate(panel, 'window.__rows');
         assert.ok(seen.some((r) => r.running === 1 && r.off), JSON.stringify(seen));
         assert.ok(seen.every((r) => r.running <= 1), 'one source runs at a time');
-        assert.deepEqual(all.slice(0, 2), ['Update all: to Il Conto', '3 of 3 done'], JSON.stringify(all));
+        assert.deepEqual(all.slice(0, 2), ['All sources: to Il Conto', '3 of 3 done'], JSON.stringify(all));
         // Each source's name and state; a source whose rows need an account in Il Conto says so under them, with "Map them".
         const done = plain(all.slice(2));
         assert.ok(all.some((l) => MAP.test(l)) && all.includes('Map them'), JSON.stringify(all));
@@ -166,8 +166,8 @@ for (const name of BROWSERS) {
         assert.equal(await set('be-to-ilconto', false), false);
         assert.equal(await set('be-to-files', true), true);
         await click('#be-export-all');
-        const own = await ended('Update all: save files');
-        assert.deepEqual(own.slice(0, 2), ['Update all: save files', '3 of 3 done']);
+        const own = await ended('All sources: save files');
+        assert.deepEqual(own.slice(0, 2), ['All sources: save files', '3 of 3 done']);
         // Every source's files, whatever order the three runs save them in.
         const more = await until(() => world.browser.evaluate(panel, `(() => { const f = window.__saved.slice(${files}); return f.length >= 5 && f.some((n) => /grants\\.csv$/.test(n)) && f; })()`));
         assert.ok(more.some((f) => /grants\.csv$/.test(f)), JSON.stringify(more));
