@@ -383,7 +383,7 @@ test("sources: added from the choices with their page, listed in the shared rows
   assert.deepEqual(lines(item), ['EX', 'example.example-store', 'Reads receipts', 'Not run yet', 'Run', 'Details', 'Remove']);
   assert.match(item.textContent, /https:\/\/www\.store\.example\/orders · Not exported yet/);
   const b = buttons(item);
-  // Run opens its menu: where this run sends, chosen before it runs (Design D); Update all's boxes don't choose it.
+  // Run opens its menu: where this run sends, chosen before it runs (Design D); Export all's boxes don't choose it.
   byId['be-to-ilconto'].checked = true;
   const menu = item.children.find((c) => c.className === 'be-run-menu');
   assert.deepEqual([menu.hidden, menu.attrs.role, menu.attrs['aria-label'], b.Run.attrs['aria-expanded'], b.Run.attrs['aria-controls']], [true, 'group', 'Run example.example-store: where it sends', 'false', menu.attrs.id]);
@@ -571,7 +571,7 @@ test('in its page the file shows everything, with the browser\'s own blobs and t
   assert.equal(byId['be-pinned'].hidden, false);
   ctx.IlContoExportPage.dismiss();
   assert.deepEqual([stored['ilconto.pinned.dismissed'], byId['be-pinned'].hidden], ['kept', true]);
-  // Where Update all sends, kept in the extension's own storage: the other page's change shown at once.
+  // Where Export all sends, kept in the extension's own storage: the other page's change shown at once.
   byId['be-to-files'].checked = false;
   for (const fn of byId['be-to-files'].listeners.change) fn();
   assert.deepEqual(JSON.parse(stored[page.OUTPUTS_KEY]), { ilconto: byId['be-to-ilconto'].checked, files: false });
@@ -700,7 +700,7 @@ test("while an export goes on, the source it runs says so in its row and no row'
   assert.deepEqual([runOf(0).attrs.disabled, runOf(1).attrs.disabled], [undefined, undefined]);
 });
 
-test('sign-ins (ADR-1351): how many may ask said before Update all; a source waiting for the person says so with Go to its tab and Skip this one, one running with Go to its tab; Stop while it goes on', async () => {
+test('sign-ins (ADR-1351): how many may ask said before Export all; a source waiting for the person says so with Go to its tab and Skip this one, one running with Go to its tab; Stop while it goes on', async () => {
   const { byId, doc } = dom();
   const api = fakeApi({ connected: true });
   api.sources.push(listedSource('example.example-bank'), listedSource('example.example-broker'));
@@ -722,7 +722,7 @@ test('sign-ins (ADR-1351): how many may ask said before Update all; a source wai
   // Going on: no warning, Stop shown; the bank waits, the broker runs.
   assert.deepEqual([byId['be-ex-ask'].hidden, byId['be-ex-stop'].hidden], [true, false]);
   const text = byId['be-results'].textContent;
-  assert.match(text, /Waiting for you to sign in to Example Bank \(1 of 2\)\. Update all carries on by itself once you're in\./);
+  assert.match(text, /Waiting for you to sign in to Example Bank \(1 of 2\)\. Export all carries on by itself once you're in\./);
   const [bankLine, brokerLine] = byId['be-results'].children[0].children[2].children;
   const bank = buttons(bankLine);
   assert.deepEqual([bank['Go to its tab'].attrs['aria-label'], bank['Skip this one'].attrs['aria-label']], ['Go to its tab: Example Bank', 'Skip this one: Example Bank']);
@@ -758,7 +758,7 @@ test('the pinned bar (usability review of 2026-12-11): the source running, one w
   api.answers['export-front'] = (m) => { api.sent.push(['front', m.key]); return null; };
   await p.renderState(going('s', [waiting, broker, store]));
   assert.equal(byId['be-pinned'].hidden, false);
-  assert.deepEqual([byId['be-pinned-text'].textContent, byId['be-pinned-counts'].textContent, byId['be-pinned-counts'].hidden], ['Updating 2 of 3: Example Broker', '0 done · 3 to go', false]);
+  assert.deepEqual([byId['be-pinned-text'].textContent, byId['be-pinned-counts'].textContent, byId['be-pinned-counts'].hidden], ['Exporting 2 of 3: Example Broker', '0 done · 3 to go', false]);
   assert.deepEqual([byId['be-ex-stop'].hidden, byId['be-pinned-see'].hidden, byId['be-pinned-dismiss'].hidden], [false, true, true]);
   const [wait] = byId['be-pinned-waits'].children;
   assert.match(wait.children[0].textContent, /^Waiting for you to sign in to Example Bank \(1 of 3\)\./);
@@ -772,7 +772,7 @@ test('the pinned bar (usability review of 2026-12-11): the source running, one w
   assert.deepEqual([tag(0).textContent, tag(1), tag(2).textContent], ['Waiting for you to sign in', undefined, 'Up next']);
   assert.equal(tag(0).className, 'be-tag be-live be-live-sign-in');
   const run = buttons(row(2)).Run;
-  assert.deepEqual([run.attrs.title, run.attrs['aria-label']], ['Update all is running', 'Run: example.example-store (Update all is running)']);
+  assert.deepEqual([run.attrs.title, run.attrs['aria-label']], ['Export all is running', 'Run: example.example-store (Export all is running)']);
   // Its Run off, said once above the rows too.
   assert.equal(byId['be-src-busy'].hidden, false);
   // The bank skipped, the broker done, the store running: counted as they end. An ended source's row
@@ -783,7 +783,7 @@ test('the pinned bar (usability review of 2026-12-11): the source running, one w
   const reads = () => api.sent.filter((m) => m.action === 'export-sources').length;
   const before = reads();
   await p.renderState(going('s', [skipped, done, { ...store, status: 'running' }]));
-  assert.deepEqual([byId['be-pinned-text'].textContent, byId['be-pinned-counts'].textContent, byId['be-pinned-waits'].children.length], ['Updating 3 of 3: Example Store', '1 done · 1 skipped · 1 to go', 0]);
+  assert.deepEqual([byId['be-pinned-text'].textContent, byId['be-pinned-counts'].textContent, byId['be-pinned-waits'].children.length], ['Exporting 3 of 3: Example Store', '1 done · 1 skipped · 1 to go', 0]);
   assert.deepEqual([tag(0), tag(1), tag(2)], [undefined, undefined, undefined]);
   assert.equal(reads(), before + 1);
   const said = (node) => [node.textContent || '', ...(node.children || []).map(said)].join(' ');
@@ -824,7 +824,7 @@ test('the pinned bar (usability review of 2026-12-11): the source running, one w
   assert.equal(byId['be-pinned'].hidden, true);
   // Another export: the bar again.
   await p.renderState(going('t', [{ ...store, status: 'running' }]));
-  assert.deepEqual([byId['be-pinned'].hidden, byId['be-pinned-text'].textContent], [false, 'Updating 1 of 1: Example Store']);
+  assert.deepEqual([byId['be-pinned'].hidden, byId['be-pinned-text'].textContent], [false, 'Exporting 1 of 1: Example Store']);
   await p.renderState({ running: false, destinations: null, results: [] });
   assert.equal(byId['be-pinned'].hidden, true);
 });
@@ -973,13 +973,13 @@ test('what to do next (the usability assessment of 2026-11-29): To Il Conto off 
     await p.loadServer();
     assert.deepEqual([byId['be-to-ilconto-hint'].textContent, byId['be-ic-state'].attrs.lang], [pages.say(lang, 'outputsChoice.ilcontoHint'), lang], "the connected line in the page's language too");
   }
-  assert.match(I18n.say('en', 'sources_waiting', { url: 'https://m.example' }), /^Waiting for you to approve the extension on https:\/\/m\.example/);
+  assert.match(I18n.say('en', 'sources_waiting', { url: 'https://m.example' }), /^Waiting for you to approve this code on https:\/\/m\.example/);
   assert.match(I18n.say('en', 'sources_connect_first'), /connect it under "Your Il Conto"/);
 });
 
 test('Il Conto not answering says what to check and what to press; a site that changed says who fixes it, with its Details; in both languages', async () => {
   const unreachable = { ...RESULTS[2], send_error: "Il Conto at https://money.example didn't answer (Failed to fetch)", send_code: 'unreachable' };
-  const changed = { key: 'bundled:example.example-bank', name: 'Example Bank', status: 'site_changed', reason: null, detail: 'The adapter needs an update. The accounts table is gone.', read: false, files: 0, sent_line: null, send_error: null, send_code: null, notice: null };
+  const changed = { key: 'bundled:example.example-bank', name: 'Example Bank', status: 'site_changed', reason: null, detail: 'The site script needs an update. The accounts table is gone.', read: false, files: 0, sent_line: null, send_error: null, send_code: null, notice: null };
   for (const lang of ['en', 'fr']) {
     const { byId, doc } = dom();
     const api = fakeApi({ connected: true });
@@ -1030,14 +1030,14 @@ test('a site that changed (the usability review of 2026-12-17, S11): what change
     await p.renderState(ended(changed));
     await settle();
     const [line] = progressOf(byId).items;
-    assert.deepEqual(said(line), ["Example Bank's site changed, so its adapter can't read it: exporting it again fails the same way until the adapter is updated.", "Its adapter is one of the extension's own: the fixed version comes with an update of the extension."]);
+    assert.deepEqual(said(line), ["Example Bank's site changed, so its site script can't read it: exporting it again fails the same way until the site script is updated.", "Its site script is one of the extension's own: the fixed version comes with an update of the extension."]);
     assert.deepEqual(names(line), ['Report it', 'Details of Example Bank']);
     assert.equal(buttons(line)['Report it'].attrs['aria-label'], "Report to Example Bank's maintainers that its site changed");
     await buttons(line)['Report it'].click();
     assert.deepEqual(api.sent.at(-1), ['tab', { url: 'https://github.com/o/r/issues/new?title=example.example-bank' }]);
     assert.equal(api.sent.filter((m) => m.action === 'export-site-changed').length, 1, 'asked once');
   }
-  // A catalogue repository's, with AI on: Check for an updated adapter (none, waiting, failed, updated), Repair it with the AI.
+  // A catalogue repository's, with AI on: Check for an updated site script (none, waiting, failed, updated), Repair it with the AI.
   {
     const { byId, doc } = dom();
     const api = fakeApi({ connected: true });
@@ -1060,13 +1060,13 @@ test('a site that changed (the usability review of 2026-12-17, S11): what change
     await p.renderState(ended(changed));
     await settle();
     const line = () => progressOf(byId).items[0];
-    assert.deepEqual(names(line()), ['Check for an updated adapter', 'Repair it with the AI', 'Details of Example Bank']);
+    assert.deepEqual(names(line()), ['Check for an updated site script', 'Repair it with the AI', 'Details of Example Bank']);
     await buttons(line())['Repair it with the AI'].click();
     assert.deepEqual(api.sent.slice(-2), [['tab', { url: 'https://example.example-bank/', active: true }], ['tab', { url: 'chrome-extension://ext/runner/build.html?tab=41&repair=example.example-bank', active: true }]]);
     const check = async () => {
-      const pressed = buttons(line())['Check for an updated adapter'].click();
-      assert.deepEqual(said(line()).slice(1), ['Checking for an updated adapter…'], 'said while it checks');
-      assert.equal(names(line()).includes('Check for an updated adapter'), false, 'not pressed twice');
+      const pressed = buttons(line())['Check for an updated site script'].click();
+      assert.deepEqual(said(line()).slice(1), ['Checking for an updated site script…'], 'said while it checks');
+      assert.equal(names(line()).includes('Check for an updated site script'), false, 'not pressed twice');
       await pressed;
       return said(line()).slice(1);
     };
@@ -1074,8 +1074,8 @@ test('a site that changed (the usability review of 2026-12-17, S11): what change
     assert.deepEqual(await check(), ['A newer version waits for your approval: review what it may reach first.']);
     await buttons(line())['Review the update'].click();
     assert.deepEqual(api.sent.at(-1), ['tab', { url: 'chrome-extension://ext/runner/catalogue.html?repository=repo-1&review=example.example-bank' }]);
-    assert.deepEqual(await check(), ['no such adapter']);
-    assert.deepEqual(await check(), ["Example Bank's adapter is now version 1.1.0: export it again."]);
+    assert.deepEqual(await check(), ['no such site script']);
+    assert.deepEqual(await check(), ["Example Bank's site script is now version 1.1.0: export it again."]);
     assert.deepEqual(names(line()), ['Repair it with the AI', 'Details of Example Bank', 'Export Example Bank again']);
   }
   // No answer from the background, a source no longer listed: what changed, and its Details only.
@@ -1086,7 +1086,7 @@ test('a site that changed (the usability review of 2026-12-17, S11): what change
     await p.renderState(ended({ ...changed, key: 'bundled:example.example-gone', name: 'Gone' }));
     await settle();
     const [line] = progressOf(byId).items;
-    assert.deepEqual(said(line), ["Gone's site changed, so its adapter can't read it: exporting it again fails the same way until the adapter is updated."]);
+    assert.deepEqual(said(line), ["Gone's site changed, so its site script can't read it: exporting it again fails the same way until the site script is updated."]);
     assert.deepEqual(names(line), ['Details of Gone']);
   }
 });
@@ -1108,7 +1108,7 @@ test("the background's coded lines (a run's detail, what Il Conto did, why it wa
     for (const value of [coded.detail, coded.sent_line, coded.notice]) assert.ok(line.includes(I18n.word(lang, value)), `${lang}: ${line}`);
     assert.ok(line.includes(I18n.say(lang, 'sources_not_sent', { why: coded.send_error })), line);
   }
-  assert.match(I18n.word('fr', coded.detail), /^L’adaptateur doit être mis à jour\. Son adaptateur a dit : odd\.$/);
+  assert.match(I18n.word('fr', coded.detail), /^Le script de site doit être mis à jour\. Son script de site a dit : odd\.$/);
 });
 
 test('receipts waiting in the Inbox: a way to the Inbox on the Il Conto they went to, only when some wait', async () => {
@@ -1377,7 +1377,7 @@ test('Remove N sources (ADR-1350): ticked in the list, removed at once in its or
   }
 });
 
-test('Remove says so with an Undo that puts the source back as it was; Update all with no source says where sources come from', async () => {
+test('Remove says so with an Undo that puts the source back as it was; Export all with no source says where sources come from', async () => {
   for (const lang of ['en', 'fr']) {
     const { byId, doc, focused } = dom();
     const api = fakeApi({ connected: true });
@@ -1403,7 +1403,7 @@ test('Remove says so with an Undo that puts the source back as it was; Update al
     assert.equal(byId['be-src-list'].children.length, 1);
     assert.equal(byId['be-src-status'].children.length, 0);
   }
-  // Nothing listed: Update all says where sources come from; a source's own Run never does.
+  // Nothing listed: Export all says where sources come from; a source's own Run never does.
   for (const lang of ['en', 'fr']) {
     const { byId, doc } = dom();
     const api = fakeApi({ connected: true });
@@ -1498,7 +1498,7 @@ test('getting started (the usability review of 2026-12-11): connect, add, update
   doc.getElementById = (id) => byId[id];
   for (const step of ['connect', 'add', 'update']) {
     const go = doc.createElement('button');
-    go.textContent = { connect: 'Connect to your Il Conto', add: 'Add sources', update: 'Update all' }[step];
+    go.textContent = { connect: 'Connect to your Il Conto', add: 'Add sources', update: 'Export all' }[step];
     byId[`be-setup-${step}`].appendChild(go);
   }
   const api = fakeApi();
@@ -1515,7 +1515,7 @@ test('getting started (the usability review of 2026-12-11): connect, add, update
   api.serverState = { connected: true, url: 'https://money.example', pending: null };
   await p.loadServer();
   assert.deepEqual([ticked(), primary(), byId['be-setup-connect'].children[0].attrs['aria-label']], [['connect'], ['be-src-add'], 'Connect to your Il Conto (done)']);
-  // A source: Update all, the page's one primary from then on, connected or not.
+  // A source: Export all, the page's one primary from then on, connected or not.
   api.sources.push(listedSource('example.example-bank'));
   await p.loadSources();
   assert.deepEqual([ticked(), primary(), byId['be-setup'].hidden], [['connect', 'add'], ['be-export-all'], false]);
@@ -1534,7 +1534,7 @@ test('getting started (the usability review of 2026-12-11): connect, add, update
   assert.deepEqual(other.renderSteps(), { connect: false, add: false, update: false, sources: 0 });
 });
 
-test("Update all's choice of where it sends: one for the panel and the sources page, kept as chosen, To Il Conto only while connected (the usability review of 2026-12-11)", async () => {
+test("Export all's choice of where it sends: one for the panel and the sources page, kept as chosen, To Il Conto only while connected (the usability review of 2026-12-11)", async () => {
   const { byId, doc } = dom();
   const api = fakeApi({ connected: true });
   let kept = { ilconto: true, files: false };

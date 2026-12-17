@@ -17,7 +17,7 @@ import { BROWSERS, FIXTURES, settled, Site, suite } from './harness.mjs';
 const bank = () => new Site(path.join(FIXTURES, 'crates/plugin-sdk/examples/example-site/pages'));
 const URL_ = 'https://bank.example/accounts';
 const KEY = 'ilconto.activity';
-const UNLISTED = "Not one of this adapter's sites; not in a known list";
+const UNLISTED = "Not one of this site script's sites; not in a known list";
 /** The note test.domains's manifest gives the tracker, a known blocked host (ADR-1011). */
 const NOTE = 'A synthetic tracker the page loads, not needed, blocked';
 

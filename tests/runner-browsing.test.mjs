@@ -527,8 +527,8 @@ test("the tab's section: a heading, the summary as a status, Allowed, Not listed
   assert.equal(explain.tagName, 'DETAILS');
   assert.equal(explain.id, 'be-browsing-explain');
   assert.deepEqual(explain.children[1].children.filter((c) => c.tagName === 'DD').map(text), [
-    "Sites this site's adapters list (during a run, the running adapter's), reached on this tab.",
-    'Sites no adapter of this site lists. Not blocked: outside a run, the list only explains.',
+    "Sites this site's site scripts list (during a run, the running one's), reached on this tab.",
+    'Sites no site script of this site lists. Not blocked: outside a run, the list only explains.',
     'Sites the extension blocked on this tab during a run.',
   ]);
   const lists = boxes.children.map((b) => b.children[1]);
@@ -555,7 +555,7 @@ test("the tab's section: a heading, the summary as a status, Allowed, Not listed
 });
 
 test('what a tab with no domains says: off a supported site, paused there, nothing yet, no answer', () => {
-  assert.match(ui.tabEmpty({ site: null, paused: false }), /^This tab isn't on a site an installed adapter supports, so nothing is recorded here\. "Adapters and their details" lists/);
+  assert.match(ui.tabEmpty({ site: null, paused: false }), /^This tab isn't on a site an installed site script supports, so nothing is recorded here\. "Site scripts and their details" lists/);
   assert.equal(ui.tabEmpty({ site: 'Example Bank', paused: true }), "Paused on Example Bank: nothing is recorded here while the extension is paused. Resume to see the sites this tab reaches.");
   assert.equal(ui.tabEmpty({ site: 'Example Bank', paused: false }), 'Nothing recorded on Example Bank yet: the sites it reaches show here as the page loads.');
   assert.equal(ui.tabEmpty(null), "The extension didn't say what this tab reached. Open this again to see it.");

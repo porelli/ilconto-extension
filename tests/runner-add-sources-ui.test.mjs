@@ -195,7 +195,7 @@ test('the search and the filters narrow the list as one types, every group open;
   // A toggle while narrowed isn't kept.
   groupsOf(byId)[0].node.fire('toggle');
   // Three ticked (Maple's tab, the store's receipts, Reef by hand) aren't shown: still added, and said.
-  assert.equal(byId['be-add-shown'].textContent, "Adapters shown: 1 of 7. 3 ticked adapters aren't shown: they are still added.");
+  assert.equal(byId['be-add-shown'].textContent, "Site scripts shown: 1 of 7. 3 ticked site scripts aren't shown: they are still added.");
   assert.equal(byId['be-src-add'].textContent, 'Add 3 sources');
   assert.equal(byId['be-add-clear'].hidden, false);
   // Ticking the one shown counts it too; the hidden ones come after it in the order added.
@@ -210,17 +210,17 @@ test('the search and the filters narrow the list as one types, every group open;
   // A store of two countries matches in both.
   typeIn(byId['be-add-search'], 'stores canada');
   assert.deepEqual(keys(byId), ['bundled:example.both-store', 'bundled:example.both-store']);
-  assert.equal(byId['be-add-shown'].textContent, "Adapters shown: 1 of 7. 3 ticked adapters aren't shown: they are still added.");
+  assert.equal(byId['be-add-shown'].textContent, "Site scripts shown: 1 of 7. 3 ticked site scripts aren't shown: they are still added.");
   typeIn(byId['be-add-search'], 'citta');
   assert.deepEqual(keys(byId), ['bundled:example.fondo']);
   typeIn(byId['be-add-search'], 'nothing like it');
   assert.deepEqual(keys(byId), []);
-  assert.equal(byId['be-add-shown'].textContent, "No adapter matches: change the search, or clear it. 4 ticked adapters aren't shown: they are still added.");
+  assert.equal(byId['be-add-shown'].textContent, "No site script matches: change the search, or clear it. 4 ticked site scripts aren't shown: they are still added.");
   // A country: only its group, a store of several countries in it.
   typeIn(byId['be-add-search'], '');
   typeIn(byId['be-add-country'], 'AU');
   assert.deepEqual(groupsOf(byId).map((g) => g.id), ['AU', 'AU:investments', 'AU:store']);
-  assert.equal(byId['be-add-shown'].textContent, "Adapters shown: 2 of 7. 2 ticked adapters aren't shown: they are still added.");
+  assert.equal(byId['be-add-shown'].textContent, "Site scripts shown: 2 of 7. 2 ticked site scripts aren't shown: they are still added.");
   // The adapters naming none.
   typeIn(byId['be-add-country'], '-');
   assert.deepEqual(keys(byId), ['community:local.nowhere']);
@@ -235,7 +235,7 @@ test('the search and the filters narrow the list as one types, every group open;
     tick(rowsOf(byId['be-add-list'])[0], false);
   }
   typeIn(byId['be-add-search'], 'fondo');
-  assert.equal(byId['be-add-shown'].textContent, "Adapters shown: 1 of 7. 1 ticked adapter isn't shown: it is still added.");
+  assert.equal(byId['be-add-shown'].textContent, "Site scripts shown: 1 of 7. 1 ticked site script isn't shown: it is still added.");
   assert.deepEqual(list.chosen().map((c) => c.id), ['example.reef-broker']);
   // Clear: every adapter again, the search focused, Canada folded as the person left it.
   byId['be-add-clear'].fire('click');

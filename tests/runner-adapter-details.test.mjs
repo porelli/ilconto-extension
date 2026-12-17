@@ -157,7 +157,7 @@ test('the capability sentences say what each lets the adapter do and why it matt
   assert.deepEqual(details.capabilities({ ...LOCAL_MANIFEST, institutions: [{ name: 'Example Store', domain: 'store.example' }], known: ['receipts', 'item_details', 'other'] }), [{
     id: 'known',
     name: 'What Il Conto tells it',
-    text: "Il Conto tells this adapter which orders and receipts it already has from Example Store. Il Conto tells this adapter which items' details it already has from Example Store. Their numbers only, never names or amounts, and only yours, for a run that sends to your Il Conto alone: it skips the pages it would only read again.",
+    text: "Il Conto tells this site script which orders and receipts it already has from Example Store. Il Conto tells this site script which items' details it already has from Example Store. Their numbers only, never names or amounts, and only yours, for a run that sends to your Il Conto alone: it skips the pages it would only read again.",
     trust: false,
   }]);
 });
@@ -279,10 +279,10 @@ test('a local adapter and a recipe: where each came from, no writes, no capabili
   assert.deepEqual(m.outputs, ['Store receipts, line by line']);
   assert.deepEqual(m.code.lines, ['defineAdapter(() => {})']);
   const r = details.model(RECIPE, activity);
-  assert.equal(Object.fromEntries(r.who)['Where it came from'], "A recipe from the catalogue repository Example adapters (https://catalogue.example/adapters/): data, run on Il Conto's recipe engine.");
-  assert.equal(r.code.heading, 'Its recipe');
-  assert.equal(r.code.label, 'the recipe');
-  assert.match(r.code.note, /^A recipe is data/);
+  assert.equal(Object.fromEntries(r.who)['Where it came from'], "From the catalogue repository Example adapters (https://catalogue.example/adapters/): data only, no code, run on Il Conto's engine.");
+  assert.equal(r.code.heading, 'Its data');
+  assert.equal(r.code.label, 'its data');
+  assert.match(r.code.note, /^This site script is data, not code/);
 });
 
 test("the digests are of what is installed, the catalogue's signed one compared", async () => {
@@ -292,7 +292,7 @@ test("the digests are of what is installed, the catalogue's signed one compared"
     ['code', 'adapter.js', hex(read('adapters/bmo/adapter.js')), null],
     ['json', 'adapter.json', hex(read('adapters/bmo/adapter.json')), null],
   ]);
-  assert.match(bundled[0].note, /compare it with sha256sum of the adapter's adapter\.js in the extension's source repository/);
+  assert.match(bundled[0].note, /compare it with sha256sum of the site script's adapter\.js in the extension's source repository/);
   assert.match(bundled[1].note, /^The file shipped with the extension/);
   const catalogue = await details.checksums(CATALOGUE, subtle);
   assert.deepEqual(catalogue.map((s) => [s.id, s.sha256, s.match]), [
@@ -318,7 +318,7 @@ test("the digests are of what is installed, the catalogue's signed one compared"
   ]);
   const recipe = await details.checksums(RECIPE, subtle);
   assert.deepEqual(recipe.map((s) => [s.id, s.label, s.sha256]), [
-    ['code', 'The recipe, as shown', hex(RECIPE_TEXT)],
+    ['code', 'Its data, as shown', hex(RECIPE_TEXT)],
     ['pack', 'Its pack, site-recipes/bank.example.json', 'b'.repeat(64)],
   ]);
 });
@@ -427,8 +427,8 @@ test('the page shows the adapter as installed: each section, the code read-only 
   // Its two third parties (ADR-1002 decision 31), ThreatMetrix and Arkose Labs, the checks its sign-in runs: shown with their purposes.
   assert.equal(text(byId('be-parties-note')), folded(say('details_parties_note')));
   assert.equal(byId('be-parties').children.length, 2);
-  assert.match(text(byId('be-parties').children[0]), /^\*\.online-metrix\.net Allowed by the adapter: ThreatMetrix \(LexisNexis Risk Solutions\), the anti-fraud check of your device that BMO's sign-in runs\./);
-  assert.match(text(byId('be-parties').children[1]), /^bmo-api\.arkoselabs\.com Allowed by the adapter: Arkose Labs, the bot check of BMO's sign-in: a puzzle you solve when it asks for one\./);
+  assert.match(text(byId('be-parties').children[0]), /^\*\.online-metrix\.net Allowed by the site script: ThreatMetrix \(LexisNexis Risk Solutions\), the anti-fraud check of your device that BMO's sign-in runs\./);
+  assert.match(text(byId('be-parties').children[1]), /^bmo-api\.arkoselabs\.com Allowed by the site script: Arkose Labs, the bot check of BMO's sign-in: a puzzle you solve when it asks for one\./);
   assert.equal(byId('be-s-parties').hidden, false);
   // A bundled adapter starts with no known blocked host (ADR-1011): the section hidden.
   assert.equal(text(byId('be-known-note')), folded(say('details_known_note')));
@@ -556,7 +556,7 @@ test('the page lists the known blocked hosts with their notes, as text', async (
   // Its third party (ADR-1002 decision 31): "Allowed by the adapter", what it may, as text.
   assert.equal(byId('be-parties').hidden, false);
   assert.deepEqual(byId('be-parties').children.map((li) => li.children.map(text)), [
-    ['idp.example', ' Allowed by the adapter: Signs you in.', ' Its scripts only.'],
+    ['idp.example', ' Allowed by the site script: Signs you in.', ' Its scripts only.'],
   ]);
   assert.equal(byId('be-s-parties').hidden, false);
 });
@@ -573,20 +573,20 @@ test('the third parties the site needs, in words (ADR-1002 decision 31): what ea
   });
   assert.equal(m.text, say('details_parties_note'));
   assert.deepEqual(m.parties, [
-    { host: 'p11.techlab-cdn.com', text: "Allowed by the adapter: the site's bot check", may: 'Its scripts only.', scope: null },
-    { host: '*.reader.example', text: 'Allowed by the adapter: a reader', may: 'Its scripts and reads (fetch, XHR) only.', scope: 'Any host under reader.example.' },
-    { host: 'api.reader.example', text: 'Allowed by the adapter: reads only', may: 'Its reads (fetch, XHR) only.', scope: null },
-    { host: 'fonts.example', text: 'Allowed by the adapter: its fonts', may: 'Its style sheets and fonts only.', scope: null },
-    { host: 'pictures.example', text: 'Allowed by the adapter: its pictures', may: 'Its pictures only.', scope: null },
+    { host: 'p11.techlab-cdn.com', text: "Allowed by the site script: the site's bot check", may: 'Its scripts only.', scope: null },
+    { host: '*.reader.example', text: 'Allowed by the site script: a reader', may: 'Its scripts and reads (fetch, XHR) only.', scope: 'Any host under reader.example.' },
+    { host: 'api.reader.example', text: 'Allowed by the site script: reads only', may: 'Its reads (fetch, XHR) only.', scope: null },
+    { host: 'fonts.example', text: 'Allowed by the site script: its fonts', may: 'Its style sheets and fonts only.', scope: null },
+    { host: 'pictures.example', text: 'Allowed by the site script: its pictures', may: 'Its pictures only.', scope: null },
   ]);
 });
 
 test("the page says when it can't show an adapter, and links back to the adapters page", async () => {
   const states = [
-    [null, { ok: true, value: null }, "This page's address names no adapter: open Details from the Adapters page.", false],
-    ['gone.adapter', { ok: true, value: null }, 'No adapter gone.adapter is in this browser: it may have been removed. The Adapters page lists those you have.', false],
-    ['ilconto.bmo', { ok: false, error: { message: 'aborted' } }, "The extension couldn't read this adapter just now: reload the page to try again.", true],
-    ['ilconto.bmo', undefined, "The extension couldn't read this adapter just now: reload the page to try again.", true],
+    [null, { ok: true, value: null }, "This page's address names no site script: open Details from the Site scripts page.", false],
+    ['gone.adapter', { ok: true, value: null }, 'No site script gone.adapter is in this browser: it may have been removed. The Site scripts page lists those you have.', false],
+    ['ilconto.bmo', { ok: false, error: { message: 'aborted' } }, "The extension couldn't read this site script just now: reload the page to try again.", true],
+    ['ilconto.bmo', undefined, "The extension couldn't read this site script just now: reload the page to try again.", true],
   ];
   for (const [id, answer, said, backHidden] of states) {
     const { doc, byId } = fakeDom(IDS);

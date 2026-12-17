@@ -958,7 +958,7 @@
        * answers its report. `tabId` is the person's tab, which the run copies;
        * `url` a page the run opens (a scheduled run). Where the person paused
        * the extension a run by hand is refused; a scheduled one, or one of
-       * "Update all" (`trigger`), is reported as skipped. `known` (true for
+       * "Export all" (`trigger`), is reported as skipped. `known` (true for
        * a run whose data goes to Il Conto alone) tells it what Il Conto has.
        */
       async start(request, onProgress) {

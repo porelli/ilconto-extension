@@ -273,7 +273,7 @@ test('what each domain is: the institution\'s own site, the manifest\'s purpose,
   assert.deepEqual(activity.classify(record, 'auth.idp.example'), { kind: 'purpose', text: "Signs you in (from Test Bank's list of sites)" });
   assert.deepEqual(activity.classify(record, 'a.cdn.example'), { kind: 'allowed', text: "One of Test Bank's sites" });
   assert.deepEqual(activity.classify(record, 'evilbank.example'), { kind: 'unlisted', text: globalThis.IlContoI18n.say('en', activity.UNLISTED) });
-  assert.equal(globalThis.IlContoI18n.say('en', activity.UNLISTED), "Not one of this adapter's sites; not in a known list");
+  assert.equal(globalThis.IlContoI18n.say('en', activity.UNLISTED), "Not one of this site script's sites; not in a known list");
   // The hook for a known list (none is bundled: ADR-1002).
   const known = (host) => (host === 'tracker.example' ? { organisation: 'Synthetic Analytics Ltd', category: 'analytics' } : null);
   assert.deepEqual(activity.classify(record, 'tracker.example', known), { kind: 'known', text: 'Synthetic Analytics Ltd: analytics' });
@@ -385,7 +385,7 @@ test("a request the guard let through that the network refused (ADR-1002 decisio
   const v = activity.view(kept);
   assert.deepEqual(v.refusedByNetwork.map((e) => [e.host, e.count, e.what.kind, e.what.text]), [
     ['api.bank.example', 1, 'institution', "Example Bank's own site"],
-    ['fonts.example', 2, 'third-party-allowed', "Allowed by the adapter: the site's fonts"],
+    ['fonts.example', 2, 'third-party-allowed', "Allowed by the site script: the site's fonts"],
     ['assets.bank.example', 1, 'own-files', "The site's own files (bank.example)"],
   ]);
   // Il Conto's report has no such group: a refused declared host is not contacted there, the rest in none.
@@ -401,7 +401,7 @@ test("a request the guard let through that the network refused (ADR-1002 decisio
   assert.equal(box.getAttribute('aria-labelledby'), 'be-activity-refused-network-title be-activity-title', "named by its heading and its run's");
   assert.equal(text(inNode(node, 'be-activity-refused-network-title')), 'Refused by your network (3)');
   const rows = inNode(node, 'be-activity-refused-network').children.map((li) => li.children.map(text));
-  assert.deepEqual(rows[1].slice(0, 4), ['fonts.example', 'refused by your network', "Allowed by the adapter: the site's fonts", '2 requests']);
+  assert.deepEqual(rows[1].slice(0, 4), ['fonts.example', 'refused by your network', "Allowed by the site script: the site's fonts", '2 requests']);
   assert.match(rows[1][4], /^\d\d:\d\d:03 to \d\d:\d\d:04$/);
   assert.match(text(inNode(node, 'be-activity-explain')), /Refused by your network.*your network or computer refused/);
   // None refused: no box, no count; a record kept before has none.
@@ -444,18 +444,18 @@ test("the third parties the guard let the page fetch from (ADR-1002 decision 31)
   assert.deepEqual(v.contacted.map((e) => [e.host, e.what]), [
     // A third party the hosts already cover is one of the adapter's domains, as before.
     ['auth.idp.example', { kind: 'purpose', text: "Signs you in (from Test Bank's list of sites)" }],
-    ['p11.techlab-cdn.com', { kind: 'third-party-allowed', text: "Allowed by the adapter: the site's bot check" }],
+    ['p11.techlab-cdn.com', { kind: 'third-party-allowed', text: "Allowed by the site script: the site's bot check" }],
   ]);
   assert.deepEqual(v.blocked.map((e) => [e.host, e.what.kind, e.what.text]), [
-    ['p11.techlab-cdn.com', 'third-party-allowed', "Allowed by the adapter: the site's bot check (its scripts only; the rest stays blocked)"],
-    ['x.reader.example', 'third-party-allowed', 'Allowed by the adapter: a reader (its scripts and reads only; the rest stays blocked)'],
-    ['api.reads.example', 'third-party-allowed', 'Allowed by the adapter: reads only (its reads only; the rest stays blocked)'],
+    ['p11.techlab-cdn.com', 'third-party-allowed', "Allowed by the site script: the site's bot check (its scripts only; the rest stays blocked)"],
+    ['x.reader.example', 'third-party-allowed', 'Allowed by the site script: a reader (its scripts and reads only; the rest stays blocked)'],
+    ['api.reads.example', 'third-party-allowed', 'Allowed by the site script: reads only (its reads only; the rest stays blocked)'],
     // Exactly as written: a subdomain of a host isn't the host's.
     ['x.p11.techlab-cdn.com', 'purpose', "the site's bot check (from Test Bank's list of sites)"],
   ]);
   // Il Conto's report says it is a third party, with its purpose.
   assert.deepEqual(v.report.contacted.find((e) => e.host === 'p11.techlab-cdn.com').what, { kind: 'third_party', purpose: "the site's bot check" });
-  assert.equal(activity.ALLOWED('x'), 'Allowed by the adapter: x');
+  assert.equal(activity.ALLOWED('x'), 'Allowed by the site script: x');
   assert.deepEqual(activity.partyOf({ domain: 'a.example', purpose: 'p', may: ['reads'] }), { domain: 'a.example', purpose: 'p', may: ['reads'] });
   // A record kept before third parties said what they may has none allowed.
   assert.equal(activity.allowedPartyOf({ ...kept, third_parties: [{ domain: 'p11.techlab-cdn.com', purpose: 'old' }] }, 'p11.techlab-cdn.com'), null);
@@ -465,8 +465,8 @@ test("the third parties the guard let the page fetch from (ADR-1002 decision 31)
   const { doc } = fakeDom();
   const [contacted, , blocked] = groupLists(ui.section(doc, v, 'be-activity')).map((list) => list.children.map((li) => li.children.map(text)));
   assert.equal(contacted[1][0], 'p11.techlab-cdn.com');
-  assert.deepEqual(contacted[1].filter((t) => t === "Allowed by the adapter: the site's bot check"), ["Allowed by the adapter: the site's bot check"], contacted[1].join(' | '));
-  assert.ok(blocked[0].includes("Allowed by the adapter: the site's bot check (its scripts only; the rest stays blocked)"), blocked[0].join(' | '));
+  assert.deepEqual(contacted[1].filter((t) => t === "Allowed by the site script: the site's bot check"), ["Allowed by the site script: the site's bot check"], contacted[1].join(' | '));
+  assert.ok(blocked[0].includes("Allowed by the site script: the site's bot check (its scripts only; the rest stays blocked)"), blocked[0].join(' | '));
 });
 
 test('the last run of each adapter is kept; a run left live by a stopped background ends', () => {
@@ -521,7 +521,7 @@ test("the section: a heading, the summary as a status, each group's heading with
   const more = inNode(node, 'be-activity-more');
   assert.deepEqual([more.tagName, text(more.children[0]), more.open === true], ['DETAILS', 'Requests and sites', false]);
   assert.equal(node.children[2], more, 'right under the counts');
-  // The adapter's own requests apart: none told, so none shown.
+  // The site script's own requests apart: none told, so none shown.
   assert.equal(inNode(node, 'be-activity-requests-title'), undefined);
   // The three groups, each a box of its own with its tone, its heading and its list.
   const boxes = all(node, (n) => n.tagName === 'SECTION' && n.className.startsWith('be-group '));
@@ -554,7 +554,7 @@ test("the section: a heading, the summary as a status, each group's heading with
   const explain = inNode(node, 'be-activity-explain');
   assert.equal(explain.tagName, 'DETAILS');
   assert.equal(text(explain.children[0]), "What's this?");
-  assert.deepEqual(explain.children[1].children.filter((c) => c.tagName === 'DT').map(text), ["The adapter's own requests", 'By site', 'Contacted', 'Not contacted', 'Blocked']);
+  assert.deepEqual(explain.children[1].children.filter((c) => c.tagName === 'DT').map(text), ["The site script's own requests", 'By site', 'Contacted', 'Not contacted', 'Blocked']);
   // Live, and an empty group.
   const live = ui.section(doc, activity.view({ ...r.snapshot(), live: true, ended: null, contacted: [], blocked: [] }), 'p');
   assert.equal(text(live.children[0].children[0]), 'Sites in this run');
@@ -641,9 +641,9 @@ test("a card's header says how the run ended; the adapter's own requests are lis
   assert.equal(said({ outcome: 'failed', reason: null }), 'Failed');
   assert.equal(said({ outcome: 'something new', reason: 'the tab closed' }), 'Failed: the tab closed', 'a reason in words: as said');
   // A reason code in plain words with what to do next, never the code itself.
-  assert.equal(said({ outcome: 'failed', reason: 'host_not_declared' }), "Failed: the adapter asked for a site its manifest doesn't list, and was stopped: its author needs to update it");
+  assert.equal(said({ outcome: 'failed', reason: 'host_not_declared' }), "Failed: the site script asked for a site its manifest doesn't list, and was stopped: its author needs to update it");
   assert.equal(said({ outcome: 'failed', reason: 'timeout' }), 'Failed: the run took too long and was stopped: run it again');
-  assert.equal(said({ outcome: 'failed', reason: 'some_new_code' }), 'Failed: the adapter stopped with an error: run it again, and if it fails again its author needs to update it');
+  assert.equal(said({ outcome: 'failed', reason: 'some_new_code' }), 'Failed: the site script stopped with an error: run it again, and if it fails again its author needs to update it');
   for (const key of Object.values(ui.REASONS)) assert.doesNotMatch(I18n.say('en', key), /_/, key);
   assert.deepEqual(ui.outcomeOf({ live: false, outcome: { outcome: 'complete', reason: null } }).tone, 'ok');
   // Past the caps: counted, said.
@@ -1140,7 +1140,7 @@ test("the run's log is kept with its record, live, and shown in its card with Co
   assert.deepEqual([v.logs.length, v.logsMore, v.version], [2, 0, '1.0.0']);
   const { doc } = fakeDom();
   const node = ui.section(doc, v, 'k');
-  assert.equal(text(inNode(node, 'k-log-title')), "The adapter's log");
+  assert.equal(text(inNode(node, 'k-log-title')), "The site script's log");
   assert.deepEqual(inNode(node, 'k-log-lines').children.map(text), v.logs);
   // Copied: the adapter and its version, then its lines.
   const copied = [];

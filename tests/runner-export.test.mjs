@@ -182,18 +182,18 @@ test('the day a run starts from, the default page, what a report says', () => {
   });
   assert.deepEqual(r({ outcome: 'partial', counts: {}, accounts: [] }), { status: 'partial', reason: null, detail: null });
   assert.deepEqual(r({ outcome: 'partial', reason: 'timeout', counts: {} }), { status: 'partial', reason: 'timeout', detail: null });
-  assert.deepEqual(r({ outcome: 'partial', reason: 'odd', accounts: [{ account_id: 'chq-1', reason: 'timeout' }] }), { status: 'partial', reason: null, detail: '1 account not read: chq-1 (it took too long). Its adapter said: odd.' });
+  assert.deepEqual(r({ outcome: 'partial', reason: 'odd', accounts: [{ account_id: 'chq-1', reason: 'timeout' }] }), { status: 'partial', reason: null, detail: '1 account not read: chq-1 (it took too long). Its site script said: odd.' });
   assert.deepEqual(r({ outcome: 'signed_out' }), { status: 'signed_out', reason: null, detail: null });
   assert.deepEqual(r({ outcome: 'signed_out', reason: 'auth_required' }), { status: 'signed_out', reason: 'auth_required', detail: null });
   assert.deepEqual(r({ outcome: 'signed_out', reason: 'no session' }), { status: 'signed_out', reason: null, detail: 'No session.' });
-  assert.deepEqual(r({ outcome: 'site_changed', reason: 'step 2: accounts' }), { status: 'site_changed', reason: null, detail: 'The adapter needs an update. Step 2: accounts.' });
-  assert.deepEqual(r({ outcome: 'site_changed' }), { status: 'site_changed', reason: null, detail: 'The adapter needs an update.' });
+  assert.deepEqual(r({ outcome: 'site_changed', reason: 'step 2: accounts' }), { status: 'site_changed', reason: null, detail: 'The site script needs an update. Step 2: accounts.' });
+  assert.deepEqual(r({ outcome: 'site_changed' }), { status: 'site_changed', reason: null, detail: 'The site script needs an update.' });
   assert.deepEqual(r({ outcome: 'failed', reason: 'timeout' }), { status: 'failed', reason: 'timeout', detail: null });
   assert.deepEqual(r({ outcome: 'failed' }), { status: 'failed', reason: null, detail: null });
   // The runner's own codes: in the shared words where they have some, with what to do in the extension's.
   const refused = (code, message) => r({ outcome: 'failed', reason: code, refusals: [{ code, message }] });
-  assert.deepEqual(refused('host_not_declared', 'the guard blocked tracker.example'), { status: 'failed', reason: null, detail: 'The adapter needs an update: The guard blocked tracker.example.' });
-  assert.deepEqual(r({ outcome: 'failed', reason: 'output_invalid' }), { status: 'failed', reason: null, detail: 'The adapter needs an update: Output_invalid.' });
+  assert.deepEqual(refused('host_not_declared', 'the guard blocked tracker.example'), { status: 'failed', reason: null, detail: 'The site script needs an update: The guard blocked tracker.example.' });
+  assert.deepEqual(r({ outcome: 'failed', reason: 'output_invalid' }), { status: 'failed', reason: null, detail: 'The site script needs an update: Output_invalid.' });
   assert.deepEqual(refused('user_scripts_off', 'allow user scripts on the adapters page first'), { status: 'failed', reason: 'unavailable', detail: 'Allow user scripts on the adapters page first.' });
   assert.deepEqual(r({ outcome: 'failed', reason: 'network' }), { status: 'failed', reason: 'unavailable', detail: "The site couldn't be reached: check the connection, then export it again." });
   assert.deepEqual(r({ outcome: 'failed', reason: 'tab_not_on_hosts' }), { status: 'failed', reason: 'unavailable', detail: 'Tab_not_on_hosts.' });
@@ -201,7 +201,7 @@ test('the day a run starts from, the default page, what a report says', () => {
   assert.deepEqual(r({ outcome: 'failed', reason: 'paused' }), { status: 'failed', reason: 'interrupted', detail: null });
   assert.deepEqual(r({ outcome: 'failed', reason: 'write_blocked' }), { status: 'failed', reason: 'write_blocked', detail: null });
   assert.deepEqual(r({ outcome: 'failed', reason: 'the tab closed' }), { status: 'failed', reason: null, detail: 'The tab closed.' });
-  assert.deepEqual(r({ outcome: 'failed', reason: 'mystery' }), { status: 'failed', reason: null, detail: 'Its adapter said: mystery.' });
+  assert.deepEqual(r({ outcome: 'failed', reason: 'mystery' }), { status: 'failed', reason: null, detail: 'Its site script said: mystery.' });
   assert.deepEqual(worded(exporter.reasonOf(null, '  ', formats.REASONS)), { shared: null, detail: null });
   assert.deepEqual(worded(exporter.reasonOf(undefined, 'it stopped', formats.REASONS)), { shared: null, detail: 'It stopped.' });
   assert.deepEqual(worded(exporter.ended({ skipped: { message: 'paused by you in the extension' } }, formats)), { status: 'skipped', reason: null, detail: 'Paused by you in the extension.' });
@@ -237,7 +237,7 @@ test('the day a run starts from, the default page, what a report says', () => {
   // Why rows wait, in plain words; a code it doesn't know, as it is.
   assert.equal(
     en(exporter.sentLine({ records: records({ waiting: 4, waiting_because: ['unreviewed_adapter', 'balance_differs', 'something_new'] }), balances: 0 })),
-    "Sent to Il Conto: 0 new, 0 already imported, 4 waiting for review (its adapter is local or nobody reviewed it; a balance doesn't agree with your books; something_new).",
+    "Sent to Il Conto: 0 new, 0 already imported, 4 waiting for review (its site script is local or nobody reviewed it; a balance doesn't agree with your books; something_new).",
   );
   assert.equal(en(exporter.sentLine({ records: records({ new: 2, waiting_because: ['flagged'] }), balances: 0 })), 'Sent to Il Conto: 2 new, 0 already imported, 0 waiting for review.');
   for (const code of Object.keys(exporter.WAITING_BECAUSE)) {
@@ -822,7 +822,7 @@ test("an adapter no longer installed fails its source, and its source says so", 
   w.env.bundled = async () => { throw new Error('unreadable'); };
   await w.exporter.start({ files: true });
   await w.exporter.settled();
-  assert.deepEqual([w.exporter.state().results[0].reason, en(w.exporter.state().results[0].detail)], ['gone', 'Its adapter is no longer installed: remove the source, or add the adapter again.']);
+  assert.deepEqual([w.exporter.state().results[0].reason, en(w.exporter.state().results[0].detail)], ['gone', 'Its site script is no longer installed: remove the source, or add the site script again.']);
   assert.deepEqual(w.runs, []);
 });
 
@@ -832,7 +832,7 @@ test("Il Conto's refusals: said for the source; a connection that stopped stops 
     server: {
       reviewBatch: async () => {
         n += 1;
-        throw Object.assign(new Error(n === 1 ? 'your Il Conto refuses data from adapters nobody reviewed' : 'your Il Conto signed the extension out: connect it again'), { code: n === 1 ? 'unreviewed_source' : 'signed_out' });
+        throw Object.assign(new Error(n === 1 ? 'your Il Conto refuses data from adapters nobody reviewed' : 'your Il Conto disconnected the extension: connect it again'), { code: n === 1 ? 'unreviewed_source' : 'signed_out' });
       },
     },
   });
@@ -841,8 +841,8 @@ test("Il Conto's refusals: said for the source; a connection that stopped stops 
   await w.exporter.settled();
   const [bank, broker, store] = w.exporter.state().results;
   assert.equal(en(bank.send_error), 'your Il Conto refuses data from adapters nobody reviewed');
-  assert.equal(en(broker.send_error), 'your Il Conto signed the extension out: connect it again');
-  assert.equal(en(store.send_error), 'your Il Conto signed the extension out: connect it again');
+  assert.equal(en(broker.send_error), 'your Il Conto disconnected the extension: connect it again');
+  assert.equal(en(store.send_error), 'your Il Conto disconnected the extension: connect it again');
   assert.equal(store.files, 1, 'its files are still there');
   // With its code, for the page's own words: the stop's, for the sources after it.
   assert.deepEqual([bank, broker, store].map((r) => r.send_code), ['unreviewed_source', 'signed_out', 'signed_out']);
@@ -1197,7 +1197,7 @@ test('"Export now" on the person\'s tab: on that tab as it is, a source or not, 
   assert.notEqual(source.last.ilconto, null, 'its last export to Il Conto moved');
   assert.equal(source.url, 'https://bank.example/accounts');
   assert.equal(Object.prototype.hasOwnProperty.call((await w.env.local.get(exporter.SOURCES))[exporter.SOURCES][0], 'tabId'), false, 'the tab is never kept');
-  // Refused: no such adapter (or a recipe), no tab.
+  // Refused: no such site script (or a recipe), no tab.
   for (const adapter of [{ kind: 'bundled', id: 'nope' }, { kind: 'recipe', entry: RECIPE }, null]) {
     await assert.rejects(w.exporter.start({ here: { tabId: 7, url: 'https://bank.example/', adapter }, files: true }), (e) => e.code === 'adapter_unknown');
   }
@@ -1453,7 +1453,7 @@ test('signed out, a source waits for the person (ADR-1351): its sign-in page in 
     await w.exporter.start({ files: true });
     await until(() => w.exporter.state().results.every((r) => r.status !== 'running' && r.status !== 'waiting') || w.exporter.state().results.slice(1).every((r) => r.status === 'complete'));
     const [bank, broker, store] = w.exporter.state().results;
-    assert.deepEqual([bank.status, bank.reason, bank.tab_id, bank.waiting, en(bank.detail)], ['waiting', 'needs_you', 101, true, 'Waiting for you to sign in to Example Bank (1 of 3). Update all carries on by itself once you\'re in.']);
+    assert.deepEqual([bank.status, bank.reason, bank.tab_id, bank.waiting, en(bank.detail)], ['waiting', 'needs_you', 101, true, 'Waiting for you to sign in to Example Bank (1 of 3). Export all carries on by itself once you\'re in.']);
     assert.deepEqual([broker.status, store.status], ['complete', 'complete'], 'the others ran meanwhile');
     assert.deepEqual(w.signIns, [{ url: 'https://bank.example/login', active: true }]);
     assert.deepEqual(w.fronted, [101]);
@@ -1542,8 +1542,8 @@ test('waiting sources (ADR-1351): the second waits behind the first, Skip and a 
   await w.exporter.fromBanner(w.exporter.state().results[1].tab_id, 'stop');
   await w.exporter.settled();
   assert.deepEqual(w.exporter.state().results.map((r) => [r.status, en(r.detail)]), [
-    ['skipped', 'Update all was stopped before it was done.'],
-    ['skipped', 'Update all was stopped before it was done.'],
+    ['skipped', 'Export all was stopped before it was done.'],
+    ['skipped', 'Export all was stopped before it was done.'],
     ['complete', null],
   ]);
   assert.equal(w.fronted.length, fronts);
@@ -1680,7 +1680,7 @@ test("a waiting source whose tab has left its page when the try reads it (ADR-13
     w.exporter.tabLoaded(tab, 'https://bank.example/accounts');
     await until(() => tries === 1 && w.exporter.state().results[0].status === 'waiting');
     const waiting = w.exporter.state().results[0];
-    assert.deepEqual([waiting.status, waiting.reason, waiting.waiting, waiting.tab_id, en(waiting.detail)], ['waiting', 'needs_you', true, tab, 'Waiting for you to sign in to Example Bank (1 of 1). Update all carries on by itself once you\'re in.'], code);
+    assert.deepEqual([waiting.status, waiting.reason, waiting.waiting, waiting.tab_id, en(waiting.detail)], ['waiting', 'needs_you', true, tab, 'Waiting for you to sign in to Example Bank (1 of 1). Export all carries on by itself once you\'re in.'], code);
     assert.equal(w.exporter.running, true, 'it waits on');
     // Then the browser says the tab closed: skipped, saying what its signed-out run said.
     await w.exporter.tabClosed(tab);

@@ -256,7 +256,7 @@ test("the import API's refusals, plainly", async () => {
     'POST /api/v1/import/receipts': () => [500, undefined],
     'PUT /api/v1/source-runs/run-1/network': () => [400, { error: 'invalid', field: 'network_report', message: "a run's network report" }],
   });
-  await assert.rejects(w.conn.reviewBatch({}), (e) => e.code === 'unreviewed_source' && /refuses data from adapters nobody reviewed/.test(e.message));
+  await assert.rejects(w.conn.reviewBatch({}), (e) => e.code === 'unreviewed_source' && /refuses data from site scripts nobody reviewed/.test(e.message));
   await assert.rejects(w.conn.grants([]), (e) => e.code === 'too_many' && e.message === 'Il Conto answered 400: more than 5,000 rows' && e.field === null);
   await assert.rejects(w.conn.receipts('{}'), (e) => e.code === 'failed' && e.message === 'Il Conto answered 500');
   // The field at fault, as Il Conto names it: a refused network report is told apart.
@@ -426,7 +426,7 @@ test("the build endpoint's calls, and its outcomes said with their fix", async (
   };
   // Il Conto's core says it as `code`: the scope the token lacks.
   let e = await refusal(403, { error: 'forbidden', code: 'missing_scope', message: 'the token lacks adapters:build' });
-  assert.deepEqual([e.code, I18n.word('en', e)], ['missing_scope', "Connect again to let this browser build adapters (the adapters page, Your Il Conto's AI)."]);
+  assert.deepEqual([e.code, I18n.word('en', e)], ['missing_scope', "Connect again to let this browser build site scripts (the site scripts page, Your Il Conto's AI)."]);
   e = await refusal(404, { error: 'module_off' });
   assert.equal(e.code, 'module_off');
   e = await refusal(422, { error: 'values', field: 'outline', rule: 'digits' });

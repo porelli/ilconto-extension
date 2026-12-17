@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The usability run's states that its tasks don't pass through (the usability review of
-// 2026-12-11, docs/usability/2026-12-11-usability-review.md): Update all running, waiting for
+// 2026-12-11, docs/usability/2026-12-11-usability-review.md): Export all running, waiting for
 // a sign-in, the others done meanwhile, done with one skipped; the sign-in
 // banner on the site; Add sources once connected; the catalogue with a signed repository and an
 // entry's approval; the Build and Publish pages. In a world of its own (tests/browser/usability/run.mjs
@@ -61,7 +61,7 @@ export async function states(name, dir) {
     await shot(panel, 'state-add-sources-connected', PANEL);
     await browser.closeTab(panel);
 
-    // Update all: before, running, waiting for the bank's sign-in, the others done, then Skip.
+    // Export all: before, running, waiting for the bank's sign-in, the others done, then Skip.
     await addSources(world, examples);
     panel = await browser.page('sidepanel/panel.html', { window: true });
     await browser.viewport(panel, ...PANEL);

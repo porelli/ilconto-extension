@@ -283,7 +283,7 @@ test('local adapters are kept in local storage, checked, never in place of a shi
   await assert.rejects(store.install(wider, 'x', {}, ['bank.example'], JSON.stringify(wider)), /may reach first: api\.bank\.example/);
   assert.equal(await store.install(wider, 'x', {}, wider.hosts, JSON.stringify(wider)), 'local.bank');
   assert.deepEqual((await store.review(wider, {})).update, { version: '1.1.0', added: [] });
-  await assert.rejects(store.review(MANIFEST, { 'local.bank': {} }), /an adapter the extension ships/);
+  await assert.rejects(store.review(MANIFEST, { 'local.bank': {} }), /a site script the extension ships/);
   await assert.rejects(store.review({ id: 'x' }, {}), /invalid adapter.json/);
   // A host both in hosts and known_blocked is refused, at review and at install (ADR-1011).
   const both = { ...MANIFEST, known_blocked: [{ host: 'bank.example', note: 'Synthetic, listed twice' }] };
@@ -297,7 +297,7 @@ test('local adapters are kept in local storage, checked, never in place of a shi
   await assert.rejects(store.install(MANIFEST, '', {}), /adapter.js is empty/);
   await assert.rejects(store.install(MANIFEST, 5, {}), /adapter.js is empty/);
   await assert.rejects(store.install(MANIFEST, 'x'.repeat(community.SOURCE_BYTES + 1), {}), /larger than 1 MiB/);
-  await assert.rejects(store.install(MANIFEST, 'x', { 'local.bank': {} }, [], JSON.stringify(MANIFEST)), /an adapter the extension ships/);
+  await assert.rejects(store.install(MANIFEST, 'x', { 'local.bank': {} }, [], JSON.stringify(MANIFEST)), /a site script the extension ships/);
   // adapter.json's text must read as its manifest, whatever the order of their keys.
   await assert.rejects(store.install(MANIFEST, 'x', {}, ['bank.example']), /adapter\.json's text isn't its manifest/);
   await assert.rejects(store.install(MANIFEST, 'x', {}, ['bank.example'], '{'), /isn't its manifest/);
@@ -395,7 +395,7 @@ test('the background listens for runs and the adapters page, from its own pages 
     assert.deepEqual(plain(await ask({ action: 'user-scripts-state' }, own)), { ok: true, value: 'on' });
     assert.deepEqual(plain(await ask({ action: 'adapter-remove', id: 'local.bank' }, own)), { ok: true, value: null });
     const refused = plain(await ask({ action: 'adapter-run', tabId: 1, adapter: { kind: 'bundled', id: 'nope' } }, own));
-    assert.deepEqual(refused, { ok: false, error: { code: 'adapter_unknown', message: 'no bundled adapter nope', word: 'error_no_bundled_adapter', params: { id: 'nope' } } });
+    assert.deepEqual(refused, { ok: false, error: { code: 'adapter_unknown', message: 'no site script nope ships with the extension', word: 'error_no_bundled_adapter', params: { id: 'nope' } } });
     const failed = plain(await ask({ action: 'adapter-install', manifest: {} }, own));
     assert.equal(failed.error.code, 'failed');
     // The build it runs (background/background.js's id), none before its entry said one.
@@ -621,7 +621,7 @@ test("Firefox: a local adapter's user script goes as soon as the run's tab conne
 });
 
 /** The background over one browser's fakes, its start done; `ask` sends as one of its own pages. */
-test("Update all's sign-in waits (ADR-1351): its tab opened and brought to the front, its banner put in with its words and hidden, the tabs' loads and closes told, the banner's buttons heard from a tab's top frame only, the panel's actions", async () => {
+test("Export all's sign-in waits (ADR-1351): its tab opened and brought to the front, its banner put in with its words and hidden, the tabs' loads and closes told, the banner's buttons heard from a tab's top frame only, the panel's actions", async () => {
   for (const firefox of [false, true]) {
     // The exporter's environment, as install gives it.
     let exporterEnv;
@@ -650,9 +650,9 @@ test("Update all's sign-in waits (ADR-1351): its tab opened and brought to the f
       ? ['executeScript', 1, { file: '/runner/sign-in-banner.js', frameId: 0 }]
       : ['scripting', { target: { tabId: 1, frameIds: [0] }, files: ['runner/sign-in-banner.js'] }]);
     assert.deepEqual(plain(last(1)[0]), ['send', 1, {
-      ilcontoSignIn: 'show', lang: 'en', label: 'Il Conto: Update all',
-      text: "Waiting for you to sign in to Example Bank (1 of 3). Update all carries on by itself once you're in.",
-      skip: 'Skip this one', stop: 'Stop', stop_label: 'Stop Update all',
+      ilcontoSignIn: 'show', lang: 'en', label: 'Il Conto: Export all',
+      text: "Waiting for you to sign in to Example Bank (1 of 3). Export all carries on by itself once you're in.",
+      skip: 'Skip this one', stop: 'Stop', stop_label: 'Stop Export all',
     }, { frameId: 0 }]);
     await exporterEnv.banner(1, null);
     assert.deepEqual(last(1)[0], ['send', 1, { ilcontoSignIn: 'hide' }, { frameId: 0 }]);
@@ -915,12 +915,12 @@ test('the catalogue updates waiting for approval (Design C): answered to the pag
   assert.deepEqual((await ask({ action: 'updates-waiting' })).value, waiting);
   const last = (kind) => api.action.badge.filter((b) => b[0] === kind && b[1].tabId === undefined).at(-1)[1];
   await bg.badges();
-  assert.deepEqual([last('text').text, last('title').title], ['2', 'Il Conto extension: 2 adapter updates wait for your approval']);
+  assert.deepEqual([last('text').text, last('title').title], ['2', 'Il Conto extension: 2 site script updates wait for your approval']);
   // A tab's badge too, where no pause holds.
   assert.equal(api.action.badge.filter((b) => b[0] === 'text' && b[1].tabId === 1).at(-1)[1].text, '2');
   waiting = list(1);
   await bg.badges();
-  assert.deepEqual([last('text').text, last('title').title], ['1', 'Il Conto extension: 1 adapter update waits for your approval']);
+  assert.deepEqual([last('text').text, last('title').title], ['1', 'Il Conto extension: 1 site script update waits for your approval']);
   waiting = list(12);
   await bg.badges();
   assert.equal(last('text').text, '9+');
@@ -1343,7 +1343,7 @@ test("Il Conto's own catalogue's keys: the release's and the one Submit's target
   assert.deepEqual(await env.submissions(), { 'local.x': { id: 'ilconto.x', version: '1.0.0' } });
 });
 
-test("an adapter's package (Il Conto's ADR-1353): the SHA-256 of its files' list as sha256sum writes it, bundled, local or a recipe; none for no such adapter", async () => {
+test("an adapter's package (Il Conto's ADR-1353): the SHA-256 of its files' list as sha256sum writes it, bundled, local or a recipe; none for no such site script", async () => {
   const { createHash } = await import('node:crypto');
   const hex = (text) => createHash('sha256').update(text).digest('hex');
   const code = 'adapter.run = async () => ({});\n';
@@ -1364,7 +1364,7 @@ test("an adapter's package (Il Conto's ADR-1353): the SHA-256 of its files' list
   await assert.rejects(background.packageOf(env, 'gone'), /no adapter gone/);
 });
 
-test('a site that changed (the usability review of 2026-12-17, S11): Report it where its maintainers are, the repository a newer version may come from, Repair with AI on; Check for an updated adapter', async () => {
+test('a site that changed (the usability review of 2026-12-17, S11): Report it where its maintainers are, the repository a newer version may come from, Repair with AI on; Check for an updated site script', async () => {
   const { root, api } = rootFor(false);
   const bundled = { adapters: { 'test.bundled': { manifest: { ...MANIFEST, id: 'test.bundled' }, file: 'runner/adapters/test.bundled.js', json: 'adapters/test.bundled/adapter.json', page: null } } };
   let submit = { open: true, forge: 'github', repository: 'https://github.com/example/ilconto-extension' };
@@ -1398,7 +1398,7 @@ test('a site that changed (the usability review of 2026-12-17, S11): Report it w
   assert.deepEqual([alice.origin, alice.repository, alice.report], ['catalogue', 'repo-alice', 'https://tracker.example/cat.alice']);
   const mine = (await ask({ action: 'export-site-changed', id: 'local.mine' })).value;
   assert.deepEqual([mine.origin, mine.repository, mine.report], ['local', null, null]);
-  // Check for an updated adapter: its repository read again; updated, waiting for approval, or none; none without a repository.
+  // Check for an updated site script: its repository read again; updated, waiting for approval, or none; none without a repository.
   const refreshed = [];
   let updated = [{ id: 'cat.alice', to: '1.1.0' }];
   let waiting = [];

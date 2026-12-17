@@ -89,7 +89,7 @@ test('the controls are made in their host, labelled, in the keyboard\'s order', 
   assert.deepEqual([pause.id, notice.id, notice.hidden], ['be-pause', 'be-notice', true]);
   // Then the adapters page: a text link, in a tab of its own.
   assert.equal(row.children[0].id, 'be-open-adapters');
-  assert.equal(byId('be-open-adapters').textContent, 'Adapters and their details');
+  assert.equal(byId('be-open-adapters').textContent, 'Site scripts and their details');
   assert.equal(byId('be-open-adapters').getAttribute('href'), 'chrome-extension://ext/runner/adapters.html');
   assert.equal(pause.getAttribute('aria-labelledby'), 'be-pause-title');
   assert.equal(byId('be-pause-title').textContent, 'On this site');

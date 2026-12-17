@@ -118,7 +118,7 @@ test('Add as a source: this tab\'s page, the sources reloaded, the block drawn a
   assert.deepEqual(buttons.map(text), ['Export now']);
   assert.equal(buttons[0].getAttribute('class'), 'be-action-btn primary', 'a source now: its Export now the primary');
   assert.equal(doc.activeElement, buttons[0]);
-  assert.equal(text(doc.getElementById('be-here-status')), 'Example Bank is one of your sources now: Update all exports it next time.');
+  assert.equal(text(doc.getElementById('be-here-status')), 'Example Bank is one of your sources now: Export all exports it next time.');
   // A refusal is said where the page says its errors.
   const refusing = fakePage({ answers: { 'export-here-state': () => ({ tabId: 3, url: 'https://bank.example/', host: 'bank.example', adapters: [BANK] }), 'export-source-add': () => { throw new Error('the page a run starts on is an https page of bank.example'); } } });
   const other = mount(refusing);
@@ -132,7 +132,7 @@ test('off a supported site, no tab, or no answer: it says so; another tab follow
   const page = fakePage({ answers: { 'export-here-state': () => ({ tabId: 1, url: 'https://elsewhere.example/', host: 'elsewhere.example', adapters: [] }) } });
   const { ui, doc } = mount(page);
   await ui.show(1);
-  assert.match(text(doc.getElementById('be-here-none')), /^The extension has no adapter for this page's site\./);
+  assert.match(text(doc.getElementById('be-here-none')), /^The extension has no site script for this page's site\./);
   assert.equal(doc.getElementById('be-here-list'), null);
   assert.deepEqual((await ui.show(null)).adapters, []);
   assert.equal(ui.shown.tabId, null);
@@ -162,7 +162,7 @@ test('in French where the browser speaks it', async () => {
   assert.equal(text(doc.getElementById('be-here-title')), 'Exporter ce site');
   assert.deepEqual(buttonsOf(doc.getElementById('be-here-list')).map((b) => [text(b), b.getAttribute('aria-label')]), [['Exporter maintenant', 'Exporter maintenant : Example Bank'], ['Ajouter comme source', 'Ajouter comme source : Example Bank']]);
   await ui.show(null);
-  assert.match(text(doc.getElementById('be-here-none')), /^L’extension n’a pas d’adaptateur/);
+  assert.match(text(doc.getElementById('be-here-none')), /^L’extension n’a pas de script de site/);
   for (const lang of ['en', 'fr']) {
     const t = I18n.words(lang);
     for (const key of ['here_export_label', 'here_add_label', 'here_added', 'here_started']) assert.match(t(key, { name: 'X' }), /X/);
@@ -189,7 +189,7 @@ test('a part of the panel\'s one "On this site" block (Design D): a section unde
   assert.deepEqual([section.tagName, section.getAttribute('class'), section.children[0].tagName], ['SECTION', 'be-here be-subsection', 'H3']);
 });
 
-test('with AI on: "build one" on a site with no adapter, "Repair this adapter" after a changed site, "Replaced by your repair" (ADR-1180, ADR-1181)', async () => {
+test('with AI on: "build one" on a site with no adapter, "Repair this site script" after a changed site, "Replaced by your repair" (ADR-1180, ADR-1181)', async () => {
   const opened = [];
   const changed = { ...BANK, last_run: { at: '2026-11-28T10:00:00Z', outcome: 'site_changed', reason: null } };
   const failedAsChanged = { ...STORE, last_run: { at: '2026-11-28T10:00:00Z', outcome: 'failed', reason: 'site_changed' } };
@@ -200,7 +200,7 @@ test('with AI on: "build one" on a site with no adapter, "Repair this adapter" a
   const ui = here.createHere(doc, doc.getElementById('be-here-host'), { page, pages, pagesUi: { ...pagesUi, languageOf: () => pages.language('en') }, language: () => 'en', timeZone: () => 'UTC', open: (p) => opened.push(p), since: () => '2026-11-03', save: () => {} });
   await ui.show(4);
   const build = all(body).find((n) => n.attrs && n.attrs.id === 'be-here-build');
-  assert.equal(text(build), 'This site has no adapter: build one');
+  assert.equal(text(build), 'This site has no site script: build one');
   await build.click();
   assert.deepEqual(opened, ['runner/build.html?tab=4']);
   state = { ...state, adapters: [changed, failedAsChanged, replaced] };

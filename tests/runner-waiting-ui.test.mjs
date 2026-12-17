@@ -57,14 +57,14 @@ test('one or several wait: how many, by name, with Review opening the catalogue 
   const one = mount({ ok: true, value: [BANK] }, { language: 'en' });
   await one.ui.show();
   assert.equal(one.host.hidden, false);
-  assert.equal(one.byId('be-waiting-text').textContent, '1 adapter update waits for your approval: Example Bank.');
+  assert.equal(one.byId('be-waiting-text').textContent, '1 site script update waits for your approval: Example Bank.');
   const review = one.byId('be-waiting-review');
   assert.deepEqual([review.textContent, review.getAttribute('aria-label')], ['Review', 'Review: Example Bank'], 'its name starts with what it shows (WCAG 2.5.3)');
   await review.click();
   assert.deepEqual(one.api.opened, ['chrome-extension://ext/runner/catalogue.html?repository=repo%201&review=example.example-bank']);
   const two = mount({ ok: true, value: [BANK, STORE] }, { language: 'en' });
   assert.deepEqual((await two.ui.show()).map((u) => u.id), [BANK.id, STORE.id]);
-  assert.equal(two.byId('be-waiting-text').textContent, '2 adapter updates wait for your approval: Example Bank, Example Store.');
+  assert.equal(two.byId('be-waiting-text').textContent, '2 site script updates wait for your approval: Example Bank, Example Store.');
   await two.byId('be-waiting-review').click();
   assert.match(two.api.opened[0], /review=example\.example-bank$/, 'the first');
   assert.equal(two.ui.shown.length, 2);
@@ -83,7 +83,7 @@ test("an adapter's Details page: its own update only, said with its versions", a
 test('in French, where the browser speaks it; English where no table does', async () => {
   const fr = mount({ ok: true, value: [BANK, STORE] }, { language: 'fr-CA' });
   await fr.ui.show();
-  assert.equal(fr.byId('be-waiting-text').textContent, '2 mises à jour d’adaptateurs attendent votre approbation : Example Bank, Example Store.');
+  assert.equal(fr.byId('be-waiting-text').textContent, '2 mises à jour de scripts de site attendent votre approbation : Example Bank, Example Store.');
   assert.equal(fr.byId('be-waiting-review').textContent, 'Examiner');
   assert.equal(fr.byId('be-waiting').getAttribute('lang'), 'fr');
   const ja = mount({ ok: true, value: [BANK] }, { language: 'ja' });

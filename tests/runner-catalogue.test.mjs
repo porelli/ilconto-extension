@@ -1,6 +1,6 @@
 // The catalogue (runner/catalogue.js): signed repositories as Il Conto's
 // (ADR-0996), one kind of entry, adding once approved, a widened update
-// asking again, and "Copy as a new adapter". Synthetic packs only.
+// asking again, and "Copy as a new site script". Synthetic packs only.
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -472,7 +472,7 @@ test('an entry of Il Conto\'s catalogue of an id added from elsewhere is replace
   await w.env.community.install(manifestOf(pack), pack.code, {}, manifestOf(pack).hosts, JSON.stringify(manifestOf(pack)));
   assert.equal(plain(await w.cat.entries())[0].elsewhere, 'a local adapter');
   const review = plain(await w.cat.review(w.repo.id, 'example.example-bank', {}));
-  assert.equal(review.replaces, 'your local adapter of that id');
+  assert.equal(review.replaces, 'your local site script of that id');
   await assert.rejects(w.cat.install(w.repo.id, 'example.example-bank', approvedOf(review), {}), (e) => e.code === 'entry_elsewhere');
   await w.cat.install(w.repo.id, 'example.example-bank', approvedOf(review), {}, true);
   assert.equal((await w.env.community.get('example.example-bank')).origin, 'catalogue');
@@ -494,7 +494,7 @@ test('an entry of Il Conto\'s catalogue of an id added from elsewhere is replace
   assert.ok(plain(await w.cat.entries()).every((e) => e.repository.id === other.id));
 });
 
-test('"Copy as a new adapter": a local copy\'s files, its fixtures and a README; a recipe is no code to copy', async () => {
+test('"Copy as a new site script": a local copy\'s files, its fixtures and a README; a recipe is no code to copy', async () => {
   const w = await published([adapterPack('example-bank'), recipePack()]);
   await w.cat.refresh(w.repo.id);
   const copy = plain(await w.cat.copy(w.repo.id, 'example.example-bank'));
@@ -682,7 +682,7 @@ test("someone's repository never takes a bundled id, nor one an earlier reposito
   });
   // The earlier repository's own entries clash with nothing.
   assert.ok(plain(await w.cat.entries(bundled)).filter((e) => e.repository.id === w.repo.id).every((e) => e.clash === null));
-  for (const [id, why] of [['example.example-bank', /Example adapters already lists example\.example-bank/], ['example.example-store', /an adapter of yours already has the id example\.example-store/], ['recipe.bank.example', /Example adapters/]]) {
+  for (const [id, why] of [['example.example-bank', /Example adapters already lists example\.example-bank/], ['example.example-store', /a site script of yours already has the id example\.example-store/], ['recipe.bank.example', /Example adapters/]]) {
     await assert.rejects(w.cat.review(later.id, id, {}), (e) => e.code === 'entry_clash' && why.test(e.message), id);
     await assert.rejects(w.cat.install(later.id, id, { version: '1.0.0', sha256: 'x', hosts: [] }, {}, true), (e) => e.code === 'entry_clash', id);
   }

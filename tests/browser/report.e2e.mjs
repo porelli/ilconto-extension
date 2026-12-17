@@ -60,7 +60,7 @@ for (const name of BROWSERS) {
         assert.deepEqual(report.blocked.filter((b) => b.host === 'evil.example').map((b) => b.reads), [1]);
         assert.ok(report.blocked.some((b) => b.host === 'tracker.example'), "the page's tracker: blocked by the guard");
         assert.deepEqual(world.sites.log.slice(from).filter((e) => e.url && !e.proxied && ['evil.example', 'tracker.example'].includes(new URL(e.url).hostname)), []);
-        // The adapter's own requests: method, host and path, with status and size; no query, the token's segment withheld.
+        // The site script's own requests: method, host and path, with status and size; no query, the token's segment withheld.
         assert.deepEqual(report.requests.map((r) => [r.kind, r.method, r.host, r.path]), [
           ['fetch', 'GET', 'bank.example', '/accounts'],
           ['fetch', 'GET', 'bank.example', '/accounts/chq-1001/activity'],
@@ -76,7 +76,7 @@ for (const name of BROWSERS) {
         }
 
         // The popup's card, as the run ended: the requests apart, the blocked host in the Blocked box.
-        await until(async () => / · Failed: the adapter asked for a site its manifest doesn't list, and was stopped: its author needs to update it$/.test((await text(popup, 'be-activity-meta')) || ''), 'the run ended');
+        await until(async () => / · Failed: the site script asked for a site its manifest doesn't list, and was stopped: its author needs to update it$/.test((await text(popup, 'be-activity-meta')) || ''), 'the run ended');
         assert.match(await text(popup, 'be-activity-summary'), /^\d+ contacted · 1 not contacted · \d+ blocked$/);
         assert.equal(await text(popup, 'be-activity-requests-title'), "The adapter's own requests (3)");
         assert.deepEqual(await world.browser.evaluate(popup, "[...document.querySelectorAll('#be-activity-requests .be-request-line')].map((l) => l.textContent)"), [

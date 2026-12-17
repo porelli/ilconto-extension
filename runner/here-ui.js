@@ -12,7 +12,7 @@
 // with the shared pages' words: it runs on that tab as it is, never
 // navigating it, and is followed in the panel's progress and Network as any
 // export is; the site needn't be a source) and, when it isn't a source yet,
-// "Add as a source" (its page this tab's, so "Update all" exports it next
+// "Add as a source" (its page this tab's, so "Export all" exports it next
 // time). Off a supported site it says so. Under it, while other tabs of the
 // window are on supported sites no source covers yet, "Add every supported
 // site open in this window" adds each with its tab's page in one click

@@ -5,7 +5,7 @@
 // Connects the extension to the person's Il Conto (the device grant: a code
 // to approve on the instance's own page, runner/ilconto.js), keeps the
 // person's sources (the adapters "Export all" runs, each with the page it
-// starts on), and does the three things (Il Conto's ADR-1038): "Update all"
+// starts on), and does the three things (Il Conto's ADR-1038): "Export all"
 // over every source (the extension's "Export all", ADR-1005), "To Il Conto",
 // and "Save files", the choices in the shared words (their outputsChoice).
 //
@@ -66,7 +66,7 @@
   const NOT_RUN = 'sources_network_not_run';
   /** Where the page keeps the ended export the person dismissed from the pinned bar (its `started_at`). */
   const DISMISSED = 'ilconto.pinned.dismissed';
-  /** Update all's choice of where it sends, one for the side panel and the sources page (the usability review of 2026-12-11). */
+  /** Export all's choice of where it sends, one for the side panel and the sources page (the usability review of 2026-12-11). */
   const OUTPUTS_KEY = 'ilconto.outputs';
   /** Why "Add sources" ticks an adapter (ADR-1350), its words' key (runner/add-sources-ui.js). */
   const { WHY } = AddSources;
@@ -245,7 +245,7 @@
       applyOutputs();
     }
 
-    /** Where Update all sends, as last chosen here or on the extension's other page (To Il Conto only while connected). */
+    /** Where Export all sends, as last chosen here or on the extension's other page (To Il Conto only while connected). */
     function applyOutputs() {
       const kept = outputs.get();
       if (kept === null) return;
@@ -486,7 +486,7 @@
     /**
      * Getting started's card, where the page has one (the side panel's):
      * each step ticked once done, the card gone once all are. And one
-     * primary action on the page: Update all once there is a source (it can
+     * primary action on the page: Export all once there is a source (it can
      * save files unconnected), else Connect until connected, then Add.
      */
     function renderSteps() {
@@ -544,7 +544,7 @@
     }
 
     /**
-     * Above Update all, how many of the sources may ask the person to sign
+     * Above Export all, how many of the sources may ask the person to sign
      * in (ADR-1351): they go first. Said only while nothing runs; a
      * background that can't tell says nothing.
      */
@@ -1194,7 +1194,7 @@
         get: () => root.localStorage.getItem(DISMISSED),
         set: (at) => root.localStorage.setItem(DISMISSED, at),
       },
-      // Where Update all sends, the same on the panel and the sources page (each sees the other's change at once).
+      // Where Export all sends, the same on the panel and the sources page (each sees the other's change at once).
       outputs: {
         get: () => JSON.parse(root.localStorage.getItem(OUTPUTS_KEY)),
         set: (o) => root.localStorage.setItem(OUTPUTS_KEY, JSON.stringify(o)),

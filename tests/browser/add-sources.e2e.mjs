@@ -119,7 +119,7 @@ for (const name of BROWSERS) {
         assert.deepEqual(added.map((s) => [s.url.startsWith('https://'), s.from]), [[true, null], [true, null], [true, null]]);
         assert.ok(counted.clicks <= MOST_CLICKS, `${counted.clicks} clicks`);
         assert.equal(counted.clicks, 1, 'one click: Add');
-        assert.equal(await until(() => evaluate("document.getElementById('be-src-status').textContent === 'Added 3 sources: Update all exports them next time.'")), true);
+        assert.equal(await until(() => evaluate("document.getElementById('be-src-status').textContent === 'Added 3 sources: Export all exports them next time.'")), true);
 
         // Remove N sources: each ticked in the list, then one click; Undo puts them back.
         await until(() => evaluate("document.querySelectorAll('#be-src-list .be-source-pick input').length === 3"));
@@ -159,7 +159,7 @@ for (const name of BROWSERS) {
         });
         assert.deepEqual(new Map(added.map((s) => [s.key, s.url])), new Map([broker, store, bank].map((ex) => [key(ex), ex.setup.page.url])));
         assert.equal(counted.clicks, 1);
-        assert.equal(await until(() => evaluate("document.getElementById('be-here-status').textContent === 'Added 3 sources: Update all exports them next time.' && !document.getElementById('be-here-add-open')")), true);
+        assert.equal(await until(() => evaluate("document.getElementById('be-here-status').textContent === 'Added 3 sources: Export all exports them next time.' && !document.getElementById('be-here-add-open')")), true);
       } finally {
         for (const tab of tabs) await world.browser.closeTab(tab);
         await world.browser.closeTab(panel);
@@ -223,7 +223,7 @@ for (const name of BROWSERS) {
         assert.equal(await evaluate(`document.querySelector('#be-add-list li[data-key="${key(store)}"]').closest('details').open`), true);
         // The two ticks the search hides stay, counted in Add and said.
         assert.equal(await addText(), 'Add 3 sources');
-        assert.match(await evaluate("document.getElementById('be-add-shown').textContent"), /^Adapters shown: 1 of \d+\. 2 ticked adapters aren't shown: they are still added\.$/);
+        assert.match(await evaluate("document.getElementById('be-add-shown').textContent"), /^Site scripts shown: 1 of \d+\. 2 ticked adapters aren't shown: they are still added\.$/);
         // Unticked where it shows; the type filter, then the country's, narrow as chosen.
         await click(`#be-add-list li[data-key="${key(store)}"] input[type="checkbox"]`);
         assert.equal(await addText(), 'Add 2 sources');

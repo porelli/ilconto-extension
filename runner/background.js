@@ -139,7 +139,7 @@
      * session storage), or a new background tab loading `url`; `onCreated`
      * (its id) guards it before it loads anything of the run's. A copy
      * `behind` gives the front back to the person's tab (a sign-in tab of
-     * Update all's, ADR-1351), as the browsers bring a copy to the front.
+     * Export all's, ADR-1351), as the browsers bring a copy to the front.
      */
     async function ownTab(where, onCreated) {
       const tab = where.from !== undefined
@@ -301,7 +301,7 @@
         ? api.scripting.executeScript({ target: { tabId, frameIds: [0] }, files: ['runner/watch.js'] })
         : api.tabs.executeScript(tabId, { file: '/runner/watch.js', frameId: 0 })),
       sendAgent: (tabId, message) => api.tabs.sendMessage(tabId, message, { frameId: 0 }),
-      // Update all's sign-in tabs (ADR-1351): one opened, one brought to the
+      // Export all's sign-in tabs (ADR-1351): one opened, one brought to the
       // front, and its banner (runner/sign-in-banner.js), given its words.
       signInTab: (url, active) => api.tabs.create({ url, active }),
       async front(tabId) {
@@ -943,7 +943,7 @@
       'export-file-part': (m) => env.exporter.filePart(m.key, m.index, m.part),
       'export-files-saved': (m) => env.exporter.saved(m.key, m.started_at),
       'export-sign-in': (m) => env.exporter.signIn(m.key),
-      // Update all's sign-ins (ADR-1351): how many may ask, Stop, Skip this one, Go to its tab.
+      // Export all's sign-ins (ADR-1351): how many may ask, Stop, Skip this one, Go to its tab.
       'export-sign-ins': (m) => env.exporter.signIns(Array.isArray(m.keys) ? m.keys : undefined),
       'export-stop': () => {
         env.exporter.stop();
@@ -1147,7 +1147,7 @@
       if (info.url !== undefined) env.browsing.navigated(tabId, info.url);
       if (info.status === 'complete' && tab && typeof tab.url === 'string') {
         env.browsing.loaded(tabId, tab.url);
-        // A sign-in tab of Update all's loaded a page: its source may try again (ADR-1351).
+        // A sign-in tab of Export all's loaded a page: its source may try again (ADR-1351).
         env.exporter.tabLoaded(tabId, tab.url);
       }
     });

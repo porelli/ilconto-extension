@@ -7,7 +7,7 @@
 //   supported site's tab;
 // - This site: one "On this site" block, the pause and the site's export in
 //   it; Sources: getting started (its steps ticked), Your Il Conto until the
-//   extension is connected, the sources and Update all, one primary button;
+//   extension is connected, the sources and Export all, one primary button;
 // - the connection a chip beside the views, opening Sources at Your Il Conto;
 // - a source's Run opens its own menu, where this run sends: To Il Conto off
 //   (and why) until connected, Save files; each runs only once chosen;
@@ -83,7 +83,7 @@ for (const name of BROWSERS) {
     /** The primary buttons a person sees. */
     const PRIMARIES = "[...document.querySelectorAll('.be-action-btn.primary')].filter((b) => b.offsetParent !== null).map((b) => b.id || b.textContent)";
 
-    test('fresh: three views, This site first over a supported tab; Sources has getting started, Your Il Conto, the sources and Update all; a row\'s Run says where it sends before it runs', async () => {
+    test('fresh: three views, This site first over a supported tab; Sources has getting started, Your Il Conto, the sources and Export all; a row\'s Run says where it sends before it runs', async () => {
       // The panel in a tab, the bank's opened after it in its window: the active tab it follows (as a sidebar does).
       const { panel, evaluate, click, menu, progress } = await openPanel({ window: false });
       const bank = await world.browser.open(examples[0].setup.page.url);
@@ -114,11 +114,11 @@ for (const name of BROWSERS) {
         assert.match(await evaluate("document.getElementById('be-ic-state').textContent"), /^Not connected\./);
         // Getting started: a source added (ticked, said in words), not connected, not updated yet.
         assert.deepEqual(await evaluate("[...document.querySelectorAll('#be-setup li')].map((li) => [li.id, li.getAttribute('data-done'), li.querySelector('button').getAttribute('aria-label')])"), [
-          ['be-setup-connect', 'false', 'Connect to your Il Conto'], ['be-setup-add', 'true', 'Add sources (done)'], ['be-setup-update', 'false', 'Update all'],
+          ['be-setup-connect', 'false', 'Connect to your Il Conto'], ['be-setup-add', 'true', 'Add sources (done)'], ['be-setup-update', 'false', 'Export all'],
         ]);
-        assert.deepEqual(await evaluate(PRIMARIES), ['be-export-all'], 'one primary on Sources: Update all, a source being there');
+        assert.deepEqual(await evaluate(PRIMARIES), ['be-export-all'], 'one primary on Sources: Export all, a source being there');
         const sourcesHeadings = await evaluate("[...document.querySelectorAll('h1, h2, h3')].filter((n) => n.offsetParent !== null).map((n) => [n.tagName, n.textContent.trim()])");
-        assert.deepEqual(sourcesHeadings.filter(([tag]) => tag === 'H2').map(([, t]) => t).slice(0, 4), ['Get started', 'Your Il Conto', 'Your sources', 'Update all']);
+        assert.deepEqual(sourcesHeadings.filter(([tag]) => tag === 'H2').map(([, t]) => t).slice(0, 4), ['Get started', 'Your Il Conto', 'Your sources', 'Export all']);
         await world.browser.front(panel);
         await evaluate("document.getElementById('be-view-sources-tab').focus(); true");
         await world.browser.press(panel, 'ArrowRight');
@@ -156,7 +156,7 @@ for (const name of BROWSERS) {
         assert.equal(await evaluate("document.getElementById('be-ic').hidden"), true);
         assert.equal(await evaluate("document.getElementById('be-ic-foot-text').textContent"), `Connected to ${ilconto.url}.`);
         assert.equal(await evaluate("document.getElementById('be-ic-disconnect').textContent"), 'Disconnect');
-        // The foot comes after the sources and Update all, last of Sources.
+        // The foot comes after the sources and Export all, last of Sources.
         assert.equal(await evaluate("[...document.getElementById('be-view-sources').children].filter((n) => !n.hidden).at(-1).id"), 'be-ic-foot');
         await until(menu);
         assert.deepEqual((await menu()).choices, [['To Il Conto', false], ['Save files', false]]);

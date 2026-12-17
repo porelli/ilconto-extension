@@ -23,7 +23,7 @@
    * (runner/activity-ui.js's run card, or none) shows the last run of the
    * site of the tab it is over, and `browsing` (runner/activity-ui.js's
    * tab section, or none) the sites that tab reached. Its words are the extension's tables'
-   * (runner/i18n.js): "Update all…" opens the sources page (it updates
+   * (runner/i18n.js): "Export all…" opens the sources page (it updates
    * nothing itself, so its name says it leads on, the usability assessment
    * of 2026-11-29).
    */
@@ -66,7 +66,7 @@
       if (firefox) await api.sidebarAction.open();
       else await api.sidePanel.open({ windowId: pause.tab.windowId });
     }
-    /** The sources page: "Update all", to Il Conto or as files (ADR-1005, ADR-1041). */
+    /** The sources page: "Export all", to Il Conto or as files (ADR-1005, ADR-1041). */
     const openExport = () => api.tabs.create({ url: api.runtime.getURL('runner/export.html') });
 
     $('be-open-panel').addEventListener('click', () => openPanel());

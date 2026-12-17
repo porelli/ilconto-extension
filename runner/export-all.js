@@ -33,7 +33,7 @@
 //   instead of ending: its sign-in page in a tab of theirs, brought to the
 //   front with a banner saying so, "Skip this one" and "Stop"; each load of
 //   that tab on the adapter's hosts runs it again from there (its own
-//   signed-in check), and once it reads, Update all carries on by itself.
+//   signed-in check), and once it reads, Export all carries on by itself.
 //   The others run meanwhile; those likely to ask (signed out last time, or
 //   no tab of the person's on their site) go first, so the person signs in
 //   at the start and can then leave it.
@@ -1329,7 +1329,7 @@
 
       /**
        * How many of the sources (all, or those `keys` name) will likely ask
-       * the person to sign in (ADR-1351): said before Update all starts.
+       * the person to sign in (ADR-1351): said before Export all starts.
        */
       async signIns(keys) {
         const all = await kept();

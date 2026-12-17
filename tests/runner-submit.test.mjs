@@ -188,7 +188,7 @@ test('the description says what needs trust and why, what it sends, its third pa
 test('what can\'t be submitted is refused, saying why; the scans stop a submission with a value of the live page', async () => {
   const unpublished = await world({ publish: false });
   await assert.rejects(unpublished.submit.save({ id: ID }), (e) => e.code === 'not_submittable' && /isn't published yet/.test(e.message));
-  await assert.rejects(unpublished.submit.save({ id: 'local.example-bank-ai' }), (e) => e.code === 'not_submittable' && /is a recipe/.test(e.message));
+  await assert.rejects(unpublished.submit.save({ id: 'local.example-bank-ai' }), (e) => e.code === 'not_submittable' && /is data only/.test(e.message));
   await assert.rejects(unpublished.submit.save({ id: 'local.gone' }), (e) => e.code === 'adapter_unknown');
   // An adapter from a repository isn't the person's.
   unpublished.store['ilconto.adapters']['catalogue.x'] = { ...unpublished.store['ilconto.adapters'][ID], origin: 'catalogue' };

@@ -8,7 +8,7 @@
 // by clicks and keys on the pages (never by the background's actions, but
 // for what a test sets up: the person's sign-in on a site, a run having
 // happened), each counting its clicks, fields and keys and timing itself.
-// The states no task passes through (Update all waiting, the catalogue, Build, Publish) are
+// The states no task passes through (Export all waiting, the catalogue, Build, Publish) are
 // tests/browser/usability/states.mjs's. Measured, never asserted (no suite picks it up: it
 // isn't `*.e2e.mjs`).
 //
@@ -323,8 +323,8 @@ async function measure(name) {
       return [`progress: ${end}`];
     });
 
-    // T4: Update all, to Il Conto and files.
-    await task('T4', 'Update all (to Il Conto)', 'side panel', async (h) => {
+    // T4: Export all, to Il Conto and files.
+    await task('T4', 'Export all (to Il Conto)', 'side panel', async (h) => {
       await beside(panel);
       await show(h, panel, 'sources');
       if (!(await browser.evaluate(panel, "document.getElementById('be-to-ilconto').checked"))) await h.click(panel, '#be-to-ilconto');
@@ -336,7 +336,7 @@ async function measure(name) {
     });
     await surface(panel, 'panel-updated', PANEL);
 
-    // T6: what Update all's runs contacted and blocked, and who owns a domain (the side panel's Network section).
+    // T6: what Export all's runs contacted and blocked, and who owns a domain (the side panel's Network section).
     await task('T6', 'See what a run contacted and blocked, and who owns a domain', 'side panel', async (h) => {
       await show(h, panel, 'network');
       const summary = await text(panel, '#be-network-host');
@@ -350,14 +350,14 @@ async function measure(name) {
       await surface(panel, 'panel-domains-owner', PANEL, { tabs: 0 });
       return [`network: ${(summary || '').slice(0, 300)}`, `owner: ${owner}`];
     });
-    // T12: one source's own Run, as files, with Update all's boxes left on To Il Conto (T4's).
+    // T12: one source's own Run, as files, with Export all's boxes left on To Il Conto (T4's).
     await task('T12', "Run one source as files (its row's Run)", 'side panel', async (h) => {
       const row = `#be-src-list li[data-key="bundled:${bank.manifest.id}"]`;
       await show(h, panel, 'sources');
       const boxes = "[document.getElementById('be-to-ilconto').checked, document.getElementById('be-to-files').checked]";
       const kept = await browser.evaluate(panel, boxes);
       const before = await text(panel, '#be-results');
-      // Where it sends is chosen before it runs: by its own menu (design D), else by Update all's boxes, further down.
+      // Where it sends is chosen before it runs: by its own menu (design D), else by Export all's boxes, further down.
       const menu = await browser.evaluate(panel, `Boolean(document.querySelector(${JSON.stringify(`${row} .be-run-menu`)}))`);
       if (!menu) {
         if (await browser.evaluate(panel, "document.getElementById('be-to-ilconto').checked")) await h.click(panel, '#be-to-ilconto');
@@ -365,7 +365,7 @@ async function measure(name) {
       }
       const asked = await runRow(h, panel, row, 'files');
       const end = await ended(browser, panel, before);
-      // Update all's boxes as T4 left them (the next tasks' setting, not the person's).
+      // Export all's boxes as T4 left them (the next tasks' setting, not the person's).
       await browser.evaluate(panel, `(() => { const [i, f] = ${JSON.stringify(kept)}; document.getElementById('be-to-ilconto').checked = i; document.getElementById('be-to-files').checked = f; return true; })()`);
       return [`asked where before it ran: ${asked ? 'yes' : 'no'}`, `progress: ${end}`];
     });
@@ -436,7 +436,7 @@ async function measure(name) {
       return notes;
     });
 
-    // T8: approve an adapter update that adds a domain (a local adapter), from the popup's "Adapters and their details".
+    // T8: approve an adapter update that adds a domain (a local adapter), from the popup's "Site scripts and their details".
     await task('T8', 'Approve an adapter update that adds a domain', 'adapters page', async (h) => {
       const manifest = { ...store.manifest, id: 'local.example-store', name: 'Example Store (local)' };
       const source = fs.readFileSync(path.join(store.dir, 'adapter.js'), 'utf8');
@@ -531,7 +531,7 @@ async function measure(name) {
     /** A source's own "Run" in its row, then the export's end. */
     const runSource = async (h, ex) => {
       const before = await text(panel, '#be-results');
-      // Where Update all's boxes say (a panel opened again: Save files), or the same chosen in the row's own menu (design D).
+      // Where Export all's boxes say (a panel opened again: Save files), or the same chosen in the row's own menu (design D).
       await runRow(h, panel, `#be-src-list li[data-key="bundled:${ex.manifest.id}"]`, 'files');
       return ended(browser, panel, before);
     };

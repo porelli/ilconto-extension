@@ -1,4 +1,4 @@
-// The banner on a sign-in tab of Update all's (runner/sign-in-banner.js,
+// The banner on a sign-in tab of Export all's (runner/sign-in-banner.js,
 // ADR-1351), in a page of linkedom's (synthetic only).
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import { event, inBrowser, load } from './helpers/runner.mjs';
 
 const banner = load('runner/sign-in-banner.js');
 
-const WORDS = { lang: 'en', label: 'Il Conto: Update all', text: 'Waiting for you to sign in to Example Bank (1 of 3).', skip: 'Skip this one', stop: 'Stop', stop_label: 'Stop Update all' };
+const WORDS = { lang: 'en', label: 'Il Conto: Export all', text: 'Waiting for you to sign in to Example Bank (1 of 3).', skip: 'Skip this one', stop: 'Stop', stop_label: 'Stop Export all' };
 
 /** A page's content-script world: its document, and the extension's messages both ways. */
 function world() {
@@ -47,7 +47,7 @@ test('the sign-in banner: shown with its words in a closed shadow root, again in
     const bar = w.inside().querySelector('.bar');
     assert.deepEqual([bar.getAttribute('role'), bar.getAttribute('lang'), bar.textContent], ['status', 'en', `${WORDS.label}${WORDS.text}${WORDS.skip}${WORDS.stop}`]);
     const [skip, stop] = w.inside().querySelectorAll('button');
-    assert.deepEqual([skip.getAttribute('aria-label'), stop.getAttribute('aria-label'), stop.className], [null, 'Stop Update all', 'quiet']);
+    assert.deepEqual([skip.getAttribute('aria-label'), stop.getAttribute('aria-label'), stop.className], [null, 'Stop Export all', 'quiet']);
     // Shown again: one banner, the new words.
     w.say({ ilcontoSignIn: 'show', ...WORDS, text: 'Waiting (2 of 3).' });
     assert.equal(w.document.querySelectorAll(`[${banner.HOST}]`).length, 1);

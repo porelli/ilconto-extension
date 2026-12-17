@@ -33,7 +33,7 @@ for (const name of BROWSERS) {
         let only = [];
         await settled(async () => (only = await shown()).length === 1);
         assert.deepEqual(only, ['test.refused'], 'its domain api.refused.example');
-        assert.equal(await text('be-filter-count'), `Adapters shown: 1 of ${all.length}`);
+        assert.equal(await text('be-filter-count'), `Site scripts shown: 1 of ${all.length}`);
         // Cleared: every one back, the field empty and focused.
         await world.browser.click(page, '#be-filter-clear');
         assert.deepEqual(await shown(), all);
@@ -46,7 +46,7 @@ for (const name of BROWSERS) {
         // Only those that need an update: none has, said so.
         await world.browser.click(page, '#be-filter-update');
         assert.deepEqual(await shown(), []);
-        assert.equal(await text('be-filter-count'), 'No adapter matches: change the filter, or clear it.');
+        assert.equal(await text('be-filter-count'), 'No site script matches: change the filter, or clear it.');
       } finally {
         await world.browser.closeTab(page);
       }

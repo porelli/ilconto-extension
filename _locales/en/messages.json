@@ -117,7 +117,7 @@
     }
   },
   "activity_domains_note": {
-    "message": "Every request of the run by site, the page's and the adapter's alike: the extension can't tell them apart."
+    "message": "Every request of the run by site, the page's and the site script's alike: the extension can't tell them apart."
   },
   "activity_ended": {
     "message": "Ended"
@@ -126,7 +126,7 @@
     "message": "Blocked"
   },
   "activity_group_blocked_note": {
-    "message": "Sites the extension blocked during the run, and the adapter's own requests its manifest doesn't allow."
+    "message": "Sites the extension blocked during the run, and the site script's own requests its manifest doesn't allow."
   },
   "activity_group_contacted": {
     "message": "Contacted"
@@ -222,10 +222,10 @@
     }
   },
   "activity_log_note": {
-    "message": "What the adapter wrote as it ran: counts and the names of fields, never your data. Copy it to send it with a question about the run."
+    "message": "What the site script wrote as it ran: counts and the names of fields, never your data. Copy it to send it with a question about the run."
   },
   "activity_log_title": {
-    "message": "The adapter's log"
+    "message": "The site script's log"
   },
   "activity_lookup_ask": {
     "message": "Ask $server$",
@@ -348,7 +348,7 @@
     "message": "Network"
   },
   "activity_network_note": {
-    "message": "Each run's requests: the adapter's own, and every site it reached, didn't reach or the extension blocked. \"Who owns it?\" asks the site's registry, only when you click it."
+    "message": "Each run's requests: the site script's own, and every site it reached, didn't reach or the extension blocked. \"Who owns it?\" asks the site's registry, only when you click it."
   },
   "activity_nothing_yet": {
     "message": "Nothing has run yet."
@@ -394,7 +394,7 @@
     }
   },
   "activity_own_requests": {
-    "message": "The adapter's own requests"
+    "message": "The site script's own requests"
   },
   "activity_owner_asked": {
     "message": "Asked $server$ about $domain$ at $time$",
@@ -450,49 +450,49 @@
     "message": "the run saved more files than the extension keeps: export a shorter period"
   },
   "activity_reason_host_not_declared": {
-    "message": "the adapter asked for a site its manifest doesn't list, and was stopped: its author needs to update it"
+    "message": "the site script asked for a site its manifest doesn't list, and was stopped: its author needs to update it"
   },
   "activity_reason_network": {
     "message": "a request failed in the page (the network or the site): run it again"
   },
   "activity_reason_not_declared": {
-    "message": "the adapter asked for something its manifest doesn't declare: its author needs to update it"
+    "message": "the site script asked for something its manifest doesn't declare: its author needs to update it"
   },
   "activity_reason_other": {
-    "message": "the adapter stopped with an error: run it again, and if it fails again its author needs to update it"
+    "message": "the site script stopped with an error: run it again, and if it fails again its author needs to update it"
   },
   "activity_reason_output_invalid": {
-    "message": "the adapter gave data Il Conto can't read: its author needs to update it"
+    "message": "the site script gave data Il Conto can't read: its author needs to update it"
   },
   "activity_reason_output_not_declared": {
-    "message": "the adapter gave data its manifest doesn't declare: its author needs to update it"
+    "message": "the site script gave data its manifest doesn't declare: its author needs to update it"
   },
   "activity_reason_request_blocked": {
-    "message": "the extension blocked one of the adapter's requests (see Blocked): its author needs to update it"
+    "message": "the extension blocked one of the site script's requests (see Blocked): its author needs to update it"
   },
   "activity_reason_secret_in_output": {
-    "message": "the adapter's data held a sign-in token, and the run was stopped: its author needs to update it"
+    "message": "the site script's data held a sign-in token, and the run was stopped: its author needs to update it"
   },
   "activity_reason_tab_not_on_hosts": {
-    "message": "the tab wasn't on the adapter's site: open the site, then run it again"
+    "message": "the tab wasn't on the site script's site: open the site, then run it again"
   },
   "activity_reason_timeout": {
     "message": "the run took too long and was stopped: run it again"
   },
   "activity_reason_user_scripts_off": {
-    "message": "local adapters aren't allowed in this browser yet: allow them on the adapters page, then run it again"
+    "message": "local site scripts aren't allowed in this browser yet: allow them on the site scripts page, then run it again"
   },
   "activity_reason_write_blocked": {
     "message": "a write its manifest doesn't declare was sent during the run and blocked (see Blocked): its author needs to update it"
   },
   "activity_reason_write_not_declared": {
-    "message": "the adapter tried to send something its manifest doesn't allow, and was stopped: its author needs to update it"
+    "message": "the site script tried to send something its manifest doesn't allow, and was stopped: its author needs to update it"
   },
   "activity_refused_network": {
     "message": "refused by your network"
   },
   "activity_requests_note": {
-    "message": "What the adapter itself asked for (its ctx.fetch and downloads), by method, domain and path, with the answer's status and size. Never a query, a body, a header or a token: a part of a path holding one shows as {withheld}."
+    "message": "What the site script itself asked for (its ctx.fetch and downloads), by method, domain and path, with the answer's status and size. Never a query, a body, a header or a token: a part of a path holding one shows as {withheld}."
   },
   "activity_requests_one": {
     "message": "$n$ request",
@@ -575,7 +575,7 @@
     "message": "Allowed"
   },
   "activity_tab_allowed_note": {
-    "message": "Sites this site's adapters list (during a run, the running adapter's), reached on this tab."
+    "message": "Sites this site's site scripts list (during a run, the running one's), reached on this tab."
   },
   "activity_tab_blocked_note": {
     "message": "Sites the extension blocked on this tab during a run."
@@ -598,7 +598,7 @@
     "message": "Not listed for this site"
   },
   "activity_tab_outside_note": {
-    "message": "Sites no adapter of this site lists. Not blocked: outside a run, the list only explains."
+    "message": "Sites no site script of this site lists. Not blocked: outside a run, the list only explains."
   },
   "activity_tab_paused": {
     "message": "Paused on $site$: nothing is recorded here while the extension is paused. Resume to see the sites this tab reaches.",
@@ -635,7 +635,7 @@
     "message": "The extension didn't say what this tab reached. Open this again to see it."
   },
   "activity_tab_unsupported": {
-    "message": "This tab isn't on a site an installed adapter supports, so nothing is recorded here. \"Adapters and their details\" lists the sites they support."
+    "message": "This tab isn't on a site an installed site script supports, so nothing is recorded here. \"Site scripts and their details\" lists the sites they support."
   },
   "activity_title_last": {
     "message": "Sites in the last run"
@@ -644,7 +644,7 @@
     "message": "Sites in this run"
   },
   "activity_what_allowed": {
-    "message": "Allowed by the adapter: $purpose$",
+    "message": "Allowed by the site script: $purpose$",
     "placeholders": {
       "purpose": {
         "content": "$1"
@@ -723,7 +723,7 @@
     "message": "Unknown"
   },
   "activity_what_unlisted": {
-    "message": "Not one of this adapter's sites; not in a known list"
+    "message": "Not one of this site script's sites; not in a known list"
   },
   "activity_whats_this": {
     "message": "What's this?"
@@ -740,10 +740,10 @@
     "message": "Add"
   },
   "adapters_add_note": {
-    "message": "Choose its adapter.json and adapter.js. A local adapter is unreviewed: it runs in the page, held to the sites its manifest declares."
+    "message": "Choose its adapter.json and adapter.js. A local site script is unreviewed: it runs in the page, held to the sites its manifest declares."
   },
   "adapters_add_title": {
-    "message": "Add a local adapter"
+    "message": "Add a local site script"
   },
   "adapters_added": {
     "message": "Added $id$.",
@@ -813,13 +813,13 @@
     "message": "It downloads files from those domains."
   },
   "adapters_files_label": {
-    "message": "The adapter's files (adapter.json and adapter.js)"
+    "message": "The site script's files (adapter.json and adapter.js)"
   },
   "adapters_filter_clear": {
     "message": "Clear the filter"
   },
   "adapters_filter_count": {
-    "message": "Adapters shown: $shown$ of $total$",
+    "message": "Site scripts shown: $shown$ of $total$",
     "placeholders": {
       "shown": {
         "content": "$1"
@@ -830,10 +830,10 @@
     }
   },
   "adapters_filter_label": {
-    "message": "Find an adapter by its name or a web address"
+    "message": "Find a site script by its name or a web address"
   },
   "adapters_filter_none": {
-    "message": "No adapter matches: change the filter, or clear it."
+    "message": "No site script matches: change the filter, or clear it."
   },
   "adapters_filter_origin": {
     "message": "From"
@@ -848,7 +848,7 @@
     "message": "Il Conto's catalogue"
   },
   "adapters_filter_origin_local": {
-    "message": "Your local adapters"
+    "message": "Your local site scripts"
   },
   "adapters_filter_origin_repository": {
     "message": "Repository: $repository$",
@@ -882,7 +882,7 @@
     "message": "Their numbers only, never names or amounts, and only yours, for a run that sends to your Il Conto alone: it skips the pages it would only read again."
   },
   "adapters_known_item_details": {
-    "message": "Il Conto tells this adapter which items' details it already has from $stores$.",
+    "message": "Il Conto tells this site script which items' details it already has from $stores$.",
     "placeholders": {
       "stores": {
         "content": "$1"
@@ -896,7 +896,7 @@
     "message": "which orders and receipts it already has"
   },
   "adapters_known_receipts": {
-    "message": "Il Conto tells this adapter which orders and receipts it already has from $stores$.",
+    "message": "Il Conto tells this site script which orders and receipts it already has from $stores$.",
     "placeholders": {
       "stores": {
         "content": "$1"
@@ -915,7 +915,7 @@
     }
   },
   "adapters_list_title": {
-    "message": "Adapters"
+    "message": "Site scripts"
   },
   "adapters_may_send": {
     "message": "It may send: $writes$.",
@@ -943,7 +943,7 @@
     "message": "It opens pages of its own domains in the run's tab, one at a time, as you would, and reads each once it loaded."
   },
   "adapters_needs_permission": {
-    "message": "The adapter needs to reach $hosts$: allow it to add the adapter.",
+    "message": "The site script needs to reach $hosts$: allow it to add the site script.",
     "placeholders": {
       "hosts": {
         "content": "$1"
@@ -968,7 +968,7 @@
     }
   },
   "adapters_none": {
-    "message": "No adapters yet."
+    "message": "No site scripts yet."
   },
   "adapters_not_added": {
     "message": "Not added: $why$",
@@ -993,7 +993,7 @@
     "message": "Only reads"
   },
   "adapters_party": {
-    "message": "Allowed by the adapter: $purpose$. During a run the page may load its $may$ (GET only) from $host$; nothing else, no frame, no write.",
+    "message": "Allowed by the site script: $purpose$. During a run the page may load its $may$ (GET only) from $host$; nothing else, no frame, no write.",
     "placeholders": {
       "purpose": {
         "content": "$1"
@@ -1010,7 +1010,7 @@
     "message": "It reads the PDF statements this run saved; makes no request."
   },
   "adapters_publish": {
-    "message": "Publish your adapters"
+    "message": "Publish your site scripts"
   },
   "adapters_reaches": {
     "message": "$name$ may reach only: $hosts$.",
@@ -1052,7 +1052,7 @@
     "message": "Local, unreviewed"
   },
   "adapters_review_recipe": {
-    "message": "Recipe from $repository$",
+    "message": "From $repository$, data only",
     "placeholders": {
       "repository": {
         "content": "$1"
@@ -1101,7 +1101,7 @@
     }
   },
   "adapters_title": {
-    "message": "Il Conto extension: adapters"
+    "message": "Il Conto extension: site scripts"
   },
   "adapters_trust_capture_header": {
     "message": "reads headers the page sends"
@@ -1157,10 +1157,10 @@
     }
   },
   "adapters_us_allow": {
-    "message": "Chrome asks you to allow local adapters once for the extension."
+    "message": "Chrome asks you to allow local site scripts once for the extension."
   },
   "adapters_us_developer": {
-    "message": "Chrome $chrome$ runs local adapters only in Developer mode.",
+    "message": "Chrome $chrome$ runs local site scripts only in Developer mode.",
     "placeholders": {
       "chrome": {
         "content": "$1"
@@ -1168,10 +1168,10 @@
     }
   },
   "adapters_us_on": {
-    "message": "Allowed: local adapters can run."
+    "message": "Allowed: local site scripts can run."
   },
   "adapters_us_on_firefox": {
-    "message": "Firefox runs local adapters as they are: there is nothing to switch on."
+    "message": "Firefox runs local site scripts as they are: there is nothing to switch on."
   },
   "adapters_us_open_details": {
     "message": "Open Il Conto's details"
@@ -1195,13 +1195,13 @@
     "message": "Press Open the extensions page (or open chrome://extensions)."
   },
   "adapters_us_title": {
-    "message": "Running local adapters"
+    "message": "Running local site scripts"
   },
   "adapters_us_unsupported_chrome": {
-    "message": "This version of Chrome can't run local adapters: update Chrome (135 or later)."
+    "message": "This version of Chrome can't run local site scripts: update Chrome (135 or later)."
   },
   "adapters_us_unsupported_firefox": {
-    "message": "This version of Firefox can't run local adapters: update Firefox."
+    "message": "This version of Firefox can't run local site scripts: update Firefox."
   },
   "adapters_write_graphql": {
     "message": " (GraphQL queries only)"
@@ -1235,22 +1235,22 @@
     "message": "Connect to Il Conto"
   },
   "ai_connected_again": {
-    "message": "Connected again: this browser can build adapters."
+    "message": "Connected again: this browser can build site scripts."
   },
   "ai_needs_scope": {
-    "message": "Connect again to let this browser build adapters."
+    "message": "Connect again to let this browser build site scripts."
   },
   "ai_note": {
-    "message": "Off by default. On, the side panel offers to build an adapter for a site that has none, and to repair one a site broke. Only a masked outline of the page goes to your Il Conto's AI, never your data; nothing runs before you approve it, and runs never use the AI."
+    "message": "Off by default. On, the side panel offers to build a site script for a site that has none, and to repair one a site broke. Only a masked outline of the page goes to your Il Conto's AI, never your data; nothing runs before you approve it, and runs never use the AI."
   },
   "ai_state_off": {
     "message": "Off: no AI button shows anywhere."
   },
   "ai_state_on": {
-    "message": "On: the side panel offers to build and repair adapters."
+    "message": "On: the side panel offers to build and repair site scripts."
   },
   "ai_switch": {
-    "message": "Build and repair adapters with your Il Conto's AI"
+    "message": "Build and repair site scripts with your Il Conto's AI"
   },
   "ai_title": {
     "message": "Your Il Conto's AI"
@@ -1354,7 +1354,7 @@
     "message": "The requests the page made:"
   },
   "build_phase_added": {
-    "message": "Added $id$, a local adapter.",
+    "message": "Added $id$, a local site script.",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -1423,7 +1423,7 @@
     }
   },
   "build_review_code": {
-    "message": "A code adapter, because: $reason$ $detail$",
+    "message": "A site script with code, because: $reason$ $detail$",
     "placeholders": {
       "reason": {
         "content": "$1"
@@ -1453,7 +1453,7 @@
     "message": "Built with your Il Conto's AI, not reviewed."
   },
   "build_review_recipe": {
-    "message": "A recipe: data the recipe engine reads, no code."
+    "message": "A site script of data only, no code: Il Conto's engine reads it."
   },
   "build_review_summary": {
     "message": "What it does, in the AI's words: $summary$",
@@ -1513,10 +1513,10 @@
     "message": "The site asked you to sign in: the build stopped. Sign in, then continue later."
   },
   "build_title": {
-    "message": "Build an adapter"
+    "message": "Build a site script"
   },
   "build_title_for": {
-    "message": "Build an adapter for $host$",
+    "message": "Build a site script for $host$",
     "placeholders": {
       "host": {
         "content": "$1"
@@ -1538,7 +1538,7 @@
     }
   },
   "catalogue_adapters_link": {
-    "message": "Adapters"
+    "message": "Site scripts"
   },
   "catalogue_add": {
     "message": "Add"
@@ -1697,10 +1697,10 @@
     "message": "Changes per version"
   },
   "catalogue_clash_bundled": {
-    "message": "Not offered: the extension has an adapter of that id, and someone's repository never takes it."
+    "message": "Not offered: the extension has a site script of that id, and someone's repository never takes it."
   },
   "catalogue_clash_local": {
-    "message": "Not offered: an adapter of yours has that id, and someone's repository never takes it."
+    "message": "Not offered: a site script of yours has that id, and someone's repository never takes it."
   },
   "catalogue_clash_repository": {
     "message": "Not offered: $name$ already lists that id, and someone's repository never takes another's.",
@@ -1711,13 +1711,13 @@
     }
   },
   "catalogue_copy": {
-    "message": "Copy as a new adapter"
+    "message": "Copy as a new site script"
   },
   "catalogue_copy_add": {
     "message": "Approve and add the copy"
   },
   "catalogue_copy_added": {
-    "message": "Added $id$, local and unreviewed: find it on the Adapters page.",
+    "message": "Added $id$, local and unreviewed: find it on the Site scripts page.",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -1725,7 +1725,7 @@
     }
   },
   "catalogue_copy_intro": {
-    "message": "$name$ $version$, id $id$: a local, unreviewed adapter of yours, made from $from$ $from_version$.",
+    "message": "$name$ $version$, id $id$: a local, unreviewed site script of yours, made from $from$ $from_version$.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -1812,7 +1812,7 @@
     "message": "Banks and stores"
   },
   "catalogue_entry_adapter": {
-    "message": "Code adapter for $institutions$",
+    "message": "Site script for $institutions$",
     "placeholders": {
       "institutions": {
         "content": "$1"
@@ -1820,7 +1820,7 @@
     }
   },
   "catalogue_entry_adapter_in": {
-    "message": "Code adapter for $institutions$ ($countries$)",
+    "message": "Site script for $institutions$ ($countries$)",
     "placeholders": {
       "institutions": {
         "content": "$1"
@@ -1848,7 +1848,7 @@
     }
   },
   "catalogue_entry_recipe": {
-    "message": "Recipe for $institutions$",
+    "message": "Site script for $institutions$, data only",
     "placeholders": {
       "institutions": {
         "content": "$1"
@@ -1856,7 +1856,7 @@
     }
   },
   "catalogue_entry_recipe_in": {
-    "message": "Recipe for $institutions$ ($countries$)",
+    "message": "Site script for $institutions$ ($countries$), data only",
     "placeholders": {
       "institutions": {
         "content": "$1"
@@ -2034,7 +2034,7 @@
     "message": "Il Conto extension: catalogue"
   },
   "catalogue_party": {
-    "message": "$domain$ isn't $owner$'s. Allowed by the adapter: $purpose$. During a run the page may load $may$ from it; nothing else, no frame, no write.",
+    "message": "$domain$ isn't $owner$'s. Allowed by the site script: $purpose$. During a run the page may load $may$ from it; nothing else, no frame, no write.",
     "placeholders": {
       "domain": {
         "content": "$1"
@@ -2086,7 +2086,7 @@
     }
   },
   "catalogue_readd_note": {
-    "message": "Paste $name$'s new public key, then Add: it counts as a new repository, and its adapters wait for your approval again.",
+    "message": "Paste $name$'s new public key, then Add: it counts as a new repository, and its site scripts wait for your approval again.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -2220,7 +2220,7 @@
     }
   },
   "catalogue_repo_someones": {
-    "message": "Someone's repository: its adapters aren't reviewed by Il Conto, and each install and update waits for your approval."
+    "message": "Someone's repository: its site scripts aren't reviewed by Il Conto, and each install and update waits for your approval."
   },
   "catalogue_repo_url": {
     "message": "Address (https)"
@@ -2235,7 +2235,7 @@
     "message": "Repositories"
   },
   "catalogue_review_recipe": {
-    "message": "A recipe: data only, run on Il Conto's recipe engine"
+    "message": "Data only, no code: Il Conto's engine runs it"
   },
   "catalogue_review_reviewed": {
     "message": "Reviewed by $reviewers$",
@@ -2361,7 +2361,7 @@
     "message": "(token refresh)"
   },
   "details_adapters_link": {
-    "message": "Adapters"
+    "message": "Site scripts"
   },
   "details_again_all": {
     "message": "The next export of $name$ reads and sends its whole history again, from as far back as the site goes. Il Conto drops the rows it already has; saved files hold all of it.",
@@ -2405,7 +2405,7 @@
     "message": "Export everything again"
   },
   "details_back": {
-    "message": "Open the Adapters page"
+    "message": "Open the Site scripts page"
   },
   "details_cancel": {
     "message": "Cancel"
@@ -2533,13 +2533,13 @@
     "message": "Read-only, as installed: shown here as text, never run here."
   },
   "details_code_recipe": {
-    "message": "Its recipe"
+    "message": "Its data"
   },
   "details_code_recipe_label": {
-    "message": "the recipe"
+    "message": "its data"
   },
   "details_code_recipe_note": {
-    "message": "A recipe is data: it runs on Il Conto's recipe engine. Shown here as text, read-only; nothing here runs it."
+    "message": "This site script is data, not code: Il Conto's engine runs it. Shown here as text, read-only; nothing here runs it."
   },
   "details_code_show_one": {
     "message": "Show its $n$ line",
@@ -2586,7 +2586,7 @@
     "message": "Its exports"
   },
   "details_gone": {
-    "message": "No adapter $id$ is in this browser: it may have been removed. The Adapters page lists those you have.",
+    "message": "No site script $id$ is in this browser: it may have been removed. The Site scripts page lists those you have.",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -2594,7 +2594,7 @@
     }
   },
   "details_heading": {
-    "message": "Adapter details"
+    "message": "Site script details"
   },
   "details_host_no_reason": {
     "message": "The manifest gives no reason for it."
@@ -2650,13 +2650,13 @@
     "message": "The institutions' own domains"
   },
   "details_known_note": {
-    "message": "Hosts its institutions' pages are known to load that it doesn't need, each with the adapter's note. They stay blocked: listing them allows nothing."
+    "message": "Hosts its institutions' pages are known to load that it doesn't need, each with the site script's note. They stay blocked: listing them allows nothing."
   },
   "details_known_title": {
     "message": "Known blocked hosts"
   },
   "details_known_writes_note": {
-    "message": "Writes its institutions' pages are known to send on their own that it doesn't need, each with the adapter's note. They stay blocked, and don't stop a run: listing them allows nothing."
+    "message": "Writes its institutions' pages are known to send on their own that it doesn't need, each with the site script's note. They stay blocked, and don't stop a run: listing them allows nothing."
   },
   "details_known_writes_title": {
     "message": "Known page writes"
@@ -2726,7 +2726,7 @@
     "message": "Needs trust"
   },
   "details_no_id": {
-    "message": "This page's address names no adapter: open Details from the Adapters page."
+    "message": "This page's address names no site script: open Details from the Site scripts page."
   },
   "details_not_done": {
     "message": "Not done: $reason$.",
@@ -2778,7 +2778,7 @@
     "message": "Local, unreviewed: you added it from its files. It runs in the page, held to its sites."
   },
   "details_origin_recipe": {
-    "message": "A recipe from the catalogue repository $repo$ ($url$): data, run on Il Conto's recipe engine.",
+    "message": "From the catalogue repository $repo$ ($url$): data only, no code, run on Il Conto's engine.",
     "placeholders": {
       "repo": {
         "content": "$1"
@@ -2846,7 +2846,7 @@
     }
   },
   "details_page_title": {
-    "message": "Il Conto extension: adapter details"
+    "message": "Il Conto extension: site script details"
   },
   "details_parties_note": {
     "message": "Hosts outside its institutions' domains that the site can't run without, each with why. During a run the page may load from each only what it says, by GET: never a frame or a write."
@@ -2855,7 +2855,7 @@
     "message": "Third parties the site needs"
   },
   "details_party_allowed": {
-    "message": "Allowed by the adapter: $purpose$",
+    "message": "Allowed by the site script: $purpose$",
     "placeholders": {
       "purpose": {
         "content": "$1"
@@ -2884,7 +2884,7 @@
     "message": "transactions"
   },
   "details_reading": {
-    "message": "Reading the adapter..."
+    "message": "Reading the site script..."
   },
   "details_run_title": {
     "message": "Its last run"
@@ -2906,7 +2906,7 @@
     }
   },
   "details_sum_code_bundled": {
-    "message": "The code the extension runs: compare it with sha256sum of the adapter's adapter.js in the extension's source repository."
+    "message": "The code the extension runs: compare it with sha256sum of the site script's adapter.js in the extension's source repository."
   },
   "details_sum_code_local": {
     "message": "Compare it with sha256sum of the adapter.js you chose."
@@ -2945,10 +2945,10 @@
     }
   },
   "details_sum_recipe": {
-    "message": "The recipe, as shown"
+    "message": "Its data, as shown"
   },
   "details_sum_recipe_note": {
-    "message": "The recipe as JSON with two-space indents, as this page shows it."
+    "message": "Its data as JSON with two-space indents, as this page shows it."
   },
   "details_summary_domains_one": {
     "message": "$n$ domain",
@@ -3041,7 +3041,7 @@
     "message": "Who made it"
   },
   "details_unreadable": {
-    "message": "The extension couldn't read this adapter just now: reload the page to try again."
+    "message": "The extension couldn't read this site script just now: reload the page to try again."
   },
   "details_who_added": {
     "message": "Added"
@@ -3129,7 +3129,7 @@
     "message": "Everything else that writes is blocked: any other method or address, a method override and a GraphQL mutation. A blocked write ends the run."
   },
   "details_writes_narrowed": {
-    "message": "Chrome can't see a request's body or headers: there, the page's own requests to a write limited to named actions are held to its address only (Firefox and the adapter's own requests are held to the actions)."
+    "message": "Chrome can't see a request's body or headers: there, the page's own requests to a write limited to named actions are held to its address only (Firefox and the site script's own requests are held to the actions)."
   },
   "details_writes_none": {
     "message": "It declares no write: it only reads (GET, HEAD and OPTIONS)."
@@ -3138,16 +3138,16 @@
     "message": "What it may send"
   },
   "error_adapter_running": {
-    "message": "an adapter is running: wait for it to end"
+    "message": "a site script is running: wait for it to end"
   },
   "error_ai_connect_first": {
     "message": "Connect the extension to your Il Conto before turning its AI on."
   },
   "error_ai_off": {
-    "message": "Building adapters is off: turn it on on the adapters page."
+    "message": "Building site scripts is off: turn it on on the site scripts page."
   },
   "error_another_running": {
-    "message": "another adapter is running: wait for it to end"
+    "message": "another site script is running: wait for it to end"
   },
   "error_approve_domains": {
     "message": "approve the domains $id$ may reach first: $domains$",
@@ -3173,7 +3173,7 @@
     "message": "You reached today's builds on your Il Conto: try again tomorrow."
   },
   "error_build_id_taken": {
-    "message": "You already have an adapter $id$.",
+    "message": "You already have a site script $id$.",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -3181,10 +3181,10 @@
     }
   },
   "error_build_missing_scope": {
-    "message": "Connect again to let this browser build adapters (the adapters page, Your Il Conto's AI)."
+    "message": "Connect again to let this browser build site scripts (the site scripts page, Your Il Conto's AI)."
   },
   "error_build_module_off": {
-    "message": "AI isn't available on your Il Conto: an admin turns its adapter builder on."
+    "message": "AI isn't available on your Il Conto: an admin turns its site script builder on."
   },
   "error_build_needs_confirmation": {
     "message": "This build needs your yes for a cloud model first."
@@ -3273,7 +3273,7 @@
     }
   },
   "error_catalogue_clash": {
-    "message": "$name$ already lists $id$: an adapter from someone's repository never takes another's id",
+    "message": "$name$ already lists $id$: a site script from someone's repository never takes another's id",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -3284,7 +3284,7 @@
     }
   },
   "error_catalogue_clash_local": {
-    "message": "an adapter of yours already has the id $id$: an adapter from someone's repository never takes it",
+    "message": "a site script of yours already has the id $id$: a site script from someone's repository never takes it",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -3292,7 +3292,7 @@
     }
   },
   "error_catalogue_copy": {
-    "message": "only a code adapter can be copied as a new adapter"
+    "message": "only a site script with code can be copied as a new one"
   },
   "error_catalogue_elsewhere": {
     "message": "$id$ is already added from elsewhere: confirm replacing it",
@@ -3499,7 +3499,7 @@
     }
   },
   "error_known_not_declared": {
-    "message": "the adapter asked what Il Conto already has of a kind its manifest's known doesn't declare"
+    "message": "the site script asked what Il Conto already has of a kind its manifest's known doesn't declare"
   },
   "error_local_empty": {
     "message": "adapter.js is empty"
@@ -3527,7 +3527,7 @@
     }
   },
   "error_navigate_local": {
-    "message": "a local adapter's code runs in the tab: it can't open another page there"
+    "message": "a local site script's code runs in the tab: it can't open another page there"
   },
   "error_needs_download": {
     "message": "a download needs the download capability"
@@ -3545,10 +3545,10 @@
     "message": "reading a PDF needs the pdf capability"
   },
   "error_no_adapter": {
-    "message": "no such adapter"
+    "message": "no such site script"
   },
   "error_no_bundled_adapter": {
-    "message": "no bundled adapter $id$",
+    "message": "no site script $id$ ships with the extension",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -3565,7 +3565,7 @@
     "message": "export it first: the files are kept until the extension restarts"
   },
   "error_no_local_adapter": {
-    "message": "no local adapter $id$",
+    "message": "no local site script $id$",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -3573,7 +3573,7 @@
     }
   },
   "error_no_recipe": {
-    "message": "no recipe $id$: add it from the catalogue",
+    "message": "no site script $id$: add it from the catalogue",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -3623,7 +3623,7 @@
     }
   },
   "error_page_not_opened": {
-    "message": "the page the adapter opened didn't load in time"
+    "message": "the page the site script opened didn't load in time"
   },
   "error_page_not_reloaded": {
     "message": "the page didn't load again"
@@ -3673,7 +3673,7 @@
     "message": "the address must be https, with no user, query or fragment"
   },
   "error_publish_country": {
-    "message": "say $name$'s country (two letters): a recipe names one",
+    "message": "say $name$'s country (two letters): a data-only site script names one",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -3717,7 +3717,7 @@
     }
   },
   "error_publish_none": {
-    "message": "tick an adapter to publish"
+    "message": "tick a site script to publish"
   },
   "error_publish_not_yours": {
     "message": "$name$ isn't yours to publish: it came from a repository",
@@ -3759,7 +3759,7 @@
     "message": "publishing is set up already"
   },
   "error_publish_twice": {
-    "message": "two of your adapters would be published as $id$",
+    "message": "two of your site scripts would be published as $id$",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -3868,13 +3868,13 @@
     }
   },
   "error_run_names": {
-    "message": "a run names a bundled adapter, a recipe or a local adapter"
+    "message": "a run names a site script: one the extension ships, one from a catalogue or a local one"
   },
   "error_run_page_not_loaded": {
     "message": "the run's page didn't load"
   },
   "error_run_permission": {
-    "message": "the extension may not reach $hosts$: allow it on the adapter's page",
+    "message": "the extension may not reach $hosts$: allow it on the site script's page",
     "placeholders": {
       "hosts": {
         "content": "$1"
@@ -3904,7 +3904,7 @@
     }
   },
   "error_server_busy": {
-    "message": "an adapter is running, and the extension reaches nothing else meanwhile: connect once it ends"
+    "message": "a site script is running, and the extension reaches nothing else meanwhile: connect once it ends"
   },
   "error_server_expired": {
     "message": "the code expired before it was approved: connect again"
@@ -3938,7 +3938,7 @@
     "message": "the extension was refused on your Il Conto"
   },
   "error_server_signed_out": {
-    "message": "your Il Conto signed the extension out: connect it again"
+    "message": "your Il Conto disconnected the extension: connect it again"
   },
   "error_server_timeout": {
     "message": "Il Conto at $origin$ didn't answer within $seconds$ seconds",
@@ -3963,10 +3963,10 @@
     }
   },
   "error_server_unreviewed": {
-    "message": "your Il Conto refuses data from adapters nobody reviewed (Admin › Imports)"
+    "message": "your Il Conto refuses data from site scripts nobody reviewed (Admin › Imports)"
   },
   "error_shipped": {
-    "message": "$id$ is an adapter the extension ships",
+    "message": "$id$ is a site script the extension ships",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -4012,7 +4012,7 @@
     }
   },
   "error_submit_recipe": {
-    "message": "$name$ is a recipe: Submit takes code adapters for now, as the extension bundles no recipe; publishing shares it",
+    "message": "$name$ is data only: Submit takes site scripts with code for now, as the extension ships none of data only; publishing shares it",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -4083,10 +4083,10 @@
     }
   },
   "error_user_scripts_off": {
-    "message": "local adapters aren't allowed in this browser yet: allow them on the adapters page first"
+    "message": "local site scripts aren't allowed in this browser yet: allow them on the site scripts page first"
   },
   "error_write_blocked": {
-    "message": "the extension blocked the adapter's own $writes$: a write its manifest doesn't declare, or where it was redirected",
+    "message": "the extension blocked the site script's own $writes$: a write its manifest doesn't declare, or where it was redirected",
     "placeholders": {
       "writes": {
         "content": "$1"
@@ -4224,7 +4224,7 @@
     }
   },
   "here_added": {
-    "message": "$name$ is one of your sources now: Update all exports it next time.",
+    "message": "$name$ is one of your sources now: Export all exports it next time.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -4232,7 +4232,7 @@
     }
   },
   "here_build": {
-    "message": "This site has no adapter: build one"
+    "message": "This site has no site script: build one"
   },
   "here_export_label": {
     "message": "Export now: $name$",
@@ -4301,16 +4301,16 @@
     "message": "Use Il Conto's fix"
   },
   "here_none": {
-    "message": "The extension has no adapter for this page's site. Open a bank, broker or store it supports in this window to export it from here."
+    "message": "The extension has no site script for this page's site. Open a bank, broker or store it supports in this window to export it from here."
   },
   "here_not_source": {
     "message": "Not one of your sources yet"
   },
   "here_open_several_one": {
-    "message": "A site open in this window has more than one adapter: choose its own in Add sources."
+    "message": "A site open in this window has more than one site script: choose its own in Add sources."
   },
   "here_open_several_other": {
-    "message": "$n$ sites open in this window have more than one adapter: choose theirs in Add sources.",
+    "message": "$n$ sites open in this window have more than one site script: choose theirs in Add sources.",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -4318,7 +4318,7 @@
     }
   },
   "here_repair": {
-    "message": "Repair this adapter"
+    "message": "Repair this site script"
   },
   "here_repair_label": {
     "message": "Repair $name$",
@@ -4363,7 +4363,7 @@
     "message": "What's this?"
   },
   "panel_adapters": {
-    "message": "Adapters"
+    "message": "Site scripts"
   },
   "panel_catalogue": {
     "message": "Catalogue"
@@ -4386,7 +4386,7 @@
     "message": "Open a bank in this window: the sites of its last run show here."
   },
   "panel_network_none": {
-    "message": "No adapter for this site has run in this browser yet."
+    "message": "No site script for this site has run in this browser yet."
   },
   "panel_setup_add": {
     "message": "Add sources"
@@ -4401,7 +4401,7 @@
     "message": "Get started"
   },
   "panel_setup_update": {
-    "message": "Update all"
+    "message": "Export all"
   },
   "panel_sources_page": {
     "message": "The sources page, in a tab"
@@ -4431,7 +4431,7 @@
     "message": "The panel's views"
   },
   "pause_adapters": {
-    "message": "Adapters and their details"
+    "message": "Site scripts and their details"
   },
   "pause_blocked_line": {
     "message": "$host$: $what$ at $time$",
@@ -4584,7 +4584,7 @@
     "message": "Dismiss"
   },
   "pinned_dismiss_label": {
-    "message": "Dismiss: how the update ended"
+    "message": "Dismiss: how the export ended"
   },
   "pinned_done_one": {
     "message": "$n$ done",
@@ -4619,7 +4619,7 @@
     }
   },
   "pinned_running": {
-    "message": "Updating $n$ of $total$: $name$",
+    "message": "Exporting $n$ of $total$: $name$",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -4671,22 +4671,22 @@
     "message": "Open the panel"
   },
   "popup_update": {
-    "message": "Update all…"
+    "message": "Export all…"
   },
   "popup_update_hint": {
-    "message": "Opens your sources in a tab, to update them all"
+    "message": "Opens your sources in a tab, to export them all"
   },
   "publish_about": {
-    "message": "Publishing makes a signed repository of the adapters you built or repaired, with their synthetic test sites, for others to add by its address and key. Nothing is sent anywhere: the extension prepares the files as a zip, and you upload them wherever files are served over https without a sign-in (a static site, a Git forge's raw files, a file host). Others see your adapters as \"Not reviewed by Il Conto\", with your repository's name, and approve each install and update."
+    "message": "Publishing makes a signed repository of the site scripts you built or repaired, with their synthetic test sites, for others to add by its address and key. Nothing is sent anywhere: the extension prepares the files as a zip, and you upload them wherever files are served over https without a sign-in (a static site, a Git forge's raw files, a file host). Others see your site scripts as \"Not reviewed by Il Conto\", with your repository's name, and approve each install and update."
   },
   "publish_about_title": {
     "message": "Your own signed repository"
   },
   "publish_adapters_note": {
-    "message": "Tick the adapters to publish. Each is published under your prefix, unreviewed, with its synthetic site; its files are scanned first for anything from your live pages."
+    "message": "Tick the site scripts to publish. Each is published under your prefix, unreviewed, with its synthetic site; its files are scanned first for anything from your live pages."
   },
   "publish_adapters_title": {
-    "message": "Your adapters"
+    "message": "Your site scripts"
   },
   "publish_address_kept": {
     "message": "Kept: your next publish names it as its source."
@@ -4698,7 +4698,7 @@
     "message": "Keep the address"
   },
   "publish_as_code": {
-    "message": "A code adapter, published as $id$",
+    "message": "A site script with code, published as $id$",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -4706,7 +4706,7 @@
     }
   },
   "publish_as_recipe": {
-    "message": "A recipe, published as site-recipes/$id$.json",
+    "message": "A site script of data only, published as site-recipes/$id$.json",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -4760,7 +4760,7 @@
     }
   },
   "publish_feedback_label": {
-    "message": "Where people say an adapter works for them (an issue tracker over https, optional)"
+    "message": "Where people say a site script works for them (an issue tracker over https, optional)"
   },
   "publish_feedback_none": {
     "message": "No feedback address: others see no \"Works for me\"."
@@ -4791,7 +4791,7 @@
     }
   },
   "publish_found": {
-    "message": "Nothing was published: the scans found what follows. Fix or rebuild the adapter, then publish again."
+    "message": "Nothing was published: the scans found what follows. Fix or rebuild the site script, then publish again."
   },
   "publish_give": {
     "message": "Give others:\nAddress: $address$\nPublic key: $key$\nName: $name$",
@@ -4875,7 +4875,7 @@
     "message": "It has no synthetic site to publish with: build or repair it with your Il Conto's AI."
   },
   "publish_none": {
-    "message": "You have no adapter of your own yet: build or repair one with your Il Conto's AI first."
+    "message": "You have no site script of your own yet: build or repair one with your Il Conto's AI first."
   },
   "publish_not_yours": {
     "message": "Not yours to publish: it came from a repository."
@@ -4896,7 +4896,7 @@
     "message": "The two passphrases differ."
   },
   "publish_prefix_label": {
-    "message": "Id prefix (your adapters are <prefix>.<site>)"
+    "message": "Id prefix (your site scripts are <prefix>.<site>)"
   },
   "publish_public_label": {
     "message": "Your public key: give it to others with your repository's address"
@@ -4936,7 +4936,7 @@
     "message": "Your key is made. Export it to keep a copy: without it and its passphrase, a lost profile means a new key."
   },
   "publish_setup_note": {
-    "message": "Once: an id prefix for your adapters (letters and digits), a name shown as your repository's (nothing else about you is asked or published), and a passphrase that keeps your signing key. The passphrase is never kept: forget it and you need a new key, which others see as a key change."
+    "message": "Once: an id prefix for your site scripts (letters and digits), a name shown as your repository's (nothing else about you is asked or published), and a passphrase that keeps your signing key. The passphrase is never kept: forget it and you need a new key, which others see as a key change."
   },
   "publish_setup_ok": {
     "message": "Make my key"
@@ -4945,13 +4945,13 @@
     "message": "Set up publishing"
   },
   "publish_title": {
-    "message": "Publish your adapters"
+    "message": "Publish your site scripts"
   },
   "publish_upload_note": {
     "message": "Unzip the files and upload them, as they are, to a place that serves files over https with no sign-in (a static site, a Git forge's raw files, a file host): index.json at the address's top. A local folder or an http address isn't one others can add. Then say where you uploaded them."
   },
   "publish_who": {
-    "message": "Publishing as $name$: your adapters are $prefix$.<site>, signed with key $key$.",
+    "message": "Publishing as $name$: your site scripts are $prefix$.<site>, signed with key $key$.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -5001,10 +5001,10 @@
     }
   },
   "run_adapter_gone": {
-    "message": "Its adapter is no longer installed: remove the source, or add the adapter again."
+    "message": "Its site script is no longer installed: remove the source, or add the site script again."
   },
   "run_adapter_said": {
-    "message": "Its adapter said: $text$.",
+    "message": "Its site script said: $text$.",
     "placeholders": {
       "text": {
         "content": "$1"
@@ -5033,7 +5033,7 @@
     "message": "an account had no balance to check"
   },
   "run_because_unreviewed_adapter": {
-    "message": "its adapter is local or nobody reviewed it"
+    "message": "its site script is local or nobody reviewed it"
   },
   "run_failed_in_page": {
     "message": "the request failed in the page (CORS or network)"
@@ -5045,10 +5045,10 @@
     "message": "; "
   },
   "run_needs_update": {
-    "message": "The adapter needs an update."
+    "message": "The site script needs an update."
   },
   "run_needs_update_because": {
-    "message": "The adapter needs an update: $why$",
+    "message": "The site script needs an update: $why$",
     "placeholders": {
       "why": {
         "content": "$1"
@@ -5293,10 +5293,10 @@
     "message": "paused by you in the extension"
   },
   "run_stopped_by_you": {
-    "message": "Update all was stopped before it was done."
+    "message": "Export all was stopped before it was done."
   },
   "run_waiting_sign_in": {
-    "message": "Waiting for you to sign in to $name$ ($position$ of $total$). Update all carries on by itself once you're in.",
+    "message": "Waiting for you to sign in to $name$ ($position$ of $total$). Export all carries on by itself once you're in.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -5310,7 +5310,7 @@
     }
   },
   "signin_banner_label": {
-    "message": "Il Conto: Update all"
+    "message": "Il Conto: Export all"
   },
   "sources_add_again": {
     "message": "Suggest again"
@@ -5347,7 +5347,7 @@
     "message": "Any country"
   },
   "sources_add_filter_count": {
-    "message": "Adapters shown: $shown$ of $total$.",
+    "message": "Site scripts shown: $shown$ of $total$.",
     "placeholders": {
       "shown": {
         "content": "$1"
@@ -5358,7 +5358,7 @@
     }
   },
   "sources_add_filter_none": {
-    "message": "No adapter matches: change the search, or clear it."
+    "message": "No site script matches: change the search, or clear it."
   },
   "sources_add_from": {
     "message": "Their first export starts on (otherwise as far back as each site goes; later ones carry on from the last)"
@@ -5375,7 +5375,7 @@
     }
   },
   "sources_add_hidden_ticked_one": {
-    "message": "$n$ ticked adapter isn't shown: it is still added.",
+    "message": "$n$ ticked site script isn't shown: it is still added.",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -5383,7 +5383,7 @@
     }
   },
   "sources_add_hidden_ticked_other": {
-    "message": "$n$ ticked adapters aren't shown: they are still added.",
+    "message": "$n$ ticked site scripts aren't shown: they are still added.",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -5410,7 +5410,7 @@
     }
   },
   "sources_add_none": {
-    "message": "Every adapter of this extension is one of your sources already."
+    "message": "Every site script of this extension is one of your sources already."
   },
   "sources_add_page_of": {
     "message": "Start page of $name$",
@@ -5421,7 +5421,7 @@
     }
   },
   "sources_add_search_label": {
-    "message": "Find an adapter by its name, a bank's or a store's name, or a web address"
+    "message": "Find a site script by its name, a bank's or a store's name, or a web address"
   },
   "sources_add_search_placeholder": {
     "message": "Name or web address"
@@ -5556,7 +5556,7 @@
     "message": "Yours"
   },
   "sources_added_n_one": {
-    "message": "Added $n$ source: Update all exports it next time.",
+    "message": "Added $n$ source: Export all exports it next time.",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -5564,7 +5564,7 @@
     }
   },
   "sources_added_n_other": {
-    "message": "Added $n$ sources: Update all exports them next time.",
+    "message": "Added $n$ sources: Export all exports them next time.",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -5613,19 +5613,19 @@
     "message": "Export everything again"
   },
   "sources_approve_code": {
-    "message": "On your Il Conto, approve the extension with this code:"
+    "message": "On your Il Conto, approve this code:"
   },
   "sources_cancel": {
     "message": "Cancel"
   },
   "sources_changed_bundled": {
-    "message": "Its adapter is one of the extension's own: the fixed version comes with an update of the extension."
+    "message": "Its site script is one of the extension's own: the fixed version comes with an update of the extension."
   },
   "sources_changed_check": {
-    "message": "Check for an updated adapter"
+    "message": "Check for an updated site script"
   },
   "sources_changed_checking": {
-    "message": "Checking for an updated adapter…"
+    "message": "Checking for an updated site script…"
   },
   "sources_changed_none": {
     "message": "No newer version yet. Until there is one, export this site by hand."
@@ -5648,7 +5648,7 @@
     "message": "Review the update"
   },
   "sources_changed_updated": {
-    "message": "$name$'s adapter is now version $version$: export it again.",
+    "message": "$name$'s site script is now version $version$: export it again.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -5662,7 +5662,7 @@
     "message": "A newer version waits for your approval: review what it may reach first."
   },
   "sources_changed_what": {
-    "message": "$name$'s site changed, so its adapter can't read it: exporting it again fails the same way until the adapter is updated.",
+    "message": "$name$'s site changed, so its site script can't read it: exporting it again fails the same way until the site script is updated.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -5676,7 +5676,7 @@
     "message": "Off until the extension is connected: connect it under \"Your Il Conto\"."
   },
   "sources_connected": {
-    "message": "Connected to $url$. Update all sends what each source read there, for you to review.",
+    "message": "Connected to $url$. Export all sends what each source read there, for you to review.",
     "placeholders": {
       "url": {
         "content": "$1"
@@ -5872,10 +5872,10 @@
     }
   },
   "sources_run_busy": {
-    "message": "Update all is running"
+    "message": "Export all is running"
   },
   "sources_run_busy_note": {
-    "message": "Update all is running: each source's Run is off until it ends."
+    "message": "Export all is running: each source's Run is off until it ends."
   },
   "sources_run_where": {
     "message": "Run $name$: where it sends",
@@ -5924,7 +5924,7 @@
     }
   },
   "sources_site_changed": {
-    "message": "Only the adapter's maintainer can fix this: $name$'s Details page says who that is and which version you have. Until it is updated, export this site by hand.",
+    "message": "Only the site script's maintainer can fix this: $name$'s Details page says who that is and which version you have. Until it is updated, export this site by hand.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -5946,7 +5946,7 @@
     "message": "Stop"
   },
   "sources_stop_label": {
-    "message": "Stop Update all"
+    "message": "Stop Export all"
   },
   "sources_stopping": {
     "message": "Stopping: what runs now ends first, then nothing more starts."
@@ -5990,10 +5990,10 @@
     }
   },
   "sources_update_all": {
-    "message": "Update all"
+    "message": "Export all"
   },
   "sources_waiting": {
-    "message": "Waiting for you to approve the extension on $url$, with this code. This page carries on by itself once you have.",
+    "message": "Waiting for you to approve this code on $url$. This page carries on by itself once you have.",
     "placeholders": {
       "url": {
         "content": "$1"
@@ -6015,7 +6015,7 @@
     }
   },
   "submit_certify": {
-    "message": "I wrote this adapter or may submit it, and offer it under the AGPL-3.0-or-later (the Developer Certificate of Origin): the commit is signed off with my repository's name."
+    "message": "I wrote this site script or may submit it, and offer it under the AGPL-3.0-or-later (the Developer Certificate of Origin): the commit is signed off with my repository's name."
   },
   "submit_change_fr_label": {
     "message": "Its first change in French, if you can"
@@ -6033,7 +6033,7 @@
     "message": "What it reads, in English"
   },
   "submit_found": {
-    "message": "Nothing was submitted: the scans found what follows. Fix or rebuild the adapter, publish it again, then submit."
+    "message": "Nothing was submitted: the scans found what follows. Fix or rebuild the site script, publish it again, then submit."
   },
   "submit_name_label": {
     "message": "Its name in the catalogue (letters, digits and hyphens)"
@@ -6042,10 +6042,10 @@
     "message": "Sign in to GitHub above to open a pull request, or save the submission."
   },
   "submit_none": {
-    "message": "Nothing to submit yet: publish one of your adapters first."
+    "message": "Nothing to submit yet: publish one of your site scripts first."
   },
   "submit_note": {
-    "message": "Offer an adapter you published to Il Conto's own catalogue. It goes as a bundled adapter's folder with its synthetic site, after the same scans as publishing; the extension's checks run on it, and a maintainer decides. Accepted, it ships signed in the next catalogue."
+    "message": "Offer a site script you published to Il Conto's own catalogue. It goes in as one of the extension's own site scripts, a folder with its synthetic site, after the same scans as publishing; the extension's checks run on it, and a maintainer decides. Accepted, it ships signed in the next catalogue."
   },
   "submit_open": {
     "message": "Submissions are open: a pull request on $repo$, from your GitHub account.",
@@ -6122,10 +6122,10 @@
     }
   },
   "updates_badge_title_one": {
-    "message": "Il Conto extension: 1 adapter update waits for your approval"
+    "message": "Il Conto extension: 1 site script update waits for your approval"
   },
   "updates_badge_title_other": {
-    "message": "Il Conto extension: $n$ adapter updates wait for your approval",
+    "message": "Il Conto extension: $n$ site script updates wait for your approval",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -6133,7 +6133,7 @@
     }
   },
   "updates_count_one": {
-    "message": "1 adapter update waits for your approval: $names$.",
+    "message": "1 site script update waits for your approval: $names$.",
     "placeholders": {
       "names": {
         "content": "$1"
@@ -6141,7 +6141,7 @@
     }
   },
   "updates_count_other": {
-    "message": "$n$ adapter updates wait for your approval: $names$.",
+    "message": "$n$ site script updates wait for your approval: $names$.",
     "placeholders": {
       "n": {
         "content": "$1"

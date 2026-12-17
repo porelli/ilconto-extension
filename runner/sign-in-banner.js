@@ -1,4 +1,4 @@
-// Il Conto extension: the banner on a sign-in tab of Update all's (ADR-1351).
+// Il Conto extension: the banner on a sign-in tab of Export all's (ADR-1351).
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Injected by the background into the top frame (the content scripts'

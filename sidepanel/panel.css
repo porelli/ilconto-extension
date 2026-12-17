@@ -412,7 +412,7 @@ h2.be-section-title, h3.be-section-title { margin-top: 0; }
 .be-ic-foot .be-note { margin: 0; }
 .be-run-menu .be-action-btn { width: auto; flex: 1 1 auto; margin-top: 0; }
 
-/* ---------- Update all's pinned progress (runner/export-page.js) ---------- */
+/* ---------- Export all's pinned progress (runner/export-page.js) ---------- */
 /* Under the header, outside the scrolling body: in sight wherever the person scrolled, while it runs and once it
    ended until dismissed. One status region. */
 .be-pinned {

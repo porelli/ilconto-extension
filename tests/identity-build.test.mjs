@@ -163,7 +163,7 @@ test('the panel shows the name, with Il Conto\'s icon', () => {
   assert.equal(JSON.parse(read('_locales/en/messages.json')).ext_title.message, 'Il Conto extension');
   assert.equal(JSON.parse(read('_locales/en/messages.json')).panel_title.message, 'Il Conto');
   // Three views (the usability review of 2026-12-11), behind the tab bar: This site (the pause, the
-  // site's export, this tab's sites), Sources (getting started, Your Il Conto, the sources, Update all,
+  // site's export, this tab's sites), Sources (getting started, Your Il Conto, the sources, Export all,
   // the foot), Network.
   const at = (id) => html.indexOf(`id="${id}"`);
   const order = ['be-title', 'be-ic-chip', 'be-views', 'be-stale', 'be-view-site', 'be-site', 'be-pause-host', 'be-here-host', 'be-browsing-host',

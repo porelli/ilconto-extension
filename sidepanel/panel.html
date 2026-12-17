@@ -27,7 +27,7 @@
   </header>
 
   <!-- Three views (the usability review of 2026-12-11): This site (the pause, the site's export, this tab's
-       sites), Sources (getting started, Your Il Conto until connected, the sources, Update all and its progress),
+       sites), Sources (getting started, Your Il Conto until connected, the sources, Export all and its progress),
        Network (the runs' sites). One shows at a time; the panel opens on This site when the tab's site has an
        adapter, else on Sources (sidepanel/panel.js). The row is a nav landmark (a tablist is none). -->
   <nav class="be-views-row" data-i18n-aria-label="panel_views">
@@ -37,7 +37,7 @@
       <button class="be-view-tab" id="be-view-network-tab" type="button" role="tab" aria-controls="be-view-network" aria-selected="false" tabindex="-1" data-view="network" data-i18n="panel_view_network"></button>
     </div>
   </nav>
-  <!-- Update all's progress, pinned under the header while it runs and once it ended, until dismissed: which source
+  <!-- Export all's progress, pinned under the header while it runs and once it ended, until dismissed: which source
        runs, one waiting for you to sign in (Go to its tab, Skip this one), how many are done, failed and skipped, Stop;
        one status region, announced once (runner/export-page.js) -->
   <section class="be-pinned" id="be-pinned" aria-labelledby="be-pinned-text" hidden>
@@ -163,7 +163,7 @@
           <p class="be-note" id="be-to-files-hint"></p>
         </div>
       </fieldset>
-      <!-- Those that may ask the person to sign in, said before Update all starts (ADR-1351) -->
+      <!-- Those that may ask the person to sign in, said before Export all starts (ADR-1351) -->
       <p class="be-note" id="be-ex-ask" hidden></p>
       <div class="be-ex-buttons">
         <button class="be-action-btn primary" id="be-export-all" type="button" data-i18n="sources_update_all"></button>

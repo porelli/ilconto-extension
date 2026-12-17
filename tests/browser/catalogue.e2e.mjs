@@ -78,12 +78,12 @@ for (const name of BROWSERS) {
         assert.equal(await text(world.browser, page, 'be-repo-status'), 'Example adapters: 2 entries, the signature checked.');
         const bank = await entryText(world.browser, page, 'catalogue.example-bank');
         assert.match(bank, /Example Bank 1\.0\.0/);
-        assert.match(bank, /Code adapter for Example Bank \(CA\)/);
+        assert.match(bank, /Site script for Example Bank \(CA\)/);
         assert.match(bank, /Reviewed by a-reviewer/);
         assert.match(bank, /Maintained by a-maintainer · from Example adapters/);
         assert.match(bank, /Reaches only bank\.example, cdn\.bank\.example/);
         assert.match(bank, /Changes per version/);
-        assert.match(await entryText(world.browser, page, 'recipe.bank.example'), /Recipe for Example Bank \(CA\).*A recipe: data only/);
+        assert.match(await entryText(world.browser, page, 'recipe.bank.example'), /Site script for Example Bank \(CA\), data only.*Data only, no code/);
         // The logo, as an image from its data: URL.
         assert.equal(await world.browser.evaluate(page, `document.querySelector('[data-id="catalogue.example-bank"] img').src.startsWith('data:image/svg+xml;base64,')`), true);
 
@@ -143,7 +143,7 @@ for (const name of BROWSERS) {
       try {
         await until(async () => (await world.browser.evaluate(adapters, `!!document.querySelector('[data-id="recipe.bank.example"]')`)));
         assert.match(await world.browser.evaluate(adapters, `document.querySelector('[data-id="catalogue.example-bank"]').textContent`), /From Example adapters, reviewed by a-reviewer/);
-        assert.match(await world.browser.evaluate(adapters, `document.querySelector('[data-id="recipe.bank.example"]').textContent`), /Recipe from Example adapters/);
+        assert.match(await world.browser.evaluate(adapters, `document.querySelector('[data-id="recipe.bank.example"]').textContent`), /From Example adapters, data only/);
       } finally {
         await world.browser.closeTab(adapters);
       }
@@ -173,7 +173,7 @@ for (const name of BROWSERS) {
         let reviewed = null;
         try {
           for (const tab of [popup, panel]) {
-            await until(async () => (await block(tab)) === '1 adapter update waits for your approval: Example Bank.', 'not said in the popup or the panel');
+            await until(async () => (await block(tab)) === '1 site script update waits for your approval: Example Bank.', 'not said in the popup or the panel');
           }
           await until(async () => /^An update of Example Bank waits for your approval: version 1\.1\.0 asks for more than 1\.0\.0/.test(await block(details) || ''), 'not said on its Details');
           // Review, from the popup: the catalogue at that entry's approval, its button focused.
@@ -219,7 +219,7 @@ for (const name of BROWSERS) {
       }
     });
 
-    test('"Copy as a new adapter" adds a local, unreviewed copy once approved', async () => {
+    test('"Copy as a new site script" adds a local, unreviewed copy once approved', async () => {
       publish([bankPack({ version: '1.1.0', hosts: [...manifestOf(bankPack()).hosts, 'api.bank.example'] }), recipePack()]);
       const page = await world.browser.page('runner/catalogue.html');
       try {
@@ -228,7 +228,7 @@ for (const name of BROWSERS) {
         assert.equal(await world.browser.evaluate(page, "document.getElementById('be-copy').hidden"), false);
         assert.match(await text(world.browser, page, 'be-copy-lines'), /Example Bank \(copy\) 0\.1\.0, id copy\.catalogue\.example-bank: a local, unreviewed adapter of yours/);
         await world.browser.evaluate(page, 'IlContoCataloguePage.addCopy()');
-        assert.equal(await text(world.browser, page, 'be-approve-status'), 'Added copy.catalogue.example-bank, local and unreviewed: find it on the Adapters page.');
+        assert.equal(await text(world.browser, page, 'be-approve-status'), 'Added copy.catalogue.example-bank, local and unreviewed: find it on the Site scripts page.');
         // Its folder as a zip, with the package an admin uploads as is (the download itself not followed).
         const saved = await world.browser.evaluate(page, `(() => {
           const click = HTMLAnchorElement.prototype.click;

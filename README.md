@@ -19,15 +19,15 @@ it never types, clicks or submits a form on a site for you.
 
 - **No password.** The extension never asks for your bank password. You sign in to the
   site yourself, and it reads with that session.
-- **Only the domains it lists.** Each adapter has a plain-text list of the domains it may
+- **Only the domains it lists.** Each site script (what reads a bank's or store's site) has a plain-text list of the domains it may
   reach and why. Everything else is blocked for the whole run, and you see what was
   contacted, what wasn't and what was blocked. An update that asks for more waits for your
   approval.
 - **Only to you.** What it reads goes to your own Il Conto (a connection that may only
   import) or to files on your computer. Nothing goes to the project or anyone else.
-- **No telemetry.** Nothing is counted. "Works for me" on an adapter opens a prefilled
+- **No telemetry.** Nothing is counted. "Works for me" on a site script opens a prefilled
   issue only when you press it ([ADR-1184](docs/adr/1184-works-for-me-instead-of-telemetry.md)).
-- **AI only if you turn it on.** Building or repairing an adapter with AI is off by default
+- **AI only if you turn it on.** Building or repairing a site script with AI is off by default
   and uses your Il Conto's model; the extension holds no key. Only a masked outline of the
   page (digits as 9, letters as a) and request names go to it, never values, and you see
   each step before it is sent.
@@ -38,7 +38,7 @@ How the guard works is in [ADR-1002](docs/adr/1002-the-runner-in-the-extension.m
 
 ## Supported sites
 
-27 adapters, each in [Il Conto's signed catalogue](https://porelli.github.io/ilconto-extension/):
+27 site scripts, each in [Il Conto's signed catalogue](https://porelli.github.io/ilconto-extension/):
 
 | Country | Banks and cards | Investments, pensions and stock plans | Stores (receipts) |
 |---|---|---|---|
@@ -51,7 +51,7 @@ How the guard works is in [ADR-1002](docs/adr/1002-the-runner-in-the-extension.m
 | France | | | Amazon.fr |
 | Several | | Bitstamp (crypto) | AliExpress |
 
-You can also add adapters from someone else's signed repository (marked "Not reviewed by
+You can also add site scripts from someone else's signed repository (marked "Not reviewed by
 Il Conto"), or your own local ones.
 
 ## Install
@@ -81,22 +81,23 @@ no manifest on purpose, so a browser refuses to load unbuilt code. Each build sh
 
 1. In the side panel (Chrome) or sidebar (Firefox), connect your Il Conto. Connect shows a
    code that you approve in Il Conto. The connection may only import (`import:write`).
-2. Add your sources: "Add sources" lists every adapter by country and type, and ticks the
+2. Add your sources: "Add sources" lists every site script by country and type, and ticks the
    ones you seem to use.
-3. "Update all" runs each source in a tab of its own, one after the other. A site that
+3. "Export all" runs each source in a tab of its own, one after the other. A site that
    signed you out waits for you to sign in again.
 4. Rows and balances wait in Il Conto's import review and account mapping. Receipts wait in
    your Inbox.
 
 Each browser you connect is listed in Il Conto under Settings › Extension, and can be
-signed out there on its own. Without an Il Conto, "Save files" saves the same data as
+disconnected there on its own. Without an Il Conto, "Save files" saves the same data as
 files.
 
 ## Contributing an adapter
 
-An adapter is a folder `adapters/<name>/`: its manifest `adapter.json` (id
-`ilconto.<name>`, the domains it may reach and why), `adapter.js`, and synthetic pages in
-`pages/` with the run they should give (`harness.json`, `expected.json`).
+An adapter (a site script, as the extension calls it to its users) is a folder
+`adapters/<name>/`: its manifest `adapter.json` (id `ilconto.<name>`, the domains it may
+reach and why), `adapter.js`, and synthetic pages in `pages/` with the run they should give
+(`harness.json`, `expected.json`).
 [ADR-1003](docs/adr/1003-the-adapters-ported.md) describes the format.
 
 - **Submit to Il Conto.** Build or repair an adapter with the extension, publish it, then
@@ -140,7 +141,7 @@ English, French, Italian, German, Spanish and Brazilian Portuguese, in
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): what each file does.
 - [docs/adr/](docs/adr/): the extension's decisions. They share one numbering with Il
   Conto's ADRs, from ADR-1001.
-- [docs/usage.md](docs/usage.md): the popup, the side panel, the adapters page, publishing
+- [docs/usage.md](docs/usage.md): the popup, the side panel, the Site scripts page, publishing
   and repositories, in detail.
 - [docs/maintainers.md](docs/maintainers.md): releasing and publishing the catalogue.
 

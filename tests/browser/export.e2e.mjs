@@ -55,7 +55,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 const en = (detail) => (typeof detail === 'string' ? detail : globalThis.IlContoI18n.word('en', detail));
 
 /**
- * Update all of `options` for a source signed out: it waits for the person
+ * Export all of `options` for a source signed out: it waits for the person
  * (ADR-1351), on its sign-in tab; then that tab closed, which skips it, or
  * Stop (`stop`). Its end.
  */
@@ -76,7 +76,7 @@ async function waitedThenSkipped(world, options, { stop = false } = {}) {
     else if (tried && status === 'waiting') break;
     await sleep(20);
   }
-  assert.equal(en(waiting.results[0].detail), `Waiting for you to sign in to ${waiting.results[0].name} (1 of 1). Update all carries on by itself once you're in.`);
+  assert.equal(en(waiting.results[0].detail), `Waiting for you to sign in to ${waiting.results[0].name} (1 of 1). Export all carries on by itself once you're in.`);
   const tabId = waiting.results[0].tab_id;
   // Stopped: it ends, then its tab is closed (left open, as the person may still sign in there).
   if (stop) await action(world, { action: 'export-stop' });
@@ -270,7 +270,7 @@ for (const name of BROWSERS) {
         // late on a slow host) lets the try end as it read, signed out (ADR-1351 decision 5): either way it ends.
         const end = [fresh.results[0].status, en(fresh.results[0].detail)];
         if (end[0] === 'signed_out') assert.deepEqual(end, ['signed_out', 'The page holds no session.']);
-        else assert.deepEqual(end, ['skipped', 'Update all was stopped before it was done. The page holds no session.']);
+        else assert.deepEqual(end, ['skipped', 'Export all was stopped before it was done. The page holds no session.']);
         const left = await world.browser.evaluate(other, 'JSON.stringify({ href: location.href, kept: window.__ilcontoTestKept || null })');
         assert.deepEqual(JSON.parse(left), { href: examples[1].setup.page.url, kept: 'still here' });
       } finally {
@@ -553,7 +553,7 @@ for (const name of BROWSERS) {
       assert.deepEqual(waiting.body.run.provenance, { adapter_id: 'example.example-bank', adapter_name: 'Example Bank', adapter_version: '1.0.0', review: 'reviewed' });
     });
 
-    test("the adapters that brought the data (Il Conto's ADR-1353): kept once each after another Update all, with the package hash of Il Conto's example catalogue", async () => {
+    test("the adapters that brought the data (Il Conto's ADR-1353): kept once each after another Export all, with the package hash of Il Conto's example catalogue", async () => {
       const [bank, broker] = examples;
       const again = await exportAll(world, { ilconto: true, files: false, keys: [key(bank), key(broker)] });
       assert.deepEqual(again.results.map((r) => [r.status, r.send_error]), [['complete', null], ['complete', null]], JSON.stringify(again.results));

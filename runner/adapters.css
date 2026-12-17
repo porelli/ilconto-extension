@@ -76,7 +76,7 @@
 .be-code-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ---------- The full pages' layout (the usability review of 2026-12-11) ---------- */
-/* The sources page uses the width: its sources on the left, Update all and its progress on the right at 960 px and wider. */
+/* The sources page uses the width: its sources on the left, Export all and its progress on the right at 960 px and wider. */
 .be-sources-page.be-page { max-width: 1200px; }
 .be-cols { display: grid; gap: 0 var(--space-section); }
 @media (min-width: 960px) {

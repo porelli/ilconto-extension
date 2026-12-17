@@ -462,11 +462,11 @@ for (const name of BROWSERS) {
         try {
           let parties = '';
           await settled(async () => (parties = await world.browser.evaluate(details, "document.getElementById('be-parties').textContent")).includes('assetful.loblaw.ca'));
-          assert.equal(parties, "p11.techlab-cdn.com Allowed by the adapter: the site's bot check. Its scripts only.cdn.cookielaw.org Allowed by the adapter: the site's consent banner. Its scripts only."
-            + "fonts.googleapis.com Allowed by the adapter: the site's fonts. Its style sheets only.fonts.gstatic.com Allowed by the adapter: the site's fonts. Its fonts only."
-            + "*.pcid.ca Allowed by the adapter: PC iD, Loblaw's own sign-in for all its banners, where the orders page sends you to sign in. Its reads (fetch, XHR) only. Any host under pcid.ca."
-            + "*.online-metrix.net Allowed by the adapter: ThreatMetrix (LexisNexis Risk Solutions), the anti-fraud check of your device that PC iD's sign-in runs. Its scripts only. Any host under online-metrix.net."
-            + "dis-prod.assetful.loblaw.ca Allowed by the adapter: Loblaw's own host of the site's product pictures. Its pictures only.");
+          assert.equal(parties, "p11.techlab-cdn.com Allowed by the site script: the site's bot check. Its scripts only.cdn.cookielaw.org Allowed by the site script: the site's consent banner. Its scripts only."
+            + "fonts.googleapis.com Allowed by the site script: the site's fonts. Its style sheets only.fonts.gstatic.com Allowed by the site script: the site's fonts. Its fonts only."
+            + "*.pcid.ca Allowed by the site script: PC iD, Loblaw's own sign-in for all its banners, where the orders page sends you to sign in. Its reads (fetch, XHR) only. Any host under pcid.ca."
+            + "*.online-metrix.net Allowed by the site script: ThreatMetrix (LexisNexis Risk Solutions), the anti-fraud check of your device that PC iD's sign-in runs. Its scripts only. Any host under online-metrix.net."
+            + "dis-prod.assetful.loblaw.ca Allowed by the site script: Loblaw's own host of the site's product pictures. Its pictures only.");
         } finally {
           await world.browser.closeTab(details);
         }

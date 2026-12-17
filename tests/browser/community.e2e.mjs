@@ -48,11 +48,11 @@ for (const name of BROWSERS) {
       try {
         await until(async () => (await text(world.browser, page, 'be-us-state')) !== '');
         if (name === 'firefox') {
-          assert.equal(await text(world.browser, page, 'be-us-state'), 'Firefox runs local adapters as they are: there is nothing to switch on.');
+          assert.equal(await text(world.browser, page, 'be-us-state'), 'Firefox runs local site scripts as they are: there is nothing to switch on.');
           assert.equal(await world.browser.evaluate(page, "document.getElementById('be-us-steps').hidden"), true);
           return;
         }
-        assert.equal(await text(world.browser, page, 'be-us-state'), 'Chrome asks you to allow local adapters once for the extension.');
+        assert.equal(await text(world.browser, page, 'be-us-state'), 'Chrome asks you to allow local site scripts once for the extension.');
         assert.match(await text(world.browser, page, 'be-us-steps'), /Switch on Allow User Scripts\./);
         assert.equal(await world.browser.evaluate(page, "document.getElementById('be-us-open').hidden"), false);
         // A local adapter doesn't run until then, and says why.
@@ -62,7 +62,7 @@ for (const name of BROWSERS) {
         assert.match(String(refused.message), /aren't allowed in this browser yet/);
         await world.browser.allowUserScripts();
         await page.locator('#be-us-check').click();
-        await until(async () => (await text(world.browser, page, 'be-us-state')) === 'Allowed: local adapters can run.');
+        await until(async () => (await text(world.browser, page, 'be-us-state')) === 'Allowed: local site scripts can run.');
         assert.equal(await world.browser.evaluate(page, "document.getElementById('be-us-open').hidden"), true);
       } finally {
         await world.browser.closeTab(page);
@@ -169,7 +169,7 @@ for (const name of BROWSERS) {
         await world.browser.evaluate(page, `IlContoAdaptersPage.pick([new File([${JSON.stringify(JSON.stringify(wider))}], 'adapter.json'), new File([${JSON.stringify(source)}], 'adapter.js')]).then(() => true)`);
         const lines = await text(world.browser, page, 'be-approve-lines');
         assert.match(lines, /It adds domains, third parties or what Il Conto tells it, which need your approval: p11\.techlab-cdn\.com \(scripts\)\./);
-        assert.match(lines, /Allowed by the adapter: the site's bot check\. During a run the page may load its scripts \(GET only\) from p11\.techlab-cdn\.com; nothing else, no frame, no write\./);
+        assert.match(lines, /Allowed by the site script: the site's bot check\. During a run the page may load its scripts \(GET only\) from p11\.techlab-cdn\.com; nothing else, no frame, no write\./);
         await world.browser.evaluate(page, 'IlContoAdaptersPage.add()');
         await until(async () => /Updated local\.party-store\./.test(await text(world.browser, page, 'be-add-status')));
         // Approved: the same update asks for nothing more.

@@ -248,7 +248,7 @@ for (const name of BROWSERS) {
         assert.equal(await world.browser.evaluate(page, `[...document.querySelectorAll('#be-entries [data-id="example.example-bank"] button')].some((b) => /^Add/.test(b.textContent))`), false, 'no Add');
         const refused = await world.browser.evaluate(page, `${ext}.runtime.sendMessage({ action: 'catalogue-review', repository: document.querySelector('#be-entries [data-id="example.example-bank"]').dataset.repository, id: 'example.example-bank' })`);
         assert.equal(refused.ok, false);
-        assert.match(refused.error.message, /example\.example-bank is an adapter the extension ships/);
+        assert.match(refused.error.message, /example\.example-bank is a site script the extension ships/);
       } finally {
         await world.browser.closeTab(page);
       }

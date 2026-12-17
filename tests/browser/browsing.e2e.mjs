@@ -17,7 +17,7 @@ import { BROWSERS, suite, eventually } from './harness.mjs';
 
 const KEY = 'ilconto.browsing';
 const URL_ = 'https://bank.example/browse';
-const UNLISTED = "Not one of this adapter's sites; not in a known list";
+const UNLISTED = "Not one of this site script's sites; not in a known list";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const html = (body) => ({ status: 200, type: 'text/html', body: Buffer.from(body) });
 const svg = { status: 200, type: 'image/svg+xml', body: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') };

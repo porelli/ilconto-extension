@@ -117,7 +117,7 @@
     }
   },
   "activity_domains_note": {
-    "message": "Chaque requête de l’exécution par site, celles de la page comme celles de l’adaptateur : l’extension ne peut pas les distinguer."
+    "message": "Chaque requête de l’exécution par site, celles de la page comme celles du script de site : l’extension ne peut pas les distinguer."
   },
   "activity_ended": {
     "message": "Terminée"
@@ -126,7 +126,7 @@
     "message": "Bloqués"
   },
   "activity_group_blocked_note": {
-    "message": "Sites que l’extension a bloqués pendant l’exécution, et requêtes de l’adaptateur lui-même que son manifeste ne permet pas."
+    "message": "Sites que l’extension a bloqués pendant l’exécution, et requêtes du script de site lui-même que son manifeste ne permet pas."
   },
   "activity_group_contacted": {
     "message": "Contactés"
@@ -222,10 +222,10 @@
     }
   },
   "activity_log_note": {
-    "message": "Ce que l’adaptateur a écrit pendant l’exécution : des nombres et des noms de champs, jamais vos données. Copiez-le pour l’envoyer avec une question sur l’exécution."
+    "message": "Ce que le script de site a écrit pendant l’exécution : des nombres et des noms de champs, jamais vos données. Copiez-le pour l’envoyer avec une question sur l’exécution."
   },
   "activity_log_title": {
-    "message": "Le journal de l’adaptateur"
+    "message": "Le journal du script de site"
   },
   "activity_lookup_ask": {
     "message": "Demander à $server$",
@@ -348,7 +348,7 @@
     "message": "Réseau"
   },
   "activity_network_note": {
-    "message": "Les requêtes de chaque exécution : celles de l’adaptateur lui-même, et chaque site qu’elle a atteint, pas atteint ou que l’extension a bloqué. « À qui est-il ? » interroge le registre du site, seulement quand vous cliquez."
+    "message": "Les requêtes de chaque exécution : celles du script de site lui-même, et chaque site qu’elle a atteint, pas atteint ou que l’extension a bloqué. « À qui est-il ? » interroge le registre du site, seulement quand vous cliquez."
   },
   "activity_nothing_yet": {
     "message": "Rien ne s’est encore exécuté."
@@ -394,7 +394,7 @@
     }
   },
   "activity_own_requests": {
-    "message": "Les requêtes de l’adaptateur lui-même"
+    "message": "Les requêtes du script de site lui-même"
   },
   "activity_owner_asked": {
     "message": "$server$ interrogé sur $domain$ à $time$",
@@ -450,49 +450,49 @@
     "message": "l’exécution a enregistré plus de fichiers que l’extension n’en garde : exportez une période plus courte"
   },
   "activity_reason_host_not_declared": {
-    "message": "l’adaptateur a demandé un site que son manifeste ne liste pas, et a été arrêté : son auteur doit le mettre à jour"
+    "message": "le script de site a demandé un site que son manifeste ne liste pas, et a été arrêté : son auteur doit le mettre à jour"
   },
   "activity_reason_network": {
     "message": "une requête a échoué dans la page (le réseau ou le site) : relancez-la"
   },
   "activity_reason_not_declared": {
-    "message": "l’adaptateur a demandé quelque chose que son manifeste ne déclare pas : son auteur doit le mettre à jour"
+    "message": "le script de site a demandé quelque chose que son manifeste ne déclare pas : son auteur doit le mettre à jour"
   },
   "activity_reason_other": {
-    "message": "l’adaptateur s’est arrêté sur une erreur : relancez-le, et s’il échoue encore son auteur doit le mettre à jour"
+    "message": "le script de site s’est arrêté sur une erreur : relancez-le, et s’il échoue encore son auteur doit le mettre à jour"
   },
   "activity_reason_output_invalid": {
-    "message": "l’adaptateur a donné des données qu’Il Conto ne sait pas lire : son auteur doit le mettre à jour"
+    "message": "le script de site a donné des données qu’Il Conto ne sait pas lire : son auteur doit le mettre à jour"
   },
   "activity_reason_output_not_declared": {
-    "message": "l’adaptateur a donné des données que son manifeste ne déclare pas : son auteur doit le mettre à jour"
+    "message": "le script de site a donné des données que son manifeste ne déclare pas : son auteur doit le mettre à jour"
   },
   "activity_reason_request_blocked": {
-    "message": "l’extension a bloqué une des requêtes de l’adaptateur (voir Bloqués) : son auteur doit le mettre à jour"
+    "message": "l’extension a bloqué une des requêtes du script de site (voir Bloqués) : son auteur doit le mettre à jour"
   },
   "activity_reason_secret_in_output": {
-    "message": "les données de l’adaptateur contenaient un jeton de connexion, et l’exécution a été arrêtée : son auteur doit le mettre à jour"
+    "message": "les données du script de site contenaient un jeton de connexion, et l’exécution a été arrêtée : son auteur doit le mettre à jour"
   },
   "activity_reason_tab_not_on_hosts": {
-    "message": "l’onglet n’était pas sur le site de l’adaptateur : ouvrez le site, puis relancez"
+    "message": "l’onglet n’était pas sur un des sites du script de site : ouvrez le site, puis relancez"
   },
   "activity_reason_timeout": {
     "message": "l’exécution a pris trop de temps et a été arrêtée : relancez-la"
   },
   "activity_reason_user_scripts_off": {
-    "message": "les adaptateurs locaux ne sont pas encore autorisés dans ce navigateur : autorisez-les sur la page des adaptateurs, puis relancez"
+    "message": "les scripts de site locaux ne sont pas encore autorisés dans ce navigateur : autorisez-les sur la page des scripts de site, puis relancez"
   },
   "activity_reason_write_blocked": {
     "message": "une écriture que son manifeste ne déclare pas a été envoyée pendant l’exécution et bloquée (voir Bloqués) : son auteur doit le mettre à jour"
   },
   "activity_reason_write_not_declared": {
-    "message": "l’adaptateur a essayé d’envoyer quelque chose que son manifeste ne permet pas, et a été arrêté : son auteur doit le mettre à jour"
+    "message": "le script de site a essayé d’envoyer quelque chose que son manifeste ne permet pas, et a été arrêté : son auteur doit le mettre à jour"
   },
   "activity_refused_network": {
     "message": "refusé par votre réseau"
   },
   "activity_requests_note": {
-    "message": "Ce que l’adaptateur lui-même a demandé (son ctx.fetch et ses téléchargements), par méthode, domaine et chemin, avec le statut et la taille de la réponse. Jamais une requête, un corps, un en-tête ou un jeton : une partie de chemin qui en contient un s’affiche comme {withheld}."
+    "message": "Ce que le script de site lui-même a demandé (son ctx.fetch et ses téléchargements), par méthode, domaine et chemin, avec le statut et la taille de la réponse. Jamais une requête, un corps, un en-tête ou un jeton : une partie de chemin qui en contient un s’affiche comme {withheld}."
   },
   "activity_requests_one": {
     "message": "$n$ requête",
@@ -575,7 +575,7 @@
     "message": "Autorisés"
   },
   "activity_tab_allowed_note": {
-    "message": "Sites que listent les adaptateurs de ce site (pendant une exécution, ceux de l’adaptateur en cours), atteints sur cet onglet."
+    "message": "Sites que listent les scripts de site de ce site (pendant une exécution, ceux du script en cours), atteints sur cet onglet."
   },
   "activity_tab_blocked_note": {
     "message": "Sites que l’extension a bloqués sur cet onglet pendant une exécution."
@@ -598,7 +598,7 @@
     "message": "Pas listés pour ce site"
   },
   "activity_tab_outside_note": {
-    "message": "Sites qu’aucun adaptateur de ce site ne liste. Non bloqués : hors d’une exécution, la liste ne fait qu’expliquer."
+    "message": "Sites qu’aucun script de site de ce site ne liste. Non bloqués : hors d’une exécution, la liste ne fait qu’expliquer."
   },
   "activity_tab_paused": {
     "message": "En pause sur $site$ : rien n’est enregistré ici tant que l’extension est en pause. Reprenez pour voir les sites que cet onglet atteint.",
@@ -635,7 +635,7 @@
     "message": "L’extension n’a pas dit ce que cet onglet a atteint. Rouvrez ceci pour le voir."
   },
   "activity_tab_unsupported": {
-    "message": "Cet onglet n’est pas sur un site que prend en charge un adaptateur installé, donc rien n’est enregistré ici. « Adapters and their details » liste les sites qu’ils prennent en charge."
+    "message": "Cet onglet n’est pas sur un site que prend en charge un script de site installé, donc rien n’est enregistré ici. « Les scripts de site et leurs détails » liste les sites qu’ils prennent en charge."
   },
   "activity_title_last": {
     "message": "Sites de la dernière exécution"
@@ -644,7 +644,7 @@
     "message": "Sites de cette exécution"
   },
   "activity_what_allowed": {
-    "message": "Autorisé par l’adaptateur : $purpose$",
+    "message": "Autorisé par le script de site : $purpose$",
     "placeholders": {
       "purpose": {
         "content": "$1"
@@ -723,7 +723,7 @@
     "message": "Inconnu"
   },
   "activity_what_unlisted": {
-    "message": "Pas un des sites de cet adaptateur ; dans aucune liste connue"
+    "message": "Pas un des sites de ce script de site ; dans aucune liste connue"
   },
   "activity_whats_this": {
     "message": "Qu’est-ce que c’est ?"
@@ -740,10 +740,10 @@
     "message": "Ajouter"
   },
   "adapters_add_note": {
-    "message": "Choisissez son adapter.json et son adapter.js. Un adaptateur local n’est pas relu : il s’exécute dans la page, limité aux sites que son manifeste déclare."
+    "message": "Choisissez son adapter.json et son adapter.js. Un script de site local n’est pas relu : il s’exécute dans la page, limité aux sites que son manifeste déclare."
   },
   "adapters_add_title": {
-    "message": "Ajouter un adaptateur local"
+    "message": "Ajouter un script de site local"
   },
   "adapters_added": {
     "message": "$id$ ajouté.",
@@ -813,13 +813,13 @@
     "message": "Il télécharge des fichiers depuis ces domaines."
   },
   "adapters_files_label": {
-    "message": "Les fichiers de l’adaptateur (adapter.json et adapter.js)"
+    "message": "Les fichiers du script de site (adapter.json et adapter.js)"
   },
   "adapters_filter_clear": {
     "message": "Effacer le filtre"
   },
   "adapters_filter_count": {
-    "message": "Adaptateurs affichés : $shown$ sur $total$",
+    "message": "Scripts de site affichés : $shown$ sur $total$",
     "placeholders": {
       "shown": {
         "content": "$1"
@@ -830,10 +830,10 @@
     }
   },
   "adapters_filter_label": {
-    "message": "Trouver un adaptateur par son nom ou une adresse web"
+    "message": "Trouver un script de site par son nom ou une adresse web"
   },
   "adapters_filter_none": {
-    "message": "Aucun adaptateur ne correspond : changez le filtre, ou effacez-le."
+    "message": "Aucun script de site ne correspond : changez le filtre, ou effacez-le."
   },
   "adapters_filter_origin": {
     "message": "Provenance"
@@ -848,7 +848,7 @@
     "message": "Le catalogue d’Il Conto"
   },
   "adapters_filter_origin_local": {
-    "message": "Vos adaptateurs locaux"
+    "message": "Vos scripts de site locaux"
   },
   "adapters_filter_origin_repository": {
     "message": "Dépôt : $repository$",
@@ -882,7 +882,7 @@
     "message": "Leurs numéros seulement, jamais de noms ni de montants, et seulement les vôtres, quand une exécution envoie à votre Il Conto seul : une exécution saute les pages qu’elle ne ferait que relire."
   },
   "adapters_known_item_details": {
-    "message": "Il Conto indique à cet adaptateur les articles dont il a déjà les détails, de $stores$.",
+    "message": "Il Conto indique à ce script de site les articles dont il a déjà les détails, de $stores$.",
     "placeholders": {
       "stores": {
         "content": "$1"
@@ -896,7 +896,7 @@
     "message": "les commandes et reçus qu’il a déjà"
   },
   "adapters_known_receipts": {
-    "message": "Il Conto indique à cet adaptateur les commandes et reçus qu’il a déjà de $stores$.",
+    "message": "Il Conto indique à ce script de site les commandes et reçus qu’il a déjà de $stores$.",
     "placeholders": {
       "stores": {
         "content": "$1"
@@ -915,7 +915,7 @@
     }
   },
   "adapters_list_title": {
-    "message": "Adaptateurs"
+    "message": "Scripts de site"
   },
   "adapters_may_send": {
     "message": "Il peut envoyer : $writes$.",
@@ -943,7 +943,7 @@
     "message": "Il ouvre des pages de ses propres domaines dans l’onglet de l’exécution, une à la fois, comme vous le feriez, et lit chacune une fois chargée."
   },
   "adapters_needs_permission": {
-    "message": "L’adaptateur doit pouvoir atteindre $hosts$ : autorisez-le pour ajouter l’adaptateur.",
+    "message": "Le script de site doit pouvoir atteindre $hosts$ : autorisez-le pour ajouter le script de site.",
     "placeholders": {
       "hosts": {
         "content": "$1"
@@ -968,7 +968,7 @@
     }
   },
   "adapters_none": {
-    "message": "Aucun adaptateur pour l’instant."
+    "message": "Aucun script de site pour l’instant."
   },
   "adapters_not_added": {
     "message": "Non ajouté : $why$",
@@ -993,7 +993,7 @@
     "message": "Lecture seule"
   },
   "adapters_party": {
-    "message": "Autorisé par l’adaptateur : $purpose$. Pendant une exécution, la page peut charger ses $may$ (GET seulement) depuis $host$ ; rien d’autre, aucun cadre, aucune écriture.",
+    "message": "Autorisé par le script de site : $purpose$. Pendant une exécution, la page peut charger ses $may$ (GET seulement) depuis $host$ ; rien d’autre, aucun cadre, aucune écriture.",
     "placeholders": {
       "purpose": {
         "content": "$1"
@@ -1010,7 +1010,7 @@
     "message": "Il lit les relevés PDF que cette exécution a enregistrés ; il ne fait aucune requête."
   },
   "adapters_publish": {
-    "message": "Publier vos adaptateurs"
+    "message": "Publier vos scripts de site"
   },
   "adapters_reaches": {
     "message": "$name$ ne peut atteindre que : $hosts$.",
@@ -1052,7 +1052,7 @@
     "message": "Local, non relu"
   },
   "adapters_review_recipe": {
-    "message": "Recette de $repository$",
+    "message": "De $repository$, données seules",
     "placeholders": {
       "repository": {
         "content": "$1"
@@ -1101,7 +1101,7 @@
     }
   },
   "adapters_title": {
-    "message": "Extension Il Conto : adaptateurs"
+    "message": "Extension Il Conto : scripts de site"
   },
   "adapters_trust_capture_header": {
     "message": "lit des en-têtes que la page envoie"
@@ -1157,10 +1157,10 @@
     }
   },
   "adapters_us_allow": {
-    "message": "Chrome vous demande d’autoriser une fois les adaptateurs locaux pour l’extension."
+    "message": "Chrome vous demande d’autoriser une fois les scripts de site locaux pour l’extension."
   },
   "adapters_us_developer": {
-    "message": "Chrome $chrome$ n’exécute les adaptateurs locaux qu’en mode développeur.",
+    "message": "Chrome $chrome$ n’exécute les scripts de site locaux qu’en mode développeur.",
     "placeholders": {
       "chrome": {
         "content": "$1"
@@ -1168,10 +1168,10 @@
     }
   },
   "adapters_us_on": {
-    "message": "Autorisé : les adaptateurs locaux peuvent s’exécuter."
+    "message": "Autorisé : les scripts de site locaux peuvent s’exécuter."
   },
   "adapters_us_on_firefox": {
-    "message": "Firefox exécute les adaptateurs locaux tels quels : il n’y a rien à activer."
+    "message": "Firefox exécute les scripts de site locaux tels quels : il n’y a rien à activer."
   },
   "adapters_us_open_details": {
     "message": "Ouvrir les détails d’Il Conto"
@@ -1195,13 +1195,13 @@
     "message": "Appuyez sur Ouvrir la page des extensions (ou ouvrez chrome://extensions)."
   },
   "adapters_us_title": {
-    "message": "Exécuter des adaptateurs locaux"
+    "message": "Exécuter des scripts de site locaux"
   },
   "adapters_us_unsupported_chrome": {
-    "message": "Cette version de Chrome ne peut pas exécuter d’adaptateurs locaux : mettez Chrome à jour (135 ou plus récent)."
+    "message": "Cette version de Chrome ne peut pas exécuter de scripts de site locaux : mettez Chrome à jour (135 ou plus récent)."
   },
   "adapters_us_unsupported_firefox": {
-    "message": "Cette version de Firefox ne peut pas exécuter d’adaptateurs locaux : mettez Firefox à jour."
+    "message": "Cette version de Firefox ne peut pas exécuter de scripts de site locaux : mettez Firefox à jour."
   },
   "adapters_write_graphql": {
     "message": " (requêtes GraphQL seulement)"
@@ -1235,22 +1235,22 @@
     "message": "Se connecter à Il Conto"
   },
   "ai_connected_again": {
-    "message": "Connecté à nouveau : ce navigateur peut faire des adaptateurs."
+    "message": "Connecté à nouveau : ce navigateur peut faire des scripts de site."
   },
   "ai_needs_scope": {
-    "message": "Connectez-vous à nouveau pour que ce navigateur puisse faire des adaptateurs."
+    "message": "Connectez-vous à nouveau pour que ce navigateur puisse faire des scripts de site."
   },
   "ai_note": {
-    "message": "Désactivé par défaut. Activé, le panneau latéral propose de faire un adaptateur pour un site qui n'en a pas, et de réparer celui qu'un site a cassé. Seul un plan masqué de la page va à l'IA de votre Il Conto, jamais vos données ; rien ne s'exécute avant votre approbation, et les exécutions n'utilisent jamais l'IA."
+    "message": "Désactivé par défaut. Activé, le panneau latéral propose de faire un script de site pour un site qui n'en a pas, et de réparer celui qu'un site a cassé. Seul un plan masqué de la page va à l'IA de votre Il Conto, jamais vos données ; rien ne s'exécute avant votre approbation, et les exécutions n'utilisent jamais l'IA."
   },
   "ai_state_off": {
     "message": "Désactivé : aucun bouton d'IA ne s'affiche."
   },
   "ai_state_on": {
-    "message": "Activé : le panneau latéral propose de faire et réparer des adaptateurs."
+    "message": "Activé : le panneau latéral propose de faire et réparer des scripts de site."
   },
   "ai_switch": {
-    "message": "Faire et réparer des adaptateurs avec l'IA de votre Il Conto"
+    "message": "Faire et réparer des scripts de site avec l'IA de votre Il Conto"
   },
   "ai_title": {
     "message": "L'IA de votre Il Conto"
@@ -1354,7 +1354,7 @@
     "message": "Les requêtes de la page :"
   },
   "build_phase_added": {
-    "message": "$id$ ajouté, un adaptateur local.",
+    "message": "$id$ ajouté, un script de site local.",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -1423,7 +1423,7 @@
     }
   },
   "build_review_code": {
-    "message": "Un adaptateur en code, parce que : $reason$ $detail$",
+    "message": "Un script de site avec du code, parce que : $reason$ $detail$",
     "placeholders": {
       "reason": {
         "content": "$1"
@@ -1453,7 +1453,7 @@
     "message": "Fait avec l'IA de votre Il Conto, non relu."
   },
   "build_review_recipe": {
-    "message": "Une recette : des données que le moteur de recettes lit, sans code."
+    "message": "Un script de site de données seules, sans code : le moteur d'Il Conto le lit."
   },
   "build_review_summary": {
     "message": "Ce qu'il fait, selon l'IA : $summary$",
@@ -1513,10 +1513,10 @@
     "message": "Le site vous a demandé de vous connecter : le travail s'est arrêté. Connectez-vous, puis continuez plus tard."
   },
   "build_title": {
-    "message": "Faire un adaptateur"
+    "message": "Faire un script de site"
   },
   "build_title_for": {
-    "message": "Faire un adaptateur pour $host$",
+    "message": "Faire un script de site pour $host$",
     "placeholders": {
       "host": {
         "content": "$1"
@@ -1538,7 +1538,7 @@
     }
   },
   "catalogue_adapters_link": {
-    "message": "Adaptateurs"
+    "message": "Scripts de site"
   },
   "catalogue_add": {
     "message": "Ajouter"
@@ -1697,10 +1697,10 @@
     "message": "Changements par version"
   },
   "catalogue_clash_bundled": {
-    "message": "Non proposé : l'extension a un adaptateur de cet identifiant, et le dépôt de quelqu'un ne le prend jamais."
+    "message": "Non proposé : l'extension a un script de site de cet identifiant, et le dépôt de quelqu'un ne le prend jamais."
   },
   "catalogue_clash_local": {
-    "message": "Non proposé : un de vos adaptateurs a cet identifiant, et le dépôt de quelqu'un ne le prend jamais."
+    "message": "Non proposé : un de vos scripts de site a cet identifiant, et le dépôt de quelqu'un ne le prend jamais."
   },
   "catalogue_clash_repository": {
     "message": "Non proposé : $name$ propose déjà cet identifiant, et le dépôt de quelqu'un ne prend jamais celui d'un autre.",
@@ -1711,13 +1711,13 @@
     }
   },
   "catalogue_copy": {
-    "message": "Copier comme nouvel adaptateur"
+    "message": "Copier comme nouveau script de site"
   },
   "catalogue_copy_add": {
     "message": "Approuver et ajouter la copie"
   },
   "catalogue_copy_added": {
-    "message": "$id$ ajouté, local et non relu : retrouvez-le sur la page Adaptateurs.",
+    "message": "$id$ ajouté, local et non relu : retrouvez-le sur la page Scripts de site.",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -1725,7 +1725,7 @@
     }
   },
   "catalogue_copy_intro": {
-    "message": "$name$ $version$, identifiant $id$ : un adaptateur local et non relu, à vous, fait à partir de $from$ $from_version$.",
+    "message": "$name$ $version$, identifiant $id$ : un script de site local et non relu, à vous, fait à partir de $from$ $from_version$.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -1812,7 +1812,7 @@
     "message": "Banques et magasins"
   },
   "catalogue_entry_adapter": {
-    "message": "Adaptateur de code pour $institutions$",
+    "message": "Script de site pour $institutions$",
     "placeholders": {
       "institutions": {
         "content": "$1"
@@ -1820,7 +1820,7 @@
     }
   },
   "catalogue_entry_adapter_in": {
-    "message": "Adaptateur de code pour $institutions$ ($countries$)",
+    "message": "Script de site pour $institutions$ ($countries$)",
     "placeholders": {
       "institutions": {
         "content": "$1"
@@ -1848,7 +1848,7 @@
     }
   },
   "catalogue_entry_recipe": {
-    "message": "Recette pour $institutions$",
+    "message": "Script de site pour $institutions$, données seules",
     "placeholders": {
       "institutions": {
         "content": "$1"
@@ -1856,7 +1856,7 @@
     }
   },
   "catalogue_entry_recipe_in": {
-    "message": "Recette pour $institutions$ ($countries$)",
+    "message": "Script de site pour $institutions$ ($countries$), données seules",
     "placeholders": {
       "institutions": {
         "content": "$1"
@@ -2034,7 +2034,7 @@
     "message": "Extension Il Conto : catalogue"
   },
   "catalogue_party": {
-    "message": "$domain$ n’appartient pas à $owner$. Autorisé par l’adaptateur : $purpose$. Pendant une exécution, la page peut y charger $may$ ; rien d’autre, aucun cadre, aucune écriture.",
+    "message": "$domain$ n’appartient pas à $owner$. Autorisé par le script de site : $purpose$. Pendant une exécution, la page peut y charger $may$ ; rien d’autre, aucun cadre, aucune écriture.",
     "placeholders": {
       "domain": {
         "content": "$1"
@@ -2086,7 +2086,7 @@
     }
   },
   "catalogue_readd_note": {
-    "message": "Collez la nouvelle clé publique de $name$, puis Ajouter : il compte comme un nouveau dépôt, et ses adaptateurs attendent à nouveau votre approbation.",
+    "message": "Collez la nouvelle clé publique de $name$, puis Ajouter : il compte comme un nouveau dépôt, et ses scripts de site attendent à nouveau votre approbation.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -2220,7 +2220,7 @@
     }
   },
   "catalogue_repo_someones": {
-    "message": "Le dépôt de quelqu'un : ses adaptateurs ne sont pas relus par Il Conto, et chaque ajout et mise à jour attend votre approbation."
+    "message": "Le dépôt de quelqu'un : ses scripts de site ne sont pas relus par Il Conto, et chaque ajout et mise à jour attend votre approbation."
   },
   "catalogue_repo_url": {
     "message": "Adresse (https)"
@@ -2235,7 +2235,7 @@
     "message": "Dépôts"
   },
   "catalogue_review_recipe": {
-    "message": "Une recette : des données seulement, exécutées par le moteur de recettes d’Il Conto"
+    "message": "Données seules, sans code : le moteur d’Il Conto l’exécute"
   },
   "catalogue_review_reviewed": {
     "message": "Relu par $reviewers$",
@@ -2361,7 +2361,7 @@
     "message": "(renouvellement du jeton)"
   },
   "details_adapters_link": {
-    "message": "Adaptateurs"
+    "message": "Scripts de site"
   },
   "details_again_all": {
     "message": "Le prochain export de $name$ relit et renvoie tout son historique, aussi loin que le site remonte. Il Conto écarte les lignes qu’il a déjà ; les fichiers enregistrés contiennent tout.",
@@ -2405,7 +2405,7 @@
     "message": "Tout exporter à nouveau"
   },
   "details_back": {
-    "message": "Ouvrir la page Adaptateurs"
+    "message": "Ouvrir la page Scripts de site"
   },
   "details_cancel": {
     "message": "Annuler"
@@ -2533,13 +2533,13 @@
     "message": "En lecture seule, tel qu’installé : affiché ici comme texte, jamais exécuté ici."
   },
   "details_code_recipe": {
-    "message": "Sa recette"
+    "message": "Ses données"
   },
   "details_code_recipe_label": {
-    "message": "la recette"
+    "message": "ses données"
   },
   "details_code_recipe_note": {
-    "message": "Une recette est faite de données : elle s’exécute dans le moteur de recettes d’Il Conto. Affichée ici comme texte, en lecture seule ; rien ici ne l’exécute."
+    "message": "Ce script de site est fait de données, pas de code : le moteur d’Il Conto l’exécute. Affiché ici comme texte, en lecture seule ; rien ici ne l’exécute."
   },
   "details_code_show_one": {
     "message": "Afficher sa $n$ ligne",
@@ -2586,7 +2586,7 @@
     "message": "Ses exports"
   },
   "details_gone": {
-    "message": "Aucun adaptateur $id$ dans ce navigateur : il a peut-être été retiré. La page Adaptateurs liste ceux que vous avez.",
+    "message": "Aucun script de site $id$ dans ce navigateur : il a peut-être été retiré. La page Scripts de site liste ceux que vous avez.",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -2594,7 +2594,7 @@
     }
   },
   "details_heading": {
-    "message": "Détails de l’adaptateur"
+    "message": "Détails du script de site"
   },
   "details_host_no_reason": {
     "message": "Le manifeste ne donne aucune raison."
@@ -2650,13 +2650,13 @@
     "message": "Les domaines des institutions elles-mêmes"
   },
   "details_known_note": {
-    "message": "Les hôtes que les pages de ses institutions chargent, on le sait, sans qu’il en ait besoin, chacun avec la note de l’adaptateur. Ils restent bloqués : les lister n’autorise rien."
+    "message": "Les hôtes que les pages de ses institutions chargent, on le sait, sans qu’il en ait besoin, chacun avec la note du script de site. Ils restent bloqués : les lister n’autorise rien."
   },
   "details_known_title": {
     "message": "Hôtes bloqués connus"
   },
   "details_known_writes_note": {
-    "message": "Les écritures que les pages de ses institutions envoient d’elles-mêmes, on le sait, sans qu’il en ait besoin, chacune avec la note de l’adaptateur. Elles restent bloquées et n’arrêtent pas une exécution : les lister n’autorise rien."
+    "message": "Les écritures que les pages de ses institutions envoient d’elles-mêmes, on le sait, sans qu’il en ait besoin, chacune avec la note du script de site. Elles restent bloquées et n’arrêtent pas une exécution : les lister n’autorise rien."
   },
   "details_known_writes_title": {
     "message": "Écritures connues de la page"
@@ -2726,7 +2726,7 @@
     "message": "Demande votre confiance"
   },
   "details_no_id": {
-    "message": "L’adresse de cette page ne nomme aucun adaptateur : ouvrez Détails depuis la page Adaptateurs."
+    "message": "L’adresse de cette page ne nomme aucun script de site : ouvrez Détails depuis la page Scripts de site."
   },
   "details_not_done": {
     "message": "Non fait : $reason$.",
@@ -2778,7 +2778,7 @@
     "message": "Local, non relu : vous l’avez ajouté depuis ses fichiers. Il s’exécute dans la page, limité à ses sites."
   },
   "details_origin_recipe": {
-    "message": "Une recette du dépôt de catalogue $repo$ ($url$) : des données, exécutées par le moteur de recettes d’Il Conto.",
+    "message": "Du dépôt de catalogue $repo$ ($url$) : données seules, sans code, exécutées par le moteur d’Il Conto.",
     "placeholders": {
       "repo": {
         "content": "$1"
@@ -2846,7 +2846,7 @@
     }
   },
   "details_page_title": {
-    "message": "Extension Il Conto : détails de l’adaptateur"
+    "message": "Extension Il Conto : détails du script de site"
   },
   "details_parties_note": {
     "message": "Les hôtes hors des domaines de ses institutions sans lesquels le site ne peut pas fonctionner, chacun avec sa raison. Pendant une exécution, la page peut charger depuis chacun seulement ce qu’il indique, par GET : jamais un cadre ni une écriture."
@@ -2855,7 +2855,7 @@
     "message": "Tiers dont le site a besoin"
   },
   "details_party_allowed": {
-    "message": "Autorisé par l’adaptateur : $purpose$",
+    "message": "Autorisé par le script de site : $purpose$",
     "placeholders": {
       "purpose": {
         "content": "$1"
@@ -2884,7 +2884,7 @@
     "message": "transactions"
   },
   "details_reading": {
-    "message": "Lecture de l’adaptateur..."
+    "message": "Lecture du script de site..."
   },
   "details_run_title": {
     "message": "Sa dernière exécution"
@@ -2906,7 +2906,7 @@
     }
   },
   "details_sum_code_bundled": {
-    "message": "Le code que l’extension exécute : comparez-le avec le sha256sum de l’adapter.js de l’adaptateur dans le dépôt source de l’extension."
+    "message": "Le code que l’extension exécute : comparez-le avec le sha256sum de l’adapter.js du script de site dans le dépôt source de l’extension."
   },
   "details_sum_code_local": {
     "message": "Comparez-le avec le sha256sum de l’adapter.js que vous avez choisi."
@@ -2945,10 +2945,10 @@
     }
   },
   "details_sum_recipe": {
-    "message": "La recette, telle qu’affichée"
+    "message": "Ses données, telles qu’affichées"
   },
   "details_sum_recipe_note": {
-    "message": "La recette en JSON indenté de deux espaces, telle que cette page l’affiche."
+    "message": "Ses données en JSON indenté de deux espaces, telles que cette page les affiche."
   },
   "details_summary_domains_one": {
     "message": "$n$ domaine",
@@ -3041,7 +3041,7 @@
     "message": "Qui l’a fait"
   },
   "details_unreadable": {
-    "message": "L’extension n’a pas pu lire cet adaptateur pour l’instant : rechargez la page pour réessayer."
+    "message": "L’extension n’a pas pu lire ce script de site pour l’instant : rechargez la page pour réessayer."
   },
   "details_who_added": {
     "message": "Ajouté"
@@ -3129,7 +3129,7 @@
     "message": "Tout le reste qui écrit est bloqué : toute autre méthode ou adresse, un remplacement de méthode et une mutation GraphQL. Une écriture bloquée met fin à l’exécution."
   },
   "details_writes_narrowed": {
-    "message": "Chrome ne voit ni le corps ni les en-têtes d’une requête : là, les requêtes de la page elle-même vers une écriture limitée à des actions nommées sont limitées à son adresse seulement (Firefox et les requêtes de l’adaptateur lui-même sont limités aux actions)."
+    "message": "Chrome ne voit ni le corps ni les en-têtes d’une requête : là, les requêtes de la page elle-même vers une écriture limitée à des actions nommées sont limitées à son adresse seulement (Firefox et les requêtes du script de site lui-même sont limités aux actions)."
   },
   "details_writes_none": {
     "message": "Il ne déclare aucune écriture : il ne fait que lire (GET, HEAD et OPTIONS)."
@@ -3138,16 +3138,16 @@
     "message": "Ce qu’il peut envoyer"
   },
   "error_adapter_running": {
-    "message": "un adaptateur est en cours : attendez qu’il se termine"
+    "message": "un script de site est en cours : attendez qu’il se termine"
   },
   "error_ai_connect_first": {
     "message": "Connectez l'extension à votre Il Conto avant d'activer son IA."
   },
   "error_ai_off": {
-    "message": "La création d'adaptateurs est désactivée : activez-la sur la page des adaptateurs."
+    "message": "La création de scripts de site est désactivée : activez-la sur la page des scripts de site."
   },
   "error_another_running": {
-    "message": "un autre adaptateur est en cours : attendez qu’il se termine"
+    "message": "un autre script de site est en cours : attendez qu’il se termine"
   },
   "error_approve_domains": {
     "message": "approuvez d’abord les domaines que $id$ peut atteindre : $domains$",
@@ -3173,7 +3173,7 @@
     "message": "Vous avez atteint les travaux du jour sur votre Il Conto : réessayez demain."
   },
   "error_build_id_taken": {
-    "message": "Vous avez déjà un adaptateur $id$.",
+    "message": "Vous avez déjà un script de site $id$.",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -3181,10 +3181,10 @@
     }
   },
   "error_build_missing_scope": {
-    "message": "Connectez-vous à nouveau pour que ce navigateur puisse faire des adaptateurs (page des adaptateurs, L'IA de votre Il Conto)."
+    "message": "Connectez-vous à nouveau pour que ce navigateur puisse faire des scripts de site (page des scripts de site, L'IA de votre Il Conto)."
   },
   "error_build_module_off": {
-    "message": "L'IA n'est pas disponible sur votre Il Conto : un administrateur active son créateur d'adaptateurs."
+    "message": "L'IA n'est pas disponible sur votre Il Conto : un administrateur active son créateur de scripts de site."
   },
   "error_build_needs_confirmation": {
     "message": "Ce travail demande d'abord votre accord pour un modèle en ligne."
@@ -3273,7 +3273,7 @@
     }
   },
   "error_catalogue_clash": {
-    "message": "$name$ propose déjà $id$ : un adaptateur du dépôt de quelqu'un ne prend jamais l'identifiant d'un autre",
+    "message": "$name$ propose déjà $id$ : un script de site du dépôt de quelqu'un ne prend jamais l'identifiant d'un autre",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -3284,7 +3284,7 @@
     }
   },
   "error_catalogue_clash_local": {
-    "message": "un de vos adaptateurs a déjà l'identifiant $id$ : un adaptateur du dépôt de quelqu'un ne le prend jamais",
+    "message": "un de vos scripts de site a déjà l'identifiant $id$ : un script de site du dépôt de quelqu'un ne le prend jamais",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -3292,7 +3292,7 @@
     }
   },
   "error_catalogue_copy": {
-    "message": "seul un adaptateur de code peut être copié comme nouvel adaptateur"
+    "message": "seul un script de site avec du code peut être copié comme un nouveau"
   },
   "error_catalogue_elsewhere": {
     "message": "$id$ est déjà ajouté depuis ailleurs : confirmez son remplacement",
@@ -3499,7 +3499,7 @@
     }
   },
   "error_known_not_declared": {
-    "message": "l’adaptateur a demandé ce qu’Il Conto a déjà d’un type que le known de son manifeste ne déclare pas"
+    "message": "le script de site a demandé ce qu’Il Conto a déjà d’un type que le known de son manifeste ne déclare pas"
   },
   "error_local_empty": {
     "message": "adapter.js est vide"
@@ -3527,7 +3527,7 @@
     }
   },
   "error_navigate_local": {
-    "message": "le code d’un adaptateur local s’exécute dans l’onglet : il ne peut pas y ouvrir une autre page"
+    "message": "le code d’un script de site local s’exécute dans l’onglet : il ne peut pas y ouvrir une autre page"
   },
   "error_needs_download": {
     "message": "un téléchargement demande la capacité download"
@@ -3545,10 +3545,10 @@
     "message": "lire un PDF demande la capacité pdf"
   },
   "error_no_adapter": {
-    "message": "aucun adaptateur de ce nom"
+    "message": "aucun script de site de ce nom"
   },
   "error_no_bundled_adapter": {
-    "message": "aucun adaptateur intégré $id$",
+    "message": "aucun script de site $id$ n’est fourni avec l’extension",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -3565,7 +3565,7 @@
     "message": "exportez-le d’abord : les fichiers sont gardés jusqu’au redémarrage de l’extension"
   },
   "error_no_local_adapter": {
-    "message": "aucun adaptateur local $id$",
+    "message": "aucun script de site local $id$",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -3573,7 +3573,7 @@
     }
   },
   "error_no_recipe": {
-    "message": "aucune recette $id$ : ajoutez-la depuis le catalogue",
+    "message": "aucun script de site $id$ : ajoutez-le depuis le catalogue",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -3623,7 +3623,7 @@
     }
   },
   "error_page_not_opened": {
-    "message": "la page que l’adaptateur a ouverte ne s’est pas chargée à temps"
+    "message": "la page que le script de site a ouverte ne s’est pas chargée à temps"
   },
   "error_page_not_reloaded": {
     "message": "la page ne s’est pas rechargée"
@@ -3673,7 +3673,7 @@
     "message": "l'adresse doit être en https, sans utilisateur, requête ni fragment"
   },
   "error_publish_country": {
-    "message": "indiquez le pays de $name$ (deux lettres) : une recette en nomme un",
+    "message": "indiquez le pays de $name$ (deux lettres) : un script de site de données seules en nomme un",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -3717,7 +3717,7 @@
     }
   },
   "error_publish_none": {
-    "message": "cochez un adaptateur à publier"
+    "message": "cochez un script de site à publier"
   },
   "error_publish_not_yours": {
     "message": "$name$ n'est pas à vous de le publier : il vient d'un dépôt",
@@ -3759,7 +3759,7 @@
     "message": "la publication est déjà configurée"
   },
   "error_publish_twice": {
-    "message": "deux de vos adaptateurs seraient publiés comme $id$",
+    "message": "deux de vos scripts de site seraient publiés comme $id$",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -3868,13 +3868,13 @@
     }
   },
   "error_run_names": {
-    "message": "une exécution nomme un adaptateur intégré, une recette ou un adaptateur local"
+    "message": "une exécution nomme un script de site : un fourni avec l’extension, un d’un catalogue ou un local"
   },
   "error_run_page_not_loaded": {
     "message": "la page de l’exécution ne s’est pas chargée"
   },
   "error_run_permission": {
-    "message": "l’extension n’a pas le droit d’atteindre $hosts$ : autorisez-le sur la page de l’adaptateur",
+    "message": "l’extension n’a pas le droit d’atteindre $hosts$ : autorisez-le sur la page du script de site",
     "placeholders": {
       "hosts": {
         "content": "$1"
@@ -3904,7 +3904,7 @@
     }
   },
   "error_server_busy": {
-    "message": "un adaptateur est en cours, et l’extension n’atteint rien d’autre pendant ce temps : connectez-vous une fois qu’il a fini"
+    "message": "un script de site est en cours, et l’extension n’atteint rien d’autre pendant ce temps : connectez-vous une fois qu’il a fini"
   },
   "error_server_expired": {
     "message": "le code a expiré avant d’être approuvé : connectez-vous à nouveau"
@@ -3963,10 +3963,10 @@
     }
   },
   "error_server_unreviewed": {
-    "message": "votre Il Conto refuse les données d’adaptateurs que personne n’a examinés (Admin › Imports)"
+    "message": "votre Il Conto refuse les données de scripts de site que personne n’a examinés (Admin › Imports)"
   },
   "error_shipped": {
-    "message": "$id$ est un adaptateur fourni avec l’extension",
+    "message": "$id$ est un script de site fourni avec l’extension",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -4012,7 +4012,7 @@
     }
   },
   "error_submit_recipe": {
-    "message": "$name$ est une recette : la proposition prend pour l'instant des adaptateurs en code, l'extension n'intégrant aucune recette ; la publication la partage",
+    "message": "$name$ est fait de données seules : la proposition prend pour l'instant des scripts de site avec du code, l'extension n'en fournissant aucun de données seules ; la publication le partage",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -4083,10 +4083,10 @@
     }
   },
   "error_user_scripts_off": {
-    "message": "les adaptateurs locaux ne sont pas encore autorisés dans ce navigateur : autorisez-les d’abord sur la page des adaptateurs"
+    "message": "les scripts de site locaux ne sont pas encore autorisés dans ce navigateur : autorisez-les d’abord sur la page des scripts de site"
   },
   "error_write_blocked": {
-    "message": "l’extension a bloqué $writes$, de l’adaptateur lui-même : une écriture que son manifeste ne déclare pas, ou là où elle a été redirigée",
+    "message": "l’extension a bloqué $writes$, du script de site lui-même : une écriture que son manifeste ne déclare pas, ou là où elle a été redirigée",
     "placeholders": {
       "writes": {
         "content": "$1"
@@ -4224,7 +4224,7 @@
     }
   },
   "here_added": {
-    "message": "$name$ fait maintenant partie de vos sources : la prochaine mise à jour de toutes l’exportera.",
+    "message": "$name$ fait maintenant partie de vos sources : Tout exporter l’exportera la prochaine fois.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -4232,7 +4232,7 @@
     }
   },
   "here_build": {
-    "message": "Ce site n'a pas d'adaptateur : en faire un"
+    "message": "Ce site n'a pas de script de site : en faire un"
   },
   "here_export_label": {
     "message": "Exporter maintenant : $name$",
@@ -4301,16 +4301,16 @@
     "message": "Utiliser la correction d'Il Conto"
   },
   "here_none": {
-    "message": "L’extension n’a pas d’adaptateur pour le site de cette page. Ouvrez dans cette fenêtre une banque, un courtier ou un magasin qu’elle prend en charge pour l’exporter d’ici."
+    "message": "L’extension n’a pas de script de site pour le site de cette page. Ouvrez dans cette fenêtre une banque, un courtier ou un magasin qu’elle prend en charge pour l’exporter d’ici."
   },
   "here_not_source": {
     "message": "Pas encore une de vos sources"
   },
   "here_open_several_one": {
-    "message": "Un site ouvert dans cette fenêtre a plus d’un adaptateur : choisissez le sien dans Ajouter des sources."
+    "message": "Un site ouvert dans cette fenêtre a plus d’un script de site : choisissez le sien dans Ajouter des sources."
   },
   "here_open_several_other": {
-    "message": "$n$ sites ouverts dans cette fenêtre ont plus d’un adaptateur : choisissez les leurs dans Ajouter des sources.",
+    "message": "$n$ sites ouverts dans cette fenêtre ont plus d’un script de site : choisissez les leurs dans Ajouter des sources.",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -4318,7 +4318,7 @@
     }
   },
   "here_repair": {
-    "message": "Réparer cet adaptateur"
+    "message": "Réparer ce script de site"
   },
   "here_repair_label": {
     "message": "Réparer $name$",
@@ -4363,7 +4363,7 @@
     "message": "Qu’est-ce que c’est ?"
   },
   "panel_adapters": {
-    "message": "Adaptateurs"
+    "message": "Scripts de site"
   },
   "panel_catalogue": {
     "message": "Catalogue"
@@ -4386,7 +4386,7 @@
     "message": "Ouvrez une banque dans cette fenêtre : les sites de sa dernière exécution s’affichent ici."
   },
   "panel_network_none": {
-    "message": "Aucun adaptateur de ce site ne s’est encore exécuté dans ce navigateur."
+    "message": "Aucun script de site pour ce site ne s’est encore exécuté dans ce navigateur."
   },
   "panel_setup_add": {
     "message": "Ajoutez des sources"
@@ -4401,7 +4401,7 @@
     "message": "Pour commencer"
   },
   "panel_setup_update": {
-    "message": "Tout mettre à jour"
+    "message": "Tout exporter"
   },
   "panel_sources_page": {
     "message": "La page des sources, dans un onglet"
@@ -4431,7 +4431,7 @@
     "message": "Les vues du panneau"
   },
   "pause_adapters": {
-    "message": "Les adaptateurs et leurs détails"
+    "message": "Les scripts de site et leurs détails"
   },
   "pause_blocked_line": {
     "message": "$host$ : $what$ à $time$",
@@ -4584,7 +4584,7 @@
     "message": "Masquer"
   },
   "pinned_dismiss_label": {
-    "message": "Masquer : comment la mise à jour s’est terminée"
+    "message": "Masquer : comment l’export s’est terminé"
   },
   "pinned_done_one": {
     "message": "$n$ terminée",
@@ -4619,7 +4619,7 @@
     }
   },
   "pinned_running": {
-    "message": "Mise à jour $n$ sur $total$ : $name$",
+    "message": "Export de $n$ sur $total$ : $name$",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -4671,22 +4671,22 @@
     "message": "Ouvrir le panneau"
   },
   "popup_update": {
-    "message": "Tout mettre à jour…"
+    "message": "Tout exporter…"
   },
   "popup_update_hint": {
-    "message": "Ouvre vos sources dans un onglet, pour toutes les mettre à jour"
+    "message": "Ouvre vos sources dans un onglet, pour toutes les exporter"
   },
   "publish_about": {
-    "message": "Publier crée un dépôt signé des adaptateurs que vous avez construits ou réparés, avec leurs sites de test synthétiques, que d'autres ajoutent par son adresse et sa clé. Rien n'est envoyé nulle part : l'extension prépare les fichiers en zip, et vous les déposez là où des fichiers sont servis en https sans connexion (un site statique, les fichiers bruts d'une forge Git, un hébergeur de fichiers). Les autres voient vos adaptateurs « Non relus par Il Conto », avec le nom de votre dépôt, et approuvent chaque ajout et mise à jour."
+    "message": "Publier crée un dépôt signé des scripts de site que vous avez construits ou réparés, avec leurs sites de test synthétiques, que d'autres ajoutent par son adresse et sa clé. Rien n'est envoyé nulle part : l'extension prépare les fichiers en zip, et vous les déposez là où des fichiers sont servis en https sans connexion (un site statique, les fichiers bruts d'une forge Git, un hébergeur de fichiers). Les autres voient vos scripts de site « Non relus par Il Conto », avec le nom de votre dépôt, et approuvent chaque ajout et mise à jour."
   },
   "publish_about_title": {
     "message": "Votre propre dépôt signé"
   },
   "publish_adapters_note": {
-    "message": "Cochez les adaptateurs à publier. Chacun est publié sous votre préfixe, non relu, avec son site synthétique ; ses fichiers sont d'abord analysés pour tout ce qui viendrait de vos vraies pages."
+    "message": "Cochez les scripts de site à publier. Chacun est publié sous votre préfixe, non relu, avec son site synthétique ; ses fichiers sont d'abord analysés pour tout ce qui viendrait de vos vraies pages."
   },
   "publish_adapters_title": {
-    "message": "Vos adaptateurs"
+    "message": "Vos scripts de site"
   },
   "publish_address_kept": {
     "message": "Gardée : votre prochaine publication la nomme comme source."
@@ -4698,7 +4698,7 @@
     "message": "Garder l'adresse"
   },
   "publish_as_code": {
-    "message": "Un adaptateur en code, publié comme $id$",
+    "message": "Un script de site avec du code, publié comme $id$",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -4706,7 +4706,7 @@
     }
   },
   "publish_as_recipe": {
-    "message": "Une recette, publiée comme site-recipes/$id$.json",
+    "message": "Un script de site de données seules, publié comme site-recipes/$id$.json",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -4760,7 +4760,7 @@
     }
   },
   "publish_feedback_label": {
-    "message": "Où l'on dit qu'un adaptateur fonctionne (un suivi de tickets en https, facultatif)"
+    "message": "Où l'on dit qu'un script de site fonctionne (un suivi de tickets en https, facultatif)"
   },
   "publish_feedback_none": {
     "message": "Pas d'adresse de retours : les autres ne voient pas « Fonctionne pour moi »."
@@ -4791,7 +4791,7 @@
     }
   },
   "publish_found": {
-    "message": "Rien n'a été publié : les analyses ont trouvé ce qui suit. Corrigez ou reconstruisez l'adaptateur, puis publiez à nouveau."
+    "message": "Rien n'a été publié : les analyses ont trouvé ce qui suit. Corrigez ou reconstruisez le script de site, puis publiez à nouveau."
   },
   "publish_give": {
     "message": "Donnez aux autres :\nAdresse : $address$\nClé publique : $key$\nNom : $name$",
@@ -4875,7 +4875,7 @@
     "message": "Il n'a pas de site synthétique à publier avec lui : construisez-le ou réparez-le avec l'IA de votre Il Conto."
   },
   "publish_none": {
-    "message": "Vous n'avez pas encore d'adaptateur à vous : construisez-en ou réparez-en un avec l'IA de votre Il Conto d'abord."
+    "message": "Vous n'avez pas encore de script de site à vous : construisez-en ou réparez-en un avec l'IA de votre Il Conto d'abord."
   },
   "publish_not_yours": {
     "message": "Pas à vous de le publier : il vient d'un dépôt."
@@ -4896,7 +4896,7 @@
     "message": "Les deux phrases secrètes diffèrent."
   },
   "publish_prefix_label": {
-    "message": "Préfixe d'identifiant (vos adaptateurs sont <préfixe>.<site>)"
+    "message": "Préfixe d'identifiant (vos scripts de site sont <préfixe>.<site>)"
   },
   "publish_public_label": {
     "message": "Votre clé publique : donnez-la aux autres avec l'adresse de votre dépôt"
@@ -4936,7 +4936,7 @@
     "message": "Votre clé est créée. Exportez-la pour en garder une copie : sans elle et sa phrase secrète, un profil perdu veut dire une nouvelle clé."
   },
   "publish_setup_note": {
-    "message": "Une fois : un préfixe d'identifiant pour vos adaptateurs (lettres et chiffres), un nom affiché comme celui de votre dépôt (rien d'autre sur vous n'est demandé ni publié) et une phrase secrète qui protège votre clé de signature. La phrase secrète n'est jamais conservée : oubliée, il faut une nouvelle clé, que les autres voient comme un changement de clé."
+    "message": "Une fois : un préfixe d'identifiant pour vos scripts de site (lettres et chiffres), un nom affiché comme celui de votre dépôt (rien d'autre sur vous n'est demandé ni publié) et une phrase secrète qui protège votre clé de signature. La phrase secrète n'est jamais conservée : oubliée, il faut une nouvelle clé, que les autres voient comme un changement de clé."
   },
   "publish_setup_ok": {
     "message": "Créer ma clé"
@@ -4945,13 +4945,13 @@
     "message": "Configurer la publication"
   },
   "publish_title": {
-    "message": "Publier vos adaptateurs"
+    "message": "Publier vos scripts de site"
   },
   "publish_upload_note": {
     "message": "Décompressez les fichiers et déposez-les tels quels là où des fichiers sont servis en https sans connexion (un site statique, les fichiers bruts d'une forge Git, un hébergeur) : index.json à la racine de l'adresse. Un dossier local ou une adresse http n'est pas une adresse que d'autres peuvent ajouter. Puis dites où vous les avez déposés."
   },
   "publish_who": {
-    "message": "Publication en tant que $name$ : vos adaptateurs sont $prefix$.<site>, signés par la clé $key$.",
+    "message": "Publication en tant que $name$ : vos scripts de site sont $prefix$.<site>, signés par la clé $key$.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -5001,10 +5001,10 @@
     }
   },
   "run_adapter_gone": {
-    "message": "Son adaptateur n’est plus installé : retirez la source, ou ajoutez à nouveau l’adaptateur."
+    "message": "Son script de site n’est plus installé : retirez la source, ou ajoutez à nouveau le script de site."
   },
   "run_adapter_said": {
-    "message": "Son adaptateur a dit : $text$.",
+    "message": "Son script de site a dit : $text$.",
     "placeholders": {
       "text": {
         "content": "$1"
@@ -5033,7 +5033,7 @@
     "message": "un compte n’avait pas de solde à vérifier"
   },
   "run_because_unreviewed_adapter": {
-    "message": "son adaptateur est local ou personne ne l’a examiné"
+    "message": "son script de site est local ou personne ne l’a examiné"
   },
   "run_failed_in_page": {
     "message": "la requête a échoué dans la page (CORS ou réseau)"
@@ -5045,10 +5045,10 @@
     "message": " ; "
   },
   "run_needs_update": {
-    "message": "L’adaptateur doit être mis à jour."
+    "message": "Le script de site doit être mis à jour."
   },
   "run_needs_update_because": {
-    "message": "L’adaptateur doit être mis à jour : $why$",
+    "message": "Le script de site doit être mis à jour : $why$",
     "placeholders": {
       "why": {
         "content": "$1"
@@ -5293,10 +5293,10 @@
     "message": "mis en pause par vous dans l’extension"
   },
   "run_stopped_by_you": {
-    "message": "Tout mettre à jour a été arrêté avant la fin."
+    "message": "Tout exporter a été arrêté avant la fin."
   },
   "run_waiting_sign_in": {
-    "message": "En attente de votre connexion à $name$ ($position$ sur $total$). Tout mettre à jour reprend tout seul une fois que vous êtes connecté.",
+    "message": "En attente de votre connexion à $name$ ($position$ sur $total$). Tout exporter reprend tout seul une fois que vous êtes connecté.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -5310,7 +5310,7 @@
     }
   },
   "signin_banner_label": {
-    "message": "Il Conto : Tout mettre à jour"
+    "message": "Il Conto : Tout exporter"
   },
   "sources_add_again": {
     "message": "Suggérer de nouveau"
@@ -5347,7 +5347,7 @@
     "message": "Tout pays"
   },
   "sources_add_filter_count": {
-    "message": "Adaptateurs affichés : $shown$ sur $total$.",
+    "message": "Scripts de site affichés : $shown$ sur $total$.",
     "placeholders": {
       "shown": {
         "content": "$1"
@@ -5358,7 +5358,7 @@
     }
   },
   "sources_add_filter_none": {
-    "message": "Aucun adaptateur ne correspond : modifiez la recherche ou effacez-la."
+    "message": "Aucun script de site ne correspond : modifiez la recherche ou effacez-la."
   },
   "sources_add_from": {
     "message": "Leur premier export commence le (sinon aussi loin que chaque site remonte ; les suivants reprennent du dernier)"
@@ -5375,7 +5375,7 @@
     }
   },
   "sources_add_hidden_ticked_one": {
-    "message": "$n$ adaptateur coché n’est pas affiché : il sera quand même ajouté.",
+    "message": "$n$ script de site coché n’est pas affiché : il sera quand même ajouté.",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -5383,7 +5383,7 @@
     }
   },
   "sources_add_hidden_ticked_other": {
-    "message": "$n$ adaptateurs cochés ne sont pas affichés : ils seront quand même ajoutés.",
+    "message": "$n$ scripts de site cochés ne sont pas affichés : ils seront quand même ajoutés.",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -5410,7 +5410,7 @@
     }
   },
   "sources_add_none": {
-    "message": "Chaque adaptateur de cette extension est déjà l’une de vos sources."
+    "message": "Chaque script de site de cette extension est déjà l’une de vos sources."
   },
   "sources_add_page_of": {
     "message": "Page de départ de $name$",
@@ -5421,7 +5421,7 @@
     }
   },
   "sources_add_search_label": {
-    "message": "Trouver un adaptateur par son nom, le nom d’une banque ou d’un magasin, ou une adresse web"
+    "message": "Trouver un script de site par son nom, le nom d’une banque ou d’un magasin, ou une adresse web"
   },
   "sources_add_search_placeholder": {
     "message": "Nom ou adresse web"
@@ -5556,7 +5556,7 @@
     "message": "Les vôtres"
   },
   "sources_added_n_one": {
-    "message": "$n$ source ajoutée : Tout mettre à jour l’exporte la prochaine fois.",
+    "message": "$n$ source ajoutée : Tout exporter l’exporte la prochaine fois.",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -5564,7 +5564,7 @@
     }
   },
   "sources_added_n_other": {
-    "message": "$n$ sources ajoutées : Tout mettre à jour les exporte la prochaine fois.",
+    "message": "$n$ sources ajoutées : Tout exporter les exporte la prochaine fois.",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -5613,19 +5613,19 @@
     "message": "Tout exporter à nouveau"
   },
   "sources_approve_code": {
-    "message": "Sur votre Il Conto, approuvez l’extension avec ce code :"
+    "message": "Sur votre Il Conto, approuvez ce code :"
   },
   "sources_cancel": {
     "message": "Annuler"
   },
   "sources_changed_bundled": {
-    "message": "Son adaptateur est l’un de ceux de l’extension : la version corrigée arrive avec une mise à jour de l’extension."
+    "message": "Son script de site est l’un de ceux de l’extension : la version corrigée arrive avec une mise à jour de l’extension."
   },
   "sources_changed_check": {
-    "message": "Chercher un adaptateur mis à jour"
+    "message": "Chercher un script de site mis à jour"
   },
   "sources_changed_checking": {
-    "message": "Recherche d’un adaptateur mis à jour…"
+    "message": "Recherche d’un script de site mis à jour…"
   },
   "sources_changed_none": {
     "message": "Pas encore de version plus récente. D’ici là, exportez ce site à la main."
@@ -5648,7 +5648,7 @@
     "message": "Vérifier la mise à jour"
   },
   "sources_changed_updated": {
-    "message": "L’adaptateur de $name$ est maintenant en version $version$ : exportez-le à nouveau.",
+    "message": "Le script de site de $name$ est maintenant en version $version$ : exportez-le à nouveau.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -5662,7 +5662,7 @@
     "message": "Une version plus récente attend votre approbation : vérifiez d’abord ce qu’elle peut joindre."
   },
   "sources_changed_what": {
-    "message": "Le site de $name$ a changé, et son adaptateur ne sait plus le lire : l’exporter à nouveau échoue de la même façon tant que l’adaptateur n’est pas mis à jour.",
+    "message": "Le site de $name$ a changé, et son script de site ne sait plus le lire : l’exporter à nouveau échoue de la même façon tant que le script de site n’est pas mis à jour.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -5676,7 +5676,7 @@
     "message": "Indisponible tant que l’extension n’est pas connectée : connectez-la sous « Votre Il Conto »."
   },
   "sources_connected": {
-    "message": "Connectée à $url$. Tout mettre à jour y envoie ce que chaque source a lu, pour que vous le vérifiiez.",
+    "message": "Connectée à $url$. Tout exporter y envoie ce que chaque source a lu, pour que vous le vérifiiez.",
     "placeholders": {
       "url": {
         "content": "$1"
@@ -5872,10 +5872,10 @@
     }
   },
   "sources_run_busy": {
-    "message": "Tout mettre à jour est en cours"
+    "message": "Tout exporter est en cours"
   },
   "sources_run_busy_note": {
-    "message": "Tout mettre à jour est en cours : le bouton Exécuter de chaque source est désactivé jusqu’à la fin."
+    "message": "Tout exporter est en cours : le bouton Exécuter de chaque source est désactivé jusqu’à la fin."
   },
   "sources_run_where": {
     "message": "Exécuter $name$ : où l’envoyer",
@@ -5924,7 +5924,7 @@
     }
   },
   "sources_site_changed": {
-    "message": "Seul le mainteneur de l’adaptateur peut corriger cela : la page Détails de $name$ dit qui c’est et quelle version vous avez. D’ici sa mise à jour, exportez ce site à la main.",
+    "message": "Seul le mainteneur du script de site peut corriger cela : la page Détails de $name$ dit qui c’est et quelle version vous avez. D’ici sa mise à jour, exportez ce site à la main.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -5946,7 +5946,7 @@
     "message": "Arrêter"
   },
   "sources_stop_label": {
-    "message": "Arrêter Tout mettre à jour"
+    "message": "Arrêter Tout exporter"
   },
   "sources_stopping": {
     "message": "Arrêt : ce qui s’exécute maintenant finit d’abord, puis plus rien ne démarre."
@@ -5990,10 +5990,10 @@
     }
   },
   "sources_update_all": {
-    "message": "Tout mettre à jour"
+    "message": "Tout exporter"
   },
   "sources_waiting": {
-    "message": "En attente de votre approbation de l’extension sur $url$, avec ce code. Cette page continue d’elle-même une fois que c’est fait.",
+    "message": "En attente de votre approbation de ce code sur $url$. Cette page continue d’elle-même une fois que c’est fait.",
     "placeholders": {
       "url": {
         "content": "$1"
@@ -6015,7 +6015,7 @@
     }
   },
   "submit_certify": {
-    "message": "J'ai écrit cet adaptateur ou j'ai le droit de le proposer, et je l'offre sous l'AGPL-3.0 ou ultérieure (le Developer Certificate of Origin) : le commit est signé du nom de mon dépôt."
+    "message": "J'ai écrit ce script de site ou j'ai le droit de le proposer, et je l'offre sous l'AGPL-3.0 ou ultérieure (le Developer Certificate of Origin) : le commit est signé du nom de mon dépôt."
   },
   "submit_change_fr_label": {
     "message": "Son premier changement en français, si vous le pouvez"
@@ -6033,7 +6033,7 @@
     "message": "Ce qu'il lit, en anglais"
   },
   "submit_found": {
-    "message": "Rien n'a été proposé : les analyses ont trouvé ce qui suit. Corrigez ou reconstruisez l'adaptateur, publiez-le à nouveau, puis proposez-le."
+    "message": "Rien n'a été proposé : les analyses ont trouvé ce qui suit. Corrigez ou reconstruisez le script de site, publiez-le à nouveau, puis proposez-le."
   },
   "submit_name_label": {
     "message": "Son nom dans le catalogue (lettres, chiffres et traits d'union)"
@@ -6042,10 +6042,10 @@
     "message": "Connectez-vous à GitHub ci-dessus pour ouvrir une demande de fusion, ou enregistrez la proposition."
   },
   "submit_none": {
-    "message": "Rien à proposer pour l'instant : publiez d'abord un de vos adaptateurs."
+    "message": "Rien à proposer pour l'instant : publiez d'abord un de vos scripts de site."
   },
   "submit_note": {
-    "message": "Proposez un adaptateur que vous avez publié au catalogue d'Il Conto. Il part comme le dossier d'un adaptateur intégré, avec son site synthétique, après les mêmes analyses que la publication ; les vérifications de l'extension s'y appliquent, et une personne qui maintient le projet décide. Accepté, il est livré signé dans le catalogue suivant."
+    "message": "Proposez un script de site que vous avez publié au catalogue d'Il Conto. Il y entre comme l'un des scripts de site de l'extension, un dossier avec son site synthétique, après les mêmes analyses que la publication ; les vérifications de l'extension s'y appliquent, et une personne qui maintient le projet décide. Accepté, il est livré signé dans le catalogue suivant."
   },
   "submit_open": {
     "message": "Les propositions sont ouvertes : une demande de fusion sur $repo$, depuis votre compte GitHub.",
@@ -6122,10 +6122,10 @@
     }
   },
   "updates_badge_title_one": {
-    "message": "Extension Il Conto : 1 mise à jour d’adaptateur attend votre approbation"
+    "message": "Extension Il Conto : 1 mise à jour de script de site attend votre approbation"
   },
   "updates_badge_title_other": {
-    "message": "Extension Il Conto : $n$ mises à jour d’adaptateurs attendent votre approbation",
+    "message": "Extension Il Conto : $n$ mises à jour de scripts de site attendent votre approbation",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -6133,7 +6133,7 @@
     }
   },
   "updates_count_one": {
-    "message": "1 mise à jour d’adaptateur attend votre approbation : $names$.",
+    "message": "1 mise à jour de script de site attend votre approbation : $names$.",
     "placeholders": {
       "names": {
         "content": "$1"
@@ -6141,7 +6141,7 @@
     }
   },
   "updates_count_other": {
-    "message": "$n$ mises à jour d’adaptateurs attendent votre approbation : $names$.",
+    "message": "$n$ mises à jour de scripts de site attendent votre approbation : $names$.",
     "placeholders": {
       "n": {
         "content": "$1"

@@ -267,7 +267,7 @@ test('the build page: what goes to the AI in full, the refusal, the approval wit
   const controller = { ...w.build, state: w.build.state, open: (o) => w.build.open(o), begin: (o) => w.build.begin(o), send: () => w.build.send(), confirm: () => w.build.confirm(), approve: (a) => w.build.approve(a) };
   await page.open(controller, 7, null);
   page.draw(w.build.state);
-  assert.deepEqual([byId('be-build-heading').textContent, byId('be-build-site').hidden, byId('be-build-start').disabled], ['Build an adapter for bank.example', true, false]);
+  assert.deepEqual([byId('be-build-heading').textContent, byId('be-build-site').hidden, byId('be-build-start').disabled], ['Build a site script for bank.example', true, false]);
   assert.equal(byId('be-build-status').textContent, 'Say what it should read, then start.');
   // The site's permission first.
   await byId('be-build-start').click();
@@ -301,18 +301,18 @@ test('the build page: what goes to the AI in full, the refusal, the approval wit
   assert.match(said({ phase: 'stopped', stop: 'robot_check' }), /robot check/);
   assert.match(said({ phase: 'stopped', stop: 'signed_out' }), /sign in/);
   assert.equal(said({ phase: 'gave_up', why: 'no table' }), "Your Il Conto's AI gave up: no table");
-  assert.equal(said({ phase: 'failed', error: { word: I18n.coded('error_build_missing_scope'), message: 'x' } }), "Connect again to let this browser build adapters (the adapters page, Your Il Conto's AI).");
+  assert.equal(said({ phase: 'failed', error: { word: I18n.coded('error_build_missing_scope'), message: 'x' } }), "Connect again to let this browser build site scripts (the site scripts page, Your Il Conto's AI).");
   assert.equal(said({ phase: 'failed', error: { word: null, message: 'plain' } }), 'plain');
   assert.equal(said({ phase: 'sending' }), "Waiting for your Il Conto's AI...");
   assert.equal(said({ phase: 'other' }), '');
   assert.match(said({ phase: 'added', added: { id: 'local.x', waiting: true } }), /waits in Waiting updates/);
-  assert.equal(said({ phase: 'added', added: { id: 'local.x', waiting: false } }), 'Added local.x, a local adapter.');
+  assert.equal(said({ phase: 'added', added: { id: 'local.x', waiting: false } }), 'Added local.x, a local site script.');
   page.draw({ ...w.build.state, repair: { name: 'Example Bank' } });
   assert.equal(byId('be-build-heading').textContent, 'Repair Example Bank');
   page.draw({ ...w.build.state, site: null, build: null });
   // Opened without a site: where to start, and nothing to start yet.
   assert.deepEqual([byId('be-build-heading').textContent, byId('be-build-site').textContent, byId('be-build-site').hidden, byId('be-build-start').disabled],
-    ['Build an adapter', 'Open a site first: on its page, the side panel offers to build one.', false, true]);
+    ['Build a site script', 'Open a site first: on its page, the side panel offers to build one.', false, true]);
   // The approval: recipe or code and why, what needs trust with the model's reason, the checks.
   const review = {
     ...w.build.state,
@@ -324,7 +324,7 @@ test('the build page: what goes to the AI in full, the refusal, the approval wit
   page.draw(review);
   const lines = byId('be-build-review-lines').textContent;
   assert.match(lines, /Built with your Il Conto's AI, not reviewed\./);
-  assert.match(lines, /A code adapter, because: post_reads/);
+  assert.match(lines, /A site script with code, because: post_reads/);
   assert.match(lines, /may reach only: bank\.example, api\.bank\.example/);
   assert.match(lines, /reads headers the page sends: this needs your trust\. The AI's reason: its API needs the header/);
   assert.match(lines, /runs code in the page: this needs your trust\. The AI's reason: reads/);
@@ -338,7 +338,7 @@ test('the build page: what goes to the AI in full, the refusal, the approval wit
   assert.match(cookieLines, /It reads these cookies of the site's page: csrftoken\./);
   assert.equal(byId('be-build-code').textContent, 'defineAdapter(() => {})');
   const recipeLines = Page.reviewLines({ ...review, draft: DRAFT, check: { counts: {}, contacted: [], blocked: ['x.example'] }, synthetic: { matches: false } }).join('\n');
-  assert.match(recipeLines, /A recipe: data the recipe engine reads, no code\./);
+  assert.match(recipeLines, /A site script of data only, no code: Il Conto's engine reads it\./);
   assert.match(recipeLines, /It sends nothing: it only reads\./);
   assert.match(recipeLines, /On this page it read: 0/);
   assert.match(recipeLines, /It didn't pass on its own synthetic site\./);

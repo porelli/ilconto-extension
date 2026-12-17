@@ -112,7 +112,7 @@ test('not set up: the setup asks for a prefix, a name and the passphrase twice; 
   assert.deepEqual(w.s.calls.find((c) => c[0] === 'setup')[1], { prefix: 'alice', name: "Alice's adapters", passphrase: 'correct horse battery' });
   assert.deepEqual([w.byId['be-pub-pass'].value, w.byId['be-pub-pass2'].value], ['', ''], 'the passphrase is cleared');
   assert.match(w.byId['be-pub-key-status'].textContent, /^Your key is made\. Export it/);
-  assert.equal(w.byId['be-pub-who'].textContent, "Publishing as Alice's adapters: your adapters are alice.<site>, signed with key A1B2C3D4E5F60718.");
+  assert.equal(w.byId['be-pub-who'].textContent, "Publishing as Alice's adapters: your site scripts are alice.<site>, signed with key A1B2C3D4E5F60718.");
   assert.equal(w.byId['be-pub-public'].value, PUB);
   assert.equal(w.byId['be-pub-key-change'].hidden, true);
 });
@@ -156,8 +156,8 @@ test('the adapters to tick: what each is published as, why one can\'t be; a publ
   await w.p.refresh();
   const items = w.byId['be-pub-list'].children;
   assert.equal(items.length, 3);
-  assert.equal(items[0].children[1].textContent, 'A recipe, published as site-recipes/bank.example.json');
-  assert.equal(items[1].children[1].textContent, 'A code adapter, published as alice.example-bank It repairs ilconto.example-bank 1.0.0.');
+  assert.equal(items[0].children[1].textContent, 'A site script of data only, published as site-recipes/bank.example.json');
+  assert.equal(items[1].children[1].textContent, 'A site script with code, published as alice.example-bank It repairs ilconto.example-bank 1.0.0.');
   assert.equal(items[2].children[0].children[0].disabled, true);
   assert.match(items[2].children[2].textContent, /no synthetic site/);
   assert.equal(items[0].children.length, 4, 'what changed and, for a recipe without one, its country');
@@ -166,7 +166,7 @@ test('the adapters to tick: what each is published as, why one can\'t be; a publ
   // Nothing ticked: the publishing says so.
   w.s.all.prepare = I18n.fail('nothing_chosen', 'error_publish_none');
   await w.p.publish();
-  assert.equal(w.byId['be-pub-status'].textContent, 'tick an adapter to publish');
+  assert.equal(w.byId['be-pub-status'].textContent, 'tick a site script to publish');
   // Ticked, with what changed and a country.
   items[0].children[0].children[0].checked = true;
   items[0].children[2].value = 'First.';
@@ -272,7 +272,7 @@ test('its buttons, and in the browser the page starts itself over its own crypto
   });
   await ctx.IlContoPublishPage.ready;
   assert.equal(byId['be-pub-key'].hidden, false, 'set up in this profile');
-  assert.equal(byId['be-pub-who'].textContent, 'Publishing as A: your adapters are alice.<site>, signed with key ' + made.keyId + '.');
+  assert.equal(byId['be-pub-who'].textContent, 'Publishing as A: your site scripts are alice.<site>, signed with key ' + made.keyId + '.');
   // Submit, as built in: open, the repository being public.
   assert.equal(byId['be-sub'].hidden, false);
   assert.equal(byId['be-sub-state'].textContent, 'Submissions are open: a pull request on porelli/ilconto-extension, from your GitHub account.');
@@ -357,7 +357,7 @@ test('Submit to Il Conto: closed, it says submissions open later and saves the s
   assert.deepEqual(ready.children.map((c) => c.textContent), ['Example Bank (AI code) 0.1.0', 'Proposed as ilconto.example-bank-code', 'Submit Example Bank (AI code)']);
   assert.deepEqual(recipe.children.map((c) => c.textContent), [
     'Example Bank (AI) 0.1.0',
-    'Example Bank (AI) is a recipe: Submit takes code adapters for now, as the extension bundles no recipe; publishing shares it',
+    'Example Bank (AI) is data only: Submit takes site scripts with code for now, as the extension ships none of data only; publishing shares it',
     'Submission saved (0.1.0).',
   ]);
   // Its form, proposed; then saved.

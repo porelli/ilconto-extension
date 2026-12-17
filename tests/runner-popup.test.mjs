@@ -96,7 +96,7 @@ test('in its page the file shows the active tab, and tells Firefox from Chrome',
   assert.equal(popup.isFirefox({ browser: { runtime: {} } }), false);
 });
 
-test('"Update all…" says it opens the sources, in the page\'s language, English where no table speaks it; the run card follows the tab\'s site', async () => {
+test('"Export all…" says it opens the sources, in the page\'s language, English where no table speaks it; the run card follows the tab\'s site', async () => {
   const wordsOf = (lang) => ({ update: I18n.say(lang, 'popup_update'), updateHint: I18n.say(lang, 'popup_update_hint') });
   for (const [language, want] of [['en', wordsOf('en')], ['fr-FR', wordsOf('fr')], ['ja', wordsOf('en')]]) {
     const { doc, byId } = fakeDom(IDS);

@@ -2,7 +2,7 @@
 // One true state per row, tab and site (the usability review of 2026-12-17,
 // Il Conto's docs/superpowers/notes/2026-12-17-usability-seams.md), in both
 // browsers, on the synthetic sites against the stand-in Il Conto:
-// - S13: while Update all waits for a sign-in, a source that ended says its
+// - S13: while Export all waits for a sign-in, a source that ended says its
 //   last run and export as the run that just ended, with no "This update"
 //   tag beside "Not run yet"; the pinned bar counts once; a Run that is off
 //   says why in sight;
@@ -65,7 +65,7 @@ for (const name of BROWSERS) {
       try {
         await world.browser.evaluate(panel, "(() => { IlContoPanelViews.show('sources'); return true; })()");
         await eventually(() => world.browser.evaluate(panel, "document.querySelectorAll('#be-src-list .be-source-run').length === 3"), 'the sources never showed');
-        // Update all to Il Conto, from the panel as a person does it.
+        // Export all to Il Conto, from the panel as a person does it.
         await world.browser.evaluate(panel, "(() => { const b = document.getElementById('be-to-ilconto'); if (!b.checked) b.click(); const f = document.getElementById('be-to-files'); if (f.checked) f.click(); document.getElementById('be-export-all').scrollIntoView({ block: 'center' }); return true; })()");
         await world.browser.click(panel, '#be-export-all');
         // The bank waits for the person; the broker and the store ended.
@@ -87,7 +87,7 @@ for (const name of BROWSERS) {
         assert.equal(await textOf(panel, '#be-pinned-counts'), null);
         // Run off, and why, in sight.
         assert.equal(await world.browser.evaluate(panel, `document.querySelector(${JSON.stringify(`${row} .be-source-run`)}).disabled`), true);
-        assert.equal(await textOf(panel, '#be-src-busy'), "Update all is running: each source's Run is off until it ends.");
+        assert.equal(await textOf(panel, '#be-src-busy'), "Export all is running: each source's Run is off until it ends.");
         await action(world, { action: 'export-skip', key: key(bank) });
         await ended();
         assert.equal(await eventually(async () => (await textOf(panel, '#be-src-busy')) === null, 'the note stayed after the end'), true);

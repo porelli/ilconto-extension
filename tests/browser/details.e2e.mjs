@@ -7,7 +7,7 @@
 // headings, its code block is reached by the keyboard and scrolls inside
 // itself, and the page holds at 320px and at 200% zoom. The popup and the
 // side panel show where the details are (the user's request of 2026-11-25):
-// "Adapters and their details" opens the adapters page, whose "Details" are
+// "Site scripts and their details" opens the adapters page, whose "Details" are
 // buttons, and "Details of <adapter>" on the adapter's site opens its
 // Details. Il Conto's synthetic examples only.
 
@@ -204,9 +204,9 @@ for (const name of BROWSERS) {
         const driver = tabs.find((t) => t.url.startsWith('https://driver.example/')).id;
         await evaluate(popup, `IlContoPopup.show({ id: ${driver}, windowId: 0 }).then(() => true, () => true)`);
         assert.match(await meta(), /^Example Broker · /);
-        // "Update all…" says it leads on to the sources, and sits right after the pause, before the domains.
+        // "Export all…" says it leads on to the sources, and sits right after the pause, before the domains.
         assert.deepEqual(await evaluate(popup, "(() => { const u = document.getElementById('be-open-export'); const a = document.getElementById('be-activity-host'); return [u.textContent, u.title, Boolean(u.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING)]; })()"),
-          ['Update all…', 'Opens your sources in a tab, to update them all', true]);
+          ['Export all…', 'Opens your sources in a tab, to export them all', true]);
       } finally {
         await evaluate(popup, "(globalThis.browser || globalThis.chrome).storage.local.remove(['ilconto.activity']).then(() => true)");
         await world.browser.closeTab(tab);
@@ -260,11 +260,11 @@ for (const name of BROWSERS) {
       return { popup, panel };
     };
 
-    test('from the popup and the side panel: "Adapters and their details" opens the adapters page, its Details buttons', async () => {
+    test('from the popup and the side panel: "Site scripts and their details" opens the adapters page, its Details buttons', async () => {
       const { popup, panel } = await both();
       try {
         for (const [which, page] of [['popup', popup], ['side panel', panel]]) {
-          assert.equal(await text(page, 'be-open-adapters'), 'Adapters and their details', which);
+          assert.equal(await text(page, 'be-open-adapters'), 'Site scripts and their details', which);
           await world.browser.click(page, '#be-open-adapters');
           const adapters = await opened('runner/adapters.html');
           try {

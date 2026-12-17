@@ -2,7 +2,7 @@
 // The kill switch in both browsers (ADR-1002, the user's addition of
 // 2026-11-24): a site the person paused gets no watcher (ADR-1021) and no guard
 // rule (its page's requests pass untouched), no run starts there (by hand
-// it is refused; scheduled or "Update all" it is skipped and reported as
+// it is refused; scheduled or "Export all" it is skipped and reported as
 // paused by the person), a run going on there stops at once, and Resume
 // gives both back. "Pause everywhere" covers every adapter. The toolbar
 // popup says so, with Resume, and the badge shows it; the popup opens at
@@ -118,7 +118,7 @@ for (const name of BROWSERS) {
       }
     });
 
-    test('a scheduled run, or one of Update all, on a paused site is skipped and reported as paused by the person', async () => {
+    test('a scheduled run, or one of Export all, on a paused site is skipped and reported as paused by the person', async () => {
       const page = await visit(URL_);
       try {
         await act({ action: 'pause', scope: 'site', tabId: page.id, until: 'hour' });
@@ -376,7 +376,7 @@ for (const name of BROWSERS) {
         const sites = await world.browser.evaluate(popup, "document.querySelectorAll('#be-site-details a').length");
         assert.ok(sites >= 1, 'Example Bank has an adapter');
         const details = [...Array(sites)].map(() => '');
-        // The panel and Update all right after the pause (the usability assessment of 2026-11-29); then a run's
+        // The panel and Export all right after the pause (the usability assessment of 2026-11-29); then a run's
         // summary, once there was one: the adapter's name links to its Details, "See in the panel", then its folded
         // requests and sites (a summary without an id: '' here; its log's "Copy log" inside, out of the order while
         // folded: the usability review of 2026-12-11).

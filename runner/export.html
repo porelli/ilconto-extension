@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Il Conto extension: the sources and the three things, Update all, to Il Conto and Save files (ADR-1005, ADR-1041).
+<!-- Il Conto extension: the sources and the three things, Export all, to Il Conto and Save files (ADR-1005, ADR-1041).
      SPDX-License-Identifier: AGPL-3.0-or-later -->
 <html lang="en">
 <head>
@@ -18,7 +18,7 @@
       <h1 data-i18n="sources_page_title"></h1>
     </div>
   </header>
-  <!-- Update all's progress, pinned under the header while it runs and once it ended, until dismissed: which source
+  <!-- Export all's progress, pinned under the header while it runs and once it ended, until dismissed: which source
        runs, one waiting for you to sign in (Go to its tab, Skip this one), how many are done, failed and skipped, Stop;
        one status region, announced once (runner/export-page.js) -->
   <section class="be-pinned" id="be-pinned" aria-labelledby="be-pinned-text" hidden>
@@ -39,7 +39,7 @@
       <button class="be-action-btn primary" id="be-stale-reload" type="button"></button>
     </div>
     <!-- At 1280 px, two columns (the usability review of 2026-12-11): the sources on the left; Your Il Conto
-         until connected, Update all with its progress, the runs' sites and the connection on the right. One column
+         until connected, Export all with its progress, the runs' sites and the connection on the right. One column
          when narrow, the sources first. -->
     <div class="be-cols">
       <div class="be-col-list">
@@ -125,7 +125,7 @@
               <p class="be-note" id="be-to-files-hint"></p>
             </div>
           </fieldset>
-          <!-- Those that may ask the person to sign in, said before Update all starts (ADR-1351) -->
+          <!-- Those that may ask the person to sign in, said before Export all starts (ADR-1351) -->
           <p class="be-note" id="be-ex-ask" hidden></p>
           <div class="be-ex-buttons">
             <button class="be-action-btn primary" id="be-export-all" type="button" data-i18n="sources_update_all"></button>

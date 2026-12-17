@@ -883,7 +883,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
         let keyChanged = null;
         if (kept !== undefined) {
           if (!ours) {
-            replaces = kept.catalogue === undefined ? 'your local adapter of that id' : `the one from ${kept.catalogue.name}`;
+            replaces = kept.catalogue === undefined ? 'your local site script of that id' : `the one from ${kept.catalogue.name}`;
           } else {
             const order = compareVersions(entry.version, kept.catalogue.version);
             if (order <= 0) throw new CatalogueError('entry_installed', I18n.coded('error_catalogue_added', { name: entry.name, version: kept.catalogue.version }));

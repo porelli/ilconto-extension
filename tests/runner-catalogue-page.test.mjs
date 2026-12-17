@@ -1,6 +1,6 @@
 // The catalogue page (runner/catalogue-page.js), on a small fake DOM: the
 // entries as the app shows them, adding once approved (then signing in), an
-// update that asks for more, the repositories, and "Copy as a new adapter".
+// update that asks for more, the repositories, and "Copy as a new site script".
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -111,7 +111,7 @@ const texts = (el) => el.children.map((c) => c.textContent);
 test('the words the page uses: review states, what an update adds, what the person approves', () => {
   assert.equal(page.reviewText(ENTRY), 'Reviewed by a-reviewer, b-reviewer');
   assert.equal(page.reviewText({ ...ENTRY, review: { state: 'unreviewed', reviewers: [] } }), 'Unreviewed: nobody has reviewed this version');
-  assert.equal(page.reviewText(RECIPE), "A recipe: data only, run on Il Conto's recipe engine");
+  assert.equal(page.reviewText(RECIPE), "Data only, no code: Il Conto's engine runs it");
   assert.deepEqual(page.addedLines(NONE), []);
   assert.deepEqual(page.addedLines({
     hosts: ['api.bank.example'], capabilities: ['page_script', 'download', 'pdf'], storage: ['k'], headers: ['x-auth'], captureHosts: ['api.bank.example'], writes: ['POST https://bank.example/q'], thirdParties: ['cdn.example (scripts, reads)'],
@@ -131,7 +131,7 @@ test('the words the page uses: review states, what an update adds, what the pers
   assert.deepEqual(added.lines, [
     'Example Bank 1.1.0, from Example adapters. Reviewed by a-reviewer, b-reviewer.',
     'It may reach only: bank.example, cdn.bank.example.',
-    "cdn.example isn't Example Bank's. Allowed by the adapter: its documents. During a run the page may load its scripts and pictures (GET only) from it; nothing else, no frame, no write.",
+    "cdn.example isn't Example Bank's. Allowed by the site script: its documents. During a run the page may load its scripts and pictures (GET only) from it; nothing else, no frame, no write.",
     'It may send: POST https://bank.example/graphql (GraphQL queries only); POST https://bank.example/search; POST https://bank.example/token (token refresh).',
     'It runs code in the page: this needs your trust.',
     'It reads headers the page sends: this needs your trust.',
@@ -148,7 +148,7 @@ test('the words the page uses: review states, what an update adds, what the pers
   ]);
   // What Il Conto tells it it already has (its `known`, ADR-1329): at approval, and what an update adds of it.
   assert.deepEqual(page.approval({ ...ENTRY, known: ['receipts'], update: null, replaces: null }).lines.slice(3, 5), [
-    'Il Conto tells this adapter which orders and receipts it already has from Example Bank.',
+    'Il Conto tells this site script which orders and receipts it already has from Example Bank.',
     'Their numbers only, never names or amounts, and only yours, for a run that sends to your Il Conto alone: it skips the pages it would only read again.',
   ]);
   assert.deepEqual(page.addedLines({ ...NONE, known: ['receipts', 'item_details', 'other'] }), ["Il Conto would newly tell it which orders and receipts it already has, which items' details it already has."]);
@@ -161,10 +161,10 @@ test('the words the page uses: review states, what an update adds, what the pers
     'It reads the PDF statements this run saved; makes no request.',
     'It runs in the page, held to those sites.',
   ]);
-  const update = page.approval({ ...ENTRY, update: { version: '1.0.0', added: { ...NONE, hosts: ['cdn.bank.example'] } }, replaces: 'your local adapter of that id' });
+  const update = page.approval({ ...ENTRY, update: { version: '1.0.0', added: { ...NONE, hosts: ['cdn.bank.example'] } }, replaces: 'your local site script of that id' });
   assert.equal(update.button, 'Approve and update');
   assert.deepEqual(update.lines.slice(0, 4), [
-    'It replaces your local adapter of that id.',
+    'It replaces your local site script of that id.',
     'This updates Example Bank 1.0.0 to 1.1.0.',
     'It asks for more, which needs your approval:',
     'It adds domains: cdn.bank.example.',
@@ -187,14 +187,14 @@ test('the words the page uses: review states, what an update adds, what the pers
   // An entry's lines: in the page's language, and its state here.
   assert.deepEqual(page.entryLines(ENTRY, 'fr'), [
     'Comptes et relevés.',
-    'Code adapter for Example Bank (CA)',
+    'Site script for Example Bank (CA)',
     'Fetches accounts, statements, equity grants, other',
     'Maintained by a-maintainer · from Example adapters',
     'Reviewed by a-reviewer, b-reviewer',
     'Reaches only bank.example, cdn.bank.example',
   ]);
   assert.equal(page.entryLines(ENTRY, 'de')[0], 'Accounts and statements.');
-  assert.equal(page.entryLines(RECIPE, 'en')[0], 'Recipe for Example Bank');
+  assert.equal(page.entryLines(RECIPE, 'en')[0], 'Site script for Example Bank, data only');
   assert.equal(page.entryLines({ ...ENTRY, elsewhere: 'a local adapter' }, 'en').at(-1), 'Already added from a local adapter');
   assert.equal(page.entryLines({ ...ENTRY, installed: { version: '1.0.0' } }, 'en').at(-1), 'Added, version 1.0.0');
   assert.equal(page.entryLines({ ...ENTRY, installed: { version: '1.0.0' }, waiting: { version: '1.1.0', added: { ...NONE, hosts: ['x.example'] } } }, 'en').at(-1),
@@ -244,13 +244,13 @@ test('the page lists repositories and entries, icons as images only, changes per
   assert.deepEqual(texts(changes.children[1]), ['1.1.0: More.', '1.0.0: First.']);
   assert.equal(recipe.children.find((c) => c.tag === 'details'), undefined);
   const buttons = (li) => li.children.at(-1).children.map((b) => b.textContent);
-  assert.deepEqual(buttons(bank), ['Add', 'Copy as a new adapter']);
+  assert.deepEqual(buttons(bank), ['Add', 'Copy as a new site script']);
   assert.deepEqual(buttons(recipe), ['Add']);
-  assert.equal(bank.children.at(-1).children[1].attributes['aria-label'], 'Copy as a new adapter: Example Bank', 'its name starts with what it shows (axe label-content-name-mismatch)');
+  assert.equal(bank.children.at(-1).children[1].attributes['aria-label'], 'Copy as a new site script: Example Bank', 'its name starts with what it shows (axe label-content-name-mismatch)');
   // Added already: no Add; an update waiting: Review the update.
   api.answers['catalogue-entries'] = [{ ...ENTRY, installed: { version: '1.0.0' } }, { ...RECIPE, installed: { version: '2026.10.0' }, waiting: { version: '2026.11.0', added: NONE } }];
   await p.refresh();
-  assert.deepEqual(byId['be-entries'].children.map(buttons), [['Copy as a new adapter'], ['Review the update']]);
+  assert.deepEqual(byId['be-entries'].children.map(buttons), [['Copy as a new site script'], ['Review the update']]);
   api.answers['catalogue-entries'] = [];
   api.answers['catalogue-repositories'] = [];
   await p.refresh();
@@ -356,7 +356,7 @@ test('an entry is added once the person approved what it may do, the browser all
   assert.equal(await p.approve(), false);
 });
 
-test('"Copy as a new adapter": what the local copy may do, added once approved, and its files saved as a zip', async () => {
+test('"Copy as a new site script": what the local copy may do, added once approved, and its files saved as a zip', async () => {
   const { doc, byId, body } = dom(IDS);
   const api = fakeApi();
   const urls = [];
@@ -369,18 +369,18 @@ test('"Copy as a new adapter": what the local copy may do, added once approved, 
   const p = page.createPage(doc, api, 'en', { strToU8, zipSync, createTar });
   assert.equal(await p.addCopy(), false);
   assert.equal(p.saveCopy(), null);
-  api.answers['catalogue-copy'] = new Error('only a code adapter can be copied as a new adapter');
+  api.answers['catalogue-copy'] = new Error('only a site script with code can be copied as a new one');
   assert.equal(await p.copy(RECIPE), null);
   assert.equal(byId['be-copy'].hidden, true);
-  assert.equal(byId['be-approve-status'].textContent, 'Not copied: only a code adapter can be copied as a new adapter');
+  assert.equal(byId['be-approve-status'].textContent, 'Not copied: only a site script with code can be copied as a new one');
   api.answers['catalogue-copy'] = fakeApi().answers['catalogue-copy'];
   await p.refresh();
   await Promise.all(byId['be-entries'].children[0].children.at(-1).children[1].click());
   assert.equal(byId['be-copy'].hidden, false);
   assert.deepEqual(texts(byId['be-copy-lines']), [
-    'Example Bank (copy) 0.1.0, id copy.example.example-bank: a local, unreviewed adapter of yours, made from Example Bank 1.1.0.',
+    'Example Bank (copy) 0.1.0, id copy.example.example-bank: a local, unreviewed site script of yours, made from Example Bank 1.1.0.',
     'It may reach only: bank.example.',
-    "cdn.example isn't Example Bank's. Allowed by the adapter: its documents. During a run the page may load its scripts and reads (GET only) from it; nothing else, no frame, no write.",
+    "cdn.example isn't Example Bank's. Allowed by the site script: its documents. During a run the page may load its scripts and reads (GET only) from it; nothing else, no frame, no write.",
     'It sends nothing: it only reads.',
     'It runs code in the page: this needs your trust.',
   ]);
@@ -394,7 +394,7 @@ test('"Copy as a new adapter": what the local copy may do, added once approved, 
   api.answers['adapter-install'] = 'copy.example.example-bank';
   assert.equal(await Promise.all(byId['be-copy-add'].click()).then((r) => r[0]), true);
   assert.deepEqual(api.sent.find((m) => m.action === 'adapter-install'), { action: 'adapter-install', manifest: { id: 'copy.example.example-bank', hosts: ['bank.example'] }, source: 'code', json: '{}\n', approved: ['bank.example', 'cdn.example (scripts, reads)'] });
-  assert.equal(byId['be-approve-status'].textContent, 'Added copy.example.example-bank, local and unreviewed: find it on the Adapters page.');
+  assert.equal(byId['be-approve-status'].textContent, 'Added copy.example.example-bank, local and unreviewed: find it on the Site scripts page.');
   byId['be-copy-save'].click();
   const link = body.children[0];
   assert.equal(link.download, 'copy.example.example-bank.zip');
@@ -510,8 +510,8 @@ test("someone's repository's entries say whose they are, \"Not reviewed by Il Co
   assert.equal(lines[2], label, 'right after what it is');
   assert.equal(page.entryLines(entry, 'fr', I18n.words('fr'))[2], "Non relu par Il Conto : de Alice's adapters (https://alice.example/adapters/), clé A1B2C3D4E5F60718");
   for (const [clash, said] of [
-    [{ kind: 'bundled' }, "Not offered: the extension has an adapter of that id, and someone's repository never takes it."],
-    [{ kind: 'local' }, "Not offered: an adapter of yours has that id, and someone's repository never takes it."],
+    [{ kind: 'bundled' }, "Not offered: the extension has a site script of that id, and someone's repository never takes it."],
+    [{ kind: 'local' }, "Not offered: a site script of yours has that id, and someone's repository never takes it."],
     [{ kind: 'repository', name: 'Example adapters' }, "Not offered: Example adapters already lists that id, and someone's repository never takes another's."],
   ]) assert.equal(page.entryLines({ ...entry, clash }, 'en').at(-1), said);
   const approval = page.approval({ ...entry, update: { version: '1.0.0', added: NONE }, replaces: null, key_change: { from: 'A1B2C3D4E5F60718', to: '0011223344556677' } });
@@ -533,7 +533,7 @@ test("someone's repository's entries say whose they are, \"Not reviewed by Il Co
   const repo = byId['be-repos'].children[0];
   assert.deepEqual(texts(repo).slice(1, 5), [
     'https://alice.example/adapters/ · key A1B2C3D4E5F60718',
-    "Someone's repository: its adapters aren't reviewed by Il Conto, and each install and update waits for your approval.",
+    "Someone's repository: its site scripts aren't reviewed by Il Conto, and each install and update waits for your approval.",
     'This repository changed its key: from A1B2C3D4E5F60718 to 0011223344556677, said by a statement its old key signed.',
     "This repository's key changed or its files were altered: nothing from it is used",
   ]);

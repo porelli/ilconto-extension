@@ -4,7 +4,7 @@
 //   extension's DOM renderer in the browser, with its own Intl, shows the
 //   lines Il Conto's web app is held to, in English and French;
 // - the side panel is the sources list with the three things: its sources
-//   in the shared rows, "Update all" to Il Conto and as files (its choices
+//   in the shared rows, "Export all" to Il Conto and as files (its choices
 //   in the shared words, each marked with its language), "To Il Conto"
 //   alone from a source's Run menu (Design D), and "Save files" alone, each a person's
 //   click, against the stand-in Il Conto on this computer, the progress in
@@ -55,7 +55,7 @@ for (const name of BROWSERS) {
       }
     });
 
-    test('the side panel: the sources in the shared rows; Update all, To Il Conto and Save files, each from a click; a running source said in its row', async () => {
+    test('the side panel: the sources in the shared rows; Export all, To Il Conto and Save files, each from a click; a running source said in its row', async () => {
       await connect(world, ilconto);
       await addSources(world, examples);
       const panel = await world.browser.page('sidepanel/panel.html', { window: true });
@@ -98,7 +98,7 @@ for (const name of BROWSERS) {
         assert.deepEqual(await world.browser.evaluate(panel, "[...new Set([...document.querySelectorAll('#be-src-list [data-line]')].map((n) => n.lang))]"), ['en']);
         assert.deepEqual(await world.browser.evaluate(panel, "['be-to-ilconto-label', 'be-to-files-label'].map((id) => [document.getElementById(id).textContent, document.getElementById(id).lang])"), [['To Il Conto', 'en'], ['Save files', 'en']]);
         assert.equal(await text('be-to-files-hint'), "What each source reads is saved as files on this device; nothing is imported.");
-        assert.equal(await text('be-export-all'), 'Update all');
+        assert.equal(await text('be-export-all'), 'Export all');
         // While it goes on, what the rows show: recorded at each change of the list.
         await world.browser.evaluate(panel, `(() => {
           window.__rows = [];
@@ -110,7 +110,7 @@ for (const name of BROWSERS) {
           }).observe(list, { childList: true, subtree: true });
           return true;
         })()`);
-        // Update all, to Il Conto and as files.
+        // Export all, to Il Conto and as files.
         assert.equal(await set('be-to-ilconto', true), true);
         assert.equal(await set('be-to-files', true), true);
         await click('#be-export-all');
@@ -138,7 +138,7 @@ for (const name of BROWSERS) {
 
         // Once it ended, no row runs and every Run can be pressed.
         assert.deepEqual(await world.browser.evaluate(panel, "[[...document.querySelectorAll('#be-src-list [data-line]')].some((n) => n.textContent === 'Running now'), [...document.querySelectorAll('.be-source-run')].some((b) => b.disabled)]"), [false, false]);
-        // To Il Conto alone, from the bank's Run: its menu says where before it runs (Design D), whatever Update all's boxes say.
+        // To Il Conto alone, from the bank's Run: its menu says where before it runs (Design D), whatever Export all's boxes say.
         const batches = ilconto.sent('/api/v1/import/review-batches').length;
         const files = (await world.browser.evaluate(panel, 'window.__saved.length'));
         assert.equal(await set('be-to-files', true), true);
@@ -221,9 +221,9 @@ for (const name of BROWSERS) {
         assert.equal((await action(world, { action: 'export-sources' })).some((s) => s.key === key(bankEx)), false, 'Export now adds no source');
         // Its last run, once the export ended.
         assert.match(await until(async () => /Last run/.test(await item()) && item()), /Last run .*complete/);
-        // Add as a source: this tab's page, so Update all exports it next time.
+        // Add as a source: this tab's page, so Export all exports it next time.
         assert.equal(await clickOn('Add as a source: Example Bank'), true);
-        assert.match(await until(async () => /now: Update all/.test(await text('be-here-status')) && text('be-here-status')), /^Example Bank is one of your sources now: Update all exports it next time\.$/);
+        assert.match(await until(async () => /now: Export all/.test(await text('be-here-status')) && text('be-here-status')), /^Example Bank is one of your sources now: Export all exports it next time\.$/);
         const added = (await action(world, { action: 'export-sources' })).find((s) => s.key === key(bankEx));
         assert.equal(added.url, bankEx.setup.page.url);
         assert.match(await item(), /^Example BankOne of your sources/);

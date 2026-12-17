@@ -137,7 +137,7 @@ for (const name of BROWSERS) {
               }
             }
             assert.equal(await evaluate(page, AI), 0, file);
-            assert.doesNotMatch(await evaluate(page, 'document.body.innerText'), /build one|Repair this adapter/, file);
+            assert.doesNotMatch(await evaluate(page, 'document.body.innerText'), /build one|Repair this site script/, file);
           } finally {
             await world.browser.closeTab(page);
           }
@@ -164,12 +164,12 @@ for (const name of BROWSERS) {
       await assert.rejects(action(world, { action: 'build-start', body: { kind: 'build', domain: 'bank.example', hosts: ['bank.example'], description: '', target: 'recipe' } }), /Connect again to let this browser build adapters/);
       const adapters = await world.browser.page('runner/adapters.html');
       try {
-        await until(async () => (await evaluate(adapters, "document.getElementById('be-ai-state').textContent")) === 'Connect again to let this browser build adapters.');
+        await until(async () => (await evaluate(adapters, "document.getElementById('be-ai-state').textContent")) === 'Connect again to let this browser build site scripts.');
         assert.equal(await evaluate(adapters, "document.getElementById('be-ai-connect').hidden"), false);
         await evaluate(adapters, "(IlContoAdaptersPage.connectAgain(), true)");
         const code = await until(async () => /code (\S+) /.exec(await evaluate(adapters, "document.getElementById('be-ai-code').textContent")), 'no code shown');
         await ilconto.approve(code[1]);
-        await until(async () => (await evaluate(adapters, "document.getElementById('be-ai-state').textContent")) === 'On: the side panel offers to build and repair adapters.', 'never connected again', 600);
+        await until(async () => (await evaluate(adapters, "document.getElementById('be-ai-state').textContent")) === 'On: the side panel offers to build and repair site scripts.', 'never connected again', 600);
       } finally {
         await world.browser.closeTab(adapters);
       }
@@ -180,7 +180,7 @@ for (const name of BROWSERS) {
       if (opened) await world.browser.closeTab(opened);
     });
 
-    test('with AI on: "build one" on a site with no adapter, "Repair this adapter" after a changed site', async () => {
+    test('with AI on: "build one" on a site with no adapter, "Repair this site script" after a changed site', async () => {
       const { tab, tabId } = await siteTab(bank.setup.page.url, bank.setup.page, bank.site.withChange('accounts.renamed-class.html'));
       const other = await world.browser.open('https://nothing.example/');
       const otherId = (await world.browser.send({ ilcontoTest: 'tab', prefix: 'https://nothing.example/' })).value;
@@ -188,9 +188,9 @@ for (const name of BROWSERS) {
       try {
         await sleep(500);
         await evaluate(panel, `IlContoPanelHere.show(${otherId}).then(() => true)`);
-        assert.equal(await evaluate(panel, "document.getElementById('be-here-build').textContent"), 'This site has no adapter: build one');
+        assert.equal(await evaluate(panel, "document.getElementById('be-here-build').textContent"), 'This site has no site script: build one');
         await evaluate(panel, `IlContoPanelHere.show(${tabId}).then(() => true)`);
-        assert.equal(await evaluate(panel, "document.querySelector('[data-action=\"repair\"]').textContent"), 'Repair this adapter');
+        assert.equal(await evaluate(panel, "document.querySelector('[data-action=\"repair\"]').textContent"), 'Repair this site script');
       } finally {
         await world.browser.closeTab(panel);
         await world.browser.closeTab(tab);

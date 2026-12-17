@@ -52,7 +52,7 @@ function fakeApi(state, over = {}) {
       sendMessage: async (m) => {
         sent.push(m);
         if (m.action === 'adapters-list') return { ok: true, value: listed };
-        if (m.action === 'adapter-install' && m.manifest.id === 'shipped') return { ok: false, error: { code: 'failed', message: 'shipped is an adapter the extension ships', word: 'error_shipped', params: { id: 'shipped' } } };
+        if (m.action === 'adapter-install' && m.manifest.id === 'shipped') return { ok: false, error: { code: 'failed', message: 'shipped is a site script the extension ships', word: 'error_shipped', params: { id: 'shipped' } } };
         if (m.action === 'adapter-install') return m.manifest.id === 'bad' ? { ok: false, error: { message: 'invalid adapter.json' } } : { ok: true, value: m.manifest.id };
         if (m.action === 'adapter-review') {
           if (m.manifest.id === 'unreadable') return { ok: false, error: { message: 'invalid adapter.json: hosts' } };
@@ -70,8 +70,8 @@ function fakeApi(state, over = {}) {
 }
 
 test('the guide says what each browser needs, and how', () => {
-  assert.equal(page.guide('on', true).text, 'Firefox runs local adapters as they are: there is nothing to switch on.');
-  assert.equal(page.guide('on', false).text, 'Allowed: local adapters can run.');
+  assert.equal(page.guide('on', true).text, 'Firefox runs local site scripts as they are: there is nothing to switch on.');
+  assert.equal(page.guide('on', false).text, 'Allowed: local site scripts can run.');
   assert.match(page.guide('unsupported', true).text, /update Firefox/);
   assert.match(page.guide('unsupported', false).text, /update Chrome \(135 or later\)/);
   const off = page.guide('off', false, 'ext', 145);
@@ -81,7 +81,7 @@ test('the guide says what each browser needs, and how', () => {
   assert.equal(page.guide('off', false, 'ext', null).steps[1], 'Switch on Allow User Scripts.');
   // Before Chrome 138 there is no switch of the extension's: Developer mode allows them.
   const old = page.guide('off', false, 'ext', 137);
-  assert.equal(old.text, 'Chrome 137 runs local adapters only in Developer mode.');
+  assert.equal(old.text, 'Chrome 137 runs local site scripts only in Developer mode.');
   assert.equal(old.steps[1], 'Switch on Developer mode, at the top right.');
   assert.deepEqual([old.open, old.url], ['Open the extensions page', 'chrome://extensions/']);
   assert.equal(page.chromeVersion('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36'), 137);
@@ -101,7 +101,7 @@ test('the page lists the adapters, flags what needs trust, removes a local one, 
   const api = fakeApi('off');
   const p = page.createPage(doc, api, false, 145);
   await p.refresh();
-  assert.equal(byId['be-us-state'].textContent, 'Chrome asks you to allow local adapters once for the extension.');
+  assert.equal(byId['be-us-state'].textContent, 'Chrome asks you to allow local site scripts once for the extension.');
   assert.equal(byId['be-us-open'].textContent, "Open Il Conto's details");
   assert.equal(byId['be-us-steps'].hidden, false);
   assert.equal(byId['be-us-steps'].children.length, 3);
@@ -125,7 +125,7 @@ test('the page lists the adapters, flags what needs trust, removes a local one, 
   api.listed = { userScripts: 'on', adapters: [] };
   byId['be-us-check'].click();
   await tick();
-  assert.equal(byId['be-us-state'].textContent, 'Allowed: local adapters can run.');
+  assert.equal(byId['be-us-state'].textContent, 'Allowed: local site scripts can run.');
   assert.equal(byId['be-us-open'].hidden, true);
   assert.equal(byId['be-list-empty'].hidden, false);
   api.listed = LISTED('on');
@@ -167,8 +167,8 @@ test('what the person approves: the domains, the writes, the capabilities; an up
   assert.deepEqual(knowing.lines.slice(1, 6), [
     "It adds domains, third parties or what Il Conto tells it, which need your approval: which items' details it already has, known other, api.broker.example.",
     'Broker may reach only: broker.example.',
-    'Il Conto tells this adapter which orders and receipts it already has from Example Store, Outlet.',
-    "Il Conto tells this adapter which items' details it already has from Example Store, Outlet.",
+    'Il Conto tells this site script which orders and receipts it already has from Example Store, Outlet.',
+    "Il Conto tells this site script which items' details it already has from Example Store, Outlet.",
     'Their numbers only, never names or amounts, and only yours, for a run that sends to your Il Conto alone: it skips the pages it would only read again.',
   ]);
   assert.equal(page.grantText('known receipts'), 'which orders and receipts it already has');
@@ -202,10 +202,10 @@ test('what the person approves: the domains, the writes, the capabilities; an up
     ],
   });
   assert.deepEqual(parties.lines.slice(1, 5), [
-    "Allowed by the adapter: the site's bot check. During a run the page may load its scripts (GET only) from p11.techlab-cdn.com; nothing else, no frame, no write.",
-    'Allowed by the adapter: a reader. During a run the page may load its scripts and reads (GET only) from reader.example; nothing else, no frame, no write.',
-    'Allowed by the adapter: reads only. During a run the page may load its reads (GET only) from api.reader.example; nothing else, no frame, no write.',
-    'Allowed by the adapter: its pictures. During a run the page may load its pictures (GET only) from pictures.example; nothing else, no frame, no write.',
+    "Allowed by the site script: the site's bot check. During a run the page may load its scripts (GET only) from p11.techlab-cdn.com; nothing else, no frame, no write.",
+    'Allowed by the site script: a reader. During a run the page may load its scripts and reads (GET only) from reader.example; nothing else, no frame, no write.',
+    'Allowed by the site script: reads only. During a run the page may load its reads (GET only) from api.reader.example; nothing else, no frame, no write.',
+    'Allowed by the site script: its pictures. During a run the page may load its pictures (GET only) from pictures.example; nothing else, no frame, no write.',
   ]);
 });
 
@@ -243,7 +243,7 @@ test('adding a local adapter asks for its hosts first, then keeps it', async () 
   // Its third parties (ADR-1002 decision 31) are approved with its domains, each with what it may.
   const party = { id: 'local.party', hosts: ['x.example'], third_parties: [{ domain: 'p11.techlab-cdn.com', purpose: "the site's bot check" }] };
   await p.pick([file('adapter.json', JSON.stringify(party)), file('adapter.js', 'x')]);
-  assert.match(byId['be-approve-lines'].textContent, /Allowed by the adapter: the site's bot check\./);
+  assert.match(byId['be-approve-lines'].textContent, /Allowed by the site script: the site's bot check\./);
   assert.equal(await p.add(), true);
   assert.deepEqual(api.sent.filter((m) => m.action === 'adapter-install').at(-1).approved, ['x.example', 'p11.techlab-cdn.com (scripts)']);
   // One the runtime can't read: said at once, nothing to approve.
@@ -257,7 +257,7 @@ test('adding a local adapter asks for its hosts first, then keeps it', async () 
   const q = page.createPage(doc, refusing, true);
   await q.pick([file('adapter.json', JSON.stringify(manifest)), file('adapter.js', 'x')]);
   assert.equal(await q.add(), false);
-  assert.match(byId['be-add-status'].textContent, /needs to reach x\.example: allow it to add the adapter/);
+  assert.match(byId['be-add-status'].textContent, /needs to reach x\.example: allow it to add the site script/);
 
   const granted = fakeApi('on', { permissions: { contains: async () => true, request: async () => assert.fail('asked again') } });
   const r = page.createPage(doc, granted, true);
@@ -267,7 +267,7 @@ test('adding a local adapter asks for its hosts first, then keeps it', async () 
   // The background's coded error: worded by the page, from its key and values (runner/i18n.js).
   await r.pick([file('adapter.json', JSON.stringify({ id: 'shipped', hosts: ['x.example'] })), file('adapter.js', 'x')]);
   assert.equal(await r.add(), false);
-  assert.equal(byId['be-add-status'].textContent, 'Not added: shipped is an adapter the extension ships');
+  assert.equal(byId['be-add-status'].textContent, 'Not added: shipped is a site script the extension ships');
 
   const silent = fakeApi('on');
   silent.runtime.sendMessage = async () => undefined;
@@ -279,7 +279,7 @@ test('in its page the file starts the page, and tells Firefox from Chrome', asyn
   const api = fakeApi('on');
   const ctx = inBrowser(['runner/adapters.js'], { document: doc, chrome: api, navigator: { userAgent: 'Chrome/145.0' } });
   await tick();
-  assert.equal(byId['be-us-state'].textContent, 'Allowed: local adapters can run.');
+  assert.equal(byId['be-us-state'].textContent, 'Allowed: local site scripts can run.');
   assert.equal(typeof ctx.IlContoAdaptersPage.add, 'function');
   assert.equal(page.isFirefox({ browser: { runtime: { getBrowserInfo() {} } } }), true);
   assert.equal(page.isFirefox({ browser: { runtime: {} } }), false);
@@ -289,7 +289,7 @@ test('in its page the file starts the page, and tells Firefox from Chrome', asyn
 test('an adapter from the catalogue says where it comes from and how far it was reviewed, and can be removed', () => {
   assert.equal(page.reviewText({ review: 'shipped' }), 'Shipped with the extension');
   assert.equal(page.reviewText({ review: 'local' }), 'Local, unreviewed');
-  assert.equal(page.reviewText({ review: 'recipe', repository: 'Example adapters' }), 'Recipe from Example adapters');
+  assert.equal(page.reviewText({ review: 'recipe', repository: 'Example adapters' }), 'From Example adapters, data only');
   assert.equal(page.reviewText({ review: 'reviewed', repository: 'Example adapters', reviewers: ['a', 'b'] }), 'From Example adapters, reviewed by a, b');
   assert.equal(page.reviewText({ review: 'unreviewed', repository: 'Example adapters', reviewers: [] }), 'From Example adapters, unreviewed');
   const { doc } = dom([]);
@@ -377,12 +377,12 @@ test('the AI switch: offered once connected, off until turned on; on, it connect
   assert.deepEqual(api.sent.find((m) => m.action === 'ilconto-connect'), { action: 'ilconto-connect', url: 'https://money.example', build: true });
   assert.deepEqual(api.sent.find((m) => Array.isArray(m) && m[0] === 'create'), ['create', { url: 'https://money.example/oauth/device?user_code=BCDF-GHJK' }]);
   assert.deepEqual(slept, [1000]);
-  assert.equal(byId['be-ai-code'].textContent, 'Connected again: this browser can build adapters.');
-  assert.equal(byId['be-ai-state'].textContent, 'On: the side panel offers to build and repair adapters.');
+  assert.equal(byId['be-ai-code'].textContent, 'Connected again: this browser can build site scripts.');
+  assert.equal(byId['be-ai-state'].textContent, 'On: the side panel offers to build and repair site scripts.');
   // Without the scope again: said, with its button; a failed connect says why.
   state = { on: true, connected: true, scope: false };
   await p.ai();
-  assert.equal(byId['be-ai-state'].textContent, 'Connect again to let this browser build adapters.');
+  assert.equal(byId['be-ai-state'].textContent, 'Connect again to let this browser build site scripts.');
   assert.equal(byId['be-ai-connect'].hidden, false);
   fail = 'the instance is away';
   await byId['be-ai-connect'].listeners.click[0]();
@@ -475,7 +475,7 @@ test('the filter: by name or domain, where each comes from, and those that need 
   // Its origins: anywhere, then only those listed, each repository by name.
   assert.deepEqual(byId['be-filter-origin'].children.map((o) => [o.value, o.textContent]), [
     ['', 'Anywhere'], ['bundled', 'Bundled with the extension'], ['catalogue', "Il Conto's catalogue"],
-    ['repository:https://alice.example/', "Repository: Alice's adapters"], ['repository:https://bob.example/', "Repository: Bob's"], ['local', 'Your local adapters'],
+    ['repository:https://alice.example/', "Repository: Alice's adapters"], ['repository:https://bob.example/', "Repository: Bob's"], ['local', 'Your local site scripts'],
   ]);
   // Flagged: the two that need an update, and why.
   const flag = (id) => byId['be-list'].children.find((li) => li.dataset.id === id).children[0].children.find((c) => c.className === 'be-needs-update');
@@ -486,7 +486,7 @@ test('the filter: by name or domain, where each comes from, and those that need 
   byId['be-filter-text'].value = 'CARD';
   byId['be-filter-text'].listeners.input[0]();
   assert.deepEqual(shownNames(), ['alice.card', 'alice.recipe']);
-  assert.equal(byId['be-filter-count'].textContent, 'Adapters shown: 2 of 7');
+  assert.equal(byId['be-filter-count'].textContent, 'Site scripts shown: 2 of 7');
   assert.equal(byId['be-filter-clear'].hidden, false);
   byId['be-filter-text'].value = ' api.broker ';
   assert.equal(p.applyFilter(), 1);
@@ -504,7 +504,7 @@ test('the filter: by name or domain, where each comes from, and those that need 
   assert.deepEqual(shownNames(), ['local.broker']);
   byId['be-filter-origin'].value = 'bundled';
   assert.equal(p.applyFilter(), 0);
-  assert.equal(byId['be-filter-count'].textContent, 'No adapter matches: change the filter, or clear it.');
+  assert.equal(byId['be-filter-count'].textContent, 'No site script matches: change the filter, or clear it.');
   // Clear: every adapter back, the focus on the text.
   let focused = null;
   byId['be-filter-text'].focus = () => { focused = 'be-filter-text'; };

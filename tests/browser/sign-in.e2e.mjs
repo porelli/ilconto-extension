@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Update all waits for the person to sign in (ADR-1351), in both browsers,
+// Export all waits for the person to sign in (ADR-1351), in both browsers,
 // with Il Conto's three synthetic examples, saved as files. The bank's site
 // signed out (its storage emptied), the broker's and the store's signed in
 // and open in tabs:
@@ -70,7 +70,7 @@ for (const name of BROWSERS) {
 
         // The panel: waiting for the person, with its tab and Skip; Stop while it goes on.
         const line = await until(() => evaluate("(() => { const t = document.getElementById('be-results').textContent; return t.includes('Waiting for you to sign in to Example Bank (1 of 3).') && t; })()"));
-        assert.match(line, /Update all carries on by itself once you're in\./);
+        assert.match(line, /Export all carries on by itself once you're in\./);
         assert.deepEqual(await evaluate("[...document.querySelectorAll('#be-results button')].map((b) => b.getAttribute('aria-label')).filter((l) => l && (l.startsWith('Go to') || l.startsWith('Skip')))"), ['Go to its tab: Example Bank', 'Skip this one: Example Bank']);
         assert.equal(await evaluate("document.getElementById('be-ex-stop').hidden"), false);
 
