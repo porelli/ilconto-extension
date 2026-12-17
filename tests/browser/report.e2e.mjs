@@ -10,12 +10,11 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
-import { BROWSERS, FIXTURES, Site, suite } from './harness.mjs';
+import { BROWSERS, FIXTURES, Site, suite, eventually } from './harness.mjs';
 
 const bank = () => new Site(path.join(FIXTURES, 'crates/plugin-sdk/examples/example-site/pages'));
 const URL_ = 'https://bank.example/accounts';
 const KEY = 'ilconto.activity';
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 for (const name of BROWSERS) {
   describe(`a run's network report in ${name}`, { concurrency: false }, () => {
@@ -32,14 +31,7 @@ for (const name of BROWSERS) {
       return answer.value;
     };
     const text = (page, id) => world.browser.evaluate(page, `(document.getElementById(${JSON.stringify(id)}) || { textContent: null }).textContent`);
-    const until = async (fn, what, tries = 100) => {
-      for (let i = 0; i < tries; i += 1) {
-        const value = await fn();
-        if (value) return value;
-        await wait(100);
-      }
-      throw new Error(`never: ${what}`);
-    };
+    const until = (fn, what) => eventually(fn, `never: ${what}`);
 
     test('an undeclared host blocked; the adapter\'s requests by path, no query value, the token withheld; live, then kept', async () => {
       const tab = await world.browser.open(URL_);

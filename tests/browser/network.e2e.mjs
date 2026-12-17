@@ -15,12 +15,11 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
-import { BROWSERS, FIXTURES, Site, suite } from './harness.mjs';
+import { BROWSERS, FIXTURES, Site, suite, eventually } from './harness.mjs';
 import { TEST_BOOTSTRAP } from './extension.mjs';
 
 const URL_ = 'https://bank.example/accounts';
 const REGISTRY = 'https://rdap.registry.example/rdap/';
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const json = (value, type = 'application/rdap+json') => ({ status: 200, type, body: Buffer.from(JSON.stringify(value)) });
 const card = (props) => ['vcard', [['version', {}, 'text', '4.0'], ...props]];
 
@@ -63,14 +62,7 @@ for (const name of BROWSERS) {
       return [one('be-activity-host'), one('be-activity-count'), one('be-activity-what'), ...rest].filter((x) => x !== null);
     })`);
     const badges = (page, id, host) => world.browser.evaluate(page, `[...document.getElementById(${JSON.stringify(id)}).children].filter((li) => li.querySelector('.be-activity-host').textContent === ${JSON.stringify(host)}).flatMap((li) => [...li.querySelectorAll(':scope > .be-badge')].map((b) => b.textContent))`);
-    const until = async (fn, what, tries = 150) => {
-      for (let i = 0; i < tries; i += 1) {
-        const value = await fn();
-        if (value) return value;
-        await wait(100);
-      }
-      throw new Error(`never: ${what}`);
-    };
+    const until = (fn, what) => eventually(fn, `never: ${what}`);
     /** A person's click on `selector`, scrolled into view first (Firefox's pointer stays in the viewport). */
     const click = async (page, selector) => {
       await world.browser.evaluate(page, `document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: 'center' }), true`);

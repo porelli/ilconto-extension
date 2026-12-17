@@ -13,7 +13,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 
-import { BROWSERS, suite } from './harness.mjs';
+import { BROWSERS, suite, eventually } from './harness.mjs';
 
 const KEY = 'ilconto.browsing';
 const URL_ = 'https://bank.example/browse';
@@ -50,14 +50,7 @@ for (const name of BROWSERS) {
     /** A group's rows: host, counts, what it is (by their classes: a write's badge sits between). */
     const rows = (page, id) => world.browser.evaluate(page, `[...(document.getElementById(${JSON.stringify(id)}) || { children: [] }).children].map((li) => ['be-activity-host', 'be-activity-count', 'be-activity-what'].map((c) => (li.querySelector(':scope > .' + c) || { textContent: null }).textContent))`);
     const kept = (page) => world.browser.evaluate(page, `(globalThis.browser || globalThis.chrome).storage.session.get(${JSON.stringify(KEY)}).then((got) => got[${JSON.stringify(KEY)}] || null)`);
-    const until = async (fn, what) => {
-      for (let i = 0; i < 100; i += 1) {
-        const value = await fn();
-        if (value) return value;
-        await wait(100);
-      }
-      throw new Error(`never: ${what}`);
-    };
+    const until = (fn, what) => eventually(fn, `never: ${what}`);
 
     test('live in the popup and the side panel: allowed and outside the list, nothing blocked; cleared when the tab leaves the site', async () => {
       assert.equal(await send({ ilcontoTest: 'ready' }), true);

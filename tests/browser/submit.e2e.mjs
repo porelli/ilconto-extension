@@ -14,7 +14,7 @@ import { after, before, describe, test } from 'node:test';
 
 import { getDomain } from 'tldts';
 
-import { BROWSERS, suite } from './harness.mjs';
+import { BROWSERS, suite, eventually } from './harness.mjs';
 import { codeDraft } from '../helpers/drafts.mjs';
 import { standInGitHub, TOKEN } from '../helpers/github.mjs';
 import { load } from '../helpers/runner.mjs';
@@ -48,13 +48,7 @@ async function builtRecord() {
   return store['ilconto.adapters'][ID];
 }
 
-const until = async (check, what = 'the page never got there') => {
-  for (let i = 0; i < 200; i += 1) {
-    if (await check()) return;
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  throw new Error(what);
-};
+const until = (check, what) => eventually(check, what);
 
 /** The publishing page with the person's adapter, set up and published once (its zip not followed). */
 async function published(world, record, github = null) {

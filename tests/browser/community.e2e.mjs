@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
-import { BROWSERS, example, expectedOf, FIXTURES, runOn, Site, suite } from './harness.mjs';
+import { BROWSERS, example, expectedOf, FIXTURES, runOn, Site, suite, eventually } from './harness.mjs';
 import { TEST_ADAPTERS } from './extension.mjs';
 
 /** One of the tests' own adapters (tests/browser/adapters), as a local adapter of its own id. */
@@ -33,13 +33,7 @@ function local(which) {
 }
 
 const text = (browser, page, id) => browser.evaluate(page, `document.getElementById(${JSON.stringify(id)}).textContent`);
-const until = async (check) => {
-  for (let i = 0; i < 100; i += 1) {
-    if (await check()) return;
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  throw new Error('the page never got there');
-};
+const until = (check) => eventually(check);
 
 for (const name of BROWSERS) {
   describe(`local adapters in ${name}`, { concurrency: false }, () => {

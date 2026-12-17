@@ -116,3 +116,22 @@ export function rustRecords(want) {
 }
 
 export { Site };
+
+/**
+ * How long a check waits for a page to get somewhere: Il Conto's own bound
+ * for a real browser (`ILCONTO_TEST_STARTUP_SECS`, default 120 s), so a
+ * loaded host only makes a run slower, never a check fail. A count of tries
+ * (10 to 30 s) failed a joint check on a busy build host (2026-12-17).
+ */
+export const BOUND_MS = 1000 * (Number(process.env.ILCONTO_TEST_STARTUP_SECS) || 120);
+
+/** `check()`'s first truthy answer, asked every 100 ms; `message` thrown once {@link BOUND_MS} has passed. */
+export async function eventually(check, message = 'the page never got there') {
+  const end = Date.now() + BOUND_MS;
+  for (;;) {
+    const value = await check();
+    if (value) return value;
+    if (Date.now() > end) throw new Error(message);
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}

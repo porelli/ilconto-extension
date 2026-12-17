@@ -22,21 +22,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 
-import { BROWSERS, example, readJson, Site, suite } from './harness.mjs';
+import { BROWSERS, example, readJson, Site, suite, eventually } from './harness.mjs';
 import { ROOT } from './extension.mjs';
 import { fakeIlConto } from './ilconto.mjs';
 import { action, connect, sleep } from './exporting.mjs';
 import { ALL } from '../helpers/bundled.mjs';
 import { codeDraft, codeManifest, recipeDraft, RECIPE, sitePages } from '../helpers/drafts.mjs';
 
-const until = async (check, what = 'the page never got there', tries = 300) => {
-  for (let i = 0; i < tries; i += 1) {
-    const got = await check();
-    if (got) return got;
-    await sleep(100);
-  }
-  throw new Error(what);
-};
+const until = (check, what) => eventually(check, what);
 
 /** Every canary of a site's canaries.json, flattened. */
 function canariesOf(dir) {

@@ -23,7 +23,7 @@ import { after, before, describe, test } from 'node:test';
 import { unzipSync } from 'fflate';
 import { parseTar } from 'nanotar';
 
-import { BROWSERS, CASES, example, expectedOf, readJson, rustRecords, runOn, Site, suite, FIXTURES } from './harness.mjs';
+import { BROWSERS, CASES, example, expectedOf, readJson, rustRecords, runOn, Site, suite, FIXTURES, eventually } from './harness.mjs';
 import { adapterPack, manifestOf, minisignKeys, recipePack, repositoryFiles } from '../helpers/catalogue.mjs';
 import { build as buildCatalogue, readSecretKey } from '../../scripts/build-catalogue.mjs';
 import { ROOT } from '../helpers/runner.mjs';
@@ -45,13 +45,7 @@ function releaseCatalogue() {
 const ID = 'catalogue.example-bank';
 const bankPack = (manifest = {}) => adapterPack('example-bank', { manifest: { id: ID, ...manifest } });
 const text = (browser, page, id) => browser.evaluate(page, `document.getElementById(${JSON.stringify(id)}).textContent`);
-const until = async (check, what = 'the page never got there') => {
-  for (let i = 0; i < 150; i += 1) {
-    if (await check()) return;
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  throw new Error(what);
-};
+const until = (check, what) => eventually(check, what);
 /** An entry's text on the catalogue page. */
 const entryText = (browser, page, id) => browser.evaluate(page, `(document.querySelector('#be-entries [data-id="${id}"]') || { textContent: '' }).textContent`);
 

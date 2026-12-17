@@ -14,7 +14,7 @@ import { after, before, describe, test } from 'node:test';
 
 import { getDomain } from 'tldts';
 
-import { BROWSERS, example, suite } from './harness.mjs';
+import { BROWSERS, example, suite, eventually } from './harness.mjs';
 import { adapterPack, minisignKeys, repositoryFiles } from '../helpers/catalogue.mjs';
 import { codeDraft } from '../helpers/drafts.mjs';
 import { load } from '../helpers/runner.mjs';
@@ -40,13 +40,7 @@ async function builtRecord() {
   return store['ilconto.adapters'][ID];
 }
 
-const until = async (check, what = 'the page never got there', tries = 200) => {
-  for (let i = 0; i < tries; i += 1) {
-    if (await check()) return;
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  throw new Error(what);
-};
+const until = (check, what) => eventually(check, what);
 
 for (const name of BROWSERS) {
   describe(`a submission accepted, in ${name}`, { concurrency: false }, () => {
