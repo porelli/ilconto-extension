@@ -100,11 +100,11 @@ const RECIPE = {
 
 test('a bundled adapter: who, its domains, its writes, what it may do and produce, its code', () => {
   const m = details.model(BUNDLED, activity);
-  assert.equal(m.title, 'BMO 1.1.2');
+  assert.equal(m.title, 'BMO 1.1.3');
   assert.deepEqual(m.who, [
     ['Name', 'BMO'],
     ['Id', 'ilconto.bmo'],
-    ['Version', '1.1.2'],
+    ['Version', '1.1.3'],
     ['Maintainer', 'Il Conto contributors'],
     ['Licence', 'AGPL-3.0-or-later'],
     ['Countries', 'CA'],
@@ -391,7 +391,7 @@ test('the page shows the adapter as installed: each section, the code read-only 
   // Not a source (the background didn't answer): no exports section.
   assert.equal(byId('be-export').hidden, true);
   assert.equal(doc.title, 'Il Conto extension: BMO');
-  assert.equal(text(byId('be-title')), 'BMO 1.1.2');
+  assert.equal(text(byId('be-title')), 'BMO 1.1.3');
   // What it does, at the top, and its last run in short, with a link down to its domains.
   assert.equal(text(byId('be-summary-reads')), 'Reads accounts, transactions, balances and statements from BMO, reaching only 1 domain.');
   assert.match(text(byId('be-summary-trust')), /^It needs your trust for: runs code in the page/);
@@ -402,7 +402,7 @@ test('the page shows the adapter as installed: each section, the code read-only 
   assert.equal(byId('be-toc-export').hidden, true, 'not a source: no link to its exports');
   // The sections' nav (the usability review of 2026-12-11): an empty section's link hidden with it; the narrow page's
   // select lists the sections shown, and takes the keyboard to the one picked.
-  // BMO names one third party (ThreatMetrix, its sign-in's device check): that section is shown.
+  // BMO names two third parties (ThreatMetrix and Arkose Labs, its sign-in's checks): that section is shown.
   assert.deepEqual(['be-toc-parties', 'be-toc-known', 'be-toc-known-writes'].map((n) => byId(n).hidden), [false, true, true]);
   const pick = byId('be-toc-select');
   assert.deepEqual(pick.children.map((o) => [o.attrs.value, o.textContent]), [['', 'Choose…'], ['be-s-hosts', say('details_hosts_title')], ['be-s-parties', say('details_parties_title')], ['be-s-code', say('details_toc_code')]]);
@@ -424,10 +424,11 @@ test('the page shows the adapter as installed: each section, the code read-only 
   assert.equal(shown.sums.length, 2);
   assert.equal(text(byId('be-hosts')), "www1.bmo.com BMO's own site");
   assert.match(text(byId('be-institutions')), /^bmo\.com is BMO's own domain/);
-  // Its one third party (ADR-1002 decision 31), ThreatMetrix, the device check its sign-in runs: shown with its purpose.
+  // Its two third parties (ADR-1002 decision 31), ThreatMetrix and Arkose Labs, the checks its sign-in runs: shown with their purposes.
   assert.equal(text(byId('be-parties-note')), folded(say('details_parties_note')));
-  assert.equal(byId('be-parties').children.length, 1);
+  assert.equal(byId('be-parties').children.length, 2);
   assert.match(text(byId('be-parties').children[0]), /^\*\.online-metrix\.net Allowed by the adapter: ThreatMetrix \(LexisNexis Risk Solutions\), the anti-fraud check of your device that BMO's sign-in runs\./);
+  assert.match(text(byId('be-parties').children[1]), /^bmo-api\.arkoselabs\.com Allowed by the adapter: Arkose Labs, the bot check of BMO's sign-in: a puzzle you solve when it asks for one\./);
   assert.equal(byId('be-s-parties').hidden, false);
   // A bundled adapter starts with no known blocked host (ADR-1011): the section hidden.
   assert.equal(text(byId('be-known-note')), folded(say('details_known_note')));

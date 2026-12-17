@@ -9,7 +9,14 @@
 //   check.js then reaches ThreatMetrix's own hosts: h.online-metrix.net,
 //   h64.online-metrix.net, <org><session>sac.d.aa.online-metrix.net (one per
 //   session) and aa.online-metrix.net (a TURN server). So the pattern is the
-//   wildcard, and during a run it may load only scripts.
+//   wildcard, and during a run it may load only scripts. TD's own copy also
+//   sends a WebRTC beacon, TURN over TCP to aa.online-metrix.net:3478: Il
+//   Conto's browser refuses that port (80 and 443 only) and, since its
+//   fix/session-hosts, no longer offers the host as one to allow.
+// - BMO: its sign-in also runs Arkose Labs' bot check from its own Arkose
+//   host, bmo-api.arkoselabs.com (the operator's session, 2026-12-17), a
+//   puzzle the person solves when it shows one. Only that host, not the
+//   page's consent banner (cdn.cookielaw.org) nor its metrics (Dynatrace).
 // - Canada Life: its Auth0 sign-in is on secureme.canadalife.com (its own
 //   domain), which draws with cdn.auth0.com's style sheet and script.
 // - Fidelity: netbenefitsww.fidelity.com's root is an empty page (a blank
@@ -26,7 +33,7 @@ const manifest = (name) => JSON.parse(fs.readFileSync(path.join(ADAPTERS, name, 
 const TMX = '*.online-metrix.net';
 
 test("ThreatMetrix's hosts for the sign-ins that run it, scripts only during a run, never its lookalikes", () => {
-  for (const [name, version] of [['bmo', '1.1.2'], ['td-easyweb', '1.2.1'], ['td-webbroker', '1.0.1'], ['costco', '1.0.3'], ['loblaw', '1.0.11'], ['fidelity', '1.1.3']]) {
+  for (const [name, version] of [['bmo', '1.1.3'], ['td-easyweb', '1.2.1'], ['td-webbroker', '1.0.1'], ['costco', '1.0.3'], ['loblaw', '1.0.11'], ['fidelity', '1.1.3']]) {
     const m = manifest(name);
     assert.equal(m.version, version, name);
     const tmx = m.third_parties.filter((p) => p.domain === TMX);
@@ -44,6 +51,18 @@ test("ThreatMetrix's hosts for the sign-ins that run it, scripts only during a r
   }
   // The others' sign-ins don't run it.
   for (const name of ['canada-life', 'aliexpress']) assert.ok(!(manifest(name).third_parties || []).some((p) => p.domain === TMX), name);
+});
+
+test("BMO: Arkose Labs' host of its own for the sign-in's bot check, scripts only during a run, not its consent banner nor metrics", () => {
+  const m = manifest('bmo');
+  assert.equal(m.version, '1.1.3');
+  assert.deepEqual(m.third_parties.map((p) => [p.domain, p.may]), [[TMX, undefined], ['bmo-api.arkoselabs.com', undefined]]);
+  assert.match(m.third_parties[1].purpose, /^Arkose Labs, the bot check of BMO's sign-in/);
+  const parties = m.third_parties.map((p) => p.domain);
+  assert.equal(runtime.hostAllowed(parties, 'bmo-api.arkoselabs.com'), true);
+  for (const host of ['arkoselabs.com', 'client-api.arkoselabs.com', 'evil-api.arkoselabs.com', 'cdn.cookielaw.org', 'bf80996fas.bf.dynatrace.com']) {
+    assert.equal(runtime.hostAllowed(parties, host), false, host);
+  }
 });
 
 test("Canada Life: Auth0's file host alone, not its tenants, nor the page's trackers and tag managers", () => {

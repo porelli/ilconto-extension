@@ -1320,6 +1320,17 @@
       },
       "changes": [
         {
+          "version": "1.1.3",
+          "summary": {
+            "en": "Signing in works in Il Conto’s own browser when BMO asks for its bot check: the adapter names Arkose Labs (bmo-api.arkoselabs.com), whose puzzle you solve at sign-in, which Il Conto’s browser blocked. During a run it may load only its scripts. You approve it as you approve a domain.",
+            "fr": "La connexion fonctionne dans le navigateur d’Il Conto quand BMO demande son contrôle anti-robot : l’adaptateur nomme Arkose Labs (bmo-api.arkoselabs.com), dont vous résolvez le casse-tête à la connexion, que le navigateur d’Il Conto bloquait. Pendant une exécution, il ne peut charger que ses scripts. Vous l’approuvez comme un domaine.",
+            "it": "L’accesso funziona nel browser di Il Conto quando BMO chiede il suo controllo anti-bot: l’adattatore indica Arkose Labs (bmo-api.arkoselabs.com), il cui rompicapo risolvi all’accesso, che il browser di Il Conto bloccava. Durante un’esecuzione può caricare solo i suoi script. Lo approvi come approvi un dominio.",
+            "de": "Die Anmeldung funktioniert in Il Contos eigenem Browser, wenn BMO seine Bot-Prüfung verlangt: Der Adapter nennt Arkose Labs (bmo-api.arkoselabs.com), dessen Rätsel du bei der Anmeldung löst und das Il Contos Browser blockierte. Während eines Laufs darf es nur seine Skripte laden. Du genehmigst es wie eine Domain.",
+            "es": "El inicio de sesión funciona en el navegador de Il Conto cuando BMO pide su comprobación antibots: el adaptador nombra Arkose Labs (bmo-api.arkoselabs.com), cuyo rompecabezas resuelves al iniciar sesión, que el navegador de Il Conto bloqueaba. Durante una ejecución solo puede cargar sus scripts. Lo apruebas como apruebas un dominio.",
+            "pt": "O login funciona no navegador do Il Conto quando o BMO pede a sua verificação antirrobô: o adaptador nomeia a Arkose Labs (bmo-api.arkoselabs.com), cujo quebra-cabeça você resolve no login, que o navegador do Il Conto bloqueava. Durante uma execução, ela só pode carregar seus scripts. Você a aprova como aprova um domínio."
+          }
+        },
+        {
           "version": "1.1.2",
           "summary": {
             "en": "Signing in works in Il Conto’s own browser: the adapter names ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), the anti-fraud check of your device that BMO’s sign-in runs, which Il Conto’s browser blocked. During a run it may load only its scripts. You approve it as you approve a domain.",

@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.bmo",
   "name": "BMO",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [{ "name": "BMO", "domain": "bmo.com" }],
@@ -10,7 +10,8 @@
   "hosts": ["www1.bmo.com"],
   "sign_in_url": "https://www1.bmo.com/banking/digital/ciam-mfe/login?lang=en",
   "third_parties": [
-    { "domain": "*.online-metrix.net", "purpose": "ThreatMetrix (LexisNexis Risk Solutions), the anti-fraud check of your device that BMO's sign-in runs" }
+    { "domain": "*.online-metrix.net", "purpose": "ThreatMetrix (LexisNexis Risk Solutions), the anti-fraud check of your device that BMO's sign-in runs" },
+    { "domain": "bmo-api.arkoselabs.com", "purpose": "Arkose Labs, the bot check of BMO's sign-in: a puzzle you solve when it asks for one" }
   ],
   "outputs": ["accounts", "transactions", "balances", "statements"],
   "capabilities": {
