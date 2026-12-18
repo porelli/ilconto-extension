@@ -1046,7 +1046,7 @@
     }
   },
   "adapters_review_built": {
-    "message": "Fait avec l'IA de votre Il Conto, non relu"
+    "message": "Fait avec l’IA de votre Il Conto, non relu"
   },
   "adapters_review_local": {
     "message": "Local, non relu"
@@ -1210,7 +1210,7 @@
     "message": " (renouvellement du jeton)"
   },
   "ai_code": {
-    "message": "Approuvez le code $code$ sur la page de votre Il Conto, qui vient de s'ouvrir.",
+    "message": "Approuvez le code $code$ sur la page de votre Il Conto, qui vient de s’ouvrir.",
     "placeholders": {
       "code": {
         "content": "$1"
@@ -1221,7 +1221,7 @@
     "message": "Se connecter à nouveau"
   },
   "ai_connect_failed": {
-    "message": "L'extension n'a pas pu se connecter à nouveau : $why$",
+    "message": "L’extension n’a pas pu se connecter à nouveau : $why$",
     "placeholders": {
       "why": {
         "content": "$1"
@@ -1229,7 +1229,7 @@
     }
   },
   "ai_connect_first": {
-    "message": "Connectez d'abord l'extension à votre Il Conto : l'IA est celle de votre Il Conto."
+    "message": "Connectez d’abord l’extension à votre Il Conto : l’IA est celle de votre Il Conto."
   },
   "ai_connect_page": {
     "message": "Se connecter à Il Conto"
@@ -1241,25 +1241,25 @@
     "message": "Connectez-vous à nouveau pour que ce navigateur puisse faire des scripts de site."
   },
   "ai_note": {
-    "message": "Désactivé par défaut. Activé, le panneau latéral propose de faire un script de site pour un site qui n'en a pas, et de réparer celui qu'un site a cassé. Seul un plan masqué de la page va à l'IA de votre Il Conto, jamais vos données ; rien ne s'exécute avant votre approbation, et les exécutions n'utilisent jamais l'IA."
+    "message": "Désactivé par défaut. Activé, le panneau latéral propose de faire un script de site pour un site qui n’en a pas, et de réparer celui qu’un site a cassé. Seul un plan masqué de la page va à l’IA de votre Il Conto, jamais vos données ; rien ne s’exécute avant votre approbation, et les exécutions n’utilisent jamais l’IA."
   },
   "ai_state_off": {
-    "message": "Désactivé : aucun bouton d'IA ne s'affiche."
+    "message": "Désactivé : aucun bouton d’IA ne s’affiche."
   },
   "ai_state_on": {
     "message": "Activé : le panneau latéral propose de faire et réparer des scripts de site."
   },
   "ai_switch": {
-    "message": "Faire et réparer des scripts de site avec l'IA de votre Il Conto"
+    "message": "Faire et réparer des scripts de site avec l’IA de votre Il Conto"
   },
   "ai_title": {
-    "message": "L'IA de votre Il Conto"
+    "message": "L’IA de votre Il Conto"
   },
   "build_code": {
     "message": "Son code"
   },
   "build_confirm": {
-    "message": "Ce travail utiliserait un modèle en ligne, $model$, que votre foyer autorise. L'envoyer ?",
+    "message": "Ce travail utiliserait un modèle en ligne, $model$, que votre foyer autorise. L’envoyer ?",
     "placeholders": {
       "model": {
         "content": "$1"
@@ -1267,7 +1267,7 @@
     }
   },
   "build_confirm_yes": {
-    "message": "L'utiliser pour ce travail"
+    "message": "L’utiliser pour ce travail"
   },
   "build_description_label": {
     "message": "Que doit-il lire ?"
@@ -1323,7 +1323,7 @@
     }
   },
   "build_needs_permission": {
-    "message": "L'extension a besoin de votre permission pour lire les pages de $domain$.",
+    "message": "L’extension a besoin de votre permission pour lire les pages de $domain$.",
     "placeholders": {
       "domain": {
         "content": "$1"
@@ -1334,7 +1334,7 @@
     "message": "Ouvrez d’abord un site : sur sa page, le panneau latéral propose d’en faire un."
   },
   "build_note": {
-    "message": "L'extension lit la page de ce site telle qu'elle est chargée, la masque (chiffres en 9, lettres en a) et vous montre ce qui va à l'IA de votre Il Conto avant de l'envoyer. Elle lit au plus une page de plus par étape, à cinq secondes d'écart, et s'arrête à toute vérification anti-robot."
+    "message": "L’extension lit la page de ce site telle qu’elle est chargée, la masque (chiffres en 9, lettres en a) et vous montre ce qui va à l’IA de votre Il Conto avant de l’envoyer. Elle lit au plus une page de plus par étape, à cinq secondes d’écart, et s’arrête à toute vérification anti-robot."
   },
   "build_part_answer": {
     "message": "Réponse $n$ :",
@@ -1345,7 +1345,7 @@
     }
   },
   "build_part_notes": {
-    "message": "Notes sur l'étape précédente :"
+    "message": "Notes sur l’étape précédente :"
   },
   "build_part_outline": {
     "message": "Le plan de la page :"
@@ -1365,10 +1365,10 @@
     "message": "Vérification du brouillon, puis une exécution sur cette page (quatre semaines, en lecture seule)..."
   },
   "build_phase_confirm": {
-    "message": "Choisissez d'utiliser ou non le modèle en ligne."
+    "message": "Choisissez d’utiliser ou non le modèle en ligne."
   },
   "build_phase_gave_up": {
-    "message": "L'IA de votre Il Conto a abandonné : $why$",
+    "message": "L’IA de votre Il Conto a abandonné : $why$",
     "placeholders": {
       "why": {
         "content": "$1"
@@ -1376,19 +1376,19 @@
     }
   },
   "build_phase_looking": {
-    "message": "Lecture d'une page de plus du site..."
+    "message": "Lecture d’une page de plus du site..."
   },
   "build_phase_opened": {
-    "message": "Dites ce qu'il doit lire, puis commencez."
+    "message": "Dites ce qu’il doit lire, puis commencez."
   },
   "build_phase_ready": {
-    "message": "Lisez ce qui va à l'IA de votre Il Conto, puis envoyez-le."
+    "message": "Lisez ce qui va à l’IA de votre Il Conto, puis envoyez-le."
   },
   "build_phase_review": {
     "message": "Le brouillon a passé ses vérifications : lisez-le, puis approuvez-le ou fermez cette page."
   },
   "build_phase_sending": {
-    "message": "En attente de l'IA de votre Il Conto..."
+    "message": "En attente de l’IA de votre Il Conto..."
   },
   "build_phase_waiting": {
     "message": "Votre réparation de $id$ attend votre approbation dans les mises à jour en attente.",
@@ -1399,7 +1399,7 @@
     }
   },
   "build_refused": {
-    "message": "Rien n'a été envoyé : ces parties contenaient quelque chose qui ressemble à une valeur : $parts$.",
+    "message": "Rien n’a été envoyé : ces parties contenaient quelque chose qui ressemble à une valeur : $parts$.",
     "placeholders": {
       "parts": {
         "content": "$1"
@@ -1450,13 +1450,13 @@
     }
   },
   "build_review_origin": {
-    "message": "Fait avec l'IA de votre Il Conto, non relu."
+    "message": "Fait avec l’IA de votre Il Conto, non relu."
   },
   "build_review_recipe": {
-    "message": "Un script de site de données seules, sans code : le moteur d'Il Conto le lit."
+    "message": "Un script de site de données seules, sans code : le moteur d’Il Conto le lit."
   },
   "build_review_summary": {
-    "message": "Ce qu'il fait, selon l'IA : $summary$",
+    "message": "Ce qu’il fait, selon l’IA : $summary$",
     "placeholders": {
       "summary": {
         "content": "$1"
@@ -1473,7 +1473,7 @@
     "message": "Le brouillon, pour votre approbation"
   },
   "build_review_trust": {
-    "message": "$what$ : cela demande votre confiance. La raison de l'IA : $reason$",
+    "message": "$what$ : cela demande votre confiance. La raison de l’IA : $reason$",
     "placeholders": {
       "what": {
         "content": "$1"
@@ -1484,10 +1484,10 @@
     }
   },
   "build_rows": {
-    "message": "Ce qu'il a lu sur cette page (pour vous seul, jamais envoyé)"
+    "message": "Ce qu’il a lu sur cette page (pour vous seul, jamais envoyé)"
   },
   "build_send": {
-    "message": "Envoyer l'étape $n$ à l'IA de votre Il Conto",
+    "message": "Envoyer l’étape $n$ à l’IA de votre Il Conto",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -1495,7 +1495,7 @@
     }
   },
   "build_shape_title": {
-    "message": "Ce qui va à l'IA de votre Il Conto"
+    "message": "Ce qui va à l’IA de votre Il Conto"
   },
   "build_start": {
     "message": "Commencer"
@@ -1504,13 +1504,13 @@
     "message": "Cette étape"
   },
   "build_stop_busy": {
-    "message": "Le site est occupé ou limite les requêtes : le travail s'est arrêté. Continuez plus tard."
+    "message": "Le site est occupé ou limite les requêtes : le travail s’est arrêté. Continuez plus tard."
   },
   "build_stop_robot_check": {
-    "message": "Le site a affiché une vérification anti-robot : le travail s'est arrêté. Répondez-y sur le site, puis continuez plus tard."
+    "message": "Le site a affiché une vérification anti-robot : le travail s’est arrêté. Répondez-y sur le site, puis continuez plus tard."
   },
   "build_stop_signed_out": {
-    "message": "Le site vous a demandé de vous connecter : le travail s'est arrêté. Connectez-vous, puis continuez plus tard."
+    "message": "Le site vous a demandé de vous connecter : le travail s’est arrêté. Connectez-vous, puis continuez plus tard."
   },
   "build_title": {
     "message": "Faire un script de site"
@@ -1697,13 +1697,13 @@
     "message": "Changements par version"
   },
   "catalogue_clash_bundled": {
-    "message": "Non proposé : l'extension a un script de site de cet identifiant, et le dépôt de quelqu'un ne le prend jamais."
+    "message": "Non proposé : l’extension a un script de site de cet identifiant, et le dépôt de quelqu’un ne le prend jamais."
   },
   "catalogue_clash_local": {
-    "message": "Non proposé : un de vos scripts de site a cet identifiant, et le dépôt de quelqu'un ne le prend jamais."
+    "message": "Non proposé : un de vos scripts de site a cet identifiant, et le dépôt de quelqu’un ne le prend jamais."
   },
   "catalogue_clash_repository": {
-    "message": "Non proposé : $name$ propose déjà cet identifiant, et le dépôt de quelqu'un ne prend jamais celui d'un autre.",
+    "message": "Non proposé : $name$ propose déjà cet identifiant, et le dépôt de quelqu’un ne prend jamais celui d’un autre.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -2075,7 +2075,7 @@
     }
   },
   "catalogue_readd": {
-    "message": "L'ajouter à nouveau avec une nouvelle clé"
+    "message": "L’ajouter à nouveau avec une nouvelle clé"
   },
   "catalogue_readd_label": {
     "message": "Ajouter $name$ à nouveau avec une nouvelle clé",
@@ -2220,7 +2220,7 @@
     }
   },
   "catalogue_repo_someones": {
-    "message": "Le dépôt de quelqu'un : ses scripts de site ne sont pas relus par Il Conto, et chaque ajout et mise à jour attend votre approbation."
+    "message": "Le dépôt de quelqu’un : ses scripts de site ne sont pas relus par Il Conto, et chaque ajout et mise à jour attend votre approbation."
   },
   "catalogue_repo_url": {
     "message": "Adresse (https)"
@@ -3077,7 +3077,7 @@
     "message": "Fonctionne pour moi"
   },
   "details_works_note": {
-    "message": "ouvre la page de son dépôt prévue pour cela, avec son identifiant et sa version seulement ; rien n'est envoyé sauf si vous l'envoyez là-bas."
+    "message": "ouvre la page de son dépôt prévue pour cela, avec son identifiant et sa version seulement ; rien n’est envoyé sauf si vous l’envoyez là-bas."
   },
   "details_write_aura": {
     "message": "seulement les actions Aura $actions$",
@@ -3141,7 +3141,7 @@
     "message": "un script de site est en cours : attendez qu’il se termine"
   },
   "error_ai_connect_first": {
-    "message": "Connectez l'extension à votre Il Conto avant d'activer son IA."
+    "message": "Connectez l’extension à votre Il Conto avant d’activer son IA."
   },
   "error_ai_off": {
     "message": "La création de scripts de site est désactivée : activez-la sur la page des scripts de site."
@@ -3161,13 +3161,13 @@
     }
   },
   "error_build_ai_failed": {
-    "message": "L'IA de votre Il Conto n'a pas répondu comme il faut : réessayez plus tard."
+    "message": "L’IA de votre Il Conto n’a pas répondu comme il faut : réessayez plus tard."
   },
   "error_build_ai_unavailable": {
-    "message": "Votre Il Conto n'a pas d'IA pour cela : un administrateur en configure une dans Paramètres › IA."
+    "message": "Votre Il Conto n’a pas d’IA pour cela : un administrateur en configure une dans Paramètres › IA."
   },
   "error_build_busy": {
-    "message": "Un autre de vos travaux est ouvert : terminez-le ou fermez-le d'abord."
+    "message": "Un autre de vos travaux est ouvert : terminez-le ou fermez-le d’abord."
   },
   "error_build_daily_limit": {
     "message": "Vous avez atteint les travaux du jour sur votre Il Conto : réessayez demain."
@@ -3181,19 +3181,19 @@
     }
   },
   "error_build_missing_scope": {
-    "message": "Connectez-vous à nouveau pour que ce navigateur puisse faire des scripts de site (page des scripts de site, L'IA de votre Il Conto)."
+    "message": "Connectez-vous à nouveau pour que ce navigateur puisse faire des scripts de site (page des scripts de site, L’IA de votre Il Conto)."
   },
   "error_build_module_off": {
-    "message": "L'IA n'est pas disponible sur votre Il Conto : un administrateur active son créateur de scripts de site."
+    "message": "L’IA n’est pas disponible sur votre Il Conto : un administrateur active son créateur de scripts de site."
   },
   "error_build_needs_confirmation": {
-    "message": "Ce travail demande d'abord votre accord pour un modèle en ligne."
+    "message": "Ce travail demande d’abord votre accord pour un modèle en ligne."
   },
   "error_build_no_build": {
-    "message": "Ce travail s'est terminé sur votre Il Conto (inactif trop longtemps) : recommencez."
+    "message": "Ce travail s’est terminé sur votre Il Conto (inactif trop longtemps) : recommencez."
   },
   "error_build_no_update": {
-    "message": "$id$ n'a pas de réparation en attente.",
+    "message": "$id$ n’a pas de réparation en attente.",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -3201,13 +3201,13 @@
     }
   },
   "error_build_not_https": {
-    "message": "Ouvrez d'abord la page https du site dans l'onglet."
+    "message": "Ouvrez d’abord la page https du site dans l’onglet."
   },
   "error_build_shape_missing": {
-    "message": "Les fichiers Il Conto de cette extension ne savent pas encore masquer une page : rien n'est envoyé."
+    "message": "Les fichiers Il Conto de cette extension ne savent pas encore masquer une page : rien n’est envoyé."
   },
   "error_build_site_limit": {
-    "message": "$site$ a déjà eu $n$ travaux aujourd'hui : réessayez demain, pour ne pas lire le site trop souvent.",
+    "message": "$site$ a déjà eu $n$ travaux aujourd’hui : réessayez demain, pour ne pas lire le site trop souvent.",
     "placeholders": {
       "site": {
         "content": "$1"
@@ -3229,7 +3229,7 @@
     }
   },
   "error_build_values": {
-    "message": "Votre Il Conto a refusé l'étape : $field$ contenait quelque chose comme une valeur ($rule$). Rien n'a été gardé.",
+    "message": "Votre Il Conto a refusé l’étape : $field$ contenait quelque chose comme une valeur ($rule$). Rien n’a été gardé.",
     "placeholders": {
       "field": {
         "content": "$1"
@@ -3273,7 +3273,7 @@
     }
   },
   "error_catalogue_clash": {
-    "message": "$name$ propose déjà $id$ : un script de site du dépôt de quelqu'un ne prend jamais l'identifiant d'un autre",
+    "message": "$name$ propose déjà $id$ : un script de site du dépôt de quelqu’un ne prend jamais l’identifiant d’un autre",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -3284,7 +3284,7 @@
     }
   },
   "error_catalogue_clash_local": {
-    "message": "un de vos scripts de site a déjà l'identifiant $id$ : un script de site du dépôt de quelqu'un ne le prend jamais",
+    "message": "un de vos scripts de site a déjà l’identifiant $id$ : un script de site du dépôt de quelqu’un ne le prend jamais",
     "placeholders": {
       "id": {
         "content": "$1"
@@ -3312,7 +3312,7 @@
     "message": "index.json n’est pas un index que cette extension lit (schema_version 1, packs)"
   },
   "error_catalogue_key_changed": {
-    "message": "La clé de ce dépôt a changé ou ses fichiers ont été modifiés : rien n'en est utilisé"
+    "message": "La clé de ce dépôt a changé ou ses fichiers ont été modifiés : rien n’en est utilisé"
   },
   "error_catalogue_late": {
     "message": "$what$ n’est pas arrivé en $seconds$ secondes",
@@ -3436,10 +3436,10 @@
     "message": "le premier export commence un jour : AAAA-MM-JJ"
   },
   "error_github_answer": {
-    "message": "la réponse de GitHub n'est pas une que l'extension lit"
+    "message": "la réponse de GitHub n’est pas une que l’extension lit"
   },
   "error_github_denied": {
-    "message": "GitHub l'a refusé ($status$) : le jeton ne peut pas joindre ce dépôt",
+    "message": "GitHub l’a refusé ($status$) : le jeton ne peut pas joindre ce dépôt",
     "placeholders": {
       "status": {
         "content": "$1"
@@ -3463,16 +3463,16 @@
     }
   },
   "error_github_repository": {
-    "message": "ce n'est pas un dépôt GitHub : écrivez-le propriétaire/nom"
+    "message": "ce n’est pas un dépôt GitHub : écrivez-le propriétaire/nom"
   },
   "error_github_token": {
     "message": "GitHub a refusé le jeton : créez-en un nouveau"
   },
   "error_github_token_form": {
-    "message": "ce n'est pas un jeton GitHub"
+    "message": "ce n’est pas un jeton GitHub"
   },
   "error_github_unreachable": {
-    "message": "GitHub n'a pas pu être joint ($why$)",
+    "message": "GitHub n’a pas pu être joint ($why$)",
     "placeholders": {
       "why": {
         "content": "$1"
@@ -3480,7 +3480,7 @@
     }
   },
   "error_github_unset": {
-    "message": "connectez-vous d'abord à GitHub"
+    "message": "connectez-vous d’abord à GitHub"
   },
   "error_header_hosts": {
     "message": "l’en-tête $name$ n’est pas déclaré pour ces hôtes",
@@ -3664,13 +3664,13 @@
     }
   },
   "error_publish_address": {
-    "message": "ce n'est pas une adresse"
+    "message": "ce n’est pas une adresse"
   },
   "error_publish_address_file": {
-    "message": "un dossier local sert seulement à préparer les fichiers, jamais de source que d'autres ajoutent : déposez-les là où c'est servi en https"
+    "message": "un dossier local sert seulement à préparer les fichiers, jamais de source que d’autres ajoutent : déposez-les là où c’est servi en https"
   },
   "error_publish_address_https": {
-    "message": "l'adresse doit être en https, sans utilisateur, requête ni fragment"
+    "message": "l’adresse doit être en https, sans utilisateur, requête ni fragment"
   },
   "error_publish_country": {
     "message": "indiquez le pays de $name$ (deux lettres) : un script de site de données seules en nomme un",
@@ -3681,10 +3681,10 @@
     }
   },
   "error_publish_feedback": {
-    "message": "l'adresse de retours doit être en https"
+    "message": "l’adresse de retours doit être en https"
   },
   "error_publish_key": {
-    "message": "ce n'est pas une clé faite par l'extension : $why$",
+    "message": "ce n’est pas une clé faite par l’extension : $why$",
     "placeholders": {
       "why": {
         "content": "$1"
@@ -3692,10 +3692,10 @@
     }
   },
   "error_publish_key_pair": {
-    "message": "le fichier .pub n'est pas la moitié publique de cette clé"
+    "message": "le fichier .pub n’est pas la moitié publique de cette clé"
   },
   "error_publish_manifest": {
-    "message": "l'adapter.json de $name$ ne se lit pas sous votre préfixe : $why$",
+    "message": "l’adapter.json de $name$ ne se lit pas sous votre préfixe : $why$",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -3709,7 +3709,7 @@
     "message": "donnez à votre dépôt un nom de 80 caractères au plus"
   },
   "error_publish_no_site": {
-    "message": "$name$ n'a pas de site synthétique à publier avec lui",
+    "message": "$name$ n’a pas de site synthétique à publier avec lui",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -3720,7 +3720,7 @@
     "message": "cochez un script de site à publier"
   },
   "error_publish_not_yours": {
-    "message": "$name$ n'est pas à vous de le publier : il vient d'un dépôt",
+    "message": "$name$ n’est pas à vous de le publier : il vient d’un dépôt",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -3742,13 +3742,13 @@
     }
   },
   "error_publish_passphrase": {
-    "message": "la phrase secrète n'ouvre pas votre clé"
+    "message": "la phrase secrète n’ouvre pas votre clé"
   },
   "error_publish_passphrase_short": {
     "message": "une phrase secrète a au moins 8 caractères"
   },
   "error_publish_prefix": {
-    "message": "$prefix$ n'est pas un préfixe permis : 2 à 32 lettres minuscules et chiffres, ni ilconto, local, copy, recipe ou example",
+    "message": "$prefix$ n’est pas un préfixe permis : 2 à 32 lettres minuscules et chiffres, ni ilconto, local, copy, recipe ou example",
     "placeholders": {
       "prefix": {
         "content": "$1"
@@ -3767,7 +3767,7 @@
     }
   },
   "error_publish_unset": {
-    "message": "configurez d'abord la publication"
+    "message": "configurez d’abord la publication"
   },
   "error_rdap_bootstrap_invalid": {
     "message": "la liste des registres de l’IANA n’a pas pu être lue"
@@ -3993,10 +3993,10 @@
     }
   },
   "error_submit_certify": {
-    "message": "cochez d'abord que vous pouvez le proposer sous sa licence"
+    "message": "cochez d’abord que vous pouvez le proposer sous sa licence"
   },
   "error_submit_name": {
-    "message": "« $name$ » ne peut pas être un nom du catalogue : utilisez des minuscules, des chiffres et des traits d'union",
+    "message": "« $name$ » ne peut pas être un nom du catalogue : utilisez des minuscules, des chiffres et des traits d’union",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -4004,7 +4004,7 @@
     }
   },
   "error_submit_no_reach": {
-    "message": "votre jeton GitHub n'atteint pas $repo$ : reconnectez-vous à GitHub avec un jeton qui peut le dupliquer et y ouvrir des demandes de fusion, ou enregistrez la proposition",
+    "message": "votre jeton GitHub n’atteint pas $repo$ : reconnectez-vous à GitHub avec un jeton qui peut le dupliquer et y ouvrir des demandes de fusion, ou enregistrez la proposition",
     "placeholders": {
       "repo": {
         "content": "$1"
@@ -4012,7 +4012,7 @@
     }
   },
   "error_submit_recipe": {
-    "message": "$name$ est fait de données seules : la proposition prend pour l'instant des scripts de site avec du code, l'extension n'en fournissant aucun de données seules ; la publication le partage",
+    "message": "$name$ est fait de données seules : la proposition prend pour l’instant des scripts de site avec du code, l’extension n’en fournissant aucun de données seules ; la publication le partage",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -4028,7 +4028,7 @@
     }
   },
   "error_submit_unpublished": {
-    "message": "$name$ n'est pas encore publié : publiez-le d'abord, puis proposez-le",
+    "message": "$name$ n’est pas encore publié : publiez-le d’abord, puis proposez-le",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -4044,7 +4044,7 @@
     }
   },
   "error_synthetic_page": {
-    "message": "Un site synthétique n'a pas de page où exécuter du code."
+    "message": "Un site synthétique n’a pas de page où exécuter du code."
   },
   "error_tab_closed": {
     "message": "l’onglet s’est fermé"
@@ -4109,10 +4109,10 @@
     "message": "Le jeton est gardé, chiffré par votre phrase secrète."
   },
   "github_needs_permission": {
-    "message": "L'extension a besoin de votre accord pour joindre api.github.com depuis cette page."
+    "message": "L’extension a besoin de votre accord pour joindre api.github.com depuis cette page."
   },
   "github_note": {
-    "message": "Au lieu de déposer le zip vous-même : créez sur GitHub un jeton à portée fine pour un de vos dépôts publics, avec Contents en lecture et écriture, et collez-le ici. Il est gardé chiffré par votre phrase secrète, utilisé seulement depuis cette page pour enregistrer les fichiers de votre dépôt sur sa branche par défaut, et jamais pendant une exécution. Les autres ajoutent alors l'adresse de ses fichiers bruts."
+    "message": "Au lieu de déposer le zip vous-même : créez sur GitHub un jeton à portée fine pour un de vos dépôts publics, avec Contents en lecture et écriture, et collez-le ici. Il est gardé chiffré par votre phrase secrète, utilisé seulement depuis cette page pour enregistrer les fichiers de votre dépôt sur sa branche par défaut, et jamais pendant une exécution. Les autres ajoutent alors l’adresse de ses fichiers bruts."
   },
   "github_publish": {
     "message": "Publier sur GitHub"
@@ -4158,7 +4158,7 @@
     "message": "Son jeton à portée fine"
   },
   "here_accepted_arrived": {
-    "message": "Le $name$ d'Il Conto est arrivé ($version$), accepté à partir de votre proposition : passer à lui, ou garder votre copie ?",
+    "message": "Le $name$ d’Il Conto est arrivé ($version$), accepté à partir de votre proposition : passer à lui, ou garder votre copie ?",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -4169,7 +4169,7 @@
     }
   },
   "here_accepted_chose_copy": {
-    "message": "Votre copie reste ; le $name$ d'Il Conto reste à côté.",
+    "message": "Votre copie reste ; le $name$ d’Il Conto reste à côté.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -4177,7 +4177,7 @@
     }
   },
   "here_accepted_chose_official": {
-    "message": "Le $name$ d'Il Conto s'exécute maintenant ; les fichiers de votre copie ont été enregistrés en zip.",
+    "message": "Le $name$ d’Il Conto s’exécute maintenant ; les fichiers de votre copie ont été enregistrés en zip.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -4188,7 +4188,7 @@
     "message": "Garder ma copie"
   },
   "here_accepted_listed": {
-    "message": "Le catalogue d'Il Conto a maintenant $name$, accepté à partir de votre proposition : ajoutez-le là-bas, puis passez à lui ici.",
+    "message": "Le catalogue d’Il Conto a maintenant $name$, accepté à partir de votre proposition : ajoutez-le là-bas, puis passez à lui ici.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -4196,10 +4196,10 @@
     }
   },
   "here_accepted_open": {
-    "message": "Ouvrir le catalogue d'Il Conto"
+    "message": "Ouvrir le catalogue d’Il Conto"
   },
   "here_accepted_use_official": {
-    "message": "Passer à celui d'Il Conto"
+    "message": "Passer à celui d’Il Conto"
   },
   "here_add": {
     "message": "Ajouter comme source"
@@ -4232,7 +4232,7 @@
     }
   },
   "here_build": {
-    "message": "Ce site n'a pas de script de site : en faire un"
+    "message": "Ce site n’a pas de script de site : en faire un"
   },
   "here_export_label": {
     "message": "Exporter maintenant : $name$",
@@ -4246,7 +4246,7 @@
     "message": "Exporter maintenant"
   },
   "here_fix_arrived": {
-    "message": "La correction d'Il Conto pour $name$ est arrivée ($version$) : la garder, ou votre réparation ?",
+    "message": "La correction d’Il Conto pour $name$ est arrivée ($version$) : la garder, ou votre réparation ?",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -4257,10 +4257,10 @@
     }
   },
   "here_fix_check": {
-    "message": "Vérifier la correction d'Il Conto sur cette page"
+    "message": "Vérifier la correction d’Il Conto sur cette page"
   },
   "here_fix_checking": {
-    "message": "Vérification de la correction d'Il Conto pour $name$ sur cette page...",
+    "message": "Vérification de la correction d’Il Conto pour $name$ sur cette page...",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -4268,7 +4268,7 @@
     }
   },
   "here_fix_chose_official": {
-    "message": "La correction d'Il Conto pour $name$ s'exécute maintenant ; les fichiers de votre réparation sont enregistrés en zip.",
+    "message": "La correction d’Il Conto pour $name$ s’exécute maintenant ; les fichiers de votre réparation sont enregistrés en zip.",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -4284,7 +4284,7 @@
     }
   },
   "here_fix_failed": {
-    "message": "La correction d'Il Conto n'a pas réussi sa vérification ici (fin : $outcome$) : garder votre réparation est le choix par défaut.",
+    "message": "La correction d’Il Conto n’a pas réussi sa vérification ici (fin : $outcome$) : garder votre réparation est le choix par défaut.",
     "placeholders": {
       "outcome": {
         "content": "$1"
@@ -4295,10 +4295,10 @@
     "message": "Garder ma réparation"
   },
   "here_fix_passed": {
-    "message": "La correction d'Il Conto a réussi sa vérification ici."
+    "message": "La correction d’Il Conto a réussi sa vérification ici."
   },
   "here_fix_use_official": {
-    "message": "Utiliser la correction d'Il Conto"
+    "message": "Utiliser la correction d’Il Conto"
   },
   "here_none": {
     "message": "L’extension n’a pas de script de site pour le site de cette page. Ouvrez dans cette fenêtre une banque, un courtier ou un magasin qu’elle prend en charge pour l’exporter d’ici."
@@ -4677,13 +4677,13 @@
     "message": "Ouvre vos sources dans un onglet, pour toutes les exporter"
   },
   "publish_about": {
-    "message": "Publier crée un dépôt signé des scripts de site que vous avez construits ou réparés, avec leurs sites de test synthétiques, que d'autres ajoutent par son adresse et sa clé. Rien n'est envoyé nulle part : l'extension prépare les fichiers en zip, et vous les déposez là où des fichiers sont servis en https sans connexion (un site statique, les fichiers bruts d'une forge Git, un hébergeur de fichiers). Les autres voient vos scripts de site « Non relus par Il Conto », avec le nom de votre dépôt, et approuvent chaque ajout et mise à jour."
+    "message": "Publier crée un dépôt signé des scripts de site que vous avez construits ou réparés, avec leurs sites de test synthétiques, que d’autres ajoutent par son adresse et sa clé. Rien n’est envoyé nulle part : l’extension prépare les fichiers en zip, et vous les déposez là où des fichiers sont servis en https sans connexion (un site statique, les fichiers bruts d’une forge Git, un hébergeur de fichiers). Les autres voient vos scripts de site « Non relus par Il Conto », avec le nom de votre dépôt, et approuvent chaque ajout et mise à jour."
   },
   "publish_about_title": {
     "message": "Votre propre dépôt signé"
   },
   "publish_adapters_note": {
-    "message": "Cochez les scripts de site à publier. Chacun est publié sous votre préfixe, non relu, avec son site synthétique ; ses fichiers sont d'abord analysés pour tout ce qui viendrait de vos vraies pages."
+    "message": "Cochez les scripts de site à publier. Chacun est publié sous votre préfixe, non relu, avec son site synthétique ; ses fichiers sont d’abord analysés pour tout ce qui viendrait de vos vraies pages."
   },
   "publish_adapters_title": {
     "message": "Vos scripts de site"
@@ -4692,10 +4692,10 @@
     "message": "Gardée : votre prochaine publication la nomme comme source."
   },
   "publish_address_label": {
-    "message": "L'adresse https où vous les avez déposés"
+    "message": "L’adresse https où vous les avez déposés"
   },
   "publish_address_ok": {
-    "message": "Garder l'adresse"
+    "message": "Garder l’adresse"
   },
   "publish_as_code": {
     "message": "Un script de site avec du code, publié comme $id$",
@@ -4752,7 +4752,7 @@
     }
   },
   "publish_feedback_kept": {
-    "message": "Gardée : votre prochaine publication nomme $address$, et « Fonctionne pour moi » l'ouvre.",
+    "message": "Gardée : votre prochaine publication nomme $address$, et « Fonctionne pour moi » l’ouvre.",
     "placeholders": {
       "address": {
         "content": "$1"
@@ -4760,13 +4760,13 @@
     }
   },
   "publish_feedback_label": {
-    "message": "Où l'on dit qu'un script de site fonctionne (un suivi de tickets en https, facultatif)"
+    "message": "Où l’on dit qu’un script de site fonctionne (un suivi de tickets en https, facultatif)"
   },
   "publish_feedback_none": {
-    "message": "Pas d'adresse de retours : les autres ne voient pas « Fonctionne pour moi »."
+    "message": "Pas d’adresse de retours : les autres ne voient pas « Fonctionne pour moi »."
   },
   "publish_feedback_ok": {
-    "message": "Garder l'adresse de retours"
+    "message": "Garder l’adresse de retours"
   },
   "publish_finding": {
     "message": "$id$, $file$ : $rule$.",
@@ -4791,7 +4791,7 @@
     }
   },
   "publish_found": {
-    "message": "Rien n'a été publié : les analyses ont trouvé ce qui suit. Corrigez ou reconstruisez le script de site, puis publiez à nouveau."
+    "message": "Rien n’a été publié : les analyses ont trouvé ce qui suit. Corrigez ou reconstruisez le script de site, puis publiez à nouveau."
   },
   "publish_give": {
     "message": "Donnez aux autres :\nAdresse : $address$\nClé publique : $key$\nNom : $name$",
@@ -4817,7 +4817,7 @@
     "message": "Les fichiers .key et .pub de la clé"
   },
   "publish_import_note": {
-    "message": "Une clé exportée d'un autre navigateur ou profil : ses fichiers .key et .pub, et sa phrase secrète. La première fois ici, donnez aussi le préfixe et le nom ci-dessus."
+    "message": "Une clé exportée d’un autre navigateur ou profil : ses fichiers .key et .pub, et sa phrase secrète. La première fois ici, donnez aussi le préfixe et le nom ci-dessus."
   },
   "publish_import_ok": {
     "message": "Importer la clé"
@@ -4829,7 +4829,7 @@
     "message": "La clé est importée."
   },
   "publish_key_changed_signed": {
-    "message": "Votre clé est passée de $from$ à $to$ : l'ancienne clé a signé la déclaration, publiée avec chaque index.",
+    "message": "Votre clé est passée de $from$ à $to$ : l’ancienne clé a signé la déclaration, publiée avec chaque index.",
     "placeholders": {
       "from": {
         "content": "$1"
@@ -4860,7 +4860,7 @@
     "message": "Votre nouvelle clé est créée. Publiez à nouveau pour que les autres la reçoivent."
   },
   "publish_new_key_note": {
-    "message": "Avec votre ancienne phrase secrète, votre ancienne clé signe une déclaration de la nouvelle (key-change.json, publié à côté de votre index), et les extensions des autres la suivent. Sans elle (une phrase oubliée), les autres voient que la clé de votre dépôt a changé et doivent l'ajouter à nouveau."
+    "message": "Avec votre ancienne phrase secrète, votre ancienne clé signe une déclaration de la nouvelle (key-change.json, publié à côté de votre index), et les extensions des autres la suivent. Sans elle (une phrase oubliée), les autres voient que la clé de votre dépôt a changé et doivent l’ajouter à nouveau."
   },
   "publish_new_key_ok": {
     "message": "Créer la nouvelle clé"
@@ -4872,16 +4872,16 @@
     "message": "Nouvelle phrase secrète"
   },
   "publish_no_site": {
-    "message": "Il n'a pas de site synthétique à publier avec lui : construisez-le ou réparez-le avec l'IA de votre Il Conto."
+    "message": "Il n’a pas de site synthétique à publier avec lui : construisez-le ou réparez-le avec l’IA de votre Il Conto."
   },
   "publish_none": {
-    "message": "Vous n'avez pas encore de script de site à vous : construisez-en ou réparez-en un avec l'IA de votre Il Conto d'abord."
+    "message": "Vous n’avez pas encore de script de site à vous : construisez-en ou réparez-en un avec l’IA de votre Il Conto d’abord."
   },
   "publish_not_yours": {
-    "message": "Pas à vous de le publier : il vient d'un dépôt."
+    "message": "Pas à vous de le publier : il vient d’un dépôt."
   },
   "publish_old_passphrase": {
-    "message": "Ancienne phrase secrète (vide si vous l'avez oubliée)"
+    "message": "Ancienne phrase secrète (vide si vous l’avez oubliée)"
   },
   "publish_passphrase_again": {
     "message": "La phrase secrète à nouveau"
@@ -4896,10 +4896,10 @@
     "message": "Les deux phrases secrètes diffèrent."
   },
   "publish_prefix_label": {
-    "message": "Préfixe d'identifiant (vos scripts de site sont <préfixe>.<site>)"
+    "message": "Préfixe d’identifiant (vos scripts de site sont <préfixe>.<site>)"
   },
   "publish_public_label": {
-    "message": "Votre clé publique : donnez-la aux autres avec l'adresse de votre dépôt"
+    "message": "Votre clé publique : donnez-la aux autres avec l’adresse de votre dépôt"
   },
   "publish_repairs": {
     "message": "Il répare $id$ $version$.",
@@ -4936,7 +4936,7 @@
     "message": "Votre clé est créée. Exportez-la pour en garder une copie : sans elle et sa phrase secrète, un profil perdu veut dire une nouvelle clé."
   },
   "publish_setup_note": {
-    "message": "Une fois : un préfixe d'identifiant pour vos scripts de site (lettres et chiffres), un nom affiché comme celui de votre dépôt (rien d'autre sur vous n'est demandé ni publié) et une phrase secrète qui protège votre clé de signature. La phrase secrète n'est jamais conservée : oubliée, il faut une nouvelle clé, que les autres voient comme un changement de clé."
+    "message": "Une fois : un préfixe d’identifiant pour vos scripts de site (lettres et chiffres), un nom affiché comme celui de votre dépôt (rien d’autre sur vous n’est demandé ni publié) et une phrase secrète qui protège votre clé de signature. La phrase secrète n’est jamais conservée : oubliée, il faut une nouvelle clé, que les autres voient comme un changement de clé."
   },
   "publish_setup_ok": {
     "message": "Créer ma clé"
@@ -4948,7 +4948,7 @@
     "message": "Publier vos scripts de site"
   },
   "publish_upload_note": {
-    "message": "Décompressez les fichiers et déposez-les tels quels là où des fichiers sont servis en https sans connexion (un site statique, les fichiers bruts d'une forge Git, un hébergeur) : index.json à la racine de l'adresse. Un dossier local ou une adresse http n'est pas une adresse que d'autres peuvent ajouter. Puis dites où vous les avez déposés."
+    "message": "Décompressez les fichiers et déposez-les tels quels là où des fichiers sont servis en https sans connexion (un site statique, les fichiers bruts d’une forge Git, un hébergeur) : index.json à la racine de l’adresse. Un dossier local ou une adresse http n’est pas une adresse que d’autres peuvent ajouter. Puis dites où vous les avez déposés."
   },
   "publish_who": {
     "message": "Publication en tant que $name$ : vos scripts de site sont $prefix$.<site>, signés par la clé $key$.",
@@ -6015,7 +6015,7 @@
     }
   },
   "submit_certify": {
-    "message": "J'ai écrit ce script de site ou j'ai le droit de le proposer, et je l'offre sous l'AGPL-3.0 ou ultérieure (le Developer Certificate of Origin) : le commit est signé du nom de mon dépôt."
+    "message": "J’ai écrit ce script de site ou j’ai le droit de le proposer, et je l’offre sous l’AGPL-3.0 ou ultérieure (le Developer Certificate of Origin) : le commit est signé du nom de mon dépôt."
   },
   "submit_change_fr_label": {
     "message": "Son premier changement en français, si vous le pouvez"
@@ -6024,28 +6024,28 @@
     "message": "Son premier changement, en anglais"
   },
   "submit_closed": {
-    "message": "Les propositions ouvriront quand le dépôt de l'extension sera public. D'ici là, vous pouvez enregistrer la proposition (ses fichiers et sa description, en zip) et la garder."
+    "message": "Les propositions ouvriront quand le dépôt de l’extension sera public. D’ici là, vous pouvez enregistrer la proposition (ses fichiers et sa description, en zip) et la garder."
   },
   "submit_description_fr_label": {
-    "message": "En français, si vous le pouvez (sinon une personne qui maintient le projet l'ajoute)"
+    "message": "En français, si vous le pouvez (sinon une personne qui maintient le projet l’ajoute)"
   },
   "submit_description_label": {
-    "message": "Ce qu'il lit, en anglais"
+    "message": "Ce qu’il lit, en anglais"
   },
   "submit_found": {
-    "message": "Rien n'a été proposé : les analyses ont trouvé ce qui suit. Corrigez ou reconstruisez le script de site, publiez-le à nouveau, puis proposez-le."
+    "message": "Rien n’a été proposé : les analyses ont trouvé ce qui suit. Corrigez ou reconstruisez le script de site, publiez-le à nouveau, puis proposez-le."
   },
   "submit_name_label": {
-    "message": "Son nom dans le catalogue (lettres, chiffres et traits d'union)"
+    "message": "Son nom dans le catalogue (lettres, chiffres et traits d’union)"
   },
   "submit_needs_github": {
     "message": "Connectez-vous à GitHub ci-dessus pour ouvrir une demande de fusion, ou enregistrez la proposition."
   },
   "submit_none": {
-    "message": "Rien à proposer pour l'instant : publiez d'abord un de vos scripts de site."
+    "message": "Rien à proposer pour l’instant : publiez d’abord un de vos scripts de site."
   },
   "submit_note": {
-    "message": "Proposez un script de site que vous avez publié au catalogue d'Il Conto. Il y entre comme l'un des scripts de site de l'extension, un dossier avec son site synthétique, après les mêmes analyses que la publication ; les vérifications de l'extension s'y appliquent, et une personne qui maintient le projet décide. Accepté, il est livré signé dans le catalogue suivant."
+    "message": "Proposez un script de site que vous avez publié au catalogue d’Il Conto. Il y entre comme l’un des scripts de site de l’extension, un dossier avec son site synthétique, après les mêmes analyses que la publication ; les vérifications de l’extension s’y appliquent, et une personne qui maintient le projet décide. Accepté, il est livré signé dans le catalogue suivant."
   },
   "submit_open": {
     "message": "Les propositions sont ouvertes : une demande de fusion sur $repo$, depuis votre compte GitHub.",
@@ -6089,7 +6089,7 @@
     }
   },
   "submit_send_later": {
-    "message": "Où l'envoyer sera indiqué ici quand les propositions ouvriront."
+    "message": "Où l’envoyer sera indiqué ici quand les propositions ouvriront."
   },
   "submit_send_to": {
     "message": "Envoyez le zip enregistré à $address$.",
