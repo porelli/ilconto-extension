@@ -328,6 +328,9 @@ async function freePort() {
 
 /** The synthetic first user, as Il Conto's end-to-end tests make it. */
 const USER = { email: 'ann@example.com', display_name: 'Ann Example', household_name: 'Example household', password: 'correct horse battery staple' };
+// The first-run setup's token the server starts with (Il Conto's ADR-1381); an
+// Il Conto before it ignores both the setting and the field.
+const SETUP_TOKEN = 'synthetic-setup-token-for-tests';
 const CSRF = { 'x-requested-with': 'ilconto' };
 
 /** Il Conto's release binary on a fresh data directory, with its first user signed in (`api`). */
@@ -341,6 +344,7 @@ export async function realIlConto(bin) {
     ILCONTO_LISTEN_ADDR: `127.0.0.1:${port}`,
     ILCONTO_PUBLIC_URL: base,
     ILCONTO_LOG_LEVEL: 'warn',
+    ILCONTO_SETUP_TOKEN: SETUP_TOKEN,
     // Offline, as Il Conto's own end-to-end servers (web/e2e/support/server.ts):
     // no default catalogue (its ADR-1357, fetched by default from the
     // extension's published one) and no merchant lists, else the server
@@ -367,7 +371,7 @@ export async function realIlConto(bin) {
     if (Date.now() > deadline) throw new Error(`ilconto did not become ready: ${log.slice(-2000)}`);
     await new Promise((r) => setTimeout(r, 200));
   }
-  const setup = await fetch(`${base}/api/v1/setup`, { method: 'POST', headers: { ...CSRF, 'content-type': 'application/json' }, body: JSON.stringify(USER) });
+  const setup = await fetch(`${base}/api/v1/setup`, { method: 'POST', headers: { ...CSRF, 'content-type': 'application/json' }, body: JSON.stringify({ ...USER, setup_token: SETUP_TOKEN }) });
   if (setup.status !== 201) throw new Error(`first-run setup failed: HTTP ${setup.status}`);
   const cookie = setup.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
   /** The first user's request, with their session. */

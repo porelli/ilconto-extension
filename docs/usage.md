@@ -183,7 +183,7 @@ its state (waiting, running, waiting for you, done, skipped, failed), with "Go t
 to your Il Conto, once you connected the extension there (Connect shows a code to approve on
 your Il Conto; it may only import, `import:write`): rows and balances wait for you in Il
 Conto's import review and account mapping, with the site script that read them. Connect it in
-each browser you use: each is listed in Il Conto (Settings › Extension) under its own name,
+each browser you use: each is listed in Il Conto (Sources › Use the extension) under its own name,
 such as "Firefox on macOS", and disconnected there on its own; connecting the same browser again
 replaces only its own link (amendment of 2026-11-28). Save files saves
 the files instead, or as well; each source remembers when it last reached Il Conto and files,
