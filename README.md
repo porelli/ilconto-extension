@@ -58,13 +58,25 @@ Il Conto"), or your own local ones.
 
 The extension isn't in the Chrome Web Store or on addons.mozilla.org yet. Each
 [release](https://github.com/porelli/ilconto-extension/releases/latest) attaches both builds
-as zips, with their `SHA256SUMS`.
+as zips, with their `SHA256SUMS` (`sha256sum -c SHA256SUMS --ignore-missing` checks a
+download).
 
-- **Chrome:** unzip `ilconto-extension-chrome-<version>.zip`, open `chrome://extensions`,
-  turn on Developer mode, then Load unpacked and pick the folder.
-- **Firefox:** `about:debugging` › This Firefox › Load Temporary Add-on, and pick
-  `ilconto-extension-firefox-<version>.zip`. Firefox removes a temporary add-on when it
-  restarts.
+**Chrome, Edge and Brave:**
+
+1. Unzip `ilconto-extension-chrome-<version>.zip` into a folder you keep.
+2. Open `chrome://extensions` (`edge://extensions` in Edge) and turn on Developer mode.
+3. Choose Load unpacked and pick the folder. To update, unzip the next release over it and
+   reload the extension there.
+
+**Firefox:**
+
+1. Open `about:debugging`, then This Firefox.
+2. Choose Load Temporary Add-on.
+3. Pick `ilconto-extension-firefox-<version>.zip`. Firefox removes a temporary add-on when
+   it restarts: load it again after each restart, until a release is signed by Mozilla.
+
+Il Conto's book has the same steps, and what an Il Conto's operator sets to link store pages
+instead: [Installing the browser extension](https://github.com/porelli/ilconto/blob/main/docs/book/src/getting-started/extension.md).
 
 To build it yourself (Node.js 22 or later):
 
@@ -88,7 +100,7 @@ no manifest on purpose, so a browser refuses to load unbuilt code. Each build sh
 4. Rows and balances wait in Il Conto's import review and account mapping. Receipts wait in
    your Inbox.
 
-Each browser you connect is listed in Il Conto under Settings › Extension, and can be
+Each browser you connect is listed in Il Conto under Sources › Use the extension, and can be
 disconnected there on its own. Without an Il Conto, "Save files" saves the same data as
 files.
 
