@@ -200,6 +200,12 @@ has of its stores: the receipts' numbers, whether each is complete, and the item
 details it has, never names or amounts, asked once before the run's guard goes on and kept
 for that run only. Amazon's then skips the orders and product pages Il Conto has
 ([docs/adr/1329-the-extension-tells-a-run-what-il-conto-already-has.md](adr/1329-the-extension-tells-a-run-what-il-conto-already-has.md)).
-A run for files, the first export and the one after "Export everything again" read
-everything. Declaring `known` is approved as a domain is, and an update adding a kind waits
+A store's first export to Il Conto starts a week before the newest of its orders your Il
+Conto has (its receipts' purchase days when Il Conto lists `import.known.dates`, else the day
+it last got them), said on its row before it runs ("From Nov 27, a week before your newest
+Amazon.ca order in Il Conto"); it reads everything only when Il Conto has none. A run for
+files, a bank's first export and the one after "Export everything again" read everything.
+A run for Il Conto never ends complete before Il Conto took it: when sending fails, what it
+read is kept in this browser and its row says so, with "Send again", which sends the same
+rows without running the site. Declaring `known` is approved as a domain is, and an update adding a kind waits
 for your approval.

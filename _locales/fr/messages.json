@@ -3617,6 +3617,9 @@
   "error_not_waiting": {
     "message": "Cette source n’attend plus votre connexion."
   },
+  "error_nothing_unsent": {
+    "message": "rien n’attend d’être envoyé : exportez-le à nouveau"
+  },
   "error_op_unknown": {
     "message": "$op$ n’est pas une opération",
     "placeholders": {
@@ -6034,6 +6037,14 @@
       }
     }
   },
+  "sources_send_again": {
+    "message": "Envoyer $name$ à nouveau",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_sign_in": {
     "message": "Se connecter à $name$",
     "placeholders": {
@@ -6083,6 +6094,36 @@
   "sources_skip_one": {
     "message": "Passer celle-ci"
   },
+  "sources_start_everything": {
+    "message": "Tout : Il Conto n’a encore aucune commande $store$",
+    "placeholders": {
+      "store": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_start_store": {
+    "message": "Depuis le $day$, une semaine avant votre commande $store$ la plus récente dans Il Conto",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      },
+      "store": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_start_store_imported": {
+    "message": "Depuis le $day$, une semaine avant la dernière fois qu’Il Conto a reçu vos commandes $store$",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      },
+      "store": {
+        "content": "$2"
+      }
+    }
+  },
   "sources_stop": {
     "message": "Arrêter"
   },
@@ -6127,6 +6168,25 @@
       },
       "name": {
         "content": "$2"
+      }
+    }
+  },
+  "sources_unreachable_kept": {
+    "message": "Non envoyé à Il Conto : $url$ n’a pas répondu. Vérifiez que votre Il Conto fonctionne et que cet ordinateur l’atteint, puis appuyez sur « Envoyer $name$ à nouveau ».",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_unsent": {
+    "message": "Lu le $day$ et gardé dans ce navigateur : pas encore dans Il Conto",
+    "placeholders": {
+      "day": {
+        "content": "$1"
       }
     }
   },

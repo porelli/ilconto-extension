@@ -48,10 +48,10 @@ function fakePage({ connected = true, answers = {} } = {}) {
   };
 }
 
-function mount(page, lang = 'en') {
+function mount(page, lang = 'en', extra = {}) {
   const { doc, body } = fakeDom(['be-here-host']);
   const host = doc.getElementById('be-here-host');
-  const ui = here.createHere(doc, host, { page, pages, pagesUi: { ...pagesUi, languageOf: () => pages.language(lang) }, language: () => I18n.language(lang), timeZone: () => 'UTC' });
+  const ui = here.createHere(doc, host, { page, pages, pagesUi: { ...pagesUi, languageOf: () => pages.language(lang) }, language: () => I18n.language(lang), timeZone: () => 'UTC', ...extra });
   return { doc, body, host, ui };
 }
 
@@ -74,14 +74,17 @@ test('on a supported site: each adapter, whether it is a source, its last run, E
   // One primary (the usability review of 2026-12-11): the source's Export now; the others secondary.
   const kinds = (node) => buttonsOf(node).map((b) => b.getAttribute('class'));
   assert.deepEqual([kinds(bank), kinds(store)], [['be-action-btn secondary', 'be-action-btn secondary'], ['be-action-btn primary']]);
-  // The destinations, in the shared words: files by default, Il Conto once chosen.
+  // The destinations, in the shared words: connected, Il Conto by default (the operator's finding of
+  // 2026-12-19: a connected person's "Export now" went to files alone, and Il Conto never got it).
   assert.equal(text(doc.getElementById('be-here-to-ilconto-label')), pages.say('en', 'outputsChoice.ilconto'));
-  assert.equal(doc.getElementById('be-here-to-files').checked, true);
+  assert.deepEqual([doc.getElementById('be-here-to-ilconto').checked, doc.getElementById('be-here-to-files').checked], [true, false]);
   assert.equal(doc.getElementById('be-here-to-ilconto').disabled, false);
-  const ilconto = doc.getElementById('be-here-to-ilconto');
-  ilconto.checked = true;
-  await Promise.all(ilconto.listeners.change.map((fn) => fn()));
-  await buttonsOf(bank)[0].click();
+  // Files chosen too: drawn again, the focus kept on the box.
+  const files = doc.getElementById('be-here-to-files');
+  files.checked = true;
+  await Promise.all(files.listeners.change.map((fn) => fn()));
+  assert.equal(doc.activeElement, doc.getElementById('be-here-to-files'));
+  await buttonsOf(doc.getElementById('be-here-list').children[0])[0].click();
   assert.deepEqual(page.exported, [{ tabId: 7, adapter: { kind: 'bundled', id: 'example.example-bank' }, ilconto: true, files: true }]);
   assert.equal(text(doc.getElementById('be-here-status')), 'Exporting Example Bank from this tab.');
   // The choice stays as left when the block is drawn again (its last run moved once the export ended).
@@ -105,7 +108,7 @@ test('Add as a source: this tab\'s page, the sources reloaded, the block drawn a
   const { ui, doc } = mount(page);
   await ui.show(3);
   // Not connected: Il Conto can't be chosen.
-  assert.deepEqual([doc.getElementById('be-here-to-ilconto').disabled, doc.getElementById('be-here-to-ilconto').checked, ui.chosen.ilconto], [true, false, false]);
+  assert.deepEqual([doc.getElementById('be-here-to-ilconto').disabled, doc.getElementById('be-here-to-ilconto').checked, ui.destinations()], [true, false, { ilconto: false, files: true }]);
   // And says why, and where it is turned on.
   assert.equal(text(doc.getElementById('be-here-to-ilconto-hint')), I18n.say('en', 'sources_connect_first'));
   const [first, add] = buttonsOf(doc.getElementById('be-here-list'));
@@ -374,4 +377,45 @@ test('"Add every supported site open in this window" (ADR-1350): offered while a
   await third.ui.show(7);
   await third.doc.getElementById('be-here-add-open').click();
   assert.equal(text(third.doc.getElementById('be-here-status')), '');
+});
+
+test("Export now sends where Export all does until chosen here; a store says where its first export starts, and what waits to be sent with Send again", async () => {
+  const unsent = { at: '2026-12-19T10:00:00.000Z', rows: 145, why: null, code: null };
+  const AMAZON = { kind: 'bundled', id: 'example.example-store', key: 'bundled:example.example-store', name: 'Example Store', source: true, last_run: { at: '2026-12-19T10:00:00Z', outcome: 'failed', reason: 'unreachable' }, start: { day: '2026-11-27', basis: 'imported' }, unsent };
+  const state = { tabId: 9, url: 'https://www.store.example/orders', host: 'www.store.example', adapters: [AMAZON] };
+  const page = fakePage({ answers: { 'export-here-state': () => state } });
+  const sentAgain = [];
+  const { doc } = fakeDom([]);
+  Object.assign(page, {
+    // Export all's choice, kept for the panel and the sources page: files alone.
+    outputs: { get: () => ({ ilconto: false, files: true }) },
+    startText: (start, name) => [`From ${start.day}, a week before Il Conto last got your ${name} orders`, 'sources_start_store_imported'],
+    unsentNote: (u) => Object.assign(doc.createElement('div'), { textContent: `kept ${u.rows}` }),
+    sendAgainButton: (s) => {
+      const b = doc.createElement('button');
+      b.textContent = `Send ${s.name} again`;
+      b.addEventListener('click', () => sentAgain.push(s.key));
+      return b;
+    },
+  });
+  const mounted = mount(page);
+  await mounted.ui.show(9);
+  const item = () => mounted.doc.getElementById('be-here-list').children[0];
+  // Files alone, as Export all: where it starts isn't said (it reads everything for a file).
+  assert.deepEqual(mounted.ui.destinations(), { ilconto: false, files: true });
+  assert.equal(all(item()).some((n) => n.getAttribute && n.getAttribute('data-line') === 'start'), false);
+  // What waits to be sent, and Send again, whatever is chosen.
+  assert.deepEqual(item().children.slice(3).map(text), ['Export now', 'kept 145', 'Send Example Store again']);
+  await buttonsOf(item())[1].click();
+  assert.deepEqual(sentAgain, ['bundled:example.example-store']);
+  // To Il Conto, chosen here: where its first export starts, before it runs.
+  const box = mounted.doc.getElementById('be-here-to-ilconto');
+  box.checked = true;
+  await Promise.all(box.listeners.change.map((fn) => fn()));
+  const start = all(item()).find((n) => n.getAttribute && n.getAttribute('data-line') === 'start');
+  assert.deepEqual([text(start), start.getAttribute('lang')], ['From 2026-11-27, a week before Il Conto last got your Example Store orders', 'en']);
+  // The panel's own outputs win over the page's, and none kept: Il Conto once connected.
+  const own = mount(fakePage({ answers: { 'export-here-state': () => ({ ...state, adapters: [{ ...AMAZON, start: null, unsent: null }] }) } }), 'en', { outputs: { get: () => null } });
+  await own.ui.show(9);
+  assert.deepEqual(own.ui.destinations(), { ilconto: true, files: false });
 });

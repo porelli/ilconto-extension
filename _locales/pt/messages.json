@@ -3617,6 +3617,9 @@
   "error_not_waiting": {
     "message": "Esta fonte não está mais aguardando você entrar."
   },
+  "error_nothing_unsent": {
+    "message": "nada disso espera para ser enviado: exporte-o novamente"
+  },
   "error_op_unknown": {
     "message": "$op$ não é uma operação",
     "placeholders": {
@@ -6034,6 +6037,14 @@
       }
     }
   },
+  "sources_send_again": {
+    "message": "Enviar $name$ novamente",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_sign_in": {
     "message": "Entrar em $name$",
     "placeholders": {
@@ -6083,6 +6094,36 @@
   "sources_skip_one": {
     "message": "Pular esta"
   },
+  "sources_start_everything": {
+    "message": "Tudo: o Il Conto ainda não tem pedidos de $store$",
+    "placeholders": {
+      "store": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_start_store": {
+    "message": "A partir de $day$, uma semana antes do seu pedido mais recente de $store$ no Il Conto",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      },
+      "store": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_start_store_imported": {
+    "message": "A partir de $day$, uma semana antes da última vez que o Il Conto recebeu seus pedidos de $store$",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      },
+      "store": {
+        "content": "$2"
+      }
+    }
+  },
   "sources_stop": {
     "message": "Parar"
   },
@@ -6127,6 +6168,25 @@
       },
       "name": {
         "content": "$2"
+      }
+    }
+  },
+  "sources_unreachable_kept": {
+    "message": "Não enviado ao Il Conto: $url$ não respondeu. Verifique se o seu Il Conto está em execução e se este computador o alcança, e então clique em “Enviar $name$ novamente”.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_unsent": {
+    "message": "Lido em $day$ e guardado neste navegador: ainda não está no Il Conto",
+    "placeholders": {
+      "day": {
+        "content": "$1"
       }
     }
   },

@@ -56,8 +56,19 @@
       return node;
     };
     const status = el('p', { class: 'be-note', id: 'be-here-status', role: 'status', 'aria-live': 'polite' });
-    // The choice, kept as the person leaves it while the block is drawn again.
-    const chosen = { ilconto: false, files: true };
+    // The choice, kept as the person leaves it while the block is drawn again; until they do, Export
+    // all's (`env.outputs`, kept for the panel and the sources page), else Il Conto once connected (the
+    // operator's finding of 2026-12-19: "Export now" sent a connected person's run to files alone, so
+    // Il Conto never got it).
+    const chosen = { ilconto: null, files: null };
+    /** Where "Export now" sends, as chosen here, else as Export all does, else to Il Conto when connected (else files). */
+    function destinations() {
+      const outputs = env.outputs || page.outputs;
+      const kept = outputs ? outputs.get() : null;
+      const pick = (name, fallback) => (chosen[name] !== null ? chosen[name] : kept && typeof kept[name] === 'boolean' ? kept[name] : fallback);
+      const ilconto = page.connected && pick('ilconto', true);
+      return { ilconto, files: pick('files', !ilconto) };
+    }
     let shown = null;
     let tabId = null;
     /** Each adapter's "Export now" as last drawn, by its source key. */
@@ -67,9 +78,11 @@
     function choice(name) {
       const id = `be-here-to-${name}`;
       const box = el('input', { type: 'checkbox', id, 'aria-describedby': `${id}-hint` });
-      box.checked = chosen[name];
+      box.checked = destinations()[name];
       box.addEventListener('change', () => {
         chosen[name] = box.checked;
+        draw(shown);
+        doc.getElementById(id).focus();
       });
       const hint = el('p', { class: 'be-note', id: `${id}-hint`, text: pages.say(language(), `outputsChoice.${name}Hint`) });
       const node = el('div', { class: 'be-output' }, box,
@@ -179,8 +192,13 @@
           const item = el('li', { class: 'be-adapter-item', 'data-key': a.key },
             el('p', { class: 'be-adapter-name', text: a.name }),
             el('p', { class: 'be-note', text: a.source ? t('here_source') : t('here_not_source') }),
-            el('p', { class: 'be-note', text: last }),
-            exportNow);
+            el('p', { class: 'be-note', text: last }));
+          // A store's first export to Il Conto: where it starts, before it runs.
+          const start = destinations().ilconto && page.startText ? page.startText(a.start, a.name) : null;
+          if (start !== null) item.appendChild(el('p', { class: 'be-note', 'data-line': 'start', lang: t.langOf(start[1]), text: start[0] }));
+          item.appendChild(exportNow);
+          // What its last run read and Il Conto didn't take, kept here: "Send again", without reading the site again.
+          if (a.unsent && page.unsentNote) item.append(page.unsentNote(a.unsent), page.sendAgainButton(a));
           if (state.ai && changedSite(a.last_run)) {
             const repair = el('button', { class: 'be-action-btn secondary', type: 'button', 'data-action': 'repair', 'aria-label': t('here_repair_label', { name: a.name }), text: t('here_repair') });
             repair.addEventListener('click', () => openBuild(a.id));
@@ -196,8 +214,6 @@
         const [ilconto, files] = [choice('ilconto'), choice('files')];
         ilconto.box.disabled = !page.connected;
         if (!page.connected) {
-          ilconto.box.checked = false;
-          chosen.ilconto = false;
           // Off: says why, and where it is turned on.
           ilconto.hint.textContent = t('sources_connect_first');
           ilconto.hint.setAttribute('lang', t.langOf('sources_connect_first'));
@@ -262,7 +278,7 @@
 
     async function exportIt(a) {
       status.textContent = words()('here_started', { name: a.name });
-      await page.exportHere({ tabId: shown.tabId, adapter: { kind: a.kind, id: a.id }, ilconto: chosen.ilconto, files: chosen.files });
+      await page.exportHere({ tabId: shown.tabId, adapter: { kind: a.kind, id: a.id }, ...destinations() });
     }
 
     async function addIt(a) {
@@ -282,7 +298,7 @@
 
     // Its last run moves once an export ends.
     page.onEnded(() => (tabId === null ? undefined : show(tabId)));
-    return { show, get shown() { return shown; }, chosen };
+    return { show, get shown() { return shown; }, chosen, destinations };
   }
 
   return { createHere };

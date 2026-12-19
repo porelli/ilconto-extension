@@ -28,6 +28,17 @@
 //   alone of a source that reached it before is told what Il Conto already
 //   has of the adapter's stores (its `known`, ADR-1329), so it skips the
 //   pages it would only read again;
+// - a run for Il Conto ends only once Il Conto took what it read (until then
+//   it runs, never "complete"); what it read is kept in `storage.local`
+//   meanwhile (`ilconto.unsent`), so a send that failed, or a background that
+//   stopped, loses nothing: "Send again" sends it without running the site
+//   again (ADR-1005, amended 2026-12-19);
+// - a store's first export to Il Conto in this browser (no first day chosen)
+//   starts a week before the newest Il Conto has of it (`GET
+//   /api/v1/import/known`: its newest purchase day, from an Il Conto listing
+//   `import.known.dates`, else when it last got the store's receipts), as a
+//   bank's starts after its accounts' last day; everything only when Il
+//   Conto has none, or after "Export everything again";
 // - each source's last run (when, how it ended, why), for its row;
 // - while a source runs, what it does now (its adapter's progress: its
 //   message, or steps done of how many, and what it waits for the person
@@ -53,6 +64,16 @@
   'use strict';
 
   const SOURCES = 'ilconto.sources';
+  /**
+   * What runs for Il Conto read and Il Conto hasn't taken yet, by source key
+   * (each run's outputs, network report and times, the adapter's provenance):
+   * kept in `storage.local` from the moment a run read until Il Conto took
+   * it, so a send that failed, or a background that stopped meanwhile, loses
+   * nothing ("Send again" sends it without running the site again).
+   */
+  const UNSENT = 'ilconto.unsent';
+  /** The most of a run's outputs kept to send again, as JSON characters (`storage.local` holds 10 MiB in Chrome). */
+  const UNSENT_CHARS = 8 * 1024 * 1024;
   /** How far before its last export a source's next export starts. */
   const OVERLAP_DAYS = 7;
   const DAY_MS = 86_400_000;
@@ -124,6 +145,9 @@
     return sinceOf(days.sort()[0], source.from);
   }
 
+  /** Whether `manifest`'s adapter is a store's: it reads receipts only (no accounts, whose last days say where a first export starts). */
+  const isStore = (manifest) => Array.isArray(manifest.outputs) && manifest.outputs.length > 0 && manifest.outputs.every((o) => o === 'receipts');
+
   /** The manifest's host patterns, without their purposes (a host may be `{host, purpose}`, ADR-1009). */
   const hostNames = (manifest) => manifest.hosts.map((h) => (typeof h === 'string' ? h : h.host));
 
@@ -157,7 +181,31 @@
     // A review batch's `started_at` and `ended_at`: when the run that read it began and ended, so
     // its source run in Il Conto's history lasts as long as the run did (not 0 s from the batch's arrival).
     runTimes: 'import.run_times',
+    // `GET /api/v1/import/known`'s receipts with their purchase day (`date`, YYYY-MM-DD): where a store's
+    // first export starts (a week before the newest); without it, a week before the newest `imported_at`.
+    knownDates: 'import.known.dates',
   };
+
+  /** A day, YYYY-MM-DD, that is one. */
+  const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+
+  /**
+   * Where a store's first export starts by what Il Conto has of it
+   * (`got`, its `GET /api/v1/import/known` answer for receipts; `dated`,
+   * whether it lists `import.known.dates`): a week before its newest
+   * purchase (`basis` 'order'), else, from an Il Conto that gives no
+   * purchase days, a week before it last got the store's receipts
+   * ('imported'); everything (`day` null, 'nothing') when it has none;
+   * null when the answer says nothing usable.
+   */
+  function storeStartOf(got, dated) {
+    if (!got || !Array.isArray(got.receipts)) return null;
+    if (got.receipts.length === 0) return { day: null, basis: 'nothing' };
+    const days = dated ? got.receipts.map((r) => r && r.date).filter(isDay) : [];
+    const basis = days.length > 0 ? 'order' : 'imported';
+    const newest = (days.length > 0 ? days : got.receipts.map((r) => String((r && r.imported_at) || '').slice(0, 10)).filter(isDay)).sort().pop();
+    return newest === undefined ? null : { day: sinceOf(newest), basis };
+  }
 
   /** The outputs a run's count of rows adds up (its accounts are not rows), as the sources page counts them. */
   const ROWS = ['transactions', 'investments', 'balances', 'grants', 'receipts'];
@@ -422,6 +470,103 @@
     async function kept() {
       return (await env.local.get(SOURCES))[SOURCES] || [];
     }
+
+    /** The runs read for Il Conto that it hasn't taken yet, by source key (UNSENT). */
+    async function unsentAll() {
+      return (await env.local.get(UNSENT))[UNSENT] || {};
+    }
+    let unsentWrites = Promise.resolve();
+    /** Changes the runs waiting to be sent with `fn(all)` (in place), one change after the other; false when storage refused it. */
+    function changeUnsent(fn) {
+      const done = unsentWrites.then(async () => {
+        const all = await unsentAll();
+        fn(all);
+        await env.local.set({ [UNSENT]: all });
+      });
+      unsentWrites = done.catch(() => undefined);
+      return done.then(() => true, () => false);
+    }
+
+    /**
+     * What source `source`'s run read for Il Conto (`report`, ended as `end`
+     * at `times`), kept until Il Conto takes it: the outputs and network
+     * report the sending needs, the adapter's provenance and the manifest's
+     * part of it (so it is sent the same way even once the adapter changed).
+     * False when it couldn't be kept (too large for `storage.local`, or
+     * storage refused it): then it is in the background's memory only.
+     */
+    async function keepUnsent(source, manifest, end, times, runSource, report) {
+      const held = {
+        key: source.key,
+        name: source.name || manifest.name,
+        adapter: source.adapter,
+        manifest: { id: manifest.id, name: manifest.name, countries: manifest.countries || [], institutions: manifest.institutions || [] },
+        ...end,
+        ...times,
+        run_source: runSource,
+        counts: (report.result && report.result.counts) || {},
+        rows: rowsIn(report.outputs),
+        report: { adapter: report.adapter, outputs: report.outputs || {}, network: report.network || null },
+        why: null,
+        code: null,
+      };
+      let size;
+      try {
+        size = JSON.stringify(held).length;
+      } catch {
+        return false;
+      }
+      if (size > UNSENT_CHARS) return false;
+      return changeUnsent((all) => {
+        all[source.key] = held;
+      });
+    }
+
+    /** Why source `key`'s run kept to send again wasn't sent (`why`, coded, and its `code`). */
+    const noteUnsent = (key, why, code) => changeUnsent((all) => {
+      if (all[key]) Object.assign(all[key], { why: why || null, code: code || null });
+    });
+    /** Il Conto took source `key`'s run: nothing of it waits any more. */
+    const forgetUnsent = (key) => changeUnsent((all) => {
+      delete all[key];
+    });
+
+    /**
+     * Where each store's first export starts (storeStartOf), by adapter id,
+     * as Il Conto last said: asked once, then kept in this background until
+     * an export of it reached Il Conto.
+     */
+    const starts = new Map();
+    /** Whether Il Conto may be asked now: connected, and nothing runs (the guard holds the background's requests). */
+    const mayAsk = async () => !starting && !state.running && env.runner.current === null && (await env.server.state()).connected;
+    /** Il Conto may always be asked (between runs of an export, before the next one's guard). */
+    const always = async () => true;
+    /**
+     * Where a first export of store `manifest` starts (`ask()`: whether Il
+     * Conto may be asked now; `fresh`: asked again, not as last said), or
+     * null: not a store, or not known.
+     */
+    async function startOf(manifest, ask, fresh = false) {
+      if (!isStore(manifest)) return null;
+      if (!fresh && starts.has(manifest.id)) return starts.get(manifest.id);
+      if (!(await ask())) return null;
+      let start = null;
+      try {
+        const takes = env.server.capabilities ? await env.server.capabilities() : [];
+        start = storeStartOf(await env.server.known(manifest, ['receipts']), takes.includes(CAPABILITIES.knownDates));
+      } catch {
+        // Not known: said nothing of, and its first export reads everything.
+      }
+      if (start !== null) starts.set(manifest.id, start);
+      else starts.delete(manifest.id);
+      return start;
+    }
+    /**
+     * Whether a source's next export to Il Conto is its first, with no first
+     * day chosen and not "Export everything again" (`everything`, until it
+     * reached Il Conto): where it starts is Il Conto's to say.
+     */
+    const firstToIlConto = (source) => !(source.last && source.last.ilconto) && !source.from && source.everything !== true;
     /** The writes to the sources list, one after the other. */
     /** The sources removed here, for an undo: each key's source and its place in the list. */
     const removed = new Map();
@@ -495,6 +640,7 @@
       const manifest = await manifestOf(source.adapter);
       const name = manifest === null ? `${source.name} (no longer installed)` : manifest.name;
       const result = state.running ? state.results.find((r) => r.key === source.key) : undefined;
+      const held = (await unsentAll())[source.key];
       return {
         key: source.key,
         kind: source.adapter.kind,
@@ -504,6 +650,10 @@
         from: source.from || null,
         last: { ilconto: (source.last && source.last.ilconto) || null, files: (source.last && source.last.files) || null },
         gone: manifest === null,
+        // A store's first export to Il Conto: where it starts, by what Il Conto has of it.
+        start: manifest !== null && firstToIlConto(source) ? await startOf(manifest, mayAsk) : null,
+        // What a run read that Il Conto hasn't taken yet, kept to send again.
+        unsent: held === undefined ? null : unsentView(held),
         row: {
           key: source.key,
           name,
@@ -519,6 +669,9 @@
         },
       };
     }
+
+    /** A run kept to send again, as a page says it: when it ended, its rows, why it wasn't sent (coded, or null). */
+    const unsentView = (held) => ({ at: held.ended_at, rows: held.rows, why: held.why || null, code: held.code || null });
 
     /**
      * Where a source's run starts: a tab of the person's open on its site
@@ -574,13 +727,22 @@
       result.status = 'running';
       // When its run began and ended (each try of a source waiting for a sign-in is a run of its own), for its
       // line's "running for" and its source run in Il Conto; what it does now, for the pinned line.
-      const since = sinceFor(source, destinations);
+      let since = sinceFor(source, destinations);
       const startedAt = new Date(env.now()).toISOString();
       Object.assign(result, { started_at: startedAt, ended_at: null, reading: { step: null, since: since || null, rows: 0, news_at: startedAt } });
       const manifest = await manifestOf(source.adapter);
       if (manifest === null) {
         Object.assign(result, { status: 'failed', reason: 'gone', detail: I18n.coded('run_adapter_gone'), ended_at: new Date(env.now()).toISOString() });
         return;
+      }
+      // A store's first export to Il Conto in this browser: from a week before the newest Il Conto has of it
+      // (asked now, before the run's guard goes on), as a bank's starts after its accounts' last day.
+      if (since === undefined && destinations.ilconto && firstToIlConto(source)) {
+        const start = await startOf(manifest, always);
+        if (start !== null && start.day !== null) {
+          since = start.day;
+          result.reading.since = since;
+        }
       }
       let report;
       try {
@@ -610,29 +772,87 @@
         logs: [...(report.logs || [])],
       });
       if (!READ.has(result.status)) return report;
+      // Read. For Il Conto it runs on until Il Conto took it, never "complete" before (the operator's
+      // finding of 2026-12-19); what it read is kept meanwhile, to send again if sending fails.
+      const end = { status: result.status, reason: result.reason, detail: result.detail };
+      if (destinations.ilconto) result.status = 'running';
       result.read = true;
-      const runSource = formats.runSource(manifest.id, await env.sha256(manifest.id));
-      const files = formats.files(report, manifest, at, runSource);
-      // Its files count for its last export to files once saved, if the run was for files.
-      reports.set(source.key, { files, at, counts: result.status === 'complete' && destinations.files });
-      result.files = files.length;
-      if (!destinations.ilconto) return report;
-      if (stop.error !== null) {
-        notSent(result, stop.error, stop.code);
+      /** Not sent (`why`, coded, and its `code`): said, and why kept with what waits to be sent. */
+      const unsent = async (why, code) => {
+        notSent(result, why, code);
+        if (result.unsent) {
+          Object.assign(result.unsent, { why, code: code || null });
+          await noteUnsent(source.key, why, code);
+        }
         return report;
-      }
-      const complete = result.status === 'complete';
+      };
       try {
-        result.sent = await send(report, manifest, { started_at: startedAt, ended_at: at }, runSource);
+        const runSource = formats.runSource(manifest.id, await env.sha256(manifest.id));
+        const files = formats.files(report, manifest, at, runSource);
+        // Its files count for its last export to files once saved, if the run was for files.
+        reports.set(source.key, { files, at, counts: end.status === 'complete' && destinations.files });
+        result.files = files.length;
+        if (!destinations.ilconto) return report;
+        const times = { started_at: startedAt, ended_at: at };
+        result.unsent = (await keepUnsent(source, manifest, end, times, runSource, report)) ? { at, rows: rowsIn(report.outputs), why: null, code: null } : null;
+        // The connection stopped for a source before this one: not sent either.
+        if (stop.error !== null) return unsent(stop.error, stop.code);
+        result.sent = await send(report, manifest, times, runSource);
+        result.sent_line = sentLine(result.sent);
+      } catch (error) {
+        // Whatever failed once the run read (its files, the sending) says so: never a silent "complete".
+        if (!destinations.ilconto) {
+          Object.assign(result, { status: 'failed', reason: null, detail: wordsOf(error) });
+          return report;
+        }
+        if (STOPS.has(error.code)) Object.assign(stop, { error: wordsOf(error), code: error.code });
+        return unsent(wordsOf(error), error.code);
+      }
+      // Il Conto took it: the run ends as it read, and nothing of it waits.
+      Object.assign(result, end, { unsent: null });
+      await forgetUnsent(source.key);
+      starts.delete(manifest.id);
+      if (took(result.sent)) await used(source.adapter, report.adapter);
+      if (end.status === 'complete') await exported(source.key, 'ilconto', at);
+      return report;
+    }
+
+    /** A source's line before its run: waiting, nothing read. */
+    const blankResult = (key, name) => ({ key, name, status: 'waiting', reason: null, detail: null, read: false, counts: {}, files: 0, saved: false, sent: null, sent_line: null, send_error: null, send_code: null, unsent: null, notice: null, logs: [], tab_id: null, waiting: false, started_at: null, ended_at: null, reading: null });
+
+    /**
+     * "Send again": what source `held.key`'s run read and Il Conto didn't
+     * take (`held`, as UNSENT keeps it), sent as it was then, with no run of
+     * the site; it ends as that run did once Il Conto took it, else failed
+     * again with why, still kept.
+     */
+    async function resend(held) {
+      const result = resultOf(held.key);
+      const startedAt = new Date(env.now()).toISOString();
+      Object.assign(result, { status: 'running', read: true, counts: held.counts || {}, started_at: startedAt, unsent: unsentView(held), reading: { step: null, since: null, rows: held.rows, news_at: startedAt } });
+      const end = { status: held.status, reason: held.reason || null, detail: held.detail || null };
+      try {
+        result.sent = await send(held.report, held.manifest, { started_at: held.started_at, ended_at: held.ended_at }, held.run_source);
         result.sent_line = sentLine(result.sent);
       } catch (error) {
         notSent(result, wordsOf(error), error.code);
-        if (STOPS.has(error.code)) Object.assign(stop, { error: wordsOf(error), code: error.code });
-        return report;
+        Object.assign(result, { detail: end.detail, ended_at: new Date(env.now()).toISOString() });
+        Object.assign(result.unsent, { why: wordsOf(error), code: error.code || null });
+        await noteUnsent(held.key, wordsOf(error), error.code);
+        await ran(held.key, result).catch(() => undefined);
+        return;
       }
-      if (took(result.sent)) await used(source.adapter, report.adapter);
-      if (complete) await exported(source.key, 'ilconto', at);
-      return report;
+      Object.assign(result, end, { unsent: null, ended_at: new Date(env.now()).toISOString() });
+      await forgetUnsent(held.key);
+      starts.delete(held.manifest.id);
+      try {
+        if (took(result.sent)) await used(held.adapter, held.report.adapter);
+        // Its last export to Il Conto: when the run that read it ended, as if it had been sent then.
+        if (end.status === 'complete') await exported(held.key, 'ilconto', held.ended_at);
+        await ran(held.key, result);
+      } catch {
+        // Sent: only its row's dates weren't kept.
+      }
     }
 
     /** Whether Il Conto took something of a run: a batch of its records (kept or held for review), its grants or receipts. */
@@ -675,7 +895,9 @@
     function exported(key, destination, at) {
       return change((list) => {
         const found = list.find((s) => s.key === key);
-        if (found !== undefined) found.last = { ...found.last, [destination]: at };
+        if (found === undefined) return;
+        found.last = { ...found.last, [destination]: at };
+        if (destination === 'ilconto') delete found.everything;
       });
     }
 
@@ -862,7 +1084,7 @@
      * https page, with whether it is a source already and that source's
      * last run. None off such a page.
      */
-    async function here(url) {
+    async function here(url, { plain = false } = {}) {
       let page = null;
       try {
         page = new URL(String(url));
@@ -876,6 +1098,10 @@
         ...Object.entries(await env.community.all()).map(([id, a]) => ({ kind: 'community', id, manifest: a.manifest, repairs: a.repairs || null })),
       ];
       const adapters = [];
+      const held = plain ? {} : await unsentAll();
+      // Asked once, and only when a store needs it.
+      let may = null;
+      const ask = async () => (may ??= mayAsk());
       // A repair takes its original's place (ADR-1181 decision 2): the original says so.
       const repairs = new Map(candidates.filter((c) => c.kind === 'community' && c.repairs).map((c) => [c.repairs.id, c.id]));
       for (const c of candidates) {
@@ -888,7 +1114,13 @@
         if (!env.runtime.hostAllowed(manifest.hosts, page.hostname)) continue;
         const key = keyOf(c.kind, manifest.id);
         const source = sources.find((s) => s.key === key);
-        adapters.push({ kind: c.kind, id: manifest.id, key, name: manifest.name, source: source !== undefined, last_run: (source && source.last_run) || null, replaced_by: repairs.get(manifest.id) || null });
+        const entry = { kind: c.kind, id: manifest.id, key, name: manifest.name, source: source !== undefined, last_run: (source && source.last_run) || null, replaced_by: repairs.get(manifest.id) || null };
+        if (!plain) {
+          // What its run read that Il Conto hasn't taken yet; a store's first export to Il Conto, where it starts.
+          entry.unsent = held[key] === undefined ? null : unsentView(held[key]);
+          entry.start = source === undefined || firstToIlConto(source) ? await startOf(manifest, ask) : null;
+        }
+        adapters.push(entry);
       }
       return { host: page.hostname, adapters };
     }
@@ -921,21 +1153,6 @@
       return (got && got.runs) || {};
     }
     const ranHere = (runs, id) => Boolean(runs[id] && runs[id].ended);
-
-    /**
-     * Whether the person's Il Conto has receipts from `manifest`'s stores
-     * (`GET /api/v1/import/known`, its ids only, ADR-1350): only for an
-     * adapter that reads receipts; a question that fails says no.
-     */
-    async function hasReceipts(manifest) {
-      if (!manifest.outputs.includes('receipts')) return false;
-      try {
-        const got = await env.server.known(manifest, ['receipts']);
-        return Boolean(got) && Array.isArray(got.receipts) && got.receipts.length > 0;
-      } catch {
-        return false;
-      }
-    }
 
     /** Whether `manifest`'s adapter reads accounts (a bank's, a broker's), not only receipts. */
     const readsAccounts = (manifest) => manifest.outputs.some((o) => o !== 'receipts');
@@ -1200,12 +1417,15 @@
           if (manifest === null) return choice;
           const at = atOf(manifest);
           choice.from = firstDay(manifest, at);
+          // A store's: where its first export starts, by the receipts Il Conto has of it.
+          choice.start = ask ? await startOf(manifest, always, true) : null;
           const tab = tabs.find((t) => env.runtime.hostAllowed(manifest.hosts, httpsPage(t.url).hostname));
           if (mine !== null && mine.stopped.has(c.id)) return { ...choice, stopped: true };
           if (mine !== null && mine.used.has(c.id)) return { ...choice, url: tab === undefined ? choice.url : tab.url, why: 'yours', last_used: mine.used.get(c.id) };
           if (tab !== undefined) return { ...choice, url: tab.url, why: 'open' };
           if (readsAccounts(manifest) && manifest.institutions.some((i) => at.has(i.domain))) return { ...choice, why: 'account' };
-          if (ask && (await hasReceipts(manifest))) return { ...choice, why: 'receipts' };
+          // A store's receipts in Il Conto (`GET /api/v1/import/known`, its ids only, ADR-1350).
+          if (choice.start !== null && choice.start.basis !== 'nothing') return { ...choice, why: 'receipts' };
           return ranHere(runs, manifest.id) ? { ...choice, why: 'ran' } : choice;
         }));
       },
@@ -1229,7 +1449,7 @@
         const hosts = new Set();
         let several = 0;
         for (const tab of await openTabs(windowId)) {
-          const { host, adapters } = await here(tab.url);
+          const { host, adapters } = await here(tab.url, { plain: true });
           if (hosts.has(host)) continue;
           hosts.add(host);
           const usable = adapters.filter((a) => a.replaced_by === null);
@@ -1286,6 +1506,8 @@
           found = list.find((s) => s.key === key);
           if (found === undefined) throw new ExportError('no_source', I18n.coded('error_no_source'));
           found.last = { ilconto: null, files: null };
+          // Its whole history, a store's too: not from what Il Conto has of it.
+          found.everything = true;
         });
         return view(found);
       },
@@ -1296,12 +1518,15 @@
        * first day and last exports, in its place in the list.
        */
       async remove(key) {
+        const held = (await unsentAll())[key];
         await change((list) => {
           const at = list.findIndex((s) => s.key === key);
-          if (at >= 0) removed.set(key, { source: list[at], at });
+          if (at >= 0) removed.set(key, { source: list[at], at, held });
           return list.filter((s) => s.key !== key);
         });
         reports.delete(key);
+        // What waited to be sent goes with it (back with an undo).
+        if (held !== undefined) await forgetUnsent(key);
       },
 
       /** Puts back source `key` as it was before it was removed here (its view), or says it can't. */
@@ -1314,6 +1539,11 @@
           out.splice(Math.min(gone.at, out.length), 0, gone.source);
           return out;
         });
+        if (gone.held !== undefined) {
+          await changeUnsent((all) => {
+            all[key] = gone.held;
+          });
+        }
         return view(gone.source);
       },
 
@@ -1348,10 +1578,43 @@
             one: (keys !== undefined || here !== undefined) && list.length === 1,
             destinations: { ilconto: Boolean(ilconto), files: Boolean(files) },
             started_at: new Date(env.now()).toISOString(),
-            results: names.map((v) => ({ key: v.key, name: v.name, status: 'waiting', reason: null, detail: null, read: false, counts: {}, files: 0, saved: false, sent: null, sent_line: null, send_error: null, send_code: null, notice: null, logs: [], tab_id: null, waiting: false, started_at: null, ended_at: null, reading: null })),
+            results: names.map((v) => blankResult(v.key, v.name)),
           };
           waiting = [];
           done = exportThese(list, state.destinations);
+        } finally {
+          starting = false;
+        }
+        return snapshot();
+      },
+
+      /**
+       * "Send again" (the operator's finding of 2026-12-19): sends what
+       * source `key`'s run read and Il Conto didn't take, kept in this
+       * browser, without running the site again. Followed as an export of
+       * that one source to Il Conto; answers at once.
+       */
+      async sendAgain(key) {
+        if (starting || state.running) throw new ExportError('busy', I18n.coded('error_busy'));
+        if (env.runner.current !== null) throw new ExportError('busy', I18n.coded('error_adapter_running'));
+        starting = true;
+        try {
+          if (!(await env.server.state()).connected) throw new ExportError('not_connected', I18n.coded('error_not_connected'));
+          const held = (await unsentAll())[key];
+          if (held === undefined) throw new ExportError('nothing_unsent', I18n.coded('error_nothing_unsent'));
+          state = {
+            running: true,
+            stopped: false,
+            one: true,
+            destinations: { ilconto: true, files: false },
+            started_at: new Date(env.now()).toISOString(),
+            results: [blankResult(key, held.name)],
+          };
+          waiting = [];
+          done = resend(held).finally(() => {
+            state.running = false;
+            state.ended_at = new Date(env.now()).toISOString();
+          });
         } finally {
           starting = false;
         }
@@ -1466,5 +1729,5 @@
     };
   }
 
-  return { SOURCES, CAPABILITIES, ROWS, receiptsFor, stepOf, OVERLAP_DAYS, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
+  return { SOURCES, UNSENT, UNSENT_CHARS, CAPABILITIES, storeStartOf, isStore, ROWS, receiptsFor, stepOf, OVERLAP_DAYS, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
 });

@@ -1,7 +1,7 @@
 # ADR-1005: Export all, Export to Il Conto, Save files
 
 - Status: Proposed
-- Date: 2026-11-24; amended 2026-11-28 (several browsers linked to one Il Conto, below; decisions 6 and 7 by ADR-1041)
+- Date: 2026-11-24; amended 2026-11-28 (several browsers linked to one Il Conto, below; decisions 6 and 7 by ADR-1041) and 2026-12-19 (a run for Il Conto ends once Il Conto took it, Send again, a store's first export, below)
 - Builds on ADR-1002 (the runner in the extension), Il Conto's ADR-0050 (the OAuth server, the `ilconto-extension` client), ADR-0051 and ADR-0585 (the import API's batches and balances), ADR-0661 (review batches and per-source trust), ADR-0991 (provenance of pushed data), ADR-0952/0953 (`ilconto.receipts` and its import) and ADR-0984 (the grants import); stream X-5 of Il Conto's `docs/superpowers/plans/2026-11-23-equity-adapters.md`, the bank-adapters design's goals 4 and 5 and Decision 6
 - Kept in the extension's repository until Il Conto's `docs/adr` takes it (one sequence for both repositories)
 
@@ -159,6 +159,40 @@ call it).
    each its name and grant, both exporting and refreshing after the other linked, one linked
    again replacing only its own grant, one disconnected leaving the other linked.
 
+### Amendment, 2026-12-19: a run for Il Conto ends once Il Conto took it
+
+The user's retest: Amazon.ca ran from the side panel's "Export now" for 7½ minutes and read 145
+orders, its run said complete, and Il Conto got nothing. "Export now" sent a connected
+person's run to files alone unless they ticked "To Il Conto" there (its own default, not Export
+all's), and the side panel's "On this site" never said where it went; what the run read was in
+the background's memory only, gone once the browser stopped its service worker. And a store's
+first export in a new browser read its whole history, as `firstDay` looked only at accounts.
+
+10. **"Export now" sends where Export all does** (`ilconto.outputs`, the one choice of the panel
+    and the sources page) until the person chooses here, else to Il Conto once connected.
+11. **Never "complete" before Il Conto took it.** A run for Il Conto that read stays running
+    while it sends, then ends as it read; anything that fails once it read (its files, the
+    sending, a connection that stopped before it) ends it failed and says why. What it read
+    (its outputs, its network report, its times, the adapter's provenance and the manifest's
+    part the sending needs) is kept in `storage.local` (`ilconto.unsent`, by source, at most
+    8 Mi characters, under Chrome's 10 MiB) from the moment it read until Il Conto took it.
+    Its line and its row say so ("Read on Dec 19 and kept in this browser"), with **Send
+    again**: the same data sent as it was then, with no run of the site, followed as an
+    export of that one source; once taken, its last export to Il Conto is when its run ended.
+    A background that stopped while sending loses nothing; removing the source takes it (an
+    undo brings it back). Sending again may send part of it twice: Il Conto drops what it
+    already has, by id.
+12. **A store's first export starts from what Il Conto has.** For an adapter reading receipts
+    alone, with no first day chosen and no export to Il Conto yet in this browser, the
+    extension asks `GET /api/v1/import/known` (receipts, ids only, the `import:write` token)
+    before the run's guard goes on: a week before the newest purchase day Il Conto has of the
+    store when it lists `import.known.dates` (each receipt's `date`), else a week before the
+    newest `imported_at`; everything only when Il Conto has none, and after "Export everything
+    again" (until that export reached Il Conto). The page says it before the
+    run, on the source's row, in "Add sources" and in "On this site": "From Nov 27, a week
+    before your newest Amazon.ca order in Il Conto". A run for files alone still reads
+    everything (a file holds what the run read, whole).
+
 ## Alternatives considered
 
 - **Plain batches** (`/import/batches`, the design's words): they commit a reviewed adapter's
@@ -197,5 +231,11 @@ call it).
 - The files of a run are kept until the background stops (Chrome may stop its service worker
   when idle) or the next export starts: saved as each source ends when "Save files" was
   chosen, else "export it again".
+- What a run read for Il Conto is kept to send again only while it fits `storage.local`'s
+  room (8 Mi characters of JSON): a larger one is said not sent, and is exported again.
+- `imported_at` is when Il Conto last got a receipt, not when it was bought: from an Il Conto
+  without `import.known.dates`, a store's first export may start after orders Il Conto never
+  got, if the import that brought the newest left older ones out. "Export everything again" or
+  a first day chosen in "Change the start" reads them.
 - The sign-in tab is the person's: "Export again" is pressed by them once they signed in; the
   extension doesn't watch the tab.

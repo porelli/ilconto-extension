@@ -259,6 +259,8 @@ test('sources: added for bundled, local and recipe adapters on their own pages, 
   const added = await w.exporter.add({ kind: 'bundled', id: 'example.example-bank' }, 'https://bank.example/accounts');
   assert.deepEqual(added, {
     key: 'bundled:example.example-bank', kind: 'bundled', adapter_id: 'example.example-bank', name: 'Example Bank', url: 'https://bank.example/accounts', from: null, last: { ilconto: null, files: null }, gone: false,
+    // A bank's: where its first export starts is its first day's (a store's alone is Il Conto's to say); nothing waits to be sent.
+    start: null, unsent: null,
     // Its row on the sources page, the shared pages' input (ADR-1041): no sign-in page of its own, so its start page.
     row: { key: 'bundled:example.example-bank', name: 'Example Bank', kind: 'adapter', outputs: ['accounts', 'transactions', 'balances', 'statements'], countries: ['CA'], places: ['extension'], sign_in_url: 'https://bank.example/accounts', sign_in_when: 'signed_out', last_run: null, updating: false },
   });
@@ -961,8 +963,8 @@ test('what serves a tab ("On this site", ADR-1002 decision 28): each bundled or 
   assert.deepEqual(await w.exporter.here('https://elsewhere.example/'), { host: 'elsewhere.example', adapters: [] });
   // The bank's: its bundled adapter and the local copy, neither a source yet.
   assert.deepEqual((await w.exporter.here('https://bank.example/accounts')).adapters, [
-    { kind: 'bundled', id: 'example.example-bank', key: 'bundled:example.example-bank', name: 'Example Bank', source: false, last_run: null, replaced_by: null },
-    { kind: 'community', id: 'local.my-bank', key: 'community:local.my-bank', name: 'My Bank', source: false, last_run: null, replaced_by: null },
+    { kind: 'bundled', id: 'example.example-bank', key: 'bundled:example.example-bank', name: 'Example Bank', source: false, last_run: null, replaced_by: null, unsent: null, start: null },
+    { kind: 'community', id: 'local.my-bank', key: 'community:local.my-bank', name: 'My Bank', source: false, last_run: null, replaced_by: null, unsent: null, start: null },
   ]);
   await withSources(w, ['example.example-bank']);
   await w.exporter.start({ files: true });
@@ -976,7 +978,7 @@ test('what serves a tab ("On this site", ADR-1002 decision 28): each bundled or 
 
 test('"Add sources" (ADR-1350): why each adapter is ticked, from the tabs of the window, the receipts Il Conto has and the runs in this browser', async () => {
   const known = [];
-  const w = world({ server: { known: async (manifest, kinds) => { known.push([manifest.id, kinds]); return { receipts: manifest.id === 'example.example-store' ? [{ store: 'store.example', id: 'R-1', complete: true }] : [] }; } } });
+  const w = world({ server: { known: async (manifest, kinds) => { known.push([manifest.id, kinds]); return { receipts: manifest.id === 'example.example-store' ? [{ store: 'store.example', id: 'R-1', complete: true, imported_at: '2026-11-20T10:00:00Z' }] : [] }; } } });
   w.env.tabs = async () => [
     { id: 1, windowId: 1, url: 'https://broker.example/portfolio' },
     { id: 2, windowId: 2, url: 'https://bank.example/accounts' },
@@ -1815,4 +1817,282 @@ test('a source whose run couldn\'t start, or whose adapter is gone, still has wh
   }
   [bank] = w.exporter.state().results;
   assert.deepEqual([bank.status, bank.reason, bank.started_at, bank.ended_at], ['failed', 'gone', '2026-11-24T10:00:02.000Z', '2026-11-24T10:00:02.000Z']);
+});
+
+/** A synthetic store's run (the operator's finding of 2026-12-19: Amazon.ca read 145 orders, Il Conto got none): its example's receipts. */
+const STORE = 'example.example-store';
+const storeKey = `bundled:${STORE}`;
+
+test('a store run whose sending fails ends failed, never "complete", and what it read is kept in this browser to send again', async () => {
+  let down = true;
+  const w = world({
+    server: {
+      async receipts(text, query) {
+        if (down) throw Object.assign(new Error("Il Conto at https://ic.example didn't answer"), { code: 'unreachable' });
+        w.sent.push(['receipts', JSON.parse(text), query]);
+        return { source: 'store.example', run_id: 'run-s', added: 2, updated: 0, unchanged: 0, edited_here: 0, not_yours: 0, held: 0, refused: 0, receipts: [] };
+      },
+    },
+  });
+  await withSources(w, [STORE]);
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  const [store] = w.exporter.state().results;
+  // Not sent: failed as Il Conto didn't answer, with what it read kept (its rows, when it ended).
+  assert.deepEqual([store.status, store.reason, store.send_code, store.read], ['failed', 'unreachable', 'unreachable', true]);
+  const read = reportOf({ kind: 'bundled', id: STORE }).outputs.receipts;
+  assert.deepEqual(store.unsent, { at: '2026-11-24T10:00:00.000Z', rows: read.length, why: store.send_error, code: 'unreachable' });
+  const held = w.kept[exporter.UNSENT][storeKey];
+  assert.deepEqual(held.report.outputs.receipts, read, 'its receipts, whole, in storage.local');
+  assert.deepEqual([held.status, held.manifest.id, held.run_source, held.why, held.code], ['complete', STORE, 'plugin_example_example-store', "Il Conto at https://ic.example didn't answer", 'unreachable']);
+  // Its row says so; its last export to Il Conto doesn't move.
+  const [row] = await w.exporter.sources();
+  assert.deepEqual([row.last.ilconto, row.row.last_run.outcome, row.unsent.rows], [null, 'failed', read.length]);
+  // "Send again": the same receipts, with no run of the site, and it ends as the run did.
+  down = false;
+  const runs = w.runs.length;
+  w.tick(60_000);
+  const started = await w.exporter.sendAgain(storeKey);
+  assert.deepEqual([started.running, started.one, started.destinations], [true, true, { ilconto: true, files: false }]);
+  await w.exporter.settled();
+  assert.equal(w.runs.length, runs, 'the site not read again');
+  const [again] = w.exporter.state().results;
+  assert.deepEqual([again.status, again.reason, again.unsent, again.send_error], ['complete', null, null, null]);
+  assert.equal(en(again.sent_line), 'Sent to Il Conto: receipts: 2 added, 0 updated, 0 unchanged.');
+  const [, file, query] = w.sent.find((s) => s[0] === 'receipts');
+  assert.deepEqual(file.receipts.map((r) => r.id), [...read].sort((a, b) => `${a.date}${a.time || ''}`.localeCompare(`${b.date}${b.time || ''}`)).map((r) => r.id));
+  assert.equal(file.exported_at, '2026-11-24T10:00:00.000Z', 'dated by the run that read it');
+  assert.equal(query.run_source, 'plugin_example_example-store');
+  // Nothing waits; its last export to Il Conto is when the run that read it ended.
+  assert.deepEqual(w.kept[exporter.UNSENT], {});
+  const [after] = await w.exporter.sources();
+  assert.deepEqual([after.last.ilconto, after.row.last_run.outcome, after.unsent], ['2026-11-24T10:00:00.000Z', 'complete', null]);
+  // Nothing left to send: said.
+  await assert.rejects(w.exporter.sendAgain(storeKey), (e) => e.code === 'nothing_unsent' && en(I18n.coded(e.word)) === 'nothing of it waits to be sent: export it again');
+});
+
+test('while a store run sends it says it runs, never "complete"; a background that stops meanwhile loses nothing', async () => {
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const w = world({ server: { async receipts() { await gate; return { added: 2, updated: 0, unchanged: 0 }; } } });
+  await withSources(w, [STORE]);
+  await w.exporter.start({ ilconto: true, files: true });
+  await until(() => w.kept[exporter.UNSENT] && w.kept[exporter.UNSENT][storeKey]);
+  const [sending] = w.exporter.state().results;
+  assert.deepEqual([sending.status, sending.read, sending.files], ['running', true, 1]);
+  // The background stops while it sends (a browser's service worker): a new one finds it waiting, with "Send again".
+  const restarted = exporter.createExporter(w.env);
+  const [row] = await restarted.sources();
+  assert.deepEqual([row.unsent.at, row.unsent.why, row.last.ilconto], ['2026-11-24T10:00:00.000Z', null, null]);
+  release();
+  await w.exporter.settled();
+  assert.equal(w.exporter.state().results[0].status, 'complete');
+  assert.deepEqual(w.kept[exporter.UNSENT], {});
+});
+
+test('"Send again" refused while anything runs, unconnected, and failing again keeps it waiting, with why', async () => {
+  let fails = 2;
+  const w = world({ server: { async receipts() { if (fails > 0) { fails -= 1; throw Object.assign(new Error('Il Conto answered 500'), { code: 'failed' }); } return { added: 1, updated: 0, unchanged: 0 }; } } });
+  await withSources(w, [STORE]);
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  assert.equal(w.exporter.state().results[0].reason, 'import_failed');
+  w.env.runner.current = { id: 'r' };
+  await assert.rejects(w.exporter.sendAgain(storeKey), (e) => e.code === 'busy');
+  w.env.runner.current = null;
+  w.env.server.state = async () => ({ connected: false });
+  await assert.rejects(w.exporter.sendAgain(storeKey), (e) => e.code === 'not_connected');
+  w.env.server.state = async () => ({ connected: true });
+  await w.exporter.sendAgain(storeKey);
+  await assert.rejects(w.exporter.sendAgain(storeKey), (e) => e.code === 'busy', 'one at a time');
+  await w.exporter.settled();
+  const [again] = w.exporter.state().results;
+  assert.deepEqual([again.status, again.reason, again.unsent.why.word || again.unsent.why, again.unsent.code], ['failed', 'import_failed', 'Il Conto answered 500', 'failed']);
+  assert.equal(w.kept[exporter.UNSENT][storeKey].code, 'failed');
+  assert.equal((await w.exporter.sources())[0].row.last_run.reason, 'import_failed');
+  // A partial run sent again ends partial, and doesn't move its last export.
+  w.kept[exporter.UNSENT][storeKey].status = 'partial';
+  await w.exporter.sendAgain(storeKey);
+  await w.exporter.settled();
+  assert.equal(w.exporter.state().results[0].status, 'partial');
+  assert.equal((await w.exporter.sources())[0].last.ilconto, null);  // Sent, though its row's dates couldn't be kept (storage refused them): it still ends as it read.
+  w.env.server.receipts = async () => { throw Object.assign(new Error('no'), { code: 'failed' }); };
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  w.env.server.receipts = async () => ({ added: 1, updated: 0, unchanged: 0 });
+  const set = w.env.local.set;
+  w.env.local.set = async (values) => {
+    if (exporter.SOURCES in values) throw new Error('storage is gone');
+    return set(values);
+  };
+  await w.exporter.sendAgain(storeKey);
+  await w.exporter.settled();
+  assert.equal(w.exporter.state().results[0].status, 'complete');
+  assert.deepEqual(w.kept[exporter.UNSENT], {});
+});
+
+test('whatever fails once a run read says so: never a silent "complete" (its files, the sending, storage)', async () => {
+  const w = world();
+  await withSources(w, [STORE]);
+  const files = formats.files;
+  w.env.formats = { ...formats, files: () => { throw new Error('out of memory'); } };
+  const broken = exporter.createExporter(w.env);
+  await broken.start({ files: true });
+  await broken.settled();
+  assert.deepEqual(((r) => [r.status, r.reason, r.detail])(broken.state().results[0]), ['failed', null, 'out of memory']);
+  await broken.start({ ilconto: true });
+  await broken.settled();
+  assert.deepEqual(((r) => [r.status, r.reason, en(r.send_error)])(broken.state().results[0]), ['failed', 'import_failed', 'out of memory']);
+  w.env.formats = { ...formats, files };
+  // Storage refusing what it read (too large, or a quota): sent all the same, and said not kept when it fails.
+  const set = w.env.local.set;
+  w.env.local.set = async (values) => {
+    if (exporter.UNSENT in values && Object.keys(values[exporter.UNSENT]).length > 0) throw new Error('QUOTA_BYTES quota exceeded');
+    return set(values);
+  };
+  w.env.server.receipts = async () => { throw Object.assign(new Error('Il Conto answered 500'), { code: 'failed' }); };
+  const quota = exporter.createExporter(w.env);
+  await quota.start({ ilconto: true });
+  await quota.settled();
+  assert.deepEqual(((r) => [r.status, r.unsent])(quota.state().results[0]), ['failed', null]);
+  w.env.local.set = set;
+  const big = (adapter) => ({ ...reportOf(adapter), outputs: { receipts: [{ id: 'R', note: 'x'.repeat(exporter.UNSENT_CHARS) }] } });
+  const large = world({ ends: { [STORE]: big }, server: { receipts: async () => { throw Object.assign(new Error('too large'), { code: 'too_large' }); } } });
+  await withSources(large, [STORE]);
+  await large.exporter.start({ ilconto: true });
+  await large.exporter.settled();
+  assert.deepEqual([large.exporter.state().results[0].unsent, large.kept[exporter.UNSENT]], [null, undefined]);
+  // A run that doesn't turn into JSON isn't kept either.
+  const cyclic = (adapter) => {
+    const report = reportOf(adapter);
+    report.network = {};
+    report.network.self = report.network;
+    return report;
+  };
+  const odd = world({ ends: { [STORE]: cyclic }, server: { receipts: async () => { throw Object.assign(new Error('no'), { code: 'failed' }); } } });
+  odd.env.activity = null;
+  const oddExporter = exporter.createExporter(odd.env);
+  await withSources({ exporter: oddExporter }, [STORE]);
+  await oddExporter.start({ ilconto: true });
+  await oddExporter.settled();
+  assert.equal(oddExporter.state().results[0].unsent, null);
+});
+
+test('a connection that stopped keeps the sources after it waiting to send; removing a source takes it, undoing brings it back', async () => {
+  const w = world({ server: { reviewBatch: async () => { throw Object.assign(new Error('your Il Conto disconnected the extension: connect it again'), { code: 'signed_out' }); } } });
+  await withSources(w, ['example.example-bank', STORE]);
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  const [, store] = w.exporter.state().results;
+  assert.deepEqual([store.status, store.send_code, store.unsent.code], ['failed', 'signed_out', 'signed_out']);
+  assert.deepEqual(Object.keys(w.kept[exporter.UNSENT]).sort(), ['bundled:example.example-bank', storeKey]);
+  await w.exporter.remove(storeKey);
+  assert.deepEqual(Object.keys(w.kept[exporter.UNSENT]), ['bundled:example.example-bank']);
+  const back = await w.exporter.restore(storeKey);
+  assert.equal(back.unsent.code, 'signed_out');
+  // Removed with nothing waiting: nothing to bring back.
+  await w.exporter.remove('bundled:example.example-bank');
+  await w.exporter.remove('bundled:example.example-bank');
+  // "On this site" says what waits, with where a store's first export would start.
+  const [here] = (await w.exporter.here('https://www.store.example/orders')).adapters;
+  assert.deepEqual([here.unsent.rows > 0, here.start], [true, null]);
+});
+
+test("where a store's first export starts: a week before the newest Il Conto has of it (storeStartOf)", () => {
+  const start = exporter.storeStartOf;
+  assert.equal(start(null, true), null);
+  assert.equal(start({}, true), null);
+  assert.deepEqual(start({ receipts: [] }, true), { day: null, basis: 'nothing' });
+  const receipts = [
+    { store: 'amazon.ca', id: '702-1', complete: true, imported_at: '2026-12-04T18:00:00Z', date: '2026-12-01' },
+    { store: 'amazon.ca', id: '702-2', complete: true, imported_at: '2026-12-02T18:00:00Z', date: '2026-11-15' },
+    null,
+  ];
+  // With the purchase days (`import.known.dates`): the newest order's, less a week.
+  assert.deepEqual(start({ receipts }, true), { day: '2026-11-24', basis: 'order' });
+  // Without: when Il Conto last got them, less a week (the user's Amazon.ca: had since 2026-12-04, from Nov 27).
+  assert.deepEqual(start({ receipts }, false), { day: '2026-11-27', basis: 'imported' });
+  assert.deepEqual(start({ receipts: [{ id: 'x', date: 'soon', imported_at: '2026-12-04T00:00:00Z' }] }, true), { day: '2026-11-27', basis: 'imported' });
+  assert.equal(start({ receipts: [{ id: 'x' }] }, true), null);
+  assert.equal(exporter.isStore({ outputs: ['receipts'] }), true);
+  assert.equal(exporter.isStore({ outputs: ['receipts', 'transactions'] }), false);
+  assert.equal(exporter.isStore({ outputs: [] }), false);
+  assert.equal(exporter.isStore({}), false);
+});
+
+test("a store's first export to Il Conto in a new browser starts from what Il Conto has of it, not its whole history", async () => {
+  const asked = [];
+  let known = { stores: ['store.example'], receipts: [{ store: 'store.example', id: 'R-1', complete: true, imported_at: '2026-12-04T10:00:00Z', date: '2026-12-03' }] };
+  let dates = false;
+  const w = world({
+    server: {
+      known: async (manifest, kinds) => {
+        asked.push([manifest.id, kinds]);
+        if (known instanceof Error) throw known;
+        return known;
+      },
+      capabilities: async () => (dates ? ['import.known.dates'] : []),
+    },
+  });
+  // Added with no first day (the side panel's "Add as a source"): Il Conto says where it starts, on its row.
+  const added = await w.exporter.add({ kind: 'bundled', id: STORE }, 'https://www.store.example/orders');
+  assert.deepEqual(added.start, { day: '2026-11-27', basis: 'imported' });
+  assert.deepEqual((await w.exporter.sources())[0].start, { day: '2026-11-27', basis: 'imported' }, 'asked once, then kept');
+  assert.equal(asked.length, 1);
+  // A run for files alone reads everything (a file holds what it read, whole).
+  await w.exporter.start({ files: true });
+  await w.exporter.settled();
+  assert.equal(w.runs.at(-1).since, undefined);
+  // For Il Conto: from a week before.
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  assert.equal(w.runs.at(-1).since, '2026-11-27');
+  assert.equal(w.exporter.state().results[0].reading.since, '2026-11-27');
+  // Once it reached Il Conto, from its last export there, as ever; asked no more.
+  const [row] = await w.exporter.sources();
+  assert.deepEqual([row.last.ilconto, row.start], ['2026-11-24T10:00:00.000Z', null]);
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  assert.equal(w.runs.at(-1).since, '2026-11-17');
+  // "Export everything again": its whole history, not from what Il Conto has; once sent there, as ever.
+  await w.exporter.again(storeKey);
+  assert.equal((await w.exporter.sources())[0].start, null);
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  assert.equal(w.runs.at(-1).since, undefined);
+  assert.equal(w.kept[exporter.SOURCES][0].everything, undefined);
+  // Il Conto asked again (what it said was let go once it was sent to), now with purchase days.
+  dates = true;
+  w.kept[exporter.SOURCES][0].last = { ilconto: null, files: null };
+  assert.deepEqual((await w.exporter.sources())[0].start, { day: '2026-11-26', basis: 'order' });
+  // Il Conto has none: everything, said so.
+  await w.exporter.remove(storeKey);
+  known = { stores: [], receipts: [] };
+  w.env.server.known = async () => known;
+  const fresh = exporter.createExporter(w.env);
+  const none = await fresh.add({ kind: 'bundled', id: STORE }, 'https://www.store.example/orders');
+  assert.deepEqual(none.start, { day: null, basis: 'nothing' });
+  await fresh.start({ ilconto: true });
+  await fresh.settled();
+  assert.equal(w.runs.at(-1).since, undefined);
+  // Il Conto not answering, or not connected: nothing said, and everything read.
+  w.env.server.known = async () => { throw new Error('unreachable'); };
+  const failing = exporter.createExporter(w.env);
+  assert.equal((await failing.sources())[0].start, null);
+  w.env.server.state = async () => ({ connected: false });
+  assert.equal((await exporter.createExporter(w.env).sources())[0].start, null);
+  // A first day the person chose wins; a bank's start is its own.
+  w.env.server.state = async () => ({ connected: true });
+  w.env.server.known = async () => known;
+  const chosen = await fresh.add({ kind: 'bundled', id: STORE }, 'https://www.store.example/orders', '2026-10-01');
+  assert.deepEqual([chosen.from, chosen.start], ['2026-10-01', null]);
+  // "Add sources" and "On this site" say it too, asked again at each opening.
+  w.env.server.known = async () => ({ receipts: [{ id: 'R-9', imported_at: '2026-12-10T00:00:00Z' }] });
+  await fresh.remove(storeKey);
+  const choice = (await fresh.choices({ suggest: true })).find((c) => c.id === STORE);
+  assert.deepEqual([choice.why, choice.start, choice.from], ['receipts', { day: '2026-12-03', basis: 'imported' }, null]);
+  const [here] = (await fresh.here('https://www.store.example/orders')).adapters;
+  assert.deepEqual(here.start, { day: '2026-12-03', basis: 'imported' });
+  w.env.server.known = async () => ({ receipts: [] });
+  assert.equal((await fresh.choices({ suggest: true })).find((c) => c.id === STORE).why, null, 'none: not ticked for receipts');
 });

@@ -3617,6 +3617,9 @@
   "error_not_waiting": {
     "message": "Diese Quelle wartet nicht mehr auf deine Anmeldung."
   },
+  "error_nothing_unsent": {
+    "message": "Nichts davon wartet aufs Senden: Exportiere es erneut"
+  },
   "error_op_unknown": {
     "message": "$op$ ist keine Operation",
     "placeholders": {
@@ -6034,6 +6037,14 @@
       }
     }
   },
+  "sources_send_again": {
+    "message": "$name$ erneut senden",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_sign_in": {
     "message": "Bei $name$ anmelden",
     "placeholders": {
@@ -6083,6 +6094,36 @@
   "sources_skip_one": {
     "message": "Diese überspringen"
   },
+  "sources_start_everything": {
+    "message": "Alles: Il Conto hat noch keine $store$-Bestellungen",
+    "placeholders": {
+      "store": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_start_store": {
+    "message": "Ab $day$, eine Woche vor deiner neuesten $store$-Bestellung in Il Conto",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      },
+      "store": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_start_store_imported": {
+    "message": "Ab $day$, eine Woche bevor Il Conto zuletzt deine $store$-Bestellungen bekam",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      },
+      "store": {
+        "content": "$2"
+      }
+    }
+  },
   "sources_stop": {
     "message": "Anhalten"
   },
@@ -6127,6 +6168,25 @@
       },
       "name": {
         "content": "$2"
+      }
+    }
+  },
+  "sources_unreachable_kept": {
+    "message": "Nicht an Il Conto gesendet: $url$ hat nicht geantwortet. Prüfe, ob dein Il Conto läuft und dieser Computer es erreicht, und drücke dann „$name$ erneut senden“.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_unsent": {
+    "message": "Gelesen am $day$ und in diesem Browser behalten: noch nicht in Il Conto",
+    "placeholders": {
+      "day": {
+        "content": "$1"
       }
     }
   },

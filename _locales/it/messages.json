@@ -3617,6 +3617,9 @@
   "error_not_waiting": {
     "message": "Questa fonte non aspetta più che tu acceda."
   },
+  "error_nothing_unsent": {
+    "message": "niente attende di essere inviato: esportalo di nuovo"
+  },
   "error_op_unknown": {
     "message": "$op$ non è un’operazione",
     "placeholders": {
@@ -6034,6 +6037,14 @@
       }
     }
   },
+  "sources_send_again": {
+    "message": "Invia di nuovo $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_sign_in": {
     "message": "Accedi a $name$",
     "placeholders": {
@@ -6083,6 +6094,36 @@
   "sources_skip_one": {
     "message": "Salta questa"
   },
+  "sources_start_everything": {
+    "message": "Tutto: Il Conto non ha ancora ordini $store$",
+    "placeholders": {
+      "store": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_start_store": {
+    "message": "Dal $day$, una settimana prima del tuo ordine $store$ più recente in Il Conto",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      },
+      "store": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_start_store_imported": {
+    "message": "Dal $day$, una settimana prima dell’ultima volta che Il Conto ha ricevuto i tuoi ordini $store$",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      },
+      "store": {
+        "content": "$2"
+      }
+    }
+  },
   "sources_stop": {
     "message": "Ferma"
   },
@@ -6127,6 +6168,25 @@
       },
       "name": {
         "content": "$2"
+      }
+    }
+  },
+  "sources_unreachable_kept": {
+    "message": "Non inviato a Il Conto: $url$ non ha risposto. Controlla che il tuo Il Conto sia in funzione e che questo computer lo raggiunga, poi premi “Invia di nuovo $name$”.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_unsent": {
+    "message": "Letto il $day$ e conservato in questo browser: non ancora in Il Conto",
+    "placeholders": {
+      "day": {
+        "content": "$1"
       }
     }
   },

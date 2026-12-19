@@ -3617,6 +3617,9 @@
   "error_not_waiting": {
     "message": "Esta fuente ya no espera a que inicies sesión."
   },
+  "error_nothing_unsent": {
+    "message": "nada de ello espera a enviarse: vuelve a exportarlo"
+  },
   "error_op_unknown": {
     "message": "$op$ no es una operación",
     "placeholders": {
@@ -6034,6 +6037,14 @@
       }
     }
   },
+  "sources_send_again": {
+    "message": "Volver a enviar $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_sign_in": {
     "message": "Iniciar sesión en $name$",
     "placeholders": {
@@ -6083,6 +6094,36 @@
   "sources_skip_one": {
     "message": "Omitir esta"
   },
+  "sources_start_everything": {
+    "message": "Todo: Il Conto aún no tiene pedidos de $store$",
+    "placeholders": {
+      "store": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_start_store": {
+    "message": "Desde el $day$, una semana antes de tu pedido de $store$ más reciente en Il Conto",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      },
+      "store": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_start_store_imported": {
+    "message": "Desde el $day$, una semana antes de la última vez que Il Conto recibió tus pedidos de $store$",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      },
+      "store": {
+        "content": "$2"
+      }
+    }
+  },
   "sources_stop": {
     "message": "Detener"
   },
@@ -6127,6 +6168,25 @@
       },
       "name": {
         "content": "$2"
+      }
+    }
+  },
+  "sources_unreachable_kept": {
+    "message": "No se envió a Il Conto: $url$ no respondió. Comprueba que tu Il Conto esté en marcha y que este equipo llegue a él, y pulsa “Volver a enviar $name$”.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_unsent": {
+    "message": "Leído el $day$ y guardado en este navegador: aún no está en Il Conto",
+    "placeholders": {
+      "day": {
+        "content": "$1"
       }
     }
   },
