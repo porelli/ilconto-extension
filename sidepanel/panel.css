@@ -422,6 +422,9 @@ h2.be-section-title, h3.be-section-title { margin-top: 0; }
 }
 .be-pinned-text { font-size: 13px; font-weight: 650; color: var(--text); overflow-wrap: anywhere; }
 .be-pinned-counts { color: var(--text); margin-top: 2px; }
+/* The source running: what it reads now, what it read so far and for how long, its tab. */
+.be-pinned-now { margin-top: 2px; color: var(--text); overflow-wrap: anywhere; }
+.be-pinned-go .be-link { font-size: 12px; }
 .be-pinned-unwell { margin: 4px 0 0; padding-left: 18px; color: var(--text); }
 .be-pinned-wait { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 4px; font-weight: 600; color: var(--due); }
 .be-pinned-wait .be-link { font-size: 12px; }

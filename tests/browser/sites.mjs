@@ -149,11 +149,12 @@ export async function startSites() {
   const log = [];
   // `refused`: hosts the proxy refuses as a person's network can (a proxy, a firewall), whatever they are.
   // `handlers`: a host a test answers itself (`(req, body, url)` to an answer), such as a stand-in GitHub API.
+  // A page's or a handler's answer may be a promise: the request waits for it (a test holding a run's step).
   const state = { site: null, pages: new Map(), handlers: new Map(), csp: null, cors: true, hosts: new Set(), loopback: new Set(), refused: new Set() };
   const server = https.createServer(certificate(), (req, res) => {
     const chunks = [];
     req.on('data', (c) => chunks.push(c));
-    req.on('end', () => {
+    req.on('end', async () => {
       const body = Buffer.concat(chunks).toString('utf8');
       const url = new URL(`https://${req.headers.host}${req.url}`);
       log.push({ method: req.method, url: url.href, headers: req.headers, body });
@@ -172,8 +173,8 @@ export async function startSites() {
       const page = state.pages.get(url.href);
       const handler = state.handlers.get(url.hostname);
       let answer;
-      if (handler) answer = handler(req, body, url);
-      else if (page) answer = typeof page === 'function' ? page(req, body) : page;
+      if (handler) answer = await handler(req, body, url);
+      else if (page) answer = await (typeof page === 'function' ? page(req, body) : page);
       else if (state.site) answer = state.site.respond(req.method, url, body, req.headers.authorization, req.headers['sec-fetch-mode'] === 'navigate');
       else answer = { status: 404, type: 'text/plain', body: Buffer.from('no site') };
       headers['content-type'] = answer.type;

@@ -27,7 +27,11 @@
 // where it stands (up next, running, waiting for the person to sign in; one
 // that ended, its last run and exports read again, S13), and no row's "Run"
 // can be pressed, said once above the rows. Its progress is pinned under the page's
-// header (`#be-pinned`, one status region): the source running, those
+// header (`#be-pinned`, one status region): the source running (under it,
+// what it reads now as its adapter says, from which day, the rows read so
+// far, how long it has been running, and "Go to its tab"; that it waits
+// for the person in its tab when its adapter says so, or that nothing new
+// came of it for a while, said in the status region once), those
 // waiting for the person with "Go to its tab" and "Skip this one", how many
 // are done, failed and skipped, and Stop; once it ended, how it ended with
 // "See results" and each source that didn't end well, until the person dismisses it (kept, `env.dismissed`, so
@@ -61,6 +65,10 @@
 
   /** How often the page asks how the export goes. */
   const FOLLOW_MS = 700;
+  /** How long a running source goes without news (progress, or rows read) before the pinned line says it may need the person in its tab. */
+  const QUIET_MS = 60_000;
+  /** What the pinned line says of a source whose adapter waits for the person in its tab (its progress's `needs_you`). */
+  const NEEDS_KEYS = { sign_in: 'pinned_running_needs_sign_in', check: 'pinned_running_needs_check', you: 'pinned_running_needs_you' };
   /** What the Network section says before any export, and before the export's first run (their words' keys). */
   const NO_EXPORT = 'sources_network_none';
   const NOT_RUN = 'sources_network_not_run';
@@ -944,9 +952,11 @@
         text.textContent = model.ended || model.counted;
         text.setAttribute('lang', language());
       } else if (now >= 0) {
-        text.textContent = t('pinned_running', { n: now + 1, total: state.results.length, name: state.results[now].name });
-        inWords(text, 'pinned_running');
+        // Said again only when it changed: the status region announces a change, never the clock's ticks.
+        const key = runningKey(state.results[now]);
+        put(text, t(key, { n: now + 1, total: state.results.length, name: state.results[now].name }), key);
       }
+      renderNow(state.running && now >= 0 ? state.results[now] : null);
       const count = (list) => state.results.filter((r) => list.includes(r.status)).length;
       const parts = [['pinned_done', count(DONE)], ['pinned_failed', state.results.length - count(DONE) - count(SKIPPED) - count(TO_GO)], ['pinned_skipped', count(SKIPPED)], ['pinned_to_go', count(TO_GO)]];
       const counted = parts.filter(([key, n]) => n > 0 || key === 'pinned_done').map(([key, n]) => t.plural(key, n)).join(' · ');
@@ -971,6 +981,82 @@
         skipButton(r))));
       $('be-pinned-see').hidden = state.running;
       $('be-pinned-dismiss').hidden = state.running;
+    }
+
+    /** The page's clock (ms). */
+    const clock = () => (env.now ? env.now() : Date.now());
+
+    /** `node` says `text`, in the words of `key`: only when it changed, so nothing flickers or is announced again. */
+    function put(node, text, key) {
+      if (node.textContent !== text) node.textContent = text;
+      if (node.getAttribute('lang') !== words().langOf(key)) inWords(node, key);
+    }
+
+    /**
+     * What the pinned line says of running source `r`: that it waits for
+     * the person in its tab (its adapter said so: a sign-in, a check the
+     * site shows, or something else), that nothing new came of it for a
+     * while (QUIET_MS: maybe the site shows something there), else only
+     * which source runs.
+     */
+    function runningKey(r) {
+      const reading = r.reading || null;
+      const needs = reading && reading.step ? reading.step.needs_you : null;
+      if (needs !== null) return NEEDS_KEYS[needs] || NEEDS_KEYS.you;
+      if (reading && clock() - Date.parse(reading.news_at) >= QUIET_MS) return 'pinned_running_quiet';
+      return 'pinned_running';
+    }
+
+    /** How long source `r` has been running, in the page's words. */
+    function elapsed(r, t) {
+      const s = Math.max(0, Math.floor((clock() - Date.parse(r.started_at)) / 1000));
+      return s < 60 ? t('pinned_for_seconds', { s }) : t('pinned_for_minutes', { m: Math.floor(s / 60), s: s % 60 });
+    }
+
+    /** What running source `r` reads now (its adapter's message, else its step), from which day: the words and their key. */
+    function stepText(reading, t) {
+      const { step } = reading;
+      let what;
+      if (step === null || (step.message === null && step.total === null)) what = t('pinned_step_starting');
+      else if (step.message !== null) what = step.message;
+      else what = step.done < step.total ? t('pinned_step', { n: step.done + 1, total: step.total }) : t('pinned_step_finishing');
+      const key = reading.since ? 'pinned_now_since' : 'pinned_now';
+      return [t(key, { what, since: reading.since }), key];
+    }
+
+    /** The running source's part of the pinned bar, as last drawn: its key, whether it had a tab, its two lines. */
+    let nowDrawn = null;
+
+    /**
+     * Under the pinned line, of source `r` running now (none: hidden): what
+     * it reads now and from which day, how many rows it read so far and how
+     * long it has been running, and "Go to its tab". Its nodes kept while
+     * the same source runs, their words set only when they changed (no
+     * flicker, and "Go to its tab" keeps its focus); not a status region
+     * (the time changes each second), the line above says what changed.
+     */
+    function renderNow(r) {
+      const box = $('be-pinned-now');
+      if (r === null || !r.reading || !r.started_at) {
+        box.hidden = true;
+        if (nowDrawn !== null) box.replaceChildren();
+        nowDrawn = null;
+        return;
+      }
+      const t = words();
+      const tab = Number.isInteger(r.tab_id);
+      if (nowDrawn === null || nowDrawn.key !== r.key || nowDrawn.tab !== tab) {
+        const step = el('p', { className: 'be-pinned-step' });
+        const read = el('p', { className: 'be-pinned-read' });
+        box.replaceChildren(step, read, ...(tab ? [el('div', { className: 'be-pinned-go' }, goButton(r))] : []));
+        nowDrawn = { key: r.key, tab, step, read };
+      }
+      box.hidden = false;
+      const [said, key] = stepText(r.reading, t);
+      put(nowDrawn.step, said, key);
+      const rows = r.reading.rows;
+      const read = rows > 0 ? t.plural('pinned_read', rows) : t('pinned_read_none');
+      put(nowDrawn.read, `${read} · ${elapsed(r, t)}`, 'pinned_read_none');
     }
 
     /** "See results": the progress view in sight, its title focused. */
@@ -1208,5 +1294,5 @@
     return page.show();
   }
 
-  return { FOLLOW_MS, NO_EXPORT, NOT_RUN, WHY, ROWS, OUTPUTS_KEY, lastText, againText, rowsOf, progressInput, createPage, start };
+  return { FOLLOW_MS, QUIET_MS, NO_EXPORT, NOT_RUN, WHY, ROWS, OUTPUTS_KEY, lastText, againText, rowsOf, progressInput, createPage, start };
 });

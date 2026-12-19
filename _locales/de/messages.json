@@ -4629,8 +4629,121 @@
       }
     }
   },
+  "pinned_for_minutes": {
+    "message": "läuft seit $m$ min $s$ s",
+    "placeholders": {
+      "m": {
+        "content": "$1"
+      },
+      "s": {
+        "content": "$2"
+      }
+    }
+  },
+  "pinned_for_seconds": {
+    "message": "läuft seit $s$ s",
+    "placeholders": {
+      "s": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_now": {
+    "message": "Jetzt: $what$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_now_since": {
+    "message": "Jetzt: $what$ (seit $since$)",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      },
+      "since": {
+        "content": "$2"
+      }
+    }
+  },
+  "pinned_read_none": {
+    "message": "Noch nichts gelesen"
+  },
+  "pinned_read_one": {
+    "message": "$n$ Zeile bisher gelesen",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_read_other": {
+    "message": "$n$ Zeilen bisher gelesen",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "pinned_running": {
     "message": "Exportiere $n$ von $total$: $name$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_running_needs_check": {
+    "message": "Exportiere $n$ von $total$: $name$. Es wartet, bis du in seinem Tab die Prüfung beantwortest, die die Website zeigt.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_running_needs_sign_in": {
+    "message": "Exportiere $n$ von $total$: $name$. Es wartet, bis du dich in seinem Tab anmeldest.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_running_needs_you": {
+    "message": "Exportiere $n$ von $total$: $name$. Es wartet in seinem Tab auf dich.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_running_quiet": {
+    "message": "Exportiere $n$ von $total$: $name$. Seit einer Minute nichts Neues: Zeigt sein Tab eine Anmeldung oder eine Prüfung, beantworte sie dort.",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -4661,6 +4774,23 @@
         "content": "$1"
       }
     }
+  },
+  "pinned_step": {
+    "message": "Schritt $n$ von $total$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "pinned_step_finishing": {
+    "message": "schließt ab"
+  },
+  "pinned_step_starting": {
+    "message": "öffnet die Website"
   },
   "pinned_to_go_one": {
     "message": "$n$ ausstehend",

@@ -4629,8 +4629,121 @@
       }
     }
   },
+  "pinned_for_minutes": {
+    "message": "en cours depuis $m$ min $s$ s",
+    "placeholders": {
+      "m": {
+        "content": "$1"
+      },
+      "s": {
+        "content": "$2"
+      }
+    }
+  },
+  "pinned_for_seconds": {
+    "message": "en cours depuis $s$ s",
+    "placeholders": {
+      "s": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_now": {
+    "message": "En cours : $what$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_now_since": {
+    "message": "En cours : $what$ (depuis le $since$)",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      },
+      "since": {
+        "content": "$2"
+      }
+    }
+  },
+  "pinned_read_none": {
+    "message": "Rien de lu pour l’instant"
+  },
+  "pinned_read_one": {
+    "message": "$n$ ligne lue jusqu’ici",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_read_other": {
+    "message": "$n$ lignes lues jusqu’ici",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "pinned_running": {
     "message": "Export de $n$ sur $total$ : $name$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_running_needs_check": {
+    "message": "Export de $n$ sur $total$ : $name$. Il attend que vous répondiez à la vérification affichée par le site, dans son onglet.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_running_needs_sign_in": {
+    "message": "Export de $n$ sur $total$ : $name$. Il attend que vous vous connectiez, dans son onglet.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_running_needs_you": {
+    "message": "Export de $n$ sur $total$ : $name$. Il vous attend, dans son onglet.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_running_quiet": {
+    "message": "Export de $n$ sur $total$ : $name$. Rien de nouveau depuis une minute : si son onglet affiche une connexion ou une vérification, répondez-y là.",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -4661,6 +4774,23 @@
         "content": "$1"
       }
     }
+  },
+  "pinned_step": {
+    "message": "étape $n$ sur $total$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "pinned_step_finishing": {
+    "message": "fin de la lecture"
+  },
+  "pinned_step_starting": {
+    "message": "ouverture du site"
   },
   "pinned_to_go_one": {
     "message": "$n$ restante",

@@ -1,7 +1,7 @@
 # ADR-1351: Update all waits for you to sign in
 
 - Status: Accepted
-- Date: 2026-12-11
+- Date: 2026-12-11; amended 2026-12-19 (what the source running is doing, below)
 - The user's request (2026-12-11, through the coordinator): "for most of the sources we need
   to login. If the page doesn't bring me to the right tab and show me what's going on
   (including that it's waiting for me to login) then it won't work". The coordinator's six
@@ -68,3 +68,32 @@ nothing read, and what ends is said and sent only as any run's is.
   when the browser stops the worker (the export's state is the worker's memory), and Update
   all must be started again.
 - A sign-in tab the extension opened stays open after its source is done.
+
+## Amendment, 2026-12-19: what the source running is doing
+
+The user's retest with one source (Wealthsimple) showed only "Exporting 1 of 1: Wealthsimple /
+0 done · 1 to go / Stop" for minutes: nothing said whether anything happened. The pinned line
+now says it, from what the runner already has:
+
+1. **Under the line**, while a source runs (`#be-pinned-now`): what its adapter reads now
+   (its latest `ctx.progress`: its `message`, else "step 3 of 7" from `done` and `total`,
+   "opening the site" before any) and the day its run reads from; the rows it read so far
+   (the runner's outputs, live) and how long its run has been running; and "Go to its tab",
+   the run's own tab to the front. Its nodes stay while the same source runs and their words
+   change only when they changed, so nothing flickers and a focused "Go to its tab" keeps its
+   focus. Not a status region: its time changes each second.
+2. **Waiting on the person, said in the status region once.** An adapter whose step waits
+   for the person in the run's tab says so in its progress (`needs_you`: `sign_in`, `check`
+   for a puzzle or a check the site shows, anything else for something else): the line says
+   "It waits for you to sign in, in its tab" (or to answer the check, or for you), beside
+   "Go to its tab". A run with no news (no progress, no new rows) for a minute says
+   "Nothing new for a minute: if its tab shows a sign-in or a check, answer it there."
+3. **A run's real times.** Each source's line keeps when its run began and ended
+   (`started_at`, `ended_at`; each try of a source waiting for a sign-in is a run of its own),
+   and its review batches carry them to an Il Conto that lists `import.run_times` in its
+   capabilities, so its source run there lasts as long as the run did. Il Conto set both to
+   the batch's arrival (every Wealthsimple run showed 0 s), and refuses fields it doesn't know
+   (`ReviewBatch` denies unknown fields): until it takes them, none are sent.
+4. **Tested.** `tests/browser/progress.e2e.mjs`, in both browsers: the Example Bank's site
+   holds one answer, the line says its step, its day, its rows and its time, "Go to its tab"
+   brings the run's tab to the front, and the lines go once it ended.
