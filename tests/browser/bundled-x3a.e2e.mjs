@@ -6,7 +6,11 @@
 // doesn't declare reaches nothing and is named in the run's notice (the run
 // goes on); page code sending a write the adapter doesn't declare reaches
 // nothing and is named with its path, the run going on too (ADR-1002
-// decision 26). The synthetic sites answer at the
+// decision 26). Where a site's app breaks its session when the guard
+// refuses a POST of its own, the fix is shown against a run before it: TD
+// EasyWeb in the person's own tab (ADR-1002 decision 32) against a copy of
+// it, where EasyWeb's page loads again and its notification POST is refused
+// (the operator's report of 2026-12-19). The synthetic sites answer at the
 // institutions' own hosts, through the test proxy only (sites.mjs): no
 // request leaves the machine.
 
@@ -33,13 +37,18 @@ const BMO_PAGE_READS = [
   'https://www1.bmo.com/api/cdb/correspondence/message/getCount',
 ];
 
+/** The POST EasyWeb's own page sends as it loads, asking TD to send a notification: no read, so never declared. */
+const TD_NOTIFICATION = 'https://easyweb.td.com/ms/uainq/v1/accounts/sendnotification?channel=SYNTHETIC';
+/** TD EasyWeb as it ran before 1.2.2: its code and manifest, in a copy of the person's tab. */
+const TD_COPY = 'test.td-easyweb-copy';
+
 function adapterPackage(name) {
   const dir = path.join(ADAPTERS, name);
   const setup = readJson(path.join(dir, 'harness.json'));
   // Where it runs (its extension.json, ADR-1002 decision 32): the person's own tab, or a copy.
   const extension = path.join(dir, 'extension.json');
   const ownTab = fs.existsSync(extension) && readJson(extension).run_in === 'own_tab';
-  return { manifest: readJson(path.join(dir, 'adapter.json')), setup, pages: path.resolve(dir, setup.pages), expected: readJson(path.join(dir, 'expected.json')), ownTab };
+  return { name, manifest: readJson(path.join(dir, 'adapter.json')), setup, pages: path.resolve(dir, setup.pages), expected: readJson(path.join(dir, 'expected.json')), ownTab };
 }
 
 /**
@@ -82,26 +91,40 @@ function appScript(pkg, extra = '') {
         document.title = 'Your session has timed out (GBL/SESSION/001)';
       }
     }`;
+  // EasyWeb's app, as it loads, POSTs its notification; refused, TD says it has technical issues
+  // and ends the session, so every request after it is refused (the operator's report of 2026-12-19).
+  const td = pkg.name !== 'td-easyweb' ? '' : `
+    {
+      const sent = await fetch(${JSON.stringify(TD_NOTIFICATION)}, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).then((r) => r.ok, () => false);
+      if (!sent) {
+        document.title = "We're sorry. Due to technical issues we are unable to process your request at this time (SYNTHETIC)";
+        await fetch('/__test/td/end').catch(() => {});
+      }
+    }`;
   // `extra` runs in the run's tab only: the person's tab is opened first, and
   // its session storage (copied into the run's tab) is marked after it loaded.
   // Read as the script starts, before anything it waits for.
   const guarded = extra ? `if (runTab) {${extra}\n    }` : '';
   // In the person's own tab (ADR-1002 decision 32) the run never loads the page again: the app's
-  // calls go on as the person uses it, and `extra` starts once the run's strip is in the tab.
+  // calls go on as the person uses it, and `extra` starts as the run's strip comes into the tab.
   if (pkg.ownTab) {
-    return `(async () => {${bmo}
+    return `(async () => {${bmo}${td}
     let did = false;
+    // As soon as the strip is in (before the run's agent): a run as quick as TD's is over before a tick.
+    const once = () => {
+      if (did || document.querySelector('[data-ilconto-sign-in]') === null) return;
+      did = true;${extra}
+    };
+    new MutationObserver(once).observe(document.documentElement, { childList: true, subtree: true });
     setInterval(async () => {
       if (document.querySelector('[data-ilconto-sign-in]') === null) return;${session}
       ${calls.join('\n      ')}
-      if (!did) {
-        did = true;${extra}
-      }
+      once();
     }, 300);
   })();`;
   }
   return `(async () => {
-    const runTab = sessionStorage.getItem('__ilcontoTestRun') === '1';${bmo}${session}
+    const runTab = sessionStorage.getItem('__ilcontoTestRun') === '1';${bmo}${session}${td}
     ${calls.join('\n    ')}
     ${guarded}
   })();`;
@@ -111,11 +134,14 @@ for (const name of BROWSERS) {
   describe(`X-3a's bundled adapters in ${name}`, { concurrency: false }, () => {
     let world;
     before(async () => {
-      world = await suite(name);
+      world = await suite(name, { variants: [{ from: 'td-easyweb', id: TD_COPY, manifest: (m) => m }] });
     });
     after(() => world.close());
 
     const reachedSince = (from, check) => world.sites.log.slice(from).filter((e) => e.url && !e.proxied && check(new URL(e.url), e));
+
+    /** Whether TD's synthetic session ended (its page's notification refused): EasyWeb's APIs then refuse everything. */
+    let tdEnded = false;
 
     /** A run of `name`'s adapter on its pages, its page's scripts doing `extra` too. */
     async function run(pkg, extra) {
@@ -128,6 +154,19 @@ for (const name of BROWSERS) {
       world.sites.state.pages.set(`${origin}/__test/app.js`, { status: 200, type: 'text/javascript', body: Buffer.from(appScript(pkg, extra)) });
       world.sites.state.inject = (url) => (url.origin === origin ? '<script src="/__test/app.js"></script>' : '');
       for (const url of BMO_PAGE_READS) world.sites.state.pages.set(url, { status: 200, type: 'application/json', body: Buffer.from('{"SYNTHETIC":true}') });
+      tdEnded = false;
+      if (pkg.name === 'td-easyweb') {
+        world.sites.state.handlers.set('easyweb.td.com', (req, body, url) => {
+          if (url.pathname === '/__test/td/end') {
+            tdEnded = true;
+            return { status: 200, type: 'application/json', body: Buffer.from('{}') };
+          }
+          const page = world.sites.state.pages.get(url.href);
+          if (page) return page;
+          if (tdEnded && /^\/(ms|waw)\//.test(url.pathname)) return { status: 403, type: 'application/json', body: Buffer.from('{"SYNTHETIC":"session ended"}') };
+          return world.sites.state.site.respond(req.method, url, body, req.headers.authorization, req.headers['sec-fetch-mode'] === 'navigate');
+        });
+      }
       try {
         return await runOn(world, {
           site: new Site(pkg.pages),
@@ -138,6 +177,7 @@ for (const name of BROWSERS) {
           clock: setup.now === undefined ? undefined : { now: Date.parse(setup.now) },
         });
       } finally {
+        world.sites.state.handlers.delete('easyweb.td.com');
         world.sites.state.inject = null;
         world.sites.state.csp = null;
       }
@@ -177,6 +217,25 @@ for (const name of BROWSERS) {
         assert.doesNotMatch(JSON.stringify(report.notice), /amount=/);
       });
     }
+
+    test("td-easyweb runs in the person's own tab, where EasyWeb's session holds; in a copy the guard refuses its page's notification and TD ends the session", async () => {
+      const pkg = adapterPackage('td-easyweb');
+      assert.equal(pkg.ownTab, true, 'td-easyweb says run_in own_tab');
+      const mine = await run(pkg);
+      assert.deepEqual(expectedOf(mine), pkg.expected);
+      assert.equal(tdEnded, false, "the person's page sent its notification before the run, and nothing loaded it again");
+      assert.equal(mine.notice, null);
+      // As 1.2.1 ran: a copy of the tab, which loads EasyWeb's page again under the guard.
+      const copy = await run({ ...pkg, ownTab: false, manifest: { ...pkg.manifest, id: TD_COPY } });
+      assert.equal(tdEnded, true, 'the copy\'s page had its notification refused');
+      assert.deepEqual([copy.result.outcome, copy.result.reason], ['signed_out', 'EasyWeb wants you to sign in']);
+      assert.deepEqual(copy.outputs, {}, 'nothing read');
+      // Blocked as a write the adapter knows the page sends, which isn't a read: never declared.
+      const known = copy.notice.blocked.find((b) => b.known);
+      assert.deepEqual(known.known, { method: 'POST', url: 'https://easyweb.td.com/ms/uainq/v1/accounts/sendnotification' });
+      assert.equal(copy.notice.write, false);
+      assert.ok(!(pkg.manifest.writes || []).some((w) => w.url.includes('sendnotification')), 'sendnotification is never declared as a write');
+    });
 
     test('no rule of the guard is left once the runs end', async () => {
       const rules = await world.browser.send({ ilcontoTest: 'rules' });

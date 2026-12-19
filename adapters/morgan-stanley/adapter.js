@@ -10,6 +10,13 @@
 // decision 6): a release is a `transfer_in` of the gross units at the fair
 // market value with its tranche, the shares sold at vest a `sell`, the tax
 // withheld a cash withdrawal; the holdings a balance with its positions.
+//
+// The app gets its tokens as it loads, from a POST of its own,
+// `/rest/participant/v2/auth/tokens`: a token exchange, a read in Il Conto's
+// rules (it changes nothing of the person's), declared as a write. Refused
+// by the guard, the app never made its API calls, so no header came and the
+// run ended signed out (the operator's report of 2026-12-19, 1.0.1). The
+// adapter never sends it itself.
 
 const ORIGIN = "https://atwork.morganstanley.com";
 const INSTITUTION = "Morgan Stanley at Work";

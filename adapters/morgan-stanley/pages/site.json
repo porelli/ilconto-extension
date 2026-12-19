@@ -51,6 +51,11 @@
       "method": "GET",
       "url": "https://atwork.morganstanley.com/rest/participant/v2/grants",
       "file": "grants.json"
+    },
+    {
+      "method": "POST",
+      "url": "https://atwork.morganstanley.com/rest/participant/v2/auth/tokens",
+      "file": "tokens.json"
     }
   ]
 }

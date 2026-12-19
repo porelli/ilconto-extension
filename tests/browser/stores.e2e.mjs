@@ -28,7 +28,11 @@
 // declared script host's fetch and write stay blocked. Its app may define
 // that client only after the page loaded: the run waits for it (AliExpress
 // 1.1.1; 1.1.0 ended such a run signed out, the operator's run of
-// 2026-12-01).
+// 2026-12-01). Costco runs in the person's own tab (Costco 1.0.4): its
+// synthetic app, as the live one did in a copy of the tab (the operator's
+// report of 2026-12-19), clears its token and goes to the home page when a
+// second tab of it loads, so a copy ends signed out at once and the
+// person's own tab reads.
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -39,6 +43,30 @@ import { BROWSERS, expectedOf, FIXTURES, readJson, runOn, settled, Site, suite }
 import { ROOT } from './extension.mjs';
 import { STREAMS } from '../helpers/bundled.mjs';
 import { action, exportAll } from './exporting.mjs';
+
+/** Costco as it ran before 1.0.4: its code and manifest, in a copy of the person's tab. */
+const COSTCO_COPY = 'test.costco-copy';
+
+/**
+ * Costco's synthetic app: a second tab of it (one that loaded before, as a
+ * copy of the tab says) is signed out as it loads (its token gone from the
+ * shared storage, the tab sent to the home page), and the first tab, still
+ * signed in, writes its token back a while after (as the person's tab
+ * showed a new one after the live run).
+ */
+const COSTCO_APP = `(() => {
+  // A tab that says it loaded before (a copy of it, which brings its session storage, or a reload) is a second one.
+  if (sessionStorage.getItem('costcoLoaded') === '1' && location.pathname !== '/') {
+    localStorage.removeItem('idToken');
+    location.replace('https://www.costco.ca/');
+    return;
+  }
+  sessionStorage.setItem('costcoLoaded', '1');
+  // Still signed in here: the token another tab dropped is written back a while after.
+  window.addEventListener('storage', (event) => {
+    if (event.key === 'idToken' && event.newValue === null && event.oldValue) setTimeout(() => localStorage.setItem('idToken', event.oldValue), 2000);
+  });
+})();`;
 
 const STORES = {
   aliexpress: { clock: { now: Date.parse('2026-11-20T12:00:00Z') } },
@@ -112,9 +140,34 @@ for (const name of BROWSERS) {
   describe(`the store adapters in ${name}`, { concurrency: false }, () => {
     let world;
     before(async () => {
-      world = await suite(name);
+      world = await suite(name, { variants: [{ from: 'costco', id: COSTCO_COPY, manifest: (m) => m }] });
     });
     after(() => world.close());
+
+    test("costco runs in the person's own tab, where its token is; in a copy, Costco's app signs the copy out and the run ends signed out", async () => {
+      const s = store('costco');
+      assert.equal(readJson(path.join(s.dir, 'extension.json')).run_in, 'own_tab');
+      const origin = new URL(s.setup.page.url).origin;
+      world.sites.state.pages.set(`${origin}/__test/costco-app.js`, { status: 200, type: 'text/javascript', body: Buffer.from(COSTCO_APP) });
+      world.sites.state.inject = (url) => (url.origin === origin ? '<script src="/__test/costco-app.js"></script>' : '');
+      world.sites.state.hosts = new Set(s.site.hosts());
+      const go = (id) => runOn(world, { site: s.site, url: s.setup.page.url, setup: s.setup.page, adapter: { kind: 'bundled', id }, since: s.setup.since, clock: STORES.costco.clock });
+      try {
+        const mine = await go(s.manifest.id);
+        assert.deepEqual(expectedOf(mine), s.expected);
+        assert.equal(mine.personUrl, s.setup.page.url, "the person's tab stays where it was");
+        // As 1.0.3 ran: a copy, a second tab of the site, which its app signs out at once.
+        const copy = await go(COSTCO_COPY);
+        // Signed out, as the live run; or, where the copy went to the home page while the run went in
+        // (Firefox), its page gone under it: either way the copy read nothing.
+        const end = copy.result.outcome;
+        assert.ok(end === 'signed_out' ? /sign in to costco\.ca/.test(copy.result.reason) : end === 'failed', JSON.stringify(copy.result));
+        assert.deepEqual(copy.outputs.receipts || [], []);
+      } finally {
+        world.sites.state.inject = null;
+        world.sites.state.hosts = null;
+      }
+    });
 
     test('the store adapters are X-4\'s (tests/helpers/bundled.mjs)', () => {
       assert.deepEqual(Object.keys(STORES).sort(), STREAMS.x4);

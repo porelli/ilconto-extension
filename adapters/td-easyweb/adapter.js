@@ -27,6 +27,16 @@
 // `ctx.pdf`, or a runner answering `pdf_unavailable`, as Il Conto's apps and
 // harness do) saves the statements as files only, as before, and says so in
 // its log.
+//
+// It runs in the person's own EasyWeb tab (extension.json, ADR-1002
+// decision 32), never a copy: a copy loads EasyWeb's app again, and the app
+// then POSTs `/ms/uainq/v1/accounts/sendnotification`, which asks TD to send
+// a notification. That is no read, so it isn't declared as a write and the
+// guard refuses it; TD's app then shows "We're sorry. Due to technical
+// issues ..." and the run's requests fail (the operator's report of
+// 2026-12-19, TD 1.2.1). In the person's tab the app already sent it before
+// the run, and nothing is loaded again. It stays a known page write: if the
+// page sends it during a run, it is blocked and stops nothing.
 const ORIGIN = "https://easyweb.td.com";
 const BANK = "TD";
 const CARDS = ["VSA", "MCA", "ACA"];

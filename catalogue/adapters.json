@@ -1546,6 +1546,17 @@
       },
       "changes": [
         {
+          "version": "1.0.4",
+          "summary": {
+            "en": "Runs in your own signed-in costco.ca tab instead of a copy of it. In a copy, Costco’s site sent the copy to its home page and its sign-in was gone, so the run ended signed out at once. A strip at the top of the tab says Il Conto is reading it; keep the tab open until the run ends. The tab is never closed or loaded again.",
+            "fr": "S’exécute dans votre propre onglet costco.ca connecté plutôt que dans une copie. Dans une copie, le site de Costco renvoyait la copie vers sa page d’accueil et la connexion disparaissait, si bien que l’exécution se terminait aussitôt déconnectée. Un bandeau en haut de l’onglet indique qu’Il Conto le lit ; gardez l’onglet ouvert jusqu’à la fin de l’exécution. L’onglet n’est jamais fermé ni rechargé.",
+            "it": "Viene eseguito nella tua scheda costco.ca già connessa invece che in una sua copia. In una copia il sito di Costco mandava la copia alla sua pagina iniziale e l’accesso spariva, così l’esecuzione terminava subito con la sessione chiusa. Una striscia in cima alla scheda dice che Il Conto la sta leggendo; tienila aperta finché l’esecuzione non termina. La scheda non viene mai chiusa né ricaricata.",
+            "de": "Läuft in deinem eigenen angemeldeten costco.ca-Tab statt in einer Kopie davon. In einer Kopie schickte Costcos Website die Kopie auf ihre Startseite und die Anmeldung war weg, sodass der Lauf sofort abgemeldet endete. Ein Streifen oben im Tab zeigt, dass Il Conto ihn liest; lass den Tab offen, bis der Lauf endet. Der Tab wird nie geschlossen oder neu geladen.",
+            "es": "Se ejecuta en tu propia pestaña de costco.ca con la sesión iniciada en lugar de en una copia. En una copia, el sitio de Costco enviaba la copia a su página de inicio y la sesión desaparecía, por lo que la ejecución terminaba al instante con la sesión cerrada. Una franja en la parte superior de la pestaña indica que Il Conto la está leyendo; mantenla abierta hasta que termine la ejecución. La pestaña nunca se cierra ni se recarga.",
+            "pt": "É executado na sua própria aba do costco.ca com login feito, em vez de numa cópia dela. Numa cópia, o site da Costco mandava a cópia para a página inicial e o login sumia, e a execução terminava na hora desconectada. Uma faixa no topo da aba indica que o Il Conto a está lendo; mantenha a aba aberta até a execução terminar. A aba nunca é fechada nem recarregada."
+          }
+        },
+        {
           "version": "1.0.3",
           "summary": {
             "en": "Signing in works in Il Conto’s own browser: the adapter names ThreatMetrix (online-metrix.net, LexisNexis Risk Solutions), the anti-fraud check of your device that Costco’s sign-in runs, which Il Conto’s browser blocked. During a run it may load only its scripts. You approve it as you approve a domain.",
@@ -1965,6 +1976,17 @@
       },
       "changes": [
         {
+          "version": "1.0.2",
+          "summary": {
+            "en": "Lets through the request Morgan Stanley at Work’s own page sends as it loads to get its session’s tokens (a POST to atwork.morganstanley.com that only reads them and changes nothing). The guard blocked it, so the page never loaded your plan and the run ended signed out.",
+            "fr": "Laisse passer la requête que la page de Morgan Stanley at Work envoie elle-même au chargement pour obtenir les jetons de sa session (un POST vers atwork.morganstanley.com qui ne fait que les lire et ne change rien). La protection la bloquait, si bien que la page ne chargeait jamais votre plan et que l’exécution se terminait déconnectée.",
+            "it": "Lascia passare la richiesta che la pagina di Morgan Stanley at Work invia da sola al caricamento per ottenere i token della sessione (un POST verso atwork.morganstanley.com che si limita a leggerli e non cambia nulla). La protezione la bloccava, così la pagina non caricava mai il tuo piano e l’esecuzione terminava con la sessione chiusa.",
+            "de": "Lässt die Anfrage durch, die Morgan Stanley at Works eigene Seite beim Laden sendet, um die Tokens ihrer Sitzung zu holen (ein POST an atwork.morganstanley.com, der sie nur liest und nichts ändert). Der Schutz blockierte sie, sodass die Seite deinen Plan nie lud und der Lauf abgemeldet endete.",
+            "es": "Deja pasar la solicitud que la propia página de Morgan Stanley at Work envía al cargar para obtener los tokens de su sesión (un POST a atwork.morganstanley.com que solo los lee y no cambia nada). La protección la bloqueaba, por lo que la página nunca cargaba tu plan y la ejecución terminaba con la sesión cerrada.",
+            "pt": "Deixa passar a solicitação que a própria página do Morgan Stanley at Work envia ao carregar para obter os tokens da sua sessão (um POST para atwork.morganstanley.com que só os lê e não altera nada). A proteção a bloqueava, e a página nunca carregava o seu plano e a execução terminava desconectada."
+          }
+        },
+        {
           "version": "1.0.1",
           "summary": {
             "en": "“Sign in” opens the institution's sign-in page.",
@@ -2080,6 +2102,17 @@
         "pt": "Contas bancárias e cartões do TD EasyWeb: suas transações, saldos e eStatements."
       },
       "changes": [
+        {
+          "version": "1.2.2",
+          "summary": {
+            "en": "Runs in your own signed-in EasyWeb tab instead of a copy of it. In a copy, EasyWeb’s page loaded again and asked TD to send a notification, which the guard blocks because it isn’t a read; TD then said “We’re sorry. Due to technical issues…” and the run failed. A strip at the top of the tab says Il Conto is reading it; keep the tab open until the run ends. The tab is never closed or loaded again.",
+            "fr": "S’exécute dans votre propre onglet EasyWeb connecté plutôt que dans une copie. Dans une copie, la page d’EasyWeb se rechargeait et demandait à TD d’envoyer une notification, que la protection bloque parce que ce n’est pas une lecture ; TD affichait alors « We’re sorry. Due to technical issues… » et l’exécution échouait. Un bandeau en haut de l’onglet indique qu’Il Conto le lit ; gardez l’onglet ouvert jusqu’à la fin de l’exécution. L’onglet n’est jamais fermé ni rechargé.",
+            "it": "Viene eseguito nella tua scheda EasyWeb già connessa invece che in una sua copia. In una copia la pagina di EasyWeb si ricaricava e chiedeva a TD di inviare una notifica, che la protezione blocca perché non è una lettura; TD mostrava allora «We’re sorry. Due to technical issues…» e l’esecuzione falliva. Una striscia in cima alla scheda dice che Il Conto la sta leggendo; tienila aperta finché l’esecuzione non termina. La scheda non viene mai chiusa né ricaricata.",
+            "de": "Läuft in deinem eigenen angemeldeten EasyWeb-Tab statt in einer Kopie davon. In einer Kopie lud EasyWebs Seite neu und bat TD, eine Benachrichtigung zu senden; der Schutz blockiert das, weil es kein Lesezugriff ist, und TD zeigte dann „We’re sorry. Due to technical issues…“, und der Lauf schlug fehl. Ein Streifen oben im Tab zeigt, dass Il Conto ihn liest; lass den Tab offen, bis der Lauf endet. Der Tab wird nie geschlossen oder neu geladen.",
+            "es": "Se ejecuta en tu propia pestaña de EasyWeb con la sesión iniciada en lugar de en una copia. En una copia, la página de EasyWeb se volvía a cargar y pedía a TD que enviara una notificación, que la protección bloquea porque no es una lectura; TD mostraba entonces «We’re sorry. Due to technical issues…» y la ejecución fallaba. Una franja en la parte superior de la pestaña indica que Il Conto la está leyendo; mantenla abierta hasta que termine la ejecución. La pestaña nunca se cierra ni se recarga.",
+            "pt": "É executado na sua própria aba do EasyWeb com login feito, em vez de numa cópia dela. Numa cópia, a página do EasyWeb carregava de novo e pedia ao TD que enviasse uma notificação, que a proteção bloqueia porque não é uma leitura; o TD mostrava então «We’re sorry. Due to technical issues…» e a execução falhava. Uma faixa no topo da aba indica que o Il Conto a está lendo; mantenha a aba aberta até a execução terminar. A aba nunca é fechada nem recarregada."
+          }
+        },
         {
           "version": "1.2.1",
           "summary": {

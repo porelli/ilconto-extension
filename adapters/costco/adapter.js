@@ -14,6 +14,12 @@
 // The membership number, card numbers, approval and authorization codes
 // are never asked for nor read into a receipt; a card is named by its last
 // four digits only. Nothing here writes to Costco.
+//
+// It runs in the person's own costco.ca tab (extension.json, ADR-1002
+// decision 32), where the token is: in a copy of the tab, Costco's app sent
+// the copy to its home page and its token was gone at once (the operator's
+// report of 2026-12-19, 1.0.3: signed out within a second, the person's
+// tab then holding a newly issued token). Nothing is loaded again there.
 
 const GQL = "https://ecom-api.costco.com/ebusiness/order/v1/orders/graphql";
 // The orders API's id for costco.ca's web app (the page sends it to every call).
