@@ -209,12 +209,13 @@ test('the tree holds no private data: no capture folders, no statement or export
   // (vendor/ilconto/PIN.json, scripts/check-pin.mjs); and the extension's
   // word tables and their lists of drafts (words and keys only,
   // `_locales/<lang>/messages.json` and `_unreviewed.json`, ADR-1096); and
-  // where "Submit to Il Conto" sends (configuration only, ADR-1183, below).
+  // where "Submit to Il Conto" sends (configuration only, ADR-1183, below);
+  // and an adapter's extension-only settings (`extension.json`, ADR-1002 decision 32).
   const allowed = (f) => ['manifests/firefox.json', 'manifests/chrome.json', 'package.json', 'package-lock.json',
     'lib/LICENSE-pdf.js.txt', 'icons/icon16.png', 'icons/icon48.png', 'icons/icon128.png',
     'vendor/ilconto/PIN.json', 'tests/fixtures/catalogue/rsign/index.json',
     'catalogue/adapters.json', 'catalogue/submit.json'].includes(f)
-    || /^(adapters|tests\/browser\/adapters)\/[^/]+\/adapter\.json$/.test(f)
+    || /^(adapters|tests\/browser\/adapters)\/[^/]+\/(adapter|extension)\.json$/.test(f)
     || /^adapters\/[^/]+\/(harness|expected)\.json$/.test(f) || /^adapters\/[^/]+\/pages\//.test(f)
     || f.startsWith('tests/fixtures/ilconto/')
     || /^_locales\/[A-Za-z_]+\/(messages|_unreviewed)\.json$/.test(f);
@@ -293,11 +294,13 @@ test('every bundled adapter is one stream\'s, run by its harness, in the one lay
   assert.match(read('tests/browser/stores.e2e.mjs'), /STREAMS\.x4/);
   // One layout: the manifest and code the build takes, and the tests' setup,
   // expectation and synthetic pages beside them (ADR-1003); BMO's and CTFS's
-  // statement parsers beside their adapter.js, which holds a copy of each.
+  // statement parsers beside their adapter.js, which holds a copy of each;
+  // and an adapter's extension-only settings, when it has some.
   const modules = { bmo: ['statements.js'], ctfs: ['statements.js'] };
   for (const name of ALL) {
     const own = [...new Set(treeFiles().filter((f) => f.startsWith(`adapters/${name}/`)).map((f) => f.split('/')[2]))].sort();
-    assert.deepEqual(own, ['adapter.js', 'adapter.json', 'expected.json', 'harness.json', 'pages', ...(modules[name] || [])].sort(), `adapters/${name}`);
+    const extra = own.includes('extension.json') ? ['extension.json'] : [];
+    assert.deepEqual(own, ['adapter.js', 'adapter.json', 'expected.json', 'harness.json', 'pages', ...extra, ...(modules[name] || [])].sort(), `adapters/${name}`);
     assert.equal(JSON.parse(read(`adapters/${name}/adapter.json`)).id, `ilconto.${name}`);
   }
 });

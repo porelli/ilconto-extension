@@ -1385,7 +1385,18 @@
             "pt": "Primeira versão no formato de adaptadores do Il Conto."
           }
         }
-      ]
+      ],
+      "remote_browser": {
+        "reason": {
+          "en": "The site answers remote browsers with its error page (\"Something's up on our end\"). Use the extension in your own browser.",
+          "fr": "Le site répond aux navigateurs distants par sa page d'erreur (« Something's up on our end »). Utilisez l'extension dans votre propre navigateur.",
+          "it": "Il sito risponde ai browser remoti con la sua pagina di errore (« Something's up on our end »). Usa l'estensione nel tuo browser.",
+          "de": "Die Website beantwortet entfernte Browser mit ihrer Fehlerseite („Something's up on our end“). Verwenden Sie die Erweiterung in Ihrem eigenen Browser.",
+          "es": "El sitio responde a los navegadores remotos con su página de error («Something's up on our end»). Use la extensión en su propio navegador.",
+          "pt": "O site responde aos navegadores remotos com a sua página de erro («Something's up on our end»). Use a extensão no seu próprio navegador."
+        },
+        "checked": "2026-12-19"
+      }
     },
     "ilconto.canada-life": {
       "type": "pension",

@@ -159,7 +159,7 @@ test('the catalogue holds every bundled adapter, as Il Conto\'s schemas and the 
   const entries = readJson(path.join(ROOT, cat.ENTRIES)).adapters;
   // The sites that refuse remote browsers carry a remote_browser note (Il Conto's ADR-1369,
   // checked 2026-12-15 from three addresses), in the index beside their pack and never in it.
-  const NOTED = ['ilconto.australiansuper', 'ilconto.bitstamp', 'ilconto.commbank', 'ilconto.morgan-stanley', 'ilconto.ubank'];
+  const NOTED = ['ilconto.australiansuper', 'ilconto.bitstamp', 'ilconto.bmo', 'ilconto.commbank', 'ilconto.morgan-stanley', 'ilconto.ubank'];
   assert.deepEqual(Object.keys(entries).filter((id) => 'remote_browser' in entries[id]).sort(), NOTED);
   assert.deepEqual(index.packs.filter((p) => 'remote_browser' in p).map((p) => p.id).sort(), NOTED);
   for (const item of index.packs.filter((p) => 'remote_browser' in p)) {
