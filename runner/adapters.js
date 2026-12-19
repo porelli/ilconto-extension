@@ -30,6 +30,14 @@
 // approval, or its last run found the site changed), each such adapter
 // flagged so. It hides entries, never draws them again, so their domains
 // keep following a run.
+//
+// What waits comes first (S30 of Il Conto's 2026-12-17 usability notes: the
+// one waiting for approval was lost in 6,000 px of bundled adapters): the
+// adapters with an update waiting for approval, each with "Review the
+// update", then those whose last run found the site changed, then the rest.
+// The list shows the person's own (one they added, installed, ran, or that
+// needs an update) unless they ask for every one; with none of their own, it
+// shows every one. What an adapter sends is on its Details page.
 (function (root, factory) {
   const api = factory(root.IlContoI18n);
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -231,13 +239,36 @@
     return null;
   }
 
-  /** Whether `adapter` shows under `filter` ({text, origin, update}); `needs` says whether it needs an update. */
-  function matches(adapter, filter, needs) {
+  /**
+   * Whether `adapter` shows under `filter` ({text, origin, update, all}):
+   * `needs` says whether it needs an update, `own` whether it is the
+   * person's (shown without `all`).
+   */
+  function matches(adapter, filter, needs, own = true) {
     const text = String(filter.text || '').trim().toLowerCase();
     if (text !== '' && ![adapter.name, adapter.id, ...adapter.hosts].some((v) => String(v).toLowerCase().includes(text))) return false;
     if (filter.origin && originOf(adapter) !== filter.origin) return false;
+    if (filter.all === false && !own) return false;
     return !filter.update || needs;
   }
+
+  /**
+   * Whether adapter `adapter` is the person's: one they added or installed
+   * (not bundled), that ran (`kept`, runner/activity.js's), or that needs an
+   * update (`needs`).
+   */
+  function ownOf(adapter, kept, needs) {
+    return adapter.origin !== 'bundled' || needs !== null || Boolean(kept && kept.runs && kept.runs[adapter.id]);
+  }
+
+  /** The order of the list: what waits for approval, then what found its site changed, then the rest. */
+  const RANK = { adapters_needs_update_waiting: 0, adapters_needs_update_changed: 1 };
+  const rank = (needs) => (needs === null ? 2 : RANK[needs]);
+
+  /** Where an update waiting for approval, `u`, is reviewed from this page: as runner/waiting-ui.js's reviewPath. */
+  const reviewHref = (u) => (u.local
+    ? `adapters.html?update=${encodeURIComponent(u.id)}`
+    : `catalogue.html?repository=${encodeURIComponent(u.repository)}&review=${encodeURIComponent(u.id)}`);
 
   /** What an adapter's domains say before it ran. */
   const NOT_RUN = 'adapters_not_run';
@@ -245,9 +276,10 @@
   /**
    * One adapter's entry in the list; `domains(host, adapter)` puts its last
    * run's domains in `host`, if the page shows them; `needs`, why it needs
-   * an update (its words' key), flags it.
+   * an update (its words' key), flags it; `waits`, the update waiting for
+   * approval, links to where it is reviewed.
    */
-  function entry(doc, adapter, onRemove, domains = null, needs = null) {
+  function entry(doc, adapter, onRemove, domains = null, needs = null, waits = null) {
     const li = doc.createElement('li');
     li.className = 'be-adapter';
     li.dataset.id = adapter.id;
@@ -273,16 +305,22 @@
     // From someone's repository: whose, and "Not reviewed by Il Conto" (ADR-1182 decision 6).
     if (adapter.official === false) meta.textContent += ` ${t()('label_not_reviewed', { repository: adapter.repository, url: adapter.repository_url, key: adapter.key_id || '' })}.`;
     if (adapter.repairs) meta.textContent += ` ${t()('adapters_repairs', { id: adapter.repairs.id, version: adapter.repairs.version })}`;
-    const sends = doc.createElement('div');
-    sends.className = 'be-adapter-meta';
-    sends.textContent = adapter.writes.length > 0 ? t()('adapters_sends', { writes: adapter.writes.map(writeText).join('; ') }) : t()('adapters_only_reads');
     const more = doc.createElement('a');
     // A button's look, so it is seen (the user's request of 2026-11-25); still a link.
     more.className = 'be-action-btn secondary be-adapter-details';
     more.setAttribute('href', `adapter-details.html?id=${encodeURIComponent(adapter.id)}`);
     more.setAttribute('aria-label', t()('activity_details_of', { name: adapter.name }));
     more.textContent = t()('adapters_details');
-    li.append(name, meta, sends, more);
+    li.append(name, meta);
+    if (waits !== null) {
+      const go = doc.createElement('a');
+      go.className = 'be-action-btn primary be-adapter-details';
+      go.setAttribute('href', reviewHref(waits));
+      go.setAttribute('aria-label', t()('adapters_review_update_of', { name: adapter.name }));
+      go.textContent = t()('adapters_review_update');
+      li.appendChild(go);
+    }
+    li.appendChild(more);
     if (domains !== null) {
       const details = doc.createElement('details');
       details.className = 'be-adapter-activity';
@@ -339,19 +377,24 @@
       });
     }
 
-    /** What the filter's fields say. */
-    const filterOf = () => ({ text: $('be-filter-text').value, origin: $('be-filter-origin').value, update: $('be-filter-update').checked === true });
+    /** What the filter's fields say: every adapter unless the person has some of their own and didn't ask for every one. */
+    const filterOf = () => ({
+      text: $('be-filter-text').value,
+      origin: $('be-filter-origin').value,
+      update: $('be-filter-update').checked === true,
+      all: $('be-filter-all-row').hidden || $('be-filter-all').checked === true,
+    });
 
     /** Hides the entries the filter leaves out, and says how many show; answers that count. */
     function applyFilter() {
       const filter = filterOf();
       let count = 0;
-      for (const { adapter, li, needs } of entries) {
-        li.hidden = !matches(adapter, filter, needs !== null);
+      for (const { adapter, li, needs, own } of entries) {
+        li.hidden = !matches(adapter, filter, needs !== null, own);
         if (!li.hidden) count += 1;
       }
       const narrowed = Boolean(String(filter.text || '').trim() || filter.origin || filter.update);
-      $('be-filter-count').textContent = !narrowed ? '' : count === 0 ? t()('adapters_filter_none') : t()('adapters_filter_count', { shown: String(count), total: String(entries.length) });
+      $('be-filter-count').textContent = !narrowed && filter.all ? '' : count === 0 ? t()('adapters_filter_none') : t()('adapters_filter_count', { shown: String(count), total: String(entries.length) });
       $('be-filter-clear').hidden = !narrowed;
       return count;
     }
@@ -407,15 +450,23 @@
       const list = $('be-list');
       if (activityUi !== null) kept = (await api.storage.local.get(KEY))[KEY];
       // The updates waiting for approval: none when the background can't say.
-      const waiting = await ask({ action: 'updates-waiting' }).catch(() => []);
+      const answered = await ask({ action: 'updates-waiting' }).catch(() => []);
+      const waiting = Array.isArray(answered) ? answered : [];
       shown = [];
-      entries = listed.adapters.map((adapter) => {
-        const needs = needsUpdate(adapter.id, Array.isArray(waiting) ? waiting : [], kept);
-        return { adapter, needs, li: entry(doc, adapter, remove, domains, needs) };
+      // What waits first, the rest in the background's order (a stable sort).
+      const ranked = listed.adapters.map((adapter) => ({ adapter, needs: needsUpdate(adapter.id, waiting, kept) }))
+        .sort((a, b) => rank(a.needs) - rank(b.needs));
+      entries = ranked.map(({ adapter, needs }) => {
+        const review = waiting.find((u) => u.id === adapter.id) || null;
+        return { adapter, needs, own: ownOf(adapter, kept, needs), li: entry(doc, adapter, remove, domains, needs, review) };
       });
       list.replaceChildren(...entries.map((e) => e.li));
       $('be-list-empty').hidden = listed.adapters.length > 0;
       $('be-filter').hidden = listed.adapters.length === 0;
+      // Every one, or only the person's: offered when they have some of their own and others.
+      const own = entries.filter((e) => e.own).length;
+      $('be-filter-all-row').hidden = own === 0 || own === entries.length;
+      $('be-filter-all-label').textContent = t().plural('adapters_filter_all', entries.length - own);
       showOrigins(listed.adapters);
       applyFilter();
       return listed;
@@ -551,6 +602,7 @@
     $('be-filter-text').addEventListener('input', () => applyFilter());
     $('be-filter-origin').addEventListener('change', () => applyFilter());
     $('be-filter-update').addEventListener('change', () => applyFilter());
+    $('be-filter-all').addEventListener('change', () => applyFilter());
     $('be-filter-clear').addEventListener('click', () => {
       clearFilter();
       $('be-filter-text').focus();
@@ -575,5 +627,5 @@
     if (waiting) page.update(waiting);
   }
 
-  return { SWITCH_CHROME, NOT_RUN, KEY, KNOWN_BLOCKED, KNOWN_WRITES, chromeVersion, guide, chosen, origins, writeText, grantText, approval, reviewText, originOf, originOptions, needsUpdate, matches, entry, createPage, isFirefox, start };
+  return { SWITCH_CHROME, NOT_RUN, KEY, KNOWN_BLOCKED, KNOWN_WRITES, chromeVersion, guide, chosen, origins, writeText, grantText, approval, reviewText, originOf, originOptions, needsUpdate, ownOf, reviewHref, matches, entry, createPage, isFirefox, start };
 });

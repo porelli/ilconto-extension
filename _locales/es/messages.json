@@ -815,6 +815,17 @@
   "adapters_files_label": {
     "message": "Los archivos del script del sitio (adapter.json y adapter.js)"
   },
+  "adapters_filter_all_one": {
+    "message": "También el otro script de sitio incluido con la extensión"
+  },
+  "adapters_filter_all_other": {
+    "message": "También los otros $n$ scripts de sitios incluidos con la extensión",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "adapters_filter_clear": {
     "message": "Borrar el filtro"
   },
@@ -989,9 +1000,6 @@
   "adapters_not_run": {
     "message": "Todavía no se ha ejecutado en este navegador."
   },
-  "adapters_only_reads": {
-    "message": "Solo lee"
-  },
   "adapters_party": {
     "message": "Permitido por el script del sitio: $purpose$. Durante una ejecución, la página puede cargar sus $may$ (solo GET) desde $host$; nada más, ni marcos ni escrituras.",
     "placeholders": {
@@ -1081,10 +1089,13 @@
       }
     }
   },
-  "adapters_sends": {
-    "message": "Envía $writes$",
+  "adapters_review_update": {
+    "message": "Revisar la actualización"
+  },
+  "adapters_review_update_of": {
+    "message": "Revisar la actualización de $name$",
     "placeholders": {
-      "writes": {
+      "name": {
         "content": "$1"
       }
     }

@@ -815,6 +815,17 @@
   "adapters_files_label": {
     "message": "Die Dateien des Seitenskripts (adapter.json und adapter.js)"
   },
+  "adapters_filter_all_one": {
+    "message": "Auch das andere Seitenskript, das mit der Erweiterung mitgeliefert wird"
+  },
+  "adapters_filter_all_other": {
+    "message": "Auch die $n$ anderen Seitenskripte, die mit der Erweiterung mitgeliefert werden",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "adapters_filter_clear": {
     "message": "Filter löschen"
   },
@@ -989,9 +1000,6 @@
   "adapters_not_run": {
     "message": "Es wurde in diesem Browser noch nicht ausgeführt."
   },
-  "adapters_only_reads": {
-    "message": "Liest nur"
-  },
   "adapters_party": {
     "message": "Vom Seitenskript erlaubt: $purpose$. Während einer Ausführung darf die Seite seine $may$ (nur GET) von $host$ laden; nichts anderes, kein Frame, kein Schreibzugriff.",
     "placeholders": {
@@ -1081,10 +1089,13 @@
       }
     }
   },
-  "adapters_sends": {
-    "message": "Sendet $writes$",
+  "adapters_review_update": {
+    "message": "Update prüfen"
+  },
+  "adapters_review_update_of": {
+    "message": "Update von $name$ prüfen",
     "placeholders": {
-      "writes": {
+      "name": {
         "content": "$1"
       }
     }

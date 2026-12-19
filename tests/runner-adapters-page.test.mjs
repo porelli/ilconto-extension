@@ -30,7 +30,7 @@ function dom(ids) {
   const byId = Object.fromEntries(ids.map((id) => [id, make('div')]));
   return { byId, doc: { getElementById: (id) => byId[id], createElement: make } };
 }
-const IDS = ['be-ai-on', 'be-ai-state', 'be-ai-connect', 'be-ai-connect-page', 'be-ai-code', 'be-update', 'be-update-lines', 'be-update-diff', 'be-update-approve', 'be-update-status', 'be-us-state', 'be-us-steps', 'be-us-open', 'be-us-check', 'be-list', 'be-list-empty', 'be-add-files', 'be-add', 'be-add-status', 'be-approve', 'be-approve-lines', 'be-filter', 'be-filter-text', 'be-filter-origin', 'be-filter-update', 'be-filter-count', 'be-filter-clear'];
+const IDS = ['be-ai-on', 'be-ai-state', 'be-ai-connect', 'be-ai-connect-page', 'be-ai-code', 'be-update', 'be-update-lines', 'be-update-diff', 'be-update-approve', 'be-update-status', 'be-us-state', 'be-us-steps', 'be-us-open', 'be-us-check', 'be-list', 'be-list-empty', 'be-add-files', 'be-add', 'be-add-status', 'be-approve', 'be-approve-lines', 'be-filter', 'be-filter-text', 'be-filter-origin', 'be-filter-update', 'be-filter-count', 'be-filter-clear', 'be-filter-all', 'be-filter-all-row', 'be-filter-all-label'];
 
 const LISTED = (state) => ({
   userScripts: state,
@@ -109,14 +109,15 @@ test('the page lists the adapters, flags what needs trust, removes a local one, 
   byId['be-us-open'].click();
   assert.deepEqual(api.sent.at(-1), ['create', { url: 'chrome://extensions/?id=ext' }]);
   const [shipped, local] = byId['be-list'].children;
-  assert.match(shipped.textContent, /Shipped 1\.0Shipped with the extension · by Il Conto · reaches only bank\.exampleOnly reads/);
-  assert.equal(shipped.children.length, 4, 'no remove button');
+  // What it sends is on its Details page, not in the list (S30).
+  assert.equal(shipped.textContent, 'Shipped 1.0Shipped with the extension · by Il Conto · reaches only bank.exampleDetails');
+  assert.equal(shipped.children.length, 3, 'no remove button');
   // Each adapter links to its Details page, named for it.
-  assert.equal(shipped.children[3].attributes.href, 'adapter-details.html?id=shipped.bank');
-  assert.equal(shipped.children[3].attributes['aria-label'], 'Details of Shipped');
-  assert.equal(shipped.children[3].textContent, 'Details');
-  assert.match(local.textContent, /Sends POST https:\/\/broker\.example\/graphql \(GraphQL queries only\)/);
-  assert.equal(local.children[4].attributes['aria-label'], 'Remove Broker', 'each Remove names its adapter');
+  assert.equal(shipped.children[2].attributes.href, 'adapter-details.html?id=shipped.bank');
+  assert.equal(shipped.children[2].attributes['aria-label'], 'Details of Shipped');
+  assert.equal(shipped.children[2].textContent, 'Details');
+  assert.doesNotMatch(local.textContent, /Sends POST/);
+  assert.equal(local.children[3].attributes['aria-label'], 'Remove Broker', 'each Remove names its adapter');
   assert.match(local.textContent, /runs code in the page: needs trust/);
   assert.match(local.textContent, /reads headers the page sends: needs trust/);
   assert.match(local.textContent, /Local, unreviewed · by Me · reaches only broker\.example, api\.broker\.example/);
@@ -130,7 +131,7 @@ test('the page lists the adapters, flags what needs trust, removes a local one, 
   assert.equal(byId['be-list-empty'].hidden, false);
   api.listed = LISTED('on');
   await p.refresh();
-  byId['be-list'].children[1].children[4].click();
+  byId['be-list'].children[1].children[3].click();
   await tick();
   assert.deepEqual(api.sent.find((m) => m.action === 'adapter-remove'), { action: 'adapter-remove', id: 'local.broker' });
 });
@@ -556,5 +557,60 @@ test('the filter, when the background can\'t say which updates wait: none flagge
   // An answer that isn't a list counts as none.
   api.runtime.sendMessage = async (m) => (m.action === 'adapters-list' ? { ok: true, value: LISTED('on') } : { ok: true, value: null });
   await p.refresh();
-  assert.equal(p.clearFilter(), 2);
+  // The person's own only (their local one), unless they ask for every one.
+  assert.equal(p.clearFilter(), 1);
+  byId['be-filter-all'].checked = true;
+  assert.equal(p.applyFilter(), 2);
+});
+
+test('what waits comes first, with the way to review it; the person\'s own unless they ask for every one (S30)', async () => {
+  const base = LISTED('on').adapters;
+  const bundled = (id) => ({ ...base[0], id, name: id });
+  const { byId, doc } = dom(IDS);
+  const api = fakeApi('on');
+  api.listed = { userScripts: 'on', adapters: [bundled('a.first'), bundled('b.ran'), bundled('c.changed'), bundled('d.waits'), base[1]] };
+  const ask = api.runtime.sendMessage;
+  api.runtime.sendMessage = async (m) => (m.action === 'updates-waiting'
+    ? { ok: true, value: [{ id: 'd.waits', name: 'd.waits', repository: 'https://catalogue.example/', version: '2.0' }, { id: 'local.broker', name: 'Broker', local: true, version: '2.1' }] }
+    : ask(m));
+  const runs = { runs: { 'b.ran': { outcome: { outcome: 'complete', reason: null } }, 'c.changed': { outcome: { outcome: 'site_changed', reason: null } } } };
+  api.storage = { local: { get: async (key) => ({ [key]: runs }) }, onChanged: event() };
+  const p = page.createPage(doc, api, false, 145, { createActivityUi: () => ({ render: () => null }) });
+  await p.refresh();
+  const order = () => byId['be-list'].children.map((li) => li.dataset.id);
+  const shown = () => byId['be-list'].children.filter((li) => !li.hidden).map((li) => li.dataset.id);
+  // Waiting first, in the background's order, then the changed site, then the rest.
+  assert.deepEqual(order(), ['d.waits', 'local.broker', 'c.changed', 'a.first', 'b.ran']);
+  // A waiting one links to its review: the catalogue's, or a repair of the person's own on this page.
+  const review = (id) => byId['be-list'].children.find((li) => li.dataset.id === id).children.find((c) => c.attributes && c.attributes.href && !c.attributes.href.startsWith('adapter-details'));
+  assert.equal(review('d.waits').attributes.href, 'catalogue.html?repository=https%3A%2F%2Fcatalogue.example%2F&review=d.waits');
+  assert.equal(review('d.waits').textContent, 'Review the update');
+  assert.equal(review('d.waits').attributes['aria-label'], 'Review the update of d.waits');
+  assert.equal(review('local.broker').attributes.href, 'adapters.html?update=local.broker');
+  assert.equal(review('a.first'), undefined);
+  // The person's own: what waits, changed or ran, and their local one; not the bundled one never run.
+  assert.equal(byId['be-filter-all-row'].hidden, false);
+  assert.equal(byId['be-filter-all-label'].textContent, 'Also the other site script the extension ships');
+  assert.deepEqual(shown(), ['d.waits', 'local.broker', 'c.changed', 'b.ran']);
+  assert.equal(byId['be-filter-count'].textContent, 'Site scripts shown: 4 of 5');
+  assert.equal(byId['be-filter-clear'].hidden, true, 'nothing to clear');
+  byId['be-filter-all'].checked = true;
+  byId['be-filter-all'].listeners.change[0]();
+  assert.deepEqual(shown(), order());
+  assert.equal(byId['be-filter-count'].textContent, '');
+  // With none of their own, or only their own, there is nothing to choose: every one shows.
+  byId['be-filter-all'].checked = false;
+  api.runtime.sendMessage = ask;
+  api.storage = { local: { get: async (key) => ({ [key]: undefined }) }, onChanged: event() };
+  api.listed = { userScripts: 'on', adapters: [bundled('a.first'), bundled('b.ran')] };
+  await p.refresh();
+  assert.equal(byId['be-filter-all-row'].hidden, true);
+  assert.deepEqual(shown(), ['a.first', 'b.ran']);
+  api.listed = { userScripts: 'on', adapters: [base[1]] };
+  await p.refresh();
+  assert.equal(byId['be-filter-all-row'].hidden, true);
+  assert.deepEqual(shown(), ['local.broker']);
+  assert.equal(page.ownOf(bundled('x'), undefined, null), false);
+  assert.equal(page.ownOf(bundled('x'), { runs: {} }, null), false);
+  assert.equal(page.ownOf(bundled('x'), {}, 'adapters_needs_update_waiting'), true);
 });

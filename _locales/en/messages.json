@@ -815,6 +815,17 @@
   "adapters_files_label": {
     "message": "The site script's files (adapter.json and adapter.js)"
   },
+  "adapters_filter_all_one": {
+    "message": "Also the other site script the extension ships"
+  },
+  "adapters_filter_all_other": {
+    "message": "Also the $n$ other site scripts the extension ships",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "adapters_filter_clear": {
     "message": "Clear the filter"
   },
@@ -989,9 +1000,6 @@
   "adapters_not_run": {
     "message": "It has not run in this browser yet."
   },
-  "adapters_only_reads": {
-    "message": "Only reads"
-  },
   "adapters_party": {
     "message": "Allowed by the site script: $purpose$. During a run the page may load its $may$ (GET only) from $host$; nothing else, no frame, no write.",
     "placeholders": {
@@ -1081,10 +1089,13 @@
       }
     }
   },
-  "adapters_sends": {
-    "message": "Sends $writes$",
+  "adapters_review_update": {
+    "message": "Review the update"
+  },
+  "adapters_review_update_of": {
+    "message": "Review the update of $name$",
     "placeholders": {
-      "writes": {
+      "name": {
         "content": "$1"
       }
     }
