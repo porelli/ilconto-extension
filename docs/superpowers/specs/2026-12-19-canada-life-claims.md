@@ -1,6 +1,6 @@
 # Canada Life benefit claims as reimbursements
 
-Status: proposal, to check with the user (2026-12-19). Nothing is built.
+Status: accepted by the user 2026-12-19, with all three recommendations: a second source (`ilconto.canada-life-benefits`), Il Conto keeps each claim, no automatic links (proposals confirmed in bulk).
 The user: "Canada Life also has a claims page for reimbursements of health related
 expenses, we might want to support that too", and "It works the same way as we have
 seen with Concur: one payment might be related to multiple transactions, and payments
