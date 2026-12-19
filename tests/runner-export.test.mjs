@@ -2520,3 +2520,25 @@ test("a waiting source whose try fails on its closing tab is reported as its sig
   await w.exporter.settled();
   assert.deepEqual(reportsOf(w), []);
 });
+
+test('a source skipped the moment it waits, as the export ends with it, is still reported (ADR-1391)', async () => {
+  const w = contractWorld(CONTRACT, { ends: { 'example.example-bank': (r) => reportOf(r.adapter, 'signed_out') } });
+  await withSources(w, ['example.example-bank']);
+  // Its sign-in tab brought to the front slowly: it is skipped (its tab closed) before the export's loop looks again.
+  let front;
+  w.env.front = () => new Promise((resolve) => { front = resolve; });
+  await w.exporter.start({ ilconto: true });
+  await until(() => front !== undefined);
+  // Its last run kept slowly too: the export ends before it is.
+  const set = w.env.local.set;
+  let kept;
+  w.env.local.set = (values) => new Promise((resolve) => { kept = () => resolve(set(values)); });
+  const skipped = w.exporter.skip('bundled:example.example-bank');
+  front();
+  await w.exporter.settled();
+  await until(() => kept !== undefined);
+  kept();
+  await skipped;
+  assert.equal(w.exporter.state().results[0].status, 'skipped');
+  assert.deepEqual(reportsOf(w).map((r) => r.outcome), ['signed_out']);
+});

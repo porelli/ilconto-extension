@@ -1546,14 +1546,15 @@
     async function doneWaiting(w, said, front = true) {
       const first = waiting[0] === w;
       waiting = waiting.filter((x) => x !== w);
+      // It stopped waiting signed out: Il Conto hears its last try's end. Due at once, before anything is
+      // awaited: the export may end meanwhile (its last source no longer waits), and sends the due reports then.
+      if (said !== undefined) reportDue(w.source.key);
       const result = resultOf(w.source.key);
       result.waiting = false;
       if (said !== undefined) {
         const detail = w.ended.detail ? I18n.list([I18n.coded(said), w.ended.detail]) : I18n.coded(said);
         Object.assign(result, { status: 'skipped', reason: null, detail, tab_id: null });
         await ran(w.source.key, w.ended);
-        // It stopped waiting signed out: Il Conto hears its last try's end.
-        reportDue(w.source.key);
       }
       await env.banner(w.tabId, null).catch(() => {});
       if (first && front) await frontWaiting();
