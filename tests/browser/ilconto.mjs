@@ -61,6 +61,10 @@ export async function fakeIlConto() {
     res.writeHead(status, { 'content-type': 'application/json' });
     res.end(JSON.stringify(body));
   };
+  /** The import routes that fail (as an Il Conto that is down answers 503) until a test lets them work again. */
+  const failing = new Set();
+  /** The import routes that answer only once a test lets them (path: a promise), as an Il Conto importing slowly. */
+  const holding = new Map();
   /** What it already has (`GET /api/v1/import/known`'s answer): none until a test says. */
   const has = { receipts: [], item_details: [] };
   /** The institutions the person has accounts with (`[{domain, last_day}]`), or null: no such route (an older Il Conto). */
@@ -224,6 +228,8 @@ export async function fakeIlConto() {
     if (url.pathname.startsWith('/api/v1/import/') || url.pathname.startsWith('/api/v1/source-runs/')) {
       const bearer = (req.headers.authorization || '').replace(/^Bearer /, '');
       if (!tokens.access.has(bearer)) return json(res, 401, { error: 'unauthorized', message: 'sign in' });
+      if (failing.has(url.pathname)) return json(res, 503, { error: 'internal', message: 'synthetic outage' });
+      if (holding.has(url.pathname)) await holding.get(url.pathname);
       const value = JSON.parse(body);
       entry.json = value;
       entry.grant = tokens.access.get(bearer);
@@ -274,6 +280,10 @@ export async function fakeIlConto() {
       if (!device) throw new Error(`no device waits with ${userCode}`);
       device.approved = true;
     },
+    /** The import routes failing now (paths), as an Il Conto that is down. */
+    failing,
+    /** The import routes answering only once their promise settles (paths), as an Il Conto importing slowly. */
+    holding,
     /** Its capabilities: a list, or `null` for a server from before the list. */
     set capabilities(list) {
       shape.capabilities = list;

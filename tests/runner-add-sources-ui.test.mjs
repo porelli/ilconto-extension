@@ -56,7 +56,7 @@ function page(lang = 'en', calls = null) {
     return node;
   };
   const asked = calls === null ? {} : { onStop: (c) => calls.push(['stop', c.id]), onAgain: (c) => calls.push(['again', c.id]) };
-  const list = ui.checklist(doc, { $: (id) => byId[id], el, button, words, inWords, ...asked });
+  const list = ui.checklist(doc, { $: (id) => byId[id], el, button, words, inWords, now: () => Date.parse('2026-12-19T12:00:00Z'), ...asked });
   return { byId, focused, list };
 }
 
@@ -327,4 +327,24 @@ test('"Yours" first (Il Conto\'s ADR-1353): the adapters that brought the person
   // None of the person's, none stopped: neither shows.
   list.set(CHOICES);
   assert.deepEqual(groupsOf(byId).filter((g) => g.id === 'yours' || g.id === 'stopped'), []);
+});
+
+test("a store's first export starts a week before the newest Il Conto has of it, said under its start page; everything only when Il Conto has nothing", () => {
+  const now = Date.parse('2026-12-19T12:00:00Z');
+  const t = I18n.words('en');
+  assert.equal(ui.dayText('2026-11-27', 'en', now), 'Nov 27');
+  assert.equal(ui.dayText('2025-11-27', 'fr', now), '27 nov. 2025');
+  assert.equal(ui.dayText('2026-11-27', 'not a language!', now), '2026-11-27', "a language Intl can't say: the day as it is");
+  assert.equal(ui.startText(null, 'Amazon.ca', t, now), null);
+  assert.equal(ui.startText({ day: null, basis: 'undated' }, 'Amazon.ca', t, now), null);
+  assert.deepEqual(ui.startText({ day: '2026-11-27', basis: 'order' }, 'Amazon.ca', t, now), ['From Nov 27, a week before your newest Amazon.ca order in Il Conto', 'sources_start_store']);
+  assert.deepEqual(ui.startText({ day: '2026-11-27', basis: 'imported' }, 'Amazon.ca', t, now), ['From Nov 27, a week before Il Conto last got your Amazon.ca orders', 'sources_start_store_imported']);
+  assert.deepEqual(ui.startText({ day: null, basis: 'nothing' }, 'Amazon.ca', t, now), ['Everything: Il Conto has no Amazon.ca orders yet', 'sources_start_everything']);
+  assert.equal(ui.startText({ day: '2026-11-27', basis: 'order' }, 'Amazon.ca', I18n.words('it'), now)[0], 'Dal 27 nov, una settimana prima del tuo ordine Amazon.ca più recente in Il Conto');
+  // In the checklist: under the store's start page, in its words' language.
+  const { byId, list } = page('fr');
+  list.set([{ ...CHOICES[4], start: { day: '2026-11-27', basis: 'order' } }]);
+  const [row] = rowsOf(byId['be-add-list']);
+  const said = row.page.children.at(-1);
+  assert.deepEqual([said.textContent, said.attrs.lang], [I18n.say('fr', 'sources_start_store', { day: '27 nov.', store: 'Both Store' }), 'fr']);
 });

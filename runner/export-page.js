@@ -138,6 +138,8 @@
    */
   function createPage(doc, api, env) {
     const outputs = env.outputs || { get: () => null, set: () => {} };
+    /** Now (ms): the year a day is said with, when it isn't this one's. */
+    const now = env.now || Date.now;
     const { pages, pagesUi } = env;
     const $ = (id) => doc.getElementById(id);
     const ask = async (message) => {
@@ -168,7 +170,7 @@
     /** "Add sources" (ADR-1350): the adapters offered, as last asked, in its checklist (runner/add-sources-ui.js). */
     let choices = [];
     let list = null;
-    const checklist = () => (list ||= AddSources.checklist(doc, { $, el, button, words, inWords, onStop: guarded(stopSuggesting), onAgain: guarded((c) => suggestAgain(c, true)) }));
+    const checklist = () => (list ||= AddSources.checklist(doc, { $, el, button, words, inWords, onStop: guarded(stopSuggesting), onAgain: guarded((c) => suggestAgain(c, true)), now }));
     /** The sources ticked in the list, for "Remove N sources" (ADR-1350). */
     const picked = new Set();
     const saved = new Set();
@@ -364,6 +366,11 @@
       const stands = liveTag(live.get(s.key), t);
       const menu = runMenu(s);
       const extra = inWords(el('div', { className: 'be-adapter-meta be-source-extra', textContent: `${s.url} · ${lastText(s.last, t)}` }), 'sources_last_none');
+      // Before its first export to Il Conto, a store's says where it starts (the operator's finding of 2026-12-19).
+      const start = AddSources.startText(s.start, s.name, t, now());
+      const first = start === null ? [] : [inWords(el('div', { className: 'be-adapter-meta be-source-start', textContent: start[0] }), start[1])];
+      // What its run read that Il Conto hasn't taken: kept here, with "Send again".
+      const unsent = s.unsent ? [el('div', { className: 'be-source-unsent' }, unsentNote(s.unsent), ...(busy.running ? [] : [sendAgainButton(s)]))] : [];
       // Ticked for "Remove N sources": its box named for the source, its visible word in the name (WCAG 2.5.3).
       const pick = el('input', { type: 'checkbox', checked: picked.has(s.key) });
       pick.setAttribute('aria-label', t('sources_pick_label', { name: s.name }));
@@ -381,6 +388,8 @@
       }, [
         menu.node,
         extra,
+        ...first,
+        ...unsent,
         el('div', { className: 'be-source-more' }, pickBox),
       ], { lang: language(), menu: menu.id, more: [{ text: t('sources_again_button', { name: s.name }), onClick: () => askAgain(s) }] });
       // Where it stands in the export going on, beside its name (the shared badge says "Running now" itself).
@@ -753,6 +762,25 @@
       }
     }
 
+    /** That what a run read (`unsent`, the background's) waits in this browser to be sent, from when. */
+    function unsentNote(unsent) {
+      const t = words();
+      return inWords(el('div', { className: 'be-adapter-meta be-unsent', textContent: t('sources_unsent', { day: AddSources.dayText(String(unsent.at).slice(0, 10), t.lang, now()) }) }), 'sources_unsent');
+    }
+
+    /** "Send again" of source `s` (a source, or an export's line: its `key` and `name`): what its run read, sent without reading the site again. */
+    function sendAgainButton(s) {
+      return inWords(button(words()('sources_send_again', { name: s.name }), guarded(() => sendAgain(s.key)), 'be-action-btn secondary be-send-again'), 'sources_send_again');
+    }
+
+    /** Sends what source `key`'s run read and Il Conto didn't take, followed as any export is. */
+    async function sendAgain(key) {
+      $('be-ex-state').textContent = '';
+      askedHere = true;
+      await ask({ action: 'export-send-again', key });
+      if (!following) await track();
+    }
+
     /**
      * What the extension adds under a source's progress line: what to do
      * next, as buttons on one row, and folded under "Details" (one line per
@@ -771,16 +799,24 @@
       const stopped = r.status === 'failed' && typeof r.stopped === 'string';
       if (r.detail) (stopped ? shown : lines).push(el('div', { className: stopped ? 'be-adapter-meta be-error' : 'be-adapter-meta', textContent: said(r.detail) }));
       if (stopped) stoppedReport(r, actions);
+      // Read, and on its way to Il Conto: not complete before Il Conto took it (ADR-1005, amended 2026-12-19).
+      if (r.status === 'running' && r.reading && r.reading.sending === true) {
+        lines.push(inWords(el('div', { className: 'be-adapter-meta be-sending', textContent: words()('sources_sending') }), 'sources_sending'));
+      }
       if (r.sent_line) lines.push(el('div', { className: 'be-adapter-meta', textContent: said(r.sent_line) }));
       // Receipts waiting in the person's Inbox: a way there, on the Il Conto they went to.
       if (r.sent && r.sent.receipts && r.sent.receipts.held > 0 && server.url) {
         actions.push(inWords(button(words()('sources_open_inbox'), guarded(() => api.tabs.create({ url: `${server.url}/inbox` }))), 'sources_open_inbox'));
       }
+      // What it read kept to send again: "Send again" in place of running the site again.
+      const kept = Boolean(r.unsent) && r.status === 'failed';
       if (r.send_error && r.send_code === 'unreachable') {
-        shown.push(inWords(el('div', { className: 'be-adapter-meta be-error', textContent: words()('sources_unreachable', { url: server.url || 'Il Conto', name: r.name }) }), 'sources_unreachable'));
+        const key = kept ? 'sources_unreachable_kept' : 'sources_unreachable';
+        shown.push(inWords(el('div', { className: 'be-adapter-meta be-error', textContent: words()(key, { url: server.url || 'Il Conto', name: r.name }) }), key));
       } else if (r.send_error) {
         shown.push(el('div', { className: 'be-adapter-meta be-error', textContent: words()('sources_not_sent', { why: r.send_error }) }));
       }
+      if (kept) shown.push(unsentNote(r.unsent));
       const t = words();
       const changed = r.status === 'site_changed' ? siteChanged(r, shown, actions) : null;
       if (changed !== null) lines.push(inWords(el('div', { className: 'be-adapter-meta', textContent: t('sources_site_changed', { name: r.name }) }), 'sources_site_changed'));
@@ -792,6 +828,7 @@
       if (r.waiting === true) actions.push(skipButton(r));
       if (r.status === 'signed_out') actions.push(inWords(button(t('sources_sign_in', { name: r.name }), guarded(() => ask({ action: 'export-sign-in', key: r.key }))), 'sources_sign_in'));
       // Again where that export sent it; a changed site only once a newer adapter came (it would fail the same way).
+      if (kept) actions.push(sendAgainButton(r));
       if (['signed_out', 'failed', 'partial'].includes(r.status) || r.send_error || (changed !== null && changed.updated)) {
         actions.push(inWords(button(t('sources_export_again', { name: r.name }), guarded(() => exportThese([r.key], sentTo))), 'sources_export_again'));
       }
@@ -926,7 +963,7 @@
     }
 
     /** What a result's line is drawn from. */
-    const drawnFrom = (line, r) => JSON.stringify([line, r.detail, r.sent_line, r.send_error, r.send_code, r.notice, r.files, r.tab_id, r.waiting,
+    const drawnFrom = (line, r) => JSON.stringify([line, r.detail, Boolean(r.reading && r.reading.sending), r.sent_line, r.send_error, r.send_code, r.unsent, r.notice, r.files, r.tab_id, r.waiting,
       r.status === 'site_changed' || r.stopped ? [changedHelp.get(adapterOf(r.key)), changedChecks.get(adapterOf(r.key))] : null, r.stopped]);
 
     /**
@@ -1046,6 +1083,8 @@
       const reading = r.reading || null;
       const needs = reading && reading.step ? reading.step.needs_you : null;
       if (needs !== null) return NEEDS_KEYS[needs] || NEEDS_KEYS.you;
+      // Sending what it read: Il Conto's import takes its time, nothing to answer in the tab.
+      if (reading && reading.sending === true) return 'pinned_running';
       if (reading && clock() - Date.parse(reading.news_at) >= QUIET_MS) return 'pinned_running_quiet';
       return 'pinned_running';
     }
@@ -1059,6 +1098,7 @@
     /** What running source `r` reads now (its adapter's message, else its step), from which day: the words and their key. */
     function stepText(reading, t) {
       const { step } = reading;
+      if (reading.sending === true) return [t('pinned_now', { what: t('pinned_step_sending') }), 'pinned_now'];
       let what;
       if (step === null || (step.message === null && step.total === null)) what = t('pinned_step_starting');
       else if (step.message !== null) what = step.message;
@@ -1261,6 +1301,14 @@
     return {
       checkBuild, loadServer, loadSources, loadChoices, stopSuggesting, suggestAgain, stopAll, connect, follow, disconnect, addSource, remove, restore, removePicked, restoreAll, askAgain, exportThese, track, saveFiles, renderState, seeResults, dismiss,
       exportHere: guarded(exportHere),
+      sendAgain: guarded(sendAgain),
+      /** Where Export all sends, as kept for the panel and the sources page (`get()`: {ilconto, files}, or null). */
+      outputs,
+      /** Where a store's first export starts, in this page's words ([text, key], or null). */
+      startText: (start, name) => AddSources.startText(start, name, words(), now()),
+      /** What waits to be sent (a node), and its "Send again" (`s`: its key and name). */
+      unsentNote,
+      sendAgainButton,
       /** Asks the background for `message`'s answer (the extension's own actions). */
       ask,
       /** Says `text` in the page's status line, as an error ('' clears it). */

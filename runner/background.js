@@ -948,6 +948,8 @@
       'export-files': (m) => env.exporter.files(m.key),
       'export-file-part': (m) => env.exporter.filePart(m.key, m.index, m.part),
       'export-files-saved': (m) => env.exporter.saved(m.key, m.started_at),
+      // "Send again": what a run read and Il Conto didn't take, sent without running the site again.
+      'export-send-again': (m) => env.exporter.sendAgain(m.key),
       'export-sign-in': (m) => env.exporter.signIn(m.key),
       // Export all's sign-ins (ADR-1351): how many may ask, Stop, Skip this one, Go to its tab.
       'export-sign-ins': (m) => env.exporter.signIns(Array.isArray(m.keys) ? m.keys : undefined),

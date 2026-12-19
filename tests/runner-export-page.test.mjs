@@ -1711,6 +1711,17 @@ test('the pinned bar of the source running (the retest of 2026-12-19): what it r
   await p.renderState(going(broker({ reading: reading({ news_at: '2026-11-24T10:00:08.000Z' }) })));
   assert.equal(byId['be-pinned-text'].textContent, 'Exporting 2 of 2: Example Broker');
 
+  // Read, and sending to Il Conto (145 receipts took it two minutes, 2026-12-19): said so, on the bar and its line,
+  // never "complete" meanwhile, and no "nothing new" while Il Conto imports.
+  await p.renderState(going(broker({ read: true, reading: reading({ sending: true, news_at: '2026-11-24T10:00:07.000Z' }) })));
+  assert.equal(byId['be-pinned-text'].textContent, 'Exporting 2 of 2: Example Broker');
+  assert.deepEqual(lines().slice(0, 1), ['Now: sending what it read to Il Conto']);
+  const sendingLine = progressOf(byId).items[1];
+  assert.match(sendingLine.textContent, /Sending to Il Conto…/);
+  assert.doesNotMatch(sendingLine.textContent, /complete/);
+  await p.renderState(going(broker()));
+  assert.doesNotMatch(progressOf(byId).items[1].textContent, /Sending to Il Conto/);
+
   // Its run without a tab yet: no Go to its tab, until it has one; seconds only under a minute.
   clock = Date.parse('2026-11-24T10:00:09Z');
   await p.renderState(going(broker({ tab_id: null })));
@@ -1743,4 +1754,51 @@ test('the pinned bar of the source running, in another language: its words, and 
   assert.equal(byId['be-pinned-text'].attrs.lang, 'fr');
   assert.deepEqual(byId['be-pinned-now'].children.map((c) => c.textContent), ['En cours : étape 1 sur 3 (depuis le 2026-11-17)', '2 lignes lues jusqu’ici · en cours depuis 2 min 0 s', 'Aller à son onglet']);
   assert.equal(byId['be-pinned-now'].children[0].attrs.lang, 'fr');
+});
+
+test('a run whose sending failed (the operator\'s finding of 2026-12-19): kept in this browser, said on its line and its row, with Send again; a store says where its first export starts', async () => {
+  const unsent = { at: '2026-12-19T10:00:00.000Z', rows: 145, why: "Il Conto at https://money.example didn't answer", code: 'unreachable' };
+  const failed = { ...RESULTS[2], send_error: unsent.why, send_code: 'unreachable', unsent };
+  for (const lang of ['en', 'fr']) {
+    const { byId, doc } = dom();
+    const api = fakeApi({ connected: true });
+    api.sources.push({ ...listedSource('example.example-store'), name: 'Example Store', unsent, start: null }, { ...listedSource('example.example-bank'), name: 'Example Bank', start: { day: '2026-11-27', basis: 'imported' } });
+    api.answers['export-send-again'] = () => ({ running: true });
+    const env = fakeEnv();
+    const p = page.createPage(doc, api, { ...env, now: () => Date.parse('2026-12-19T12:00:00Z'), pagesUi: { ...pagesUi, languageOf: () => lang }, language: () => lang });
+    await p.show();
+    const [store, bank] = byId['be-src-list'].children;
+    const day = I18n.words(lang)('sources_unsent', { day: lang === 'en' ? 'Dec 19' : '19 déc.' });
+    // Its row: what waits, and Send again.
+    assert.ok(store.textContent.includes(day), store.textContent);
+    assert.ok(bank.textContent.includes(I18n.say(lang, 'sources_start_store_imported', { day: lang === 'en' ? 'Nov 27' : '27 nov.', store: 'Example Bank' })), bank.textContent);
+    const again = buttons(store)[I18n.say(lang, 'sources_send_again', { name: 'Example Store' })];
+    assert.equal(again.attrs.lang, lang);
+    await again.click();
+    assert.deepEqual(plain(api.sent.find((m) => m.action === 'export-send-again')), { action: 'export-send-again', key: 'bundled:example.example-store' });
+    // Its line: Il Conto didn't answer, press Send again; what waits; Send again before Export again.
+    await p.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [failed, { ...failed, key: 'bundled:example.example-bank', name: 'Example Bank', send_code: 'failed', send_error: 'Il Conto answered 500' }] });
+    const [line, other] = progressOf(byId).items;
+    assert.ok(line.textContent.includes(I18n.say(lang, 'sources_unreachable_kept', { url: 'https://money.example', name: 'Example Store' })), line.textContent);
+    assert.ok(line.textContent.includes(day));
+    const names = Object.keys(buttons(line));
+    assert.ok(names.indexOf(I18n.say(lang, 'sources_send_again', { name: 'Example Store' })) < names.indexOf(I18n.say(lang, 'sources_export_again', { name: 'Example Store' })));
+    assert.ok(other.textContent.includes(I18n.say(lang, 'sources_not_sent', { why: 'Il Conto answered 500' })) && other.textContent.includes(day));
+    await buttons(other)[I18n.say(lang, 'sources_send_again', { name: 'Example Bank' })].click();
+    assert.deepEqual(plain(api.sent.filter((m) => m.action === 'export-send-again').at(-1)), { action: 'export-send-again', key: 'bundled:example.example-bank' });
+  }
+  // While an export goes on, its row has no Send again (one export at a time).
+  const { byId, doc } = dom();
+  const api = fakeApi({ connected: true });
+  api.sources.push({ ...listedSource('example.example-store'), unsent });
+  api.answers['export-state'] = () => ({ running: true, started_at: 's', destinations: { ilconto: true, files: false }, results: [{ ...RESULTS[1], status: 'running' }] });
+  const p = page.createPage(doc, api, { ...fakeEnv(), now: () => Date.parse('2026-12-19T12:00:00Z') });
+  await p.show();
+  await p.loadSources();
+  assert.equal(Object.keys(buttons(byId['be-src-list'].children[0])).some((b) => b.startsWith('Send ')), false);
+  // What it gives "On this site": where a store's first export starts, and Export all's choice.
+  assert.deepEqual(p.startText({ day: '2026-11-27', basis: 'order' }, 'Amazon.ca'), ['From Nov 27, a week before your newest Amazon.ca order in Il Conto', 'sources_start_store']);
+  assert.equal(p.outputs.get(), null);
+  // Another year's day says its year.
+  assert.equal(p.startText({ day: '2025-11-27', basis: 'order' }, 'Amazon.ca')[0], 'From Nov 27, 2025, a week before your newest Amazon.ca order in Il Conto');
 });

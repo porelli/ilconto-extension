@@ -3633,6 +3633,9 @@
   "error_not_waiting": {
     "message": "This source isn't waiting for you to sign in any more."
   },
+  "error_nothing_unsent": {
+    "message": "nothing of it waits to be sent: export it again"
+  },
   "error_op_unknown": {
     "message": "$op$ isn't an operation",
     "placeholders": {
@@ -4804,6 +4807,9 @@
   },
   "pinned_step_finishing": {
     "message": "finishing"
+  },
+  "pinned_step_sending": {
+    "message": "sending what it read to Il Conto"
   },
   "pinned_step_starting": {
     "message": "opening the site"
@@ -6133,6 +6139,17 @@
       }
     }
   },
+  "sources_send_again": {
+    "message": "Send $name$ again",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_sending": {
+    "message": "Sending to Il Conto…"
+  },
   "sources_sign_in": {
     "message": "Sign in to $name$",
     "placeholders": {
@@ -6181,6 +6198,36 @@
   },
   "sources_skip_one": {
     "message": "Skip this one"
+  },
+  "sources_start_everything": {
+    "message": "Everything: Il Conto has no $store$ orders yet",
+    "placeholders": {
+      "store": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_start_store": {
+    "message": "From $day$, a week before your newest $store$ order in Il Conto",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      },
+      "store": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_start_store_imported": {
+    "message": "From $day$, a week before Il Conto last got your $store$ orders",
+    "placeholders": {
+      "day": {
+        "content": "$1"
+      },
+      "store": {
+        "content": "$2"
+      }
+    }
   },
   "sources_stop": {
     "message": "Stop"
@@ -6234,6 +6281,25 @@
       },
       "name": {
         "content": "$2"
+      }
+    }
+  },
+  "sources_unreachable_kept": {
+    "message": "Not sent to Il Conto: $url$ didn't answer. Check that your Il Conto is running and that this computer reaches it, then press \"Send $name$ again\".",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      },
+      "name": {
+        "content": "$2"
+      }
+    }
+  },
+  "sources_unsent": {
+    "message": "Read on $day$ and kept in this browser: not in Il Conto yet",
+    "placeholders": {
+      "day": {
+        "content": "$1"
       }
     }
   },

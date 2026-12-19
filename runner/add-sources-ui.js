@@ -55,6 +55,30 @@
     return outputs.includes('grants') ? 'stock_plan' : 'bank';
   }
 
+  /** Day `day` (YYYY-MM-DD) in language `lang`, short ("Nov 27"), with its year when it isn't this year's (`now`, ms). */
+  function dayText(day, lang, now = Date.now()) {
+    const at = new Date(`${day}T00:00:00Z`);
+    const year = at.getUTCFullYear() === new Date(now).getUTCFullYear() ? {} : { year: 'numeric' };
+    try {
+      return new Intl.DateTimeFormat(lang, { month: 'short', day: 'numeric', timeZone: 'UTC', ...year }).format(at);
+    } catch {
+      return day;
+    }
+  }
+
+  /**
+   * Where a store's first export to Il Conto starts (`start`, the
+   * background's: a day and what it was found from), said with the store's
+   * `name` in `t`'s words: [text, key]; null when Il Conto said nothing.
+   */
+  function startText(start, name, t, now = Date.now()) {
+    if (!start) return null;
+    if (start.basis === 'nothing') return [t('sources_start_everything', { store: name }), 'sources_start_everything'];
+    if (!start.day) return null;
+    const key = start.basis === 'order' ? 'sources_start_store' : 'sources_start_store_imported';
+    return [t(key, { day: dayText(start.day, t.lang, now), store: name }), key];
+  }
+
   /** `text` as the search compares it: lower case, without accents. */
   const fold = (text) => String(text).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
@@ -116,7 +140,7 @@
    * what the person ticked and typed of one once it is added. `onStop(c)`
    * and `onAgain(c)` are its "Stop suggesting this" and "Suggest again".
    */
-  function checklist(doc, { $, el, button, words, inWords, onStop = () => {}, onAgain = () => {} }) {
+  function checklist(doc, { $, el, button, words, inWords, onStop = () => {}, onAgain = () => {}, now = Date.now }) {
     let choices = [];
     const ticks = new Map();
     const typed = new Map();
@@ -148,6 +172,9 @@
       const page = el('div', { className: 'be-add-page', hidden: !box.checked }, urlLabel, url);
       // Its first export after the last day Il Conto has of its accounts (Il Conto's ADR-1352).
       if (c.from) page.appendChild(inWords(el('p', { className: 'be-note', textContent: t('sources_add_starts', { day: c.from }) }), 'sources_add_starts'));
+      // A store's: a week before the newest Il Conto has of it, else everything (the operator's finding of 2026-12-19).
+      const start = startText(c.start, c.name, t, now());
+      if (start !== null) page.appendChild(inWords(el('p', { className: 'be-note be-add-first', textContent: start[0] }), start[1]));
       box.addEventListener('change', () => {
         ticks.set(keyOf(c), box.checked);
         refresh();
@@ -345,5 +372,5 @@
     };
   }
 
-  return { TYPES, WHY, ANY, YOURS, typeOf, fold, countryName, matches, grouped, checklist };
+  return { TYPES, WHY, ANY, YOURS, typeOf, dayText, startText, fold, countryName, matches, grouped, checklist };
 });

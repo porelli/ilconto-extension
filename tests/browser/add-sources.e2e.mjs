@@ -181,8 +181,10 @@ for (const name of BROWSERS) {
         assert.deepEqual(new Map(ticked), new Map([
           [key(bank), ['You have an account with it in Il Conto', 'Its first export starts on 2026-12-01, after the last day your Il Conto has']],
           [key(broker), ['You have an account with it in Il Conto']],
-          [key(store), ['Your Il Conto has receipts from it']],
+          [key(store), ['Your Il Conto has receipts from it', ticked.find(([k]) => k === key(store))[1][1]]],
         ]));
+        // The store's first export a week before Il Conto last got its orders (2026-11-20; ADR-1005, amended 2026-12-19).
+        assert.match(ticked.find(([k]) => k === key(store))[1][1], /^From Nov 13(, 2026)?, a week before Il Conto last got your Example Store orders$/);
         // Asked by each bank's and broker's domain and name, in its adapter's countries (a local adapter of none apart), never a store's.
         const questions = ilconto.to('/api/v1/import/institutions');
         const asked = questions.flatMap((q) => q.query.institutions.split(','));
