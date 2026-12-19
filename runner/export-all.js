@@ -235,6 +235,73 @@
     'request_blocked', 'host_not_declared', 'header_not_declared', 'storage_key_not_declared', 'cookie_not_declared', 'output_not_declared', 'output_invalid',
     'capability_missing', 'method_not_allowed', 'op_unknown', 'pdf_layout_unknown', 'file_unknown', 'files_too_large', 'recipe_invalid', 'status_invalid',
   ]);
+  /**
+   * The codes that mean the site script broke the extension's rules and the
+   * extension stopped its run, sending nothing (the runtime's refusals and
+   * the runner's): each said in plain words, by what the site script tried,
+   * as its bug and not the person's, with "Report it" (the operator's
+   * report of 2026-12-19: "Its site script said: secret_in_output." read as
+   * a raw code, the blocked hosts after it as if they were the cause).
+   */
+  const STOPPED = {
+    secret_in_output: 'run_stopped_secret',
+    host_not_declared: 'run_stopped_host',
+    request_blocked: 'run_stopped_host',
+    write_not_declared: 'run_stopped_write',
+    write_blocked: 'run_stopped_write',
+    method_not_allowed: 'run_stopped_write',
+    capability_missing: 'run_stopped_read',
+    header_not_declared: 'run_stopped_read',
+    storage_key_not_declared: 'run_stopped_read',
+    cookie_not_declared: 'run_stopped_read',
+    known_not_declared: 'run_stopped_read',
+    output_not_declared: 'run_stopped_output',
+    output_invalid: 'run_stopped_output',
+    status_invalid: 'run_stopped_output',
+    request_invalid: 'run_stopped_broken',
+    op_unknown: 'run_stopped_broken',
+    pdf_layout_unknown: 'run_stopped_broken',
+    file_unknown: 'run_stopped_broken',
+    recipe_invalid: 'run_stopped_broken',
+  };
+  /** The field a secret_in_output refusal names ("transactions[3].description"), else null: its path, never a value. */
+  const fieldOf = (message) => {
+    const found = / holds a token the adapter read$/.exec(String(message || ''));
+    return found === null ? null : String(message).slice(0, found.index);
+  };
+
+  /**
+   * A run the extension stopped (one of STOPPED), for its line: what the
+   * site script tried, in plain words, then where (a token's field) or what
+   * the check said; `stopped` its code and `field` the field, for "Report
+   * it". The shared code where the shared pages have one.
+   */
+  function stoppedOf(code, refusal, name, reasons) {
+    const field = refusal ? fieldOf(refusal.message) : null;
+    let said = null;
+    if (field !== null) said = I18n.coded('run_stopped_where', { field });
+    else if (refusal && refusal.word) said = refusalWords(refusal);
+    else if (refusal && refusal.message) said = I18n.coded('run_stopped_said', { said: refusal.message });
+    return {
+      status: 'failed',
+      reason: reasons.includes(code) ? code : null,
+      detail: [I18n.coded(STOPPED[code], { name }), said].filter(Boolean),
+      stopped: code,
+      field,
+    };
+  }
+
+  /**
+   * The run's notice for its line (its words, coded, else its text); after
+   * a stop, only the hosts the page had blocked, as usual: they didn't stop it.
+   */
+  function noticeLine(report, stopped) {
+    if (!report.notice) return null;
+    if (!stopped) return report.notice.words || report.notice.text;
+    const hosts = [...new Set(report.notice.blocked.map((b) => b.host))];
+    return I18n.coded('run_blocked_as_usual', { hosts: hosts.join(', ') });
+  }
+
   /** What the extension says, in its own words, of the runner's codes the shared line can't say. */
   const SETUP_TEXT = {
     network: I18n.coded('run_setup_network'),
@@ -281,11 +348,14 @@
    * (the accounts a partial run didn't read, what to do), else null. Its
    * counts are the shared line's.
    */
-  function ended(report, pages) {
+  function ended(report, pages, name) {
     const reasons = pages.REASONS;
     if (report.skipped) return { status: 'skipped', reason: null, detail: sentence(report.skipped.words || report.skipped.message) };
     const { outcome } = report.result;
     const refusal = (report.result.refusals || []).find((r) => r.code === report.result.reason);
+    if (outcome === 'failed' && Object.prototype.hasOwnProperty.call(STOPPED, report.result.reason)) {
+      return stoppedOf(report.result.reason, refusal, name || (report.adapter && report.adapter.id) || '', reasons);
+    }
     // The runner's own sentence for a reason that is one (runner/runs.js's `reason_words`), else the refusal's.
     const why = reasonOf(report.result.reason, refusal ? refusalWords(refusal) : (report.result.reason_words || null), reasons);
     switch (outcome) {
@@ -602,10 +672,11 @@
       const at = new Date(env.now()).toISOString();
       result.ended_at = at;
       result.tab_id = null;
-      Object.assign(result, ended(report, formats), {
+      const end = ended(report, formats, manifest.name);
+      Object.assign(result, { stopped: null, field: null }, end, {
         counts: (report.result && report.result.counts) || {},
-        // The notice's words, coded (runner/runs.js), else its text.
-        notice: report.notice ? (report.notice.words || report.notice.text) : null,
+        // The notice's words, coded (runner/runs.js), else its text; after a stop, the blocked hosts alone.
+        notice: noticeLine(report, end.stopped),
         // Its log, as the runtime let it through (names and counts, never a value), for whoever looks into the run.
         logs: [...(report.logs || [])],
       });
@@ -1466,5 +1537,5 @@
     };
   }
 
-  return { SOURCES, CAPABILITIES, ROWS, receiptsFor, stepOf, OVERLAP_DAYS, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
+  return { SOURCES, CAPABILITIES, ROWS, receiptsFor, stepOf, OVERLAP_DAYS, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, STOPPED, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
 });

@@ -1016,6 +1016,25 @@
         }
         return { origin: found.origin, version, report, repository: from === null ? null : from.repository, repair: (await env.ai.state()).on };
       },
+      /**
+       * "Report it" of a run of adapter `id` the extension stopped (`code`,
+       * and `field`, a token's field): the address "Report it" of a changed
+       * site opens, as a new issue saying the code and the field; null where
+       * there is none.
+       */
+      async 'export-stopped-report'(m) {
+        const found = await details(env, String(m.id));
+        if (found === null) return null;
+        const said = [m.code, m.field].filter((v) => typeof v === 'string' && v !== '').join(': ');
+        const address = (feedback, id, version) => root.IlContoCatalogue.stoppedReport(feedback, id, version, said);
+        const kept = found.origin === 'bundled' ? undefined : (await env.community.get(found.id)) || (await env.catalogue.recipe(found.id));
+        const from = (kept && kept.catalogue) || null;
+        if (found.origin === 'bundled' || (from !== null && found.kept.catalogue.official)) {
+          const { url } = root.IlContoSubmit.configOf(await env.packagedText(root.IlContoSubmit.CONFIG).then(JSON.parse).catch(() => null));
+          return url === null ? null : address(`${url}/issues`, found.id, found.manifest.version);
+        }
+        return from === null ? null : env.catalogue.worksFor(kept, address);
+      },
       /** "Check for an updated adapter" of adapter `id` (S11): its repository read again; `updated` (to `version`), `waiting` for approval (in `repository`), or `none`. */
       async 'export-site-changed-check'(m) {
         const id = String(m.id);

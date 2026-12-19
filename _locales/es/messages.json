@@ -488,6 +488,22 @@
   "activity_reason_write_not_declared": {
     "message": "el script del sitio intentó enviar algo que su manifiesto no permite, y se detuvo: su autor tiene que actualizarlo"
   },
+  "activity_refusal_field": {
+    "message": "(dónde: $field$)",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_refusal_said": {
+    "message": "(dijo: $said$)",
+    "placeholders": {
+      "said": {
+        "content": "$1"
+      }
+    }
+  },
   "activity_refused_network": {
     "message": "rechazado por tu red"
   },
@@ -5179,6 +5195,14 @@
   "run_because_unreviewed_adapter": {
     "message": "su script del sitio es local o nadie lo revisó"
   },
+  "run_blocked_as_usual": {
+    "message": "Bloqueados como de costumbre: $hosts$.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
   "run_failed_in_page": {
     "message": "la solicitud falló en la página (CORS o red)"
   },
@@ -5444,8 +5468,72 @@
   "run_skipped_paused": {
     "message": "pausada por ti en la extensión"
   },
+  "run_stopped_broken": {
+    "message": "El script del sitio de $name$ pidió a la extensión algo que no hace, así que la extensión detuvo la ejecución y no envió nada. Es un error del script del sitio, no tuyo: infórmalo.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "run_stopped_by_you": {
     "message": "Exportar todo se detuvo antes de terminar."
+  },
+  "run_stopped_host": {
+    "message": "El script del sitio de $name$ intentó llegar a un sitio que su lista de dominios no nombra, así que la extensión detuvo la ejecución y no envió nada. Es un error del script del sitio, no tuyo: infórmalo.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_output": {
+    "message": "El script del sitio de $name$ intentó enviar a Il Conto datos que no declara o que Il Conto no puede leer, así que la extensión detuvo la ejecución y no envió nada. Es un error del script del sitio, no tuyo: infórmalo.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_read": {
+    "message": "El script del sitio de $name$ intentó leer del sitio algo que no declara, así que la extensión detuvo la ejecución y no envió nada. Es un error del script del sitio, no tuyo: infórmalo.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_said": {
+    "message": "La comprobación de la extensión dijo: $said$.",
+    "placeholders": {
+      "said": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_secret": {
+    "message": "El script del sitio de $name$ intentó enviar a Il Conto algo que parecía tu token de inicio de sesión, así que la extensión detuvo la ejecución y no envió nada. Es un error del script del sitio, no tuyo: infórmalo.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_where": {
+    "message": "Dónde: $field$.",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_write": {
+    "message": "El script del sitio de $name$ intentó enviar una solicitud que podría cambiar algo en el sitio, lo que no declara, así que la extensión detuvo la ejecución y no envió nada. Es un error del script del sitio, no tuyo: infórmalo.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "run_waiting_sign_in": {
     "message": "Esperando a que inicies sesión en $name$ ($position$ de $total$). Exportar todo sigue solo en cuanto entres.",
@@ -6099,6 +6187,14 @@
   },
   "sources_stop_label": {
     "message": "Detener Exportar todo"
+  },
+  "sources_stopped_report_label": {
+    "message": "Informar a los responsables de $name$ de que la extensión detuvo su script del sitio",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "sources_stopping": {
     "message": "Deteniendo: lo que se ejecuta ahora termina primero, luego no empieza nada más."

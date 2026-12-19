@@ -217,6 +217,53 @@ describe('wealthsimple', () => {
     assert.deepEqual(named, ['Transfer to FHSA', 'Transfer to RRSP', 'Transfer to Non-Registered', 'Transfer to crypto-SYNTH09']);
   });
 
+  // 1.2.0 stopped a person's run (secret_in_output, 2026-12-19): an output held
+  // what the page's x-ws-identity-id sent. Wealthsimple's own text and ids can
+  // say it, in any case; the runtime refuses it as it matches, in any case too.
+  test("the sign-in's identity id in what Wealthsimple gives never goes out: cut out of each field, the fields named in the log", async () => {
+    const ID = 'identity-SYNTHETIC0001';
+    // A statement's transfer out that says the identity, one that is only the identity, in other cases.
+    const statement = changed(NAME, 'statement-tfsa-2026-10.json', (d) => {
+      const cad = d.data.monthlyStatement.data.activitiesPerCurrency[0].currentTransactions;
+      cad.push({ transactionDate: '2026-10-29', transactionType: 'TRFOUT', description: `Transfer out to ${ID.toUpperCase()} (TFSA)`, cashMovement: '-2.00', balance: '443.75', unit: null });
+      cad.push({ transactionDate: '2026-10-29', transactionType: 'TRFIN', description: `(${ID.toLowerCase()})`, cashMovement: '2.00', balance: '445.75', unit: null });
+      return d;
+    });
+    const site = changed(NAME, 'feed-2.json', (d) => {
+      // The feed's ids, and a transfer whose other side is the identity, not one of the accounts.
+      d.data.activityFeedItems.edges = [{ node: {
+        accountId: MSB, canonicalId: `referral-${ID}-1`, occurredAt: '2026-10-15T10:00:00.000000+00:00', amount: '1', type: 'INTERNAL_TRANSFER',
+        subType: 'SOURCE', opposingAccountId: ID, unifiedStatus: 'COMPLETED', currency: 'CAD',
+      } }];
+      return d;
+    });
+    site.serve = ((serve, other) => (status, served) => (served === 'statement-tfsa-2026-10.json' ? other.serve(status, served) : serve(status, served)))(site.serve.bind(site), statement);
+    // And an account named the identity alone: it is named by its kind.
+    const accounts = (d) => { d.data.identity.accounts.edges[0].node.nickname = ID; return d; };
+    const named = changed(NAME, 'accounts-1.json', accounts);
+    site.serve = ((serve) => (status, served) => (served === 'accounts-1.json' ? named.serve(status, served) : serve(status, served)))(site.serve);
+    // Run as the realm page runs it: a refusal would name its field.
+    const report = await run(NAME, { site, realm: true });
+    assert.deepEqual(report.result.refusals, []);
+    assert.equal(report.result.outcome, 'partial');
+    assert.equal(JSON.stringify([report.outputs, report.logs, report.progress, report.result]).toLowerCase().includes(ID.toLowerCase()), false);
+    assert.deepEqual(leaks(adapter(NAME), report), []);
+    const stated = report.outputs.transactions.filter((t) => t.date === '2026-10-29');
+    assert.deepEqual(stated.map((t) => [t.activity_type, t.description]), [['TRFOUT', 'Transfer out to (TFSA)'], ['TRFIN', 'TRFIN']]);
+    const transfer = report.outputs.transactions.find((t) => t.canonical_id.startsWith('referral-'));
+    assert.deepEqual([transfer.canonical_id, transfer.description], ['referral-self-1', 'Transfer to']);
+    assert.equal(report.outputs.accounts[0].name, 'Cash');
+    assert.ok(report.logs.includes("Wealthsimple's sign-in (its identity id or token) cut out of what it gave: accounts.name ×1, transactions.description ×3, transactions.canonical_id ×1"), report.logs.join('\n'));
+  });
+
+  test("an error that says the sign-in says the rest: a failed account's reason without it", async () => {
+    const report = await run(NAME, {
+      respond: (method, url, body) => (op(body) === 'SpendTransactions' ? json({ errors: [{ message: 'no access for Identity-SYNTHETIC0001' }] }) : null),
+    });
+    assert.equal(report.result.outcome, 'partial');
+    assert.deepEqual(report.result.accounts[0], { account_id: MSB, reason: "its card transactions couldn't be read (SpendTransactions: no access for)" });
+  });
+
   test('a card that can\'t be read fails its account only: partial', async () => {
     const report = await run(NAME, {
       respond: (method, url, body) => (op(body) === 'SpendTransactions' ? json({ errors: [{ message: 'FORBIDDEN' }] }) : null),

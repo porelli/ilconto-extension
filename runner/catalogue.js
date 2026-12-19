@@ -223,8 +223,18 @@
     return issueAt(feedback, 'Site changed', id, version);
   }
 
-  /** An https `feedback` address; for a GitHub repository's issues, a new issue `what: <id> <version>`. */
-  function issueAt(feedback, what, id, version) {
+  /**
+   * "Report it" of a run the extension stopped (its site script broke its
+   * rules): as "Site changed", a new issue titled "Stopped by the extension:
+   * <id> <version>", its text the id and version and `said` (the code, and
+   * the field a token was in: never a value).
+   */
+  function stoppedReport(feedback, id, version, said) {
+    return issueAt(feedback, 'Stopped by the extension', id, version, said);
+  }
+
+  /** An https `feedback` address; for a GitHub repository's issues, a new issue `what: <id> <version>` (its text with `more` after, when given). */
+  function issueAt(feedback, what, id, version, more) {
     let url;
     try {
       url = new URL(String(feedback));
@@ -235,7 +245,7 @@
     const issues = /^\/([A-Za-z0-9-]+\/[A-Za-z0-9._-]+)\/issues\/?$/.exec(url.pathname);
     if (url.hostname !== 'github.com' || issues === null || url.search !== '' || url.hash !== '') return url.href;
     const said = `${id} ${version}`;
-    return `https://github.com/${issues[1]}/issues/new?${new URLSearchParams({ title: `${what}: ${said}`, body: said })}`;
+    return `https://github.com/${issues[1]}/issues/new?${new URLSearchParams({ title: `${what}: ${said}`, body: more ? `${said}\n${more}` : said })}`;
   }
 
   /** A copy's id: `copy.` and the original's, cut to 64 characters and still an id. */
@@ -994,7 +1004,7 @@ adaptateur local à vous, non relu, d'identifiant \`${id}\`, version 0.1.0.
 
   return {
     REPOSITORIES, LISTED, RECIPES, INDEX_BYTES, PACK_BYTES, CODE_BYTES, FETCH_MS, TYPES, OFFICIAL_KEYS, KEY_CHANGE,
-    CatalogueError, manifestText, compareVersions, baseUrl, partyGrants, knownGrants, widened, isWider, worksForMe, siteChangedReport, copyId, copyReadme,
+    CatalogueError, manifestText, compareVersions, baseUrl, partyGrants, knownGrants, widened, isWider, worksForMe, siteChangedReport, stoppedReport, copyId, copyReadme,
     adapterPackProblems, recipeEntry, recipePackProblems, entryOf, createCatalogue,
   };
 });

@@ -488,6 +488,22 @@
   "activity_reason_write_not_declared": {
     "message": "o script do site tentou enviar algo que o manifesto dele não permite, e foi interrompido: o autor precisa atualizá-lo"
   },
+  "activity_refusal_field": {
+    "message": "(onde: $field$)",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_refusal_said": {
+    "message": "(ele disse: $said$)",
+    "placeholders": {
+      "said": {
+        "content": "$1"
+      }
+    }
+  },
   "activity_refused_network": {
     "message": "recusado pela sua rede"
   },
@@ -5179,6 +5195,14 @@
   "run_because_unreviewed_adapter": {
     "message": "o script do site dela é local ou ninguém o revisou"
   },
+  "run_blocked_as_usual": {
+    "message": "Bloqueados como de costume: $hosts$.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
   "run_failed_in_page": {
     "message": "a solicitação falhou na página (CORS ou rede)"
   },
@@ -5444,8 +5468,72 @@
   "run_skipped_paused": {
     "message": "pausada por você na extensão"
   },
+  "run_stopped_broken": {
+    "message": "O script do site de $name$ pediu à extensão algo que ela não faz, então a extensão parou a execução e não enviou nada. É um bug do script do site, não seu: reporte-o.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "run_stopped_by_you": {
     "message": "Exportar tudo foi interrompido antes de terminar."
+  },
+  "run_stopped_host": {
+    "message": "O script do site de $name$ tentou acessar um site que a sua lista de domínios não cita, então a extensão parou a execução e não enviou nada. É um bug do script do site, não seu: reporte-o.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_output": {
+    "message": "O script do site de $name$ tentou enviar ao Il Conto dados que não declara ou que o Il Conto não consegue ler, então a extensão parou a execução e não enviou nada. É um bug do script do site, não seu: reporte-o.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_read": {
+    "message": "O script do site de $name$ tentou ler do site algo que não declara, então a extensão parou a execução e não enviou nada. É um bug do script do site, não seu: reporte-o.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_said": {
+    "message": "A verificação da extensão disse: $said$.",
+    "placeholders": {
+      "said": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_secret": {
+    "message": "O script do site de $name$ tentou enviar ao Il Conto algo que parecia o seu token de login, então a extensão parou a execução e não enviou nada. É um bug do script do site, não seu: reporte-o.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_where": {
+    "message": "Onde: $field$.",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_write": {
+    "message": "O script do site de $name$ tentou enviar uma requisição que poderia alterar algo no site, o que não declara, então a extensão parou a execução e não enviou nada. É um bug do script do site, não seu: reporte-o.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "run_waiting_sign_in": {
     "message": "Aguardando você entrar em $name$ ($position$ de $total$). Exportar tudo continua sozinho assim que você entrar.",
@@ -6099,6 +6187,14 @@
   },
   "sources_stop_label": {
     "message": "Parar Exportar tudo"
+  },
+  "sources_stopped_report_label": {
+    "message": "Reportar aos mantenedores de $name$ que a extensão parou o script do site",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "sources_stopping": {
     "message": "Parando: o que está rodando agora termina primeiro, depois nada mais começa."

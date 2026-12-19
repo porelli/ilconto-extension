@@ -100,14 +100,26 @@
    * Names the output field a `secret_in_output` refusal is about (its path,
    * "receipts[4].lines[0].product.image_url", never its value), where the
    * runtime names only the item: `host` watched as the runtime reads the
-   * page (its page code's answers, storage, captured headers) into a
-   * `Secrets` of its own, the adapter's `ctx.output` watched for the
-   * refusal, and the run's result amended (`amend`). A token only the
-   * runtime knew (a session's refresh) leaves its words as they were.
+   * page (its page code's answers, storage, cookies, captured headers, and
+   * the answers of `manifest`'s refresh writes, as the runtime reads them)
+   * into a `Secrets` of its own, the adapter's `ctx.output` watched for the
+   * refusal, and the run's result amended (`amend`). Without `manifest`, a
+   * refresh's token is the runtime's alone, and its words stay as they were.
    */
-  function fieldNames(runtime, host) {
+  function fieldNames(runtime, host, manifest) {
     const secrets = new runtime.Secrets();
     const named = new Map();
+    const rules = manifest === undefined ? [] : runtime.writeRules(manifest);
+    /** Whether `request` is one of the manifest's refresh writes, whose answer the runtime keeps as credentials. */
+    const refresh = (request) => {
+      if (String(request.method).toUpperCase() === 'GET') return false;
+      try {
+        const write = runtime.findWrite(rules, new URL(request.url));
+        return write !== undefined && write.refresh;
+      } catch {
+        return false;
+      }
+    };
     const watched = {
       ...host,
       page: {
@@ -138,6 +150,11 @@
       }),
       network: {
         ...host.network,
+        async fetch(request) {
+          const response = await host.network.fetch(request);
+          if (refresh(request) && response.status >= 200 && response.status < 300) secrets.addRead(new TextDecoder().decode(response.body), true);
+          return response;
+        },
         async captured(...args) {
           const value = await host.network.captured(...args);
           if (value !== null) secrets.addCredential(value);
@@ -203,7 +220,7 @@
       return hosts.failedRun(error.message);
     }
     const runOptions = options.since === undefined ? {} : { since: options.since };
-    const names = fieldNames(runtime, host);
+    const names = fieldNames(runtime, host, checked);
     if (message.relay === true) return names.amend(await runtime.runAdapter(checked, names.wrap(relayed.run), names.host, runOptions));
     if (!FILE.test(String(file))) return hosts.failedRun(`${String(file)} isn't an adapter file of the extension`);
     const wrapped = [];

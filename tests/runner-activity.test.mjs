@@ -614,6 +614,25 @@ test("a page the adapter opened goes in Il Conto's report as `navigation` only w
   assert.equal(kept.requests[1].kind, 'navigation', 'the run\'s own record keeps the kind');
 });
 
+test("a refused run's record keeps what its refusal said: a token's field by its path, never a value, read without running it again (2026-12-19)", () => {
+  const ended = (result) => {
+    const { r, end } = recorded();
+    end(20);
+    r.end(result);
+    return r.snapshot();
+  };
+  const secret = ended({ outcome: 'failed', reason: 'secret_in_output', refusals: [{ code: 'x', message: 'other' }, { code: 'secret_in_output', message: 'transactions[3].description holds a token the adapter read' }] });
+  assert.deepEqual(secret.outcome, { outcome: 'failed', reason: 'secret_in_output', said: 'transactions[3].description holds a token the adapter read' });
+  assert.equal(ui.outcomeOf(activity.view(secret)).text, "Failed: the site script's data held a sign-in token, and the run was stopped: its author needs to update it (where: transactions[3].description)");
+  const other = ended({ outcome: 'failed', reason: 'output_invalid', refusals: [{ code: 'output_invalid', message: `transactions[0].date: ${'x'.repeat(2000)}` }] });
+  assert.equal([...other.outcome.said].length, activity.LOG_LINE);
+  assert.match(ui.outcomeOf(activity.view(other)).text, /^Failed: the site script gave data Il Conto can't read: its author needs to update it \(it said: transactions\[0\]\.date: x+…\)$/);
+  // A reason that isn't a refusal's keeps nothing more; nor does a refusal of no words, or a record kept before.
+  assert.deepEqual(ended({ outcome: 'failed', reason: 'timeout', refusals: [{ code: 'x', message: 'y' }, null] }).outcome, { outcome: 'failed', reason: 'timeout' });
+  assert.deepEqual(ended({ outcome: 'failed', reason: 'output_invalid', refusals: [{ code: 'output_invalid' }] }).outcome, { outcome: 'failed', reason: 'output_invalid' });
+  assert.equal(ui.outcomeOf({ live: false, outcome: { outcome: 'failed', reason: 'timeout', said: '' } }).text, 'Failed: the run took too long and was stopped: run it again');
+});
+
 test("a card's header says how the run ended; the adapter's own requests are listed apart, by method, domain and path", () => {
   const { r, end } = recorded();
   r.requested({ kind: 'fetch', method: 'GET', host: 'www.bank.example', path: '/accounts', status: 200, size: 2140 });

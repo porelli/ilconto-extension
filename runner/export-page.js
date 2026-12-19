@@ -767,7 +767,10 @@
       const lines = more;
       // The background's lines are coded (runner/i18n.js): worded here, in the page's language.
       const said = (value) => words().word(value);
-      if (r.detail) lines.push(el('div', { className: 'be-adapter-meta', textContent: said(r.detail) }));
+      // A run the extension stopped: what happened, in sight, with "Report it" (its blocked hosts stay below, under Details).
+      const stopped = r.status === 'failed' && typeof r.stopped === 'string';
+      if (r.detail) (stopped ? shown : lines).push(el('div', { className: stopped ? 'be-adapter-meta be-error' : 'be-adapter-meta', textContent: said(r.detail) }));
+      if (stopped) stoppedReport(r, actions);
       if (r.sent_line) lines.push(el('div', { className: 'be-adapter-meta', textContent: said(r.sent_line) }));
       // Receipts waiting in the person's Inbox: a way there, on the Il Conto they went to.
       if (r.sent && r.sent.receipts && r.sent.receipts.held > 0 && server.url) {
@@ -886,6 +889,26 @@
       return { updated };
     }
 
+    /**
+     * "Report it" of a run the extension stopped (`r.stopped`, its code):
+     * where its site script's maintainers hear of it, as a site that changed
+     * reports (S11), the issue naming the code and the field (never a value);
+     * opened only on the person's press, and only where there is somewhere.
+     */
+    function stoppedReport(r, actions) {
+      const t = words();
+      const id = adapterOf(r.key);
+      const help = helpOf(id);
+      if (help === null || help.report === null) return;
+      const open = async () => {
+        const url = await ask({ action: 'export-stopped-report', id, code: r.stopped, field: r.field || null });
+        if (url) await api.tabs.create({ url });
+      };
+      const report = inWords(button(t('sources_changed_report'), guarded(open)), 'sources_changed_report');
+      report.setAttribute('aria-label', t('sources_stopped_report_label', { name: r.name }));
+      actions.push(report);
+    }
+
     /** "Go to its tab" of result `r`: its run's tab, or the sign-in tab it waits on, to the front. */
     function goButton(r) {
       const t = words();
@@ -904,7 +927,7 @@
 
     /** What a result's line is drawn from. */
     const drawnFrom = (line, r) => JSON.stringify([line, r.detail, r.sent_line, r.send_error, r.send_code, r.notice, r.files, r.tab_id, r.waiting,
-      r.status === 'site_changed' ? [changedHelp.get(adapterOf(r.key)), changedChecks.get(adapterOf(r.key))] : null]);
+      r.status === 'site_changed' || r.stopped ? [changedHelp.get(adapterOf(r.key)), changedChecks.get(adapterOf(r.key))] : null, r.stopped]);
 
     /**
      * The export's progress, the shared view: drawn again whole when its

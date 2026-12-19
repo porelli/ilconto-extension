@@ -488,6 +488,22 @@
   "activity_reason_write_not_declared": {
     "message": "the site script tried to send something its manifest doesn't allow, and was stopped: its author needs to update it"
   },
+  "activity_refusal_field": {
+    "message": "(where: $field$)",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_refusal_said": {
+    "message": "(it said: $said$)",
+    "placeholders": {
+      "said": {
+        "content": "$1"
+      }
+    }
+  },
   "activity_refused_network": {
     "message": "refused by your network"
   },
@@ -5179,6 +5195,14 @@
   "run_because_unreviewed_adapter": {
     "message": "its site script is local or nobody reviewed it"
   },
+  "run_blocked_as_usual": {
+    "message": "Blocked as usual: $hosts$.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
   "run_failed_in_page": {
     "message": "the request failed in the page (CORS or network)"
   },
@@ -5444,8 +5468,72 @@
   "run_skipped_paused": {
     "message": "paused by you in the extension"
   },
+  "run_stopped_broken": {
+    "message": "$name$'s site script asked the extension for something it doesn't do, so the extension stopped the run and sent nothing. This is the site script's bug, not yours: report it.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "run_stopped_by_you": {
     "message": "Export all was stopped before it was done."
+  },
+  "run_stopped_host": {
+    "message": "$name$'s site script tried to reach a site its list of domains doesn't name, so the extension stopped the run and sent nothing. This is the site script's bug, not yours: report it.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_output": {
+    "message": "$name$'s site script tried to send Il Conto data it doesn't declare or that Il Conto can't read, so the extension stopped the run and sent nothing. This is the site script's bug, not yours: report it.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_read": {
+    "message": "$name$'s site script tried to read something of the site it doesn't declare, so the extension stopped the run and sent nothing. This is the site script's bug, not yours: report it.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_said": {
+    "message": "The extension's check said: $said$.",
+    "placeholders": {
+      "said": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_secret": {
+    "message": "$name$'s site script tried to send Il Conto something that looked like your sign-in token, so the extension stopped the run and sent nothing. This is the site script's bug, not yours: report it.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_where": {
+    "message": "Where: $field$.",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_write": {
+    "message": "$name$'s site script tried to send a request that could change something on the site, which it doesn't declare, so the extension stopped the run and sent nothing. This is the site script's bug, not yours: report it.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "run_waiting_sign_in": {
     "message": "Waiting for you to sign in to $name$ ($position$ of $total$). Export all carries on by itself once you're in.",
@@ -6099,6 +6187,14 @@
   },
   "sources_stop_label": {
     "message": "Stop Export all"
+  },
+  "sources_stopped_report_label": {
+    "message": "Report to $name$'s maintainers that the extension stopped its site script",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "sources_stopping": {
     "message": "Stopping: what runs now ends first, then nothing more starts."

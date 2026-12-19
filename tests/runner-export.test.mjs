@@ -191,15 +191,36 @@ test('the day a run starts from, the default page, what a report says', () => {
   assert.deepEqual(r({ outcome: 'failed', reason: 'timeout' }), { status: 'failed', reason: 'timeout', detail: null });
   assert.deepEqual(r({ outcome: 'failed' }), { status: 'failed', reason: null, detail: null });
   // The runner's own codes: in the shared words where they have some, with what to do in the extension's.
-  const refused = (code, message) => r({ outcome: 'failed', reason: code, refusals: [{ code, message }] });
-  assert.deepEqual(refused('host_not_declared', 'the guard blocked tracker.example'), { status: 'failed', reason: null, detail: 'The site script needs an update: The guard blocked tracker.example.' });
-  assert.deepEqual(r({ outcome: 'failed', reason: 'output_invalid' }), { status: 'failed', reason: null, detail: 'The site script needs an update: Output_invalid.' });
+  // The extension stopped a site script that broke its rules (the operator's report of 2026-12-19): what it
+  // tried, in plain words, as its bug; then where (a token's field, never its value) or what the check said.
+  const BUG = "so the extension stopped the run and sent nothing. This is the site script's bug, not yours: report it.";
+  const stopped = (result, name = 'Example Bank') => worded(exporter.ended({ adapter: { id: 'example.example-bank' }, result }, formats, name));
+  // Named by the adapter's id when no name is given.
+  const refused = (code, message) => stopped({ outcome: 'failed', reason: code, refusals: [{ code, message }] }, null);
+  assert.deepEqual(stopped({ outcome: 'failed', reason: 'secret_in_output', refusals: [{ code: 'secret_in_output', message: 'transactions[412].description holds a token the adapter read' }] }), {
+    status: 'failed', reason: null, stopped: 'secret_in_output', field: 'transactions[412].description',
+    detail: `Example Bank's site script tried to send Il Conto something that looked like your sign-in token, ${BUG} Where: transactions[412].description.`,
+  });
+  assert.deepEqual(refused('host_not_declared', 'the guard blocked tracker.example'), {
+    status: 'failed', reason: null, stopped: 'host_not_declared', field: null,
+    detail: `example.example-bank's site script tried to reach a site its list of domains doesn't name, ${BUG} The extension's check said: the guard blocked tracker.example.`,
+  });
+  assert.deepEqual(stopped({ outcome: 'failed', reason: 'output_invalid' }), {
+    status: 'failed', reason: null, stopped: 'output_invalid', field: null,
+    detail: `Example Bank's site script tried to send Il Conto data it doesn't declare or that Il Conto can't read, ${BUG}`,
+  });
+  // A runner's refusal said in its own words; the shared code kept where the shared pages have one.
+  const words = { code: 'write_blocked', message: 'x', word: 'error_write_blocked', params: { writes: 'POST bank.example/x' } };
+  assert.deepEqual(stopped({ outcome: 'failed', reason: 'write_blocked', refusals: [words] }).reason, 'write_blocked');
+  assert.match(stopped({ outcome: 'failed', reason: 'write_blocked', refusals: [words] }).detail, /^Example Bank's site script tried to send a request that could change something on the site, .* POST bank\.example\/x/);
+  // Every code of the family has its words, in every language.
+  for (const key of new Set(Object.values(exporter.STOPPED))) assert.ok(!en(I18n.coded(key, { name: 'X' })).includes('$'), key);
   assert.deepEqual(refused('user_scripts_off', 'allow user scripts on the adapters page first'), { status: 'failed', reason: 'unavailable', detail: 'Allow user scripts on the adapters page first.' });
   assert.deepEqual(r({ outcome: 'failed', reason: 'network' }), { status: 'failed', reason: 'unavailable', detail: "The site couldn't be reached: check the connection, then export it again." });
   assert.deepEqual(r({ outcome: 'failed', reason: 'tab_not_on_hosts' }), { status: 'failed', reason: 'unavailable', detail: 'Tab_not_on_hosts.' });
   assert.deepEqual(refused('paused', 'resume it from the toolbar button!'), { status: 'failed', reason: 'interrupted', detail: 'Resume it from the toolbar button!' });
   assert.deepEqual(r({ outcome: 'failed', reason: 'paused' }), { status: 'failed', reason: 'interrupted', detail: null });
-  assert.deepEqual(r({ outcome: 'failed', reason: 'write_blocked' }), { status: 'failed', reason: 'write_blocked', detail: null });
+  assert.deepEqual(stopped({ outcome: 'failed', reason: 'write_blocked' }), { status: 'failed', reason: 'write_blocked', stopped: 'write_blocked', field: null, detail: `Example Bank's site script tried to send a request that could change something on the site, which it doesn't declare, ${BUG}` });
   assert.deepEqual(r({ outcome: 'failed', reason: 'the tab closed' }), { status: 'failed', reason: null, detail: 'The tab closed.' });
   assert.deepEqual(r({ outcome: 'failed', reason: 'mystery' }), { status: 'failed', reason: null, detail: 'Its site script said: mystery.' });
   assert.deepEqual(worded(exporter.reasonOf(null, '  ', formats.REASONS)), { shared: null, detail: null });
@@ -415,6 +436,27 @@ test('Export all to Il Conto and files: every source in turn, its data sent with
   assert.deepEqual(w.runs.map((r) => r.known), [false, false, false, false, true, false]);
   assert.equal(exporter.knows({ last: { ilconto: null, files: null } }, { ilconto: true, files: false }), false, 'its first export, or after Export everything again');
   assert.equal(exporter.knows({}, { ilconto: true }), false);
+});
+
+test("a run the extension stopped says so in plain words, its field named; the page's blocked hosts only as usual, and nothing sent", async () => {
+  const stopped = {
+    ...reportOf({ kind: 'bundled', id: 'example.example-bank' }),
+    result: { outcome: 'failed', reason: 'secret_in_output', accounts: [], counts: {}, refusals: [{ code: 'secret_in_output', message: 'transactions[3].description holds a token the adapter read' }] },
+    notice: {
+      text: 'During this run, something on the page tried to reach tracker.example, ads.example. It was blocked.',
+      words: I18n.coded('run_notice_tried', { hosts: 'tracker.example, ads.example' }),
+      blocked: [{ host: 'tracker.example', method: 'GET' }, { host: 'ads.example', method: null }, { host: 'tracker.example', method: 'POST' }],
+    },
+  };
+  const w = world({ ends: { 'example.example-bank': stopped } });
+  await withSources(w, ['example.example-bank']);
+  await w.exporter.start({ ilconto: true, files: false });
+  await w.exporter.settled();
+  const [bank] = w.exporter.state().results;
+  assert.deepEqual([bank.status, bank.reason, bank.stopped, bank.field], ['failed', null, 'secret_in_output', 'transactions[3].description']);
+  assert.match(en(bank.detail), /^Example Bank's site script tried to send Il Conto something that looked like your sign-in token, .* report it\. Where: transactions\[3\]\.description\.$/);
+  assert.equal(en(bank.notice), 'Blocked as usual: tracker.example, ads.example.');
+  assert.deepEqual(w.sent, []);
 });
 
 test('"Export everything again": a source\'s last exports forgotten, its next run from its first day', async () => {

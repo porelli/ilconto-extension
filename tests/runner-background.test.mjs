@@ -1406,6 +1406,18 @@ test('a site that changed (the usability review of 2026-12-17, S11): Report it w
   assert.deepEqual([alice.origin, alice.repository, alice.report], ['catalogue', 'repo-alice', 'https://tracker.example/cat.alice']);
   const mine = (await ask({ action: 'export-site-changed', id: 'local.mine' })).value;
   assert.deepEqual([mine.origin, mine.repository, mine.report], ['local', null, null]);
+  // A run the extension stopped: the same places, an issue saying the code and the field (never a value).
+  const stopped = (id, more = {}) => ask({ action: 'export-stopped-report', id, code: 'secret_in_output', field: 'transactions[3].description', ...more });
+  assert.equal((await stopped('test.bundled')).value, `https://github.com/example/ilconto-extension/issues/new?${new URLSearchParams({ title: `Stopped by the extension: test.bundled ${version}`, body: `test.bundled ${version}\nsecret_in_output: transactions[3].description` })}`);
+  assert.match((await stopped('cat.official', { field: null })).value, /title=Stopped\+by\+the\+extension%3A\+cat\.official.*&body=cat\.official\+[^&]*%0Asecret_in_output$/);
+  // (Details asks it too, for "Works for me": with no address of its own.)
+  installed.env.catalogue.worksFor = async (k, address = () => null) => address('https://github.com/alice/repo/issues', k.manifest.id, '9.9.9');
+  assert.match((await stopped('cat.alice', { code: 7 })).value, /^https:\/\/github\.com\/alice\/repo\/issues\/new\?title=Stopped.*body=cat\.alice\+9\.9\.9%0Atransactions/);
+  assert.equal((await stopped('local.mine')).value, null);
+  assert.equal((await stopped('gone')).value, null);
+  submit = { open: false };
+  assert.equal((await stopped('test.bundled')).value, null);
+  submit = { open: true, forge: 'github', repository: 'https://github.com/example/ilconto-extension' };
   // Check for an updated site script: its repository read again; updated, waiting for approval, or none; none without a repository.
   const refreshed = [];
   let updated = [{ id: 'cat.alice', to: '1.1.0' }];

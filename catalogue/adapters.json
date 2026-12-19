@@ -2254,6 +2254,17 @@
       },
       "changes": [
         {
+          "version": "1.2.1",
+          "summary": {
+            "en": "A run no longer stops because Wealthsimple's own text or ids named your sign-in's identity: it is cut out of what is sent, and the log says which fields held it.",
+            "fr": "Une exécution ne s'arrête plus parce que le texte ou les identifiants de Wealthsimple nommaient l'identité de votre connexion : elle est retirée de ce qui est envoyé, et le journal dit quels champs la contenaient.",
+            "it": "Un’esecuzione non si ferma più perché il testo o gli identificativi di Wealthsimple riportavano l’identità del tuo accesso: viene tolta da ciò che viene inviato, e il registro dice quali campi la contenevano.",
+            "de": "Ein Lauf bricht nicht mehr ab, weil Wealthsimples eigene Texte oder IDs die Identität Ihrer Anmeldung nannten: Sie wird aus dem Gesendeten entfernt, und das Protokoll nennt die Felder, in denen sie stand.",
+            "es": "Una ejecución ya no se detiene porque los textos o identificadores de Wealthsimple nombraban la identidad de tu inicio de sesión: se quita de lo que se envía, y el registro dice qué campos la contenían.",
+            "pt": "Uma execução não para mais porque os textos ou identificadores da Wealthsimple citavam a identidade do seu login: ela é retirada do que é enviado, e o registro diz quais campos a continham."
+          }
+        },
+        {
           "version": "1.2.0",
           "summary": {
             "en": "Investment activities no longer go missing: a multi-currency account's lines in each currency, a reinvested dividend's buy, the feed's trades a statement leaves out, transfers of units, splits; an activity it can't map is counted and its account says so.",
