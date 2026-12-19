@@ -9,13 +9,17 @@
 //   on the export page, which opens it in a tab;
 // - a run that ended without reading (signed out, then skipped) is reported
 //   alone once it stops waiting, as it ended, never with words;
-// - to an Il Conto that doesn't list them: none of it is sent.
+// - to an Il Conto that doesn't list them: none of it is sent;
+// - against Il Conto's own release binary when ILCONTO_BIN names one: the
+//   accounts' site names reach its external accounts, the run's times its
+//   history, a signed-out run's report its history as needing a new
+//   sign-in, and each line links to where Il Conto shows it.
 
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 
 import { BROWSERS, eventually, settled, suite } from './harness.mjs';
-import { fakeIlConto } from './ilconto.mjs';
+import { fakeIlConto, realIlConto } from './ilconto.mjs';
 import { action, addSources, connect, exportAll, key, serve, signedIn, until } from './exporting.mjs';
 
 const TODAY = ['import.provenance.countries', 'network.blocked_writes', 'network.own_files'];
@@ -124,6 +128,58 @@ for (const name of BROWSERS) {
       } finally {
         ilconto.capabilities = CONTRACT;
       }
+    });
+  });
+}
+
+const BIN = process.env.ILCONTO_BIN;
+
+for (const name of BROWSERS) {
+  describe(`the runs as they ran, to Il Conto's release binary, in ${name}`, { concurrency: false, skip: BIN ? false : 'set ILCONTO_BIN to an Il Conto release binary' }, () => {
+    let world;
+    let ilconto;
+    let bank;
+    before(async () => {
+      world = await suite(name);
+      ilconto = await realIlConto(BIN);
+      world.sites.state.loopback.add(ilconto.port);
+      [bank] = serve(world);
+      await signedIn(world, bank);
+      await connect(world, ilconto);
+      await addSources(world, [bank]);
+    });
+    after(async () => {
+      await world.close();
+      await ilconto.close();
+    });
+
+    test('Il Conto lists the contract; the accounts reach it by their site names, the run its history with its times, the line its review', async () => {
+      const version = await fetch(`${ilconto.url}/api/v1/version`).then((r) => r.json());
+      for (const c of CONTRACT) assert.ok(version.capabilities.includes(c), c);
+      const state = await exportAll(world, { ilconto: true, files: false });
+      const [run] = state.results;
+      assert.deepEqual([run.status, run.send_error], ['complete', null], JSON.stringify(run));
+      // Held for their accounts' mapping: Account mapping.
+      assert.equal(run.review_url, `${ilconto.url}/imports/accounts`);
+      const accounts = await ilconto.api('GET', '/api/v1/import/external-accounts');
+      assert.equal(accounts.status, 200);
+      const names = Object.fromEntries(accounts.body.map((a) => [a.external_account_id, a.site_name]));
+      for (const a of bank.expected.outputs.accounts.filter((x) => Object.prototype.hasOwnProperty.call(names, x.account_id))) assert.equal(names[a.account_id], a.name, a.account_id);
+      assert.ok(Object.values(names).some((n) => n !== null), JSON.stringify(accounts.body));
+      const runs = await ilconto.api('GET', '/api/v1/source-runs');
+      const [source] = runs.body;
+      assert.deepEqual([Date.parse(source.started_at), Date.parse(source.ended_at)], [Date.parse(run.started_at), Date.parse(run.ended_at)]);
+    });
+
+    test('a run that ended signed out reaches its history as needing a new sign-in, and its line links to it there', async () => {
+      const state = await signedOutThenClosed(world, bank);
+      const [run] = state.results;
+      assert.equal(run.status, 'skipped');
+      const found = new RegExp(`^${ilconto.url.replaceAll('.', '\\.')}/imports\\?run=([0-9a-f-]{36})$`).exec(run.review_url);
+      assert.ok(found, run.review_url);
+      const kept = await ilconto.api('GET', `/api/v1/source-runs/${found[1]}`);
+      assert.equal(kept.status, 200);
+      assert.equal(kept.body.outcome, 'needs_reauth');
     });
   });
 }
