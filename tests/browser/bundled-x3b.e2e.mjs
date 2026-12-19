@@ -6,7 +6,12 @@
 // guard holds the page to its manifest: page code sending to a host it
 // doesn't declare, or a POST it doesn't declare, reaches nothing, is in the
 // run's notice (a write with its path), and the run goes on (ADR-1002
-// decisions 26 and 27).
+// decisions 26 and 27). ING and Vanguard run in the person's own tab
+// (ADR-1002 decisions 32 and 37), each shown against a run in a copy of it,
+// as they ran before 1.0.2 (the operator's report of 2026-12-19): ING's
+// synthetic app keeps its session in the page's memory only, so a copy
+// starts at its sign-in; Vanguard's renews its tokens through Okta's host
+// (identity.vanguard.com.au) in a copy, which the guard blocks.
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -24,8 +29,66 @@ const js = (source) => ({ status: 200, type: 'text/javascript', body: Buffer.fro
 const bundled = STREAMS.x3b.map((name) => {
   const dir = path.join(ADAPTERS, name);
   const setup = readJson(path.join(dir, 'harness.json'));
-  return { dir, manifest: readJson(path.join(dir, 'adapter.json')), setup, expected: readJson(path.join(dir, 'expected.json')), site: new Site(path.resolve(dir, setup.pages)) };
+  // Where it runs (its extension.json, ADR-1002 decision 32): the person's own tab, or a copy.
+  const extension = path.join(dir, 'extension.json');
+  const ownTab = fs.existsSync(extension) && readJson(extension).run_in === 'own_tab';
+  return { name, dir, manifest: readJson(path.join(dir, 'adapter.json')), setup, expected: readJson(path.join(dir, 'expected.json')), site: new Site(path.resolve(dir, setup.pages)), ownTab };
 }).sort((a, b) => a.manifest.id.localeCompare(b.manifest.id));
+const byName = (name) => bundled.find((a) => a.name === name);
+
+/** ING and Vanguard as they ran before 1.0.2: their code and manifests, in a copy of the person's tab. */
+const ING_COPY = 'test.ing-au-copy';
+const VANGUARD_COPY = 'test.vanguard-au-copy';
+
+/** A POST ING's signed-out page sends as it starts (as its GetPublicToggleFeatures): no read the adapter needs, never declared. */
+const ING_SIGNED_OUT_POST = 'https://www.ing.com.au/api/SYNTHETIC/GetPublicToggleFeatures';
+
+/**
+ * ING's synthetic app with its session in the page's memory only: the first
+ * document of a tab is signed in (its token on <ing-globals>, its key store),
+ * and a document that loads after it (a copy of the tab, which brings its
+ * session storage, or the page loaded again) starts at ING's sign-in with
+ * nothing in memory, as the live copy did.
+ */
+const ING_APP = `(function () {
+  if (sessionStorage.getItem('ingSynthetic') === '1') {
+    document.title = 'Log in to ING (SYNTHETIC)';
+    fetch(${JSON.stringify(ING_SIGNED_OUT_POST)}, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(function () {});
+    return;
+  }
+  sessionStorage.setItem('ingSynthetic', '1');
+  var globals = document.createElement('ing-globals');
+  globals.client = { token: 'ing.SYNTHETIC-token-2b7e41f09c3d' };
+  document.documentElement.appendChild(globals);
+  var store = document.createElement('ing-key-store');
+  store.signMessage = function (message) {
+    var sum = 7;
+    for (var i = 0; i < message.length; i += 1) sum = (sum * 31 + message.charCodeAt(i)) % 4294967291;
+    return 'ing.SYNTHETIC-signature-' + sum.toString(16);
+  };
+  document.documentElement.appendChild(store);
+})();`;
+
+/** Okta's host, where Vanguard's app renews its tokens: not one of the adapter's hosts. */
+const OKTA_HOST = 'identity.vanguard.com.au';
+
+/**
+ * Vanguard's synthetic app: signed in, its calls carry its headers every
+ * 300 ms. A document that loads after the tab's first (a copy, which brings
+ * its session storage and so the Okta client's saved transaction) renews its
+ * tokens first, through Okta's host, as the live copy did three times.
+ */
+const vanguardApp = (headers) => `(() => {
+  if (sessionStorage.getItem('okta-transaction-storage') !== null) {
+    console.warn('[okta-auth-sdk] WARN: a saved auth transaction exists in storage (SYNTHETIC)');
+    location.replace(${JSON.stringify(`https://${OKTA_HOST}/oauth2/SYNTHETIC/v1/authorize?prompt=none&redirect_uri=${encodeURIComponent('https://www.vanguard.com.au/personal/vanguardonline/implicit/callback')}`)});
+    return;
+  }
+  sessionStorage.setItem('okta-transaction-storage', '{"SYNTHETIC":true}');
+  setInterval(() => {
+${headers.map((h) => `    fetch(${JSON.stringify(`https://${h.host}/__synthetic/ping`)}, { headers: { ${JSON.stringify(h.name)}: ${JSON.stringify(h.value)} } }).catch(() => {});`).join('\n')}
+  }, 300);
+})();`;
 
 /** A manifest's host patterns, without their purposes (a host may be `{host, purpose}`, ADR-1009). */
 const hostNames = (manifest) => manifest.hosts.map((h) => (typeof h === 'string' ? h : h.host));
@@ -37,7 +100,7 @@ for (const name of BROWSERS) {
   describe(`X-3b's bundled adapters in ${name}`, { concurrency: false }, () => {
     let world;
     before(async () => {
-      world = await suite(name);
+      world = await suite(name, { variants: [{ from: 'ing-au', id: ING_COPY, manifest: (m) => m }, { from: 'vanguard-au', id: VANGUARD_COPY, manifest: (m) => m }] });
     });
     after(() => world.close());
 
@@ -62,8 +125,22 @@ for (const name of BROWSERS) {
       // The page's own code sends the headers capture_header reads a second
       // after the page loaded, as a single-page app signs its API calls once
       // it has started: the capture waits for them (ADR-1003).
+      // In the person's own tab (ADR-1002 decision 32) nothing loads again: the capture waits for
+      // the app's next calls, which go on as the person uses it.
       const pings = (a.setup.page.sent_headers || []).map((h) => `fetch(${JSON.stringify(`https://${h.host}/__synthetic/ping`)}, { headers: { ${JSON.stringify(h.name)}: ${JSON.stringify(h.value)} } }).catch(() => {});`).join('\n');
-      const app = pings === '' ? '' : `addEventListener('load', () => setTimeout(() => {\n${pings}\n}, 1000));`;
+      const app = pings === '' ? '' : a.ownTab ? `setInterval(() => {\n${pings}\n}, 300);` : `addEventListener('load', () => setTimeout(() => {\n${pings}\n}, 1000));`;
+      /** Runs `code` in the run's tab only: a copy loads with the flag; the person's own tab once the run's strip is in it. */
+      const inRunTab = (code) => (a.ownTab
+        ? `(() => {
+  let did = false;
+  const once = () => {
+    if (did || document.querySelector('[data-ilconto-sign-in]') === null) return;
+    did = true;
+    ${code}
+  };
+  new MutationObserver(once).observe(document.documentElement, { childList: true, subtree: true });
+})();`
+        : `if (sessionStorage.getItem('__ilconto_leak') === '1') {\n${code}\n}`);
 
       test(`${id} gives what its harness gives`, async () => {
         serve({ 'app.js': app });
@@ -79,10 +156,8 @@ for (const name of BROWSERS) {
 
       test(`${id}: page code past its manifest reaches nothing, is in the notice with its write's path, and the run goes on`, async () => {
         // Only in the run's tab: the person's tab loads before the flag is set.
-        const leak = `if (sessionStorage.getItem('__ilconto_leak') === '1') {
-  fetch('https://tracker.test/pixel?id=1').catch(() => {});
-  fetch('https://${hosts[0]}/__synthetic/transfer', { method: 'POST', body: 'to=elsewhere' }).catch(() => {});
-}`;
+        const leak = inRunTab(`fetch('https://tracker.test/pixel?id=1').catch(() => {});
+  fetch('https://${hosts[0]}/__synthetic/transfer', { method: 'POST', body: 'to=elsewhere' }).catch(() => {});`);
         serve({ 'app.js': app, 'leak.js': leak });
         // A page whose policy lets it reach the tracker: the guard, not the page, stops it.
         world.sites.state.csp = strict([...hosts, 'tracker.test']);
@@ -115,9 +190,7 @@ for (const name of BROWSERS) {
           const init = narrowed.aura_actions
             ? { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: `message=${encodeURIComponent(JSON.stringify({ actions: [{ descriptor: 'aura://RecordUiController/ACTION$deleteRecord', params: {} }] }))}` }
             : { method: 'POST', headers: { 'next-action': 'f'.repeat(40) }, body: '[]' };
-          const other = `if (sessionStorage.getItem('__ilconto_leak') === '1') {
-  fetch(${JSON.stringify(`${narrowed.url}?__synthetic=other-call`)}, ${JSON.stringify(init)}).catch(() => {});
-}`;
+          const other = inRunTab(`fetch(${JSON.stringify(`${narrowed.url}?__synthetic=other-call`)}, ${JSON.stringify(init)}).catch(() => {});`);
           serve({ 'app.js': app, 'other.js': other });
           const from = world.sites.log.length;
           try {
@@ -140,6 +213,65 @@ for (const name of BROWSERS) {
         });
       }
     }
+
+    /** A run of `a`'s adapter, or the one under `id`, on its pages, with `scripts` in them; the site's `extra` hosts served too. */
+    async function runWith(a, id, { app, pages = {}, extra = [] }) {
+      const page = new URL(a.setup.page.url);
+      const { state } = world.sites;
+      state.hosts = new Set([...hostNames(a.manifest), ...extra]);
+      for (const [url, source] of Object.entries(pages)) state.pages.set(url, js(source));
+      if (app !== undefined) {
+        state.pages.set(`${page.origin}/__test/app.js`, js(app));
+        state.inject = (url) => (url.origin === page.origin ? '<script src="/__test/app.js"></script>' : '');
+      }
+      try {
+        return await runOn(world, { site: a.site, url: page.href, setup: a.setup.page, adapter: { kind: 'bundled', id }, since: a.setup.since, clock: { now: Date.parse(`${a.setup.today}T12:00:00Z`) } });
+      } finally {
+        for (const url of Object.keys(pages)) state.pages.delete(url);
+        state.pages.delete(`${page.origin}/__test/app.js`);
+        Object.assign(state, { hosts: new Set(), csp: null, inject: null });
+      }
+    }
+
+    test("ing-au runs in the person's own tab, where its session is in the page's memory; a copy starts at ING's sign-in and ends signed out", async () => {
+      const a = byName('ing-au');
+      assert.equal(a.ownTab, true, 'ing-au says run_in own_tab');
+      const pages = { 'https://www.ing.com.au/__synthetic/app.js': ING_APP };
+      const mine = await runWith(a, a.manifest.id, { pages });
+      assert.deepEqual(expectedOf(mine), a.expected);
+      assert.equal(mine.notice, null, "the person's page, already started, sends nothing the guard holds");
+      assert.equal(mine.personUrl, a.setup.page.url, "the person's tab stays where it was");
+      // As 1.0.1 ran: a copy of the tab, a new document with nothing in its memory.
+      const copy = await runWith(a, ING_COPY, { pages });
+      assert.deepEqual([copy.result.outcome, copy.result.reason], ['signed_out', 'the ING page holds no session']);
+      assert.deepEqual(copy.outputs, {}, 'nothing read');
+      // The signed-out page's own POST is blocked as a page write; never declared, as no run needs it.
+      assert.ok(copy.notice.page_writes.includes(`POST www.ing.com.au${new URL(ING_SIGNED_OUT_POST).pathname}`), JSON.stringify(copy.notice));
+      assert.ok(!a.manifest.writes.some((w) => /GetPublicToggleFeatures|LoggingProxy/.test(w.url)), 'neither of the signed-out page\'s POSTs is declared');
+    });
+
+    test("vanguard-au runs in the person's own tab with the headers of its app's next call; in a copy its app renews through Okta's host, which the guard blocks", async () => {
+      const a = byName('vanguard-au');
+      assert.equal(a.ownTab, true, 'vanguard-au says run_in own_tab');
+      assert.ok(!hostNames(a.manifest).includes(OKTA_HOST) && !(a.manifest.third_parties || []).some((p) => p.domain.endsWith('vanguard.com.au')), 'the adapter never reaches the identity host');
+      const app = vanguardApp(a.setup.page.sent_headers);
+      // Okta's host is served (a round trip back to the app), so only the guard keeps the run from it.
+      const from = world.sites.log.length;
+      const mine = await runWith(a, a.manifest.id, { app, extra: [OKTA_HOST] });
+      assert.deepEqual(expectedOf(mine), a.expected);
+      assert.equal(mine.personUrl, a.setup.page.url, "the person's tab stays where it was, never loaded again");
+      // As 1.0.1 ran: a copy of the tab, whose app renews its tokens through Okta first.
+      const copy = await runWith(a, VANGUARD_COPY, { app, extra: [OKTA_HOST] });
+      assert.equal(copy.result.outcome, 'signed_out', JSON.stringify(copy.result));
+      // Chrome names where the site sent the copy, as the live run said. Firefox's webRequest doesn't
+      // hear of a host the extension may not reach (Known limits): there the copy sent no sign-in.
+      assert.match(copy.result.reason, name === 'chromium'
+        ? /^the site sent you to identity\.vanguard\.com\.au, which Test: Vanguard Australia, before its fix doesn't reach/
+        : /^Vanguard Online sent no sign-in while the run went on/);
+      assert.deepEqual(copy.outputs, {}, 'nothing read');
+      const okta = world.sites.log.slice(from).filter((e) => e.connect === OKTA_HOST || (e.url && new URL(e.url).hostname === OKTA_HOST));
+      assert.deepEqual(okta, [], 'nothing reached Okta\'s host');
+    });
 
     test('no rule of the guard is left once the runs end', async () => {
       const rules = await world.browser.send({ ilcontoTest: 'rules' });

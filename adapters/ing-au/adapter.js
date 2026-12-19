@@ -5,6 +5,12 @@
 // transactions from the site's own CSV export (a form POST with the session
 // token), which serves a rolling seven years. Both POSTs are reads, declared
 // as writes. Ported from content/ing.js and content/ing-page.js (ADR-1003).
+//
+// It runs in the person's own signed-in ING tab (extension.json, ADR-1002
+// decisions 32 and 37): the token and the key store live in the page's
+// memory only, so a copy of the tab, a new document, starts at ING's sign-in
+// (the operator's report of 2026-12-19, 1.0.1: "the ING page holds no
+// session" while the person's tab held both). Nothing is loaded again there.
 
 /* global document, setTimeout -- page code only: ingSession runs in the page (ctx.page.run) */
 
@@ -34,14 +40,13 @@ function accountId(number) {
   return `${last4(number)}-${hash.toString(16).padStart(8, "0")}`;
 }
 
-/** How long the page has to hold its session: the run's tab loads it again. */
+/** How long the page has to hold its session (the app may still be starting). */
 const SESSION_WAIT_MS = 15000;
 
 /**
  * In the page: the session token the app keeps (on <ing-globals>, else its
- * form field) and, for `body`, the app's signature of it. The run's tab is a
- * copy that loads the app again, so it waits up to `waitMs` for the app to
- * hold them; null after that.
+ * form field) and, for `body`, the app's signature of it. It waits up to
+ * `waitMs` for the app to hold them (a page still starting); null after that.
  */
 function ingSession(body, waitMs) {
   const read = () => {
