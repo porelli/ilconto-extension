@@ -1113,6 +1113,65 @@ test('a site that changed (the usability review of 2026-12-17, S11): what change
   }
 });
 
+test("a run the extension stopped (the operator's report of 2026-12-19): what happened in plain words, in sight, with Report it; the blocked hosts below, as usual", async () => {
+  const stopped = {
+    key: 'bundled:example.example-bank', name: 'Example Bank', status: 'failed', reason: null, read: false, files: 0, sent_line: null, send_error: null, send_code: null,
+    stopped: 'secret_in_output', field: 'transactions[3].description',
+    detail: [I18n.coded('run_stopped_secret', { name: 'Example Bank' }), I18n.coded('run_stopped_where', { field: 'transactions[3].description' })],
+    notice: I18n.coded('run_blocked_as_usual', { hosts: 'tracker.example' }),
+  };
+  const ended = (r) => ({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [r] });
+  const settle = async () => {
+    for (let i = 0; i < 5; i += 1) await tick();
+  };
+  const { byId, doc } = dom();
+  const api = fakeApi({ connected: true });
+  api.sources.push(listedSource('example.example-bank'));
+  api.answers['export-site-changed'] = () => ({ origin: 'bundled', version: '1.0.0', report: 'https://github.com/o/r/issues/new', repository: null, repair: false });
+  const asked = [];
+  let address = 'https://github.com/o/r/issues/new?title=Stopped';
+  api.answers['export-stopped-report'] = (m) => {
+    asked.push([m.id, m.code, m.field]);
+    return address;
+  };
+  const p = page.createPage(doc, api, fakeEnv());
+  await p.show();
+  await p.renderState(ended(stopped));
+  await settle();
+  const [line] = progressOf(byId).items;
+  const inSight = line.children.filter((c) => /be-error/.test(c.className || '')).map((c) => c.textContent);
+  assert.deepEqual(inSight, ["Example Bank's site script tried to send Il Conto something that looked like your sign-in token, so the extension stopped the run and sent nothing. This is the site script's bug, not yours: report it. Where: transactions[3].description."]);
+  assert.ok(Object.keys(buttons(line)).includes('Report it'));
+  assert.equal(buttons(line)['Report it'].attrs['aria-label'], "Report to Example Bank's maintainers that the extension stopped its site script");
+  // The blocked hosts on a line of their own, below, under Details: they didn't stop it.
+  assert.ok(line.textContent.indexOf('Blocked as usual: tracker.example.') > line.textContent.indexOf('Where: transactions[3].description.'));
+  await buttons(line)['Report it'].click();
+  assert.deepEqual(asked, [['example.example-bank', 'secret_in_output', 'transactions[3].description']]);
+  assert.deepEqual(api.sent.at(-1), ['tab', { url: 'https://github.com/o/r/issues/new?title=Stopped' }]);
+  // Nowhere to report to (the background found none when pressed): nothing opens.
+  address = null;
+  const tabs = api.sent.filter((m) => m[0] === 'tab').length;
+  await buttons(progressOf(byId).items[0])['Report it'].click();
+  assert.equal(api.sent.filter((m) => m[0] === 'tab').length, tabs);
+  // Without a field (another code), its line asks with none; an adapter without a report address: no Report it.
+  const other = dom();
+  const quiet = fakeApi({ connected: true });
+  quiet.answers['export-site-changed'] = () => ({ origin: 'local', version: '1.0.0', report: null, repository: null, repair: false });
+  const q = page.createPage(other.doc, quiet, fakeEnv());
+  await q.show();
+  await q.renderState(ended({ ...stopped, stopped: 'host_not_declared', field: null, detail: [I18n.coded('run_stopped_host', { name: 'Example Bank' })] }));
+  await settle();
+  assert.equal(Object.keys(buttons(progressOf(other.byId).items[0])).includes('Report it'), false);
+  const third = dom();
+  const p3 = page.createPage(third.doc, api, fakeEnv());
+  await p3.show();
+  address = 'https://x.example/';
+  await p3.renderState(ended({ ...stopped, stopped: 'host_not_declared', field: null }));
+  await settle();
+  await buttons(progressOf(third.byId).items[0])['Report it'].click();
+  assert.deepEqual(asked.at(-1), ['example.example-bank', 'host_not_declared', null]);
+});
+
 test("the background's coded lines (a run's detail, what Il Conto did, why it wasn't sent, the notice) are worded in the page's language", async () => {
   const coded = {
     key: 'bundled:example.example-store', name: 'Example Store', status: 'failed', reason: 'import_failed', read: true, files: 0, send_code: 'signed_out',

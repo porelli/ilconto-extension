@@ -76,7 +76,7 @@ for (const name of BROWSERS) {
         }
 
         // The popup's card, as the run ended: the requests apart, the blocked host in the Blocked box.
-        await until(async () => / · Failed: the site script asked for a site its manifest doesn't list, and was stopped: its author needs to update it$/.test((await text(popup, 'be-activity-meta')) || ''), 'the run ended');
+        await until(async () => / · Failed: the site script asked for a site its manifest doesn't list, and was stopped: its author needs to update it \(it said: evil\.example isn't one of the manifest's hosts\)$/.test((await text(popup, 'be-activity-meta')) || ''), 'the run ended');
         assert.match(await text(popup, 'be-activity-summary'), /^\d+ contacted · 1 not contacted · \d+ blocked$/);
         assert.equal(await text(popup, 'be-activity-requests-title'), "The site script's own requests (3)");
         assert.deepEqual(await world.browser.evaluate(popup, "[...document.querySelectorAll('#be-activity-requests .be-request-line')].map((l) => l.textContent)"), [

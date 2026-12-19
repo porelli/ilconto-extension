@@ -488,6 +488,22 @@
   "activity_reason_write_not_declared": {
     "message": "le script de site a essayé d’envoyer quelque chose que son manifeste ne permet pas, et a été arrêté : son auteur doit le mettre à jour"
   },
+  "activity_refusal_field": {
+    "message": "(où : $field$)",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_refusal_said": {
+    "message": "(il a dit : $said$)",
+    "placeholders": {
+      "said": {
+        "content": "$1"
+      }
+    }
+  },
   "activity_refused_network": {
     "message": "refusé par votre réseau"
   },
@@ -5046,6 +5062,14 @@
   "run_because_unreviewed_adapter": {
     "message": "son script de site est local ou personne ne l’a examiné"
   },
+  "run_blocked_as_usual": {
+    "message": "Bloqués comme d'habitude : $hosts$.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
   "run_failed_in_page": {
     "message": "la requête a échoué dans la page (CORS ou réseau)"
   },
@@ -5303,8 +5327,72 @@
   "run_skipped_paused": {
     "message": "mis en pause par vous dans l’extension"
   },
+  "run_stopped_broken": {
+    "message": "Le script de site de $name$ a demandé à l'extension quelque chose qu'elle ne fait pas : l'extension a donc arrêté l'exécution et n'a rien envoyé. C'est un bogue du script de site, pas le vôtre : signalez-le.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "run_stopped_by_you": {
     "message": "Tout exporter a été arrêté avant la fin."
+  },
+  "run_stopped_host": {
+    "message": "Le script de site de $name$ a tenté de joindre un site que sa liste de domaines ne nomme pas : l'extension a donc arrêté l'exécution et n'a rien envoyé. C'est un bogue du script de site, pas le vôtre : signalez-le.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_output": {
+    "message": "Le script de site de $name$ a tenté d'envoyer à Il Conto des données qu'il ne déclare pas ou qu'Il Conto ne sait pas lire : l'extension a donc arrêté l'exécution et n'a rien envoyé. C'est un bogue du script de site, pas le vôtre : signalez-le.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_read": {
+    "message": "Le script de site de $name$ a tenté de lire sur le site quelque chose qu'il ne déclare pas : l'extension a donc arrêté l'exécution et n'a rien envoyé. C'est un bogue du script de site, pas le vôtre : signalez-le.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_said": {
+    "message": "La vérification de l'extension a dit : $said$.",
+    "placeholders": {
+      "said": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_secret": {
+    "message": "Le script de site de $name$ a tenté d'envoyer à Il Conto quelque chose qui ressemblait à votre jeton de connexion : l'extension a donc arrêté l'exécution et n'a rien envoyé. C'est un bogue du script de site, pas le vôtre : signalez-le.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_where": {
+    "message": "Où : $field$.",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_write": {
+    "message": "Le script de site de $name$ a tenté d'envoyer une requête qui pourrait modifier quelque chose sur le site, ce qu'il ne déclare pas : l'extension a donc arrêté l'exécution et n'a rien envoyé. C'est un bogue du script de site, pas le vôtre : signalez-le.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "run_waiting_sign_in": {
     "message": "En attente de votre connexion à $name$ ($position$ sur $total$). Tout exporter reprend tout seul une fois que vous êtes connecté.",
@@ -5958,6 +6046,14 @@
   },
   "sources_stop_label": {
     "message": "Arrêter Tout exporter"
+  },
+  "sources_stopped_report_label": {
+    "message": "Signaler aux mainteneurs de $name$ que l'extension a arrêté son script de site",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "sources_stopping": {
     "message": "Arrêt : ce qui s’exécute maintenant finit d’abord, puis plus rien ne démarre."

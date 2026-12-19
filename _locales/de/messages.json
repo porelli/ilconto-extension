@@ -488,6 +488,22 @@
   "activity_reason_write_not_declared": {
     "message": "Das Seitenskript hat versucht, etwas zu senden, das sein Manifest nicht erlaubt, und wurde gestoppt: Sein Autor muss es aktualisieren"
   },
+  "activity_refusal_field": {
+    "message": "(wo: $field$)",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_refusal_said": {
+    "message": "(es sagte: $said$)",
+    "placeholders": {
+      "said": {
+        "content": "$1"
+      }
+    }
+  },
   "activity_refused_network": {
     "message": "von deinem Netzwerk abgelehnt"
   },
@@ -5046,6 +5062,14 @@
   "run_because_unreviewed_adapter": {
     "message": "sein Seitenskript ist lokal oder niemand hat es geprüft"
   },
+  "run_blocked_as_usual": {
+    "message": "Wie üblich blockiert: $hosts$.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
   "run_failed_in_page": {
     "message": "Die Anfrage ist in der Seite fehlgeschlagen (CORS oder Netzwerk)"
   },
@@ -5303,8 +5327,72 @@
   "run_skipped_paused": {
     "message": "von dir in der Erweiterung pausiert"
   },
+  "run_stopped_broken": {
+    "message": "Das Seitenskript von $name$ hat die Erweiterung um etwas gebeten, das sie nicht tut, daher hat die Erweiterung die Ausführung gestoppt und nichts gesendet. Das ist ein Fehler des Seitenskripts, nicht Ihrer: Melden Sie ihn.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "run_stopped_by_you": {
     "message": "„Alle exportieren“ wurde angehalten, bevor es fertig war."
+  },
+  "run_stopped_host": {
+    "message": "Das Seitenskript von $name$ hat versucht, eine Seite zu erreichen, die seine Liste der Domains nicht nennt, daher hat die Erweiterung die Ausführung gestoppt und nichts gesendet. Das ist ein Fehler des Seitenskripts, nicht Ihrer: Melden Sie ihn.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_output": {
+    "message": "Das Seitenskript von $name$ hat versucht, Il Conto Daten zu senden, die es nicht angibt oder die Il Conto nicht lesen kann, daher hat die Erweiterung die Ausführung gestoppt und nichts gesendet. Das ist ein Fehler des Seitenskripts, nicht Ihrer: Melden Sie ihn.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_read": {
+    "message": "Das Seitenskript von $name$ hat versucht, etwas von der Seite zu lesen, das es nicht angibt, daher hat die Erweiterung die Ausführung gestoppt und nichts gesendet. Das ist ein Fehler des Seitenskripts, nicht Ihrer: Melden Sie ihn.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_said": {
+    "message": "Die Prüfung der Erweiterung sagte: $said$.",
+    "placeholders": {
+      "said": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_secret": {
+    "message": "Das Seitenskript von $name$ hat versucht, Il Conto etwas zu senden, das wie Ihr Anmelde-Token aussah, daher hat die Erweiterung die Ausführung gestoppt und nichts gesendet. Das ist ein Fehler des Seitenskripts, nicht Ihrer: Melden Sie ihn.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_where": {
+    "message": "Wo: $field$.",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_write": {
+    "message": "Das Seitenskript von $name$ hat versucht, eine Anfrage zu senden, die auf der Seite etwas ändern könnte, und gibt das nicht an, daher hat die Erweiterung die Ausführung gestoppt und nichts gesendet. Das ist ein Fehler des Seitenskripts, nicht Ihrer: Melden Sie ihn.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "run_waiting_sign_in": {
     "message": "Wartet darauf, dass du dich bei $name$ anmeldest ($position$ von $total$). „Alle exportieren“ macht von selbst weiter, sobald du angemeldet bist.",
@@ -5958,6 +6046,14 @@
   },
   "sources_stop_label": {
     "message": "Anhalten: Alle exportieren"
+  },
+  "sources_stopped_report_label": {
+    "message": "Den Betreuern von $name$ melden, dass die Erweiterung sein Seitenskript gestoppt hat",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "sources_stopping": {
     "message": "Wird angehalten: was gerade läuft, endet zuerst, dann startet nichts mehr."

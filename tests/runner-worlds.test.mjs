@@ -154,7 +154,7 @@ test('the realm page connects to the background and runs the one start it sends'
   const p = port('ilconto-realm');
   const ctx = inBrowser(['runner/scope.js', 'runner/host.js', 'runner/realm.js'], {
     chrome: { runtime: { connect: () => p } },
-    IlContoAdapterRuntime: { readManifest: (m) => m, runAdapter: async () => ({ outcome: 'complete' }), Secrets: class {}, credentialKey: () => false },
+    IlContoAdapterRuntime: { readManifest: (m) => m, runAdapter: async () => ({ outcome: 'complete' }), Secrets: class {}, credentialKey: () => false, writeRules: () => [] },
   });
   assert.equal(typeof ctx.IlContoHost.createHost, 'function');
   p.onMessage.fire(JSON.stringify({ op: 'start', manifest: MANIFEST, relay: true }));
@@ -446,6 +446,44 @@ test("a refusal of an output holding a token the page answered names the field (
   assert.equal(JSON.stringify(result).includes('csrf-SYNTHETIC-cookie-0042'), false);
   assert.equal(JSON.stringify(result).includes('S8c2a1b0e4d6f4b7c9e3a5d8f1b2c4e6aQ'), false, 'never the value');
   assert.deepEqual(plain(told.filter((t) => t[0] === 'progress')), [['progress', { said: 'secret_in_output' }]]);
+});
+
+test("a refusal of an output holding a captured header's value, or a refresh's token, names the field too (Wealthsimple's identity id, 2026-12-19)", async () => {
+  const SIGNED = {
+    ...MANIFEST,
+    hosts: ['bank.example'],
+    capabilities: { capture_header: { headers: ['authorization', 'x-ws-identity-id'], hosts: ['bank.example'] } },
+    writes: [{ method: 'POST', url: 'https://bank.example/token', refresh: true }, { method: 'POST', url: 'https://bank.example/graphql', graphql: true }],
+  };
+  const account = { account_id: 'a', institution_name: 'B', source: 's', name: 'n', currency: 'CAD', kind: 'chequing' };
+  const source = `defineAdapter(async (ctx) => {
+    const identity = await ctx.headers.captured('x-ws-identity-id');
+    await ctx.fetch('https://bank.example/graphql', { method: 'POST', body: { query: 'query { a }' } });
+    try { await ctx.output.accounts([${JSON.stringify(account)}, { ...${JSON.stringify(account)}, name: 'Transfer to ' + identity.toUpperCase() }]); } catch {}
+    const fresh = (await ctx.fetch('https://bank.example/token', { method: 'POST', body: {} })).json().access_token;
+    try { await ctx.output.accounts({ ...${JSON.stringify(account)}, account_id: 'x-' + fresh }); } catch {}
+    // A failed refresh's answer is no token: the runtime keeps none, nor does the watch.
+  });`;
+  const { host } = fakeHost();
+  host.network.captured = async (name) => (name === 'x-ws-identity-id' ? 'identity-SYNTHETIC0001' : 'Bearer SYNTHETIC-token-0042abcd');
+  const bodies = { 'https://bank.example/token': { access_token: 'SYNTHETIC0refreshed0token0042' }, 'https://bank.example/graphql': { access_token: 'SYNTHETIC0not0a0refresh0042' } };
+  host.network.fetch = async (r) => ({ status: 200, url: r.url, headers: {}, body: new TextEncoder().encode(JSON.stringify(bodies[r.url])) });
+  const result = await realm.start(globalThis, { manifest: SIGNED, file: file('signed', source) }, host);
+  assert.equal(result.reason, 'secret_in_output');
+  assert.deepEqual(plain(result.refusals.map((r) => r.message)), [
+    'accounts[1].name holds a token the adapter read',
+    'accounts[0].account_id holds a token the adapter read',
+  ]);
+  assert.equal(JSON.stringify(result).toLowerCase().includes('identity-synthetic0001'), false, 'never the value');
+  // The watch over a runner's own host: a refresh that failed, or a request it can't read as a URL, adds nothing.
+  const names = realm.fieldNames(globalThis.IlContoAdapterRuntime, { ...host, network: { ...host.network, fetch: async () => ({ status: 401, body: new TextEncoder().encode('"SYNTHETIC0refused0token0042"') }) } }, SIGNED);
+  await names.host.network.fetch({ method: 'POST', url: 'https://bank.example/token' });
+  await names.host.network.fetch({ method: 'POST', url: 'not a url' });
+  await names.host.network.fetch({ method: 'GET', url: 'https://bank.example/token' });
+  let given;
+  await names.wrap(async (c) => { given = c; })({ output: { accounts: async () => { throw Object.assign(new Error('accounts[0] holds a token the adapter read'), { code: 'secret_in_output' }); } } });
+  await assert.rejects(given.output.accounts([{ name: 'SYNTHETIC0refused0token0042' }]));
+  assert.equal(names.amend({ refusals: [{ code: 'secret_in_output', message: 'accounts[0] holds a token the adapter read' }] }).refusals[0].message, 'accounts[0] holds a token the adapter read');
 });
 
 test("the field's name: a key that holds a token said as one, a token the realm didn't see (a refresh) left as the runtime said it, a path that would hold one not said", () => {

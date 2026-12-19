@@ -378,11 +378,21 @@
         else logs.push(chars.length <= LOG_LINE ? chars.join('') : `${chars.slice(0, LOG_LINE - 1).join('')}${CUT}`);
         onChange();
       },
-      /** The run ended, with its `result` ({outcome, reason}) when it said one. */
+      /**
+       * The run ended, with its `result` ({outcome, reason}) when it said
+       * one; a refusal's reason keeps what the refusal said (`said`: the
+       * runtime's words, which name a field and never hold a value it read,
+       * "transactions[3].description holds a token the adapter read"), so a
+       * failure can be read from the record without running it again.
+       */
       end(result = null) {
         ended = now();
         if (result && typeof result.outcome === 'string') {
-          outcome = { outcome: result.outcome, reason: typeof result.reason === 'string' ? result.reason : null };
+          const reason = typeof result.reason === 'string' ? result.reason : null;
+          const refusal = (Array.isArray(result.refusals) ? result.refusals : []).find((r) => r && r.code === reason && typeof r.message === 'string');
+          const chars = refusal === undefined ? [] : [...refusal.message];
+          const said = chars.length <= LOG_LINE ? chars.join('') : `${chars.slice(0, LOG_LINE - 1).join('')}${CUT}`;
+          outcome = { outcome: result.outcome, reason, ...(refusal === undefined ? {} : { said }) };
         }
       },
       /** The run's record, as kept: the adapter, its domains, the counts. */

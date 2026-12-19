@@ -488,6 +488,22 @@
   "activity_reason_write_not_declared": {
     "message": "lo script del sito ha provato a inviare qualcosa che il suo manifesto non consente ed è stato fermato: il suo autore deve aggiornarlo"
   },
+  "activity_refusal_field": {
+    "message": "(dove: $field$)",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      }
+    }
+  },
+  "activity_refusal_said": {
+    "message": "(ha detto: $said$)",
+    "placeholders": {
+      "said": {
+        "content": "$1"
+      }
+    }
+  },
   "activity_refused_network": {
     "message": "rifiutato dalla tua rete"
   },
@@ -5046,6 +5062,14 @@
   "run_because_unreviewed_adapter": {
     "message": "il suo script del sito è locale o nessuno l’ha revisionato"
   },
+  "run_blocked_as_usual": {
+    "message": "Bloccati come al solito: $hosts$.",
+    "placeholders": {
+      "hosts": {
+        "content": "$1"
+      }
+    }
+  },
   "run_failed_in_page": {
     "message": "la richiesta non è riuscita nella pagina (CORS o rete)"
   },
@@ -5303,8 +5327,72 @@
   "run_skipped_paused": {
     "message": "messo in pausa da te nell’estensione"
   },
+  "run_stopped_broken": {
+    "message": "Lo script del sito di $name$ ha chiesto all’estensione qualcosa che non fa, quindi l’estensione ha fermato l’esecuzione e non ha inviato nulla. È un bug dello script del sito, non tuo: segnalalo.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "run_stopped_by_you": {
     "message": "Esporta tutto è stato fermato prima della fine."
+  },
+  "run_stopped_host": {
+    "message": "Lo script del sito di $name$ ha provato a raggiungere un sito che il suo elenco di domini non nomina, quindi l’estensione ha fermato l’esecuzione e non ha inviato nulla. È un bug dello script del sito, non tuo: segnalalo.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_output": {
+    "message": "Lo script del sito di $name$ ha provato a inviare a Il Conto dati che non dichiara o che Il Conto non sa leggere, quindi l’estensione ha fermato l’esecuzione e non ha inviato nulla. È un bug dello script del sito, non tuo: segnalalo.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_read": {
+    "message": "Lo script del sito di $name$ ha provato a leggere dal sito qualcosa che non dichiara, quindi l’estensione ha fermato l’esecuzione e non ha inviato nulla. È un bug dello script del sito, non tuo: segnalalo.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_said": {
+    "message": "Il controllo dell’estensione ha detto: $said$.",
+    "placeholders": {
+      "said": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_secret": {
+    "message": "Lo script del sito di $name$ ha provato a inviare a Il Conto qualcosa che sembrava il tuo token di accesso, quindi l’estensione ha fermato l’esecuzione e non ha inviato nulla. È un bug dello script del sito, non tuo: segnalalo.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_where": {
+    "message": "Dove: $field$.",
+    "placeholders": {
+      "field": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_stopped_write": {
+    "message": "Lo script del sito di $name$ ha provato a inviare una richiesta che potrebbe modificare qualcosa sul sito, cosa che non dichiara, quindi l’estensione ha fermato l’esecuzione e non ha inviato nulla. È un bug dello script del sito, non tuo: segnalalo.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "run_waiting_sign_in": {
     "message": "In attesa che tu acceda a $name$ ($position$ di $total$). Esporta tutto riprende da solo appena sei dentro.",
@@ -5958,6 +6046,14 @@
   },
   "sources_stop_label": {
     "message": "Ferma Esporta tutto"
+  },
+  "sources_stopped_report_label": {
+    "message": "Segnala ai manutentori di $name$ che l’estensione ha fermato il suo script del sito",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "sources_stopping": {
     "message": "Arresto: ciò che è in corso finisce prima, poi non parte più niente."

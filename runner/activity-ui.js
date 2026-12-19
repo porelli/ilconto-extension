@@ -114,11 +114,22 @@
     if (Object.prototype.hasOwnProperty.call(REASONS, reason)) return t()(REASONS[reason]);
     return /^[a-z][a-z0-9_]*$/.test(reason) ? t()('activity_reason_other') : reason;
   }
+  /**
+   * What a refusal said, as the run's record keeps it (`said`, runner/activity.js):
+   * a token's field by its path ("Where: transactions[3].description"), else
+   * its words as they are (the runtime's, which never hold a value it read).
+   */
+  function saidText(said) {
+    const field = / holds a token the adapter read$/.exec(said);
+    return field === null ? t()('activity_refusal_said', { said }) : t()('activity_refusal_field', { field: said.slice(0, field.index) });
+  }
   function outcomeOf(v) {
     if (v.live) return { text: t()('activity_running'), tone: 'live' };
     if (!v.outcome) return { text: t()('activity_ended'), tone: 'none' };
     const [key, tone] = OUTCOMES[v.outcome.outcome] || OUTCOMES.failed;
-    return { text: tone === 'bad' && v.outcome.reason ? t()('activity_outcome_why', { outcome: t()(key), why: reasonText(v.outcome.reason) }) : t()(key), tone };
+    if (tone !== 'bad' || !v.outcome.reason) return { text: t()(key), tone };
+    const why = t()('activity_outcome_why', { outcome: t()(key), why: reasonText(v.outcome.reason) });
+    return { text: typeof v.outcome.said === 'string' && v.outcome.said !== '' ? `${why} ${saidText(v.outcome.said)}` : why, tone };
   }
 
   /** When the run went: from its start while it goes on, else from its start to its end. */
@@ -971,7 +982,7 @@
 
   return {
     GROUPS, TAB_GROUPS, TAB_FULL, FAILED, OUTCOMES, REQUESTS_NOTE, DOMAINS_NOTE, clock, when, knownWriteText, blockedText, allowedText, outsideText,
-    REASONS, reasonText, outcomeOf, span, summary, tabSummary, tabEmpty, title, detailsLink, maker, certificateText, explain, fold, badges, groups, rowExtra, runGroups, adapterLink, countsLine, requestsPart, runBody,
+    REASONS, reasonText, saidText, outcomeOf, span, summary, tabSummary, tabEmpty, title, detailsLink, maker, certificateText, explain, fold, badges, groups, rowExtra, runGroups, adapterLink, countsLine, requestsPart, runBody,
     metaLine, section, tabSection, ownerLines, failedText, createLookups, slug, network, createNetworkUi, runsOf, runFor, createActivityUi, createTabUi, mountTab, mount,
   };
 });
