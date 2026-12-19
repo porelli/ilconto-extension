@@ -105,6 +105,22 @@ test('a build bundles adapters/* and the extra folders, the recipe runner, and t
   assert.deepEqual(build.typesOf(root), {});
   fs.rmSync(path.join(root, 'catalogue'), { recursive: true });
 
+  // Where each runs (its folder's extension.json): own_tab carried, copy the default, anything else stops the build.
+  assert.equal('run_in' in registry.adapters['own.b'], false);
+  for (const [said, want] of [[{ run_in: 'own_tab' }, 'own_tab'], [{ run_in: 'copy' }, undefined]]) {
+    write(root, 'adapters/b/extension.json', JSON.stringify(said));
+    assert.equal(build.build(temp(), root, 'extra/a').adapters['own.b'].run_in, want);
+  }
+  write(root, 'adapters/b/extension.json', JSON.stringify({ run_in: 'popup' }));
+  assert.throws(() => build.build(temp(), root, 'extra/a'), /adapters\/b\/extension\.json: run_in "popup" is none of copy, own_tab/);
+  write(root, 'adapters/b/extension.json', JSON.stringify({ run_in: 'own_tab', reload: true }));
+  assert.throws(() => build.build(temp(), root, 'extra/a'), /extension\.json: reload is none of run_in/);
+  write(root, 'adapters/b/adapter.json', JSON.stringify(MANIFEST('own.b', { capabilities: { page_script: true, navigate: true } })));
+  write(root, 'adapters/b/extension.json', JSON.stringify({ run_in: 'own_tab' }));
+  assert.throws(() => build.build(temp(), root, 'extra/a'), /run_in own_tab with navigate would take the person's tab elsewhere/);
+  write(root, 'adapters/b/adapter.json', JSON.stringify(MANIFEST('own.b', { capabilities: { page_script: true } })));
+  fs.rmSync(path.join(root, 'adapters/b/extension.json'));
+
   write(root, 'extra/c/adapter.json', JSON.stringify({ id: 'broken' }));
   write(root, 'extra/c/adapter.js', '1');
   assert.throws(() => build.build(temp(), root, 'extra/c'), /extra\/c\/adapter\.json: invalid adapter\.json/);

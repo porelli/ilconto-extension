@@ -5022,6 +5022,9 @@
       }
     }
   },
+  "run_banner_label": {
+    "message": "Il Conto"
+  },
   "run_because_balance_differs": {
     "message": "um saldo não confere com os seus registros"
   },
@@ -5048,6 +5051,14 @@
   },
   "run_failed_in_page": {
     "message": "a solicitação falhou na página (CORS ou rede)"
+  },
+  "run_in_your_tab": {
+    "message": "O Il Conto está lendo $name$ nesta aba, com a sua sessão. Mantenha-a aberta até a execução terminar. Se nada acontecer, abra aqui uma das suas contas.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "run_list_comma": {
     "message": ", "

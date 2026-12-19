@@ -194,9 +194,9 @@ test('the catalogue holds every bundled adapter, as Il Conto\'s schemas and the 
     }
     assert.equal(pack.changes[0].version, pack.version, 'its newest change is its version\'s');
     assert.equal(pack.icon, undefined, 'no institution\'s mark is shipped');
-    // Its fixtures: every other file of its folder, its synthetic pages and harness.
+    // Its fixtures: every other file of its folder, its synthetic pages and harness; not extension.json, the extension's own.
     const files = fs.readdirSync(dir, { recursive: true }).map((f) => f.split(path.sep).join('/'))
-      .filter((f) => fs.statSync(path.join(dir, f)).isFile() && f !== 'adapter.js' && f !== 'adapter.json').sort();
+      .filter((f) => fs.statSync(path.join(dir, f)).isFile() && !['adapter.js', 'adapter.json', 'extension.json'].includes(f)).sort();
     assert.deepEqual(Object.keys(pack.fixtures), files);
     for (const f of files) assert.equal(pack.fixtures[f], fs.readFileSync(path.join(dir, f), 'utf8'));
     assert.ok(files.includes('harness.json') && files.includes('expected.json'));

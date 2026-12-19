@@ -10,7 +10,9 @@
 // button the person pressed (a real click: `isTrusted`, so the page can't
 // press them), and knows the tab from the message's sender. The background
 // shows it again on each page the tab loads, and hides it once the source
-// stops waiting.
+// stops waiting. A run in the person's own tab (an adapter that runs there,
+// runner/runs.js) shows it too, with its words only and no button, while
+// the run goes on.
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -58,7 +60,7 @@
       return b;
     }
 
-    /** Shows `words` ({lang, label, text, skip, stop, stop_label}), in place of what it showed. */
+    /** Shows `words` ({lang, label, text, skip, stop, stop_label}; without skip, no button), in place of what it showed. */
     function show(words) {
       hide();
       host = doc.createElement('div');
@@ -76,7 +78,9 @@
       const text = doc.createElement('span');
       text.className = 'text';
       text.textContent = String(words.text);
-      bar.append(label, text, button(String(words.skip), 'skip', null, false), button(String(words.stop), 'stop', String(words.stop_label), true));
+      bar.append(label, text);
+      // A run in the person's own tab only says so: no button.
+      if (words.skip !== undefined) bar.append(button(String(words.skip), 'skip', null, false), button(String(words.stop), 'stop', String(words.stop_label), true));
       shadow.append(style, bar);
       doc.documentElement.append(host);
       return shadow;

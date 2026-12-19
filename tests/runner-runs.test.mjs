@@ -96,6 +96,8 @@ function fakes(over = {}) {
       'test.known': { manifest: KNOWN, file: 'runner/adapters/test.known.js', page: null },
       'test.store': { manifest: STORE, file: 'runner/adapters/test.store.js', page: null },
       'test.download': { manifest: { ...PLAIN, id: 'test.download', capabilities: { download: true } }, file: 'runner/adapters/test.download.js', page: null },
+      // Runs in the person's own tab (its folder's extension.json), as BMO's does.
+      'test.own': { manifest: { ...MANIFEST, id: 'test.own' }, file: 'runner/adapters/test.own.js', page: 'runner/adapters/test.own.page.js', run_in: 'own_tab' },
       'test.paths': {
         manifest: { ...PLAIN, id: 'test.paths', capabilities: { capture_header: { headers: ['authorization'], hosts: ['bank.example'], paths: ['/graphql', '/api/'] } } },
         file: 'runner/adapters/test.paths.js',
@@ -118,6 +120,7 @@ function fakes(over = {}) {
       return OWN;
     },
     closeTab: async (tabId) => calls.push(['close', tabId]),
+    runBanner: async (tabId, name) => calls.push(['banner', tabId, name]),
     quiet: async () => {
       calls.push(['quiet']);
       return async () => calls.push(['unquiet']);
@@ -901,6 +904,101 @@ test('tabs opened from the run\'s tab close with it; others are left alone', asy
   await report;
   assert.deepEqual(world.calls.filter((c) => c[0] === 'close').map((c) => c[1]).sort(), [OWN, 71]);
   world.runner.tabOpened({ id: 74, openerTabId: OWN });
+});
+
+test("a run never closes a tab that was open when it started, whatever the browser says of the tabs", async () => {
+  // The page making the runner lose track: a tab the browser says the run's
+  // tab opened that was there before (the person's 9, and 1), and the copy's
+  // id answered as one that was already open.
+  for (const copy of [OWN, 1, 9]) {
+    const world = fakes({
+      ownTab: async (where, onCreated) => {
+        world.calls.push(['own', where]);
+        await onCreated(copy);
+        return copy;
+      },
+    });
+    const { say, report } = await started(world, { adapter: { kind: 'bundled', id: 'test.plain' } });
+    for (const id of [9, 1, 71]) world.runner.tabOpened({ id, openerTabId: copy });
+    await say({ id: 0, op: 'done', result: { outcome: 'complete', refusals: [] } });
+    await report;
+    const closed = world.calls.filter((c) => c[0] === 'close').map((c) => c[1]).sort();
+    assert.deepEqual(closed, copy === OWN ? [OWN, 71] : [71], `copy ${copy}`);
+  }
+  // A run that fails or is stopped while it goes on closes only its copy.
+  for (const end of ['failed', 'paused', 'timeout']) {
+    const world = fakes();
+    const { say, report } = await started(world, { adapter: { kind: 'bundled', id: 'test.plain' } });
+    world.runner.tabOpened({ id: 9, openerTabId: OWN });
+    if (end === 'failed') await say({ id: 0, op: 'done', result: { outcome: 'failed', reason: 'the adapter threw', refusals: [] } });
+    if (end === 'paused') {
+      world.env.pause.set.set('bank.example', { scope: 'site', label: 'bank.example' });
+      world.runner.pauseChanged();
+    }
+    if (end === 'timeout') world.timers.at(-1)();
+    await report;
+    assert.deepEqual(world.calls.filter((c) => c[0] === 'close').map((c) => c[1]), [OWN], end);
+  }
+});
+
+test("an adapter that runs in the person's own tab: guarded there, told there, never loaded again nor closed", async () => {
+  const world = fakes();
+  const { run, say, report } = await started(world, { adapter: { kind: 'bundled', id: 'test.own' } });
+  assert.equal(run.ownTab, true);
+  assert.equal(run.tabId, 9);
+  // No copy and no load: the guard on the person's tab, its banner, the capture there, waiting longer.
+  assert.deepEqual(world.calls.slice(0, 6).map(named), ['guard', 'quiet', 'guard-tab', 'banner', 'capture', 'inject']);
+  assert.deepEqual(world.calls[2], ['guard-tab', 9]);
+  assert.deepEqual(world.calls[3], ['banner', 9, 'Test Bank']);
+  assert.equal(world.calls[4][1], 9);
+  assert.ok(!world.calls.some((c) => c[0] === 'own' || c[0] === 'reload'));
+  // What the person opens from their tab is theirs: never closed.
+  world.runner.tabOpened({ id: 71, openerTabId: 9 });
+  await say({ id: 0, op: 'done', result: { outcome: 'complete', refusals: [] } });
+  assert.equal((await report).result.outcome, 'complete');
+  assert.ok(!world.calls.some((c) => c[0] === 'close'), 'no tab closed');
+  // The banner goes before the guard does.
+  assert.deepEqual(world.calls.slice(-4).map(named), ['uncapture', 'banner', 'unquiet', 'unguard']);
+  assert.deepEqual(world.calls.at(-3), ['banner', 9, null]);
+
+  // The person closing their tab ends the run; a banner that can't show stops nothing.
+  const second = fakes({ runBanner: async () => { throw new Error('no tab'); } });
+  const closing = await started(second, { adapter: { kind: 'bundled', id: 'test.own' } });
+  second.runner.tabClosed(9);
+  assert.equal((await closing.report).result.reason, 'the tab closed');
+  assert.ok(!second.calls.some((c) => c[0] === 'close'));
+
+  // A check run, and a scheduled one, still work in a tab of their own.
+  const third = fakes();
+  const checking = await started(third, { adapter: { kind: 'bundled', id: 'test.own' }, check: true });
+  assert.equal(checking.run.ownTab, false);
+  third.timers.at(-1)();
+  await checking.report;
+  assert.deepEqual(third.calls.filter((c) => c[0] === 'close').map((c) => c[1]), [OWN]);
+  const fourth = fakes();
+  const scheduled = fourth.runner.start({ url: 'https://bank.example/accounts', adapter: { kind: 'bundled', id: 'test.own' }, trigger: 'scheduled' });
+  await tick();
+  assert.equal(fourth.runner.current.ownTab, false);
+  fourth.timers.at(-1)();
+  await scheduled;
+});
+
+test("a tab the copy's page opens as it first loads, before the copy's id is known, and a popup's popup, close with the run", async () => {
+  const world = fakes({
+    ownTab: async (where, onCreated) => {
+      // The copy's page opens a popup while the browser is still answering the copy.
+      world.runner.tabOpened({ id: 80, openerTabId: OWN });
+      world.runner.tabOpened({ id: 81, openerTabId: 80 });
+      world.runner.tabOpened({ id: 82, openerTabId: 9 });
+      await onCreated(OWN);
+      return OWN;
+    },
+  });
+  const { say, report } = await started(world, { adapter: { kind: 'bundled', id: 'test.plain' } });
+  world.runner.tabOpened({ id: 83, openerTabId: 81 });
+  await say({ id: 0, op: 'done', result: { outcome: 'complete', refusals: [] } });
+  await report;
+  assert.deepEqual(world.calls.filter((c) => c[0] === 'close').map((c) => c[1]).sort(), [80, 81, 83, OWN].sort());
 });
 
 test('a scheduled run opens its own tab at its page', async () => {

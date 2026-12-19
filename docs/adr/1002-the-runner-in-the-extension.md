@@ -778,6 +778,69 @@ designer's calls, but decisions 26, 29 and 31, the user's.
    is one of its hosts, and the adapter asks the page's own client (`page_script`), never
    the API itself.
 
+### Amendment, 2026-12-19: a run in the person's own tab, and only the run's tabs closed
+
+The operator's report of 2026-12-19 (the user's Chrome, BMO 1.1.3, Export all from their
+signed-in BMO tab): BMO's page in the run's copy said at once "Your session has timed out
+(GBL/SESSION/001)", and the person's own BMO tab closed too. The designer's calls.
+
+32. **An adapter may run in the person's own tab** (decisions 2, 22 and 25, amended). BMO's
+   app keeps its DPoP-bound access token in the page's memory only (its adapter's own
+   comment): a copy of the tab (`tabs.duplicate`) is a new document without it, and loading
+   the copy again for the capture is another. A bundled adapter's folder may say
+   `{"run_in": "own_tab"}` in `extension.json` (the extension's own file, read by
+   `scripts/build-adapters.mjs` into `bundled.json`, left out of the catalogue's fixtures),
+   until Il Conto's manifest can say it: its schema refuses any other field, so the
+   field is Il Conto's to add (`run_in`, `copy` by default). Then a run from a tab of the
+   person's (the popup's, Export all's, a sign-in tab's try) runs in that tab:
+   - **the guard holds it** from before the agent goes in until the run ends (its tab
+     rules on the tab's id; the institution's pages' other tabs, popups and workers held
+     by the initiator rules as before), and only then goes;
+   - **it is never loaded again nor navigated**: the capture waits for the page's own next
+     call (60 s, `OWN_TAB_WAIT_MS`, against 15 s in a copy that loads again), and an
+     adapter declaring `navigate` can't say `own_tab` (the build refuses it);
+   - **the person sees it**: the sign-in banner's strip (`runner/sign-in-banner.js`, with
+     words only, no button) at the top of the tab, "Il Conto is reading <name> in this
+     tab, with your session. Keep it open until the run ends. If nothing happens, open one
+     of your accounts here.", gone when the run ends;
+   - **the person may leave or close it**: closing it ends the run (`the tab closed`), the
+     site sending it off the adapter's hosts ends it signed out, saying where, a load of
+     the page fails the step it met, as in a copy; each ends with the guard taken off;
+   - **it is never closed**, nor what the person opens from it (theirs, held by the guard
+     meanwhile). What the run's own page code leaves in the page lives on with the page:
+     so only bundled adapters (reviewed here) may say it; a check run, a synthetic one and
+     a scheduled one still run in a tab of their own.
+   BMO (1.1.4) says it. A copy stays the default: the person's tab untouched is what
+   decisions 2 and 25 protect, for every site whose session survives a copy.
+33. **A run closes only tabs it opened** (decision 2, amended). The tabs open when the run
+   starts (the person's among them) are kept, and the run's release closes only its copy and
+   the tabs opened from it that aren't among them, whatever the browser says of a tab's
+   opener or answers for the copy's id. Reading the code of 1.0.9, no path closed a tab
+   but the run's copy and the tabs whose `openerTabId` was the copy's, all created after
+   the run started. So the likeliest cause of the closed tab is BMO's page (a hypothesis,
+   not seen): its session ended by the copy, the person's BMO tab hears it and closes
+   itself, as a page its own site's script opened may. Running in the person's tab (32) no longer makes the second tab that
+   ends it. The browser tests run a synthetic bank that keeps its token in memory and ends
+   the session in every tab when a second one of it loads: in a copy the run ends signed
+   out and only the copy and the popup its page opened close; in the person's tab it reads,
+   with the banner there meanwhile, the tab still open, signed in and never loaded again; a
+   run there that fails, or that a pause stops while it waits, leaves it open.
+34. **The page's own read POSTs are declared as writes** (decisions 10, 21 and 26; the
+   operator's notice of 2026-12-19). BMO's notice listed, as the page's own writes the guard
+   held, `POST /api/cdb/customer-product-and-service-directory/mysummary/getMySummary` and
+   `POST /api/cdb/correspondence/message/getCount` on `www1.bmo.com`: reads its app sends
+   through POSTs, without which it ends the session (GBL/SESSION/001). Three ways were
+   weighed. `known_page_writes` (21) keeps them blocked: no help. A new list of the page's
+   read POSTs would say what `writes` already says ("a non-GET request that is a read", in
+   Il Conto's schema), and needs Il Conto's schema. So they go in the adapter's `writes`:
+   each one exact URL on one of its hosts, held to Il Conto's read-only rules wherever a
+   manifest is read, shown with the others at approval and in Details, and an update adding
+   one asks again; everything else that writes stays blocked, the page's own too. The adapter
+   never sends them itself. BMO 1.1.4 declares both. The browser tests' synthetic BMO ends its
+   session (its key gone) when either is refused, and reads; the synthetic Session Bank, in
+   the person's tab, ends it when its summary POST is refused, as an adapter not declaring it
+   shows (signed out, the POST in the notice's page writes), and reads where it is declared.
+
 ## Alternatives considered
 
 - **The content script's isolated world for bundled adapters and recipes** (call 17's): see 4.

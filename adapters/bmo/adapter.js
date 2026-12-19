@@ -25,7 +25,12 @@
 // key, which it keeps non-extractable in IndexedDB. So the adapter reads the
 // token from the app's own requests (capture_header) and has the page sign
 // each proof (page_script): the key never leaves the page. Its reads are
-// POSTs of BMO's request envelope, declared as writes.
+// POSTs of BMO's request envelope, declared as writes; so are the two read
+// POSTs BMO's own page sends while it is open (its summary, getMySummary,
+// and its messages' count, getCount: the operator's notice of 2026-12-19
+// listed both blocked), which the guard otherwise refuses, and without
+// which BMO's app ends the session ("GBL/SESSION/001"). The adapter never
+// sends those two itself.
 
 const ORIGIN = "https://www1.bmo.com";
 const BANK = "BMO";
@@ -591,7 +596,12 @@ function bmoMoment() {
   return new Promise((resolve) => globalThis.setTimeout(resolve, 500));
 }
 
-/** The session header the app sent, waiting for its first request a little (the page loads again for it). */
+/**
+ * The session header the app sent, waiting for its next request a little.
+ * The run is in the person's own tab (extension.json: BMO's page loses its
+ * session in a second tab, its token being in the page's memory only), which
+ * isn't loaded again: the app's next call carries it, as its banner asks.
+ */
 async function captured(ctx) {
   for (let tries = 0; tries < WAIT_TRIES; tries += 1) {
     const value = await ctx.headers.captured("authorization");
@@ -605,7 +615,7 @@ defineAdapter(async (ctx) => {
   try {
     const authorization = await captured(ctx);
     if (authorization === null) {
-      throw new Ended("signed_out", "BMO's page sent no session yet: wait for your accounts to load, then run again");
+      throw new Ended("signed_out", "BMO's page sent no session yet: open one of your accounts in BMO's tab, then run again");
     }
     const session = {
       authorization,

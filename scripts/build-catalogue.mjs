@@ -256,7 +256,8 @@ export function fixtures(folder, problems, what, icon = null) {
   const files = fs.readdirSync(folder, { recursive: true, withFileTypes: true }).filter((e) => !e.isDirectory())
     .map((e) => path.relative(folder, path.join(e.parentPath, e.name)).split(path.sep).join('/')).sort();
   for (const name of files) {
-    if (name === 'adapter.json' || name === 'adapter.js' || name === icon) continue;
+    // extension.json is the extension's own (where it runs, scripts/build-adapters.mjs), no fixture.
+    if (name === 'adapter.json' || name === 'adapter.js' || name === 'extension.json' || name === icon) continue;
     const full = path.join(folder, name);
     if (!fs.lstatSync(full).isFile()) {
       problems.push(`${what}/${name}: not a file (a fixture is a file of its folder)`);

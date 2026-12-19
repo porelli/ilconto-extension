@@ -5022,6 +5022,9 @@
       }
     }
   },
+  "run_banner_label": {
+    "message": "Il Conto"
+  },
   "run_because_balance_differs": {
     "message": "un saldo non corrisponde alla tua contabilità"
   },
@@ -5048,6 +5051,14 @@
   },
   "run_failed_in_page": {
     "message": "la richiesta non è riuscita nella pagina (CORS o rete)"
+  },
+  "run_in_your_tab": {
+    "message": "Il Conto sta leggendo $name$ in questa scheda, con la tua sessione. Tienila aperta finché l’esecuzione non termina. Se non succede nulla, apri qui uno dei tuoi conti.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "run_list_comma": {
     "message": ", "

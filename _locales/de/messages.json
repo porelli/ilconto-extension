@@ -5022,6 +5022,9 @@
       }
     }
   },
+  "run_banner_label": {
+    "message": "Il Conto"
+  },
   "run_because_balance_differs": {
     "message": "ein Kontostand stimmt nicht mit deinen Büchern überein"
   },
@@ -5048,6 +5051,14 @@
   },
   "run_failed_in_page": {
     "message": "Die Anfrage ist in der Seite fehlgeschlagen (CORS oder Netzwerk)"
+  },
+  "run_in_your_tab": {
+    "message": "Il Conto liest $name$ in diesem Tab, mit deiner Sitzung. Lass ihn offen, bis der Lauf endet. Wenn nichts passiert, öffne hier eines deiner Konten.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "run_list_comma": {
     "message": ", "

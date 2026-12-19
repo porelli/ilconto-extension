@@ -11,6 +11,7 @@
 // request leaves the machine.
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
@@ -26,10 +27,19 @@ const names = STREAMS.x3a;
 /** A manifest's host patterns, without their purposes (a host may be `{host, purpose}`, ADR-1009). */
 const hostNames = (manifest) => manifest.hosts.map((h) => (typeof h === 'string' ? h : h.host));
 
+/** The read POSTs BMO's own page sends while it is open, which its manifest declares. */
+const BMO_PAGE_READS = [
+  'https://www1.bmo.com/api/cdb/customer-product-and-service-directory/mysummary/getMySummary',
+  'https://www1.bmo.com/api/cdb/correspondence/message/getCount',
+];
+
 function adapterPackage(name) {
   const dir = path.join(ADAPTERS, name);
   const setup = readJson(path.join(dir, 'harness.json'));
-  return { manifest: readJson(path.join(dir, 'adapter.json')), setup, pages: path.resolve(dir, setup.pages), expected: readJson(path.join(dir, 'expected.json')) };
+  // Where it runs (its extension.json, ADR-1002 decision 32): the person's own tab, or a copy.
+  const extension = path.join(dir, 'extension.json');
+  const ownTab = fs.existsSync(extension) && readJson(extension).run_in === 'own_tab';
+  return { manifest: readJson(path.join(dir, 'adapter.json')), setup, pages: path.resolve(dir, setup.pages), expected: readJson(path.join(dir, 'expected.json')), ownTab };
 }
 
 /**
@@ -60,12 +70,38 @@ function appScript(pkg, extra = '') {
         tx.oncomplete = () => { open.result.close(); resolve(); };
       };
     });`;
+  // BMO's app sends two read POSTs of its own while it is open (its summary and its
+  // messages' count); refused, it ends the session (GBL/SESSION/001): its key gone, so the
+  // adapter can sign nothing (the operator's notice of 2026-12-19).
+  const session = manifest.id !== 'ilconto.bmo' ? '' : `
+    {
+      const said = await Promise.all(${JSON.stringify(BMO_PAGE_READS)}.map((url) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).then((r) => r.ok, () => false)));
+      if (!said.every(Boolean)) {
+        localStorage.removeItem('dpopUserId');
+        indexedDB.deleteDatabase('biometric-plugin');
+        document.title = 'Your session has timed out (GBL/SESSION/001)';
+      }
+    }`;
   // `extra` runs in the run's tab only: the person's tab is opened first, and
   // its session storage (copied into the run's tab) is marked after it loaded.
   // Read as the script starts, before anything it waits for.
   const guarded = extra ? `if (runTab) {${extra}\n    }` : '';
+  // In the person's own tab (ADR-1002 decision 32) the run never loads the page again: the app's
+  // calls go on as the person uses it, and `extra` starts once the run's strip is in the tab.
+  if (pkg.ownTab) {
+    return `(async () => {${bmo}
+    let did = false;
+    setInterval(async () => {
+      if (document.querySelector('[data-ilconto-sign-in]') === null) return;${session}
+      ${calls.join('\n      ')}
+      if (!did) {
+        did = true;${extra}
+      }
+    }, 300);
+  })();`;
+  }
   return `(async () => {
-    const runTab = sessionStorage.getItem('__ilcontoTestRun') === '1';${bmo}
+    const runTab = sessionStorage.getItem('__ilcontoTestRun') === '1';${bmo}${session}
     ${calls.join('\n    ')}
     ${guarded}
   })();`;
@@ -91,6 +127,7 @@ for (const name of BROWSERS) {
       world.sites.state.csp = `default-src 'self' ${sources} ${TRACKERS}; script-src 'self'; object-src 'none'`;
       world.sites.state.pages.set(`${origin}/__test/app.js`, { status: 200, type: 'text/javascript', body: Buffer.from(appScript(pkg, extra)) });
       world.sites.state.inject = (url) => (url.origin === origin ? '<script src="/__test/app.js"></script>' : '');
+      for (const url of BMO_PAGE_READS) world.sites.state.pages.set(url, { status: 200, type: 'application/json', body: Buffer.from('{"SYNTHETIC":true}') });
       try {
         return await runOn(world, {
           site: new Site(pkg.pages),

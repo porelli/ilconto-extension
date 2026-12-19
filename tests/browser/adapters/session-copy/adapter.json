@@ -1,0 +1,39 @@
+{
+  "manifest_version": 1,
+  "id": "test.session-copy",
+  "name": "Test: the same site, run in a copy of its tab",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": {
+    "name": "Il Conto contributors"
+  },
+  "institutions": [
+    {
+      "name": "Session Bank",
+      "domain": "session.example"
+    }
+  ],
+  "hosts": [
+    "session.example"
+  ],
+  "outputs": [
+    "accounts"
+  ],
+  "capabilities": {
+    "capture_header": {
+      "headers": [
+        "authorization"
+      ],
+      "hosts": [
+        "session.example"
+      ]
+    },
+    "page_script": true
+  },
+  "writes": [
+    {
+      "method": "POST",
+      "url": "https://session.example/api/summary"
+    }
+  ]
+}

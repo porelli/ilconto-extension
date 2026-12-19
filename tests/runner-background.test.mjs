@@ -656,6 +656,14 @@ test("Export all's sign-in waits (ADR-1351): its tab opened and brought to the f
     }, { frameId: 0 }]);
     await exporterEnv.banner(1, null);
     assert.deepEqual(last(1)[0], ['send', 1, { ilcontoSignIn: 'hide' }, { frameId: 0 }]);
+    // A run in the person's own tab says so there, with no button; then hides it.
+    await env.runBanner(1, 'Example Bank');
+    assert.deepEqual(plain(last(1)[0]), ['send', 1, {
+      ilcontoSignIn: 'show', lang: 'en', label: 'Il Conto',
+      text: 'Il Conto is reading Example Bank in this tab, with your session. Keep it open until the run ends. If nothing happens, open one of your accounts here.',
+    }, { frameId: 0 }]);
+    await env.runBanner(1, null);
+    assert.deepEqual(last(1)[0], ['send', 1, { ilcontoSignIn: 'hide' }, { frameId: 0 }]);
     assert.equal(exporterEnv.signInTab, env.signInTab);
     assert.equal(exporterEnv.front, env.front);
     // The tabs' loads and closes, told the exporter.
