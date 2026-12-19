@@ -32,6 +32,12 @@
 
   /** How long the page has, from the run's first ask, to send a header. */
   const WAIT_MS = 15_000;
+  /**
+   * How long in the person's own tab (runner/runs.js), which isn't loaded
+   * again: the page's next request may wait for the person to open a page
+   * of it, as its banner asks.
+   */
+  const OWN_TAB_WAIT_MS = 60_000;
 
   /** The match patterns of capture hosts (`api.x`, `*.x`). */
   const patterns = (hosts) => hosts.map((host) => `https://${host}/*`);
@@ -53,7 +59,7 @@
 
   /**
    * Starts capturing `capture` (`{headers, hosts, paths}`, lower-case names)
-   * on tab `tabId`. Answers `{captured(name, hosts, path), stop()}`. `env` is
+   * on tab `tabId`, waiting `wait` ms from the first ask. Answers `{captured(name, hosts, path), stop()}`. `env` is
    * `{api, mv3, ms(), setTimeout(fn, ms), clearTimeout(timer)}`.
    */
   /** The shortest form of a captured value `holds` looks for. */
@@ -82,7 +88,7 @@
     }
   }
 
-  function start(env, capture, tabId, origin = null) {
+  function start(env, capture, tabId, origin = null, wait = WAIT_MS) {
     const { api, mv3 } = env;
     const paths = capture.paths || [];
     const seen = new Map(); // `${pattern}\n${place}\n${name}` -> value
@@ -146,7 +152,7 @@
         const place = path === undefined ? '' : path;
         const value = latest(name, hosts, place);
         if (value !== null) return value;
-        if (deadline === null) deadline = env.ms() + WAIT_MS;
+        if (deadline === null) deadline = env.ms() + wait;
         const left = deadline - env.ms();
         if (left <= 0) {
           missed = true;
@@ -203,5 +209,5 @@
     return `Captured headers: a header the adapter asked for never came. The page's requests to ${summary.hosts.join(', ')} during the run: ${part(summary.tab, "the run's tab (a copy of yours, loaded again)")}, ${part(summary.workers, "the site's workers")}.`;
   }
 
-  return { WAIT_MS, MIN_SECRET, patterns, matches, placeOf, secretForms, initiatorOrigin, start, summaryLine };
+  return { WAIT_MS, OWN_TAB_WAIT_MS, MIN_SECRET, patterns, matches, placeOf, secretForms, initiatorOrigin, start, summaryLine };
 });

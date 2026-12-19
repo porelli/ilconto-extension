@@ -100,11 +100,11 @@ const RECIPE = {
 
 test('a bundled adapter: who, its domains, its writes, what it may do and produce, its code', () => {
   const m = details.model(BUNDLED, activity);
-  assert.equal(m.title, 'BMO 1.1.3');
+  assert.equal(m.title, 'BMO 1.1.4');
   assert.deepEqual(m.who, [
     ['Name', 'BMO'],
     ['Id', 'ilconto.bmo'],
-    ['Version', '1.1.3'],
+    ['Version', '1.1.4'],
     ['Maintainer', 'Il Conto contributors'],
     ['Licence', 'AGPL-3.0-or-later'],
     ['Countries', 'CA'],
@@ -113,7 +113,7 @@ test('a bundled adapter: who, its domains, its writes, what it may do and produc
   ]);
   assert.deepEqual(m.domains.hosts, [{ host: 'www1.bmo.com', reason: { kind: 'institution', text: "BMO's own site" }, scope: null }]);
   assert.deepEqual(m.domains.institutions, ['bmo.com is BMO\'s own domain: the hosts under it are marked "BMO\'s own site".']);
-  assert.equal(m.writes.lines.length, 4);
+  assert.equal(m.writes.lines.length, 6);
   assert.equal(m.writes.lines[0], 'POST https://www1.bmo.com/api/cdb/customer-access-entitlement/accounts/entitlements');
   assert.equal(m.writes.blocked, 'Everything else that writes is blocked: any other method or address, a method override and a GraphQL mutation. A blocked write ends the run.');
   assert.deepEqual(m.capabilities.map((c) => [c.id, c.trust]), [['page_script', true], ['capture_header', true], ['download', false], ['pdf', false]]);
@@ -166,7 +166,7 @@ test('what it does, first (design B): what it reads and from whom, how many doma
   const bmo = details.summaryOf(BUNDLED.manifest);
   assert.deepEqual(bmo, {
     reads: 'Reads accounts, transactions, balances and statements from BMO, reaching only 1 domain.',
-    sends: 'It may send 4 kinds of request, to www1.bmo.com.',
+    sends: 'It may send 6 kinds of request, to www1.bmo.com.',
     trust: 'It needs your trust for: runs code in the page and reads headers the page sends.',
   });
   const broker = details.summaryOf(CATALOGUE_MANIFEST);
@@ -391,7 +391,7 @@ test('the page shows the adapter as installed: each section, the code read-only 
   // Not a source (the background didn't answer): no exports section.
   assert.equal(byId('be-export').hidden, true);
   assert.equal(doc.title, 'Il Conto extension: BMO');
-  assert.equal(text(byId('be-title')), 'BMO 1.1.3');
+  assert.equal(text(byId('be-title')), 'BMO 1.1.4');
   // What it does, at the top, and its last run in short, with a link down to its domains.
   assert.equal(text(byId('be-summary-reads')), 'Reads accounts, transactions, balances and statements from BMO, reaching only 1 domain.');
   assert.match(text(byId('be-summary-trust')), /^It needs your trust for: runs code in the page/);
@@ -437,7 +437,7 @@ test('the page shows the adapter as installed: each section, the code read-only 
   assert.equal(text(byId('be-known-writes-note')), folded(say('details_known_writes_note')));
   assert.equal(byId('be-known-writes').children.length, 0);
   assert.equal(byId('be-s-known-writes').hidden, true);
-  assert.equal(byId('be-writes').children.length, 4);
+  assert.equal(byId('be-writes').children.length, 6);
   assert.equal(text(byId('be-writes-blocked')), folded(say('details_writes_blocked')));
   const caps = byId('be-caps').children;
   assert.equal(caps.length, 4);

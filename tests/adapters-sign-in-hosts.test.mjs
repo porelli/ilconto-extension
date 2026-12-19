@@ -33,7 +33,7 @@ const manifest = (name) => JSON.parse(fs.readFileSync(path.join(ADAPTERS, name, 
 const TMX = '*.online-metrix.net';
 
 test("ThreatMetrix's hosts for the sign-ins that run it, scripts only during a run, never its lookalikes", () => {
-  for (const [name, version] of [['bmo', '1.1.3'], ['td-easyweb', '1.2.1'], ['td-webbroker', '1.0.1'], ['costco', '1.0.3'], ['loblaw', '1.0.11'], ['fidelity', '1.1.3']]) {
+  for (const [name, version] of [['bmo', '1.1.4'], ['td-easyweb', '1.2.1'], ['td-webbroker', '1.0.1'], ['costco', '1.0.3'], ['loblaw', '1.0.11'], ['fidelity', '1.1.3']]) {
     const m = manifest(name);
     assert.equal(m.version, version, name);
     const tmx = m.third_parties.filter((p) => p.domain === TMX);
@@ -55,7 +55,7 @@ test("ThreatMetrix's hosts for the sign-ins that run it, scripts only during a r
 
 test("BMO: Arkose Labs' host of its own for the sign-in's bot check, scripts only during a run, not its consent banner nor metrics", () => {
   const m = manifest('bmo');
-  assert.equal(m.version, '1.1.3');
+  assert.equal(m.version, '1.1.4');
   assert.deepEqual(m.third_parties.map((p) => [p.domain, p.may]), [[TMX, undefined], ['bmo-api.arkoselabs.com', undefined]]);
   assert.match(m.third_parties[1].purpose, /^Arkose Labs, the bot check of BMO's sign-in/);
   const parties = m.third_parties.map((p) => p.domain);

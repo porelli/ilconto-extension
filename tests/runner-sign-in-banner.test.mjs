@@ -82,6 +82,10 @@ test('the sign-in banner: shown with its words in a closed shadow root, again in
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(w.host(), null);
     assert.equal(w.document.getElementById('page').textContent, "The bank's sign-in", 'the page as it was');
+    // A run in the person's own tab: its words only, no button.
+    w.say({ ilcontoSignIn: 'show', lang: 'en', label: 'Il Conto', text: 'Il Conto is reading Example Bank in this tab.' });
+    assert.deepEqual([w.inside().querySelectorAll('button').length, w.inside().querySelector('.bar').textContent], [0, 'Il ContoIl Conto is reading Example Bank in this tab.']);
+    w.say({ ilcontoSignIn: 'hide' });
   } finally {
     w.restore();
   }

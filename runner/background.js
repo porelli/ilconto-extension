@@ -315,6 +315,12 @@
           : api.tabs.executeScript(tabId, { file: '/runner/sign-in-banner.js', frameId: 0 }));
         return api.tabs.sendMessage(tabId, { ilcontoSignIn: 'show', ...words }, { frameId: 0 });
       },
+      // A run in the person's own tab says so there (runner/sign-in-banner.js, without its buttons), in the browser's language.
+      async runBanner(tabId, name) {
+        if (name === null) return env.banner(tabId, null);
+        const t = root.IlContoI18n.words();
+        return env.banner(tabId, { lang: t.langOf('run_in_your_tab'), label: t('run_banner_label'), text: t('run_in_your_tab', { name }) });
+      },
       reloadTab,
       navigate: navigateTab,
       openRealm,

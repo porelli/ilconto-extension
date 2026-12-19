@@ -106,7 +106,7 @@ test('signed out without the app\'s session or key', async () => {
     queueMicrotask(fn);
   };
   let report = await runPackage(pkg, { pageGlobals: page, setup: { page: { sent_headers: [] } } });
-  assert.deepEqual([report.result.outcome, report.result.reason], ['signed_out', "BMO's page sent no session yet: wait for your accounts to load, then run again"]);
+  assert.deepEqual([report.result.outcome, report.result.reason], ['signed_out', "BMO's page sent no session yet: open one of your accounts in BMO's tab, then run again"]);
   assert.deepEqual(report.requests, []);
   assert.equal(waits, 10_000, 'after waiting ten seconds for the app');
   for (const records of [[], [{ userId: 'user-synthetic-1', jwk: {} }]]) {

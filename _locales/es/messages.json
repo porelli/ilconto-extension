@@ -5152,6 +5152,9 @@
       }
     }
   },
+  "run_banner_label": {
+    "message": "Il Conto"
+  },
   "run_because_balance_differs": {
     "message": "un saldo no coincide con tu contabilidad"
   },
@@ -5178,6 +5181,14 @@
   },
   "run_failed_in_page": {
     "message": "la solicitud falló en la página (CORS o red)"
+  },
+  "run_in_your_tab": {
+    "message": "Il Conto está leyendo $name$ en esta pestaña, con tu sesión. Mantenla abierta hasta que termine la ejecución. Si no pasa nada, abre aquí una de tus cuentas.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "run_list_comma": {
     "message": ", "

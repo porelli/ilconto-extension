@@ -5152,6 +5152,9 @@
       }
     }
   },
+  "run_banner_label": {
+    "message": "Il Conto"
+  },
   "run_because_balance_differs": {
     "message": "un solde ne correspond pas à vos comptes"
   },
@@ -5178,6 +5181,14 @@
   },
   "run_failed_in_page": {
     "message": "la requête a échoué dans la page (CORS ou réseau)"
+  },
+  "run_in_your_tab": {
+    "message": "Il Conto lit $name$ dans cet onglet, avec votre session. Gardez-le ouvert jusqu’à la fin de l’exécution. S’il ne se passe rien, ouvrez ici l’un de vos comptes.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
   },
   "run_list_comma": {
     "message": ", "

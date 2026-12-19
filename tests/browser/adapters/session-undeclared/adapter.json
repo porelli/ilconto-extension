@@ -1,0 +1,33 @@
+{
+  "manifest_version": 1,
+  "id": "test.session-undeclared",
+  "name": "Test: the same site in its own tab, its page's read POST not declared",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "maintainer": {
+    "name": "Il Conto contributors"
+  },
+  "institutions": [
+    {
+      "name": "Session Bank",
+      "domain": "session.example"
+    }
+  ],
+  "hosts": [
+    "session.example"
+  ],
+  "outputs": [
+    "accounts"
+  ],
+  "capabilities": {
+    "capture_header": {
+      "headers": [
+        "authorization"
+      ],
+      "hosts": [
+        "session.example"
+      ]
+    },
+    "page_script": true
+  }
+}

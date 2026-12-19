@@ -3,7 +3,10 @@
 //
 // One run at a time, in a tab the runner owns (a copy of the person's tab,
 // with its session; or a new one at the adapter's page, for a scheduled
-// run):
+// run), or in the person's own tab for a bundled adapter that says
+// `run_in: own_tab` (ADR-1002 decision 32: guarded for the run, its banner
+// meanwhile, never loaded again nor closed). A run closes only the tabs it
+// opened, never one open when it started (decision 33):
 //
 // 1. the adapter is resolved and its manifest checked (Il Conto's runtime);
 //    a run where the person paused the extension doesn't start (a scheduled
@@ -94,6 +97,14 @@
   const STOP_WORDS = { busy: 'build_stop_busy', robot_check: 'build_stop_robot_check', signed_out: 'build_stop_signed_out' };
   /** The recipe runner, wrapped as bundled adapters are (scripts/build-adapters.mjs). */
   const RECIPE_FILE = 'runner/adapters/recipe-runner.js';
+  /**
+   * Where a bundled adapter runs (its folder's extension.json, until Il
+   * Conto's manifest can say it): a copy of the person's tab (the default),
+   * or the person's own tab, for a site that ends its session when a second
+   * tab of it loads or that keeps it in the page's memory only.
+   */
+  const COPY = 'copy';
+  const OWN_TAB = 'own_tab';
 
   /**
    * A refusal of the background's: ends the run `failed` with its code;
@@ -268,7 +279,9 @@
         const registry = await env.bundled();
         const found = Object.prototype.hasOwnProperty.call(registry, adapter.id) ? registry[adapter.id] : undefined;
         if (found === undefined) throw new Refusal('adapter_unknown', I18n.coded('error_no_bundled_adapter', { id: adapter.id }));
-        return { manifest: runtime.readManifest(found.manifest), file: found.file, page: found.page, kind: 'bundled' };
+        // Where it runs (its folder's extension.json): the person's own tab, or a copy of it.
+        const runIn = found.run_in === OWN_TAB ? OWN_TAB : COPY;
+        return { manifest: runtime.readManifest(found.manifest), file: found.file, page: found.page, kind: 'bundled', runIn };
       }
       if (adapter && adapter.kind === 'recipe') {
         // A recipe added from the catalogue, by its id; or one given whole.
@@ -823,6 +836,20 @@
       return value;
     }
 
+    /** The tabs created during `run` opened from its tab, or from one of them (a popup's popup), as its own. */
+    function adopt(run) {
+      if (run.tabId === undefined) return;
+      for (let more = true; more;) {
+        more = false;
+        for (const c of run.created) {
+          if (!run.opened.includes(c.id) && (c.opener === run.tabId || run.opened.includes(c.opener))) {
+            run.opened.push(c.id);
+            more = true;
+          }
+        }
+      }
+    }
+
     const alive = (run) => {
       if (run.ended) throw new Ended();
     };
@@ -897,6 +924,8 @@
       // pages start anywhere but the tabs open now is held from the start.
       const open = await env.tabIds();
       alive(run);
+      for (const id of open) run.before.add(id);
+      if (run.from !== undefined) run.before.add(run.from);
       const first = guard.FIRST_ID + (run.seq % 1000) * guard.RUN_IDS;
       const record = run.activity || undefined;
       run.guard = await hold(run, () => guard.install({ ...env.guardEnv, first, record }, run.manifest, open), (g) => g.remove());
@@ -905,15 +934,27 @@
       // The run's own tab (a copy of the person's, with its session, or a new
       // one at `url`), guarded before it loads anything of the run's; it and
       // the tabs opened from it close when the run ends.
-      await env.ownTab(run.from === undefined ? { url } : run.behind ? { from: run.from, behind: true } : { from: run.from }, async (tabId) => {
-        run.tabId = tabId;
-        run.releases.push(() => Promise.all([tabId, ...run.opened].map((id) => env.closeTab(id).catch(() => {}))));
-        alive(run);
-        await run.guard.addTab(tabId);
-      });
+      // Only the tabs the run opened close: never the person's, nor any tab
+      // open when it started, whatever the site or the browser says of them.
+      const close = (ids) => Promise.all(ids.filter((id) => !run.before.has(id)).map((id) => env.closeTab(id).catch(() => {})));
+      if (run.ownTab) {
+        // The person's own tab (its page's memory with it), guarded now and
+        // given back when the run ends, open, with the person told meanwhile.
+        run.tabId = run.from;
+        await hold(run, () => run.guard.addTab(run.from), () => {});
+        await hold(run, () => env.runBanner(run.from, run.manifest.name).catch(() => {}), () => env.runBanner(run.from, null).catch(() => {}));
+      } else {
+        await env.ownTab(run.from === undefined ? { url } : run.behind ? { from: run.from, behind: true } : { from: run.from }, async (tabId) => {
+          run.tabId = tabId;
+          adopt(run);
+          run.releases.push(() => close([tabId, ...run.opened]));
+          alive(run);
+          await run.guard.addTab(tabId);
+        });
+      }
       alive(run);
       const caps = capabilities(run);
-      if (caps.capture_header) run.capture = await hold(run, () => capture.start(env.captureEnv, caps.capture_header, run.tabId, new URL(url).origin), (c) => c.stop());
+      if (caps.capture_header) run.capture = await hold(run, () => capture.start(env.captureEnv, caps.capture_header, run.tabId, new URL(url).origin, run.ownTab ? capture.OWN_TAB_WAIT_MS : capture.WAIT_MS), (c) => c.stop());
       // A local adapter's world (Firefox loads the page again for it), or a
       // fresh load of the page under the capture for captured headers.
       let reloaded = false;
@@ -921,7 +962,8 @@
         run.world = await hold(run, () => env.userWorld.before(run, { url }), (w) => w.close());
         reloaded = run.world.reloaded;
       }
-      if (caps.capture_header && !reloaded) await env.reloadTab(run.tabId);
+      // Never in the person's own tab: its page already sends them, and a load would lose what it holds.
+      if (caps.capture_header && !reloaded && !run.ownTab) await env.reloadTab(run.tabId);
       alive(run);
       // The site may have sent the tab elsewhere as it loaded (signed out): said so, not tried there.
       await onHosts(run);
@@ -991,12 +1033,18 @@
           id: `run-${seq}-${env.nonce()}`,
           seq,
           from: request.url === undefined ? request.tabId : undefined,
+          // A bundled adapter whose site ends its session in a second tab runs in the person's own tab, never closed.
+          ownTab: request.url === undefined && resolved.runIn === OWN_TAB && request.check !== true && !request.synthetic,
+          // The tabs open when the run started: none of them is ever closed by it.
+          before: new Set(),
           // Its copy opens behind the person's tab (a sign-in tab, ADR-1351).
           behind: request.url === undefined && request.behind === true,
           url: request.url === undefined ? undefined : String(request.url),
           host,
           tabId: undefined,
           opened: [],
+          // Every tab created while it goes on, with its opener: those opened from its tab, or from one of them, are its own.
+          created: [],
           releases: [],
           manifest: resolved.manifest,
           checks: { hosts: resolved.manifest.hosts, writes: runtime.writeRules(resolved.manifest) },
@@ -1114,7 +1162,11 @@
        */
       tabOpened(tab) {
         const run = current;
-        if (run !== null && !run.ended && run.tabId !== undefined && tab.openerTabId === run.tabId) run.opened.push(tab.id);
+        // In the person's own tab, what they open from it is theirs: held by the guard's initiator rules, never closed.
+        if (run === null || run.ended || run.ownTab) return;
+        // Kept from the run's start: the copy's page may open one as it first loads, before its id is known.
+        run.created.push({ id: tab.id, opener: tab.openerTabId });
+        adopt(run);
       },
 
       /** The person paused or resumed: a run where a pause now holds stops at once. */
@@ -1131,5 +1183,5 @@
     };
   }
 
-  return { KNOWN_LIMITS, declaredKnown, knownAnswer, RUN_MS, FILES_BYTES, BLOCK_WAIT_MS, PAGE_POLL_MS, RECIPE_FILE, SKIPPED, ABORTED, KNOWN_WRITES, PAGE_WRITES, FAILED_IN_PAGE, writeText, aborted, Refusal, Ended, failedRun, sentAway, noticeOf, bodyOf, hostNames, createRunner };
+  return { KNOWN_LIMITS, COPY, OWN_TAB, declaredKnown, knownAnswer, RUN_MS, FILES_BYTES, BLOCK_WAIT_MS, PAGE_POLL_MS, RECIPE_FILE, SKIPPED, ABORTED, KNOWN_WRITES, PAGE_WRITES, FAILED_IN_PAGE, writeText, aborted, Refusal, Ended, failedRun, sentAway, noticeOf, bodyOf, hostNames, createRunner };
 });
