@@ -6122,6 +6122,17 @@
       }
     }
   },
+  "sources_review_in_ilconto": {
+    "message": "Vérifier dans Il Conto"
+  },
+  "sources_review_in_ilconto_label": {
+    "message": "Vérifier l'exécution de $name$ dans Il Conto",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_run_busy": {
     "message": "Tout exporter est en cours"
   },

@@ -6122,6 +6122,17 @@
       }
     }
   },
+  "sources_review_in_ilconto": {
+    "message": "Review in Il Conto"
+  },
+  "sources_review_in_ilconto_label": {
+    "message": "Review $name$'s run in Il Conto",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_run_busy": {
     "message": "Export all is running"
   },

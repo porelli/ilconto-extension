@@ -6122,6 +6122,17 @@
       }
     }
   },
+  "sources_review_in_ilconto": {
+    "message": "Rivedi in Il Conto"
+  },
+  "sources_review_in_ilconto_label": {
+    "message": "Rivedi l'esecuzione di $name$ in Il Conto",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "sources_run_busy": {
     "message": "Esporta tutto è in corso"
   },
