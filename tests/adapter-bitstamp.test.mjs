@@ -37,6 +37,9 @@ test('the synthetic run adds up to its balances: fees in their own currency, con
   const held = Object.fromEntries(report.outputs.balances[0].positions.map((p) => [p.security.symbol, Number(p.quantity)]));
   for (const code of ['BTC', 'XRP', 'FLR']) assert.equal(n[code], held[code], code);
   assert.equal(n.EUR, Number(report.outputs.balances[0].amount));
+  // Then the cash of each currency on its own: the account's, and the USD a trade priced in USD changed.
+  assert.deepEqual(report.outputs.balances.slice(1).map((b) => [b.currency, b.amount, b.positions]), [['EUR', '308.50', undefined], ['USD', '10.00', undefined]]);
+  assert.equal(n.USD, 10);
   // The web history's other rows are the export's: only its card purchases are read.
   assert.equal(report.outputs.investments.filter((i) => i.date === '2026-01-20').length, 0);
 });
@@ -149,4 +152,73 @@ test('a full run sends where the account starts, at 0 the day before its first r
   assert.ok(!cut.outputs.balances.some((b) => b.opening));
   const empty = await runAdapter(DIR, { since: undefined, answer: (m, url) => (url.pathname === EXPORT ? csv() : url.pathname === HISTORY ? json({ data: [] }) : undefined) });
   assert.ok(!empty.outputs.balances.some((b) => b.opening));
+});
+
+const OHLC = '/api/v2/ohlc/eurusd/';
+const closes = (...pairs) => json({ data: { pair: 'EUR/USD', ohlc: pairs.map(([on, close]) => ({ timestamp: String(Date.parse(`${on}T00:00:00Z`) / 1000), close })) } });
+const priced = (rates, since) => async (rows) => {
+  const asked = [];
+  const report = await runAdapter(DIR, {
+    ...(since ? { since } : {}),
+    answer: (m, url) => {
+      if (url.pathname === EXPORT) return csv(...rows);
+      if (url.pathname === HISTORY) return json({ data: [] });
+      if (url.pathname === OHLC) { asked.push([url.searchParams.get('start'), url.searchParams.get('end')]); return rates(url); }
+      return undefined;
+    },
+  });
+  return { report, asked };
+};
+const records = (report) => [...(report.outputs.investments ?? []), ...(report.outputs.transactions ?? [])].map((r) => [r.canonical_id, r.activity_type, r.amount, r.currency, r.investment?.price ?? null, r.investment?.fee ?? null]);
+
+test("trades priced in USD: in EUR at Bitstamp's close of their day (or the latest of the week before), with the exchange as two cash rows", async () => {
+  const { report, asked } = await priced(() => closes(['2026-06-01', '1.25'], ['2026-06-05', '1.1']))([
+    '4001,Main Account,Market,Buy,2026-06-01T10:00:00Z,0.01,BTC,500.00,USD,50000.00,USD,1.25,USD,1',
+    '4002,Main Account,Market,Sell,2026-06-08T10:00:00Z,0.005,BTC,275.00,USD,55000.00,USD,0.00001,BTC,2',
+    '4003,Main Account,Market,Sell,2026-06-09T10:00:00Z,100.00,EUR,110.00,USD,1.1,USD,0.50,USD,3',
+    '4004,Main Account,Market,Buy,2026-06-09T11:00:00Z,20.00,USD,18.00,EUR,0.9,EUR,0.10,USD,4',
+  ]);
+  assert.equal(report.result.outcome, 'complete');
+  assert.deepEqual(records(report), [
+    ['bitstamp_4001', 'buy', '-401.00', 'EUR', '40000', '1.00'],
+    ['bitstamp_4002', 'sell', '250.00', 'EUR', '50000', '0.00'],
+    ['bitstamp_4001_USD', 'currency_exchange', '-501.25', 'USD', null, null],
+    ['bitstamp_4001_EUR', 'currency_exchange', '401.00', 'EUR', null, null],
+    ['bitstamp_4002_USD', 'currency_exchange', '275.00', 'USD', null, null],
+    ['bitstamp_4002_EUR', 'currency_exchange', '-250.00', 'EUR', null, null],
+    ['bitstamp_4003_EUR', 'currency_exchange', '-100.00', 'EUR', null, null],
+    ['bitstamp_4003_USD', 'currency_exchange', '109.50', 'USD', null, null],
+    ['bitstamp_4004_USD', 'currency_exchange', '19.90', 'USD', null, null],
+    ['bitstamp_4004_EUR', 'currency_exchange', '-18.00', 'EUR', null, null],
+  ]);
+  const said = Object.fromEntries((report.outputs.transactions ?? []).map((t) => [t.canonical_id, t.description]));
+  assert.equal(said.bitstamp_4002_EUR, "Currency exchange for the BTC trade: 250.00 EUR to 275.00 USD, at Bitstamp's EUR/USD close of 1.1 that day");
+  assert.equal(said.bitstamp_4003_USD, 'Currency exchange: sold 100.00 EUR for 110.00 USD (fee 0.50 USD)');
+  // Once, from a week before the first such trade to the last.
+  assert.deepEqual(asked, [[String(Date.parse('2026-05-26T00:00:00Z') / 1000), String(Date.parse('2026-06-08T00:00:00Z') / 1000)]]);
+});
+
+test('without a rate for their day the trades priced in USD are sent in USD, and the run says why', async () => {
+  const row = '4101,Main Account,Market,Buy,2026-06-20T10:00:00Z,0.01,BTC,500.00,USD,50000.00,USD,,,1';
+  const far = await priced(() => closes(['2026-06-01', '1.25']))([row]);
+  assert.equal(far.report.result.outcome, 'partial');
+  assert.match(far.report.result.accounts[0].reason, /no EUR rate for USD on 2026-06-20: those trades were sent in their own currency/);
+  assert.deepEqual(records(far.report), [['bitstamp_4101', 'buy', '-500.00', 'USD', '50000.00', '0.00']]);
+  // Refused, a page, not JSON, or no closes at all.
+  for (const answer of [() => text('oops', 500), () => text('<!doctype html><title>Just a moment</title>', 200, 'text/html'), () => text('{nope'), () => json({})]) {
+    const none = await priced(answer)([row]);
+    assert.equal(none.report.result.outcome, 'partial');
+    assert.match(none.report.result.accounts[0].reason, /didn't give its EUR\/USD rates: its trades priced in USD were sent in USD/);
+    assert.deepEqual(records(none.report), [['bitstamp_4101', 'buy', '-500.00', 'USD', '50000.00', '0.00']]);
+  }
+});
+
+test('rates over more than 1000 days are read 1000 days at a time', async () => {
+  const { asked } = await priced(() => closes(['2023-01-01', '1.05'], ['2026-06-01', '1.25']), '2023-01-01')([
+    '4201,Main Account,Market,Buy,2023-01-01T10:00:00Z,0.01,BTC,200.00,USD,20000.00,USD,,,1',
+    '4202,Main Account,Market,Buy,2026-06-01T10:00:00Z,0.01,BTC,500.00,USD,50000.00,USD,,,2',
+  ]);
+  assert.equal(asked.length, 2);
+  assert.equal(Number(asked[1][0]) - Number(asked[0][0]), 1000 * 86400);
+  assert.equal(Number(asked[0][1]) + 86400, Number(asked[1][0]));
 });

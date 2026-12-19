@@ -5,9 +5,9 @@
     "refusals": [],
     "counts": {
       "accounts": 1,
-      "investments": 7,
-      "transactions": 3,
-      "balances": 1
+      "investments": 8,
+      "transactions": 9,
+      "balances": 3
     }
   },
   "outputs": {
@@ -83,7 +83,7 @@
         "activity_type": "transfer_in",
         "amount": "0.00",
         "currency": "EUR",
-        "description": "Deposit: 150 FLR",
+        "description": "Deposit: 150 FLR, no cost stated",
         "investment": {
           "kind": "transfer_in",
           "security": {
@@ -92,7 +92,7 @@
             "asset_kind": "crypto"
           },
           "quantity": "150",
-          "price": null
+          "price": "0"
         }
       },
       {
@@ -173,7 +173,7 @@
         "activity_type": "transfer_in",
         "amount": "0.00",
         "currency": "EUR",
-        "description": "Rewards: 0.5 FLR",
+        "description": "Rewards: 0.5 FLR, no cost stated",
         "investment": {
           "kind": "transfer_in",
           "security": {
@@ -182,7 +182,30 @@
             "asset_kind": "crypto"
           },
           "quantity": "0.5",
-          "price": null
+          "price": "0"
+        }
+      },
+      {
+        "canonical_id": "bitstamp_1013",
+        "date": "2026-10-14",
+        "account_id": "bitstamp",
+        "status": "posted",
+        "institution_name": "Bitstamp",
+        "source": "bitstamp",
+        "activity_type": "buy",
+        "amount": "-60.09",
+        "currency": "EUR",
+        "description": "Buy 0.00100000 BTC for 66.00 USD, at Bitstamp's EUR/USD close of 1.1 that day",
+        "investment": {
+          "kind": "buy",
+          "security": {
+            "symbol": "BTC",
+            "name": "BTC",
+            "asset_kind": "crypto"
+          },
+          "quantity": "0.001",
+          "price": "60000",
+          "fee": "0.09"
         }
       }
     ],
@@ -210,6 +233,84 @@
         "activity_type": "cash_withdrawal",
         "sub_type": null,
         "amount": "-51.00",
+        "currency": "EUR",
+        "description": "Withdrawal"
+      },
+      {
+        "canonical_id": "bitstamp_1011",
+        "date": "2026-10-12",
+        "account_id": "bitstamp",
+        "status": "posted",
+        "institution_name": "Bitstamp",
+        "source": "bitstamp",
+        "activity_type": "cash_deposit",
+        "sub_type": null,
+        "amount": "130.10",
+        "currency": "USD",
+        "description": "Deposit"
+      },
+      {
+        "canonical_id": "bitstamp_1012_EUR",
+        "date": "2026-10-13",
+        "account_id": "bitstamp",
+        "status": "posted",
+        "institution_name": "Bitstamp",
+        "source": "bitstamp",
+        "activity_type": "currency_exchange",
+        "sub_type": null,
+        "amount": "50.00",
+        "currency": "EUR",
+        "description": "Currency exchange: bought 50.00 EUR for 54.00 USD"
+      },
+      {
+        "canonical_id": "bitstamp_1012_USD",
+        "date": "2026-10-13",
+        "account_id": "bitstamp",
+        "status": "posted",
+        "institution_name": "Bitstamp",
+        "source": "bitstamp",
+        "activity_type": "currency_exchange",
+        "sub_type": null,
+        "amount": "-54.00",
+        "currency": "USD",
+        "description": "Currency exchange: bought 50.00 EUR for 54.00 USD"
+      },
+      {
+        "canonical_id": "bitstamp_1013_USD",
+        "date": "2026-10-14",
+        "account_id": "bitstamp",
+        "status": "posted",
+        "institution_name": "Bitstamp",
+        "source": "bitstamp",
+        "activity_type": "currency_exchange",
+        "sub_type": null,
+        "amount": "-66.10",
+        "currency": "USD",
+        "description": "Currency exchange for the BTC trade: 66.10 USD to 60.09 EUR, at Bitstamp's EUR/USD close of 1.1 that day"
+      },
+      {
+        "canonical_id": "bitstamp_1013_EUR",
+        "date": "2026-10-14",
+        "account_id": "bitstamp",
+        "status": "posted",
+        "institution_name": "Bitstamp",
+        "source": "bitstamp",
+        "activity_type": "currency_exchange",
+        "sub_type": null,
+        "amount": "60.09",
+        "currency": "EUR",
+        "description": "Currency exchange for the BTC trade: 66.10 USD to 60.09 EUR, at Bitstamp's EUR/USD close of 1.1 that day"
+      },
+      {
+        "canonical_id": "bitstamp_1014",
+        "date": "2026-10-15",
+        "account_id": "bitstamp",
+        "status": "posted",
+        "institution_name": "Bitstamp",
+        "source": "bitstamp",
+        "activity_type": "cash_withdrawal",
+        "sub_type": null,
+        "amount": "-50.00",
         "currency": "EUR",
         "description": "Withdrawal"
       },
@@ -242,9 +343,9 @@
               "name": "BTC",
               "asset_kind": "crypto"
             },
-            "quantity": "0.00597000",
+            "quantity": "0.00697000",
             "price": "60000",
-            "value": "358.20"
+            "value": "418.20"
           },
           {
             "security": {
@@ -267,6 +368,22 @@
             "value": "3.01"
           }
         ]
+      },
+      {
+        "institution_name": "Bitstamp",
+        "account_id": "bitstamp",
+        "source": "bitstamp",
+        "date": "2026-11-20",
+        "amount": "308.50",
+        "currency": "EUR"
+      },
+      {
+        "institution_name": "Bitstamp",
+        "account_id": "bitstamp",
+        "source": "bitstamp",
+        "date": "2026-11-20",
+        "amount": "10.00",
+        "currency": "USD"
       }
     ]
   },

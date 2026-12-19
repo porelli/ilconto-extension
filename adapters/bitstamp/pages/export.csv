@@ -9,3 +9,7 @@ ID,Account,Type,Subtype,Datetime,Amount,Amount currency,Value,Value currency,Rat
 1008,Main Account,Market,Buy,2026-10-02T10:00:00Z,0.00100000,BTC,60.00,EUR,60000.00,EUR,0.00001000,BTC,9004
 1009,Main Account,Withdrawal,,2026-10-05T10:00:00Z,50.00,EUR,,,,,1.00,EUR,
 1010,Main Account,Rewards,,2026-10-10T10:00:00Z,0.50000000,FLR,,,,,,,
+1011,Main Account,Deposit,,2026-10-12T10:00:00Z,130.10,USD,,,,,,,
+1012,Main Account,Market,Buy,2026-10-13T10:00:00Z,50.00,EUR,54.00,USD,1.08000,USD,0.00,USD,9005
+1013,Main Account,Market,Buy,2026-10-14T10:00:00Z,0.00100000,BTC,66.00,USD,66000.00,USD,0.10,USD,9006
+1014,Main Account,Withdrawal,,2026-10-15T10:00:00Z,49.00,EUR,,,,,1.00,EUR,

@@ -2,11 +2,11 @@
   "manifest_version": 1,
   "id": "ilconto.bitstamp",
   "name": "Bitstamp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [{ "name": "Bitstamp", "domain": "bitstamp.net" }],
   "countries": ["LU", "GB", "US", "SI"],
-  "hosts": [{ "host": "www.bitstamp.net", "purpose": "Your balances and your transaction history" }],
+  "hosts": [{ "host": "www.bitstamp.net", "purpose": "Your balances and your transaction history, and Bitstamp's daily EUR exchange rates for trades priced in another currency" }],
   "outputs": ["accounts", "transactions", "investments", "balances"]
 }

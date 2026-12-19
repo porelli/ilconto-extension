@@ -35,6 +35,11 @@
       "method": "GET",
       "url": "https://www.bitstamp.net/api-internal/users/me/history-transactions/?limit=1000&type=all&from_date=2026-01-01&to_date=2026-02-23&currency=all&tradeAccount=all&sort_by=datetime&sort=desc",
       "file": "history-4.json"
+    },
+    {
+      "method": "GET",
+      "url": "https://www.bitstamp.net/api/v2/ohlc/eurusd/?step=86400&limit=1000&start=1791417600&end=1791936000",
+      "file": "ohlc-eurusd.json"
     }
   ]
 }

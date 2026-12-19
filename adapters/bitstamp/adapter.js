@@ -13,11 +13,24 @@
 // are read from the web history (api-internal, at most 90 days a request,
 // newest first), the fiat they paid in, net of their fee.
 //
+// Il Conto keeps a security in one currency, the account's (EUR): a trade
+// of a crypto asset priced in another fiat currency (BTC/USD) is that
+// trade in EUR, at Bitstamp's EUR/USD close of its day (its public market
+// data, /api/v2/ohlc/), with the money changed between the two currencies
+// as a currency exchange of its own. A trade of one fiat currency for
+// another (EUR/USD) moves only money: two cash rows, worded as an
+// exchange, that Il Conto links as a conversion with its rate (ADR-0982).
+// Crypto that arrives without a trade (a deposit, a reward, staking) comes
+// at the cost Bitstamp states for it: none, 0, until the person sets it.
+//
 // One account for the login: its sub-accounts' balances are added
 // together, and moves between them ("Sub Account Transfer") are internal,
 // so left out. When Bitstamp asks for a security code again before it
 // shows the history (it redirects to its security page), or answers with
 // a page instead of data, the run keeps what it read and says what to do.
+// Today's balances: the crypto positions, and the cash in each fiat
+// currency apart, as Il Conto keeps cash in other currencies in accounts
+// of their own.
 //
 // A full run (no `since`) reads the export from Bitstamp's start, so the
 // account held nothing before its first row: when it read everything, it
@@ -131,11 +144,22 @@ function csvLine(line) {
 const units = (n) => Number(n.toFixed(8)).toString();
 const crypto = (code) => ({ symbol: code, name: code, asset_kind: "crypto" });
 
+/** A trade of the market (`Market`, `Buy` or `Sell`). */
+const trade = (row) => row.Type === "Market" && (row.Subtype === "Buy" || row.Subtype === "Sell");
+
+/** Whether `row` is a trade of a crypto asset priced in a fiat currency other than the account's. */
+const priced = (row) => trade(row) && !fiat(row["Amount currency"]) && fiat(row["Value currency"]) && row["Value currency"] !== CURRENCY;
+
+/** A rate as text: at most 8 places, no trailing zeros. */
+const rate = (n) => units(n);
+
 /**
- * The record of one export row, or null for a move between sub-accounts;
- * `unknown` gathers kinds it reads only by their amount.
+ * The records of one export row (`investments` and `transactions`), or
+ * null for a move between sub-accounts; `unknown` gathers kinds it reads
+ * only by their amount. `rateOf(code, day)` is Bitstamp's EUR/`code`
+ * close of `day` (units of `code` per euro), or null.
  */
-function exportRecord(row, unknown) {
+function exportRecords(row, unknown, rateOf) {
   const common = {
     canonical_id: `bitstamp_${row.ID}`,
     date: String(row.Datetime ?? "").slice(0, 10),
@@ -149,27 +173,57 @@ function exportRecord(row, unknown) {
   const fee = Number(row.Fee || 0);
   const feeCur = row["Fee currency"] || null;
   const kind = `${row.Type}${row.Subtype ? `/${row.Subtype}` : ""}`;
+  const cash = (id, cents, currency, description) => ({ ...common, canonical_id: id, activity_type: "currency_exchange", sub_type: null, amount: money(cents), currency, description });
   if (row.Type === "Sub Account Transfer") return null;
-  if (row.Type === "Market" && (row.Subtype === "Buy" || row.Subtype === "Sell") && !fiat(row["Value currency"])) {
+  const vcur = row["Value currency"];
+  const buy = row.Subtype === "Buy";
+  if (trade(row) && fiat(cur) && fiat(vcur)) {
+    // One fiat currency for another: money out in one, in in the other,
+    // each net of a fee charged in it.
+    const given = cents(String(qty));
+    const value = cents(row.Value);
+    const curFee = feeCur === cur ? cents(row.Fee) : 0;
+    const valueFee = feeCur === vcur ? cents(row.Fee) : 0;
+    const description = `Currency exchange: ${buy ? "bought" : "sold"} ${row.Amount} ${cur} for ${row.Value} ${vcur}${fee ? ` (fee ${row.Fee} ${feeCur})` : ""}`;
+    return {
+      investments: [],
+      transactions: [
+        cash(`bitstamp_${row.ID}_${cur}`, buy ? given - curFee : -(given + curFee), cur, description),
+        cash(`bitstamp_${row.ID}_${vcur}`, buy ? -(value + valueFee) : value - valueFee, vcur, description),
+      ],
+    };
+  }
+  if (trade(row) && !fiat(vcur)) {
     // Priced in another crypto asset (XRP/BTC): one asset converted into the other.
-    const buy = row.Subtype === "Buy";
-    const vcur = row["Value currency"];
     const value = Number(row.Value);
     const quoteFee = feeCur === vcur ? fee : 0;
     const baseFee = feeCur === cur ? fee : 0;
     const given = buy ? { code: vcur, units: units(value + quoteFee) } : { code: cur, units: units(qty + baseFee) };
     const got = buy ? { code: cur, units: units(qty - baseFee) } : { code: vcur, units: units(value - quoteFee) };
-    return { investment: { ...common, activity_type: "conversion", amount: "0.00", currency: CURRENCY, description: `${row.Subtype} ${row.Amount} ${cur} for ${row.Value} ${vcur}${fee ? ` (fee ${row.Fee} ${feeCur})` : ""}`, investment: { kind: "conversion", security: crypto(given.code), quantity: given.units, target: crypto(got.code), target_quantity: got.units, price: null } } };
+    return { investments: [{ ...common, activity_type: "conversion", amount: "0.00", currency: CURRENCY, description: `${row.Subtype} ${row.Amount} ${cur} for ${row.Value} ${vcur}${fee ? ` (fee ${row.Fee} ${feeCur})` : ""}`, investment: { kind: "conversion", security: crypto(given.code), quantity: given.units, target: crypto(got.code), target_quantity: got.units, price: null } }], transactions: [] };
   }
-  if (row.Type === "Market" && (row.Subtype === "Buy" || row.Subtype === "Sell")) {
-    const buy = row.Subtype === "Buy";
+  if (trade(row)) {
     const value = cents(row.Value);
-    const vcur = row["Value currency"];
     const fiatFee = feeCur === vcur ? cents(row.Fee) : 0;
     // A fee in the asset itself comes off what was bought, or out with what was sold.
     const cryptoFee = feeCur === cur ? fee : 0;
     const quantity = units(buy ? qty - cryptoFee : qty + cryptoFee);
-    return { investment: { ...common, activity_type: buy ? "buy" : "sell", amount: money(buy ? -(value + fiatFee) : value - fiatFee), currency: vcur, description: `${row.Subtype} ${row.Amount} ${cur}${cryptoFee ? ` (fee ${row.Fee} ${cur})` : ""}`, investment: { kind: buy ? "buy" : "sell", security: crypto(cur), quantity, price: row.Rate || null, fee: money(fiatFee) } } };
+    const paid = buy ? -(value + fiatFee) : value - fiatFee;
+    const noted = cryptoFee ? ` (fee ${row.Fee} ${cur})` : "";
+    const r = vcur === CURRENCY ? 1 : rateOf(vcur, common.date);
+    // In EUR, or with no rate for its day as Bitstamp states it, in its own currency.
+    if (r === 1 || r === null) {
+      return { investments: [{ ...common, activity_type: buy ? "buy" : "sell", amount: money(paid), currency: vcur, description: `${row.Subtype} ${row.Amount} ${cur}${noted}`, investment: { kind: buy ? "buy" : "sell", security: crypto(cur), quantity, price: row.Rate || null, fee: money(fiatFee) } }], transactions: [] };
+    }
+    // In EUR at the day's rate, and the money changed into or out of EUR for it.
+    const eur = Math.round(paid / r);
+    const at = `at Bitstamp's EUR/${vcur} close of ${rate(r)} that day`;
+    const [changed, into] = buy ? [`${money(-paid)} ${vcur}`, `${money(-eur)} ${CURRENCY}`] : [`${money(eur)} ${CURRENCY}`, `${money(paid)} ${vcur}`];
+    const exchange = `Currency exchange for the ${cur} trade: ${changed} to ${into}, ${at}`;
+    return {
+      investments: [{ ...common, activity_type: buy ? "buy" : "sell", amount: money(eur), currency: CURRENCY, description: `${row.Subtype} ${row.Amount} ${cur} for ${row.Value} ${vcur}, ${at}${noted}`, investment: { kind: buy ? "buy" : "sell", security: crypto(cur), quantity, price: row.Rate ? rate(Number(row.Rate) / r) : null, fee: money(Math.round(fiatFee / r)) } }],
+      transactions: [cash(`bitstamp_${row.ID}_${vcur}`, paid, vcur, exchange), cash(`bitstamp_${row.ID}_${CURRENCY}`, -eur, CURRENCY, exchange)],
+    };
   }
   // Money or units moving: in or out by the row's sign, or by its kind.
   if (!["Deposit", "Withdrawal", "Inter Account Transfer"].includes(row.Type)) unknown.add(kind);
@@ -177,10 +231,46 @@ function exportRecord(row, unknown) {
   const sameFee = feeCur === cur ? fee : 0;
   if (fiat(cur)) {
     const moved = cents(String(qty)) * (into ? 1 : -1) - cents(String(sameFee));
-    return { transaction: { ...common, activity_type: into ? "cash_deposit" : "cash_withdrawal", sub_type: null, amount: money(moved), currency: cur, description: kind } };
+    return { investments: [], transactions: [{ ...common, activity_type: into ? "cash_deposit" : "cash_withdrawal", sub_type: null, amount: money(moved), currency: cur, description: kind }] };
   }
   const quantity = units(into ? qty - sameFee : qty + sameFee);
-  return { investment: { ...common, activity_type: into ? "transfer_in" : "transfer_out", amount: "0.00", currency: CURRENCY, description: `${kind}: ${quantity} ${cur}`, investment: { kind: into ? "transfer_in" : "transfer_out", security: crypto(cur), quantity, price: null } } };
+  // Units arriving with no trade come at the cost Bitstamp states: none.
+  const cost = into ? { price: "0" } : { price: null };
+  const described = into ? `${kind}: ${quantity} ${cur}, no cost stated` : `${kind}: ${quantity} ${cur}`;
+  return { investments: [{ ...common, activity_type: into ? "transfer_in" : "transfer_out", amount: "0.00", currency: CURRENCY, description: described, investment: { kind: into ? "transfer_in" : "transfer_out", security: crypto(cur), quantity, ...cost } }], transactions: [] };
+}
+
+/** GET `path` of Bitstamp's public market data (/api/v2/); answers its JSON, or null when it answers none. */
+async function market(ctx, path) {
+  const response = await ctx.fetch(`https://www.bitstamp.net/api/v2/${path}`, { headers: { accept: "application/json" } });
+  const text = response.text();
+  if (!response.ok || /^\s*</.test(text)) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Bitstamp's daily closes of EUR in `code` (units of `code` per euro), by
+ * day, from `from` to `to`: at most 1000 days a request. Null when it
+ * answers none, or no close.
+ */
+async function eurCloses(ctx, code, from, to) {
+  const closes = new Map();
+  const end = Date.parse(`${to}T00:00:00Z`) / 1000;
+  for (let start = Date.parse(`${from}T00:00:00Z`) / 1000; start <= end; start += 1000 * 86400) {
+    ctx.progress({ message: `Bitstamp's EUR/${code} rates from ${day(new Date(start * 1000))}` });
+    const stop = Math.min(end, start + 999 * 86400);
+    const data = await market(ctx, `ohlc/eur${code.toLowerCase()}/?step=86400&limit=1000&start=${start}&end=${stop}`);
+    if (data === null) return null;
+    for (const candle of data.data?.ohlc ?? []) {
+      const close = Number(candle.close);
+      if (close > 0) closes.set(day(new Date(Number(candle.timestamp) * 1000)), close);
+    }
+  }
+  return closes.size > 0 ? closes : null;
 }
 
 /**
@@ -215,27 +305,52 @@ defineAdapter(async (ctx) => {
     const unknown = new Set();
     const investments = [];
     const transactions = [];
-    for (const row of await exported(ctx, from, today)) {
-      const out = exportRecord(row, unknown);
-      if (out === null || out[Object.keys(out)[0]].date < from) continue;
-      if (out.investment) investments.push(out.investment);
-      else transactions.push(out.transaction);
+    const problems = [];
+    const rows = (await exported(ctx, from, today)).filter((row) => String(row.Datetime ?? "").slice(0, 10) >= from);
+    // The EUR rates of the days with trades priced in another fiat currency.
+    const closes = new Map();
+    for (const code of new Set(rows.filter(priced).map((row) => row["Value currency"]))) {
+      const days = rows.filter((row) => priced(row) && row["Value currency"] === code).map((row) => String(row.Datetime).slice(0, 10)).sort();
+      // From a week before the first, which a day without a close looks back to.
+      const read = await eurCloses(ctx, code, day(new Date(Date.parse(`${days[0]}T00:00:00Z`) - 6 * DAY_MS)), days[days.length - 1]);
+      if (read === null) problems.push(`Bitstamp didn't give its EUR/${code} rates: its trades priced in ${code} were sent in ${code}, which Il Conto can't record for a security it holds in EUR`);
+      closes.set(code, read);
     }
+    const missing = new Set();
+    // The day's close, else the latest of the week before it.
+    const rateOf = (code, on) => {
+      const known = closes.get(code);
+      for (let back = 0; back < 7 && known !== null; back++) {
+        const found = known.get(day(new Date(Date.parse(`${on}T00:00:00Z`) - back * DAY_MS)));
+        if (found !== undefined) return found;
+      }
+      if (known !== null) missing.add(`${code} on ${on}`);
+      return null;
+    };
+    for (const row of rows) {
+      const out = exportRecords(row, unknown, rateOf);
+      if (out === null) continue;
+      investments.push(...out.investments);
+      transactions.push(...out.transactions);
+    }
+    if (missing.size > 0) problems.push(`Bitstamp gave no EUR rate for ${[...missing].join(", ")}: those trades were sent in their own currency`);
     // Card purchases, from the web history (the export leaves them out).
     const read = await history(ctx, from, today);
     for (const row of read.rows) if (row.type === "Crypto currency purchase") transactions.push(...cardRecords(row));
     if (investments.length > 0) await ctx.output.investments(investments);
     if (transactions.length > 0) await ctx.output.transactions(transactions);
-    // Today's holdings: every crypto asset of every sub-account, and the
-    // account currency's cash.
+    // Today's holdings: every crypto asset of every sub-account, with the
+    // account currency's cash; then the cash of each fiat currency on its
+    // own, which Il Conto checks against that currency's cash.
     const total = (balances.total ?? []).filter((b) => Number(b.balance) !== 0);
     const positions = total.filter((b) => b.isCrypto).map((b) => ({ security: { symbol: b.code, name: b.code, asset_kind: "crypto" }, quantity: String(b.balance), price: Number(b.balance) ? String(Number(b.value) / Number(b.balance)) : null, value: money(cents(b.value)) }));
-    const cash = total.find((b) => b.code === CURRENCY);
-    await ctx.output.balances({ institution_name: INSTITUTION, account_id: ACCOUNT, source: SOURCE, date: today, amount: money(cash ? cents(cash.balance) : 0), currency: CURRENCY, positions });
-    const other = total.filter((b) => !b.isCrypto && b.code !== CURRENCY).map((b) => b.code);
-    if (other.length > 0) ctx.log(`Bitstamp holds cash in ${other.join(", ")} too, not in today's balance`);
+    const cashIn = (code) => total.find((b) => b.code === code);
+    const balance = (code, extra = {}) => ({ institution_name: INSTITUTION, account_id: ACCOUNT, source: SOURCE, date: today, amount: money(cashIn(code) ? cents(cashIn(code).balance) : 0), currency: code, ...extra });
+    // Each other fiat currency it holds, or that the run's cash moved (its balance may be 0).
+    const moved = transactions.map((t) => t.currency);
+    const others = [...new Set([...total.filter((b) => !b.isCrypto).map((b) => b.code), ...moved])].filter((code) => code !== CURRENCY).sort();
+    await ctx.output.balances([balance(CURRENCY, { positions }), balance(CURRENCY), ...others.map((code) => balance(code))]);
     ctx.log(`Bitstamp: ${investments.length} activities, ${transactions.length} cash movements`);
-    const problems = [];
     if (read.stepUp) problems.push(`${STEP_UP} (card purchases were read to ${read.stoppedAt} only)`);
     else if (read.stoppedAt) problems.push(`Bitstamp stopped answering at ${read.stoppedAt}: run it again later for the older card purchases`);
     if (unknown.size > 0) ctx.log(`rows of kinds read by their amount only: ${[...unknown].join(", ")}`);

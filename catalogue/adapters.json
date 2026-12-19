@@ -1285,6 +1285,17 @@
       },
       "changes": [
         {
+          "version": "1.1.0",
+          "summary": {
+            "en": "Trades priced in another currency (such as BTC/USD) are sent in euros at Bitstamp's daily rate, with the currency exchange beside them; trades of one currency for another are currency exchanges; deposits of crypto come at no cost instead of being refused; and the cash of each currency is sent on its own.",
+            "fr": "Les échanges cotés dans une autre devise (comme BTC/USD) sont envoyés en euros au cours quotidien de Bitstamp, avec le change à côté ; les échanges d'une devise contre une autre sont des opérations de change ; les dépôts de crypto arrivent sans coût au lieu d'être refusés ; et les liquidités de chaque devise sont envoyées à part.",
+            "it": "Le operazioni quotate in un'altra valuta (come BTC/USD) sono inviate in euro al cambio giornaliero di Bitstamp, con il cambio di valuta accanto; le operazioni da una valuta a un'altra sono cambi di valuta; i depositi di cripto arrivano senza costo invece di essere rifiutati; e la liquidità di ogni valuta è inviata a parte.",
+            "de": "Trades in einer anderen Währung (etwa BTC/USD) werden zum Tageskurs von Bitstamp in Euro gesendet, mit dem Währungstausch daneben; Trades einer Währung gegen eine andere sind Währungstausche; Krypto-Einzahlungen kommen ohne Kosten an, statt abgelehnt zu werden; und das Guthaben jeder Währung wird einzeln gesendet.",
+            "es": "Las operaciones cotizadas en otra moneda (como BTC/USD) se envían en euros al tipo diario de Bitstamp, con el cambio de divisa al lado; las operaciones de una moneda por otra son cambios de divisa; los depósitos de cripto llegan sin coste en vez de ser rechazados; y el efectivo de cada moneda se envía por separado.",
+            "pt": "As operações cotadas em outra moeda (como BTC/USD) são enviadas em euros à taxa diária da Bitstamp, com o câmbio ao lado; as operações de uma moeda por outra são câmbios; os depósitos de cripto chegam sem custo em vez de serem recusados; e o saldo em dinheiro de cada moeda é enviado à parte."
+          }
+        },
+        {
           "version": "1.0.0",
           "summary": {
             "en": "First version in Il Conto's adapter format.",
