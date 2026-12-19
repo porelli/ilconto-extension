@@ -627,12 +627,13 @@ test('while an export is followed, only the sources whose line changed are drawn
   assert.equal(progressOf(byId).items[0], bankLine);
   assert.equal(progressOf(byId).items[1], brokerLine);
   // The broker ended: its line alone is new; the bank's "Sign in" is the same button; the count and the end follow.
-  await p.renderState({ ...running([{ ...bank }, { ...broker, status: 'partial', detail: '1 account not read: chq-1.' }]), running: false });
+  await p.renderState({ ...running([{ ...bank }, { ...broker, status: 'partial', detail: 'Done, except: Visa (SYNTHETIC): open the card first, then run again.' }]), running: false });
   assert.equal(progressOf(byId).section, section);
   assert.equal(progressOf(byId).items[0], bankLine);
   assert.equal(buttons(progressOf(byId).items[0])['Sign in to Example Bank'], signIn);
   assert.notEqual(progressOf(byId).items[1], brokerLine);
-  assert.match(progressOf(byId).items[1].textContent, /^Example Broker partial Export Example Broker again Details 1 account not read: chq-1\./, 'what to do in sight, the rest under Details');
+  // A partial run says in sight which account it didn't read and what to do (the user's retest of 2026-12-19).
+  assert.match(progressOf(byId).items[1].textContent, /^Example Broker partial Done, except: Visa \(SYNTHETIC\): open the card first, then run again\. Export Example Broker again$/, 'what to do in sight, nothing left under Details');
   assert.equal(brokerLine.parent, undefined, 'the old line is gone');
   assert.deepEqual([section.children[1].textContent, section.children.at(-1).textContent], ['2 of 2 done', 'Done: 1 signed out, 1 partial']);
   // The same sources exported again: the end goes until they end again.
@@ -827,6 +828,14 @@ test('the pinned bar (usability review of 2026-12-11): the source running, one w
   assert.equal(byId['be-src-busy'].hidden, true);
   // What didn't end well, each named with how (S16 of 2026-12-17).
   assert.deepEqual([byId['be-pinned-unwell'].hidden, byId['be-pinned-unwell'].children.map((c) => c.textContent)], [false, ['Example Bank: skipped', "Example Store: failed · Il Conto couldn't import it"]]);
+  // A partial run is counted as partial, not done, and named with the accounts it didn't read and what to do
+  // (the user's retest of 2026-12-19 saw "done" and only guessed a card was missing).
+  const partial = { ...done, status: 'partial', detail: { word: 'run_done_except', params: { accounts: { word: 'run_account_problem', params: { account: 'Visa (SYNTHETIC)', why: 'open the card in EasyWeb first, then run again' } } } } };
+  await p.renderState(going('s', [skipped, partial, { ...store, status: 'running' }]));
+  assert.equal(byId['be-pinned-counts'].textContent, '0 done · 1 partial · 1 skipped · 1 to go');
+  await p.renderState({ ...going('s', [skipped, partial, failed]), running: false });
+  assert.deepEqual(byId['be-pinned-unwell'].children.map((c) => c.textContent), ['Example Bank: skipped', 'Example Broker: Done, except: Visa (SYNTHETIC): open the card in EasyWeb first, then run again.', "Example Store: failed · Il Conto couldn't import it"]);
+  await p.renderState(ended);
   // One line per result: what to do in sight, an error too; what Il Conto did and the notice under Details.
   const { section, items: [, brokerLine, storeLine] } = progressOf(byId);
   const more = brokerLine.children.find((c) => c.tag === 'details');

@@ -841,7 +841,7 @@ signed-in BMO tab): BMO's page in the run's copy said at once "Your session has 
    the person's tab, ends it when its summary POST is refused, as an adapter not declaring it
    shows (signed out, the POST in the notice's page writes), and reads where it is declared.
 
-### Amendment, 2026-12-19: TD EasyWeb, Morgan Stanley and Costco
+### Amendment, 2026-12-19: TD EasyWeb, Morgan Stanley and Costco, and partial runs
 
 The operator's findings from the user's retest (TD EasyWeb 1.2.1, Morgan Stanley at Work 1.0.1,
 Costco 1.0.3): in the run's copy of the tab, each site's app lost its session. The designer's
@@ -869,6 +869,15 @@ calls, by decisions 32 and 34.
    Costco signs out a second tab of it as it loads; each is run as before its fix (its code under
    a test id, in a copy, or without the write: `variants` in `tests/browser/extension.mjs`) and
    as fixed.
+36. **A partial run says so, with each account's problem and fix** (the user's retest of
+   2026-12-19: TD's run ended partial, its card and statements not read, and the user saw
+   "done", guessing the card was missing). Export all's line of a partial run says in sight
+   "Done, except: <account>: <what its site script said>" (each account by the name the run
+   read for it, "one of your accounts" without one, never its id), the pinned bar counts it as
+   partial, not done, and names it so once the export ended; the run's record keeps each
+   account it didn't read (`outcome.accounts`: its name and what was said, never its id nor a
+   value), shown on its card ("Partial: <account>: <...>"). Sending a partial run to Il Conto
+   as partial waits for Il Conto's route for a run's outcome, whose fields aren't settled yet.
 
 ## Alternatives considered
 

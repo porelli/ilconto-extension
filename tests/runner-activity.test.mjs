@@ -633,6 +633,30 @@ test("a refused run's record keeps what its refusal said: a token's field by its
   assert.equal(ui.outcomeOf({ live: false, outcome: { outcome: 'failed', reason: 'timeout', said: '' } }).text, 'Failed: the run took too long and was stopped: run it again');
 });
 
+test("a partial run's record keeps each account it didn't read: its name and what to do, never its id (the user's retest of 2026-12-19)", () => {
+  const ended = (result, named) => {
+    const { r, end } = recorded();
+    end(20);
+    r.end(result, named);
+    return r.snapshot();
+  };
+  const named = [{ account_id: 'tdk-c4', name: ' Visa (SYNTHETIC) ' }, { account_id: 'tdk-b2', name: '' }, null];
+  const partial = ended({ outcome: 'partial', accounts: [{ account_id: 'tdk-c4', reason: 'open the card in EasyWeb first, then run again' }, { account_id: 'tdk-b2', reason: '' }, { account_id: 'tdk-x', reason: 'locked_out' }, null] }, named);
+  assert.deepEqual(partial.outcome, { outcome: 'partial', reason: null, accounts: [
+    { account: 'Visa (SYNTHETIC)', reason: 'open the card in EasyWeb first, then run again' },
+    { account: null, reason: null },
+    { account: null, reason: 'locked_out' },
+  ] });
+  assert.doesNotMatch(JSON.stringify(partial), /tdk-/, 'never an account id');
+  // A code is said as the card says codes (an unknown one in general words).
+  assert.equal(ui.outcomeOf(activity.view(partial)).text, `Partial: Visa (SYNTHETIC): open the card in EasyWeb first, then run again; one of your accounts; one of your accounts: ${ui.reasonText('locked_out')}`);
+  assert.equal(ui.outcomeOf(activity.view(partial)).tone, 'warn');
+  // Without accounts (or not partial), the record keeps none; names given as anything else are none.
+  assert.deepEqual(ended({ outcome: 'partial', reason: 'timeout' }, 'x').outcome, { outcome: 'partial', reason: 'timeout' });
+  assert.deepEqual(ended({ outcome: 'complete', accounts: [{ account_id: 'a', reason: 'b' }] }).outcome, { outcome: 'complete', reason: null });
+  assert.equal(ui.outcomeOf({ live: false, outcome: { outcome: 'partial', reason: null, accounts: [] } }).text, 'Partial');
+});
+
 test("a card's header says how the run ended; the adapter's own requests are listed apart, by method, domain and path", () => {
   const { r, end } = recorded();
   r.requested({ kind: 'fetch', method: 'GET', host: 'www.bank.example', path: '/accounts', status: 200, size: 2140 });
