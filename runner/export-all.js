@@ -29,6 +29,12 @@
 //   has of the adapter's stores (its `known`, ADR-1329), so it skips the
 //   pages it would only read again;
 // - each source's last run (when, how it ended, why), for its row;
+// - while a source runs, what it does now (its adapter's progress: its
+//   message, or steps done of how many, and what it waits for the person
+//   to do in its tab), how many rows it read so far and when there was last
+//   news of it, and when its run began, for the pages' pinned line; each run's
+//   start and end go with its review batches to an Il Conto that takes them
+//   (`import.run_times`), so its source run there lasts as long as it did;
 // - a source whose site signed the person out waits for them (ADR-1351)
 //   instead of ending: its sign-in page in a tab of theirs, brought to the
 //   front with a banner saying so, "Skip this one" and "Stop"; each load of
@@ -148,7 +154,39 @@
     // The receipts format 1.3's optional fields: a line's seller and its department's path.
     lineSeller: 'receipts.line_seller',
     lineDepartmentPath: 'receipts.line_department_path',
+    // A review batch's `started_at` and `ended_at`: when the run that read it began and ended, so
+    // its source run in Il Conto's history lasts as long as the run did (not 0 s from the batch's arrival).
+    runTimes: 'import.run_times',
   };
+
+  /** The outputs a run's count of rows adds up (its accounts are not rows), as the sources page counts them. */
+  const ROWS = ['transactions', 'investments', 'balances', 'grants', 'receipts'];
+  /** The most of an adapter's progress message a source's line shows. */
+  const MESSAGE_CHARS = 200;
+  /** What an adapter's progress may say it waits for the person to do in the run's tab (`needs_you`). */
+  const NEEDS = new Set(['sign_in', 'check']);
+
+  /**
+   * What a running source does now, from its adapter's latest progress
+   * (`ctx.progress`, any object): its message (`Account 3 of 7`), else
+   * how many of its steps are done of how many (`done`, `total`), and
+   * what it waits for the person to do in the run's tab (`needs_you`:
+   * `sign_in`, `check` for a puzzle or a check the site shows, or
+   * `you` for anything else it names). Null for nothing it can say.
+   */
+  function stepOf(progress) {
+    if (progress === null || typeof progress !== 'object') return null;
+    const message = typeof progress.message === 'string' && progress.message.trim() !== '' ? progress.message.trim().slice(0, MESSAGE_CHARS) : null;
+    const count = (v) => (Number.isInteger(v) && v >= 0 ? v : null);
+    const [done, total] = [count(progress.done), count(progress.total)];
+    const steps = done !== null && total !== null && total > 0;
+    const needs = NEEDS.has(progress.needs_you) ? progress.needs_you : progress.needs_you ? 'you' : null;
+    if (message === null && !steps && needs === null) return null;
+    return { message, done: steps ? Math.min(done, total) : null, total: steps ? total : null, needs_you: needs };
+  }
+
+  /** How many rows `outputs` (a run's, by kind) holds. */
+  const rowsIn = (outputs) => ROWS.reduce((n, k) => n + (outputs && Array.isArray(outputs[k]) ? outputs[k].length : 0), 0);
 
   /**
    * `receipts` as a server that takes `takes` (its capabilities) reads them:
@@ -534,9 +572,14 @@
     async function exportSource(source, destinations, stop) {
       const result = state.results.find((r) => r.key === source.key);
       result.status = 'running';
+      // When its run began and ended (each try of a source waiting for a sign-in is a run of its own), for its
+      // line's "running for" and its source run in Il Conto; what it does now, for the pinned line.
+      const since = sinceFor(source, destinations);
+      const startedAt = new Date(env.now()).toISOString();
+      Object.assign(result, { started_at: startedAt, ended_at: null, reading: { step: null, since: since || null, rows: 0, news_at: startedAt } });
       const manifest = await manifestOf(source.adapter);
       if (manifest === null) {
-        Object.assign(result, { status: 'failed', reason: 'gone', detail: I18n.coded('run_adapter_gone') });
+        Object.assign(result, { status: 'failed', reason: 'gone', detail: I18n.coded('run_adapter_gone'), ended_at: new Date(env.now()).toISOString() });
         return;
       }
       let report;
@@ -544,18 +587,20 @@
         // "Export now" on the side panel's tab runs on that tab (ADR-1002 decision 28); a source, on one of its site's.
         // A sign-in tab's copy runs behind it, the person kept where they sign in (ADR-1351).
         const where = source.tabId === undefined ? await whereFrom(source, manifest) : source.behind === true ? { tabId: source.tabId, behind: true } : { tabId: source.tabId };
-        report = await env.runner.start({ ...where, adapter: await inPlace(source.adapter), since: sinceFor(source, destinations), trigger: 'all', known: knows(source, destinations) }, (p) => {
+        report = await env.runner.start({ ...where, adapter: await inPlace(source.adapter), since, trigger: 'all', known: knows(source, destinations) }, (p) => {
           result.progress = p;
+          heard(result, p);
           // The run's own tab, for "Go to its tab" (ADR-1351).
           const run = env.runner.current;
           if (run && Number.isInteger(run.tabId)) result.tab_id = run.tabId;
         });
       } catch (error) {
         const why = reasonOf(error.code, wordsOf(error), formats.REASONS);
-        Object.assign(result, { status: 'failed', reason: why.shared, detail: why.detail, tab_id: null });
+        Object.assign(result, { status: 'failed', reason: why.shared, detail: why.detail, tab_id: null, ended_at: new Date(env.now()).toISOString() });
         return;
       }
       const at = new Date(env.now()).toISOString();
+      result.ended_at = at;
       result.tab_id = null;
       Object.assign(result, ended(report, formats), {
         counts: (report.result && report.result.counts) || {},
@@ -578,7 +623,7 @@
       }
       const complete = result.status === 'complete';
       try {
-        result.sent = await send(report, manifest, source, at, runSource);
+        result.sent = await send(report, manifest, { started_at: startedAt, ended_at: at }, runSource);
         result.sent_line = sentLine(result.sent);
       } catch (error) {
         notSent(result, wordsOf(error), error.code);
@@ -638,9 +683,12 @@
      * What a run read, to the person's Il Conto: rows and balances, grants,
      * receipts, each with the adapter's provenance, and the run's network
      * report (ADR-1037) once: with the batches (one export, so one source
-     * run), else the grants, else after a receipts file.
+     * run), else the grants, else after a receipts file. `times` is when
+     * the run began and ended ({started_at, ended_at}): the batches carry
+     * them to a server that takes them, and the receipts file is dated by
+     * its end.
      */
-    async function send(report, manifest, source, at, runSource) {
+    async function send(report, manifest, times, runSource) {
       const about = report.adapter;
       // With the countries its manifest names, which Il Conto suggests for
       // an account it doesn't know yet (its ADR-1056): it has no pack of a
@@ -694,8 +742,10 @@
       // One export of the run: its batches are one source run (ADR-0996),
       // which the first one's report is kept with.
       const exportId = env.uuid();
+      // When the run began and ended, only to a server that takes them (an older one refuses the fields, and the batch).
+      const ran = takes.includes(CAPABILITIES.runTimes) ? times : {};
       for (const batch of formats.reviewBatches(report, provenance, runSource)) {
-        const answer = await reported(env.server.reviewBatch, { ...batch, export: exportId });
+        const answer = await reported(env.server.reviewBatch, { ...batch, export: exportId, ...ran });
         if (answer.source_run_id && !sent.source_run_ids.includes(answer.source_run_id)) sent.source_run_ids.push(answer.source_run_id);
         sent.records ||= { waiting_because: [] };
         const counts = countsOf(answer);
@@ -731,7 +781,7 @@
         adapter_review: provenance.review,
         ...from,
       };
-      for (const file of formats.receiptFiles(receiptsFor(receipts, takes), formats.receiptSource(manifest), at)) {
+      for (const file of formats.receiptFiles(receiptsFor(receipts, takes), formats.receiptSource(manifest), times.ended_at)) {
         const imported = await env.server.receipts(file, query);
         sent.receipts ||= {};
         add(sent.receipts, imported, RECEIPT_KEYS);
@@ -750,7 +800,29 @@
       return sent;
     }
 
-    const snapshot = () => JSON.parse(JSON.stringify(state));
+    /**
+     * Running source `result`'s adapter said `progress`: what it does now,
+     * and news of it (the pinned line says when there has been none for a while).
+     */
+    function heard(result, progress) {
+      if (!result.reading) return;
+      result.reading.step = stepOf(progress);
+      result.reading.news_at = new Date(env.now()).toISOString();
+    }
+
+    /** The source running now: how many rows its run read so far (news when it changed), from the runner's run. */
+    function freshen() {
+      const run = env.runner.current;
+      const result = state.results.find((r) => r.status === 'running' && r.reading);
+      if (!run || result === undefined) return;
+      const rows = rowsIn(run.outputs);
+      if (rows !== result.reading.rows) Object.assign(result.reading, { rows, news_at: new Date(env.now()).toISOString() });
+    }
+
+    const snapshot = () => {
+      freshen();
+      return JSON.parse(JSON.stringify(state));
+    };
 
     function filesOf(key) {
       const last = reports.get(key);
@@ -1276,7 +1348,7 @@
             one: (keys !== undefined || here !== undefined) && list.length === 1,
             destinations: { ilconto: Boolean(ilconto), files: Boolean(files) },
             started_at: new Date(env.now()).toISOString(),
-            results: names.map((v) => ({ key: v.key, name: v.name, status: 'waiting', reason: null, detail: null, read: false, counts: {}, files: 0, saved: false, sent: null, sent_line: null, send_error: null, send_code: null, notice: null, logs: [], tab_id: null, waiting: false })),
+            results: names.map((v) => ({ key: v.key, name: v.name, status: 'waiting', reason: null, detail: null, read: false, counts: {}, files: 0, saved: false, sent: null, sent_line: null, send_error: null, send_code: null, notice: null, logs: [], tab_id: null, waiting: false, started_at: null, ended_at: null, reading: null })),
           };
           waiting = [];
           done = exportThese(list, state.destinations);
@@ -1394,5 +1466,5 @@
     };
   }
 
-  return { SOURCES, CAPABILITIES, receiptsFor, OVERLAP_DAYS, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
+  return { SOURCES, CAPABILITIES, ROWS, receiptsFor, stepOf, OVERLAP_DAYS, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
 });

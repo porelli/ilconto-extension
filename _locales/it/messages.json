@@ -4629,8 +4629,121 @@
       }
     }
   },
+  "pinned_for_minutes": {
+    "message": "in corso da $m$ min $s$ s",
+    "placeholders": {
+      "m": {
+        "content": "$1"
+      },
+      "s": {
+        "content": "$2"
+      }
+    }
+  },
+  "pinned_for_seconds": {
+    "message": "in corso da $s$ s",
+    "placeholders": {
+      "s": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_now": {
+    "message": "Ora: $what$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_now_since": {
+    "message": "Ora: $what$ (dal $since$)",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      },
+      "since": {
+        "content": "$2"
+      }
+    }
+  },
+  "pinned_read_none": {
+    "message": "Ancora niente letto"
+  },
+  "pinned_read_one": {
+    "message": "$n$ riga letta finora",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_read_other": {
+    "message": "$n$ righe lette finora",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "pinned_running": {
     "message": "Esportazione $n$ di $total$: $name$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_running_needs_check": {
+    "message": "Esportazione $n$ di $total$: $name$. Aspetta che tu risponda alla verifica mostrata dal sito, nella sua scheda.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_running_needs_sign_in": {
+    "message": "Esportazione $n$ di $total$: $name$. Aspetta che tu acceda, nella sua scheda.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_running_needs_you": {
+    "message": "Esportazione $n$ di $total$: $name$. Ti aspetta, nella sua scheda.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_running_quiet": {
+    "message": "Esportazione $n$ di $total$: $name$. Niente di nuovo da un minuto: se la sua scheda mostra un accesso o una verifica, rispondi lì.",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -4661,6 +4774,23 @@
         "content": "$1"
       }
     }
+  },
+  "pinned_step": {
+    "message": "passo $n$ di $total$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "pinned_step_finishing": {
+    "message": "conclusione"
+  },
+  "pinned_step_starting": {
+    "message": "apertura del sito"
   },
   "pinned_to_go_one": {
     "message": "$n$ da fare",

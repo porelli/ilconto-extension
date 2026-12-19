@@ -27,7 +27,7 @@ const server = load('runner/ilconto.js');
 const IDS = ['be-ic', 'be-ic-foot', 'be-ic-foot-text', 'be-ic-state', 'be-ic-connect', 'be-ic-url', 'be-ic-will', 'be-ic-go', 'be-ic-pending', 'be-ic-code', 'be-ic-open', 'be-ic-cancel', 'be-ic-disconnect',
   'be-src-empty', 'be-src-list', 'be-add', 'be-add-none', 'be-add-box', 'be-add-list', 'be-add-search', 'be-add-country', 'be-add-type', 'be-add-shown', 'be-add-clear', 'be-add-start', 'be-add-from-box', 'be-src-from', 'be-src-add', 'be-src-bulk', 'be-src-remove-picked', 'be-to-ilconto', 'be-to-files', 'be-to-ilconto-label', 'be-to-ilconto-hint', 'be-to-files-label', 'be-to-files-hint', 'be-ex-ask', 'be-export-all', 'be-ex-stop', 'be-ex-state', 'be-results', 'be-ex-status', 'be-network-host',
   'be-again', 'be-again-text', 'be-again-yes', 'be-again-no', 'be-stale', 'be-stale-text', 'be-stale-reload', 'be-src-status',
-  'be-pinned', 'be-pinned-text', 'be-pinned-counts', 'be-pinned-waits', 'be-pinned-unwell', 'be-pinned-see', 'be-pinned-dismiss', 'be-src-busy'];
+  'be-pinned', 'be-pinned-text', 'be-pinned-now', 'be-pinned-counts', 'be-pinned-waits', 'be-pinned-unwell', 'be-pinned-see', 'be-pinned-dismiss', 'be-src-busy'];
 
 /** Just enough DOM: elements by id, children (and their parent), text, events, the body. */
 function dom() {
@@ -1582,4 +1582,106 @@ test("Export all's choice of where it sends: one for the panel and the sources p
   const q = page.createPage(fresh.doc, fakeApi({ connected: true }), fakeEnv());
   await q.loadServer();
   assert.deepEqual([fresh.byId['be-to-ilconto'].checked, fresh.byId['be-to-files'].checked], [false, true]);
+});
+
+test('the pinned bar of the source running (the retest of 2026-12-19): what it reads now and from which day, the rows read so far, how long it has been running, Go to its tab; that it waits for the person, or that nothing new came; said once, nothing redrawn', async () => {
+  const { byId, doc } = dom();
+  const api = fakeApi({ connected: true });
+  api.sources.push(listedSource('example.example-bank'), listedSource('example.example-broker'));
+  api.answers['export-front'] = (m) => { api.sent.push(['front', m.key]); return null; };
+  let clock = Date.parse('2026-11-24T10:01:05Z');
+  const env = { ...fakeEnv(), now: () => clock };
+  const p = page.createPage(doc, api, env);
+  await p.show();
+  // How often the status region's words and the lines under it are set.
+  const sets = new Map();
+  const counted = (node, name) => {
+    let text = node.textContent;
+    Object.defineProperty(node, 'textContent', { get: () => text, set: (v) => { text = String(v); sets.set(name, (sets.get(name) || 0) + 1); } });
+  };
+  counted(byId['be-pinned-text'], 'text');
+  const reading = (over = {}) => ({ step: { message: 'Account 3 of 7', done: 2, total: 7, needs_you: null }, since: '2026-11-17', rows: 4, news_at: '2026-11-24T10:01:00.000Z', ...over });
+  const broker = (over = {}) => ({ ...RESULTS[1], status: 'running', read: false, files: 0, sent_line: null, notice: null, tab_id: 55, started_at: '2026-11-24T10:00:00.000Z', reading: reading(), ...over });
+  const bank = { ...RESULTS[0], status: 'complete', reason: null };
+  const going = (r) => ({ running: true, started_at: 's', destinations: { ilconto: true, files: false }, results: [bank, r] });
+  const now = () => byId['be-pinned-now'];
+  const lines = () => now().children.map((c) => c.textContent);
+
+  await p.renderState(going(broker()));
+  assert.equal(byId['be-pinned-text'].textContent, 'Exporting 2 of 2: Example Broker');
+  assert.equal(now().hidden, false);
+  assert.deepEqual(lines(), ['Now: Account 3 of 7 (since 2026-11-17)', '4 rows read so far · running for 1 min 5 s', 'Go to its tab']);
+  assert.deepEqual(now().children.slice(0, 2).map((c) => c.attrs.lang), ['en', 'en']);
+  const [step, read, go] = now().children;
+  assert.equal(buttons(go)['Go to its tab'].attrs['aria-label'], 'Go to its tab: Example Broker');
+  await buttons(go)['Go to its tab'].click();
+  assert.deepEqual(api.sent.at(-1), ['front', 'bundled:example.example-broker']);
+
+  // A poll later, nothing new but the time: the same nodes, the status region not set again.
+  const before = sets.get('text');
+  clock += 2000;
+  await p.renderState(going(broker()));
+  assert.deepEqual(now().children, [step, read, go], 'kept, not redrawn');
+  assert.equal(read.textContent, '4 rows read so far · running for 1 min 7 s');
+  assert.equal(sets.get('text'), before, 'the status region said it once');
+
+  // What it reads, said as the adapter gives it: its steps, its start and its end, without a day.
+  const stepSaid = async (over) => {
+    await p.renderState(going(broker({ reading: reading(over) })));
+    return lines().slice(0, 2);
+  };
+  assert.deepEqual(await stepSaid({ step: { message: null, done: 1, total: 5, needs_you: null } }), ['Now: step 2 of 5 (since 2026-11-17)', '4 rows read so far · running for 1 min 7 s']);
+  assert.deepEqual(await stepSaid({ step: { message: null, done: 5, total: 5, needs_you: null }, since: null }), ['Now: finishing', '4 rows read so far · running for 1 min 7 s']);
+  assert.deepEqual(await stepSaid({ step: null, rows: 0 }), ['Now: opening the site (since 2026-11-17)', 'Nothing read yet · running for 1 min 7 s']);
+  assert.deepEqual(await stepSaid({ step: { message: null, done: null, total: null, needs_you: null }, rows: 1 }), ['Now: opening the site (since 2026-11-17)', '1 row read so far · running for 1 min 7 s']);
+
+  // It waits for the person in its tab, as its adapter says: said in the status region, Go to its tab beside it.
+  const waits = async (needs) => {
+    await p.renderState(going(broker({ reading: reading({ step: { message: 'Robot check', done: null, total: null, needs_you: needs } }) })));
+    return byId['be-pinned-text'].textContent;
+  };
+  assert.equal(await waits('sign_in'), 'Exporting 2 of 2: Example Broker. It waits for you to sign in, in its tab.');
+  assert.equal(await waits('check'), 'Exporting 2 of 2: Example Broker. It waits for you to answer the check the site shows, in its tab.');
+  assert.equal(await waits('you'), 'Exporting 2 of 2: Example Broker. It waits for you, in its tab.');
+  assert.equal(await waits('odd'), 'Exporting 2 of 2: Example Broker. It waits for you, in its tab.');
+  assert.equal(lines().at(-1), 'Go to its tab');
+
+  // No news for a minute: it may need the person there.
+  await p.renderState(going(broker({ reading: reading({ news_at: '2026-11-24T10:00:07.000Z' }) })));
+  assert.equal(byId['be-pinned-text'].textContent, 'Exporting 2 of 2: Example Broker. Nothing new for a minute: if its tab shows a sign-in or a check, answer it there.');
+  await p.renderState(going(broker({ reading: reading({ news_at: '2026-11-24T10:00:08.000Z' }) })));
+  assert.equal(byId['be-pinned-text'].textContent, 'Exporting 2 of 2: Example Broker');
+
+  // Its run without a tab yet: no Go to its tab, until it has one; seconds only under a minute.
+  clock = Date.parse('2026-11-24T10:00:09Z');
+  await p.renderState(going(broker({ tab_id: null })));
+  assert.deepEqual(lines(), ['Now: Account 3 of 7 (since 2026-11-17)', '4 rows read so far · running for 9 s']);
+  await p.renderState(going(broker()));
+  assert.equal(lines().at(-1), 'Go to its tab');
+  // A clock behind its start says no time gone, not less.
+  clock = Date.parse('2026-11-24T09:59:00Z');
+  await p.renderState(going(broker()));
+  assert.equal(lines()[1], '4 rows read so far · running for 0 s');
+
+  // Before its run began (an older background: no start, nothing read), and once none runs: hidden.
+  await p.renderState(going(broker({ reading: undefined, started_at: undefined })));
+  assert.deepEqual([now().hidden, now().children.length], [true, 0]);
+  await p.renderState(going(broker()));
+  await p.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [bank, { ...broker(), status: 'complete' }] });
+  assert.deepEqual([now().hidden, now().children.length], [true, 0]);
+  await p.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [bank, { ...broker(), status: 'complete' }] });
+  assert.equal(now().hidden, true);
+});
+
+test('the pinned bar of the source running, in another language: its words, and their language', async () => {
+  const { byId, doc } = dom();
+  const api = fakeApi({ connected: true });
+  const clock = Date.parse('2026-11-24T10:02:00Z');
+  const p = page.createPage(doc, api, { ...fakeEnv(), now: () => clock, pagesUi: { ...pagesUi, languageOf: () => 'fr' }, language: () => 'fr' });
+  const r = { ...RESULTS[1], status: 'running', read: false, files: 0, sent_line: null, notice: null, tab_id: 5, started_at: '2026-11-24T10:00:00.000Z', reading: { step: { message: null, done: 0, total: 3, needs_you: 'sign_in' }, since: '2026-11-17', rows: 2, news_at: '2026-11-24T10:01:59.000Z' } };
+  await p.renderState({ running: true, started_at: 's', destinations: { ilconto: true, files: false }, results: [r] });
+  assert.equal(byId['be-pinned-text'].textContent, 'Export de 1 sur 1 : Example Broker. Il attend que vous vous connectiez, dans son onglet.');
+  assert.equal(byId['be-pinned-text'].attrs.lang, 'fr');
+  assert.deepEqual(byId['be-pinned-now'].children.map((c) => c.textContent), ['En cours : étape 1 sur 3 (depuis le 2026-11-17)', '2 lignes lues jusqu’ici · en cours depuis 2 min 0 s', 'Aller à son onglet']);
+  assert.equal(byId['be-pinned-now'].children[0].attrs.lang, 'fr');
 });

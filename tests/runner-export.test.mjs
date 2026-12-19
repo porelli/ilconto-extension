@@ -1706,3 +1706,113 @@ test('"Export now" signed out ends signed out (ADR-1351): it runs on the person\
   await w.exporter.settled();
   assert.deepEqual([w.exporter.state().results[0].status, w.signIns.length], ['signed_out', 0]);
 });
+
+test('what a running source does now, from its adapter\'s progress: its message, else its steps, and what it waits for the person to do', () => {
+  assert.equal(exporter.stepOf(null), null);
+  assert.equal(exporter.stepOf('reading'), null);
+  assert.equal(exporter.stepOf({ step: 'reading' }), null);
+  assert.equal(exporter.stepOf({ message: '  ', done: 1 }), null);
+  assert.deepEqual(exporter.stepOf({ message: ' Account 3 of 7 ', done: 2, total: 7 }), { message: 'Account 3 of 7', done: 2, total: 7, needs_you: null });
+  assert.deepEqual(exporter.stepOf({ done: 9, total: 7 }), { message: null, done: 7, total: 7, needs_you: null });
+  // Counts that aren't whole and positive, or without the other, are no steps.
+  for (const odd of [{ done: 1 }, { done: -1, total: 3 }, { done: 1.5, total: 3 }, { done: 0, total: 0 }, { done: '1', total: 3 }]) assert.equal(exporter.stepOf(odd), null, JSON.stringify(odd));
+  assert.equal(exporter.stepOf({ message: 'x'.repeat(500) }).message.length, 200);
+  assert.deepEqual(exporter.stepOf({ needs_you: 'sign_in' }), { message: null, done: null, total: null, needs_you: 'sign_in' });
+  assert.equal(exporter.stepOf({ message: 'Robot check', needs_you: 'check' }).needs_you, 'check');
+  assert.equal(exporter.stepOf({ needs_you: 'a one-time code' }).needs_you, 'you');
+  assert.equal(exporter.stepOf({ message: 'm', needs_you: false }).needs_you, null);
+});
+
+test('while a source runs, what it does now, the rows read so far and when there was news of it; each run\'s real start and end on its line, and to an Il Conto that takes them', async () => {
+  let progress;
+  let finish;
+  const w = world({
+    ends: {
+      'example.example-bank': (r) => new Promise((resolve) => {
+        finish = () => resolve(reportOf(r.adapter));
+      }),
+    },
+  });
+  // The runner's run: its tab, what it read so far, and its adapter's progress.
+  const start = w.env.runner.start;
+  w.env.runner.start = (request, onProgress) => {
+    progress = onProgress;
+    w.env.runner.current = { tabId: 42, outputs: {} };
+    return start(request, onProgress);
+  };
+  await withSources(w, ['example.example-bank']);
+  await w.exporter.start({ ilconto: true });
+  await until(() => finish !== undefined);
+  let [bank] = w.exporter.state().results;
+  assert.equal(bank.status, 'running');
+  assert.equal(bank.started_at, '2026-11-24T10:00:00.000Z');
+  assert.equal(bank.ended_at, null);
+  assert.deepEqual(bank.reading, { step: null, since: null, rows: 0, news_at: '2026-11-24T10:00:00.000Z' });
+  // Its adapter says what it reads; then rows come in between two progresses: news each time.
+  w.tick(5000);
+  progress({ message: 'Account 1 of 2', done: 0, total: 2 });
+  w.tick(5000);
+  w.env.runner.current.outputs = { accounts: [{}, {}], transactions: [{}, {}, {}], balances: [{}] };
+  [bank] = w.exporter.state().results;
+  assert.equal(bank.tab_id, 42);
+  assert.deepEqual(bank.reading, { step: { message: 'Account 1 of 2', done: 0, total: 2, needs_you: null }, since: null, rows: 4, news_at: '2026-11-24T10:00:10.000Z' });
+  // No news meanwhile: when there last was some stays.
+  w.tick(60_000);
+  assert.equal(w.exporter.state().results[0].reading.news_at, '2026-11-24T10:00:10.000Z');
+  // It ends 3 minutes after it began: its line, and its review batches, say so.
+  w.tick(110_000);
+  w.env.runner.current = null;
+  finish();
+  await w.exporter.settled();
+  [bank] = w.exporter.state().results;
+  assert.deepEqual([bank.status, bank.started_at, bank.ended_at], ['complete', '2026-11-24T10:00:00.000Z', '2026-11-24T10:03:00.000Z']);
+  // Today's Il Conto doesn't take them (it refuses fields it doesn't know): none sent.
+  const batches = () => w.sent.filter((s) => s[0] === 'batch').map((s) => s[1]);
+  assert.ok(batches().length > 0);
+  assert.ok(batches().every((b) => !('started_at' in b) && !('ended_at' in b)));
+
+  // One that takes them: each batch of the run carries its start and end; its next run, from a week before.
+  w.env.server.capabilities = async () => ['import.provenance.countries', 'network.blocked_writes', 'import.run_times'];
+  w.env.runner.start = start;
+  w.sent.length = 0;
+  w.tick(3_600_000);
+  const at = '2026-11-24T11:03:00.000Z';
+  w.env.runner.start = (request, onProgress) => {
+    w.tick(45_000);
+    return start(request, onProgress);
+  };
+  finish = undefined;
+  await w.exporter.start({ ilconto: true });
+  await until(() => finish !== undefined && w.exporter.state().results[0].reading.since !== null);
+  [bank] = w.exporter.state().results;
+  assert.deepEqual([bank.started_at, bank.reading.since], [at, '2026-11-17']);
+  finish();
+  await w.exporter.settled();
+  [bank] = w.exporter.state().results;
+  assert.deepEqual([bank.started_at, bank.ended_at], [at, '2026-11-24T11:03:45.000Z']);
+  assert.ok(batches().length > 0);
+  for (const b of batches()) assert.deepEqual([b.started_at, b.ended_at], [at, '2026-11-24T11:03:45.000Z']);
+});
+
+test('a source whose run couldn\'t start, or whose adapter is gone, still has when it began and ended', async () => {
+  const w = world();
+  await withSources(w, ['example.example-bank']);
+  w.env.runner.start = async () => {
+    w.tick(2000);
+    throw Object.assign(new Error('no permission'), { code: 'permission_missing' });
+  };
+  await w.exporter.start({ files: true });
+  await w.exporter.settled();
+  let [bank] = w.exporter.state().results;
+  assert.deepEqual([bank.status, bank.started_at, bank.ended_at], ['failed', '2026-11-24T10:00:00.000Z', '2026-11-24T10:00:02.000Z']);
+  const kept = BUNDLED['example.example-bank'];
+  delete BUNDLED['example.example-bank'];
+  try {
+    await w.exporter.start({ files: true });
+    await w.exporter.settled();
+  } finally {
+    BUNDLED['example.example-bank'] = kept;
+  }
+  [bank] = w.exporter.state().results;
+  assert.deepEqual([bank.status, bank.reason, bank.started_at, bank.ended_at], ['failed', 'gone', '2026-11-24T10:00:02.000Z', '2026-11-24T10:00:02.000Z']);
+});

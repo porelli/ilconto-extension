@@ -4629,8 +4629,121 @@
       }
     }
   },
+  "pinned_for_minutes": {
+    "message": "em andamento há $m$ min $s$ s",
+    "placeholders": {
+      "m": {
+        "content": "$1"
+      },
+      "s": {
+        "content": "$2"
+      }
+    }
+  },
+  "pinned_for_seconds": {
+    "message": "em andamento há $s$ s",
+    "placeholders": {
+      "s": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_now": {
+    "message": "Agora: $what$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_now_since": {
+    "message": "Agora: $what$ (desde $since$)",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      },
+      "since": {
+        "content": "$2"
+      }
+    }
+  },
+  "pinned_read_none": {
+    "message": "Nada lido ainda"
+  },
+  "pinned_read_one": {
+    "message": "$n$ linha lida até agora",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_read_other": {
+    "message": "$n$ linhas lidas até agora",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "pinned_running": {
     "message": "Exportando $n$ de $total$: $name$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_running_needs_check": {
+    "message": "Exportando $n$ de $total$: $name$. Ele espera você responder à verificação que o site mostra, na aba dele.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_running_needs_sign_in": {
+    "message": "Exportando $n$ de $total$: $name$. Ele espera você entrar, na aba dele.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_running_needs_you": {
+    "message": "Exportando $n$ de $total$: $name$. Ele espera por você, na aba dele.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_running_quiet": {
+    "message": "Exportando $n$ de $total$: $name$. Nada de novo há um minuto: se a aba dele mostrar uma entrada ou uma verificação, responda lá.",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -4661,6 +4774,23 @@
         "content": "$1"
       }
     }
+  },
+  "pinned_step": {
+    "message": "etapa $n$ de $total$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "pinned_step_finishing": {
+    "message": "terminando"
+  },
+  "pinned_step_starting": {
+    "message": "abrindo o site"
   },
   "pinned_to_go_one": {
     "message": "$n$ pendente",

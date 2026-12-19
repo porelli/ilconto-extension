@@ -4629,8 +4629,121 @@
       }
     }
   },
+  "pinned_for_minutes": {
+    "message": "running for $m$ min $s$ s",
+    "placeholders": {
+      "m": {
+        "content": "$1"
+      },
+      "s": {
+        "content": "$2"
+      }
+    }
+  },
+  "pinned_for_seconds": {
+    "message": "running for $s$ s",
+    "placeholders": {
+      "s": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_now": {
+    "message": "Now: $what$",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_now_since": {
+    "message": "Now: $what$ (since $since$)",
+    "placeholders": {
+      "what": {
+        "content": "$1"
+      },
+      "since": {
+        "content": "$2"
+      }
+    }
+  },
+  "pinned_read_none": {
+    "message": "Nothing read yet"
+  },
+  "pinned_read_one": {
+    "message": "$n$ row read so far",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_read_other": {
+    "message": "$n$ rows read so far",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "pinned_running": {
     "message": "Exporting $n$ of $total$: $name$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_running_needs_check": {
+    "message": "Exporting $n$ of $total$: $name$. It waits for you to answer the check the site shows, in its tab.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_running_needs_sign_in": {
+    "message": "Exporting $n$ of $total$: $name$. It waits for you to sign in, in its tab.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_running_needs_you": {
+    "message": "Exporting $n$ of $total$: $name$. It waits for you, in its tab.",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      },
+      "name": {
+        "content": "$3"
+      }
+    }
+  },
+  "pinned_running_quiet": {
+    "message": "Exporting $n$ of $total$: $name$. Nothing new for a minute: if its tab shows a sign-in or a check, answer it there.",
     "placeholders": {
       "n": {
         "content": "$1"
@@ -4661,6 +4774,23 @@
         "content": "$1"
       }
     }
+  },
+  "pinned_step": {
+    "message": "step $n$ of $total$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "pinned_step_finishing": {
+    "message": "finishing"
+  },
+  "pinned_step_starting": {
+    "message": "opening the site"
   },
   "pinned_to_go_one": {
     "message": "$n$ to go",
