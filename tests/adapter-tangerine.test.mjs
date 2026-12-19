@@ -48,7 +48,7 @@ test('an account that fails is reported and the others still come (partial)', as
   const report = await runPackage(pkg, { without: [`${API}/transactions?accountIdentifiers=tgr-acct-82c9&${Q}&skip=0&take=200`] });
   assert.equal(report.result.outcome, 'partial');
   assert.deepEqual(report.result.accounts, [{ account_id: 'tgr-acct-82c9', reason: 'Tangerine answered 404' }]);
-  assert.deepEqual([...new Set(report.outputs.transactions.map((t) => t.account_id))], ['tgr-acct-71f3']);
+  assert.deepEqual([...new Set(report.outputs.transactions.map((t) => t.account_id))], ['tgr-acct-71f3', 'tgr-acct-a4e1']);
 });
 
 test('signed out in the middle of the accounts ends the run there', async () => {
@@ -80,9 +80,47 @@ test('the kinds of account Tangerine names', async () => {
   const site = answering({ [`${API}/accounts`]: { status: 200, body: { accounts } } });
   const report = await runPackage(pkg, { site });
   assert.deepEqual(report.outputs.accounts.map((a) => [a.name, a.kind]), [
-    ['CHEQUING', 'chequing'], ['SAVINGS', 'savings'], ['CREDIT_CARD', 'credit_card'], ['TFSA_GIC', 'investment'],
-    ['LINE_OF_CREDIT_PERSONAL', 'credit_card'], ['MORTGAGE', 'loan'], ['SOMETHING', 'other'],
+    ['Chequing', 'chequing'], ['Savings', 'savings'], ['Credit Card', 'credit_card'], ['TFSA GIC', 'investment'],
+    ['Line of Credit Personal', 'credit_card'], ['Mortgage', 'loan'], ['Something', 'other'],
   ]);
+});
+
+test('each account is named as the person knows it, with its type and only its masked number', async () => {
+  const report = await runPackage(pkg);
+  assert.deepEqual(report.outputs.accounts.map((a) => a.name), [
+    'Juniper Chequing (…7104)', 'Bramble Savings (…2286)', 'Thistle RSP (RSP Savings …0937)', 'Rowan Rainy Day (TFSA Savings …0418)',
+  ]);
+  // The list's full numbers never leave the adapter, in any output.
+  const out = JSON.stringify(report.outputs);
+  assert.deepEqual(pkg.canaries.account_numbers.filter((n) => out.includes(n)), []);
+  assert.ok(pkg.canaries.account_numbers.length > 0);
+});
+
+test('a name without a nickname or description, a masked number shown, a number too short to mask', async () => {
+  const accounts = [
+    { number: 'n0', type: 'SAVINGS', display_name: 'Orchard Fund' },
+    { number: 'n1', type: 'CREDIT_CARD', display_name: '5300 **** **** 6620' },
+    { number: 'n2', type: 'CHEQUING', description: 'Wicket Chequing', display_name: 'No. 12' },
+    { number: 'n3' },
+  ];
+  const site = answering({ [`${API}/accounts`]: { status: 200, body: { accounts } } });
+  const report = await runPackage(pkg, { site });
+  assert.deepEqual(report.outputs.accounts.map((a) => a.name), [
+    'Orchard Fund (Savings)', 'Credit Card (…6620)', 'Wicket Chequing', 'Tangerine account',
+  ]);
+});
+
+test('a registered account\'s records name its wrapper, the others none', async () => {
+  const types = ['TFSA_SAVINGS', 'RSP_GIC', 'RRIF_SAVINGS', 'FHSA', 'LIRA_GIC', 'CHEQUING'];
+  const accounts = types.map((type, i) => ({ number: `w${i}`, type }));
+  const answers = { [`${API}/accounts`]: { status: 200, body: { accounts } } };
+  for (const [i] of types.entries()) {
+    const base = `${API}/transactions?accountIdentifiers=w${i}&${Q}`;
+    answers[`${base}&skip=0&take=1`] = { status: 200, body: { meta: { totalCount: 1 } } };
+    answers[`${base}&skip=0&take=200`] = { status: 200, body: { transactions: [{ id: 900 + i, posted_date: '2026-10-01T00:00:00', amount: 1, description: 'Interest Paid' }] } };
+  }
+  const report = await runPackage(pkg, { site: answering(answers) });
+  assert.deepEqual(report.outputs.transactions.map((t) => t.registered_type), ['ca.tfsa', 'ca.rrsp', 'ca.rrif', 'ca.fhsa', 'ca.lira', undefined]);
 });
 
 test('an e-Transfer names its other party, sent or received', async () => {

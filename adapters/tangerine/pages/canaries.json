@@ -1,8 +1,8 @@
 {
   "holder": ["Wren Halloway"],
-  "account_ids": ["tgr-acct-71f3", "tgr-acct-82c9", "tgr-acct-93d0"],
-  "account_numbers": [],
-  "account_names": ["Juniper Chequing", "Bramble Savings", "Thistle RSP"],
+  "account_ids": ["tgr-acct-71f3", "tgr-acct-82c9", "tgr-acct-93d0", "tgr-acct-a4e1"],
+  "account_numbers": ["4003117104", "3018822286", "3019930937", "3017740418"],
+  "account_names": ["Juniper Chequing", "Bramble Savings", "Thistle RSP", "Rowan Rainy Day"],
   "payees": ["Quillfeather Market", "Larchmont Payroll", "Saffron Streaming"],
-  "amounts": ["63.18", "1875.40", "14.07", "13.62", "9.99"]
+  "amounts": ["63.18", "1875.40", "14.07", "13.62", "9.99", "6.41"]
 }

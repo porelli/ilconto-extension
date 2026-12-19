@@ -2035,6 +2035,17 @@
       },
       "changes": [
         {
+          "version": "1.0.2",
+          "summary": {
+            "en": "Each account comes with its name, its type and the last digits of its number, never the whole number; a TFSA's or RSP's transactions say so.",
+            "fr": "Chaque compte arrive avec son nom, son type et les derniers chiffres de son numéro, jamais le numéro entier ; les opérations d'un CELI ou d'un REER le disent.",
+            "it": "Ogni conto arriva con il suo nome, il suo tipo e le ultime cifre del suo numero, mai il numero intero; i movimenti di un TFSA o di un RSP lo indicano.",
+            "de": "Jedes Konto kommt mit seinem Namen, seiner Art und den letzten Ziffern seiner Nummer, nie der ganzen Nummer; die Buchungen eines TFSA oder RSP geben das an.",
+            "es": "Cada cuenta llega con su nombre, su tipo y los últimos dígitos de su número, nunca el número entero; los movimientos de una TFSA o una RSP lo indican.",
+            "pt": "Cada conta chega com seu nome, seu tipo e os últimos dígitos do seu número, nunca o número inteiro; as transações de uma TFSA ou RSP o indicam."
+          }
+        },
+        {
           "version": "1.0.1",
           "summary": {
             "en": "“Sign in” opens the institution's sign-in page.",

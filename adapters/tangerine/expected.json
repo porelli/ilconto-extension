@@ -4,8 +4,8 @@
     "accounts": [],
     "refusals": [],
     "counts": {
-      "accounts": 3,
-      "transactions": 5
+      "accounts": 4,
+      "transactions": 6
     }
   },
   "outputs": {
@@ -14,7 +14,7 @@
         "account_id": "tgr-acct-71f3",
         "institution_name": "Tangerine",
         "source": "tangerine",
-        "name": "Juniper Chequing",
+        "name": "Juniper Chequing (…7104)",
         "currency": "CAD",
         "kind": "chequing"
       },
@@ -22,7 +22,7 @@
         "account_id": "tgr-acct-82c9",
         "institution_name": "Tangerine",
         "source": "tangerine",
-        "name": "Bramble Savings",
+        "name": "Bramble Savings (…2286)",
         "currency": "CAD",
         "kind": "savings"
       },
@@ -30,7 +30,15 @@
         "account_id": "tgr-acct-93d0",
         "institution_name": "Tangerine",
         "source": "tangerine",
-        "name": "Thistle RSP",
+        "name": "Thistle RSP (RSP Savings …0937)",
+        "currency": "CAD",
+        "kind": "investment"
+      },
+      {
+        "account_id": "tgr-acct-a4e1",
+        "institution_name": "Tangerine",
+        "source": "tangerine",
+        "name": "Rowan Rainy Day (TFSA Savings …0418)",
         "currency": "CAD",
         "kind": "investment"
       }
@@ -101,6 +109,20 @@
         "description": "Interest Paid",
         "institution_name": "Tangerine",
         "source": "tangerine"
+      },
+      {
+        "canonical_id": "tangerine_60317",
+        "date": "2026-10-31",
+        "account_id": "tgr-acct-a4e1",
+        "activity_type": "INTEREST",
+        "sub_type": "INTEREST",
+        "amount": "6.41",
+        "currency": "CAD",
+        "status": "posted",
+        "description": "Interest Paid",
+        "institution_name": "Tangerine",
+        "source": "tangerine",
+        "registered_type": "ca.tfsa"
       }
     ]
   },

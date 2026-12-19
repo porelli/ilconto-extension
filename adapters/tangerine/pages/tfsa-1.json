@@ -1,0 +1,6 @@
+{
+  "meta": { "totalCount": 1 },
+  "transactions": [
+    { "id": 60317, "posted_date": "2026-10-31T00:00:00", "type": "INTEREST", "amount": 6.41, "description": "Interest Paid", "status": "POSTED" }
+  ]
+}
