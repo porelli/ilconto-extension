@@ -123,10 +123,25 @@
     const field = / holds a token the adapter read$/.exec(said);
     return field === null ? t()('activity_refusal_said', { said }) : t()('activity_refusal_field', { field: said.slice(0, field.index) });
   }
+  /**
+   * A partial run's accounts as its record keeps them (`{account, reason}`,
+   * runner/activity.js): "Visa: open the card first, then run again; one of
+   * your accounts".
+   */
+  function accountsText(accounts) {
+    return accounts.map((a) => {
+      const label = typeof a.account === 'string' && a.account !== '' ? a.account : t()('run_account_unnamed');
+      return typeof a.reason === 'string' && a.reason !== '' ? t()('run_account_problem', { account: label, why: reasonText(a.reason) }) : label;
+    }).join(t()('run_list_semicolon'));
+  }
   function outcomeOf(v) {
     if (v.live) return { text: t()('activity_running'), tone: 'live' };
     if (!v.outcome) return { text: t()('activity_ended'), tone: 'none' };
     const [key, tone] = OUTCOMES[v.outcome.outcome] || OUTCOMES.failed;
+    // A partial run: each account it didn't read, by its name, with what its site script said of it.
+    if (v.outcome.outcome === 'partial' && Array.isArray(v.outcome.accounts) && v.outcome.accounts.length > 0) {
+      return { text: t()('activity_outcome_why', { outcome: t()(key), why: accountsText(v.outcome.accounts) }), tone };
+    }
     if (tone !== 'bad' || !v.outcome.reason) return { text: t()(key), tone };
     const why = t()('activity_outcome_why', { outcome: t()(key), why: reasonText(v.outcome.reason) });
     return { text: typeof v.outcome.said === 'string' && v.outcome.said !== '' ? `${why} ${saidText(v.outcome.said)}` : why, tone };
@@ -982,7 +997,7 @@
 
   return {
     GROUPS, TAB_GROUPS, TAB_FULL, FAILED, OUTCOMES, REQUESTS_NOTE, DOMAINS_NOTE, clock, when, knownWriteText, blockedText, allowedText, outsideText,
-    REASONS, reasonText, saidText, outcomeOf, span, summary, tabSummary, tabEmpty, title, detailsLink, maker, certificateText, explain, fold, badges, groups, rowExtra, runGroups, adapterLink, countsLine, requestsPart, runBody,
+    REASONS, reasonText, saidText, accountsText, outcomeOf, span, summary, tabSummary, tabEmpty, title, detailsLink, maker, certificateText, explain, fold, badges, groups, rowExtra, runGroups, adapterLink, countsLine, requestsPart, runBody,
     metaLine, section, tabSection, ownerLines, failedText, createLookups, slug, network, createNetworkUi, runsOf, runFor, createActivityUi, createTabUi, mountTab, mount,
   };
 });

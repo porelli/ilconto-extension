@@ -4686,6 +4686,22 @@
       }
     }
   },
+  "pinned_partial_one": {
+    "message": "$n$ teilweise",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_partial_other": {
+    "message": "$n$ teilweise",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "pinned_read_none": {
     "message": "Noch nichts gelesen"
   },
@@ -5130,8 +5146,8 @@
   "run_aborted": {
     "message": "Die Seite der Ausführung wurde neu geladen oder geschlossen, bevor die Ausführung fertig war"
   },
-  "run_account_why": {
-    "message": "$account$ ($why$)",
+  "run_account_problem": {
+    "message": "$account$: $why$",
     "placeholders": {
       "account": {
         "content": "$1"
@@ -5141,27 +5157,8 @@
       }
     }
   },
-  "run_accounts_not_read_one": {
-    "message": "$n$ Konto nicht gelesen: $accounts$.",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      },
-      "accounts": {
-        "content": "$2"
-      }
-    }
-  },
-  "run_accounts_not_read_other": {
-    "message": "$n$ Konten nicht gelesen: $accounts$.",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      },
-      "accounts": {
-        "content": "$2"
-      }
-    }
+  "run_account_unnamed": {
+    "message": "eines deiner Konten"
   },
   "run_adapter_gone": {
     "message": "Sein Seitenskript ist nicht mehr installiert: Entferne die Quelle oder füge das Seitenskript erneut hinzu."
@@ -5205,6 +5202,14 @@
     "message": "Wie üblich blockiert: $hosts$.",
     "placeholders": {
       "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_done_except": {
+    "message": "Fertig, außer: $accounts$.",
+    "placeholders": {
+      "accounts": {
         "content": "$1"
       }
     }

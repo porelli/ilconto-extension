@@ -2,7 +2,7 @@
   "manifest_version": 1,
   "id": "ilconto.td-easyweb",
   "name": "TD EasyWeb",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "license": "AGPL-3.0-or-later",
   "maintainer": { "name": "Il Conto contributors" },
   "institutions": [{ "name": "TD", "domain": "td.com" }],
@@ -19,5 +19,8 @@
   },
   "writes": [
     { "method": "POST", "url": "https://easyweb.td.com/ms/uainq/v1/accounts/{account}/transactions" }
+  ],
+  "known_page_writes": [
+    { "method": "POST", "url": "https://easyweb.td.com/ms/uainq/v1/accounts/sendnotification", "note": "EasyWeb's request to send a notification, which is no read" }
   ]
 }

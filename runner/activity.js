@@ -157,6 +157,12 @@
     return path.startsWith('/') ? path : null;
   }
 
+  /** `text` at most LOG_LINE characters, as a log line is kept: a longer one cut, ending with CUT. */
+  function logLine(text) {
+    const chars = [...String(text)];
+    return chars.length <= LOG_LINE ? chars.join('') : `${chars.slice(0, LOG_LINE - 1).join('')}${CUT}`;
+  }
+
   /** `path` at most PATH characters: a longer one cut, ending with CUT. */
   function cut(path) {
     const chars = [...path];
@@ -373,9 +379,8 @@
       },
       /** A line of the run's log: kept as written (cut past LOG_LINE), past LOGS counted only. */
       log(line) {
-        const chars = [...String(line)];
         if (logs.length >= LOGS) logsMore += 1;
-        else logs.push(chars.length <= LOG_LINE ? chars.join('') : `${chars.slice(0, LOG_LINE - 1).join('')}${CUT}`);
+        else logs.push(logLine(line));
         onChange();
       },
       /**
@@ -383,16 +388,26 @@
        * one; a refusal's reason keeps what the refusal said (`said`: the
        * runtime's words, which name a field and never hold a value it read,
        * "transactions[3].description holds a token the adapter read"), so a
-       * failure can be read from the record without running it again.
+       * failure can be read from the record without running it again. A
+       * partial run keeps each account it didn't read (`accounts`): the
+       * name the run read for it (of `named`, its accounts output), else
+       * null, and what its site script said of it (a code, or its problem
+       * and what to do, which the runtime let through), never the
+       * account's id nor a value.
        */
-      end(result = null) {
+      end(result = null, named = []) {
         ended = now();
         if (result && typeof result.outcome === 'string') {
           const reason = typeof result.reason === 'string' ? result.reason : null;
           const refusal = (Array.isArray(result.refusals) ? result.refusals : []).find((r) => r && r.code === reason && typeof r.message === 'string');
-          const chars = refusal === undefined ? [] : [...refusal.message];
-          const said = chars.length <= LOG_LINE ? chars.join('') : `${chars.slice(0, LOG_LINE - 1).join('')}${CUT}`;
-          outcome = { outcome: result.outcome, reason, ...(refusal === undefined ? {} : { said }) };
+          const said = refusal === undefined ? '' : logLine(refusal.message);
+          const missed = result.outcome === 'partial' && Array.isArray(result.accounts) ? result.accounts.filter((a) => a && typeof a === 'object') : [];
+          const names = new Map((Array.isArray(named) ? named : []).filter((a) => a && typeof a.name === 'string' && a.name.trim() !== '').map((a) => [a.account_id, a.name.trim()]));
+          const accounts = missed.map((a) => ({
+            account: names.has(a.account_id) ? logLine(names.get(a.account_id)) : null,
+            reason: typeof a.reason === 'string' && a.reason !== '' ? logLine(a.reason) : null,
+          }));
+          outcome = { outcome: result.outcome, reason, ...(refusal === undefined ? {} : { said }), ...(accounts.length === 0 ? {} : { accounts }) };
         }
       },
       /** The run's record, as kept: the adapter, its domains, the counts. */

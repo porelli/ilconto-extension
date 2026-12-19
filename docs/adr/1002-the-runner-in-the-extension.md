@@ -841,6 +841,44 @@ signed-in BMO tab): BMO's page in the run's copy said at once "Your session has 
    the person's tab, ends it when its summary POST is refused, as an adapter not declaring it
    shows (signed out, the POST in the notice's page writes), and reads where it is declared.
 
+### Amendment, 2026-12-19: TD EasyWeb, Morgan Stanley and Costco, and partial runs
+
+The operator's findings from the user's retest (TD EasyWeb 1.2.1, Morgan Stanley at Work 1.0.1,
+Costco 1.0.3): in the run's copy of the tab, each site's app lost its session. The designer's
+calls, by decisions 32 and 34.
+
+35. **Each site by what its app does in a copy.**
+   - **TD EasyWeb (1.2.2) runs in the person's own tab.** In a copy, EasyWeb's page loads again
+     and POSTs `/ms/uainq/v1/accounts/sendnotification`: by its name and use it asks TD to send a
+     notification, which is no read, so it is never declared a write (34 is for reads only).
+     Refused, TD said "We're sorry. Due to technical issues..." and the run's requests failed. In
+     the person's tab the app sent it before the run and nothing loads again. It is a known page
+     write (21): sent during a run, it stays blocked and stops nothing.
+   - **Morgan Stanley at Work (1.0.2) declares its page's token exchange**,
+     `POST /rest/participant/v2/auth/tokens`, as a write: a token exchange is a read in Il
+     Conto's rules (its schema's "a token refresh"), and changes nothing of the person's. Refused,
+     the app never made its API calls, so no header came and the run ended signed out. It keeps
+     running in a copy, which loads the page again for the capture (the app's calls then carry
+     the headers at once, where the person's own tab would wait for their next click).
+   - **Costco (1.0.4) runs in the person's own tab.** In a copy, Costco's app sent the copy to its
+     home page and its `idToken` was gone within a second (signed out), the person's tab then
+     holding a newly issued token. The adapter only reads the token from the page's storage and
+     calls Costco's API, so it needs nothing a copy gives.
+   The browser tests' synthetic TD ends its session when its notification is refused, the
+   synthetic Morgan Stanley calls nothing until its token exchange passes, and the synthetic
+   Costco signs out a second tab of it as it loads; each is run as before its fix (its code under
+   a test id, in a copy, or without the write: `variants` in `tests/browser/extension.mjs`) and
+   as fixed.
+36. **A partial run says so, with each account's problem and fix** (the user's retest of
+   2026-12-19: TD's run ended partial, its card and statements not read, and the user saw
+   "done", guessing the card was missing). Export all's line of a partial run says in sight
+   "Done, except: <account>: <what its site script said>" (each account by the name the run
+   read for it, "one of your accounts" without one, never its id), the pinned bar counts it as
+   partial, not done, and names it so once the export ended; the run's record keeps each
+   account it didn't read (`outcome.accounts`: its name and what was said, never its id nor a
+   value), shown on its card ("Partial: <account>: <...>"). Sending a partial run to Il Conto
+   as partial waits for Il Conto's route for a run's outcome, whose fields aren't settled yet.
+
 ## Alternatives considered
 
 - **The content script's isolated world for bundled adapters and recipes** (call 17's): see 4.

@@ -82,6 +82,11 @@
       "method": "GET",
       "url": "https://easyweb.td.com/waw/api/edelivery/estmt/documentdetail?documentKey=tdd-c4-1008",
       "file": "document-c4-1008.json"
+    },
+    {
+      "method": "POST",
+      "url": "https://easyweb.td.com/ms/uainq/v1/accounts/sendnotification?channel=SYNTHETIC",
+      "file": "notification.json"
     }
   ]
 }

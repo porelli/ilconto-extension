@@ -35,15 +35,35 @@ const MARK = "\n// Tests only: the page's mark that the watcher went in.\nif (ty
 export const TEST_BOOTSTRAP = 'https://rdap-bootstrap.example/rdap/dns.json';
 
 /**
+ * Bundled adapters as they were before a fix, for a browser test to show what the fix
+ * changed (`variants`): `{from, id, manifest}`, the folder adapters/<from>'s code under
+ * another id, its manifest as `manifest(m)` makes it, run in a copy of the person's tab
+ * (no extension.json), written to `dir`. Answers their folders.
+ */
+function variantFolders(dir, variants) {
+  return variants.map(({ from, id, manifest }) => {
+    const folder = path.join(dir, id);
+    fs.mkdirSync(folder, { recursive: true });
+    const source = path.join(ROOT, 'adapters', from);
+    const read = JSON.parse(fs.readFileSync(path.join(source, 'adapter.json'), 'utf8'));
+    fs.writeFileSync(path.join(folder, 'adapter.json'), `${JSON.stringify({ ...manifest(read), id, name: `Test: ${read.name}, before its fix` }, null, 2)}\n`);
+    fs.copyFileSync(path.join(source, 'adapter.js'), path.join(folder, 'adapter.js'));
+    return folder;
+  });
+}
+
+/**
  * The test build: the examples' adapters and, unless `testAdapters` is false, the tests' own
- * (tests/browser/adapters), which share bank.example with Example Bank. The usability harness
+ * (tests/browser/adapters), which share bank.example with Example Bank, and the `variants`
+ * of bundled adapters a suite asks for (variantFolders). The usability harness
  * leaves them out, so the person's sites show what a real build shows.
  */
-export function buildTestExtension({ loopback = true, submit, testAdapters = true } = {}) {
+export function buildTestExtension({ loopback = true, submit, testAdapters = true, variants = [] } = {}) {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'ilconto-ext-e2e-'));
   const own = testAdapters ? fs.readdirSync(TEST_ADAPTERS).map((d) => path.join(TEST_ADAPTERS, d)) : [];
+  const made = variantFolders(path.join(out, 'variants'), variants);
   execFileSync('bash', [path.join(ROOT, 'scripts/build.sh')], {
-    env: { ...process.env, OUT: out, ILCONTO_EXTRA_ADAPTERS: [...EXAMPLES, ...own].join(':') },
+    env: { ...process.env, OUT: out, ILCONTO_EXTRA_ADAPTERS: [...EXAMPLES, ...own, ...made].join(':') },
     stdio: 'ignore',
   });
   for (const target of ['chrome', 'firefox']) {

@@ -797,7 +797,10 @@
       const said = (value) => words().word(value);
       // A run the extension stopped: what happened, in sight, with "Report it" (its blocked hosts stay below, under Details).
       const stopped = r.status === 'failed' && typeof r.stopped === 'string';
-      if (r.detail) (stopped ? shown : lines).push(el('div', { className: stopped ? 'be-adapter-meta be-error' : 'be-adapter-meta', textContent: said(r.detail) }));
+      // A partial run: "Done, except: <account>: <what to do>", in sight too (the user's retest of
+      // 2026-12-19 read a partial run as done, the missing card only guessed).
+      const partial = r.status === 'partial';
+      if (r.detail) (stopped || partial ? shown : lines).push(el('div', { className: stopped ? 'be-adapter-meta be-error' : 'be-adapter-meta', textContent: said(r.detail) }));
       if (stopped) stoppedReport(r, actions);
       // Read, and on its way to Il Conto: not complete before Il Conto took it (ADR-1005, amended 2026-12-19).
       if (r.status === 'running' && r.reading && r.reading.sending === true) {
@@ -1005,7 +1008,8 @@
     }
 
     /** How the export's ended sources stand, by the pinned bar's three words, and how many are still to go. */
-    const DONE = ['complete', 'partial'];
+    const DONE = ['complete'];
+    const PARTIAL = ['partial'];
     const SKIPPED = ['skipped', 'left_for_you'];
     const TO_GO = ['running', 'waiting'];
 
@@ -1038,7 +1042,7 @@
       }
       renderNow(state.running && now >= 0 ? state.results[now] : null);
       const count = (list) => state.results.filter((r) => list.includes(r.status)).length;
-      const parts = [['pinned_done', count(DONE)], ['pinned_failed', state.results.length - count(DONE) - count(SKIPPED) - count(TO_GO)], ['pinned_skipped', count(SKIPPED)], ['pinned_to_go', count(TO_GO)]];
+      const parts = [['pinned_done', count(DONE)], ['pinned_partial', count(PARTIAL)], ['pinned_failed', state.results.length - count(DONE) - count(PARTIAL) - count(SKIPPED) - count(TO_GO)], ['pinned_skipped', count(SKIPPED)], ['pinned_to_go', count(TO_GO)]];
       const counted = parts.filter(([key, n]) => n > 0 || key === 'pinned_done').map(([key, n]) => t.plural(key, n)).join(' · ');
       const counts = $('be-pinned-counts');
       // One count (S13): with none running, the counts are the line itself.
@@ -1050,8 +1054,9 @@
       counts.textContent = counted;
       inWords(counts, 'pinned_done_other');
       // Once it ended, each source that didn't end well named with how (S16), its way on under See results.
-      const unwell = state.running ? [] : model.lines.filter((line) => line.tone !== 'ok');
-      $('be-pinned-unwell').replaceChildren(...unwell.map((line) => el('li', { lang: language(), textContent: `${line.name}: ${line.text}` })));
+      // A partial one says which accounts it didn't read and what to do ("Done, except: ..."), not just "partial".
+      const unwell = state.running ? [] : model.lines.map((line, i) => [line, state.results[i]]).filter(([line]) => line.tone !== 'ok');
+      $('be-pinned-unwell').replaceChildren(...unwell.map(([line, r]) => el('li', { lang: language(), textContent: `${line.name}: ${r && r.status === 'partial' && r.detail ? words().word(r.detail) : line.text}` })));
       $('be-pinned-unwell').hidden = unwell.length === 0;
       // Waiting for the person, each with its tab and its skip (the strip on the site says the same, ADR-1351).
       const waits = state.running ? state.results.filter((r) => r.waiting === true) : [];

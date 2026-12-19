@@ -390,6 +390,24 @@
   }
 
   /**
+   * The accounts a run didn't read, each `{account, reason}`: the name the
+   * run read for it (its `accounts` output), else null, never its id (an
+   * account number at some sites); and what its site script said of it
+   * (its problem and what to do), else null.
+   */
+  function problemsOf(report) {
+    const named = new Map();
+    for (const a of (report.outputs && report.outputs.accounts) || []) {
+      if (a && typeof a.account_id === 'string' && typeof a.name === 'string' && a.name.trim() !== '') named.set(a.account_id, a.name.trim());
+    }
+    return ((report.result && report.result.accounts) || []).map((a) => ({
+      account: named.has(a.account_id) ? named.get(a.account_id) : null,
+      // Its own last full stop dropped: the line ends with one.
+      reason: typeof a.reason === 'string' && a.reason.trim() !== '' ? a.reason.trim().replace(/\.+$/, '') || null : null,
+    }));
+  }
+
+  /**
    * How a run's report ended, for its line: its status, its reason in the
    * shared pages' codes (`pages`' REASONS, vendor/ilconto/source-pages.js), and the
    * extension's own detail, which says only what the shared line doesn't
@@ -410,14 +428,16 @@
       case 'complete':
         return { status: 'complete', reason: null, detail: null };
       case 'partial': {
-        const accounts = report.result.accounts || [];
-        const each = accounts.map((a) => {
-          if (!a.reason) return a.account_id;
-          const r = reasonOf(a.reason, null, reasons);
-          return I18n.coded('run_account_why', { account: a.account_id, why: r.shared === null ? a.reason : I18n.reason(r.shared) });
+        // "Done, except: <account>: <its problem and fix>", each account by the name the run
+        // read for it, never its id (the user's retest of 2026-12-19 read a partial run as done).
+        const each = problemsOf(report).map(({ account, reason }) => {
+          const label = account === null ? I18n.coded('run_account_unnamed') : account;
+          if (reason === null) return label;
+          const r = reasonOf(reason, null, reasons);
+          return I18n.coded('run_account_problem', { account: label, why: r.shared === null ? reason : I18n.reason(r.shared) });
         });
-        const not = accounts.length === 0 ? null : I18n.codedPlural('run_accounts_not_read', accounts.length, { accounts: I18n.list(each, 'run_list_comma') });
-        const detail = [not, why.detail].filter(Boolean);
+        const except = each.length === 0 ? null : I18n.coded('run_done_except', { accounts: I18n.list(each, 'run_list_semicolon') });
+        const detail = [except, why.detail].filter(Boolean);
         return { status: 'partial', reason: why.shared, detail: detail.length === 0 ? null : detail };
       }
       case 'signed_out':
@@ -1802,5 +1822,5 @@
     };
   }
 
-  return { SOURCES, UNSENT, UNSENT_CHARS, CAPABILITIES, storeStartOf, isStore, ROWS, receiptsFor, stepOf, OVERLAP_DAYS, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, STOPPED, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
+  return { SOURCES, UNSENT, UNSENT_CHARS, CAPABILITIES, storeStartOf, isStore, ROWS, problemsOf, receiptsFor, stepOf, OVERLAP_DAYS, PART_CHARS, WAITING_BECAUSE, BY_ADAPTER_UPDATE, STOPPED, ExportError, sinceOf, sinceFor, knows, startPage, reasonOf, ended, countsOf, sentLine, createExporter };
 });

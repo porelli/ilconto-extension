@@ -177,12 +177,19 @@ test('the day a run starts from, the default page, what a report says', () => {
   // How a run ended: its status, its reason in the shared pages' codes, and only what the shared line can't say.
   const r = (result) => worded(exporter.ended({ result }, formats));
   assert.deepEqual(r({ outcome: 'complete', counts: { accounts: 2, balances: 0 } }), { status: 'complete', reason: null, detail: null });
+  // A partial run: each account it didn't read by the name the run read for it (never its id), with what to do.
   assert.deepEqual(r({ outcome: 'partial', counts: { transactions: 3 }, accounts: [{ account_id: 'chq-1', reason: 'site_changed' }, { account_id: 'sav-2', reason: 'locked_out' }, { account_id: 'tfsa' }] }), {
-    status: 'partial', reason: null, detail: '3 accounts not read: chq-1 (the site no longer matches), sav-2 (locked_out), tfsa.',
+    status: 'partial', reason: null, detail: 'Done, except: one of your accounts: the site no longer matches; one of your accounts: locked_out; one of your accounts.',
   });
+  const named = { accounts: [{ account_id: 'tdk-c4', name: 'Visa (SYNTHETIC)' }, { account_id: 'tdk-b2', name: '  ' }, { account_id: 'other' }] };
+  assert.deepEqual(worded(exporter.ended({ outputs: named, result: { outcome: 'partial', accounts: [{ account_id: 'tdk-c4', reason: 'open the card in EasyWeb first (click it on Accounts Overview), then run again.' }, { account_id: 'tdk-b2', reason: ' ' }] } }, formats)), {
+    status: 'partial', reason: null, detail: 'Done, except: Visa (SYNTHETIC): open the card in EasyWeb first (click it on Accounts Overview), then run again; one of your accounts.',
+  });
+  assert.deepEqual(exporter.problemsOf({ result: { outcome: 'partial', accounts: [{ account_id: 'x', reason: '...' }] } }), [{ account: null, reason: null }]);
+  assert.deepEqual(exporter.problemsOf({ outputs: {}, result: {} }), []);
   assert.deepEqual(r({ outcome: 'partial', counts: {}, accounts: [] }), { status: 'partial', reason: null, detail: null });
   assert.deepEqual(r({ outcome: 'partial', reason: 'timeout', counts: {} }), { status: 'partial', reason: 'timeout', detail: null });
-  assert.deepEqual(r({ outcome: 'partial', reason: 'odd', accounts: [{ account_id: 'chq-1', reason: 'timeout' }] }), { status: 'partial', reason: null, detail: '1 account not read: chq-1 (it took too long). Its site script said: odd.' });
+  assert.deepEqual(r({ outcome: 'partial', reason: 'odd', accounts: [{ account_id: 'chq-1', reason: 'timeout' }] }), { status: 'partial', reason: null, detail: 'Done, except: one of your accounts: it took too long. Its site script said: odd.' });
   assert.deepEqual(r({ outcome: 'signed_out' }), { status: 'signed_out', reason: null, detail: null });
   assert.deepEqual(r({ outcome: 'signed_out', reason: 'auth_required' }), { status: 'signed_out', reason: 'auth_required', detail: null });
   assert.deepEqual(r({ outcome: 'signed_out', reason: 'no session' }), { status: 'signed_out', reason: null, detail: 'No session.' });

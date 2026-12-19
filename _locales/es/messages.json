@@ -4686,6 +4686,22 @@
       }
     }
   },
+  "pinned_partial_one": {
+    "message": "$n$ parcial",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "pinned_partial_other": {
+    "message": "$n$ parciales",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
   "pinned_read_none": {
     "message": "Nada leído todavía"
   },
@@ -5130,8 +5146,8 @@
   "run_aborted": {
     "message": "la página de la ejecución se volvió a cargar o se cerró antes de que terminara la ejecución"
   },
-  "run_account_why": {
-    "message": "$account$ ($why$)",
+  "run_account_problem": {
+    "message": "$account$: $why$",
     "placeholders": {
       "account": {
         "content": "$1"
@@ -5141,27 +5157,8 @@
       }
     }
   },
-  "run_accounts_not_read_one": {
-    "message": "$n$ cuenta no leída: $accounts$.",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      },
-      "accounts": {
-        "content": "$2"
-      }
-    }
-  },
-  "run_accounts_not_read_other": {
-    "message": "$n$ cuentas no leídas: $accounts$.",
-    "placeholders": {
-      "n": {
-        "content": "$1"
-      },
-      "accounts": {
-        "content": "$2"
-      }
-    }
+  "run_account_unnamed": {
+    "message": "una de tus cuentas"
   },
   "run_adapter_gone": {
     "message": "Su script del sitio ya no está instalado: quita la fuente o vuelve a añadir el script del sitio."
@@ -5205,6 +5202,14 @@
     "message": "Bloqueados como de costumbre: $hosts$.",
     "placeholders": {
       "hosts": {
+        "content": "$1"
+      }
+    }
+  },
+  "run_done_except": {
+    "message": "Hecho, excepto: $accounts$.",
+    "placeholders": {
+      "accounts": {
         "content": "$1"
       }
     }

@@ -774,7 +774,7 @@
         // The requests the runtime never told of, kept as the background sent them.
         for (const b of run.brokered.splice(0)) run.activity.requested(b, held(run));
         run.activity.page(timing.blocked, timing.files);
-        run.activity.end(run.paused ? { outcome: 'skipped', reason: 'paused' } : outcome);
+        run.activity.end(run.paused ? { outcome: 'skipped', reason: 'paused' } : outcome, run.outputs.accounts || []);
         network = run.activity.snapshot();
         env.onActivity(network, true);
       }
