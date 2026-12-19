@@ -57,9 +57,8 @@
     };
     const status = el('p', { class: 'be-note', id: 'be-here-status', role: 'status', 'aria-live': 'polite' });
     // The choice, kept as the person leaves it while the block is drawn again; until they do, Export
-    // all's (`env.outputs`, kept for the panel and the sources page), else Il Conto once connected (the
-    // operator's finding of 2026-12-19: "Export now" sent a connected person's run to files alone, so
-    // Il Conto never got it).
+    // all's (`env.outputs`, kept for the panel and the sources page), else Il Conto once connected
+    // (2026-12-19: "Export now" defaulted to files alone, whatever Export all sent to).
     const chosen = { ilconto: null, files: null };
     /** Where "Export now" sends, as chosen here, else as Export all does, else to Il Conto when connected (else files). */
     function destinations() {

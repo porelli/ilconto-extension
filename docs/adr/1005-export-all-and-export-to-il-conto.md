@@ -161,17 +161,22 @@ call it).
 
 ### Amendment, 2026-12-19: a run for Il Conto ends once Il Conto took it
 
-The user's retest: Amazon.ca ran from the side panel's "Export now" for 7½ minutes and read 145
-orders, its run said complete, and Il Conto got nothing. "Export now" sent a connected
-person's run to files alone unless they ticked "To Il Conto" there (its own default, not Export
-all's), and the side panel's "On this site" never said where it went; what the run read was in
-the background's memory only, gone once the browser stopped its service worker. And a store's
-first export in a new browser read its whole history, as `firstDay` looked only at accounts.
+The user's retest: Amazon.ca read 145 orders in 7½ minutes and its line said complete at
+16:30:30Z, while its last export to Il Conto stayed unset; Il Conto committed the 145 receipts
+at 16:32:28Z. A run's line took how the run read ("complete") the moment the site was read,
+before its data went out, and kept it through the sending: Il Conto's import of 145 receipts
+took two minutes, with nothing saying it was under way, and the run's last export to Il Conto
+was written only once Il Conto answered. Had the sending failed, or the browser stopped the
+background meanwhile, the line would still have said complete, and what the run read was in
+the background's memory only. Separately, the side panel's "Export now" sent to files alone
+unless "To Il Conto" was ticked there (its own default, not Export all's). And a store's first
+export in a new browser read its whole history, as `firstDay` looked only at accounts.
 
 10. **"Export now" sends where Export all does** (`ilconto.outputs`, the one choice of the panel
     and the sources page) until the person chooses here, else to Il Conto once connected.
 11. **Never "complete" before Il Conto took it.** A run for Il Conto that read stays running
-    while it sends, then ends as it read; anything that fails once it read (its files, the
+    while it sends, and says so ("Sending to Il Conto…", on its line and the pinned bar), then
+    ends as it read; anything that fails once it read (its files, the
     sending, a connection that stopped before it) ends it failed and says why. What it read
     (its outputs, its network report, its times, the adapter's provenance and the manifest's
     part the sending needs) is kept in `storage.local` (`ilconto.unsent`, by source, at most

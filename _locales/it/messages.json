@@ -4792,6 +4792,9 @@
   "pinned_step_finishing": {
     "message": "conclusione"
   },
+  "pinned_step_sending": {
+    "message": "invio a Il Conto di quanto letto"
+  },
   "pinned_step_starting": {
     "message": "apertura del sito"
   },
@@ -6044,6 +6047,9 @@
         "content": "$1"
       }
     }
+  },
+  "sources_sending": {
+    "message": "Invio a Il Conto…"
   },
   "sources_sign_in": {
     "message": "Accedi a $name$",

@@ -4792,6 +4792,9 @@
   "pinned_step_finishing": {
     "message": "fin de la lecture"
   },
+  "pinned_step_sending": {
+    "message": "envoi de ce qui a été lu à Il Conto"
+  },
   "pinned_step_starting": {
     "message": "ouverture du site"
   },
@@ -6044,6 +6047,9 @@
         "content": "$1"
       }
     }
+  },
+  "sources_sending": {
+    "message": "Envoi à Il Conto…"
   },
   "sources_sign_in": {
     "message": "Se connecter à $name$",

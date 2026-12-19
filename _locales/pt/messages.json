@@ -4792,6 +4792,9 @@
   "pinned_step_finishing": {
     "message": "terminando"
   },
+  "pinned_step_sending": {
+    "message": "a enviar para o Il Conto o que leu"
+  },
   "pinned_step_starting": {
     "message": "abrindo o site"
   },
@@ -6044,6 +6047,9 @@
         "content": "$1"
       }
     }
+  },
+  "sources_sending": {
+    "message": "A enviar para o Il Conto…"
   },
   "sources_sign_in": {
     "message": "Entrar em $name$",

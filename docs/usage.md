@@ -205,7 +205,7 @@ Conto has (its receipts' purchase days when Il Conto lists `import.known.dates`,
 it last got them), said on its row before it runs ("From Nov 27, a week before your newest
 Amazon.ca order in Il Conto"); it reads everything only when Il Conto has none. A run for
 files, a bank's first export and the one after "Export everything again" read everything.
-A run for Il Conto never ends complete before Il Conto took it: when sending fails, what it
-read is kept in this browser and its row says so, with "Send again", which sends the same
+A run for Il Conto never ends complete before Il Conto took it: while Il Conto imports it says
+"Sending to Il Conto…", and when sending fails, what it read is kept in this browser and its row says so, with "Send again", which sends the same
 rows without running the site. Declaring `known` is approved as a domain is, and an update adding a kind waits
 for your approval.

@@ -796,6 +796,10 @@
       // The background's lines are coded (runner/i18n.js): worded here, in the page's language.
       const said = (value) => words().word(value);
       if (r.detail) lines.push(el('div', { className: 'be-adapter-meta', textContent: said(r.detail) }));
+      // Read, and on its way to Il Conto: not complete before Il Conto took it (ADR-1005, amended 2026-12-19).
+      if (r.status === 'running' && r.reading && r.reading.sending === true) {
+        lines.push(inWords(el('div', { className: 'be-adapter-meta be-sending', textContent: words()('sources_sending') }), 'sources_sending'));
+      }
       if (r.sent_line) lines.push(el('div', { className: 'be-adapter-meta', textContent: said(r.sent_line) }));
       // Receipts waiting in the person's Inbox: a way there, on the Il Conto they went to.
       if (r.sent && r.sent.receipts && r.sent.receipts.held > 0 && server.url) {
@@ -936,7 +940,7 @@
     }
 
     /** What a result's line is drawn from. */
-    const drawnFrom = (line, r) => JSON.stringify([line, r.detail, r.sent_line, r.send_error, r.send_code, r.unsent, r.notice, r.files, r.tab_id, r.waiting,
+    const drawnFrom = (line, r) => JSON.stringify([line, r.detail, Boolean(r.reading && r.reading.sending), r.sent_line, r.send_error, r.send_code, r.unsent, r.notice, r.files, r.tab_id, r.waiting,
       r.status === 'site_changed' ? [changedHelp.get(adapterOf(r.key)), changedChecks.get(adapterOf(r.key))] : null]);
 
     /**
@@ -1056,6 +1060,8 @@
       const reading = r.reading || null;
       const needs = reading && reading.step ? reading.step.needs_you : null;
       if (needs !== null) return NEEDS_KEYS[needs] || NEEDS_KEYS.you;
+      // Sending what it read: Il Conto's import takes its time, nothing to answer in the tab.
+      if (reading && reading.sending === true) return 'pinned_running';
       if (reading && clock() - Date.parse(reading.news_at) >= QUIET_MS) return 'pinned_running_quiet';
       return 'pinned_running';
     }
@@ -1069,6 +1075,7 @@
     /** What running source `r` reads now (its adapter's message, else its step), from which day: the words and their key. */
     function stepText(reading, t) {
       const { step } = reading;
+      if (reading.sending === true) return [t('pinned_now', { what: t('pinned_step_sending') }), 'pinned_now'];
       let what;
       if (step === null || (step.message === null && step.total === null)) what = t('pinned_step_starting');
       else if (step.message !== null) what = step.message;

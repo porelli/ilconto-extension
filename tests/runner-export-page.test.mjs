@@ -1652,6 +1652,17 @@ test('the pinned bar of the source running (the retest of 2026-12-19): what it r
   await p.renderState(going(broker({ reading: reading({ news_at: '2026-11-24T10:00:08.000Z' }) })));
   assert.equal(byId['be-pinned-text'].textContent, 'Exporting 2 of 2: Example Broker');
 
+  // Read, and sending to Il Conto (145 receipts took it two minutes, 2026-12-19): said so, on the bar and its line,
+  // never "complete" meanwhile, and no "nothing new" while Il Conto imports.
+  await p.renderState(going(broker({ read: true, reading: reading({ sending: true, news_at: '2026-11-24T10:00:07.000Z' }) })));
+  assert.equal(byId['be-pinned-text'].textContent, 'Exporting 2 of 2: Example Broker');
+  assert.deepEqual(lines().slice(0, 1), ['Now: sending what it read to Il Conto']);
+  const sendingLine = progressOf(byId).items[1];
+  assert.match(sendingLine.textContent, /Sending to Il Conto…/);
+  assert.doesNotMatch(sendingLine.textContent, /complete/);
+  await p.renderState(going(broker()));
+  assert.doesNotMatch(progressOf(byId).items[1].textContent, /Sending to Il Conto/);
+
   // Its run without a tab yet: no Go to its tab, until it has one; seconds only under a minute.
   clock = Date.parse('2026-11-24T10:00:09Z');
   await p.renderState(going(broker({ tab_id: null })));

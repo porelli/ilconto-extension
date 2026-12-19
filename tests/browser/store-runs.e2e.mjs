@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A store's runs to Il Conto in both browsers (ADR-1005, amended 2026-12-19,
-// the operator's two findings from the user's retest: Amazon.ca read 145
-// orders from the side panel, said complete, and Il Conto got nothing; and
-// its first export in a new browser read its whole history), on Il Conto's
-// synthetic Example Store against the stand-in Il Conto on this computer:
+// the operator's findings from the user's retest: Amazon.ca read 145 orders,
+// said complete two minutes before Il Conto had imported them; and its first
+// export in a new browser read its whole history), on Il Conto's synthetic
+// Example Store against the stand-in Il Conto on this computer:
 // - "Export now" in the side panel sends a connected person's run to Il
-//   Conto by default (it went to files alone);
+//   Conto by default (it went to files alone), and says it sends while Il
+//   Conto imports slowly, never complete before;
 // - a store's first export starts a week before the newest Il Conto has of
 //   it, said on its row before it runs;
 // - a run whose sending fails ends failed, never complete, and what it read
@@ -50,12 +51,29 @@ for (const name of BROWSERS) {
         // Connected, nothing chosen yet: To Il Conto, not files alone.
         assert.deepEqual(await world.browser.evaluate(panel, "['be-here-to-ilconto', 'be-here-to-files'].map((id) => document.getElementById(id).checked)"), [true, false]);
         const sent = ilconto.sent(RECEIPTS).length;
+        // Il Conto imports slowly (145 receipts took it two minutes, 2026-12-19): the run says it sends, never complete.
+        let release;
+        ilconto.holding.set(RECEIPTS, new Promise((resolve) => { release = resolve; }));
         assert.equal(await world.browser.evaluate(panel, `(() => {
           const b = [...document.querySelectorAll('#be-here button')].find((x) => x.getAttribute('aria-label') === 'Export now: Example Store');
           if (!b) return false;
           b.click();
           return true;
         })()`), true);
+        const sending = await until(async () => {
+          const state = await action(world, { action: 'export-state' });
+          return state.results.length === 1 && state.results[0].reading && state.results[0].reading.sending === true && state;
+        });
+        assert.deepEqual([sending.running, sending.results[0].status, sending.results[0].read], [true, 'running', true]);
+        const exportPage = await world.browser.page('runner/export.html');
+        try {
+          assert.equal(await until(async () => /Sending to Il Conto…/.test(await world.browser.evaluate(exportPage, "document.getElementById('be-results').textContent"))), true);
+          assert.match(await world.browser.evaluate(exportPage, "document.getElementById('be-pinned-now').textContent"), /Now: sending what it read to Il Conto/);
+        } finally {
+          await world.browser.closeTab(exportPage);
+        }
+        ilconto.holding.delete(RECEIPTS);
+        release();
         const done = await until(async () => {
           const state = await action(world, { action: 'export-state' });
           return !state.running && state.results.length === 1 && state.results[0].status !== 'waiting' && state;

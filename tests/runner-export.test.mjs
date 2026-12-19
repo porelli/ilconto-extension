@@ -1854,6 +1854,7 @@ test('a store run whose sending fails ends failed, never "complete", and what it
   w.tick(60_000);
   const started = await w.exporter.sendAgain(storeKey);
   assert.deepEqual([started.running, started.one, started.destinations], [true, true, { ilconto: true, files: false }]);
+  assert.deepEqual([w.exporter.state().results[0].status, w.exporter.state().results[0].reading.sending], ['running', true], 'sending, said so');
   await w.exporter.settled();
   assert.equal(w.runs.length, runs, 'the site not read again');
   const [again] = w.exporter.state().results;
@@ -1879,7 +1880,7 @@ test('while a store run sends it says it runs, never "complete"; a background th
   await w.exporter.start({ ilconto: true, files: true });
   await until(() => w.kept[exporter.UNSENT] && w.kept[exporter.UNSENT][storeKey]);
   const [sending] = w.exporter.state().results;
-  assert.deepEqual([sending.status, sending.read, sending.files], ['running', true, 1]);
+  assert.deepEqual([sending.status, sending.read, sending.files, sending.reading.sending], ['running', true, 1, true]);
   // The background stops while it sends (a browser's service worker): a new one finds it waiting, with "Send again".
   const restarted = exporter.createExporter(w.env);
   const [row] = await restarted.sources();

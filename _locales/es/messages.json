@@ -4792,6 +4792,9 @@
   "pinned_step_finishing": {
     "message": "terminando"
   },
+  "pinned_step_sending": {
+    "message": "enviando a Il Conto lo leído"
+  },
   "pinned_step_starting": {
     "message": "abriendo el sitio"
   },
@@ -6044,6 +6047,9 @@
         "content": "$1"
       }
     }
+  },
+  "sources_sending": {
+    "message": "Enviando a Il Conto…"
   },
   "sources_sign_in": {
     "message": "Iniciar sesión en $name$",

@@ -797,6 +797,8 @@
         result.unsent = (await keepUnsent(source, manifest, end, times, runSource, report)) ? { at, rows: rowsIn(report.outputs), why: null, code: null } : null;
         // The connection stopped for a source before this one: not sent either.
         if (stop.error !== null) return unsent(stop.error, stop.code);
+        // Sending, said as such meanwhile (145 receipts took Il Conto two minutes, 2026-12-19).
+        result.reading = { ...result.reading, sending: true, news_at: new Date(env.now()).toISOString() };
         result.sent = await send(report, manifest, times, runSource);
         result.sent_line = sentLine(result.sent);
       } catch (error) {
@@ -829,7 +831,7 @@
     async function resend(held) {
       const result = resultOf(held.key);
       const startedAt = new Date(env.now()).toISOString();
-      Object.assign(result, { status: 'running', read: true, counts: held.counts || {}, started_at: startedAt, unsent: unsentView(held), reading: { step: null, since: null, rows: held.rows, news_at: startedAt } });
+      Object.assign(result, { status: 'running', read: true, counts: held.counts || {}, started_at: startedAt, unsent: unsentView(held), reading: { step: null, since: null, rows: held.rows, news_at: startedAt, sending: true } });
       const end = { status: held.status, reason: held.reason || null, detail: held.detail || null };
       try {
         result.sent = await send(held.report, held.manifest, { started_at: held.started_at, ended_at: held.ended_at }, held.run_source);
