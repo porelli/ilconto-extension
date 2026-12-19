@@ -2489,3 +2489,34 @@ test("a failed run's report whose network report Il Conto refuses goes again wit
   assert.deepEqual(reportsOf(w).map((r) => [r.outcome, r.reason, 'network_report' in r]), [['failed', 'timeout', true], ['failed', 'timeout', false]]);
   assert.equal(w.exporter.state().results[0].review_url, `${BASE_URL}/imports?run=sr-1`);
 });
+
+test("a waiting source whose try fails on its closing tab is reported as its signed-out try ended, not as that failure (ADR-1391)", async () => {
+  for (const fails of ['throws', 'reports']) {
+    const w = contractWorld(CONTRACT, { ends: { 'example.example-bank': (r) => ({ ...reportOf(r.adapter, 'signed_out'), result: { ...reportOf(r.adapter, 'signed_out').result, reason: 'auth_required' } }) } });
+    await withSources(w, ['example.example-bank']);
+    await w.exporter.start({ ilconto: true });
+    await until(() => w.exporter.state().results[0].waiting === true);
+    const tab = w.exporter.state().results[0].tab_id;
+    // The tab closes as the try runs: it fails on it before the browser says it closed.
+    w.env.tabs = async () => [];
+    w.env.runner.start = async (request) => {
+      if (fails === 'throws') throw new Error(`No tab with id: ${tab}.`);
+      return { ...reportOf(request.adapter, 'failed'), result: { outcome: 'failed', reason: 'tab_closed', accounts: [], refusals: [], counts: {} } };
+    };
+    w.exporter.tabLoaded(tab, 'https://bank.example/accounts');
+    await w.exporter.settled();
+    assert.equal(w.exporter.state().results[0].status, 'skipped', fails);
+    assert.deepEqual(reportsOf(w).map((r) => [r.outcome, r.reason]), [['signed_out', 'auth_required']], fails);
+  }
+  // Exported for files: nothing kept to report, and nothing reported.
+  const w = contractWorld(CONTRACT, { ends: { 'example.example-bank': (r) => reportOf(r.adapter, 'signed_out') } });
+  await withSources(w, ['example.example-bank']);
+  await w.exporter.start({ files: true });
+  await until(() => w.exporter.state().results[0].waiting === true);
+  const tab = w.exporter.state().results[0].tab_id;
+  w.env.tabs = async () => [];
+  w.env.runner.start = async () => { throw new Error('No tab.'); };
+  w.exporter.tabLoaded(tab, 'https://bank.example/accounts');
+  await w.exporter.settled();
+  assert.deepEqual(reportsOf(w), []);
+});

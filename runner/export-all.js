@@ -1586,6 +1586,8 @@
       w.loaded = false;
       w.trying = true;
       const before = unreported.get(w.source.key);
+      /** A try that ran nothing of its own (its tab had left its page, or closed): the report is still the signed-out try's. */
+      const keepReport = () => (before === undefined ? unreported.delete(w.source.key) : unreported.set(w.source.key, before));
       const report = await exportSource({ ...w.source, tabId: w.tabId, behind: true }, destinations, stop);
       w.trying = false;
       const result = resultOf(w.source.key);
@@ -1593,6 +1595,7 @@
       if (result.status === 'failed' && w.skipped === undefined && !(await tabOpen(w.tabId))) w.skipped = 'run_sign_in_closed';
       // Skipped (or its tab closed) while it tried, still signed out or failing on its closed tab: skipped now.
       if ((result.status === 'signed_out' || result.status === 'failed') && w.skipped !== undefined) {
+        if (result.status === 'failed') keepReport();
         await doneWaiting(w, w.skipped);
         return;
       }
@@ -1601,8 +1604,7 @@
       // closed): nothing ran, so it waits on, for its tab's next page of its hosts or its close.
       if (result.status === 'failed' && report !== undefined && OFF_THE_PAGE.has(report.result && report.result.reason)) {
         Object.assign(result, { status: 'waiting', reason: 'needs_you', detail: waitingWords(w.source.key), tab_id: w.tabId });
-        // Nothing ran: its report is still the signed-out try's.
-        if (before !== undefined) unreported.set(w.source.key, before);
+        keepReport();
         return;
       }
       if (result.status === 'signed_out' && !state.stopped) {
