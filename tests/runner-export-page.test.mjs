@@ -24,7 +24,7 @@ const wordsOf = (lang) => ({
 const page = load('runner/export-page.js');
 const server = load('runner/ilconto.js');
 
-const IDS = ['be-ic', 'be-ic-foot', 'be-ic-foot-text', 'be-ic-state', 'be-ic-connect', 'be-ic-url', 'be-ic-go', 'be-ic-pending', 'be-ic-code', 'be-ic-open', 'be-ic-cancel', 'be-ic-disconnect',
+const IDS = ['be-ic', 'be-ic-foot', 'be-ic-foot-text', 'be-ic-state', 'be-ic-connect', 'be-ic-url', 'be-ic-will', 'be-ic-go', 'be-ic-pending', 'be-ic-code', 'be-ic-open', 'be-ic-cancel', 'be-ic-disconnect',
   'be-src-empty', 'be-src-list', 'be-add', 'be-add-none', 'be-add-box', 'be-add-list', 'be-add-search', 'be-add-country', 'be-add-type', 'be-add-shown', 'be-add-clear', 'be-add-start', 'be-add-from-box', 'be-src-from', 'be-src-add', 'be-src-bulk', 'be-src-remove-picked', 'be-to-ilconto', 'be-to-files', 'be-to-ilconto-label', 'be-to-ilconto-hint', 'be-to-files-label', 'be-to-files-hint', 'be-ex-ask', 'be-export-all', 'be-ex-stop', 'be-ex-state', 'be-results', 'be-ex-status', 'be-network-host',
   'be-again', 'be-again-text', 'be-again-yes', 'be-again-no', 'be-stale', 'be-stale-text', 'be-stale-reload', 'be-src-status',
   'be-pinned', 'be-pinned-text', 'be-pinned-counts', 'be-pinned-waits', 'be-pinned-unwell', 'be-pinned-see', 'be-pinned-dismiss', 'be-src-busy'];
@@ -292,6 +292,28 @@ test('connect: the browser asked for the instance first, the code shown, its pag
   assert.equal(byId['be-to-ilconto'].checked, false);
   // The address stays as it was typed.
   assert.equal(byId['be-ic-url'].value, 'https://money.example/');
+});
+
+test('connect: a bare host taken as https, the address it will use shown under the field', async () => {
+  const { byId, doc } = dom();
+  const api = fakeApi();
+  const env = fakeEnv();
+  const p = page.createPage(doc, api, env);
+  await p.show();
+  assert.deepEqual([byId['be-ic-will'].hidden, byId['be-ic-will'].textContent], [true, '']);
+  const type = (value) => { byId['be-ic-url'].value = value; for (const fn of byId['be-ic-url'].listeners.input) fn(); return [byId['be-ic-will'].hidden, byId['be-ic-will'].textContent]; };
+  // Not an address yet, nothing; already the one it uses, nothing.
+  assert.deepEqual(type('money'), [true, '']);
+  assert.deepEqual(type('https://money.example'), [true, '']);
+  assert.deepEqual(type('http://money.example'), [true, '']);
+  assert.deepEqual(type(' money.example/ '), [false, 'Connects to https://money.example.']);
+  assert.equal(byId['be-ic-will'].getAttribute('lang'), 'en');
+  assert.deepEqual(type('https://money.example/ilconto/'), [false, 'Connects to https://money.example/ilconto.']);
+  type(' money.example/ ');
+  await byId['be-ic-go'].click();
+  assert.deepEqual(api.sent.find((m) => m[0] === 'permission'), ['permission', { origins: ['https://money.example/*'] }]);
+  assert.deepEqual(api.sent.find((m) => m.action === 'ilconto-connect'), { action: 'ilconto-connect', url: 'https://money.example' });
+  assert.match(byId['be-ic-state'].textContent, /on https:\/\/money\.example\./);
 });
 
 test('connect: a bad address, a permission refused, a refusal while waiting, a cancelled sign-in', async () => {

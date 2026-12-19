@@ -1112,6 +1112,7 @@
   "sources_unreachable",
   "sources_update_all",
   "sources_waiting",
+  "sources_will_use",
   "stale_button",
   "stale_text",
   "submit_as",

@@ -180,8 +180,9 @@ itself from that tab (each page the tab loads, it checks again; never on a timer
 others run meanwhile. Before it starts, the panel says how many may ask you to sign in, and
 those go first, so you sign in at the start and can then leave it. Each source's line says
 its state (waiting, running, waiting for you, done, skipped, failed), with "Go to its tab". To Il Conto sends what each read
-to your Il Conto, once you connected the extension there (Connect shows a code to approve on
-your Il Conto; it may only import, `import:write`): rows and balances wait for you in Il
+to your Il Conto, once you connected the extension there (type its address, `money.example.com`
+will do: a bare host is taken as https, and the address Connect will use shows under the field;
+Connect shows a code to approve on your Il Conto; it may only import, `import:write`): rows and balances wait for you in Il
 Conto's import review and account mapping, with the site script that read them. Connect it in
 each browser you use: each is listed in Il Conto (Sources › Use the extension) under its own name,
 such as "Firefox on macOS", and disconnected there on its own; connecting the same browser again

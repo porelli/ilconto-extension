@@ -87,7 +87,9 @@
       <p id="be-ic-state" role="status"></p>
       <div id="be-ic-connect">
         <label class="be-note" for="be-ic-url" data-i18n="sources_ilconto_address"></label>
-        <input type="url" id="be-ic-url" placeholder="https://money.example.com" autocomplete="url">
+        <!-- A bare host taken as https: the address it will use, said as the person types (runner/export-page.js) -->
+        <input type="text" inputmode="url" spellcheck="false" autocapitalize="off" id="be-ic-url" placeholder="money.example.com" autocomplete="url" aria-describedby="be-ic-will">
+        <p class="be-note" id="be-ic-will" hidden></p>
         <button class="be-action-btn primary" id="be-ic-go" type="button" data-i18n="sources_connect"></button>
       </div>
       <div id="be-ic-pending" hidden>

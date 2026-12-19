@@ -1,6 +1,7 @@
 /* Il Conto extension: the export page. SPDX-License-Identifier: AGPL-3.0-or-later */
 .be-code { font-size: 22px; font-weight: 700; letter-spacing: 2px; margin: 6px 0 10px; }
 #be-ic-url, #be-src-from, .be-add-page input { display: block; width: 100%; box-sizing: border-box; margin: 0 0 10px; padding: 6px 8px; font-size: 13px; }
+#be-ic-will { margin: -6px 0 10px; font-size: 12px; overflow-wrap: anywhere; }
 .be-section label { display: block; font-size: 13px; margin: 0 0 6px; }
 .be-error { color: var(--error); }
 /* Where Export all goes: each choice, its label beside it, its hint under it */

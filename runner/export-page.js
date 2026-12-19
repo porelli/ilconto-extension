@@ -233,6 +233,7 @@
       $('be-ic-code').textContent = pending === null ? '' : pending.user_code;
       $('be-ic-disconnect').hidden = !connected;
       if (url && !$('be-ic-url').value) $('be-ic-url').value = url;
+      renderWill();
       redrawRows();
       renderSteps();
       const box = $('be-to-ilconto');
@@ -287,6 +288,25 @@
       }
       env.setTimeout(guarded(follow), answer.interval * 1000);
       return 'pending';
+    }
+
+    /**
+     * The address Connect will use, said under the field while what was
+     * typed isn't it already (a bare host taken as https, a trailing slash
+     * dropped); nothing while it isn't an address yet.
+     */
+    function renderWill() {
+      const typed = $('be-ic-url').value.trim();
+      let base = null;
+      try {
+        base = env.baseUrl(typed);
+      } catch {
+        base = null;
+      }
+      const will = $('be-ic-will');
+      will.hidden = base === null || base === typed;
+      will.textContent = will.hidden ? '' : words()('sources_will_use', { url: base });
+      inWords(will, 'sources_will_use');
     }
 
     /** Connect: the browser's permission for the instance first (it needs this click), then the code. */
@@ -1103,6 +1123,7 @@
     }
 
     $('be-ic-go').addEventListener('click', guarded(connect));
+    $('be-ic-url').addEventListener('input', renderWill);
     $('be-ic-open').addEventListener('click', guarded(openApproval));
     $('be-ic-cancel').addEventListener('click', guarded(disconnect));
     $('be-ic-disconnect').addEventListener('click', guarded(disconnect));

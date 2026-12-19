@@ -9,7 +9,8 @@
 //   person, signed in there, approves it; the extension then holds an access
 //   token (an hour) and a refresh token (rotated at each refresh);
 // - the instance is the one address the person typed: https, or http on
-//   this computer (127.0.0.1, localhost, [::1]); the extension asks the
+//   this computer (127.0.0.1, localhost, [::1]), a bare host taken as https
+//   (the page shows the address it will use); the extension asks the
 //   browser for that origin only, sends no cookie there, follows no
 //   redirect, and opens only that origin's verification page;
 // - what a run read goes to the import API: records and balances as review
@@ -126,15 +127,27 @@
   /** An answer's outcome code: Il Conto's core says it as `code`, a module as `error` (the contract's amendment). */
   const outcomeOf = (body) => (body && typeof body.code === 'string' ? body.code : body && typeof body.error === 'string' ? body.error : null);
 
+  /** A scheme the person typed ("https://", "http://", "ftp://"...): without one, the address is a bare host. */
+  const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
+
   /**
    * The instance the person typed, as its base URL (no trailing slash): https,
-   * or http on this computer; no user, query or fragment.
+   * or http on this computer; no user, query or fragment. A bare host
+   * ("money.example.com", "money.example.com:8443/ilconto") is taken as
+   * https: a host with a dot in its name, on this computer or in brackets
+   * (an IPv6 address), so a word ("nonsense") isn't taken for one. Its path
+   * is kept (Il Conto behind a sub-path).
    */
   function baseUrl(input) {
+    const text = String(input).trim();
+    const bare = !SCHEME.test(text);
     let url;
     try {
-      url = new URL(String(input).trim());
+      url = new URL(bare ? `https://${text}` : text);
     } catch {
+      throw new ServerError('url_invalid', I18n.coded('error_server_not_address'));
+    }
+    if (bare && !url.hostname.includes('.') && !url.hostname.startsWith('[') && !LOOPBACK.has(url.hostname)) {
       throw new ServerError('url_invalid', I18n.coded('error_server_not_address'));
     }
     const loopback = LOOPBACK.has(url.hostname);

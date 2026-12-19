@@ -6011,6 +6011,14 @@
       }
     }
   },
+  "sources_will_use": {
+    "message": "Se connectera à $url$.",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
   "stale_button": {
     "message": "Recharger l’extension"
   },

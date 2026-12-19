@@ -79,7 +79,18 @@ test("the instance's address: https, or http on this computer, nothing else", ()
   assert.equal(server.baseUrl('http://127.0.0.1:8080'), 'http://127.0.0.1:8080');
   assert.equal(server.baseUrl('http://localhost:3000/'), 'http://localhost:3000');
   assert.equal(server.baseUrl('http://[::1]:9/'), 'http://[::1]:9');
-  for (const bad of ['money.example', 'http://money.example', 'ftp://money.example', 'https://u:p@money.example', 'https://money.example/?x=1', 'https://money.example/#a']) {
+  // A bare host: https assumed, spaces and a trailing slash dropped, a port and a sub-path kept.
+  assert.equal(server.baseUrl('ilconto.example.org'), 'https://ilconto.example.org');
+  assert.equal(server.baseUrl('  ilconto.example.org/  '), 'https://ilconto.example.org');
+  assert.equal(server.baseUrl('ilconto.example.org:8443/ilconto/'), 'https://ilconto.example.org:8443/ilconto');
+  assert.equal(server.baseUrl('localhost:3000'), 'https://localhost:3000');
+  assert.equal(server.baseUrl('[::1]:9'), 'https://[::1]:9');
+  assert.equal(server.baseUrl('HTTPS://Money.Example/'), 'https://money.example');
+  for (const [bad, word] of [['nonsense', 'error_server_not_address'], ['money example', 'error_server_not_address'], ['http:money.example', 'error_server_not_address'],
+    ['money.example/?x=1', 'error_server_address_only'], ['u:p@money.example', 'error_server_address_only'], ['money.example#a', 'error_server_address_only']]) {
+    assert.throws(() => server.baseUrl(bad), (e) => e.code === 'url_invalid' && e.word === word, bad);
+  }
+  for (const bad of ['http://money.example', 'ftp://money.example', 'https://u:p@money.example', 'https://money.example/?x=1', 'https://money.example/#a']) {
     assert.throws(() => server.baseUrl(bad), (e) => e.code === 'url_invalid', bad);
   }
   assert.equal(server.originPattern('https://example.org/ilconto'), 'https://example.org/*');
