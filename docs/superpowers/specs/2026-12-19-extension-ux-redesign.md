@@ -1,6 +1,6 @@
 # The extension's popup, side panel and export: a redesign
 
-- Status: proposed, for the user's approval before anything is built (2026-12-19)
+- Status: accepted by the user 2026-12-19, with all three recommendations (see the end)
 - Covers the popup, the side panel (and its copy in a tab, `runner/export.html`), a run's
   progress and result, settings and developer pages. Follows the 2026-12-11 usability review,
   whose fixes (three views, pinned progress, per-site notice) kept one stack of blocks.
@@ -267,7 +267,7 @@ downloaded code: site scripts come with the release, only recipes download (ADR-
 nothing here adds a way to fetch code. Product and transaction data stays in Il Conto. One
 status region per screen; states in words and icons, never colour alone.
 
-## Open questions for the user
+## Open questions for the user (answered 2026-12-19: all three recommendations taken)
 
 1. **After a normal run, show blocked hosts at all?** Recommended: one muted "Blocked as usual:
    N hosts" line, folded; a warning line only for a host the site script doesn't expect.
