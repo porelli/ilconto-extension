@@ -382,6 +382,49 @@ function months(from, today) {
 
 const posted = (a) => ["completed", "posted"].includes(String(a.unifiedStatus || a.status || "").toLowerCase());
 
+// The runtime refuses any output holding what the page's own requests sent
+// (secret_in_output, as it matches: in any case). Wealthsimple's own text
+// and ids can carry the sign-in's identity id: 1.2.0's runs stopped on one
+// in what a statement or the feed gave. It is cut out where it shows, and
+// the fields it was cut from are counted in the log (their names, never
+// their values).
+const MIN_SECRET = 8;
+/** `text` with every `secret` in it (in any case) replaced by `by`. */
+function cut(text, secret, by) {
+  const lower = text.toLowerCase();
+  const wanted = secret.toLowerCase();
+  let out = "";
+  let at = 0;
+  for (let found = lower.indexOf(wanted); found >= 0; found = lower.indexOf(wanted, at)) {
+    out += `${text.slice(at, found)}${by}`;
+    at = found + wanted.length;
+  }
+  return out + text.slice(at);
+}
+/** What a text says once a value is cut out of it: no empty brackets, no doubled spaces, no dangling separator. */
+const tidy = (text) => text.replace(/\(\s*\)|\[\s*\]/g, "").replace(/\s+/g, " ").replace(/ ([)\]])/g, "$1").replace(/^[\s:,;/#-]+|[\s:,;/#-]+$/g, "");
+
+/**
+ * `value` (an output item, or a part of it at `key`) without `secrets` in
+ * any of its strings: an id keeps its place with `self` (it stays one and
+ * the same), any other text loses it; `noted(key)` hears each field cut.
+ */
+function withoutSignIn(value, secrets, noted, key = "") {
+  if (typeof value === "string") {
+    const held = secrets.filter((s) => value.toLowerCase().includes(s.toLowerCase()));
+    if (held.length === 0) return value;
+    noted(key);
+    const id = /(^|\.)canonical_id$|(^|\.)account_id$/.test(key);
+    const rest = held.reduce((text, s) => cut(text, s, id ? "self" : ""), value);
+    return id ? rest : tidy(rest);
+  }
+  if (Array.isArray(value)) return value.map((v) => withoutSignIn(v, secrets, noted, key));
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withoutSignIn(v, secrets, noted, key === "" ? k : `${key}.${k}`)]));
+  }
+  return value;
+}
+
 defineAdapter(async (ctx) => {
   const authorization = await ctx.headers.captured("authorization", HOST);
   if (authorization === null) {
@@ -393,6 +436,22 @@ defineAdapter(async (ctx) => {
     ctx.status("site_changed", { reason: "Wealthsimple's page no longer sends its identity header" });
     return;
   }
+
+  // What the page sent for the sign-in, longest first (the header whole, then its token alone).
+  const signIn = [authorization, authorization.replace(/^\S+\s+/, ""), identity].filter((s) => s.length >= MIN_SECRET);
+  const cutOut = new Map();
+  const plain = (text) => withoutSignIn(text, signIn, () => {});
+  /**
+   * An output of `kind` as the person sees it, without the sign-in: a
+   * description or a name left empty says what the item is (its kind, its
+   * account's kind).
+   */
+  const output = (kind, items) => ctx.output[kind](items.map((item) => {
+    const out = withoutSignIn(item, signIn, (field) => count(cutOut, `${kind}.${field}`));
+    if (out.description === "" && item.description !== "") out.description = out.activity_type;
+    if (out.name === "" && item.name !== "") out.name = label(out.account_id);
+    return out;
+  }));
 
   async function graphql(operationName, variables, query) {
     const response = await ctx.fetch(GRAPHQL, {
@@ -448,7 +507,7 @@ defineAdapter(async (ctx) => {
       nodes = (data.corporateActionChildActivities && data.corporateActionChildActivities.nodes) || [];
     } catch (error) {
       if (error instanceof SignedOut) throw error;
-      ctx.log(`a subdivision's parts couldn't be read (${error.message})`);
+      ctx.log(plain(`a subdivision's parts couldn't be read (${error.message})`));
       return { unmapped: kindName(a) };
     }
     const part = (entitlement) => Math.abs(number(nodes.find((n) => n.entitlementType === entitlement)?.quantity));
@@ -462,7 +521,7 @@ defineAdapter(async (ctx) => {
     const nodes = await pages("FetchAllAccounts", { identityId: identity, filter: {}, pageSize: 25 }, ACCOUNTS,
       (d) => ({ list: d.identity.accounts.edges.map((e) => e.node), info: d.identity.accounts.pageInfo }), "cursor");
     const open = nodes.filter((a) => a.status === "open");
-    await ctx.output.accounts(open.map((a) => ({
+    await output("accounts", open.map((a) => ({
       account_id: a.id,
       institution_name: INSTITUTION,
       source: SOURCE,
@@ -485,7 +544,7 @@ defineAdapter(async (ctx) => {
         nodes = data.account.financials.current.positions.edges.map((e) => e.node);
       } catch (error) {
         if (error instanceof SignedOut) throw error;
-        ctx.accountFailed(id, `its holdings couldn't be read (${error.message})`);
+        ctx.accountFailed(id, plain(`its holdings couldn't be read (${error.message})`));
         continue;
       }
       holdings.set(id, nodes);
@@ -513,7 +572,7 @@ defineAdapter(async (ctx) => {
           (d) => ({ list: d.spendTransactions.nodes || [], info: d.spendTransactions.pageInfo }), "after");
       } catch (error) {
         if (error instanceof SignedOut) throw error;
-        ctx.accountFailed(id, `its card transactions couldn't be read (${error.message})`);
+        ctx.accountFailed(id, plain(`its card transactions couldn't be read (${error.message})`));
         continue;
       }
       for (const t of spend) {
@@ -564,7 +623,7 @@ defineAdapter(async (ctx) => {
           data = answer.monthlyStatement && answer.monthlyStatement.data;
         } catch (error) {
           if (error instanceof SignedOut) throw error;
-          ctx.accountFailed(account.id, `its statement of ${period.slice(0, 7)} couldn't be read (${error.message})`);
+          ctx.accountFailed(account.id, plain(`its statement of ${period.slice(0, 7)} couldn't be read (${error.message})`));
           break;
         }
         if (!data) continue;
@@ -657,8 +716,8 @@ defineAdapter(async (ctx) => {
       ctx.accountFailed(id, `${parts.join("; ")}: kept as cash, their units not counted, so its holdings may not match Wealthsimple's`);
       ctx.log(`an investment account's activities it couldn't make investment activities of: ${parts.join("; ")}`);
     }
-    if (kept.length > 0) await ctx.output.transactions(kept);
-    if (activities.length > 0) await ctx.output.investments(activities);
+    if (kept.length > 0) await output("transactions", kept);
+    if (activities.length > 0) await output("investments", activities);
 
     // Each cash account's balance today: Il Conto's reconciliation shows any
     // gap the feed leaves (investment accounts' value holds their holdings).
@@ -673,7 +732,7 @@ defineAdapter(async (ctx) => {
           && data.account.financials.currentCombined.netLiquidationValue;
       } catch (error) {
         if (error instanceof SignedOut) throw error;
-        ctx.accountFailed(id, `its balance couldn't be read (${error.message})`);
+        ctx.accountFailed(id, plain(`its balance couldn't be read (${error.message})`));
         continue;
       }
       if (!nlv || nlv.amount == null) {
@@ -706,9 +765,12 @@ defineAdapter(async (ctx) => {
       });
       balances.push({ institution_name: INSTITUTION, account_id: id, source: SOURCE, date: today(), amount: money(cash), currency: "CAD", positions });
     }
-    if (balances.length > 0) await ctx.output.balances(balances);
+    if (balances.length > 0) await output("balances", balances);
   } catch (error) {
     if (!(error instanceof SignedOut)) throw error;
     ctx.status("signed_out", { reason: "Wealthsimple ended the session: sign in again, then try again" });
+  } finally {
+    // Where it cut the sign-in out, by output and field: what to look at.
+    if (cutOut.size > 0) ctx.log(`Wealthsimple's sign-in (its identity id or token) cut out of what it gave: ${tally(cutOut)}`);
   }
 });

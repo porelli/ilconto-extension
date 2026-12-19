@@ -19,6 +19,7 @@ export const ADAPTERS = path.join(ROOT, 'adapters');
 vm.runInThisContext(fs.readFileSync(path.join(ROOT, 'vendor/ilconto/adapter-runtime.js'), 'utf8'));
 export const runtime = globalThis.IlContoAdapterRuntime;
 const scopes = createRequire(import.meta.url)(path.join(ROOT, 'runner/scope.js'));
+const realm = createRequire(import.meta.url)(path.join(ROOT, 'runner/realm.js'));
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 
@@ -45,8 +46,9 @@ export function adapter(name) {
  * url, body, headers)` answers before them (null: the pages answer),
  * `sentHeaders` replaces the headers the page sent, `since` and `now`
  * (milliseconds) the harness's, `html` the page's own HTML (page code reads
- * the start page's by default). Answers the report: `{result, outputs,
- * logs, progress, requests}`.
+ * the start page's by default), `realm` the realm page's watch of what the
+ * adapter read (runner/realm.js's fieldNames: a refusal names its field).
+ * Answers the report: `{result, outputs, logs, progress, requests}`.
  */
 export async function run(name, options = {}) {
   const a = adapter(name);
@@ -129,7 +131,11 @@ export async function run(name, options = {}) {
     const realm = Object.create(globalThis, { Date: { value: scopes.fixedDate(Date, now) } });
     wrapped(scopes.adapterScope(realm, define, globalThis.harden));
   });
-  const result = await runtime.runAdapter(manifest, loaded, host, since === undefined || since === null ? {} : { since });
+  const given = since === undefined || since === null ? {} : { since };
+  const names = options.realm ? realm.fieldNames(runtime, host, manifest) : null;
+  const result = names === null
+    ? await runtime.runAdapter(manifest, loaded, host, given)
+    : names.amend(await runtime.runAdapter(manifest, names.wrap(loaded), names.host, given));
   return JSON.parse(JSON.stringify({ result, outputs, logs, progress, requests }));
 }
 
