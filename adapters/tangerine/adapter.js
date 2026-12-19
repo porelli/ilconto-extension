@@ -34,6 +34,56 @@ function kindOf(type) {
   return "other";
 }
 
+/** Tangerine's own abbreviations, kept in capitals in a type's words. */
+const ABBREVIATIONS = new Set(["TFSA", "FHSA", "RSP", "RRSP", "RIF", "RRIF", "LIRA", "GIC", "USD", "CAD"]);
+
+/** Tangerine's type in words: "TFSA_SAVINGS" is "TFSA Savings". */
+function typeWords(type) {
+  return String(type || "")
+    .split(/[_\s]+/)
+    .filter(Boolean)
+    .map((word) => {
+      const w = word.toUpperCase();
+      if (ABBREVIATIONS.has(w)) return w;
+      if (w === "OF") return "of";
+      return w[0] + w.slice(1).toLowerCase();
+    })
+    .join(" ");
+}
+
+/** The tax wrapper Tangerine's type names (ADR-0863's pack types), if any. */
+const WRAPPERS = { TFSA: "ca.tfsa", FHSA: "ca.fhsa", RSP: "ca.rrsp", RRSP: "ca.rrsp", RIF: "ca.rrif", RRIF: "ca.rrif", LIRA: "ca.lira" };
+function registeredOf(type) {
+  const words = String(type || "").toUpperCase().split(/[_\s]+/);
+  const found = words.find((w) => WRAPPERS[w] !== undefined);
+  return found === undefined ? null : WRAPPERS[found];
+}
+
+/**
+ * The account's number as the list shows it (`display_name`), cut to its
+ * last four digits ("…7104"): never the whole number, whether the site
+ * masks it or not. None when it holds no number.
+ */
+function maskedNumber(shown) {
+  const digits = String(shown || "").replace(/\D/g, "");
+  return digits.length >= 4 ? `…${digits.slice(-4)}` : "";
+}
+
+/**
+ * The account's name as the person knows it: their nickname, else the
+ * site's description (its product's name), with its type and its masked
+ * number after it ("Juniper Chequing (…7104)", "Thistle RSP (RSP Savings
+ * …0937)"). A `display_name` holding a number is never part of the name.
+ */
+function accountName(a) {
+  const shown = String(a.display_name || "");
+  const masked = maskedNumber(shown);
+  const type = typeWords(a.type);
+  const base = (a.nickname || a.description || (masked ? "" : shown) || type || "Tangerine account").slice(0, 150);
+  const extra = [base.toLowerCase().includes(type.toLowerCase()) ? "" : type, masked].filter(Boolean).join(" ");
+  return extra ? `${base} (${extra})` : base;
+}
+
 /** The other party of an e-Transfer, from its description. */
 function eTransferName(description) {
   if (!description.includes("e-Transfer")) return "";
@@ -44,17 +94,17 @@ function eTransferName(description) {
   return "";
 }
 
-function record(txn, accountId, currency) {
+function record(txn, account) {
   const description = txn.description || "";
   const out = {
     canonical_id: `tangerine_${txn.id}`,
     // The day as Tangerine prints it, never converted between time zones.
     date: String(txn.posted_date || txn.transaction_date || "").slice(0, 10),
-    account_id: accountId,
+    account_id: account.account_id,
     activity_type: txn.type || "",
     sub_type: txn.type || "",
     amount: Number(txn.amount || 0).toFixed(2),
-    currency,
+    currency: account.currency,
     status: String(txn.status || "").toLowerCase() === "pending" ? "pending" : "posted",
     description,
     institution_name: BANK,
@@ -62,6 +112,7 @@ function record(txn, accountId, currency) {
   };
   const name = eTransferName(description);
   if (name) out.e_transfer_name = name;
+  if (account.registered) out.registered_type = account.registered;
   return out;
 }
 
@@ -90,7 +141,7 @@ async function transactions(ctx, account, from, to, which) {
     if (found.length < PAGE) break;
   }
   const records = rows
-    .map((txn) => record(txn, account.account_id, account.currency))
+    .map((txn) => record(txn, account))
     .filter((r) => r.date >= from && r.date <= to);
   return { records };
 }
@@ -118,18 +169,20 @@ defineAdapter(async (ctx) => {
     account_id: String(a.number),
     institution_name: BANK,
     source: SOURCE,
-    name: a.nickname || a.description || a.display_name || a.type || "Tangerine account",
+    name: accountName(a),
     currency: a.currency_type || "CAD",
     kind: kindOf(a.type),
   }));
   await ctx.output.accounts(accounts);
+  // The records of a registered account name its wrapper (TFSA, RSP...).
+  const wrappers = listed.body.accounts.map((a) => registeredOf(a.type));
 
   // Tangerine's end of history is today's date in UTC, as the web app asks.
   const to = new Date().toISOString().slice(0, 10);
   const from = ctx.since === undefined || ctx.since < FIRST_DAY ? FIRST_DAY : ctx.since;
   for (const [done, account] of accounts.entries()) {
     ctx.progress({ done, total: accounts.length });
-    const read = await transactions(ctx, account, from, to, `Account ${done + 1} of ${accounts.length}`);
+    const read = await transactions(ctx, { ...account, registered: wrappers[done] }, from, to, `Account ${done + 1} of ${accounts.length}`);
     if (read.signedOut) {
       ctx.status("signed_out", { reason: "Tangerine wants you to sign in" });
       return;

@@ -1,8 +1,9 @@
 {
   "response_status": { "status_code": "SUCCESS" },
   "accounts": [
-    { "number": "tgr-acct-71f3", "type": "CHEQUING", "nickname": "Juniper Chequing", "currency_type": "CAD" },
-    { "number": "tgr-acct-82c9", "type": "SAVINGS", "description": "Bramble Savings", "currency_type": "CAD" },
-    { "number": "tgr-acct-93d0", "type": "RSP_SAVINGS", "display_name": "Thistle RSP" }
+    { "number": "tgr-acct-71f3", "type": "CHEQUING", "nickname": "Juniper Chequing", "description": "Tangerine Chequing Account", "display_name": "4003117104", "currency_type": "CAD" },
+    { "number": "tgr-acct-82c9", "type": "SAVINGS", "nickname": "", "description": "Bramble Savings", "display_name": "3018822286", "currency_type": "CAD" },
+    { "number": "tgr-acct-93d0", "type": "RSP_SAVINGS", "description": "Thistle RSP", "display_name": "3019930937" },
+    { "number": "tgr-acct-a4e1", "type": "TFSA_SAVINGS", "nickname": "Rowan Rainy Day", "description": "Tangerine Tax-Free Savings Account", "display_name": "3017740418", "currency_type": "CAD" }
   ]
 }
