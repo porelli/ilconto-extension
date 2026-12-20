@@ -24,7 +24,7 @@ import { after, before, describe, test } from 'node:test';
 
 import { BROWSERS, eventually, suite } from './harness.mjs';
 import { fakeIlConto } from './ilconto.mjs';
-import { action, addSources, connect, key, screen, serve, signedIn } from './exporting.mjs';
+import { action, addSources, connect, goesTo, key, screen, serve, signedIn } from './exporting.mjs';
 import { Sites } from './sites.mjs';
 
 const FRENCH = { locale: 'fr-FR', prefs: { 'intl.accept_languages': 'fr', 'intl.locale.requested': 'fr' } };
@@ -68,7 +68,11 @@ for (const name of BROWSERS) {
       try {
         await eventually(() => world.browser.evaluate(panel, "document.querySelectorAll('#be-home-list .be-home-source').length === 3"), 'the sources never showed');
         // Export all to Il Conto, from the home as a person does it.
-        await world.browser.evaluate(panel, "(() => { const b = document.getElementById('be-to-ilconto'); if (!b.checked) b.click(); const f = document.getElementById('be-to-files'); if (f.checked) f.click(); document.getElementById('be-export-all').scrollIntoView({ block: 'center' }); return true; })()");
+        assert.deepEqual(await eventually(async () => {
+          const to = await goesTo(world, panel, { ilconto: true });
+          return to.ilconto && to;
+        }, 'never connected here'), { ilconto: true, files: false });
+        await world.browser.evaluate(panel, "(() => { document.getElementById('be-export-all').scrollIntoView({ block: 'center' }); return true; })()");
         await world.browser.click(panel, '#be-export-all');
         // The bank waits for the person; the broker and the store ended.
         await eventually(async () => {
@@ -110,7 +114,7 @@ for (const name of BROWSERS) {
       try {
         // Its own screen's Export, to files, as a person exports one source.
         await screen(world, panel, key(bank));
-        await world.browser.evaluate(panel, "(() => { const b = document.getElementById('be-to-ilconto'); if (b.checked) b.click(); const f = document.getElementById('be-to-files'); if (!f.checked) f.click(); return true; })()");
+        assert.deepEqual(await goesTo(world, panel, { files: true }), { ilconto: false, files: true });
         await eventually(() => world.browser.evaluate(panel, "(() => { const b = document.getElementById('be-screen-go'); return Boolean(b && !b.disabled); })()"), 'the bank\'s Export was never there');
         await world.browser.click(panel, '#be-screen-go');
         await eventually(async () => (await action(world, { action: 'export-state' })).results.some((r) => r.key === key(bank)), 'the run never started');
@@ -149,7 +153,7 @@ for (const name of BROWSERS) {
         await world.browser.front(panel);
         await eventually(async () => (await textOf(panel, '#be-screen-name')) === 'Example Broker' && (await textOf(panel, '#be-screen-pause')) !== null, 'the panel never showed the broker\'s screen');
         await ilconto.close();
-        await world.browser.evaluate(panel, "(() => { const i = document.getElementById('be-to-ilconto'); if (!i.checked) i.click(); const f = document.getElementById('be-to-files'); if (f.checked) f.click(); return true; })()");
+        await eventually(async () => (await goesTo(world, panel, { ilconto: true })).ilconto, 'never connected here');
         await eventually(() => world.browser.evaluate(panel, "(() => { const b = document.getElementById('be-screen-go'); return Boolean(b && !b.disabled); })()"), 'no Export on the broker\'s screen');
         await world.browser.evaluate(panel, "(document.getElementById('be-screen-go').click(), true)");
         await ended();
@@ -223,16 +227,16 @@ for (const name of BROWSERS) {
           return { title: title.textContent, cut: title.scrollWidth > title.clientWidth || chip.scrollWidth > chip.clientWidth, inHeader: c.top >= header.top && c.bottom <= header.bottom, wide: document.documentElement.scrollWidth - document.documentElement.clientWidth };
         })()`);
         assert.deepEqual(layout, { title: 'Il Conto', cut: false, inHeader: true, wide: 0 }, await world.browser.evaluate(panel, "JSON.stringify([...document.querySelectorAll('#be-header, #be-header *')].map((n) => [n.id || n.className, Math.round(n.getBoundingClientRect().width), n.scrollWidth, n.clientWidth]))"));
-        // From the connection, Tab to the first icon: its name shows under it.
+        // From the connection, Tab to the first icon (Settings: "The panel, in a tab" isn't shown in a tab): its name shows under it.
         await world.browser.evaluate(panel, "(() => { document.getElementById('be-ic-chip').focus(); return true; })()");
         await world.browser.press(panel, 'Tab');
         // Its name drawn from its accessible name (Chromium computes the text, Firefox keeps `attr()`).
-        const shown = await eventually(() => world.browser.evaluate(panel, "(() => { const a = document.activeElement; const tip = getComputedStyle(a, '::after').content; return a.id === 'be-export-page' && !['none', 'normal'].includes(tip) && [tip, a.getAttribute('aria-label')]; })()"), 'no name on focus');
-        assert.ok(['"La page des sources, dans un onglet"', 'attr(aria-label)'].includes(shown[0]), shown[0]);
-        assert.equal(shown[1], 'La page des sources, dans un onglet');
+        const shown = await eventually(() => world.browser.evaluate(panel, "(() => { const a = document.activeElement; const tip = getComputedStyle(a, '::after').content; return a.id === 'be-settings' && !['none', 'normal'].includes(tip) && [tip, a.getAttribute('aria-label')]; })()"), 'no name on focus');
+        assert.ok(['"Paramètres"', 'attr(aria-label)'].includes(shown[0]), shown[0]);
+        assert.equal(shown[1], 'Paramètres');
         // Not shown while nothing is on it.
         await world.browser.evaluate(panel, "(() => { document.activeElement.blur(); return true; })()");
-        assert.equal(await world.browser.evaluate(panel, "getComputedStyle(document.getElementById('be-export-page'), '::after').content"), 'none');
+        assert.equal(await world.browser.evaluate(panel, "getComputedStyle(document.getElementById('be-settings'), '::after').content"), 'none');
       } finally {
         await world.browser.closeTab(panel);
       }

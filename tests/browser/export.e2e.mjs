@@ -7,9 +7,9 @@
 //   batches with each adapter's provenance, the grants import, the receipts
 //   file, no cookie; the files "Save files" keeps; a site that signed the
 //   person out is said, its sign-in page opened, and exported again; the
-//   export page shows it all; a run told what the stand-in already has
+//   Settings page shows it all; a run told what the stand-in already has
 //   (ADR-1329) leaves out the store's complete receipt;
-// - connecting from the export page with no permission for the instance
+// - connecting from Settings with no permission for the instance
 //   yet: the browser asked for it from the person's click (granted in
 //   Firefox, where a pref answers the prompt; left waiting for the person in
 //   Chromium, whose prompt nothing answers), the background refusing until
@@ -316,12 +316,14 @@ for (const name of BROWSERS) {
       assert.equal((await exportAll(world, { ilconto: false, files: true, keys: [key(bankEx)] })).results[0].status, 'complete');
     });
 
-    test('the export page shows the connection, the sources and the last export', async () => {
-      const page = await world.browser.page('runner/export.html');
+    test('Settings shows the connection, the sources and their last export', async () => {
+      const page = await world.browser.page('runner/settings.html');
       try {
+        const bank = `document.querySelector('#be-src-list li[data-key="${key(examples[0])}"]')`;
         let text = '';
-        await settled(async () => /Example Bank\s*complete/.test(text = await world.browser.evaluate(page, "document.getElementById('be-results').textContent")));
-        assert.match(text, /Example Bank\s*complete/);
+        await settled(async () => /Last saved as files \d{4}-\d\d-\d\d/.test(text = await world.browser.evaluate(page, `(${bank} || { textContent: '' }).textContent`)));
+        assert.match(text, /Last saved as files \d{4}-\d\d-\d\d/);
+        assert.match(text, /Starts at https:\/\/bank\.example\//);
         assert.match(await world.browser.evaluate(page, "document.getElementById('be-ic-state').textContent"), new RegExp(`^Connected to ${ilconto.url.replaceAll('.', '\\.')}`));
         const sources = await world.browser.evaluate(page, "document.getElementById('be-src-list').textContent");
         for (const n of ['Example Bank', 'Example Broker', 'Example Store']) assert.match(sources, new RegExp(n));
@@ -330,10 +332,10 @@ for (const name of BROWSERS) {
       }
     });
 
-    test('"Export everything again" from the export page: confirmed, the source\'s last exports forgotten, its next export sends it all', async () => {
+    test('"Export everything again" from Settings › Sources: confirmed, the source\'s last exports forgotten, its next export sends it all', async () => {
       const bankEx = examples[0];
       assert.notEqual((await action(world, { action: 'export-sources' })).find((s) => s.key === key(bankEx)).last.ilconto, null);
-      const page = await world.browser.page('runner/export.html');
+      const page = await world.browser.page('runner/settings.html#sources');
       try {
         const mark = (label, id) => world.browser.evaluate(page, `(() => {
           const b = [...document.querySelectorAll('#be-src-list button')].find((x) => x.textContent === ${JSON.stringify(label)});
@@ -348,10 +350,7 @@ for (const name of BROWSERS) {
           await world.browser.click(page, selector);
         };
         const hidden = () => world.browser.evaluate(page, "document.getElementById('be-again').hidden");
-        // It is in the row's "..." menu (the usability review of 2026-12-11): opened first.
-        const more = `#be-src-list li[data-key="${key(bankEx)}"] .be-more-btn`;
         // Asked first: Cancel forgets nothing. (Marked again just before: the list may have been drawn again since.)
-        await click(more);
         await mark('Export everything again from Example Bank', 'test-again');
         await click('#test-again');
         assert.equal(await hidden(), false);
@@ -361,7 +360,6 @@ for (const name of BROWSERS) {
         assert.equal(await hidden(), true);
         assert.notEqual((await action(world, { action: 'export-sources' })).find((s) => s.key === key(bankEx)).last.ilconto, null);
         // Confirmed: this source's last exports go, the others' stay.
-        await click(more);
         await mark('Export everything again from Example Bank', 'test-again');
         await click('#test-again');
         await click('#be-again-yes');
@@ -370,7 +368,7 @@ for (const name of BROWSERS) {
         assert.deepEqual(sources.find((s) => s.key === key(bankEx)).last, { ilconto: null, files: null });
         assert.ok(sources.filter((s) => s.key !== key(bankEx)).every((s) => s.last.ilconto !== null));
         let said = '';
-        await settled(async () => /whole history/.test(said = await world.browser.evaluate(page, "document.getElementById('be-ex-state').textContent")));
+        await settled(async () => /whole history/.test(said = await world.browser.evaluate(page, "document.getElementById('be-status').textContent")));
         assert.equal(said, "Example Bank's next export sends its whole history.");
         assert.match(await world.browser.evaluate(page, "document.getElementById('be-src-list').textContent"), /Not exported yet/);
       } finally {
@@ -724,7 +722,7 @@ for (const name of BROWSERS) {
 
 // Connecting as a person does: no permission for the instance up front.
 for (const name of BROWSERS) {
-  describe(`Connect from the export page in ${name}: the browser asked for the instance`, { concurrency: false }, () => {
+  describe(`Connect from Settings in ${name}: the browser asked for the instance`, { concurrency: false }, () => {
     let world;
     let ilconto;
     before(async () => {
@@ -737,9 +735,9 @@ for (const name of BROWSERS) {
       await ilconto.close();
     });
 
-    /** The export page, its permission requests recorded (and whether the browser answered them). */
+    /** Settings › Your Il Conto, its permission requests recorded (and whether the browser answered them). */
     async function exportPage() {
-      const page = await world.browser.page('runner/export.html');
+      const page = await world.browser.page('runner/settings.html#ilconto');
       await until(() => world.browser.evaluate(page, "document.getElementById('be-ic-state').textContent.length > 0"));
       await world.browser.evaluate(page, `(() => {
         const api = globalThis.browser || globalThis.chrome;
@@ -774,13 +772,13 @@ for (const name of BROWSERS) {
           // Chromium's prompt waits for the person (an invalid request is refused at once).
           await sleep(1500);
           assert.deepEqual(await world.browser.evaluate(page, 'window.__asked.map((a) => a.answer)'), [null]);
-          assert.equal(await text(page, 'be-ex-status'), '');
+          assert.equal(await text(page, 'be-status'), '');
           await assert.rejects(action(world, { action: 'ilconto-connect', url: ilconto.url }), /may not reach/);
           return;
         }
         assert.deepEqual(await until(() => world.browser.evaluate(page, 'window.__asked[0].answer')), 'true');
         const code = await until(() => text(page, 'be-ic-code'));
-        assert.match(code, /^BCDF-GH\d+$/, await text(page, 'be-ex-status'));
+        assert.match(code, /^BCDF-GH\d+$/, await text(page, 'be-status'));
         // The instance's approval page, opened for the person.
         const approval = `${ilconto.url}/oauth/device?user_code=${code}`;
         const tabs = await until(async () => {
@@ -807,7 +805,7 @@ for (const name of BROWSERS) {
         await until(() => world.browser.evaluate(page, 'window.__asked.length > 0 && window.__asked[0].answer !== null'));
         assert.deepEqual(await world.browser.evaluate(page, 'window.__asked'), [{ origins: ['http://[::1]/*'], answer: 'true' }]);
         const code = await until(() => text(page, 'be-ic-code'));
-        assert.match(code, /^BCDF-GH\d+$/, await text(page, 'be-ex-status'));
+        assert.match(code, /^BCDF-GH\d+$/, await text(page, 'be-status'));
         await ilconto.approve(code);
         await until(async () => /^Connected to /.test(await text(page, 'be-ic-state')));
         assert.equal((await action(world, { action: 'ilconto-state' })).url, at);

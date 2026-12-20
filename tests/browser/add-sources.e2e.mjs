@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Adding sources in one screen (ADR-1350), in both browsers, with Il Conto's
 // three synthetic examples (a bank, a broker, a store: three institutions)
-// and the stand-in Il Conto on this computer. Every click is a person's and
-// counted from the moment the side panel is open:
+// and the stand-in Il Conto on this computer. "Add sources" is in Settings ›
+// Sources (the redesign of 2026-12-19, step 5; the panel's "Add sources"
+// opens it there). Every click is a person's and counted from the moment the
+// side panel is open (or, where the test opens it, Settings at Add sources):
 // - "Add sources": the store ticked as Il Conto has its receipts, the bank
 //   and the broker as they ran in this browser, each with its start page;
-//   three sources take at most three clicks (one today: Add); the adapters
-//   grouped by country, then by type, Canada's (the examples') first and open;
-// - "Remove N sources" on the ticked ones (the sources page's rows), and one
-//   Undo that puts them back;
-// - the sites open in tabs beside the panel: ticked in "Add sources" as open
+//   three sources take at most three clicks (two today: the panel's Add
+//   sources, then Add); the adapters grouped by country, then by type,
+//   Canada's (the examples') first and open;
+// - "Remove N sources" on the ticked ones (Settings' rows), and one Undo
+//   that puts them back;
+// - the sites open in tabs beside Settings: ticked in "Add sources" as open
 //   in this window, with their tabs' pages, added in one click;
 // - an Il Conto that says which institutions the person has accounts with
 //   (Il Conto's ADR-1352): the bank and the broker ticked for it, the bank's
@@ -31,7 +34,7 @@ import { createRequire } from 'node:module';
 
 import { BROWSERS, suite } from './harness.mjs';
 import { fakeIlConto } from './ilconto.mjs';
-import { action, addSources, connect, exportAll, home, key, serve, signedIn, until } from './exporting.mjs';
+import { action, addSources, connect, exportAll, key, serve, signedIn, until } from './exporting.mjs';
 
 /** The most clicks adding the three examples may take, once the panel is open (the user's request, 2026-12-11). */
 const MOST_CLICKS = 3;
@@ -71,10 +74,10 @@ for (const name of BROWSERS) {
       await ilconto.close();
     });
 
-    /** The panel at `file`, and a person's clicks on it, counted. */
-    async function opened(options) {
-      const panel = await world.browser.page('sidepanel/panel.html', options);
-      const counted = { clicks: 0 };
+    /** Settings at Add sources (or the page `panel` already is), and a person's clicks on it, counted from `clicks`. */
+    async function opened(options, { panel = null, clicks = 0 } = {}) {
+      if (panel === null) panel = await world.browser.page('runner/settings.html#add', options);
+      const counted = { clicks };
       const click = async (selector) => {
         await world.browser.evaluate(panel, `document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: 'center' })`);
         await world.browser.click(panel, selector);
@@ -85,7 +88,13 @@ for (const name of BROWSERS) {
     }
 
     test(`"Add sources": the three examples ticked, each saying why, added in at most ${MOST_CLICKS} clicks; then removed at once and put back with one Undo`, async () => {
-      const { panel, counted, click, evaluate } = await opened({ window: true });
+      // The panel's "Add sources": Settings, at Add sources, in a tab.
+      const side = await world.browser.page('sidepanel/panel.html', { window: true });
+      await until(() => world.browser.evaluate(side, "document.getElementById('be-home-add').offsetParent !== null"));
+      await world.browser.click(side, '#be-home-add');
+      const settings = await until(() => world.browser.find('runner/settings.html#add'));
+      await until(() => world.browser.evaluate(settings, "Boolean(globalThis.IlContoExportPage) && document.readyState === 'complete'"));
+      const { panel, counted, click, evaluate } = await opened({}, { panel: settings, clicks: 1 });
       try {
         // No source yet: "Add sources" is open, those Il Conto and this browser know of ticked.
         const ticked = await until(async () => {
@@ -119,16 +128,17 @@ for (const name of BROWSERS) {
         // Each on its default start page, its first export from as far back as the site goes.
         assert.deepEqual(added.map((s) => [s.url.startsWith('https://'), s.from]), [[true, null], [true, null], [true, null]]);
         assert.ok(counted.clicks <= MOST_CLICKS, `${counted.clicks} clicks`);
-        assert.equal(counted.clicks, 1, 'one click: Add');
-        assert.equal(await until(() => evaluate("document.getElementById('be-src-status').textContent === 'Added 3 sources: Export all exports them next time.'")), true);
+        assert.equal(counted.clicks, 2, "two clicks: the panel's Add sources, then Add");
+        assert.equal(await until(() => evaluate("document.getElementById('be-status').textContent === 'Added 3 sources: Export all exports them next time.'")), true);
 
         // Their lines on the panel's home.
-        assert.equal(await until(() => evaluate("document.querySelectorAll('#be-home-list .be-home-source').length === 3")), true);
+        assert.equal(await until(() => world.browser.evaluate(side, "document.querySelectorAll('#be-home-list .be-home-source').length === 3")), true);
       } finally {
         await world.browser.closeTab(panel);
+        await world.browser.closeTab(side);
       }
-      // Remove N sources, on the sources page (its rows' boxes; the panel's home has none): each ticked, then one click; Undo puts them back.
-      const sourcesPage = await world.browser.page('runner/export.html', { window: true });
+      // Remove N sources, in Settings › Sources (its rows' boxes; the panel's home has none): each ticked, then one click; Undo puts them back.
+      const sourcesPage = await world.browser.page('runner/settings.html#sources', { window: true });
       const on = (expression) => world.browser.evaluate(sourcesPage, expression);
       const press = async (selector) => {
         await on(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: 'center' })`);
@@ -143,9 +153,9 @@ for (const name of BROWSERS) {
         assert.equal(await on("document.getElementById('be-src-remove-picked').textContent"), 'Remove 3 sources');
         await press('#be-src-remove-picked');
         await until(async () => (await action(world, { action: 'export-sources' })).length === 0);
-        const said = await until(() => on("(() => { const n = document.getElementById('be-src-status'); return n.querySelector('button') && document.activeElement === n.querySelector('button') && n.textContent; })()"));
+        const said = await until(() => on("(() => { const n = document.getElementById('be-status'); return n.querySelector('button') && document.activeElement === n.querySelector('button') && n.textContent; })()"));
         assert.equal(said, 'Removed 3 sources. Undo: put the 3 sources back');
-        await press('#be-src-status button');
+        await press('#be-status button');
         const back = await until(async () => {
           const sources = await action(world, { action: 'export-sources' });
           return sources.length === 3 && sources;
@@ -156,16 +166,15 @@ for (const name of BROWSERS) {
       }
     });
 
-    test('the sites open beside the panel: "Add sources" ticks them, "Open in this window", each with its tab\'s page, added in one click', async () => {
+    test('the sites open beside Settings: "Add sources" ticks them, "Open in this window", each with its tab\'s page, added in one click', async () => {
       for (const s of await action(world, { action: 'export-sources' })) await action(world, { action: 'export-source-remove', key: s.key });
-      // The three sites open in tabs, then the panel in a tab of their window, in front.
+      // The three sites open in tabs, then Settings in a tab of their window, in front.
       const [bank, broker, store] = examples;
       const tabs = [];
       for (const ex of [broker, store, bank]) tabs.push(await world.browser.open(ex.setup.page.url));
       const { panel, counted, click, evaluate } = await opened();
       try {
         await world.browser.front(panel);
-        await home(world, panel);
         // No source: "Add sources" is open, the sites of the window's tabs ticked, each with its tab's page.
         const ticked = await until(async () => {
           const rows = Object.fromEntries((await evaluate(TICKED)).map(([k, why, url]) => [k, [why, url]]));
@@ -316,7 +325,7 @@ for (const name of BROWSERS) {
           });
           assert.deepEqual(new Map(mine.map(([k, ...rest]) => [k, rest])), new Map([bank, broker].map((ex) => [key(ex), [true, `It brought your data: last used ${today}`]])));
           assert.deepEqual(await evaluate("[...document.querySelectorAll('#be-add-list > details')].slice(0, 1).map((d) => [d.dataset.group, d.open])"), [['yours', true]]);
-          // Their usual sources (theirs, and the store Il Conto has receipts from): one click after opening the panel.
+          // Their usual sources (theirs, and the store Il Conto has receipts from): one click once Add sources is open.
           assert.equal(await evaluate("document.getElementById('be-src-add').textContent"), 'Add 3 sources');
           await click('#be-src-add');
           const added = await until(async () => {
@@ -338,7 +347,7 @@ for (const name of BROWSERS) {
           const stop = `#be-add-list > details[data-group="yours"] li[data-key="${key(broker)}"] .be-add-stop`;
           assert.equal(await again.evaluate(`document.querySelector('${stop}').getAttribute('aria-label')`), `Stop suggesting this: ${broker.manifest.name}`);
           await again.click(stop);
-          const said = await until(() => again.evaluate("(() => { const n = document.getElementById('be-src-status'); return n.querySelector('button') && document.activeElement === n.querySelector('button') && n.textContent; })()"));
+          const said = await until(() => again.evaluate("(() => { const n = document.getElementById('be-status'); return n.querySelector('button') && document.activeElement === n.querySelector('button') && n.textContent; })()"));
           assert.equal(said, `${broker.manifest.name} is no longer suggested. Its sources and what it imported stay. Undo: suggest ${broker.manifest.name} again`);
           assert.deepEqual(ilconto.adapters.stopped.map((x) => x.adapter_id), [broker.manifest.id]);
           assert.deepEqual((await until(async () => {
@@ -348,7 +357,7 @@ for (const name of BROWSERS) {
           assert.equal(await again.evaluate(`document.querySelector('#be-add-list > details[data-group="stopped"] > summary').textContent`), 'Stopped suggesting (1)');
           assert.equal(await again.evaluate(`[...document.querySelectorAll('#be-add-list li[data-key="${key(broker)}"] input[type="checkbox"]')].some((b) => b.checked)`), false);
           // Undo: Il Conto's way back; the broker yours again, ticked.
-          await again.click('#be-src-status button');
+          await again.click('#be-status button');
           assert.equal((await until(async () => {
             const rows = await yours();
             return rows.length === 2 && rows;
@@ -362,7 +371,7 @@ for (const name of BROWSERS) {
           assert.equal(await again.evaluate(`document.querySelector('${back}').getAttribute('aria-label')`), `Suggest again: ${broker.manifest.name}`);
           await again.evaluate(`document.querySelector('${back}').focus(), true`);
           await world.browser.press(again.panel, 'Enter');
-          assert.equal(await until(() => again.evaluate(`document.getElementById('be-src-status').textContent === '${broker.manifest.name} is suggested again.'`)), true);
+          assert.equal(await until(() => again.evaluate(`document.getElementById('be-status').textContent === '${broker.manifest.name} is suggested again.'`)), true);
           await until(async () => (await yours()).length === 2);
           // "Yours" and the stopped list without an axe-core violation.
           await again.click(stop);

@@ -14,7 +14,7 @@ import { after, before, describe, test } from 'node:test';
 
 import { getDomain } from 'tldts';
 
-import { BROWSERS, example, suite, eventually } from './harness.mjs';
+import { BROWSERS, example, suite, eventually, settingsCatalogue, addRepository } from './harness.mjs';
 import { adapterPack, minisignKeys, repositoryFiles } from '../helpers/catalogue.mjs';
 import { codeDraft } from '../helpers/drafts.mjs';
 import { load } from '../helpers/runner.mjs';
@@ -72,20 +72,19 @@ for (const name of BROWSERS) {
       const tabId = (await world.browser.send({ ilcontoTest: 'tab', prefix: bank.setup.page.url })).value;
       const catalogue = await world.browser.page('runner/catalogue.html');
       try {
-        await until(async () => evaluate(catalogue, "document.getElementById('be-repos-empty') !== null"));
+        await until(async () => evaluate(catalogue, "document.getElementById('be-entries-empty') !== null"));
         // Their copy, and what they submitted of it (runner/submit.js's record).
         await evaluate(catalogue, `${ext}.storage.local.set({
           'ilconto.adapters': { ${JSON.stringify(ID)}: ${JSON.stringify(record)} },
           'ilconto.submissions': { ${JSON.stringify(ID)}: { id: ${JSON.stringify(ACCEPTED)}, name: 'example-bank-code', version: '0.1.0', at: 'now', pull: null, saved: true } },
         }).then(() => true)`);
-        // Il Conto's own catalogue, added by its address and key: Il Conto's, by the key Submit's target names.
-        await evaluate(catalogue, `(async () => {
-          document.getElementById('be-repo-name').value = 'Il Conto';
-          document.getElementById('be-repo-url').value = ${JSON.stringify(BASE)};
-          document.getElementById('be-repo-key').value = ${JSON.stringify(keys.publicKey)};
-          await IlContoCataloguePage.addRepository();
-          return true;
-        })()`);
+        // Il Conto's own catalogue, added by its address and key in Settings › Catalogue: Il Conto's, by the key Submit's target names.
+        const settings = await settingsCatalogue(world);
+        try {
+          await addRepository(world, settings, { name: 'Il Conto', url: BASE, key: keys.publicKey });
+        } finally {
+          await world.browser.closeTab(settings);
+        }
         const repos = (await world.browser.send({ ilcontoTest: 'action', message: { action: 'catalogue-repositories' } })).value;
         assert.deepEqual(repos.map((r) => [r.name, r.official]), [['Il Conto', true]]);
         // The panel on the site: there to add.
@@ -106,7 +105,7 @@ for (const name of BROWSERS) {
             await IlContoCataloguePage.review({ repository: { id: document.querySelector('[data-id="${ACCEPTED}"]').dataset.repository }, id: ${JSON.stringify(ACCEPTED)} });
             return IlContoCataloguePage.approve();
           })()`);
-          assert.match(await evaluate(catalogue, "document.getElementById('be-approve-status').textContent"), /^Added Example Bank 1\.0\.0\./);
+          assert.match(await evaluate(catalogue, "document.getElementById('be-status').textContent"), /^Added Example Bank 1\.0\.0\./);
           // Now arrived: checked on the person's page, passing; the switch first, the default.
           await evaluate(panel, `IlContoPanelScreens.followTab(${tabId}).then(() => true)`);
           await until(async () => /arrived/.test(await fix()), 'the arrival never said');

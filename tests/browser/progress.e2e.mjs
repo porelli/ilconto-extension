@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 
 import { BROWSERS, suite } from './harness.mjs';
-import { action, addSources, key, serve, signedIn, until } from './exporting.mjs';
+import { action, addSources, goesTo, key, serve, signedIn, until } from './exporting.mjs';
 
 /** The request the test holds: the bank's first account's transactions, which the adapter asks for after its first progress. */
 const HELD = 'https://bank.example/api/v2/accounts/chq-1001/transactions';
@@ -48,7 +48,9 @@ for (const name of BROWSERS) {
       const tabs = async () => (await world.browser.send({ ilcontoTest: 'tabs' })).value;
       try {
         await until(() => evaluate("!document.getElementById('be-export-all').disabled"));
-        await evaluate("(() => { const b = document.getElementById('be-to-ilconto'); if (b.checked) b.click(); const f = document.getElementById('be-to-files'); if (!f.checked) f.click(); HTMLAnchorElement.prototype.click = function () {}; return true; })()");
+        // Files only, as Settings › Updating keeps it; nothing it saves is downloaded.
+        assert.deepEqual(await goesTo(world, panel, { files: true }), { ilconto: false, files: true });
+        await evaluate("(() => { HTMLAnchorElement.prototype.click = function () {}; return true; })()");
         await evaluate("document.getElementById('be-export-all').scrollIntoView({ block: 'center' })");
         await world.browser.click(panel, '#be-export-all');
 

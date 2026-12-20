@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The Network section under the export logs in both browsers (ADR-1002,
-// decision 17; the user's request of 2026-11-25): on the export page, one
-// source's run live with its three groups (the synthetic bank contacted, two
-// declared hosts not, a tracker, a host the extension may not reach and a
-// write blocked), a "Details of" link, and "Who owns it?": the consent said
-// once, then the synthetic registry the synthetic bootstrap names asked for
-// the domain alone (GET, no cookie, no referrer), the bank told nothing, a
+// The Network section of a source's run in both browsers (ADR-1002,
+// decision 17; the user's request of 2026-11-25), in the history of its
+// screen in the side panel (the redesign of 2026-12-19): one source's run
+// live with its three groups (the synthetic bank contacted, two declared
+// hosts not, a tracker, a host the extension may not reach and a write
+// blocked), a "Details of" link, and "Who owns it?": the consent said once,
+// then the synthetic registry the synthetic bootstrap names asked for the
+// domain alone (GET, no cookie, no referrer), the bank told nothing, a
 // redacted registrant said so, a published one named, the answer kept; an
-// "Export all" of two sources, a part per adapter; the side panel's, for
-// the site of its active tab; in Firefox, the organisation the test sites'
+// "Export all" of two sources, each source's screen its own run; following
+// the site of the active tab; in Firefox, the organisation the test sites'
 // certificate names. The section fits 340px and 200% zoom.
 
 import assert from 'node:assert/strict';
@@ -88,25 +89,21 @@ for (const name of BROWSERS) {
       })()`);
     };
 
-    test('the export page: one source\'s run live, its groups, then "Who owns it?" asked once, of the registry only', async () => {
+    test('a source\'s screen: its run live, its groups, then "Who owns it?" asked once, of the registry only', async () => {
       await action({ action: 'export-source-add', adapter: { kind: 'bundled', id: 'test.domains' }, url: URL_ });
-      const page = await world.browser.page('runner/export.html');
+      const page = await world.browser.page('sidepanel/panel.html');
       try {
-        assert.equal(await until(() => text(page, 'be-network-title'), 'the section'), 'Network');
-        assert.match(await text(page, 'be-network-empty'), /once it starts/);
+        // Its screen, its history open (the network is in it).
+        await screen(world, page, 'bundled:test.domains');
+        await world.browser.evaluate(page, "(() => { document.getElementById('be-history').open = true; return true; })()");
         const from = world.sites.log.length;
-        // The person's clicks: its row's "Run", then "Save files".
-        await world.browser.evaluate(page, "document.getElementById('be-to-files').checked = true; true");
-        // (The list is drawn again as the page loads: its one source's first button, found afresh.)
-        const go = '#be-src-list li:first-child .be-source-run';
-        await until(() => world.browser.evaluate(page, `(document.querySelector(${JSON.stringify(go)}) || {}).getAttribute?.('aria-label') === 'Run: Test Domains'`), 'the source listed');
-        await click(page, go);
-        // Its menu: Save files (Design D).
-        await world.browser.evaluate(page, `(() => { const b = document.querySelector(${JSON.stringify(go)}); document.getElementById(b.getAttribute('aria-controls')).querySelector('[data-to="files"]').id = 'test-run-files'; return true; })()`);
-        await click(page, '#test-run-files');
+        // The person's click: "Export Test Domains" (not connected: it saves files).
+        assert.equal(await until(() => world.browser.evaluate(page, "(document.getElementById('be-screen-go') || {}).textContent === 'Export Test Domains'"), 'its export'), true);
+        await click(page, '#be-screen-go');
         // Live: still running, the tracker blocked already.
         await until(async () => / · Running$/.test((await text(page, 'be-network-meta')) || '') && /tracker\.example/.test((await text(page, 'be-network-blocked')) || ''), 'the run live');
-        assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-summary').getAttribute('role')"), 'status');
+        // The screen's one status region says the run's state: the summary is no status of its own.
+        assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-summary').getAttribute('role')"), null);
         // Its requests and domains folded under the summary; opened, they stay open as the run goes on.
         assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-more').open"), false);
         await click(page, '#be-network-more > summary');
@@ -206,23 +203,25 @@ for (const name of BROWSERS) {
       }
     });
 
-    test('"Export all" of two sources: a part per adapter, each headed by its name, a link to its Details page', async () => {
+    test('"Export all" of two sources from the panel\'s home: each source\'s screen its own run, headed by its name, a link to its Details page', async () => {
       await action({ action: 'export-source-add', adapter: { kind: 'bundled', id: 'test.page-trackers' }, url: URL_ });
-      const page = await world.browser.page('runner/export.html');
+      const page = await world.browser.page('sidepanel/panel.html');
       try {
-        await until(() => text(page, 'be-network-title'), 'the section');
-        await until(() => world.browser.evaluate(page, "!document.getElementById('be-export-all').disabled && document.querySelectorAll('#be-src-list li').length === 2"), 'both sources listed');
+        await until(() => world.browser.evaluate(page, "!document.getElementById('be-home').hidden && !document.getElementById('be-export-all').disabled && document.querySelectorAll('#be-home-list .be-home-source').length === 2"), 'both sources listed');
+        const since = (await action({ action: 'export-state' })).started_at;
         await click(page, '#be-export-all');
-        await until(async () => /^Done: /.test((await text(page, 'be-progress-ended')) || '') && (await text(page, 'be-progress-counted')) === '2 of 2 done', 'the export ended', 900);
-        await until(() => text(page, 'be-network-test-page-trackers-adapter'), 'its part');
-        assert.equal(await text(page, 'be-network-test-domains-adapter'), 'Test Domains');
-        assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-test-domains-adapter').parentElement.tagName"), 'H3');
-        assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-test-domains-card').tagName"), 'ARTICLE', 'each run a card of its own');
-        assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-test-domains-adapter').getAttribute('aria-label')"), 'Details of Test Domains');
-        assert.match(await text(page, 'be-network-test-page-trackers-blocked-title'), /^Blocked \(\d+\)$/);
-        assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-test-page-trackers-blocked-title').tagName"), 'H4');
-        assert.equal(await text(page, 'be-network-summary'), null, 'no single summary');
-        assert.deepEqual(await fits(page, 340, 700), { wide: [], scroll: true });
+        await until(async () => {
+          const s = await action({ action: 'export-state' });
+          return s.started_at !== since && !s.running && s.results.length === 2;
+        }, 'the export ended', 900);
+        for (const [k, adapter] of [['bundled:test.page-trackers', 'Test: a page with trackers'], ['bundled:test.domains', 'Test Domains']]) {
+          await screen(world, page, k);
+          await world.browser.evaluate(page, "(() => { document.getElementById('be-history').open = true; return true; })()");
+          assert.equal(await until(async () => (await text(page, 'be-network-adapter')) === adapter, `the run of ${k}`), true);
+          assert.equal(await world.browser.evaluate(page, "document.getElementById('be-network-adapter').getAttribute('aria-label')"), `Details of ${adapter}`);
+          assert.match(await text(page, 'be-network-blocked-title'), /^Blocked \(\d+\)$/);
+          assert.deepEqual(await fits(page, 340, 700), { wide: [], scroll: true });
+        }
       } finally {
         await world.browser.closeTab(page);
       }

@@ -145,3 +145,27 @@ export async function eventually(check, message = 'the page never got there', bo
   if (!value) throw new Error(message);
   return value;
 }
+
+/**
+ * Settings › Catalogue (runner/settings.html, the redesign of 2026-12-19,
+ * step 5), where a person adds a catalogue repository; what the repositories
+ * offer is the developer page runner/catalogue.html. Opens it, waits for its
+ * repositories, and returns the tab.
+ */
+export async function settingsCatalogue(world) {
+  const tab = await world.browser.page('runner/settings.html#catalogue');
+  await eventually(() => world.browser.evaluate(tab, "Boolean(globalThis.IlContoCataloguePage) && document.getElementById('be-repos-empty') !== null"), 'Settings never opened');
+  await world.browser.evaluate(tab, 'IlContoCataloguePage.ready.then(() => true)');
+  return tab;
+}
+
+/** Adds repository `{ name, url, key }` in Settings `tab` (see settingsCatalogue), as a person does; what Settings' one status region then says. */
+export async function addRepository(world, tab, { name, url, key }) {
+  await world.browser.evaluate(tab, `(async () => {
+    document.getElementById('be-repo-name').value = ${JSON.stringify(name)};
+    document.getElementById('be-repo-url').value = ${JSON.stringify(url)};
+    document.getElementById('be-repo-key').value = ${JSON.stringify(key)};
+    return IlContoCataloguePage.addRepository();
+  })()`);
+  return world.browser.evaluate(tab, "document.getElementById('be-status').textContent");
+}

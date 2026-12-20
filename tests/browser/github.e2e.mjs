@@ -14,7 +14,7 @@ import { after, before, describe, test } from 'node:test';
 
 import { getDomain } from 'tldts';
 
-import { BROWSERS, example, expectedOf, runOn, suite, eventually } from './harness.mjs';
+import { BROWSERS, example, expectedOf, runOn, suite, eventually, settingsCatalogue, addRepository } from './harness.mjs';
 import { adapterPack, minisignKeys, repositoryFiles } from '../helpers/catalogue.mjs';
 import { codeDraft } from '../helpers/drafts.mjs';
 import { standInGitHub, TOKEN } from '../helpers/github.mjs';
@@ -122,18 +122,20 @@ for (const name of BROWSERS) {
       const keys = minisignKeys();
       const pack = adapterPack('example-bank', { manifest: { id: 'catalogue.example-bank' } });
       for (const [url, body] of repositoryFiles(FEEDBACK, keys, [pack], { indexOver: (i) => ({ ...i, feedback: ISSUES }) }).files) world.sites.state.pages.set(url, { status: 200, type: 'application/json', body });
+      const settings = await settingsCatalogue(world);
+      try {
+        await addRepository(world, settings, { name: "Bob's adapters", url: FEEDBACK, key: keys.publicKey });
+      } finally {
+        await world.browser.closeTab(settings);
+      }
       const page = await world.browser.page('runner/catalogue.html');
       try {
-        await until(async () => world.browser.evaluate(page, "document.getElementById('be-repos-empty') !== null"));
+        await until(async () => world.browser.evaluate(page, `Boolean(document.querySelector('[data-id="catalogue.example-bank"]'))`));
         await world.browser.evaluate(page, `(async () => {
-          document.getElementById('be-repo-name').value = "Bob's adapters";
-          document.getElementById('be-repo-url').value = ${JSON.stringify(FEEDBACK)};
-          document.getElementById('be-repo-key').value = ${JSON.stringify(keys.publicKey)};
-          await IlContoCataloguePage.addRepository();
           await IlContoCataloguePage.review({ repository: { id: document.querySelector('[data-id="catalogue.example-bank"]').dataset.repository }, id: 'catalogue.example-bank' });
           return IlContoCataloguePage.approve();
         })()`);
-        assert.match(await text(page, 'be-approve-status'), /^Added Example Bank 1\.0\.0\./);
+        assert.match(await text(page, 'be-status'), /^Added Example Bank 1\.0\.0\./);
       } finally {
         await world.browser.closeTab(page);
       }

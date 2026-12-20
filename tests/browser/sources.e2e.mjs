@@ -3,25 +3,25 @@
 // - the conformance fixtures (Il Conto's ADR-1038): every case drawn by the
 //   extension's DOM renderer in the browser, with its own Intl, shows the
 //   lines Il Conto's web app is held to, in English and French;
-// - the sources page (runner/export.html, the engine the side panel's home
-//   and screens draw over) is the sources list with the three things: its sources
-//   in the shared rows, "Export all" to Il Conto and as files (its choices
-//   in the shared words, each marked with its language), "To Il Conto"
-//   alone from a source's Run menu (Design D), and "Save files" alone, each a person's
-//   click, against the stand-in Il Conto on this computer, the progress in
-//   the shared view; while it goes on, the source it runs says so in its
-//   row and no "Run" can be pressed;
+// - the panel in a tab (the redesign of 2026-12-19, step 5: the sources page
+//   in a tab became it): Export all to Il Conto and as files, each from a
+//   person's click, against the stand-in Il Conto on this computer, each
+//   source's line saying it runs (one at a time), then how it ended; a
+//   source's own export from its screen, where Settings › Updating says
+//   (its choices in the shared words, each marked with its language); "Save
+//   files" alone;
 // - the side panel on a supported site not yet a source (the redesign of
 //   2026-12-19, step 2): its screen offers "Add and export" and a quiet "Just
 //   this once" (on that tab as it is, adding no source); off a supported
-//   site, the home.
+//   site, the home;
+// - Remove in Settings › Sources, then Undo from the page's one status region.
 
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 
 import { BROWSERS, suite } from './harness.mjs';
 import { fakeIlConto } from './ilconto.mjs';
-import { action, addSources, connect, key, screen, serve, signedIn, sleep, until } from './exporting.mjs';
+import { action, addSources, connect, home, key, screen, serve, signedIn, sleep, until } from './exporting.mjs';
 import { fixture } from '../helpers/source-pages.mjs';
 
 const { cases } = fixture('conformance.json');
@@ -57,29 +57,48 @@ for (const name of BROWSERS) {
       }
     });
 
-    test('the sources page: the sources in the shared rows; Export all, To Il Conto and Save files, each from a click; a running source said in its row', async () => {
+    /** Settings › Updating, as a person sets it: where Export all (and each source's own export) sends. */
+    async function goesTo(to) {
+      const settings = await world.browser.page('runner/settings.html#updating');
+      try {
+        await until(() => world.browser.evaluate(settings, "document.getElementById('be-to-files-label').textContent.length > 0 && /^Connected to /.test(document.getElementById('be-ic-state').textContent)"));
+        for (const [id, on] of [['be-to-ilconto', to.ilconto], ['be-to-files', to.files]]) {
+          await world.browser.evaluate(settings, `document.getElementById('${id}').scrollIntoView({ block: 'center' })`);
+          if ((await world.browser.evaluate(settings, `document.getElementById('${id}').checked`)) !== on) await world.browser.click(settings, `#${id}`);
+        }
+        return world.browser.evaluate(settings, "['be-to-ilconto', 'be-to-files'].map((id) => document.getElementById(id).checked)");
+      } finally {
+        await world.browser.closeTab(settings);
+      }
+    }
+
+    test("the panel in a tab: Export all to Il Conto and as files, each source's line saying it runs, then how it ended; a source's own export where Settings says; Save files alone", async () => {
       await connect(world, ilconto);
       await addSources(world, examples);
-      const panel = await world.browser.page('runner/export.html', { window: true });
+      // Where it goes, in Settings › Updating: the shared words, each marked with its language.
+      const settings = await world.browser.page('runner/settings.html#updating');
+      try {
+        await until(() => world.browser.evaluate(settings, "document.getElementById('be-to-files-label').textContent.length > 0"));
+        assert.deepEqual(await world.browser.evaluate(settings, "['be-to-ilconto-label', 'be-to-files-label'].map((id) => [document.getElementById(id).textContent, document.getElementById(id).lang])"), [['To Il Conto', 'en'], ['Save files', 'en']]);
+        assert.equal(await world.browser.evaluate(settings, "document.getElementById('be-to-files-hint').textContent"), "What each source reads is saved as files on this device; nothing is imported.");
+      } finally {
+        await world.browser.closeTab(settings);
+      }
+      assert.deepEqual(await goesTo({ ilconto: true, files: true }), [true, true]);
+      const panel = await world.browser.page('sidepanel/panel.html', { window: true });
       const text = (id) => world.browser.evaluate(panel, `document.getElementById(${JSON.stringify(id)}).textContent`);
-      const lines = (id) => world.browser.evaluate(panel, `[...document.getElementById(${JSON.stringify(id)}).querySelectorAll('[data-line]')].map((n) => n.textContent)`);
-      const set = (id, on) => world.browser.evaluate(panel, `(() => { const b = document.getElementById(${JSON.stringify(id)}); if (b.checked !== ${on}) b.click(); return b.checked; })()`);
+      const states = () => world.browser.evaluate(panel, "[...document.querySelectorAll('#be-home-list .be-home-source')].map((b) => [b.querySelector('.be-home-name').textContent, b.querySelector('.be-home-state').textContent])");
       // A person's click, the button scrolled into view first (Firefox's pointer stays in the viewport).
       const click = async (selector) => {
         await world.browser.evaluate(panel, `document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: 'center' })`);
         await world.browser.click(panel, selector);
       };
-      /**
-       * Until the export's progress (its first line `first`: this export's,
-       * never the one before still shown) says it is done, its lines then.
-       */
-      // A result's "N rows need an account in Il Conto" and its "Map them" link (the source pages' map line).
-      const MAP = /need an account in Il Conto|^Map them$/;
-      const plain = (shown) => shown.filter((l) => !MAP.test(l));
-      const ended = async (first) => until(async () => {
-        const shown = await lines('be-results');
-        return shown[0] === first && shown.some((l) => l.startsWith('Done: ')) && !(await world.browser.evaluate(panel, "document.getElementById('be-export-all').disabled")) && shown;
+      /** Until the export started after `since` ended and the home can export again: its state then. */
+      const ended = (since) => until(async () => {
+        const s = await action(world, { action: 'export-state' });
+        return s.started_at !== since && !s.running && !(await world.browser.evaluate(panel, "document.getElementById('be-export-all').disabled")) && s;
       });
+      const startedAt = async () => (await action(world, { action: 'export-state' })).started_at || null;
       try {
         // Its downloads recorded, as the page saves each file (an anchor's click).
         await world.browser.evaluate(panel, `(() => {
@@ -87,96 +106,79 @@ for (const name of BROWSERS) {
           HTMLAnchorElement.prototype.click = function () { window.__saved.push(this.download); };
           return true;
         })()`);
-        assert.match(await until(async () => /^Connected to /.test(await text('be-ic-state')) && text('be-ic-state')), /^Connected to /);
-        // The sources in the shared rows: name, what it is, what it reads, where it runs, its last run, and its actions.
-        const rows = await until(async () => {
-          const shown = await lines('be-src-list');
-          return shown.filter((l) => l === 'Run').length === 3 && shown;
-        });
-        const bank = rows.slice(0, rows.indexOf('Remove') + 1);
-        // Compact (the usability review of 2026-12-11): no kind, places or countries; Details and Remove in its "..." menu.
-        assert.deepEqual(bank, ['EB', 'Example Bank', 'Reads accounts, transactions, balances, and statements', 'Not run yet', 'Run', 'Details', 'Remove']);
-        // Each shared line says its language; the choices are the shared words, with their hints.
-        assert.deepEqual(await world.browser.evaluate(panel, "[...new Set([...document.querySelectorAll('#be-src-list [data-line]')].map((n) => n.lang))]"), ['en']);
-        assert.deepEqual(await world.browser.evaluate(panel, "['be-to-ilconto-label', 'be-to-files-label'].map((id) => [document.getElementById(id).textContent, document.getElementById(id).lang])"), [['To Il Conto', 'en'], ['Save files', 'en']]);
-        assert.equal(await text('be-to-files-hint'), "What each source reads is saved as files on this device; nothing is imported.");
+        await home(world, panel);
+        // The sources, a line each; where Export all goes, as Settings says.
+        assert.deepEqual((await until(async () => {
+          const shown = await states();
+          return shown.length === 3 && shown;
+        })).map(([n]) => n), ['Example Bank', 'Example Broker', 'Example Store']);
+        assert.equal(await until(async () => (await text('be-ex-goes')) === 'It goes to Il Conto and to files.'), true);
         assert.equal(await text('be-export-all'), 'Export all');
-        // While it goes on, what the rows show: recorded at each change of the list.
+        // While it goes on, what the lines show: recorded at each change of the list.
         await world.browser.evaluate(panel, `(() => {
-          window.__rows = [];
-          const list = document.getElementById('be-src-list');
+          window.__lines = [];
+          const list = document.getElementById('be-home-list');
           new MutationObserver(() => {
-            const runs = [...list.querySelectorAll('.be-source-run')];
-            const running = [...list.querySelectorAll('[data-line]')].filter((n) => n.textContent === 'Running now').length;
-            window.__rows.push({ running, off: runs.length > 0 && runs.every((b) => b.disabled) });
-          }).observe(list, { childList: true, subtree: true });
+            window.__lines.push(list.querySelectorAll('.be-home-source.be-tone-live').length);
+          }).observe(list, { childList: true, subtree: true, attributes: true, characterData: true });
           return true;
         })()`);
         // Export all, to Il Conto and as files.
-        assert.equal(await set('be-to-ilconto', true), true);
-        assert.equal(await set('be-to-files', true), true);
+        let since = await startedAt();
         await click('#be-export-all');
-        const all = await ended('All sources: to Il Conto');
-        const seen = await world.browser.evaluate(panel, 'window.__rows');
-        assert.ok(seen.some((r) => r.running === 1 && r.off), JSON.stringify(seen));
-        assert.ok(seen.every((r) => r.running <= 1), 'one source runs at a time');
-        assert.deepEqual(all.slice(0, 2), ['All sources: to Il Conto', '3 of 3 done'], JSON.stringify(all));
-        // Each source's name and state; a source whose rows need an account in Il Conto says so under them, with "Map them".
-        const done = plain(all.slice(2));
-        assert.ok(all.some((l) => MAP.test(l)) && all.includes('Map them'), JSON.stringify(all));
-        assert.deepEqual(done.slice(0, 6).filter((_, i) => i % 2 === 0), ['Example Bank', 'Example Broker', 'Example Store']);
-        assert.ok(done.slice(0, 6).filter((_, i) => i % 2 === 1).every((l) => l.startsWith('complete')), JSON.stringify(all));
-        assert.equal(all.at(-1), 'Done: 3 complete');
+        const all = await ended(since);
+        assert.deepEqual(all.results.map((r) => [r.name, r.status]), [['Example Bank', 'complete'], ['Example Broker', 'complete'], ['Example Store', 'complete']], JSON.stringify(all.results));
+        const seen = await world.browser.evaluate(panel, 'window.__lines');
+        assert.ok(seen.some((n) => n === 1), JSON.stringify(seen));
+        assert.ok(seen.every((n) => n <= 1), 'one source runs at a time');
         assert.equal(ilconto.sent('/api/v1/import/review-batches').length, 2, 'the bank and the broker');
         assert.equal(ilconto.sent('/api/v1/import/receipts').length, 1, 'the store');
         const saved = await until(() => world.browser.evaluate(panel, 'window.__saved.length >= 5 && window.__saved'));
         assert.ok(saved.some((f) => /^example-example-bank-\d{4}-\d\d-\d\d-transactions\.csv$/.test(f)), JSON.stringify(saved));
         assert.ok(saved.some((f) => /^example-example-store-\d{4}-\d\d-\d\d-receipts\.json$/.test(f)), JSON.stringify(saved));
-        // Each row says its last run now.
+        // Each line says how its last run ended now, none running.
         assert.ok((await until(async () => {
-          const shown = await lines('be-src-list');
-          return shown.filter((l) => /^Last run .*: complete$/.test(l)).length === 3 && shown;
-        })), 'each last run said');
+          const shown = await states();
+          return shown.filter(([, l]) => /complete/i.test(l)).length === 3 && shown;
+        })), JSON.stringify(await states()));
+        assert.equal(await world.browser.evaluate(panel, "document.querySelectorAll('#be-home-list .be-tone-live').length"), 0);
 
-        // Once it ended, no row runs and every Run can be pressed.
-        assert.deepEqual(await world.browser.evaluate(panel, "[[...document.querySelectorAll('#be-src-list [data-line]')].some((n) => n.textContent === 'Running now'), [...document.querySelectorAll('.be-source-run')].some((b) => b.disabled)]"), [false, false]);
-        // To Il Conto alone, from the bank's Run: its menu says where before it runs (Design D), whatever Export all's boxes say.
+        // A source's own export, from its screen: where Settings says, Il Conto alone now.
+        assert.deepEqual(await goesTo({ ilconto: true, files: false }), [true, false]);
         const batches = ilconto.sent('/api/v1/import/review-batches').length;
-        const files = (await world.browser.evaluate(panel, 'window.__saved.length'));
-        assert.equal(await set('be-to-files', true), true);
-        await world.browser.evaluate(panel, `(() => {
-          const b = [...document.querySelectorAll('#be-src-list button')].find((x) => x.getAttribute('aria-label') === 'Run: Example Bank');
-          b.id = 'test-run-bank';
-          document.getElementById(b.getAttribute('aria-controls')).querySelector('[data-to="ilconto"]').id = 'test-run-bank-ilconto';
-          return true;
-        })()`);
-        await click('#test-run-bank');
-        assert.deepEqual(await world.browser.evaluate(panel, "(() => { const b = document.getElementById('test-run-bank'); const m = document.getElementById(b.getAttribute('aria-controls')); return [b.getAttribute('aria-expanded'), m.hidden, [...m.querySelectorAll('button')].map((x) => [x.textContent, x.disabled]), document.activeElement.id]; })()"),
-          ['true', false, [['To Il Conto', false], ['Save files', false]], 'test-run-bank-ilconto'], 'the menu open, the focus on its first choice');
-        assert.equal(ilconto.sent('/api/v1/import/review-batches').length, batches, 'nothing runs until a destination is chosen');
-        await click('#test-run-bank-ilconto');
-        const one = await ended('Run Example Bank: to Il Conto');
-        assert.deepEqual(plain(one), ['Run Example Bank: to Il Conto', '1 of 1 done', 'Example Bank', one[3], 'Done: 1 complete']);
-        assert.ok(one.includes('Map them'), JSON.stringify(one));
-        assert.match(one[3], /^complete · \d+ rows? read$/);
+        const files = await world.browser.evaluate(panel, 'window.__saved.length');
+        await screen(world, panel, key(examples[0]));
+        assert.equal(await until(() => world.browser.evaluate(panel, "document.querySelector('#be-now .be-screen-goes').textContent === 'It goes to your Il Conto, as Export all sends.'")), true);
+        since = await startedAt();
+        await click('#be-screen-go');
+        const one = await ended(since);
+        assert.deepEqual(one.results.map((r) => [r.name, r.status]), [['Example Bank', 'complete']]);
+        assert.deepEqual([one.destinations.ilconto, one.destinations.files], [true, false]);
         assert.equal(ilconto.sent('/api/v1/import/review-batches').length, batches + 1);
+        // Its result on the screen, in the shared line, with "Map them" for the rows that need an account.
+        assert.match(await until(async () => {
+          const t = await text('be-result');
+          return /complete/.test(t) && t;
+        }), /Map them/);
         await sleep(500);
         assert.equal(await world.browser.evaluate(panel, 'window.__saved.length'), files, 'no files saved');
 
         // Save files alone: nothing more sent to Il Conto.
+        assert.deepEqual(await goesTo({ ilconto: false, files: true }), [false, true]);
+        await home(world, panel);
+        assert.equal(await until(async () => (await text('be-ex-goes')) === 'It goes to files on this computer.'), true);
         const sent = ilconto.requests.length;
-        assert.equal(await set('be-to-ilconto', false), false);
-        assert.equal(await set('be-to-files', true), true);
+        since = await startedAt();
         await click('#be-export-all');
-        const own = await ended('All sources: save files');
-        assert.deepEqual(own.slice(0, 2), ['All sources: save files', '3 of 3 done']);
+        const own = await ended(since);
+        assert.deepEqual([own.destinations.ilconto, own.destinations.files, own.results.length], [false, true, 3]);
         // Every source's files, whatever order the three runs save them in.
         const more = await until(() => world.browser.evaluate(panel, `(() => { const f = window.__saved.slice(${files}); return f.length >= 5 && f.some((n) => /grants\\.csv$/.test(n)) && f; })()`));
         assert.ok(more.some((f) => /grants\.csv$/.test(f)), JSON.stringify(more));
         assert.equal(ilconto.requests.filter((r) => r.path.startsWith('/api/v1/import/')).length, ilconto.requests.slice(0, sent).filter((r) => r.path.startsWith('/api/v1/import/')).length, 'nothing imported');
         const sources = await action(world, { action: 'export-sources' });
-        assert.ok(sources.every((s) => s.last.files !== null), 'each source saved as files');
-        assert.ok(sources.some((s) => s.key === key(examples[0])));
+        assert.ok(sources.every((x) => x.last.files !== null), 'each source saved as files');
+        assert.ok(sources.some((x) => x.key === key(examples[0])));
       } finally {
         await world.browser.closeTab(panel);
       }
@@ -185,6 +187,8 @@ for (const name of BROWSERS) {
     test('the side panel on a supported site not yet a source: "Just this once" on that tab as it is (no source added), then "Add and export"; off a site, the home', async () => {
       const bankEx = examples[0];
       await action(world, { action: 'export-source-remove', key: key(bankEx) });
+      // Where it sends, in Settings › Updating: files only.
+      assert.deepEqual(await goesTo({ ilconto: false, files: true }), [false, true]);
       // The panel in a tab; the person's bank tab, opened after it, is the window's active tab.
       const panel = await world.browser.page('sidepanel/panel.html');
       const text = (id) => world.browser.evaluate(panel, `(document.getElementById(${JSON.stringify(id)}) || { textContent: '' }).textContent`);
@@ -204,8 +208,8 @@ for (const name of BROWSERS) {
         // Its two buttons, named for what they do, reached by the keyboard; "Add and export" the one main action.
         assert.deepEqual(await world.browser.evaluate(panel, "['be-screen-go', 'be-screen-once'].map((id) => { const b = document.getElementById(id); return [b.type, b.textContent, b.getAttribute('aria-label'), b.tabIndex, b.classList.contains('primary')]; })"),
           [['button', 'Add and export', 'Add and export: Example Bank', 0, true], ['button', 'Just this once', 'Just this once: export Example Bank without adding it', 0, false]]);
-        // Where it sends, as Export all's boxes say: files only.
-        await world.browser.evaluate(panel, "(() => { const f = document.getElementById('be-to-files'); if (!f.checked) f.click(); const i = document.getElementById('be-to-ilconto'); if (i.checked) i.click(); return true; })()");
+        // Where it sends, as Settings › Updating says (set before the bank's tab opened): files only.
+        assert.equal(await until(() => world.browser.evaluate(panel, "document.querySelector('#be-now .be-screen-goes').textContent === 'It saves files, as Export all does.'")), true);
         // Just this once: on this tab, which stays on its page, signed in, never loaded again.
         await world.browser.click(panel, '#be-screen-once');
         const done = await until(async () => {
@@ -224,7 +228,7 @@ for (const name of BROWSERS) {
         assert.equal(added.url, bankEx.setup.page.url);
         await until(async () => !(await action(world, { action: 'export-state' })).running);
         assert.equal(await until(async () => (await text('be-screen-go')) === 'Export Example Bank'), true);
-        assert.equal(await until(() => world.browser.evaluate(panel, "!document.getElementById('be-manage').hidden")), true, 'a source now: Manage');
+        assert.equal(await until(() => world.browser.evaluate(panel, "!document.getElementById('be-screen-manage-row').hidden")), true, 'a source now: Remove and the rest in Settings');
         // The panel told that export ended too (else it follows the running source wherever the tab goes).
         assert.equal(await until(() => world.browser.evaluate(panel, `IlContoExportPage.state.started_at !== ${JSON.stringify(once)} && IlContoExportPage.state.running === false`)), true);
         // Another site's page: the home, nothing of the bank on it but its line.
@@ -236,32 +240,30 @@ for (const name of BROWSERS) {
       }
     });
 
-    test('Remove a source, then Undo from a click: it is back as it was, its page, first day and last exports (the usability assessment of 2026-11-29)', async () => {
+    test('Remove a source in Settings › Sources, then Undo from a click: it is back as it was, its page, first day and last exports (the usability assessment of 2026-11-29)', async () => {
       const store = examples[2];
       const before = (await action(world, { action: 'export-sources' })).find((s) => s.key === key(store));
       assert.ok(before, 'the store is a source');
-      const panel = await world.browser.page('runner/export.html', { window: true });
+      const page = await world.browser.page('runner/settings.html#sources', { window: true });
       const click = async (selector) => {
-        await world.browser.evaluate(panel, `document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: 'center' })`);
-        await world.browser.click(panel, selector);
+        await world.browser.evaluate(page, `document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: 'center' })`);
+        await world.browser.click(page, selector);
       };
       try {
-        const row = `#be-src-list li[data-key="${key(store)}"]`;
-        const remove = `${row} .be-more-item.be-destructive`;
-        assert.equal(await until(() => world.browser.evaluate(panel, `(document.querySelector(${JSON.stringify(remove)}) || {}).ariaLabel || null`)), 'Remove: Example Store');
-        // In its "..." menu: opened, then Remove.
-        await click(`${row} .be-more-btn`);
+        const remove = `#be-src-list li[data-key="${key(store)}"] .be-destructive`;
+        assert.equal(await until(() => world.browser.evaluate(page, `(document.querySelector(${JSON.stringify(remove)}) || {}).textContent || null`)), 'Remove Example Store from your sources');
         await click(remove);
-        const said = await until(() => world.browser.evaluate(panel, "(() => { const n = document.getElementById('be-src-status'); return n.querySelector('button') ? [n.textContent, n.getAttribute('role'), document.activeElement === n.querySelector('button')] : null; })()"));
+        // Said in the page's one status region, its Undo focused.
+        const said = await until(() => world.browser.evaluate(page, "(() => { const n = document.getElementById('be-status'); return n.querySelector('button') ? [n.textContent, n.getAttribute('role'), document.activeElement === n.querySelector('button')] : null; })()"));
         assert.deepEqual(said, ['Removed Example Store. Undo: put Example Store back', 'status', true]);
         assert.equal((await action(world, { action: 'export-sources' })).some((s) => s.key === key(store)), false);
-        await click('#be-src-status button');
+        await click('#be-status button');
         await until(async () => (await action(world, { action: 'export-sources' })).some((s) => s.key === key(store)));
         const back = (await action(world, { action: 'export-sources' })).find((s) => s.key === key(store));
         assert.deepEqual([back.url, back.from, back.last], [before.url, before.from, before.last]);
-        assert.equal(await until(() => world.browser.evaluate(panel, `Boolean(document.querySelector('#be-src-list li[data-key="${key(store)}"]')) && document.getElementById('be-src-status').textContent === ''`)), true);
+        assert.equal(await until(() => world.browser.evaluate(page, `Boolean(document.querySelector('#be-src-list li[data-key="${key(store)}"]')) && document.getElementById('be-status').textContent === ''`)), true);
       } finally {
-        await world.browser.closeTab(panel);
+        await world.browser.closeTab(page);
       }
     });
   });

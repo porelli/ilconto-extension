@@ -18,7 +18,7 @@ import { after, before, describe, test } from 'node:test';
 
 import { getDomain } from 'tldts';
 
-import { BROWSERS, suite, eventually } from './harness.mjs';
+import { BROWSERS, suite, eventually, settingsCatalogue, addRepository } from './harness.mjs';
 import { adapterPack, minisignKeys, repositoryFiles } from '../helpers/catalogue.mjs';
 import { codeDraft } from '../helpers/drafts.mjs';
 import { load } from '../helpers/runner.mjs';
@@ -86,8 +86,10 @@ for (const name of BROWSERS) {
       if (got.files) for (const [path, body] of Object.entries(got.files)) world.sites.state.pages.set(new URL(path, BASE).href, { status: 200, type: 'application/json', body: Buffer.from(body) });
       return got;
     };
-    const refresh = (page) => world.browser.evaluate(page, `(async () => { document.querySelector('#be-repos li [aria-label^="Refresh "]').click(); return true; })()`);
-    const review = (page, id) => world.browser.evaluate(page, `IlContoCataloguePage.review({ repository: { id: document.querySelector('[data-id="${id}"]').dataset.repository }, id: '${id}' }).then(() => document.getElementById('be-approve-lines').textContent)`);
+    // Refresh, in Settings › Catalogue (its repositories); what they offer, on the developer page, read again.
+    const refresh = (settings) => world.browser.evaluate(settings, `(async () => { document.querySelector('#be-repos li [aria-label^="Refresh "]').click(); return true; })()`);
+    const listed = (page, id) => world.browser.evaluate(page, 'IlContoCataloguePage.refresh().then(() => true)').then(() => entryText(page, id));
+    const review = (page, id) => world.browser.evaluate(page, `IlContoCataloguePage.refresh().then(() => IlContoCataloguePage.review({ repository: { id: document.querySelector('[data-id="${id}"]').dataset.repository }, id: '${id}' })).then(() => document.getElementById('be-approve-lines').textContent)`);
 
     test("the publishing page makes a key here, stops at a value of the live page, and signs the person's adapter", async () => {
       const page = await world.browser.page('runner/publish.html');
@@ -140,27 +142,23 @@ for (const name of BROWSERS) {
 
     test("someone's repository: added by address and key, labelled wherever its adapter is named, every install and update approved, its key changes said", async () => {
       const publisher = await world.browser.page('runner/publish.html');
+      // The repositories in Settings › Catalogue; what they offer on the developer page.
+      const settings = await settingsCatalogue(world);
       const page = await world.browser.page('runner/catalogue.html');
       try {
         await until(async () => world.browser.evaluate(publisher, "document.getElementById('be-pub-key').hidden === false"));
         const firstKey = await world.browser.evaluate(publisher, "document.getElementById('be-pub-public').value");
         const keyId = (pub) => pub.split('\n')[0].split(' ').pop();
         await publish(publisher);
-        await until(async () => world.browser.evaluate(page, "document.getElementById('be-repos-empty').hidden === false"));
-        await world.browser.evaluate(page, `(async () => {
-          document.getElementById('be-repo-name').value = "Alice's adapters";
-          document.getElementById('be-repo-url').value = ${JSON.stringify(BASE)};
-          document.getElementById('be-repo-key').value = ${JSON.stringify(firstKey)};
-          return IlContoCataloguePage.addRepository();
-        })()`);
-        assert.equal(await text(page, 'be-repo-status'), "Alice's adapters: 1 entry, the signature checked.");
+        assert.equal(await world.browser.evaluate(settings, "document.getElementById('be-repos-empty').hidden"), false);
+        assert.equal(await addRepository(world, settings, { name: "Alice's adapters", url: BASE, key: firstKey }), "Alice's adapters: 1 entry, the signature checked.");
         const label = `Not reviewed by Il Conto: from Alice's adapters (https://alice.example/adapters/), key ${keyId(firstKey)}`;
-        assert.ok((await entryText(page, PUBLISHED)).includes(label), await entryText(page, PUBLISHED));
-        assert.match(await repoText(page), /Someone's repository: its site scripts aren't reviewed by Il Conto/);
+        assert.ok((await listed(page, PUBLISHED)).includes(label), await entryText(page, PUBLISHED));
+        assert.match(await repoText(settings), /Someone's repository: its site scripts aren't reviewed by Il Conto/);
         // Installed once approved, the label first.
         assert.ok((await review(page, PUBLISHED)).startsWith(label));
         await world.browser.evaluate(page, 'IlContoCataloguePage.approve()');
-        assert.match(await text(page, 'be-approve-status'), /^Added Example Bank \(AI code\) 0\.1\.0\./);
+        assert.match(await text(page, 'be-status'), /^Added Example Bank \(AI code\) 0\.1\.0\./);
         // Labelled on the adapters page and its Details too.
         const adapters = await world.browser.page('runner/adapters.html');
         const details = await world.browser.page(`runner/adapter-details.html?id=${PUBLISHED}`);
@@ -177,8 +175,8 @@ for (const name of BROWSERS) {
         // An update asking for nothing new still waits for approval.
         await keepVersion(publisher, '0.2.0');
         await publish(publisher);
-        await refresh(page);
-        await until(async () => /Version 0\.2\.0 waits for your approval/.test(await entryText(page, PUBLISHED)), 'no update waiting');
+        await refresh(settings);
+        await until(async () => /Version 0\.2\.0 waits for your approval/.test(await listed(page, PUBLISHED)), 'no update waiting');
         assert.deepEqual((await world.browser.send({ ilcontoTest: 'catalogue-kept', id: PUBLISHED })).value.version, '0.1.0', 'the approved version still runs');
         assert.match(await review(page, PUBLISHED), /It asks for nothing new\./);
         await world.browser.evaluate(page, 'IlContoCataloguePage.approve()');
@@ -195,9 +193,9 @@ for (const name of BROWSERS) {
         await keepVersion(publisher, '0.3.0');
         const signed = await publish(publisher);
         assert.ok(signed.files['key-change.json'] && signed.files['key-change.json.minisig']);
-        await refresh(page);
-        await until(async () => /This repository changed its key/.test(await repoText(page)), 'the key change not said');
-        assert.match(await repoText(page), new RegExp(`This repository changed its key: from ${keyId(firstKey)} to ${keyId(secondKey)}`));
+        await refresh(settings);
+        await until(async () => /This repository changed its key/.test(await repoText(settings)), 'the key change not said');
+        assert.match(await repoText(settings), new RegExp(`This repository changed its key: from ${keyId(firstKey)} to ${keyId(secondKey)}`));
         assert.match(await review(page, PUBLISHED), new RegExp(`This repository changed its key: from ${keyId(firstKey)} to ${keyId(secondKey)}, said by a statement its old key signed\\.`));
         await world.browser.evaluate(page, 'IlContoCataloguePage.approve()');
         assert.equal((await world.browser.send({ ilcontoTest: 'catalogue-kept', id: PUBLISHED })).value.version, '0.3.0');
@@ -212,22 +210,23 @@ for (const name of BROWSERS) {
         await keepVersion(publisher, '0.4.0');
         const unsigned = await publish(publisher);
         assert.equal(unsigned.files['key-change.json'], undefined);
-        await refresh(page);
-        await until(async () => /nothing from it is used/.test(await text(page, 'be-repo-status')), 'not refused');
-        await until(async () => (await entryText(page, PUBLISHED)) === '', 'still offered');
+        await refresh(settings);
+        await until(async () => /nothing from it is used/.test(await text(settings, 'be-status')), 'not refused');
+        await until(async () => (await listed(page, PUBLISHED)) === '', 'still offered');
         // Added again with the new key: a new repository, its adapter waiting for approval again.
-        await world.browser.evaluate(page, `(async () => {
+        await world.browser.evaluate(settings, `(async () => {
           document.querySelector('#be-repos li [aria-label^="Add "]').click();
           document.getElementById('be-repo-key').value = ${JSON.stringify(thirdKey)};
           return IlContoCataloguePage.addRepository();
         })()`);
-        await until(async () => /Alice's adapters: 1 entry/.test(await text(page, 'be-repo-status')), await text(page, 'be-repo-status'));
-        assert.doesNotMatch(await repoText(page), /nothing from it is used/);
+        await until(async () => /Alice's adapters: 1 entry/.test(await text(settings, 'be-status')), await text(settings, 'be-status'));
+        assert.doesNotMatch(await repoText(settings), /nothing from it is used/);
         const again = await review(page, PUBLISHED);
         assert.match(again, /It replaces the one from Alice's adapters\./);
         assert.ok(again.includes(`key ${keyId(thirdKey)}`));
       } finally {
         await world.browser.closeTab(page);
+        await world.browser.closeTab(settings);
         await world.browser.closeTab(publisher);
       }
     });
@@ -235,15 +234,14 @@ for (const name of BROWSERS) {
     test("someone's repository never takes a bundled adapter's id: shown, never added", async () => {
       const keys = minisignKeys();
       for (const [url, body] of repositoryFiles(BOB, keys, [adapterPack('example-bank')]).files) world.sites.state.pages.set(url, { status: 200, type: 'application/json', body });
+      const settings = await settingsCatalogue(world);
+      try {
+        await addRepository(world, settings, { name: "Bob's adapters", url: BOB, key: keys.publicKey });
+      } finally {
+        await world.browser.closeTab(settings);
+      }
       const page = await world.browser.page('runner/catalogue.html');
       try {
-        await until(async () => world.browser.evaluate(page, "document.getElementById('be-repos').children.length > 0"));
-        await world.browser.evaluate(page, `(async () => {
-          document.getElementById('be-repo-name').value = "Bob's adapters";
-          document.getElementById('be-repo-url').value = ${JSON.stringify(BOB)};
-          document.getElementById('be-repo-key').value = ${JSON.stringify(keys.publicKey)};
-          return IlContoCataloguePage.addRepository();
-        })()`);
         await until(async () => /Not offered: the extension has a site script of that id/.test(await world.browser.evaluate(page, `[...document.querySelectorAll('#be-entries [data-id="example.example-bank"]')].map((e) => e.textContent).join('')`)), 'the clash not shown');
         assert.equal(await world.browser.evaluate(page, `[...document.querySelectorAll('#be-entries [data-id="example.example-bank"] button')].some((b) => /^Add/.test(b.textContent))`), false, 'no Add');
         const refused = await world.browser.evaluate(page, `${ext}.runtime.sendMessage({ action: 'catalogue-review', repository: document.querySelector('#be-entries [data-id="example.example-bank"]').dataset.repository, id: 'example.example-bank' })`);

@@ -4,14 +4,15 @@
 // redesign of 2026-12-19, step 2): the home and the source's screen before Export all, running,
 // waiting for a sign-in, the others done meanwhile, done with one skipped, a source's history
 // and its last run's blocked hosts, at 360 and 320 px; the sign-in
-// banner on the site; Add sources once connected; the catalogue with a signed repository and an
+// banner on the site; Settings (step 5: Add sources once connected, every part, at its page's
+// width and at 320 px) and its Catalogue with a signed repository; the catalogue's entries and an
 // entry's approval; the Build and Publish pages. In a world of its own (tests/browser/usability/run.mjs
 // calls it per browser), the three synthetic example sites, the tests' own adapters left out.
 // Each state audited as the run's surfaces are (tests/browser/usability/audit.mjs).
 
 import { suite } from '../harness.mjs';
 import { fakeIlConto } from '../ilconto.mjs';
-import { action, addSources, connect, serve, signedIn, sleep } from '../exporting.mjs';
+import { action, addSources, connect, goesTo, serve, signedIn, sleep } from '../exporting.mjs';
 import { audit } from './audit.mjs';
 import { adapterPack, minisignKeys, repositoryFiles } from '../../helpers/catalogue.mjs';
 
@@ -56,16 +57,21 @@ export async function states(name, dir) {
     const approval = await browser.find(`${ilconto.url}/`);
     if (approval) await browser.closeTab(approval);
 
-    // Add sources, connected, before any source: what the open tabs tick.
-    for (const ex of [broker, store]) tabs.push(await browser.open(ex.setup.page.url));
+    // The panel before any source: getting started.
     let panel = await browser.page('sidepanel/panel.html', { window: true });
     await browser.viewport(panel, ...PANEL);
-    await sleep(800);
-    await until(() => browser.evaluate(panel, "typeof IlContoPanelScreens !== 'undefined'"), 20000);
-    await browser.evaluate(panel, "(() => { IlContoPanelScreens.show(null, { person: true }); document.getElementById('be-add').open = true; return true; })()");
-    await sleep(500);
-    await shot(panel, 'state-add-sources-connected', PANEL);
+    await until(() => browser.evaluate(panel, "typeof IlContoPanelScreens !== 'undefined' && !document.getElementById('be-setup').hidden"), 20000);
+    await shot(panel, 'state-home-no-sources', PANEL, ['light', 'dark']);
     await browser.closeTab(panel);
+
+    // Settings › Sources, Add sources open, connected, before any source: what the open tabs tick (Settings in their window).
+    for (const ex of [broker, store]) tabs.push(await browser.open(ex.setup.page.url));
+    const settings = await browser.page('runner/settings.html#add');
+    await until(() => browser.evaluate(settings, "document.getElementById('be-add').open && document.querySelectorAll('#be-add-list li').length > 0"), 20000);
+    notes.push(`settings, add sources ticked: ${await browser.evaluate(settings, "[...document.querySelectorAll('#be-add-list li')].filter((li) => li.querySelector('input[type=checkbox]').checked).map((li) => li.dataset.key).join(', ')")}`);
+    await shot(settings, 'state-settings-add-sources-connected', PAGE, ['light', 'dark']);
+    await shot(settings, 'state-settings-add-sources-connected-320', NARROW);
+    await browser.closeTab(settings);
 
     // Export all: before, running, waiting for the bank's sign-in, the others done, then Skip; the home and the screens.
     await addSources(world, examples);
@@ -78,7 +84,8 @@ export async function states(name, dir) {
     await screenOf(panel, `bundled:${broker.manifest.id}`);
     await shot(panel, 'state-screen-idle', PANEL);
     await home(panel);
-    await browser.evaluate(panel, "(() => { const b = document.getElementById('be-to-ilconto'); if (!b.checked) b.click(); const f = document.getElementById('be-to-files'); if (f.checked) f.click(); HTMLAnchorElement.prototype.click = function () {}; return true; })()");
+    await goesTo(world, panel, { ilconto: true });
+    await browser.evaluate(panel, "(() => { HTMLAnchorElement.prototype.click = function () {}; return true; })()");
     await browser.evaluate(panel, "document.getElementById('be-export-all').scrollIntoView({ block: 'center' })");
     await browser.click(panel, '#be-export-all');
     // The panel follows the export: the source waiting for the person (the bank, first), else the one running.
@@ -122,21 +129,34 @@ export async function states(name, dir) {
     await browser.closeTab(panel);
     if (signInTab) await browser.closeTab(signInTab).catch(() => null);
 
+    // Settings with its sources (their last exports, Select, Remove), each part, at its page's width and at 320 px.
+    const full = await browser.page('runner/settings.html');
+    await until(() => browser.evaluate(full, "document.querySelectorAll('#be-src-list li').length === 3"), 20000);
+    await shot(full, 'state-settings', PAGE, ['light', 'dark']);
+    await shot(full, 'state-settings-320', NARROW, ['light', 'dark']);
+    await browser.closeTab(full);
+
     // The catalogue: empty, with a signed repository, an entry's approval.
     const BASE = 'https://catalogue.example/adapters/';
     const keys = minisignKeys();
     const packs = [adapterPack('example-bank', { manifest: { id: 'catalogue.example-bank' } }), adapterPack('example-store', { manifest: { id: 'catalogue.example-store' } })];
     for (const [url, body] of repositoryFiles(BASE, keys, packs).files) world.sites.state.pages.set(url, { status: 200, type: 'application/json', body });
-    const cat = await browser.page('runner/catalogue.html');
-    await until(() => browser.evaluate(cat, "document.getElementById('be-repos-empty') !== null"), 20000);
-    await shot(cat, 'state-catalogue-empty', PAGE);
-    await browser.evaluate(cat, `(async () => {
+    // The repositories: Settings › Catalogue.
+    const repos = await browser.page('runner/settings.html#catalogue');
+    await until(() => browser.evaluate(repos, "Boolean(globalThis.IlContoCataloguePage) && document.getElementById('be-repos-empty').hidden === false"), 20000);
+    await shot(repos, 'state-settings-catalogue-empty', PAGE);
+    await browser.evaluate(repos, `(async () => {
       document.getElementById('be-repo-name').value = 'Example adapters';
       document.getElementById('be-repo-url').value = ${JSON.stringify(BASE)};
       document.getElementById('be-repo-key').value = ${JSON.stringify(keys.publicKey)};
       await IlContoCataloguePage.addRepository();
       return true;
     })()`);
+    notes.push(`settings, repository added: ${await browser.evaluate(repos, "document.getElementById('be-status').textContent")}`);
+    await shot(repos, 'state-settings-catalogue-with-repository', PAGE);
+    await browser.closeTab(repos);
+    // What they offer: the developer page.
+    const cat = await browser.page('runner/catalogue.html');
     await until(() => browser.evaluate(cat, "document.querySelector('[data-id=\"catalogue.example-bank\"]') !== null"), 20000);
     await shot(cat, 'state-catalogue-with-repository', PAGE);
     await browser.evaluate(cat, "IlContoCataloguePage.review({ repository: { id: document.querySelector('[data-id=\"catalogue.example-bank\"]').dataset.repository }, id: 'catalogue.example-bank' }).then(() => true)");
@@ -145,7 +165,7 @@ export async function states(name, dir) {
     await shot(cat, 'state-catalogue-approval', PAGE);
     await browser.closeTab(cat);
 
-    for (const [file, label] of [['runner/build.html', 'state-build'], ['runner/publish.html', 'state-publish']]) {
+    for (const [file, label] of [['runner/build.html', 'state-build'], ['runner/publish.html', 'state-publish'], ['runner/adapters.html', 'state-scripts']]) {
       const page = await browser.page(file);
       await sleep(1200);
       await shot(page, label, PAGE);

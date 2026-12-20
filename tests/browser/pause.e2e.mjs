@@ -193,7 +193,8 @@ for (const name of BROWSERS) {
       const popup = await world.browser.page('runner/popup.html');
       const size = () => world.browser.evaluate(popup, `(() => {
         const doc = document.documentElement;
-        const last = document.getElementById('be-build').getBoundingClientRect();
+        // Its foot: the last of what it shows (the build's id is on the developer pages since 2026-12-19).
+        const last = [...document.body.children].filter((e) => e.tagName !== 'SCRIPT' && e.checkVisibility()).at(-1).getBoundingClientRect();
         return { body: document.body.getBoundingClientRect().width, width: doc.scrollWidth, height: doc.scrollHeight, client: doc.clientWidth, view: innerHeight, bottom: last.bottom + scrollY, font: parseFloat(getComputedStyle(document.body).fontSize) };
       })()`);
       try {
@@ -211,7 +212,7 @@ for (const name of BROWSERS) {
         await world.browser.viewport(popup, 400, 300);
         const zoomed = await size();
         assert.ok(zoomed.width <= zoomed.client, `no sideways scroll: ${zoomed.width} in ${zoomed.client}`);
-        const bottom = await world.browser.evaluate(popup, `(() => { document.scrollingElement.scrollTop = 1e6; return document.getElementById('be-build').getBoundingClientRect().bottom; })()`);
+        const bottom = await world.browser.evaluate(popup, `(() => { document.scrollingElement.scrollTop = 1e6; return [...document.body.children].filter((e) => e.tagName !== 'SCRIPT' && e.checkVisibility()).at(-1).getBoundingClientRect().bottom; })()`);
         assert.ok(bottom <= zoomed.view, `its foot is reached: ${bottom} in ${zoomed.view}`);
       } finally {
         await world.browser.closeTab(popup);

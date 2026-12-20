@@ -9,9 +9,10 @@
 //   side panel open in another window follows it: the same export, the
 //   bank's screen saying it runs, then how it ended;
 // - started from a side panel's Export all, the popup open over the bank's
-//   tab and the sources page in another window follow it: the popup says
+//   tab and the panel in a tab in another window follow it: the popup says
 //   it reads, then how the run there ended (one extension page of each
-//   address at a time: Firefox's driver finds a page by its address).
+//   address at a time: Firefox's driver finds a page by its address, so the
+//   panel in a tab has a query of its own).
 // Every wait is on a condition, none on the clock.
 
 import assert from 'node:assert/strict';
@@ -57,7 +58,7 @@ for (const name of BROWSERS) {
       const s = await state();
       return !s.running && s;
     });
-    /** A side panel (or `file`, the sources page) in a window of its own, its words loaded; nothing it saves is downloaded. */
+    /** A side panel (or `file`, the panel at another address) in a window of its own, its words loaded; nothing it saves is downloaded. */
     async function panelPage(file = 'sidepanel/panel.html') {
       const panel = await world.browser.page(file, { window: true });
       await until(() => world.browser.evaluate(panel, 'Boolean(globalThis.IlContoExportPage && IlContoExportPage.state !== undefined)'));
@@ -117,15 +118,16 @@ for (const name of BROWSERS) {
       }
     });
 
-    test("started from a side panel's Export all, the popup over the bank's tab and the sources page in another window follow it", async () => {
+    test("started from a side panel's Export all, the popup over the bank's tab and the panel in a tab in another window follow it", async () => {
       const release = hold();
       const panel = await panelPage();
-      const other = await panelPage('runner/export.html');
+      const other = await panelPage('sidepanel/panel.html?in-tab');
       const { tab, popup } = await popupOver();
       try {
         assert.equal(await world.browser.evaluate(popup, 'IlContoPopup.state === null || !IlContoPopup.state.running'), true);
         await until(() => world.browser.evaluate(panel, "!document.getElementById('be-export-all').disabled"));
-        await world.browser.evaluate(panel, "(() => { const b = document.getElementById('be-to-ilconto'); if (b.checked) b.click(); const f = document.getElementById('be-to-files'); if (!f.checked) f.click(); return true; })()");
+        // Not connected: it goes to files, as Settings › Updating says (and the line under Export all).
+        assert.equal(await until(() => world.browser.evaluate(panel, "document.getElementById('be-ex-goes').textContent === 'It goes to files on this computer.'")), true);
         await world.browser.evaluate(panel, "document.getElementById('be-export-all').scrollIntoView({ block: 'center' })");
         await world.browser.click(panel, '#be-export-all');
         const going = await until(async () => {
@@ -135,7 +137,7 @@ for (const name of BROWSERS) {
         // The popup follows: its state is the export, its now the bank's run read so far.
         assert.equal(await until(() => world.browser.evaluate(popup, `Boolean(IlContoPopup.state && IlContoPopup.state.running && IlContoPopup.state.started_at === ${JSON.stringify(going.started_at)})`)), true);
         assert.match(await until(() => world.browser.evaluate(popup, "(document.querySelector('#be-popup-now .be-now-read') || {}).textContent")), /^(Nothing read yet|\d+ rows? read so far) · running for /);
-        // The sources page in the other window too.
+        // The panel in a tab in the other window too.
         const seen = await until(async () => {
           const got = await panelSees(other);
           return got.running && got.started_at === going.started_at && got;
@@ -143,7 +145,7 @@ for (const name of BROWSERS) {
         assert.equal(seen.started_at, going.started_at);
         release();
         await ended();
-        for (const [page, which] of [[panel, 'its panel'], [other, 'the sources page']]) assert.equal(await until(async () => !(await panelSees(page)).running), true, which);
+        for (const [page, which] of [[panel, 'its panel'], [other, 'the panel in a tab']]) assert.equal(await until(async () => !(await panelSees(page)).running), true, which);
         assert.match(await until(() => world.browser.evaluate(popup, "(() => { const t = document.getElementById('be-popup-status').textContent; return /^Example Bank: complete/.test(t) && t; })()")), /^Example Bank: complete/);
       } finally {
         release();

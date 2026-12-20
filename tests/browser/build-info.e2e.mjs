@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Which code the browser runs, in both browsers (ADR-1002, decision 16; the
-// user's request of 2026-11-25): the built extension's popup, side panel and
-// an adapter's Details page each end with its build line, from the
+// user's request of 2026-11-25): the developer pages (the site scripts, an
+// adapter's Details, the catalogue's entries, publishing) each end with its
+// build line, and Settings says it under For developers (the redesign of
+// 2026-12-19, step 5: the popup and the side panel no longer do), from the
 // build-info.json scripts/build.sh wrote, and Chrome's manifest has it as
 // `version_name`; and the repository's root, which has no manifest, is no
 // extension a browser loads (it would run unbuilt code). Each build's
 // manifest version is <version>.<build>, its background runs the build's id,
-// and the sources page and the popup say "Reload the extension" when the background runs
+// and Settings and the popup say "Reload the extension" when the background runs
 // another build than the page: in Chromium, a build rebuilt at the same path
 // while the old worker runs, which the button then reloads into the new
 // build's scripts, never one build's imports with another's (ADR-1002,
@@ -21,7 +23,9 @@ import { loadError } from './browsers.mjs';
 import { ROOT } from './extension.mjs';
 import { BROWSERS, settled, suite } from './harness.mjs';
 const LINE = /^Build \d+\.\d+\.\d+\.\d+ · ([0-9a-f]{7,}(-dirty)?|unknown) · \d{4}-\d\d-\d\d \d\d:\d\d UTC$/;
-const PAGES = ['runner/popup.html', 'sidepanel/panel.html', 'runner/adapter-details.html?id=example.example-bank'];
+/** The pages that end with the build's line (the developer pages); Settings says it in its For developers; the popup and the side panel don't. */
+const PAGES = ['runner/adapters.html', 'runner/adapter-details.html?id=example.example-bank', 'runner/catalogue.html', 'runner/publish.html'];
+const NONE = ['runner/popup.html', 'sidepanel/panel.html'];
 /** Each browser's own words for a folder without a manifest. */
 const NO_MANIFEST = { chromium: /Manifest file is missing or unreadable/, firefox: /does not contain a valid manifest/ };
 
@@ -34,6 +38,29 @@ for (const name of BROWSERS) {
       info = JSON.parse(fs.readFileSync(path.join(dir, 'build-info.json'), 'utf8'));
     });
     after(() => world.close());
+
+    test("Settings says the build's line under For developers", async () => {
+      const page = await world.browser.page('runner/settings.html#developers');
+      try {
+        const text = await settled(() => world.browser.evaluate(page, "(document.getElementById('be-build') || { textContent: '' }).textContent").catch(() => ''));
+        assert.equal(text, `Build ${info.version}.${info.build} · ${info.commit} · ${info.date}`);
+        assert.equal(await world.browser.evaluate(page, "document.getElementById('be-build').closest('section').id"), 'developers');
+      } finally {
+        await world.browser.closeTab(page);
+      }
+    });
+
+    for (const file of NONE) {
+      test(`${file} has no build line`, async () => {
+        const page = await world.browser.page(file);
+        try {
+          assert.equal(await settled(() => world.browser.evaluate(page, "document.readyState === 'complete'")), true);
+          assert.equal(await world.browser.evaluate(page, "document.getElementById('be-build')"), null);
+        } finally {
+          await world.browser.closeTab(page);
+        }
+      });
+    }
 
     for (const file of PAGES) {
       test(`${file.split('?')[0]} ends with the build's line`, async () => {
@@ -65,8 +92,8 @@ for (const name of BROWSERS) {
     after(() => world.close());
     const api = name === 'chromium' ? 'chrome' : 'browser';
     const idOf = () => JSON.parse(fs.readFileSync(path.join(dir, 'build-info.json'), 'utf8')).id;
-    /** The sources page (or `file`, the popup): what the background says it runs, and whether the page asks to reload the extension. */
-    async function sources(file = 'runner/export.html') {
+    /** Settings (or `file`, the popup): what the background says it runs, and whether the page asks to reload the extension. */
+    async function sources(file = 'runner/settings.html') {
       const page = await world.browser.page(file);
       const seen = await settled(() => world.browser.evaluate(page, `(async () => {
           if (!document.getElementById('be-stale-reload').textContent) return null;

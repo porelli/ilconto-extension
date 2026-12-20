@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The extension's words in a French browser (ADR-1096): the background
 // answers a refusal as a code with its values (runner/i18n.js's coded
-// errors), and the sources page words it in the page's language, French
+// errors), and the Settings page words it in the page's language, French
 // here, as it does its own lines; the build carries the word tables
 // (`_locales`, runner/locales.js). Chromium with `locale: 'fr-FR'`, Firefox
 // with French as its languages.
@@ -24,20 +24,28 @@ for (const name of BROWSERS) {
       await world.close();
     });
 
-    test("a refusal of the background's is said in French on the sources page, from its code", async () => {
-      const page = await world.browser.page('runner/export.html');
+    test("a refusal of the background's is said in French in Settings, from its code", async () => {
+      // Settings › Sources, Add sources open (#add).
+      const page = await world.browser.page('runner/settings.html#add');
+      const row = '#be-add-list li[data-key="bundled:example.example-bank"]';
       try {
         assert.equal(await world.browser.evaluate(page, 'navigator.language.slice(0, 2)'), 'fr');
-        await until(() => world.browser.evaluate(page, "document.getElementById('be-to-files').checked"));
         // Once the page has shown its sources (none) and what may be added: until then the
         // sections above the box grow, and a click could land beside it as it moves (Firefox).
-        await until(() => world.browser.evaluate(page, "!document.getElementById('be-src-empty').hidden && document.querySelectorAll('#be-add-list li').length > 0"));
-        // Nowhere to send it: the background refuses (`no_destination`), the page words it.
-        await world.browser.click(page, '#be-to-files');
-        assert.equal(await world.browser.evaluate(page, "document.getElementById('be-to-files').checked"), false, 'the click took the box');
-        await world.browser.click(page, '#be-export-all');
-        const said = await until(() => world.browser.evaluate(page, "document.getElementById('be-ex-status').textContent"));
-        assert.equal(said, 'choisissez où cela va : votre Il Conto, des fichiers, ou les deux');
+        await until(() => world.browser.evaluate(page, `!document.getElementById('be-src-empty').hidden && document.getElementById('be-add').open && Boolean(document.querySelector('${row}'))`));
+        await world.browser.evaluate(page, `(() => {
+          const box = document.querySelector('${row} input[type="checkbox"]');
+          if (!box.checked) box.click();
+          const url = document.querySelector('${row} input[type="url"]');
+          url.value = 'https://elsewhere.example/';
+          url.dispatchEvent(new Event('input'));
+          return true;
+        })()`);
+        await world.browser.evaluate(page, "document.getElementById('be-src-add').scrollIntoView({ block: 'center' })");
+        // A start page off the adapter's sites: the background refuses (`url_invalid`), the page words it.
+        await world.browser.click(page, '#be-src-add');
+        const said = await until(() => world.browser.evaluate(page, "document.getElementById('be-status').textContent"));
+        assert.match(said, /^la page où démarre une exécution est une page https de bank\.example/);
       } finally {
         await world.browser.closeTab(page);
       }

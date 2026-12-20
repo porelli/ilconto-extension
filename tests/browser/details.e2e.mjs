@@ -273,12 +273,16 @@ for (const name of BROWSERS) {
       return { popup, panel };
     };
 
-    test('from the side panel: its ⚙ ("Site scripts and their details") opens the adapters page, its Details buttons; the popup has none', async () => {
+    test('from the side panel: its ⚙ opens Settings, whose For developers opens the site scripts page, its Details buttons; the popup has none', async () => {
       const { popup, panel } = await both();
       try {
         assert.equal(await evaluate(popup, "document.getElementById('be-open-adapters')"), null);
-        for (const [which, page, button] of [['side panel', panel, '#be-adapters']]) {
+        for (const [which, page, button] of [['side panel', panel, '#be-settings']]) {
           await world.browser.click(page, button);
+          const settings = await opened('runner/settings.html');
+          await settled(() => evaluate(settings, "Boolean(document.querySelector('#developers a[href=\"adapters.html\"]')) && document.readyState === 'complete'"));
+          await evaluate(settings, "document.querySelector('#developers a[href=\"adapters.html\"]').scrollIntoView({ block: 'center' })");
+          await world.browser.click(settings, '#developers a[href="adapters.html"]');
           const adapters = await opened('runner/adapters.html');
           try {
             const link = `li[data-id="${ID}"] a.be-adapter-details`;

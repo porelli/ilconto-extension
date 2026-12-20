@@ -18,7 +18,7 @@ import { after, before, describe, test } from 'node:test';
 
 import { BROWSERS, suite } from './harness.mjs';
 import { fakeIlConto } from './ilconto.mjs';
-import { action, connect, exportAll, key, screen, serve, signedIn, until } from './exporting.mjs';
+import { action, connect, exportAll, goesTo, key, screen, serve, signedIn, until } from './exporting.mjs';
 
 const RECEIPTS = '/api/v1/import/receipts';
 
@@ -41,7 +41,11 @@ for (const name of BROWSERS) {
     });
 
     /** Export all's boxes (where a screen's Export sends too): To Il Conto, not files. */
-    const TO_ILCONTO = "(() => { const i = document.getElementById('be-to-ilconto'); if (!i.checked) i.click(); const f = document.getElementById('be-to-files'); if (f.checked) f.click(); return i.checked && !f.checked; })()";
+    /** To Il Conto alone, as Settings › Updating keeps it, once `panel` knows it is connected. */
+    const toIlConto = (panel) => until(async () => {
+      const to = await goesTo(world, panel, { ilconto: true });
+      return to.ilconto && !to.files;
+    });
 
     test('"Just this once" on the store\'s screen in the side panel: to Il Conto as Export all\'s boxes say, its receipts there', async () => {
       // Il Conto has the store's orders since 2026-10-08: its run reads from a week before (the synthetic site's day).
@@ -52,7 +56,7 @@ for (const name of BROWSERS) {
         await screen(world, panel, key(store));
         assert.equal(await until(() => world.browser.evaluate(panel, "Boolean(document.getElementById('be-screen-once'))")), true);
         // Export all's boxes say To Il Conto, not files: its screen says so.
-        await until(() => world.browser.evaluate(panel, TO_ILCONTO));
+        await toIlConto(panel);
         assert.equal(await until(() => world.browser.evaluate(panel, "document.querySelector('#be-now .be-screen-goes').textContent === 'It goes to your Il Conto, as Export all sends.'")), true);
         const sent = ilconto.sent(RECEIPTS).length;
         // Il Conto imports slowly (145 receipts took it two minutes, 2026-12-19): the run says it sends, never complete.
@@ -65,13 +69,8 @@ for (const name of BROWSERS) {
         });
         assert.deepEqual([sending.running, sending.results[0].status, sending.results[0].read], [true, 'running', true]);
         assert.match(await until(() => world.browser.evaluate(panel, "(() => { const t = document.getElementById('be-screen-status').textContent; return /sending what it read to Il Conto/.test(t) && t; })()")), /^Now: sending what it read to Il Conto/);
-        const exportPage = await world.browser.page('runner/export.html');
-        try {
-          assert.equal(await until(async () => /Sending to Il Conto…/.test(await world.browser.evaluate(exportPage, "document.getElementById('be-results').textContent"))), true);
-          assert.match(await world.browser.evaluate(exportPage, "document.getElementById('be-pinned-now').textContent"), /Now: sending what it read to Il Conto/);
-        } finally {
-          await world.browser.closeTab(exportPage);
-        }
+        // Its line on the screen says it too, under the shared line.
+        assert.equal(await until(async () => /Sending to Il Conto…/.test(await world.browser.evaluate(panel, "document.getElementById('be-source').textContent"))), true);
         ilconto.holding.delete(RECEIPTS);
         release();
         const done = await until(async () => {
@@ -99,7 +98,7 @@ for (const name of BROWSERS) {
       try {
         // Said on its screen before it runs (going to Il Conto).
         await screen(world, panel, key(store));
-        await until(() => world.browser.evaluate(panel, TO_ILCONTO));
+        await toIlConto(panel);
         assert.match(await until(async () => /a week before/.test(await row()) && row()), /From Oct 1(, 2026)?, a week before Il Conto last got your Example Store orders/);
         // Il Conto down when its receipts go: failed, not complete, what it read kept.
         ilconto.failing.add(RECEIPTS);

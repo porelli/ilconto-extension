@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 
 import { BROWSERS, suite } from './harness.mjs';
-import { action, addSources, key, serve, signedIn, until } from './exporting.mjs';
+import { action, addSources, goesTo, key, serve, signedIn, until } from './exporting.mjs';
 
 for (const name of BROWSERS) {
   describe(`waiting for the person to sign in in ${name}`, { concurrency: false }, () => {
@@ -47,7 +47,9 @@ for (const name of BROWSERS) {
         // Said before it starts: the bank has no tab open, so it may ask.
         const ask = await until(() => evaluate("(() => { const n = document.getElementById('be-ex-ask'); return !n.hidden && n.textContent; })()"));
         assert.equal(ask, '1 of 3 may ask you to sign in: it goes first, so you sign in at the start and can then leave it.');
-        await evaluate("(() => { const b = document.getElementById('be-to-ilconto'); if (b.checked) b.click(); const f = document.getElementById('be-to-files'); if (!f.checked) f.click(); HTMLAnchorElement.prototype.click = function () {}; return true; })()");
+        // Files only, as Settings › Updating keeps it; nothing it saves is downloaded.
+        assert.deepEqual(await goesTo(world, panel, { files: true }), { ilconto: false, files: true });
+        await evaluate("(() => { HTMLAnchorElement.prototype.click = function () {}; return true; })()");
         await evaluate("document.getElementById('be-export-all').scrollIntoView({ block: 'center' })");
         await world.browser.click(panel, '#be-export-all');
 

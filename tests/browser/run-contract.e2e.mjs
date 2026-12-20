@@ -6,7 +6,7 @@
 // - a run's review batches carry its start and end and its accounts' names
 //   on the site, its receipts upload its times; each source's line links to
 //   where Il Conto shows its run ("Review in Il Conto", its `review_path`),
-//   on the export page, which opens it in a tab;
+//   on the side panel's screen of the source, which opens it in a tab;
 // - a run that ended without reading (signed out, then skipped) is reported
 //   alone once it stops waiting, as it ended, never with words;
 // - to an Il Conto that doesn't list them: none of it is sent;
@@ -20,7 +20,7 @@ import { after, before, describe, test } from 'node:test';
 
 import { BROWSERS, eventually, settled, suite } from './harness.mjs';
 import { fakeIlConto, realIlConto } from './ilconto.mjs';
-import { action, addSources, connect, exportAll, key, serve, signedIn, until } from './exporting.mjs';
+import { action, addSources, connect, exportAll, key, screen, serve, signedIn, until } from './exporting.mjs';
 
 const TODAY = ['import.provenance.countries', 'network.blocked_writes', 'network.own_files'];
 const CONTRACT = [...TODAY, 'import.run_times', 'import.source_runs', 'import.account_names', 'import.known.dates'];
@@ -84,11 +84,12 @@ for (const name of BROWSERS) {
       // The bank's rows wait for their accounts' mapping; the store's receipts are in the history on their run.
       assert.equal(bankRun.review_url, `${ilconto.url}/imports/accounts`);
       assert.match(storeRun.review_url, new RegExp(`^${ilconto.url.replaceAll('.', '\\.')}/imports\\?run=[0-9a-f-]{36}$`));
-      // The export page: "Review in Il Conto" on the bank's line opens it in a tab.
-      const page = await world.browser.page('runner/export.html');
+      // The side panel's screen of the bank: "Review in Il Conto" on its line opens it in a tab.
+      const page = await world.browser.page('sidepanel/panel.html');
       try {
+        await screen(world, page, key(bank));
         const press = `(() => {
-          const b = [...document.querySelectorAll('#be-results button')].find((x) => x.getAttribute('aria-label') === "Review Example Bank's run in Il Conto");
+          const b = [...document.querySelectorAll('#be-source button')].find((x) => x.getAttribute('aria-label') === "Review Example Bank's run in Il Conto");
           if (!b) return false;
           b.click();
           return b.textContent;

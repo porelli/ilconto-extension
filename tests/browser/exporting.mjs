@@ -125,3 +125,19 @@ export function home(world, panel) {
     return false;
   })()`));
 }
+
+/**
+ * Where Export all (and each source's own export) sends, as Settings ›
+ * Updating keeps it (runner/export-page.js's OUTPUTS_KEY, the redesign of
+ * 2026-12-19, step 5): set on extension page `page`, which then hears it as
+ * it hears Settings' change from another page (a storage event: a page
+ * hears none of its own). Answers what the page now says it sends to.
+ */
+export function goesTo(world, page, to) {
+  return world.browser.evaluate(page, `(() => {
+    const value = ${JSON.stringify(JSON.stringify({ ilconto: to.ilconto === true, files: to.files === true }))};
+    localStorage.setItem('ilconto.outputs', value);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'ilconto.outputs', newValue: value }));
+    return IlContoExportPage.chosen();
+  })()`);
+}

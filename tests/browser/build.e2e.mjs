@@ -124,7 +124,7 @@ for (const name of BROWSERS) {
       const other = await world.browser.open('https://nothing.example/');
       const otherId = (await world.browser.send({ ilcontoTest: 'tab', prefix: 'https://nothing.example/' })).value;
       const AI = "document.querySelectorAll('#be-build-one, [data-action=\"repair\"], .be-fix').length";
-      const pagesToSweep = ['sidepanel/panel.html', 'runner/popup.html', 'runner/adapters.html', 'runner/catalogue.html', 'runner/export.html', `runner/adapter-details.html?id=${bank.manifest.id}`];
+      const pagesToSweep = ['sidepanel/panel.html', 'runner/popup.html', 'runner/adapters.html', 'runner/catalogue.html', 'runner/settings.html', `runner/adapter-details.html?id=${bank.manifest.id}`];
       try {
         for (const file of pagesToSweep) {
           const page = await world.browser.page(file);

@@ -2,8 +2,9 @@
 // The two findings of the usability review of 2026-12-11 that showed only in Firefox
 // (docs/usability/2026-12-11-usability-review.md), held in both browsers with the
 // harness's own audit (tests/browser/usability/audit.mjs: axe-core, focus over Tab):
-// - the pairing's "Open the approval page" keeps its contrast in both themes when the
-//   theme changes while the panel is behind another tab (Connect opens the approval
+// - the pairing's "Open the approval page" (Settings › Your Il Conto since 2026-12-19)
+//   keeps its contrast in both themes when the theme changes while the page is behind
+//   another tab (Connect opens the approval
 //   page in front of it). Firefox runs no transition in a tab out of sight, so a button
 //   whose ground was animated kept the old theme's ground under the new theme's words
 //   (1.28:1 light, 1.01:1 dark);
@@ -18,7 +19,8 @@
 // axe violation of WCAG 2.2 AA, no target under 24 px, no sideways scrolling, every
 // focus seen. And the popup on the tab (step 3), in its states (over a source, over a
 // site that isn't a source yet, on a page it doesn't run on) at its 340 px and at 200%
-// zoom (400x300), in both themes: the same, and one status region.
+// zoom (400x300), in both themes: the same, and one status region. And Settings and
+// the developer pages (step 5), at 320 px in both themes: the same, one status region.
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -28,7 +30,7 @@ import { after, before, describe, test } from 'node:test';
 
 import { BROWSERS, suite } from './harness.mjs';
 import { fakeIlConto } from './ilconto.mjs';
-import { action, addSources, exportAll, key, screen, serve, signedIn, until } from './exporting.mjs';
+import { action, addSources, exportAll, goesTo, key, screen, serve, signedIn, until } from './exporting.mjs';
 import { audit } from './usability/audit.mjs';
 
 const PANEL = [360, 860];
@@ -52,14 +54,13 @@ for (const name of BROWSERS) {
       fs.rmSync(dir, { recursive: true, force: true });
     });
 
-    test('the pairing\'s "Open the approval page" keeps 4.5:1 in both themes, the panel behind another tab', async () => {
+    test('the pairing\'s "Open the approval page" keeps 4.5:1 in both themes, Settings behind another tab', async () => {
       const { browser } = world;
-      const panel = await browser.page('sidepanel/panel.html');
+      const panel = await browser.page('runner/settings.html#ilconto');
       const evaluate = (expression) => browser.evaluate(panel, expression);
       await browser.viewport(panel, ...PANEL);
-      await until(() => evaluate("typeof IlContoPanelScreens !== 'undefined'"));
+      await until(() => evaluate("Boolean(globalThis.IlContoExportPage) && document.getElementById('be-ic-state').textContent.length > 0"));
       await evaluate(`(() => {
-        IlContoPanelScreens.show(null, { person: true });
         const n = document.getElementById('be-ic-url');
         n.value = ${JSON.stringify(ilconto.url)};
         n.dispatchEvent(new Event('input', { bubbles: true }));
@@ -67,7 +68,7 @@ for (const name of BROWSERS) {
       })()`);
       await browser.click(panel, '#be-ic-go');
       assert.ok(await until(() => evaluate("document.getElementById('be-ic-code').textContent.trim()")), 'a code to approve');
-      // Another tab in front of the panel, as the approval page Connect opened is.
+      // Another tab in front of Settings, as the approval page Connect opened is.
       const other = await browser.open('https://driver.example/');
       try {
         assert.equal(await evaluate("getComputedStyle(document.getElementById('be-ic-pending')).display !== 'none'"), true);
@@ -91,13 +92,12 @@ for (const name of BROWSERS) {
         await browser.viewport(panel, ...PANEL);
         await until(() => evaluate("document.querySelectorAll('#be-home-list > li').length === 3"));
         await browser.front(panel);
-        // A person's click on the panel before they Tab: the focus starts from there.
-        await browser.click(panel, '#be-add-title');
-        assert.equal(await evaluate("document.getElementById('be-add').open"), true);
+        // A person's click on the panel before they Tab (on the sources' heading): the focus starts from there.
+        await browser.click(panel, '#be-src-title');
         const found = await audit(browser, panel, { name: 'sources-focus', dir, width: PANEL[0], height: PANEL[1], tabs: 80 });
         assert.deepEqual(found.focusUnseen, [], `${found.focusUnseen.length} of ${found.focusReached} unseen`);
-        // The header's controls, the sources' lines and Add sources: all of them reached.
-        assert.ok(found.focusReached >= 15, `${found.focusReached} reached`);
+        // The header's controls, getting started, the sources' lines, Export all, Add sources and Change: all of them reached.
+        assert.ok(found.focusReached >= 10, `${found.focusReached} reached`);
       } finally {
         await browser.closeTab(panel);
       }
@@ -105,7 +105,7 @@ for (const name of BROWSERS) {
 
     /**
      * What the audit found that breaks WCAG 2.2 AA at 320 px: axe's WCAG rules, small targets, sideways scrolling, a
-     * focus unseen. A 20 px box with its label 6 px off passes 2.5.8 by its spacing (runner/export.css), so not counted.
+     * focus unseen. A 20 px box with its label 6 px off passes 2.5.8 by its spacing (runner/settings.css), so not counted.
      */
     const BOX = /^input#be-(to-ilconto|to-files) /;
     const failing = (found) => ({ axe: found.axe.filter((v) => v.wcag.length > 0), small: found.small.filter((s) => !BOX.test(s.what)), sideways: found.sideways, unseen: found.focusUnseen });
@@ -121,7 +121,8 @@ for (const name of BROWSERS) {
       try {
         await until(() => evaluate("document.querySelectorAll('#be-home-list > li').length === 3"));
         // Export all from the panel, as files (not saved by it: those of the ones that end meanwhile stay in the background).
-        await evaluate("(() => { const b = document.getElementById('be-to-ilconto'); if (b.checked) b.click(); const f = document.getElementById('be-to-files'); if (!f.checked) f.click(); HTMLAnchorElement.prototype.click = function () {}; document.getElementById('be-export-all').scrollIntoView({ block: 'center' }); return true; })()");
+        assert.deepEqual(await goesTo(world, panel, { files: true }), { ilconto: false, files: true });
+        await evaluate("(() => { HTMLAnchorElement.prototype.click = function () {}; document.getElementById('be-export-all').scrollIntoView({ block: 'center' }); return true; })()");
         await browser.click(panel, '#be-export-all');
         assert.equal(await until(() => evaluate("/^Now: waiting for you\\. /.test(document.getElementById('be-screen-status').textContent)")), true, 'the screen of the source waiting');
         await browser.front(panel);
@@ -146,10 +147,10 @@ for (const name of BROWSERS) {
         await browser.front(panel);
         for (const theme of ['light', 'dark']) assert.deepEqual(failing(await audit(browser, panel, { name: `home-320-${theme}`, dir, width: 320, height: 700, theme, tabs: 40 })), CLEAN, `home, ${theme}`);
         await screen(world, panel, key(examples[2]));
-        await evaluate("(() => { document.getElementById('be-history').open = true; document.getElementById('be-manage').open = true; return true; })()");
+        await evaluate("(() => { document.getElementById('be-history').open = true; return true; })()");
         await until(() => evaluate("document.querySelectorAll('#be-result [data-line]').length > 0"));
         for (const theme of ['light', 'dark']) assert.deepEqual(failing(await audit(browser, panel, { name: `screen-320-${theme}`, dir, width: 320, height: 700, theme, tabs: 40 })), CLEAN, `screen, ${theme}`);
-        assert.deepEqual(await evaluate("[...document.querySelectorAll('#be-source [role=status]')].filter((n) => !n.matches('.be-log-status, .be-owner-said')).map((n) => n.id)"), ['be-screen-status']);
+        assert.deepEqual(await evaluate("[...document.querySelectorAll('#be-source [role=status], #be-source [role=alert], #be-source [aria-live]')].map((n) => n.id)"), ['be-screen-status'], 'one status region on the screen');
       } finally {
         await browser.closeTab(panel);
       }
@@ -192,6 +193,27 @@ for (const name of BROWSERS) {
       } finally {
         await browser.closeTab(popup);
         for (const tab of tabs) await browser.closeTab(tab);
+      }
+    });
+
+    test('Settings and the developer pages at 320 px, in both themes: WCAG 2.2 AA, every focus seen, one status region', async () => {
+      const { browser } = world;
+      const pages = [
+        // Settings, Add sources open (#add): every part a person sets up.
+        ['settings', 'runner/settings.html#add', "Boolean(globalThis.IlContoSettings) && document.querySelectorAll('#be-add-list li').length > 0"],
+        ['scripts', 'runner/adapters.html', "document.querySelectorAll('.be-dev-nav a').length === 4 && document.getElementById('be-build').textContent.length > 0"],
+        ['catalogue', 'runner/catalogue.html', "document.getElementById('be-entries-empty') !== null && document.getElementById('be-build').textContent.length > 0"],
+        ['publish', 'runner/publish.html', "document.getElementById('be-build').textContent.length > 0"],
+      ];
+      for (const [which, file, ready] of pages) {
+        const page = await browser.page(file);
+        try {
+          assert.equal(await until(() => browser.evaluate(page, ready)), true, which);
+          for (const theme of ['light', 'dark']) assert.deepEqual(failing(await audit(browser, page, { name: `${which}-320-${theme}`, dir, width: 320, height: 700, theme, tabs: 60 })), CLEAN, `${which}, ${theme}`);
+          assert.deepEqual(await browser.evaluate(page, "[...document.querySelectorAll('[role=status], [role=alert]:not([hidden]), [aria-live]')].filter((n) => !n.closest('[hidden]')).map((n) => n.id)"), ['be-status'], `${which}: one status region`);
+        } finally {
+          await browser.closeTab(page);
+        }
       }
     });
   });

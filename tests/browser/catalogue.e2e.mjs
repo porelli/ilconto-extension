@@ -23,7 +23,7 @@ import { after, before, describe, test } from 'node:test';
 import { unzipSync } from 'fflate';
 import { parseTar } from 'nanotar';
 
-import { BROWSERS, CASES, example, expectedOf, readJson, rustRecords, runOn, Site, suite, FIXTURES, eventually } from './harness.mjs';
+import { BROWSERS, CASES, example, expectedOf, readJson, rustRecords, runOn, Site, suite, FIXTURES, eventually, settingsCatalogue, addRepository } from './harness.mjs';
 import { adapterPack, manifestOf, minisignKeys, recipePack, repositoryFiles } from '../helpers/catalogue.mjs';
 import { build as buildCatalogue, readSecretKey } from '../../scripts/build-catalogue.mjs';
 import { ROOT } from '../helpers/runner.mjs';
@@ -66,16 +66,17 @@ for (const name of BROWSERS) {
 
     test('a signed repository is added and listed; its adapter and recipe are added once approved, and run', async () => {
       publish([bankPack(), recipePack()]);
+      // Added in Settings › Catalogue; what it offers listed on the developer page.
+      const settings = await settingsCatalogue(world);
+      try {
+        assert.equal(await world.browser.evaluate(settings, "document.getElementById('be-repos-empty').hidden"), false);
+        assert.equal(await addRepository(world, settings, { name: 'Example adapters', url: BASE, key: keys.publicKey }), 'Example adapters: 2 entries, the signature checked.');
+      } finally {
+        await world.browser.closeTab(settings);
+      }
       const page = await world.browser.page('runner/catalogue.html');
       try {
-        await until(async () => (await world.browser.evaluate(page, "document.getElementById('be-repos-empty').hidden === false")));
-        await world.browser.evaluate(page, `(async () => {
-          document.getElementById('be-repo-name').value = 'Example adapters';
-          document.getElementById('be-repo-url').value = ${JSON.stringify(BASE)};
-          document.getElementById('be-repo-key').value = ${JSON.stringify(keys.publicKey)};
-          return IlContoCataloguePage.addRepository();
-        })()`);
-        assert.equal(await text(world.browser, page, 'be-repo-status'), 'Example adapters: 2 entries, the signature checked.');
+        await until(async () => (await entryText(world.browser, page, 'catalogue.example-bank')) !== '');
         const bank = await entryText(world.browser, page, 'catalogue.example-bank');
         assert.match(bank, /Example Bank 1\.0\.0/);
         assert.match(bank, /Site script for Example Bank \(CA\)/);
@@ -95,7 +96,7 @@ for (const name of BROWSERS) {
         assert.match(lines, /It may send: POST https:\/\/bank\.example\/graphql \(GraphQL queries only\)\./);
         assert.match(lines, /It runs in the page, held to those sites\./);
         await world.browser.evaluate(page, 'IlContoCataloguePage.approve()');
-        assert.equal(await text(world.browser, page, 'be-approve-status'), 'Added Example Bank 1.0.0. Sign in to Example Bank to use it.');
+        assert.equal(await text(world.browser, page, 'be-status'), 'Added Example Bank 1.0.0. Sign in to Example Bank to use it.');
         assert.equal(await text(world.browser, page, 'be-signin'), 'Sign in to Example Bank');
         assert.match(await entryText(world.browser, page, 'catalogue.example-bank'), /Added, version 1\.0\.0/);
         // Its Details: the code as added, its SHA-256 the catalogue's signed entry's.
@@ -112,7 +113,7 @@ for (const name of BROWSERS) {
 
         // And the recipe.
         await world.browser.evaluate(page, `IlContoCataloguePage.review({ repository: { id: document.querySelector('[data-id="recipe.bank.example"]').dataset.repository }, id: 'recipe.bank.example' }).then(() => IlContoCataloguePage.approve())`);
-        assert.match(await text(world.browser, page, 'be-approve-status'), /^Added Example Bank 2026\.11\.0\./);
+        assert.match(await text(world.browser, page, 'be-status'), /^Added Example Bank 2026\.11\.0\./);
       } finally {
         await world.browser.closeTab(page);
       }
@@ -152,10 +153,17 @@ for (const name of BROWSERS) {
     test('an update that widens what the adapter may do waits, the approved version still running, until the person approves it', async () => {
       const base = manifestOf(bankPack());
       publish([bankPack({ version: '1.1.0', hosts: [...base.hosts, 'api.bank.example'] }), recipePack()]);
+      // Refreshed in Settings › Catalogue; the update listed on the developer page.
+      const settings = await settingsCatalogue(world);
+      try {
+        await until(async () => (await world.browser.evaluate(settings, "document.getElementById('be-repos').children.length")) > 0);
+        await world.browser.evaluate(settings, `(async () => { document.querySelector('#be-repos li [aria-label^="Refresh "]').click(); return true; })()`);
+        await until(async () => /Example adapters: 2 entries/.test(await text(world.browser, settings, 'be-status')), 'not refreshed');
+      } finally {
+        await world.browser.closeTab(settings);
+      }
       const page = await world.browser.page('runner/catalogue.html');
       try {
-        await until(async () => (await world.browser.evaluate(page, "document.getElementById('be-repos').children.length")) > 0);
-        await world.browser.evaluate(page, `(async () => { document.querySelector('#be-repos li [aria-label^="Refresh "]').click(); return true; })()`);
         await until(async () => /waits for your approval/.test(await entryText(world.browser, page, 'catalogue.example-bank')), 'no update waiting');
         assert.match(await entryText(world.browser, page, 'catalogue.example-bank'), /Added, version 1\.0\.0\. Version 1\.1\.0 waits for your approval: It adds domains: api\.bank\.example\./);
         // Still the approved version, with its domains.
@@ -184,7 +192,7 @@ for (const name of BROWSERS) {
           assert.match(lines, /^Not reviewed by Il Conto: from Example adapters \(https:\/\/catalogue\.example\/adapters\/\), key [0-9A-F]{16}This updates Example Bank 1\.0\.0 to 1\.1\.0\.It asks for more, which needs your approval:It adds domains: api\.bank\.example\./, 'what it adds first');
           assert.equal(await text(world.browser, reviewed, 'be-approve-ok'), 'Approve and update');
           await world.browser.evaluate(reviewed, 'IlContoCataloguePage.approve()');
-          assert.match(await text(world.browser, reviewed, 'be-approve-status'), /^Updated Example Bank 1\.1\.0\./);
+          assert.match(await text(world.browser, reviewed, 'be-status'), /^Updated Example Bank 1\.1\.0\./);
           assert.deepEqual((await world.browser.send({ ilcontoTest: 'catalogue-kept', id: 'catalogue.example-bank' })).value, { version: '1.1.0', hosts: [...base.hosts, 'api.bank.example'] });
           // Approved: gone from the badge, and from the pages still open.
           await until(async () => (await badge()) === '', 'the badge still counts it');
@@ -199,21 +207,25 @@ for (const name of BROWSERS) {
 
     test("an index someone's repository's key didn't sign, with no signed key change: nothing from it is used, and the page says so", async () => {
       publish([bankPack({ version: '2.0.0' })], minisignKeys());
+      // Settings › Catalogue says it, by the repository; the developer page offers nothing from it.
+      const settings = await settingsCatalogue(world);
       const page = await world.browser.page('runner/catalogue.html');
-      const refresh = () => world.browser.evaluate(page, `(async () => { document.querySelector('#be-repos li [aria-label^="Refresh "]').click(); return true; })()`);
+      const refresh = () => world.browser.evaluate(settings, `(async () => { document.querySelector('#be-repos li [aria-label^="Refresh "]').click(); return true; })()`);
+      const listed = () => world.browser.evaluate(page, 'IlContoCataloguePage.refresh().then(() => true)').then(() => entryText(world.browser, page, 'catalogue.example-bank'));
       try {
-        await until(async () => (await world.browser.evaluate(page, "document.getElementById('be-repos').children.length")) > 0);
+        await until(async () => (await world.browser.evaluate(settings, "document.getElementById('be-repos').children.length")) > 0);
         await refresh();
-        await until(async () => /wasn't refreshed/.test(await text(world.browser, page, 'be-repo-status')));
-        assert.match(await text(world.browser, page, 'be-repo-status'), /Example adapters wasn't refreshed: This repository's key changed or its files were altered: nothing from it is used/);
-        await until(async () => (await entryText(world.browser, page, 'catalogue.example-bank')) === '', 'still offered');
-        assert.match(await world.browser.evaluate(page, "document.querySelector('#be-repos li').textContent"), /nothing from it is used.*Add it again with a new key/);
+        await until(async () => /wasn't refreshed/.test(await text(world.browser, settings, 'be-status')));
+        assert.match(await text(world.browser, settings, 'be-status'), /Example adapters wasn't refreshed: This repository's key changed or its files were altered: nothing from it is used/);
+        await until(async () => (await listed()) === '', 'still offered');
+        assert.match(await world.browser.evaluate(settings, "document.querySelector('#be-repos li').textContent"), /nothing from it is used.*Add it again with a new key/);
         // Its files as its key signed them again: it is read again.
         publish([bankPack({ version: '1.1.0', hosts: [...manifestOf(bankPack()).hosts, 'api.bank.example'] }), recipePack()]);
         await refresh();
-        await until(async () => /Example Bank 1\.1\.0/.test(await entryText(world.browser, page, 'catalogue.example-bank')), 'not listed again');
+        await until(async () => /Example Bank 1\.1\.0/.test(await listed()), 'not listed again');
       } finally {
         await world.browser.closeTab(page);
+        await world.browser.closeTab(settings);
       }
     });
 
@@ -226,7 +238,7 @@ for (const name of BROWSERS) {
         assert.equal(await world.browser.evaluate(page, "document.getElementById('be-copy').hidden"), false);
         assert.match(await text(world.browser, page, 'be-copy-lines'), /Example Bank \(copy\) 0\.1\.0, id copy\.catalogue\.example-bank: a local, unreviewed site script of yours/);
         await world.browser.evaluate(page, 'IlContoCataloguePage.addCopy()');
-        assert.equal(await text(world.browser, page, 'be-approve-status'), 'Added copy.catalogue.example-bank, local and unreviewed: find it on the Site scripts page.');
+        assert.equal(await text(world.browser, page, 'be-status'), 'Added copy.catalogue.example-bank, local and unreviewed: find it on the Site scripts page.');
         // Its folder as a zip, with the package an admin uploads as is (the download itself not followed).
         const saved = await world.browser.evaluate(page, `(() => {
           const click = HTMLAnchorElement.prototype.click;
@@ -257,16 +269,16 @@ for (const name of BROWSERS) {
         const full = path.join(out, f);
         if (fs.statSync(full).isFile()) world.sites.state.pages.set(new URL(f.split(path.sep).join('/'), RELEASE).href, { status: 200, type: 'application/json', body: fs.readFileSync(full) });
       }
+      const settings = await settingsCatalogue(world);
+      try {
+        const said = await addRepository(world, settings, { name: "Il Conto's extension", url: RELEASE, key: fs.readFileSync(path.join(RSIGN, 'test.pub'), 'utf8') });
+        assert.equal(said, `Il Conto's extension: ${index.packs.length} entries, the signature checked.`);
+      } finally {
+        await world.browser.closeTab(settings);
+      }
       const page = await world.browser.page('runner/catalogue.html');
       try {
-        await until(async () => (await world.browser.evaluate(page, "document.getElementById('be-repos').children.length")) > 0);
-        await world.browser.evaluate(page, `(async () => {
-          document.getElementById('be-repo-name').value = "Il Conto's extension";
-          document.getElementById('be-repo-url').value = ${JSON.stringify(RELEASE)};
-          document.getElementById('be-repo-key').value = ${JSON.stringify(fs.readFileSync(path.join(RSIGN, 'test.pub'), 'utf8'))};
-          return IlContoCataloguePage.addRepository();
-        })()`);
-        assert.equal(await text(world.browser, page, 'be-repo-status'), `Il Conto's extension: ${index.packs.length} entries, the signature checked.`);
+        await until(async () => (await world.browser.evaluate(page, "document.querySelectorAll('#be-entries [data-id=\"ilconto.costco\"]').length")) > 0);
         const costco = await world.browser.evaluate(page, `[...document.querySelectorAll('#be-entries [data-id="ilconto.costco"]')].map((e) => e.textContent).join('|')`);
         // The bundled adapter's own version, whichever it is now.
         const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'adapters/costco/adapter.json'), 'utf8'));
