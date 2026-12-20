@@ -2042,6 +2042,9 @@
   "catalogue_output_balances": {
     "message": "balances"
   },
+  "catalogue_output_claims": {
+    "message": "benefit claims"
+  },
   "catalogue_output_grants": {
     "message": "equity grants"
   },
@@ -2846,6 +2849,9 @@
   "details_output_balances": {
     "message": "Balances"
   },
+  "details_output_claims": {
+    "message": "Benefit claims: what was claimed, covered and paid back"
+  },
   "details_output_grants": {
     "message": "Equity grants and their vesting"
   },
@@ -2894,6 +2900,9 @@
   },
   "details_produces_balances": {
     "message": "balances"
+  },
+  "details_produces_claims": {
+    "message": "benefit claims"
   },
   "details_produces_grants": {
     "message": "equity grants"
@@ -3426,6 +3435,14 @@
       },
       "why": {
         "content": "$2"
+      }
+    }
+  },
+  "error_claims_not_taken": {
+    "message": "Your Il Conto doesn't take benefit claims yet ($n$ read): update it, then send them again",
+    "placeholders": {
+      "n": {
+        "content": "$1"
       }
     }
   },
@@ -5293,6 +5310,37 @@
       }
     }
   },
+  "run_sent_claims": {
+    "message": "claims: $added$ added, $updated$ updated, $unchanged$ unchanged",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      }
+    }
+  },
+  "run_sent_claims_invalid": {
+    "message": "claims: $added$ added, $updated$ updated, $unchanged$ unchanged, $invalid$ refused",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      },
+      "invalid": {
+        "content": "$4"
+      }
+    }
+  },
   "run_sent_duplicates": {
     "message": "$n$ already imported",
     "placeholders": {
@@ -5743,6 +5791,9 @@
   "sources_add_type_bank": {
     "message": "Banks"
   },
+  "sources_add_type_benefits": {
+    "message": "Benefits"
+  },
   "sources_add_type_card": {
     "message": "Credit cards"
   },
@@ -6116,6 +6167,17 @@
   },
   "sources_result_more_label": {
     "message": "Details: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_review_in_ilconto": {
+    "message": "Review in Il Conto"
+  },
+  "sources_review_in_ilconto_label": {
+    "message": "Review $name$'s run in Il Conto",
     "placeholders": {
       "name": {
         "content": "$1"

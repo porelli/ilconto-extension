@@ -1,0 +1,58 @@
+while(1);
+{
+ "actions": [
+  {
+   "id": "901;a",
+   "state": "SUCCESS",
+   "returnValue": {
+    "returnValue": {
+     "count": 2,
+     "futurePolicyCount": 0,
+     "isHCSAPlan": true,
+     "policies": [
+      {
+       "certificateNumber": "SYNTH-CERT-0042",
+       "policyNumber": "SYNTH-POL-0001",
+       "divisionNumber": "SYNTH-DIV-01",
+       "policyName": "SYNTHETIC EMPLOYER EXTENDED HEALTH",
+       "planType": "Health and dental",
+       "typeCode": "HD",
+       "status": "Active",
+       "relationToCustomerCode": "EE",
+       "spendingAccountTypeCode": null,
+       "isHspPolicy": false,
+       "hasPayDirectDrugs": true,
+       "childMaxEligibleAge": 21,
+       "id": "a1BSYNTH0000001",
+       "label": "SYNTHETIC EMPLOYER EXTENDED HEALTH",
+       "value": "SYNTH-VALUE-01",
+       "conPolicy": false,
+       "dependantFunctionPositiveEnrollment": false
+      },
+      {
+       "certificateNumber": "SYNTH-CERT-0042",
+       "policyNumber": "SYNTH-POL-0002",
+       "divisionNumber": "SYNTH-DIV-01",
+       "policyName": "SYNTHETIC EMPLOYER HEALTH SPENDING ACCOUNT",
+       "planType": "Health spending account",
+       "typeCode": "HSA",
+       "status": "Active",
+       "relationToCustomerCode": "EE",
+       "spendingAccountTypeCode": "HSA",
+       "isHspPolicy": true,
+       "hasPayDirectDrugs": false,
+       "childMaxEligibleAge": 21,
+       "id": "a1BSYNTH0000002",
+       "label": "SYNTHETIC EMPLOYER HEALTH SPENDING ACCOUNT",
+       "value": "SYNTH-VALUE-02",
+       "conPolicy": false,
+       "dependantFunctionPositiveEnrollment": false
+      }
+     ]
+    },
+    "cacheable": false
+   }
+  }
+ ],
+ "events": []
+}

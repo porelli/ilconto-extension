@@ -1233,6 +1233,34 @@ test('receipts waiting in the Inbox: a way to the Inbox on the Il Conto they wen
   assert.equal(buttons(progressOf(byId).items[0])['Open your Inbox'], undefined);
 });
 
+test("a finished run's line: \"Review in Il Conto\", where that Il Conto shows it (its review path, Il Conto's ADR-1391)", async () => {
+  const finished = (status, url) => ({
+    key: 'bundled:example.example-bank', name: 'Example Bank', status, reason: null, detail: null, read: true, files: 0, send_error: null, send_code: null, notice: null,
+    sent: null, sent_line: null, review_url: url,
+  });
+  for (const lang of ['en', 'fr']) {
+    const { byId, doc } = dom();
+    const api = fakeApi({ connected: true });
+    const p = page.createPage(doc, api, { ...fakeEnv(), language: () => lang });
+    await p.show();
+    await p.renderState({ running: false, started_at: 's', destinations: { ilconto: true, files: false }, results: [finished('failed', 'https://other.example/imports?run=sr-1')] });
+    const review = buttons(progressOf(byId).items[0])[I18n.say(lang, 'sources_review_in_ilconto')];
+    assert.equal(review.attrs.lang, lang);
+    assert.equal(review.attrs['aria-label'], I18n.say(lang, 'sources_review_in_ilconto_label', { name: 'Example Bank' }));
+    // The Il Conto the run went to, even once another is connected.
+    await review.click();
+    assert.deepEqual(api.sent.at(-1), ['tab', { url: 'https://other.example/imports?run=sr-1' }]);
+  }
+  // Still running or waiting for a sign-in, or nowhere to go: none.
+  for (const result of [finished('running', 'https://money.example/import?run=r'), finished('waiting', 'https://money.example/import?run=r'), finished('complete', null), { ...finished('complete', null), review_url: undefined }]) {
+    const { byId, doc } = dom();
+    const p = page.createPage(doc, fakeApi({ connected: true }), fakeEnv());
+    await p.show();
+    await p.renderState({ running: result.status === 'running', started_at: 's', destinations: { ilconto: true, files: false }, results: [result] });
+    assert.equal(buttons(progressOf(byId).items[0])['Review in Il Conto'], undefined, result.status);
+  }
+});
+
 /** Source row `item`'s "Select" box (ADR-1350). */
 function pickOf(item) {
   let found = null;

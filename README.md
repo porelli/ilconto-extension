@@ -38,11 +38,11 @@ How the guard works is in [ADR-1002](docs/adr/1002-the-runner-in-the-extension.m
 
 ## Supported sites
 
-27 site scripts, each in [Il Conto's signed catalogue](https://porelli.github.io/ilconto-extension/):
+28 site scripts, each in [Il Conto's signed catalogue](https://porelli.github.io/ilconto-extension/):
 
 | Country | Banks and cards | Investments, pensions and stock plans | Stores (receipts) |
 |---|---|---|---|
-| Canada | BMO, CTFS (Canadian Tire), Tangerine, TD EasyWeb | Canada Life, TD WebBroker, Wealthsimple | Amazon.ca, Costco, Loblaw (PC Express) |
+| Canada | BMO, CTFS (Canadian Tire), Tangerine, TD EasyWeb | Canada Life (group plans, and benefit claims as a source of their own), TD WebBroker, Wealthsimple | Amazon.ca, Costco, Loblaw (PC Express) |
 | Australia | CommBank, ING, ubank | AustralianSuper, Selfwealth, Vanguard | Amazon.com.au |
 | United States | | Fidelity NetBenefits, Morgan Stanley at Work | Amazon.com |
 | Luxembourg | BIL | | |

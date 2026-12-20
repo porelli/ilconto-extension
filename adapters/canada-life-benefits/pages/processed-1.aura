@@ -1,0 +1,248 @@
+while(1);
+{
+ "actions": [
+  {
+   "id": "902;a",
+   "state": "SUCCESS",
+   "returnValue": {
+    "returnValue": {
+     "totalCount": 5,
+     "count": 5,
+     "isAdminOnly": false,
+     "tableResponse": [
+      {
+       "uniqueIndex": "SYN-CLM-0001",
+       "benefitCode": "PARAMED",
+       "benefitDescription": "Massage therapy",
+       "benefit": "Paramedical",
+       "name": "Synthetic Clinic",
+       "status": "Processed",
+       "patientsName": "SYNTHETIC PATIENT",
+       "relationToCustomer": "SYNTHETIC RELATION",
+       "relationToCustomerCode": "EE",
+       "serviceDate": "2026-11-03",
+       "processeddate": "2026-11-08",
+       "submitted": 120.0,
+       "paid": 80.0,
+       "totalSubmittedAmount": 120.0,
+       "totalEligibleAmount": 100.0,
+       "totalDeductibleAmount": 0.0,
+       "totalPaid": 80.0,
+       "totalPaidToPatient": 80.0,
+       "isEquivalentToTotal": true,
+       "paidTo": "SYNTHETIC PAYEE NAME",
+       "paidToRelationCode": "EE",
+       "paymentMethodCode": "DD",
+       "paymentNumber": "7001",
+       "paymentStatusCode": "PAID",
+       "services": [
+        {
+         "date": "2026-11-03",
+         "serviceDescription": "SYNTHETIC SERVICE DESCRIPTION",
+         "submittedAmount": 120.0,
+         "eligibleAmount": 100.0,
+         "deductibleAmount": 0.0,
+         "paid": 80.0,
+         "paidCode": "P",
+         "drugName": null,
+         "drugIdentification": null,
+         "remarks": [
+          "SYNTHETIC REMARK: maximum per visit"
+         ]
+        }
+       ]
+      },
+      {
+       "uniqueIndex": "SYN-CLM-0002",
+       "benefitCode": "DENTAL",
+       "benefitDescription": "Dental: basic",
+       "benefit": "Dental",
+       "name": "Synthetic Dental Centre",
+       "status": "Processed",
+       "patientsName": "SYNTHETIC PATIENT",
+       "relationToCustomer": "SYNTHETIC RELATION",
+       "relationToCustomerCode": "SP",
+       "serviceDate": "2026-11-05",
+       "processeddate": "2026-11-08",
+       "submitted": 45.0,
+       "paid": 45.0,
+       "totalSubmittedAmount": 45.0,
+       "totalEligibleAmount": 45.0,
+       "totalDeductibleAmount": 0.0,
+       "totalPaid": 45.0,
+       "totalPaidToPatient": 45.0,
+       "isEquivalentToTotal": true,
+       "paidTo": "SYNTHETIC PAYEE NAME",
+       "paidToRelationCode": "EE",
+       "paymentMethodCode": "DD",
+       "paymentNumber": "7001",
+       "paymentStatusCode": "PAID",
+       "services": [
+        {
+         "date": "2026-11-05",
+         "serviceDescription": "SYNTHETIC SERVICE DESCRIPTION",
+         "submittedAmount": 45.0,
+         "eligibleAmount": 45.0,
+         "deductibleAmount": 0.0,
+         "paid": 45.0,
+         "paidCode": "P",
+         "drugName": null,
+         "drugIdentification": null,
+         "remarks": []
+        }
+       ]
+      },
+      {
+       "uniqueIndex": "SYN-CLM-0003",
+       "benefitCode": "DRUG",
+       "benefitDescription": "Prescription drugs",
+       "benefit": "Drugs",
+       "name": "Synthetic Pharmacy",
+       "status": "Processed",
+       "patientsName": "SYNTHETIC PATIENT",
+       "relationToCustomer": "SYNTHETIC RELATION",
+       "relationToCustomerCode": "CH",
+       "serviceDate": "2026-10-20",
+       "processeddate": "2026-10-20",
+       "submitted": 30.0,
+       "paid": 24.0,
+       "totalSubmittedAmount": 30.0,
+       "totalEligibleAmount": 30.0,
+       "totalDeductibleAmount": 0.0,
+       "totalPaid": 24.0,
+       "totalPaidToPatient": 0.0,
+       "isEquivalentToTotal": true,
+       "paidTo": "SYNTHETIC PAYEE NAME",
+       "paidToRelationCode": "PR",
+       "paymentMethodCode": null,
+       "paymentNumber": null,
+       "paymentStatusCode": "PAID",
+       "services": [
+        {
+         "date": "2026-10-20",
+         "serviceDescription": null,
+         "submittedAmount": 30.0,
+         "eligibleAmount": 30.0,
+         "deductibleAmount": 0.0,
+         "paid": 24.0,
+         "paidCode": "P",
+         "drugName": "SYNTHETIC DRUG NAME",
+         "drugIdentification": "SYNTH-DIN-00000000",
+         "remarks": []
+        }
+       ]
+      },
+      {
+       "uniqueIndex": "SYN-CLM-0004",
+       "benefitCode": "VISION",
+       "benefitDescription": "Eyeglasses",
+       "benefit": "Vision",
+       "name": "Synthetic Optical",
+       "status": "Refused",
+       "patientsName": "SYNTHETIC PATIENT",
+       "relationToCustomer": "SYNTHETIC RELATION",
+       "relationToCustomerCode": "EE",
+       "serviceDate": "2026-10-01",
+       "processeddate": "2026-10-15",
+       "submitted": 250.0,
+       "paid": 0.0,
+       "totalSubmittedAmount": 250.0,
+       "totalEligibleAmount": 0.0,
+       "totalDeductibleAmount": 0.0,
+       "totalPaid": 0.0,
+       "totalPaidToPatient": 0.0,
+       "isEquivalentToTotal": true,
+       "paidTo": "SYNTHETIC PAYEE NAME",
+       "paidToRelationCode": "EE",
+       "paymentMethodCode": null,
+       "paymentNumber": null,
+       "paymentStatusCode": null,
+       "services": [
+        {
+         "date": "2026-10-01",
+         "serviceDescription": "SYNTHETIC SERVICE DESCRIPTION",
+         "submittedAmount": 180.0,
+         "eligibleAmount": 0.0,
+         "deductibleAmount": 0.0,
+         "paid": 0.0,
+         "paidCode": "P",
+         "drugName": null,
+         "drugIdentification": null,
+         "remarks": [
+          "SYNTHETIC REMARK: not covered"
+         ]
+        },
+        {
+         "date": "2026-10-01",
+         "serviceDescription": "SYNTHETIC SERVICE DESCRIPTION",
+         "submittedAmount": 70.0,
+         "eligibleAmount": 0.0,
+         "deductibleAmount": 0.0,
+         "paid": 0.0,
+         "paidCode": "P",
+         "drugName": null,
+         "drugIdentification": null,
+         "remarks": []
+        }
+       ]
+      },
+      {
+       "uniqueIndex": "SYN-CLM-0005",
+       "benefitCode": "PARAMED",
+       "benefitDescription": "Physiotherapy",
+       "benefit": "Paramedical",
+       "name": "Synthetic Physio",
+       "status": "Processed",
+       "patientsName": "SYNTHETIC PATIENT",
+       "relationToCustomer": "SYNTHETIC RELATION",
+       "relationToCustomerCode": "EE",
+       "serviceDate": "2026-10-10",
+       "processeddate": "2026-10-14",
+       "submitted": 180.0,
+       "paid": 112.0,
+       "totalSubmittedAmount": 180.0,
+       "totalEligibleAmount": 160.0,
+       "totalDeductibleAmount": 20.0,
+       "totalPaid": 112.0,
+       "totalPaidToPatient": 112.0,
+       "isEquivalentToTotal": true,
+       "paidTo": "SYNTHETIC PAYEE NAME",
+       "paidToRelationCode": "EE",
+       "paymentMethodCode": "CHQ",
+       "paymentNumber": "SYNTH-CHQ-7002",
+       "paymentStatusCode": "PAID",
+       "services": [
+        {
+         "date": "2026-10-10",
+         "serviceDescription": "SYNTHETIC SERVICE DESCRIPTION",
+         "submittedAmount": 90.0,
+         "eligibleAmount": 80.0,
+         "deductibleAmount": 20.0,
+         "paid": 48.0,
+         "paidCode": "P",
+         "drugName": null,
+         "drugIdentification": null,
+         "remarks": []
+        },
+        {
+         "date": "2026-10-12",
+         "serviceDescription": "SYNTHETIC SERVICE DESCRIPTION",
+         "submittedAmount": 90.0,
+         "eligibleAmount": 80.0,
+         "deductibleAmount": 0.0,
+         "paid": 64.0,
+         "paidCode": "P",
+         "drugName": null,
+         "drugIdentification": null,
+         "remarks": []
+        }
+       ]
+      }
+     ]
+    },
+    "cacheable": false
+   }
+  }
+ ],
+ "events": []
+}

@@ -477,8 +477,17 @@
       },
       /** The import API's review batch (records and balances of one source). */
       reviewBatch: (batch) => postJson('/api/v1/import/review-batches', batch),
+      /**
+       * A run's report (`POST /api/v1/import/source-runs`, Il Conto's
+       * ADR-1391): how an adapter's run ended, for one that sent no data or
+       * ended badly after its review batches; it answers its source run and
+       * where Il Conto shows it (`review_path`).
+       */
+      sourceRun: (body) => postJson('/api/v1/import/source-runs', body),
       /** The import API's grants: `{rows}`, with the adapter's provenance, run source, records' run and network report. */
       grants: (body) => postJson('/api/v1/import/grants', body),
+      /** The import API's benefit claims (Il Conto's ADR-1393): `{rows}` (1 to 5,000), with what grants come with. */
+      claims: (body) => postJson('/api/v1/import/claims', body),
       /**
        * An `ilconto.receipts` file, as it is; `from` its query (the run
        * source, the adapter's provenance, the records' run it came with).

@@ -2042,6 +2042,9 @@
   "catalogue_output_balances": {
     "message": "Kontostände"
   },
+  "catalogue_output_claims": {
+    "message": "Erstattungsanträge"
+  },
   "catalogue_output_grants": {
     "message": "Aktienzuteilungen"
   },
@@ -2846,6 +2849,9 @@
   "details_output_balances": {
     "message": "Kontostände"
   },
+  "details_output_claims": {
+    "message": "Erstattungsanträge: was beantragt, gedeckt und erstattet wurde"
+  },
   "details_output_grants": {
     "message": "Aktienzuteilungen und ihr Vesting"
   },
@@ -2894,6 +2900,9 @@
   },
   "details_produces_balances": {
     "message": "Kontostände"
+  },
+  "details_produces_claims": {
+    "message": "Erstattungsanträge"
   },
   "details_produces_grants": {
     "message": "Aktienzuteilungen"
@@ -3426,6 +3435,14 @@
       },
       "why": {
         "content": "$2"
+      }
+    }
+  },
+  "error_claims_not_taken": {
+    "message": "Dein Il Conto nimmt noch keine Erstattungsanträge an ($n$ gelesen): aktualisiere es und sende sie dann erneut",
+    "placeholders": {
+      "n": {
+        "content": "$1"
       }
     }
   },
@@ -5293,6 +5310,37 @@
       }
     }
   },
+  "run_sent_claims": {
+    "message": "Erstattungsanträge: $added$ hinzugefügt, $updated$ aktualisiert, $unchanged$ unverändert",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      }
+    }
+  },
+  "run_sent_claims_invalid": {
+    "message": "Erstattungsanträge: $added$ hinzugefügt, $updated$ aktualisiert, $unchanged$ unverändert, $invalid$ abgelehnt",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      },
+      "invalid": {
+        "content": "$4"
+      }
+    }
+  },
   "run_sent_duplicates": {
     "message": "$n$ bereits importiert",
     "placeholders": {
@@ -5743,6 +5791,9 @@
   "sources_add_type_bank": {
     "message": "Banken"
   },
+  "sources_add_type_benefits": {
+    "message": "Gesundheitsleistungen"
+  },
   "sources_add_type_card": {
     "message": "Kreditkarten"
   },
@@ -6116,6 +6167,17 @@
   },
   "sources_result_more_label": {
     "message": "Details: $name$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "sources_review_in_ilconto": {
+    "message": "In Il Conto prüfen"
+  },
+  "sources_review_in_ilconto_label": {
+    "message": "Den Lauf von $name$ in Il Conto prüfen",
     "placeholders": {
       "name": {
         "content": "$1"

@@ -105,8 +105,8 @@ test("the types: the page's list is the build's, every bundled adapter has one i
   const types = build.typesOf(ROOT);
   assert.deepEqual(ids.filter((id) => !ui.TYPES.includes(types[id])), [], 'each bundled adapter has its type');
   assert.deepEqual([
-    { type: 'pension', outputs: ['receipts'] }, { outputs: ['receipts'] }, { outputs: ['accounts', 'investments', 'grants'] }, { outputs: ['accounts', 'grants'] }, { outputs: ['accounts'] }, {}, { type: 'insurer' },
-  ].map(ui.typeOf), ['pension', 'store', 'investments', 'stock_plan', 'bank', 'bank', 'bank']);
+    { type: 'pension', outputs: ['receipts'] }, { outputs: ['receipts'] }, { outputs: ['accounts', 'investments', 'grants'] }, { outputs: ['accounts', 'grants'] }, { outputs: ['accounts'] }, {}, { type: 'insurer' }, { outputs: ['claims'] },
+  ].map(ui.typeOf), ['pension', 'store', 'investments', 'stock_plan', 'bank', 'bank', 'bank', 'benefits']);
   assert.equal(ui.fold('Città ÉPARGNE'), 'citta epargne');
   assert.equal(ui.countryName('en', 'CA'), 'Canada');
   assert.equal(ui.countryName('en', 'not a code'), 'not a code');

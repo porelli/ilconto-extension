@@ -920,6 +920,30 @@ decisions 32 and 35.
    ends, so a run near the tokens' expiry may end signed out, and the person's next click
    renews them.
 
+### Amendment, 2026-12-19: Canada Life benefits
+
+The extension's spec `docs/superpowers/specs/2026-12-19-canada-life-claims.md`, accepted by the
+user on 2026-12-19, and Il Conto's ADR-1393 (`claims`). The designer's call, by decisions 32
+and 35.
+
+38. **Canada Life benefits (1.0.0) runs in the person's own tab.** Its claims are a
+   Salesforce Experience Cloud site of their own under `/identity/s/`, whose Aura app keeps
+   `aura.token` and `aura.context` in the page's memory, read by page code from the app's next
+   request to `/identity/s/sfsites/aura` (the retirement site's `/s/` has its own, so only
+   requests to that path count). A copy would load the whole app again under the guard: its
+   start sends Apex and framework actions nobody captured, which Firefox's guard blocks (a
+   narrowed write, ADR-1009), and an Aura app that loses actions as it starts may answer
+   `clientOutOfSync` and reload, as BMO's and Costco's apps ended their sessions in a copy.
+   The adapter needs nothing a copy gives (no `navigate`, no reload: the session comes from
+   the app's next call, 60 s in the person's tab, the strip saying to open one of their
+   accounts there). The capture was of the person's own tab; whether a copy keeps the
+   session is unknown, so the safer way is taken. The write is narrowed to the controller's
+   three reads (`getPoliciesDetails`, `getProcesseedClaimList`, `getInProgressClaimList`,
+   empty namespace or none) and the framework's route check the retirement site's app sends
+   (`validateRoute`, decision 34's kind: the page's own read, so the person can move about the
+   site while a run holds the tab); the claim statements and the page's own writes stay
+   blocked. The retirement adapter (1.1.2) keeps running in a copy.
+
 ## Alternatives considered
 
 - **The content script's isolated world for bundled adapters and recipes** (call 17's): see 4.

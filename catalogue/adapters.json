@@ -1466,6 +1466,30 @@
         }
       ]
     },
+    "ilconto.canada-life-benefits": {
+      "type": "benefits",
+      "description": {
+        "en": "Canada Life group benefits: your health, dental, drug and spending account claims, what was covered and how each was paid back.",
+        "fr": "Assurances collectives Canada Vie : vos demandes de règlement santé, dentaires, de médicaments et de compte de dépenses, ce qui a été couvert et comment chacune a été remboursée.",
+        "it": "Assicurazioni collettive di Canada Life: le tue richieste di rimborso sanitarie, dentistiche, per farmaci e del conto spese, quanto è stato coperto e come ognuna è stata rimborsata.",
+        "de": "Gruppenleistungen von Canada Life: deine Erstattungsanträge für Gesundheit, Zahnbehandlung, Medikamente und Gesundheitskonto, was gedeckt wurde und wie jeder erstattet wurde.",
+        "es": "Beneficios colectivos de Canada Life: tus solicitudes de reembolso de salud, dentales, de medicamentos y de cuenta de gastos, lo que se cubrió y cómo se reembolsó cada una.",
+        "pt": "Benefícios coletivos da Canada Life: seus pedidos de reembolso de saúde, odontológicos, de medicamentos e de conta de despesas, o que foi coberto e como cada um foi reembolsado."
+      },
+      "changes": [
+        {
+          "version": "1.0.0",
+          "summary": {
+            "en": "First version: each claim from your claims history, processed, refused or in progress, with its type, its provider, what was claimed, covered and paid, and the payment that paid it, for Il Conto to match with your purchase and Canada Life’s deposit. Never the patient’s name, a drug’s name or DIN, a remark or a claim statement. It runs in your own Canada Life tab.",
+            "fr": "Première version : chaque demande de votre historique des demandes de règlement, traitée, refusée ou en cours, avec son type, son fournisseur, ce qui a été demandé, couvert et payé, et le paiement qui l’a réglée, pour qu’Il Conto la rapproche de votre achat et du dépôt de Canada Vie. Jamais le nom du patient, le nom ou le DIN d’un médicament, une remarque ni un relevé de demande. Elle s’exécute dans votre propre onglet Canada Vie.",
+            "it": "Prima versione: ogni richiesta del tuo storico delle richieste di rimborso, elaborata, rifiutata o in corso, con il suo tipo, il suo fornitore, quanto è stato richiesto, coperto e pagato, e il pagamento che l’ha saldata, perché Il Conto la abbini al tuo acquisto e al versamento di Canada Life. Mai il nome del paziente, il nome o il DIN di un farmaco, un’osservazione o un estratto della richiesta. Viene eseguita nella tua scheda di Canada Life.",
+            "de": "Erste Version: jeder Antrag aus deinem Antragsverlauf, bearbeitet, abgelehnt oder in Bearbeitung, mit seiner Art, seinem Anbieter, was beantragt, gedeckt und bezahlt wurde, und der Zahlung, die ihn beglich, damit Il Conto ihn deinem Kauf und der Einzahlung von Canada Life zuordnet. Nie der Name des Patienten, der Name oder die DIN eines Medikaments, eine Bemerkung oder eine Antragsabrechnung. Sie läuft in deinem eigenen Canada-Life-Tab.",
+            "es": "Primera versión: cada solicitud de tu historial de solicitudes de reembolso, procesada, rechazada o en curso, con su tipo, su proveedor, lo solicitado, cubierto y pagado, y el pago que la saldó, para que Il Conto la empareje con tu compra y el depósito de Canada Life. Nunca el nombre del paciente, el nombre o el DIN de un medicamento, una observación ni un estado de la solicitud. Se ejecuta en tu propia pestaña de Canada Life.",
+            "pt": "Primeira versão: cada pedido do seu histórico de pedidos de reembolso, processado, recusado ou em andamento, com seu tipo, seu prestador, o que foi pedido, coberto e pago, e o pagamento que o quitou, para o Il Conto associá-lo à sua compra e ao depósito da Canada Life. Nunca o nome do paciente, o nome ou o DIN de um medicamento, uma observação ou um extrato do pedido. Ele roda na sua própria aba da Canada Life."
+          }
+        }
+      ]
+    },
     "ilconto.commbank": {
       "type": "bank",
       "description": {

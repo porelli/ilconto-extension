@@ -2146,3 +2146,399 @@ test("a store's first export to Il Conto in a new browser starts from what Il Co
   w.env.server.known = async () => ({ receipts: [] });
   assert.equal((await fresh.choices({ suggest: true })).find((c) => c.id === STORE).why, null, 'none: not ticked for receipts');
 });
+
+// Il Conto's ADR-1391: the extension's runs as they ran (each part only to an Il Conto listing its capability).
+const TODAY = ['import.provenance.countries', 'network.blocked_writes'];
+const CONTRACT = [...TODAY, 'import.run_times', 'import.source_runs', 'import.account_names', 'import.known.dates'];
+const BASE_URL = 'https://money.example';
+
+/** A world whose Il Conto (at BASE_URL) lists `capabilities`, and answers run reports, kept as ['report', body]. */
+function contractWorld(capabilities = CONTRACT, { ends = {}, server = {} } = {}) {
+  let reports = 0;
+  const w = world({ ends, server: { capabilities: async () => capabilities, ...server } });
+  w.env.server.state = async () => ({ connected: true, url: BASE_URL });
+  w.env.server.sourceRun = server.sourceRun || (async (body) => {
+    w.sent.push(['report', body]);
+    reports += 1;
+    return { source_run_id: `sr-${reports}`, review_path: `/imports?run=sr-${reports}` };
+  });
+  return w;
+}
+const reportsOf = (w) => w.sent.filter((s) => s[0] === 'report').map((s) => s[1]);
+
+test('the run report\'s parts (ADR-1391): site accounts, accounts not read, how it ended, where Il Conto shows it', () => {
+  // Each account's site name, its other fields left out; none without an id or institution; at most 1,000.
+  const accounts = [
+    { account_id: 'chq-1', institution_name: 'Example Bank', source: 's', name: ' Everyday (…7104) ', currency: 'CAD', kind: 'chequing' },
+    { account_id: 'cc-2', institution_name: 'Example Bank', name: '  ' },
+    { account_id: '', institution_name: 'Example Bank', name: 'x' },
+    { account_id: 'y', name: 'no institution' },
+    null,
+  ];
+  assert.deepEqual(exporter.siteAccounts({ accounts }), [
+    { account_id: 'chq-1', institution_name: 'Example Bank', name: 'Everyday (…7104)' },
+    { account_id: 'cc-2', institution_name: 'Example Bank', name: null },
+  ]);
+  assert.deepEqual(exporter.siteAccounts(undefined), []);
+  const many = Array.from({ length: exporter.MAX_ACCOUNTS + 5 }, (_, i) => ({ account_id: `a${i}`, institution_name: 'I', name: `A ${i}` }));
+  assert.equal(exporter.siteAccounts({ accounts: many }).length, 1000);
+  // The accounts a partial run couldn't read: by id and the name it read, each problem a code; words never go.
+  const report = { outputs: { accounts }, result: { accounts: [{ account_id: 'chq-1', reason: 'forbidden' }, { account_id: 'cc-2', reason: 'open the card first, 4520 0000 1234' }, { account_id: 'z' }, { reason: 'timeout' }, null] } };
+  assert.deepEqual(exporter.failedAccounts(report), [
+    { account_id: 'chq-1', label: 'Everyday (…7104)', problem: 'forbidden' },
+    { account_id: 'cc-2', problem: 'unreadable' },
+    { account_id: 'z', problem: 'unreadable' },
+  ]);
+  assert.deepEqual(exporter.failedAccounts({ outputs: {}, result: null }), []);
+  assert.equal(exporter.failedAccounts({ result: { accounts: many.map((a) => ({ account_id: a.account_id, reason: 'timeout' })) } }).length, 1000);
+  // How it ended: an aborted or paused run interrupted; a reason only when it is a code.
+  assert.deepEqual(exporter.ranAs(report, 'partial', 'timeout', true, '2026-11-17'), {
+    outcome: 'partial', reason: 'timeout', accounts_failed: exporter.failedAccounts(report), trigger: 'manual', since: '2026-11-17',
+  });
+  assert.deepEqual(exporter.ranAs(null, 'failed', 'aborted', false, undefined), { outcome: 'interrupted', reason: 'aborted', accounts_failed: [], trigger: 'update_all', since: null });
+  assert.deepEqual(exporter.ranAs(null, 'failed', 'paused', false, 'soon').outcome, 'interrupted');
+  assert.deepEqual(exporter.ranAs(null, 'partial', 'x', false).accounts_failed, []);
+  for (const words of ['no session', 'Timeout', 'a'.repeat(65), 42, null]) assert.equal(exporter.ranAs(null, 'failed', words, false).reason, null, String(words));
+  assert.equal(exporter.ranAs(null, 'failed', ' secret_in_output ', false).reason, 'secret_in_output');
+  const ran = exporter.ranAs(null, 'signed_out', null, false);
+  assert.deepEqual(exporter.runReport({ adapter_id: 'a' }, ran, { started_at: 's', ended_at: 'e' }, { export: 'x' }), { provenance: { adapter_id: 'a' }, outcome: 'signed_out', trigger: 'update_all', started_at: 's', ended_at: 'e', export: 'x' });
+  // Where Il Conto shows it: its path from the web's root, on that Il Conto only.
+  assert.equal(exporter.reviewUrl('https://money.example', '/import?run=r-1'), 'https://money.example/import?run=r-1');
+  assert.equal(exporter.reviewUrl('https://money.example/finance/', '/imports?run=s-1'), 'https://money.example/finance/imports?run=s-1');
+  for (const [base, p] of [['https://money.example', '//evil.example/x'], ['https://money.example', 'https://evil.example/'], ['https://money.example', null], [null, '/imports'], ['not a url', '/imports'], ['https://money.example', '/@evil.example']]) {
+    assert.equal(exporter.reviewUrl(base, p), p === '/@evil.example' ? 'https://money.example/@evil.example' : null, `${base} ${p}`);
+  }
+});
+
+test('to an Il Conto that takes them: each batch names the run\'s accounts by their site names, receipts carry the run\'s times, and the line links to where it shows', async () => {
+  const both = (r) => {
+    const report = reportOf(r.adapter);
+    report.outputs = { ...report.outputs, receipts: reportOf({ kind: 'bundled', id: STORE }).outputs.receipts };
+    return report;
+  };
+  for (const capabilities of [CONTRACT, TODAY]) {
+    const w = contractWorld(capabilities, { ends: { 'example.example-bank': both } });
+    const post = w.env.server.reviewBatch;
+    w.env.server.reviewBatch = async (batch) => ({ ...(await post(batch)), review_path: '/imports/accounts' });
+    const upload = w.env.server.receipts;
+    w.env.server.receipts = async (text, query) => ({ ...(await upload(text, query)), source_run_id: 'source-1', review_path: '/imports?run=source-1' });
+    await withSources(w, ['example.example-bank']);
+    await w.exporter.start({ ilconto: true });
+    await w.exporter.settled();
+    const [, batch] = w.sent.find((s) => s[0] === 'batch');
+    const [, , query] = w.sent.find((s) => s[0] === 'receipts');
+    const [bank] = w.exporter.state().results;
+    if (capabilities === CONTRACT) {
+      assert.deepEqual(batch.accounts, reportOf({ kind: 'bundled', id: 'example.example-bank' }).outputs.accounts.map((a) => ({ account_id: a.account_id, institution_name: a.institution_name, name: a.name })));
+      assert.deepEqual([batch.started_at, batch.ended_at, query.started_at, query.ended_at], Array(4).fill('2026-11-24T10:00:00.000Z'));
+      // Account mapping, where its rows wait, says more than the receipts' history.
+      assert.deepEqual([bank.sent.review_path, bank.review_url], ['/imports/accounts', `${BASE_URL}/imports/accounts`]);
+    } else {
+      assert.deepEqual(['accounts' in batch, 'started_at' in batch, 'started_at' in query, 'ended_at' in query], [false, false, false, false]);
+      // A review path is Il Conto's answer, whatever it lists.
+      assert.equal(bank.review_url, `${BASE_URL}/imports/accounts`);
+    }
+    // A complete run whose records went: no report.
+    assert.deepEqual(reportsOf(w), [], String(capabilities));
+  }
+});
+
+test('a run that found nothing is reported alone, with its network report; one refused is reported without it (ADR-1391)', async () => {
+  const nothing = (r) => ({ ...reportOf(r.adapter), outputs: {}, network: networkOf(BUNDLED[r.adapter.id].manifest) });
+  let refuse = false;
+  const w = contractWorld(CONTRACT, {
+    ends: { 'example.example-bank': nothing },
+    server: {
+      sourceRun: async (body) => {
+        w.sent.push(['report', body]);
+        if (refuse && body.network_report) throw Object.assign(new Error('Il Conto answered 400'), { code: 'invalid_body', field: 'network_report' });
+        return { source_run_id: 'sr-1', review_path: '/imports?run=sr-1' };
+      },
+    },
+  });
+  await withSources(w, ['example.example-bank']);
+  w.tick(30_000);
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  let [report] = reportsOf(w);
+  assert.deepEqual(Object.keys(report).sort(), ['ended_at', 'export', 'network_report', 'outcome', 'provenance', 'started_at', 'trigger']);
+  assert.deepEqual([report.outcome, report.trigger, report.export, report.started_at], ['complete', 'update_all', '00000000-0000-4000-8000-000000000001', '2026-11-24T10:00:30.000Z']);
+  assert.deepEqual(report.provenance, { adapter_id: 'example.example-bank', adapter_name: 'Example Bank', adapter_version: '1.0.0', review: 'reviewed', countries: BUNDLED['example.example-bank'].manifest.countries });
+  assert.ok(report.network_report.contacted.length > 0);
+  let [bank] = w.exporter.state().results;
+  assert.deepEqual([bank.status, bank.sent.network, bank.review_url], ['complete', 'kept', `${BASE_URL}/imports?run=sr-1`]);
+  // Its next one, from a day, alone; its network report refused: reported again without it.
+  refuse = true;
+  w.sent.length = 0;
+  await w.exporter.start({ ilconto: true, keys: ['bundled:example.example-bank'] });
+  await w.exporter.settled();
+  const sent = reportsOf(w);
+  assert.deepEqual(sent.map((r) => 'network_report' in r), [true, false]);
+  [, report] = sent;
+  assert.deepEqual([report.since, report.trigger], ['2026-11-17', 'manual']);
+  [bank] = w.exporter.state().results;
+  assert.deepEqual([bank.status, bank.sent.network.startsWith('not kept'), bank.review_url], ['complete', true, `${BASE_URL}/imports?run=sr-1`]);
+  // An Il Conto without the route: nothing reported.
+  const old = contractWorld(TODAY, { ends: { 'example.example-bank': nothing } });
+  await withSources(old, ['example.example-bank']);
+  await old.exporter.start({ ilconto: true });
+  await old.exporter.settled();
+  assert.deepEqual([reportsOf(old), old.exporter.state().results[0].review_url], [[], null]);
+});
+
+test('runs that ended without reading are reported between runs, each with its outcome and code, never words; paused ones and runs for files aren\'t (ADR-1391)', async () => {
+  const failing = (outcome, reason, refusals = []) => (r) => ({ ...reportOf(r.adapter, outcome), result: { outcome, reason, accounts: [], refusals, counts: {} }, network: r.adapter.kind === 'bundled' ? networkOf(BUNDLED[r.adapter.id].manifest) : null });
+  const ends = {
+    'example.example-bank': failing('site_changed', 'step 2: accounts'),
+    'example.example-broker': failing('failed', 'secret_in_output', [{ code: 'secret_in_output', message: 'transactions[3].description holds a token the adapter read' }]),
+    'example.example-store': (r) => ({ ...reportOf(r.adapter), skipped: { reason: 'paused', message: 'paused by you in the extension' }, result: null }),
+    'local.my-bank': () => { throw Object.assign(new Error('the extension may not reach bank.example'), { code: 'permission_missing' }); },
+    recipe: failing('failed', 'aborted'),
+  };
+  let current = null;
+  const w = contractWorld(CONTRACT, {
+    ends,
+    server: {
+      // Never while a run goes on (the guard holds the background's requests).
+      sourceRun: async (body) => {
+        assert.equal(current, null);
+        w.sent.push(['report', body]);
+        if (body.outcome === 'interrupted') throw Object.assign(new Error('Il Conto answered 403'), { code: 'unreviewed_source' });
+        return { source_run_id: `sr-${body.provenance.adapter_id}`, review_path: `/imports?run=sr-${body.provenance.adapter_id}` };
+      },
+    },
+  });
+  const start = w.env.runner.start;
+  w.env.runner.start = async (request, onProgress) => {
+    current = request;
+    try {
+      return await start(request, onProgress);
+    } finally {
+      current = null;
+    }
+  };
+  await withSources(w);
+  await w.exporter.add({ kind: 'community', id: 'local.my-bank' }, 'https://bank.example/');
+  await w.exporter.add({ kind: 'recipe', entry: RECIPE }, 'https://bank.example/');
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  const reports = reportsOf(w);
+  assert.deepEqual(reports.map((r) => [r.provenance.adapter_id, r.provenance.review, r.outcome, r.reason, 'network_report' in r, 'export' in r]), [
+    ['example.example-bank', 'reviewed', 'site_changed', undefined, true, false],
+    ['example.example-broker', 'reviewed', 'failed', 'secret_in_output', true, false],
+    ['local.my-bank', 'local', 'failed', 'permission_missing', false, false],
+    ['recipe.bank.example', 'unreviewed', 'interrupted', 'aborted', false, false],
+  ]);
+  // The one that couldn't start: its adapter as its manifest names it, its times its line's.
+  assert.deepEqual([reports[2].provenance.adapter_version, reports[2].started_at, reports[2].ended_at], ['1.0.0', '2026-11-24T10:00:00.000Z', '2026-11-24T10:00:00.000Z']);
+  assert.ok(reports.every((r) => !JSON.stringify(r).includes('step 2') && !JSON.stringify(r).includes('transactions[3]')), 'never words');
+  // Each line links to its run; one Il Conto refused keeps none, and nothing else changed.
+  assert.deepEqual(w.exporter.state().results.map((r) => [r.status, r.review_url]), [
+    ['site_changed', `${BASE_URL}/imports?run=sr-example.example-bank`],
+    ['failed', `${BASE_URL}/imports?run=sr-example.example-broker`],
+    ['skipped', null],
+    ['failed', `${BASE_URL}/imports?run=sr-local.my-bank`],
+    ['failed', null],
+  ]);
+  // For files alone: Il Conto hears nothing.
+  w.sent.length = 0;
+  await w.exporter.start({ files: true });
+  await w.exporter.settled();
+  assert.deepEqual(reportsOf(w), []);
+  // A connection that stopped for the export: nothing more reported.
+  const stopped = contractWorld(CONTRACT, {
+    ends: { 'example.example-broker': ends['example.example-bank'] },
+    server: { reviewBatch: async () => { throw Object.assign(new Error('your Il Conto disconnected the extension: connect it again'), { code: 'signed_out' }); } },
+  });
+  await withSources(stopped, ['example.example-bank', 'example.example-broker']);
+  await stopped.exporter.start({ ilconto: true });
+  await stopped.exporter.settled();
+  assert.deepEqual(stopped.exporter.state().results.map((r) => r.status), ['failed', 'site_changed']);
+  assert.deepEqual(reportsOf(stopped), []);
+});
+
+test('a partial run is reported after its batches, as their export, with the accounts it couldn\'t read; one sending only receipts isn\'t (ADR-1391)', async () => {
+  const partial = (r) => {
+    const report = reportOf(r.adapter, 'partial');
+    report.result = { ...report.result, reason: null, accounts: [{ account_id: 'cc-2002', reason: 'forbidden' }, { account_id: 'sav-3003', reason: 'open the account first, then run again' }] };
+    return report;
+  };
+  const w = contractWorld(CONTRACT, { ends: { 'example.example-bank': partial, [STORE]: (r) => reportOf(r.adapter, 'partial') } });
+  const post = w.env.server.reviewBatch;
+  w.env.server.reviewBatch = async (batch) => ({ ...(await post(batch)), review_path: '/import?run=r-1' });
+  await withSources(w, ['example.example-bank', STORE]);
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  assert.deepEqual(w.sent.map((s) => s[0]), ['batch', 'report', 'receipts']);
+  const [, batch] = w.sent[0];
+  const [, report] = w.sent[1];
+  assert.deepEqual(report, {
+    provenance: batch.provenance,
+    outcome: 'partial',
+    trigger: 'update_all',
+    started_at: '2026-11-24T10:00:00.000Z',
+    ended_at: '2026-11-24T10:00:00.000Z',
+    accounts_failed: [{ account_id: 'cc-2002', label: 'Example Rewards Card', problem: 'forbidden' }, { account_id: 'sav-3003', label: 'High Interest Savings', problem: 'unreadable' }],
+    export: batch.export,
+  });
+  // Its line goes to its review (the batch's), not the history.
+  assert.deepEqual(w.exporter.state().results.map((r) => [r.status, r.review_url]), [['partial', `${BASE_URL}/import?run=r-1`], ['partial', null]]);
+});
+
+test('Il Conto taking some batches, then failing: their run is reported failed with its code; "Send again" then reports the run as it ended (ADR-1391)', async () => {
+  let down = true;
+  const w = contractWorld(CONTRACT, {
+    ends: { 'example.example-broker': (r) => reportOf(r.adapter, 'partial') },
+    server: {
+      grants: async (body) => {
+        if (down) throw Object.assign(new Error('Il Conto answered 400'), { code: 'invalid_body' });
+        w.sent.push(['grants', body]);
+        return { grants_added: 1, grants_updated: 0, tranches_added: body.rows.length, tranches_updated: 0, tranches_unchanged: 0, tranches_missing: 0, invalid: 0, issues: [], unmapped_accounts: 0 };
+      },
+    },
+  });
+  await withSources(w, ['example.example-broker']);
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  assert.deepEqual(w.sent.map((s) => s[0]), ['batch', 'report']);
+  const exportId = w.sent[0][1].export;
+  assert.deepEqual([w.sent[1][1].outcome, w.sent[1][1].reason, w.sent[1][1].export, 'accounts_failed' in w.sent[1][1]], ['failed', 'invalid_body', exportId, false]);
+  const key = 'bundled:example.example-broker';
+  assert.equal(w.kept[exporter.UNSENT][key].ran.outcome, 'partial', 'how it ended, kept with it');
+  assert.equal(w.exporter.state().results[0].status, 'failed');
+  // Sent again: its batches and grants, then its report as the partial run it was, as their new export.
+  down = false;
+  w.sent.length = 0;
+  await w.exporter.sendAgain(key);
+  await w.exporter.settled();
+  assert.deepEqual(w.sent.map((s) => s[0]), ['batch', 'grants', 'report']);
+  assert.deepEqual([w.sent[2][1].outcome, w.sent[2][1].export], ['partial', w.sent[0][1].export]);
+  assert.notEqual(w.sent[0][1].export, exportId);
+  assert.deepEqual([w.exporter.state().results[0].status, w.exporter.state().results[0].review_url], ['partial', `${BASE_URL}/imports?run=sr-2`]);
+  // A report Il Conto doesn't take, or one failing as the batches do: what it sent stands.
+  const failing = contractWorld(CONTRACT, { ends: { 'example.example-bank': (r) => reportOf(r.adapter, 'partial') }, server: { sourceRun: async () => { throw new Error('down'); } } });
+  await withSources(failing, ['example.example-bank']);
+  await failing.exporter.start({ ilconto: true });
+  await failing.exporter.settled();
+  assert.deepEqual(failing.exporter.state().results.map((r) => [r.status, r.review_url]), [['partial', null]]);
+});
+
+test('a source signed out is reported once it stops waiting, as its last try ended; one that then reads isn\'t (ADR-1391)', async () => {
+  let tries = 0;
+  let outcomes = [];
+  const w = contractWorld(CONTRACT, {
+    ends: {
+      'example.example-bank': (r) => {
+        const outcome = outcomes[tries] || 'signed_out';
+        tries += 1;
+        if (outcome === 'off') return { ...reportOf(r.adapter, 'failed'), result: { outcome: 'failed', reason: 'tab_not_on_hosts', accounts: [], refusals: [], counts: {} } };
+        return { ...reportOf(r.adapter, outcome), result: { ...reportOf(r.adapter, outcome).result, reason: outcome === 'signed_out' ? `auth_required_${tries}` : null } };
+      },
+    },
+  });
+  await withSources(w, ['example.example-bank']);
+  // Signed out, tried again still signed out, then a try whose tab had left its page: then skipped.
+  outcomes = ['signed_out', 'signed_out', 'off'];
+  await w.exporter.start({ ilconto: true });
+  await until(() => w.exporter.state().results[0].waiting === true);
+  const tab = w.exporter.state().results[0].tab_id;
+  for (const n of [2, 3]) {
+    w.exporter.tabLoaded(tab, 'https://bank.example/accounts');
+    await until(() => tries === n && w.exporter.state().results[0].status === 'waiting');
+  }
+  assert.deepEqual(reportsOf(w), [], 'nothing while it waits');
+  await w.exporter.skip('bundled:example.example-bank');
+  await w.exporter.settled();
+  assert.deepEqual(reportsOf(w).map((r) => [r.outcome, r.reason]), [['signed_out', 'auth_required_2']]);
+  assert.equal(w.exporter.state().results[0].review_url, `${BASE_URL}/imports?run=sr-1`);
+  // Stopped while it waits: reported as it ended.
+  w.sent.length = 0;
+  tries = 0;
+  outcomes = [];
+  await w.exporter.start({ ilconto: true });
+  await until(() => w.exporter.state().results[0].waiting === true);
+  w.exporter.stop();
+  await w.exporter.settled();
+  assert.deepEqual(reportsOf(w).map((r) => [r.outcome, r.reason]), [['signed_out', 'auth_required_1']]);
+  // Signed in then: its records go, and no signed-out run is reported.
+  w.sent.length = 0;
+  tries = 0;
+  outcomes = ['signed_out', 'complete'];
+  await w.exporter.start({ ilconto: true });
+  await until(() => w.exporter.state().results[0].waiting === true);
+  w.exporter.tabLoaded(w.exporter.state().results[0].tab_id, 'https://bank.example/accounts');
+  await w.exporter.settled();
+  assert.deepEqual([w.exporter.state().results[0].status, reportsOf(w)], ['complete', []]);
+  assert.ok(w.sent.some((s) => s[0] === 'batch'));
+});
+
+test("a failed run's report whose network report Il Conto refuses goes again without it (ADR-1391)", async () => {
+  const w = contractWorld(CONTRACT, {
+    ends: { 'example.example-bank': (r) => ({ ...reportOf(r.adapter, 'failed'), result: { outcome: 'failed', reason: 'timeout', accounts: [], refusals: [], counts: {} }, network: networkOf(BUNDLED[r.adapter.id].manifest) }) },
+    server: {
+      sourceRun: async (body) => {
+        w.sent.push(['report', body]);
+        if (body.network_report) throw Object.assign(new Error('Il Conto answered 400: unknown variant'), { code: 'invalid_body', field: 'network_report' });
+        return { source_run_id: 'sr-1', review_path: '/imports?run=sr-1' };
+      },
+    },
+  });
+  await withSources(w, ['example.example-bank']);
+  await w.exporter.start({ ilconto: true });
+  await w.exporter.settled();
+  assert.deepEqual(reportsOf(w).map((r) => [r.outcome, r.reason, 'network_report' in r]), [['failed', 'timeout', true], ['failed', 'timeout', false]]);
+  assert.equal(w.exporter.state().results[0].review_url, `${BASE_URL}/imports?run=sr-1`);
+});
+
+test("a waiting source whose try fails on its closing tab is reported as its signed-out try ended, not as that failure (ADR-1391)", async () => {
+  for (const fails of ['throws', 'reports']) {
+    const w = contractWorld(CONTRACT, { ends: { 'example.example-bank': (r) => ({ ...reportOf(r.adapter, 'signed_out'), result: { ...reportOf(r.adapter, 'signed_out').result, reason: 'auth_required' } }) } });
+    await withSources(w, ['example.example-bank']);
+    await w.exporter.start({ ilconto: true });
+    await until(() => w.exporter.state().results[0].waiting === true);
+    const tab = w.exporter.state().results[0].tab_id;
+    // The tab closes as the try runs: it fails on it before the browser says it closed.
+    w.env.tabs = async () => [];
+    w.env.runner.start = async (request) => {
+      if (fails === 'throws') throw new Error(`No tab with id: ${tab}.`);
+      return { ...reportOf(request.adapter, 'failed'), result: { outcome: 'failed', reason: 'tab_closed', accounts: [], refusals: [], counts: {} } };
+    };
+    w.exporter.tabLoaded(tab, 'https://bank.example/accounts');
+    await w.exporter.settled();
+    assert.equal(w.exporter.state().results[0].status, 'skipped', fails);
+    assert.deepEqual(reportsOf(w).map((r) => [r.outcome, r.reason]), [['signed_out', 'auth_required']], fails);
+  }
+  // Exported for files: nothing kept to report, and nothing reported.
+  const w = contractWorld(CONTRACT, { ends: { 'example.example-bank': (r) => reportOf(r.adapter, 'signed_out') } });
+  await withSources(w, ['example.example-bank']);
+  await w.exporter.start({ files: true });
+  await until(() => w.exporter.state().results[0].waiting === true);
+  const tab = w.exporter.state().results[0].tab_id;
+  w.env.tabs = async () => [];
+  w.env.runner.start = async () => { throw new Error('No tab.'); };
+  w.exporter.tabLoaded(tab, 'https://bank.example/accounts');
+  await w.exporter.settled();
+  assert.deepEqual(reportsOf(w), []);
+});
+
+test('a source skipped the moment it waits, as the export ends with it, is still reported (ADR-1391)', async () => {
+  const w = contractWorld(CONTRACT, { ends: { 'example.example-bank': (r) => reportOf(r.adapter, 'signed_out') } });
+  await withSources(w, ['example.example-bank']);
+  // Its sign-in tab brought to the front slowly: it is skipped (its tab closed) before the export's loop looks again.
+  let front;
+  w.env.front = () => new Promise((resolve) => { front = resolve; });
+  await w.exporter.start({ ilconto: true });
+  await until(() => front !== undefined);
+  // Its last run kept slowly too: the export ends before it is.
+  const set = w.env.local.set;
+  let kept;
+  w.env.local.set = (values) => new Promise((resolve) => { kept = () => resolve(set(values)); });
+  const skipped = w.exporter.skip('bundled:example.example-bank');
+  front();
+  await w.exporter.settled();
+  await until(() => kept !== undefined);
+  kept();
+  await skipped;
+  assert.equal(w.exporter.state().results[0].status, 'skipped');
+  assert.deepEqual(reportsOf(w).map((r) => r.outcome), ['signed_out']);
+});

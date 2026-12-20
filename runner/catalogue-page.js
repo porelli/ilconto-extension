@@ -36,6 +36,7 @@
     statements: 'catalogue_output_statements',
     receipts: 'catalogue_output_receipts',
     grants: 'catalogue_output_grants',
+    claims: 'catalogue_output_claims',
   };
 
   const list = (items) => items.join(', ');

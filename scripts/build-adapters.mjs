@@ -153,7 +153,7 @@ export function folders(root = ROOT, extra = process.env.ILCONTO_EXTRA_ADAPTERS)
  * The types "Add sources" groups adapters by (ADR-1350), in its order: the
  * page's own list (runner/add-sources-ui.js TYPES) is this one.
  */
-export const TYPES = ['bank', 'card', 'investments', 'pension', 'stock_plan', 'crypto', 'store'];
+export const TYPES = ['bank', 'card', 'investments', 'pension', 'stock_plan', 'crypto', 'benefits', 'store'];
 
 /** Each bundled adapter's type, by id, from catalogue/adapters.json (none where the file or its entry has none). */
 export function typesOf(root = ROOT) {

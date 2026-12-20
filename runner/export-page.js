@@ -79,7 +79,7 @@
   /** Why "Add sources" ticks an adapter (ADR-1350), its words' key (runner/add-sources-ui.js). */
   const { WHY } = AddSources;
   /** The outputs a run's count of rows adds up (its accounts are not rows). */
-  const ROWS = ['transactions', 'investments', 'balances', 'grants', 'receipts'];
+  const ROWS = ['transactions', 'investments', 'balances', 'grants', 'receipts', 'claims'];
 
   /** The words of a language (`t`), English when none is given. */
   const english = () => I18n.words(I18n.BASE);
@@ -811,6 +811,12 @@
       if (r.sent && r.sent.receipts && r.sent.receipts.held > 0 && server.url) {
         actions.push(inWords(button(words()('sources_open_inbox'), guarded(() => api.tabs.create({ url: `${server.url}/inbox` }))), 'sources_open_inbox'));
       }
+      // Where Il Conto shows the run (its `review_path`, ADR-1391), on the Il Conto it went to: once it ended.
+      if (r.review_url && r.status !== 'running' && r.status !== 'waiting') {
+        const review = inWords(button(words()('sources_review_in_ilconto'), guarded(() => api.tabs.create({ url: r.review_url }))), 'sources_review_in_ilconto');
+        review.setAttribute('aria-label', words()('sources_review_in_ilconto_label', { name: r.name }));
+        actions.push(review);
+      }
       // What it read kept to send again: "Send again" in place of running the site again.
       const kept = Boolean(r.unsent) && r.status === 'failed';
       if (r.send_error && r.send_code === 'unreachable') {
@@ -966,7 +972,7 @@
     }
 
     /** What a result's line is drawn from. */
-    const drawnFrom = (line, r) => JSON.stringify([line, r.detail, Boolean(r.reading && r.reading.sending), r.sent_line, r.send_error, r.send_code, r.unsent, r.notice, r.files, r.tab_id, r.waiting,
+    const drawnFrom = (line, r) => JSON.stringify([line, r.detail, Boolean(r.reading && r.reading.sending), r.sent_line, r.review_url, r.send_error, r.send_code, r.unsent, r.notice, r.files, r.tab_id, r.waiting,
       r.status === 'site_changed' || r.stopped ? [changedHelp.get(adapterOf(r.key)), changedChecks.get(adapterOf(r.key))] : null, r.stopped]);
 
     /**

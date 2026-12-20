@@ -36,6 +36,7 @@
     pension: 'sources_add_type_pension',
     stock_plan: 'sources_add_type_stock_plan',
     crypto: 'sources_add_type_crypto',
+    benefits: 'sources_add_type_benefits',
     store: 'sources_add_type_store',
   };
   const TYPES = Object.keys(NAMES);
@@ -46,13 +47,14 @@
   /** The country filter's value for the adapters naming no country. */
   const ANY = '-';
 
-  /** Choice `c`'s type: its catalogue entry's, else from its outputs (receipts alone: a store; investments; grants: a stock plan; else a bank). */
+  /** Choice `c`'s type: its catalogue entry's, else from its outputs (receipts alone: a store; investments; grants: a stock plan; claims: benefits; else a bank). */
   function typeOf(c) {
     if (TYPES.includes(c.type)) return c.type;
     const outputs = c.outputs || [];
     if (outputs.length > 0 && outputs.every((o) => o === 'receipts')) return 'store';
     if (outputs.includes('investments')) return 'investments';
-    return outputs.includes('grants') ? 'stock_plan' : 'bank';
+    if (outputs.includes('grants')) return 'stock_plan';
+    return outputs.includes('claims') ? 'benefits' : 'bank';
   }
 
   /** Day `day` (YYYY-MM-DD) in language `lang`, short ("Nov 27"), with its year when it isn't this year's (`now`, ms). */
