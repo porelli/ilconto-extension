@@ -6034,7 +6034,7 @@
     "message": "Le signaler"
   },
   "sources_changed_report_label": {
-    "message": "Signaler aux mainteneurs de $name$ que son site a changé",
+    "message": "Le signaler : dire aux mainteneurs de $name$ que son site a changé",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -6375,7 +6375,7 @@
     "message": "Arrêter Tout exporter"
   },
   "sources_stopped_report_label": {
-    "message": "Signaler aux mainteneurs de $name$ que l'extension a arrêté son script de site",
+    "message": "Le signaler : dire aux mainteneurs de $name$ que l'extension a arrêté son script de site",
     "placeholders": {
       "name": {
         "content": "$1"

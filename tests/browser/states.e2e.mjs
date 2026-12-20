@@ -134,7 +134,7 @@ for (const name of BROWSERS) {
         assert.match(line, /the fixed version comes with an update of the extension/);
         assert.match(line, /Details of Example Bank/);
         assert.doesNotMatch(line, /Export Example Bank again/);
-        assert.equal(await world.browser.evaluate(panel, "[...document.querySelectorAll('#be-result button')].find((b) => b.textContent === 'Report it').getAttribute('aria-label')"), "Report to Example Bank's maintainers that its site changed");
+        assert.equal(await world.browser.evaluate(panel, "[...document.querySelectorAll('#be-result button')].find((b) => b.textContent === 'Report it').getAttribute('aria-label')"), "Report it: tell Example Bank's maintainers its site changed");
         // Its status region said how it ended, once.
         assert.match(await textOf(panel, '#be-screen-status'), /^Example Bank: the site changed/);
       } finally {

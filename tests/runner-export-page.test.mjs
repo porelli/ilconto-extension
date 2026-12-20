@@ -1076,7 +1076,7 @@ test('a site that changed (the usability review of 2026-12-17, S11): what change
     const [line] = progressOf(byId).items;
     assert.deepEqual(said(line), ["Example Bank's site changed, so its site script can't read it: exporting it again fails the same way until the site script is updated.", "Its site script is one of the extension's own: the fixed version comes with an update of the extension."]);
     assert.deepEqual(names(line), ['Report it', 'Details of Example Bank']);
-    assert.equal(buttons(line)['Report it'].attrs['aria-label'], "Report to Example Bank's maintainers that its site changed");
+    assert.equal(buttons(line)['Report it'].attrs['aria-label'], "Report it: tell Example Bank's maintainers its site changed");
     await buttons(line)['Report it'].click();
     assert.deepEqual(api.sent.at(-1), ['tab', { url: 'https://github.com/o/r/issues/new?title=example.example-bank' }]);
     assert.equal(api.sent.filter((m) => m.action === 'export-site-changed').length, 1, 'asked once');
@@ -1164,7 +1164,7 @@ test("a run the extension stopped (the operator's report of 2026-12-19): what ha
   const inSight = line.children.filter((c) => /be-error/.test(c.className || '')).map((c) => c.textContent);
   assert.deepEqual(inSight, ["Example Bank's site script tried to send Il Conto something that looked like your sign-in token, so the extension stopped the run and sent nothing. This is the site script's bug, not yours: report it. Where: transactions[3].description."]);
   assert.ok(Object.keys(buttons(line)).includes('Report it'));
-  assert.equal(buttons(line)['Report it'].attrs['aria-label'], "Report to Example Bank's maintainers that the extension stopped its site script");
+  assert.equal(buttons(line)['Report it'].attrs['aria-label'], "Report it: tell Example Bank's maintainers the extension stopped its site script");
   // The blocked hosts on a line of their own, below, under Details: they didn't stop it.
   assert.ok(line.textContent.indexOf('Blocked as usual: tracker.example.') > line.textContent.indexOf('Where: transactions[3].description.'));
   await buttons(line)['Report it'].click();
@@ -1725,4 +1725,20 @@ test('a run whose sending failed (the operator\'s finding of 2026-12-19): kept i
   assert.equal(p.outputs.get(), null);
   // Another year's day says its year.
   assert.equal(p.startText({ day: '2025-11-27', basis: 'order' }, 'Amazon.ca')[0], 'From Nov 27, 2025, a week before your newest Amazon.ca order in Il Conto');
+});
+
+test("a result's buttons are named with the words they show first (WCAG 2.5.3, axe's label-content-name-mismatch), in the six languages", () => {
+  const pairs = [
+    ['sources_review_in_ilconto', 'sources_review_in_ilconto_label'],
+    ['sources_changed_report', 'sources_changed_report_label'],
+    ['sources_changed_report', 'sources_stopped_report_label'],
+    ['sources_go_tab', 'sources_go_tab_label'],
+    ['sources_skip_one', 'sources_skip_label'],
+  ];
+  for (const lang of ['en', 'fr', 'it', 'de', 'es', 'pt']) {
+    for (const [shown, named] of pairs) {
+      const name = I18n.say(lang, named, { name: 'Example Bank' });
+      assert.ok(name.toLowerCase().startsWith(I18n.say(lang, shown).toLowerCase()), `${lang} ${named}: ${name}`);
+    }
+  }
 });

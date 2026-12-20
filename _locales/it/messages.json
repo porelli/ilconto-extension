@@ -6034,7 +6034,7 @@
     "message": "Segnalalo"
   },
   "sources_changed_report_label": {
-    "message": "Segnala ai manutentori di $name$ che il suo sito è cambiato",
+    "message": "Segnalalo: di' ai manutentori di $name$ che il suo sito è cambiato",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -6375,7 +6375,7 @@
     "message": "Ferma Esporta tutto"
   },
   "sources_stopped_report_label": {
-    "message": "Segnala ai manutentori di $name$ che l’estensione ha fermato il suo script del sito",
+    "message": "Segnalalo: di' ai manutentori di $name$ che l’estensione ha fermato il suo script del sito",
     "placeholders": {
       "name": {
         "content": "$1"

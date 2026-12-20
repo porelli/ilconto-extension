@@ -6034,7 +6034,7 @@
     "message": "Report it"
   },
   "sources_changed_report_label": {
-    "message": "Report to $name$'s maintainers that its site changed",
+    "message": "Report it: tell $name$'s maintainers its site changed",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -6375,7 +6375,7 @@
     "message": "Stop Export all"
   },
   "sources_stopped_report_label": {
-    "message": "Report to $name$'s maintainers that the extension stopped its site script",
+    "message": "Report it: tell $name$'s maintainers the extension stopped its site script",
     "placeholders": {
       "name": {
         "content": "$1"

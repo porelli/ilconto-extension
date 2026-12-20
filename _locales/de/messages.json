@@ -6034,7 +6034,7 @@
     "message": "Melden"
   },
   "sources_changed_report_label": {
-    "message": "Den Betreuern von $name$ melden, dass sich die Website geändert hat",
+    "message": "Melden: den Betreuern von $name$, dass sich die Website geändert hat",
     "placeholders": {
       "name": {
         "content": "$1"
@@ -6375,7 +6375,7 @@
     "message": "Anhalten: Alle exportieren"
   },
   "sources_stopped_report_label": {
-    "message": "Den Betreuern von $name$ melden, dass die Erweiterung sein Seitenskript gestoppt hat",
+    "message": "Melden: den Betreuern von $name$, dass die Erweiterung sein Seitenskript gestoppt hat",
     "placeholders": {
       "name": {
         "content": "$1"

@@ -6375,7 +6375,7 @@
     "message": "Parar Exportar tudo"
   },
   "sources_stopped_report_label": {
-    "message": "Reportar aos mantenedores de $name$ que a extensão parou o script do site",
+    "message": "Informar aos mantenedores de $name$ que a extensão parou o script do site",
     "placeholders": {
       "name": {
         "content": "$1"
