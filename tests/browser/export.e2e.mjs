@@ -440,7 +440,9 @@ for (const name of BROWSERS) {
       try {
         const report = await runOn(world, { site: store.site, url: store.setup.page.url, setup: store.setup.page, adapter: { kind: 'bundled', id: store.manifest.id }, since: store.setup.since, known: true });
         assert.equal(report.result.outcome, 'complete');
-        const asked = ilconto.requests.slice(before).filter((r) => r.path === '/api/v1/import/known');
+        // The run's own asks (its adapter, its kinds): a view an earlier test left open, such as
+        // Add sources, may refresh its stores' starts meanwhile, which asks with `kinds: receipts`.
+        const asked = ilconto.requests.slice(before).filter((r) => r.path === '/api/v1/import/known' && r.query.kinds !== 'receipts');
         assert.equal(asked.length, 1);
         assert.deepEqual([asked[0].method, asked[0].query], ['GET', { adapter: 'example.example-store', kinds: 'receipts,item_details', stores: 'store.example' }]);
         assert.match(asked[0].headers.authorization, /^Bearer /);
