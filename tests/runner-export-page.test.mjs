@@ -313,7 +313,9 @@ test('connect: the browser asked for the instance first, the code shown, its pag
   assert.deepEqual([byId['be-ic-connect'].hidden, byId['be-ic-disconnect'].hidden, byId['be-to-ilconto'].disabled, byId['be-to-ilconto'].checked], [true, false, false, true]);
   // Said in the page's one status region; where Export all sends, said under it on the panel.
   assert.equal(byId['be-status'].textContent, 'Connected to https://money.example.');
-  assert.equal(byId['be-ex-goes'].textContent, 'It goes to Il Conto and to files.');
+  // To Il Conto alone: files went there only for want of anything else, not as a choice.
+  assert.equal(byId['be-ex-goes'].textContent, 'It goes to Il Conto.');
+  assert.deepEqual(env.outputs.get(), { ilconto: true, files: false });
   // This browser's name there, once Il Conto says it.
   assert.equal(byId['be-ic-name'].hidden, true);
   api.serverState = { connected: true, url: 'https://money.example', pending: null, installation_name: 'Firefox on Linux' };
@@ -331,6 +333,12 @@ test('connect: the browser asked for the instance first, the code shown, its pag
   assert.equal(byId['be-to-ilconto'].checked, false);
   // The address stays as it was typed.
   assert.equal(byId['be-ic-url'].value, 'https://money.example/');
+  // Files chosen meanwhile: connected again, to Il Conto and still to files.
+  env.outputs.set({ ilconto: false, files: true });
+  await byId['be-ic-go'].click();
+  await env.run();
+  assert.match(byId['be-ic-state'].textContent, /^Connected to https:\/\/money\.example\./);
+  assert.deepEqual(env.outputs.get(), { ilconto: true, files: true });
 });
 
 test('connect: a bare host taken as https, the address it will use shown under the field', async () => {
@@ -758,6 +766,72 @@ test('sign-ins (ADR-1351): how many may ask said before Export all; a source wai
   delete api.answers['export-sign-ins'];
   await p.loadSources();
   assert.deepEqual([byId['be-ex-ask'].hidden, byId['be-ex-ask'].textContent], [true, '']);
+});
+
+test("Skip this one answered after the export's end was drawn: that older state isn't drawn over it (a skipped source's screen said Export all still ran, Firefox, 2026-12-20)", async () => {
+  const { byId, doc } = dom();
+  const api = fakeApi({ connected: true });
+  api.sources.push(listedSource('example.example-bank'));
+  const waiting = { ...RESULTS[0], status: 'waiting', reason: 'needs_you', detail: { word: 'run_waiting_sign_in', params: { name: 'Example Bank', position: 1, total: 1 } }, tab_id: 101, waiting: true };
+  const skipped = { ...waiting, status: 'skipped', reason: null, detail: { word: 'run_skipped_by_you', params: {} }, tab_id: null, waiting: false };
+  const going = { running: true, started_at: 's', destinations: { ilconto: false, files: true }, results: [waiting] };
+  // The skip's answer: the export as the skip left it, still running (it ends just after), held until the test lets it go.
+  const asSkipped = { ...going, results: [skipped] };
+  const over = { running: false, started_at: 's', destinations: { ilconto: false, files: true }, results: [skipped] };
+  let ended = false;
+  api.answers['export-state'] = () => (ended ? over : going);
+  let release;
+  api.answers['export-skip'] = () => new Promise((resolve) => { release = () => resolve(asSkipped); });
+  const env = fakeEnv();
+  const p = createPage(doc, api, env);
+  const drawn = [];
+  p.onState((state) => drawn.push(state.running));
+  await p.show();
+  assert.equal(p.state.running, true);
+  const [bankLine] = byId['be-results'].children[0].children[2].children;
+  const skipping = buttons(bankLine)['Skip this one'].click();
+  // The export ends meanwhile, and the page draws its end.
+  ended = true;
+  await env.run();
+  assert.deepEqual([p.state.running, byId['be-export-all'].disabled], [false, false]);
+  // Then the skip's answer: older than the end drawn, it isn't drawn.
+  release();
+  await skipping;
+  assert.deepEqual([p.state.running, byId['be-export-all'].disabled, byId['be-ex-stop'].hidden], [false, false, true]);
+  assert.equal(env.timers.length, 0, 'nothing follows an export that ended');
+  assert.deepEqual(drawn.slice(drawn.indexOf(false)), [false, false], 'never "running" again once its end was drawn');
+  // Its answer first (nothing drawn since it was asked): drawn, then followed to its end.
+  ended = false;
+  await p.track();
+  api.answers['export-skip'] = () => asSkipped;
+  const [line] = byId['be-results'].children[0].children[2].children;
+  await buttons(line)['Skip this one'].click();
+  assert.deepEqual(p.state.results.map((r) => r.status), ['skipped']);
+  ended = true;
+  await env.run();
+  assert.equal(p.state.running, false);
+});
+
+test('following an export, an ask that got no answer is asked again: its end is still seen', async () => {
+  const { byId, doc } = dom();
+  const api = fakeApi({ connected: true });
+  const going = { running: true, started_at: 's', destinations: { ilconto: false, files: true }, results: [{ ...RESULTS[0], status: 'running', reason: null }] };
+  const over = { running: false, started_at: 's', destinations: { ilconto: false, files: true }, results: [RESULTS[0]] };
+  const answers = [going, null, over];
+  api.answers['export-state'] = () => {
+    const next = answers.shift();
+    if (next === null) throw new Error('Could not establish connection');
+    return next;
+  };
+  const env = fakeEnv();
+  const p = createPage(doc, api, env);
+  await p.show();
+  assert.equal(byId['be-export-all'].disabled, true);
+  // No answer: said, and asked again.
+  await env.run();
+  assert.deepEqual(env.timers.map((t) => t.ms), [page.FOLLOW_MS]);
+  await env.run();
+  assert.deepEqual([p.state.running, byId['be-export-all'].disabled, env.timers.length], [false, false, 0]);
 });
 
 test("while an export goes on (S13 of 2026-12-17): a source that ended has its sources read again, once; each line says one thing, its details folded, an error and a partial run's missing account in sight", async () => {

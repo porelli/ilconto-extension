@@ -10,7 +10,10 @@
 // - the broker and the store run meanwhile, to their end;
 // - the person signs in (the synthetic site's storage set, the page loaded
 //   again): the bank carries on by itself from that tab, and the export
-//   ends with all three complete, the banner gone.
+//   ends with all three complete, the banner gone;
+// - "Skip this one" answered only after the export ended (as a busy Firefox
+//   delivered it): that older answer doesn't put "Export all is running" back
+//   on the skipped source's screen.
 // Every wait is on a condition, none on the clock.
 
 import assert from 'node:assert/strict';
@@ -116,6 +119,80 @@ for (const name of BROWSERS) {
         assert.equal(await until(() => evaluate("document.getElementById('be-ex-stop').hidden")), true);
       } finally {
         if (signInTab !== null) await world.browser.closeTab(signInTab).catch(() => {});
+        for (const tab of opened) await world.browser.closeTab(tab);
+        await world.browser.closeTab(panel);
+      }
+    });
+
+    test("Skip this one answered only after the export ended: the skipped source's screen says where its Export goes, not that Export all still runs (Firefox's states, 2026-12-20)", async () => {
+      const [bank, broker, store] = examples;
+      await signedIn(world, bank, false);
+      // The broker's reads held until the bank is skipped, so the skip's answer says the export still runs.
+      let release;
+      const held = new Promise((resolve) => { release = resolve; });
+      world.sites.state.handlers.set('broker.example', async (req, body, url) => {
+        if (url.pathname.startsWith('/api/')) await held;
+        return world.sites.state.site.respond(req.method, url, body, req.headers.authorization, req.headers['sec-fetch-mode'] === 'navigate');
+      });
+      const opened = [];
+      for (const ex of [broker, store]) opened.push(await world.browser.open(ex.setup.page.url));
+      const panel = await world.browser.page('sidepanel/panel.html', { window: true });
+      const evaluate = (expression) => world.browser.evaluate(panel, expression);
+      try {
+        await until(() => evaluate("typeof IlContoPanelScreens !== 'undefined' && document.querySelectorAll('#be-home-list .be-home-source').length === 3"));
+        assert.deepEqual(await goesTo(world, panel, { files: true }), { ilconto: false, files: true });
+        await evaluate("(() => { HTMLAnchorElement.prototype.click = function () {}; return true; })()");
+        // The page's answers to Skip this one held until the test lets them go (as a busy Firefox delivered one late),
+        // and every message it sends counted while its answer is awaited.
+        assert.equal(await evaluate(`(() => {
+          const api = globalThis.browser || globalThis.chrome;
+          const send = api.runtime.sendMessage.bind(api.runtime);
+          window.__waiting = 0;
+          window.__skip = null;
+          api.runtime.sendMessage = async (m) => {
+            window.__waiting += 1;
+            try {
+              const answer = await send(m);
+              if (m && m.action === 'export-skip') {
+                window.__skip = answer;
+                await new Promise((resolve) => { window.__letSkipGo = resolve; });
+              }
+              return answer;
+            } finally {
+              window.__waiting -= 1;
+            }
+          };
+          return api.runtime.sendMessage !== send;
+        })()`), true, 'the page\'s messages held');
+        await evaluate("document.getElementById('be-export-all').scrollIntoView({ block: 'center' })");
+        await world.browser.click(panel, '#be-export-all');
+        // The bank waits for the person; the broker runs, held.
+        await until(async () => {
+          const state = await action(world, { action: 'export-state' });
+          return state.results[0].waiting === true && state.results.find((r) => r.key === key(broker)).status === 'running' && state;
+        });
+        // Skip this one, on the bank's screen.
+        await evaluate(`(() => { IlContoPanelScreens.show(${JSON.stringify(key(bank))}, { person: true }); return true; })()`);
+        await until(() => evaluate("Boolean([...document.querySelectorAll('#be-now button')].find((b) => (b.getAttribute('aria-label') || '').startsWith('Skip')))"));
+        await evaluate("([...document.querySelectorAll('#be-now button')].find((b) => (b.getAttribute('aria-label') || '').startsWith('Skip')).click(), true)");
+        const skip = await until(() => evaluate('window.__skip'));
+        assert.deepEqual([skip.value.running, skip.value.results[0].status], [true, 'skipped'], 'its answer: skipped, the export still running');
+        // The broker let go: the export ends, and the panel draws its end.
+        release();
+        world.sites.state.handlers.delete('broker.example');
+        await until(async () => !(await action(world, { action: 'export-state' })).running);
+        await until(() => evaluate("!document.getElementById('be-export-all').disabled && IlContoExportPage.state.running === false"));
+        // Then the skip's answer, late; once every answer is in, the bank's screen says where its Export goes.
+        await evaluate('(window.__letSkipGo(), true)');
+        await until(() => evaluate('window.__waiting === 0'));
+        assert.deepEqual(await evaluate("[IlContoExportPage.state.running, document.getElementById('be-export-all').disabled, IlContoPanelScreens.current]"), [false, false, key(bank)]);
+        assert.equal(await evaluate("document.querySelector('#be-now .be-screen-goes').textContent"), 'It saves files, as Export all does.');
+        assert.equal(await evaluate("document.getElementById('be-screen-go').disabled"), false);
+      } finally {
+        release();
+        world.sites.state.handlers.delete('broker.example');
+        const signInTab = await world.browser.find('bank.example/accounts');
+        if (signInTab) await world.browser.closeTab(signInTab).catch(() => {});
         for (const tab of opened) await world.browser.closeTab(tab);
         await world.browser.closeTab(panel);
       }

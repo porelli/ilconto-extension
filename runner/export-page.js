@@ -292,7 +292,11 @@
       }
       if (answer.status === 'connected') {
         connecting = false;
-        outputs.set({ ...chosen(), ilconto: true });
+        // To Il Conto, and files only if the person chose them: files while not connected were
+        // where it went for want of anything else, not a choice (so Export all needs no trip to
+        // Settings › Updating after connecting).
+        const kept = outputs.get();
+        outputs.set({ ilconto: true, files: kept !== null && kept.files === true });
         await loadServer();
         sayKey('sources_connected_short', { url: server.url });
         return 'connected';
@@ -863,7 +867,14 @@
     /** "Skip this one" of result `r`, waiting for the person: it stops waiting, the export carries on. */
     function skipButton(r) {
       const t = words();
-      const skip = inWords(button(t('sources_skip_one'), guarded(async () => renderState(await ask({ action: 'export-skip', key: r.key })))), 'sources_skip_one');
+      const skip = inWords(button(t('sources_skip_one'), guarded(async () => {
+        // Its answer is the state as the skip left it: drawn unless the export's end (or any state asked
+        // after the skip) was drawn first, which an older "running" would undo (then nothing follows it).
+        const mark = asked;
+        const state = await ask({ action: 'export-skip', key: r.key });
+        if (drawnAsk <= mark) await renderState(state);
+        await trackFresh();
+      })), 'sources_skip_one');
       skip.setAttribute('aria-label', t('sources_skip_label', { name: r.name }));
       return skip;
     }
@@ -922,8 +933,22 @@
       return (tracking || Promise.resolve()).catch(() => null).then(() => (following ? null : track()));
     }
 
+    /** The export states asked for so far, and the latest of them drawn (each asked after the one before was answered). */
+    let asked = 0;
+    let drawnAsk = 0;
+
     async function trackOnce() {
-      const state = await ask({ action: 'export-state' });
+      asked += 1;
+      const n = asked;
+      let state;
+      try {
+        state = await ask({ action: 'export-state' });
+      } catch (error) {
+        // No answer while following (a busy or restarting background): asked again, so its end is still seen.
+        if (following) env.setTimeout(guarded(track), FOLLOW_MS);
+        throw error;
+      }
+      drawnAsk = n;
       await renderState(state);
       if (state.running) {
         following = true;
