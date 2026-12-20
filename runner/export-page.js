@@ -933,6 +933,9 @@
       return (tracking || Promise.resolve()).catch(() => null).then(() => (following ? null : track()));
     }
 
+    /** The next look at an export followed: none once its end was seen meanwhile. */
+    const later = () => (following ? track() : null);
+
     /** The export states asked for so far, and the latest of them drawn (each asked after the one before was answered). */
     let asked = 0;
     let drawnAsk = 0;
@@ -945,14 +948,14 @@
         state = await ask({ action: 'export-state' });
       } catch (error) {
         // No answer while following (a busy or restarting background): asked again, so its end is still seen.
-        if (following) env.setTimeout(guarded(track), FOLLOW_MS);
+        if (following) env.setTimeout(guarded(later), FOLLOW_MS);
         throw error;
       }
       drawnAsk = n;
       await renderState(state);
       if (state.running) {
         following = true;
-        env.setTimeout(guarded(track), FOLLOW_MS);
+        env.setTimeout(guarded(later), FOLLOW_MS);
       } else {
         following = false;
         if (stopping) said('');
@@ -1039,8 +1042,14 @@
         if (Object.prototype.hasOwnProperty.call(changes, 'ilconto.sources')) guarded(loadSources)(false);
       });
       api.storage.onChanged.addListener((changes, area) => {
-        if (area !== 'session' || !Object.prototype.hasOwnProperty.call(changes, LiveLine.EXPORT_KEY) || following) return;
+        if (area !== 'session' || !Object.prototype.hasOwnProperty.call(changes, LiveLine.EXPORT_KEY)) return;
         const word = changes[LiveLine.EXPORT_KEY].newValue;
+        // The export followed here ended: its end asked for at once, not at the next look (its
+        // screens said Export all still ran until then).
+        if (following) {
+          if (!(word && word.running === true)) guarded(track)();
+          return;
+        }
         if (!exports) {
           if (!(word && word.running === true)) guarded(loadSources)(false);
           return;

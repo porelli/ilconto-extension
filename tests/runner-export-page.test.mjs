@@ -702,6 +702,32 @@ test('an export started elsewhere (the popup, another window\'s panel): the back
   await eventually(() => suggested() > asking);
 });
 
+test('told the export it follows ended: its end asked for at once, not at the next look, and that look not taken', async () => {
+  const { doc } = dom();
+  const api = fakeApi({ connected: true });
+  const listeners = [];
+  api.storage.onChanged = { addListener: (fn) => listeners.push(fn) };
+  const running = { running: true, started_at: 's5', destinations: { ilconto: false, files: true }, results: [{ ...RESULTS[0], status: 'running', reason: null }] };
+  const over = { running: false, started_at: 's5', destinations: { ilconto: false, files: true }, results: [RESULTS[0]] };
+  let ended = false;
+  api.answers['export-state'] = () => (ended ? over : running);
+  const env = fakeEnv();
+  const p = createPage(doc, api, env);
+  await p.show();
+  assert.deepEqual([p.state.running, env.timers.length], [true, 1]);
+  const asked = () => api.sent.filter((m) => m.action === 'export-state').length;
+  const before = asked();
+  // Said again while it runs: nothing asked; said ended: asked at once.
+  for (const fn of listeners) fn({ [live.EXPORT_KEY]: { newValue: { started_at: 's5', running: true } } }, 'session');
+  ended = true;
+  for (const fn of listeners) fn({ [live.EXPORT_KEY]: { newValue: { started_at: 's5', running: false } } }, 'session');
+  await eventually(() => p.state.running === false);
+  assert.equal(asked(), before + 1);
+  // The look it had set: not taken, the export over.
+  await env.run();
+  assert.deepEqual([asked(), env.timers.length], [before + 1, 0]);
+});
+
 test('said to have started while the page was still asking (its answer from before the start): it asks again, and follows', async () => {
   const { doc } = dom();
   const api = fakeApi({ connected: true });
