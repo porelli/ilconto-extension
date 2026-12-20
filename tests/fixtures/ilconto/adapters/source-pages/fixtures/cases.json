@@ -1,5 +1,5 @@
 {
-  "about": "The shared source pages' conformance cases (ADR-1038): each renderer (the web app's React one, the extension's DOM one) is given each case's input and must show conformance.json's lines for it. Synthetic only. `ILCONTO_BLESS=1 npm test` in adapters/ writes conformance.json from these.",
+  "about": "The shared source pages' conformance cases (ADR-1038): each renderer (the web app's React one, the extension's DOM one) is given each case's input (a source case's `context`, where set, as `sourceRow`'s option) and must show conformance.json's lines for it. Synthetic only. `ILCONTO_BLESS=1 npm test` in adapters/ writes conformance.json from these.",
   "timeZone": "UTC",
   "sources": [
     {
@@ -111,6 +111,39 @@
         "outputs": ["transactions"],
         "places": ["extension"],
         "menu": true
+      }
+    },
+    {
+      "name": "a code adapter in the extension, never run",
+      "context": "extension",
+      "input": {
+        "key": "example.example-bank",
+        "name": "Example Bank",
+        "kind": "adapter",
+        "outputs": ["statements", "accounts", "transactions", "balances"],
+        "countries": ["CA"],
+        "places": ["extension"],
+        "sign_in_url": "https://bank.example/sign-in"
+      }
+    },
+    {
+      "name": "a code adapter in the extension, signed out, with its menu",
+      "context": "extension",
+      "input": {
+        "key": "example.example-broker",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": ["investments"],
+        "countries": ["CA"],
+        "places": ["extension"],
+        "sign_in_url": "https://broker.example/",
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "signed_out",
+          "reason": "auth_required"
+        },
+        "menu": true,
+        "removable": true
       }
     }
   ],

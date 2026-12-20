@@ -417,6 +417,78 @@
       ]
     },
     {
+      "part": "source",
+      "name": "a code adapter in the extension, never run",
+      "language": "en",
+      "timeZone": "UTC",
+      "context": "extension",
+      "input": {
+        "key": "example.example-bank",
+        "name": "Example Bank",
+        "kind": "adapter",
+        "outputs": [
+          "statements",
+          "accounts",
+          "transactions",
+          "balances"
+        ],
+        "countries": [
+          "CA"
+        ],
+        "places": [
+          "extension"
+        ],
+        "sign_in_url": "https://bank.example/sign-in"
+      },
+      "lines": [
+        "EB",
+        "Example Bank",
+        "Reads accounts, transactions, balances, and statements",
+        "Not run yet",
+        "Details",
+        "Run"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "a code adapter in the extension, signed out, with its menu",
+      "language": "en",
+      "timeZone": "UTC",
+      "context": "extension",
+      "input": {
+        "key": "example.example-broker",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": [
+          "investments"
+        ],
+        "countries": [
+          "CA"
+        ],
+        "places": [
+          "extension"
+        ],
+        "sign_in_url": "https://broker.example/",
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "signed_out",
+          "reason": "auth_required"
+        },
+        "menu": true,
+        "removable": true
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Reads investments",
+        "Last run Nov 20, 2026, 2:05 PM: signed out (the site asked to sign in)",
+        "Sign in",
+        "Run",
+        "Details",
+        "Remove"
+      ]
+    },
+    {
       "part": "progress",
       "name": "update all to Il Conto, going on",
       "language": "en",
@@ -1078,6 +1150,78 @@
         "Jamais exécuté",
         "Exécuter",
         "Détails"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "a code adapter in the extension, never run",
+      "language": "fr",
+      "timeZone": "UTC",
+      "context": "extension",
+      "input": {
+        "key": "example.example-bank",
+        "name": "Example Bank",
+        "kind": "adapter",
+        "outputs": [
+          "statements",
+          "accounts",
+          "transactions",
+          "balances"
+        ],
+        "countries": [
+          "CA"
+        ],
+        "places": [
+          "extension"
+        ],
+        "sign_in_url": "https://bank.example/sign-in"
+      },
+      "lines": [
+        "EB",
+        "Example Bank",
+        "Lit les comptes, les opérations, les soldes et les relevés",
+        "Jamais exécuté",
+        "Détails",
+        "Exécuter"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "a code adapter in the extension, signed out, with its menu",
+      "language": "fr",
+      "timeZone": "UTC",
+      "context": "extension",
+      "input": {
+        "key": "example.example-broker",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": [
+          "investments"
+        ],
+        "countries": [
+          "CA"
+        ],
+        "places": [
+          "extension"
+        ],
+        "sign_in_url": "https://broker.example/",
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "signed_out",
+          "reason": "auth_required"
+        },
+        "menu": true,
+        "removable": true
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Lit les placements",
+        "Dernière exécution 20 nov. 2026, 14:05 : déconnecté (le site a demandé de se connecter)",
+        "Se connecter",
+        "Exécuter",
+        "Détails",
+        "Retirer"
       ]
     },
     {
@@ -1745,6 +1889,78 @@
       ]
     },
     {
+      "part": "source",
+      "name": "a code adapter in the extension, never run",
+      "language": "it",
+      "timeZone": "UTC",
+      "context": "extension",
+      "input": {
+        "key": "example.example-bank",
+        "name": "Example Bank",
+        "kind": "adapter",
+        "outputs": [
+          "statements",
+          "accounts",
+          "transactions",
+          "balances"
+        ],
+        "countries": [
+          "CA"
+        ],
+        "places": [
+          "extension"
+        ],
+        "sign_in_url": "https://bank.example/sign-in"
+      },
+      "lines": [
+        "EB",
+        "Example Bank",
+        "Legge conti, movimenti, saldi e estratti conto",
+        "Non ancora eseguita",
+        "Dettagli",
+        "Esegui"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "a code adapter in the extension, signed out, with its menu",
+      "language": "it",
+      "timeZone": "UTC",
+      "context": "extension",
+      "input": {
+        "key": "example.example-broker",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": [
+          "investments"
+        ],
+        "countries": [
+          "CA"
+        ],
+        "places": [
+          "extension"
+        ],
+        "sign_in_url": "https://broker.example/",
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "signed_out",
+          "reason": "auth_required"
+        },
+        "menu": true,
+        "removable": true
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Legge investimenti",
+        "Ultima esecuzione 20 nov 2026, 14:05: disconnessa (il sito ha chiesto di accedere)",
+        "Accedi",
+        "Esegui",
+        "Dettagli",
+        "Rimuovi"
+      ]
+    },
+    {
       "part": "progress",
       "name": "update all to Il Conto, going on",
       "language": "it",
@@ -2406,6 +2622,78 @@
         "Noch nicht ausgeführt",
         "Ausführen",
         "Details"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "a code adapter in the extension, never run",
+      "language": "de",
+      "timeZone": "UTC",
+      "context": "extension",
+      "input": {
+        "key": "example.example-bank",
+        "name": "Example Bank",
+        "kind": "adapter",
+        "outputs": [
+          "statements",
+          "accounts",
+          "transactions",
+          "balances"
+        ],
+        "countries": [
+          "CA"
+        ],
+        "places": [
+          "extension"
+        ],
+        "sign_in_url": "https://bank.example/sign-in"
+      },
+      "lines": [
+        "EB",
+        "Example Bank",
+        "Liest Konten, Buchungen, Salden und Kontoauszüge",
+        "Noch nicht ausgeführt",
+        "Details",
+        "Ausführen"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "a code adapter in the extension, signed out, with its menu",
+      "language": "de",
+      "timeZone": "UTC",
+      "context": "extension",
+      "input": {
+        "key": "example.example-broker",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": [
+          "investments"
+        ],
+        "countries": [
+          "CA"
+        ],
+        "places": [
+          "extension"
+        ],
+        "sign_in_url": "https://broker.example/",
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "signed_out",
+          "reason": "auth_required"
+        },
+        "menu": true,
+        "removable": true
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Liest Anlagen",
+        "Letzte Ausführung 20.11.2026, 14:05: abgemeldet (die Website wollte eine Anmeldung)",
+        "Anmelden",
+        "Ausführen",
+        "Details",
+        "Entfernen"
       ]
     },
     {
@@ -3073,6 +3361,78 @@
       ]
     },
     {
+      "part": "source",
+      "name": "a code adapter in the extension, never run",
+      "language": "es",
+      "timeZone": "UTC",
+      "context": "extension",
+      "input": {
+        "key": "example.example-bank",
+        "name": "Example Bank",
+        "kind": "adapter",
+        "outputs": [
+          "statements",
+          "accounts",
+          "transactions",
+          "balances"
+        ],
+        "countries": [
+          "CA"
+        ],
+        "places": [
+          "extension"
+        ],
+        "sign_in_url": "https://bank.example/sign-in"
+      },
+      "lines": [
+        "EB",
+        "Example Bank",
+        "Lee cuentas, movimientos, saldos y extractos",
+        "Aún sin ejecutar",
+        "Detalles",
+        "Ejecutar"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "a code adapter in the extension, signed out, with its menu",
+      "language": "es",
+      "timeZone": "UTC",
+      "context": "extension",
+      "input": {
+        "key": "example.example-broker",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": [
+          "investments"
+        ],
+        "countries": [
+          "CA"
+        ],
+        "places": [
+          "extension"
+        ],
+        "sign_in_url": "https://broker.example/",
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "signed_out",
+          "reason": "auth_required"
+        },
+        "menu": true,
+        "removable": true
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Lee inversiones",
+        "Última ejecución 20 nov 2026, 14:05: sesión cerrada (el sitio pidió iniciar sesión)",
+        "Iniciar sesión",
+        "Ejecutar",
+        "Detalles",
+        "Quitar"
+      ]
+    },
+    {
       "part": "progress",
       "name": "update all to Il Conto, going on",
       "language": "es",
@@ -3734,6 +4094,78 @@
         "Ainda não executada",
         "Executar",
         "Detalhes"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "a code adapter in the extension, never run",
+      "language": "pt",
+      "timeZone": "UTC",
+      "context": "extension",
+      "input": {
+        "key": "example.example-bank",
+        "name": "Example Bank",
+        "kind": "adapter",
+        "outputs": [
+          "statements",
+          "accounts",
+          "transactions",
+          "balances"
+        ],
+        "countries": [
+          "CA"
+        ],
+        "places": [
+          "extension"
+        ],
+        "sign_in_url": "https://bank.example/sign-in"
+      },
+      "lines": [
+        "EB",
+        "Example Bank",
+        "Lê contas, transações, saldos e extratos",
+        "Ainda não executada",
+        "Detalhes",
+        "Executar"
+      ]
+    },
+    {
+      "part": "source",
+      "name": "a code adapter in the extension, signed out, with its menu",
+      "language": "pt",
+      "timeZone": "UTC",
+      "context": "extension",
+      "input": {
+        "key": "example.example-broker",
+        "name": "Example Broker",
+        "kind": "adapter",
+        "outputs": [
+          "investments"
+        ],
+        "countries": [
+          "CA"
+        ],
+        "places": [
+          "extension"
+        ],
+        "sign_in_url": "https://broker.example/",
+        "last_run": {
+          "at": "2026-11-20T14:05:00Z",
+          "outcome": "signed_out",
+          "reason": "auth_required"
+        },
+        "menu": true,
+        "removable": true
+      },
+      "lines": [
+        "EB",
+        "Example Broker",
+        "Lê investimentos",
+        "Última execução 20 de nov. de 2026, 14:05: desconectada (o site pediu para entrar)",
+        "Entrar",
+        "Executar",
+        "Detalhes",
+        "Remover"
       ]
     },
     {

@@ -132,7 +132,7 @@
       return sources.filter((s) => {
         const r = liveOf(s.key);
         if (r !== undefined) return r.waiting === true;
-        return Boolean(pages.sourceRow(language(), s.row, pagesUi.timeZone()).signIn);
+        return Boolean(pages.sourceRow(language(), s.row, pagesUi.timeZone(), { context: 'extension' }).signIn);
       }).length;
     }
 

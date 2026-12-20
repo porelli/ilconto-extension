@@ -316,7 +316,7 @@
     const pages = shared();
     const lang = c.language;
     if (c.part === 'monogram') return monogramNode(maker(doc, lang), pages.monogram(c.input.name, c.input.id));
-    if (c.part === 'source') return rowNode(doc, pages.sourceRow(lang, c.input, c.timeZone), {}, [], { lang });
+    if (c.part === 'source') return rowNode(doc, pages.sourceRow(lang, c.input, c.timeZone, { context: c.context }), {}, [], { lang });
     if (c.part === 'progress') return progressNode(doc, pages.progress(lang, c.input), { lang });
     return networkNode(doc, pages.networkGroups(lang, c.input), { lang });
   }

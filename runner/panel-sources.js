@@ -324,7 +324,7 @@
         go.disabled = busy;
         out.push(go);
         // "Sign in" after a run that ended signed out, as its row has it (usability finding #22).
-        const row = pages.sourceRow(language(), source.row, pagesUi.timeZone());
+        const row = pages.sourceRow(language(), source.row, pagesUi.timeZone(), { context: 'extension' });
         if (row.signIn) out.push(button(row.signIn.label, () => page.signIn(sub.key), 'be-action-btn secondary', null, { lang: language(), id: 'be-screen-sign-in', 'aria-label': `${row.signIn.label}: ${sub.name}` }));
       }
       const where = to.ilconto && to.files ? 'screen_goes_both' : to.ilconto ? 'screen_goes_ilconto' : 'screen_goes_files';

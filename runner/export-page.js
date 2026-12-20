@@ -348,11 +348,13 @@
     function sourceItem(s) {
       const t = words();
       const updating = busy.running && busy.key === s.key;
-      // Compact (the usability review of 2026-12-11): each is a code adapter
-      // that runs here, so what it is, where it runs and its countries say
-      // nothing; Details, Export everything again and Remove in its "..." menu.
-      const compact = { hide: ['kind', 'places', 'countries'], menu: true, removable: true };
-      const row = pages.sourceRow(language(), { ...s.row, ...compact, updating }, pagesUi.timeZone());
+      // In the extension each is a code adapter that runs here, so what it
+      // is, where it runs and its countries say nothing (the usability
+      // review of 2026-12-11; source-pages' extension context, Il Conto's
+      // ADR-1038 amendment); Details, Export everything again and Remove in
+      // its "..." menu.
+      const compact = { menu: true, removable: true };
+      const row = pages.sourceRow(language(), { ...s.row, ...compact, updating }, pagesUi.timeZone(), { context: 'extension' });
       if (busy.running) row.run = { ...row.run, disabled: true };
       const stands = liveTag(live.get(s.key), t);
       const menu = runMenu(s);
