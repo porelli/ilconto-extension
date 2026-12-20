@@ -75,7 +75,10 @@ export started in any view (the popup, a panel of any window, the sources page) 
 every other one open: the background writes `ilconto.export` (`{ started_at, running }`) to the
 session's storage as it starts and ends, and a view not following an export follows it from then on.
 A page saves an export's files by itself only when it started that export or opened while it
-ran; one started in another view is followed, its files left to its "Save files".
+ran; one started in another view is followed, its files left to its "Save files", and its end
+doesn't ask Il Conto again for an open "Add sources". The background refreshes the access token
+once for every call that needs it at the same time (a refresh token works once: two refreshes
+at once would sign the person out).
 
 Building and repairing adapters with the household's AI (ADR-1180 to ADR-1185, off until
 the person turns it on, `runner/ai.js`) goes through the person's Il Conto only, its

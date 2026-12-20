@@ -163,6 +163,8 @@
     const mine = new Set();
     const heard = new Set();
     /** Asks the background to start an export (`message`), kept as this page's own. */
+    /** Whether export `state` is this page's own, or was going on when it opened (not one started in another view). */
+    const ours = (state) => mine.has(state.started_at) || !heard.has(state.started_at);
     const start = async (message) => {
       const started = await ask(message);
       if (started && typeof started.started_at === 'string') mine.add(started.started_at);
@@ -563,11 +565,17 @@
     /** Whether the sources were asked for once: with none then, "Add sources" opens by itself. */
     let first = true;
 
-    async function loadSources() {
+    /**
+     * The sources, and the adapters offered. `suggest` false keeps an open
+     * "Add sources" as it is rather than asking Il Conto again: the end of
+     * an export started in another view, which each open page follows
+     * (Il Conto is asked by the page that started it).
+     */
+    async function loadSources(suggest = true) {
       const sources = await ask({ action: 'export-sources' });
       if (first && sources.length === 0) $('be-add').open = true;
       first = false;
-      await loadChoices();
+      if (suggest || $('be-add').open !== true) await loadChoices();
       renderSources(sources);
       await loadSignIns(sources);
       return sources;
@@ -1187,7 +1195,7 @@
       for (const fn of watchers.state) fn(state);
       // Files saved as each source ends, when the person chose them; once (the background remembers); not of an export
       // started in another view.
-      if (state.destinations && state.destinations.files && (mine.has(state.started_at) || !heard.has(state.started_at))) {
+      if (state.destinations && state.destinations.files && ours(state)) {
         for (const r of state.results) {
           const id = `${state.started_at} ${r.key}`;
           if (r.files > 0 && !r.saved && !saved.has(id)) {
@@ -1222,7 +1230,7 @@
         following = false;
         if (stopping) $('be-ex-state').textContent = '';
         stopping = false;
-        await loadSources();
+        await loadSources(ours(state));
         for (const fn of ended) await fn(state);
       }
       return state;

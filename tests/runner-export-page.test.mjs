@@ -723,9 +723,14 @@ test('an export started elsewhere (the popup, another window\'s panel): the back
   await new Promise((r) => setImmediate(r));
   assert.equal(asked(), following);
   assert.equal(p.state.started_at, 's2');
+  // "Add sources" open here: its end doesn't ask Il Conto again (the view that started it does).
+  byId['be-add'].open = true;
+  const suggested = () => api.sent.filter((m) => m.action === 'export-choices' && m.suggest === true).length;
+  const asking = suggested();
   await env.run();
   await env.run();
   assert.equal(lines(byId['be-src-list']).includes('Running now'), false);
+  assert.equal(suggested(), asking);
   // Its files are not saved from here: the person started it in another view (a sidebar elsewhere would download them unasked).
   assert.equal(RESULTS[1].files > 0, true);
   assert.deepEqual(api.sent.filter((m) => m.action === 'export-files' || m.action === 'export-files-saved'), []);
@@ -739,6 +744,8 @@ test('an export started elsewhere (the popup, another window\'s panel): the back
   await p.exportThese(undefined, { ilconto: false, files: true });
   await env.run();
   await eventually(() => api.sent.some((m) => m.action === 'export-files-saved' && m.started_at === 's4'));
+  // Its end asks Il Conto for the open "Add sources" again.
+  await eventually(() => suggested() > asking);
 });
 
 test('said to have started while the page was still asking (its answer from before the start): it asks again, and follows', async () => {

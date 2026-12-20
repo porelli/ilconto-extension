@@ -252,6 +252,35 @@ test("the import API's routes, with the access token; refreshed when it is near 
   assert.equal(w.env.local.kept[server.KEY].refresh_token, 'ilcr_2');
 });
 
+test('calls refused together share one refresh: a rotated refresh token never signs the person out', async () => {
+  // As Il Conto: a refresh token works once, and only the newest access token is good.
+  let n = 1;
+  let good = 'ilca_1';
+  const refreshes = [];
+  const w = await connected({
+    'POST /oauth/token': (r) => {
+      if (r.form.grant_type !== 'refresh_token') return TOKENS(1);
+      refreshes.push(r.form.refresh_token);
+      if (r.form.refresh_token !== `ilcr_${n}`) return [400, { error: 'invalid_grant' }];
+      n += 1;
+      good = `ilca_${n}`;
+      return TOKENS(n);
+    },
+    'POST /api/v1/import/grants': (r) => (r.init.headers.authorization === `Bearer ${good}` ? [200, { grants_added: 0 }] : [401, { error: 'unauthorized' }]),
+  });
+  // Il Conto forgets the access token (it expired there); two calls meet it at once, then one more after.
+  good = 'none';
+  const both = await Promise.all([w.conn.grants([]), w.conn.grants([])]);
+  assert.deepEqual(both, [{ grants_added: 0 }, { grants_added: 0 }]);
+  assert.deepEqual(refreshes, ['ilcr_1']);
+  // Near its end, two at once: one refresh too.
+  w.tick(3_600_000);
+  await Promise.all([w.conn.grants([]), w.conn.grants([])]);
+  assert.deepEqual(refreshes, ['ilcr_1', 'ilcr_2']);
+  assert.equal((await w.conn.state()).connected, true);
+  assert.equal(w.env.local.kept[server.KEY].refresh_token, 'ilcr_3');
+});
+
 test('signed out by the instance: the connection is forgotten and the person is told to connect again', async () => {
   // The refresh token no longer works.
   const gone = await connected({ 'POST /oauth/token': (r) => (r.form.grant_type === 'refresh_token' ? [400, { error: 'invalid_grant' }] : TOKENS(1)) });

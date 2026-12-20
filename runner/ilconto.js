@@ -277,11 +277,27 @@
       return value;
     }
 
-    /** A fresh access token: the kept one, else refreshed (the refresh token rotates). */
-    async function token(force) {
+    /** The refresh under way, which every call needing one waits for. */
+    let refreshing = null;
+
+    /**
+     * A fresh access token: the kept one, else refreshed (the refresh token
+     * rotates). `refused`, the access token Il Conto just refused, forces a
+     * refresh unless another call already replaced it. One refresh at a time:
+     * two calls refreshing at once with the same refresh token would have the
+     * second refused, as rotated, and sign the person out (seen when the
+     * panel's and the export's calls met a refused token together, 2026-12-20).
+     */
+    async function token(refused = null) {
       const connection = await kept();
       if (connection === null) throw new ServerError('not_connected', I18n.coded('error_not_connected'));
-      if (!force && connection.expires_at - EARLY_MS > env.now()) return connection;
+      if (refused !== null && connection.access_token !== refused) return connection;
+      if (refused === null && connection.expires_at - EARLY_MS > env.now()) return connection;
+      refreshing ||= refresh(connection).finally(() => { refreshing = null; });
+      return refreshing;
+    }
+
+    async function refresh(connection) {
       await allowed(connection.url);
       const response = await send(`${connection.url}/oauth/token`, form({ grant_type: 'refresh_token', refresh_token: connection.refresh_token, client_id: CLIENT_ID }));
       const body = await json(response);
@@ -298,12 +314,12 @@
 
     /** `method path` with the access token, refreshed once if Il Conto says it is no longer good; `raw` answers a refusal's body as is. */
     async function call(path, init, raw = false, ms = SEND_MS) {
-      let connection = await token(false);
+      let connection = await token();
       await allowed(connection.url);
       const attempt = (c) => send(`${c.url}${path}`, { ...init, headers: { ...init.headers, authorization: `Bearer ${c.access_token}` } }, ms);
       let response = await attempt(connection);
       if (response.status === 401) {
-        connection = await token(true);
+        connection = await token(connection.access_token);
         response = await attempt(connection);
       }
       const body = await json(response);
