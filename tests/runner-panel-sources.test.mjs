@@ -488,9 +488,10 @@ test("Il Conto's own fix of a repaired site script, or its version of the person
   let check = { ok: true, outcome: 'complete' };
   const REPAIR = { kind: 'community', id: 'local.bank', key: 'community:local.bank', name: 'Example Bank (AI)', source: true, last_run: null };
   let fixes = [{ id: 'local.bank', name: 'Example Bank (AI)', original: 'bank', original_name: 'Example Bank', version: '1.1.0' }];
+  let hereAdapters = [REPAIR];
   const page = fakePage({
     answers: {
-      'export-here-state': () => ({ tabId: 4, url: 'https://bank.example/', adapters: [REPAIR], ai: true, fixes }),
+      'export-here-state': () => ({ tabId: 4, url: 'https://bank.example/', adapters: hereAdapters, ai: true, fixes }),
       'repair-check': (m) => {
         if (check === null) throw new Error('busy');
         assert.deepEqual([m.id, m.tabId, m.since], ['local.bank', 4, '2026-11-03']);
@@ -550,8 +551,17 @@ test("Il Conto's own fix of a repaired site script, or its version of the person
   assert.equal(text($('be-screen-status')), "Your copy stays; Il Conto's Example Bank stays beside it.");
   fixes = [{ id: 'local.bank', name: 'x', original: 'bank', original_name: 'Example Bank', version: '1.0.1', accepted: 'bundled' }];
   await ui.followTab(4, { activated: true });
+  // The person chose the copy's screen; switched, the copy (and its screen) gone: Il Conto's one's screen says so.
+  ui.show(REPAIR.key, { person: true });
   await action('fix-check').click();
+  const ask2 = page.ask;
+  page.ask = async (m) => {
+    const out = await ask2(m);
+    if (m.action === 'repair-choose') hereAdapters = [{ ...REPAIR, kind: 'bundled', id: 'bank', key: 'bundled:bank', name: 'Example Bank', source: false }];
+    return out;
+  };
   await action('fix-official').click();
+  assert.equal(ui.current, 'bundled:bank');
   assert.equal(text($('be-screen-status')), "Il Conto's Example Bank runs now; your copy's files were saved as a zip.");
 });
 

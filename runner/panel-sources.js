@@ -408,6 +408,8 @@
     async function choose(f, keep) {
       try {
         const done = await page.ask({ action: 'repair-choose', id: f.id, keep });
+        // The copy removed, its screen goes with it: the tab's own screen (Il Conto's one) says so, even when the person chose the copy's.
+        if (done.removed) person = false;
         if (done.removed) await env.save(`${f.id}.zip`, { ...done.files, ...done.adapter });
       } catch (error) {
         say(words().word(error), { error: true });
